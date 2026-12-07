@@ -75,6 +75,12 @@ jobs:
         env:
           DATABASE_URL: postgresql://user:password@localhost:5432/ibgram?schema=public
 
+      # src/ imports @ibgram/authentication (and it imports @ibgram/shared). Their
+      # package.json points at dist/, which is gitignored, so without this the
+      # typecheck fails with "Cannot find module '@ibgram/authentication'".
+      - name: Build workspace packages
+        run: npm run build -w @ibgram/shared && npm run build -w @ibgram/authentication
+
       - name: Run ESLint
         run: npm run lint
 
@@ -160,6 +166,9 @@ jobs:
 
       - name: Generate Prisma client
         run: npx prisma generate --schema database/prisma/schema.prisma
+
+      - name: Build workspace packages
+        run: npm run build -w @ibgram/shared && npm run build -w @ibgram/authentication
 
       - name: Create the schema
         run: npx prisma db push --schema database/prisma/schema.prisma --skip-generate

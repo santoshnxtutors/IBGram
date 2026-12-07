@@ -1,7 +1,8 @@
 import { createServer, type Server } from "node:net";
 import { spawn, spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe as baseDescribe, expect, it } from "vitest";
 
 /**
  * `tunnel.py` decides whether the database tunnel is alive. Both of its
@@ -26,6 +27,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
  */
 
 const SCRIPT = path.join(process.cwd(), "tunnel.py");
+
+// tunnel.py is a local-machine helper and is git-ignored, so a clean checkout (CI)
+// does not have it. These tests only make sense where it exists.
+const describe = existsSync(SCRIPT) ? baseDescribe : baseDescribe.skip;
 
 /**
  * Call one of tunnel.py's functions and get a boolean back.
