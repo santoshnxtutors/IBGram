@@ -38,8 +38,12 @@ const sharedEnv = { ...process.env };
 //   NEXT_MAX_MEMORY     -> PM2 RSS cap      (hard limit, triggers restart)
 // Both are PER INSTANCE: NEXT_INSTANCES x NEXT_MAX_MEMORY must fit in RAM next
 // to Postgres (same box) and the backend, or PM2 restarts become OOM kills.
-const NEXT_HEAP_MB = process.env.NEXT_HEAP_MB || "2048";
-const NEXT_MAX_MEMORY = process.env.NEXT_MAX_MEMORY || "2560M";
+// 2048/2560M was sized in October before the UAE and Saudi content and the
+// admin console existed: on 7 Dec 2026 the server died at startup with "heap
+// out of memory" under that cap. The content stores alone are ~413 MB of
+// source, several GB once parsed.
+const NEXT_HEAP_MB = process.env.NEXT_HEAP_MB || "5120";
+const NEXT_MAX_MEMORY = process.env.NEXT_MAX_MEMORY || "5632M";
 
 const count = (value) => Math.max(1, Number.parseInt(value || "1", 10) || 1);
 
