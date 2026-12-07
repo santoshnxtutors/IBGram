@@ -266,7 +266,7 @@ describe("raising the event", () => {
     expect(pipeline.dispatchEvent).not.toHaveBeenCalled();
   });
 
-  it("links tutors at their device list and nobody else at a page that does not exist", async () => {
+  it("links tutors and students at their own device lists", async () => {
     await alertOnNewDevice({ userId: "user_t", accountType: "tutor", userAgent: CHROME_WINDOWS, ipAddress: null });
     const toTutor = pipeline.dispatchEvent.mock.calls[0]?.[0] as { payload: Record<string, string> };
     expect(toTutor.payload.href).toBe("/tutor/policy");
@@ -274,7 +274,7 @@ describe("raising the event", () => {
     pipeline.dispatchEvent.mockClear();
     await alertOnNewDevice({ userId: "user_s", accountType: "student", userAgent: CHROME_WINDOWS, ipAddress: null });
     const toStudent = pipeline.dispatchEvent.mock.calls[0]?.[0] as { payload: Record<string, string> };
-    expect(toStudent.payload.href).toBeUndefined();
+    expect(toStudent.payload.href).toBe("/student/account#security");
   });
 
   it("swallows a database failure rather than breaking the page it renders on", async () => {

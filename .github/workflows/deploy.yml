@@ -385,16 +385,29 @@ jobs:
           opts=(-p "$VPS_SSH_PORT" -o StrictHostKeyChecking=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -f -N -L "15432:127.0.0.1:${db_port}")
           if [ -n "${VPS_SSH_KEY:-}" ]; then
             echo "$VPS_SSH_KEY" > ~/.ssh/ibgram_build_key && chmod 600 ~/.ssh/ibgram_build_key
-            ssh -i ~/.ssh/ibgram_build_key "${opts[@]}" "${VPS_USER}@${VPS_HOST}"
           else
             command -v sshpass >/dev/null 2>&1 || sudo apt-get install -y sshpass >/dev/null 2>&1 || { sudo apt-get update >/dev/null 2>&1; sudo apt-get install -y sshpass >/dev/null 2>&1; }
-            SSHPASS="$VPS_SSH_PASSWORD" sshpass -e ssh "${opts[@]}" "${VPS_USER}@${VPS_HOST}"
           fi
-          for i in 1 2 3 4 5 6 7 8 9 10; do
-            if timeout 3 bash -c "</dev/tcp/127.0.0.1/15432" 2>/dev/null; then break; fi
-            sleep 1
+          open_tunnel() {
+            if [ -n "${VPS_SSH_KEY:-}" ]; then
+              ssh -i ~/.ssh/ibgram_build_key "${opts[@]}" "${VPS_USER}@${VPS_HOST}"
+            else
+              SSHPASS="$VPS_SSH_PASSWORD" sshpass -e ssh "${opts[@]}" "${VPS_USER}@${VPS_HOST}"
+            fi
+          }
+          # Three attempts, 20 s each: one slow handshake must not fail the deploy.
+          up=no
+          for attempt in 1 2 3; do
+            open_tunnel || echo "ssh attempt $attempt exited with $?"
+            for i in $(seq 1 20); do
+              if timeout 3 bash -c "</dev/tcp/127.0.0.1/15432" 2>/dev/null; then up=yes; break 2; fi
+              sleep 1
+            done
+            echo "tunnel not up after attempt $attempt; retrying"
+            pkill -f "15432:127.0.0.1" 2>/dev/null || true
+            sleep 5
           done
-          timeout 3 bash -c "</dev/tcp/127.0.0.1/15432" 2>/dev/null || { echo "::error::The SSH tunnel to the database did not come up."; exit 1; }
+          [ "$up" = yes ] || { echo "::error::The SSH tunnel to the database did not come up after 3 attempts."; exit 1; }
           tunnel_url=$(node -e 'const u=new URL(process.env.DATABASE_URL); u.hostname="127.0.0.1"; u.port="15432"; console.log(u.toString())')
           echo "::add-mask::${tunnel_url}"
           echo "DATABASE_URL=${tunnel_url}" >> "$GITHUB_ENV"

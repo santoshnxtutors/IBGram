@@ -147,12 +147,14 @@ const { POST } = await import("../tick/route");
 const SECRET = "tick-secret-correct-horse";
 
 /** The route reads `request.nextUrl.searchParams` and one header. */
-function request(options: { key?: string; bearer?: string } = {}) {
+function request(options: { key?: string; bearer?: string; queryKey?: string } = {}) {
   const url = new URL("http://localhost/api/automation/tick");
-  if (options.key !== undefined) url.searchParams.set("key", options.key);
+  if (options.queryKey !== undefined) url.searchParams.set("key", options.queryKey);
+  // `key` is the secret as the cron sends it: a bearer header.
+  const bearer = options.bearer ?? options.key;
   return {
     nextUrl: url,
-    headers: new Headers(options.bearer ? { authorization: `Bearer ${options.bearer}` } : {}),
+    headers: new Headers(bearer !== undefined ? { authorization: `Bearer ${bearer}` } : {}),
   } as unknown as Parameters<typeof POST>[0];
 }
 
@@ -217,6 +219,11 @@ describe("POST /api/automation/tick — the gate", () => {
   it("rejects a key of the right length but the wrong value", async () => {
     const wrong = "x".repeat(SECRET.length);
     expect((await POST(request({ key: wrong }))).status).toBe(404);
+  });
+
+  it("refuses the secret in the URL, where access logs would keep it", async () => {
+    process.env.AUTOMATION_TICK_SECRET = SECRET;
+    expect((await POST(request({ queryKey: SECRET }))).status).toBe(404);
   });
 
   it("accepts the secret as a bearer token", async () => {
