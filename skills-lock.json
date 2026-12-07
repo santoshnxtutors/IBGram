@@ -7,6 +7,24 @@
       "skillPath": "ai-image-generation/SKILL.md",
       "computedHash": "06f41b40b32a080bc38536156b80a7d4a3175e1b1eeece55fc125e54bee467f3"
     },
+    "ci-cd-and-automation": {
+      "source": "addyosmani/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/ci-cd-and-automation/SKILL.md",
+      "computedHash": "1b77b30db272b1faad80409f1dfa78e57103a70171e87c7c0b4d64bd6557ca38"
+    },
+    "deployment-pipeline-design": {
+      "source": "wshobson/agents",
+      "sourceType": "github",
+      "skillPath": "plugins/cicd-automation/skills/deployment-pipeline-design/SKILL.md",
+      "computedHash": "bb827853c997f03fce5e2a5c176dbc2285b5a4f395b425085654eb6ab165a7a1"
+    },
+    "devops-engineer": {
+      "source": "jeffallan/claude-skills",
+      "sourceType": "github",
+      "skillPath": "plugin/skills/devops-engineer/SKILL.md",
+      "computedHash": "65468fbe15355afc2be115b1fcc0b98c5ecbf5371da16a01674a676ed7fd67f0"
+    },
     "entity-seo": {
       "source": "kostja94/marketing-skills",
       "sourceType": "github",

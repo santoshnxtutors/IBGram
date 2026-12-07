@@ -4,6 +4,13 @@ on:
   push:
     branches:
       - main
+    # Notes and local-only folders never reach the server; a push that touches
+    # nothing else does not deploy.
+    paths-ignore:
+      - "**.md"
+      - "tmp/**"
+      - "e2e/**"
+      - ".agents/**"
   pull_request:
     branches:
       - main
@@ -58,8 +65,9 @@ env:
 
 jobs:
   lint:
-    name: Lint
+    name: Lint and typecheck
     runs-on: ubuntu-24.04
+    timeout-minutes: 25
     if: ${{ !inputs.rollback }}
     steps:
       - name: Checkout
@@ -115,37 +123,44 @@ jobs:
       #     the §5.4 step-4 read flip returns identical rows from either model,
       #     unread counts included. That is the number nobody notices going
       #     wrong, and the migration's gate depends on it.
-      - name: Add swap space
-        # Hosted runners have no swap. A Node process the kernel kills for memory
-        # prints only "Killed", and the runner dies with it, so the job hangs
-        # until GitHub times it out. Swap turns that into a slower step instead.
-        run: |
-          set -u
-          dir=/mnt; mountpoint -q /mnt || dir=/
-          avail=$(df -BG --output=avail "$dir" | tail -1 | tr -dc '0-9')
-          size=12; [ "${avail:-0}" -gt 40 ] || size=6
-          if sudo fallocate -l "${size}G" "$dir/swapfile" && sudo chmod 600 "$dir/swapfile" \
-             && sudo mkswap "$dir/swapfile" >/dev/null && sudo swapon "$dir/swapfile"; then
-            echo "swap: ${size}G on $dir"
-          else
-            echo "::warning::Could not add swap on $dir; continuing without it."
-          fi
-          free -h
-          df -h "$dir" /
 
-      - name: Run unit tests
-        # Eight slices, each a fresh vitest process. The whole suite in one run
-        # grows past the heap and dies with exit 134, which prints no failing
-        # test (seen locally on a 16 GB machine); a slice of ~60 files does not.
+  test:
+    name: Unit tests (shard ${{ matrix.shard }}/8)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    if: ${{ !inputs.rollback }}
+    # Eight slices in parallel, each its own machine and its own vitest process.
+    # The whole suite in one run outgrows the heap and dies with exit 134 (no
+    # failing test printed); a slice of ~60 files fits with room to spare.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Generate Prisma client
+        run: npx prisma generate --schema database/prisma/schema.prisma
+        env:
+          DATABASE_URL: postgresql://user:password@localhost:5432/ibgram?schema=public
+
+      - name: Build workspace packages
+        run: npm run build -w @ibgram/shared && npm run build -w @ibgram/authentication
+
+      - name: Run the slice
         env:
           NODE_OPTIONS: --max-old-space-size=5120
-        run: |
-          set -euo pipefail
-          for i in 1 2 3 4 5 6 7 8; do
-            echo "::group::vitest shard $i/8"
-            npx vitest run --shard="$i/8" --maxWorkers=2 --minWorkers=1 --reporter=dot
-            echo "::endgroup::"
-          done
+        run: npx vitest run --shard="${{ matrix.shard }}/8" --maxWorkers=2 --minWorkers=1 --reporter=dot
 
   e2e:
     name: Admin E2E
@@ -240,6 +255,9 @@ jobs:
   build:
     name: Build
     runs-on: ubuntu-24.04
+    # A build the kernel kills for memory leaves the job "in progress" until
+    # GitHub's 6-hour limit, and every later push queues behind it.
+    timeout-minutes: 60
     # Deliberately not `needs: lint` - the two ran back to back and lint added 2m18s of
     # wall clock before the build even started. They are independent, so they run in
     # parallel and `deploy` below waits for both, which still blocks a lint failure.
@@ -288,6 +306,18 @@ jobs:
         run: npx prisma generate --schema database/prisma/schema.prisma
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+      # webpack's persistent cache. Restored from the last build on this
+      # lockfile, so only changed modules recompile; the pre-render of every
+      # page still runs. Saved after the build when the key is new.
+      - name: Restore the Next.js build cache
+        uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/**/*.ts', 'src/**/*.tsx', 'src/**/*.css', 'next.config.ts', 'tsconfig.json', 'postcss.config.mjs') }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+            nextjs-${{ runner.os }}-
 
       - name: Build backend packages
         run: npm run backend:build
@@ -404,7 +434,11 @@ jobs:
           # the ~10 GB .next output and would be tight with a second copy.
           out=/mnt/work
           { mountpoint -q /mnt && sudo mkdir -p "$out" && sudo chown "$(id -u)" "$out"; } || out=.
-          tar -czf "$out/ibgram-build.tar.gz" --exclude=.next/cache "${paths[@]}"
+          # pigz: gzip on every core. Plain gzip took 4.3 minutes for this
+          # output; the result is ordinary gzip, so the server unpacks it as before.
+          comp=gzip
+          if command -v pigz >/dev/null 2>&1 || sudo apt-get install -y pigz >/dev/null 2>&1; then comp=pigz; fi
+          tar -I "$comp" -cf "$out/ibgram-build.tar.gz" --exclude=.next/cache "${paths[@]}"
           ls -lh "$out/ibgram-build.tar.gz"
           df -h "$out" .
           echo "IBGRAM_TARBALL=$out/ibgram-build.tar.gz" >> "$GITHUB_ENV"
@@ -421,15 +455,16 @@ jobs:
   deploy:
     name: Deploy to CloudPanel
     runs-on: ubuntu-24.04
+    timeout-minutes: 40
     # The Admin E2E sweep is manual only (workflow_dispatch with e2e ticked):
     # it drives a dev server and has never passed on a hosted runner, so it
-    # does not decide whether a push deploys. Add it to `needs` once it is green.
-    needs: [lint, build]
+    # does not decide whether a push deploys. Add it here once it is green.
+    needs: [lint, test, build]
     # A push to main deploys its build. "Run workflow" with rollback ticked
     # skips lint and build and switches back to the previous release.
     if: >-
       ${{ !cancelled() && github.ref == 'refs/heads/main' && (
-      (github.event_name == 'push' && needs.lint.result == 'success' && needs.build.result == 'success') ||
+      (github.event_name == 'push' && needs.lint.result == 'success' && needs.test.result == 'success' && needs.build.result == 'success') ||
       (github.event_name == 'workflow_dispatch' && inputs.rollback)) }}
     # Deploys queue, never cancel each other: deploy/remote-deploy.sh keeps the
     # old release serving until the switch, but a cancel is still wasted work.

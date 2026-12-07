@@ -26,9 +26,9 @@ describe("deploy config", () => {
     expect(load("-2").some((a) => a.name.startsWith("ibgram-tick"))).toBe(false);
   });
 
-  it("deploys after lint and build (the e2e sweep is manual) and the 403 smoke check fails", () => {
+  it("deploys after lint, the test slices and the build (the e2e sweep is manual) and the 403 smoke check fails", () => {
     const yml = readFileSync("../../../.github/workflows/deploy.yml".replace("../../../", ""), "utf8");
-    expect(yml).toContain("needs: [lint, build]");
+    expect(yml).toContain("needs: [lint, test, build]");
     expect(yml).not.toContain("needs.e2e.result");
     expect(yml).not.toMatch(/Vhost to proxy[^\n]*\n\s*exit 0/);
   });
