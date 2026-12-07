@@ -8,7 +8,7 @@ import type { Tutor } from "@/lib/tutor-data";
 import { absoluteUrl } from "@/lib/seo/slug-utils";
 import { getPublicTutorsFromDb } from "@/lib/cms/public-tutors";
 import { getTutorReachDirectory } from "@/lib/cms/tutor-reach";
-import TutorsClient from "./TutorsClient";
+import TutorsClient, { type DirectoryTutor } from "./TutorsClient";
 
 const CANONICAL = absoluteUrl("/tutors/");
 
@@ -123,6 +123,36 @@ function jsonLdItemList(tutors: Tutor[]) {
   };
 }
 
+/** Only the fields the client component reads cross to the browser. */
+function toDirectoryTutor(tutor: Tutor): DirectoryTutor {
+  return {
+    id: tutor.id,
+    slug: tutor.slug,
+    name: tutor.name,
+    subject: tutor.subject,
+    grade: tutor.grade,
+    rating: tutor.rating,
+    reviews: tutor.reviews,
+    experience: tutor.experience,
+    bio: tutor.bio,
+    rate: tutor.rate,
+    image: tutor.image,
+    tags: tutor.tags,
+    accent: tutor.accent,
+    curriculum: tutor.curriculum,
+    curriculums: tutor.curriculums,
+    subjectLevels: tutor.subjectLevels,
+    primaryCity: tutor.primaryCity,
+    availableCities: tutor.availableCities,
+    availableAreas: tutor.availableAreas,
+    homeTutoringAvailable: tutor.homeTutoringAvailable,
+    onlineTutoringAvailable: tutor.onlineTutoringAvailable,
+    hybridTutoringAvailable: tutor.hybridTutoringAvailable,
+    displayModes: tutor.displayModes,
+    countriesCovered: tutor.countriesCovered,
+  };
+}
+
 function jsonLdFaq() {
   return {
     "@context": "https://schema.org",
@@ -167,7 +197,7 @@ export default async function TutorsPage() {
         </header>
       </section>
 
-      <TutorsClient tutors={tutorsForClient} />
+      <TutorsClient tutors={tutorsForClient.map(toDirectoryTutor)} />
 
       <section className="container mx-auto mt-16 space-y-10 px-4 md:px-6">
         <article>
@@ -257,14 +287,15 @@ export default async function TutorsPage() {
         {/* TutorsClient reaches a profile with router.push, which is a click handler and not an
             <a href>, so every /tutor-profile/ and /tutor/ URL was in the sitemap with zero
             inbound links - Search Console's "Crawled - currently not indexed". Same crawlable
-            archive the /blog/ index uses, for the same reason. */}
+            archive the /blog/ index uses, for the same reason. prefetch={false}: a visible
+            Link prefetches, and this list is every profile on the site. */}
         {(tutorsForClient.length > 0 || reachPages.length > 0) && (
           <nav aria-label="All tutor pages" className="border-t border-border/60 pt-8">
             <h2 className="mb-4 text-lg font-bold tracking-tight text-foreground">Every tutor profile and subject page</h2>
             <ul className="grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
               {tutorsForClient.map((tutor) => (
                 <li key={tutor.slug ?? tutor.id}>
-                  <Link href={`/tutor-profile/${tutor.slug ?? tutor.id}/`} className="text-muted-foreground transition-colors hover:text-primary">
+                  <Link href={`/tutor-profile/${tutor.slug ?? tutor.id}/`} prefetch={false} className="text-muted-foreground transition-colors hover:text-primary">
                     {tutor.name}
                     {tutor.subject ? ` — ${tutor.subject}` : ""}
                   </Link>
@@ -272,7 +303,7 @@ export default async function TutorsPage() {
               ))}
               {reachPages.map((reach) => (
                 <li key={reach.slug}>
-                  <Link href={`/tutor/${reach.slug}/`} className="text-muted-foreground transition-colors hover:text-primary">
+                  <Link href={`/tutor/${reach.slug}/`} prefetch={false} className="text-muted-foreground transition-colors hover:text-primary">
                     {reach.title}
                   </Link>
                 </li>

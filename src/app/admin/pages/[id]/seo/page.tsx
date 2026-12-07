@@ -1,9 +1,14 @@
 import { notFound } from "next/navigation";
 import { AdminShell } from "../../../_components/AdminShell";
 import { AdminPageHeader, AdminCard, AdminSeoScoreCard, AdminDataTable } from "../../../_components/AdminPrimitives";
+import { requireCapability } from "../../../_lib/access";
 import { getPageById } from "../../../_lib/admin-data";
 
 export default async function AdminPageSeo({ params }: { params: Promise<{ id: string }> }) {
+  // content.edit, the capability that owns the fields this page displays: meta
+  // title, canonical and robots are all saved through the page editor, so a
+  // reader of them must be no less privileged than its editor.
+  await requireCapability("content.edit");
   const { id } = await params;
   const page = await getPageById(decodeURIComponent(id));
   if (!page) notFound();

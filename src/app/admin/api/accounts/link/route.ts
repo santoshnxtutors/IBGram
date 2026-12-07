@@ -3,9 +3,11 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { jsonNoStore } from "@/lib/cache/revalidation";
 import { openConversation, displayName } from "@/lib/chat/service";
-import { sendMail } from "@/lib/mail";
+import { sendGuardedEmail } from "@/lib/notifications/send";
 import { chatUnlockedEmail } from "@/lib/emails";
 import { requireAdminRequest } from "../../../_lib/admin-auth";
+import { isResponse, requireCapabilityForApi } from "../../../_lib/access";
+import { mutateAs } from "../../../_lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +25,9 @@ export async function POST(request: NextRequest) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
 
+  const ctx = await requireCapabilityForApi("students.edit");
+  if (isResponse(ctx)) return ctx;
+
   const parsed = schema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) return jsonNoStore({ error: parsed.error.issues[0]?.message ?? "Invalid pairing." }, { status: 400 });
   const { studentId, tutorId, notify } = parsed.data;
@@ -39,13 +44,29 @@ export async function POST(request: NextRequest) {
 
   const conversation = await openConversation(student.id, tutor.id, true);
 
+  // `openConversation` runs its own upsert on the base client, so the audit row
+  // follows it rather than sharing a transaction with it.
+  await mutateAs(ctx, {
+    action: "account.link",
+    entityType: "Conversation",
+    entityId: conversation.id,
+    metadata: { studentId: student.id, tutorId: tutor.id, notify },
+    run: async () => conversation,
+  });
+
   if (notify) {
+    // `access.granted` is not transactional: a pairing notice is a nudge, so
+    // the ceilings and the kill switch should hold it back like any other.
     await Promise.all([
-      sendMail({
+      sendGuardedEmail({
+        eventType: "access.granted",
+        templateKey: "chat.unlocked",
         to: student.email,
         ...chatUnlockedEmail({ recipientName: displayName(student), otherPartyName: displayName(tutor), viewerRole: "student", amount: "your booking" }),
       }),
-      sendMail({
+      sendGuardedEmail({
+        eventType: "access.granted",
+        templateKey: "chat.unlocked",
         to: tutor.email,
         ...chatUnlockedEmail({ recipientName: displayName(tutor), otherPartyName: displayName(student), viewerRole: "tutor", amount: "their booking" }),
       }),

@@ -7,6 +7,7 @@ import { scoreGeneratedPage } from "./quality-score";
 import { resolveGeneratedPageStatus, resolveIndexFlag } from "./page-status";
 import { GENERATED_PAGE_JSON_SCHEMA, buildSeoGeneratorSystemPrompt, buildSeoGeneratorUserPrompt } from "./prompts";
 import type { GeneratedContentBlock, GeneratedSeoPage, GeneratedSeoResult, SeoGeneratorInput } from "./types";
+import { aiEnabled, aiKey, aiModel } from "@/lib/ai/config";
 import { validateGeneratedSeoResult } from "./validators";
 
 export async function generateSeoPage(input: SeoGeneratorInput): Promise<GeneratedSeoResult> {
@@ -16,7 +17,10 @@ export async function generateSeoPage(input: SeoGeneratorInput): Promise<Generat
   const absoluteCanonical = canonicalUrl(path);
   const pageId = pageIdFromInput(input, slug);
 
-  const generated = process.env.OPENAI_API_KEY
+  // `aiEnabled()`, not a bare key check: a key configured for a provider this
+  // build cannot talk to is not a usable key, and falling through to the
+  // deterministic draft is better than a request that cannot succeed.
+  const generated = aiEnabled()
     ? await generateWithOpenAI(input, absoluteCanonical, pageId)
     : buildFallbackGeneratedPage(input, absoluteCanonical, pageId, slug);
 
@@ -51,10 +55,19 @@ async function generateWithOpenAI(input: SeoGeneratorInput, canonical: string, p
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
+      Authorization: `Bearer ${aiKey() ?? ""}`,
     },
     body: JSON.stringify({
-      model: process.env.OPENAI_MODEL || "gpt-5.2",
+      /**
+       * The configured model, resolved in one place.
+       *
+       * This read `process.env.OPENAI_MODEL` and fell back to "gpt-5.2".
+       * `OPENAI_MODEL` was never set and that fallback names no real model, so
+       * `AI_MODEL=gpt-4o-mini` in `.env` was ignored and every call would have
+       * been rejected for an invalid model — an error about the model, not
+       * about the configuration that picked it.
+       */
+      model: aiModel(),
       input: [
         { role: "system", content: buildSeoGeneratorSystemPrompt() },
         { role: "user", content: buildSeoGeneratorUserPrompt(input, canonical, pageId) },
@@ -141,7 +154,7 @@ function buildFallbackGeneratedPage(input: SeoGeneratorInput, canonical: string,
       internalLinkScore: 0,
       duplicateRisk: "medium",
       recommendedIndexFlag: "noindex",
-      warnings: ["OPENAI_API_KEY is not configured, so a deterministic review draft was generated."],
+      warnings: ["No usable AI provider is configured, so a deterministic review draft was generated."],
     },
     finalCta: input.ctaFocus,
     schoolDisclaimer:

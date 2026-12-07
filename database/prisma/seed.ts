@@ -3,6 +3,7 @@ import { config } from "dotenv";
 import { PrismaClient, type Curriculum } from "@prisma/client";
 import { hashPassword } from "../../authentication/src/password";
 import { PERMISSIONS, ROLE_NAMES, ROLE_PERMISSION_MAP, type RoleName } from "../../shared/src";
+import { planAdminSeed } from "./seed-admin";
 
 const projectRoot = path.resolve(__dirname, "../..");
 
@@ -83,6 +84,13 @@ async function seedRolesAndPermissions() {
         },
       });
     }
+
+    // The map is the whole truth, so a grant taken out of it leaves the database
+    // on the next deploy. Upserts alone never remove one: viewer kept users.read
+    // and audit.read in production after the map stopped granting them.
+    await prisma.rolePermission.deleteMany({
+      where: { roleId: role.id, permission: { name: { notIn: [...rolePermissions] } } },
+    });
   }
 
   return roles;
@@ -94,24 +102,45 @@ async function seedAdmin(roles: Map<RoleName, { id: string }>) {
   const password = requireEnv("ADMIN_PASSWORD");
   const passwordHash = await hashPassword(password);
 
-  const admin = await prisma.user.upsert({
-    where: { email },
-    update: {
-      username,
-      passwordHash,
-      status: "active",
-      deletedAt: null,
-    },
-    create: {
-      email,
-      username,
-      passwordHash,
-      status: "active",
-      firstName: "IB Gram",
-      lastName: "Admin",
-    },
-    select: { id: true },
-  });
+  // Not an upsert by email - seed-admin.ts explains the failed deploy that caused.
+  const [byEmail, byUsername] = await Promise.all([
+    prisma.user.findUnique({ where: { email }, select: { id: true } }),
+    prisma.user.findUnique({ where: { username }, select: { id: true } }),
+  ]);
+  const plan = planAdminSeed(byEmail, byUsername);
+
+  // Names only: this prints into the Actions log, which masks a secret only
+  // when it appears byte-for-byte (the email was lowercased above).
+  if (plan.action === "update" && !plan.setEmail) {
+    console.warn(
+      "ADMIN_EMAIL already belongs to another account; the admin keeps its current email. Free that address, then deploy again.",
+    );
+  }
+
+  const admin =
+    plan.action === "create"
+      ? await prisma.user.create({
+          data: {
+            email,
+            username,
+            passwordHash,
+            status: "active",
+            firstName: "IB Gram",
+            lastName: "Admin",
+          },
+          select: { id: true },
+        })
+      : await prisma.user.update({
+          where: { id: plan.id },
+          data: {
+            ...(plan.setEmail ? { email } : {}),
+            username,
+            passwordHash,
+            status: "active",
+            deletedAt: null,
+          },
+          select: { id: true },
+        });
 
   const superAdminRole = roles.get("super_admin");
   if (superAdminRole) {

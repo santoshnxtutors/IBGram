@@ -2,12 +2,15 @@ import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { jsonNoStore } from "@/lib/cache/revalidation";
 import { requireAdminRequest } from "../../_lib/admin-auth";
+import { isResponse, requireCapabilityForApi } from "../../_lib/access";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
+  const ctx = await requireCapabilityForApi("media.manage");
+  if (isResponse(ctx)) return ctx;
 
   const url = new URL(request.url);
   const take = Math.min(Number(url.searchParams.get("take") ?? "60"), 200);

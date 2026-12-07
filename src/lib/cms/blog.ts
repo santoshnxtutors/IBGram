@@ -1,7 +1,7 @@
 import "server-only";
 
-import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/db";
+import { cachedQuery, SCHEDULED_DATA_REVALIDATE, TAGGED_DATA_REVALIDATE } from "@/lib/cache/cached-query";
 import { isStaticSafeSlug, normalizeSlug } from "@/lib/seo/slug-utils";
 
 /** The URL-safe slug for a post, whatever the stored column holds. */
@@ -154,88 +154,79 @@ const CARD_SELECT = {
 } as const;
 
 /** Published posts as cards, newest first. Used by every listing and carousel. */
-export const getBlogCardPosts = unstable_cache(
+export const getBlogCardPosts = cachedQuery(
   async (): Promise<PublicBlogCard[]> => {
-    try {
-      const rows = await prisma.blogPost.findMany({
-        where: { status: "published" },
-        orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
-        take: 200,
-        select: CARD_SELECT,
+    const rows = await prisma.blogPost.findMany({
+      where: { status: "published" },
+      orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+      take: 200,
+      select: CARD_SELECT,
+    });
+    const now = Date.now();
+    return rows
+      .filter((r) => !r.publishedAt || new Date(r.publishedAt).getTime() <= now)
+      .map((r) => {
+        const { body: _body, ...card } = toPublic({ ...r, body: "" });
+        return card;
       });
-      const now = Date.now();
-      return rows
-        .filter((r) => !r.publishedAt || new Date(r.publishedAt).getTime() <= now)
-        .map((r) => {
-          const { body: _body, ...card } = toPublic({ ...r, body: "" });
-          return card;
-        });
-    } catch {
-      return [];
-    }
   },
   ["public-blog-cards"],
-  { tags: [BLOG_CACHE_TAG], revalidate: 60 },
+  { tags: [BLOG_CACHE_TAG], revalidate: SCHEDULED_DATA_REVALIDATE },
+  [],
 );
 
-export const getPublishedBlogPosts = unstable_cache(
+export const getPublishedBlogPosts = cachedQuery(
   async (): Promise<PublicBlogPost[]> => {
-    try {
-      const rows = await prisma.blogPost.findMany({
-        where: { status: "published" },
-        orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
-        take: 200,
-        include: { category: true, featuredImage: true },
-      });
-      const now = Date.now();
-      return rows
-        .filter((r) => !r.publishedAt || new Date(r.publishedAt).getTime() <= now)
-        .map(toPublic);
-    } catch {
-      return [];
-    }
+    const rows = await prisma.blogPost.findMany({
+      where: { status: "published" },
+      orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+      take: 200,
+      include: { category: true, featuredImage: true },
+    });
+    const now = Date.now();
+    return rows
+      .filter((r) => !r.publishedAt || new Date(r.publishedAt).getTime() <= now)
+      .map(toPublic);
   },
   ["public-blog-posts"],
-  { tags: [BLOG_CACHE_TAG], revalidate: 60 },
+  { tags: [BLOG_CACHE_TAG], revalidate: SCHEDULED_DATA_REVALIDATE },
+  [],
 );
 
 /** Single published post by slug (for the /blog/[slug] detail page). */
-export const getBlogPostBySlug = unstable_cache(
+export const getBlogPostBySlug = cachedQuery(
   async (slug: string): Promise<PublicBlogPost | null> => {
-    try {
-      let row = await prisma.blogPost.findUnique({
-        where: { slug },
-        include: { category: true, featuredImage: true, ogImage: true },
+    let row = await prisma.blogPost.findUnique({
+      where: { slug },
+      include: { category: true, featuredImage: true, ogImage: true },
+    });
+    // Miss on a clean slug can still be a row whose stored slug is the raw
+    // title. Match on the normalised form so the link toPublic() emits
+    // resolves instead of 404ing.
+    // Only slugs are pulled here: this runs on every /blog/<unknown> hit,
+    // which is a path crawlers find constantly, so it must not load every
+    // post body. The one match is then fetched in full.
+    if (!row) {
+      const slugs = await prisma.blogPost.findMany({
+        where: { status: "published" },
+        select: { slug: true },
+        take: 500,
       });
-      // Miss on a clean slug can still be a row whose stored slug is the raw
-      // title. Match on the normalised form so the link toPublic() emits
-      // resolves instead of 404ing.
-      // Only slugs are pulled here: this runs on every /blog/<unknown> hit,
-      // which is a path crawlers find constantly, so it must not load every
-      // post body. The one match is then fetched in full.
-      if (!row) {
-        const slugs = await prisma.blogPost.findMany({
-          where: { status: "published" },
-          select: { slug: true },
-          take: 500,
-        });
-        const match = slugs.find((c) => normalizeSlug(c.slug) === slug);
-        row = match
-          ? await prisma.blogPost.findUnique({
-              where: { slug: match.slug },
-              include: { category: true, featuredImage: true, ogImage: true },
-            })
-          : null;
-      }
-      if (!row || row.status !== "published") return null;
-      if (row.publishedAt && new Date(row.publishedAt).getTime() > Date.now()) return null;
-      return toPublic(row);
-    } catch {
-      return null;
+      const match = slugs.find((c) => normalizeSlug(c.slug) === slug);
+      row = match
+        ? await prisma.blogPost.findUnique({
+            where: { slug: match.slug },
+            include: { category: true, featuredImage: true, ogImage: true },
+          })
+        : null;
     }
+    if (!row || row.status !== "published") return null;
+    if (row.publishedAt && new Date(row.publishedAt).getTime() > Date.now()) return null;
+    return toPublic(row);
   },
   ["public-blog-post-by-slug"],
-  { tags: [BLOG_CACHE_TAG], revalidate: 60 },
+  { tags: [BLOG_CACHE_TAG], revalidate: SCHEDULED_DATA_REVALIDATE },
+  null,
 );
 
 // Special tags an admin sets to surface a post on a home page.
@@ -247,57 +238,51 @@ export const HOME_TAG_IGCSE = "home-igcse";
  * (newest first). If none are tagged, falls back to the latest published posts
  * so the home section is never empty.
  */
-export const getHomeBlogPosts = unstable_cache(
-  async (surface: "ib" | "igcse", limit = 3): Promise<PublicBlogPost[]> => {
+export const getHomeBlogPosts = cachedQuery(
+  async (surface: "ib" | "igcse", limit: number = 3): Promise<PublicBlogPost[]> => {
     const tag = surface === "igcse" ? HOME_TAG_IGCSE : HOME_TAG_IB;
-    try {
-      const tagged = await prisma.blogPost.findMany({
-        where: { status: "published", tags: { has: tag } },
-        orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
-        take: limit,
-        include: { category: true, featuredImage: true },
-      });
-      const now = Date.now();
-      const visible = (rows: typeof tagged) =>
-        rows.filter((r) => !r.publishedAt || new Date(r.publishedAt).getTime() <= now).map(toPublic);
+    const tagged = await prisma.blogPost.findMany({
+      where: { status: "published", tags: { has: tag } },
+      orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+      take: limit,
+      include: { category: true, featuredImage: true },
+    });
+    const now = Date.now();
+    const visible = (rows: typeof tagged) =>
+      rows.filter((r) => !r.publishedAt || new Date(r.publishedAt).getTime() <= now).map(toPublic);
 
-      const taggedVisible = visible(tagged);
-      if (taggedVisible.length >= limit) return taggedVisible.slice(0, limit);
+    const taggedVisible = visible(tagged);
+    if (taggedVisible.length >= limit) return taggedVisible.slice(0, limit);
 
-      // Fallback: top up with latest published posts (excluding ones already shown).
-      const latest = await prisma.blogPost.findMany({
-        where: { status: "published" },
-        orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
-        take: limit + taggedVisible.length,
-        include: { category: true, featuredImage: true },
-      });
-      const seen = new Set(taggedVisible.map((p) => p.id));
-      const filler = visible(latest).filter((p) => !seen.has(p.id));
-      return [...taggedVisible, ...filler].slice(0, limit);
-    } catch {
-      return [];
-    }
+    // Fallback: top up with latest published posts (excluding ones already shown).
+    const latest = await prisma.blogPost.findMany({
+      where: { status: "published" },
+      orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+      take: limit + taggedVisible.length,
+      include: { category: true, featuredImage: true },
+    });
+    const seen = new Set(taggedVisible.map((p) => p.id));
+    const filler = visible(latest).filter((p) => !seen.has(p.id));
+    return [...taggedVisible, ...filler].slice(0, limit);
   },
   ["public-home-blog-posts"],
-  { tags: [BLOG_CACHE_TAG], revalidate: 60 },
+  { tags: [BLOG_CACHE_TAG], revalidate: SCHEDULED_DATA_REVALIDATE },
+  [] as PublicBlogPost[],
 );
 
 /** Distinct categories that have at least one published post. */
-export const getBlogCategories = unstable_cache(
+export const getBlogCategories = cachedQuery(
   async (): Promise<PublicBlogCategory[]> => {
-    try {
-      const cats = await prisma.blogCategory.findMany({
-        where: { posts: { some: { status: "published" } } },
-        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-        select: { name: true, slug: true },
-      });
-      return cats;
-    } catch {
-      return [];
-    }
+    const cats = await prisma.blogCategory.findMany({
+      where: { posts: { some: { status: "published" } } },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      select: { name: true, slug: true },
+    });
+    return cats;
   },
   ["public-blog-categories"],
-  { tags: [BLOG_CACHE_TAG], revalidate: 60 },
+  { tags: [BLOG_CACHE_TAG], revalidate: TAGGED_DATA_REVALIDATE },
+  [],
 );
 
 /** Slugs of all published posts — for generateStaticParams. */
@@ -307,27 +292,24 @@ export const getBlogCategories = unstable_cache(
  * landing pages to surface their own guides; a country with no posts yet simply
  * renders no section rather than an empty one.
  */
-export const getBlogPostsByCountry = unstable_cache(
-  async (country: string, take = 6): Promise<PublicBlogPost[]> => {
+export const getBlogPostsByCountry = cachedQuery(
+  async (country: string, take: number = 6): Promise<PublicBlogPost[]> => {
     const key = country.trim().toLowerCase();
     if (!key) return [];
-    try {
-      const rows = await prisma.blogPost.findMany({
-        where: { status: "published", country: key },
-        orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
-        take,
-        include: { category: true, featuredImage: true },
-      });
-      // Body dropped: landing pages list these, they never render one, and a
-      // 20,000-word body per row is what pushed a cached blog query over Next's
-      // 2MB unstable_cache ceiling once already.
-      return rows.map((r) => ({ ...toPublic(r), body: "" }));
-    } catch {
-      return [];
-    }
+    const rows = await prisma.blogPost.findMany({
+      where: { status: "published", country: key },
+      orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+      take,
+      include: { category: true, featuredImage: true },
+    });
+    // Body dropped: landing pages list these, they never render one, and a
+    // 20,000-word body per row is what pushed a cached blog query over Next's
+    // 2MB unstable_cache ceiling once already.
+    return rows.map((r) => ({ ...toPublic(r), body: "" }));
   },
   ["blog-by-country"],
-  { tags: [BLOG_CACHE_TAG], revalidate: 600 },
+  { tags: [BLOG_CACHE_TAG], revalidate: TAGGED_DATA_REVALIDATE },
+  [] as PublicBlogPost[],
 );
 
 export async function getPublishedBlogSlugs(): Promise<string[][]> {

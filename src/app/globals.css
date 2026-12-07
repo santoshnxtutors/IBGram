@@ -1,14 +1,63 @@
 @import "tailwindcss";
+
+/* ---------------------------------------------------------------------------
+   Keep Tailwind out of the generated SEO corpora.
+
+   Tailwind v4 detects its own content: it walks the project from this file's
+   base, skipping only what .gitignore skips. These directories are committed,
+   so it walked all of them — 346 MB across the first four alone, plus the
+   rest below. The result is NOT a slow build, it is a dead one: Turbopack runs
+   PostCSS in a worker process, the scan outlives that worker's deadline, and
+   the request dies with
+
+       Execution of parse_css failed
+       -> PostCssTransformedAsset::process failed
+       -> timeout while receiving message from process
+
+   Because globals.css is imported by the ROOT layout, that failure is every
+   route at once. It reads as "the dev server is slow to compile" and it is
+   actually a crash, which is why waiting never helps. It also only appears
+   once `.next/cache` is cold, since a warm PostCSS result hides it entirely.
+
+   Every path below holds page CONTENT — titles, paragraphs, FAQ entries, SEO
+   metadata. Verified before excluding: zero occurrences of `className` or
+   `class=` in any of them, so nothing here contributes a utility Tailwind
+   would otherwise have to generate. The components that RENDER this data live
+   in src/components and src/app and are still scanned normally.
+
+   Add a new corpus to this list when you add one, or the dev server dies again
+   and the error will not mention the directory you added.
+   --------------------------------------------------------------------------- */
+@source not "../lib/uae-seo";
+@source not "../lib/mumbai-seo";
+@source not "../lib/generated-pages/pages";
+@source not "../lib/india-cities/cities";
+@source not "../lib/gurgaon-seo/content";
+@source not "../lib/gurgaon-keywords";
+@source not "../lib/country-seo/countries";
+@source not "../lib/igcse-subjects/subjects";
+@source not "../lib/tutor-jobs-seo/pages";
+@source not "../lib/seo/city-pages-data";
+@source not "../lib/india-keywords";
+@source not "../lib/saudi-seo";
+
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "./admin/_ui/tokens.css";
 
+/* Load-bearing, do not delete: this repoints Tailwind v4's built-in `dark` variant off its
+   `prefers-color-scheme` default and onto a `.dark` class that is never set. That is what keeps
+   the ~50 `dark:` utilities still sitting in markup (shadcn ui primitives, the dashboards) inert
+   for visitors whose OS is in dark mode. Removing it turns every one of them on. */
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
-  --font-mono: var(--font-mono);
+  /* IBM Plex Mono, declared as --font-data in layout.tsx. Was `var(--font-mono)`, which is
+     undefined, so the `font-mono` utility silently fell back to the inherited sans face. */
+  --font-mono: var(--font-data);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -83,35 +132,8 @@
   --glass-border: rgba(31, 79, 184, 0.12);
 }
 
-/* Admin panel keeps the original dark palette. :has() also reaches its portalled dialogs and menus. */
-:root:has(.admin-dark) {
-  --background: oklch(0.18 0.02 260);
-  --foreground: oklch(0.98 0 0);
-  --card: oklch(0.22 0.02 260);
-  --card-foreground: oklch(0.98 0 0);
-  --popover: oklch(0.22 0.02 260);
-  --popover-foreground: oklch(0.98 0 0);
-  --primary: oklch(0.68 0.18 145);
-  --primary-foreground: oklch(0.15 0 0);
-  --secondary: oklch(0.78 0.16 65);
-  --secondary-foreground: oklch(0.98 0 0);
-  --muted: oklch(0.25 0.02 260);
-  --muted-foreground: oklch(0.75 0 0);
-  --accent: oklch(0.28 0.03 260);
-  --accent-foreground: oklch(0.98 0 0);
-  --destructive: oklch(0.6 0.15 20);
-  --destructive-foreground: oklch(0.98 0 0);
-  --border: oklch(0.32 0.01 260);
-  --input: oklch(0.32 0.01 260);
-  --ring: oklch(0.68 0.18 145);
-  --glass-bg: rgba(17, 24, 39, 0.6);
-  --glass-border: rgba(255, 255, 255, 0.08);
-  /* Tailwind default text sizes (the public site bumps these by 1px) */
-  --text-xs: 0.75rem;
-  --text-sm: 0.875rem;
-  --text-base: 1rem;
-  --text-lg: 1.125rem;
-}
+/* The admin console's palette lives in ./admin/_ui/tokens.css (imported at the top of this
+   file). It re-points the shadcn tokens above for anything rendered inside `.admin-ui`. */
 
 /* Dark surfaces (navy footer, captions over photos, live class room): re-point tokens so text stays readable. */
 .surface-navy,
@@ -134,11 +156,11 @@
    chips, numbers and links cycle blue / orange / green / purple / pink / teal. Every shade is
    ~7:1 on white, so it stays readable for colour-blind readers too. Admin excluded.
    ponytail: matches cards by tag or rounded+border classes; give a grid an explicit class if one misfires. */
-.grid > :is(article, li, a, div[class*="rounded"][class*="border"]):not(.admin-dark *):nth-child(6n + 2) { --primary: #9a3412; }
-.grid > :is(article, li, a, div[class*="rounded"][class*="border"]):not(.admin-dark *):nth-child(6n + 3) { --primary: #166534; }
-.grid > :is(article, li, a, div[class*="rounded"][class*="border"]):not(.admin-dark *):nth-child(6n + 4) { --primary: #7e22ce; }
-.grid > :is(article, li, a, div[class*="rounded"][class*="border"]):not(.admin-dark *):nth-child(6n + 5) { --primary: #9d174d; }
-.grid > :is(article, li, a, div[class*="rounded"][class*="border"]):not(.admin-dark *):nth-child(6n + 6) { --primary: #115e59; }
+.grid > :is(article, li, a, div[class*="rounded"][class*="border"]):not(.admin-ui *):nth-child(6n + 2) { --primary: #9a3412; }
+.grid > :is(article, li, a, div[class*="rounded"][class*="border"]):not(.admin-ui *):nth-child(6n + 3) { --primary: #166534; }
+.grid > :is(article, li, a, div[class*="rounded"][class*="border"]):not(.admin-ui *):nth-child(6n + 4) { --primary: #7e22ce; }
+.grid > :is(article, li, a, div[class*="rounded"][class*="border"]):not(.admin-ui *):nth-child(6n + 5) { --primary: #9d174d; }
+.grid > :is(article, li, a, div[class*="rounded"][class*="border"]):not(.admin-ui *):nth-child(6n + 6) { --primary: #115e59; }
 
 /* Reading comfort on the public site: body text 1px larger (headings use text-xl and up, so they
    keep their size), slightly heavier with a soft ink edge, and underlined in-text links so they
@@ -150,14 +172,14 @@
   --text-lg: 1.1875rem;   /* 19px */
 }
 
-body:not(:has(.admin-dark)) {
+body:not(:has(.admin-ui)) {
   font-size: 1.0625rem;
   font-weight: 500;
   letter-spacing: 0.01em;
   text-shadow: 0 0 0.6px color-mix(in srgb, currentColor 45%, transparent);
 }
 
-body:not(:has(.admin-dark)) :is(p, li) > a:not([class]) {
+body:not(:has(.admin-ui)) :is(p, li) > a:not([class]) {
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
@@ -170,7 +192,11 @@ header.sticky {
   letter-spacing: normal;
 }
 
-/* Theme Definitions */
+/* Theme Definitions — written by ThemeSwitcher.tsx, which Header.tsx currently gates behind
+   `SHOW_THEME_SWITCHER = false`, so none of these apply today. Kept because the writer still
+   exists: flipping that flag brings them back. They cannot reach the admin console — the
+   `:root:has(.admin-ui)` bridge in admin/_ui/tokens.css outranks an attribute selector.
+   The "yellow" block was dropped: ThemeSwitcher offers default/blue/green/pink/orange only. */
 [data-theme="blue"] {
   --background: oklch(0.18 0.04 250);
   --primary: oklch(0.6 0.2 250);
@@ -182,12 +208,6 @@ header.sticky {
   --primary: oklch(0.68 0.18 145);
   --secondary: oklch(0.78 0.16 65);
   --ring: oklch(0.68 0.18 145);
-}
-[data-theme="yellow"] {
-  --background: oklch(0.18 0.04 85);
-  --primary: oklch(0.8 0.18 85);
-  --secondary: oklch(0.68 0.18 145);
-  --ring: oklch(0.8 0.18 85);
 }
 [data-theme="pink"] {
   --background: oklch(0.18 0.04 340);
@@ -418,3 +438,102 @@ header.sticky {
     }
   }
 }
+
+/* ----------------------------------------------------------------------------
+   Tutor dashboard — teacherplan.md §4.1/§4.2.
+   Same tokens as the console (imported at the top of this file), one size up:
+   14px body, because a tutor is a professional using this several times a day,
+   not an operator scanning a 13px ledger. Light only.
+
+   Deliberately NOT scoped the way `.admin-ui` is scoped, because the tutor
+   surface renders shared components (threads, settings, the profile form)
+   that style themselves with Tailwind's semantic tokens; only the inherited
+   type, the ink and the focus ring are set here.
+   -------------------------------------------------------------------------- */
+.tutor-ui {
+  font-family: var(--ac-font-ui);
+  font-size: var(--ac-text-base);
+  line-height: 1.43;
+  font-weight: 450;
+  color: var(--ac-ink);
+  letter-spacing: normal;
+  text-shadow: none;
+  /* An email, a Meet URL or a long subject name has no break opportunity, so
+     one of them pushes a 360px row past the viewport. `anywhere` also shrinks
+     min-content, which `break-word` does not — that is the part a narrow row
+     actually needs. */
+  overflow-wrap: anywhere;
+}
+
+/* One focus treatment, everywhere inside the shell. */
+.tutor-ui :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: none;
+  box-shadow: var(--ac-focus);
+  border-radius: var(--ac-radius-sm);
+}
+
+/* The "More" menu is a native <details>; hide the default marker in every engine. */
+.tutor-ui summary::-webkit-details-marker { display: none; }
+.tutor-ui summary { list-style: none; }
+
+/* ----------------------------------------------------------------------------
+   Student dashboard — studentplan.md §4.1/§4.2.
+
+   The same tokens as the console and the tutor surface, one more size up:
+   15px body, not 13px and not 14px. §4.2 gives the reason and it is not
+   cosmetic — "a student uses this twice a week on a phone, not eight hours a
+   day on a monitor", and often the reader is a parent in their forties.
+
+   Scoped exactly as `.tutor-ui` is scoped, and for the same reason: this
+   surface renders shared components (the chat, the profile form, account
+   settings) that style themselves with Tailwind's semantic tokens. Only the
+   inherited type, the ink and the focus ring are set here. Light only —
+   revision 2 removed dark from scope.
+   -------------------------------------------------------------------------- */
+.student-ui {
+  /* The bottom tab bar's height, in one place.
+
+     The bar sets its own min-height from this, the page pads its bottom by it,
+     and the Toast clears it — three things that silently drift apart when the
+     number is typed three times. It collapses to 0 above 768px where the bar
+     is gone, so one expression stays correct at every width. */
+  --student-tabs-h: 56px;
+
+  font-family: var(--ac-font-ui);
+  font-size: var(--ac-text-student);
+  line-height: 1.47;
+  font-weight: 450;
+  color: var(--ac-ink);
+  letter-spacing: normal;
+  text-shadow: none;
+  /* A tutor's email, a Meet URL or "Mathematics: Analysis and Approaches HL"
+     has no break opportunity, so one of them pushes a 360px row past the
+     viewport. `anywhere` also shrinks min-content, which `break-word` does
+     not — and that is the part a narrow row actually needs. */
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 768px) {
+  .student-ui {
+    --student-tabs-h: 0px;
+  }
+}
+
+/* The §4.2 title: Plus Jakarta Sans 600 at 22px, one step above the console's
+   20px, because on this surface the title competes with a hero card. */
+.student-ui .ac-title {
+  font-size: var(--ac-text-student-title);
+  line-height: 1.27;
+  color: var(--ac-navy-700);
+}
+
+/* One focus treatment, everywhere inside the shell. */
+.student-ui :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: none;
+  box-shadow: var(--ac-focus);
+  border-radius: var(--ac-radius-sm);
+}
+
+/* "More" is a native <details>; hide the default marker in every engine. */
+.student-ui summary::-webkit-details-marker { display: none; }
+.student-ui summary { list-style: none; }

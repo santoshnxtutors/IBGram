@@ -1,22 +1,92 @@
 import type { NextRequest } from "next/server";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
+import {
+  PER_SESSION_NOTE,
+  PLAN_NOTE,
+  loadCheckoutTutor,
+} from "@/lib/booking/checkout-loader";
+import { planById, quotePlan } from "@/lib/booking/plans";
 import { prisma } from "@/lib/db";
 import { CURRENCIES, DIAL_CODES, ZERO_DECIMAL_CURRENCIES, minorUnitFactor } from "@/lib/payment-options";
 import { razorpay } from "@/lib/razorpay";
+import { CheckoutError, razorpayOrderInput } from "@/lib/student/checkout";
 
 export const dynamic = "force-dynamic";
 
-const paymentSchema = z
+/**
+ * Start a Razorpay order for one tutor and one plan.
+ *
+ * ## What changed, and why the amount is gone
+ *
+ * This route used to take an `amount` and a `currency` from the browser. That
+ * made `/payment` a donation form: a parent had to invent a figure, and
+ * `TuitionPackage.sessionsTotal` could not be filled in from a number nobody
+ * could explain. The amount is now derived — `quotePlan()` on the tutor's own
+ * `hourlyRate` — so the figure the page printed and the figure the gateway is
+ * handed come out of one call, and the purchase has a shape the rest of the
+ * product can read.
+ *
+ * Nothing about the price is trusted from the request. The body names a tutor
+ * and a plan; the rate comes from the row and the sum comes from `plans.ts`.
+ *
+ * ## The one exception: bare `/payment/`
+ *
+ * With no tutor named, the page is the open-amount form (`FreeAmountForm`), for
+ * a fee already agreed with a tutor that no plan can express. Its body carries
+ * `amount` and no `plan`, and it is taken exactly as before the plans existed —
+ * see `openAmount` below. A body with both is refused rather than guessed at.
+ */
+
+/** Who is paying. Shared by both lanes, a message on every rule (the bundled zod says "Invalid input" otherwise). */
+const payer = {
+  name: z
+    .string({ message: "Enter your full name" })
+    .trim()
+    .min(3, "Enter your full name")
+    .max(100, "Keep your name under 100 characters"),
+  email: z
+    .string({ message: "Enter a valid email" })
+    .trim()
+    .max(100, "Keep the email under 100 characters")
+    .regex(/^\S+@\S+\.\S+$/, "Enter a valid email"),
+  country: z
+    .string({ message: "Choose your country" })
+    .refine((c) => /^[A-Z]{2}$/.test(c) && c in DIAL_CODES, "Choose your country"),
+  phone: z.string({ message: "Enter your mobile number" }).max(20, "Enter a valid mobile number"),
+};
+
+const checkoutSchema = z.object({
+  ...payer,
+  tutor: z
+    .string({ message: "Choose your tutor" })
+    .trim()
+    .min(1, "Choose your tutor")
+    .max(120, "Choose a tutor from the tutors page"),
+  plan: z.string({ message: "Choose a plan" }).trim().min(1, "Choose a plan").max(40, "Choose a plan from the page"),
+  /** One of the tutor's own subjects, checked against the table below. */
+  subject: z
+    .string({ message: "Choose a subject this tutor teaches." })
+    .trim()
+    .max(120, "Choose a subject this tutor teaches.")
+    .optional(),
+});
+
+const openAmountSchema = z
   .object({
-    name: z.string().trim().min(3, "Enter your full name").max(100),
-    email: z.string().trim().max(100).regex(/^\S+@\S+\.\S+$/, "Enter a valid email"),
-    country: z.string().refine((c) => /^[A-Z]{2}$/.test(c) && c in DIAL_CODES, "Choose your country"),
-    phone: z.string().max(20),
-    currency: z.string().refine((c) => CURRENCIES.includes(c), "Choose a currency"),
-    amount: z.coerce.number().min(1, "Amount must be at least 1").max(10_000_000, "Amount is too large"),
-    tutorId: z.string().trim().min(1, "Select your tutor").max(40),
-    note: z.string().trim().max(200).optional(),
+    ...payer,
+    currency: z.string({ message: "Choose a currency" }).refine((c) => CURRENCIES.includes(c), "Choose a currency"),
+    amount: z.coerce
+      .number({ message: "Enter the amount as a number" })
+      .min(1, "Amount must be at least 1")
+      .max(10_000_000, "Amount is too large"),
+    // A tutor id, or "other" for "not decided yet".
+    tutorId: z
+      .string({ message: "Select your tutor" })
+      .trim()
+      .min(1, "Select your tutor")
+      .max(40, "Please select a tutor from the list"),
+    note: z.string({ message: "The note must be text" }).trim().max(200, "Keep the note under 200 characters").optional(),
   })
   .refine((d) => !ZERO_DECIMAL_CURRENCIES.has(d.currency) || Number.isInteger(d.amount), {
     message: "This currency does not use decimals",
@@ -36,42 +106,198 @@ function tooManyAttempts(ip: string) {
   return ++entry.count > 10;
 }
 
+function bad(error: string, status = 400) {
+  return Response.json({ error }, { status });
+}
+
+/** "09876543210" or "+91 98765 43210" as typed into the number box, as digits — or null. */
+function mobile(country: string, typed: string): string | null {
+  let phone = typed.replace(/\D/g, "").replace(/^0+/, "");
+  if (country === "IN" && phone.length === 12 && phone.startsWith("91")) phone = phone.slice(2);
+  return (country === "IN" ? phone.length === 10 : phone.length >= 4 && phone.length <= 14) ? phone : null;
+}
+
 export async function POST(request: NextRequest) {
   // nginx sets X-Real-IP / appends the real client as the last X-Forwarded-For entry.
-  const ip = request.headers.get("x-real-ip") || request.headers.get("x-forwarded-for")?.split(",").pop()?.trim() || "unknown";
+  const ip =
+    request.headers.get("x-real-ip") ||
+    request.headers.get("x-forwarded-for")?.split(",").pop()?.trim() ||
+    "unknown";
   if (tooManyAttempts(ip)) {
-    return Response.json({ error: "Too many payment attempts. Please wait a few minutes and try again." }, { status: 429 });
+    return bad("Too many payment attempts. Please wait a few minutes and try again.", 429);
   }
 
-  const parsed = paymentSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) {
-    return Response.json({ error: parsed.error.issues[0]?.message ?? "Invalid payment details" }, { status: 400 });
+  const body: unknown = await request.json().catch(() => null);
+  if (body && typeof body === "object" && "amount" in body) {
+    // A plan prices itself, so an amount beside one is a figure the payer may
+    // believe they are paying. Neither is guessed.
+    if ("plan" in body) return bad("Pay for a plan or for an agreed amount, not both. Reload the page and try again.");
+    return openAmount(body, ip);
   }
+
+  const parsed = checkoutSchema.safeParse(body);
+  if (!parsed.success) {
+    return bad(parsed.error.issues[0]?.message ?? "Invalid payment details");
+  }
+  const { name, email, country } = parsed.data;
+  const dial = DIAL_CODES[country];
+  const phone = mobile(country, parsed.data.phone);
+  if (!phone) return bad("Enter a valid mobile number (10 digits for India)");
+
+  const plan = planById(parsed.data.plan);
+  if (!plan) return bad("That plan is not one we sell. Choose one from the page and try again.");
+  /**
+   * A free demo is not a purchase and must never reach a gateway: Razorpay
+   * refuses an amount of 0, and an order for nothing would leave a pending
+   * Payment row that no webhook will ever resolve.
+   */
+  if (plan.free) {
+    return bad("The free demo is not paid for. Book it from the tutor's profile instead.");
+  }
+
+  const tutor = await loadCheckoutTutor(parsed.data.tutor).catch(() => null);
+  if (!tutor) return bad("We could not find that tutor. Pick one from the tutors page and try again.");
+
+  /**
+   * The subject is checked against the tutor's own `TutorSubject` rows rather
+   * than accepted as typed. It is written to `TuitionPackage.subject` and to
+   * the order's notes, and a subject this tutor does not teach is a package
+   * nobody can deliver.
+   */
+  let subject: string | null = null;
+  if (parsed.data.subject) {
+    subject = tutor.subjects.find((s) => s.name === parsed.data.subject)?.name ?? null;
+    if (!subject) return bad("Choose a subject this tutor teaches.");
+  }
+
+  /**
+   * Attach the order to an existing student account, if the address has one.
+   *
+   * Only an account that ALREADY exists. No account is created here: doing so
+   * sends login credentials, and an unpaid order must not issue a login to
+   * whatever address was typed into the box. A first-time payer is linked on
+   * success instead, by `linkPaymentStudent`.
+   */
+  const studentId = await prisma.user
+    .findFirst({
+      where: { email: { equals: email, mode: "insensitive" } },
+      select: { id: true },
+    })
+    .then((account) => account?.id ?? null)
+    .catch(() => null);
+
+  // The quote, then the order. `quotePlan` refuses a tutor with no usable
+  // rate, which is the same refusal the page already rendered.
+  let quote;
+  let input;
+  try {
+    quote = quotePlan(tutor, plan, new Date());
+    input = razorpayOrderInput(quote.quote, {
+      // No session on this route — `/payment` is the public checkout. This is
+      // the order's `student_id` note, read in the Razorpay dashboard: the
+      // account the address already has, or "guest" until `syncPayment` links
+      // one on capture. Never the tutor's id.
+      id: studentId ?? "guest",
+      name,
+      email,
+      phone: `+${dial}${phone}`,
+      receipt: `IBG-${Date.now()}-${randomBytes(4).toString("base64url")}`,
+      subject,
+    });
+  } catch (error) {
+    // `CheckoutError` messages are written to be read by whoever pressed Pay.
+    if (error instanceof CheckoutError) return bad(error.message);
+    throw error;
+  }
+
+  let orderId: string;
+  try {
+    const order = await razorpay<{ id: string }>("/orders", {
+      ...input,
+      notes: {
+        ...input.notes,
+        customer_name: name,
+        customer_email: email,
+        customer_phone: `+${dial}${phone}`,
+        tutor: tutor.displayName,
+        tutor_id: tutor.id,
+        /**
+         * What the webhook needs to build the package, and the only place it
+         * survives: `Payment` has no column for either, and guessing the plan
+         * back from the amount would mistake a renewal for a purchase.
+         * `per_session` is the discounted per-lesson figure the parent read,
+         * so the package stores what was charged rather than a list price.
+         */
+        [PLAN_NOTE]: plan.id,
+        [PER_SESSION_NOTE]: quote.perSession,
+      },
+    });
+    orderId = order.id;
+  } catch (error) {
+    return bad(error instanceof Error ? error.message : "Could not start the payment", 502);
+  }
+
+  try {
+    await prisma.payment.create({
+      data: {
+        orderId,
+        // A string, straight from the quote. `Prisma.Decimal` takes it as
+        // given; `Number()` anywhere on this path is how 999.99 becomes
+        // 999.9899999999999 in a column somebody reconciles.
+        amount: quote.quote.total,
+        currency: quote.quote.currency,
+        customerName: name,
+        customerEmail: email,
+        customerPhone: `+${dial} ${phone}`,
+        studentId,
+        tutorId: tutor.id,
+        tutorName: tutor.displayName,
+        note: `${subject ? `${subject} — ` : ""}${plan.name} with ${tutor.displayName}`,
+        ipAddress: ip,
+      },
+    });
+  } catch {
+    return bad("Could not save the payment. Please try again.", 500);
+  }
+
+  // key_id is public by design - it only identifies the account to Razorpay Checkout.
+  return Response.json({
+    keyId: process.env.RAZORPAY_KEY_ID,
+    orderId,
+    amount: quote.quote.amountMinor,
+    currency: quote.quote.currency,
+  });
+}
+
+/**
+ * The open-amount lane: the figure the payer typed, in their currency, to a
+ * tutor they name or to nobody yet — taken exactly as this route took every
+ * payment before plans existed. The order carries no `plan` or `per_session`
+ * note, so `fulfilPackage` reads it as a payment that bought no plan.
+ */
+async function openAmount(body: unknown, ip: string): Promise<Response> {
+  const parsed = openAmountSchema.safeParse(body);
+  if (!parsed.success) return bad(parsed.error.issues[0]?.message ?? "Invalid payment details");
   const { name, email, country, currency, note, tutorId } = parsed.data;
+  const dial = DIAL_CODES[country];
+  const phone = mobile(country, parsed.data.phone);
+  if (!phone) return bad("Enter a valid mobile number (10 digits for India)");
   const factor = minorUnitFactor(currency);
   const minorAmount = Math.round(parsed.data.amount * factor);
-  const amount = minorAmount / factor;
-  const dial = DIAL_CODES[country];
 
-  // Accept "09876543210" or "+91 98765 43210" typed into the number box.
-  let phone = parsed.data.phone.replace(/\D/g, "").replace(/^0+/, "");
-  if (country === "IN" && phone.length === 12 && phone.startsWith("91")) phone = phone.slice(2);
-  if (country === "IN" ? phone.length !== 10 : phone.length < 4 || phone.length > 14) {
-    return Response.json({ error: "Enter a valid mobile number (10 digits for India)" }, { status: 400 });
-  }
-
-  // Only live, approved tutors; the tutor name on the invoice comes from the DB, never from the browser.
+  // Only live, approved tutors; the name on the invoice comes from the row, never from the browser.
   let tutorName: string | null = null;
   if (tutorId !== "other") {
     const tutor = await prisma.tutor
-      .findFirst({ where: { id: tutorId, deletedAt: null, status: "active", approved: true }, select: { displayName: true } })
+      .findFirst({
+        where: { id: tutorId, deletedAt: null, status: "active", approved: true },
+        select: { displayName: true },
+      })
       .catch(() => null);
-    if (!tutor) return Response.json({ error: "Please select a tutor from the list" }, { status: 400 });
+    if (!tutor) return bad("Please select a tutor from the list");
     tutorName = tutor.displayName;
   }
 
-  // Razorpay's order id becomes our order id, so any status can be re-read from Razorpay later.
-  // The receipt is only the human reference shown in the Razorpay dashboard (max 40 chars).
   let orderId: string;
   try {
     const order = await razorpay<{ id: string }>("/orders", {
@@ -87,15 +313,15 @@ export async function POST(request: NextRequest) {
       },
     });
     orderId = order.id;
-  } catch (err) {
-    return Response.json({ error: err instanceof Error ? err.message : "Could not start the payment" }, { status: 502 });
+  } catch (error) {
+    return bad(error instanceof Error ? error.message : "Could not start the payment", 502);
   }
 
   try {
     await prisma.payment.create({
       data: {
         orderId,
-        amount,
+        amount: minorAmount / factor,
         currency,
         customerName: name,
         customerEmail: email,
@@ -107,9 +333,8 @@ export async function POST(request: NextRequest) {
       },
     });
   } catch {
-    return Response.json({ error: "Could not save the payment. Please try again." }, { status: 500 });
+    return bad("Could not save the payment. Please try again.", 500);
   }
 
-  // key_id is public by design - it only identifies the account to Razorpay Checkout.
   return Response.json({ keyId: process.env.RAZORPAY_KEY_ID, orderId, amount: minorAmount, currency });
 }

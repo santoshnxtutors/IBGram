@@ -115,12 +115,13 @@ export function JobApplicationForm({ job }: { job: JobSummary }) {
               <Upload className="size-5 text-primary" />
               <div>
                 <p className="text-sm font-black text-foreground">Upload your picture</p>
-                <p className="text-xs font-semibold text-muted-foreground">Optional.</p>
+                <p className="text-xs font-semibold text-muted-foreground">Optional. JPG, PNG or WebP, up to 5MB.</p>
               </div>
             </div>
             <input
               name="photo"
               type="file"
+              accept="image/jpeg,image/png,image/webp"
               className="text-sm font-semibold text-muted-foreground file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-2 file:text-sm file:font-black file:text-primary-foreground"
             />
           </div>
@@ -135,12 +136,13 @@ export function JobApplicationForm({ job }: { job: JobSummary }) {
               <Upload className="size-5 text-primary" />
               <div>
                 <p className="text-sm font-black text-foreground">Upload resume</p>
-                <p className="text-xs font-semibold text-muted-foreground">Any file type is accepted.</p>
+                <p className="text-xs font-semibold text-muted-foreground">PDF or Word, up to 5MB.</p>
               </div>
             </div>
             <input
               name="resume"
               type="file"
+              accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
               required
               className="text-sm font-semibold text-muted-foreground file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-2 file:text-sm file:font-black file:text-primary-foreground"
             />

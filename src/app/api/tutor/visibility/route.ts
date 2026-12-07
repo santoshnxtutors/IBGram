@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getServerUser } from "@/lib/auth/server";
-import { getAffectedPathsForTutor } from "@/lib/cache/affected-paths";
-import { applyRevalidationTargets, jsonNoStore } from "@/lib/cache/revalidation";
+import { jsonNoStore, revalidateTutorSelfEdit } from "@/lib/cache/revalidation";
 
 export const dynamic = "force-dynamic";
 
@@ -32,9 +31,26 @@ export async function POST(request: Request) {
   if (tutor.status === "archived") {
     return jsonNoStore({ error: "This profile is archived. Contact the IB Gram team." }, { status: 409 });
   }
+  // The admin "Pause profile" writes this same column, so a paused profile is
+  // only the tutor's to unhide when the team's newest pause/resume was not a pause.
+  if (!parsed.data.hidden && tutor.status === "paused") {
+    const last = await prisma.auditLog.findFirst({
+      where: { entityType: "Tutor", entityId: tutor.id, action: { in: ["tutor.pause", "tutor.resume"] } },
+      orderBy: { createdAt: "desc" },
+      select: { action: true },
+    });
+    if (last?.action === "tutor.pause") {
+      return jsonNoStore(
+        { error: "Your profile was paused by the IB Gram team. Message them to resume it." },
+        { status: 409 },
+      );
+    }
+  }
 
   await prisma.tutor.update({ where: { id: tutor.id }, data: { status: parsed.data.hidden ? "paused" : "active" } });
-  applyRevalidationTargets(getAffectedPathsForTutor({ id: tutor.id, slug: tutor.slug }));
+  // Only a flip changes what the public sees: hiding a live profile, or showing a hidden one.
+  const wasPublic = tutor.status === "active";
+  if (wasPublic === parsed.data.hidden) revalidateTutorSelfEdit(user.id, tutor);
 
   return jsonNoStore({ hidden: parsed.data.hidden });
 }

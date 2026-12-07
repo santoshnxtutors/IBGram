@@ -34,7 +34,7 @@ export function CityAreas({ page }: { page: CitySeoPage }) {
             );
 
             return area.pageEnabled ? (
-              <Link key={area.slug} href={buildCityAreaPath(page.citySlug, area.slug)} className="group">
+              <Link key={area.slug} href={buildCityAreaPath(page.citySlug, area.slug)} prefetch={false} className="group">
                 {content}
               </Link>
             ) : (

@@ -52,29 +52,29 @@ export function MenusClient({ menus }: { menus: Menu[] }) {
       <CrudToast toast={toast} />
 
       {menus.length === 0 && (
-        <div className="rounded-lg border border-dashed border-white/10 p-12 text-center text-sm font-bold text-slate-500">
+        <div className="rounded-lg border border-dashed border-[var(--ac-line)] p-12 text-center text-sm font-bold text-[var(--ac-ink-3)]">
           No menus seeded yet. Run <code>npm run db:seed-cms</code> to create the header and footer menus.
         </div>
       )}
 
       {menus.map((menu) => (
-        <section key={menu.id} className="rounded-lg border border-white/10 bg-white/[0.03] p-5">
+        <section key={menu.id} className="rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)] p-5">
           <header className="mb-4 flex items-center justify-between gap-3">
             <div>
-              <h3 className="text-sm font-black uppercase tracking-[0.18em] text-emerald-300">{menu.position}</h3>
-              <p className="mt-1 text-base font-black text-slate-100">{menu.label}</p>
-              <p className="text-xs font-bold text-slate-500">{menu.menuKey} · {menu.items.length} items</p>
+              <h3 className="text-sm font-black uppercase tracking-[0.18em] text-[var(--ac-ok)]">{menu.position}</h3>
+              <p className="mt-1 text-base font-black text-[var(--ac-ink)]">{menu.label}</p>
+              <p className="text-xs font-bold text-[var(--ac-ink-3)]">{menu.menuKey} · {menu.items.length} items</p>
             </div>
             <button
               onClick={() => setAddingTo(menu.menuKey)}
-              className="inline-flex h-9 items-center gap-2 rounded-md bg-emerald-400/20 px-3 text-xs font-black text-emerald-200 hover:bg-emerald-400/30"
+              className="inline-flex h-9 items-center gap-2 rounded-md bg-[var(--ac-ok-50)] px-3 text-xs font-black text-[var(--ac-ok)] hover:bg-[var(--ac-ok-50)]"
             >
               <Plus className="size-3.5" aria-hidden /> Add item
             </button>
           </header>
 
           {addingTo === menu.menuKey && (
-            <form onSubmit={(e) => submitNewItem(e, menu.menuKey)} className="mb-4 rounded-md border border-white/10 bg-white/[0.04] p-3">
+            <form onSubmit={(e) => submitNewItem(e, menu.menuKey)} className="mb-4 rounded-md border border-[var(--ac-line)] bg-[var(--ac-surface)] p-3">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
                 <label className="sm:col-span-2">
                   <FieldLabel>Label *</FieldLabel>
@@ -99,9 +99,9 @@ export function MenusClient({ menus }: { menus: Menu[] }) {
             </form>
           )}
 
-          <ul className="divide-y divide-white/10 rounded-md border border-white/10">
+          <ul className="divide-y divide-[var(--ac-line)] rounded-md border border-[var(--ac-line)]">
             {menu.items.length === 0 && (
-              <li className="p-3 text-center text-xs font-bold text-slate-500">No items in this menu.</li>
+              <li className="p-3 text-center text-xs font-bold text-[var(--ac-ink-3)]">No items in this menu.</li>
             )}
             {menu.items.map((item) => (
               <li key={item.id} className="grid grid-cols-12 items-center gap-3 p-3">
@@ -124,13 +124,13 @@ export function MenusClient({ menus }: { menus: Menu[] }) {
                   </form>
                 ) : (
                   <>
-                    <span className="col-span-1 text-xs font-black text-slate-500">#{item.sortOrder}</span>
-                    <span className="col-span-4 text-sm font-bold text-slate-200">{item.label}</span>
-                    <code className="col-span-5 truncate text-xs text-slate-400">{item.href}</code>
+                    <span className="col-span-1 text-xs font-black text-[var(--ac-ink-3)]">#{item.sortOrder}</span>
+                    <span className="col-span-4 text-sm font-bold text-[var(--ac-ink)]">{item.label}</span>
+                    <code className="col-span-5 truncate text-xs text-[var(--ac-ink-2)]">{item.href}</code>
                     <div className="col-span-2 flex justify-end gap-2">
                       <button
                         onClick={() => setEditingItem({ menuKey: menu.menuKey, item })}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/15 bg-white/[0.05] px-2 text-[11px] font-bold text-slate-200 hover:bg-white/10"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--ac-line)] bg-[var(--ac-surface)] px-2 text-[11px] font-bold text-[var(--ac-ink)] hover:bg-[var(--ac-azure-50)]"
                       >
                         <Edit3 className="size-3" aria-hidden /> Edit
                       </button>

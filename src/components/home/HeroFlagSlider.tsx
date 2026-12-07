@@ -35,6 +35,15 @@ const trustCountries: Country[] = [
   { code: "kr", name: "South Korea" },
 ];
 
+/** About as many as the 136-148px window shows before the marquee moves. */
+const FIRST_VISIBLE = 5;
+
+/**
+ * React 19 emits <link rel="preload" as="image"> during SSR for every <img>
+ * that is neither loading="lazy" nor fetchPriority="low". These 54 eager flags
+ * became 27 preloads in the homepage <head>, competing with the LCP image.
+ * The first few load at once at low priority; the rest load as they slide in.
+ */
 export function HeroFlagSlider() {
   // Duplicate array for seamless infinite sliding
   const flags = [...trustCountries, ...trustCountries];
@@ -58,7 +67,9 @@ export function HeroFlagSlider() {
               className="w-full h-full object-cover rounded-full"
               width={36}
               height={36}
-              loading="eager"
+              loading={idx < FIRST_VISIBLE ? "eager" : "lazy"}
+              fetchPriority="low"
+              decoding="async"
             />
           </div>
         ))}

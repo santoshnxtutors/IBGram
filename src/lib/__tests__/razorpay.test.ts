@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import { isValidWebhookSignature, paymentStatus } from "@/lib/razorpay";
+import { chatBeneficiary, isValidWebhookSignature, paymentRecipients, paymentStatus } from "@/lib/razorpay";
 import { paymentReceiptEmail } from "@/lib/emails";
 import { checkoutDisplayConfig, minorUnitFactor } from "@/lib/payment-options";
 
@@ -102,5 +102,38 @@ describe("paymentReceiptEmail", () => {
     const { html } = receipt({ customerName: "<script>x</script>", description: 'Maths "HL" & SL' });
     expect(html).not.toContain("<script>");
     expect(html).toContain("Maths &quot;HL&quot; &amp; SL");
+  });
+});
+
+describe("who a parent-paid payment reaches", () => {
+  /**
+   * `payerUserId` exists so a parent can pay for a child: the child is the
+   * beneficiary (`studentId`), the parent is who paid. Before it was read, only
+   * the child was told about the payment, and the tutor chat it unlocks opened
+   * between the tutor and the PARENT.
+   */
+  it("tells both the child and the parent who paid", () => {
+    expect(paymentRecipients({ studentId: "child", payerUserId: "parent" })).toEqual(["child", "parent"]);
+  });
+
+  it("tells one person once when the student paid for themselves", () => {
+    expect(paymentRecipients({ studentId: "child", payerUserId: "child" })).toEqual(["child"]);
+    expect(paymentRecipients({ studentId: "child", payerUserId: null })).toEqual(["child"]);
+  });
+
+  it("never returns the empty list that would broadcast to every student", () => {
+    // The caller dispatches only with a studentId; this pins that the list it
+    // builds from one is never empty.
+    expect(paymentRecipients({ studentId: "child", payerUserId: null }).length).toBeGreaterThan(0);
+  });
+
+  it("opens the tutor chat for the CHILD when a parent paid", () => {
+    expect(chatBeneficiary({ studentId: "child", payerUserId: "parent" })).toBe("child");
+  });
+
+  it("keeps the payer's own account when the student paid, or nothing is known", () => {
+    expect(chatBeneficiary({ studentId: "child", payerUserId: "child" })).toBeNull();
+    expect(chatBeneficiary({ studentId: "child", payerUserId: null })).toBeNull();
+    expect(chatBeneficiary(null)).toBeNull();
   });
 });

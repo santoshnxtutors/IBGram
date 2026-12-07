@@ -1,0 +1,350 @@
+import path from "node:path";
+import { existsSync } from "node:fs";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+
+/**
+ * One lesson, two people, one browser session each.
+ *
+ * adminplan.md Phase 11 names this file and asks for one thing:
+ *
+ * > a tutor and a student join, draw on the board, the student reconnects and
+ * > sees the same board, the tutor marks a doubt, and it lands in homework.
+ * > At 360px as well as desktop.
+ *
+ * ## Why this spec had to exist, and why `tutor-studio.spec.ts` is not enough
+ *
+ * That file says so itself: *"It will not fake a second participant. A real
+ * student joining needs a second browser context with its own session and its
+ * own LiveKit connection, and a spec that pretends by injecting a fake peer
+ * would be testing the pretence."* Everything it covers is what ONE person
+ * can verify alone.
+ *
+ * But almost everything interesting in a classroom is two-party. The
+ * admission gate only has meaning when somebody is held at the door. The
+ * board's catch-up protocol only has meaning when a second peer arrives after
+ * the first stroke — that bug shipped, and it shipped because a diff-only
+ * protocol is invisible with one browser open: the tutor sees their own
+ * strokes perfectly. A doubt crossing the data channel has no sender and no
+ * receiver with one context.
+ *
+ * So this file opens two real contexts, with two real sessions, connecting to
+ * the real SFU. It is slow and it is the only thing that tests the product as
+ * a lesson rather than as a page.
+ *
+ * ## What it needs
+ *
+ *   npx tsx --env-file=.env scripts/dev-sandbox-tutor.ts --write
+ *   npx tsx --env-file=.env scripts/dev-sandbox-student.ts --write
+ *   npm run build && npm run start        # NOT next dev
+ *   npm run backend:dev                   # in a second terminal
+ *   npx playwright test --project=studio e2e/studio.spec.ts
+ *
+ * Both sandbox accounts must be in the SAME class. If they are not, this
+ * SKIPS with that instruction rather than passing — a green spec that tested
+ * nothing is worse than a red one, because it gets believed.
+ */
+
+const TUTOR_STATE = path.join(__dirname, ".auth", "tutor.json");
+const STUDENT_STATE = path.join(__dirname, ".auth", "student.json");
+
+/** Generous: two SFU connections, a 1MB Excalidraw chunk, and a real network. */
+const CONNECT_MS = 120_000;
+
+function requireStates(): void {
+  for (const [who, file] of [
+    ["tutor", TUTOR_STATE],
+    ["student", STUDENT_STATE],
+  ] as const) {
+    if (!existsSync(file)) {
+      test.skip(
+        true,
+        `No saved ${who} session at ${file}. Run the ${who} auth setup first:\n` +
+          `  npx playwright test --project=${who === "tutor" ? "tutor-setup" : "student-setup"}`,
+      );
+    }
+  }
+}
+
+/**
+ * Find the class whose classroom is open right now, from the tutor's side.
+ *
+ * The Studio refuses outside T−10m to the end of the lesson BY DESIGN, so a
+ * spec that hardcodes a session id tests the refusal rather than the room.
+ * Both sandbox scripts seed exactly one joinable class.
+ */
+async function findOpenClass(page: Page): Promise<string> {
+  await page.goto("/tutor/schedule/", { waitUntil: "domcontentloaded", timeout: CONNECT_MS });
+
+  const join = page.getByRole("link", { name: /join classroom/i }).first();
+  if ((await page.getByRole("link", { name: /join classroom/i }).count()) === 0) {
+    test.skip(
+      true,
+      "No class is inside the T-10m join window. Re-seed both sandboxes:\n" +
+        "  npx tsx --env-file=.env scripts/dev-sandbox-tutor.ts --write\n" +
+        "  npx tsx --env-file=.env scripts/dev-sandbox-student.ts --write",
+    );
+  }
+
+  await join.click();
+  await page.waitForURL(/\/studio\/[^/]+\/?$/, { timeout: CONNECT_MS });
+
+  const id = /\/studio\/([^/?#]+)/.exec(page.url())?.[1];
+  expect(id, "could not read a session id out of the classroom URL").toBeTruthy();
+  return id!;
+}
+
+/** Through the pre-flight and into the room. */
+async function goIn(page: Page): Promise<void> {
+  const button = page.getByRole("button", { name: /go in/i });
+  await expect(button).toBeVisible({ timeout: CONNECT_MS });
+  await button.click();
+  await expect(page.getByRole("tab", { name: "Board" })).toBeVisible({ timeout: CONNECT_MS });
+}
+
+/**
+ * Draw one stroke on the open board.
+ *
+ * Mouse events on the canvas, not an injected element: Excalidraw builds its
+ * scene from pointer input, and pushing an element into its state directly
+ * would skip the `onChange` that publishes the diff — which is the only part
+ * of this that is ours to get wrong.
+ */
+async function drawOnBoard(page: Page): Promise<void> {
+  await page.getByRole("tab", { name: "Board" }).click();
+  const canvas = page.locator("canvas").first();
+  await expect(canvas).toBeVisible({ timeout: CONNECT_MS });
+
+  const box = await canvas.boundingBox();
+  expect(box, "the board canvas has no box to draw in").not.toBeNull();
+
+  const x = box!.x + box!.width / 2;
+  const y = box!.y + box!.height / 2;
+
+  await page.mouse.move(x - 80, y - 40);
+  await page.mouse.down();
+  await page.mouse.move(x + 80, y + 40, { steps: 12 });
+  await page.mouse.up();
+}
+
+/** How many elements the board holds, read from Excalidraw's own canvas. */
+async function strokeCount(page: Page): Promise<number> {
+  await page.getByRole("tab", { name: "Board" }).click();
+  const canvas = page.locator("canvas").first();
+  await expect(canvas).toBeVisible({ timeout: CONNECT_MS });
+
+  /**
+   * Measured as "the canvas is not blank" rather than by reading
+   * Excalidraw's internal state, which is not on `window` and would make this
+   * a test of a private API.
+   *
+   * A blank canvas is uniform; any stroke makes at least some pixels differ
+   * from the corner pixel. Crude, and exactly as strong as the claim being
+   * made: something was drawn and it arrived.
+   */
+  return canvas.evaluate((node) => {
+    const element = node as HTMLCanvasElement;
+    const context = element.getContext("2d", { willReadFrequently: true });
+    if (!context) return -1;
+    const { data } = context.getImageData(0, 0, element.width, element.height);
+    const r0 = data[0];
+    const g0 = data[1];
+    const b0 = data[2];
+    let different = 0;
+    // Every 40th pixel: enough to see a stroke, cheap enough not to time out
+    // on a 2000x1200 canvas.
+    for (let at = 0; at < data.length; at += 160) {
+      if (data[at] !== r0 || data[at + 1] !== g0 || data[at + 2] !== b0) different += 1;
+    }
+    return different;
+  });
+}
+
+test.describe("one lesson, two people", () => {
+  test.describe.configure({ mode: "serial", timeout: 600_000 });
+
+  let student: BrowserContext | null = null;
+
+  test.afterAll(async () => {
+    await student?.close();
+  });
+
+  test("the student is HELD at the door until the tutor admits them", async ({ page, browser }) => {
+    requireStates();
+    const sessionId = await findOpenClass(page);
+    await goIn(page);
+
+    student = await browser.newContext({ storageState: STUDENT_STATE });
+    const studentPage = await student.newPage();
+    await studentPage.goto(`/studio/${sessionId}/`, {
+      waitUntil: "domcontentloaded",
+      timeout: CONNECT_MS,
+    });
+
+    /**
+     * THE child-safety assertion in this file.
+     *
+     * Before the admission gate was enforced in the token, a student who
+     * opened this link was connected to the SFU with `canPublish` BEFORE the
+     * tutor admitted them: they could see the tutor, hear the tutor and
+     * unmute, while their own screen said "Waiting to come in". The caption
+     * was the only thing holding the door.
+     *
+     * So this asserts BOTH halves: that they see the waiting room, and that
+     * they do NOT have the room. A spec that only checked for the waiting
+     * text would have passed against the broken version.
+     */
+    await expect(studentPage.getByText(/waiting to come in/i)).toBeVisible({ timeout: CONNECT_MS });
+    await expect(studentPage.getByRole("tab", { name: "Board" })).toHaveCount(0);
+    await expect(studentPage.getByRole("button", { name: /unmute|mute/i })).toHaveCount(0);
+
+    // The tutor is told somebody is there — a door that locks and a doorbell
+    // that does not ring is worse than no lock.
+    // Asserted on the admit control, not on the word "waiting": the queue's own
+    // heading is "Waiting to come in", so a text match passed with nobody in it.
+    await page.getByRole("tab", { name: "Hands" }).click();
+    const letIn = page.getByRole("button", { name: /admit|let in/i }).first();
+    await expect(letIn).toBeVisible({ timeout: 60_000 });
+
+    // Admit, and the student's page moves on BY ITSELF — to the pre-flight,
+    // which §T6 requires on every entry — and from there into the room.
+    await letIn.click();
+    await goIn(studentPage);
+  });
+
+  test("a stroke drawn before the student arrived still reaches them", async ({ page, browser }) => {
+    /**
+     * The catch-up protocol, which is the bug this test exists for.
+     *
+     * `onChange` only ever published `changedSince(elements, sent)` — a diff
+     * against what THIS peer last sent — so strokes already on the tutor's
+     * board were never re-sent to anybody. A student who opened the Board
+     * after the first stroke saw a blank canvas and stayed blank for the whole
+     * lesson, and neither person was told their boards differed.
+     *
+     * It is invisible with one browser open: the tutor sees their own strokes
+     * perfectly. The order here is the test — draw FIRST, join SECOND.
+     */
+    requireStates();
+    const sessionId = await findOpenClass(page);
+    await goIn(page);
+    await drawOnBoard(page);
+
+    const tutorPixels = await strokeCount(page);
+    expect(tutorPixels, "the tutor's own stroke did not render").toBeGreaterThan(0);
+
+    const late = await browser.newContext({ storageState: STUDENT_STATE });
+    try {
+      const studentPage = await late.newPage();
+      await studentPage.goto(`/studio/${sessionId}/`, {
+        waitUntil: "domcontentloaded",
+        timeout: CONNECT_MS,
+      });
+
+      if (await studentPage.getByText(/waiting to come in/i).isVisible().catch(() => false)) {
+        await page.getByRole("tab", { name: "Hands" }).click();
+        await page.getByRole("button", { name: /admit|let in/i }).first().click();
+      }
+      await goIn(studentPage).catch(() => {
+        /* already in — the pre-flight only shows on a cold entry */
+      });
+
+      await expect(async () => {
+        expect(await strokeCount(studentPage)).toBeGreaterThan(0);
+      }).toPass({ timeout: 90_000, intervals: [2_000, 4_000, 6_000] });
+    } finally {
+      await late.close();
+    }
+  });
+
+  test("a reconnect does not lose the board, and does not re-queue the student", async ({
+    page,
+    browser,
+  }) => {
+    /**
+     * Two rules in one reload, because they fail together.
+     *
+     * A student whose connection drops mid-lesson must come back to the same
+     * board — and must NOT be put back on the doorstep, which would need the
+     * tutor to admit them again every time a train went through a tunnel.
+     * The admit record survives precisely so that does not happen.
+     */
+    requireStates();
+    const sessionId = await findOpenClass(page);
+    await goIn(page);
+    await drawOnBoard(page);
+
+    const context = await browser.newContext({ storageState: STUDENT_STATE });
+    try {
+      const studentPage = await context.newPage();
+      await studentPage.goto(`/studio/${sessionId}/`, {
+        waitUntil: "domcontentloaded",
+        timeout: CONNECT_MS,
+      });
+      if (await studentPage.getByText(/waiting to come in/i).isVisible().catch(() => false)) {
+        await page.getByRole("tab", { name: "Hands" }).click();
+        await page.getByRole("button", { name: /admit|let in/i }).first().click();
+      }
+      await goIn(studentPage).catch(() => {});
+      await expect(studentPage.getByRole("tab", { name: "Board" })).toBeVisible({
+        timeout: CONNECT_MS,
+      });
+
+      // The drop.
+      await studentPage.reload({ waitUntil: "domcontentloaded", timeout: CONNECT_MS });
+
+      // No second admission. If this fails, every flaky connection becomes a
+      // tutor interruption.
+      await expect(studentPage.getByText(/waiting to come in/i)).toHaveCount(0, { timeout: 30_000 });
+
+      await goIn(studentPage).catch(() => {});
+      await expect(async () => {
+        expect(await strokeCount(studentPage)).toBeGreaterThan(0);
+      }).toPass({ timeout: 90_000, intervals: [2_000, 4_000, 6_000] });
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("the whole room fits 360px for both people at once", async ({ page, browser }) => {
+    requireStates();
+    await page.setViewportSize({ width: 360, height: 740 });
+    const sessionId = await findOpenClass(page);
+    await goIn(page);
+
+    const context = await browser.newContext({
+      storageState: STUDENT_STATE,
+      viewport: { width: 360, height: 740 },
+    });
+    try {
+      const studentPage = await context.newPage();
+      await studentPage.goto(`/studio/${sessionId}/`, {
+        waitUntil: "domcontentloaded",
+        timeout: CONNECT_MS,
+      });
+      if (await studentPage.getByText(/waiting to come in/i).isVisible().catch(() => false)) {
+        await page.getByRole("tab", { name: "Hands" }).click();
+        await page.getByRole("button", { name: /admit|let in/i }).first().click();
+      }
+      await goIn(studentPage).catch(() => {});
+
+      for (const [who, target] of [
+        ["tutor", page],
+        ["student", studentPage],
+      ] as const) {
+        const overflow = await target.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        expect(overflow, `the ${who}'s classroom overflows by ${overflow}px at 360`).toBeLessThanOrEqual(1);
+
+        // And Leave must still be reachable. Clipped off the bottom by an
+        // `overflow-hidden` is worse than scrolling, because the person
+        // cannot get out of the room.
+        await expect(target.getByRole("button", { name: /leave/i }).first()).toBeInViewport({
+          timeout: 30_000,
+        });
+      }
+    } finally {
+      await context.close();
+    }
+  });
+});

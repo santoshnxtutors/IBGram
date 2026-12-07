@@ -10,8 +10,8 @@ export function CrudToast({ toast }: { toast: ToastState }) {
   if (!toast) return null;
   const cls =
     toast.tone === "ok"
-      ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200"
-      : "border-rose-400/30 bg-rose-400/10 text-rose-200";
+      ? "border-[var(--ac-green-600)] bg-[var(--ac-ok-50)] text-[var(--ac-ok)]"
+      : "border-[var(--ac-danger)] bg-[var(--ac-danger-50)] text-[var(--ac-danger)]";
   return (
     <div className={`flex items-center gap-2 rounded-md border px-4 py-2 text-sm font-bold ${cls}`}>
       {toast.tone === "ok" ? <Check className="size-4" /> : <AlertTriangle className="size-4" />}
@@ -100,7 +100,7 @@ export function FormSaveButton({ busy, label = "Save" }: { busy: boolean; label?
     <button
       type="submit"
       disabled={busy}
-      className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-emerald-400/20 px-4 text-sm font-black text-emerald-200 hover:bg-emerald-400/30 disabled:opacity-50"
+      className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-[var(--ac-ok-50)] px-4 text-sm font-black text-[var(--ac-ok)] hover:bg-[var(--ac-ok-50)] disabled:opacity-50"
     >
       <Save className="size-4" aria-hidden /> {busy ? "Saving…" : label}
     </button>
@@ -112,7 +112,7 @@ export function CancelButton({ onClick, label = "Cancel" }: { onClick: () => voi
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex h-10 items-center gap-2 rounded-md border border-white/15 bg-white/[0.05] px-3 text-sm font-bold text-slate-300 hover:bg-white/10"
+      className="inline-flex h-10 items-center gap-2 rounded-md border border-[var(--ac-line)] bg-[var(--ac-surface)] px-3 text-sm font-bold text-[var(--ac-ink-2)] hover:bg-[var(--ac-azure-50)]"
     >
       <X className="size-4" aria-hidden /> {label}
     </button>
@@ -124,7 +124,7 @@ export function DeleteIconButton({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex items-center justify-center rounded-md border border-rose-400/30 bg-rose-400/10 p-2 text-rose-200 hover:bg-rose-400/20"
+      className="inline-flex items-center justify-center rounded-md border border-[var(--ac-danger)] bg-[var(--ac-danger-50)] p-2 text-[var(--ac-danger)] hover:bg-[var(--ac-danger-50)]"
       aria-label="Delete"
     >
       <Trash2 className="size-3.5" aria-hidden />
@@ -133,7 +133,7 @@ export function DeleteIconButton({ onClick }: { onClick: () => void }) {
 }
 
 export function FieldLabel({ children }: { children: React.ReactNode }) {
-  return <span className="block text-xs font-black uppercase tracking-[0.18em] text-slate-400">{children}</span>;
+  return <span className="block text-xs font-black uppercase tracking-[0.18em] text-[var(--ac-ink-2)]">{children}</span>;
 }
 
 export function TextInput({ name, defaultValue, placeholder, type = "text", required }: { name: string; defaultValue?: string | number | null; placeholder?: string; type?: string; required?: boolean }) {
@@ -144,7 +144,7 @@ export function TextInput({ name, defaultValue, placeholder, type = "text", requ
       placeholder={placeholder}
       type={type}
       required={required}
-      className="mt-1 h-10 w-full rounded-md border border-white/10 bg-white/[0.05] px-3 text-sm text-slate-200 focus:border-emerald-300/50 focus:outline-none"
+      className="mt-1 h-10 w-full rounded-md border border-[var(--ac-line)] bg-[var(--ac-surface)] px-3 text-sm text-[var(--ac-ink)] focus:border-[var(--ac-green-600)] focus:outline-none"
     />
   );
 }
@@ -157,7 +157,7 @@ export function TextArea({ name, defaultValue, rows = 4, placeholder, required }
       rows={rows}
       placeholder={placeholder}
       required={required}
-      className="mt-1 w-full rounded-md border border-white/10 bg-white/[0.05] p-3 text-sm text-slate-200 focus:border-emerald-300/50 focus:outline-none"
+      className="mt-1 w-full rounded-md border border-[var(--ac-line)] bg-[var(--ac-surface)] p-3 text-sm text-[var(--ac-ink)] focus:border-[var(--ac-green-600)] focus:outline-none"
     />
   );
 }
@@ -167,10 +167,10 @@ export function SelectInput({ name, defaultValue, options }: { name: string; def
     <select
       name={name}
       defaultValue={defaultValue ?? options[0]?.value}
-      className="mt-1 h-10 w-full rounded-md border border-white/10 bg-white/[0.05] px-3 text-sm text-slate-200 focus:border-emerald-300/50 focus:outline-none"
+      className="mt-1 h-10 w-full rounded-md border border-[var(--ac-line)] bg-[var(--ac-surface)] px-3 text-sm text-[var(--ac-ink)] focus:border-[var(--ac-green-600)] focus:outline-none"
     >
       {options.map((opt) => (
-        <option key={opt.value} value={opt.value} className="bg-slate-900 text-slate-100">
+        <option key={opt.value} value={opt.value} className="bg-[var(--ac-surface-2)] text-[var(--ac-ink)]">
           {opt.label}
         </option>
       ))}
@@ -180,8 +180,8 @@ export function SelectInput({ name, defaultValue, options }: { name: string; def
 
 export function CheckboxField({ name, defaultChecked, label }: { name: string; defaultChecked?: boolean; label: string }) {
   return (
-    <label className="inline-flex items-center gap-2 text-sm font-semibold text-slate-300">
-      <input type="checkbox" name={name} value="true" defaultChecked={defaultChecked} className="size-4 rounded border-white/20 bg-white/10 text-emerald-400 focus:ring-emerald-400" />
+    <label className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--ac-ink-2)]">
+      <input type="checkbox" name={name} value="true" defaultChecked={defaultChecked} className="size-4 rounded border-[var(--ac-line)] bg-[var(--ac-surface)] text-[var(--ac-ok)] focus:ring-[var(--ac-azure-500)]" />
       {label}
     </label>
   );

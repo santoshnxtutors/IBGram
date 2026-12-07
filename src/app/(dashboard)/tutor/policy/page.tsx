@@ -1,19 +1,79 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+
 import { TutorPolicy } from "@/components/dashboard/TutorPolicy";
-import { HeaderPill, PageHeader } from "@/components/dashboard/ui";
-import { ScrollText } from "lucide-react";
+import { NotMigrated, PageTitle, Panel, Section, tutorButton } from "@/components/tutor";
+
+import { currentTutor, loadDevices } from "../_lib/t5-data";
+import { SecurityPanel } from "./SecurityPanel";
 
 export const metadata: Metadata = { title: "IB Gram Tutor Policy" };
+export const dynamic = "force-dynamic";
 
-export default function TutorPolicyPage() {
+export default async function TutorPolicyPage() {
+  const [viewer, devices] = await Promise.all([currentTutor(), loadDevices()]);
+
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow={<HeaderPill icon={ScrollText}>Tutor policy</HeaderPill>}
-        title="How tutoring on IB Gram works"
-        subtitle="Payouts, conduct, cancellations and what we expect from each other."
+    <div className="flex flex-col gap-7">
+      <PageTitle
+        title="Policy, security and your data"
+        lede="Payouts, conduct and cancellations — plus where you are signed in, a copy of everything we hold on you, and exactly what closing your account does."
       />
+
       <TutorPolicy />
+
+      {devices?.missing && <NotMigrated what="the sign-in session table" />}
+
+      <SecurityPanel
+        devices={(devices?.rows ?? []).map((row) => ({
+          id: row.id,
+          ipAddress: row.ipAddress,
+          userAgent: row.userAgent,
+          createdAt: row.createdAt.toISOString(),
+          revoked: row.revokedAt !== null,
+        }))}
+      />
+
+      <Section label="Closing your account">
+        <Panel>
+          <div className="flex flex-col gap-3 px-4 py-4">
+            <p style={{ color: "var(--ac-ink-2)" }}>
+              Closing your account deletes your tutor profile outright. It is not hidden and it is not archived:
+            </p>
+            <ul className="flex list-disc flex-col gap-1.5 pl-5" style={{ color: "var(--ac-ink-2)" }}>
+              <li>
+                Your public page{" "}
+                {viewer ? (
+                  <Link href={`/tutor-profile/${viewer.tutorId}/`} target="_blank" style={{ color: "var(--ac-azure-600)" }}>
+                    /tutor-profile/{viewer.tutorId}/
+                  </Link>
+                ) : (
+                  "on ibgram.com"
+                )}{" "}
+                stops existing and is removed from the sitemap. Any search ranking it had goes with it.
+              </li>
+              <li>Every review students wrote about you is deleted with the profile. They cannot be restored.</li>
+              <li>Your conversations with students are deleted. Your students lose that history too.</li>
+              <li>
+                Payment and payout records are kept, because they are the books. They are no longer linked to a
+                profile you can open.
+              </li>
+            </ul>
+            <p className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+              There is no undo and no backup to restore from. If you only want to stop getting students for a while,
+              hide your profile on Settings instead — that keeps everything and you can switch it back on.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Link href="/tutor/settings" {...tutorButton("primary")}>
+                Hide my profile instead
+              </Link>
+              <Link href="/tutor/settings" {...tutorButton("ghost")}>
+                Close my account
+              </Link>
+            </div>
+          </div>
+        </Panel>
+      </Section>
     </div>
   );
 }

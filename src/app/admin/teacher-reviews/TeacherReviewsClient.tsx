@@ -96,21 +96,21 @@ export function TeacherReviewsClient({ items, tutors }: { items: Item[]; tutors:
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-500" aria-hidden />
+              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--ac-ink-3)]" aria-hidden />
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search by tutor, author, location, quote…"
-                className="h-10 w-full rounded-md border border-white/10 bg-white/[0.05] pl-9 pr-3 text-sm text-slate-200 focus:border-emerald-300/50 focus:outline-none"
+                className="h-10 w-full rounded-md border border-[var(--ac-line)] bg-[var(--ac-surface)] pl-9 pr-3 text-sm text-[var(--ac-ink)] focus:border-[var(--ac-green-600)] focus:outline-none"
               />
             </div>
             <select
               value={tutorFilter}
               onChange={(e) => setTutorFilter(e.target.value)}
-              className="h-10 rounded-md border border-white/10 bg-white/[0.05] px-3 text-sm text-slate-200 focus:border-emerald-300/50 focus:outline-none sm:w-56"
+              className="h-10 rounded-md border border-[var(--ac-line)] bg-[var(--ac-surface)] px-3 text-sm text-[var(--ac-ink)] focus:border-[var(--ac-green-600)] focus:outline-none sm:w-56"
             >
               {tutorFilterOptions.map((opt) => (
-                <option key={opt.value} value={opt.value} className="bg-slate-900 text-slate-100">
+                <option key={opt.value} value={opt.value} className="bg-[var(--ac-surface-2)] text-[var(--ac-ink)]">
                   {opt.label}
                 </option>
               ))}
@@ -119,7 +119,7 @@ export function TeacherReviewsClient({ items, tutors }: { items: Item[]; tutors:
           <button
             onClick={() => setCreating(true)}
             disabled={tutors.length === 0}
-            className="inline-flex h-10 items-center gap-2 rounded-md bg-emerald-400/20 px-4 text-sm font-black text-emerald-200 hover:bg-emerald-400/30 disabled:opacity-40"
+            className="inline-flex h-10 items-center gap-2 rounded-md bg-[var(--ac-ok-50)] px-4 text-sm font-black text-[var(--ac-ok)] hover:bg-[var(--ac-ok-50)] disabled:opacity-40"
           >
             <Plus className="size-4" aria-hidden /> New teacher review
           </button>
@@ -136,9 +136,9 @@ export function TeacherReviewsClient({ items, tutors }: { items: Item[]; tutors:
               }
             })
           }
-          className="rounded-lg border border-white/10 bg-white/[0.03] p-5"
+          className="rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)] p-5"
         >
-          <h3 className="mb-4 text-sm font-black uppercase tracking-[0.18em] text-slate-300">
+          <h3 className="mb-4 text-sm font-black uppercase tracking-[0.18em] text-[var(--ac-ink-2)]">
             {editing ? `Edit review for ${editing.tutorName}` : "New teacher review"}
           </h3>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -196,46 +196,46 @@ export function TeacherReviewsClient({ items, tutors }: { items: Item[]; tutors:
         </form>
       )}
 
-      <p className="text-xs font-bold text-slate-500">
+      <p className="text-xs font-bold text-[var(--ac-ink-3)]">
         {filtered.length} of {items.length} review{items.length === 1 ? "" : "s"}
       </p>
 
       {filtered.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-white/10 p-12 text-center text-sm font-bold text-slate-500">
+        <div className="rounded-lg border border-dashed border-[var(--ac-line)] p-12 text-center text-sm font-bold text-[var(--ac-ink-3)]">
           {items.length === 0 ? "No teacher reviews yet. Create the first one above." : "No reviews match your filters."}
         </div>
       ) : (
-        <ul className="divide-y divide-white/10 rounded-lg border border-white/10">
+        <ul className="divide-y divide-[var(--ac-line)] rounded-lg border border-[var(--ac-line)]">
           {filtered.map((item) => (
             <li key={item.id} className="grid grid-cols-12 items-start gap-3 p-4">
               <div className="col-span-12 md:col-span-8">
                 <div className="flex flex-wrap items-center gap-2">
                   <Link
                     href={`/admin/tutors/${item.tutorId}/edit`}
-                    className="inline-flex items-center gap-1 rounded bg-emerald-400/15 px-2 py-0.5 text-xs font-black text-emerald-200 hover:bg-emerald-400/25"
+                    className="inline-flex items-center gap-1 rounded bg-[var(--ac-ok-50)] px-2 py-0.5 text-xs font-black text-[var(--ac-ok)] hover:bg-[var(--ac-ok-50)]"
                   >
                     {item.tutorName}
                     <ExternalLink className="size-3" aria-hidden />
                   </Link>
-                  <span className="text-sm font-black text-slate-100">· {item.authorName}</span>
-                  {item.location && <span className="text-xs font-semibold text-slate-500">· {item.location}</span>}
-                  <span className="text-xs font-bold text-amber-300">{"★".repeat(item.rating)}</span>
+                  <span className="text-sm font-black text-[var(--ac-ink)]">· {item.authorName}</span>
+                  {item.location && <span className="text-xs font-semibold text-[var(--ac-ink-3)]">· {item.location}</span>}
+                  <span className="text-xs font-bold text-[var(--ac-warn)]">{"★".repeat(item.rating)}</span>
                   <span
                     className={`rounded px-1.5 py-0.5 text-[10px] font-black uppercase tracking-[0.15em] ${
                       item.status === "published"
-                        ? "bg-emerald-400/15 text-emerald-300"
-                        : "bg-amber-400/15 text-amber-200"
+                        ? "bg-[var(--ac-ok-50)] text-[var(--ac-ok)]"
+                        : "bg-[var(--ac-warn-50)] text-[var(--ac-warn)]"
                     }`}
                   >
                     {item.status}
                   </span>
                   {item.featured && (
-                    <span className="rounded bg-sky-400/15 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-[0.15em] text-sky-300">
+                    <span className="rounded bg-[var(--ac-azure-50)] px-1.5 py-0.5 text-[10px] font-black uppercase tracking-[0.15em] text-[var(--ac-azure-600)]">
                       Featured
                     </span>
                   )}
                 </div>
-                <p className="mt-2 line-clamp-2 text-sm font-medium leading-relaxed text-slate-300">{item.quote}</p>
+                <p className="mt-2 line-clamp-2 text-sm font-medium leading-relaxed text-[var(--ac-ink-2)]">{item.quote}</p>
               </div>
               <div className="col-span-12 flex justify-end gap-2 md:col-span-4">
                 <button
@@ -243,7 +243,7 @@ export function TeacherReviewsClient({ items, tutors }: { items: Item[]; tutors:
                     setEditing(item);
                     setCreating(false);
                   }}
-                  className="inline-flex h-9 items-center gap-2 rounded-md border border-white/15 bg-white/[0.05] px-3 text-xs font-bold text-slate-200 hover:bg-white/10"
+                  className="inline-flex h-9 items-center gap-2 rounded-md border border-[var(--ac-line)] bg-[var(--ac-surface)] px-3 text-xs font-bold text-[var(--ac-ink)] hover:bg-[var(--ac-azure-50)]"
                 >
                   <Edit3 className="size-3.5" aria-hidden /> Edit
                 </button>

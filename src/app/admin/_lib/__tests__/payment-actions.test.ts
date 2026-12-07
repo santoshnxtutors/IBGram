@@ -1,0 +1,681 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+
+/**
+ * Money writes.
+ *
+ * Every assertion here is a figure computed by hand in a comment, not
+ * recomputed from the implementation: a test that calls `commissionFor` to
+ * decide what `commissionFor` should have produced passes whatever the code
+ * does, including the wrong thing.
+ *
+ * The five failures that matter:
+ *
+ *   1. **A payment without its ledger entries.** Money that exists in one
+ *      table and not the other. Both are written inside the same `run()`, so
+ *      the entries are asserted on every recording path.
+ *   2. **A requester approving their own refund.** The only control between
+ *      one account and money leaving the business.
+ *   3. **A refund larger than what is left.** Checked against every refund
+ *      that still HOLDS, not only the settled ones — otherwise two requests
+ *      for the full amount are each affordable on their own.
+ *   4. **A fabricated settlement.** With Razorpay unconfigured the refund must
+ *      stay `approved` with no gateway id and no ledger entries.
+ *   5. **Float drift.** 0.1 + 0.2 is 0.30000000000000004, so a remaining
+ *      balance computed with floats is wrong in the second decimal.
+ */
+
+const db = vi.hoisted(() => ({
+  payment: { findUnique: vi.fn(), create: vi.fn(), updateMany: vi.fn() },
+  refund: { findUnique: vi.fn(), create: vi.fn(), updateMany: vi.fn() },
+  user: { findFirst: vi.fn() },
+  tutor: { findUnique: vi.fn() },
+  commissionRule: { findMany: vi.fn() },
+  ledgerEntry: { count: vi.fn(), createMany: vi.fn() },
+}));
+
+const h = vi.hoisted(() => ({
+  mutateAs: vi.fn(),
+  requireCapability: vi.fn(),
+  requireConfirmed: vi.fn(),
+  razorpay: vi.fn(),
+}));
+
+class FakeAccessDenied extends Error {
+  constructor(readonly capability: string, readonly reason: string) {
+    super(`denied ${capability}`);
+  }
+}
+
+vi.mock("@/lib/db", () => ({ prisma: db }));
+vi.mock("../audit", () => ({ mutateAs: h.mutateAs, AuditRequiredError: class extends Error {} }));
+vi.mock("../access", () => ({
+  requireCapability: h.requireCapability,
+  requireConfirmed: h.requireConfirmed,
+  AccessDeniedError: FakeAccessDenied,
+  isMissingTableError: (e: unknown) => (e as { code?: string })?.code === "P2021",
+}));
+vi.mock("../work", () => ({ isPlaceholderStaffId: (id: string) => id.startsWith("env:") }));
+vi.mock("@/lib/razorpay", () => ({ razorpay: h.razorpay }));
+
+const {
+  approveRefundAction,
+  declineRefundAction,
+  markPaidAction,
+  recordManualPaymentAction,
+  requestRefundAction,
+  settleRefundAction,
+} = await import("../payment-actions");
+const { remainingRefundable, toMinorUnits } = await import("../payments");
+const { toMoney } = await import("@/lib/money/decimal");
+
+/** A Decimal column reads back as a Decimal; mirror that, never a float. */
+const money = (value: string) => toMoney(value);
+
+type EntryRow = { account: string; debit: string; credit: string; refType: string; refId: string; txnId: string };
+
+/** The rows the last ledger write was handed. */
+function lastEntries(): EntryRow[] {
+  const call = db.ledgerEntry.createMany.mock.calls.at(-1);
+  return (call?.[0]?.data ?? []) as EntryRow[];
+}
+
+function entry(rows: EntryRow[], account: string): EntryRow {
+  const found = rows.find((row) => row.account === account);
+  if (!found) throw new Error(`No ${account} entry in [${rows.map((r) => r.account).join(", ")}]`);
+  return found;
+}
+
+const MANUAL = {
+  amount: "12000",
+  currency: "INR",
+  method: "bank_transfer",
+  reference: "NEFT N221104471",
+  customerName: "Priya Menon",
+  customerEmail: "Priya@Example.com",
+  customerPhone: "+919876543210",
+  note: "10 IB Physics HL sessions",
+  reason: "Bank transfer landed on 9 Nov — ticket 412.",
+};
+
+/**
+ * One refund row the actions can walk through: approve mutates it, the next
+ * read sees the new status. A static mock would make the approve-then-settle
+ * path untestable, which is the whole flow.
+ */
+let refundState: Record<string, unknown>;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  process.env.RAZORPAY_KEY_ID = "rzp_test_key";
+  process.env.RAZORPAY_KEY_SECRET = "secret";
+
+  h.requireCapability.mockResolvedValue({ staffId: "approver", userId: "u-2", username: "ravi" });
+  h.requireConfirmed.mockImplementation(async (capability: string, reason: string) => {
+    if ((reason ?? "").trim().length < 8) throw new FakeAccessDenied(capability, "no-reason");
+    return { staffId: "approver", userId: "u-2", username: "ravi" };
+  });
+  h.mutateAs.mockImplementation(async (_ctx: unknown, input: { run: (tx: unknown) => Promise<unknown> }) =>
+    input.run(db),
+  );
+  h.razorpay.mockResolvedValue({ id: "rfnd_TEST001", status: "processed" });
+
+  // No commission rules on this environment, so the documented global default
+  // of 20% applies. Every figure below is computed from that.
+  db.commissionRule.findMany.mockResolvedValue([]);
+  db.user.findFirst.mockResolvedValue(null);
+  db.tutor.findUnique.mockResolvedValue({ id: "tutor-1", displayName: "Asha R" });
+  db.ledgerEntry.count.mockResolvedValue(0);
+  db.ledgerEntry.createMany.mockResolvedValue({ count: 3 });
+  db.payment.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
+    id: "pay-new",
+    ...data,
+  }));
+  db.payment.updateMany.mockResolvedValue({ count: 1 });
+  db.payment.findUnique.mockResolvedValue({
+    id: "pay-1",
+    orderId: "order_ABC123",
+    status: "paid",
+    amount: money("12000.00"),
+    currency: "INR",
+    tutorId: "tutor-1",
+    paidAt: new Date("2026-05-01T10:00:00Z"),
+    createdAt: new Date("2026-05-01T09:00:00Z"),
+    refunds: [],
+  });
+
+  refundState = {
+    id: "ref-1",
+    status: "requested",
+    amount: money("4500.00"),
+    currency: "INR",
+    reason: "Parent cancelled the remaining sessions.",
+    requestedById: "requester",
+    gatewayRefundId: null,
+    payment: {
+      id: "pay-1",
+      orderId: "order_ABC123",
+      amount: money("12000.00"),
+      currency: "INR",
+      gatewayPaymentId: "pay_RZPTEST",
+      tutorId: "tutor-1",
+      paidAt: new Date("2026-05-01T10:00:00Z"),
+      createdAt: new Date("2026-05-01T09:00:00Z"),
+      // This refund's own row, as the payment carries it. The settle-time
+      // ceiling has to exclude it or every refund blocks itself.
+      refunds: [{ id: "ref-1", amount: money("4500.00"), status: "requested" }],
+    },
+  };
+  db.refund.findUnique.mockImplementation(async () => ({ ...refundState }));
+  db.refund.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
+    id: "ref-new",
+    ...data,
+  }));
+  db.refund.updateMany.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+    Object.assign(refundState, data);
+    return { count: 1 };
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+
+describe("remainingRefundable", () => {
+  it("subtracts every refund that still holds", () => {
+    // 12,000.00 - 4,500.00 = 7,500.00
+    const left = remainingRefundable(money("12000.00"), [{ amount: money("4500.00"), status: "settled" }]);
+    expect(left.toFixed(2)).toBe("7500.00");
+  });
+
+  it("counts a refund that is only requested, not yet settled", () => {
+    // Two requests for 6,000.00 each against a 12,000.00 payment: after the
+    // first, 6,000.00 is left. Counting only settled refunds would say
+    // 12,000.00 and let both be approved.
+    const left = remainingRefundable(money("12000.00"), [{ amount: money("6000.00"), status: "requested" }]);
+    expect(left.toFixed(2)).toBe("6000.00");
+  });
+
+  it("releases the amount of a declined or failed refund", () => {
+    const left = remainingRefundable(money("1000.00"), [
+      { amount: money("400.00"), status: "declined" },
+      { amount: money("600.00"), status: "failed" },
+    ]);
+    expect(left.toFixed(2)).toBe("1000.00");
+  });
+
+  it("does not drift: 1000.30 less 0.10 and 0.20 is exactly 1000.00", () => {
+    // In IEEE-754, 0.1 + 0.2 is 0.30000000000000004 and this comes out as
+    // 999.9999999999999. Decimal gives the figure a human would write.
+    const left = remainingRefundable(money("1000.30"), [
+      { amount: money("0.10"), status: "requested" },
+      { amount: money("0.20"), status: "approved" },
+    ]);
+    expect(left.toFixed(2)).toBe("1000.00");
+  });
+
+  it("clamps a historic over-refund to zero rather than offering a negative ceiling", () => {
+    const left = remainingRefundable(money("500.00"), [{ amount: money("800.00"), status: "settled" }]);
+    expect(left.toFixed(2)).toBe("0.00");
+  });
+});
+
+describe("toMinorUnits", () => {
+  it("sends 4,500.00 rupees as 450000 paise", () => {
+    expect(toMinorUnits(money("4500.00"), "INR")).toBe(450000);
+  });
+
+  it("keeps the paisa: 0.07 is 7, not 7.000000000000001", () => {
+    expect(toMinorUnits(money("0.07"), "INR")).toBe(7);
+  });
+
+  it("refuses an amount it cannot send honestly", () => {
+    expect(() => toMinorUnits(money("0"), "INR")).toThrow(/cannot be sent to the gateway/);
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+
+describe("recordManualPaymentAction", () => {
+  it("writes the payment and its ledger entries in one go", async () => {
+    const result = await recordManualPaymentAction(MANUAL);
+    expect(result).toMatchObject({ ok: true });
+
+    // The amount reaches Prisma as an exact string, never a float.
+    expect(db.payment.create.mock.calls[0]![0].data).toMatchObject({
+      orderId: "manual-neft-n221104471",
+      status: "paid",
+      amount: "12000.00",
+      currency: "INR",
+      customerEmail: "priya@example.com",
+      paymentMethod: "bank_transfer",
+      bankReference: "NEFT N221104471",
+    });
+
+    // 12,000.00 at the 20% global default: commission 2,400.00, tutor 9,600.00.
+    // Debits 12,000.00; credits 2,400.00 + 9,600.00 = 12,000.00.
+    const rows = lastEntries();
+    expect(rows).toHaveLength(3);
+    expect(entry(rows, "cash")).toMatchObject({ debit: "12000.00", credit: "0.00" });
+    expect(entry(rows, "commission")).toMatchObject({ debit: "0.00", credit: "2400.00" });
+    expect(entry(rows, "tutor_payable")).toMatchObject({ debit: "0.00", credit: "9600.00" });
+    expect(rows.every((row) => row.refType === "Payment" && row.refId === "pay-new")).toBe(true);
+    expect(new Set(rows.map((row) => row.txnId))).toEqual(new Set(["payment:pay-new"]));
+  });
+
+  it("reports the commission and the tutor's share in the message", async () => {
+    const result = await recordManualPaymentAction(MANUAL);
+    expect(result).toMatchObject({ ok: true });
+    expect((result as { message: string }).message).toMatch(/2,400\.00/);
+    expect((result as { message: string }).message).toMatch(/9,600\.00/);
+  });
+
+  it("links the payer when an account has that email, and says nothing when none does", async () => {
+    db.user.findFirst.mockResolvedValue({ id: "user-7" });
+    await recordManualPaymentAction(MANUAL);
+    expect(db.payment.create.mock.calls[0]![0].data.studentId).toBe("user-7");
+
+    vi.clearAllMocks();
+    db.ledgerEntry.count.mockResolvedValue(0);
+    db.commissionRule.findMany.mockResolvedValue([]);
+    db.user.findFirst.mockResolvedValue(null);
+    db.payment.create.mockResolvedValue({ id: "pay-new", orderId: "manual-x" });
+    await recordManualPaymentAction({ ...MANUAL, reference: "NEFT X" });
+    expect(db.payment.create.mock.calls[0]![0].data.studentId).toBeNull();
+  });
+
+  it("refuses exponent notation, so a typo cannot book a billion rupees", async () => {
+    const result = await recordManualPaymentAction({ ...MANUAL, amount: "1e9" });
+    expect(result).toMatchObject({ ok: false });
+    expect((result as { error: string }).error).toMatch(/plain figure in rupees/);
+    expect(db.payment.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses a negative and a zero amount", async () => {
+    for (const amount of ["-500", "0", "0.00"]) {
+      expect(await recordManualPaymentAction({ ...MANUAL, amount })).toMatchObject({ ok: false });
+    }
+    expect(db.payment.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses a method that is not an off-platform one", async () => {
+    const result = await recordManualPaymentAction({ ...MANUAL, method: "razorpay" });
+    expect(result).toMatchObject({ ok: false });
+    expect(db.payment.create).not.toHaveBeenCalled();
+  });
+
+  it("explains a duplicate reference instead of booking the money twice", async () => {
+    db.payment.create.mockRejectedValue(Object.assign(new Error("unique"), { code: "P2002" }));
+    const result = await recordManualPaymentAction(MANUAL);
+    expect(result).toMatchObject({ ok: false });
+    expect((result as { error: string }).error).toMatch(/already been recorded/);
+  });
+
+  it("needs a reason of at least eight characters", async () => {
+    const result = await recordManualPaymentAction({ ...MANUAL, reason: "ok" });
+    expect(result).toMatchObject({ ok: false, error: "Write a reason of at least 8 characters before confirming." });
+    expect(db.payment.create).not.toHaveBeenCalled();
+  });
+
+  it("returns an error rather than throwing when the database fails", async () => {
+    db.payment.create.mockRejectedValue(new Error("connection terminated"));
+    await expect(recordManualPaymentAction(MANUAL)).resolves.toMatchObject({ ok: false });
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+
+describe("markPaidAction", () => {
+  beforeEach(() => {
+    db.payment.findUnique.mockResolvedValue({
+      id: "pay-1",
+      orderId: "order_ABC123",
+      status: "pending",
+      amount: money("12000.00"),
+      currency: "INR",
+      tutorId: "tutor-1",
+      paidAt: null,
+    });
+  });
+
+  it("flips the status and writes the entries together", async () => {
+    const result = await markPaidAction({ paymentId: "pay-1", reference: "NEFT 9981", reason: "Bank statement checked." });
+    expect(result).toMatchObject({ ok: true });
+
+    expect(db.payment.updateMany.mock.calls[0]![0]).toMatchObject({
+      // Guarded: a webhook landing in the same second must not be overwritten.
+      where: { id: "pay-1", status: { not: "paid" } },
+    });
+
+    // Same 20% split as above on 12,000.00.
+    const rows = lastEntries();
+    expect(entry(rows, "cash").debit).toBe("12000.00");
+    expect(entry(rows, "commission").credit).toBe("2400.00");
+    expect(entry(rows, "tutor_payable").credit).toBe("9600.00");
+  });
+
+  it("does not write a second ledger group when one already exists", async () => {
+    // The failure this prevents: two groups for one payment means the ledger
+    // claims the money arrived twice.
+    db.ledgerEntry.count.mockResolvedValue(3);
+    await expect(markPaidAction({ paymentId: "pay-1", reason: "Bank statement checked." })).resolves.toMatchObject({
+      ok: true,
+    });
+    expect(db.ledgerEntry.createMany).not.toHaveBeenCalled();
+  });
+
+  it("changes nothing when it is already paid", async () => {
+    db.payment.findUnique.mockResolvedValue({
+      id: "pay-1",
+      orderId: "order_ABC123",
+      status: "paid",
+      amount: money("12000.00"),
+      currency: "INR",
+      tutorId: null,
+      paidAt: new Date("2026-05-01T10:00:00Z"),
+    });
+    await expect(markPaidAction({ paymentId: "pay-1", reason: "Bank statement checked." })).resolves.toMatchObject({
+      ok: true,
+      message: "Already paid — nothing was changed.",
+    });
+    expect(db.payment.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("rolls back when somebody else marked it paid first", async () => {
+    db.payment.updateMany.mockResolvedValue({ count: 0 });
+    const result = await markPaidAction({ paymentId: "pay-1", reason: "Bank statement checked." });
+    expect(result).toMatchObject({ ok: false });
+    expect((result as { error: string }).error).toMatch(/marked paid by somebody else/);
+  });
+
+  it("needs a reason", async () => {
+    await expect(markPaidAction({ paymentId: "pay-1", reason: "" })).resolves.toMatchObject({ ok: false });
+    expect(db.payment.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+
+describe("requestRefundAction", () => {
+  const ASK = { paymentId: "pay-1", amount: "4500", reason: "Parent cancelled the remaining sessions." };
+
+  it("creates the request with the amount as an exact string", async () => {
+    const result = await requestRefundAction(ASK);
+    expect(result).toMatchObject({ ok: true });
+    expect(db.refund.create.mock.calls[0]![0].data).toMatchObject({
+      paymentId: "pay-1",
+      amount: "4500.00",
+      currency: "INR",
+      status: "requested",
+      requestedById: "approver",
+      reason: ASK.reason,
+    });
+  });
+
+  it("refuses more than is left, naming both figures", async () => {
+    db.payment.findUnique.mockResolvedValue({
+      id: "pay-1",
+      orderId: "order_ABC123",
+      status: "paid",
+      amount: money("12000.00"),
+      currency: "INR",
+      refunds: [{ amount: money("4500.00"), status: "settled" }],
+    });
+    // 12,000.00 - 4,500.00 = 7,500.00 left, so 7,500.01 must be refused.
+    const result = await requestRefundAction({ ...ASK, amount: "7500.01" });
+    expect(result).toMatchObject({ ok: false });
+    expect((result as { error: string }).error).toMatch(/7,500\.00/);
+    expect((result as { error: string }).error).toMatch(/12,000\.00/);
+    expect(db.refund.create).not.toHaveBeenCalled();
+  });
+
+  it("allows exactly what is left", async () => {
+    db.payment.findUnique.mockResolvedValue({
+      id: "pay-1",
+      orderId: "order_ABC123",
+      status: "paid",
+      amount: money("12000.00"),
+      currency: "INR",
+      refunds: [{ amount: money("4500.00"), status: "settled" }],
+    });
+    await expect(requestRefundAction({ ...ASK, amount: "7500.00" })).resolves.toMatchObject({ ok: true });
+    expect(db.refund.create.mock.calls[0]![0].data.amount).toBe("7500.00");
+  });
+
+  it("counts a refund still waiting for approval against the ceiling", async () => {
+    db.payment.findUnique.mockResolvedValue({
+      id: "pay-1",
+      orderId: "order_ABC123",
+      status: "paid",
+      amount: money("12000.00"),
+      currency: "INR",
+      refunds: [{ amount: money("12000.00"), status: "requested" }],
+    });
+    const result = await requestRefundAction({ ...ASK, amount: "1" });
+    expect(result).toMatchObject({ ok: false });
+    expect((result as { error: string }).error).toMatch(/Nothing is left to refund/);
+  });
+
+  it("refuses a payment that was never paid", async () => {
+    db.payment.findUnique.mockResolvedValue({
+      id: "pay-1",
+      orderId: "order_ABC123",
+      status: "failed",
+      amount: money("12000.00"),
+      currency: "INR",
+      refunds: [],
+    });
+    const result = await requestRefundAction(ASK);
+    expect(result).toMatchObject({ ok: false });
+    expect((result as { error: string }).error).toMatch(/Only a paid payment/);
+  });
+
+  it("refuses a sign-in with no staff record, because requestedById is a real key", async () => {
+    h.requireConfirmed.mockResolvedValue({ staffId: "env:owner", userId: "env:owner", username: "owner" });
+    const result = await requestRefundAction(ASK);
+    expect(result).toMatchObject({ ok: false });
+    expect((result as { error: string }).error).toMatch(/no staff record/);
+    expect(db.refund.create).not.toHaveBeenCalled();
+  });
+
+  it("needs a reason", async () => {
+    await expect(requestRefundAction({ ...ASK, reason: "short" })).resolves.toMatchObject({ ok: false });
+    expect(db.refund.create).not.toHaveBeenCalled();
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+
+describe("approveRefundAction", () => {
+  const OK_REASON = "Sessions never delivered — agreed with the parent.";
+
+  it("refuses the person who asked for it", async () => {
+    // THE control. One account that can both request and approve is one
+    // compromised login away from moving money out of the business.
+    h.requireConfirmed.mockResolvedValue({ staffId: "requester", userId: "u-1", username: "asha" });
+    const result = await approveRefundAction({ refundId: "ref-1", reason: OK_REASON });
+    expect(result).toMatchObject({ ok: false });
+    expect((result as { error: string }).error).toMatch(/somebody else has to approve it/);
+    expect(db.refund.updateMany).not.toHaveBeenCalled();
+    expect(h.razorpay).not.toHaveBeenCalled();
+    expect(db.ledgerEntry.createMany).not.toHaveBeenCalled();
+  });
+
+  it("approves somebody else's, calls the gateway and settles", async () => {
+    const result = await approveRefundAction({ refundId: "ref-1", reason: OK_REASON });
+    expect(result).toMatchObject({ ok: true });
+
+    expect(h.razorpay).toHaveBeenCalledWith("/payments/pay_RZPTEST/refund", expect.objectContaining({
+      // 4,500.00 rupees is 450000 paise. An integer, not a float.
+      amount: 450000,
+      speed: "normal",
+    }));
+
+    const settle = db.refund.updateMany.mock.calls.at(-1)![0];
+    expect(settle.where).toMatchObject({ id: "ref-1", status: { in: ["approved", "failed"] } });
+    expect(settle.data).toMatchObject({ status: "settled", gatewayRefundId: "rfnd_TEST001", failureReason: null });
+
+    // 4,500.00 refunded at the 20% default: 900.00 off commission, 3,600.00
+    // clawed back from the tutor. Debits 900.00 + 3,600.00 = 4,500.00 credit.
+    const rows = lastEntries();
+    expect(rows).toHaveLength(3);
+    expect(entry(rows, "tutor_payable")).toMatchObject({ debit: "3600.00", credit: "0.00" });
+    expect(entry(rows, "commission")).toMatchObject({ debit: "900.00", credit: "0.00" });
+    expect(entry(rows, "cash")).toMatchObject({ debit: "0.00", credit: "4500.00" });
+    expect(rows.every((row) => row.refType === "Refund" && row.txnId === "refund:ref-1")).toBe(true);
+  });
+
+  it("names both halves of the clawback in the message", async () => {
+    const result = await approveRefundAction({ refundId: "ref-1", reason: OK_REASON });
+    expect((result as { message: string }).message).toMatch(/3,600\.00/);
+    expect((result as { message: string }).message).toMatch(/900\.00/);
+  });
+
+  it("leaves the refund approved, with no gateway id, when Razorpay is not configured", async () => {
+    delete process.env.RAZORPAY_KEY_ID;
+    const result = await approveRefundAction({ refundId: "ref-1", reason: OK_REASON });
+
+    expect(result).toMatchObject({ ok: true });
+    expect((result as { message: string }).message).toMatch(/RAZORPAY_KEY_ID/);
+    expect(h.razorpay).not.toHaveBeenCalled();
+    // Approved, and nothing more. A fabricated gateway id and a settledAt
+    // would put a refund in the ledger that Razorpay never heard of.
+    expect(refundState.status).toBe("approved");
+    expect(refundState.gatewayRefundId).toBeNull();
+    expect(db.ledgerEntry.createMany).not.toHaveBeenCalled();
+  });
+
+  it("records why the gateway refused, so a retry is informed", async () => {
+    h.razorpay.mockRejectedValue(new Error("The amount exceeds the refundable balance"));
+    const result = await approveRefundAction({ refundId: "ref-1", reason: OK_REASON });
+
+    expect(result).toMatchObject({ ok: true });
+    expect((result as { message: string }).message).toMatch(/exceeds the refundable balance/);
+    expect(refundState.status).toBe("failed");
+    expect(refundState.failureReason).toMatch(/exceeds the refundable balance/);
+    expect(db.ledgerEntry.createMany).not.toHaveBeenCalled();
+  });
+
+  it("will not approve a refund that is already decided", async () => {
+    refundState.status = "settled";
+    const result = await approveRefundAction({ refundId: "ref-1", reason: OK_REASON });
+    expect(result).toMatchObject({ ok: false });
+    expect((result as { error: string }).error).toMatch(/already settled/);
+  });
+
+  it("needs a reason", async () => {
+    await expect(approveRefundAction({ refundId: "ref-1", reason: "nope" })).resolves.toMatchObject({ ok: false });
+    expect(db.refund.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+
+describe("declineRefundAction", () => {
+  it("records the decline reason and frees the amount", async () => {
+    const result = await declineRefundAction({ refundId: "ref-1", reason: "Sessions were delivered — see the notes." });
+    expect(result).toMatchObject({ ok: true });
+    expect(db.refund.updateMany.mock.calls[0]![0].data).toMatchObject({
+      status: "declined",
+      declineReason: "Sessions were delivered — see the notes.",
+      approvedById: null,
+    });
+  });
+
+  it("needs a reason of its own", async () => {
+    await expect(declineRefundAction({ refundId: "ref-1", reason: "no" })).resolves.toMatchObject({ ok: false });
+    expect(db.refund.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+
+describe("settleRefundAction", () => {
+  beforeEach(() => {
+    refundState.status = "approved";
+  });
+
+  it("retries the gateway call without asking for a second reason", async () => {
+    const result = await settleRefundAction({ refundId: "ref-1" });
+    expect(result).toMatchObject({ ok: true });
+    expect(h.requireConfirmed).not.toHaveBeenCalled();
+    expect(h.razorpay).toHaveBeenCalledOnce();
+    expect(refundState.status).toBe("settled");
+  });
+
+  it("refuses to settle an off-platform refund without a bank reference", async () => {
+    (refundState.payment as { gatewayPaymentId: string | null }).gatewayPaymentId = null;
+    const result = await settleRefundAction({ refundId: "ref-1" });
+    expect(result).toMatchObject({ ok: false });
+    expect((result as { error: string }).error).toMatch(/sent by hand/);
+    expect(db.ledgerEntry.createMany).not.toHaveBeenCalled();
+  });
+
+  it("settles an off-platform refund once the transfer reference is given", async () => {
+    (refundState.payment as { gatewayPaymentId: string | null }).gatewayPaymentId = null;
+    const result = await settleRefundAction({ refundId: "ref-1", reference: "NEFT R55120" });
+    expect(result).toMatchObject({ ok: true });
+    expect(h.razorpay).not.toHaveBeenCalled();
+    // No gateway issued this, so no gateway id is invented for it.
+    expect(refundState.gatewayRefundId).toBeNull();
+    const rows = lastEntries();
+    expect(entry(rows, "cash").credit).toBe("4500.00");
+    expect(rows.every((row) => row.note === "Returned off-platform — NEFT R55120")).toBe(true);
+  });
+
+  it("is idempotent once settled", async () => {
+    refundState.status = "settled";
+    await expect(settleRefundAction({ refundId: "ref-1" })).resolves.toMatchObject({
+      ok: true,
+      message: "Already settled.",
+    });
+    expect(db.ledgerEntry.createMany).not.toHaveBeenCalled();
+  });
+
+  it("does not write a second ledger group for the same refund", async () => {
+    db.ledgerEntry.count.mockResolvedValue(3);
+    await expect(settleRefundAction({ refundId: "ref-1" })).resolves.toMatchObject({ ok: true });
+    expect(db.ledgerEntry.createMany).not.toHaveBeenCalled();
+  });
+
+  it("refuses to settle more than the payment has left, even from failed", async () => {
+    /**
+     * The sequence this closes: a gateway failure sets `failed`, which stops
+     * holding against the payment, so a second refund can be requested and
+     * settled while this one is still retryable from the row.
+     *
+     * 12,000.00 payment, 9,000.00 settled elsewhere, so 3,000.00 is left and
+     * the 4,500.00 asked for here must not be sent.
+     */
+    refundState.status = "failed";
+    (refundState.payment as { refunds: unknown[] }).refunds = [
+      { id: "ref-1", amount: money("4500.00"), status: "failed" },
+      { id: "ref-2", amount: money("9000.00"), status: "settled" },
+    ];
+    const result = await settleRefundAction({ refundId: "ref-1" });
+    expect(result).toMatchObject({ ok: false });
+    expect((result as { error: string }).error).toMatch(/3,000\.00/);
+    expect(h.razorpay).not.toHaveBeenCalled();
+    expect(db.ledgerEntry.createMany).not.toHaveBeenCalled();
+  });
+
+  it("writes the gateway id down before the bookkeeping", async () => {
+    // So that a settle transaction which fails after the call cannot leave a
+    // row whose retry asks Razorpay for the same refund a second time.
+    await settleRefundAction({ refundId: "ref-1" });
+    const remembered = db.refund.updateMany.mock.calls.find(
+      (call) => (call[0] as { where: { gatewayRefundId?: unknown } }).where.gatewayRefundId === null,
+    );
+    expect(remembered).toBeDefined();
+    expect((remembered![0] as { data: { gatewayRefundId: string } }).data.gatewayRefundId).toBe("rfnd_TEST001");
+  });
+
+  it("does not ask the gateway again when it already issued this refund", async () => {
+    refundState.gatewayRefundId = "rfnd_TEST001";
+    const result = await settleRefundAction({ refundId: "ref-1" });
+    expect(result).toMatchObject({ ok: true });
+    expect(h.razorpay).not.toHaveBeenCalled();
+    // The bookkeeping still happens — that is what was outstanding.
+    expect(entry(lastEntries(), "cash").credit).toBe("4500.00");
+  });
+});

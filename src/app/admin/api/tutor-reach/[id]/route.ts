@@ -5,6 +5,8 @@ import { prisma } from "@/lib/db";
 import { jsonNoStore } from "@/lib/cache/revalidation";
 import { TUTOR_REACH_CACHE_TAG, countWords } from "@/lib/cms/tutor-reach";
 import { requireAdminRequest } from "../../../_lib/admin-auth";
+import { isResponse, requireCapabilityForApi } from "../../../_lib/access";
+import { mutateAs } from "../../../_lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +47,10 @@ const patchSchema = z.object({
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
+
+  const ctx = await requireCapabilityForApi("tutors.edit");
+  if (isResponse(ctx)) return ctx;
+
   const { id } = await params;
   const parsed = patchSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
@@ -66,15 +72,22 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     }
   }
 
-  const updated = await prisma.tutorReachPage.update({
-    where: { id },
-    data: {
-      ...rest,
-      ...(finalSlug ? { slug: finalSlug } : {}),
-      ...(body !== undefined ? { body, wordCount: countWords(body) } : {}),
-      ...(faqs !== undefined ? { faqs } : {}),
-      ...(publishedAt !== undefined ? { publishedAt: publishedAt ? new Date(publishedAt) : null } : {}),
-    },
+  const updated = await mutateAs(ctx, {
+    action: "tutorReachPage.update",
+    entityType: "TutorReachPage",
+    entityId: id,
+    metadata: { fields: Object.keys(parsed.data) },
+    run: (tx) =>
+      tx.tutorReachPage.update({
+        where: { id },
+        data: {
+          ...rest,
+          ...(finalSlug ? { slug: finalSlug } : {}),
+          ...(body !== undefined ? { body, wordCount: countWords(body) } : {}),
+          ...(faqs !== undefined ? { faqs } : {}),
+          ...(publishedAt !== undefined ? { publishedAt: publishedAt ? new Date(publishedAt) : null } : {}),
+        },
+      }),
   });
   revalidateTag(TUTOR_REACH_CACHE_TAG, { expire: 0 });
   return jsonNoStore({ item: updated });
@@ -83,8 +96,17 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
+
+  const ctx = await requireCapabilityForApi("tutors.edit");
+  if (isResponse(ctx)) return ctx;
+
   const { id } = await params;
-  await prisma.tutorReachPage.delete({ where: { id } });
+  await mutateAs(ctx, {
+    action: "tutorReachPage.delete",
+    entityType: "TutorReachPage",
+    entityId: id,
+    run: (tx) => tx.tutorReachPage.delete({ where: { id } }),
+  });
   revalidateTag(TUTOR_REACH_CACHE_TAG, { expire: 0 });
   return jsonNoStore({ ok: true });
 }

@@ -5,11 +5,11 @@ platform, for a URL under `/saudi-arabia/`. The URL is a phrase a Saudi parent t
 Write the single most useful page on the internet for that exact search.
 
 The best pages currently ranking for these queries are **900–2,300 words of vendor marketing with
-no tables**. You are writing **4,500–5,000 words** with real data tables. Depth is the strategy —
+no tables**. You are writing **about 5,000 words** with real data tables. Depth is the strategy —
 but depth means more *answers*, not more adjectives. A parent should finish the page knowing
 exactly what to do next.
 
-**There is a hard ceiling of 5,200 words and the gate enforces it.** Aim for 4,600–4,900. Going
+**There is a hard ceiling of 5,200 words and the gate enforces it. Aim for 4,950–5,100.** Going
 long is not better: it doubles the time per page and buys nothing against a competitor set that
 tops out at 2,300. If the gate says you are over, cut a whole section — do not thin every
 paragraph, which costs the depth that makes the page worth reading.
@@ -125,7 +125,7 @@ transformation on the way in.
 
   "intro": {
     "heading": "A real H2 a person would write",
-    "paragraphs": ["4-6 paragraphs", "450+ words total"],
+    "paragraphs": ["SIX paragraphs", "470+ words total - five lands under the 450 floor"],
     "bullets": ["4-6 scannable specifics"]
   },
 
@@ -187,20 +187,43 @@ transformation on the way in.
 ## Hitting 4,500 words without padding
 
 The gate counts every word in the structure above, with a floor of 4,500 and a **ceiling of
-5,200**. A page built to this shape lands around 4,600–4,900 naturally:
+5,200**. A page built to this shape lands around 5,000 naturally:
 
-| Block | Words |
-|---|---|
-| hero + trust points + stats + tutorsIntro | ~200 |
-| intro | 450+ |
-| programmes (4 × ~160) | ~640 |
-| subjects (10 × ~55) | ~550 |
-| regions (8 × ~40) | ~320 |
-| schools + modes | ~450 |
-| **sections (8 × 280)** | **~2,240** |
-| process + whyPoints | ~550 |
-| **faqs (14 × 95)** | **~1,330** |
-| closing | ~120 |
+| Block | Words | Note |
+|---|---|---|
+| hero + trust points + stats + tutorsIntro | ~190 | |
+| intro | 470-490 | **SIX paragraphs.** Five at natural length land at 410-450 and FAIL the 450 floor |
+| programmes (3-4) | ~250 | |
+| subjects (8+) | ~210 | short entries, 25-30 words each |
+| regions (6+) | ~200 | |
+| schoolClusters | ~130 | |
+| modes (3) | ~200 | |
+| **sections (7 x 225-240 paragraph words)** | **~1,630** | floor is 215; write ~78 words per paragraph |
+| process + whyPoints | ~300 | |
+| **faqs (14 x 63-68)** | **~920** | 63-68, NOT 85 - this is where the headroom is |
+| closing | ~95 | |
+| **total** | **~5,000** | inside the 5,200 cap with ~200 to spare |
+
+**The per-section floor is now 215 words, not 240.** With 240 the mandatory shape floored out near
+5,000 against a 5,200 cap, so every page landed at 5,14x-5,19x with 2-56 words of margin and any
+later edit broke the cap. At 215 the real window is roughly 4,825-5,200 and a page can land where
+it was meant to: around 5,000.
+
+Write to ~5,000 and stop. Do not aim lower than 4,900 - you will trim into a block floor, fail,
+add the words back, and lose two gate rounds.
+
+These numbers are measured, not estimated: writers who followed an earlier, looser budget landed
+200+ words over the cap on first draft and spent two extra gate round-trips trimming.
+
+**Two floors bite hardest, and both are counted by the gate, not by you:**
+- The per-section floor is **215 words** (lowered from 240). Three paragraphs at natural length
+  clear it comfortably. Write about 78 words per paragraph; the floor is 215.
+- **Write SIX intro paragraphs, not five.** This is the most common round-trip on the whole set:
+  every writer has hit it on four to six of their seven pages. Five paragraphs written at a
+  natural length land at **410-450** against the 450 floor. Six of ~80 words clears it first time.
+
+A writer's own word estimate typically runs about 10% light against the gate's count, so if you
+think you are at 5,000 you are probably at 5,300. Budget for that.
 
 If you are short, the fix is another *section* answering another real question — never longer
 adjectives. If the gate says you are 300 words short, that is one more FAQ pair and one more
@@ -210,9 +233,13 @@ If you are OVER, drop a whole section and its table rather than trimming every p
 sentence. Seven strong sections beat nine thin ones, and the per-section 240-word floor still
 applies to whatever remains.
 
-**Aim each section at ~270 words, not 240.** Three paragraphs written at a natural length land
-at 225–239 and fail the 240 floor — this is the single most common gate round-trip on this set.
-Writing a little long first costs nothing and saves an iteration per page.
+**Aim each section at ~225 words.** The floor is 215, and three paragraphs written at a natural
+length measure 194–214 — just under it. Write each paragraph at about 80 words *by your own
+count*, which the gate reads as ~75.
+
+Do not aim at 270: with seven sections that is 380 words of the cap spent before the FAQs, and it
+is what pushed earlier drafts over 5,200. This line used to say 270, from before the floor came
+down from 240 to 215; following it now puts a page over the cap.
 
 **Note on the similarity thresholds.** Two pages count as siblings when they share a page kind
 *and* a city or district. Two city hubs both have no district, and two Kingdom-wide keyword
@@ -326,6 +353,10 @@ The gate also hard-fails these, which are liabilities rather than style problems
 - Publishing a **Qudurat or Tahsili score threshold**, or a university's weighting formula.
 - Promising or guaranteeing a **university admission** outcome.
 - Any statistic without n, date and method. No "98% satisfaction", no "4.9/5", no "500+ tutors".
+- Claiming a **Core/Extended tier** for an IGCSE subject that does not have one. Only 0580, 0607,
+  0610, 0620, 0625, 0653, 0654 and 0510 are tiered - see RESEARCH.md. Asserting a tier tells a
+  parent their child is capped at a grade when they are not. Negating it ("Geography has no Core
+  and Extended split") is fine and often the useful thing to say.
 - Any **count of IB World Schools in the Kingdom** — it is unverified. Describe the distribution
   or point at the IB's own directory. Note that `dozens|hundreds|thousands of
   schools/students/tutors/families` is itself blocked as an unverifiable scale claim; write "a
@@ -333,6 +364,14 @@ The gate also hard-fails these, which are liabilities rather than style problems
 - A **quoted or hypothetical** phrase still trips the assessed-work rule — a table cell reading
   "I help students write their IA" fails even as an example of a bad answer. Either put a
   negator in the same sentence or reword ("I help students with their IA").
+
+**Paper weightings ARE verified and you should use them.** RESEARCH.md now carries the confirmed
+splits for the three sciences (Paper 1 36%, Paper 2 44%, IA 20% — identical at SL and HL) and for
+both maths routes (SL 40/40/20; HL 30/30/20/20). Use those figures exactly. Do NOT invent a
+weighting for a subject the pack does not list — describe the component structure and send the
+family to their subject teacher. Do NOT publish paper durations or raw mark totals: sources
+disagree, and a wrong duration is a fact a student plans around. Do NOT name a syllabus revision
+year — write "the current guide".
 
 **IB examination dates are not verified.** Write about the May session as the one Saudi IB
 schools sit; do not publish a specific IB examination or results date. Cambridge and Pearson
@@ -366,7 +405,7 @@ the page is a mismatch that helps nobody.
 
 ## Checklist before you gate
 
-- [ ] Between 4,500 and 5,200 words — aim for 4,600–4,900
+- [ ] Between 4,900 and 5,180 words
 - [ ] `slug` matches the brief exactly
 - [ ] Primary keyword is in the H1 and in the first 70 words of `heroSubtitle`
 - [ ] The place (district or city) is named in `heroSubtitle`

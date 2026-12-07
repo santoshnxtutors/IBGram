@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 
@@ -8,6 +9,7 @@ import { getAllCitySeoPages } from "@/lib/seo/city-pages";
 import { getAllIgcseCityPages } from "@/lib/seo/igcse-city-pages";
 import { CITY_CONTENT_PAGE_SLUGS } from "@/lib/seo/internal-links";
 import { getAllGeneratedPages, saveGeneratedPage } from "@/lib/generated-pages/store";
+import { pickPrimaryLocation } from "@/lib/tutors/admin-tutor-location-fields";
 import { writeGeneratedPageToDb } from "@/lib/cms/generated-page-writer";
 import { prisma } from "@/lib/db";
 import { gurgaonLocalPlaces } from "@/lib/local-seo/gurgaon";
@@ -68,7 +70,7 @@ function generatedPageTypeToAdmin(page: GeneratedSeoPage): AdminPageRecord["page
   return page.pageType as AdminPageRecord["pageType"];
 }
 
-export async function getPages(): Promise<AdminPageRecord[]> {
+export const getPages = cache(async function getPages(): Promise<AdminPageRecord[]> {
   const explicitPages = buildExplicitRoutePages();
   const cityPages = getAllCitySeoPages().map<AdminPageRecord>((page) => {
     const body = [
@@ -185,7 +187,7 @@ export async function getPages(): Promise<AdminPageRecord[]> {
   const generatedPages = getAllGeneratedPages().map(generatedToAdminPage);
   const supplementalPages = buildSupplementalPublicPages();
   return dedupePages([...explicitPages, ...supplementalPages, ...cityPages, ...igcsePages, ...generatedPages]);
-}
+});
 
 export async function getPageById(id: string): Promise<AdminPageRecord | undefined> {
   return (await getPages()).find((page) => page.id === id);
@@ -263,7 +265,9 @@ async function getTutorsFromDb(): Promise<AdminTutorRecord[] | null> {
       const igcseCurriculum = tutor.curriculums.find((c) => c.curriculum === "IGCSE");
       const curriculums =
         ibCurriculum && igcseCurriculum ? "Both" : ibCurriculum ? "IB" : igcseCurriculum ? "IGCSE" : "IB";
-      const primaryLocation = tutor.locations[0];
+      // Not locations[0]: every row has priority 0, so that was a tie, and the
+      // editor saved the tie winner back over the city chosen in its panel.
+      const primaryLocation = pickPrimaryLocation(tutor.locations);
       return {
         id: tutor.id,
         name: tutor.displayName,
@@ -409,7 +413,7 @@ export async function getLocations(type?: AdminLocationRecord["type"]): Promise<
   return type ? locations.filter((location) => location.type === type) : locations;
 }
 
-export async function getInternalLinks(): Promise<AdminInternalLinkRecord[]> {
+export const getInternalLinks = cache(async function getInternalLinks(): Promise<AdminInternalLinkRecord[]> {
   const pages = await getPages();
   const pageMap = new Map(pages.map((page) => [page.id, page]));
   return pages.flatMap((source) =>
@@ -420,7 +424,7 @@ export async function getInternalLinks(): Promise<AdminInternalLinkRecord[]> {
       status: link.linkStatus === "active" ? "approved" : "suggested",
     })),
   );
-}
+});
 
 export async function getSeoHealth(): Promise<AdminSeoHealth> {
   const pages = await getPages();

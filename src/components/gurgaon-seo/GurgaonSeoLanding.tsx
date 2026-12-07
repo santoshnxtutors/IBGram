@@ -187,6 +187,7 @@ export function GurgaonSeoLanding({
               <Link
                 key={link.href + link.label}
                 href={link.href}
+                prefetch={false}
                 className="flex items-center justify-between gap-3 rounded-xl border border-border/50 bg-muted/10 px-4 py-3 text-sm font-bold text-foreground/90 transition-all hover:border-primary/40 hover:text-primary"
               >
                 <span>{link.label}</span>

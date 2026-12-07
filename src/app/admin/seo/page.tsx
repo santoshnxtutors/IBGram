@@ -1,8 +1,12 @@
 import { AdminShell } from "../_components/AdminShell";
 import { AdminPageHeader, AdminMetricCard, AdminCard, AdminDataTable, AdminScoreBadge } from "../_components/AdminPrimitives";
+import { requireCapability } from "../_lib/access";
 import { getSeoHealth } from "../_lib/admin-data";
 
 export default async function AdminSeoPage() {
+  // Ungated, this handed every signed-in staff member the site's full SEO defect
+  // list. The rail hiding the link was the only thing stopping them.
+  await requireCapability("seo.manage");
   const seo = await getSeoHealth();
   return (
     <AdminShell>
@@ -22,7 +26,7 @@ export default async function AdminSeoPage() {
         <AdminMetricCard label="Thin content" value={seo.thinContentPages.length} tone="rose" />
       </div>
       <AdminCard className="mt-5">
-        <h2 className="mb-4 text-xl font-black text-white">Weak internal link pages</h2>
+        <h2 className="mb-4 text-xl font-black text-[var(--ac-ink)]">Weak internal link pages</h2>
         <AdminDataTable columns={["Page", "URL", "SEO", "Links"]} rows={seo.weakInternalLinks.slice(0, 20).map((page) => [page.title, page.url, <AdminScoreBadge key={page.id} score={page.seoScore} />, page.internalLinksCount])} />
       </AdminCard>
     </AdminShell>

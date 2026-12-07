@@ -4,6 +4,10 @@ import path from "node:path";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { PRIVATE_ROOT } from "@/app/admin/_lib/documents";
+import { ingestLead } from "@/lib/leads/ingest";
+import { clientIp } from "@/lib/client-ip";
+import { tooManyApplications, uploadProblem } from "@/lib/application-intake";
 
 export const dynamic = "force-dynamic";
 
@@ -32,18 +36,36 @@ function sanitizeFilename(filename: string) {
   return filename.replace(/[^a-zA-Z0-9._-]/g, "-").replace(/-+/g, "-").slice(-160) || "upload";
 }
 
+/**
+ * A job application's resume and photo are PRIVATE.
+ *
+ * They used to be written into `public/uploads/job-applications/...` and
+ * returned as `/uploads/...`. Anything under `public/` is served statically by
+ * Next with no authentication, so every candidate's resume was readable by
+ * anyone who had — or guessed — the URL. The filename contains a timestamp and
+ * a uuid, which is obscurity, not access control.
+ *
+ * They now land outside `public/` and are reachable only through
+ * `/admin/api/documents/<key>`, which requires an admin session, checks a
+ * capability, and records a view before releasing the bytes.
+ *
+ * A candidate's PHOTO is private too, unlike a tutor's public avatar: it was
+ * supplied to apply for a job, not to be published.
+ */
 async function saveUpload(file: File, folder: "resumes" | "photos") {
-  if (!file.size) throw new Error("Resume is required");
-
-  const uploadDir = path.join(process.cwd(), "public", "uploads", "job-applications", folder);
+  const relativeDir = path.join("job-applications", folder);
+  const uploadDir = path.join(PRIVATE_ROOT, relativeDir);
   await mkdir(uploadDir, { recursive: true });
 
   const filename = `${Date.now()}-${crypto.randomUUID()}-${sanitizeFilename(file.name)}`;
-  const absolutePath = path.join(uploadDir, filename);
-  await writeFile(absolutePath, Buffer.from(await file.arrayBuffer()));
+  await writeFile(path.join(uploadDir, filename), Buffer.from(await file.arrayBuffer()));
+
+  // Forward slashes: this is a URL path and a storage key, not a filesystem
+  // path, and the key is validated segment-by-segment on the way back in.
+  const key = `job-applications/${folder}/${filename}`;
 
   return {
-    url: `/uploads/job-applications/${folder}/${filename}`,
+    url: `/admin/api/documents/${key}`,
     filename: file.name,
     mimeType: file.type || null,
     sizeBytes: file.size,
@@ -51,6 +73,11 @@ async function saveUpload(file: File, folder: "resumes" | "photos") {
 }
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
+  // Before anything is read: the body is buffered whole and every file lands on disk.
+  if (tooManyApplications(clientIp(request.headers))) {
+    return Response.json({ error: "Too many applications from this connection. Please try again later." }, { status: 429 });
+  }
+
   const { slug } = await params;
   const job = await prisma.job.findFirst({
     where: {
@@ -65,8 +92,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const formData = await request.formData();
   const resume = formData.get("resume");
-  if (!(resume instanceof File)) return Response.json({ error: "Resume is required" }, { status: 400 });
-  const photo = formData.get("photo");
+  if (!(resume instanceof File) || !resume.size) return Response.json({ error: "Resume is required" }, { status: 400 });
+  const rawPhoto = formData.get("photo");
+  const photo = rawPhoto instanceof File && rawPhoto.size ? rawPhoto : null;
+  // Both checked before either is written.
+  const uploadError = uploadProblem(resume, "resumes") ?? (photo && uploadProblem(photo, "photos"));
+  if (uploadError) return Response.json({ error: uploadError }, { status: 400 });
 
   const rawExperience = stringValue(formData, "experienceYears");
   const parsed = applicationSchema.safeParse({
@@ -91,7 +122,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   try {
     const resumeData = await saveUpload(resume, "resumes");
-    const photoData = photo instanceof File && photo.size ? await saveUpload(photo, "photos") : null;
+    const photoData = photo ? await saveUpload(photo, "photos") : null;
     const { availability, ...candidate } = parsed.data;
     const item = await prisma.jobApplication.create({
       data: {
@@ -110,6 +141,22 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       },
     });
     revalidatePath(`/jobs/${job.slug}/`);
+    /**
+     * Onto the demand desk.
+     *
+     * Awaited, not detached: a serverless invocation can be frozen the moment
+     * the response returns, so a floating promise is an application that is
+     * sometimes never routed. `ingestLead` never throws — the application row
+     * above is already saved, and a routing problem must not read to the
+     * applicant as a failed submission.
+     */
+    await ingestLead({
+      sourceType: "JobApplication",
+      sourceId: item.id,
+      source: `/jobs/${job.slug}/`,
+      subject: job.title,
+    });
+
     return Response.json({ item: { id: item.id } });
   } catch (err) {
     return Response.json({ error: err instanceof Error ? err.message : "Could not save application" }, { status: 400 });

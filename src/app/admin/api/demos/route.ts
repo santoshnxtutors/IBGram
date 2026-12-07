@@ -2,12 +2,14 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { jsonNoStore } from "@/lib/cache/revalidation";
-import { sendMail } from "@/lib/mail";
-import { demoScheduledEmail } from "@/lib/emails";
-import { createDemoMeeting } from "@/lib/google-calendar";
-import { openConversation } from "@/lib/chat/service";
+import { findConflicts } from "@/lib/sessions/conflicts";
+import { safeZone } from "@/lib/sessions/timezone";
 import { ensureStudentAccount } from "@/lib/students";
+import { announceDemo, attachDemoSession } from "@/lib/studio/demo-booking";
 import { requireAdminRequest } from "../../_lib/admin-auth";
+import { isResponse, requireCapabilityForApi } from "../../_lib/access";
+import { mutateAs } from "../../_lib/audit";
+import { describeConflicts, neighbouringSessions } from "../../_lib/sessions";
 
 export const dynamic = "force-dynamic";
 
@@ -30,10 +32,24 @@ const bodySchema = z
 const fullName = (u: { firstName: string | null; lastName: string | null; email: string }) =>
   [u.firstName, u.lastName].filter(Boolean).join(" ") || u.email;
 
-/** Admin-scheduled demo: books it, creates the Meet, and emails student + tutor. */
+/**
+ * Admin-scheduled demo: books it into the Studio, opens the chat, and emails
+ * student + tutor.
+ *
+ * The class is written with the booking (`attachDemoSession`), so the demo is
+ * on both timetables with a classroom the moment it is scheduled. No Meet is
+ * made: `createDemoMeeting` attaches one to every calendar event, and a Meet
+ * link beside a Studio class is a second room. The emails carry the classroom.
+ *
+ * Because it is a class, it is refused where a class would be: over another
+ * class the tutor, or an existing student, already has at that time.
+ */
 export async function POST(request: NextRequest) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
+
+  const ctx = await requireCapabilityForApi("leads.manage");
+  if (isResponse(ctx)) return ctx;
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) return jsonNoStore({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
@@ -47,8 +63,47 @@ export async function POST(request: NextRequest) {
     select: { id: true, userId: true, displayName: true },
   });
   if (!tutor) return jsonNoStore({ error: "Tutor not found." }, { status: 404 });
-  if (!tutor.userId) {
+  // The Studio cannot seat a tutor without a login (`ensureStudioRoom`).
+  const tutorUserId = tutor.userId;
+  if (!tutorUserId) {
     return jsonNoStore({ error: "That tutor has no login yet. Create one from Tutor Applications first." }, { status: 409 });
+  }
+
+  const [tutorUser, slot] = await Promise.all([
+    prisma.user.findUnique({ where: { id: tutorUserId }, select: { email: true } }),
+    // The tutor's zone, derived the way `tutorScope` derives it, so the time in
+    // their notification and email is the time on their own timetable.
+    prisma.tutorAvailability.findFirst({
+      where: { tutorId: tutor.id, isActive: true },
+      orderBy: { createdAt: "asc" },
+      select: { timezone: true },
+    }),
+  ]);
+  if (!tutorUser) return jsonNoStore({ error: "Tutor account not found." }, { status: 404 });
+  const zone = safeZone(slot?.timezone);
+
+  // Before the student is resolved: a refused time must not leave behind a
+  // new account whose login details were never sent.
+  const conflicts = findConflicts(
+    {
+      id: "new-demo",
+      scheduledAt: when,
+      durationMinutes: input.durationMinutes,
+      tutorId: tutor.id,
+      studentId: input.studentId ?? null,
+    },
+    await neighbouringSessions({
+      tutorId: tutor.id,
+      studentId: input.studentId ?? null,
+      at: when,
+      durationMinutes: input.durationMinutes,
+    }),
+  );
+  if (conflicts.length > 0) {
+    return jsonNoStore(
+      { error: `That time is not free. ${describeConflicts(conflicts, zone)} Times are ${zone}.` },
+      { status: 409 },
+    );
   }
 
   // Resolve the student, creating the account when the admin typed a new one.
@@ -66,84 +121,71 @@ export async function POST(request: NextRequest) {
     select: { id: true, email: true, firstName: true, lastName: true },
   });
   if (!student) return jsonNoStore({ error: "Student not found." }, { status: 404 });
-  if (student.id === tutor.userId) return jsonNoStore({ error: "Tutor and student cannot be the same person." }, { status: 400 });
+  if (student.id === tutorUserId) return jsonNoStore({ error: "Tutor and student cannot be the same person." }, { status: 400 });
 
-  const tutorUser = await prisma.user.findUnique({
-    where: { id: tutor.userId },
-    select: { email: true, firstName: true, lastName: true },
-  });
-  if (!tutorUser) return jsonNoStore({ error: "Tutor account not found." }, { status: 404 });
-
-  const booking = await prisma.demoBooking.create({
-    data: {
-      studentId: student.id,
-      tutorId: tutor.userId,
-      subject: input.subject,
-      scheduledAt: when,
-      status: "confirmed",
-      notes: "Scheduled by IB Gram admin.",
+  const booking = await mutateAs(ctx, {
+    action: "demo.schedule",
+    entityType: "DemoBooking",
+    metadata: { studentId: student.id, tutorId: tutor.id, subject: input.subject, scheduledAt: when },
+    run: async (tx) => {
+      const created = await tx.demoBooking.create({
+        data: {
+          studentId: student.id,
+          tutorId: tutorUserId,
+          subject: input.subject,
+          scheduledAt: when,
+          status: "confirmed",
+          notes: "Scheduled by IB Gram admin.",
+        },
+        select: { id: true },
+      });
+      await tx.demoRequest.create({
+        data: {
+          studentId: student.id,
+          tutorId: tutor.id,
+          subject: input.subject,
+          preferredAt: when,
+          notes: "Scheduled by IB Gram admin.",
+          status: "scheduled",
+          demoBookingId: created.id,
+        },
+      });
+      const sessionId = await attachDemoSession(tx, {
+        bookingId: created.id,
+        tutorId: tutor.id,
+        tutorUserId,
+        studentId: student.id,
+        studentName: fullName(student),
+        subject: input.subject,
+        scheduledAt: when,
+        durationMinutes: input.durationMinutes,
+        // `env:` ids belong to the cutover owner, who has no User row.
+        createdById: ctx.userId.startsWith("env:") ? null : ctx.userId,
+        zone,
+      });
+      return { id: created.id, sessionId };
     },
-    select: { id: true },
-  });
-  await prisma.demoRequest.create({
-    data: {
-      studentId: student.id,
-      tutorId: tutor.id,
-      subject: input.subject,
-      preferredAt: when,
-      notes: "Scheduled by IB Gram admin.",
-      status: "scheduled",
-      demoBookingId: booking.id,
-    },
   });
 
-  const meeting = await createDemoMeeting({
-    summary: `IB Gram demo: ${input.subject}`,
-    description: `Demo class between ${tutor.displayName} (tutor) and ${fullName(student)} (student).`,
+  // The room, the student <-> tutor thread and both emails, after the commit.
+  const sent = await announceDemo({
+    sessionId: booking.sessionId,
+    subject: input.subject,
     startsAt: when,
-    durationMinutes: input.durationMinutes,
-    attendees: [student.email, tutorUser.email],
+    minutes: input.durationMinutes,
+    zone,
+    student: { id: student.id, email: student.email, name: fullName(student) },
+    tutor: { userId: tutorUserId, email: tutorUser.email, name: tutor.displayName },
+    credentials,
   });
-  if (meeting) {
-    await prisma.demoBooking.update({
-      where: { id: booking.id },
-      data: { meetLink: meeting.meetLink, meetEventId: meeting.eventId },
-    });
-  }
-  const meetLink = meeting?.meetLink ?? null;
-
-  // Scheduling the demo is what opens the student <-> tutor thread.
-  const chatOpened = await openConversation(student.id, tutor.userId)
-    .then(() => true)
-    .catch((error) => {
-      console.error("[admin/demos] could not open the chat:", error);
-      return false;
-    });
-
-  const [studentEmailed, tutorEmailed] = await Promise.all([
-    sendMail({
-      to: student.email,
-      ...demoScheduledEmail({
-        recipientName: fullName(student), otherPartyName: tutor.displayName, viewerRole: "student",
-        subject: input.subject, scheduledAt: when, meetLink, credentials,
-      }),
-    }),
-    sendMail({
-      to: tutorUser.email,
-      ...demoScheduledEmail({
-        recipientName: fullName(tutorUser), otherPartyName: fullName(student), viewerRole: "tutor",
-        subject: input.subject, scheduledAt: when, meetLink, credentials: null,
-      }),
-    }),
-  ]);
 
   return jsonNoStore({
     ok: true,
     bookingId: booking.id,
-    meetLink,
+    sessionId: booking.sessionId,
     accountCreated: Boolean(credentials),
-    chatOpened,
-    studentEmailed,
-    tutorEmailed,
+    chatOpened: sent.chatOpened,
+    studentEmailed: sent.studentEmailed,
+    tutorEmailed: sent.tutorEmailed,
   });
 }

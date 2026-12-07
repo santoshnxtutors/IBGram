@@ -6,12 +6,12 @@ declare global {
 }
 
 /**
- * Build a Prisma client URL with a constrained connection pool so the app
- * cooperates with remote PostgreSQL instances that have a low max_connections
- * (e.g. shared dev databases capped at ~25 slots).
+ * Build a Prisma client URL with a sized connection pool. Postgres allows
+ * max_connections = 100 in total, shared with the backend and another site,
+ * and the pool applies per Node.js process.
  *
- * Reads PRISMA_CONNECTION_LIMIT from env (default 3). The pool applies per
- * Node.js process, so dev + prod each get their own small pool.
+ * Reads PRISMA_CONNECTION_LIMIT (default 10) and PRISMA_POOL_TIMEOUT in
+ * seconds (default 10). A URL that already sets them is left alone.
  */
 function buildConstrainedDatasourceUrl(): string | undefined {
   const url = process.env.DATABASE_URL?.trim();
@@ -20,13 +20,13 @@ function buildConstrainedDatasourceUrl(): string | undefined {
   // Already explicitly configured? Don't touch it.
   if (url.includes("connection_limit=") && url.includes("pool_timeout=")) return url;
 
-  // Default to 1 connection per Prisma client instance. Remote dev DBs often
-  // cap max_connections at 20-25, and Turbopack hot-reload can spawn multiple
-  // client instances; with limit=1 each, total app-side connections stay tiny.
-  // Override with PRISMA_CONNECTION_LIMIT in .env if you're on a fatter DB.
-  const limit = process.env.PRISMA_CONNECTION_LIMIT?.trim() || "1";
-  // Don't wait forever for a connection — fail fast instead of hanging the request.
-  const poolTimeout = process.env.PRISMA_POOL_TIMEOUT?.trim() || "5";
+  // This one process serves every page, route, SSE tick and server action, so
+  // a pool of 1-3 queued them all behind each other. Set PRISMA_CONNECTION_LIMIT
+  // lower in a local .env that points at a shared database.
+  const limit = process.env.PRISMA_CONNECTION_LIMIT?.trim() || "10";
+  // Don't wait long for a connection: under overload a fast error beats a
+  // request that hangs until nginx gives up on it.
+  const poolTimeout = process.env.PRISMA_POOL_TIMEOUT?.trim() || "10";
 
   const extras: string[] = [];
   if (!url.includes("connection_limit=")) extras.push(`connection_limit=${limit}`);

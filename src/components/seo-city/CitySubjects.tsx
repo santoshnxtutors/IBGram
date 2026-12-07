@@ -25,6 +25,7 @@ export function CitySubjects({ page }: { page: CitySeoPage }) {
           {page.ibSubjectsAvailable.map((subject) => (
             <Link
               href={buildCitySubpagePath(page.citySlug, subject.slug)}
+              prefetch={false}
               key={subject.slug}
               className="group rounded-2xl border border-border/50 bg-muted/10 p-5 transition-all hover:border-primary/40 hover:bg-muted/20"
             >

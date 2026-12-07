@@ -1,0 +1,153 @@
+{
+  // Typecheck for the admin console, scoped so it actually completes.
+  //
+  // `tsconfig.json` pulls in `**/*.ts` across the whole tree plus every
+  // `.next-dev*/types/**` directory, and `tsc` on that runs out of memory and
+  // dies — at 2GB and still at 6GB. The failure is silent if you grep its
+  // output for "error TS": a crash prints no matches and reads exactly like a
+  // clean run. That is how a real type error in src/app/admin went unreported.
+  //
+  // Scoped to the admin tree and the e2e specs. `src/lib/**` is deliberately
+  // NOT globbed: it imports ~25MB of generated page JSON and, with
+  // resolveJsonModule on, tsc types every literal and exhausts the heap.
+  // Whatever admin actually imports from src/lib is still checked, because
+  // tsc follows imports — globbing it only adds the files nothing uses.
+  //
+  // So: same compiler options, a real file set, and nothing generated.
+  // Run it as:  npx tsc --noEmit -p tsconfig.admin.json
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "incremental": true,
+    "tsBuildInfoFile": "./.tsbuildinfo-admin"
+  },
+  "include": [
+    "next-env.d.ts",
+    "src/app/admin/**/*.ts",
+    "src/app/admin/**/*.tsx",
+    // Phase 5's money code and the checkout route live outside the admin tree,
+    // so this gate never saw them: a change to `src/app/api/payment/route.ts`
+    // typechecked clean here and was only ever checked by `next build`, seven
+    // minutes in. Named narrowly rather than globbing `src/lib/**` or all of
+    // `src/app/api/**`, which pull in the generated page JSON that exhausts
+    // the heap -- the reason this file exists at all.
+    "src/lib/money/**/*.ts",
+    // Phase 6. Added with the code, not after a build failure: the last time a
+    // new surface was left outside this gate, it typechecked clean here and
+    // was only ever checked by `next build`, seven minutes in.
+    "src/lib/automation/**/*.ts",
+    "src/lib/ai/**/*.ts",
+    "src/lib/packages/**/*.ts",
+    "src/lib/razorpay.ts",
+    "src/app/api/payment/**/*.ts",
+    // Phase 7. The shared thread components and the support-thread route: the
+    // admin inbox consumes these, so a prop-contract break has to fail here
+    // and not twenty minutes into `next build`.
+    "src/lib/notifications/**/*.ts",
+    "src/lib/threads/**/*.ts",
+    "src/components/threads/**/*.ts",
+    "src/components/threads/**/*.tsx",
+    "src/app/api/threads/**/*.ts",
+    // The SES bounce/complaint endpoint. Nothing imports a `route.ts`, so
+    // without naming it here it would be checked by `next build` alone --
+    // which is the exact hole the Phase 5 and Phase 6 entries above were added
+    // to close.
+    "src/app/api/webhooks/**/*.ts",
+    // Phase 8. The teaching-operations logic the four admin surfaces are built
+    // on. Added with the code, not after a build failure -- the pure modules
+    // are imported by both server loaders and client components, so a signature
+    // break has to fail here rather than thirty minutes into `next build`.
+    "src/lib/sessions/**/*.ts",
+    // Phase 8's reviews moderation. Same reasoning as the line above, and the
+    // same timing: added with the code rather than after a build failure. The
+    // moderation rules are imported by the queue's server loader and by the
+    // client components that render a fraud signal's evidence, so a change to
+    // `FraudSignal` or `ModerationPatch` has to break here.
+    "src/lib/reviews/**/*.ts",
+    // Phase 9 lane A. The Search Console client and its pure rules. Added
+    // with the code, not after a build failure: seven admin boards and two
+    // server-action files are built on these signatures, and `ranges.ts` and
+    // `scoring.ts` are imported by page components as well as by the loader,
+    // so a change to `SearchRow` or `Quota` has to break here rather than
+    // twenty minutes into `next build`. None of this folder imports generated
+    // page JSON, so it does not bring back the heap problem.
+    "src/lib/gsc/**/*.ts",
+    // Phase 9 lane B. The SEO health rules, named one by one rather than
+    // globbing `src/lib/seo/**` — that folder also holds `city-pages.ts` and
+    // the generated page JSON it imports, which is the heap problem this whole
+    // file exists to avoid. These five import nothing but each other.
+    // `/admin/seo/health` already drags them in, so this only keeps them
+    // checked if that page is ever moved or renamed.
+    "src/lib/seo/orphans.ts",
+    "src/lib/seo/deploy-gap.ts",
+    "src/lib/seo/redirect-chains.ts",
+    "src/lib/seo/canonical-conflicts.ts",
+    "src/lib/seo/duplicates.ts",
+    "src/lib/seo/link-graph.ts",
+    // Teacher T1/T2. The four pure rule modules the tutor dashboard is built
+    // on. Named one by one rather than globbing `src/lib/tutor/**`, because
+    // `subject-options.ts` in the same folder pulls in the IGCSE subject
+    // catalogue -- the generated-JSON problem this whole file exists to avoid.
+    // Added with the code, not after a build failure: both server loaders and
+    // client components will import these, so a signature break has to fail
+    // here and not twenty minutes into `next build`.
+    "src/lib/tutor/verification-state.ts",
+    "src/lib/tutor/profile-completeness.ts",
+    "src/lib/tutor/request-matching.ts",
+    "src/lib/tutor/proposal-state.ts",
+    // Teacher T3/T4/T5. Same folder, same reason they are named one by one.
+    // These five are the rules the teaching, earnings and students surfaces
+    // are built on, and they are the ones a later lane will import from both a
+    // server loader and a client component -- so a signature break has to fail
+    // here. Their only dependencies are the pure modules already in this list
+    // (`src/lib/{money,sessions}/**`) plus `src/lib/tutors/quality-score.ts`,
+    // which imports nothing at all, so none of them drag in generated JSON.
+    "src/lib/tutor/availability.ts",
+    "src/lib/tutor/earnings-ledger.ts",
+    "src/lib/tutor/commission-display.ts",
+    "src/lib/tutor/standing.ts",
+    "src/lib/tutor/roster-scope.ts",
+    // Teacher T0. The tutor dashboard's component set and its nine routes.
+    // Added with the code, not after a build failure: five later lanes build
+    // on these signatures, so a prop-contract break has to fail here and not
+    // twenty minutes into `next build`.
+    "src/components/tutor/**/*.ts",
+    "src/components/tutor/**/*.tsx",
+    // Student S0. The student dashboard's component set, named for the same
+    // reason the tutor set above is: the six student routes reach the shell
+    // transitively, but the objects and the barrel have no caller yet, so
+    // without this line half the set would be checked by nothing at all --
+    // and a type error in a component written ahead of its phase is exactly
+    // the error this gate exists to catch early.
+    "src/components/student/**/*.ts",
+    "src/components/student/**/*.tsx",
+    "src/lib/student/**/*.ts",
+    // Phase 11, the Studio. Reached transitively today, because the classroom
+    // route imports `join.ts` — but named here for the reason every other
+    // entry in this list is: `/admin/studio` and the classroom are two
+    // separate consumers of these signatures, and if either is moved or
+    // renamed the modules would silently fall out of this gate and be checked
+    // by `next build` alone. None of them imports generated page JSON.
+    "src/lib/studio/**/*.ts",
+    "src/app/(dashboard)/**/*.ts",
+    "src/app/(dashboard)/**/*.tsx",
+    "e2e/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "backend",
+    "authentication",
+    "shared",
+    "database",
+    "tmp",
+    ".next",
+    ".next-build",
+    ".next-dev",
+    ".next-dev2",
+    ".next-dev3",
+    // Matching the base config: specs are verified by RUNNING them, and vitest
+    // supplies the jest-dom matcher types that tsc has no reference to here.
+    "**/__tests__/**",
+    "**/*.test.ts",
+    "**/*.test.tsx"
+  ]
+}

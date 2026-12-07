@@ -1,0 +1,273 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+
+import { InlineError, Money, Spine, studentButton } from "@/components/student";
+import {
+  cancellationOutcome,
+  minorFromAmount,
+  type CancellationAction,
+  type CancellationOutcome,
+} from "@/lib/student/cancellation";
+import type { StudentClass } from "@/lib/student/classes-loader";
+import { formatClassTime } from "@/lib/student/timezone";
+
+import { cancelClassAction, requestRescheduleAction } from "../actions";
+
+/**
+ * "Can't make it" and "Reschedule" — the fee, before the button.
+ *
+ * studentplan.md §S2 names one spec for this: *"the fee shown equals the fee
+ * charged, inside and outside the window"*. Three things here are what make
+ * that true rather than hoped for:
+ *
+ *   1. **One function.** The sentence in this sheet and the number sent to the
+ *      server are both `cancellationOutcome`'s. There is no second place that
+ *      can work out a fee, so there is nothing for the two to disagree about.
+ *   2. **One instant.** `quotedAt` is frozen when the sheet opens. A sheet
+ *      opened at 14:59:59 and confirmed at 15:00:01 must not re-price itself
+ *      under the reader's thumb.
+ *   3. **The server has the last word.** It recomputes from its own clock and
+ *      REFUSES if the figure moved, rather than charging the new one. So a
+ *      disagreement costs the student a second tap, never money they did not
+ *      see. Nothing here is trusted to be right; it is only trusted to be
+ *      shown.
+ *
+ * The confirm button carries the amount in its own label. A student who reads
+ * nothing else on this sheet still cannot press it without seeing the number.
+ */
+
+type Policy = { freeHours: number; lateFeePercent: number; consumesSession: boolean };
+
+export function CancelSheet({
+  klass,
+  action,
+  policy,
+  zone,
+  onClose,
+  onDone,
+}: {
+  klass: StudentClass;
+  action: CancellationAction;
+  policy: Policy;
+  zone: string;
+  onClose: () => void;
+  onDone: (message: string) => void;
+}) {
+  const [note, setNote] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const first = useRef<HTMLButtonElement>(null);
+
+  /**
+   * Frozen at open. See (2) in the header.
+   *
+   * A lazy `useState` initialiser rather than a render-time `Date.now()`,
+   * which `react-hooks/purity` forbids — and the state is never set again, so
+   * re-rendering the sheet cannot re-price it.
+   */
+  const [quotedAt] = useState(() => Date.now());
+
+  /**
+   * The quote, or `null` when this class has no price on record.
+   *
+   * A one-off class with no package behind it has no session value anywhere in
+   * the schema, and a fee computed against an invented value is an invented
+   * fee. So the sheet says that in words and the server writes no charge.
+   */
+  const outcome = useMemo<CancellationOutcome | null>(() => {
+    if (klass.sessionValue === null) return null;
+    try {
+      return cancellationOutcome({
+        startsAt: klass.scheduledAt,
+        now: quotedAt,
+        action,
+        policy: {
+          freeHours: policy.freeHours,
+          lateFeePercent: policy.lateFeePercent,
+          consumesSession: policy.consumesSession,
+          sessionValueMinor: minorFromAmount(klass.sessionValue),
+          currency: klass.currency,
+        },
+      });
+    } catch {
+      // An unreadable price or a misconfigured policy refuses to quote rather
+      // than guessing. The sheet falls back to the unpriced wording below.
+      return null;
+    }
+  }, [klass.sessionValue, klass.scheduledAt, klass.currency, quotedAt, action, policy]);
+
+  // Escape closes, and the sheet takes focus when it opens, so a keyboard user
+  // is not left tabbing through the page behind it.
+  useEffect(() => {
+    first.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const when = formatClassTime(klass.scheduledAt, zone, quotedAt);
+  const moving = action === "reschedule";
+  const title = moving ? "Move this class" : "Cancel this class";
+
+  const confirm = () => {
+    setError(null);
+    start(async () => {
+      const form = new FormData();
+      form.set("id", klass.id);
+      form.set("kind", klass.kind);
+      form.set("note", note);
+      // The number that reaches the ledger is the one this sheet showed.
+      form.set("quotedFeeMinor", String(outcome?.feeMinor ?? 0));
+
+      const result = moving ? await requestRescheduleAction(form) : await cancelClassAction(form);
+      if (result.ok) {
+        onDone(result.message);
+        return;
+      }
+      setError(
+        "requote" in result && result.requote
+          ? `${result.error} ${result.requote.reason}`
+          : result.error,
+      );
+    });
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
+      style={{ background: "var(--ac-scrim)" }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cancel-sheet-title"
+        className="max-h-[90vh] w-full max-w-[32rem] overflow-y-auto rounded-t-[var(--ac-radius)] border px-4 pb-5 pt-4 sm:rounded-[var(--ac-radius)]"
+        style={{
+          borderColor: "var(--ac-line)",
+          background: "var(--ac-surface)",
+          boxShadow: "var(--ac-shadow-overlay)",
+        }}
+      >
+        <Spine state={outcome && !outcome.waived ? "attention" : "active"}>
+          <p className="ac-section">{when.label}</p>
+          <h2
+            id="cancel-sheet-title"
+            className="mt-1 text-[length:var(--ac-text-student-title)] font-semibold"
+            style={{ color: "var(--ac-navy-700)" }}
+          >
+            {title}
+          </h2>
+          <p className="mt-0.5 min-w-0 truncate" style={{ color: "var(--ac-ink-2)" }}>
+            {klass.subject} · {klass.tutorName}
+          </p>
+        </Spine>
+
+        <div
+          className="mt-4 rounded-[var(--ac-radius-sm)] border p-3.5"
+          style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface-2)" }}
+        >
+          {outcome ? (
+            <>
+              <p className="ac-section">{outcome.waived ? "NO CHARGE" : "YOU WILL BE CHARGED"}</p>
+              <p
+                className="ac-num mt-1 tabular-nums text-[length:var(--ac-text-metric)] font-semibold leading-none"
+                style={{ color: outcome.waived ? "var(--ac-ok)" : "var(--ac-warn)" }}
+              >
+                {/*
+                 * `feeLabel`, not `Money`. The label is built from `feeMinor`
+                 * inside `cancellationOutcome`, so the figure on screen and the
+                 * figure in the ledger cannot drift apart. Formatting it again
+                 * here would be the second opinion that module exists to stop.
+                 */}
+                {outcome.feeLabel}
+              </p>
+              <p className="mt-2.5" style={{ color: "var(--ac-ink-2)" }}>
+                {moving
+                  ? `Nothing is charged now. If this class is moved inside the ${policy.freeHours}-hour notice period, this is the fee that applies. ${outcome.reason}`
+                  : outcome.reason}
+              </p>
+              {outcome.consumesSession && !moving && (
+                <p className="mt-2 font-semibold" style={{ color: "var(--ac-warn)" }}>
+                  This class also comes off your package.
+                </p>
+              )}
+              {klass.sessionValue !== null && !outcome.waived && (
+                <p className="mt-2 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+                  The class is worth{" "}
+                  <Money amount={klass.sessionValue} currency={klass.currency} /> and the late fee is{" "}
+                  {policy.lateFeePercent}% of that.
+                </p>
+              )}
+            </>
+          ) : (
+            <>
+              <p className="ac-section">FEE NOT PRICED</p>
+              <p className="mt-1.5" style={{ color: "var(--ac-ink-2)" }}>
+                This class is not drawn from a package, so there is no price on record for it and we will not
+                guess one. Nothing is charged by this button. If anything is owed, the team will say so in
+                writing first.
+              </p>
+            </>
+          )}
+        </div>
+
+        <label className="mt-4 block">
+          <span className="ac-section">
+            {moving ? "WHEN WOULD SUIT YOU? (OPTIONAL)" : "TELL YOUR TUTOR WHY (OPTIONAL)"}
+          </span>
+          <textarea
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            rows={3}
+            maxLength={500}
+            className="mt-1.5 w-full rounded-[var(--ac-radius-sm)] border px-3 py-2"
+            style={{
+              borderColor: "var(--ac-line-strong)",
+              background: "var(--ac-surface)",
+              color: "var(--ac-ink)",
+            }}
+            placeholder={moving ? "Any afternoon after 5pm would work." : "Something came up at school."}
+          />
+        </label>
+
+        {error && (
+          <div className="mt-3">
+            <InlineError>{error}</InlineError>
+          </div>
+        )}
+
+        <div className="mt-4 flex flex-col gap-2 sm:flex-row-reverse">
+          <button
+            type="button"
+            onClick={confirm}
+            disabled={pending}
+            {...studentButton("primary", "w-full sm:w-auto")}
+          >
+            {pending
+              ? "Working…"
+              : moving
+                ? "Ask to move it"
+                : outcome
+                  ? `Cancel it — ${outcome.feeLabel}`
+                  : "Cancel it"}
+          </button>
+          <button
+            ref={first}
+            type="button"
+            onClick={onClose}
+            disabled={pending}
+            {...studentButton("ghost", "w-full sm:w-auto")}
+          >
+            Keep the class
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

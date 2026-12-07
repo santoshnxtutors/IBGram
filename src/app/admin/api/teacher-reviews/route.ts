@@ -4,6 +4,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { jsonNoStore } from "@/lib/cache/revalidation";
 import { requireAdminRequest } from "../../_lib/admin-auth";
+import { isResponse, requireCapabilityForApi } from "../../_lib/access";
+import { mutateAs } from "../../_lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +26,8 @@ const createSchema = z.object({
 export async function GET(request: NextRequest) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
+  const ctx = await requireCapabilityForApi("reviews.moderate");
+  if (isResponse(ctx)) return ctx;
   const items = await prisma.tutorReview.findMany({
     orderBy: [{ createdAt: "desc" }],
     take: 500,
@@ -35,6 +39,8 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
+  const ctx = await requireCapabilityForApi("reviews.moderate");
+  if (isResponse(ctx)) return ctx;
   const parsed = createSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) return jsonNoStore({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
 
@@ -45,7 +51,12 @@ export async function POST(request: NextRequest) {
   });
   if (!tutor) return jsonNoStore({ error: "Tutor not found" }, { status: 404 });
 
-  const created = await prisma.tutorReview.create({ data: { ...rest, tutorId: tutor.id } });
+  const created = await mutateAs(ctx, {
+    action: "tutorReview.create",
+    entityType: "TutorReview",
+    metadata: { tutorId: tutor.id, authorName: rest.authorName, status: rest.status },
+    run: (tx) => tx.tutorReview.create({ data: { ...rest, tutorId: tutor.id } }),
+  });
   revalidateTag(`cms:tutor-reviews:${tutor.id}`, { expire: 0 });
   return jsonNoStore({ item: created });
 }

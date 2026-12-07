@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
 
+import { lockBodyScroll } from "../_ui/scroll-lock";
+
 export function MobileAdminNav({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   // The menu belongs to the page it was opened on, so navigating closes it.
@@ -16,10 +18,10 @@ export function MobileAdminNav({ children }: { children: React.ReactNode }) {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpenOn(null);
     document.addEventListener("keydown", onKey);
-    document.body.style.overflow = "hidden";
+    const release = lockBodyScroll();
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
+      release();
     };
   }, [open]);
 
@@ -30,20 +32,29 @@ export function MobileAdminNav({ children }: { children: React.ReactNode }) {
         onClick={() => setOpen(true)}
         aria-label="Open admin menu"
         aria-expanded={open}
-        className="grid size-10 place-items-center rounded-lg border border-white/10 bg-white/[0.04] text-slate-200 transition hover:bg-white/[0.08]"
+        className="grid size-9 place-items-center rounded-[var(--ac-radius-sm)] border transition-colors"
+        style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink-2)" }}
       >
         <Menu className="size-5" />
       </button>
-      {/* Portal: the topbar's backdrop-blur would otherwise trap this fixed drawer inside the header. */}
+      {/* Portal: the header's stacking context would otherwise trap this fixed drawer inside it. */}
       {open && createPortal(
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col border-r border-white/10 bg-[#080d16] shadow-2xl shadow-black/40">
+        <div className="ac-overlay fixed inset-0 z-50 lg:hidden">
+          <div
+            className="absolute inset-0"
+            style={{ background: "var(--ac-scrim)" }}
+            onClick={() => setOpen(false)}
+          />
+          <aside
+            className="absolute inset-y-0 left-0 flex w-[var(--ac-rail-w)] max-w-[85vw] flex-col border-r"
+            style={{ background: "var(--ac-surface-2)", borderColor: "var(--ac-line)", boxShadow: "var(--ac-shadow-overlay)" }}
+          >
             <button
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Close admin menu"
-              className="absolute right-3 top-3 z-10 grid size-9 place-items-center rounded-lg text-slate-300 hover:bg-white/[0.08]"
+              className="absolute right-2 top-2 z-10 grid size-9 place-items-center rounded-[var(--ac-radius-sm)]"
+              style={{ color: "var(--ac-ink-2)" }}
             >
               <X className="size-5" />
             </button>

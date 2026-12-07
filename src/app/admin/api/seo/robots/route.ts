@@ -4,6 +4,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { jsonNoStore } from "@/lib/cache/revalidation";
 import { requireAdminRequest } from "../../../_lib/admin-auth";
+import { isResponse, requireCapabilityForApi } from "../../../_lib/access";
+import { mutateAs } from "../../../_lib/audit";
 import { SEO_CACHE_TAGS } from "@/lib/seo/seo-db";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +22,8 @@ const robotsUpdateSchema = robotsCreateSchema.partial().extend({ id: z.string().
 export async function GET(request: NextRequest) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
+  const ctx = await requireCapabilityForApi("seo.manage");
+  if (isResponse(ctx)) return ctx;
   const rows = await prisma.robotsRule.findMany({ orderBy: [{ userAgent: "asc" }, { directive: "asc" }] });
   return jsonNoStore({ rules: rows });
 }
@@ -27,17 +31,25 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
+  const ctx = await requireCapabilityForApi("seo.manage");
+  if (isResponse(ctx)) return ctx;
   const parsed = robotsCreateSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
     return jsonNoStore({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
-  const row = await prisma.robotsRule.create({
-    data: {
-      userAgent: parsed.data.userAgent ?? "*",
-      directive: parsed.data.directive,
-      path: parsed.data.path,
-      isActive: parsed.data.isActive ?? true,
-    },
+  const row = await mutateAs(ctx, {
+    action: "robotsRule.create",
+    entityType: "RobotsRule",
+    metadata: { directive: parsed.data.directive, path: parsed.data.path },
+    run: (tx) =>
+      tx.robotsRule.create({
+        data: {
+          userAgent: parsed.data.userAgent ?? "*",
+          directive: parsed.data.directive,
+          path: parsed.data.path,
+          isActive: parsed.data.isActive ?? true,
+        },
+      }),
   });
   revalidateTag(SEO_CACHE_TAGS.robots, { expire: 0 });
   revalidatePath("/robots.txt");
@@ -47,12 +59,19 @@ export async function POST(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
+  const ctx = await requireCapabilityForApi("seo.manage");
+  if (isResponse(ctx)) return ctx;
   const parsed = robotsUpdateSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
     return jsonNoStore({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
   const { id, ...data } = parsed.data;
-  const row = await prisma.robotsRule.update({ where: { id }, data });
+  const row = await mutateAs(ctx, {
+    action: "robotsRule.update",
+    entityType: "RobotsRule",
+    entityId: id,
+    run: (tx) => tx.robotsRule.update({ where: { id }, data }),
+  });
   revalidateTag(SEO_CACHE_TAGS.robots, { expire: 0 });
   revalidatePath("/robots.txt");
   return jsonNoStore({ rule: row });
@@ -61,9 +80,16 @@ export async function PATCH(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
+  const ctx = await requireCapabilityForApi("seo.manage");
+  if (isResponse(ctx)) return ctx;
   const id = new URL(request.url).searchParams.get("id");
   if (!id) return jsonNoStore({ error: "id required" }, { status: 400 });
-  await prisma.robotsRule.delete({ where: { id } });
+  await mutateAs(ctx, {
+    action: "robotsRule.delete",
+    entityType: "RobotsRule",
+    entityId: id,
+    run: (tx) => tx.robotsRule.delete({ where: { id } }),
+  });
   revalidateTag(SEO_CACHE_TAGS.robots, { expire: 0 });
   revalidatePath("/robots.txt");
   return jsonNoStore({ ok: true });

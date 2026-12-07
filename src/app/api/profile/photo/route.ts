@@ -4,8 +4,7 @@ import path from "node:path";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { getServerUser } from "@/lib/auth/server";
-import { getAffectedPathsForTutor } from "@/lib/cache/affected-paths";
-import { applyRevalidationTargets, jsonNoStore } from "@/lib/cache/revalidation";
+import { jsonNoStore, revalidateTutorSelfEdit } from "@/lib/cache/revalidation";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +17,30 @@ function sniffImage(bytes: Uint8Array): "jpg" | "png" | "webp" | null {
   const ascii = (from: number, to: number) => String.fromCharCode(...bytes.slice(from, to));
   if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return "webp";
   return null;
+}
+
+function uploadRoot(): string {
+  return process.env.UPLOAD_DIR?.trim()
+    ? path.resolve(/* turbopackIgnore: true */ process.env.UPLOAD_DIR.trim())
+    : path.join(/* turbopackIgnore: true */ process.cwd(), "public", "uploads");
+}
+
+/** Delete a photo this route wrote. Anything else (a Google picture URL) is left alone. */
+async function removeOwnPhoto(url: string | null | undefined): Promise<void> {
+  const own = url?.match(/^\/api\/media\/((?:student|tutor)-photos)\/([A-Za-z0-9._-]+)$/);
+  if (!own) return;
+  await fs.unlink(path.join(/* turbopackIgnore: true */ uploadRoot(), own[1], own[2])).catch(() => {});
+}
+
+/** Put the tutor's photo on their profile row, and refresh the public pages only if it is public. */
+async function setTutorPhoto(userId: string, avatarUrl: string | null): Promise<void> {
+  const tutor = await prisma.tutor.findUnique({
+    where: { userId },
+    select: { id: true, slug: true, status: true, approved: true, deletedAt: true },
+  });
+  if (!tutor) return;
+  await prisma.tutor.update({ where: { id: tutor.id }, data: { avatarUrl } });
+  if (tutor.status === "active" && tutor.approved && !tutor.deletedAt) revalidateTutorSelfEdit(userId, tutor);
 }
 
 /**
@@ -45,25 +68,20 @@ export async function POST(request: NextRequest) {
   const ext = sniffImage(bytes);
   if (!ext) return jsonNoStore({ error: "Use a JPG, PNG or WebP image." }, { status: 400 });
 
-  const uploadDir = process.env.UPLOAD_DIR?.trim()
-    ? path.resolve(/* turbopackIgnore: true */ process.env.UPLOAD_DIR.trim())
-    : path.join(/* turbopackIgnore: true */ process.cwd(), "public", "uploads");
   const folder = isTutor ? "tutor-photos" : "student-photos";
-  const dir = path.join(/* turbopackIgnore: true */ uploadDir, folder);
+  const dir = path.join(/* turbopackIgnore: true */ uploadRoot(), folder);
   const filename = `${user.id.slice(-8)}-${randomBytes(6).toString("hex")}.${ext}`;
   await fs.mkdir(dir, { recursive: true });
   await fs.writeFile(path.join(/* turbopackIgnore: true */ dir, filename), bytes);
 
   const url = `/api/media/${folder}/${filename}`;
+  // Read before it is overwritten: every upload is a new file, so without this
+  // a loop of uploads fills the disk with photos nothing points at.
+  const previous = await prisma.user.findUnique({ where: { id: user.id }, select: { avatarUrl: true } });
   await prisma.user.update({ where: { id: user.id }, data: { avatarUrl: url } });
 
-  if (isTutor) {
-    const tutor = await prisma.tutor.findUnique({ where: { userId: user.id }, select: { id: true, slug: true } });
-    if (tutor) {
-      await prisma.tutor.update({ where: { id: tutor.id }, data: { avatarUrl: url } });
-      applyRevalidationTargets(getAffectedPathsForTutor({ id: tutor.id, slug: tutor.slug }));
-    }
-  }
+  if (isTutor) await setTutorPhoto(user.id, url);
+  await removeOwnPhoto(previous?.avatarUrl);
   return jsonNoStore({ url });
 }
 
@@ -75,22 +93,9 @@ export async function DELETE() {
   const row = await prisma.user.findUnique({ where: { id: user.id }, select: { avatarUrl: true } });
   await prisma.user.update({ where: { id: user.id }, data: { avatarUrl: null } });
 
-  if (user.accountType === "tutor") {
-    const tutor = await prisma.tutor.findUnique({ where: { userId: user.id }, select: { id: true, slug: true } });
-    if (tutor) {
-      await prisma.tutor.update({ where: { id: tutor.id }, data: { avatarUrl: null } });
-      applyRevalidationTargets(getAffectedPathsForTutor({ id: tutor.id, slug: tutor.slug }));
-    }
-  }
+  if (user.accountType === "tutor") await setTutorPhoto(user.id, null);
 
-  // Only ever unlink a file this route wrote — a Google picture URL is left alone.
-  const own = row?.avatarUrl?.match(/^\/api\/media\/((?:student|tutor)-photos)\/([A-Za-z0-9._-]+)$/);
-  if (own) {
-    const uploadDir = process.env.UPLOAD_DIR?.trim()
-      ? path.resolve(/* turbopackIgnore: true */ process.env.UPLOAD_DIR.trim())
-      : path.join(/* turbopackIgnore: true */ process.cwd(), "public", "uploads");
-    await fs.unlink(path.join(/* turbopackIgnore: true */ uploadDir, own[1], own[2])).catch(() => {});
-  }
+  await removeOwnPhoto(row?.avatarUrl);
 
   return jsonNoStore({ ok: true });
 }

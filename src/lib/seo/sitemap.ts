@@ -140,6 +140,9 @@ export function getCorePublicSitemapEntries(): MetadataRoute.Sitemap {
     ["/privacy-policy/", "yearly", 0.4],
     ["/terms-and-conditions/", "yearly", 0.4],
     ["/tutor-policy/", "yearly", 0.4],
+    // The public Teacher Pro page. Priority sits with the other tutor-acquisition pages
+    // rather than with the policy pages: it is a page we want ranking, not just crawlable.
+    ["/teacher-pro/", "monthly", 0.8],
     ["/programmes/", "monthly", 0.78],
     ["/programmes/pyp/", "monthly", 0.74],
     ["/programmes/myp/", "monthly", 0.74],

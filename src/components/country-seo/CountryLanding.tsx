@@ -791,6 +791,7 @@ export function CountryLanding({
                     <li key={link.href}>
                       <Link
                         href={link.href}
+                        prefetch={false}
                         className="text-sm font-medium leading-snug text-muted-foreground transition-colors hover:text-primary"
                       >
                         {link.label}

@@ -66,13 +66,13 @@ export function AdminPageEditor({ page, checklist }: { page: AdminPageRecord; ch
         <Panel title="Structured content blocks">
           <div className="space-y-3">
             {draft.contentBlocks.map((block, index) => (
-              <div key={`${block.type}-${index}`} className="rounded-lg border border-white/10 bg-black/20 p-3">
+              <div key={`${block.type}-${index}`} className="rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface-2)] p-3">
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.16em] text-emerald-300">
+                  <div className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.16em] text-[var(--ac-ok)]">
                     <GripVertical className="size-4" />
                     {block.type}
                   </div>
-                  <button type="button" onClick={() => setDraft({ ...draft, contentBlocks: draft.contentBlocks.filter((_, itemIndex) => itemIndex !== index) })} className="grid size-8 place-items-center rounded-md text-rose-300 hover:bg-rose-300/10">
+                  <button type="button" onClick={() => setDraft({ ...draft, contentBlocks: draft.contentBlocks.filter((_, itemIndex) => itemIndex !== index) })} className="grid size-8 place-items-center rounded-md text-[var(--ac-danger)] hover:bg-[var(--ac-danger-50)]">
                     <Trash2 className="size-4" />
                   </button>
                 </div>
@@ -81,8 +81,8 @@ export function AdminPageEditor({ page, checklist }: { page: AdminPageRecord; ch
               </div>
             ))}
           </div>
-          <button type="button" onClick={() => setDraft({ ...draft, contentBlocks: [...draft.contentBlocks, { type: "cta", heading: "New block", body: "Add useful content here.", items: [] }] })} className="mt-3 inline-flex h-10 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-3 text-sm font-black text-white">
-            <Plus className="size-4 text-emerald-300" />
+          <button type="button" onClick={() => setDraft({ ...draft, contentBlocks: [...draft.contentBlocks, { type: "cta", heading: "New block", body: "Add useful content here.", items: [] }] })} className="mt-3 inline-flex h-10 items-center gap-2 rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)] px-3 text-sm font-black text-[var(--ac-ink)]">
+            <Plus className="size-4 text-[var(--ac-ok)]" />
             Add block
           </button>
         </Panel>
@@ -92,23 +92,23 @@ export function AdminPageEditor({ page, checklist }: { page: AdminPageRecord; ch
         <div className="sticky top-24 space-y-4">
           <Panel title="Editor controls">
             <div className="grid gap-2">
-              <button type="button" onClick={save} disabled={isPending} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-emerald-300 px-3 text-sm font-black text-slate-950 hover:bg-amber-300 disabled:opacity-60">
+              <button type="button" onClick={save} disabled={isPending} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[var(--ac-navy-500)] px-3 text-sm font-black text-white hover:bg-[var(--ac-navy-700)] disabled:opacity-60">
                 <Save className="size-4" />
                 {isPending ? "Refreshing..." : "Manual save"}
               </button>
-              <button type="button" className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-3 text-sm font-black text-white">
-                <Sparkles className="size-4 text-emerald-300" />
+              <button type="button" className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)] px-3 text-sm font-black text-[var(--ac-ink)]">
+                <Sparkles className="size-4 text-[var(--ac-ok)]" />
                 Improve grammar
               </button>
-              <button type="button" className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-3 text-sm font-black text-white">
-                <Sparkles className="size-4 text-amber-300" />
+              <button type="button" className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)] px-3 text-sm font-black text-[var(--ac-ink)]">
+                <Sparkles className="size-4 text-[var(--ac-warn)]" />
                 Humanize content
               </button>
             </div>
-            {message && <p className="mt-3 rounded-lg border border-white/10 bg-black/20 p-3 text-sm font-bold text-slate-300">{message}</p>}
+            {message && <p className="mt-3 rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface-2)] p-3 text-sm font-bold text-[var(--ac-ink-2)]">{message}</p>}
           </Panel>
           <Panel title="SEO warning panel">
-            <p className="mb-3 text-sm font-semibold text-slate-400">Current word count: {wordCount}</p>
+            <p className="mb-3 text-sm font-semibold text-[var(--ac-ink-2)]">Current word count: {wordCount}</p>
             <AdminQualityChecklist errors={checklist.errors} warnings={checklist.warnings} />
           </Panel>
           <Panel title="Schema preview">
@@ -122,8 +122,8 @@ export function AdminPageEditor({ page, checklist }: { page: AdminPageRecord; ch
 
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-lg border border-white/10 bg-white/[0.045] p-4">
-      <h2 className="mb-3 text-lg font-black text-white">{title}</h2>
+    <div className="rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)] p-4">
+      <h2 className="mb-3 text-lg font-black text-[var(--ac-ink)]">{title}</h2>
       <div className="space-y-3">{children}</div>
     </div>
   );
@@ -132,8 +132,8 @@ function Panel({ title, children }: { title: string; children: React.ReactNode }
 function Field({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-xs font-black uppercase tracking-[0.16em] text-slate-500">{label}</span>
-      <input value={value} onChange={(event) => onChange(event.target.value)} className="h-10 w-full rounded-lg border border-white/10 bg-black/20 px-3 text-sm font-semibold text-white outline-none focus:ring-2 focus:ring-emerald-300/30" />
+      <span className="mb-1.5 block text-xs font-black uppercase tracking-[0.16em] text-[var(--ac-ink-3)]">{label}</span>
+      <input value={value} onChange={(event) => onChange(event.target.value)} className="h-10 w-full rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface-2)] px-3 text-sm font-semibold text-[var(--ac-ink)] outline-none focus:ring-2 focus:ring-[var(--ac-azure-500)]" />
     </label>
   );
 }
@@ -141,8 +141,8 @@ function Field({ label, value, onChange }: { label: string; value: string; onCha
 function Textarea({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-xs font-black uppercase tracking-[0.16em] text-slate-500">{label}</span>
-      <textarea value={value} onChange={(event) => onChange(event.target.value)} className="min-h-24 w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm font-semibold text-white outline-none focus:ring-2 focus:ring-emerald-300/30" />
+      <span className="mb-1.5 block text-xs font-black uppercase tracking-[0.16em] text-[var(--ac-ink-3)]">{label}</span>
+      <textarea value={value} onChange={(event) => onChange(event.target.value)} className="min-h-24 w-full rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface-2)] px-3 py-2 text-sm font-semibold text-[var(--ac-ink)] outline-none focus:ring-2 focus:ring-[var(--ac-azure-500)]" />
     </label>
   );
 }

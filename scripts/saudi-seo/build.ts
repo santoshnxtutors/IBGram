@@ -183,7 +183,14 @@ function describesTheMarket(body: string, index: number): boolean {
  */
 const DANGEROUS_CLAIMS: Array<[RegExp, string]> = [
   [
-    /\b(?:MoE|Ministry of Education|ETEC|Qiyas|TVTC|Tatweer|IB|IBO|Cambridge|Pearson|Edexcel)[- ]?(approved|accredited|certified|licensed|authorised|authorized|registered|partner(ed|ship)?|endorsed)\b/i,
+    // The trailing lookahead keeps a TRUE and useful fact writable. Private and international
+    // schools in the Kingdom really are licensed by the Ministry of Education and evaluated
+    // through ETEC, and "Ministry of Education licensed schools must teach Arabic" is exactly the
+    // regulatory context these pages exist to give. Without the exemption the rule fired on it,
+    // so writers learned to avoid saying it at all - the opposite of what the rule is for. A
+    // claim about US ("IB Gram is Ministry of Education approved", "a Cambridge approved tutor")
+    // still fails, because the exemption only covers an institution as the thing described.
+    /\b(?:MoE|Ministry of Education|ETEC|Qiyas|TVTC|Tatweer|IB|IBO|Cambridge|Pearson|Edexcel)[- ]?(approved|accredited|certified|licensed|authorised|authorized|registered|partner(ed|ship)?|endorsed)\b(?!\s+(?:schools?|centres?|centers?|institutions?|campuses?|providers?))/i,
     "claims a regulator or board accreditation IB Gram does not hold",
   ],
   [
@@ -216,6 +223,53 @@ const DANGEROUS_CLAIMS: Array<[RegExp, string]> = [
     "promises a university admission outcome",
   ],
 ];
+
+/**
+ * Cambridge IGCSE syllabuses that genuinely run Core and Extended tiers.
+ *
+ * Tier entry sets a grade ceiling, so telling a parent their child is capped when the subject has
+ * no tiers at all is a wrong fact they would act on - and the reverse, missing a real ceiling, is
+ * worse. Two writers caught this being asserted for subjects that do not have it (Geography 0460,
+ * Literature 0475, Business 0450, French 0520) after a briefing error of ours put it there.
+ *
+ * Only codes on this list may be described as tiered. Everything else must use the subject's real
+ * entry decision - component combination, coursework versus the written alternative, first- versus
+ * foreign-language route - rather than inventing a tier.
+ */
+const TIERED_IGCSE = new Set(["0580", "0607", "0610", "0620", "0625", "0653", "0654", "0510"]);
+
+/**
+ * Pearson Edexcel International GCSE codes that genuinely run Foundation and Higher tiers.
+ *
+ * Edexcel codes are alphanumeric (4MA1, 4CH1), so the \d{4} match used for Cambridge never fired
+ * on an Edexcel page at all - the rule was blind to a third of the subject corpus. Edexcel also
+ * uses different words for the same idea ("Foundation Tier", "Higher Tier"), so the Cambridge
+ * phrasing check would have missed it even where the code did match.
+ */
+const TIERED_EDEXCEL = new Set(["4MA1"]);
+
+/** Edexcel's own tier vocabulary, which the Cambridge Core/Extended pattern does not cover. */
+const EDEXCEL_TIER_ASSERTION =
+  /\b(?:foundation|higher)\s+tier\b|\btier(?:ed)?\s+(?:entry|decision|choice)\b|\bentered\s+for\s+(?:the\s+)?(?:foundation|higher)\b/i;
+
+/**
+ * Phrases that assert a tier rather than merely mentioning the idea.
+ *
+ * The first version caught only "Core and Extended" and its separators, and a page asserting a
+ * tier for History 0470 slipped through on phrasing alone - "the Extended paper", "Core
+ * candidates" and "sat at Extended" all claim a tier just as plainly. A detector that depends on
+ * which synonym a writer happened to pick is not a detector.
+ */
+const TIER_ASSERTION = new RegExp(
+  [
+    "\\b(?:core|extended)\\s*(?:and|or|/|vs\\.?|versus)\\s*(?:core|extended)\\b",
+    "\\b(?:core|extended)\\s+(?:tier|paper|papers|candidate|candidates|syllabus|entry|level|route|option)\\b",
+    "\\b(?:tier|tiered|tiering)\\s+(?:entry|decision|choice)\\b",
+    "\\b(?:entered|sat|sitting|enter)\\s+(?:for\\s+|at\\s+)?(?:the\\s+)?(?:core|extended)\\b",
+    "\\bgraded\\s+c\\s*(?:-|–|to)\\s*g\\b",
+  ].join("|"),
+  "i",
+);
 
 /** Lowercased, punctuation-stripped question text - the form two pages would collide on. */
 const normaliseQuestion = (q: string) =>
@@ -269,7 +323,15 @@ function prose(c: SaudiSeoContent): string {
 const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
 
 export function keywordRe(keyword: string, flags = "gi"): RegExp {
-  return new RegExp(keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+"), flags);
+  // Punctuation between words must not break the match. The generated primary keyword for
+  // /saudi-arabia/ib-dp-english-a-language-and-literature-tutor/ is "IB DP english a language and
+  // literature tutor", but the H1 a human would actually write is "English A: Language and
+  // Literature" - a colon the keyword has no way to predict. Matching only on \s+ forced writers
+  // to drop the colon and write a worse heading to satisfy the gate.
+  return new RegExp(
+    keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "[\\s:,.\\u2013\\u2014-]+"),
+    flags,
+  );
 }
 
 function bannedRe(phrase: string): RegExp {
@@ -315,8 +377,14 @@ function check(meta: SaudiSeoPageMeta, c: SaudiSeoContent): Issue[] {
 
   // ---- per-block depth ----
   c.sections.forEach((s, i) => {
+    // 215, not 240. At 240 the mandatory shape (450-word intro + 7 sections + 14 FAQs + the
+    // blocks that cannot be empty) floored out around 5,000 against a 5,200 cap, leaving writers
+    // a 200-word window: pages landed at 5,14x-5,19x with 2-56 words of margin, any later edit
+    // broke the cap, and the stated target below 4,950 was literally unreachable. Lowering this
+    // one floor by 25 words per section buys ~175 and puts the band back where it was asked to
+    // be - around 5,000 - without thinning what a section actually has to say.
     const n = words(s.paragraphs.join(" "));
-    if (n < 240) add(`sections[${i}] "${s.heading}"`, `${n} words, needs 240+`);
+    if (n < 215) add(`sections[${i}] "${s.heading}"`, `${n} words, needs 215+`);
     if (s.paragraphs.length < 3) add(`sections[${i}] "${s.heading}"`, `${s.paragraphs.length} paragraphs, needs 3+`);
     if (s.table) {
       if (s.table.columns.length < 3) add(`sections[${i}].table`, `${s.table.columns.length} columns, needs 3+`);
@@ -375,7 +443,15 @@ function check(meta: SaudiSeoPageMeta, c: SaudiSeoContent): Issue[] {
   // says nothing about what it covers.
   // Strip a plural before truncating, or a 5-letter plural ("slots") never reaches its 4-letter
   // singular ("slot") and the prefix comparison misses an obvious match.
-  const stem = (w: string) => w.replace(/ies$/, "y").replace(/(es|s)$/, "").slice(0, 5);
+  // "es" is only a plural ending after s/x/z/ch/sh ("boxes", "clashes"). Stripping it blindly
+  // turned "rates" into "rat", which never matches "rate" in the body, so a keyword the page
+  // plainly covered was reported as absent.
+  const stem = (w: string) =>
+    w
+      .replace(/ies$/, "y")
+      .replace(/(?<=(?:s|x|z|ch|sh))es$/, "")
+      .replace(/s$/, "")
+      .slice(0, 5);
   const bodyWords = new Set(body.toLowerCase().replace(/[^a-z0-9]+/g, " ").split(" ").filter(Boolean));
   const bodyStems = new Set([...bodyWords].map(stem));
   const STOP = new Set([
@@ -434,6 +510,64 @@ function check(meta: SaudiSeoPageMeta, c: SaudiSeoContent): Issue[] {
   const ramadanDate = body.match(/\b(ramadan|eid(?:\s+al[- ](?:fitr|adha))?)\b[^.]{0,40}\b(?:\d{1,2}\s+(?:\w+)|20\d\d)\b/i);
   if (ramadanDate) {
     add("calendar", `do not date Ramadan or Eid - it is confirmed by moon sighting: "${ramadanDate[0].trim()}"`);
+  }
+
+  // ---- tiering honesty ----
+  // A tier sets a grade ceiling, so asserting one on a subject that has no tiers tells a parent
+  // their child is capped when they are not. Only the codes in TIERED_IGCSE may be described as
+  // tiered; a negated mention ("Geography has no Core and Extended split") is fine and is exactly
+  // the useful thing to say.
+  // Known limitation, deliberately left in place: this keys off the code in the SLUG, so it
+  // cannot tell "this page's own subject is tiered" from "this page discusses another subject's
+  // real tier". The three 0606 Additional Mathematics pages legitimately describe 0580's tier as
+  // the prerequisite route in ("a Core entry caps the grade at a C and effectively rules 0606
+  // out") and are correct. They pass today because the assertion sits in a sentence the negation
+  // check clears; tightening this rule further would turn them into false positives. Check those
+  // three by hand before touching it.
+  /**
+   * Negation check with a wider window than `isNegated`, used only for tiering.
+   *
+   * prose() emits every table cell as its own block, so a comparison row that reads
+   * "Tiered entry | No tier decision to make | Tiered on many subjects" has its refutation in the
+   * NEXT cell - outside the sentence bounds isNegated uses. Both flagged Edexcel pages were
+   * correct and would have been "fixed" into being wrong. A tier claim is also commonly refuted a
+   * clause later ("...no alternative entry to retreat to"), so look at the surrounding ~240
+   * characters instead of the sentence.
+   */
+  const tierNegated = (at: number) => {
+    const window = body.slice(Math.max(0, at - 240), at + 240);
+    if (/\b(no|not|n'?t|never|without|neither|nor|none|un-?tiered|single tier|no tier)\b/i.test(window)) return true;
+    // A page may legitimately describe ANOTHER subject's real tier - 0606 Additional Mathematics
+    // explains that a Core 0580 entry rules it out, and 4PM1 Further Pure explains that a Higher
+    // tier entry in Mathematics A is the practical precondition. Both are true and useful. If a
+    // genuinely tiered subject is named in the same window, the tier talk belongs to it.
+    return new RegExp(
+      `\\b(?:${[...TIERED_IGCSE, ...TIERED_EDEXCEL].join("|")}|Mathematics A)\\b`,
+      "i",
+    ).test(window);
+  };
+
+  const slugCode = meta.slug.match(/\b(\d{4})\b/)?.[1];
+  if (slugCode && !TIERED_IGCSE.has(slugCode)) {
+    const m = body.match(TIER_ASSERTION);
+    if (m && !tierNegated(m.index ?? 0)) {
+      add(
+        "tiering",
+        `syllabus ${slugCode} is not on the verified tiered list, so "${m[0].trim()}" asserts a grade ceiling it may not have - use the subject's real entry decision instead, or negate the sentence`,
+      );
+    }
+  }
+
+  // Edexcel: alphanumeric code, and its own tier vocabulary.
+  const edexcelCode = meta.slug.match(/\b(4[a-z]{2}\d)\b/i)?.[1]?.toUpperCase();
+  if (edexcelCode && !TIERED_EDEXCEL.has(edexcelCode)) {
+    const m = body.match(EDEXCEL_TIER_ASSERTION) ?? body.match(TIER_ASSERTION);
+    if (m && !tierNegated(m.index ?? 0)) {
+      add(
+        "tiering",
+        `Edexcel ${edexcelCode} is not on the verified tiered list, so "${m[0].trim()}" asserts a grade ceiling it may not have - use the subject's real entry decision instead, or negate the sentence`,
+      );
+    }
   }
 
   // ---- delivery honesty ----

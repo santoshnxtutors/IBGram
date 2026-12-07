@@ -1,18 +1,44 @@
-import { Messages } from "@/components/dashboard/Messages";
-import { HeaderPill, PageHeader } from "@/components/dashboard/ui";
-import { MessageSquare } from "lucide-react";
+import { NotMigrated, PageTitle } from "@/components/tutor";
+import { SLA_DUE_MINUTES } from "@/lib/threads/types";
+
+import { loadNotifications, TUTOR_EVENTS } from "../_lib/t5-data";
+import { supportWindowSentence } from "../_lib/t5-view";
+import { MessagesTabs } from "./MessagesTabs";
 
 export const dynamic = "force-dynamic";
 
-export default function TutorMessagesPage() {
+export default async function TutorMessagesPage() {
+  const notifications = await loadNotifications();
+
+  /**
+   * Prefix → human group, built from the event catalogue rather than typed out
+   * here. `Notification.kind` is dotted and stable ("class.cancelled"), so its
+   * first segment is already the grouping; taking the label from `EVENTS`
+   * keeps one source for the words.
+   */
+  const groupLabels: Record<string, string> = {};
+  for (const event of TUTOR_EVENTS) {
+    const prefix = event.type.split(".")[0];
+    if (prefix && !groupLabels[prefix]) groupLabels[prefix] = event.group;
+  }
+
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow={<HeaderPill icon={MessageSquare}>Messages</HeaderPill>}
-        title="Chat with your students"
-        subtitle="Message your students, share files and voice notes, and start a Google Meet class in one tap. Use + to open a chat with any of your students."
+    <div className="flex flex-col gap-6">
+      <PageTitle
+        title="Messages"
+        lede="Your students and their parents, IB Gram operations, and everything the platform has told you."
       />
-      <Messages />
+
+      {notifications?.missing && <NotMigrated what="the notifications tables" />}
+
+      <MessagesTabs
+        rows={notifications?.rows ?? []}
+        unread={notifications?.unread ?? 0}
+        preferences={notifications?.preferences ?? []}
+        events={TUTOR_EVENTS.map((event) => ({ type: event.type, label: event.label, group: event.group, wired: event.wired === true }))}
+        groupLabels={groupLabels}
+        supportWindow={supportWindowSentence(SLA_DUE_MINUTES)}
+      />
     </div>
   );
 }

@@ -1,11 +1,16 @@
 import { AdminShell } from "../_components/AdminShell";
 import { AdminPageHeader, AdminCard, AdminEmptyState } from "../_components/AdminPrimitives";
+import { requireCapability } from "../_lib/access";
 import { HomepageClient } from "./HomepageClient";
 import { prisma } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminHomepagePage() {
+  // content.edit, matching /admin/api/homepage: ungated, any signed-in viewer
+  // gets the section editor for the live front page. Not content.publish —
+  // that would stop an operator editing a hidden section at all.
+  await requireCapability("content.edit");
   let items: Awaited<ReturnType<typeof prisma.homepageSection.findMany>> = [];
   let dbError: string | null = null;
   try {

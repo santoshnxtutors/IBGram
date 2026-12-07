@@ -4,6 +4,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { jsonNoStore } from "@/lib/cache/revalidation";
 import { requireAdminRequest } from "../../../../_lib/admin-auth";
+import { isResponse, requireCapabilityForApi } from "../../../../_lib/access";
+import { mutateAs } from "../../../../_lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +33,10 @@ async function resolveTutorId(idOrSlug: string): Promise<string | null> {
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
+
+  const ctx = await requireCapabilityForApi("people.view");
+  if (isResponse(ctx)) return ctx;
+
   const { id } = await params;
   const tutorId = await resolveTutorId(id);
   if (!tutorId) return jsonNoStore({ error: "Tutor not found" }, { status: 404 });
@@ -45,12 +51,21 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
+
+  const ctx = await requireCapabilityForApi("reviews.moderate");
+  if (isResponse(ctx)) return ctx;
+
   const { id } = await params;
   const tutorId = await resolveTutorId(id);
   if (!tutorId) return jsonNoStore({ error: "Tutor not found" }, { status: 404 });
   const parsed = createSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) return jsonNoStore({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
-  const created = await prisma.tutorReview.create({ data: { ...parsed.data, tutorId } });
+  const created = await mutateAs(ctx, {
+    action: "review.create",
+    entityType: "TutorReview",
+    metadata: { tutorId },
+    run: (tx) => tx.tutorReview.create({ data: { ...parsed.data, tutorId } }),
+  });
   revalidateTag(`cms:tutor-reviews:${tutorId}`, { expire: 0 });
   revalidatePath(`/tutor-profile/${tutorId}/`);
   return jsonNoStore({ item: created });

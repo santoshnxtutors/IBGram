@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { getServerUser } from "@/lib/auth/server";
+import { AuthUnavailableError, getServerUser } from "@/lib/auth/server";
 import { dashboardPathForUser } from "@/lib/auth/types";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +10,14 @@ export const dynamic = "force-dynamic";
  * goes back to the homepage, so a dead cookie can never cause a redirect loop.
  */
 export async function GET(request: NextRequest) {
-  const user = await getServerUser();
+  let user;
+  try {
+    user = await getServerUser();
+  } catch (error) {
+    // Auth backend down: the session is unknown, so keep the cookie and show the homepage.
+    if (error instanceof AuthUnavailableError) return Response.redirect(new URL("/?site=1", request.url), 302);
+    throw error;
+  }
   if (user) return Response.redirect(new URL(`${dashboardPathForUser(user)}/`, request.url), 302);
 
   const domain = process.env.COOKIE_DOMAIN?.trim();

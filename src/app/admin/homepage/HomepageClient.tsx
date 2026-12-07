@@ -62,10 +62,10 @@ export function HomepageClient({ items }: { items: Item[] }) {
 
       {!creating && !editing && (
         <div className="flex items-center justify-between gap-3">
-          <p className="text-xs font-bold text-slate-500">{items.length} sections · drag-order coming in next phase, edit sortOrder below to reorder</p>
+          <p className="text-xs font-bold text-[var(--ac-ink-3)]">{items.length} sections · drag-order coming in next phase, edit sortOrder below to reorder</p>
           <button
             onClick={() => setCreating(true)}
-            className="inline-flex h-10 items-center gap-2 rounded-md bg-emerald-400/20 px-4 text-sm font-black text-emerald-200 hover:bg-emerald-400/30"
+            className="inline-flex h-10 items-center gap-2 rounded-md bg-[var(--ac-ok-50)] px-4 text-sm font-black text-[var(--ac-ok)] hover:bg-[var(--ac-ok-50)]"
           >
             <Plus className="size-4" aria-hidden /> New section
           </button>
@@ -82,9 +82,9 @@ export function HomepageClient({ items }: { items: Item[] }) {
               }
             })
           }
-          className="rounded-lg border border-white/10 bg-white/[0.03] p-5"
+          className="rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)] p-5"
         >
-          <h3 className="mb-4 text-sm font-black uppercase tracking-[0.18em] text-slate-300">
+          <h3 className="mb-4 text-sm font-black uppercase tracking-[0.18em] text-[var(--ac-ink-2)]">
             {editing ? `Edit "${editing.displayName}"` : "New homepage section"}
           </h3>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -137,30 +137,30 @@ export function HomepageClient({ items }: { items: Item[] }) {
       )}
 
       {items.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-white/10 p-12 text-center text-sm font-bold text-slate-500">
+        <div className="rounded-lg border border-dashed border-[var(--ac-line)] p-12 text-center text-sm font-bold text-[var(--ac-ink-3)]">
           No homepage sections — run <code>npm run db:seed-cms</code> or create one above.
         </div>
       ) : (
-        <ul className="divide-y divide-white/10 rounded-lg border border-white/10">
+        <ul className="divide-y divide-[var(--ac-line)] rounded-lg border border-[var(--ac-line)]">
           {items.map((item) => (
             <li key={item.id} className="grid grid-cols-12 items-start gap-3 p-4">
               <div className="col-span-12 md:col-span-8">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-black text-slate-500">#{item.sortOrder}</span>
-                  <span className="text-sm font-black text-slate-100">{item.displayName}</span>
-                  <span className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.15em] text-slate-300">{item.sectionType}</span>
-                  <span className="rounded bg-sky-400/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.15em] text-sky-300">{item.sectionKey}</span>
+                  <span className="text-xs font-black text-[var(--ac-ink-3)]">#{item.sortOrder}</span>
+                  <span className="text-sm font-black text-[var(--ac-ink)]">{item.displayName}</span>
+                  <span className="rounded bg-[var(--ac-surface)] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--ac-ink-2)]">{item.sectionType}</span>
+                  <span className="rounded bg-[var(--ac-azure-50)] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--ac-azure-600)]">{item.sectionKey}</span>
                   <span
                     className={`rounded px-1.5 py-0.5 text-[10px] font-black uppercase tracking-[0.15em] ${
-                      item.status === "published" ? "bg-emerald-400/15 text-emerald-300" : "bg-amber-400/15 text-amber-200"
+                      item.status === "published" ? "bg-[var(--ac-ok-50)] text-[var(--ac-ok)]" : "bg-[var(--ac-warn-50)] text-[var(--ac-warn)]"
                     }`}
                   >
                     {item.status}
                   </span>
-                  {!item.isVisible && <span className="rounded bg-rose-400/15 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-[0.15em] text-rose-200">Hidden</span>}
+                  {!item.isVisible && <span className="rounded bg-[var(--ac-danger-50)] px-1.5 py-0.5 text-[10px] font-black uppercase tracking-[0.15em] text-[var(--ac-danger)]">Hidden</span>}
                 </div>
-                {item.heading && <p className="mt-2 line-clamp-2 text-sm font-medium leading-relaxed text-slate-300">{item.heading}</p>}
-                {item.subheading && <p className="mt-1 line-clamp-2 text-xs font-medium leading-relaxed text-slate-400">{item.subheading}</p>}
+                {item.heading && <p className="mt-2 line-clamp-2 text-sm font-medium leading-relaxed text-[var(--ac-ink-2)]">{item.heading}</p>}
+                {item.subheading && <p className="mt-1 line-clamp-2 text-xs font-medium leading-relaxed text-[var(--ac-ink-2)]">{item.subheading}</p>}
               </div>
               <div className="col-span-12 flex justify-end gap-2 md:col-span-4">
                 <button
@@ -168,7 +168,7 @@ export function HomepageClient({ items }: { items: Item[] }) {
                     setEditing(item);
                     setCreating(false);
                   }}
-                  className="inline-flex h-9 items-center gap-2 rounded-md border border-white/15 bg-white/[0.05] px-3 text-xs font-bold text-slate-200 hover:bg-white/10"
+                  className="inline-flex h-9 items-center gap-2 rounded-md border border-[var(--ac-line)] bg-[var(--ac-surface)] px-3 text-xs font-bold text-[var(--ac-ink)] hover:bg-[var(--ac-azure-50)]"
                 >
                   <Edit3 className="size-3.5" aria-hidden /> Edit
                 </button>

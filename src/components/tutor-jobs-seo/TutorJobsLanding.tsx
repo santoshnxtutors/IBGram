@@ -349,6 +349,7 @@ export function TutorJobsLanding({
                 ) : null}
                 <Link
                   href={`/jobs/${role.slug}/`}
+                  prefetch={false}
                   className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-primary hover:underline"
                 >
                   View role and apply
@@ -468,6 +469,7 @@ export function TutorJobsLanding({
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{policy.summary}</p>
               <Link
                 href={`/tutor-policy/#${policy.anchor}`}
+                prefetch={false}
                 className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline"
               >
                 Read the full clause
@@ -539,6 +541,7 @@ export function TutorJobsLanding({
             <Link
               key={link.href}
               href={link.href}
+              prefetch={false}
               className="group rounded-2xl border border-border bg-card p-5 transition-all hover:border-primary/40 hover:bg-primary/5"
             >
               <h3 className="flex items-center justify-between gap-3 text-sm font-bold text-foreground transition-colors group-hover:text-primary">

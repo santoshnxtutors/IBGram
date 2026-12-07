@@ -4,6 +4,8 @@ import { prisma } from "@/lib/db";
 import { getAffectedPathsForBlog } from "@/lib/cache/affected-paths";
 import { applyRevalidationTargets, jsonNoStore } from "@/lib/cache/revalidation";
 import { requireAdminRequest } from "../../../_lib/admin-auth";
+import { isResponse, requireCapabilityForApi, refusePublishWithoutRights } from "../../../_lib/access";
+import { mutateAs } from "../../../_lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -45,14 +47,25 @@ const patchSchema = z.object({
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
+  const ctx = await requireCapabilityForApi("content.edit");
+  if (isResponse(ctx)) return ctx;
   const { id } = await params;
   const parsed = patchSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) return jsonNoStore({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
+  const publishDenied = refusePublishWithoutRights(ctx, parsed.data.status);
+  if (publishDenied) return publishDenied;
   const { publishedAt, ...rest } = parsed.data;
   const existing = await prisma.blogPost.findUnique({ where: { id }, select: { slug: true, status: true } });
-  const updated = await prisma.blogPost.update({
-    where: { id },
-    data: { ...rest, ...(publishedAt !== undefined ? { publishedAt: publishedAt ? new Date(publishedAt) : null } : {}) },
+  const updated = await mutateAs(ctx, {
+    action: "blog.update",
+    entityType: "BlogPost",
+    entityId: id,
+    before: existing,
+    run: (tx) =>
+      tx.blogPost.update({
+        where: { id },
+        data: { ...rest, ...(publishedAt !== undefined ? { publishedAt: publishedAt ? new Date(publishedAt) : null } : {}) },
+      }),
   });
   const revalidated = applyRevalidationTargets(getAffectedPathsForBlog(existing, updated));
   return jsonNoStore({ item: updated, revalidated });
@@ -61,9 +74,17 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
+  const ctx = await requireCapabilityForApi("content.edit");
+  if (isResponse(ctx)) return ctx;
   const { id } = await params;
   const existing = await prisma.blogPost.findUnique({ where: { id }, select: { slug: true, status: true } });
-  await prisma.blogPost.delete({ where: { id } });
+  await mutateAs(ctx, {
+    action: "blog.delete",
+    entityType: "BlogPost",
+    entityId: id,
+    before: existing,
+    run: (tx) => tx.blogPost.delete({ where: { id } }),
+  });
   const revalidated = applyRevalidationTargets(getAffectedPathsForBlog(existing));
   return jsonNoStore({ ok: true, revalidated });
 }

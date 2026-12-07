@@ -40,32 +40,25 @@ describe("affected cache paths", () => {
     expect(targets.tags).toContain(CACHE_TAGS.blog);
   });
 
-  it("includes city and local tutor pages after tutor location changes", () => {
+  it("refreshes a tutor's own pages now and every tutor listing by tag, without hard-expiring route families", () => {
     const targets = getAffectedPathsForTutor({
       id: "t1",
       slug: "sarah-m",
       primaryCitySlug: "Gurugram",
       areas: ["Golf Course Road"],
-      sectors: ["Sector 56"],
-      societies: ["DLF Phase 5"],
       ibSubjects: ["Math AA"],
       igcseSubjects: ["Physics"],
-      ibProgrammes: ["DP"],
       curriculums: ["IB", "IGCSE"],
     });
     expect(targets.paths).toEqual(
-      expect.arrayContaining([
-        "/ib-tutors/gurugram/",
-        "/ib-tutors/gurugram/areas/golf-course-road/",
-        "/ib-tutors/gurugram/sectors/sector-56/",
-        "/igcse-tutors/gurugram/",
-        "/igcse-tutors/gurugram/physics/",
-        "/courses/ib/math-aa/",
-        "/courses/igcse/physics/",
-        "/programmes/dp/",
-      ]),
+      expect.arrayContaining(["/tutor-profile/sarah-m/", "/tutor-profile/t1/", "/tutors/", "/"]),
     );
-    expect(targets.routePatterns?.length).toBeGreaterThan(0);
+    expect(targets.tags).toEqual(
+      expect.arrayContaining(["cms:tutor:t1", "cms:tutor:sarah-m", CACHE_TAGS.tutors, CACHE_TAGS.tutorVisibility, CACHE_TAGS.sitemap]),
+    );
+    // Location and course pages read no tutor rows; expiring them re-rendered ~1,450 pages per save.
+    expect(targets.paths.some((path) => /^\/(ib-tutors|igcse-tutors|courses)\//.test(path))).toBe(false);
+    expect(targets).not.toHaveProperty("routePatterns");
   });
 
   it("includes page-specific FAQ paths", () => {

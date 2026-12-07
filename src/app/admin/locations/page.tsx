@@ -11,6 +11,7 @@ import {
   AdminStatusBadge,
   adminFilterHref,
 } from "../_components/AdminPrimitives";
+import { requireCapability } from "../_lib/access";
 import { getLocations } from "../_lib/admin-data";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +24,9 @@ export default async function AdminLocationsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  // Every row here feeds a public location page, so reading the full inventory
+  // is content work. Without the gate a viewer gets it by typing the URL.
+  await requireCapability("content.edit");
   const params = await searchParams;
   const one = (key: string) => {
     const value = params[key];
@@ -76,7 +80,7 @@ export default async function AdminLocationsPage({
           {locations.length} / {all.length}
         </AdminPill>
         {(q || current.type) && (
-          <Link href={BASE} className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-black uppercase tracking-[0.12em] text-slate-300 hover:text-emerald-100">
+          <Link href={BASE} className="rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)] px-3 py-2 text-xs font-black uppercase tracking-[0.12em] text-[var(--ac-ink-2)] hover:text-[var(--ac-ok)]">
             Clear
           </Link>
         )}

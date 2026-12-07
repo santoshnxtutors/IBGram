@@ -1,39 +1,36 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Save } from "lucide-react";
 
-type TutorOption = {
+import { Ref } from "../_ui/marks";
+
+export type TutorOption = {
   id: string;
   name: string;
   slug: string;
-  status: string;
-  approved: boolean;
-  image?: string | null;
 };
 
-type PageOption = {
+export type PageOption = {
   label: string;
   path: string;
 };
 
-type Placement = {
+/** Only what priming the three slots needs. The page keeps the rest. */
+export type SlotPlacement = {
   tutorId: string;
-  tutorName: string;
-  tutorStatus: string;
-  tutorApproved: boolean;
   pagePath: string;
-  pageLabel?: string;
   sortOrder: number;
-  isActive: boolean;
 };
 
-type ApiState = {
-  pageOptions: PageOption[];
-  tutors: TutorOption[];
-  placements: Placement[];
-};
-
+/**
+ * Mirrors `normalizeTutorVisibilityPath` in @/lib/cms/tutor-visibility, which is
+ * `server-only` and cannot be imported here. The custom-path box is free text,
+ * so the path has to be normalised as it is typed — otherwise "/igcse" and
+ * "/igcse/" look like two different pages in the slot preview and the server
+ * then merges them on save.
+ */
 function normalizePath(value: string) {
   const trimmed = value.trim();
   if (!trimmed || trimmed === "/") return "/";
@@ -43,63 +40,56 @@ function normalizePath(value: string) {
   return clean.endsWith("/") ? clean : `${clean}/`;
 }
 
-export function TutorVisibilityClient() {
-  const [data, setData] = useState<ApiState | null>(null);
-  const [pagePath, setPagePath] = useState("/");
+const FIELD_CLASS = "h-9 w-full min-w-0 rounded-[var(--ac-radius-sm)] border px-2";
+const FIELD_STYLE = {
+  borderColor: "var(--ac-line-strong)",
+  background: "var(--ac-surface)",
+  color: "var(--ac-ink)",
+  fontSize: "var(--ac-text-sm)",
+} as const;
+
+/**
+ * The picker.
+ *
+ * Data arrives as props from the server page rather than from a fetch on mount:
+ * the page already reads every tutor to build the ledger below, so loading the
+ * same rows a second time in the browser bought nothing but a spinner. Saving
+ * still goes through POST /admin/api/tutor-visibility — that route owns the
+ * audit entry and the cache revalidation — and `router.refresh()` re-renders the
+ * server page so the ledger and the metric rail agree with what was just saved.
+ */
+export function TutorVisibilityClient({
+  pageOptions,
+  tutors,
+  placements,
+}: {
+  pageOptions: PageOption[];
+  tutors: TutorOption[];
+  placements: SlotPlacement[];
+}) {
+  const router = useRouter();
+  const [pagePath, setPagePath] = useState(pageOptions[0]?.path ?? "/");
   const [customPath, setCustomPath] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [status, setStatus] = useState("Loading visibility settings...");
+  // One piece of state, not two: the text and whether it failed are the same
+  // fact, and keeping them apart let a stale "Saved" sit next to a red tone.
+  const [message, setMessage] = useState<{ text: string; failed: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
 
   const activePagePath = normalizePath(customPath || pagePath);
-  const activePageLabel = data?.pageOptions.find((option) => option.path === activePagePath)?.label || activePagePath;
+  const activePageLabel = pageOptions.find((option) => option.path === activePagePath)?.label || activePagePath;
 
+  // Switching page resets the three slots to whatever that page has saved.
+  // `placements` gets a new identity on every server render, so a save followed
+  // by router.refresh() re-primes the slots from the stored order.
   useEffect(() => {
-    let mounted = true;
-    fetch("/admin/api/tutor-visibility", { cache: "no-store" })
-      .then((response) => response.json().then((json) => ({ response, json })))
-      .then(({ response, json }) => {
-        if (!mounted) return;
-        if (!response.ok) throw new Error(json.error || "Could not load tutor visibility.");
-        setData(json);
-        setStatus("Ready");
-      })
-      .catch((error) => {
-        if (!mounted) return;
-        setStatus(error instanceof Error ? error.message : "Could not load tutor visibility.");
-      });
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!data) return;
-    const ids = data.placements
-      .filter((placement) => placement.isActive && placement.pagePath === activePagePath)
+    const ids = placements
+      .filter((placement) => placement.pagePath === activePagePath)
       .sort((a, b) => a.sortOrder - b.sortOrder)
       .slice(0, 3)
       .map((placement) => placement.tutorId);
     setSelectedIds(ids);
-  }, [activePagePath, data]);
-
-  const availableTutors = useMemo(() => data?.tutors.filter((tutor) => tutor.status === "active" && tutor.approved) ?? [], [data]);
-  const groupedPlacements = useMemo(() => {
-    const byPage = new Map<string, Placement[]>();
-    for (const placement of data?.placements ?? []) {
-      if (!placement.isActive) continue;
-      const group = byPage.get(placement.pagePath) ?? [];
-      group.push(placement);
-      byPage.set(placement.pagePath, group);
-    }
-    return [...byPage.entries()]
-      .map(([path, placements]) => ({
-        path,
-        label: placements[0]?.pageLabel || data?.pageOptions.find((option) => option.path === path)?.label || path,
-        placements: placements.sort((a, b) => a.sortOrder - b.sortOrder),
-      }))
-      .sort((a, b) => a.path.localeCompare(b.path));
-  }, [data]);
+  }, [activePagePath, placements]);
 
   const updateSlot = (index: number, tutorId: string) => {
     setSelectedIds((prev) => {
@@ -126,7 +116,7 @@ export function TutorVisibilityClient() {
 
   const save = async () => {
     setSaving(true);
-    setStatus("Saving...");
+    setMessage({ text: "Saving…", failed: false });
     try {
       const response = await fetch("/admin/api/tutor-visibility", {
         method: "POST",
@@ -140,133 +130,133 @@ export function TutorVisibilityClient() {
       });
       const json = await response.json();
       if (!response.ok) throw new Error(json.error || "Could not save tutor visibility.");
-      const fresh = await fetch("/admin/api/tutor-visibility", { cache: "no-store" }).then((res) => res.json());
-      setData(fresh);
-      setStatus(`Saved ${json.saved} tutor${json.saved === 1 ? "" : "s"} for ${json.pagePath}`);
+      router.refresh();
+      setMessage({ text: `Saved ${json.saved} tutor${json.saved === 1 ? "" : "s"} for ${json.pagePath}`, failed: false });
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Could not save tutor visibility.");
+      setMessage({
+        text: error instanceof Error ? error.message : "Could not save tutor visibility.",
+        failed: true,
+      });
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
-      <div className="space-y-5">
-        <div className="grid gap-3 md:grid-cols-2">
-          <label className="block">
-            <span className="text-xs font-black uppercase tracking-[0.16em] text-slate-400">Page</span>
+    <div className="grid gap-4">
+      <div className="grid gap-3 md:grid-cols-2">
+        <label className="block">
+          <span className="ac-section">Page</span>
+          <select
+            value={pagePath}
+            onChange={(event) => {
+              setCustomPath("");
+              setPagePath(event.target.value);
+            }}
+            className={`mt-1.5 ${FIELD_CLASS}`}
+            style={FIELD_STYLE}
+          >
+            {pageOptions.map((option) => (
+              <option key={option.path} value={option.path}>
+                {option.label} ({option.path})
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block">
+          <span className="ac-section">Custom page path</span>
+          <input
+            value={customPath}
+            onChange={(event) => setCustomPath(event.target.value)}
+            placeholder="/courses/ib/mathematics/"
+            className={`mt-1.5 ${FIELD_CLASS}`}
+            style={FIELD_STYLE}
+          />
+        </label>
+      </div>
+
+      <p className="flex flex-wrap items-center gap-2" style={{ fontSize: "var(--ac-text-sm)", color: "var(--ac-ink-2)" }}>
+        <span>Editing</span>
+        <span style={{ color: "var(--ac-ink)", fontWeight: 600 }}>{activePageLabel}</span>
+        <Ref value={activePagePath} />
+      </p>
+
+      <ul
+        className="overflow-hidden rounded-[var(--ac-radius-sm)] border"
+        style={{ borderColor: "var(--ac-line)" }}
+      >
+        {[0, 1, 2].map((index) => (
+          <li
+            key={index}
+            className="flex items-center gap-2 border-t px-3 py-2 first:border-t-0"
+            style={{ borderColor: "var(--ac-line)" }}
+          >
+            <span className="ac-num w-7 shrink-0 font-semibold" style={{ color: "var(--ac-ink-3)" }}>
+              #{index + 1}
+            </span>
             <select
-              value={pagePath}
-              onChange={(event) => {
-                setCustomPath("");
-                setPagePath(event.target.value);
-              }}
-              className="mt-2 h-11 w-full rounded-lg border border-white/10 bg-slate-950 px-3 text-sm font-bold text-white outline-none ring-emerald-300/30 focus:ring-2"
+              value={selectedIds[index] ?? ""}
+              onChange={(event) => updateSlot(index, event.target.value)}
+              aria-label={`Tutor in slot ${index + 1}`}
+              className={FIELD_CLASS}
+              style={{ ...FIELD_STYLE, background: "var(--ac-surface-2)" }}
             >
-              {(data?.pageOptions ?? [{ label: "Homepage", path: "/" }]).map((option) => (
-                <option key={option.path} value={option.path}>
-                  {option.label} ({option.path})
+              <option value="">No tutor selected</option>
+              {tutors.map((tutor) => (
+                <option key={tutor.id} value={tutor.id}>
+                  {tutor.name} ({tutor.slug})
                 </option>
               ))}
             </select>
-          </label>
-          <label className="block">
-            <span className="text-xs font-black uppercase tracking-[0.16em] text-slate-400">Custom page path</span>
-            <input
-              value={customPath}
-              onChange={(event) => setCustomPath(event.target.value)}
-              placeholder="/courses/ib/mathematics/"
-              className="mt-2 h-11 w-full rounded-lg border border-white/10 bg-white/[0.04] px-3 text-sm font-bold text-white outline-none ring-emerald-300/30 placeholder:text-slate-600 focus:ring-2"
-            />
-          </label>
-        </div>
+            <button
+              type="button"
+              onClick={() => moveSlot(index, -1)}
+              className="grid size-9 shrink-0 place-items-center rounded-[var(--ac-radius-sm)] border"
+              style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink-2)" }}
+              aria-label={`Move slot ${index + 1} up`}
+            >
+              <ArrowUp className="size-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => moveSlot(index, 1)}
+              className="grid size-9 shrink-0 place-items-center rounded-[var(--ac-radius-sm)] border"
+              style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink-2)" }}
+              aria-label={`Move slot ${index + 1} down`}
+            >
+              <ArrowDown className="size-4" />
+            </button>
+          </li>
+        ))}
+      </ul>
 
-        <div className="rounded-lg border border-white/10 bg-black/20 p-4">
-          <p className="text-xs font-black uppercase tracking-[0.18em] text-emerald-300">Showing on</p>
-          <h2 className="mt-2 text-2xl font-black text-white">{activePageLabel}</h2>
-          <p className="mt-1 text-sm font-semibold text-slate-400">{activePagePath}</p>
-        </div>
-
-        <div className="grid gap-3">
-          {[0, 1, 2].map((index) => (
-            <div key={index} className="grid gap-3 rounded-lg border border-white/10 bg-white/[0.03] p-3 md:grid-cols-[110px_minmax(0,1fr)_auto] md:items-center">
-              <div>
-                <p className="text-xs font-black uppercase tracking-[0.16em] text-slate-500">Position</p>
-                <p className="text-xl font-black text-emerald-300">#{index + 1}</p>
-              </div>
-              <select
-                value={selectedIds[index] ?? ""}
-                onChange={(event) => updateSlot(index, event.target.value)}
-                className="h-11 min-w-0 rounded-lg border border-white/10 bg-slate-950 px-3 text-sm font-bold text-white outline-none ring-emerald-300/30 focus:ring-2"
-              >
-                <option value="">No tutor selected</option>
-                {availableTutors.map((tutor) => (
-                  <option key={tutor.id} value={tutor.id}>
-                    {tutor.name} ({tutor.slug})
-                  </option>
-                ))}
-              </select>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => moveSlot(index, -1)}
-                  className="grid size-10 place-items-center rounded-lg border border-white/10 bg-white/[0.04] text-slate-200 hover:bg-white/[0.08]"
-                  aria-label="Move tutor up"
-                >
-                  <ArrowUp className="size-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => moveSlot(index, 1)}
-                  className="grid size-10 place-items-center rounded-lg border border-white/10 bg-white/[0.04] text-slate-200 hover:bg-white/[0.08]"
-                  aria-label="Move tutor down"
-                >
-                  <ArrowDown className="size-4" />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm font-semibold text-slate-400">{status}</p>
-          <button
-            type="button"
-            onClick={save}
-            disabled={saving || !data}
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-emerald-300 px-4 text-sm font-black text-slate-950 transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <Save className="size-4" />
-            Save visibility
-          </button>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {/* role="status" so the save result is announced; a screen reader got
+            nothing from the old silently-swapped paragraph. */}
+        <p
+          role="status"
+          style={{
+            fontSize: "var(--ac-text-sm)",
+            color: message?.failed ? "var(--ac-danger)" : "var(--ac-ink-2)",
+          }}
+        >
+          {message?.text ?? "Pick up to three tutors, in the order they should appear."}
+        </p>
+        <button
+          type="button"
+          onClick={save}
+          disabled={saving}
+          className="inline-flex h-9 items-center gap-2 rounded-[var(--ac-radius-sm)] px-3 font-semibold disabled:opacity-40"
+          style={{
+            background: "var(--ac-navy-500)",
+            color: "var(--ac-ink-on-fill)",
+            fontSize: "var(--ac-text-xs)",
+          }}
+        >
+          <Save className="size-4" />
+          Save visibility
+        </button>
       </div>
-
-      <aside className="space-y-3">
-        <h3 className="text-sm font-black uppercase tracking-[0.18em] text-slate-400">Current placements</h3>
-        <div className="max-h-[620px] space-y-3 overflow-auto pr-1">
-          {groupedPlacements.length ? (
-            groupedPlacements.map((group) => (
-              <div key={group.path} className="rounded-lg border border-white/10 bg-white/[0.03] p-3">
-                <p className="text-sm font-black text-white">{group.label}</p>
-                <p className="text-xs font-semibold text-slate-500">{group.path}</p>
-                <ol className="mt-3 space-y-2">
-                  {group.placements.map((placement) => (
-                    <li key={`${group.path}-${placement.tutorId}`} className="text-sm font-semibold text-slate-300">
-                      <span className="text-emerald-300">#{placement.sortOrder}</span> {placement.tutorName}
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            ))
-          ) : (
-            <div className="rounded-lg border border-dashed border-white/15 p-4 text-sm font-semibold text-slate-500">
-              No tutor visibility rules saved yet.
-            </div>
-          )}
-        </div>
-      </aside>
     </div>
   );
 }

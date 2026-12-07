@@ -19,8 +19,21 @@ export type TutorProfileInput = {
   igcseSubjects: string[];
   ibProgrammes: IbProgramme[];
   experienceYears: number | null;
-  hourlyRate: number | null;
-  currency: "INR" | "USD";
+  /**
+   * The exact decimal the database stores, as text ("2500", "1333.33"). It
+   * was a number, which put a float in the one field every checkout price is
+   * multiplied from. See src/lib/money/rate.ts.
+   */
+  hourlyRate: string | null;
+  /**
+   * ISO 4217, as a plain string.
+   *
+   * Narrowed to `"INR" | "USD"` before, which made the tutor's own picker a
+   * two-option dropdown while the admin could set any of the 165 currencies
+   * with a stored rate — so a tutor priced in AED could not see or keep their
+   * own currency, and saving their profile would have silently reset it.
+   */
+  currency: string;
   responseTime: string;
   availabilityText: string;
   methodology: string;

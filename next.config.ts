@@ -2,18 +2,36 @@ import type { NextConfig } from "next";
 import { gurgaonSeoExpansionMeta } from "./src/lib/gurgaon-seo/pages-data-expansion";
 import { legacyRedirects } from "./src/lib/seo/legacy-redirects";
 
-// Only the 500-page Gurgaon expansion moved from /<slug>/ to /gurgaon/<slug>/ (2026-09-13). One
+// Only the 500-page Gurgaon expansion moved from /<slug>/ to /gurgaon/<slug>/ (2026-09-13).
+//
+// As a few alternation rules, not one rule per slug. Next tests every redirect,
+// one awaited matcher each, on every request it serves, static files included,
+// before it looks at the file system: 500 rules here were 500 of those per
+// request. A rule's built regex must stay under Next's 4,096 characters, so the
+// slugs are packed into chunks of ~3,800 (8 rules today).
+function slugAlternations(slugs: string[], maxLength = 3800): string[] {
+  const chunks: string[] = [];
+  for (const slug of slugs.map((value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))) {
+    const last = chunks.length - 1;
+    if (last >= 0 && chunks[last].length + slug.length + 1 <= maxLength) chunks[last] += `|${slug}`;
+    else chunks.push(slug);
+  }
+  return chunks;
+}
 
-
-const gurgaonLocalityRedirects = gurgaonSeoExpansionMeta.map((meta) => ({
-  source: `/${meta.slug}/`,
-  destination: `/gurgaon/${meta.slug}/`,
+const gurgaonLocalityRedirects = slugAlternations(gurgaonSeoExpansionMeta.map((meta) => meta.slug)).map((slugs) => ({
+  source: `/:slug(${slugs})/`,
+  destination: "/gurgaon/:slug/",
   permanent: true,
 }));
 
 
 
 const nextConfig: NextConfig = {
+  // `next build` clears the dist dir on start, so building while `next dev` is
+  // serving from the same folder kills the dev server mid-request. Setting
+  // NEXT_DIST_DIR (see the `build:isolated` script) gives a build its own folder.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   poweredByHeader: false,
   compress: true,
   trailingSlash: true,
@@ -23,9 +41,67 @@ const nextConfig: NextConfig = {
   experimental: {
     optimizePackageImports: ["lucide-react", "recharts", "framer-motion"],
     serverComponentsHmrCache: true,
+    /**
+     * How many workers collect page data and pre-render.
+     *
+     * Next defaults to one per core. On a 12-core laptop that is eleven
+     * processes each loading an app whose `src/` is 413 MB, on top of the
+     * build's own multi-gigabyte heap — enough to exhaust 15 GB of RAM, swap
+     * to the page file and freeze the machine. It reads as the build hanging;
+     * it is the build not fitting.
+     *
+     * `scripts/build-isolated.mjs` sets this from the memory actually free at
+     * launch. Undefined when unset, so CI and `next dev` keep Next's default.
+     */
+    cpus: process.env.NEXT_BUILD_CPUS ? Number(process.env.NEXT_BUILD_CPUS) : undefined,
+    /**
+     * Answer an RSC request only at its `_rsc` cache-busting URL.
+     *
+     * Off by default on stable builds, so a request for /x/ carrying an `RSC: 1`
+     * header got the flight payload under the page's own URL, told apart only by
+     * `Vary`, which Cloudflare ignores: one such request could cache a page's
+     * HTML URL as raw RSC for everyone. With this on, Next redirects it to the
+     * hashed `_rsc` URL instead, so HTML and RSC never share a cache key.
+     */
+    validateRSCRequestHeaders: true,
+  },
+
+  // --- dev-server weight -----------------------------------------------------
+  // src/ is ~413 MB, almost all of it generated SEO data (uae-seo 150 MB,
+  // mumbai-seo 78 MB, generated-pages 69 MB, india-cities 54 MB). Those files
+  // only ever change when a script rewrites them, so watching them costs a lot
+  // of CPU on Windows and buys nothing. Ignoring them is what stops the machine
+  // churning; a script run still requires a dev-server restart to be picked up.
+  webpack: (config, { dev }) => {
+    if (dev) {
+      config.watchOptions = {
+        ...config.watchOptions,
+        aggregateTimeout: 300,
+        ignored: [
+          "**/node_modules/**",
+          "**/.git/**",
+          "**/.next/**",
+          "**/src/lib/uae-seo/pages/**",
+          "**/src/lib/mumbai-seo/pages/**",
+          "**/src/lib/generated-pages/pages/**",
+          "**/src/lib/india-cities/cities/**",
+          "**/src/lib/gurgaon-seo/content/**",
+          "**/src/lib/gurgaon-keywords/**",
+          "**/src/lib/country-seo/countries/**",
+          "**/src/lib/igcse-subjects/subjects/**",
+          "**/src/lib/tutor-jobs-seo/pages/**",
+          "**/src/lib/seo/city-pages-data/**",
+        ],
+      };
+    }
+    return config;
   },
   images: {
-    formats: ["image/avif", "image/webp"],
+    // One format. With two, /_next/image picks by the Accept header and sends
+    // `Vary: Accept`, which Cloudflare ignores: whichever browser asked first
+    // would set the format for everyone (AVIF to browsers that cannot decode
+    // it). AVIF is also the slowest encode on the cores serving the site.
+    formats: ["image/webp"],
     minimumCacheTTL: 31536000,
     remotePatterns: [
       {
@@ -98,9 +174,12 @@ const nextConfig: NextConfig = {
     // Razorpay checkout (/payment): SDK script plus its modal iframes. `frame-src https:` is deliberate -
     // 3-D Secure sends the card holder to their own bank's page inside that iframe, and those domains
     // are unbounded, so a fixed allow-list silently kills card payments.
+    // Cloudflare Turnstile (signup): its script loads from challenges.cloudflare.com. Without it in
+    // script-src the widget never renders, no token is sent, and once TURNSTILE_SECRET_KEY is set the
+    // backend rejects every signup. Its iframe and calls are already covered by https: below.
     const csp = isProd
-      ? "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline' https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com https://meet.jit.si https://checkout.razorpay.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://www.google.com https://www.google.co.in https://googleads.g.doubleclick.net https://www.googleadservices.com https://*.googleusercontent.com https://images.unsplash.com https://randomuser.me https://api.qrserver.com https://res.cloudinary.com https://www.googletagmanager.com https://www.google-analytics.com; font-src 'self'; connect-src 'self' https: wss:; frame-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self' https://*.razorpay.com; frame-ancestors 'none'; upgrade-insecure-requests;"
-      : "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline' https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com https://meet.jit.si https://checkout.razorpay.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://www.google.com https://www.google.co.in https://googleads.g.doubleclick.net https://www.googleadservices.com https://www.ibgram.com https://*.googleusercontent.com https://images.unsplash.com https://randomuser.me https://api.qrserver.com https://www.googletagmanager.com https://www.google-analytics.com; font-src 'self'; connect-src 'self' http: https: ws: wss:; frame-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self' https://*.razorpay.com; frame-ancestors 'none';";
+      ? "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline' https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com https://meet.jit.si https://checkout.razorpay.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://www.google.com https://www.google.co.in https://googleads.g.doubleclick.net https://www.googleadservices.com https://*.googleusercontent.com https://images.unsplash.com https://randomuser.me https://api.qrserver.com https://res.cloudinary.com https://www.googletagmanager.com https://www.google-analytics.com; font-src 'self'; connect-src 'self' https: wss:; frame-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self' https://*.razorpay.com; frame-ancestors 'none'; upgrade-insecure-requests;"
+      : "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline' https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com https://meet.jit.si https://checkout.razorpay.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://www.google.com https://www.google.co.in https://googleads.g.doubleclick.net https://www.googleadservices.com https://www.ibgram.com https://*.googleusercontent.com https://images.unsplash.com https://randomuser.me https://api.qrserver.com https://www.googletagmanager.com https://www.google-analytics.com; font-src 'self'; connect-src 'self' http: https: ws: wss:; frame-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self' https://*.razorpay.com; frame-ancestors 'none';";
 
     const baseHeaders = [
       { key: "Content-Security-Policy", value: csp },
@@ -137,7 +216,18 @@ const nextConfig: NextConfig = {
       { source: "/admin/api/:path*", headers: adminNoStoreHeaders },
       { source: "/images/:path*", headers: staticAssetHeaders },
       { source: "/Admission/:path*", headers: staticAssetHeaders },
-      { source: "/uploads/:path*", headers: staticAssetHeaders },
+      // Narrowed from "/uploads/:path*" to the folders that are genuinely
+      // public. Resumes, ID scans and degree certificates now live outside
+      // public/ and are served only through /admin/api/documents, but this
+      // rule used to hand a year-long immutable cache to ANYTHING under
+      // /uploads — so a document that slipped back in would be cached by every
+      // proxy between here and the reader, and stay readable after the file
+      // itself was deleted. Only avatars and blog art belong here.
+      { source: "/uploads/blog/:path*", headers: staticAssetHeaders },
+      { source: "/uploads/blog-og/:path*", headers: staticAssetHeaders },
+      { source: "/uploads/tutor-photos/:path*", headers: staticAssetHeaders },
+      { source: "/uploads/student-photos/:path*", headers: staticAssetHeaders },
+      { source: "/uploads/tutors/:path*", headers: staticAssetHeaders },
       { source: "/ibgramlogo.png", headers: staticAssetHeaders },
       { source: "/student_sophia_usa_review_avatar.png", headers: staticAssetHeaders },
       { source: "/student_malik_dubai_review_avatar.png", headers: staticAssetHeaders },

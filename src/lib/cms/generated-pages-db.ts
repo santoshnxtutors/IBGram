@@ -1,6 +1,6 @@
 import "server-only";
-import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/db";
+import { cachedQuery, TAGGED_DATA_REVALIDATE } from "@/lib/cache/cached-query";
 import { dbBundleToGeneratedSeoPage, type DbPageWithChildren } from "./generated-page-adapter";
 import { getGeneratedPageByPath } from "@/lib/generated-pages/store";
 import { isGeneratedPageThin } from "@/lib/seo/indexing";
@@ -8,7 +8,7 @@ import type { GeneratedPageType, GeneratedSeoPage } from "@/lib/page-generator/t
 
 /**
  * DB-first reader for GeneratedPage rows. Returns null if the row does not
- * exist, the database is unreachable, or the page is not published.
+ * exist, the database is unreachable (not cached), or the page is not published.
  *
  * This is intentionally a *separate* helper from src/lib/generated-pages/store.ts
  * so the existing sync route handlers can continue to call the JSON store while
@@ -18,43 +18,36 @@ import type { GeneratedPageType, GeneratedSeoPage } from "@/lib/page-generator/t
  *   const dbPage = await getDbGeneratedPageByPath('/ib-tutors/gurugram/areas/golf-course-road/')
  *   if (dbPage) { renderDb(dbPage) } else { renderStaticFallback() }
  */
-export const getDbGeneratedPageByPath = unstable_cache(
+export const getDbGeneratedPageByPath = cachedQuery(
   async (path: string) => {
-    try {
-      const normalised = path.endsWith("/") ? path : `${path}/`;
-      const row = await prisma.generatedPage.findFirst({
-        where: { fullPath: normalised, status: "published" },
-        include: {
-          blocks: { orderBy: { sortOrder: "asc" } },
-          faqs: { orderBy: { sortOrder: "asc" } },
-          metadata: true,
-          schemas: { where: { status: "published" } },
-          sourceLinks: true,
-        },
-      });
-      return row ?? null;
-    } catch {
-      return null;
-    }
+    const normalised = path.endsWith("/") ? path : `${path}/`;
+    const row = await prisma.generatedPage.findFirst({
+      where: { fullPath: normalised, status: "published" },
+      include: {
+        blocks: { orderBy: { sortOrder: "asc" } },
+        faqs: { orderBy: { sortOrder: "asc" } },
+        metadata: true,
+        schemas: { where: { status: "published" } },
+        sourceLinks: true,
+      },
+    });
+    return row ?? null;
   },
   ["cms-generated-page-by-path"],
-  { tags: ["cms:generated-pages"], revalidate: 600 },
+  { tags: ["cms:generated-pages"], revalidate: TAGGED_DATA_REVALIDATE },
+  null,
 );
 
-export const listPublishedDbGeneratedPathsByType = unstable_cache(
+export const listPublishedDbGeneratedPathsByType = cachedQuery(
   async (pageType: string) => {
-    try {
-      const rows = await prisma.generatedPage.findMany({
-        where: { status: "published", pageType: pageType as never },
-        select: { fullPath: true, slug: true, cityId: true },
-      });
-      return rows;
-    } catch {
-      return [];
-    }
+    return prisma.generatedPage.findMany({
+      where: { status: "published", pageType: pageType as never },
+      select: { fullPath: true, slug: true, cityId: true },
+    });
   },
   ["cms-generated-paths-by-type"],
-  { tags: ["cms:generated-pages"], revalidate: 600 },
+  { tags: ["cms:generated-pages"], revalidate: TAGGED_DATA_REVALIDATE },
+  [],
 );
 
 /**
@@ -116,24 +109,20 @@ export async function getDbGeneratedSeoPageByPath(
  */
 const SITEMAP_MIN_WORD_COUNT = 800;
 
-export const listPublishedDbSitemapEntries = unstable_cache(
+export const listPublishedDbSitemapEntries = cachedQuery(
   async () => {
-    try {
-      const rows = await prisma.generatedPage.findMany({
-        where: {
-          status: "published",
-          indexFlag: "index",
-          sitemapIncluded: true,
-          contentWordCount: { gte: SITEMAP_MIN_WORD_COUNT },
-          canonicalTarget: null,
-        },
-        select: { fullPath: true, canonicalUrl: true, updatedAt: true, publishedAt: true, qualityScore: true },
-      });
-      return rows;
-    } catch {
-      return [];
-    }
+    return prisma.generatedPage.findMany({
+      where: {
+        status: "published",
+        indexFlag: "index",
+        sitemapIncluded: true,
+        contentWordCount: { gte: SITEMAP_MIN_WORD_COUNT },
+        canonicalTarget: null,
+      },
+      select: { fullPath: true, canonicalUrl: true, updatedAt: true, publishedAt: true, qualityScore: true },
+    });
   },
   ["cms-sitemap-published"],
-  { tags: ["cms:generated-pages", "seo:sitemap"], revalidate: 600 },
+  { tags: ["cms:generated-pages", "seo:sitemap"], revalidate: TAGGED_DATA_REVALIDATE },
+  [],
 );

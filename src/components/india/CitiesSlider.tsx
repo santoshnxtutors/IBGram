@@ -75,6 +75,8 @@ export function CitiesSlider({ cities }: { cities: Array<{ name: string; href: s
                 <li key={city.href}>
                   <Link
                     href={city.href}
+                    // 100 visible per slide: default prefetch sent 100+ route requests per view.
+                    prefetch={false}
                     className="block truncate rounded-md px-2 py-1.5 text-sm font-medium text-foreground/80 transition-colors hover:bg-primary/10 hover:text-primary md:text-[15px]"
                     title={city.name}
                   >

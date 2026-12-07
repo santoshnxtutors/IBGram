@@ -12,6 +12,8 @@ import {
   tutorVisibilityPageOptions,
 } from "@/lib/cms/tutor-visibility";
 import { requireAdminRequest } from "../../_lib/admin-auth";
+import { isResponse, requireCapabilityForApi } from "../../_lib/access";
+import { mutateAs } from "../../_lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +34,9 @@ const saveSchema = z.object({
 export async function GET(request: NextRequest) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
+
+  const ctx = await requireCapabilityForApi("tutors.edit");
+  if (isResponse(ctx)) return ctx;
 
   try {
     const tutors = await prisma.tutor.findMany({
@@ -71,6 +76,9 @@ export async function POST(request: NextRequest) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
 
+  const ctx = await requireCapabilityForApi("tutors.edit");
+  if (isResponse(ctx)) return ctx;
+
   const parsed = saveSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
     return jsonNoStore(
@@ -88,35 +96,40 @@ export async function POST(request: NextRequest) {
   const assignmentMap = new Map(assignments.map((assignment, index) => [assignment.tutorId, { ...assignment, sortOrder: index + 1 }]));
 
   try {
-    await prisma.$transaction(async (tx) => {
-      const tutors = await tx.tutor.findMany({
-        where: { deletedAt: null },
-        include: { profile: true },
-      });
+    await mutateAs(ctx, {
+      action: "tutor.visibility.update",
+      entityType: "TutorProfile",
+      metadata: { pagePath, pageLabel, tutorIds: assignments.map((assignment) => assignment.tutorId) },
+      run: async (tx) => {
+        const tutors = await tx.tutor.findMany({
+          where: { deletedAt: null },
+          include: { profile: true },
+        });
 
-      for (const tutor of tutors) {
-        const assignment = assignmentMap.get(tutor.id);
-        const metadata = setTutorVisibilityPlacement(
-          tutor.profile?.metadata,
-          pagePath,
-          assignment
-            ? {
-                pagePath,
-                pageLabel,
-                sortOrder: assignment.sortOrder,
-                isActive: true,
-              }
-            : null,
-        );
+        for (const tutor of tutors) {
+          const assignment = assignmentMap.get(tutor.id);
+          const metadata = setTutorVisibilityPlacement(
+            tutor.profile?.metadata,
+            pagePath,
+            assignment
+              ? {
+                  pagePath,
+                  pageLabel,
+                  sortOrder: assignment.sortOrder,
+                  isActive: true,
+                }
+              : null,
+          );
 
-        const metadataJson = metadata as Prisma.InputJsonValue;
+          const metadataJson = metadata as Prisma.InputJsonValue;
 
-        if (tutor.profile) {
-          await tx.tutorProfile.update({ where: { tutorId: tutor.id }, data: { metadata: metadataJson } });
-        } else if (assignment) {
-          await tx.tutorProfile.create({ data: { tutorId: tutor.id, metadata: metadataJson } });
+          if (tutor.profile) {
+            await tx.tutorProfile.update({ where: { tutorId: tutor.id }, data: { metadata: metadataJson } });
+          } else if (assignment) {
+            await tx.tutorProfile.create({ data: { tutorId: tutor.id, metadata: metadataJson } });
+          }
         }
-      }
+      },
     });
 
     revalidateTag(TUTOR_VISIBILITY_CACHE_TAG, { expire: 0 });

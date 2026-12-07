@@ -9,6 +9,16 @@ export type StudentProfileInput = {
   parentName: string;
   curriculum: "IB" | "IGCSE";
   grade: string;
+  /**
+   * `YYYY-MM-DD`, or `""` when it has never been given.
+   *
+   * A string and not a `Date`: this is the value of an `<input type="date">` on
+   * the way out and a `@db.Date` column on the way in, and neither end has a
+   * time of day. Turning it into a `Date` in the browser would attach the
+   * viewer's zone to it, and that is the one thing that can move somebody's
+   * age across the boundary `minorConsentGate` decides on.
+   */
+  dateOfBirth: string;
   school: string;
   subjects: string[];
   city: string;

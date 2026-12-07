@@ -8,6 +8,7 @@ import { GraduationCap, BookOpen, ArrowRight, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { getSafeReturnTo } from "@/lib/return-to";
 import Link from "next/link";
 
 interface AuthFlowProps {
@@ -31,11 +32,41 @@ export function AuthFlow({ initialAuthType, initialRole }: AuthFlowProps) {
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // The backend redirects a failed Google sign-in to /login?error=oauth_failed.
+  /**
+   * The backend redirects a failed Google sign-in to
+   * `/login?error=oauth_failed&reason=<step>`, and until now this read only
+   * the `error` and said "please try again" to all of them.
+   *
+   * That sentence is wrong for most of the reasons and actively misleading
+   * for one: when the database is unreachable, Google worked perfectly and
+   * retrying cannot help — the person retries, fails, retries, and concludes
+   * their Google account is broken. `reason` is already on the URL and
+   * already in the backend log; this just stops throwing it away.
+   *
+   * An unrecognised reason keeps the old wording, so a new failure step added
+   * server-side degrades to the generic message rather than to a blank.
+   */
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("error") === "oauth_failed") {
-      setError("Google sign-in did not complete. Please try again.");
-    }
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("error") !== "oauth_failed") return;
+
+    const reason = params.get("reason") ?? "";
+    const said: Record<string, string> = {
+      // The state cookie did not come back: a stale tab, a browser blocking
+      // cookies, or the sign-in was started more than ten minutes ago.
+      state: "That sign-in link has expired. Start again from this page.",
+      // Google sent us back without a code — usually the person cancelled.
+      code: "Google sign-in was cancelled before it finished.",
+      email:
+        "Google did not give us a verified email address for that account. Sign in with your email and password instead.",
+      google_auth_not_configured: "Google sign-in is not switched on. Use your email and password.",
+      // Token exchange, the profile fetch, or a database write. Retrying is
+      // exactly what does not help here, so it does not say to.
+      server:
+        "Google signed you in, but we could not finish on our side. This is our fault, not yours — please use your email and password, or try again shortly.",
+    };
+
+    setError(said[reason] ?? "Google sign-in did not complete. Please try again.");
   }, []);
 
   const handleRoleSelect = (selectedRole: "student" | "tutor") => {
@@ -105,11 +136,11 @@ export function AuthFlow({ initialAuthType, initialRole }: AuthFlowProps) {
       const user = body?.data?.user;
       const accountType = user?.accountType ?? role ?? "student";
       const dashboard = accountType === "tutor" ? "/tutor" : "/student";
-      // ?returnTo= sends the user back where they came from (e.g. a tutor profile
-      // they tried to book). Relative paths only, so it can't be an open redirect.
-      const returnTo = new URLSearchParams(window.location.search).get("returnTo");
-      const safeReturnTo = returnTo && returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : null;
-      const destination = safeReturnTo ?? (authType === "signup" ? `${dashboard}/profile` : dashboard);
+      // ?returnTo= sends the user back where they came from — a tutor profile
+      // they tried to book, or the dashboard page the sign-in gate stopped.
+      const destination =
+        getSafeReturnTo(new URLSearchParams(window.location.search).get("returnTo")) ??
+        (authType === "signup" ? `${dashboard}/profile` : dashboard);
       // Hard navigation so the gated dashboard layout reads the fresh session cookie.
       window.location.href = destination;
     } catch (caught) {

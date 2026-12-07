@@ -4,7 +4,9 @@ import { hashPassword } from "@ibgram/authentication";
 import { prisma } from "@/lib/db";
 import { jsonNoStore } from "@/lib/cache/revalidation";
 import { requireAdminRequest } from "../../../../_lib/admin-auth";
-import { sendMail } from "@/lib/mail";
+import { isResponse, requireCapabilityForApi } from "../../../../_lib/access";
+import { mutateAs } from "../../../../_lib/audit";
+import { sendGuardedEmail } from "@/lib/notifications/send";
 import { tutorCredentialsEmail } from "@/lib/emails";
 
 export const dynamic = "force-dynamic";
@@ -30,8 +32,15 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
 
+  // `access.manage` is reason-gated, and the reason travels in the body.
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const reason = typeof body.reason === "string" ? body.reason : undefined;
+
+  const ctx = await requireCapabilityForApi("access.manage", { reason });
+  if (isResponse(ctx)) return ctx;
+
   const { id } = await params;
-  const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
+  const parsed = bodySchema.safeParse(body);
   if (!parsed.success) return jsonNoStore({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
 
   const tutor = await prisma.tutor.findUnique({ where: { id }, select: { id: true, userId: true, displayName: true } });
@@ -44,25 +53,41 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const [firstName, ...rest] = tutor.displayName.split(" ");
   const passwordHash = await hashPassword(parsed.data.password);
-  const user = await prisma.user.create({
-    data: {
-      email,
-      username: await uniqueUsername(email),
-      passwordHash,
-      firstName: firstName || tutor.displayName,
-      lastName: rest.join(" ") || null,
-      accountType: "tutor",
-      status: "active",
+  const username = await uniqueUsername(email);
+
+  const user = await mutateAs(ctx, {
+    action: "tutor.login.create",
+    entityType: "User",
+    reason,
+    metadata: { tutorId: id, email },
+    run: async (tx) => {
+      const created = await tx.user.create({
+        data: {
+          email,
+          username,
+          passwordHash,
+          firstName: firstName || tutor.displayName,
+          lastName: rest.join(" ") || null,
+          accountType: "tutor",
+          status: "active",
+        },
+        select: { id: true },
+      });
+
+      await tx.tutor.update({
+        where: { id },
+        data: { userId: created.id, email, approved: true, status: "active" },
+      });
+
+      return created;
     },
-    select: { id: true },
   });
 
-  await prisma.tutor.update({
-    where: { id },
-    data: { userId: user.id, email, approved: true, status: "active" },
-  });
-
-  const emailed = await sendMail({
+  // `user.credentials` is transactional: the ceilings and the kill switch do
+  // not apply, but the suppression list and the `OutboundMessage` trail do.
+  const { ok: emailed } = await sendGuardedEmail({
+    eventType: "user.credentials",
+    templateKey: "tutor.credentials",
     to: email,
     ...tutorCredentialsEmail({ name: tutor.displayName, email, password: parsed.data.password }),
   });

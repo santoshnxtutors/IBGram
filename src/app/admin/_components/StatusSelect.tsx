@@ -35,19 +35,19 @@ export function StatusSelect({ endpoint, status, options }: { endpoint: string; 
   }
 
   return (
-    <label className="flex items-center gap-2 text-xs font-bold text-slate-300">
+    <label className="flex items-center gap-2 text-xs font-bold text-[var(--ac-ink-2)]">
       Status
       <select
         value={value}
         disabled={busy}
         onChange={(e) => change(e.target.value)}
-        className="rounded-full border border-white/15 bg-[#0b111c] px-3 py-1.5 text-xs font-bold capitalize text-slate-100 disabled:opacity-50"
+        className="rounded-full border border-[var(--ac-line)] bg-[var(--ac-surface)] px-3 py-1.5 text-xs font-bold capitalize text-[var(--ac-ink)] disabled:opacity-50"
       >
         {options.map((s) => (
           <option key={s} value={s}>{s}</option>
         ))}
       </select>
-      {error && <span className="font-semibold text-rose-300">{error}</span>}
+      {error && <span className="font-semibold text-[var(--ac-danger)]">{error}</span>}
     </label>
   );
 }

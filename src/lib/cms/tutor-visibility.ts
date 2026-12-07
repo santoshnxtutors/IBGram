@@ -1,7 +1,7 @@
 import "server-only";
-import { unstable_cache } from "next/cache";
-import { prisma } from "@/lib/db";
-import { mapPrismaToTutor } from "@/lib/cms/public-tutors";
+import { CACHE_TAGS } from "@/lib/cache/cache-tags";
+import { cachedQuery, TAGGED_DATA_REVALIDATE } from "@/lib/cache/cached-query";
+import { mapPrismaToTutor, queryPublicTutorRoster } from "@/lib/cms/public-tutors";
 import type { Tutor } from "@/lib/tutor-data";
 
 export const TUTOR_VISIBILITY_CACHE_TAG = "cms:tutor-visibility";
@@ -94,45 +94,32 @@ export function setTutorVisibilityPlacement(
   };
 }
 
-export const getVisibleTutorsForPage = unstable_cache(
+export const getVisibleTutorsForPage = cachedQuery(
   async (pagePath: string): Promise<Tutor[] | null> => {
     const normalizedPath = normalizeTutorVisibilityPath(pagePath);
-    try {
-      const rows = await prisma.tutor.findMany({
-        where: { deletedAt: null, status: "active", approved: true },
-        include: {
-          profile: true,
-          subjects: true,
-          curriculums: true,
-          locations: { orderBy: { priority: "asc" } },
-          _count: { select: { reviews: { where: { status: "published" } } } },
-        },
-        orderBy: [{ rating: "desc" }, { displayName: "asc" }],
-      });
+    const rows = await queryPublicTutorRoster();
 
-      const selected = rows
-        .map((row) => {
-          const placement = parseTutorVisibilityPlacements(row.profile?.metadata).find(
-            (item) => item.isActive && item.pagePath === normalizedPath,
-          );
-          return placement ? { row, placement } : null;
-        })
-        .filter((item): item is { row: (typeof rows)[number]; placement: TutorVisibilityPlacement } => item !== null)
-        .sort((a, b) => a.placement.sortOrder - b.placement.sortOrder || a.row.displayName.localeCompare(b.row.displayName))
-        .slice(0, 3)
-        .map(({ row }) => mapPrismaToTutor(row));
+    const selected = rows
+      .map((row) => {
+        const placement = parseTutorVisibilityPlacements(row.profile?.metadata).find(
+          (item) => item.isActive && item.pagePath === normalizedPath,
+        );
+        return placement ? { row, placement } : null;
+      })
+      .filter((item): item is { row: (typeof rows)[number]; placement: TutorVisibilityPlacement } => item !== null)
+      .sort((a, b) => a.placement.sortOrder - b.placement.sortOrder || a.row.displayName.localeCompare(b.row.displayName))
+      .slice(0, 3)
+      .map(({ row }) => mapPrismaToTutor(row));
 
-      // No admin-assigned placements for this page: fall back to top-rated tutors
-      // so the section is never rendered empty.
-      if (selected.length === 0) {
-        return rows.slice(0, 3).map((row) => mapPrismaToTutor(row));
-      }
-
-      return selected;
-    } catch {
-      return null;
+    // No admin-assigned placements for this page: fall back to top-rated tutors
+    // so the section is never rendered empty.
+    if (selected.length === 0) {
+      return rows.slice(0, 3).map((row) => mapPrismaToTutor(row));
     }
+
+    return selected;
   },
   ["visible-tutors-for-page"],
-  { tags: [TUTOR_VISIBILITY_CACHE_TAG, "cms:tutors"], revalidate: 300 },
+  { tags: [TUTOR_VISIBILITY_CACHE_TAG, CACHE_TAGS.tutors], revalidate: TAGGED_DATA_REVALIDATE },
+  null,
 );

@@ -11,8 +11,11 @@ vi.mock("next/cache", () => ({
   revalidateTag,
 }));
 
+// A VALID admin session, so a route that still falls back to the cookie would
+// let the request through. Any self-registered account could mint one, and the
+// cookie is path=/admin, so no browser ever sends it here.
 vi.mock("@/app/admin/_lib/admin-auth", () => ({
-  requireAdminRequest: () => Response.json({ error: "Admin session required." }, { status: 401 }),
+  requireAdminRequest: () => ({ username: "student1", role: "viewer", permissions: [], issuedAt: 0, expiresAt: Date.now() + 60_000 }),
 }));
 
 describe("POST /api/revalidate", () => {
@@ -42,9 +45,11 @@ describe("POST /api/revalidate", () => {
     );
   }
 
-  it("rejects requests without a valid secret", async () => {
-    const response = await post({ path: "/" });
-    expect(response.status).toBe(401);
+  it("rejects requests without a valid secret, even with an admin session", async () => {
+    expect((await post({ path: "/" })).status).toBe(401);
+    // Any length: the compare is constant-time and must refuse, not throw.
+    expect((await post({ path: "/" }, "x")).status).toBe(401);
+    expect((await post({ path: "/" }, "test-secret-but-longer")).status).toBe(401);
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
@@ -54,8 +59,14 @@ describe("POST /api/revalidate", () => {
     expect(response.status).toBe(200);
     expect(payload.ok).toBe(true);
     expect(revalidatePath).toHaveBeenCalledWith("/blog/test/");
-    expect(revalidateTag).toHaveBeenCalledWith("blog", { expire: 0 });
+    expect(revalidateTag).toHaveBeenCalledWith("blog", "max");
     expect(response.headers.get("Cache-Control")).toContain("no-store");
+  });
+
+  it("accepts one tutor's own tag, which sibling instances relay", async () => {
+    const response = await post({ tags: ["cms:tutor:t-1"] }, "test-secret");
+    expect(response.status).toBe(200);
+    expect(revalidateTag).toHaveBeenCalledWith("cms:tutor:t-1", "max");
   });
 
   it("rejects unknown tags", async () => {

@@ -1,14 +1,19 @@
 "use client";
 
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { SectionCard } from "@/components/dashboard/ui";
-import { Check, Copy, Download, ExternalLink, MessageCircle, Share2 } from "lucide-react";
+import { useId, useState } from "react";
+import { Check, Copy, Download, ExternalLink, MessageCircle } from "lucide-react";
+
+import { Panel, tutorButton } from "@/components/tutor";
+import { Field, tutorField } from "@/components/tutor/chrome";
 
 /**
  * The tutor's review collection kit: a public link plus a QR code to show in
  * class, on a poster or over a screen share. Submitted reviews wait for the IB
  * Gram team to publish them.
+ *
+ * No title of its own: the reviews page puts it under a `Section` label, and a
+ * titled card beneath a section label is the boxed-in look the tutor surface
+ * retired.
  *
  * ponytail: the QR bitmap comes from goqr.me rather than a bundled encoder —
  * swap in a `qrcode` dependency if the link must work with no network.
@@ -20,6 +25,7 @@ const qrSrc = (url: string, size: number) =>
 const SITE = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.ibgram.com").replace(/\/$/, "");
 
 export function ReviewShare({ slug, displayName }: { slug: string; displayName: string }) {
+  const id = useId();
   const [copied, setCopied] = useState(false);
   const url = `${SITE}/review/${slug}`;
   const message = `Hi! If my sessions helped you, please leave a short review for me on IB Gram — it takes a minute: ${url}`;
@@ -51,71 +57,83 @@ export function ReviewShare({ slug, displayName }: { slug: string; displayName: 
   };
 
   return (
-    <SectionCard
-      title="Collect reviews"
-      description="Share your link or let a student scan the QR. Every review is checked by the IB Gram team before it goes live on your profile."
-      icon={Share2}
-    >
-      <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+    <Panel>
+      <div className="flex flex-col gap-6 p-4 lg:flex-row lg:items-start">
         <div className="min-w-0 flex-1 space-y-4">
-          <div>
-            <p className="mb-1.5 text-xs font-black uppercase tracking-wider text-muted-foreground">Your review link</p>
+          <p className="max-w-[62ch]" style={{ color: "var(--ac-ink-2)" }}>
+            Share your link or let a student scan the QR. Every review is checked by the IB Gram team before it goes
+            live on your profile.
+          </p>
+
+          <Field id={id} label="Your review link">
             <div className="flex flex-col gap-2 sm:flex-row">
               <input
+                id={id}
                 readOnly
                 value={url}
                 onFocus={(e) => e.currentTarget.select()}
-                aria-label="Your review link"
-                className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-muted/40 px-3.5 font-mono text-sm text-foreground outline-none focus:border-primary"
+                {...tutorField("ac-num min-w-0 flex-1")}
               />
-              <Button onClick={copy} className="h-11 shrink-0 gap-2 rounded-xl font-bold">
+              <button type="button" onClick={copy} {...tutorButton("primary", "min-h-11 shrink-0")}>
                 {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
                 {copied ? "Copied" : "Copy"}
-              </Button>
+              </button>
             </div>
-          </div>
+          </Field>
 
           <div className="flex flex-wrap gap-2">
-            <a href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer">
-              <Button variant="outline" className="h-11 gap-2 rounded-xl font-semibold">
-                <MessageCircle className="size-4" /> Send on WhatsApp
-              </Button>
+            <a
+              href={`https://wa.me/?text=${encodeURIComponent(message)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              {...tutorButton("ghost")}
+            >
+              <MessageCircle className="size-4" /> Send on WhatsApp
             </a>
-            <a href={url} target="_blank" rel="noopener noreferrer">
-              <Button variant="outline" className="h-11 gap-2 rounded-xl font-semibold">
-                <ExternalLink className="size-4" /> Preview the form
-              </Button>
+            <a href={url} target="_blank" rel="noopener noreferrer" {...tutorButton("ghost")}>
+              <ExternalLink className="size-4" /> Preview the form
             </a>
           </div>
 
-          <ol className="space-y-1.5 rounded-2xl bg-muted/40 p-4 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+          <ol
+            className="space-y-1.5 rounded-[var(--ac-radius-sm)] p-4 text-[length:var(--ac-text-sm)]"
+            style={{ background: "var(--ac-surface-2)", color: "var(--ac-ink-2)" }}
+          >
             <li>
-              <span className="font-bold text-foreground">1.</span> Send the link after a good session, while it is fresh.
+              <span className="font-semibold" style={{ color: "var(--ac-ink)" }}>1.</span> Send the link after a good
+              session, while it is fresh.
             </li>
             <li>
-              <span className="font-bold text-foreground">2.</span> Or show the QR at the end of class — one scan opens the form.
+              <span className="font-semibold" style={{ color: "var(--ac-ink)" }}>2.</span> Or show the QR at the end of
+              class — one scan opens the form.
             </li>
             <li>
-              <span className="font-bold text-foreground">3.</span> Reviews show as <em>Pending</em> here until our team publishes them.
+              <span className="font-semibold" style={{ color: "var(--ac-ink)" }}>3.</span> Reviews show as{" "}
+              <em>Pending</em> here until our team publishes them.
             </li>
           </ol>
         </div>
 
-        <div className="flex shrink-0 flex-col items-center gap-3 rounded-2xl border border-border/60 bg-background p-4 lg:w-56">
+        <div
+          className="flex shrink-0 flex-col items-center gap-3 rounded-[var(--ac-radius-sm)] border p-4 lg:w-56"
+          style={{ borderColor: "var(--ac-line)" }}
+        >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={qrSrc(url, 400)}
             alt={`QR code linking to the review form for ${displayName}`}
             width={176}
             height={176}
-            className="size-44 rounded-xl"
+            className="size-44"
           />
-          <Button variant="outline" onClick={downloadQr} className="h-10 w-full gap-2 rounded-xl text-xs font-bold">
+          <button type="button" onClick={downloadQr} {...tutorButton("ghost", "w-full")}>
             <Download className="size-4" /> Download QR
-          </Button>
-          <p className="text-center text-[11px] leading-snug text-muted-foreground">Print it, or drop it into your slides.</p>
+          </button>
+          <p className="text-center text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+            Print it, or drop it into your slides.
+          </p>
         </div>
       </div>
-    </SectionCard>
+    </Panel>
   );
 }

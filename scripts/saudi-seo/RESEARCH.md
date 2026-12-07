@@ -115,12 +115,71 @@ IB's own school directory. Do not give a number — and do not write "dozens of 
 the gate blocks `dozens|hundreds|thousands of schools/students/tutors/families` as an
 unverifiable scale claim. Write "a number of", "a small set of", or name the cities instead.
 
+### IB assessment weightings **[verified 11 Nov 2026 — use THESE, invent no others]**
+
+These are the concrete numbers the whole competitor set omits, so they are worth stating. Use the
+figures below exactly; if a subject is not listed, describe the component structure and tell the
+family to confirm the split with their subject teacher.
+
+**Sciences — Biology, Chemistry, Physics** (current guide, first assessed in the May session of
+2025 — say "the current guide", never the year). **SL and HL carry the identical split:**
+
+| Component | Weight |
+|---|---|
+| Paper 1 (1A multiple choice + 1B data-based) | **36%** |
+| Paper 2 (short answer and extended response) | **44%** |
+| Internal assessment — the scientific investigation | **20%** |
+
+The scientific investigation is a written report with a **3,000-word maximum**, marked at school
+and externally moderated. The same IA requirement covers all three sciences.
+
+**Mathematics — both Analysis and Approaches (AA) and Applications and Interpretation (AI):**
+
+| Component | SL | HL |
+|---|---|---|
+| Paper 1 | **40%** | **30%** |
+| Paper 2 | **40%** | **30%** |
+| Paper 3 (HL only) | — | **20%** |
+| Internal assessment — the exploration | **20%** | **20%** |
+
+For AA, Paper 1 is the non-calculator paper and Paper 2 requires technology. HL Paper 3 is two
+extended problem-solving questions.
+
+**Do NOT publish paper durations or raw mark totals.** Sources disagree on both (1h20 vs 1h30 for
+science Paper 1, 2h vs other figures for maths HL), and a wrong duration is a fact a student plans
+around. Weightings are stable and agreed; timings are not.
+
+**Do NOT name the revision years.** The maths course is under revision with a later first
+assessment, and the sciences changed recently. Write "the current guide" and tell the family to
+check which syllabus their child is entered against.
+
 ### Grading scales **[verified — standard published board information]**
 
 Safe to state, and worth stating because it decides a student's ceiling:
 
-- **Cambridge IGCSE** is tiered on many subjects. Core is graded **C–G**; Extended is graded
-  **A\*–E**. A student entered for Core cannot be awarded above a C however well they do.
+- **Cambridge IGCSE is tiered on SOME subjects, not most.** Where it applies, Core is graded
+  **C–G** and Extended **A\*–E**, and a student entered for Core cannot be awarded above a C
+  however well they do - a real ceiling worth writing about.
+
+  **Only these codes may be described as tiered**, and the gate enforces it:
+
+  | Tiered | Subject |
+  |---|---|
+  | 0580 | Mathematics |
+  | 0607 | International Mathematics |
+  | 0610 | Biology |
+  | 0620 | Chemistry |
+  | 0625 | Physics |
+  | 0653 | Combined Science |
+  | 0654 | Coordinated Sciences |
+  | 0510 | English as a Second Language |
+
+  Everything else - 0455 Economics, 0470 History, 0460 Geography, 0475 Literature, 0450 Business
+  Studies, 0520 French, 0500 English First Language, 0606 Additional Mathematics, 0478 Computer
+  Science and the rest - is **untiered**. Do not invent a tier for them. Use the subject's real
+  entry decision instead: component combination, coursework versus the written alternative, or
+  the first-language versus foreign-language route. Saying plainly that a subject has *no* tier
+  is useful and allowed.
 - **Pearson Edexcel International GCSE** grades **9–1**.
 - Always tell the family to confirm the tier and the component list with their school in writing.
   Tier entry is a school decision and it is reversible only before the entry deadline.

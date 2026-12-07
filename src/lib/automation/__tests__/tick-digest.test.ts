@@ -1,0 +1,92 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+
+/**
+ * The tick is what sends the weekly digest.
+ *
+ * The digest pass has its own suite; what is tested here is the wiring, and
+ * the one property the wiring alone decides: the kill switch stops digests
+ * too. Halting automation during an incident and having a few hundred emails
+ * go out anyway would make the switch a lie.
+ */
+
+const db = vi.hoisted(() => ({
+  state: { killSwitch: null as unknown, rules: [] as Array<Record<string, unknown>> },
+  automationRule: {
+    findMany: vi.fn(),
+    updateMany: vi.fn(async () => ({ count: 1 })),
+  },
+  automationRun: { create: vi.fn(async () => ({ id: "run" })) },
+  siteSetting: { findUnique: vi.fn() },
+  lead: { findMany: vi.fn(async () => [{ id: "lead-1" }]) },
+}));
+vi.mock("@/lib/db", () => ({ prisma: db, default: db }));
+
+const engine = vi.hoisted(() => ({ runRule: vi.fn() }));
+vi.mock("@/lib/automation/run", () => ({ runRule: engine.runRule }));
+
+const PASS = { due: 3, sent: 3, refused: 0, failed: 0, notes: [] };
+const digest = vi.hoisted(() => ({ sendWeeklyDigests: vi.fn() }));
+vi.mock("@/lib/notifications/digest", () => ({ sendWeeklyDigests: digest.sendWeeklyDigests }));
+
+const { tick } = await import("../tick");
+
+const RULE = {
+  id: "rule-1",
+  name: "Unanswered lead",
+  trigger: { kind: "schedule", everyMinutes: 60, subject: "Lead" },
+  conditions: {},
+  actions: [{ type: "notify", title: "Escalate" }],
+  enabled: true,
+  dryRun: false,
+  hourlyCeiling: 100,
+  lastRunAt: null,
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  db.state.killSwitch = null;
+  db.state.rules = [];
+  db.automationRule.findMany.mockImplementation(async () => db.state.rules);
+  db.siteSetting.findUnique.mockImplementation(async () =>
+    db.state.killSwitch === null ? null : { value: db.state.killSwitch },
+  );
+  engine.runRule.mockResolvedValue({ runId: "run-1", status: "ok", steps: [] });
+  digest.sendWeeklyDigests.mockResolvedValue(PASS);
+});
+
+describe("tick — the weekly digest", () => {
+  it("sends digests on the tick's own clock and inside its deadline, and reports them", async () => {
+    const result = await tick();
+
+    expect(digest.sendWeeklyDigests).toHaveBeenCalledTimes(1);
+    const { now, deadline } = digest.sendWeeklyDigests.mock.calls[0]![0];
+    // One clock for the whole tick, as the rules use: the digest's "this
+    // week" must not disagree with the instant the response reports.
+    expect(now.toISOString()).toBe(result.at);
+    expect(deadline).toBe(now.getTime() + 25_000);
+    expect(result.digest).toEqual(PASS);
+  });
+
+  it("sends none when the kill switch is on", async () => {
+    db.state.killSwitch = { on: true, reason: "incident", at: new Date().toISOString() };
+
+    const result = await tick();
+
+    expect(digest.sendWeeklyDigests).not.toHaveBeenCalled();
+    expect(result.digest).toBeNull();
+    expect(result.dropped.join(" ")).toMatch(/no digests were sent/);
+  });
+
+  it("sends none when the switch is thrown while the rules are running", async () => {
+    db.state.rules = [RULE];
+    engine.runRule.mockResolvedValue({ runId: "run-1", status: "killed", steps: [] });
+
+    const result = await tick();
+
+    expect(result.killed).toBe(true);
+    expect(digest.sendWeeklyDigests).not.toHaveBeenCalled();
+    expect(result.digest).toBeNull();
+  });
+});

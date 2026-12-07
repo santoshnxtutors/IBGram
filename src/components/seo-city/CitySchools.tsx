@@ -42,7 +42,7 @@ export function CitySchools({ page }: { page: CitySeoPage }) {
             );
 
             return school.pageEnabled ? (
-              <Link key={school.slug} href={buildCitySchoolPath(page.citySlug, school.slug)}>
+              <Link key={school.slug} href={buildCitySchoolPath(page.citySlug, school.slug)} prefetch={false}>
                 {schoolContent}
               </Link>
             ) : (

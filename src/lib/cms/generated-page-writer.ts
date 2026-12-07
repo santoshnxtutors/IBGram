@@ -1,6 +1,7 @@
 import "server-only";
-import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/db";
+import { CACHE_TAGS } from "@/lib/cache/cache-tags";
+import { applyRevalidationTargets } from "@/lib/cache/revalidation";
 import type {
   GeneratedSeoPage,
   GeneratedPageType,
@@ -208,9 +209,12 @@ export async function writeGeneratedPageToDb(page: GeneratedSeoPage): Promise<{ 
       },
     });
 
-    // Invalidate caches
-    revalidateTag("cms:generated-pages", { expire: 0 });
-    revalidateTag("seo:sitemap", { expire: 0 });
+    // Stale-while-revalidate, not expire: these tags sit on thousands of SEO pages.
+    applyRevalidationTargets({
+      paths: [],
+      tags: [CACHE_TAGS.generatedPages, CACHE_TAGS.sitemap],
+      reason: "generated page saved",
+    });
 
     return { ok: true, id: row.id };
   } catch (err) {

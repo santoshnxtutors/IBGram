@@ -4,6 +4,8 @@ import { prisma } from "@/lib/db";
 import { getAffectedPathsForFaq } from "@/lib/cache/affected-paths";
 import { applyRevalidationTargets, jsonNoStore } from "@/lib/cache/revalidation";
 import { requireAdminRequest } from "../../../_lib/admin-auth";
+import { isResponse, requireCapabilityForApi, refusePublishWithoutRights } from "../../../_lib/access";
+import { mutateAs } from "../../../_lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -21,11 +23,21 @@ const patchSchema = z.object({
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
+  const ctx = await requireCapabilityForApi("content.edit");
+  if (isResponse(ctx)) return ctx;
   const { id } = await params;
   const parsed = patchSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) return jsonNoStore({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
+  const publishDenied = refusePublishWithoutRights(ctx, parsed.data.status);
+  if (publishDenied) return publishDenied;
   const before = await prisma.faqItem.findUnique({ where: { id } });
-  const updated = await prisma.faqItem.update({ where: { id }, data: parsed.data });
+  const updated = await mutateAs(ctx, {
+    action: "faq.update",
+    entityType: "FaqItem",
+    entityId: id,
+    before,
+    run: (tx) => tx.faqItem.update({ where: { id }, data: parsed.data }),
+  });
   const revalidated = applyRevalidationTargets(getAffectedPathsForFaq(before, updated));
   return jsonNoStore({ item: updated, revalidated });
 }
@@ -33,9 +45,17 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
+  const ctx = await requireCapabilityForApi("content.edit");
+  if (isResponse(ctx)) return ctx;
   const { id } = await params;
   const before = await prisma.faqItem.findUnique({ where: { id } });
-  await prisma.faqItem.delete({ where: { id } });
+  await mutateAs(ctx, {
+    action: "faq.delete",
+    entityType: "FaqItem",
+    entityId: id,
+    before,
+    run: (tx) => tx.faqItem.delete({ where: { id } }),
+  });
   const revalidated = applyRevalidationTargets(getAffectedPathsForFaq(before));
   return jsonNoStore({ ok: true, revalidated });
 }

@@ -1,0 +1,142 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, render, screen } from "@testing-library/react";
+
+import type { BoardElement } from "@/lib/studio/board";
+
+/**
+ * What the board sends while somebody draws, and what it saves.
+ *
+ * Three costs the audit measured, none visible on screen:
+ *
+ *   - every pointer move published the whole stroke being drawn, about sixty
+ *     frames a second to every viewer;
+ *   - one element too big for a frame was never sent, never counted as sent,
+ *     and so rode in every later diff — which was then too big too, and the
+ *     board stopped for the rest of the lesson;
+ *   - a full copy of the board was saved every thirty seconds of any activity,
+ *     a scroll or a selection included.
+ */
+
+let scene: BoardElement[] = [];
+/** The fake canvas's API, so a test can draw: a local edit is `updateScene`. */
+let canvas: { updateScene: (scene: { elements: BoardElement[] }) => void } | null = null;
+
+vi.mock("../BoardPages", () => ({ BoardPages: () => null }));
+
+const snapshot = vi.fn();
+vi.mock("../actions", () => ({ snapshotBoardAction: (...args: unknown[]) => snapshot(...args) }));
+
+vi.mock("@excalidraw/excalidraw", async () => {
+  const { useEffect } = await import("react");
+  return {
+    // The same two semantics `board-erase.test.tsx` copies from the real one.
+    Excalidraw: ({
+      excalidrawAPI,
+      onChange,
+    }: {
+      excalidrawAPI: (api: unknown) => void;
+      onChange: (elements: readonly BoardElement[]) => void;
+    }) => {
+      useEffect(() => {
+        canvas = {
+          updateScene: ({ elements }) => {
+            scene = [...elements];
+            onChange(scene);
+          },
+        };
+        excalidrawAPI({ ...canvas, getSceneElements: () => scene.filter((element) => !element.isDeleted) });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return null;
+    },
+  };
+});
+
+const { Board } = await import("../Board");
+
+const publishData = vi.fn(async () => {});
+const room = {
+  on: () => room,
+  off: () => room,
+  localParticipant: { publishData },
+};
+
+/** Element ids in each board frame that left this browser, in order. */
+function frames(): string[][] {
+  return publishData.mock.calls
+    .map((call) => JSON.parse(new TextDecoder().decode((call as unknown as [Uint8Array])[0])))
+    .filter((body): body is BoardElement[] => Array.isArray(body))
+    .map((elements) => elements.map((element) => element.id));
+}
+
+function stroke(id: string, version: number, extra: Record<string, unknown> = {}): BoardElement {
+  return { id, version, versionNonce: version, type: "freedraw", ...extra };
+}
+
+/** A local edit, then `ms` of time passing. */
+async function draw(elements: BoardElement[], ms = 0) {
+  await act(async () => {
+    canvas!.updateScene({ elements });
+    if (ms) vi.advanceTimersByTime(ms);
+  });
+}
+
+beforeEach(async () => {
+  vi.useFakeTimers();
+  scene = [];
+  canvas = null;
+  render(<Board room={room as never} roomId="room-1" canDraw />);
+  await act(async () => {
+    await Promise.resolve();
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.clearAllMocks();
+});
+
+describe("while somebody draws", () => {
+  it("sends at most twenty frames a second, and the last state of the stroke", async () => {
+    for (let version = 1; version <= 30; version += 1) {
+      await draw([stroke("line", version)], 3);
+    }
+    await draw([stroke("line", 31)], 100);
+
+    // ~100 ms of drawing: the leading frame and a trailing one per 50 ms window.
+    expect(frames().length).toBeLessThanOrEqual(4);
+    const last = JSON.parse(
+      new TextDecoder().decode((publishData.mock.calls.at(-1) as unknown as [Uint8Array])[0]),
+    ) as BoardElement[];
+    expect(last.at(-1)?.version).toBe(31);
+  });
+
+  it("does not let one element too big for a frame stop everything drawn after it", async () => {
+    const huge = stroke("huge", 1, { points: "x".repeat(20_000) });
+
+    await draw([huge, stroke("small-1", 1)], 100);
+    expect(frames()).toEqual([["small-1"]]);
+    // The drawer is told, rather than watching the class silently fall behind.
+    expect(screen.getByRole("status").textContent).toMatch(/too large to send live/);
+
+    await draw([huge, stroke("small-1", 1), stroke("small-2", 1)], 100);
+    expect(frames()).toEqual([["small-1"], ["small-2"]]);
+  });
+});
+
+describe("what is saved", () => {
+  it("saves a changed board, and nothing for activity that changed nothing", async () => {
+    await draw([stroke("line", 1)]);
+    expect(snapshot).toHaveBeenCalledTimes(1);
+
+    // Half a minute of scrolling and selecting: Excalidraw fires onChange, the
+    // elements are the same versions.
+    await draw([stroke("line", 1)], 31_000);
+    await draw([stroke("line", 1)], 31_000);
+    expect(snapshot).toHaveBeenCalledTimes(1);
+
+    await draw([stroke("line", 2)], 31_000);
+    expect(snapshot).toHaveBeenCalledTimes(2);
+  });
+});

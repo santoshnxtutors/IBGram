@@ -16,7 +16,8 @@ import { COUNTRIES, coversAllCountries, getCountryByCode } from "@/lib/countries
 import { TutorCard } from "@/components/tutors/TutorCard";
 import { rememberReturnTo } from "@/lib/return-to";
 import { buildTutorComparePath } from "@/lib/tutor-compare-url";
-import { openTutorMessage } from "@/lib/tutor-message";
+import { BookDemoModal } from "@/components/booking/BookDemoModal";
+import { useCurrentUser } from "@/lib/auth/useCurrentUser";
 
 type AnyTutorId = string | number;
 const sameId = (a: AnyTutorId | null | undefined, b: AnyTutorId | null | undefined) =>
@@ -24,18 +25,77 @@ const sameId = (a: AnyTutorId | null | undefined, b: AnyTutorId | null | undefin
 
 const INITIAL_VISIBLE_TUTORS = 8;
 
-export default function TutorsClient({ tutors }: { tutors?: Tutor[] } = {}) {
+/**
+ * What the directory reads: the card, the search box, the quick view and the
+ * demo modal. The whole Tutor (about, FAQs, qualifications, every location row)
+ * is ~7 KB a tutor, and all of it went to the browser: 863 KB of RSC payload.
+ */
+export type DirectoryTutor = Pick<
+  Tutor,
+  | "id"
+  | "slug"
+  | "name"
+  | "subject"
+  | "grade"
+  | "rating"
+  | "reviews"
+  | "experience"
+  | "bio"
+  | "rate"
+  | "image"
+  | "tags"
+  | "accent"
+  | "curriculum"
+  | "curriculums"
+  | "subjectLevels"
+  | "primaryCity"
+  | "availableCities"
+  | "availableAreas"
+  | "homeTutoringAvailable"
+  | "onlineTutoringAvailable"
+  | "hybridTutoringAvailable"
+  | "displayModes"
+  | "countriesCovered"
+>;
+
+export default function TutorsClient({ tutors }: { tutors?: DirectoryTutor[] } = {}) {
   const router = useRouter();
   const pathname = usePathname();
   const currentPath = pathname;
   // DB-first when the server page passed DB rows. An empty array is intentional:
   // it means the DB is reachable and no public tutors are currently published.
-  const sourceTutors: Tutor[] = tutors ?? [];
+  const sourceTutors: DirectoryTutor[] = tutors ?? [];
   const [selectedId, setSelectedId] = useState<AnyTutorId | null>(null);
   const [queryText, setQueryText] = useState("");
-  const [filteredTutors, setFilteredTutors] = useState<Tutor[]>(sourceTutors);
+  const [filteredTutors, setFilteredTutors] = useState<DirectoryTutor[]>(sourceTutors);
   const [compareIds, setCompareIds] = useState<AnyTutorId[]>([]);
   const [visibleTutorCount, setVisibleTutorCount] = useState(INITIAL_VISIBLE_TUTORS);
+  /**
+   * The tutor whose demo modal is open, if any.
+   *
+   * Held here rather than on the card because the card is inside an
+   * `AnimatePresence` that unmounts it — a modal owned by a disappearing
+   * element closes itself halfway through its own open animation.
+   */
+  const [demoFor, setDemoFor] = useState<DirectoryTutor | null>(null);
+  const { user } = useCurrentUser();
+
+  /**
+   * Book a demo, or sign in first and come straight back.
+   *
+   * A demo writes a `DemoBooking` against the signed-in student, so a guest
+   * cannot book one — and bouncing them to a login that forgets where they
+   * were is how a ready-to-book parent becomes a bounce. `returnTo` carries
+   * the exact URL, filters and all.
+   */
+  const bookDemo = (tutor: DirectoryTutor) => {
+    if (!user) {
+      const returnTo = `${window.location.pathname}${window.location.search}`;
+      router.push(`/login/?returnTo=${encodeURIComponent(returnTo)}`);
+      return;
+    }
+    setDemoFor(tutor);
+  };
 
   /**
    * One lowercase haystack per tutor for the free-text box: name, subject, the places
@@ -317,7 +377,7 @@ export default function TutorsClient({ tutors }: { tutors?: Tutor[] } = {}) {
               <motion.div
                 key="expanded"
                 layoutId={`card-${tutor.id}`}
-                className="glassmorphism-heavy relative flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden overflow-y-auto rounded-[2.5rem] border border-border bg-card shadow-3xl md:flex-row"
+                className="glassmorphism-heavy relative flex max-h-[88vh] w-full max-w-5xl flex-col overflow-hidden overflow-y-auto rounded-[2.5rem] border border-border bg-card shadow-3xl md:flex-row"
               >
                 <button
                   onClick={() => setSelectedId(null)}
@@ -325,7 +385,7 @@ export default function TutorsClient({ tutors }: { tutors?: Tutor[] } = {}) {
                 >
                   <X className="size-5" />
                 </button>
-                <div className="relative flex h-64 min-h-[300px] w-full items-center justify-center border-b border-border/50 bg-muted/20 md:h-auto md:w-1/2 md:border-b-0 md:border-r">
+                <div className="relative flex h-64 min-h-[320px] w-full items-center justify-center border-b border-border/50 bg-muted/20 md:h-auto md:w-[42%] md:min-h-[560px] md:border-b-0 md:border-r">
                   <motion.div layoutId={`avatar-${tutor.id}`} className="absolute inset-0 flex items-center justify-center bg-muted">
                     {tutor.image ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -335,7 +395,7 @@ export default function TutorsClient({ tutors }: { tutors?: Tutor[] } = {}) {
                     )}
                   </motion.div>
                 </div>
-                <div className="flex-1 p-8 md:p-10">
+                <div className="flex min-w-0 flex-1 flex-col p-8 md:p-10">
                   <motion.h3
                     layoutId={`name-${tutor.id}`}
                     className="mb-1 flex items-center gap-2 text-3xl font-black tracking-tight text-foreground"
@@ -347,11 +407,30 @@ export default function TutorsClient({ tutors }: { tutors?: Tutor[] } = {}) {
                   </motion.p>
 
                   <motion.div layoutId={`stats-${tutor.id}`} className="mb-8 flex items-center gap-6">
-                    <div className="text-center">
-                      <div className="text-2xl font-black">{tutor.rating}</div>
-                      <div className="text-[11px] font-extrabold uppercase tracking-tighter text-muted-foreground">Rating</div>
-                    </div>
-                    <div className="h-8 w-px bg-border" />
+                    {/**
+                      * The rating cell appears ONLY when there is a rating.
+                      *
+                      * Roughly half the published tutors have no reviews yet,
+                      * and this used to render a hard "0" under the word
+                      * RATING. Nobody reads that as "new" — they read it as a
+                      * tutor who has been rated zero, which is the worst thing
+                      * a profile can say and is not true.
+                      *
+                      * An absent cell says nothing, which is accurate. The
+                      * two cells beside it are always populated, so the row
+                      * never looks broken.
+                      */}
+                    {tutor.rating > 0 ? (
+                      <>
+                        <div className="text-center">
+                          <div className="text-2xl font-black">{tutor.rating}</div>
+                          <div className="text-[11px] font-extrabold uppercase tracking-tighter text-muted-foreground">
+                            Rating
+                          </div>
+                        </div>
+                        <div className="h-8 w-px bg-border" />
+                      </>
+                    ) : null}
                     <div className="text-center">
                       <div className="text-2xl font-black">{tutor.experience}</div>
                       <div className="text-[11px] font-extrabold uppercase tracking-tighter text-muted-foreground">Exp</div>
@@ -363,27 +442,53 @@ export default function TutorsClient({ tutors }: { tutors?: Tutor[] } = {}) {
                     </div>
                   </motion.div>
 
-                  <div className="space-y-6">
-                    <div>
+                  <div className="flex min-w-0 flex-1 flex-col gap-6">
+                    <div className="min-w-0 flex-1">
                       <h4 className="mb-3 flex items-center gap-2 text-xs font-black uppercase tracking-[0.2em] text-muted-foreground">
                         Professional Biography
                       </h4>
-                      <p className="text-base leading-relaxed text-card-foreground line-clamp-6">{tutor.bio}</p>
+                      <p className="text-base leading-relaxed text-card-foreground line-clamp-6 md:line-clamp-none">{tutor.bio}</p>
                     </div>
-                    <div className="flex items-center gap-6 pt-4">
+                    {/**
+                      * The demo button grows; the link does not.
+                      *
+                      * Both used to be `flex-1` with a `gap-6`, so the width
+                      * was split evenly and "Full Profile" — which needs one
+                      * line and an arrow — got about 150px and wrapped
+                      * mid-phrase. A two-line link beside a one-line button
+                      * reads as a layout bug, which it was.
+                      *
+                      * `shrink-0` + `whitespace-nowrap` means the link always
+                      * takes exactly the space its words need and the primary
+                      * action absorbs the rest. `flex-wrap` keeps it honest
+                      * at 360px, where they stack instead of crushing.
+                      */}
+                    <div className="mt-auto flex flex-wrap items-center gap-4 pt-4">
+                      {/**
+                        * "Book a free demo", not "Message".
+                        *
+                        * Messaging is not the decision a parent came here to
+                        * make, and it is the slower of the two paths by a day
+                        * or more — they write, they wait, they lose interest.
+                        * A demo is the actual next step: a free lesson, no
+                        * card, which is what turns a profile into a booking.
+                        *
+                        * It is the PRIMARY action here, so it is filled
+                        * rather than outlined — the old outline put equal
+                        * weight on a button nobody needed to press first.
+                        */}
                       <Button
-                        variant="outline"
-                        onClick={() => openTutorMessage(tutor)}
-                        className="h-14 flex-1 rounded-2xl border-2 border-border text-lg font-black hover:bg-muted"
+                        onClick={() => bookDemo(tutor)}
+                        className="h-14 min-w-[12rem] flex-1 rounded-2xl text-lg font-black"
                       >
-                        Message
+                        Book a free demo
                       </Button>
                       <button
                         onClick={() => {
                           rememberReturnTo("tutor-profile", currentPath);
                           router.push(`/tutor-profile/${tutor.slug ?? tutor.id}`);
                         }}
-                        className="group flex flex-1 items-center justify-end text-lg font-bold text-primary transition-colors hover:text-primary/80"
+                        className="group flex min-h-14 shrink-0 items-center gap-1 whitespace-nowrap px-2 text-lg font-bold text-primary transition-colors hover:text-primary/80"
                       >
                         Full Profile <ArrowRight className="ml-2 size-5 transition-transform group-hover:translate-x-1" />
                       </button>
@@ -395,6 +500,22 @@ export default function TutorsClient({ tutors }: { tutors?: Tutor[] } = {}) {
           </div>
         )}
       </AnimatePresence>
+
+      {/**
+        * Mounted HERE, not inside the card.
+        *
+        * The card lives inside an `AnimatePresence` that unmounts it on
+        * close. A modal owned by a disappearing element closes itself
+        * halfway through its own opening animation, which reads as a button
+        * that does not work.
+        */}
+      <BookDemoModal
+        open={demoFor !== null}
+        onClose={() => setDemoFor(null)}
+        tutorId={String(demoFor?.id ?? "")}
+        tutorName={demoFor?.name ?? ""}
+        defaultSubject={demoFor?.subject}
+      />
     </div>
   );
 }

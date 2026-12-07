@@ -9,13 +9,25 @@ import { APPLY_HREF, LOGIN_HREF } from "@/lib/jobs/apply-link";
 import { JsonLd } from "@/components/seo-city/JsonLd";
 import { absoluteUrl, SITE_URL } from "@/lib/seo/slug-utils";
 
-export const dynamic = "force-dynamic";
+/**
+ * ISR: rendered on a role's first request, then served from the cache for an
+ * hour. It was force-dynamic and ran the same query twice per view. Nothing on
+ * it is per-visitor, and the admin job routes revalidate /jobs/<slug>/ on every
+ * edit; the hour only bounds how long a role stays up after its closesAt.
+ */
+export const revalidate = 3600;
+
+export function generateStaticParams(): Array<{ slug: string }> {
+  return [];
+}
 
 type Params = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
-  const job = await getPublishedJobBySlug(slug).catch(() => null);
+  // No catch: a database error must fail the render (ISR keeps the last good copy)
+  // rather than cache a "Role not found" title for an open role.
+  const job = await getPublishedJobBySlug(slug);
   if (!job) return { title: "Role not found | IB Gram" };
   // `| Careers at IB Gram` plus the root layout's `| IB Gram` template shipped a doubled
   // brand on every role ("... | Careers at IB Gram | IB Gram", 64 chars), and job.summary

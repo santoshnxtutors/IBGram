@@ -1,6 +1,8 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/db";
+import { CACHE_TAGS, tutorTag } from "@/lib/cache/cache-tags";
+import { cachedQuery, TAGGED_DATA_REVALIDATE } from "@/lib/cache/cached-query";
 import { normaliseImageUrl } from "@/lib/media-url";
 import {
   parseTutorCountries,
@@ -76,38 +78,97 @@ async function queryWithRetry<T>(op: () => Promise<T>, attempts = 3, baseMs = 30
 export { normaliseImageUrl };
 
 /**
+ * "Visible" = NOT soft-deleted AND status is 'active' (i.e. Published) AND
+ * approved. Drafts / paused / archived tutors stay invisible on the public site.
+ */
+const PUBLIC_TUTOR_WHERE = { deletedAt: null, status: "active", approved: true } as const;
+
+/** Public tutor rows with everything mapPrismaToTutor reads. */
+function findPublicTutorRows(where: { OR?: Array<{ id: string } | { slug: string }> } = {}) {
+  return prisma.tutor.findMany({
+    where: { ...PUBLIC_TUTOR_WHERE, ...where },
+    include: {
+      profile: true,
+      subjects: true,
+      curriculums: true,
+      locations: {
+        /**
+         * `isPrimary` first, then the old ordering, then `id`.
+         *
+         * The previous ordering was `priority` alone — and `priority`
+         * defaults to 0 on every row, so any tutor with more than one
+         * location was a TIE. Postgres is free to return tied rows in
+         * any order, which is why a profile could say Gurgaon on one
+         * load and something else on the next, and why an operator
+         * editing the city saw no change: they had edited a row that
+         * was not the one being read.
+         *
+         * `id` last makes the result deterministic even for a tutor
+         * whose rows somehow all look identical.
+         */
+        orderBy: [
+          { isPrimary: "desc" },
+          { priority: "asc" },
+          { createdAt: "asc" },
+          { id: "asc" },
+        ],
+      },
+      _count: { select: { reviews: { where: { status: "published" } } } },
+    },
+    orderBy: [{ rating: "desc" }, { displayName: "asc" }],
+  });
+}
+
+type PublicTutorRow = Awaited<ReturnType<typeof findPublicTutorRows>>[number];
+
+let rosterInFlight: Promise<PublicTutorRow[]> | null = null;
+
+/**
+ * Every public tutor row, one query in flight per process.
+ *
+ * unstable_cache does not merge concurrent misses: after a tutor-list refresh
+ * every page regenerating at once ran its own full-roster query (5 relation
+ * includes) on the 3-connection pool the dashboards and Studio also use.
+ * Callers that arrive while a query is running share it.
+ */
+export function queryPublicTutorRoster(): Promise<PublicTutorRow[]> {
+  rosterInFlight ??= queryWithRetry(() => findPublicTutorRows()).finally(() => {
+    rosterInFlight = null;
+  });
+  return rosterInFlight;
+}
+
+/**
  * Read all visible tutors from Prisma and map them onto the legacy `Tutor`
  * shape the existing TutorsClient / TutorCard / tutor-profile components
- * already understand. Returns null if the DB is unreachable. Returns [] when
- * the DB is reachable but no public tutors are published.
- *
- * "Visible" = NOT soft-deleted AND status is 'active' (i.e. Published).
- * Drafts / paused / archived tutors stay invisible on the public site.
+ * already understand. Returns null if the DB is unreachable (never cached).
+ * Returns [] when the DB is reachable but no public tutors are published.
  */
-export const getPublicTutorsFromDb = unstable_cache(
-  async (): Promise<Tutor[] | null> => {
-    try {
-      const rows = await queryWithRetry(() =>
-        prisma.tutor.findMany({
-          where: { deletedAt: null, status: "active", approved: true },
-          include: {
-            profile: true,
-            subjects: true,
-            curriculums: true,
-            locations: { orderBy: { priority: "asc" } },
-            _count: { select: { reviews: { where: { status: "published" } } } },
-          },
-          orderBy: [{ rating: "desc" }, { displayName: "asc" }],
-        }),
-      );
-      return rows.map(mapPrismaToTutor);
-    } catch {
-      return null;
-    }
-  },
+export const getPublicTutorsFromDb = cachedQuery(
+  async (): Promise<Tutor[] | null> => (await queryPublicTutorRoster()).map(mapPrismaToTutor),
   ["public-tutors-from-db"],
-  { tags: ["cms:tutors"], revalidate: 300 },
+  { tags: [CACHE_TAGS.tutors], revalidate: TAGGED_DATA_REVALIDATE },
+  null,
 );
+
+/**
+ * One public tutor by id or slug, for /tutor-profile/<idOrSlug>/.
+ *
+ * The profile used to load the whole roster (762 KB, parsed on every cache hit)
+ * and search it, twice per view. Null means no such public tutor. A database
+ * failure THROWS, and is not cached: the page must fail (and ISR keep serving
+ * the last good copy) rather than answer "not found" for a real tutor.
+ */
+export function getPublicTutor(idOrSlug: string): Promise<Tutor | null> {
+  return unstable_cache(
+    async () => {
+      const [row] = await queryWithRetry(() => findPublicTutorRows({ OR: [{ id: idOrSlug }, { slug: idOrSlug }] }));
+      return row ? mapPrismaToTutor(row) : null;
+    },
+    ["public-tutor", idOrSlug],
+    { tags: [CACHE_TAGS.tutors, tutorTag(idOrSlug)], revalidate: TAGGED_DATA_REVALIDATE },
+  )();
+}
 
 export function mapPrismaToTutor(row: Awaited<ReturnType<typeof prisma.tutor.findMany>>[number] & {
   _count: { reviews: number };
@@ -121,6 +182,8 @@ export function mapPrismaToTutor(row: Awaited<ReturnType<typeof prisma.tutor.fin
     nearbySchoolName: string | null; nearbySchoolSlug: string | null;
     homeTutoringAvailable: boolean; onlineTutoringAvailable: boolean; hybridTutoringAvailable: boolean;
     serviceRadiusKm: number | null; notes: string | null;
+    /** Optional so a caller that built this shape before the column existed still compiles. */
+    isPrimary?: boolean;
   }>;
 }): Tutor {
   const ibSubjects = row.subjects.filter((s) => s.curriculum === "IB").map((s) => s.subjectName);
@@ -139,7 +202,16 @@ export function mapPrismaToTutor(row: Awaited<ReturnType<typeof prisma.tutor.fin
   ]).filter((kind): kind is "IB" | "IGCSE" => kind === "IB" || kind === "IGCSE");
   const curriculumLabel: Tutor["curriculum"] =
     curriculumKinds.length === 2 ? "Both" : curriculumKinds[0] ?? "IB";
-  const primaryLoc = row.locations[0];
+  /**
+   * The primary location, explicitly.
+   *
+   * `locations` is already sorted `isPrimary` first, so `[0]` is correct —
+   * but it is read through `find` as well, so a future caller that reorders
+   * the array cannot silently change which city a tutor appears to be in.
+   * Falls back to the first row for tutors created before the flag existed
+   * (the migration backfills them, so this is belt and braces).
+   */
+  const primaryLoc = row.locations.find((loc) => loc.isPrimary) ?? row.locations[0];
   const subject = ibSubjects[0] ?? igcseSubjects[0] ?? row.headline ?? "Tuition";
   const grade =
     subjectLevels[0] ??
@@ -230,35 +302,32 @@ export type PublicTutorProfileSitemapEntry = {
   lastModified: Date;
 };
 
-export const getPublicTutorProfileSitemapEntries = unstable_cache(
+export const getPublicTutorProfileSitemapEntries = cachedQuery(
   async (): Promise<PublicTutorProfileSitemapEntry[]> => {
-    try {
-      const rows = await prisma.tutor.findMany({
-        where: { deletedAt: null, status: "active", approved: true },
-        select: {
-          slug: true,
-          updatedAt: true,
-          displayName: true,
-          headline: true,
-          bio: true,
-          about: true,
-          subjects: { select: { subjectName: true } },
-        },
-        orderBy: [{ rating: "desc" }, { displayName: "asc" }],
-      });
+    const rows = await prisma.tutor.findMany({
+      where: PUBLIC_TUTOR_WHERE,
+      select: {
+        slug: true,
+        updatedAt: true,
+        displayName: true,
+        headline: true,
+        bio: true,
+        about: true,
+        subjects: { select: { subjectName: true } },
+      },
+      orderBy: [{ rating: "desc" }, { displayName: "asc" }],
+    });
 
-      return rows
-        .filter((row) => row.slug && countProfileWords(row) >= 35)
-        .map((row) => ({
-          slug: row.slug,
-          lastModified: row.updatedAt,
-        }));
-    } catch {
-      return [];
-    }
+    return rows
+      .filter((row) => row.slug && countProfileWords(row) >= 35)
+      .map((row) => ({
+        slug: row.slug,
+        lastModified: row.updatedAt,
+      }));
   },
   ["public-tutor-profile-sitemap-entries"],
-  { tags: ["cms:tutors"], revalidate: 300 },
+  { tags: [CACHE_TAGS.tutors], revalidate: TAGGED_DATA_REVALIDATE },
+  [],
 );
 
 function countProfileWords(row: {

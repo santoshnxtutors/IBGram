@@ -1,5 +1,6 @@
 import { AdminShell } from "../../_components/AdminShell";
 import { AdminPageHeader, AdminCard, AdminEmptyState } from "../../_components/AdminPrimitives";
+import { requireCapability } from "../../_lib/access";
 import { RobotsClient } from "./RobotsClient";
 import { prisma } from "@/lib/db";
 
@@ -14,6 +15,9 @@ Disallow: /admin/api/
 Sitemap: https://ibgram.com/sitemap.xml`;
 
 export default async function AdminRobotsPage() {
+  // These directives are what /robots.txt serves, so the editor behind this page
+  // can hide the site from crawlers. Reading it already needs seo.manage.
+  await requireCapability("seo.manage");
   let rows: Awaited<ReturnType<typeof prisma.robotsRule.findMany>> = [];
   let dbError: string | null = null;
   try {
@@ -49,8 +53,8 @@ export default async function AdminRobotsPage() {
         {dbError ? <AdminEmptyState title="Robots database not reachable" detail={dbError} /> : <RobotsClient items={items} />}
       </AdminCard>
       <AdminCard className="mt-5">
-        <h2 className="text-sm font-black uppercase tracking-[0.18em] text-slate-400">Live preview</h2>
-        <pre className="mt-3 overflow-auto rounded-lg bg-black/30 p-4 text-sm leading-7 text-emerald-100">{preview}</pre>
+        <h2 className="text-sm font-black uppercase tracking-[0.18em] text-[var(--ac-ink-2)]">Live preview</h2>
+        <pre className="mt-3 overflow-auto rounded-lg bg-[var(--ac-surface-2)] p-4 text-sm leading-7 text-[var(--ac-ok)]">{preview}</pre>
       </AdminCard>
     </AdminShell>
   );

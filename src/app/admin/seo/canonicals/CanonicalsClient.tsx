@@ -35,10 +35,10 @@ export function CanonicalsClient({ items }: { items: Item[] }) {
 
       {!creating && !editing && (
         <div className="flex items-center justify-between gap-3">
-          <p className="text-xs font-bold text-slate-500">{items.length} canonical overrides</p>
+          <p className="text-xs font-bold text-[var(--ac-ink-3)]">{items.length} canonical overrides</p>
           <button
             onClick={() => setCreating(true)}
-            className="inline-flex h-10 items-center gap-2 rounded-md bg-emerald-400/20 px-4 text-sm font-black text-emerald-200 hover:bg-emerald-400/30"
+            className="inline-flex h-10 items-center gap-2 rounded-md bg-[var(--ac-ok-50)] px-4 text-sm font-black text-[var(--ac-ok)] hover:bg-[var(--ac-ok-50)]"
           >
             <Plus className="size-4" aria-hidden /> New canonical
           </button>
@@ -55,9 +55,9 @@ export function CanonicalsClient({ items }: { items: Item[] }) {
               }
             })
           }
-          className="rounded-lg border border-white/10 bg-white/[0.03] p-5"
+          className="rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)] p-5"
         >
-          <h3 className="mb-4 text-sm font-black uppercase tracking-[0.18em] text-slate-300">{editing ? "Edit canonical" : "New canonical"}</h3>
+          <h3 className="mb-4 text-sm font-black uppercase tracking-[0.18em] text-[var(--ac-ink-2)]">{editing ? "Edit canonical" : "New canonical"}</h3>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <label>
               <FieldLabel>Source path *</FieldLabel>
@@ -88,25 +88,25 @@ export function CanonicalsClient({ items }: { items: Item[] }) {
       )}
 
       {items.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-white/10 p-12 text-center text-sm font-bold text-slate-500">No canonical overrides. Create one above.</div>
+        <div className="rounded-lg border border-dashed border-[var(--ac-line)] p-12 text-center text-sm font-bold text-[var(--ac-ink-3)]">No canonical overrides. Create one above.</div>
       ) : (
-        <ul className="divide-y divide-white/10 rounded-lg border border-white/10">
+        <ul className="divide-y divide-[var(--ac-line)] rounded-lg border border-[var(--ac-line)]">
           {items.map((item) => (
             <li key={item.id} className="grid grid-cols-12 items-center gap-3 p-4">
               <div className="col-span-12 md:col-span-9">
                 <div className="flex flex-wrap items-center gap-2">
-                  <code className="rounded bg-white/[0.06] px-1.5 py-0.5 text-xs text-slate-200">{item.sourcePath}</code>
-                  <span className="text-xs font-bold text-slate-500">→</span>
-                  <code className="rounded bg-white/[0.06] px-1.5 py-0.5 text-xs text-slate-200">{item.targetPath}</code>
+                  <code className="rounded bg-[var(--ac-surface)] px-1.5 py-0.5 text-xs text-[var(--ac-ink)]">{item.sourcePath}</code>
+                  <span className="text-xs font-bold text-[var(--ac-ink-3)]">→</span>
+                  <code className="rounded bg-[var(--ac-surface)] px-1.5 py-0.5 text-xs text-[var(--ac-ink)]">{item.targetPath}</code>
                   <span
                     className={`rounded px-1.5 py-0.5 text-[10px] font-black uppercase tracking-[0.15em] ${
-                      item.isActive ? "bg-emerald-400/15 text-emerald-300" : "bg-rose-400/15 text-rose-300"
+                      item.isActive ? "bg-[var(--ac-ok-50)] text-[var(--ac-ok)]" : "bg-[var(--ac-danger-50)] text-[var(--ac-danger)]"
                     }`}
                   >
                     {item.isActive ? "Active" : "Inactive"}
                   </span>
                 </div>
-                {item.reason && <p className="mt-1 text-xs text-slate-500">{item.reason}</p>}
+                {item.reason && <p className="mt-1 text-xs text-[var(--ac-ink-3)]">{item.reason}</p>}
               </div>
               <div className="col-span-12 flex justify-end gap-2 md:col-span-3">
                 <button
@@ -114,7 +114,7 @@ export function CanonicalsClient({ items }: { items: Item[] }) {
                     setEditing(item);
                     setCreating(false);
                   }}
-                  className="inline-flex h-9 items-center gap-2 rounded-md border border-white/15 bg-white/[0.05] px-3 text-xs font-bold text-slate-200 hover:bg-white/10"
+                  className="inline-flex h-9 items-center gap-2 rounded-md border border-[var(--ac-line)] bg-[var(--ac-surface)] px-3 text-xs font-bold text-[var(--ac-ink)] hover:bg-[var(--ac-azure-50)]"
                 >
                   <Edit3 className="size-3.5" aria-hidden /> Edit
                 </button>

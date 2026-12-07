@@ -1,7 +1,26 @@
 /** Email bodies for backend-triggered mail. */
 import { emailLayout } from "./mail";
 
+/**
+ * Whether a class link is a Google Meet, as opposed to an IBGram Studio room.
+ *
+ * Demos accepted since the Studio shipped get a /studio/ link with no calendar
+ * event behind it. Their emails still said "Join Google Meet" and "The invite is
+ * in your calendar" — a family went looking for an invite that never existed.
+ */
+const isMeetLink = (url: string) => /^https:\/\/meet\.google\.com\//.test(url);
+
+
 const p = (html: string) => `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#374151;">${html}</p>`;
+
+/**
+ * HTML-escapes text a person typed (names, subject, notes) before it goes into an
+ * email body. The demo mails carry one party's words to the other; raw, a note like
+ * `<a href="...">Join the class</a>` became a live link in a mail from our domain.
+ * Same helper as src/lib/emails.ts; the two run in different bundles.
+ */
+const esc = (value: string) =>
+  value.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
 
 const button = (href: string, label: string) =>
   `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0;"><tr><td style="background:#0f766e;border-radius:8px;">
@@ -49,12 +68,12 @@ export function demoRequestedTutorEmail(input: {
   const html = emailLayout(
     "New demo request",
     p(`Hi ${input.tutorName.split(" ")[0]},`) +
-      p(`<strong>${input.studentName}</strong> has requested a demo class with you.`) +
+      p(`<strong>${esc(input.studentName)}</strong> has requested a demo class with you.`) +
       `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:18px 0;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;">
          <tr><td style="padding:16px 18px;">
-           <p style="margin:0 0 6px;font-size:15px;color:#111827;"><strong>Subject:</strong> ${input.subject}</p>
+           <p style="margin:0 0 6px;font-size:15px;color:#111827;"><strong>Subject:</strong> ${esc(input.subject)}</p>
            <p style="margin:0 0 6px;font-size:15px;color:#111827;"><strong>Preferred time:</strong> ${fmt(input.scheduledAt)}</p>
-           ${input.notes ? `<p style="margin:10px 0 0;font-size:13px;line-height:1.6;color:#6b7280;white-space:pre-line;">${input.notes}</p>` : ""}
+           ${input.notes ? `<p style="margin:10px 0 0;font-size:13px;line-height:1.6;color:#6b7280;white-space:pre-line;">${esc(input.notes)}</p>` : ""}
          </td></tr>
        </table>` +
       button(input.dashboardUrl, "Accept or reschedule") +
@@ -87,7 +106,7 @@ export function demoRequestedStudentEmail(input: {
   const html = emailLayout(
     "Your demo request is in",
     p(`Hi ${input.studentName.split(" ")[0]},`) +
-      p(`We've sent your demo request for <strong>${input.subject}</strong> to <strong>${input.tutorName}</strong>.`) +
+      p(`We've sent your demo request for <strong>${esc(input.subject)}</strong> to <strong>${esc(input.tutorName)}</strong>.`) +
       p(`Preferred time: <strong>${fmt(input.scheduledAt)}</strong>`) +
       p("They'll confirm shortly. Once they accept, you'll get an email with the Google Meet link.") +
       button(input.dashboardUrl, "View my demos"),
@@ -119,8 +138,8 @@ export function demoConfirmedEmail(input: {
 }) {
   const withWhom =
     input.viewerRole === "student"
-      ? `with <strong>${input.otherPartyName}</strong>`
-      : `with your student <strong>${input.otherPartyName}</strong>`;
+      ? `with <strong>${esc(input.otherPartyName)}</strong>`
+      : `with your student <strong>${esc(input.otherPartyName)}</strong>`;
 
   const html = emailLayout(
     "Your demo class is confirmed",
@@ -128,13 +147,16 @@ export function demoConfirmedEmail(input: {
       p(`Your demo class ${withWhom} is confirmed.`) +
       `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:18px 0;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;">
          <tr><td style="padding:16px 18px;">
-           <p style="margin:0 0 6px;font-size:15px;color:#111827;"><strong>Subject:</strong> ${input.subject}</p>
+           <p style="margin:0 0 6px;font-size:15px;color:#111827;"><strong>Subject:</strong> ${esc(input.subject)}</p>
            <p style="margin:0;font-size:15px;color:#111827;"><strong>When:</strong> ${fmt(input.scheduledAt)}</p>
          </td></tr>
        </table>` +
       (input.meetLink
-        ? button(input.meetLink, "Join Google Meet") +
-          p(`The invite is in your calendar. Link: <a href="${input.meetLink}" style="color:#0f766e;">${input.meetLink}</a>`)
+        ? isMeetLink(input.meetLink)
+          ? button(input.meetLink, "Join Google Meet") +
+            p(`The invite is in your calendar. Link: <a href="${input.meetLink}" style="color:#0f766e;">${input.meetLink}</a>`)
+          : button(input.meetLink, "Join the class") +
+            p(`The class runs in the IB Gram classroom. It opens a few minutes before the start. Link: <a href="${input.meetLink}" style="color:#0f766e;">${input.meetLink}</a>`)
         : p("We'll email the Google Meet link shortly.") + button(input.dashboardUrl, "View in dashboard")),
   );
 
@@ -146,7 +168,7 @@ export function demoConfirmedEmail(input: {
     `Subject: ${input.subject}`,
     `When: ${fmt(input.scheduledAt)}`,
     "",
-    input.meetLink ? `Join Google Meet: ${input.meetLink}` : `View it here: ${input.dashboardUrl}`,
+    input.meetLink ? `${isMeetLink(input.meetLink) ? "Join Google Meet" : "Join the class"}: ${input.meetLink}` : `View it here: ${input.dashboardUrl}`,
     "",
     "- IB Gram",
   ].join("\n");

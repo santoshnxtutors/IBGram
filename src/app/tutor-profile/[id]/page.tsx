@@ -1,17 +1,39 @@
 import type { Metadata } from "next";
+import { notFound, permanentRedirect } from "next/navigation";
+import { cache } from "react";
 import { resolvePageTitle } from "@/lib/seo/page-title";
 import { resolveMetaDescription } from "@/lib/seo/meta-description";
-import { notFound, permanentRedirect } from "next/navigation";
 import type { Tutor } from "@/lib/tutor-data";
-import { getPublicTutorsFromDb } from "@/lib/cms/public-tutors";
+import { getPublicTutor } from "@/lib/cms/public-tutors";
 import { getTutorReviewsForPublic } from "@/lib/cms/public-reviews";
 import { getTutorReachPagesForTutor } from "@/lib/cms/tutor-reach";
 import { JsonLd } from "@/components/seo-city/JsonLd";
 import { absoluteUrl } from "@/lib/seo/slug-utils";
-import TutorProfileClient from "./TutorProfileClient";
+import { TutorDecisionPanel } from "@/components/tutor-profile/TutorDecisionPanel";
+import { TutorProfileDetails } from "@/components/tutor-profile/TutorProfileDetails";
+import { loadTutorPricing } from "./pricing";
 
-export const dynamic = "force-dynamic";
+/**
+ * ISR, rendered on a profile's first request and then served from the cache.
+ *
+ * It was force-dynamic: every view rendered, parsed the whole tutor roster twice
+ * and ran two uncached queries, and answered `private, no-store`, so no CDN could
+ * hold it. Nothing on it is per-visitor (the signed-in parts are client
+ * components), and edits refresh it: the team's tutor routes and the tutor's own
+ * save, photo and visibility routes revalidate this path (the tutor's at most
+ * once a minute, later ones via the coalesced tutor-list refresh), and review
+ * edits revalidate the `cms:tutor-reviews:<id>` tag its reviews carry.
+ * The plan cards show totals that depend only on the rate; checkout prices the
+ * plan again server-side.
+ */
 export const revalidate = 300;
+
+export function generateStaticParams(): Array<{ id: string }> {
+  return [];
+}
+
+/** Shared by generateMetadata and the page: one lookup per render. */
+const findPublicTutor = cache((idOrSlug: string) => getPublicTutor(idOrSlug));
 
 type TutorProfileProps = {
   params: Promise<{ id: string }>;
@@ -65,20 +87,70 @@ export default async function TutorProfilePage({ params }: TutorProfileProps) {
   // edge and is what GSC's "Duplicate, Google chose different canonical" wants.
   if (tutor.slug && requested !== tutor.slug) permanentRedirect(`/tutor-profile/${tutor.slug}/`);
 
-  const reviews = (await getTutorReviewsForPublic(String(tutor.id))) ?? [];
+  // One clock for the whole render. The plan quotes derive their expiry from it,
+  // so it is read here and never again further down the tree.
+  const now = new Date();
 
-  const reachPages = (await getTutorReachPagesForTutor(String(tutor.id))).map((p) => ({
-    slug: p.slug,
-    board: p.board,
-    subject: p.subject,
-    mode: p.mode,
-    city: p.city,
+  const [reviews, reachPageRows, pricing] = await Promise.all([
+    getTutorReviewsForPublic(String(tutor.id)),
+    getTutorReachPagesForTutor(String(tutor.id)),
+    loadTutorPricing(String(tutor.id), now),
+  ]);
+
+  const reachPages = reachPageRows.map((page) => ({
+    slug: page.slug,
+    board: page.board,
+    subject: page.subject,
+    mode: page.mode,
+    city: page.city,
   }));
 
   const profileUrl = getTutorProfileUrl(tutor);
   const tutorImage = tutor.image ? absoluteUrl(tutor.image) : undefined;
   const description = resolveMetaDescription(getTutorDescription(tutor));
+  const reviewList = reviews ?? [];
+  // The count comes from the review list, which a review edit refreshes through its own
+  // tag; the tutor row is cached separately and would show the old count until it is.
+  const shown = reviews ? { ...tutor, reviews: reviews.length } : tutor;
 
+  return (
+    <>
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@graph": buildProfileGraph({ tutor, profileUrl, tutorImage, description }),
+        }}
+      />
+      <TutorDecisionPanel
+        tutor={shown}
+        pricing={pricing}
+        checkoutBase={`/payment/?tutor=${encodeURIComponent(String(tutor.slug ?? tutor.id))}`}
+      />
+      <TutorProfileDetails tutor={shown} reviews={reviewList} reachPages={reachPages} />
+    </>
+  );
+}
+
+/**
+ * The structured data: WebPage + BreadcrumbList + Person + Service + FAQPage,
+ * and all five stay — regressing them would cost the profile its rich result.
+ *
+ * No `offers` and no `aggregateRating`. The spec keeps the SEO markup exactly
+ * as it was, and `Tutor.rating` is a figure an operator types, not one computed
+ * from the published reviews it would be counted against — rating markup that
+ * does not come from those reviews risks a review-snippet manual action.
+ */
+function buildProfileGraph({
+  tutor,
+  profileUrl,
+  tutorImage,
+  description,
+}: {
+  tutor: Tutor;
+  profileUrl: string;
+  tutorImage: string | undefined;
+  description: string;
+}): Record<string, unknown>[] {
   const webpageSchema = {
     "@type": "WebPage",
     "@id": `${profileUrl}#webpage`,
@@ -108,7 +180,14 @@ export default async function TutorProfilePage({ params }: TutorProfileProps) {
     image: tutorImage,
     jobTitle: `${tutor.subject} tutor`,
     description,
-    knowsAbout: [tutor.subject, tutor.curriculum, tutor.grade, ...tutor.tags].filter(Boolean),
+    knowsAbout: [
+      tutor.subject,
+      tutor.curriculum,
+      tutor.grade,
+      ...tutor.ibSubjects,
+      ...tutor.igcseSubjects,
+      ...tutor.tags,
+    ].filter(Boolean),
   };
 
   const tutorServiceSchema = {
@@ -124,11 +203,12 @@ export default async function TutorProfilePage({ params }: TutorProfileProps) {
     provider: { "@id": `${profileUrl}#person` },
   };
 
+  const faqs = (tutor.faqs ?? []).filter((faq) => faq.question.trim() && faq.answer.trim());
   const faqSchema =
-    tutor.faqs && tutor.faqs.length > 0
+    faqs.length > 0
       ? {
           "@type": "FAQPage",
-          mainEntity: tutor.faqs.map((faq) => ({
+          mainEntity: faqs.map((faq) => ({
             "@type": "Question",
             name: faq.question,
             acceptedAnswer: { "@type": "Answer", text: faq.answer },
@@ -136,22 +216,13 @@ export default async function TutorProfilePage({ params }: TutorProfileProps) {
         }
       : null;
 
-  return (
-    <>
-      <JsonLd
-        data={{
-          "@context": "https://schema.org",
-          "@graph": [webpageSchema, breadcrumbSchema, personSchema, tutorServiceSchema, ...(faqSchema ? [faqSchema] : [])],
-        }}
-      />
-      <TutorProfileClient tutor={tutor} reviews={reviews} reachPages={reachPages} />
-    </>
-  );
-}
-
-async function findPublicTutor(idOrSlug: string): Promise<Tutor | undefined> {
-  const dbTutors = await getPublicTutorsFromDb();
-  return dbTutors?.find((tutor) => String(tutor.id) === idOrSlug || tutor.slug === idOrSlug);
+  return [
+    webpageSchema,
+    breadcrumbSchema,
+    personSchema,
+    tutorServiceSchema,
+    ...(faqSchema ? [faqSchema] : []),
+  ];
 }
 
 function getTutorProfileUrl(tutor: Tutor): string {

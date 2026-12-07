@@ -1,10 +1,10 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { ALLOWED_REVALIDATION_TAGS } from "@/lib/cache/cache-tags";
+import { ALLOWED_REVALIDATION_TAGS, TUTOR_TAG_PREFIX } from "@/lib/cache/cache-tags";
 import { normalizeRevalidationPath, type RevalidationTargets } from "@/lib/cache/affected-paths";
-import { applyRevalidationTargets, jsonNoStore } from "@/lib/cache/revalidation";
-import { requireAdminRequest } from "@/app/admin/_lib/admin-auth";
+import { applyRevalidationTargets, FANOUT_HEADER, jsonNoStore } from "@/lib/cache/revalidation";
 
 export const dynamic = "force-dynamic";
 
@@ -20,16 +20,19 @@ const bodySchema = z
     message: "At least one path or tag is required.",
   });
 
+const digest = (value: string) => createHash("sha256").update(value).digest();
+
+/** Constant-time. Hashed first because timingSafeEqual throws on unequal lengths. */
 function hasValidSecret(request: NextRequest): boolean {
   const expected = process.env.REVALIDATION_SECRET?.trim();
   if (!expected) return false;
   const bearer = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim();
   const header = request.headers.get("x-revalidation-secret")?.trim();
-  return bearer === expected || header === expected;
+  return [bearer, header].some((given) => given !== undefined && timingSafeEqual(digest(given), digest(expected)));
 }
 
 function isAllowedTag(tag: string): boolean {
-  return ALLOWED_REVALIDATION_TAGS.has(tag) || tag.startsWith("cms:tutor-reviews:");
+  return ALLOWED_REVALIDATION_TAGS.has(tag) || tag.startsWith("cms:tutor-reviews:") || tag.startsWith(TUTOR_TAG_PREFIX);
 }
 
 function normalizePathList(values: Array<string | undefined>): string[] {
@@ -56,11 +59,11 @@ function normalizeTagList(values: Array<string | undefined>): string[] {
 }
 
 export async function POST(request: NextRequest) {
+  // The secret only. A signed admin cookie used to be enough, any account could
+  // mint one, and each call purges up to 50 tags site-wide. Nothing sent the
+  // cookie here anyway: it is scoped to path=/admin.
   if (!hasValidSecret(request)) {
-    const session = requireAdminRequest(request);
-    if (session instanceof Response) {
-      return jsonNoStore({ error: "Unauthorized revalidation request." }, { status: 401 });
-    }
+    return jsonNoStore({ error: "Unauthorized revalidation request." }, { status: 401 });
   }
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
@@ -79,7 +82,8 @@ export async function POST(request: NextRequest) {
       tags,
       reason: parsed.data.reason ?? "manual revalidation",
     };
-    const applied = applyRevalidationTargets(targets);
+    // A sibling instance relaying its own revalidation: apply it here, never relay it back.
+    const applied = applyRevalidationTargets(targets, { fanOut: !request.headers.has(FANOUT_HEADER) });
     console.info("[revalidate]", applied.reason, { paths: applied.paths, tags: applied.tags });
     return jsonNoStore({ ok: true, revalidated: applied });
   } catch (error) {

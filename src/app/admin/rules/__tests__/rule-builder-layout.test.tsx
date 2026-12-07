@@ -1,0 +1,52 @@
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import { RuleBuilder } from "../RulesClient";
+
+/**
+ * A condition row has to fit a phone.
+ *
+ * Field, test, value and × were four fixed-minimum tracks of one grid — 470px
+ * with the gaps — inside a box 276px wide at a 360px viewport, so /admin/rules/
+ * scrolled 152px sideways. jsdom does no layout, so this pins the structure
+ * that fixes it rather than pixels (e2e/admin-render.spec.ts measures those):
+ * the inputs share their own auto-fit grid whose minimum is clamped to the box,
+ * and the × sits beside that grid instead of in a fixed track of its own.
+ */
+
+// The server actions pull Prisma in; rendering never calls them.
+vi.mock("@/app/admin/_lib/rule-actions", () => ({
+  createRuleAction: vi.fn(),
+  deleteRuleAction: vi.fn(),
+  seedStarterRulesAction: vi.fn(),
+  setKillSwitchAction: vi.fn(),
+  setRuleDryRunAction: vi.fn(),
+  setRuleEnabledAction: vi.fn(),
+  testRuleAction: vi.fn(),
+  updateRuleAction: vi.fn(),
+}));
+
+describe("the rule builder's condition row", () => {
+  it("groups field, test and value in a grid that can narrow to a phone, with the × beside it", () => {
+    render(<RuleBuilder rules={[]} staff={[]} />);
+
+    const remove = screen.getByRole("button", { name: "Remove this test" });
+    const row = remove.parentElement!;
+    const inputs = within(row).getByLabelText("Field").parentElement!;
+
+    // The inputs are their own group, not three tracks of the row's grid.
+    expect(inputs).not.toBe(row);
+    expect(inputs.parentElement).toBe(row);
+    expect(within(inputs).getByLabelText("Test")).toBeInTheDocument();
+    expect(within(inputs).getByLabelText("Value")).toBeInTheDocument();
+    expect(within(inputs).queryByRole("button", { name: "Remove this test" })).toBeNull();
+
+    // Columns wrap to fit, and one column may be as narrow as the box itself.
+    expect(inputs.style.gridTemplateColumns).toMatch(
+      /^repeat\(auto-(fit|fill), minmax\(min\(100%, [^)]+\), 1fr\)\)$/,
+    );
+    // The row itself declares no fixed tracks that could out-measure a phone.
+    expect(row.style.display).toBe("flex");
+    expect(row.style.gridTemplateColumns).toBe("");
+  });
+});

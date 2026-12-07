@@ -1,0 +1,364 @@
+import { describe, expect, it } from "vitest";
+
+import type { BoardElement } from "../board";
+import { MathsSyntaxError } from "../maths";
+import {
+  type BoardPage,
+  MAX_PAGES,
+  addPage,
+  firstPageId,
+  forWire,
+  isTagged,
+  mayAnnotate,
+  mergePage,
+  pageAfter,
+  pageFromTemplate,
+  pageNumber,
+  parsePages,
+  reconcilePages,
+  renderExpression,
+  setPageElements,
+  sortPages,
+  sortTemplates,
+  tagLabel,
+  tagPage,
+  templateFrom,
+  visiblePages,
+} from "../pages";
+
+/**
+ * The page rail's rules.
+ *
+ * The property everything else hangs off is **convergence of page order**. A
+ * board whose strokes merge but whose pages do not is worse than a
+ * single-page board: the tutor says "look at page 3" and the student is
+ * looking at something else, and neither of them can tell. `board.test.ts`
+ * holds the same line for elements; this file holds it for the rail.
+ */
+
+const ids = (pages: readonly BoardPage[]) => visiblePages(pages).map((page) => page.id);
+
+const el = (id: string, version = 1, nonce = 1, rest: Partial<BoardElement> = {}): BoardElement => ({
+  id,
+  version,
+  versionNonce: nonce,
+  ...rest,
+});
+
+describe("sortPages", () => {
+  it("puts pages in seq order", () => {
+    const pages = addPage(addPage([], { id: "a", versionNonce: 1 }), { id: "b", versionNonce: 1 });
+    expect(ids(pages)).toEqual(["a", "b"]);
+  });
+
+  it("breaks a seq tie on id the same way whatever order it is given them", () => {
+    /**
+     * Two peers hold the same two pages in opposite array order — which is
+     * exactly what happens when each one added theirs locally first. The
+     * sorted result has to be identical, or the rail is numbered differently
+     * on the two screens.
+     */
+    const left: BoardPage[] = [page("zebra", 2), page("alpha", 2)];
+    const right: BoardPage[] = [page("alpha", 2), page("zebra", 2)];
+
+    expect(ids(sortPages(left))).toEqual(["alpha", "zebra"]);
+    expect(ids(sortPages(left))).toEqual(ids(sortPages(right)));
+  });
+
+  it("hides a tombstoned page without renumbering around a hole", () => {
+    const pages = [page("a", 1), { ...page("b", 2), isDeleted: true }, page("c", 3)];
+    expect(ids(pages)).toEqual(["a", "c"]);
+    expect(pageNumber(pages, "c")).toBe(2);
+  });
+});
+
+describe("reconcilePages", () => {
+  it("CONVERGES when two people add a page at the same moment", () => {
+    /**
+     * The test this module exists for. A tutor and an admitted co-teacher both
+     * press "Add page" against the same board, so both compute the same next
+     * `seq` and collide. Each then receives the other's list. Both must end up
+     * with the same pages in the same order.
+     */
+    const base = addPage([], { id: "p1", versionNonce: 1 });
+
+    const tutor = addPage(base, { id: "page-tutor", versionNonce: 7 });
+    const coTeacher = addPage(base, { id: "page-co", versionNonce: 9 });
+
+    // Both added at seq 2 — the collision is real, not hypothetical.
+    expect(visiblePages(tutor)[1]!.seq).toBe(visiblePages(coTeacher)[1]!.seq);
+
+    const tutorSees = reconcilePages(tutor, forWire(coTeacher));
+    const coTeacherSees = reconcilePages(coTeacher, forWire(tutor));
+
+    expect(ids(tutorSees)).toEqual(ids(coTeacherSees));
+    expect(ids(tutorSees)).toEqual(["p1", "page-co", "page-tutor"]);
+  });
+
+  it("CONVERGES whatever order three updates arrive in", () => {
+    const base = addPage([], { id: "p1", versionNonce: 1 });
+
+    const added = forWire(addPage(base, { id: "p2", versionNonce: 4 }));
+    const alsoAdded = forWire(addPage(base, { id: "p3", versionNonce: 6 }));
+    const retagged = forWire(tagPage(base, "p1", { subject: "Maths AA HL", reference: "5.6" }, 3));
+
+    const peerOne = reconcilePages(reconcilePages(reconcilePages(base, added), alsoAdded), retagged);
+    const peerTwo = reconcilePages(reconcilePages(reconcilePages(base, retagged), alsoAdded), added);
+
+    const shape = (pages: readonly BoardPage[]) =>
+      visiblePages(pages).map(
+        (p) => `${p.id}:${p.seq}:${p.version}:${p.versionNonce}:${tagLabel(p.tag)}`,
+      );
+
+    expect(shape(peerOne)).toEqual(shape(peerTwo));
+    expect(shape(peerOne)).toEqual([
+      "p1:1:2:3:Maths AA HL · 5.6",
+      "p2:2:1:4:",
+      "p3:2:1:6:",
+    ]);
+  });
+
+  it("keeps a page's strokes when only its tag arrives", () => {
+    /**
+     * The page topic carries metadata with `elements: []`. If a merge treated
+     * that as the truth, retagging a page would erase everything drawn on it.
+     */
+    const local = setPageElements(addPage([], { id: "p1", versionNonce: 1 }), "p1", [el("stroke")]);
+    const wire = forWire(tagPage(local, "p1", { subject: "Physics", reference: "B.2" }, 5));
+
+    const merged = reconcilePages(local, wire);
+
+    expect(merged[0]!.elements.map((e) => e.id)).toEqual(["stroke"]);
+    expect(merged[0]!.tag.subject).toBe("Physics");
+  });
+
+  it("does not mutate either input", () => {
+    const local = setPageElements(addPage([], { id: "p1", versionNonce: 1 }), "p1", [el("a")]);
+    const incoming = forWire(addPage(local, { id: "p2", versionNonce: 2 }));
+
+    reconcilePages(local, incoming);
+
+    expect(local).toHaveLength(1);
+    expect(local[0]!.elements).toHaveLength(1);
+    expect(incoming[0]!.elements).toHaveLength(0);
+  });
+
+  it("ignores a stale tag", () => {
+    const tagged = tagPage(addPage([], { id: "p1", versionNonce: 1 }), "p1", { subject: "Maths", reference: "5.6" }, 2);
+    const stale = forWire([{ ...tagged[0]!, version: 1, tag: { subject: "", reference: "" } }]);
+
+    expect(reconcilePages(tagged, stale)[0]!.tag.subject).toBe("Maths");
+  });
+});
+
+describe("mergePage", () => {
+  it("keeps both people's strokes rather than taking the winner's set", () => {
+    /**
+     * Why metadata and strokes merge differently. A page-level
+     * last-writer-wins is what makes the student's working vanish the moment
+     * the tutor retags the page they are both drawing on.
+     */
+    const mine: BoardPage = { ...page("p1", 1), elements: [el("student-line")] };
+    const theirs: BoardPage = { ...page("p1", 1), version: 2, elements: [el("tutor-line")] };
+
+    const merged = mergePage(mine, theirs);
+
+    expect(merged.elements.map((e) => e.id).sort()).toEqual(["student-line", "tutor-line"]);
+  });
+});
+
+describe("addPage", () => {
+  it("appends at the end", () => {
+    let pages = addPage([], { id: "a", versionNonce: 1 });
+    pages = addPage(pages, { id: "b", versionNonce: 2 });
+    expect(visiblePages(pages)[1]!.seq).toBe(2);
+  });
+
+  it("refuses to add the same page twice", () => {
+    const once = addPage([], { id: "a", versionNonce: 1 });
+    expect(addPage(once, { id: "a", versionNonce: 2 })).toHaveLength(1);
+  });
+
+  it("stops at the ceiling instead of growing without bound", () => {
+    let pages: BoardPage[] = [];
+    for (let n = 0; n < MAX_PAGES + 5; n += 1) {
+      pages = addPage(pages, { id: `p${n}`, versionNonce: n });
+    }
+    expect(pages).toHaveLength(MAX_PAGES);
+  });
+
+  it("trims a tag that is too long to store", () => {
+    const pages = addPage([], {
+      id: "a",
+      versionNonce: 1,
+      tag: { subject: "x".repeat(500), reference: "y".repeat(500) },
+    });
+    expect(pages[0]!.tag.subject).toHaveLength(60);
+    expect(pages[0]!.tag.reference).toHaveLength(120);
+  });
+});
+
+describe("pageAfter", () => {
+  const pages = addPage(addPage(addPage([], { id: "a", versionNonce: 1 }), { id: "b", versionNonce: 2 }), { id: "c", versionNonce: 3 });
+
+  it("moves one page per keystroke", () => {
+    expect(pageAfter(pages, "a", 1)).toBe("b");
+    expect(pageAfter(pages, "b", -1)).toBe("a");
+  });
+
+  it("clamps rather than wrapping, so a tutor does not lose their place", () => {
+    expect(pageAfter(pages, "c", 1)).toBe("c");
+    expect(pageAfter(pages, "a", -1)).toBe("a");
+  });
+
+  it("recovers to the first page when the current one is gone", () => {
+    expect(pageAfter(pages, "vanished", 1)).toBe("a");
+    expect(firstPageId(pages)).toBe("a");
+  });
+});
+
+describe("parsePages", () => {
+  it("reads a well-formed frame", () => {
+    const wire = JSON.parse(JSON.stringify(forWire(addPage([], { id: "p1", versionNonce: 4 }))));
+    expect(parsePages(wire)?.[0]?.id).toBe("p1");
+  });
+
+  it("drops the whole frame when one page is malformed", () => {
+    // A partially-read list is a page order neither peer can trust.
+    const good = forWire(addPage([], { id: "p1", versionNonce: 4 }))[0]!;
+    expect(parsePages([good, { id: "p2" }])).toBeNull();
+    expect(parsePages([good, { ...good, id: "" }])).toBeNull();
+    expect(parsePages([good, { ...good, seq: "2" }])).toBeNull();
+  });
+
+  it("drops anything that is not a non-empty list of pages", () => {
+    expect(parsePages(null)).toBeNull();
+    expect(parsePages("pages")).toBeNull();
+    expect(parsePages([])).toBeNull();
+    expect(parsePages(Array.from({ length: MAX_PAGES + 1 }, () => page("x", 1)))).toBeNull();
+  });
+
+  it("refuses strokes pushed over the metadata topic", () => {
+    /**
+     * Strokes have their own topic and their own merge rule. Accepting them
+     * here would let a peer replace a page's contents wholesale, bypassing
+     * the per-element reconciliation that stops a stroke being lost.
+     */
+    const smuggled = { ...forWire([page("p1", 1)])[0]!, elements: [el("injected")] };
+    expect(parsePages([smuggled])![0]!.elements).toEqual([]);
+  });
+});
+
+describe("templates", () => {
+  const drawn: BoardPage = {
+    ...page("p1", 1),
+    tag: { subject: "Maths AA HL", reference: "5.6" },
+    elements: [el("axes"), el("erased", 1, 1, { isDeleted: true })],
+  };
+
+  it("captures the page's tag and its surviving strokes", () => {
+    const template = templateFrom(drawn, { id: "t1", name: "  Axis pair  ", savedAt: 10 });
+    expect(template?.name).toBe("Axis pair");
+    expect(template?.tag.reference).toBe("5.6");
+    expect(template?.elements.map((e) => e.id)).toEqual(["axes"]);
+  });
+
+  it("refuses an unnamed template, because a keystroke has to recall something", () => {
+    expect(templateFrom(drawn, { id: "t1", name: "   ", savedAt: 10 })).toBeNull();
+  });
+
+  it("re-identifies elements, so inserting one twice gives two pages", () => {
+    /**
+     * Without re-identification both pages hold elements with the same ids,
+     * and `reconcile` merges them — the second insert silently takes over the
+     * first page.
+     */
+    const template = templateFrom(drawn, { id: "t1", name: "Axis pair", savedAt: 10 })!;
+    let pages = pageFromTemplate([], template, { id: "first", versionNonce: 1 });
+    pages = pageFromTemplate(pages, template, { id: "second", versionNonce: 2 });
+
+    const elementIds = pages.flatMap((p) => p.elements.map((e) => e.id));
+    expect(new Set(elementIds).size).toBe(elementIds.length);
+    expect(pages[1]!.tag.subject).toBe("Maths AA HL");
+  });
+
+  it("offers the newest first, capped", () => {
+    const many = Array.from({ length: 30 }, (_, n) => ({
+      id: `t${n}`,
+      name: `T${n}`,
+      tag: { subject: "", reference: "" },
+      elements: [],
+      savedAt: n,
+    }));
+    const sorted = sortTemplates(many);
+    expect(sorted).toHaveLength(20);
+    expect(sorted[0]!.id).toBe("t29");
+  });
+});
+
+describe("isTagged", () => {
+  it("counts either half of a tag", () => {
+    expect(isTagged({ subject: "", reference: "" })).toBe(false);
+    expect(isTagged({ subject: "Maths", reference: "" })).toBe(true);
+    expect(isTagged({ subject: "", reference: "5.6" })).toBe(true);
+  });
+});
+
+describe("mayAnnotate", () => {
+  it("lets the layer through clicks whenever annotation is off", () => {
+    // The layer sits on top of the screen share. If it takes pointer events
+    // while off, the tutor cannot click anything underneath it.
+    expect(mayAnnotate(false, true)).toBe(false);
+  });
+
+  it("never lets an observer annotate, even with the toggle on", () => {
+    expect(mayAnnotate(true, false)).toBe(false);
+    expect(mayAnnotate(true, true)).toBe(true);
+  });
+});
+
+describe("renderExpression", () => {
+  it("shows the grouping the parser chose, not the keystrokes", () => {
+    // The whole point of the preview: this is almost never what was meant.
+    expect(renderExpression("1/2x")).toBe("1 / 2 · x");
+  });
+
+  it("brackets what needs brackets and nothing else", () => {
+    expect(renderExpression("(x+1)*3")).toBe("(x + 1) · 3");
+    expect(renderExpression("x+1*3")).toBe("x + 1 · 3");
+    expect(renderExpression("x-(1-3)")).toBe("x − (1 − 3)");
+    expect(renderExpression("x/(2*3)")).toBe("x / (2 · 3)");
+  });
+
+  it("raises a whole exponent and brackets a compound one", () => {
+    expect(renderExpression("x^2")).toBe("x²");
+    // `2^3²` would read as the left-associative answer, which is 64, not 512.
+    expect(renderExpression("2^3^2")).toBe("2^(3²)");
+    expect(renderExpression("x^(2x)")).toBe("x^(2 · x)");
+  });
+
+  it("names the constants instead of printing their decimals", () => {
+    expect(renderExpression("2pi")).toBe("2 · π");
+    expect(renderExpression("e^x")).toBe("e^x");
+  });
+
+  it("keeps the allow-listed functions readable", () => {
+    expect(renderExpression("3sin(x)+sqrt(x)")).toBe("3 · sin(x) + sqrt(x)");
+  });
+
+  it("passes the parser's own message up rather than inventing one", () => {
+    /**
+     * The parser's errors are written for a 16-year-old — "A bracket is not
+     * closed." Replacing them with "invalid expression" teaches nobody
+     * anything, so the preview must not swallow them.
+     */
+    expect(() => renderExpression("sin(x")).toThrow(MathsSyntaxError);
+    expect(() => renderExpression("sin(x")).toThrow("sin( is not closed.");
+    expect(() => renderExpression("")).toThrow("Type an expression");
+  });
+});
+
+/** A page built by hand, for the cases that need a specific seq. */
+function page(id: string, seq: number): BoardPage {
+  return { id, version: 1, versionNonce: 1, seq, tag: { subject: "", reference: "" }, elements: [] };
+}

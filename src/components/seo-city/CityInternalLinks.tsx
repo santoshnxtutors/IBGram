@@ -46,6 +46,7 @@ export function CityInternalLinks({ page }: { page: CitySeoPage }) {
                     <li key={link.linkId}>
                       <Link
                         href={link.targetUrl}
+                        prefetch={false}
                         className="group inline-flex items-start gap-2 text-sm font-semibold leading-relaxed text-muted-foreground transition-colors hover:text-primary"
                       >
                         <Icon name="arrow-up-right" className="mt-0.5 size-4 shrink-0 text-secondary transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />

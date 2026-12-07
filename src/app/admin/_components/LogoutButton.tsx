@@ -8,8 +8,15 @@ export function LogoutButton() {
 
   async function logout() {
     setLoading(true);
-    await fetch("/admin/api/auth/logout/", { method: "POST", cache: "no-store", credentials: "same-origin" });
-    window.location.href = "/admin/login";
+    try {
+      await fetch("/admin/api/auth/logout/", { method: "POST", cache: "no-store", credentials: "same-origin" });
+    } catch {
+      // Swallowed deliberately: a network failure must not leave the button
+      // stuck on "Signing out…" with the session still live. Navigating to the
+      // login page re-checks the cookie server-side either way.
+    } finally {
+      window.location.href = "/admin/login";
+    }
   }
 
   return (
@@ -17,10 +24,11 @@ export function LogoutButton() {
       type="button"
       onClick={logout}
       disabled={loading}
-      className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-3 text-sm font-black text-white transition hover:bg-white/[0.08] focus:outline-none focus:ring-2 focus:ring-emerald-300/40 disabled:opacity-60"
+      className="inline-flex h-9 items-center justify-center gap-2 rounded-[var(--ac-radius-sm)] border px-2.5 text-[length:var(--ac-text-sm)] font-semibold transition-colors disabled:opacity-60"
+      style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink-2)" }}
     >
-      <LogOut className="size-4 text-amber-300" />
-      Logout
+      <LogOut aria-hidden className="size-4" />
+      <span className="hidden sm:inline">{loading ? "Signing out…" : "Sign out"}</span>
     </button>
   );
 }

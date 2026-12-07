@@ -2,7 +2,7 @@ import type { RequestHandler } from "express";
 import { SESSION_COOKIE_NAME } from "@ibgram/authentication";
 import { resolveSession } from "./auth.service";
 
-export const sessionAuthMiddleware: RequestHandler = async (req, _res, next) => {
+export const sessionAuthMiddleware: RequestHandler = async (req, res, next) => {
   try {
     const token = req.cookies?.[SESSION_COOKIE_NAME] as string | undefined;
     const result = await resolveSession(token);
@@ -17,6 +17,8 @@ export const sessionAuthMiddleware: RequestHandler = async (req, _res, next) => 
         roles: result.user.roles,
         permissions: result.user.permissions,
       };
+      // The whole user, for /api/auth/me, which used to read the same rows a second time.
+      res.locals.authUser = result.user;
     }
 
     next();

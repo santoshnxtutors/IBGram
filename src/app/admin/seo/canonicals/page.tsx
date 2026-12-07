@@ -1,11 +1,15 @@
 import { AdminShell } from "../../_components/AdminShell";
 import { AdminPageHeader, AdminCard, AdminEmptyState } from "../../_components/AdminPrimitives";
+import { requireCapability } from "../../_lib/access";
 import { CanonicalsClient } from "./CanonicalsClient";
 import { prisma } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminCanonicalsPage() {
+  // Canonical rules decide which URLs Google keeps. Without this a viewer reads
+  // them — and reaches the editor that rewrites them — by typing the URL.
+  await requireCapability("seo.manage");
   let rows: Awaited<ReturnType<typeof prisma.canonicalRule.findMany>> = [];
   let dbError: string | null = null;
   try {

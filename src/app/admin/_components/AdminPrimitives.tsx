@@ -1,3 +1,13 @@
+/**
+ * Admin list/detail primitives, on the IBGram Console design system.
+ *
+ * Every export keeps the signature it had under the old dark theme, so all 58
+ * admin pages pick up the new look without a single page edit. Colours come
+ * from tokens.css; nothing here hardcodes a hex value.
+ *
+ * New surfaces should prefer the pieces in ../_ui (MetricRail, WorkColumn,
+ * Spine, BandStrip, TrackMeter) over AdminMetricCard and AdminDataTable.
+ */
 import type { ReactNode } from "react";
 import Link from "next/link";
 import {
@@ -21,6 +31,8 @@ import {
 
 import { cn } from "@/lib/utils";
 import type { AdminIndexFlag, AdminStatus } from "../_types/admin";
+import { Ledger, type LedgerColumn } from "../_ui/ledger";
+import { TrackMeter } from "../_ui/marks";
 
 export function AdminPageHeader({
   eyebrow,
@@ -34,20 +46,39 @@ export function AdminPageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-      <div>
-        {eyebrow && <p className="text-xs font-black uppercase tracking-[0.22em] text-emerald-300">{eyebrow}</p>}
-        <h1 className="mt-2 text-3xl font-black tracking-tight text-white md:text-4xl">{title}</h1>
-        {description && <p className="mt-2 max-w-3xl text-sm font-medium leading-6 text-slate-400">{description}</p>}
+    <div className="mb-5 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+      <div className="min-w-0">
+        {eyebrow && <p className="ac-section">{eyebrow}</p>}
+        <h1 className="ac-title mt-1">{title}</h1>
+        {description && (
+          <p className="mt-1.5 max-w-3xl text-[length:var(--ac-text-base)] leading-6" style={{ color: "var(--ac-ink-2)" }}>
+            {description}
+          </p>
+        )}
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
 
 export function AdminCard({ children, className }: { children: ReactNode; className?: string }) {
-  return <section className={cn("rounded-lg border border-white/10 bg-white/[0.045] p-4 shadow-2xl shadow-black/20 backdrop-blur", className)}>{children}</section>;
+  return (
+    <section
+      className={cn("rounded-[var(--ac-radius)] border p-4", className)}
+      style={{ background: "var(--ac-surface)", borderColor: "var(--ac-line)" }}
+    >
+      {children}
+    </section>
+  );
 }
+
+const METRIC_TONES = {
+  emerald: { fg: "var(--ac-green-600)", bg: "var(--ac-green-50)" },
+  amber: { fg: "var(--ac-warn)", bg: "var(--ac-warn-50)" },
+  sky: { fg: "var(--ac-azure-600)", bg: "var(--ac-azure-50)" },
+  rose: { fg: "var(--ac-danger)", bg: "var(--ac-danger-50)" },
+  slate: { fg: "var(--ac-ink-2)", bg: "var(--ac-surface-2)" },
+} as const;
 
 /**
  * A stat tile. Pass `href` and the whole card becomes a link — that is how the
@@ -66,31 +97,37 @@ export function AdminMetricCard({
   label: string;
   value: string | number;
   detail?: string;
-  tone?: "emerald" | "amber" | "sky" | "rose" | "slate";
+  tone?: keyof typeof METRIC_TONES;
   icon?: ReactNode;
   href?: string;
   active?: boolean;
 }) {
-  const tones = {
-    emerald: "text-emerald-300 bg-emerald-300/10",
-    amber: "text-amber-300 bg-amber-300/10",
-    sky: "text-sky-300 bg-sky-300/10",
-    rose: "text-rose-300 bg-rose-300/10",
-    slate: "text-slate-300 bg-slate-300/10",
-  };
+  const palette = METRIC_TONES[tone];
 
   const body = (
     <>
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-500">{label}</p>
-          <p className="mt-2 text-3xl font-black text-white">{value}</p>
+        <div className="min-w-0">
+          <p className="ac-section truncate">{label}</p>
+          <p className="ac-num mt-1.5 text-[length:var(--ac-text-metric)] font-semibold leading-tight" style={{ color: "var(--ac-ink)" }}>
+            {value}
+          </p>
         </div>
-        <div className={cn("grid size-10 place-items-center rounded-lg", tones[tone])}>{icon ?? <CircleDot className="size-5" />}</div>
+        <span
+          aria-hidden
+          className="grid size-8 shrink-0 place-items-center rounded-[var(--ac-radius-sm)]"
+          style={{ background: palette.bg, color: palette.fg }}
+        >
+          {icon ?? <CircleDot className="size-4" />}
+        </span>
       </div>
-      {detail && <p className="mt-3 text-sm font-semibold text-slate-400">{detail}</p>}
+      {detail && (
+        <p className="mt-2 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-2)" }}>
+          {detail}
+        </p>
+      )}
       {href && (
-        <p className="mt-3 text-xs font-black uppercase tracking-[0.14em] text-emerald-300/80">
+        <p className="ac-section mt-2" style={{ color: "var(--ac-navy-500)" }}>
           {active ? "Filtered — click to clear" : "View these"}
         </p>
       )}
@@ -102,16 +139,25 @@ export function AdminMetricCard({
   return (
     <Link
       href={href}
-      className={cn(
-        "block rounded-lg border bg-white/[0.045] p-4 shadow-2xl shadow-black/20 backdrop-blur transition hover:border-emerald-300/40 hover:bg-white/[0.07] focus:outline-none focus:ring-2 focus:ring-emerald-300/50",
-        active ? "border-emerald-300/60 bg-emerald-300/[0.06]" : "border-white/10",
-      )}
+      className="block rounded-[var(--ac-radius)] border p-4 transition-colors"
+      style={{
+        background: active ? "var(--ac-azure-50)" : "var(--ac-surface)",
+        borderColor: active ? "var(--ac-azure-500)" : "var(--ac-line)",
+      }}
     >
       {body}
     </Link>
   );
 }
 
+/**
+ * The legacy list table, now a thin adapter over the Ledger engine.
+ *
+ * Keeping this signature means all 20 existing call sites inherit the sticky
+ * header, the frozen first column and the sub-768px card restack without a
+ * single page edit. New surfaces should use <Ledger> directly, which adds
+ * sorting, pagination and per-row state.
+ */
 export function AdminDataTable({
   columns,
   rows,
@@ -121,41 +167,51 @@ export function AdminDataTable({
   rows: Array<Array<ReactNode>>;
   empty?: string;
 }) {
-  if (!rows.length) return <AdminEmptyState title={empty ?? "No records found"} />;
+  const ledgerColumns: Array<LedgerColumn<Array<ReactNode>>> = columns.map((header, index) => ({
+    key: `${index}-${header}`,
+    header,
+    // The first column is the card heading on mobile; the rest get labels.
+    primary: index === 0,
+    cell: (row) => row[index] ?? null,
+  }));
+
   return (
-    <div className="overflow-hidden rounded-lg border border-white/10">
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[900px] border-collapse text-left text-sm">
-          <thead className="bg-white/[0.06] text-xs font-black uppercase tracking-[0.16em] text-slate-400">
-            <tr>{columns.map((column) => <th key={column} className="px-4 py-3">{column}</th>)}</tr>
-          </thead>
-          <tbody className="divide-y divide-white/10">
-            {rows.map((row, index) => (
-              <tr key={index} className="bg-white/[0.02] align-top hover:bg-white/[0.05]">
-                {row.map((cell, cellIndex) => <td key={cellIndex} className="px-4 py-3 text-slate-300">{cell}</td>)}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <Ledger
+      caption={columns.join(", ")}
+      columns={ledgerColumns}
+      rows={rows}
+      empty={{ title: empty ?? "No records found" }}
+    />
   );
 }
 
 export function AdminStatusBadge({ status, indexFlag }: { status?: AdminStatus; indexFlag?: AdminIndexFlag }) {
   const label = status ?? indexFlag ?? "unknown";
-  const tone =
+  const palette =
     label === "published" || label === "index"
-      ? "border-emerald-300/30 bg-emerald-300/10 text-emerald-200"
+      ? { fg: "var(--ac-ok)", bg: "var(--ac-ok-50)", border: "var(--ac-green-600)" }
       : label === "review" || label === "draft"
-        ? "border-amber-300/30 bg-amber-300/10 text-amber-200"
-        : "border-slate-300/20 bg-slate-300/10 text-slate-300";
-  return <span className={cn("inline-flex rounded-md border px-2 py-1 text-xs font-black uppercase tracking-[0.12em]", tone)}>{label}</span>;
+        ? { fg: "var(--ac-warn)", bg: "var(--ac-warn-50)", border: "var(--ac-orange-500)" }
+        : { fg: "var(--ac-ink-2)", bg: "var(--ac-surface-2)", border: "var(--ac-line-strong)" };
+
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--ac-radius-sm)] border px-2 py-0.5 text-[length:var(--ac-text-xs)] font-semibold"
+      style={{ color: palette.fg, background: palette.bg, borderColor: palette.border }}
+    >
+      <span aria-hidden className="size-[5px] rounded-full" style={{ background: palette.fg }} />
+      {label}
+    </span>
+  );
 }
 
 export function AdminScoreBadge({ score }: { score: number }) {
-  const tone = score >= 80 ? "text-emerald-300" : score >= 65 ? "text-amber-300" : "text-rose-300";
-  return <span className={cn("font-black", tone)}>{score}</span>;
+  const colour = score >= 80 ? "var(--ac-ok)" : score >= 65 ? "var(--ac-warn)" : "var(--ac-danger)";
+  return (
+    <span className="ac-num font-semibold" style={{ color: colour }}>
+      {score}
+    </span>
+  );
 }
 
 export function AdminSearchInput({
@@ -170,12 +226,13 @@ export function AdminSearchInput({
   return (
     <label className="relative block">
       <span className="sr-only">{placeholder}</span>
-      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-500" />
+      <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2" style={{ color: "var(--ac-ink-3)" }} />
       <input
         name={name}
         type="search"
         defaultValue={defaultValue}
-        className="h-10 w-full rounded-lg border border-white/10 bg-white/[0.04] pl-9 pr-3 text-sm font-semibold text-white outline-none ring-emerald-300/30 placeholder:text-slate-500 focus:ring-2"
+        className="h-9 w-full rounded-[var(--ac-radius-sm)] border pl-9 pr-3 text-[length:var(--ac-text-sm)] outline-none"
+        style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" }}
         placeholder={placeholder}
       />
     </label>
@@ -188,9 +245,6 @@ export type AdminFilterOption = { label: string; href: string; active?: boolean;
 /**
  * Search + filters for the admin list screens. A plain GET form, so it works
  * without client JavaScript and every result stays shareable as a URL.
- *
- * `action` + `filters` turn it live; the old `children`-only form still renders
- * static pills for screens that have not been wired up yet.
  */
 export function AdminFilterBar({
   children,
@@ -216,28 +270,39 @@ export function AdminFilterBar({
           <Link
             key={f.label}
             href={f.href}
-            className={cn(
-              "rounded-lg border px-3 py-2 text-xs font-black uppercase tracking-[0.12em] transition-colors",
+            className="rounded-[var(--ac-radius-sm)] border px-2.5 py-1.5 text-[length:var(--ac-text-xs)] font-semibold transition-colors"
+            style={
               f.active
-                ? "border-emerald-300/50 bg-emerald-300/15 text-emerald-100"
-                : "border-white/10 bg-white/[0.03] text-slate-300 hover:border-emerald-300/30 hover:text-emerald-100",
-            )}
+                ? { borderColor: "var(--ac-azure-500)", background: "var(--ac-azure-50)", color: "var(--ac-navy-700)" }
+                : { borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink-2)" }
+            }
           >
             {f.label}
-            {typeof f.count === "number" && <span className="ml-1.5 text-slate-500">{f.count}</span>}
+            {typeof f.count === "number" && (
+              <span className="ac-num ml-1.5" style={{ color: "var(--ac-ink-3)" }}>
+                {f.count}
+              </span>
+            )}
           </Link>
         ))}
-        {children ?? (filters ? null : <AdminPill>All filters ready</AdminPill>)}
+        {children}
       </div>
     </div>
   );
 
+  const shell = "mb-4 rounded-[var(--ac-radius)] border p-3";
+  const shellStyle = { background: "var(--ac-surface-2)", borderColor: "var(--ac-line)" };
+
   if (!action) {
-    return <div className="mb-4 rounded-lg border border-white/10 bg-white/[0.03] p-3">{bar}</div>;
+    return (
+      <div className={shell} style={shellStyle}>
+        {bar}
+      </div>
+    );
   }
 
   return (
-    <form action={action} method="get" className="mb-4 rounded-lg border border-white/10 bg-white/[0.03] p-3">
+    <form action={action} method="get" className={shell} style={shellStyle}>
       {Object.entries(hidden ?? {}).map(([key, value]) =>
         value ? <input key={key} type="hidden" name={key} value={value} /> : null,
       )}
@@ -268,9 +333,18 @@ export function adminFilterHref(
 
 export function AdminTabs({ items }: { items: string[] }) {
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-1.5">
       {items.map((item, index) => (
-        <button key={item} className={cn("rounded-lg border px-3 py-2 text-sm font-bold", index === 0 ? "border-emerald-300/40 bg-emerald-300/10 text-emerald-100" : "border-white/10 bg-white/[0.03] text-slate-300")}>
+        <button
+          key={item}
+          type="button"
+          className="rounded-[var(--ac-radius-sm)] border px-3 py-1.5 text-[length:var(--ac-text-sm)] font-semibold"
+          style={
+            index === 0
+              ? { borderColor: "var(--ac-azure-500)", background: "var(--ac-azure-50)", color: "var(--ac-navy-700)" }
+              : { borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink-2)" }
+          }
+        >
           {item}
         </button>
       ))}
@@ -280,10 +354,16 @@ export function AdminTabs({ items }: { items: string[] }) {
 
 export function AdminModal({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <AdminCard className="border-amber-300/20">
-      <p className="text-xs font-black uppercase tracking-[0.18em] text-amber-300">Modal pattern</p>
-      <h3 className="mt-2 text-lg font-black text-white">{title}</h3>
-      <div className="mt-3 text-sm text-slate-400">{children}</div>
+    <AdminCard>
+      <p className="ac-section" style={{ color: "var(--ac-warn)" }}>
+        Modal pattern
+      </p>
+      <h3 className="mt-1.5 text-[length:var(--ac-text-lg)] font-semibold" style={{ color: "var(--ac-ink)" }}>
+        {title}
+      </h3>
+      <div className="mt-2 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+        {children}
+      </div>
     </AdminCard>
   );
 }
@@ -291,106 +371,204 @@ export function AdminModal({ title, children }: { title: string; children: React
 export function AdminDrawer({ title, children }: { title: string; children: ReactNode }) {
   return (
     <AdminCard>
-      <p className="text-xs font-black uppercase tracking-[0.18em] text-sky-300">Drawer pattern</p>
-      <h3 className="mt-2 text-lg font-black text-white">{title}</h3>
-      <div className="mt-3">{children}</div>
+      <p className="ac-section" style={{ color: "var(--ac-azure-600)" }}>
+        Drawer pattern
+      </p>
+      <h3 className="mt-1.5 text-[length:var(--ac-text-lg)] font-semibold" style={{ color: "var(--ac-ink)" }}>
+        {title}
+      </h3>
+      <div className="mt-2">{children}</div>
     </AdminCard>
   );
 }
 
 export function AdminToast({ children }: { children: ReactNode }) {
-  return <div className="rounded-lg border border-emerald-300/30 bg-emerald-300/10 p-3 text-sm font-bold text-emerald-100">{children}</div>;
+  return (
+    <div
+      className="rounded-[var(--ac-radius)] border p-3 text-[length:var(--ac-text-sm)] font-medium"
+      style={{ borderColor: "var(--ac-green-600)", background: "var(--ac-ok-50)", color: "var(--ac-ok)" }}
+    >
+      {children}
+    </div>
+  );
 }
 
 export function AdminConfirmDialog({ action = "Confirm action" }: { action?: string }) {
   return (
-    <div className="rounded-lg border border-rose-300/20 bg-rose-300/10 p-3 text-sm font-semibold text-rose-100">
-      <AlertTriangle className="mr-2 inline size-4" />
-      {action} requires a second confirmation in the connected mutation flow.
+    <div
+      className="flex items-start gap-2 rounded-[var(--ac-radius)] border p-3 text-[length:var(--ac-text-sm)]"
+      style={{ borderColor: "var(--ac-danger)", background: "var(--ac-danger-50)", color: "var(--ac-danger)" }}
+    >
+      <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
+      <span>{action} requires a second confirmation in the connected mutation flow.</span>
     </div>
   );
 }
 
 export function AdminEmptyState({ title, detail }: { title: string; detail?: string }) {
   return (
-    <div className="rounded-lg border border-dashed border-white/15 bg-white/[0.025] p-8 text-center">
-      <Archive className="mx-auto size-8 text-slate-500" />
-      <h3 className="mt-3 text-lg font-black text-white">{title}</h3>
-      {detail && <p className="mt-2 text-sm font-medium text-slate-400">{detail}</p>}
+    <div
+      className="rounded-[var(--ac-radius)] border border-dashed p-8 text-center"
+      style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)" }}
+    >
+      <Archive aria-hidden className="mx-auto size-7" style={{ color: "var(--ac-ink-3)" }} />
+      <h3 className="mt-2.5 text-[length:var(--ac-text-lg)] font-semibold" style={{ color: "var(--ac-ink)" }}>
+        {title}
+      </h3>
+      {detail && (
+        <p className="mt-1.5 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+          {detail}
+        </p>
+      )}
     </div>
   );
 }
 
 export function AdminLoadingState({ label = "Loading admin data" }: { label?: string }) {
   return (
-    <div className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] p-4 text-sm font-bold text-slate-300">
-      <Loader2 className="size-4 animate-spin text-emerald-300" />
+    <div
+      className="flex items-center gap-2 rounded-[var(--ac-radius)] border p-4 text-[length:var(--ac-text-sm)] font-medium"
+      style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface)", color: "var(--ac-ink-2)" }}
+    >
+      <Loader2 aria-hidden className="size-4 animate-spin" style={{ color: "var(--ac-azure-500)" }} />
       {label}
     </div>
   );
 }
 
 export function AdminJsonViewer({ value }: { value: unknown }) {
-  return <pre className="max-h-[420px] overflow-auto rounded-lg border border-white/10 bg-black/30 p-4 text-xs leading-5 text-emerald-100">{JSON.stringify(value, null, 2)}</pre>;
+  return (
+    <pre
+      className="ac-data ac-scroll max-h-[420px] overflow-auto rounded-[var(--ac-radius)] border p-4 leading-5"
+      style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface-2)", color: "var(--ac-ink)" }}
+    >
+      {JSON.stringify(value, null, 2)}
+    </pre>
+  );
 }
 
 export function AdminSeoScoreCard({ score, warnings }: { score: number; warnings?: string[] }) {
   return (
     <AdminCard>
       <div className="flex items-center justify-between gap-4">
-        <div>
-          <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-500">SEO score</p>
-          <p className="mt-2 text-4xl font-black text-white">{score}</p>
+        <div className="min-w-0 flex-1">
+          <p className="ac-section">SEO score</p>
+          <p className="ac-num mt-1.5 text-[length:var(--ac-text-metric)] font-semibold" style={{ color: "var(--ac-ink)" }}>
+            {score}
+          </p>
+          <TrackMeter
+            className="mt-2"
+            value={score}
+            tone={score >= 80 ? "ok" : score >= 65 ? "warn" : "danger"}
+          />
         </div>
         <AdminQualityScoreRing score={score} />
       </div>
-      {!!warnings?.length && <p className="mt-3 text-sm font-semibold text-amber-200">{warnings[0]}</p>}
+      {!!warnings?.length && (
+        <p className="mt-3 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-warn)" }}>
+          {warnings[0]}
+        </p>
+      )}
     </AdminCard>
   );
 }
 
 export function AdminQualityScoreRing({ score }: { score: number }) {
-  const angle = Math.max(0, Math.min(100, score)) * 3.6;
+  const clamped = Math.max(0, Math.min(100, score));
+  const angle = clamped * 3.6;
+  const colour = clamped >= 80 ? "var(--ac-green-600)" : clamped >= 65 ? "var(--ac-orange-500)" : "var(--ac-danger)";
   return (
-    <div className="grid size-20 place-items-center rounded-full" style={{ background: `conic-gradient(#34d399 ${angle}deg, rgba(255,255,255,0.12) 0deg)` }}>
-      <div className="grid size-14 place-items-center rounded-full bg-[#080d16] text-lg font-black text-white">{score}</div>
+    <div
+      className="grid size-16 shrink-0 place-items-center rounded-full"
+      style={{ background: `conic-gradient(${colour} ${angle}deg, var(--ac-line) 0deg)` }}
+      role="img"
+      aria-label={`Score ${clamped} out of 100`}
+    >
+      <div
+        className="ac-num grid size-12 place-items-center rounded-full text-[length:var(--ac-text-base)] font-semibold"
+        style={{ background: "var(--ac-surface)", color: "var(--ac-ink)" }}
+      >
+        {clamped}
+      </div>
     </div>
   );
 }
 
 export function AdminQualityChecklist({ errors, warnings }: { errors: string[]; warnings: string[] }) {
+  const rows = [
+    ...errors.map((item) => ({ item, kind: "error" as const })),
+    ...warnings.map((item) => ({ item, kind: "warning" as const })),
+  ];
+
+  if (!rows.length) {
+    return (
+      <div
+        className="flex items-center gap-2 rounded-[var(--ac-radius)] border p-3 text-[length:var(--ac-text-sm)] font-medium"
+        style={{ borderColor: "var(--ac-green-600)", background: "var(--ac-ok-50)", color: "var(--ac-ok)" }}
+      >
+        <CheckCircle2 aria-hidden className="size-4" />
+        Publish checklist passed.
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-2">
-      {[...errors.map((item) => ({ item, ok: false })), ...warnings.map((item) => ({ item, ok: null }))].map(({ item, ok }) => (
-        <div key={item} className="flex gap-2 rounded-lg border border-white/10 bg-white/[0.03] p-3 text-sm font-semibold text-slate-300">
-          {ok === false ? <XCircle className="size-4 text-rose-300" /> : ok === null ? <AlertTriangle className="size-4 text-amber-300" /> : <CheckCircle2 className="size-4 text-emerald-300" />}
+      {rows.map(({ item, kind }) => (
+        <div
+          key={`${kind}-${item}`}
+          className="flex items-start gap-2 rounded-[var(--ac-radius)] border p-3 text-[length:var(--ac-text-sm)]"
+          style={{
+            borderColor: kind === "error" ? "var(--ac-danger)" : "var(--ac-orange-500)",
+            background: kind === "error" ? "var(--ac-danger-50)" : "var(--ac-warn-50)",
+            color: kind === "error" ? "var(--ac-danger)" : "var(--ac-warn)",
+          }}
+        >
+          {kind === "error" ? (
+            <XCircle aria-hidden className="mt-0.5 size-4 shrink-0" />
+          ) : (
+            <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
+          )}
           <span>{item}</span>
         </div>
       ))}
-      {!errors.length && !warnings.length && (
-        <div className="flex gap-2 rounded-lg border border-emerald-300/20 bg-emerald-300/10 p-3 text-sm font-bold text-emerald-100">
-          <CheckCircle2 className="size-4" />
-          Publish checklist passed.
-        </div>
-      )}
     </div>
   );
 }
 
 export function AdminButtonLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-emerald-300 px-3 text-sm font-black text-slate-950 transition hover:bg-amber-300 focus:outline-none focus:ring-2 focus:ring-emerald-200">
+    <Link
+      href={href}
+      className="inline-flex h-9 items-center justify-center gap-2 rounded-[var(--ac-radius-sm)] px-3 text-[length:var(--ac-text-sm)] font-semibold transition-colors"
+      style={{ background: "var(--ac-navy-500)", color: "var(--ac-ink-on-fill)" }}
+    >
       {children}
     </Link>
   );
 }
 
 export function AdminSecondaryButton({ children }: { children: ReactNode }) {
-  return <button className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-3 text-sm font-black text-white hover:bg-white/[0.08]">{children}</button>;
+  return (
+    <button
+      type="button"
+      className="inline-flex h-9 items-center justify-center gap-2 rounded-[var(--ac-radius-sm)] border px-3 text-[length:var(--ac-text-sm)] font-semibold transition-colors"
+      style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" }}
+    >
+      {children}
+    </button>
+  );
 }
 
 export function AdminPill({ children }: { children: ReactNode }) {
-  return <span className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs font-black uppercase tracking-[0.12em] text-slate-300">{children}</span>;
+  return (
+    <span
+      className="inline-flex items-center gap-1 rounded-[var(--ac-radius-sm)] border px-2 py-1 text-[length:var(--ac-text-xs)] font-semibold"
+      style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface-2)", color: "var(--ac-ink-2)" }}
+    >
+      {children}
+    </span>
+  );
 }
 
 export const AdminIcons = {

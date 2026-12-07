@@ -4,6 +4,8 @@ import { prisma } from "@/lib/db";
 import { getAffectedPathsForBlog } from "@/lib/cache/affected-paths";
 import { applyRevalidationTargets, jsonNoStore } from "@/lib/cache/revalidation";
 import { requireAdminRequest } from "../../_lib/admin-auth";
+import { isResponse, requireCapabilityForApi, refusePublishWithoutRights } from "../../_lib/access";
+import { mutateAs } from "../../_lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +47,8 @@ const createSchema = z.object({
 export async function GET(request: NextRequest) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
+  const ctx = await requireCapabilityForApi("content.edit");
+  if (isResponse(ctx)) return ctx;
   const items = await prisma.blogPost.findMany({
     orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
     take: 200,
@@ -56,11 +60,21 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
+  const ctx = await requireCapabilityForApi("content.edit");
+  if (isResponse(ctx)) return ctx;
   const parsed = createSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) return jsonNoStore({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
+  const publishDenied = refusePublishWithoutRights(ctx, parsed.data.status);
+  if (publishDenied) return publishDenied;
   const { publishedAt, ...data } = parsed.data;
-  const created = await prisma.blogPost.create({
-    data: { ...data, ...(publishedAt ? { publishedAt: new Date(publishedAt) } : {}) },
+  const created = await mutateAs(ctx, {
+    action: "blog.create",
+    entityType: "BlogPost",
+    metadata: { slug: data.slug },
+    run: (tx) =>
+      tx.blogPost.create({
+        data: { ...data, ...(publishedAt ? { publishedAt: new Date(publishedAt) } : {}) },
+      }),
   });
   const revalidated = applyRevalidationTargets(getAffectedPathsForBlog(created));
   return jsonNoStore({ item: created, revalidated });

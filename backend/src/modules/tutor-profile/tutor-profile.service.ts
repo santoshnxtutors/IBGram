@@ -4,6 +4,55 @@ import { prisma } from "../../lib/prisma";
 import { AppError } from "../../middleware/error.middleware";
 import { slugify } from "../../utils/slug";
 
+/**
+ * The hourly rate and its currency — the same rule as `src/lib/money/rate.ts`
+ * on the app side, pinned by the same test cases (the shared package is
+ * backend-only, so the two cannot import one module).
+ *
+ * Both used to be wrong here in ways that changed what a family is charged:
+ *
+ *   - the rate was validated as `z.number()` and read back with
+ *     `Number(tutor.hourlyRate)` — a float, for the column every checkout price
+ *     is multiplied from;
+ *   - the currency was `z.enum(["INR", "USD"])` on the way in, and on the way
+ *     OUT anything other than "USD" was turned into "INR". A tutor priced in
+ *     AED by an operator saw INR in their own profile, and saving it silently
+ *     overwrote AED with INR.
+ *
+ * Now the rate travels as the exact decimal string the database stores, and
+ * the currency as whatever ISO code the tutor actually has.
+ */
+const RATE_PATTERN = /^\d{1,6}(\.\d{1,2})?$/;
+const RATE_MAX = 100_000;
+const RATE_SHAPE = "Enter the rate as a number, with at most two decimals \u2014 for example 2500 or 2500.50.";
+
+export function parseRate(input: unknown): { ok: true; value: string | null } | { ok: false; error: string } {
+  if (input === null || input === undefined) return { ok: true, value: null };
+  let text: string;
+  if (typeof input === "number") {
+    // Older clients send a number; convert it to the string it should have been.
+    if (!Number.isFinite(input) || input < 0) return { ok: false, error: RATE_SHAPE };
+    text = input.toFixed(2);
+  } else if (typeof input === "string") {
+    text = input.trim();
+  } else {
+    return { ok: false, error: RATE_SHAPE };
+  }
+  if (text === "") return { ok: true, value: null };
+  if (!RATE_PATTERN.test(text)) return { ok: false, error: RATE_SHAPE };
+  // Zero fits the pattern, but a tutor at 0 cannot be booked; blank is how "no rate" is said.
+  if (Number(text) <= 0) return { ok: false, error: "A rate has to be more than zero. Leave it blank if you have no rate yet." };
+  // A comparison only — six digits and two decimals compare exactly.
+  if (Number(text) > RATE_MAX) return { ok: false, error: "That is above the 100,000 ceiling for an hourly rate." };
+  return { ok: true, value: text };
+}
+
+export function parseCurrency(input: unknown): { ok: true; value: string } | { ok: false; error: string } {
+  const text = typeof input === "string" ? input.trim().toUpperCase() : "";
+  return /^[A-Z]{3}$/.test(text) ? { ok: true, value: text } : { ok: false, error: "Choose a currency." };
+}
+
+
 const MODES = ["online", "home", "hybrid"] as const;
 const PROGRAMMES = ["PYP", "MYP", "DP"] as const;
 // Photos uploaded through /api/tutor/photo (Next.js) are the only self-service avatar source.
@@ -30,8 +79,23 @@ const profileInput = z
     igcseSubjects: names(),
     ibProgrammes: z.array(z.enum(PROGRAMMES)).default([]),
     experienceYears: z.number().int().min(0).max(60).nullable().default(null),
-    hourlyRate: z.number().min(0).max(100_000).nullable().default(null),
-    currency: z.enum(["INR", "USD"]).default("INR"),
+    hourlyRate: z.unknown().transform((value, ctx) => {
+      const parsed = parseRate(value);
+      if (!parsed.ok) {
+        ctx.addIssue({ code: "custom", message: parsed.error });
+        return z.NEVER;
+      }
+      return parsed.value;
+    }),
+    currency: z.unknown().transform((value, ctx) => {
+      if (value === undefined || value === null || value === "") return "INR";
+      const parsed = parseCurrency(value);
+      if (!parsed.ok) {
+        ctx.addIssue({ code: "custom", message: parsed.error });
+        return z.NEVER;
+      }
+      return parsed.value;
+    }),
     responseTime: text(60),
     availabilityText: text(300),
     methodology: text(4000),
@@ -178,8 +242,11 @@ export async function getMyTutorProfile(userId: string): Promise<TutorProfileVie
         (p): p is (typeof PROGRAMMES)[number] => (PROGRAMMES as readonly string[]).includes(p),
       ),
       experienceYears: tutor.experienceYears,
-      hourlyRate: tutor.hourlyRate === null ? null : Number(tutor.hourlyRate),
-      currency: tutor.currency === "USD" ? "USD" : "INR",
+      // `.toString()` once, here: the exact stored decimal, never a float.
+      hourlyRate: tutor.hourlyRate === null ? null : tutor.hourlyRate.toString(),
+      // As stored. This used to turn every currency but USD into INR, so a
+      // tutor's own save overwrote the currency an operator had set.
+      currency: tutor.currency || "INR",
       responseTime: tutor.profile?.responseTime ?? "",
       successRate: tutor.profile?.successRate ?? "",
       availabilityText: tutor.profile?.availabilityText ?? "",

@@ -1,5 +1,6 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/db";
 
 /**
@@ -7,9 +8,9 @@ import { prisma } from "@/lib/db";
  * moderation queues, activity logs and system health.
  *
  * Deliberately separate from getAdminDashboardSummary (content/SEO metrics) so
- * neither can break the other, and awaited sequentially after it: without
- * PRISMA_CONNECTION_LIMIT the pool is one connection, where two concurrent
- * transactions would queue against each other and can hit pool_timeout.
+ * neither can break the other, and awaited sequentially after it. Its own
+ * reads run one group at a time too (see `inTurn`), so a refresh holds at most
+ * one pooled connection.
  *
  * Every read runs inside a `batch()`: production can be a migration behind the
  * schema, and one missing table must never blank the whole dashboard.
@@ -32,12 +33,12 @@ export type QueueItem = {
 
 export type SeriesPoint = { bucket: string; label: string; students: number; tutors: number; bookings: number; revenue: number };
 
-export type LoginRow = { id: string; email: string | null; success: boolean; reason: string | null; ipAddress: string | null; createdAt: Date };
-export type SignupRow = { id: string; email: string; accountType: string | null; createdAt: Date; status: string };
-export type PaymentRow = { id: string; orderId: string; customerName: string; amount: number; currency: string; status: string; tutorName: string | null; createdAt: Date };
-export type BookingRow = { id: string; subject: string; status: string; scheduledAt: Date; createdAt: Date; studentName: string; tutorName: string };
-export type LeadRow = { id: string; name: string; email: string; inquiryType: string | null; status: string; sourcePage: string | null; createdAt: Date };
-export type ReviewRow = { id: string; authorName: string; rating: number; status: string; tutorName: string; createdAt: Date };
+export type LoginRow = { id: string; email: string | null; success: boolean; reason: string | null; ipAddress: string | null; createdAt: Date | string };
+export type SignupRow = { id: string; email: string; accountType: string | null; createdAt: Date | string; status: string };
+export type PaymentRow = { id: string; orderId: string; customerName: string; amount: number; currency: string; status: string; tutorName: string | null; createdAt: Date | string };
+export type BookingRow = { id: string; subject: string; status: string; scheduledAt: Date | string; createdAt: Date | string; studentName: string; tutorName: string };
+export type LeadRow = { id: string; name: string; email: string; inquiryType: string | null; status: string; sourcePage: string | null; createdAt: Date | string };
+export type ReviewRow = { id: string; authorName: string; rating: number; status: string; tutorName: string; createdAt: Date | string };
 
 export type AdminAnalytics = {
   state: AdminAnalyticsState;
@@ -146,22 +147,33 @@ function weekKeys(): string[] {
 const toMap = (rows: RawWeek[]): Map<string, number> =>
   new Map(rows.map((r) => [new Date(r.bucket).toISOString().slice(0, 10), Number(r.value ?? 0)]));
 
-/** Run one group of reads; on failure note the section and return the fallback. */
-async function batch<T>(name: string, run: () => Promise<T>, fallback: T, degraded: string[]): Promise<T> {
-  try {
-    return await run();
-  } catch {
-    degraded.push(name);
-    return fallback;
-  }
+/**
+ * A `batch` for one computation: each group of reads starts when the one
+ * before it has finished. On failure it notes the section and returns the
+ * fallback.
+ *
+ * In turn, not together: up to six groups used to run at once, so on a small
+ * pool one refresh of this page held every connection the site had.
+ */
+function inTurn() {
+  let tail: Promise<unknown> = Promise.resolve();
+  return function batch<T>(name: string, run: () => Promise<T>, fallback: T, degraded: string[]): Promise<T> {
+    const next = tail.then(run).catch(() => {
+      degraded.push(name);
+      return fallback;
+    });
+    tail = next;
+    return next;
+  };
 }
 
 const named = (p: { firstName: string | null; lastName: string | null; email: string }) =>
   [p.firstName, p.lastName].filter(Boolean).join(" ") || p.email;
 
-export async function getAdminAnalytics(): Promise<AdminAnalytics> {
+async function computeAdminAnalytics(): Promise<AdminAnalytics> {
   const startedAt = Date.now();
   const degraded: string[] = [];
+  const batch = inTurn();
 
   try {
     const now = new Date();
@@ -538,3 +550,16 @@ export async function getAdminAnalytics(): Promise<AdminAnalytics> {
     };
   }
 }
+
+/**
+ * Cached for 60 s, shared by every viewer, and tagged `admin-overview`. This
+ * is everyone's home page and each computation reads whole tables, so a
+ * refresh must not re-run them. A failed read is cached too, on purpose:
+ * refreshing during an outage must not repeat the heaviest reads against a
+ * database that is already struggling, so the page can lag a recovery by a
+ * minute. Dates come back as ISO strings on a cache hit, hence `Date | string`.
+ */
+export const getAdminAnalytics = unstable_cache(computeAdminAnalytics, ["admin-analytics"], {
+  revalidate: 60,
+  tags: ["admin-overview"],
+});

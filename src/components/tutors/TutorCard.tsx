@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { ArrowRight, Check, CheckCircle, Clock, Globe, Home, MapPin, Monitor, Star } from "lucide-react";
+import { ArrowRight, Check, CheckCircle, Clock, Globe, Home, MapPin, Monitor, Sparkles, Star } from "lucide-react";
 import { ALL_COUNTRIES, countryFlagSrc, coversAllCountries, getCountryByCode } from "@/lib/countries";
 import Image from "next/image";
 export type TutorCardProfile = {
@@ -151,7 +151,13 @@ export function TutorCard({
           <span className={`hidden select-none text-xs font-bold sm:block ${selectedForCompare ? "text-primary" : "text-foreground"}`}>Compare</span>
         </div>
 
-        <div className="flex-1 p-5 sm:p-7">
+        {/* A column, so the tag row below can sit at the FOOT of the body.
+            Cards in a row are already equal height (`h-full` + flex), but the
+            content is not equal length — a tutor with one tag left a band of
+            empty card above "Check availability" while the one beside them
+            had three. Pushing the tags down closes that gap without
+            stretching anything. */}
+        <div className="flex min-w-0 flex-1 flex-col p-5 sm:p-7">
           <div
             className={`mb-6 flex min-w-0 items-start gap-3 sm:mb-7 sm:gap-4 ${
               isDirectory ? "pr-11 sm:pr-12" : "pr-12 sm:pr-24"
@@ -201,11 +207,39 @@ export function TutorCard({
           </div>
 
           <motion.div layoutId={`stats-${scopedId}`} className="mb-6 flex flex-wrap items-center gap-2.5 text-sm font-bold sm:gap-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary/15 px-2.5 py-1 text-foreground">
-              {formatRating(tutor.rating)}
-              <Star className="size-4 fill-current text-secondary" />
-              <span className="font-medium text-foreground/80">rating</span>
-            </span>
+            {/**
+              * A rating when there is one; "New tutor" when there is not.
+              *
+              * 78 of the 107 published tutors have no review yet, and this
+              * pill used to read "0 ★ rating" on every one of them. Nobody
+              * reads that as "not rated" — a zero beside a star is a score,
+              * and it is the worst one available. It was actively costing
+              * those tutors bookings.
+              *
+              * The pill is NOT simply hidden, because then the row jumps
+              * about between cards and the grid looks broken in a different
+              * way. "New tutor" is the same shape, fills the same space, and
+              * is true — and for a parent it carries real information: a new
+              * tutor usually has more availability.
+              *
+              * An operator who wants a number can set `Tutor.rating` in the
+              * admin and it shows immediately. What is not done is inventing
+              * one on their behalf: a rating nobody gave, shown to a parent
+              * choosing who teaches their child, is a fabrication the law
+              * takes a dim view of and we should too.
+              */}
+            {tutor.rating > 0 ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary/15 px-2.5 py-1 text-foreground">
+                {formatRating(tutor.rating)}
+                <Star className="size-4 fill-current text-secondary" />
+                <span className="font-medium text-foreground/80">rating</span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-primary">
+                <Sparkles className="size-4" />
+                <span className="font-semibold">New tutor</span>
+              </span>
+            )}
             {tutor.experience ? (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/15 px-2.5 py-1 text-foreground">
                 <Clock className="size-4 text-primary" />
@@ -250,7 +284,7 @@ export function TutorCard({
             ) : null}
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="mt-auto flex flex-wrap gap-2 pt-4">
             {(isDirectory ? tutor.tags.slice(0, 3) : tutor.tags.slice(0, 2)).map((tag) => (
               <span
                 key={tag}

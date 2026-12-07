@@ -119,7 +119,7 @@ describe("city SEO metadata", () => {
       const metadata = buildCityMetadata(page, getIndexingDecision(page));
       expect(metadata.alternates?.canonical).toBe(page.canonicalUrl);
       expect(page.canonicalUrl).toMatch(/^https:\/\/www\.ibgram\.com\/ib-tutors\/[a-z-]+\/$/);
-      expect(page.ogImage).toMatch(/^https:\/\/www\.ibgram\.com\/images\/ib-gram-city-og\.svg$/);
+      expect(page.ogImage).toMatch(/^https:\/\/www\.ibgram\.com\/images\/ib-gram-city-og\.png$/);
     });
   });
 

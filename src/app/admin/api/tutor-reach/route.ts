@@ -5,6 +5,8 @@ import { prisma } from "@/lib/db";
 import { jsonNoStore } from "@/lib/cache/revalidation";
 import { TUTOR_REACH_CACHE_TAG, countWords } from "@/lib/cms/tutor-reach";
 import { requireAdminRequest } from "../../_lib/admin-auth";
+import { isResponse, requireCapabilityForApi } from "../../_lib/access";
+import { mutateAs } from "../../_lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +47,10 @@ const createSchema = z.object({
 export async function GET(request: NextRequest) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
+
+  const ctx = await requireCapabilityForApi("people.view");
+  if (isResponse(ctx)) return ctx;
+
   const items = await prisma.tutorReachPage.findMany({
     orderBy: [{ updatedAt: "desc" }],
     take: 500,
@@ -56,6 +62,10 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
+
+  const ctx = await requireCapabilityForApi("tutors.edit");
+  if (isResponse(ctx)) return ctx;
+
   const parsed = createSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
     return jsonNoStore({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
@@ -71,15 +81,21 @@ export async function POST(request: NextRequest) {
   }
 
   const bodyText = body ?? "";
-  const created = await prisma.tutorReachPage.create({
-    data: {
-      ...rest,
-      slug: finalSlug,
-      body: bodyText,
-      faqs: faqs ?? [],
-      wordCount: countWords(bodyText),
-      ...(publishedAt ? { publishedAt: new Date(publishedAt) } : {}),
-    },
+  const created = await mutateAs(ctx, {
+    action: "tutorReachPage.create",
+    entityType: "TutorReachPage",
+    metadata: { slug: finalSlug, tutorId: rest.tutorId },
+    run: (tx) =>
+      tx.tutorReachPage.create({
+        data: {
+          ...rest,
+          slug: finalSlug,
+          body: bodyText,
+          faqs: faqs ?? [],
+          wordCount: countWords(bodyText),
+          ...(publishedAt ? { publishedAt: new Date(publishedAt) } : {}),
+        },
+      }),
   });
   revalidateTag(TUTOR_REACH_CACHE_TAG, { expire: 0 });
   return jsonNoStore({ item: created });

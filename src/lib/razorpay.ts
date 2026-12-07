@@ -2,9 +2,12 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/db";
 import { openConversation, displayName } from "@/lib/chat/service";
 import { ensureStudentAccount } from "@/lib/students";
-import { sendMail } from "@/lib/mail";
-import { chatUnlockedEmail, paymentReceiptEmail } from "@/lib/emails";
+import { sendGuardedEmail } from "@/lib/notifications/send";
+import { dispatchEvent } from "@/lib/notifications/event";
+import { chatUnlockedEmail, paymentReceiptEmail, studentCredentialsEmail } from "@/lib/emails";
 import { formatDateTime, formatMoney, formatPaymentMethod } from "@/lib/payment-options";
+import { toMoney, toStored } from "@/lib/money/decimal";
+import { postPaymentToLedger } from "@/lib/money/post-payment";
 
 // Server-only Razorpay PG client. Env names match .env and .github/workflows/deploy.yml.
 // Payment.orderId is Razorpay's own order id (order_XXXXXXXXXXXXXX), so status can always be re-read from Razorpay.
@@ -105,12 +108,125 @@ export async function syncPayment(orderId: string) {
   // requiring `success` means gatewayPaymentId is now stored, which makes every later sync of this
   // order return early at the top. Past paid rows already carry that id, so none of them re-send.
   if (payment?.status === "paid" && count > 0 && success) {
+    /**
+     * The bookkeeping, before the emails.
+     *
+     * This is the only writer that marks a real gateway payment paid, and
+     * until now it wrote the status and nothing else — so every rupee the
+     * business had actually taken was absent from the ledger while every
+     * balance check passed, because an empty table balances.
+     *
+     * First, because a failure here is the one worth knowing about; the
+     * receipt and the chat unlock are not accounting. It never throws: the
+     * payment is already correct and the customer must not see a failure
+     * because a ledger row could not be written.
+     */
+    const posted = await postPaymentToLedger(payment.id);
+    if (!posted.posted && posted.reason !== "already posted") {
+      console.error(`[money] payment ${payment.orderId} was not posted to the ledger: ${posted.reason}`);
+    }
+
     await sendPaymentReceipt(payment);
+
+    /**
+     * The account, then the link, then the chat.
+     *
+     * The chat unlock used to be the only thing that created a first-time
+     * payer's account, and it stops when the tutor has no login. The payment
+     * then stayed linked to nobody, `fulfilPackage` refused it, and no package
+     * or invoice was ever written, because every later sync returns early.
+     */
+    const created = await firstTimePayerAccount(payment);
+    await linkPaymentStudent(payment);
     // Paying for a tutor permanently opens that student <-> tutor thread.
-    await unlockTutorChat(payment);
+    await unlockTutorChat(payment, created);
+
+    /**
+     * Raise the event, so the §5.3 notification matrix can act on a payment.
+     *
+     * Last, and deliberately so. It is placed after `linkPaymentStudent`
+     * because the payload MUST carry the payer's user id, and that id does not
+     * exist until the link runs for a first-time payer.
+     *
+     * Why that matters more than ordering usually does: `resolveAudience`
+     * narrows to named users only when the payload names some
+     * (`narrow = named.length > 0`). Dispatch this without an id and a rule
+     * for audience `student` resolves to EVERY student on the platform — one
+     * payment would email the entire user base, irrevocably.
+     *
+     * So if no account can be identified, the event is NOT raised. A staff
+     * rule losing one notification is a small, recoverable loss; a broadcast
+     * to every customer is not, and "notify nobody" is the only safe default
+     * when the audience cannot be bounded.
+     */
+    const payer = await prisma.payment
+      .findUnique({ where: { id: payment.id }, select: { studentId: true, payerUserId: true } })
+      .catch(() => null);
+
+    if (payer?.studentId) {
+      // `dispatchEvent` never throws, and nothing below depends on it, so a
+      // broken notification rule cannot disturb a captured payment.
+      await dispatchEvent({
+        type: "payment.succeeded",
+        subjectType: "Payment",
+        subjectId: payment.id,
+        payload: {
+          // Child and paying parent; see paymentRecipients for why it is never empty.
+          userIds: paymentRecipients(payer),
+          orderId: payment.orderId,
+          amount: String(payment.amount),
+          currency: payment.currency,
+        },
+      });
+    }
   }
 
   return payment;
+}
+
+/**
+ * Attach a paid payment to the student account that paid it.
+ *
+ * `Payment.studentId` exists, is indexed, and the schema says outright why:
+ * answering "what has this student paid?" with a case-insensitive text match
+ * on an email column is both slow and wrong. The admin console's manual
+ * payment action has always set it. The live checkout never did — so every
+ * real payment on the system had `studentId = null`, and the student record
+ * fell back to matching on the address, which misses a parent who paid from
+ * their own email and breaks entirely for an account with no address.
+ *
+ * Deliberately does NOT create an account. `ensureStudentAccount` owns that,
+ * because creating one sends credentials, and a payment should not quietly
+ * issue a login to whatever address was typed into the checkout box. This
+ * links to an account that already exists — including the one
+ * `firstTimePayerAccount` just created, which is why it runs after it.
+ *
+ * Guarded on `studentId: null` in the WHERE rather than an `if` around the
+ * update, so two syncs landing together cannot fight over it, and never
+ * reassigns a link somebody set by hand.
+ */
+async function linkPaymentStudent(payment: { id: string; studentId?: string | null; customerEmail: string }) {
+  try {
+    if (payment.studentId) return;
+    const email = payment.customerEmail?.trim();
+    if (!email) return;
+
+    const account = await prisma.user.findFirst({
+      where: { email: { equals: email, mode: "insensitive" } },
+      select: { id: true },
+    });
+    if (!account) return;
+
+    await prisma.payment.updateMany({
+      where: { id: payment.id, studentId: null },
+      data: { studentId: account.id },
+    });
+  } catch (error) {
+    // Best-effort, like the receipt and the unlock: the payment itself is
+    // correct and a customer must never see a failure because an attribution
+    // could not be written.
+    console.error(`[money] could not link payment ${payment.id} to a student:`, error);
+  }
 }
 
 /**
@@ -131,7 +247,11 @@ async function sendPaymentReceipt(payment: {
   createdAt: Date;
 }) {
   try {
-    await sendMail({
+    // `payment.succeeded` is transactional: a receipt must reach the customer
+    // even while the kill switch is on, or the next call is a billing dispute.
+    await sendGuardedEmail({
+      eventType: "payment.succeeded",
+      templateKey: "payment.receipt",
       to: payment.customerEmail,
       ...paymentReceiptEmail({
         customerName: payment.customerName,
@@ -150,26 +270,115 @@ async function sendPaymentReceipt(payment: {
 }
 
 /**
- * Links a captured payment to the student's account by email and opens a
- * permanent conversation with the tutor they paid for, notifying both sides.
- * The account is created when the paying email has none, so the chat always
- * lands somewhere the student can reach. Best-effort: a failure here must never
- * make the webhook retry a payment that already succeeded.
+ * Who is told a payment succeeded: the child whose lessons these are, and the
+ * parent who paid when that is somebody else.
+ *
+ * Never empty when `studentId` is set — and the caller only dispatches when it
+ * is, because a `payment.succeeded` event with no ids resolves a `student` rule
+ * to EVERY student on the platform. Deduplicated, because a student paying for
+ * themselves has both fields pointing at one account.
  */
-async function unlockTutorChat(payment: {
+export function paymentRecipients(ids: { studentId: string | null; payerUserId: string | null }): string[] {
+  return [...new Set([ids.studentId, ids.payerUserId].filter((id): id is string => Boolean(id)))];
+}
+
+/**
+ * Whose tutor chat a payment opens, when it is not the payer's own.
+ *
+ * Returns the BENEFICIARY's account id when a parent paid for a child, and
+ * null when the payer is the student — in which case the caller keeps using
+ * the account behind the email that paid. Without this a parent renewing a
+ * child's package opened a parent-to-tutor chat, and the child got nothing.
+ */
+export function chatBeneficiary(ids: { studentId: string | null; payerUserId: string | null } | null): string | null {
+  if (!ids?.studentId || !ids.payerUserId) return null;
+  return ids.payerUserId !== ids.studentId ? ids.studentId : null;
+}
+
+type CreatedAccount = { id: string; credentials: { email: string; password: string } | null };
+
+/**
+ * The account for a first-time payer, made before anything needs it.
+ *
+ * Only when the payment names a tutor and no account at all. Never from the
+ * payer's email when `payerUserId` is set: that is a signed-in parent paying
+ * for a child whose account already exists. `credentials` is set only for an
+ * account created just now. Best-effort, like everything after a capture.
+ */
+async function firstTimePayerAccount(payment: {
+  orderId: string;
   tutorId: string | null;
+  studentId: string | null;
+  payerUserId: string | null;
   customerEmail: string;
   customerName: string;
-  amount: unknown;
-  currency: string;
-}) {
+}): Promise<CreatedAccount | null> {
+  if (!payment.tutorId || payment.studentId || payment.payerUserId) return null;
+  try {
+    return await ensureStudentAccount(payment.customerEmail, payment.customerName);
+  } catch (error) {
+    console.error(`[payment] could not create an account for order ${payment.orderId}:`, error);
+    return null;
+  }
+}
+
+/**
+ * Opens a permanent conversation between the student a captured payment
+ * belongs to and the tutor they paid for, notifying both sides. It creates no
+ * account: `syncPayment` has already made and linked one for a first-time
+ * payer. Best-effort: a failure here must never make the webhook retry a
+ * payment that already succeeded.
+ */
+async function unlockTutorChat(
+  payment: {
+    orderId: string;
+    tutorId: string | null;
+    customerName: string;
+    amount: unknown;
+    currency: string;
+  },
+  created: CreatedAccount | null,
+) {
   if (!payment.tutorId) return;
   try {
     const tutor = await prisma.tutor.findUnique({ where: { id: payment.tutorId }, select: { userId: true } });
-    if (!tutor?.userId) return;
+    if (!tutor?.userId) {
+      // No thread, so no chat.unlocked email carries a new account's login.
+      // Sent on its own as `user.credentials`, which the kill switch does not
+      // swallow: without it the payer holds an account they cannot open.
+      if (created?.credentials) {
+        await sendGuardedEmail({
+          eventType: "user.credentials",
+          templateKey: "student.credentials",
+          to: created.credentials.email,
+          ...studentCredentialsEmail({ name: payment.customerName, ...created.credentials }),
+        });
+      }
+      return;
+    }
 
-    const account = await ensureStudentAccount(payment.customerEmail, payment.customerName);
-    if (account.id === tutor.userId) return;
+    /**
+     * Whose chat this opens: the STUDENT's, never the payer's.
+     *
+     * `customerEmail` is whoever typed their card in. When a parent renews a
+     * child's package that is the parent, and using it here opened a
+     * parent-to-tutor conversation and emailed both of them "chat unlocked" —
+     * the child, whose lessons these are, got nothing. The row's `studentId`
+     * is the beneficiary, and for a first-time payer it is the account linked
+     * a moment ago (`created` only if that link could not be written).
+     */
+    const ids = await prisma.payment
+      .findFirst({ where: { orderId: payment.orderId }, select: { studentId: true } })
+      .catch(() => null);
+    const studentId = ids?.studentId ?? created?.id;
+    if (!studentId || studentId === tutor.userId) return;
+
+    // Login details only for an account created just now; an existing
+    // account's email must not read as a freshly created one.
+    const account: CreatedAccount = {
+      id: studentId,
+      credentials: created?.id === studentId ? created.credentials : null,
+    };
 
     await openConversation(account.id, tutor.userId, true);
 
@@ -179,9 +388,20 @@ async function unlockTutorChat(payment: {
     ]);
     if (!student || !tutorUser) return;
 
-    const amount = `${payment.currency} ${Number(payment.amount).toFixed(2)}`;
+    // `toStored`, not `Number(...).toFixed(2)`: float toFixed rounds DOWN
+    // at a half-paisa boundary ((1.005).toFixed(2) is "1.00"), and an
+    // amount in an email to a customer should match the invoice exactly.
+    const amount = `${payment.currency} ${toStored(toMoney(payment.amount))}`;
+    // `access.granted` is not transactional — the chat-unlocked notice is a
+    // nudge, and the receipt above is what the payment actually owes them.
+    // The exception is the copy that carries a brand-new account's password:
+    // that one is `user.credentials`, because the kill switch swallowing the
+    // only copy of somebody's login would lock them out of what they just paid
+    // for.
     await Promise.all([
-      sendMail({
+      sendGuardedEmail({
+        eventType: account.credentials ? "user.credentials" : "access.granted",
+        templateKey: "chat.unlocked",
         to: student.email,
         ...chatUnlockedEmail({
           recipientName: displayName(student),
@@ -191,7 +411,9 @@ async function unlockTutorChat(payment: {
           credentials: account.credentials,
         }),
       }),
-      sendMail({
+      sendGuardedEmail({
+        eventType: "access.granted",
+        templateKey: "chat.unlocked",
         to: tutorUser.email,
         ...chatUnlockedEmail({
           recipientName: displayName(tutorUser),

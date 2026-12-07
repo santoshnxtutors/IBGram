@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import type { AdminPermission, AdminUserRecord, AdminUserRole } from "../_types/admin";
+import { ALL_ADMIN_PERMISSIONS, ROLE_PERMISSIONS } from "./admin-permissions";
 
 type StoredAdminUser = AdminUserRecord & {
   passwordHash: string;
@@ -18,27 +19,9 @@ export type AdminCredentialUser = {
 
 const USERS_STORE_PATH = path.join(process.cwd(), "src", "app", "admin", "_data", "admin-users.local.json");
 
-export const ALL_ADMIN_PERMISSIONS: AdminPermission[] = [
-  "dashboard:read",
-  "pages:read",
-  "pages:write",
-  "pages:publish",
-  "generator:use",
-  "tutors:write",
-  "locations:write",
-  "seo:write",
-  "assets:write",
-  "imports:write",
-  "settings:write",
-  "users:manage",
-];
-
-export const ROLE_PERMISSIONS: Record<AdminUserRole, AdminPermission[]> = {
-  owner: ALL_ADMIN_PERMISSIONS,
-  admin: ALL_ADMIN_PERMISSIONS.filter((permission) => permission !== "settings:write"),
-  editor: ["dashboard:read", "pages:read", "pages:write", "generator:use", "tutors:write", "locations:write", "seo:write", "assets:write"],
-  viewer: ["dashboard:read", "pages:read"],
-};
+// Defined in ./admin-permissions so the cutover script can read them without
+// loading this module, which is server-only because of the JSON store below.
+export { ALL_ADMIN_PERMISSIONS, ROLE_PERMISSIONS };
 
 export function getAdminUsers(): AdminUserRecord[] {
   return [getEnvironmentAdminUser(), ...readStoredUsers().map(stripPasswordHash)];
@@ -116,6 +99,32 @@ export function deleteAdminUser(id: string): void {
   const storedUsers = readStoredUsers();
   if (!storedUsers.some((user) => user.id === id)) throw new Error("User not found.");
   writeStoredUsers(storedUsers.filter((user) => user.id !== id));
+}
+
+/**
+ * Whether a database account already has any of these as its username or email.
+ * A JSON record may share neither: getStaffContext resolves a session by
+ * username, so it would sign in with that account's access. An unreachable
+ * database answers yes, refusing the JSON login or create rather than guessing.
+ */
+export async function isDatabaseUser(...names: Array<string | undefined>): Promise<boolean> {
+  const values = [...new Set(names.map((name) => name?.trim()).filter((name): name is string => Boolean(name)))];
+  if (values.length === 0) return false;
+  try {
+    const { prisma } = await import("@/lib/db");
+    const user = await prisma.user.findFirst({
+      where: {
+        OR: values.flatMap((value) => [
+          { username: { equals: value, mode: "insensitive" as const } },
+          { email: { equals: value, mode: "insensitive" as const } },
+        ]),
+      },
+      select: { id: true },
+    });
+    return Boolean(user);
+  } catch {
+    return true;
+  }
 }
 
 export function verifyLocalAdminUser(username: string, password: string): AdminCredentialUser | null {

@@ -1,12 +1,15 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
+import { parseCurrency, parseRate } from "@/lib/money/rate";
 import { normaliseCountryCodes } from "@/lib/countries";
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/db";
 import { getAffectedPathsForTutor } from "@/lib/cache/affected-paths";
 import { applyRevalidationTargets, jsonNoStore } from "@/lib/cache/revalidation";
 import { resolveCityForTutor, unknownCityMessage } from "@/lib/cms/resolve-city";
+import { markPrimaryRow, pickPrimaryLocation, placeKey } from "@/lib/tutors/admin-tutor-location-fields";
 import { requireAdminRequest } from "../../../_lib/admin-auth";
+import { isResponse, requireCapabilityForApi } from "../../../_lib/access";
+import { mutateAs } from "../../../_lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +35,17 @@ const patchSchema = z.object({
     .refine((s) => s.length > 0, { message: "Slug must contain at least one letter or digit" })
     .optional(),
   displayName: z.string().min(1).max(200).optional(),
+  /**
+   * The editor could not set either of these, so a tutor added by an operator
+   * had no email and no phone number — and `Tutor.email` is what the admin
+   * tutor list, the export and every "contact the tutor" surface read. An
+   * empty string clears the column rather than storing "".
+   */
+  email: z
+    .union([z.literal(""), z.string().trim().toLowerCase().email("Enter a valid email address.").max(240)])
+    .optional()
+    .nullable(),
+  phone: z.string().trim().max(40, "Phone number is too long.").optional().nullable(),
   headline: z.string().max(300).optional().nullable(),
   bio: z.string().max(8000).optional().nullable(),
   about: z.string().max(20000).optional().nullable(),
@@ -47,7 +61,9 @@ const patchSchema = z.object({
   societies: z.array(z.string()).optional(),
   travelNotes: z.string().max(2000).optional().nullable(),
   status: z.enum(["draft", "active", "paused", "archived"]).optional(),
-  verified: z.boolean().optional(),
+  // No `verified`: the public badge is derived from approved documents under
+  // tutors.verify (verification.ts decide()), never set through tutors.edit.
+  // zod strips the key the editor form still sends.
   approved: z.boolean().optional(),
   avatarUrl: z.string().max(1000).optional().nullable(),
   avatarAssetId: z.string().max(60).optional().nullable(),
@@ -57,8 +73,38 @@ const patchSchema = z.object({
   rating: z.number().min(0).max(5).optional().nullable(),
   reviewCount: z.number().int().min(0).optional().nullable(),
   experienceYears: z.number().int().min(0).max(80).optional().nullable(),
-  hourlyRate: z.number().min(0).max(100000).optional().nullable(),
-  currency: z.string().max(8).optional().nullable(),
+  /**
+   * The rate as the exact decimal string it is stored as. This was
+   * `z.number()`, and the admin rate panel sends a string ("2500") — so every
+   * save from that panel was rejected and no rate could be set there, which is
+   * the one field the whole checkout is priced from. `undefined` still means
+   * "leave it alone": this route is a partial update.
+   */
+  hourlyRate: z
+    .unknown()
+    .optional()
+    .transform((value, ctx) => {
+      if (value === undefined) return undefined;
+      const parsed = parseRate(value);
+      if (!parsed.ok) {
+        ctx.addIssue({ code: "custom", message: parsed.error });
+        return z.NEVER;
+      }
+      return parsed.value;
+    }),
+  // Any ISO code; see parseCurrency. Null or empty means "leave it alone".
+  currency: z
+    .unknown()
+    .optional()
+    .transform((value, ctx) => {
+      if (value === undefined || value === null || value === "") return undefined;
+      const parsed = parseCurrency(value);
+      if (!parsed.ok) {
+        ctx.addIssue({ code: "custom", message: parsed.error });
+        return z.NEVER;
+      }
+      return parsed.value;
+    }),
   education: z.string().max(500).optional().nullable(),
   successRate: z.string().max(40).optional().nullable(),
   responseTime: z.string().max(60).optional().nullable(),
@@ -165,6 +211,9 @@ export async function PATCH(
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
 
+  const ctx = await requireCapabilityForApi("tutors.edit");
+  if (isResponse(ctx)) return ctx;
+
   const { id } = await params;
   const parsed = patchSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
@@ -181,255 +230,307 @@ export async function PATCH(
     // location replace + final read). withRetry handles transient
     // "too many connections" rejections with exponential backoff.
     const result = await withRetry(() =>
-      prisma.$transaction(async (tx) => {
-        // 1. Lookup by cuid or slug
-        const existing = await tx.tutor.findFirst({
-          where: { OR: [{ id }, { slug: id }] },
-          include: { profile: { select: { metadata: true } } },
-        });
-        if (!existing) {
-          return { notFound: true as const };
-        }
-
-        // 2a. Reject slug change if it collides with another tutor
-        if (data.slug && data.slug !== existing.slug) {
-          const collision = await tx.tutor.findFirst({
-            where: { slug: data.slug, NOT: { id: existing.id } },
-            select: { id: true },
+      // mutateAs owns the transaction now, so the audit row and the change
+      // commit together. The 20s budget this call always used is forwarded
+      // explicitly — it rewrites location rows and re-reads the profile, which
+      // does not reliably fit Prisma's 5s default. withRetry still absorbs the
+      // transient pool errors on top.
+      mutateAs(ctx, {
+        transaction: { timeout: 20_000, maxWait: 20_000 },
+        action: "tutor.update",
+        entityType: "Tutor",
+        entityId: id,
+        metadata: { fields: Object.keys(data) },
+        run: async (tx) => {
+          // 1. Lookup by cuid or slug
+          const existing = await tx.tutor.findFirst({
+            where: { OR: [{ id }, { slug: id }] },
+            include: { profile: { select: { metadata: true } } },
           });
-          if (collision) {
-            return { notFound: false as const, id: existing.id, slugConflict: data.slug };
+          if (!existing) {
+            return { notFound: true as const };
           }
-        }
 
-        // 2. Update core Tutor row (incl. slug + avatarUrl + rating + reviews + experience + rate)
-        await tx.tutor.update({
-          where: { id: existing.id },
-          data: {
-            ...(data.slug !== undefined ? { slug: data.slug } : {}),
-            ...(data.displayName !== undefined ? { displayName: data.displayName } : {}),
-            ...(data.headline !== undefined ? { headline: data.headline } : {}),
-            ...(data.bio !== undefined ? { bio: data.bio } : {}),
-            ...(data.about !== undefined ? { about: data.about } : {}),
-            ...(data.status !== undefined ? { status: data.status } : {}),
-            ...(data.verified !== undefined ? { verified: data.verified } : {}),
-            ...(data.approved !== undefined ? { approved: data.approved } : {}),
-            ...(data.avatarUrl !== undefined ? { avatarUrl: data.avatarUrl } : {}),
-            ...(data.rating !== undefined ? { rating: data.rating } : {}),
-            ...(data.reviewCount !== undefined ? { reviewCount: data.reviewCount ?? 0 } : {}),
-            ...(data.experienceYears !== undefined ? { experienceYears: data.experienceYears } : {}),
-            ...(data.hourlyRate !== undefined ? { hourlyRate: data.hourlyRate } : {}),
-            ...(data.currency !== undefined && data.currency
-              ? { currency: data.currency.toUpperCase() }
-              : {}),
-            ...(data.faqs !== undefined ? { faqs: data.faqs } : {}),
-          },
-        });
+          // 2a. Reject slug change if it collides with another tutor
+          if (data.slug && data.slug !== existing.slug) {
+            const collision = await tx.tutor.findFirst({
+              where: { slug: data.slug, NOT: { id: existing.id } },
+              select: { id: true },
+            });
+            if (collision) {
+              return { notFound: false as const, id: existing.id, slugConflict: data.slug };
+            }
+          }
 
-        // 2c. Upsert TutorProfile with tags / languages / education / methodology / etc.
-        // metadata is a SHARED JSON bucket: qualifications, verbatim teachingModes,
-        // countriesCovered and the tutor-visibility placements written elsewhere.
-        // Merge onto whatever is already stored — rebuilding the object from just the
-        // submitted keys silently dropped `visibilityPlacements` on every tutor save.
-        const metadataChanged =
-          data.qualifications !== undefined ||
-          data.teachingModes !== undefined ||
-          data.countriesCovered !== undefined;
-        const currentMetadata =
-          existing.profile?.metadata &&
-          typeof existing.profile.metadata === "object" &&
-          !Array.isArray(existing.profile.metadata)
-            ? (existing.profile.metadata as Record<string, unknown>)
-            : {};
-        const nextMetadata: Prisma.InputJsonValue | undefined = metadataChanged
-          ? ({
-              ...currentMetadata,
-              ...(data.qualifications !== undefined ? { qualifications: data.qualifications } : {}),
-              ...(data.teachingModes !== undefined ? { teachingModes: data.teachingModes } : {}),
-              ...(data.countriesCovered !== undefined
-                ? { countriesCovered: normaliseCountryCodes(data.countriesCovered) }
+          // 2. Update core Tutor row (incl. slug + avatarUrl + rating + reviews + experience + rate)
+          await tx.tutor.update({
+            where: { id: existing.id },
+            data: {
+              ...(data.slug !== undefined ? { slug: data.slug } : {}),
+              ...(data.displayName !== undefined ? { displayName: data.displayName } : {}),
+              ...(data.email !== undefined ? { email: data.email || null } : {}),
+              ...(data.phone !== undefined ? { phone: data.phone || null } : {}),
+              ...(data.headline !== undefined ? { headline: data.headline } : {}),
+              ...(data.bio !== undefined ? { bio: data.bio } : {}),
+              ...(data.about !== undefined ? { about: data.about } : {}),
+              ...(data.status !== undefined ? { status: data.status } : {}),
+              ...(data.approved !== undefined ? { approved: data.approved } : {}),
+              ...(data.avatarUrl !== undefined ? { avatarUrl: data.avatarUrl } : {}),
+              ...(data.rating !== undefined ? { rating: data.rating } : {}),
+              ...(data.reviewCount !== undefined ? { reviewCount: data.reviewCount ?? 0 } : {}),
+              ...(data.experienceYears !== undefined ? { experienceYears: data.experienceYears } : {}),
+              ...(data.hourlyRate !== undefined ? { hourlyRate: data.hourlyRate } : {}),
+              ...(data.currency !== undefined && data.currency
+                ? { currency: data.currency.toUpperCase() }
                 : {}),
-            } as Prisma.InputJsonValue)
-          : undefined;
-
-        if (
-          data.tags !== undefined ||
-          data.languages !== undefined ||
-          data.education !== undefined ||
-          data.methodology !== undefined ||
-          data.successRate !== undefined ||
-          data.responseTime !== undefined ||
-          data.availabilityText !== undefined ||
-          metadataChanged
-        ) {
-          await tx.tutorProfile.upsert({
-            where: { tutorId: existing.id },
-            create: {
-              tutorId: existing.id,
-              ...(data.tags ? { tags: data.tags } : {}),
-              ...(data.languages ? { languages: data.languages } : {}),
-              ...(data.education !== undefined ? { education: data.education } : {}),
-              ...(data.methodology !== undefined ? { methodology: data.methodology } : {}),
-              ...(data.successRate !== undefined ? { successRate: data.successRate } : {}),
-              ...(data.responseTime !== undefined ? { responseTime: data.responseTime } : {}),
-              ...(data.availabilityText !== undefined ? { availabilityText: data.availabilityText } : {}),
-              ...(nextMetadata ? { metadata: nextMetadata as Prisma.InputJsonValue } : {}),
-            },
-            update: {
-              ...(data.tags !== undefined ? { tags: data.tags } : {}),
-              ...(data.languages !== undefined ? { languages: data.languages } : {}),
-              ...(data.education !== undefined ? { education: data.education } : {}),
-              ...(data.methodology !== undefined ? { methodology: data.methodology } : {}),
-              ...(data.successRate !== undefined ? { successRate: data.successRate } : {}),
-              ...(data.responseTime !== undefined ? { responseTime: data.responseTime } : {}),
-              ...(data.availabilityText !== undefined ? { availabilityText: data.availabilityText } : {}),
-              ...(nextMetadata ? { metadata: nextMetadata as Prisma.InputJsonValue } : {}),
+              ...(data.faqs !== undefined ? { faqs: data.faqs } : {}),
             },
           });
-        }
 
-        // 2b. Link avatar Asset row to this tutor via TutorAsset(role='avatar').
-        // Only mutate the TutorAsset link when a NEW assetId is provided OR
-        // when the user explicitly cleared the avatar (avatarUrl was set to null).
-        // This preserves the existing link when admin re-saves without re-picking.
-        if (data.avatarAssetId) {
-          await tx.tutorAsset.deleteMany({
-            where: { tutorId: existing.id, role: "avatar" },
-          });
-          const asset = await tx.asset.findUnique({ where: { id: data.avatarAssetId } });
-          if (asset) {
-            await tx.tutorAsset.create({
-              data: {
+          // 2c. Upsert TutorProfile with tags / languages / education / methodology / etc.
+          // metadata is a SHARED JSON bucket: qualifications, verbatim teachingModes,
+          // countriesCovered and the tutor-visibility placements written elsewhere.
+          // Merge onto whatever is already stored — rebuilding the object from just the
+          // submitted keys silently dropped `visibilityPlacements` on every tutor save.
+          const metadataChanged =
+            data.qualifications !== undefined ||
+            data.teachingModes !== undefined ||
+            data.countriesCovered !== undefined;
+          const currentMetadata =
+            existing.profile?.metadata &&
+            typeof existing.profile.metadata === "object" &&
+            !Array.isArray(existing.profile.metadata)
+              ? (existing.profile.metadata as Record<string, unknown>)
+              : {};
+          const nextMetadata: Prisma.InputJsonValue | undefined = metadataChanged
+            ? ({
+                ...currentMetadata,
+                ...(data.qualifications !== undefined ? { qualifications: data.qualifications } : {}),
+                ...(data.teachingModes !== undefined ? { teachingModes: data.teachingModes } : {}),
+                ...(data.countriesCovered !== undefined
+                  ? { countriesCovered: normaliseCountryCodes(data.countriesCovered) }
+                  : {}),
+              } as Prisma.InputJsonValue)
+            : undefined;
+
+          if (
+            data.tags !== undefined ||
+            data.languages !== undefined ||
+            data.education !== undefined ||
+            data.methodology !== undefined ||
+            data.successRate !== undefined ||
+            data.responseTime !== undefined ||
+            data.availabilityText !== undefined ||
+            metadataChanged
+          ) {
+            await tx.tutorProfile.upsert({
+              where: { tutorId: existing.id },
+              create: {
                 tutorId: existing.id,
-                assetId: data.avatarAssetId,
-                role: "avatar",
-                sortOrder: 0,
+                ...(data.tags ? { tags: data.tags } : {}),
+                ...(data.languages ? { languages: data.languages } : {}),
+                ...(data.education !== undefined ? { education: data.education } : {}),
+                ...(data.methodology !== undefined ? { methodology: data.methodology } : {}),
+                ...(data.successRate !== undefined ? { successRate: data.successRate } : {}),
+                ...(data.responseTime !== undefined ? { responseTime: data.responseTime } : {}),
+                ...(data.availabilityText !== undefined ? { availabilityText: data.availabilityText } : {}),
+                ...(nextMetadata ? { metadata: nextMetadata as Prisma.InputJsonValue } : {}),
+              },
+              update: {
+                ...(data.tags !== undefined ? { tags: data.tags } : {}),
+                ...(data.languages !== undefined ? { languages: data.languages } : {}),
+                ...(data.education !== undefined ? { education: data.education } : {}),
+                ...(data.methodology !== undefined ? { methodology: data.methodology } : {}),
+                ...(data.successRate !== undefined ? { successRate: data.successRate } : {}),
+                ...(data.responseTime !== undefined ? { responseTime: data.responseTime } : {}),
+                ...(data.availabilityText !== undefined ? { availabilityText: data.availabilityText } : {}),
+                ...(nextMetadata ? { metadata: nextMetadata as Prisma.InputJsonValue } : {}),
               },
             });
           }
-        } else if (data.avatarUrl === null) {
-          // User clicked Remove — clear the link.
-          await tx.tutorAsset.deleteMany({
-            where: { tutorId: existing.id, role: "avatar" },
-          });
-        }
 
-        // 3. (Removed) TutorProfile does not carry a `bio` column — bio lives
-        // on the Tutor model only and was updated in step 2 above. Other
-        // TutorProfile fields (education, methodology, successRate,
-        // responseTime, availabilityText, languages, tags) can be added here
-        // once they're exposed as form inputs.
-
-        // 4. Replace TutorSubject rows
-        if (data.ibSubjects || data.igcseSubjects) {
-          await tx.tutorSubject.deleteMany({ where: { tutorId: existing.id } });
-          const subjectRows: Array<{
-            tutorId: string;
-            subjectName: string;
-            subjectSlug: string;
-            curriculum: "IB" | "IGCSE";
-            priority: number;
-          }> = [];
-          (data.ibSubjects ?? []).forEach((name, index) => {
-            const trimmed = name.trim();
-            if (!trimmed) return;
-            subjectRows.push({
-              tutorId: existing.id,
-              subjectName: trimmed,
-              subjectSlug: trimmed.toLowerCase().replace(/\s+/g, "-"),
-              curriculum: "IB",
-              priority: index,
+          // 2b. Link avatar Asset row to this tutor via TutorAsset(role='avatar').
+          // Only mutate the TutorAsset link when a NEW assetId is provided OR
+          // when the user explicitly cleared the avatar (avatarUrl was set to null).
+          // This preserves the existing link when admin re-saves without re-picking.
+          if (data.avatarAssetId) {
+            await tx.tutorAsset.deleteMany({
+              where: { tutorId: existing.id, role: "avatar" },
             });
-          });
-          (data.igcseSubjects ?? []).forEach((name, index) => {
-            const trimmed = name.trim();
-            if (!trimmed) return;
-            subjectRows.push({
-              tutorId: existing.id,
-              subjectName: trimmed,
-              subjectSlug: trimmed.toLowerCase().replace(/\s+/g, "-"),
-              curriculum: "IGCSE",
-              priority: index,
-            });
-          });
-          if (subjectRows.length > 0) {
-            await tx.tutorSubject.createMany({ data: subjectRows, skipDuplicates: true });
-          }
-        }
-
-        // 5. Replace TutorCurriculum rows
-        if (data.curriculums || data.ibProgrammes) {
-          await tx.tutorCurriculum.deleteMany({ where: { tutorId: existing.id } });
-          const curriculumRows: Array<{
-            tutorId: string;
-            curriculum: "IB" | "IGCSE";
-            programme?: string;
-            isPrimary: boolean;
-          }> = [];
-          const seen = new Set<string>();
-          for (const curriculumName of data.curriculums ?? []) {
-            const c = curriculumName.trim().toUpperCase();
-            if ((c === "IB" || c === "IGCSE") && !seen.has(c)) {
-              curriculumRows.push({
-                tutorId: existing.id,
-                curriculum: c as "IB" | "IGCSE",
-                isPrimary: seen.size === 0,
+            const asset = await tx.asset.findUnique({ where: { id: data.avatarAssetId } });
+            if (asset) {
+              await tx.tutorAsset.create({
+                data: {
+                  tutorId: existing.id,
+                  assetId: data.avatarAssetId,
+                  role: "avatar",
+                  sortOrder: 0,
+                },
               });
-              seen.add(c);
+            }
+          } else if (data.avatarUrl === null) {
+            // User clicked Remove — clear the link.
+            await tx.tutorAsset.deleteMany({
+              where: { tutorId: existing.id, role: "avatar" },
+            });
+          }
+
+          // 3. (Removed) TutorProfile does not carry a `bio` column — bio lives
+          // on the Tutor model only and was updated in step 2 above. Other
+          // TutorProfile fields (education, methodology, successRate,
+          // responseTime, availabilityText, languages, tags) can be added here
+          // once they're exposed as form inputs.
+
+          // 4. Replace TutorSubject rows
+          if (data.ibSubjects || data.igcseSubjects) {
+            await tx.tutorSubject.deleteMany({ where: { tutorId: existing.id } });
+            const subjectRows: Array<{
+              tutorId: string;
+              subjectName: string;
+              subjectSlug: string;
+              curriculum: "IB" | "IGCSE";
+              priority: number;
+            }> = [];
+            (data.ibSubjects ?? []).forEach((name, index) => {
+              const trimmed = name.trim();
+              if (!trimmed) return;
+              subjectRows.push({
+                tutorId: existing.id,
+                subjectName: trimmed,
+                subjectSlug: trimmed.toLowerCase().replace(/\s+/g, "-"),
+                curriculum: "IB",
+                priority: index,
+              });
+            });
+            (data.igcseSubjects ?? []).forEach((name, index) => {
+              const trimmed = name.trim();
+              if (!trimmed) return;
+              subjectRows.push({
+                tutorId: existing.id,
+                subjectName: trimmed,
+                subjectSlug: trimmed.toLowerCase().replace(/\s+/g, "-"),
+                curriculum: "IGCSE",
+                priority: index,
+              });
+            });
+            if (subjectRows.length > 0) {
+              await tx.tutorSubject.createMany({ data: subjectRows, skipDuplicates: true });
             }
           }
-          for (const programme of data.ibProgrammes ?? []) {
-            const trimmed = programme.trim().toUpperCase();
-            const key = `IB:${trimmed}`;
-            if (!trimmed || seen.has(key)) continue;
-            curriculumRows.push({
-              tutorId: existing.id,
-              curriculum: "IB",
-              programme: trimmed,
-              isPrimary: false,
+
+          // 5. Replace TutorCurriculum rows
+          if (data.curriculums || data.ibProgrammes) {
+            await tx.tutorCurriculum.deleteMany({ where: { tutorId: existing.id } });
+            const curriculumRows: Array<{
+              tutorId: string;
+              curriculum: "IB" | "IGCSE";
+              programme?: string;
+              isPrimary: boolean;
+            }> = [];
+            const seen = new Set<string>();
+            for (const curriculumName of data.curriculums ?? []) {
+              const c = curriculumName.trim().toUpperCase();
+              if ((c === "IB" || c === "IGCSE") && !seen.has(c)) {
+                curriculumRows.push({
+                  tutorId: existing.id,
+                  curriculum: c as "IB" | "IGCSE",
+                  isPrimary: seen.size === 0,
+                });
+                seen.add(c);
+              }
+            }
+            for (const programme of data.ibProgrammes ?? []) {
+              const trimmed = programme.trim().toUpperCase();
+              const key = `IB:${trimmed}`;
+              if (!trimmed || seen.has(key)) continue;
+              curriculumRows.push({
+                tutorId: existing.id,
+                curriculum: "IB",
+                programme: trimmed,
+                isPrimary: false,
+              });
+              seen.add(key);
+            }
+            if (curriculumRows.length > 0) {
+              await tx.tutorCurriculum.createMany({ data: curriculumRows, skipDuplicates: true });
+            }
+          }
+
+          // 6. Replace TutorLocation primary row (if any location field changed)
+          if (
+            data.primaryCitySlug !== undefined ||
+            data.areas !== undefined ||
+            data.sectors !== undefined ||
+            data.societies !== undefined ||
+            data.teachingModes !== undefined ||
+            data.travelNotes !== undefined
+          ) {
+            /**
+             * The city the tutor already has, and which row of theirs IS it.
+             *
+             * Read before the delete, because this block rewrites every
+             * location row from the editor's text fields and the row ids do
+             * not survive that. Two separate bugs lived here:
+             *
+             *  - A blank "Primary city" field posts `null`, and
+             *    `resolveCityForTutor(null)` falls back to `gurugram`. So any
+             *    save that did not retype the city moved the tutor to
+             *    Gurgaon. That is the owner's "by default city is Gurgaon".
+             *  - Nothing set `isPrimary`, so the city read back was
+             *    `locations[0]` out of rows that all have `priority: 0` — a
+             *    tie — and the operator's choice was discarded on every save.
+             *    That is the owner's "from admin it is not changing".
+             */
+            const currentRows = await tx.tutorLocation.findMany({
+              where: { tutorId: existing.id },
+              select: { id: true, isPrimary: true, priority: true, citySlug: true, areaSlug: true, sectorSlug: true, societySlug: true },
             });
-            seen.add(key);
-          }
-          if (curriculumRows.length > 0) {
-            await tx.tutorCurriculum.createMany({ data: curriculumRows, skipDuplicates: true });
-          }
-        }
+            const currentPrimary = pickPrimaryLocation(currentRows);
+            const requestedCity = data.primaryCitySlug?.trim() || null;
+            const cityInput = requestedCity ?? currentPrimary?.citySlug ?? null;
+            if (!cityInput) {
+              return {
+                notFound: false as const,
+                id: existing.id,
+                unknownCity:
+                  "This tutor has no city yet, and the primary city field was left blank. " +
+                  "Type the city they teach in — it is what every local page and every price is built around.",
+              };
+            }
 
-        // 6. Replace TutorLocation primary row (if any location field changed)
-        if (
-          data.primaryCitySlug !== undefined ||
-          data.areas !== undefined ||
-          data.sectors !== undefined ||
-          data.societies !== undefined ||
-          data.teachingModes !== undefined ||
-          data.travelNotes !== undefined
-        ) {
-          // An unresolvable city used to skip this whole block silently, so every location
-          // field was discarded while the response still said ok. Now it aborts the save and
-          // the transaction rolls back, so nothing partial is written.
-          const city = await resolveCityForTutor(tx, data.primaryCitySlug);
-          if (!city) {
-            return {
-              notFound: false as const,
-              id: existing.id,
-              unknownCity: await unknownCityMessage(tx, data.primaryCitySlug),
-            };
+            // An unresolvable city used to skip this whole block silently, so every location
+            // field was discarded while the response still said ok. Now it aborts the save and
+            // the transaction rolls back, so nothing partial is written.
+            const city = await resolveCityForTutor(tx, cityInput);
+            if (!city) {
+              return {
+                notFound: false as const,
+                id: existing.id,
+                unknownCity: await unknownCityMessage(tx, cityInput),
+              };
+            }
+            await tx.tutorLocation.deleteMany({ where: { tutorId: existing.id } });
+            const locationRows = markPrimaryRow(
+              buildLocationRows(
+                existing.id,
+                city,
+                data.areas,
+                data.sectors,
+                data.societies,
+                data.teachingModes,
+                data.travelNotes,
+              ),
+              // Only carry the old choice forward when the city itself has not
+              // been changed — a tutor who has moved to Mumbai cannot stay
+              // primary in a Gurgaon sector.
+              currentPrimary && currentPrimary.citySlug === city.slug ? placeKey(currentPrimary) : null,
+            );
+            await tx.tutorLocation.createMany({ data: locationRows });
           }
-          await tx.tutorLocation.deleteMany({ where: { tutorId: existing.id } });
-          const locationRows = buildLocationRows(
-            existing.id,
-            city,
-            data.areas,
-            data.sectors,
-            data.societies,
-            data.teachingModes,
-            data.travelNotes,
-          );
-          await tx.tutorLocation.createMany({ data: locationRows });
-        }
 
-        return { notFound: false as const, id: existing.id, slug: data.slug ?? existing.slug };
-      }, { timeout: 20_000, maxWait: 20_000 }),
+          return { notFound: false as const, id: existing.id, slug: data.slug ?? existing.slug };
+        },
+      }),
     );
 
     if (result.notFound) {
@@ -475,19 +576,27 @@ export async function DELETE(
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
 
+  const ctx = await requireCapabilityForApi("tutors.edit");
+  if (isResponse(ctx)) return ctx;
+
   const { id } = await params;
   try {
     const result = await withRetry(() =>
-      prisma.$transaction(async (tx) => {
-        const existing = await tx.tutor.findFirst({
-          where: { OR: [{ id }, { slug: id }] },
-        });
-        if (!existing) return { notFound: true as const };
-        await tx.tutor.update({
-          where: { id: existing.id },
-          data: { deletedAt: new Date(), status: "archived" },
-        });
-        return { notFound: false as const };
+      mutateAs(ctx, {
+        action: "tutor.delete",
+        entityType: "Tutor",
+        entityId: id,
+        run: async (tx) => {
+          const existing = await tx.tutor.findFirst({
+            where: { OR: [{ id }, { slug: id }] },
+          });
+          if (!existing) return { notFound: true as const };
+          await tx.tutor.update({
+            where: { id: existing.id },
+            data: { deletedAt: new Date(), status: "archived" },
+          });
+          return { notFound: false as const };
+        },
       }),
     );
     if (result.notFound) {

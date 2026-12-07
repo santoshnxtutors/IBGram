@@ -4,6 +4,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { jsonNoStore } from "@/lib/cache/revalidation";
 import { requireAdminRequest } from "../../../_lib/admin-auth";
+import { isResponse, requireCapabilityForApi } from "../../../_lib/access";
+import { mutateAs } from "../../../_lib/audit";
 import { SEO_CACHE_TAGS } from "@/lib/seo/seo-db";
 
 export const dynamic = "force-dynamic";
@@ -21,6 +23,8 @@ const redirectUpdateSchema = redirectCreateSchema.partial().extend({ id: z.strin
 export async function GET(request: NextRequest) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
+  const ctx = await requireCapabilityForApi("seo.manage");
+  if (isResponse(ctx)) return ctx;
   const rows = await prisma.redirectRule.findMany({ orderBy: { updatedAt: "desc" } });
   return jsonNoStore({ redirects: rows });
 }
@@ -28,25 +32,33 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
+  const ctx = await requireCapabilityForApi("seo.manage");
+  if (isResponse(ctx)) return ctx;
   const parsed = redirectCreateSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
     return jsonNoStore({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
-  const row = await prisma.redirectRule.upsert({
-    where: { sourcePath: parsed.data.sourcePath },
-    create: {
-      sourcePath: parsed.data.sourcePath,
-      targetPath: parsed.data.targetPath,
-      statusCode: parsed.data.statusCode ?? 301,
-      reason: parsed.data.reason,
-      isActive: parsed.data.isActive ?? true,
-    },
-    update: {
-      targetPath: parsed.data.targetPath,
-      statusCode: parsed.data.statusCode ?? 301,
-      reason: parsed.data.reason,
-      isActive: parsed.data.isActive ?? true,
-    },
+  const row = await mutateAs(ctx, {
+    action: "redirectRule.upsert",
+    entityType: "RedirectRule",
+    metadata: { sourcePath: parsed.data.sourcePath, targetPath: parsed.data.targetPath },
+    run: (tx) =>
+      tx.redirectRule.upsert({
+        where: { sourcePath: parsed.data.sourcePath },
+        create: {
+          sourcePath: parsed.data.sourcePath,
+          targetPath: parsed.data.targetPath,
+          statusCode: parsed.data.statusCode ?? 301,
+          reason: parsed.data.reason,
+          isActive: parsed.data.isActive ?? true,
+        },
+        update: {
+          targetPath: parsed.data.targetPath,
+          statusCode: parsed.data.statusCode ?? 301,
+          reason: parsed.data.reason,
+          isActive: parsed.data.isActive ?? true,
+        },
+      }),
   });
   revalidateTag(SEO_CACHE_TAGS.redirects, { expire: 0 });
   return jsonNoStore({ redirect: row });
@@ -55,12 +67,19 @@ export async function POST(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
+  const ctx = await requireCapabilityForApi("seo.manage");
+  if (isResponse(ctx)) return ctx;
   const parsed = redirectUpdateSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
     return jsonNoStore({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
   const { id, ...data } = parsed.data;
-  const row = await prisma.redirectRule.update({ where: { id }, data });
+  const row = await mutateAs(ctx, {
+    action: "redirectRule.update",
+    entityType: "RedirectRule",
+    entityId: id,
+    run: (tx) => tx.redirectRule.update({ where: { id }, data }),
+  });
   revalidateTag(SEO_CACHE_TAGS.redirects, { expire: 0 });
   return jsonNoStore({ redirect: row });
 }
@@ -68,9 +87,16 @@ export async function PATCH(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
+  const ctx = await requireCapabilityForApi("seo.manage");
+  if (isResponse(ctx)) return ctx;
   const id = new URL(request.url).searchParams.get("id");
   if (!id) return jsonNoStore({ error: "id required" }, { status: 400 });
-  await prisma.redirectRule.delete({ where: { id } });
+  await mutateAs(ctx, {
+    action: "redirectRule.delete",
+    entityType: "RedirectRule",
+    entityId: id,
+    run: (tx) => tx.redirectRule.delete({ where: { id } }),
+  });
   revalidateTag(SEO_CACHE_TAGS.redirects, { expire: 0 });
   return jsonNoStore({ ok: true });
 }

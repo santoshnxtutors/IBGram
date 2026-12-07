@@ -1,15 +1,9 @@
-import { CACHE_TAGS } from "./cache-tags";
+import { CACHE_TAGS, tutorTag } from "./cache-tags";
 import { blogPath } from "@/lib/cms/blog-path";
-
-export type RoutePatternTarget = {
-  path: string;
-  type: "page" | "layout";
-};
 
 export type RevalidationTargets = {
   paths: string[];
   tags: string[];
-  routePatterns?: RoutePatternTarget[];
   reason: string;
 };
 
@@ -31,6 +25,7 @@ type BlogMutationInput = {
   country?: string | null;
 };
 
+/** Callers pass the whole tutor payload; only `id` and `slug` decide what is refreshed. */
 type TutorMutationInput = {
   id?: string | null;
   slug?: string | null;
@@ -96,58 +91,6 @@ function pathFromPage(page: PageMutationInput): string | null {
   return normalizeRevalidationPath(page.url ?? page.canonicalUrl ?? null);
 }
 
-function cityFromTutor(tutor: TutorMutationInput): string {
-  return slugifyCachePathPart(
-    tutor.primaryCitySlug ??
-      tutor.primaryCity ??
-      tutor.availableCities?.[0] ??
-      "gurugram",
-  ) || "gurugram";
-}
-
-function curriculumSet(tutor: TutorMutationInput): Set<string> {
-  const raw = Array.isArray(tutor.curriculums)
-    ? tutor.curriculums
-    : typeof tutor.curriculums === "string"
-      ? tutor.curriculums.split(",")
-      : [];
-  const values = raw.map((item) => item.trim().toUpperCase()).filter(Boolean);
-  if (tutor.ibSubjects?.length || tutor.ibProgrammes?.length) values.push("IB");
-  if (tutor.igcseSubjects?.length) values.push("IGCSE");
-  if (!values.length) values.push("IB", "IGCSE");
-  if (values.includes("BOTH")) values.push("IB", "IGCSE");
-  return new Set(values);
-}
-
-function localTutorPaths(prefix: "ib-tutors" | "igcse-tutors", tutor: TutorMutationInput): string[] {
-  const city = cityFromTutor(tutor);
-  const paths = [`/${prefix}/${city}/`];
-  for (const area of tutor.availableAreas ?? tutor.areas ?? []) {
-    const slug = slugifyCachePathPart(area);
-    if (slug) paths.push(`/${prefix}/${city}/areas/${slug}/`);
-  }
-  for (const sector of tutor.availableSectors ?? tutor.sectors ?? []) {
-    const slug = slugifyCachePathPart(sector);
-    if (slug) paths.push(`/${prefix}/${city}/sectors/${slug}/`);
-  }
-  for (const society of tutor.availableSocieties ?? tutor.societies ?? []) {
-    const slug = slugifyCachePathPart(society);
-    if (slug) paths.push(`/${prefix}/${city}/societies/${slug}/`);
-  }
-  for (const school of tutor.nearbySchools ?? []) {
-    const slug = slugifyCachePathPart(school);
-    if (slug) paths.push(`/${prefix}/${city}/schools/${slug}/`);
-  }
-  return paths;
-}
-
-function marketingPagePatterns(paths: string[]): RoutePatternTarget[] {
-  return paths.flatMap((path) => [
-    { path, type: "page" as const },
-    { path: `/(marketing)${path}`, type: "page" as const },
-  ]);
-}
-
 export function getAffectedPathsForPage(...pages: Array<PageMutationInput | null | undefined>): RevalidationTargets {
   const paths = pages.flatMap((page) => {
     if (!page) return [];
@@ -192,57 +135,38 @@ export function getAffectedPathsForBlog(...posts: Array<BlogMutationInput | null
   };
 }
 
-export function getAffectedPathsForTutor(...tutors: Array<TutorMutationInput | null | undefined>): RevalidationTargets {
-  const paths: string[] = ["/tutors/", "/", SITEMAP_PATH];
-
-  for (const tutor of tutors) {
-    if (!tutor) continue;
-    const curricula = curriculumSet(tutor);
-    if (tutor.id) paths.push(`/tutor-profile/${tutor.id}/`);
-    if (tutor.slug) paths.push(`/tutor/${tutor.slug}/`);
-
-    if (curricula.has("IB")) {
-      paths.push(...localTutorPaths("ib-tutors", tutor));
-      for (const programme of tutor.ibProgrammes ?? []) {
-        const slug = slugifyCachePathPart(programme);
-        if (slug) paths.push(`/programmes/${slug}/`);
-      }
-      for (const subject of tutor.ibSubjects ?? []) {
-        const slug = slugifyCachePathPart(subject);
-        if (slug) paths.push(`/courses/ib/${slug}/`);
-      }
-    }
-
-    if (curricula.has("IGCSE")) {
-      paths.push(...localTutorPaths("igcse-tutors", tutor));
-      const city = cityFromTutor(tutor);
-      for (const subject of tutor.igcseSubjects ?? []) {
-        const slug = slugifyCachePathPart(subject);
-        if (slug) {
-          paths.push(`/courses/igcse/${slug}/`);
-          paths.push(`/igcse-tutors/${city}/${slug}/`);
-        }
-      }
-    }
-  }
-
+/**
+ * One tutor's own pages: the profile under its slug and under its id (which
+ * redirects to the slug), plus the per-tutor tag on that tutor's cached data.
+ * A handful of pages, so they are refreshed immediately on every edit.
+ */
+export function getAffectedPathsForTutorProfile(...tutors: Array<TutorMutationInput | null | undefined>): RevalidationTargets {
+  const keys = unique(tutors.flatMap((tutor) => [tutor?.slug, tutor?.id]));
   return {
-    paths: unique(paths),
-    routePatterns: marketingPagePatterns([
-      "/ib-tutors/[citySlug]",
-      "/ib-tutors/[citySlug]/areas/[areaSlug]",
-      "/ib-tutors/[citySlug]/sectors/[sectorSlug]",
-      "/ib-tutors/[citySlug]/societies/[societySlug]",
-      "/ib-tutors/[citySlug]/schools/[schoolSlug]",
-      "/igcse-tutors/[citySlug]",
-      "/igcse-tutors/[citySlug]/[subjectSlug]",
-      "/igcse-tutors/[citySlug]/areas/[areaSlug]",
-      "/igcse-tutors/[citySlug]/sectors/[sectorSlug]",
-      "/igcse-tutors/[citySlug]/societies/[societySlug]",
-      "/igcse-tutors/[citySlug]/schools/[schoolSlug]",
-      "/courses/[curriculum]/[subject]",
-    ]),
-    tags: [CACHE_TAGS.tutors, CACHE_TAGS.tutorVisibility, CACHE_TAGS.sitemap],
+    paths: keys.map((key) => `/tutor-profile/${key}/`),
+    tags: keys.map(tutorTag),
+    reason: "tutor profile changed",
+  };
+}
+
+/** The tags on the ~9,000 pages that list tutors: the SEO pages, hubs, sitemaps. */
+export const TUTOR_LIST_TAGS: readonly string[] = [CACHE_TAGS.tutors, CACHE_TAGS.tutorVisibility, CACHE_TAGS.sitemap];
+
+/**
+ * Everything a tutor change touches, for an edit made by the team.
+ *
+ * The tutor's own pages and the two directory pages refresh at once; every
+ * other page that lists tutors carries TUTOR_LIST_TAGS and is refreshed
+ * stale-while-revalidate. It used to add 12 route patterns as well, which
+ * hard-expired every /ib-tutors/, /igcse-tutors/ and /courses/ page (~1,450)
+ * on each save, and none of those pages reads a tutor row: the location pages
+ * call getTutorsFor* without a tutor list, and the course pages are tagged.
+ */
+export function getAffectedPathsForTutor(...tutors: Array<TutorMutationInput | null | undefined>): RevalidationTargets {
+  const own = getAffectedPathsForTutorProfile(...tutors);
+  return {
+    paths: unique([...own.paths, "/tutors/", "/"]),
+    tags: unique([...own.tags, ...TUTOR_LIST_TAGS]),
     reason: "tutor or tutor location changed",
   };
 }
@@ -298,7 +222,6 @@ export function mergeRevalidationTargets(reason: string, targets: RevalidationTa
   return {
     paths: unique(targets.flatMap((target) => target.paths)),
     tags: unique(targets.flatMap((target) => target.tags)),
-    routePatterns: targets.flatMap((target) => target.routePatterns ?? []),
     reason,
   };
 }

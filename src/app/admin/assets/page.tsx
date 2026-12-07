@@ -1,11 +1,16 @@
 import { AdminShell } from "../_components/AdminShell";
 import { AdminPageHeader, AdminCard } from "../_components/AdminPrimitives";
+import { requireCapability } from "../_lib/access";
 import { MediaLibrary } from "../_components/MediaLibrary";
 import { prisma } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
 export default async function AssetsPage() {
+  // media.manage, not content.edit: this page uploads into and deletes from
+  // the shared asset store, so a stray delete here breaks pages whose author
+  // never opened it. The same capability /admin/api/assets already enforces.
+  await requireCapability("media.manage");
   let initial: { items: Awaited<ReturnType<typeof prisma.asset.findMany>>; total: number; take: number; skip: number } | null = null;
   try {
     const [items, total] = await Promise.all([

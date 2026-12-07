@@ -3,10 +3,12 @@ import { z } from "zod";
 import { hashPassword, validatePasswordPolicy } from "@ibgram/authentication";
 import { prisma } from "@/lib/db";
 import { jsonNoStore } from "@/lib/cache/revalidation";
-import { sendMail } from "@/lib/mail";
+import { sendGuardedEmail } from "@/lib/notifications/send";
 import { tutorCredentialsEmail, studentCredentialsEmail } from "@/lib/emails";
 import { openConversation } from "@/lib/chat/service";
 import { requireAdminRequest } from "../../_lib/admin-auth";
+import { isResponse, requireCapabilityForApi } from "../../_lib/access";
+import { mutateAs } from "../../_lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -58,7 +60,15 @@ export async function POST(request: NextRequest) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
 
-  const parsed = schema.safeParse(await request.json().catch(() => ({})));
+  // Read before the gate: `access.manage` is reason-gated, and the reason
+  // travels in the body.
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const reason = typeof body.reason === "string" ? body.reason : undefined;
+
+  const ctx = await requireCapabilityForApi("access.manage", { reason });
+  if (isResponse(ctx)) return ctx;
+
+  const parsed = schema.safeParse(body);
   if (!parsed.success) return jsonNoStore({ error: parsed.error.issues[0]?.message ?? "Invalid details." }, { status: 400 });
   const input = parsed.data;
 
@@ -69,50 +79,66 @@ export async function POST(request: NextRequest) {
   if (existing) return jsonNoStore({ error: "An account already exists for that email." }, { status: 409 });
 
   const fullName = [input.firstName, input.lastName].filter(Boolean).join(" ");
-  const user = await prisma.user.create({
-    data: {
-      email: input.email,
-      username: await uniqueUsername(input.email),
-      passwordHash: await hashPassword(input.password),
-      firstName: input.firstName,
-      lastName: input.lastName || null,
-      accountType: input.role,
-      status: "active",
-      headline: input.role === "tutor" ? input.headline || null : null,
-    },
-    select: { id: true, email: true, firstName: true, lastName: true },
-  });
+  // Resolved before the audited transaction: both of these poll the database in
+  // a loop, and hashing is slow — neither belongs inside an open transaction.
+  const username = await uniqueUsername(input.email);
+  const passwordHash = await hashPassword(input.password);
+  const tutorSlug = input.role === "tutor" ? await uniqueSlug(fullName) : null;
 
-  // A tutor needs a Tutor row to be editable and publishable from the admin panel.
-  if (input.role === "tutor") {
-    await prisma.tutor.create({
-      data: {
-        slug: await uniqueSlug(fullName),
-        userId: user.id,
-        displayName: fullName,
-        email: input.email,
-        phone: input.phone || null,
-        headline: input.headline || null,
-        status: "draft",
-        approved: false,
-      },
-    });
-  } else if (input.phone) {
-    // StudentProfile needs phone/curriculum/grade/city, so it is only created
-    // when admin supplied a phone number — the rest falls back to a placeholder.
-    await prisma.studentProfile.create({
-      data: {
-        userId: user.id,
-        phone: input.phone,
-        curriculum: input.curriculum || "IB",
-        grade: input.grade || "Not set",
-        school: input.school || null,
-        city: input.city || "Not set",
-        subjects: input.subjects ? input.subjects.split(",").map((s) => s.trim()).filter(Boolean) : [],
-        status: "new",
-      },
-    });
-  }
+  const user = await mutateAs(ctx, {
+    action: "account.create",
+    entityType: "User",
+    reason,
+    metadata: { role: input.role, email: input.email },
+    run: async (tx) => {
+      const created = await tx.user.create({
+        data: {
+          email: input.email,
+          username,
+          passwordHash,
+          firstName: input.firstName,
+          lastName: input.lastName || null,
+          accountType: input.role,
+          status: "active",
+          headline: input.role === "tutor" ? input.headline || null : null,
+        },
+        select: { id: true, email: true, firstName: true, lastName: true },
+      });
+
+      // A tutor needs a Tutor row to be editable and publishable from the admin panel.
+      if (input.role === "tutor") {
+        await tx.tutor.create({
+          data: {
+            slug: tutorSlug!,
+            userId: created.id,
+            displayName: fullName,
+            email: input.email,
+            phone: input.phone || null,
+            headline: input.headline || null,
+            status: "draft",
+            approved: false,
+          },
+        });
+      } else if (input.phone) {
+        // StudentProfile needs phone/curriculum/grade/city, so it is only created
+        // when admin supplied a phone number — the rest falls back to a placeholder.
+        await tx.studentProfile.create({
+          data: {
+            userId: created.id,
+            phone: input.phone,
+            curriculum: input.curriculum || "IB",
+            grade: input.grade || "Not set",
+            school: input.school || null,
+            city: input.city || "Not set",
+            subjects: input.subjects ? input.subjects.split(",").map((s) => s.trim()).filter(Boolean) : [],
+            status: "new",
+          },
+        });
+      }
+
+      return created;
+    },
+  });
 
   // Optional: open the permanent chat with the counterpart in the same step.
   let pairedConversationId: string | null = null;
@@ -131,11 +157,20 @@ export async function POST(request: NextRequest) {
 
   let emailed = false;
   if (input.sendEmail) {
-    const payload =
-      input.role === "tutor"
-        ? tutorCredentialsEmail({ name: fullName, email: input.email, password: input.password })
-        : studentCredentialsEmail({ name: fullName, email: input.email, password: input.password });
-    emailed = Boolean(await sendMail({ to: input.email, ...payload }));
+    const isTutor = input.role === "tutor";
+    const payload = isTutor
+      ? tutorCredentialsEmail({ name: fullName, email: input.email, password: input.password })
+      : studentCredentialsEmail({ name: fullName, email: input.email, password: input.password });
+    // `user.credentials` is transactional — somebody who never receives the
+    // password we just set for them cannot use the site at all.
+    emailed = (
+      await sendGuardedEmail({
+        eventType: "user.credentials",
+        templateKey: isTutor ? "tutor.credentials" : "student.credentials",
+        to: input.email,
+        ...payload,
+      })
+    ).ok;
   }
 
   return jsonNoStore({ ok: true, userId: user.id, emailed, pairedConversationId }, { status: 201 });

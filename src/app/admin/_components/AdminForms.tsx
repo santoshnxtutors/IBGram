@@ -6,6 +6,9 @@ import { Check, AlertTriangle, Loader2 } from "lucide-react";
 import type { AdminLocationRecord, AdminTutorRecord } from "../_types/admin";
 import { MediaPicker } from "./MediaPicker";
 import { ALL_COUNTRIES, COUNTRIES, countryFlagSrc } from "@/lib/countries";
+import { SearchSelect, type Option } from "@/components/ui/search-select";
+import { CURRENCIES } from "@/lib/payment-options";
+import { suggestPassword } from "../tutors/_components/TutorEditorPanels";
 
 function csvToArray(value: FormDataEntryValue | null): string[] {
   if (typeof value !== "string") return [];
@@ -127,16 +130,16 @@ function CountriesField({ defaultValue }: { defaultValue?: string[] }) {
       <input type="hidden" name="countriesCovered" value={selected.join(", ")} />
 
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-black uppercase tracking-[0.16em] text-slate-400">
+        <span className="text-xs font-black uppercase tracking-[0.16em] text-[var(--ac-ink-2)]">
           Countries covered (shown on the tutor card)
         </span>
-        <span className="text-xs font-bold text-slate-500">
+        <span className="text-xs font-bold text-[var(--ac-ink-3)]">
           {all ? "All countries" : `${selected.length} selected`}
         </span>
       </div>
 
-      <div className="rounded-lg border border-white/10 bg-black/30 p-3">
-        <label className="mb-3 flex items-center gap-2 rounded-md border border-emerald-400/30 bg-emerald-400/10 px-3 py-2 text-sm font-bold text-emerald-200">
+      <div className="rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface-2)] p-3">
+        <label className="mb-3 flex items-center gap-2 rounded-md border border-[var(--ac-green-600)] bg-[var(--ac-ok-50)] px-3 py-2 text-sm font-bold text-[var(--ac-ok)]">
           <input
             type="checkbox"
             className="size-4"
@@ -152,7 +155,7 @@ function CountriesField({ defaultValue }: { defaultValue?: string[] }) {
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search countries..."
           disabled={all}
-          className="mb-3 w-full rounded-md border border-white/10 bg-black/40 px-3 py-2 text-sm text-white outline-none placeholder:text-slate-500 focus:border-emerald-400/50 disabled:opacity-40"
+          className="mb-3 w-full rounded-md border border-[var(--ac-line)] bg-[var(--ac-surface-2)] px-3 py-2 text-sm text-[var(--ac-ink)] outline-none placeholder:text-[var(--ac-ink-3)] focus:border-[var(--ac-green-600)] disabled:opacity-40"
         />
 
         <div
@@ -163,7 +166,7 @@ function CountriesField({ defaultValue }: { defaultValue?: string[] }) {
           {visible.map((country) => (
             <label
               key={country.code}
-              className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm font-semibold text-slate-300 hover:bg-white/5"
+              className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm font-semibold text-[var(--ac-ink-2)] hover:bg-[var(--ac-azure-50)]"
             >
               <input
                 type="checkbox"
@@ -183,7 +186,7 @@ function CountriesField({ defaultValue }: { defaultValue?: string[] }) {
             </label>
           ))}
           {visible.length === 0 ? (
-            <p className="col-span-full px-2 py-3 text-sm font-semibold text-slate-500">
+            <p className="col-span-full px-2 py-3 text-sm font-semibold text-[var(--ac-ink-3)]">
               No country matches &ldquo;{query}&rdquo;.
             </p>
           ) : null}
@@ -198,6 +201,35 @@ function qualificationsToText(items: Array<{ title: string; description: string 
   return items.map((q) => (q.description ? `${q.title}\n${q.description}` : q.title)).join("\n\n");
 }
 
+/**
+ * The inputs the tutor PATCH rebuilds every TutorLocation row from.
+ *
+ * Any one of them in the body deletes all of a tutor's locations and recreates
+ * them in the one city typed here. So a save that edited none of them (a bio
+ * fix) must not send them, or it moves a tutor whose city was just changed in
+ * the Primary city panel back to whatever this form loaded.
+ */
+const LOCATION_FIELDS = ["primaryCitySlug", "areas", "sectors", "societies", "teachingModes", "travelNotes"] as const;
+
+/**
+ * The currencies a tutor can be priced in.
+ *
+ * `CURRENCIES` is the same list the public checkout offers, so an operator
+ * cannot set a tutor to something the buyer's side has no way to quote.
+ * Labelled with the full name, because "SAR" and "SGD" are one keystroke
+ * apart and mean very different amounts of money.
+ */
+const ADMIN_CURRENCY_OPTIONS: Option[] = CURRENCIES.map((code) => {
+  let label = code;
+  try {
+    const full = new Intl.DisplayNames(["en"], { type: "currency" }).of(code);
+    if (full && full !== code) label = `${code} - ${full}`;
+  } catch {
+    // Intl throws on a code it does not know; the bare code is fine.
+  }
+  return { value: code, label };
+});
+
 export function AdminTutorEditor({ tutor }: { tutor?: AdminTutorRecord }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -205,6 +237,7 @@ export function AdminTutorEditor({ tutor }: { tutor?: AdminTutorRecord }) {
   const [avatarAssetId, setAvatarAssetId] = useState<string | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(tutor?.image ?? null);
   const [savedLookupKey, setSavedLookupKey] = useState(tutor?.slug || tutor?.id || "");
+  const [currency, setCurrency] = useState(tutor?.currency ?? "INR");
 
   const showToast = (message: string, tone: "ok" | "err" = "ok") => {
     setToast({ tone, message });
@@ -218,7 +251,18 @@ export function AdminTutorEditor({ tutor }: { tutor?: AdminTutorRecord }) {
       return;
     }
     setBusy(true);
-    const fd = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const fd = new FormData(form);
+    // These inputs are uncontrolled, so defaultValue is what the page rendered.
+    const locationEdited =
+      !tutor ||
+      LOCATION_FIELDS.some((name) => {
+        const field = form.elements.namedItem(name);
+        return (
+          (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) &&
+          field.value !== field.defaultValue
+        );
+      });
     const parseNumberOrNull = (key: string): number | null => {
       const raw = fd.get(key);
       if (typeof raw !== "string" || raw.trim() === "") return null;
@@ -235,13 +279,25 @@ export function AdminTutorEditor({ tutor }: { tutor?: AdminTutorRecord }) {
       ibProgrammes: csvToArray(fd.get("ibProgrammes")),
       ibSubjects: csvToArray(fd.get("ibSubjects")),
       igcseSubjects: csvToArray(fd.get("igcseSubjects")),
-      teachingModes: csvToArray(fd.get("teachingModes")),
       countriesCovered: csvToArray(fd.get("countriesCovered")),
-      primaryCitySlug: (fd.get("primaryCitySlug") as string) || null,
-      areas: csvToArray(fd.get("areas")),
-      sectors: csvToArray(fd.get("sectors")),
-      societies: csvToArray(fd.get("societies")),
-      travelNotes: (fd.get("travelNotes") as string) || null,
+      ...(locationEdited
+        ? {
+            teachingModes: csvToArray(fd.get("teachingModes")),
+            primaryCitySlug: (fd.get("primaryCitySlug") as string) || null,
+            areas: csvToArray(fd.get("areas")),
+            sectors: csvToArray(fd.get("sectors")),
+            societies: csvToArray(fd.get("societies")),
+            travelNotes: (fd.get("travelNotes") as string) || null,
+          }
+        : {}),
+      // Creating a tutor creates their login in the same request.
+      ...(tutor
+        ? {}
+        : {
+            loginEmail: ((fd.get("loginEmail") as string) || "").trim(),
+            loginPhone: ((fd.get("loginPhone") as string) || "").trim(),
+            loginPassword: (fd.get("loginPassword") as string) || "",
+          }),
       tags: csvToArray(fd.get("tags")),
       languages: csvToArray(fd.get("languages")),
       rating: parseNumberOrNull("rating"),
@@ -256,7 +312,6 @@ export function AdminTutorEditor({ tutor }: { tutor?: AdminTutorRecord }) {
       methodology: (fd.get("methodology") as string) || null,
       faqs: textToFaqs(fd.get("faqsText")),
       qualifications: textToQualifications(fd.get("qualificationsText")),
-      verified: fd.get("verified") === "true",
       approved: fd.get("approved") === "true",
       avatarUrl,
       avatarAssetId,
@@ -294,6 +349,13 @@ export function AdminTutorEditor({ tutor }: { tutor?: AdminTutorRecord }) {
       if (savedSlug || savedId) {
         setSavedLookupKey(savedSlug || savedId || lookupKey);
       }
+      const login = (bodyJson as { login?: { email?: string; emailed?: boolean } } | null)?.login;
+      if (login?.emailed === false) {
+        showToast(`Saved with a login for ${login.email}, but the password email did NOT go out. Send it to them another way.`, "err");
+      } else if (login) {
+        showToast(`Saved, and a login was created for ${login.email}.`);
+      }
+
       if (!tutor && savedSlug) {
         router.push(`/admin/tutors/${encodeURIComponent(savedSlug)}/edit`);
       }
@@ -312,7 +374,7 @@ export function AdminTutorEditor({ tutor }: { tutor?: AdminTutorRecord }) {
   };
 
   const setStatusOnly = async (
-    body: { status: "draft" | "active" | "paused" | "archived"; verified?: boolean; approved?: boolean },
+    body: { status: "draft" | "active" | "paused" | "archived"; approved?: boolean },
     successMessage: string,
   ) => {
     if (!tutor) return;
@@ -345,10 +407,10 @@ export function AdminTutorEditor({ tutor }: { tutor?: AdminTutorRecord }) {
 
   return (
     <form
-      className="grid gap-4 rounded-lg border border-white/10 bg-white/[0.045] p-4 md:grid-cols-2"
+      className="grid gap-4 rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)] p-4 md:grid-cols-2"
       onSubmit={onSubmit}
     >
-      <h2 className="md:col-span-2 text-xl font-black text-white">
+      <h2 className="md:col-span-2 text-xl font-black text-[var(--ac-ink)]">
         {tutor ? `Edit ${tutor.name}` : "New tutor"}
       </h2>
 
@@ -356,8 +418,8 @@ export function AdminTutorEditor({ tutor }: { tutor?: AdminTutorRecord }) {
         <div
           className={`md:col-span-2 flex items-center gap-2 rounded-md border px-4 py-2 text-sm font-bold ${
             toast.tone === "ok"
-              ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200"
-              : "border-rose-400/30 bg-rose-400/10 text-rose-200"
+              ? "border-[var(--ac-green-600)] bg-[var(--ac-ok-50)] text-[var(--ac-ok)]"
+              : "border-[var(--ac-danger)] bg-[var(--ac-danger-50)] text-[var(--ac-danger)]"
           }`}
         >
           {toast.tone === "ok" ? <Check className="size-4" /> : <AlertTriangle className="size-4" />}
@@ -377,8 +439,8 @@ export function AdminTutorEditor({ tutor }: { tutor?: AdminTutorRecord }) {
           folder="tutors"
         />
         {avatarUrl && (
-          <p className="mt-2 text-[10px] font-mono text-slate-500">
-            Saved URL: <code className="text-slate-400">{avatarUrl}</code>
+          <p className="mt-2 text-[10px] font-mono text-[var(--ac-ink-3)]">
+            Saved URL: <code className="text-[var(--ac-ink-2)]">{avatarUrl}</code>
           </p>
         )}
       </div>
@@ -400,8 +462,44 @@ export function AdminTutorEditor({ tutor }: { tutor?: AdminTutorRecord }) {
       <Field name="languages" label="Languages (comma-separated)" defaultValue={(tutor?.languages ?? []).join(", ")} />
       <Field name="rating" label="Rating (0.0–5.0)" type="number" defaultValue={String(tutor?.rating ?? "")} />
       <Field name="experienceYears" label="Experience (years)" type="number" defaultValue={tutor?.experienceYears != null ? String(tutor.experienceYears) : ""} />
-      <Field name="hourlyRate" label="Hourly rate (number, e.g. 85)" type="number" defaultValue={tutor?.hourlyRate != null ? String(tutor.hourlyRate) : ""} />
-      <Field name="currency" label="Currency (INR / USD)" defaultValue={tutor?.currency ?? "INR"} />
+      {/* Edit only: on create the rate is set in the editor's Fees panel, beside what the four plans would cost. */}
+      {tutor && (
+        <Field name="hourlyRate" label="Hourly rate (number, e.g. 85)" type="number" defaultValue={tutor.hourlyRate != null ? String(tutor.hourlyRate) : ""} />
+      )}
+      {/**
+        * The currency a tutor is PRICED in — searchable, not typed.
+        *
+        * It was a free-text box labelled "(INR / USD)", which is two problems
+        * at once. A typo ("inr", "Rs", "USD ") is stored verbatim and every
+        * price derived from it then goes through `Intl.NumberFormat`, which
+        * throws a RangeError on anything that is not a 3-letter ISO code —
+        * so one bad character takes down the tutor's public page and the
+        * checkout. And the label implied two options when 165 have a stored
+        * exchange rate.
+        *
+        * The same control the payment page uses. It writes a hidden input, so
+        * the surrounding form submits exactly as before.
+        */}
+      <div>
+        <span
+          className="mb-1 block text-xs font-black uppercase tracking-wider"
+          style={{ color: "var(--ac-ink-3)" }}
+        >
+          Currency the tutor is priced in
+        </span>
+        <SearchSelect
+          name="currency"
+          label="Currency"
+          value={currency}
+          onChange={setCurrency}
+          options={ADMIN_CURRENCY_OPTIONS}
+          searchPlaceholder="Search currency"
+          className="h-10 w-full rounded-md border px-3 text-sm font-semibold [background:var(--ac-surface)] [border-color:var(--ac-line-strong)] [color:var(--ac-ink)]"
+        />
+        <p className="mt-1" style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
+          Every price a parent sees is quoted in this, and converted from it when they pick their own.
+        </p>
+      </div>
       <Textarea
         name="education"
         label="Education background (one qualification per line — e.g. B.Tech Computer Science, Amity University). Each line shows as its own card at the top of the public profile."
@@ -422,11 +520,7 @@ export function AdminTutorEditor({ tutor }: { tutor?: AdminTutorRecord }) {
         defaultValue={qualificationsToText(tutor?.qualifications)}
       />
 
-      <label className="flex items-center gap-2 text-sm font-bold text-slate-300">
-        <input type="checkbox" name="verified" value="true" defaultChecked={tutor?.verificationStatus === "verified"} className="size-4" />
-        Verified
-      </label>
-      <label className="flex items-center gap-2 text-sm font-bold text-slate-300">
+      <label className="flex items-center gap-2 text-sm font-bold text-[var(--ac-ink-2)]">
         <input type="checkbox" name="approved" value="true" defaultChecked={tutor?.profileStatus === "active"} className="size-4" />
         Approved (required for public visibility)
       </label>
@@ -442,30 +536,71 @@ export function AdminTutorEditor({ tutor }: { tutor?: AdminTutorRecord }) {
       <Field name="societies" label="Societies" defaultValue={tutor?.availableSocieties.join(", ")} />
       <Textarea name="travelNotes" label="Travel notes" defaultValue={tutor?.travelNotes} />
 
+      {/**
+        * The login, last and required: creating a tutor creates the account
+        * they sign in with, in the same request. A `Tutor` row with no `User`
+        * is a public profile that cannot open the tutor dashboard, see a
+        * student or read a message.
+        *
+        * Only on CREATE. An existing tutor's login is changed in its own
+        * panel, which can reset a password but cannot read the old one back.
+        */}
+      {!tutor && (
+        <div
+          className="mt-2 rounded-[var(--ac-radius)] border p-4 md:col-span-2"
+          style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface-2)" }}
+        >
+          <h3 className="ac-section" style={{ color: "var(--ac-ink-3)" }}>
+            Their login
+          </h3>
+          <p className="mt-1" style={{ fontSize: "var(--ac-text-sm)", color: "var(--ac-ink-2)" }}>
+            Created with the profile and emailed to them. Required: without it the tutor cannot sign in.
+          </p>
+
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <Field name="loginEmail" label="Login email" type="email" required />
+            <Field name="loginPhone" label="Mobile number" type="tel" />
+            <div>
+              <Field name="loginPassword" label="First password (at least 10 characters)" required />
+              <button
+                type="button"
+                onClick={(event) => {
+                  const field = event.currentTarget.form?.elements.namedItem("loginPassword");
+                  if (field instanceof HTMLInputElement) field.value = suggestPassword();
+                }}
+                className="mt-1.5 h-8 rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)] px-3 text-xs font-black text-[var(--ac-ink)] hover:bg-[var(--ac-azure-50)]"
+              >
+                Suggest one
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="md:col-span-2 flex flex-wrap items-center gap-2">
-        <div className="mr-auto flex items-center gap-2 text-xs font-black uppercase tracking-[0.16em] text-slate-500">
+        <div className="mr-auto flex items-center gap-2 text-xs font-black uppercase tracking-[0.16em] text-[var(--ac-ink-3)]">
           Status:
           <span
             className={`rounded-full px-2 py-0.5 text-[10px] font-black tracking-[0.15em] ${
               tutor?.profileStatus === "active"
-                ? "bg-emerald-300/20 text-emerald-300"
+                ? "bg-[var(--ac-ok-50)] text-[var(--ac-ok)]"
                 : tutor?.profileStatus === "paused"
-                  ? "bg-amber-300/20 text-amber-300"
-                  : "bg-slate-300/15 text-slate-300"
+                  ? "bg-[var(--ac-warn-50)] text-[var(--ac-warn)]"
+                  : "bg-[var(--ac-surface-2)] text-[var(--ac-ink-2)]"
             }`}
           >
             {(tutor?.profileStatus ?? "draft").toUpperCase()}
           </span>
         </div>
         {toast && (
-          <span className={`text-xs font-bold ${toast.tone === "ok" ? "text-emerald-300" : "text-rose-300"}`}>
+          <span className={`text-xs font-bold ${toast.tone === "ok" ? "text-[var(--ac-ok)]" : "text-[var(--ac-danger)]"}`}>
             {toast.message}
           </span>
         )}
         <button
           type="submit"
           disabled={busy}
-          className="inline-flex h-10 items-center gap-2 rounded-lg bg-emerald-300 px-4 text-sm font-black text-slate-950 hover:bg-emerald-200 disabled:opacity-50"
+          className="inline-flex h-10 items-center gap-2 rounded-lg bg-[var(--ac-navy-500)] px-4 text-sm font-black text-white hover:bg-[var(--ac-navy-500)] disabled:opacity-50"
         >
           {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
           {busy ? "Saving…" : "Save to database"}
@@ -475,7 +610,7 @@ export function AdminTutorEditor({ tutor }: { tutor?: AdminTutorRecord }) {
           onClick={handlePublish}
           disabled={busy}
           title="Set status=active, approved=true — tutor goes live on the public site"
-          className="h-10 rounded-lg bg-sky-400 px-4 text-sm font-black text-slate-950 hover:bg-sky-300 disabled:opacity-50"
+          className="h-10 rounded-lg bg-[var(--ac-azure-500)] px-4 text-sm font-black text-white hover:bg-[var(--ac-azure-500)] disabled:opacity-50"
         >
           Publish
         </button>
@@ -484,7 +619,7 @@ export function AdminTutorEditor({ tutor }: { tutor?: AdminTutorRecord }) {
           onClick={handleUnpublish}
           disabled={busy}
           title="Set status=paused — hidden from public site but kept in DB"
-          className="h-10 rounded-lg border border-white/10 bg-white/[0.04] px-4 text-sm font-black text-white hover:bg-white/[0.08] disabled:opacity-50"
+          className="h-10 rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)] px-4 text-sm font-black text-[var(--ac-ink)] hover:bg-[var(--ac-azure-50)] disabled:opacity-50"
         >
           Unpublish
         </button>
@@ -492,7 +627,7 @@ export function AdminTutorEditor({ tutor }: { tutor?: AdminTutorRecord }) {
           type="button"
           onClick={handleDraft}
           disabled={busy}
-          className="h-10 rounded-lg border border-white/10 bg-white/[0.04] px-4 text-sm font-black text-white hover:bg-white/[0.08] disabled:opacity-50"
+          className="h-10 rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)] px-4 text-sm font-black text-[var(--ac-ink)] hover:bg-[var(--ac-azure-50)] disabled:opacity-50"
         >
           Mark as draft
         </button>
@@ -524,7 +659,7 @@ export function AdminAssetManager() {
       <Field label="Upload image" type="file" />
       <Field label="Alt text" />
       <Field label="Asset category" defaultValue="SEO pages" />
-      <p className="rounded-lg border border-amber-300/20 bg-amber-300/10 p-3 text-sm font-semibold text-amber-100">Local upload UI is ready. Connect S3, Cloudinary or another storage adapter before production uploads.</p>
+      <p className="rounded-lg border border-[var(--ac-orange-500)] bg-[var(--ac-warn-50)] p-3 text-sm font-semibold text-[var(--ac-warn)]">Local upload UI is ready. Connect S3, Cloudinary or another storage adapter before production uploads.</p>
     </FormShell>
   );
 }
@@ -539,29 +674,41 @@ export function AdminSettingsForm() {
       <Field label="Contact email" defaultValue="support@ibgram.com" />
       <Field label="Default robots behavior" defaultValue="index" />
       <Field label="AI generation default tone" defaultValue="premium, helpful, parent-facing" />
-      <p className="rounded-lg border border-emerald-300/20 bg-emerald-300/10 p-3 text-sm font-semibold text-emerald-100">Auth secrets are read from server-only environment variables and are never sent to this form.</p>
+      <p className="rounded-lg border border-[var(--ac-green-600)] bg-[var(--ac-ok-50)] p-3 text-sm font-semibold text-[var(--ac-ok)]">Auth secrets are read from server-only environment variables and are never sent to this form.</p>
     </FormShell>
   );
 }
 
 function FormShell({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <form className="grid gap-4 rounded-lg border border-white/10 bg-white/[0.045] p-4 md:grid-cols-2" onSubmit={(event) => event.preventDefault()}>
-      <h2 className="md:col-span-2 text-xl font-black text-white">{title}</h2>
+    <form className="grid gap-4 rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)] p-4 md:grid-cols-2" onSubmit={(event) => event.preventDefault()}>
+      <h2 className="md:col-span-2 text-xl font-black text-[var(--ac-ink)]">{title}</h2>
       {children}
       <div className="md:col-span-2 flex flex-wrap gap-2">
-        <button className="h-10 rounded-lg bg-emerald-300 px-3 text-sm font-black text-slate-950">Save preview</button>
-        <button className="h-10 rounded-lg border border-white/10 bg-white/[0.04] px-3 text-sm font-black text-white">Send for review</button>
+        <button className="h-10 rounded-lg bg-[var(--ac-navy-500)] px-3 text-sm font-black text-white">Save preview</button>
+        <button className="h-10 rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)] px-3 text-sm font-black text-[var(--ac-ink)]">Send for review</button>
       </div>
     </form>
   );
 }
 
-function Field({ label, defaultValue, type = "text", name }: { label: string; defaultValue?: string; type?: string; name?: string }) {
+function Field({
+  label,
+  defaultValue,
+  type = "text",
+  name,
+  required,
+}: {
+  label: string;
+  defaultValue?: string;
+  type?: string;
+  name?: string;
+  required?: boolean;
+}) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-xs font-black uppercase tracking-[0.16em] text-slate-500">{label}</span>
-      <input name={name} type={type} defaultValue={defaultValue} className="h-10 w-full rounded-lg border border-white/10 bg-black/20 px-3 text-sm font-semibold text-white outline-none focus:ring-2 focus:ring-emerald-300/30" />
+      <span className="mb-1.5 block text-xs font-black uppercase tracking-[0.16em] text-[var(--ac-ink-3)]">{label}</span>
+      <input name={name} type={type} defaultValue={defaultValue} required={required} className="h-10 w-full rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface-2)] px-3 text-sm font-semibold text-[var(--ac-ink)] outline-none focus:ring-2 focus:ring-[var(--ac-azure-500)]" />
     </label>
   );
 }
@@ -569,8 +716,8 @@ function Field({ label, defaultValue, type = "text", name }: { label: string; de
 function Textarea({ label, defaultValue, name }: { label: string; defaultValue?: string; name?: string }) {
   return (
     <label className="block md:col-span-2">
-      <span className="mb-1.5 block text-xs font-black uppercase tracking-[0.16em] text-slate-500">{label}</span>
-      <textarea name={name} defaultValue={defaultValue} className="min-h-24 w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm font-semibold text-white outline-none focus:ring-2 focus:ring-emerald-300/30" />
+      <span className="mb-1.5 block text-xs font-black uppercase tracking-[0.16em] text-[var(--ac-ink-3)]">{label}</span>
+      <textarea name={name} defaultValue={defaultValue} className="min-h-24 w-full rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface-2)] px-3 py-2 text-sm font-semibold text-[var(--ac-ink)] outline-none focus:ring-2 focus:ring-[var(--ac-azure-500)]" />
     </label>
   );
 }

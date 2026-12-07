@@ -5,18 +5,24 @@ import { useState } from "react";
 import { Lock, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SearchSelect, type Option } from "@/components/ui/search-select";
-import { CURRENCIES, DIAL_CODES, checkoutDisplayConfig, minorUnitFactor } from "@/lib/payment-options";
+import { DIAL_CODES, checkoutDisplayConfig } from "@/lib/payment-options";
 
-const currencyName = new Intl.DisplayNames(["en"], { type: "currency" });
+/**
+ * Who is paying — and nothing about what it costs.
+ *
+ * The amount used to be a box in this form. It is now a prop, already quoted
+ * and already formatted by the server from `quotePlan()`, and this component
+ * does no money arithmetic at all: it collects a name, an address, a number
+ * and (when the tutor lists any) a subject, then asks the server for an order.
+ * The server re-derives the price from the tutor's row, so nothing a browser
+ * sends can change what is charged.
+ */
+
 const regionName = new Intl.DisplayNames(["en"], { type: "region" });
 
 const COUNTRY_OPTIONS: Option[] = Object.entries(DIAL_CODES)
   .map(([code, dial]) => ({ value: code, label: `${regionName.of(code) ?? code} (+${dial})` }))
   .sort((a, b) => Number(b.value === "IN") - Number(a.value === "IN") || a.label.localeCompare(b.label));
-
-const CURRENCY_OPTIONS: Option[] = CURRENCIES.map((code) => ({ value: code, label: `${code} - ${currencyName.of(code)}` }));
-
-const OTHER_TUTOR = "other";
 
 type RazorpayOptions = {
   key: string;
@@ -27,7 +33,6 @@ type RazorpayOptions = {
   description?: string;
   image?: string;
   prefill?: { name?: string; email?: string; contact?: string };
-  notes?: Record<string, string>;
   theme?: { color: string };
   config?: ReturnType<typeof checkoutDisplayConfig>;
   handler: () => void;
@@ -39,28 +44,38 @@ type RazorpayCheckout = new (options: RazorpayOptions) => {
   on: (event: string, handler: () => void) => void;
 };
 
-const field = "h-12 w-full rounded-xl border border-border bg-background px-4 font-semibold outline-none transition focus:border-primary";
-const caption = "mb-1.5 block text-xs font-bold uppercase tracking-widest text-muted-foreground";
+const field =
+  "h-12 w-full min-w-0 rounded-xl border border-border bg-background px-4 font-semibold text-foreground outline-none transition-colors placeholder:font-normal placeholder:text-muted-foreground/70 hover:border-primary/40 focus:border-primary focus:ring-4 focus:ring-primary/10";
+const caption = "mb-2 block text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground";
 
-export function PaymentForm({ tutors, defaultTutorId }: { tutors: { id: string; name: string }[]; defaultTutorId?: string }) {
-  const [currency, setCurrency] = useState("INR");
+export function PaymentForm({
+  tutorSlug,
+  tutorName,
+  planId,
+  planName,
+  sessions,
+  /** Already exact and already formatted, by the server. Display only. */
+  amountLabel,
+  subjects,
+}: {
+  tutorSlug: string;
+  tutorName: string;
+  planId: string;
+  planName: string;
+  sessions: number;
+  amountLabel: string;
+  subjects: string[];
+}) {
   const [country, setCountry] = useState("IN");
-  const [tutorId, setTutorId] = useState(defaultTutorId ?? "");
+  const [subject, setSubject] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const tutorOptions: Option[] = [
-    ...tutors.map((t) => ({ value: t.id, label: t.name })),
-    { value: OTHER_TUTOR, label: "Not decided yet / Other", pinned: true },
-  ];
+  const subjectOptions: Option[] = subjects.map((name) => ({ value: name, label: name }));
 
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (!tutorId) {
-      setError("Please select your tutor.");
-      return;
-    }
-    const payload = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
     setError(null);
     setLoading(true);
 
@@ -68,32 +83,44 @@ export function PaymentForm({ tutors, defaultTutorId }: { tutors: { id: string; 
       const res = await fetch("/api/payment/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          name: String(form.get("name") ?? ""),
+          email: String(form.get("email") ?? ""),
+          country,
+          phone: String(form.get("phone") ?? ""),
+          tutor: tutorSlug,
+          plan: planId,
+          ...(subject ? { subject } : {}),
+        }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error ?? "Could not start the payment.");
 
       const Razorpay = (window as unknown as { Razorpay?: RazorpayCheckout }).Razorpay;
-      if (!Razorpay) throw new Error("Payment system is still loading. Please try again.");
+      if (!Razorpay) throw new Error("The payment window has not finished loading. Press Pay again in a moment.");
 
       // Whether it succeeds, fails or is closed, the result page re-checks the real status with Razorpay.
       const result = `/payment/?order_id=${json.orderId}`;
+      const phone = String(form.get("phone") ?? "").replace(/\D/g, "").replace(/^0+/, "");
       const checkout = new Razorpay({
         key: json.keyId,
         order_id: json.orderId,
+        // Straight from the server's own quote. Nothing here recomputes it.
         amount: json.amount,
         currency: json.currency,
         name: "IB Gram",
-        description: payload.note?.trim() || "IB & IGCSE tutoring",
+        description: `${planName}${subject ? ` · ${subject}` : ""} with ${tutorName}`,
         image: "/images/logo.png",
         prefill: {
-          name: payload.name,
-          email: payload.email,
-          contact: `+${DIAL_CODES[payload.country] ?? ""}${payload.phone.replace(/\D/g, "").replace(/^0+/, "")}`,
+          name: String(form.get("name") ?? ""),
+          email: String(form.get("email") ?? ""),
+          contact: `+${DIAL_CODES[country] ?? ""}${phone}`,
         },
+        // Razorpay's own widget config, not a page colour: its modal takes a
+        // hex and has no access to our tokens.
         theme: { color: "#f7941d" },
         // Outside India UPI and the other domestic rails can never complete - don't offer them.
-        config: checkoutDisplayConfig(payload.country),
+        config: checkoutDisplayConfig(country),
         handler: () => {
           window.location.href = result;
         },
@@ -112,25 +139,30 @@ export function PaymentForm({ tutors, defaultTutorId }: { tutors: { id: string; 
   return (
     <>
       <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="afterInteractive" />
-      <form onSubmit={handleSubmit} className="space-y-5 rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-8">
-        <div className="flex flex-col gap-5 sm:flex-row">
-          <label className="flex-1">
-            <span className={caption}>Full name</span>
-            <input required name="name" minLength={3} maxLength={100} autoComplete="name" className={field} />
-          </label>
-          <label className="flex-1">
-            <span className={caption}>Email</span>
-            <input required name="email" type="email" maxLength={100} autoComplete="email" className={field} />
-            <span className="mt-1.5 block text-xs font-medium text-muted-foreground">
-              Use your IB Gram login email - your chat with this tutor unlocks on it.
-            </span>
-          </label>
-        </div>
+      <form
+        onSubmit={handleSubmit}
+        /* The same twelve-column grid as the open-amount form, so the two
+           checkouts are laid out by one rule rather than two. See the long
+           note there for the faults it removes. */
+        className="grid grid-cols-1 gap-x-5 gap-y-5 rounded-3xl border border-border bg-card p-6 shadow-[0_1px_3px_rgba(16,24,40,0.04),0_16px_40px_-16px_rgba(16,24,40,0.14)] sm:grid-cols-12 sm:p-9"
+      >
+        <label className="min-w-0 sm:col-span-6">
+          <span className={caption}>Full name</span>
+          <input required name="name" minLength={3} maxLength={100} autoComplete="name" className={field} />
+        </label>
 
-        <div>
+        <label className="min-w-0 sm:col-span-6">
+          <span className={caption}>Email</span>
+          <input required name="email" type="email" maxLength={100} autoComplete="email" className={field} />
+          <span className="mt-2 block text-xs font-medium leading-relaxed text-muted-foreground">
+            Use your IB Gram login email — the package and your chat with {tutorName} land on it.
+          </span>
+        </label>
+
+        <div className="min-w-0 sm:col-span-12">
           <span className={caption}>Mobile number</span>
-          <div className="flex gap-3">
-            <div className="w-40 shrink-0 sm:w-60">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+            <div className="min-w-0 sm:col-span-4">
               <SearchSelect
                 name="country"
                 label="Country"
@@ -140,8 +172,8 @@ export function PaymentForm({ tutors, defaultTutorId }: { tutors: { id: string; 
                 searchPlaceholder="Search country or code"
               />
             </div>
-            <div className="flex h-12 min-w-0 flex-1 items-center rounded-xl border border-border bg-background transition focus-within:border-primary">
-              <span className="pl-4 font-semibold text-muted-foreground">+{DIAL_CODES[country]}</span>
+            <div className="flex h-12 min-w-0 items-center rounded-xl border border-border bg-background transition-colors focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10 sm:col-span-8">
+              <span className="shrink-0 pl-4 font-semibold text-muted-foreground">+{DIAL_CODES[country]}</span>
               <input
                 required
                 name="phone"
@@ -150,70 +182,51 @@ export function PaymentForm({ tutors, defaultTutorId }: { tutors: { id: string; 
                 autoComplete="tel-national"
                 maxLength={20}
                 aria-label="Mobile number"
-                placeholder={country === "IN" ? "10-digit mobile number" : "Mobile number"}
-                className="h-full min-w-0 flex-1 bg-transparent px-2 font-semibold outline-none"
+                placeholder={country === "IN" ? "10-digit mobile" : "Mobile number"}
+                className="h-full min-w-0 flex-1 bg-transparent px-2 font-semibold outline-none placeholder:font-normal placeholder:text-muted-foreground/70"
               />
             </div>
           </div>
         </div>
 
-        <div>
-          <span className={caption}>Tutor</span>
-          <SearchSelect
-            name="tutorId"
-            label="Tutor"
-            value={tutorId}
-            onChange={setTutorId}
-            options={tutorOptions}
-            placeholder="Select your tutor"
-            searchPlaceholder={`Search ${tutors.length} tutors by name`}
-          />
-        </div>
-
-        <div className="flex gap-3">
-          <div className="w-40 shrink-0 sm:w-60">
-            <span className={caption}>Currency</span>
+        {/* Only the tutor's own subjects, and only when they have listed any.
+            A free-text subject box would put a subject nobody teaches on the
+            package. */}
+        {subjectOptions.length > 0 && (
+          <div className="min-w-0 sm:col-span-12">
+            <span className={caption}>Subject (optional)</span>
             <SearchSelect
-              name="currency"
-              label="Currency"
-              value={currency}
-              onChange={setCurrency}
-              options={CURRENCY_OPTIONS}
-              searchPlaceholder="Search currency"
+              name="subject"
+              label="Subject"
+              value={subject}
+              onChange={setSubject}
+              options={subjectOptions}
+              placeholder="Choose a subject"
+              searchPlaceholder={`Search ${tutorName}'s subjects`}
             />
           </div>
-          <label className="min-w-0 flex-1">
-            <span className={caption}>Amount</span>
-            <input
-              required
-              name="amount"
-              type="number"
-              inputMode="decimal"
-              min={1}
-              step={1 / minorUnitFactor(currency)}
-              placeholder={`Amount in ${currency}`}
-              className={field}
-            />
-          </label>
-        </div>
+        )}
 
-        <label className="block">
-          <span className={caption}>Payment for (optional)</span>
-          <input name="note" minLength={3} maxLength={200} placeholder="e.g. IB Maths tutoring, October" className={field} />
-        </label>
-
+        {/* On the thing that failed, and it stays until it is fixed. A payment
+            failure is never a toast that disappears. */}
         {error && (
-          <p role="alert" className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
+          <p
+            role="alert"
+            className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 sm:col-span-12"
+          >
             {error}
           </p>
         )}
 
-        <Button type="submit" disabled={loading} className="h-12 w-full rounded-xl text-base font-black">
+        <Button type="submit" disabled={loading} className="mt-1 h-14 w-full rounded-xl text-base font-black shadow-lg shadow-primary/20 transition-shadow hover:shadow-xl hover:shadow-primary/25 sm:col-span-12">
           <Lock className="size-4" />
-          {loading ? "Opening secure checkout..." : "Pay securely"}
+          {loading ? "Opening secure checkout…" : `Pay ${amountLabel}`}
         </Button>
+        <p className="text-center text-xs text-muted-foreground sm:col-span-12">
+          {sessions} {sessions === 1 ? "lesson" : "lessons"} with {tutorName}. The amount is fixed by the plan.
+        </p>
 
-        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-center text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-center text-xs text-muted-foreground sm:col-span-12">
           <span className="inline-flex items-center gap-1">
             <ShieldCheck className="size-3.5 text-emerald-600" aria-hidden />
             256-bit SSL encrypted

@@ -5,8 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { AlertTriangle, CheckCircle2, Settings as SettingsIcon, Trash2 } from "lucide-react";
-import { HeaderPill, PageHeader } from "@/components/dashboard/ui";
+import { AlertTriangle, CheckCircle2, Trash2 } from "lucide-react";
 import { changePassword, setPassword } from "@/lib/tutor/profile";
 import { useCurrentUser } from "@/lib/auth/useCurrentUser";
 
@@ -22,18 +21,16 @@ const REASONS = [
 const fieldCls = "h-11 rounded-xl";
 
 /**
- * Settings for students and tutors: change password and permanently delete the
- * account. `before` lets a role add its own cards on top (tutor visibility).
+ * Change password and permanently delete the account, for students and tutors.
+ *
+ * Shared by /tutor/settings and /student/account rather than copied into each:
+ * a second "delete my account" is a second place for that flow to go wrong.
+ * Both pages own their title and section label, so this renders the forms and
+ * nothing around them — a heading here is a second title on the page.
  */
-export function AccountSettings({ before }: { before?: React.ReactNode }) {
+export function AccountSettings() {
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <PageHeader
-        eyebrow={<HeaderPill icon={SettingsIcon}>Settings</HeaderPill>}
-        title="Account settings"
-        subtitle="Manage your password, your visibility and your account."
-      />
-      {before}
+    <div className="space-y-6">
       <ChangePasswordCard />
       <DeleteAccountCard />
     </div>

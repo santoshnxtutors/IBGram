@@ -3,9 +3,14 @@ import { notFound } from "next/navigation";
 
 import { AdminShell } from "../../_components/AdminShell";
 import { AdminPageHeader, AdminButtonLink, AdminCard, AdminDataTable, AdminJsonViewer, AdminSeoScoreCard, AdminStatusBadge } from "../../_components/AdminPrimitives";
+import { requireCapability } from "../../_lib/access";
 import { getPageById } from "../../_lib/admin-data";
 
 export default async function AdminPageDetail({ params }: { params: Promise<{ id: string }> }) {
+  // content.edit, matching /admin/api/pages/[id]: this view carries the full
+  // draft body and schema, so ungated it hands unpublished content to any
+  // signed-in viewer who guesses an id.
+  await requireCapability("content.edit");
   const { id } = await params;
   const page = await getPageById(decodeURIComponent(id));
   if (!page) notFound();
@@ -18,32 +23,32 @@ export default async function AdminPageDetail({ params }: { params: Promise<{ id
             <div className="flex flex-wrap gap-2">
               <AdminStatusBadge status={page.status} />
               <AdminStatusBadge indexFlag={page.indexFlag} />
-              <span className="rounded-md border border-white/10 px-2 py-1 text-xs font-black uppercase tracking-[0.12em] text-slate-300">{page.curriculum}</span>
+              <span className="rounded-md border border-[var(--ac-line)] px-2 py-1 text-xs font-black uppercase tracking-[0.12em] text-[var(--ac-ink-2)]">{page.curriculum}</span>
             </div>
-            <h2 className="mt-4 text-2xl font-black text-white">{page.h1}</h2>
-            <p className="mt-2 text-sm font-semibold text-slate-400">{page.url}</p>
+            <h2 className="mt-4 text-2xl font-black text-[var(--ac-ink)]">{page.h1}</h2>
+            <p className="mt-2 text-sm font-semibold text-[var(--ac-ink-2)]">{page.url}</p>
           </AdminCard>
           <AdminCard>
-            <h2 className="mb-4 text-xl font-black text-white">Content blocks</h2>
+            <h2 className="mb-4 text-xl font-black text-[var(--ac-ink)]">Content blocks</h2>
             <AdminDataTable columns={["Type", "Heading", "Items"]} rows={page.contentBlocks.map((block) => [block.type, block.heading, block.items.length])} />
           </AdminCard>
           <AdminCard>
-            <h2 className="mb-4 text-xl font-black text-white">FAQs</h2>
+            <h2 className="mb-4 text-xl font-black text-[var(--ac-ink)]">FAQs</h2>
             <AdminDataTable columns={["Question", "Answer"]} rows={page.faqs.map((faq) => [faq.question, faq.answer])} />
           </AdminCard>
         </div>
         <aside className="space-y-5">
           <AdminSeoScoreCard score={page.seoScore} warnings={page.duplicateRisk !== "low" ? [`Duplicate risk is ${page.duplicateRisk}.`] : []} />
           <AdminCard>
-            <h2 className="mb-3 text-xl font-black text-white">Quick actions</h2>
+            <h2 className="mb-3 text-xl font-black text-[var(--ac-ink)]">Quick actions</h2>
             <div className="grid gap-2">
               {["preview", "seo", "internal-links", "schema", "publish"].map((item) => (
-                <Link key={item} href={`/admin/pages/${encodeURIComponent(page.id)}/${item}`} className="rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 text-sm font-black text-white hover:bg-white/[0.08]">{item}</Link>
+                <Link key={item} href={`/admin/pages/${encodeURIComponent(page.id)}/${item}`} className="rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)] px-3 py-2 text-sm font-black text-[var(--ac-ink)] hover:bg-[var(--ac-azure-50)]">{item}</Link>
               ))}
             </div>
           </AdminCard>
           <AdminCard>
-            <h2 className="mb-3 text-xl font-black text-white">Schema</h2>
+            <h2 className="mb-3 text-xl font-black text-[var(--ac-ink)]">Schema</h2>
             <AdminJsonViewer value={page.schema} />
           </AdminCard>
         </aside>

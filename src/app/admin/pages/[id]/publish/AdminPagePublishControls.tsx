@@ -46,15 +46,15 @@ export function AdminPagePublishControls({
 
   return (
     <div className="space-y-3">
-      <div className="rounded-lg border border-white/10 bg-white/[0.03] p-3 text-sm font-semibold text-slate-300">
-        Current status: <span className="font-black uppercase text-white">{currentStatus}</span>
+      <div className="rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)] p-3 text-sm font-semibold text-[var(--ac-ink-2)]">
+        Current status: <span className="font-black uppercase text-[var(--ac-ink)]">{currentStatus}</span>
       </div>
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
           disabled={!canPublish || busy !== null}
           onClick={() => void setStatus("published")}
-          className="inline-flex h-10 items-center gap-2 rounded-lg bg-emerald-300 px-3 text-sm font-black text-slate-950 hover:bg-emerald-200 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex h-10 items-center gap-2 rounded-lg bg-[var(--ac-navy-500)] px-3 text-sm font-black text-white hover:bg-[var(--ac-navy-500)] disabled:cursor-not-allowed disabled:opacity-50"
         >
           {busy === "publish" ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}
           Publish
@@ -63,14 +63,14 @@ export function AdminPagePublishControls({
           type="button"
           disabled={busy !== null}
           onClick={() => void setStatus("paused")}
-          className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-3 text-sm font-black text-white hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex h-10 items-center gap-2 rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)] px-3 text-sm font-black text-[var(--ac-ink)] hover:bg-[var(--ac-azure-50)] disabled:cursor-not-allowed disabled:opacity-50"
         >
           {busy === "unpublish" ? <Loader2 className="size-4 animate-spin" /> : <PauseCircle className="size-4" />}
           Unpublish
         </button>
       </div>
       {message && (
-        <p className="rounded-lg border border-white/10 bg-black/20 p-3 text-sm font-bold text-slate-300">
+        <p className="rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface-2)] p-3 text-sm font-bold text-[var(--ac-ink-2)]">
           {message}
         </p>
       )}

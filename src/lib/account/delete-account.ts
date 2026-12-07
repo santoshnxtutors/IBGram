@@ -20,12 +20,19 @@ export async function deleteUserAccount(
 ): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { accountType: true, avatarUrl: true, roles: { select: { role: { select: { name: true } } } } },
+    select: {
+      accountType: true,
+      avatarUrl: true,
+      roles: { select: { role: { select: { name: true } } } },
+      staffMember: { select: { id: true } },
+    },
   });
   if (!user) return { ok: false, status: 404, error: "Account not found." };
   // Public signups only carry the "viewer" role (older ones have no accountType at all);
-  // any other role means a staff account, which must never be deleted from here.
-  if (user.roles.some((r) => r.role.name !== "viewer")) {
+  // any other role means a staff account, which must never be deleted from here. Staff
+  // added through People have no role at all, only a StaffMember row, so that counts
+  // too: the same rule as isStaffLogin in the admin's account-control.
+  if (user.staffMember || user.roles.some((r) => r.role.name !== "viewer")) {
     return { ok: false, status: 403, error: "Staff accounts cannot be deleted here." };
   }
 
@@ -40,6 +47,38 @@ export async function deleteUserAccount(
       },
     });
     if (tutor) await tx.tutor.delete({ where: { id: tutor.id } });
+
+    /**
+     * Take the Phase 7 mirror down with its source.
+     *
+     * `Conversation.student` and `.tutor` are ON DELETE CASCADE, so deleting
+     * the User takes the conversation with it. But `Thread.conversationId` is
+     * ON DELETE SET NULL — deliberately, because the whole point of the new
+     * model is that a thread survives its conversation.
+     *
+     * The two rules together leave a `kind: "tutoring"` thread with
+     * `conversationId: null`, which is a shape the migration treats as
+     * impossible: `scripts/threads/verify.ts` reports it as "a tutoring thread
+     * with no conversation behind it" AND as a thread-count mismatch. Both are
+     * permanent, so one account deletion would redden the nightly verifier for
+     * ever and the seven-day clean streak the read-flip depends on could never
+     * be reached again.
+     *
+     * Deleted here rather than by changing the foreign key to CASCADE: the SET
+     * NULL is right for every other case, and a cascade from `Conversation`
+     * would silently delete a thread's messages the day somebody removes a
+     * conversation for an unrelated reason.
+     *
+     * Inside the existing transaction, so a failure takes the deletion with it
+     * rather than leaving the orphan this exists to prevent.
+     */
+    await tx.thread.deleteMany({
+      where: {
+        kind: "tutoring",
+        conversation: { OR: [{ studentId: userId }, { tutorId: userId }] },
+      },
+    });
+
     await tx.user.delete({ where: { id: userId } });
   });
 

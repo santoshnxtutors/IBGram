@@ -1,7 +1,7 @@
 import "server-only";
 
-import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/db";
+import { cachedQuery, SCHEDULED_DATA_REVALIDATE } from "@/lib/cache/cached-query";
 import { isStaticSafeSlug } from "@/lib/seo/slug-utils";
 
 export const TUTOR_REACH_CACHE_TAG = "cms:tutor-reach";
@@ -121,43 +121,37 @@ const tutorSelect = {
 } as const;
 
 /** Single published tutor-reach page by slug. */
-export const getTutorReachPageBySlug = unstable_cache(
+export const getTutorReachPageBySlug = cachedQuery(
   async (slug: string): Promise<PublicTutorReachPage | null> => {
-    try {
-      const row = await prisma.tutorReachPage.findUnique({
-        where: { slug },
-        include: { tutor: { select: tutorSelect } },
-      });
-      if (!row || row.status !== "published") return null;
-      if (row.publishedAt && new Date(row.publishedAt).getTime() > Date.now()) return null;
-      return toPublic(row as RowWithTutor);
-    } catch {
-      return null;
-    }
+    const row = await prisma.tutorReachPage.findUnique({
+      where: { slug },
+      include: { tutor: { select: tutorSelect } },
+    });
+    if (!row || row.status !== "published") return null;
+    if (row.publishedAt && new Date(row.publishedAt).getTime() > Date.now()) return null;
+    return toPublic(row as RowWithTutor);
   },
   ["public-tutor-reach-by-slug"],
-  { tags: [TUTOR_REACH_CACHE_TAG], revalidate: 120 },
+  { tags: [TUTOR_REACH_CACHE_TAG], revalidate: SCHEDULED_DATA_REVALIDATE },
+  null,
 );
 
 /** Published reach pages for one tutor (shown on the tutor profile). */
-export const getTutorReachPagesForTutor = unstable_cache(
+export const getTutorReachPagesForTutor = cachedQuery(
   async (tutorId: string): Promise<PublicTutorReachPage[]> => {
-    try {
-      const rows = await prisma.tutorReachPage.findMany({
-        where: { tutorId, status: "published" },
-        orderBy: [{ board: "asc" }, { subject: "asc" }],
-        include: { tutor: { select: tutorSelect } },
-      });
-      const now = Date.now();
-      return rows
-        .filter((r) => !r.publishedAt || new Date(r.publishedAt).getTime() <= now)
-        .map((r) => toPublic(r as RowWithTutor));
-    } catch {
-      return [];
-    }
+    const rows = await prisma.tutorReachPage.findMany({
+      where: { tutorId, status: "published" },
+      orderBy: [{ board: "asc" }, { subject: "asc" }],
+      include: { tutor: { select: tutorSelect } },
+    });
+    const now = Date.now();
+    return rows
+      .filter((r) => !r.publishedAt || new Date(r.publishedAt).getTime() <= now)
+      .map((r) => toPublic(r as RowWithTutor));
   },
   ["public-tutor-reach-for-tutor"],
-  { tags: [TUTOR_REACH_CACHE_TAG], revalidate: 120 },
+  { tags: [TUTOR_REACH_CACHE_TAG], revalidate: SCHEDULED_DATA_REVALIDATE },
+  [],
 );
 
 /** Slugs of published pages — for generateStaticParams. */

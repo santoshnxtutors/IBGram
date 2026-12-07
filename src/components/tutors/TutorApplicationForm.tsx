@@ -147,7 +147,7 @@ export function TutorApplicationForm() {
             <Section title="Documents">
               <div className="grid gap-4 sm:grid-cols-2">
                 <FileField name="resume" label="Resume / CV" accept=".pdf,.doc,.docx" hint="PDF or Word, up to 5MB" />
-                <FileField name="photo" label="Photo (optional)" accept="image/*" hint="JPG or PNG, up to 5MB" />
+                <FileField name="photo" label="Photo (optional)" accept="image/jpeg,image/png,image/webp" hint="JPG, PNG or WebP, up to 5MB" />
               </div>
               <TextArea
                 name="about"

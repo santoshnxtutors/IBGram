@@ -1,11 +1,16 @@
 import { AdminShell } from "../_components/AdminShell";
 import { AdminPageHeader, AdminCard, AdminEmptyState } from "../_components/AdminPrimitives";
+import { requireCapability } from "../_lib/access";
 import { BlogClient } from "./BlogClient";
 import { prisma } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminBlogPage() {
+  // content.edit, matching /admin/api/blog: ungated, any signed-in viewer who
+  // types the URL reads every unpublished draft and gets the editor for it.
+  // Not content.publish, which would stop an operator drafting a post at all.
+  await requireCapability("content.edit");
   let items: Awaited<ReturnType<typeof prisma.blogPost.findMany>> = [];
   let dbError: string | null = null;
   try {

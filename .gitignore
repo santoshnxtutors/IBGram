@@ -37,14 +37,18 @@ node_modules/
 # ─── Environment & secrets ───────────────────────────────────────────────────
 .env
 .env.*
-!.env.example          # keep the example in source control
 .env.local
 .env.production
 .env.staging
 .env.local
+.env.local
 
 # ─── Uploads & user media (never commit; serve from Cloudinary/S3/local disk) ─
 /public/uploads/
+# Private documents — resumes, ID scans, degree certificates. Deliberately
+# outside public/ so Next cannot serve them statically; reachable only through
+# /admin/api/documents, which checks a capability and logs every view.
+/storage/
 
 # ─── Large binary / video files inside src (serve these as static assets) ────
 src/**/*.mp4
@@ -86,6 +90,10 @@ lint-output.txt
 
 # ─── TypeScript ──────────────────────────────────────────────────────────────
 *.tsbuildinfo
+# `tsconfig.admin.json` writes `.tsbuildinfo-admin`, which the pattern above
+# does NOT match — it ends in `-admin`, not `.tsbuildinfo`. Without this line
+# the incremental build cache is committed on every typecheck.
+.tsbuildinfo-*
 next-env.d.ts
 
 # ─── OS / Editor ─────────────────────────────────────────────────────────────
@@ -135,6 +143,11 @@ src/app/admin/_data/admin-users.local.json
 # scratch output (SEO batches, blog drafts, temp scripts)
 tmp/
 
+# The nightly SEO crawl artefact that /admin/seo/health reads. Several MB, and
+# rebuilt by `node scripts/seo/build-seo-graph.mjs` — a committed copy would be
+# a stale snapshot of the live site pretending to be current.
+/var/
+
 # service account credentials - never commit
 Iamuseragent.json
 *-service-account*.json
@@ -158,3 +171,53 @@ Iamuseragent.json
 
 # GSC analytics dumps: business performance data, public repo
 scripts/gsc/ctr-targets.json
+e2e/.auth/
+.auth/
+.next-build/
+.next-dev/
+.next-dev*/
+
+# Timestamped .env backups taken before a connection change.
+.env.backup-*
+
+# Python bytecode from run.py / tunnel.py
+__pycache__/
+
+# ---------------------------------------------------------------------------
+# Kept out of the repository on purpose: it is PUBLIC.
+# Internal plans, runbooks and machine-specific helpers. They hold production
+# hosts, sandbox credentials and the security model in detail. They stay on
+# disk; they just never get committed.
+# ---------------------------------------------------------------------------
+/MORNING.md
+/afterdeploytask.md
+/docs/adminplan.md
+/docs/studentplan.md
+/docs/teacherplan.md
+/docs/phase12plan.md
+/docs/phase9-content-checklist.md
+/docs/tutor-profile-plan.md
+# Local dev launchers: tunnel.py names the production DB host and key file.
+/tunnel.py
+/run.py
+/setup-defender.ps1
+# Crash dumps from Git Bash tools on Windows.
+*.stackdump
+
+# ---------------------------------------------------------------------------
+# Documents and env files stay on disk, never in the repository (2 Dec 2026).
+# ---------------------------------------------------------------------------
+/docs/
+/DEPLOYMENT.md
+/completedpages.md
+/gurgaonkeywordsurl.md
+/keywordsurl.md
+/remainingpages.md
+*.pdf
+*.doc
+*.docx
+.env
+.env.*
+.env.example
+/tunnel.py
+/run.py

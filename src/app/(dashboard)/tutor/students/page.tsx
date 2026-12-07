@@ -1,140 +1,300 @@
-"use client";
-
-import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { EmptyState, HeaderPill, PageHeader, SectionCard, StatTile } from "@/components/dashboard/ui";
-import { fetchMyBookings, type Booking } from "@/lib/bookings/api";
-import { CalendarCheck, CalendarClock, Loader2, MessageSquare, Star, UserRound, Users } from "lucide-react";
+import { Gauge, MessageSquare } from "lucide-react";
 
-type Row = {
-  id: string;
-  name: string;
-  subjects: string[];
-  total: number;
-  completed: number;
-  upcoming: number;
-  last: string | null;
-  next: string | null;
+import {
+  EmptyInvite,
+  MetricRail,
+  NotMigrated,
+  PageTitle,
+  Panel,
+  Section,
+  Spine,
+  StatusDot,
+  TrackMeter,
+  tutorButton,
+  type Metric,
+} from "@/components/tutor";
+import { threadHref } from "@/components/threads/deep-link";
+
+import { loadRoster, type RosterRow } from "../_lib/t5-data";
+import { trackRatio } from "../_lib/t5-view";
+import { BroadcastComposer } from "./BroadcastComposer";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * One grid template, used by the header strip and by every row.
+ *
+ * The §UI standard: every column declares a width, or none may. Below 1280px
+ * none of them do — the row restacks into a name and a wrapped line of facts,
+ * because seven columns on a 360px phone is a horizontal scrollbar wearing a
+ * table's clothes.
+ *
+ * `xl`, not `md`: the five figure columns, their gaps and the row padding take
+ * 624px before the name gets any, and the 240px side rail is already open from
+ * `md`. At 768px the Student column measured 0px wide (no names at all) and the
+ * panel clipped Last class and Next class off the right edge; the grid only
+ * leaves the name a usable width from about 1160px.
+ */
+const COLS = "xl:grid xl:grid-cols-[minmax(0,1fr)_92px_84px_100px_118px_118px] xl:items-center xl:gap-x-4";
+
+/**
+ * The slot after each row that holds its Message button.
+ *
+ * Outside the row's own link, because a link inside a link is invalid HTML: the
+ * parser splits the two apart and hydration fails. Every row and the header
+ * strip reserve it, with or without a thread, so the six columns stay level
+ * down the whole table.
+ */
+const TRAIL = "mr-3 w-11 shrink-0";
+
+const day = (date: Date | null) =>
+  date ? date.toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "—";
+
+const pct = (ratio: number | null) => (ratio === null ? "—" : `${Math.round(ratio * 100)}%`);
+
+/**
+ * The period a student's live packages cover.
+ *
+ * Said in full — a start and an end — because "to 27 Feb" on its own does not
+ * tell a tutor whether an assignment has begun. An open-ended package says so
+ * rather than being given an end date it does not have.
+ */
+const periodOf = (pack: RosterRow["pack"]): string | null => {
+  if (!pack) return null;
+  const from = day(pack.startsAt);
+  return pack.expiresAt ? `${from} – ${day(pack.expiresAt)}` : `from ${from}, no end date`;
 };
 
-const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+export default async function TutorStudentsPage() {
+  const roster = await loadRoster();
 
-/** Every student who has ever booked you, rolled up from the booking rows. */
-function rollUp(bookings: Booking[]): Row[] {
-  const now = Date.now();
-  const byStudent = new Map<string, Row>();
-
-  for (const b of bookings) {
-    const row =
-      byStudent.get(b.student.id) ??
-      { id: b.student.id, name: b.student.name, subjects: [], total: 0, completed: 0, upcoming: 0, last: null, next: null };
-
-    row.total += 1;
-    if (b.status === "completed") row.completed += 1;
-    if (!row.subjects.includes(b.subject)) row.subjects.push(b.subject);
-
-    const at = +new Date(b.scheduledAt);
-    if (at > now && (b.status === "confirmed" || b.status === "requested")) {
-      row.upcoming += 1;
-      if (!row.next || at < +new Date(row.next)) row.next = b.scheduledAt;
-    } else if (!row.last || at > +new Date(row.last)) {
-      row.last = b.scheduledAt;
-    }
-
-    byStudent.set(b.student.id, row);
+  if (!roster) {
+    return (
+      <div className="flex flex-col gap-7">
+        <PageTitle title="Your students" lede="Everyone you teach, and everyone you have taught." />
+        <EmptyInvite
+          title="Create your tutor profile first"
+          action={
+            <Link href="/tutor/profile" {...tutorButton("primary")}>
+              Start my profile
+            </Link>
+          }
+        >
+          Your roster is built from the classes attached to your tutor profile, so that has to exist first.
+        </EmptyInvite>
+      </div>
+    );
   }
 
-  return [...byStudent.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
-}
+  const { rows, subjects } = roster;
+  const active = rows.filter((row) => row.status === "active");
+  const taught = rows.reduce((sum, row) => sum + row.classesTaught, 0);
+  const marked = rows.flatMap((row) => (row.attendance.of ? [trackRatio(row.attendance)!] : []));
+  const attendance = marked.length ? marked.reduce((a, b) => a + b, 0) / marked.length : null;
 
-export default function TutorStudentsPage() {
-  const [bookings, setBookings] = useState<Booking[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    fetchMyBookings()
-      .then(({ bookings: rows }) => setBookings(rows.filter((b) => b.viewerRole === "tutor" && b.status !== "cancelled")))
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, []);
-
-  const rows = useMemo(() => rollUp(bookings), [bookings]);
-  const totalClasses = bookings.filter((b) => b.status === "completed").length;
-  const active = rows.filter((r) => r.upcoming > 0).length;
+  const metrics: Metric[] = [
+    { id: "active", label: "Teaching now", value: active.length, hint: "a class booked or sessions left" },
+    { id: "all", label: "Taught ever", value: rows.length },
+    { id: "classes", label: "Classes given", value: taught },
+    {
+      id: "attendance",
+      label: "Attendance",
+      value: pct(attendance),
+      hint: attendance === null ? "no registers marked yet" : "across every student",
+      tone: attendance !== null && attendance < 0.8 ? "attention" : "default",
+    },
+  ];
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow={<HeaderPill icon={Users}>My students</HeaderPill>}
+    <div className="flex flex-col gap-7">
+      <PageTitle
         title="Your students"
-        subtitle="Built from your real bookings — who you teach, what you teach them and when you next meet."
+        lede="Built from your own classes — who you teach, how they are doing, and when you next meet."
         actions={
-          <Link href="/tutor/messages">
-            <Button className="h-11 gap-2 rounded-xl bg-white font-bold text-primary hover:bg-white/90">
-              <MessageSquare className="size-4" /> Open messages
-            </Button>
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href="/tutor/standing" {...tutorButton("ghost")}>
+              <Gauge className="size-4" /> Your standing
+            </Link>
+            <Link href="/tutor/messages" {...tutorButton("ghost")}>
+              <MessageSquare className="size-4" /> Messages
+            </Link>
+          </div>
         }
       />
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
-        <StatTile label="Students taught" value={rows.length} icon={Users} tone="primary" />
-        <StatTile label="Active right now" value={active} icon={CalendarClock} tone="emerald" hint="Students with an upcoming class" />
-        <StatTile label="Classes completed" value={totalClasses} icon={CalendarCheck} tone="violet" />
-      </div>
+      {roster.missing && <NotMigrated what="the teaching, packages and family tables" />}
 
-      <SectionCard title="Student list" icon={UserRound} bodyClassName="space-y-3">
-        {loading ? (
-          <p className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" /> Loading your students…
-          </p>
-        ) : rows.length === 0 ? (
-          <EmptyState
-            icon={Users}
+      <MetricRail metrics={metrics} />
+
+      <BroadcastComposer
+        subjects={subjects}
+        activeCount={active.length}
+        allCount={rows.length}
+        disabled={rows.length === 0}
+      />
+
+      <Section label={`Roster · ${rows.length}`}>
+        {rows.length === 0 ? (
+          <EmptyInvite
             title="No students yet"
             action={
-              <Link href="/tutor/reviews">
-                <Button className="mt-1 h-11 gap-2 rounded-xl font-bold">
-                  <Star className="size-4" /> Share your profile
-                </Button>
+              <Link href="/tutor/reviews" {...tutorButton("primary")}>
+                Get my review link
               </Link>
             }
           >
-            Once a student books a demo with you they appear here, with their subjects and class history.
-          </EmptyState>
+            The moment a class is booked with you, that student appears here with their subject, their attendance and
+            the date you next meet. Nothing to set up.
+          </EmptyInvite>
         ) : (
-          rows.map((r) => (
-            <div key={r.id} className="flex flex-col gap-3 rounded-2xl border border-border/60 p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex min-w-0 gap-3">
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-sm font-black text-primary">
-                  {r.name.slice(0, 1).toUpperCase()}
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate font-bold text-foreground">{r.name}</p>
-                  <p className="truncate text-xs text-muted-foreground">{r.subjects.join(" · ")}</p>
-                  <p className="mt-1 text-xs font-semibold text-muted-foreground">
-                    {r.completed} completed · {r.total} booked
-                    {r.next ? ` · next ${day(r.next)}` : r.last ? ` · last ${day(r.last)}` : ""}
-                  </p>
-                </div>
+          <Panel>
+            {/* The same `pl-3` the Spine adds to every row, and the same
+                trailing slot, so the header columns sit exactly over the
+                figures they name. */}
+            <div className="hidden border-b pl-3 xl:flex" style={{ borderColor: "var(--ac-line)" }}>
+              <div
+                className={`min-w-0 flex-1 px-4 py-2 text-[length:var(--ac-text-xs)] font-semibold uppercase tracking-wide ${COLS}`}
+                style={{ color: "var(--ac-ink-3)" }}
+              >
+                <span>Student</span>
+                <span>Attendance</span>
+                <span>Your mark</span>
+                <span>Sessions</span>
+                <span>Last class</span>
+                <span>Next class</span>
               </div>
-              <div className="flex shrink-0 gap-2">
-                {r.upcoming > 0 && (
-                  <span className="self-center rounded-full bg-emerald-400/15 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-emerald-800">
-                    {r.upcoming} upcoming
-                  </span>
-                )}
-                <Link href="/tutor/messages">
-                  <Button size="sm" variant="outline" className="h-9 gap-1.5 rounded-xl font-semibold">
-                    <MessageSquare className="size-4" /> Chat
-                  </Button>
-                </Link>
-              </div>
+              <span aria-hidden className={TRAIL} />
             </div>
-          ))
+
+            <ul>
+              {rows.map((row, index) => (
+                <li key={row.id} className={index > 0 ? "border-t" : ""} style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}>
+                  <Spine state={row.status === "active" ? "active" : "idle"} className="flex items-center">
+                    <Link
+                      href={`/tutor/students/${row.id}`}
+                      className={`block min-w-0 flex-1 px-4 py-3 ${COLS}`}
+                      aria-label={`Open ${row.displayName}'s record`}
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate font-semibold" style={{ color: "var(--ac-ink)" }}>
+                          {row.displayName}
+                        </span>
+                        <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+                          <span className="truncate">{row.subject ?? "Tuition"}</span>
+                          <StatusDot tone={row.status === "active" ? "ok" : "idle"} label={row.status === "active" ? "active" : "past"} />
+                          {/* The period the package runs for, from the package
+                              itself. Only when there is one — a student who is
+                              simply booking classes has no period to state. */}
+                          {periodOf(row.pack) && <span className="truncate">{periodOf(row.pack)}</span>}
+                          {/* Last message lives on the name line rather than
+                              in a seventh column: it is context for the
+                              person, not a figure to compare across rows. */}
+                          <span className="truncate">
+                            {row.lastMessageAt ? `messaged ${day(row.lastMessageAt)}` : "never messaged"}
+                          </span>
+                          {/* A student with a live package and no class in the
+                              diary. Said in words, because the six columns
+                              beside it are all "—" and six dashes do not
+                              explain themselves. */}
+                          {!row.lastSessionAt && !row.nextSessionAt && (
+                            <span className="truncate" style={{ color: "var(--ac-warn)" }}>
+                              {row.assignedAt
+                                ? `assigned ${day(row.assignedAt)} · no class booked yet`
+                                : "no class booked yet"}
+                            </span>
+                          )}
+                        </span>
+                      </span>
+
+                      {/* Below 1280px the six columns become one wrapped line of
+                          labelled facts: readable at 360px and beside the side
+                          rail on a tablet, no sideways scroll, nothing clipped. */}
+                      <span className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[length:var(--ac-text-xs)] xl:hidden" style={{ color: "var(--ac-ink-2)" }}>
+                        <span>Attendance {pct(trackRatio(row.attendance))}</span>
+                        <span>Mark {row.mark ? `${row.mark.value}/5` : "—"}</span>
+                        <span className="t5-sessions">
+                          {row.pack
+                            ? `${row.pack.used}/${row.pack.total} taught, ${row.pack.left} left`
+                            : "no package"}
+                        </span>
+                        {/* Last as well as Next: below 1280px this line is the
+                            only layout, and "last class" is a roster fact §T5
+                            requires — a tablet user would otherwise never see it. */}
+                        <span>Last {day(row.lastSessionAt)}</span>
+                        <span>Next {day(row.nextSessionAt)}</span>
+                      </span>
+
+                      <span className="hidden xl:block">
+                        <TrackMeter
+                          value={trackRatio(row.attendance) ?? 0}
+                          tone={(trackRatio(row.attendance) ?? 1) < 0.8 ? "warn" : "ok"}
+                        />
+                        <span className="ac-num mt-1 block text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+                          {row.attendance.of ? `${row.attendance.n}/${row.attendance.of}` : "—"}
+                        </span>
+                      </span>
+                      <span className="ac-num hidden xl:block" style={{ color: "var(--ac-ink-2)" }}>
+                        {row.mark ? `${row.mark.value}/5` : "—"}
+                      </span>
+                      {/* Used of total, with what is left under it: together
+                          they are the only honest answer to "how far through
+                          this package am I", because "8 left" reads the same on
+                          a half-taught 20 and an untouched 8.
+                          `t5-sessions-count` is a test hook, not a style — the
+                          mark cell one column over also renders "4/5", so the
+                          pair cannot be found by its shape. */}
+                      <span className="hidden xl:block">
+                        {row.pack ? (
+                          <>
+                            <span className="t5-sessions-count ac-num block" style={{ color: "var(--ac-ink-2)" }}>
+                              {row.pack.used}/{row.pack.total}
+                            </span>
+                            <span className="ac-num block text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+                              {row.pack.left} left
+                              {row.pack.count > 1 ? ` · ${row.pack.count} packages` : ""}
+                            </span>
+                          </>
+                        ) : (
+                          <span className="ac-num block" style={{ color: "var(--ac-ink-3)" }}>
+                            no package
+                          </span>
+                        )}
+                      </span>
+                      <span className="ac-num hidden xl:block" style={{ color: "var(--ac-ink-3)" }}>
+                        {day(row.lastSessionAt)}
+                      </span>
+                      <span className="ac-num hidden xl:block" style={{ color: "var(--ac-ink-2)" }}>
+                        {day(row.nextSessionAt)}
+                      </span>
+                    </Link>
+                    {/* Straight into the thread with this student. No thread
+                        means no button: sending "Message Asha" to an inbox with
+                        no Asha in it is a button that lies. */}
+                    {row.conversationId ? (
+                      <Link
+                        href={threadHref("/tutor/messages", row.conversationId)}
+                        aria-label={`Message ${row.displayName}`}
+                        title={`Message ${row.displayName}`}
+                        {...tutorButton("ghost", `${TRAIL} h-11 px-0`)}
+                      >
+                        <MessageSquare aria-hidden className="size-4" />
+                      </Link>
+                    ) : (
+                      <span aria-hidden className={TRAIL} />
+                    )}
+                  </Spine>
+                </li>
+              ))}
+            </ul>
+          </Panel>
         )}
-      </SectionCard>
+      </Section>
+
+      <p className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+        “Your mark” is the average of the 1–5 reads you recorded on your own lesson notes. It is not an IB band and it
+        is not shown to the student.
+      </p>
     </div>
   );
 }

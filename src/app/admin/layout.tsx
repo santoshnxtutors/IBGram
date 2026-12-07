@@ -10,6 +10,9 @@ export const metadata: Metadata = {
 };
 
 export default function AdminRootLayout({ children }: { children: React.ReactNode }) {
-  // admin-dark keeps the admin panel on the dark palette (see globals.css).
-  return <div className="admin-dark contents">{children}</div>;
+  // `admin-ui` scopes the IBGram Console palette and type system (see _ui/tokens.css).
+  // Density lives on <html data-ac-density> so portalled overlays inherit it too.
+  return (
+    <div className="admin-ui contents">{children}</div>
+  );
 }

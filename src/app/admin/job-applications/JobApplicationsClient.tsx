@@ -40,7 +40,26 @@ type ApplicationItem = {
   adminNotes: string | null;
   createdAt: string;
   job: { slug: string; title: string; department: string } | null;
+  /**
+   * The demand-desk row for this application, or null when it never reached
+   * one. Resolved on the server from `Lead(sourceType, sourceId)`.
+   */
+  lead: { leadId: string; stage: string; owner: string | null; closed: boolean } | null;
 };
+
+const STAGE_LABELS: Record<string, string> = {
+  new: "New",
+  contacted: "Contacted",
+  qualified: "Qualified",
+  demo: "Demo booked",
+  won: "Won",
+  lost: "Lost",
+};
+
+/** `Object.hasOwn`: `Lead.stage` is a free-text column, not an enum. */
+function stageLabel(stage: string): string {
+  return Object.hasOwn(STAGE_LABELS, stage) ? STAGE_LABELS[stage]! : stage;
+}
 
 const STATUS_OPTIONS = [
   { value: "received", label: "Received" },
@@ -52,10 +71,10 @@ const STATUS_OPTIONS = [
 ];
 
 function statusClass(status: string) {
-  if (status === "shortlisted" || status === "hired") return "bg-emerald-400/15 text-emerald-300";
-  if (status === "rejected" || status === "withdrawn") return "bg-rose-400/15 text-rose-200";
-  if (status === "reviewing") return "bg-sky-400/15 text-sky-200";
-  return "bg-amber-400/15 text-amber-200";
+  if (status === "shortlisted" || status === "hired") return "bg-[var(--ac-ok-50)] text-[var(--ac-ok)]";
+  if (status === "rejected" || status === "withdrawn") return "bg-[var(--ac-danger-50)] text-[var(--ac-danger)]";
+  if (status === "reviewing") return "bg-[var(--ac-azure-50)] text-[var(--ac-azure-600)]";
+  return "bg-[var(--ac-warn-50)] text-[var(--ac-warn)]";
 }
 
 function answerText(answersJson: unknown, key: "availability") {
@@ -91,9 +110,9 @@ export function JobApplicationsClient({ items }: { items: ApplicationItem[] }) {
               if (res) setEditing(null);
             })
           }
-          className="rounded-lg border border-white/10 bg-white/[0.03] p-5"
+          className="rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)] p-5"
         >
-          <h3 className="mb-4 text-sm font-black uppercase tracking-[0.18em] text-slate-300">
+          <h3 className="mb-4 text-sm font-black uppercase tracking-[0.18em] text-[var(--ac-ink-2)]">
             Review {editing.firstName} {editing.lastName}
           </h3>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -114,7 +133,7 @@ export function JobApplicationsClient({ items }: { items: ApplicationItem[] }) {
       )}
 
       {items.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-white/10 p-12 text-center text-sm font-bold text-slate-500">
+        <div className="rounded-lg border border-dashed border-[var(--ac-line)] p-12 text-center text-sm font-bold text-[var(--ac-ink-3)]">
           No job applications yet.
         </div>
       ) : (
@@ -123,21 +142,21 @@ export function JobApplicationsClient({ items }: { items: ApplicationItem[] }) {
             const name = `${item.firstName} ${item.lastName}`;
             const availability = answerText(item.answersJson, "availability");
             return (
-              <li key={item.id} className="rounded-lg border border-white/10 bg-white/[0.025] p-4">
+              <li key={item.id} className="rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)] p-4">
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                   <div className="flex min-w-0 gap-3">
                     {item.photoUrl && (
                       <Link
                         href={item.photoUrl}
                         target="_blank"
-                        className="relative mt-0.5 size-14 shrink-0 overflow-hidden rounded-lg border border-white/10 bg-white/[0.04]"
+                        className="relative mt-0.5 size-14 shrink-0 overflow-hidden rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)]"
                       >
                         <Image src={item.photoUrl} alt={name} fill sizes="56px" className="object-cover" unoptimized />
                       </Link>
                     )}
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-base font-black text-slate-100">{name}</h3>
+                        <h3 className="text-base font-black text-[var(--ac-ink)]">{name}</h3>
                         <span
                           className={`rounded px-1.5 py-0.5 text-[10px] font-black uppercase tracking-[0.15em] ${statusClass(
                             item.status,
@@ -146,21 +165,44 @@ export function JobApplicationsClient({ items }: { items: ApplicationItem[] }) {
                           {item.status}
                         </span>
                       </div>
-                      <p className="mt-1 text-sm font-bold text-slate-400">
+                      <p className="mt-1 text-sm font-bold text-[var(--ac-ink-2)]">
                         {item.job?.title ?? item.jobTitleSnapshot}
                         {item.job ? ` - ${item.job.department}` : ""}
                       </p>
-                      <div className="mt-3 flex flex-wrap gap-4 text-xs font-bold text-slate-400">
-                        <a href={`mailto:${item.email}`} className="inline-flex items-center gap-1.5 hover:text-emerald-300">
+                      <div className="mt-3 flex flex-wrap gap-4 text-xs font-bold text-[var(--ac-ink-2)]">
+                        <a href={`mailto:${item.email}`} className="inline-flex items-center gap-1.5 hover:text-[var(--ac-ok)]">
                           <Mail className="size-3.5" /> {item.email}
                         </a>
                         {item.phone && (
-                          <a href={`tel:${item.phone}`} className="inline-flex items-center gap-1.5 hover:text-emerald-300">
+                          <a href={`tel:${item.phone}`} className="inline-flex items-center gap-1.5 hover:text-[var(--ac-ok)]">
                             <Phone className="size-3.5" /> {item.phone}
                           </a>
                         )}
                         <span>Applied {new Date(item.createdAt).toLocaleDateString()}</span>
                       </div>
+
+                      {/* The same person, on the queue that owns the clock.
+                          An application with no lead is said outright rather
+                          than rendered as an absent chip nobody would miss. */}
+                      <p className="mt-2 text-xs font-bold text-[var(--ac-ink-2)]">
+                        {item.lead ? (
+                          /* The filter, not just `?focus=`: the desk resolves
+                             `focus` against the rows on the page it lands on,
+                             so on its own it can open a 50-row queue with
+                             somebody else's lead selected. Scoping to job
+                             applications guarantees the row is in the set. */
+                          <Link
+                            href={`/admin/demand?f=sourceType:is:JobApplication&focus=${encodeURIComponent(item.lead.leadId)}`}
+                            className="underline hover:text-[var(--ac-navy-500)]"
+                          >
+                            Demand desk: {stageLabel(item.lead.stage)}
+                            {item.lead.owner ? ` — ${item.lead.owner}` : " — unassigned"}
+                            {item.lead.closed ? " (closed)" : ""}
+                          </Link>
+                        ) : (
+                          <span className="text-[var(--ac-ink-3)]">Not on the demand desk</span>
+                        )}
+                      </p>
                     </div>
                   </div>
 
@@ -169,7 +211,7 @@ export function JobApplicationsClient({ items }: { items: ApplicationItem[] }) {
                       <Link
                         href={item.resumeUrl}
                         target="_blank"
-                        className="inline-flex h-9 items-center gap-2 rounded-md border border-white/15 bg-white/[0.05] px-3 text-xs font-bold text-slate-200 hover:bg-white/10"
+                        className="inline-flex h-9 items-center gap-2 rounded-md border border-[var(--ac-line)] bg-[var(--ac-surface)] px-3 text-xs font-bold text-[var(--ac-ink)] hover:bg-[var(--ac-azure-50)]"
                       >
                         <FileText className="size-3.5" /> Resume
                       </Link>
@@ -178,7 +220,7 @@ export function JobApplicationsClient({ items }: { items: ApplicationItem[] }) {
                       <Link
                         href={item.photoUrl}
                         target="_blank"
-                        className="inline-flex h-9 items-center gap-2 rounded-md border border-white/15 bg-white/[0.05] px-3 text-xs font-bold text-slate-200 hover:bg-white/10"
+                        className="inline-flex h-9 items-center gap-2 rounded-md border border-[var(--ac-line)] bg-[var(--ac-surface)] px-3 text-xs font-bold text-[var(--ac-ink)] hover:bg-[var(--ac-azure-50)]"
                       >
                         <FileText className="size-3.5" /> Photo
                       </Link>
@@ -187,7 +229,7 @@ export function JobApplicationsClient({ items }: { items: ApplicationItem[] }) {
                       <Link
                         href={`/jobs/${item.job.slug}`}
                         target="_blank"
-                        className="inline-flex h-9 items-center gap-2 rounded-md border border-white/15 bg-white/[0.05] px-3 text-xs font-bold text-slate-200 hover:bg-white/10"
+                        className="inline-flex h-9 items-center gap-2 rounded-md border border-[var(--ac-line)] bg-[var(--ac-surface)] px-3 text-xs font-bold text-[var(--ac-ink)] hover:bg-[var(--ac-azure-50)]"
                       >
                         <ExternalLink className="size-3.5" /> Role
                       </Link>
@@ -195,7 +237,7 @@ export function JobApplicationsClient({ items }: { items: ApplicationItem[] }) {
                     <button
                       type="button"
                       onClick={() => setEditing(item)}
-                      className="inline-flex h-9 items-center gap-2 rounded-md border border-white/15 bg-white/[0.05] px-3 text-xs font-bold text-slate-200 hover:bg-white/10"
+                      className="inline-flex h-9 items-center gap-2 rounded-md border border-[var(--ac-line)] bg-[var(--ac-surface)] px-3 text-xs font-bold text-[var(--ac-ink)] hover:bg-[var(--ac-azure-50)]"
                     >
                       <Edit3 className="size-3.5" /> Review
                     </button>
@@ -204,22 +246,22 @@ export function JobApplicationsClient({ items }: { items: ApplicationItem[] }) {
                 </div>
 
                 <div className="mt-5 grid gap-4 text-sm md:grid-cols-2">
-                  <div className="space-y-2 text-slate-300">
+                  <div className="space-y-2 text-[var(--ac-ink-2)]">
                     <p>
-                      <span className="font-black text-slate-500">Location:</span> {item.currentLocation ?? "Not shared"}
+                      <span className="font-black text-[var(--ac-ink-3)]">Location:</span> {item.currentLocation ?? "Not shared"}
                     </p>
                     <p>
-                      <span className="font-black text-slate-500">Current role:</span> {item.currentRole ?? "Not shared"}
+                      <span className="font-black text-[var(--ac-ink-3)]">Current role:</span> {item.currentRole ?? "Not shared"}
                     </p>
                     <p>
-                      <span className="font-black text-slate-500">Experience:</span>{" "}
+                      <span className="font-black text-[var(--ac-ink-3)]">Experience:</span>{" "}
                       {item.experienceYears !== null ? `${item.experienceYears} years` : "Not shared"}
                     </p>
                     <p>
-                      <span className="font-black text-slate-500">Notice:</span> {item.noticePeriod ?? "Not shared"}
+                      <span className="font-black text-[var(--ac-ink-3)]">Notice:</span> {item.noticePeriod ?? "Not shared"}
                     </p>
                     <p>
-                      <span className="font-black text-slate-500">Compensation:</span>{" "}
+                      <span className="font-black text-[var(--ac-ink-3)]">Compensation:</span>{" "}
                       {item.expectedCompensation ?? "Not shared"}
                     </p>
                     {item.linkedInUrl && (
@@ -227,7 +269,7 @@ export function JobApplicationsClient({ items }: { items: ApplicationItem[] }) {
                         <a
                           href={externalHref(item.linkedInUrl)}
                           target="_blank"
-                          className="font-black text-emerald-300 hover:text-amber-200"
+                          className="font-black text-[var(--ac-ok)] hover:text-[var(--ac-warn)]"
                         >
                           LinkedIn
                         </a>
@@ -238,24 +280,24 @@ export function JobApplicationsClient({ items }: { items: ApplicationItem[] }) {
                         <a
                           href={externalHref(item.portfolioUrl)}
                           target="_blank"
-                          className="font-black text-emerald-300 hover:text-amber-200"
+                          className="font-black text-[var(--ac-ok)] hover:text-[var(--ac-warn)]"
                         >
                           Portfolio
                         </a>
                       </p>
                     )}
                   </div>
-                  <div className="space-y-3 text-sm leading-6 text-slate-300">
+                  <div className="space-y-3 text-sm leading-6 text-[var(--ac-ink-2)]">
                     {availability && (
                       <div>
-                        <p className="text-xs font-black uppercase tracking-[0.16em] text-slate-500">Availability</p>
+                        <p className="text-xs font-black uppercase tracking-[0.16em] text-[var(--ac-ink-3)]">Availability</p>
                         <p className="mt-1 whitespace-pre-wrap">{availability}</p>
                       </div>
                     )}
                     {item.adminNotes && (
-                      <div className="rounded-md border border-emerald-300/20 bg-emerald-300/10 p-3">
-                        <p className="text-xs font-black uppercase tracking-[0.16em] text-emerald-200">Admin notes</p>
-                        <p className="mt-1 whitespace-pre-wrap text-emerald-50">{item.adminNotes}</p>
+                      <div className="rounded-md border border-[var(--ac-green-600)] bg-[var(--ac-ok-50)] p-3">
+                        <p className="text-xs font-black uppercase tracking-[0.16em] text-[var(--ac-ok)]">Admin notes</p>
+                        <p className="mt-1 whitespace-pre-wrap text-[var(--ac-ok)]">{item.adminNotes}</p>
                       </div>
                     )}
                   </div>

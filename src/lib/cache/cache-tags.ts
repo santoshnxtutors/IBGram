@@ -14,3 +14,7 @@ export const CACHE_TAGS = {
 
 export const ALLOWED_REVALIDATION_TAGS = new Set<string>(Object.values(CACHE_TAGS));
 
+/** One tutor's own cached data and profile page, keyed by whichever of id or slug the URL used. */
+export const TUTOR_TAG_PREFIX = "cms:tutor:";
+export const tutorTag = (idOrSlug: string) => `${TUTOR_TAG_PREFIX}${idOrSlug}`;
+

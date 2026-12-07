@@ -35,7 +35,6 @@ export const PERMISSIONS = [
 export type PermissionName = (typeof PERMISSIONS)[number];
 
 const allPermissions = [...PERMISSIONS];
-const readOnlyPermissions = PERMISSIONS.filter((permission) => permission.endsWith(".read"));
 
 export const ROLE_PERMISSION_MAP: Record<RoleName, readonly PermissionName[]> = {
   super_admin: allPermissions,
@@ -86,5 +85,11 @@ export const ROLE_PERMISSION_MAP: Record<RoleName, readonly PermissionName[]> = 
     "locations.read",
     "assets.read",
   ],
-  viewer: readOnlyPermissions,
+  /**
+   * Nothing, on purpose. Every public signup (and every Google sign-in) gets
+   * this role, so whatever is listed here is granted to anyone who registers.
+   * It used to be every `*.read`, which let any new account page through
+   * /api/backend/users and the admin audit trail.
+   */
+  viewer: [],
 };

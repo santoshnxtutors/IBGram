@@ -18,7 +18,7 @@ export function GeneratedInternalLinks({ page }: { page: GeneratedSeoPage }) {
         </div>
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {links.map((link) => (
-            <Link key={link.linkId} href={link.targetUrl} className="group flex items-center justify-between gap-4 rounded-2xl border border-border/50 bg-background/50 p-5 transition-all hover:border-primary/40 hover:bg-primary/5">
+            <Link key={link.linkId} href={link.targetUrl} prefetch={false} className="group flex items-center justify-between gap-4 rounded-2xl border border-border/50 bg-background/50 p-5 transition-all hover:border-primary/40 hover:bg-primary/5">
               <span className="text-sm font-black leading-relaxed text-foreground group-hover:text-primary">{link.anchorText}</span>
               <Icon name="arrow-right" className="size-4 shrink-0 text-primary transition-transform group-hover:translate-x-1" />
             </Link>

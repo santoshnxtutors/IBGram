@@ -1,51 +1,264 @@
+import type { Prisma } from "@prisma/client";
 import Link from "next/link";
+
+import { prisma } from "@/lib/db";
+
 import { AdminShell } from "../_components/AdminShell";
-import {
-  AdminPageHeader,
-  AdminButtonLink,
-  AdminCard,
-  AdminDataTable,
-  AdminFilterBar,
-  AdminPill,
-  AdminScoreBadge,
-  AdminStatusBadge,
-  adminFilterHref,
-} from "../_components/AdminPrimitives";
-import { getTutors } from "../_lib/admin-data";
-import type { AdminTutorRecord } from "../_types/admin";
+import { AdminButtonLink, AdminEmptyState, AdminPageHeader } from "../_components/AdminPrimitives";
+import { can, canSeeContactDetails, requireCapability } from "../_lib/access";
+import { exportNeedsApproval } from "../_lib/audit";
+import { loadInspectorRecord } from "../_lib/inspector";
+import { listMacros } from "../_lib/macros";
+import { maskEmail, maskPhone } from "../_lib/masking";
+import { querySurface } from "../_lib/surface-query";
+import { ExportButton } from "../_ui/ExportButton";
+import { FilterButton } from "../_ui/FilterSheet";
+import { FilterChips } from "../_ui/FilterChips";
+import { Inspector } from "../_ui/Inspector";
+import { MacroMenu } from "../_ui/MacroMenu";
+import { RevealField } from "../_ui/RevealField";
+import { MetricRail } from "../_ui/page-shell";
+import { Ledger, type LedgerColumn } from "../_ui/ledger";
+import { LedgerSelectionProvider } from "../_ui/LedgerSelection";
+import { toPrismaWhere } from "../_ui/ledger-filters";
+import { buildHref, offsetFor, toPrismaOrderBy } from "../_ui/ledger-state";
+import { Money, StatusDot, Timestamp, type DotTone, type SpineState } from "../_ui/marks";
+import { TutorsBulkBar } from "./TutorsBulkBar";
+import { TutorsViewTabs } from "./TutorsViewTabs";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Tutors | IB Gram Admin" };
 
-const BASE = "/admin/tutors";
+const SURFACE = "tutors";
+const BASE_PATH = "/admin/tutors";
 
-/** Everything an admin might type: name, subject, city, area, sector, society, school, headline. */
-function haystack(t: AdminTutorRecord): string {
+type TutorRow = {
+  id: string;
+  displayName: string;
+  email: string | null;
+  phone: string | null;
+  status: string;
+  verified: boolean;
+  rating: number | null;
+  reviewCount: number;
+  experienceYears: number | null;
+  createdAt: Date;
+  /** Null when this tutor has no login and so cannot use the tutor dashboard. */
+  userId: string | null;
+  /**
+   * The exact decimal as a string. `Decimal` -> string once, here, never
+   * `Number()`: this is the number every price on the public site is derived
+   * from, and a tutor without one cannot be booked.
+   */
+  hourlyRate: string | null;
+  currency: string;
+};
+
+/**
+ * The columns this table loads. Narrower than `querySurface`'s own select
+ * because this page re-runs the row query itself — see SOFT_DELETE below — and
+ * a list has no business pulling a tutor's bio or FAQ blob.
+ */
+const TUTOR_SELECT = {
+  id: true,
+  displayName: true,
+  email: true,
+  phone: true,
+  status: true,
+  verified: true,
+  rating: true,
+  reviewCount: true,
+  experienceYears: true,
+  createdAt: true,
+  userId: true,
+  hourlyRate: true,
+  currency: true,
+} as const;
+
+/**
+ * The list's own always-on scope.
+ *
+ * A tutor is soft-deleted: `/admin/api/tutors/[id]` DELETE sets `deletedAt`
+ * and `status: archived` rather than removing the row, so the table and every
+ * action over it must exclude those rows. `bulk-actions.ts` already ANDs
+ * `{ deletedAt: null }` into `tutor.status` runs and `export.ts` into the
+ * tutors export, but `querySurface` compiles only the URL filter and has no
+ * per-surface base `where` — so used as-is the table would list soft-deleted
+ * tutors that "select all matching" and every export deliberately refuse to
+ * touch. An operator would see the row, tick it, and watch the action skip it.
+ *
+ * Known cost: one extra findMany + count per render, because `querySurface` is
+ * still the thing that validates the filter, parses the sort and clamps the
+ * page, and re-deriving those here is exactly the drift that module exists to
+ * prevent. Removing the duplicate pair is a `scopeWhere` on `QUERYABLE.tutors`
+ * in `_lib/surface-query.ts` — one line, in a file this surface does not own.
+ */
+const SOFT_DELETE = { deletedAt: null } as const;
+
+const STATUS_TONE: Record<string, DotTone> = {
+  draft: "warn",
+  active: "ok",
+  paused: "info",
+  archived: "idle",
+};
+
+/**
+ * Columns, built for who is looking.
+ *
+ * An owner or lead reads contact details directly — see `canSeeContactDetails`.
+ * Everyone else gets the masked value plus a reveal control, which is where the
+ * written reason, the daily cap and /admin/logs/reveals do their work. Building
+ * the columns per viewer rather than masking in CSS matters: the masked string
+ * is all that ever reaches the browser, so the real value is not sitting in the
+ * page source for anyone who opens dev tools.
+ *
+ * Only the keys `surfaces.ts` lists in `sortableKeys` are marked sortable — a
+ * header link for anything else would build a `?sort=` the query layer drops,
+ * so the arrow would move and the order would not.
+ */
+function buildColumns(showContact: boolean): Array<LedgerColumn<TutorRow>> {
+  const contact = (
+    row: TutorRow,
+    field: "email" | "phone",
+    masked: string,
+    label: string,
+  ) => {
+    const value = row[field];
+    if (!value) return "—";
+    if (showContact) return value;
+    return (
+      <RevealField
+        masked={masked}
+        subjectType="tutor"
+        subjectId={row.id}
+        field={field}
+        label={label}
+      />
+    );
+  };
+
   return [
-    t.name,
-    t.slug,
-    t.headline,
-    t.curriculums,
-    t.primaryCity,
-    ...t.ibProgrammes,
-    ...t.ibSubjects,
-    ...t.igcseSubjects,
-    ...t.availableCities,
-    ...t.availableAreas,
-    ...t.availableSectors,
-    ...t.availableSocieties,
-    ...t.nearbySchools,
-    ...t.teachingModes,
-  ]
-    .filter(Boolean)
-    .join(" ")
-    .toLowerCase();
+    // Key is `displayName`, not `name`: the column key is also the `?sort=`
+    // token, and the surface publishes the Prisma column name.
+    {
+      key: "displayName",
+      header: "Name",
+      primary: true,
+      sortable: true,
+      cell: (row) => row.displayName,
+    },
+    {
+      key: "email",
+      header: "Email",
+      cell: (row) => contact(row, "email", maskEmail(row.email), `${row.displayName}'s email`),
+    },
+    {
+      key: "phone",
+      header: "Phone",
+      hideOnMobile: true,
+      cell: (row) =>
+        contact(row, "phone", maskPhone(row.phone), `${row.displayName}'s phone number`),
+    },
+    {
+      key: "status",
+      header: "Status",
+      sortable: true,
+      cell: (row) => <StatusDot tone={STATUS_TONE[row.status] ?? "idle"} label={row.status} />,
+    },
+    /**
+     * The two facts that decide whether a tutor can actually be used, neither
+     * of which this table showed.
+     *
+     * No login = they cannot open the tutor dashboard, so every teacher
+     * feature is dead for them. No rate = nothing can be quoted, so they
+     * cannot be booked. Both read as a word, never as a colour alone.
+     */
+    {
+      key: "userId",
+      header: "Login",
+      cell: (row) => (
+        <StatusDot tone={row.userId ? "ok" : "warn"} label={row.userId ? "Can sign in" : "No login"} />
+      ),
+    },
+    {
+      key: "hourlyRate",
+      header: "Rate",
+      align: "right",
+      cell: (row) =>
+        row.hourlyRate == null ? (
+          <StatusDot tone="warn" label="Not bookable" />
+        ) : (
+          <Money amount={row.hourlyRate} currency={row.currency} />
+        ),
+    },
+    {
+      key: "verified",
+      header: "Verified",
+      cell: (row) => (
+        <StatusDot tone={row.verified ? "ok" : "warn"} label={row.verified ? "Verified" : "Pending"} />
+      ),
+    },
+    {
+      key: "rating",
+      header: "Rating",
+      sortable: true,
+      align: "right",
+      cell: (row) => (row.rating == null ? "—" : row.rating.toFixed(1)),
+    },
+    {
+      key: "reviewCount",
+      header: "Reviews",
+      sortable: true,
+      align: "right",
+      hideOnMobile: true,
+      cell: (row) => row.reviewCount,
+    },
+    {
+      key: "experienceYears",
+      header: "Years",
+      sortable: true,
+      align: "right",
+      hideOnMobile: true,
+      cell: (row) => (row.experienceYears == null ? "—" : row.experienceYears),
+    },
+    {
+      key: "createdAt",
+      header: "Joined",
+      sortable: true,
+      cell: (row) => <Timestamp value={row.createdAt} />,
+    },
+  ];
 }
 
-function matchesCurriculum(t: AdminTutorRecord, value: string): boolean {
-  const c = (t.curriculums ?? "").toLowerCase();
-  if (c.includes("both")) return true;
-  if (value === "ib") return c.includes("ib") || t.ibSubjects.length > 0;
-  return c.includes("igcse") || t.igcseSubjects.length > 0;
+/**
+ * The 3px left spine.
+ *
+ * Unverified is the queue this table exists to drain, so those rows are flagged
+ * whatever their publish status — except once archived, where nobody is waiting
+ * on the verification any more.
+ */
+function rowState(row: TutorRow): SpineState {
+  if (row.status === "archived") return "idle";
+  if (!row.verified) return "attention";
+  return row.status === "active" ? "active" : "idle";
+}
+
+/** Links out of the inspector, so the editor the old table linked to stays reachable. */
+function InspectorLink({ href, children }: { href: string; children: string }) {
+  return (
+    <Link
+      href={href}
+      className="inline-flex items-center rounded-[var(--ac-radius-sm)] border px-3 py-1.5 font-semibold"
+      style={{
+        borderColor: "var(--ac-line-strong)",
+        background: "var(--ac-surface)",
+        color: "var(--ac-ink-2)",
+        fontSize: "var(--ac-text-xs)",
+      }}
+    >
+      {children}
+    </Link>
+  );
 }
 
 export default async function AdminTutorsPage({
@@ -53,94 +266,238 @@ export default async function AdminTutorsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const params = await searchParams;
-  const one = (key: string) => {
-    const value = params[key];
-    return (Array.isArray(value) ? value[0] : value)?.trim() || undefined;
-  };
+  await requireCapability("people.view");
+  const query = await searchParams;
 
-  const q = one("q");
-  const current = { q, curriculum: one("curriculum"), mode: one("mode"), status: one("status") };
+  let result: Awaited<ReturnType<typeof querySurface<TutorRow>>> = null;
+  let rows: TutorRow[] = [];
+  let total = 0;
+  let counts: Array<{ status: string; verified: boolean; _count: number }> = [];
+  let noLogin = 0;
+  let noRate = 0;
+  let loadError: string | null = null;
 
-  const all = await getTutors();
-  const needle = q?.toLowerCase();
+  try {
+    result = await querySurface<TutorRow>(SURFACE, query);
 
-  const tutors = all.filter((t) => {
-    if (needle && !haystack(t).includes(needle)) return false;
-    if (current.curriculum && !matchesCurriculum(t, current.curriculum)) return false;
-    if (current.mode && !t.teachingModes.includes(current.mode)) return false;
-    if (current.status === "verified" && t.verificationStatus !== "verified") return false;
-    if (current.status === "active" && t.profileStatus !== "active") return false;
-    if (current.status === "draft" && t.profileStatus === "active") return false;
-    return true;
-  });
+    if (result) {
+      // `toPrismaWhere` compiles only fields the surface published and always
+      // returns an object keyed by `AND`, so adding `deletedAt` cannot collide
+      // with a clause the URL asked for.
+      const where = {
+        ...toPrismaWhere(result.filters, result.surface.filterFields),
+        ...SOFT_DELETE,
+      } as Prisma.TutorWhereInput;
+      // `parseMultiSort` has already dropped any key the surface did not
+      // publish in `sortableKeys`, so every key left here is a real column.
+      const orderBy =
+        result.sort.length > 0
+          ? (toPrismaOrderBy(result.sort) as Prisma.TutorOrderByWithRelationInput[])
+          : [{ createdAt: "desc" as const }];
 
-  const chip = (label: string, param: keyof typeof current, value: string) => ({
-    label,
-    href: adminFilterHref(BASE, current, param, value),
-    active: current[param] === value,
-  });
+      const [scopedRows, scopedTotal] = await Promise.all([
+        prisma.tutor.findMany({
+          where,
+          orderBy,
+          select: TUTOR_SELECT,
+          skip: offsetFor(result.page),
+          take: result.page.pageSize,
+        }),
+        prisma.tutor.count({ where }),
+      ]);
+      // `Decimal` -> string at the loader, once. The rest of the page only
+      // ever formats it.
+      rows = scopedRows.map((row) => ({
+        ...row,
+        hourlyRate: row.hourlyRate == null ? null : row.hourlyRate.toString(),
+        currency: row.currency || "INR",
+      }));
+      total = scopedTotal;
+    }
 
-  const filters = [
-    chip("IB", "curriculum", "ib"),
-    chip("IGCSE", "curriculum", "igcse"),
-    chip("Home", "mode", "home"),
-    chip("Online", "mode", "online"),
-    chip("Hybrid", "mode", "hybrid"),
-    chip("Verified", "status", "verified"),
-    chip("Live", "status", "active"),
-    chip("Draft", "status", "draft"),
-  ];
+    // Grouped by status AND verified in one pass: the rail needs both splits,
+    // and two groupBy calls would be two round trips for facts one already has.
+    const grouped = await prisma.tutor.groupBy({
+      by: ["status", "verified"],
+      where: SOFT_DELETE,
+      _count: { _all: true },
+    });
+    counts = grouped.map((entry) => ({
+      status: entry.status,
+      verified: entry.verified,
+      _count: entry._count._all,
+    }));
 
-  const filtered = tutors.length !== all.length;
+    // The two queues nothing counted: tutors who cannot sign in, and tutors
+    // who cannot be sold. Both are work, so both belong on the rail.
+    [noLogin, noRate] = await Promise.all([
+      prisma.tutor.count({ where: { ...SOFT_DELETE, userId: null } }),
+      prisma.tutor.count({ where: { ...SOFT_DELETE, hourlyRate: null } }),
+    ]);
+  } catch (error) {
+    loadError = error instanceof Error ? error.message : "Could not load tutors.";
+  }
+
+  if (!result && !loadError) loadError = "The tutors surface is not configured.";
+
+  const sum = (match: (entry: (typeof counts)[number]) => boolean) =>
+    counts.reduce((running, entry) => (match(entry) ? running + entry._count : running), 0);
+  const byStatus = (status: string) => sum((entry) => entry.status === status);
+  const allCount = sum(() => true);
+
+  // `?inspect=<id>` is what opens the panel, so the open record is part of the
+  // page's URL state like everything else — a pasted link reopens it.
+  const inspectId = typeof query.inspect === "string" ? query.inspect : null;
+
+  const [mayEdit, showContact, macros, inspected] = await Promise.all([
+    can("tutors.edit"),
+    canSeeContactDetails(),
+    listMacros(SURFACE).catch(() => []),
+    inspectId
+      ? loadInspectorRecord({ surface: SURFACE, id: inspectId }).catch(() => null)
+      : Promise.resolve(null),
+  ]);
+  const columns = buildColumns(showContact);
+
+  // The export gate is evaluated on the server: the threshold and the PII rule
+  // live in a server-only module, and a client deciding whether it needs
+  // approval would be a client deciding whether to ask permission.
+  const containsPii = true; // every tutor row carries a name, and most an email and phone
+  const needsApproval = exportNeedsApproval(total, containsPii);
+  const filtered = (result?.filters.length ?? 0) > 0;
 
   return (
     <AdminShell>
       <AdminPageHeader
         eyebrow="Tutors"
         title="Tutor Management"
-        description="Manage tutor subjects, curriculums, verification, profile status and location matching fields without redesigning public tutor pages."
-        actions={<AdminButtonLink href="/admin/tutors/new">New tutor</AdminButtonLink>}
+        description="Every tutor profile: subjects, verification, status and ratings. Filter, work them as a queue, and act on many at once — every bulk change is reversible for 7 days."
+        actions={mayEdit ? <AdminButtonLink href="/admin/tutors/new">New tutor</AdminButtonLink> : undefined}
       />
 
-      <AdminFilterBar
-        action={BASE}
-        query={q}
-        placeholder="Search by name, subject, city, area, sector, society or school"
-        filters={filters}
-        hidden={{ curriculum: current.curriculum, mode: current.mode, status: current.status }}
-      >
-        <AdminPill>
-          {tutors.length} / {all.length}
-        </AdminPill>
-        {filtered && (
-          <Link href={BASE} className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-black uppercase tracking-[0.12em] text-slate-300 hover:text-emerald-100">
-            Clear
-          </Link>
-        )}
-      </AdminFilterBar>
+      <MetricRail
+        metrics={[
+          { label: "All tutors", value: allCount, href: BASE_PATH },
+          { label: "Live", value: byStatus("active"), href: `${BASE_PATH}?f=status:is:active` },
+          { label: "Draft", value: byStatus("draft"), href: `${BASE_PATH}?f=status:is:draft` },
+          { label: "Paused", value: byStatus("paused"), href: `${BASE_PATH}?f=status:is:paused` },
+          { label: "Archived", value: byStatus("archived"), href: `${BASE_PATH}?f=status:is:archived` },
+          {
+            label: "Unverified",
+            value: sum((entry) => !entry.verified),
+            href: `${BASE_PATH}?f=verified:is:false`,
+          },
+          /**
+           * The two queues nothing counted, now that both facts matter.
+           *
+           * **No login** — a tutor profile is not an account. Without one they
+           * cannot open the tutor dashboard, see their students, mark a lesson
+           * taught or read a message. They exist on the website and nowhere
+           * else, and nobody finds out until the family asks why their tutor
+           * never replies.
+           *
+           * **No rate** — every price on the public site is derived from
+           * `Tutor.hourlyRate` through `src/lib/booking/plans.ts`. A tutor
+           * without one cannot be booked at all: the profile shows the free
+           * demo and an honest line instead of a price, which is correct and
+           * is also invisible from here.
+           *
+           * Both are work, so both are on the rail with a filter behind them
+           * rather than being a number somebody has to go looking for.
+           */
+          { label: "No login", value: noLogin, href: `${BASE_PATH}?f=userId:empty` },
+          { label: "No rate — cannot be booked", value: noRate, href: `${BASE_PATH}?f=hourlyRate:empty` },
+          { label: "Matching filter", value: total },
+        ]}
+      />
 
-      <AdminCard>
-        <AdminDataTable
-          columns={["Tutor", "Curriculum", "Subjects", "Primary city", "Areas", "Modes", "Rating", "Status", "Actions"]}
-          empty={q || filtered ? "No tutor matches this search. Clear the filters to see everyone." : "No tutors yet."}
-          rows={tutors.map((tutor) => [
-            <Link key={tutor.id} href={`/admin/tutors/${tutor.id}`} className="font-black text-white hover:text-emerald-300">
-              {tutor.name}
-            </Link>,
-            tutor.curriculums,
-            [...new Set([...tutor.ibSubjects, ...tutor.igcseSubjects])].slice(0, 4).join(", "),
-            tutor.primaryCity,
-            tutor.availableAreas.slice(0, 3).join(", ") || "-",
-            tutor.teachingModes.join(", "),
-            <AdminScoreBadge key={`${tutor.id}-rating`} score={Math.round(tutor.rating * 20)} />,
-            <AdminStatusBadge key={`${tutor.id}-status`} status={tutor.profileStatus === "active" ? "published" : "draft"} />,
-            <Link key={`${tutor.id}-edit`} href={`/admin/tutors/${tutor.id}/edit`} className="font-bold text-emerald-300">
-              Edit
-            </Link>,
-          ])}
+      {loadError ? (
+        <AdminEmptyState title="Database not reachable" detail={loadError} />
+      ) : (
+        <LedgerSelectionProvider pageIds={rows.map((row) => row.id)} totalMatching={total}>
+          <Ledger
+            caption="Tutors"
+            columns={columns}
+            rows={rows}
+            getRowKey={(row) => row.id}
+            getRowLabel={(row) => row.displayName}
+            getRowHref={(row) => buildHref(BASE_PATH, query, { inspect: row.id })}
+            getRowState={rowState}
+            selectable={mayEdit}
+            multiSort={result?.sort ?? []}
+            basePath={BASE_PATH}
+            query={query}
+            total={total}
+            pageState={result?.page}
+            toolbar={
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <TutorsViewTabs
+                  activeViewId={typeof query.view === "string" ? query.view : null}
+                  surfacePath={BASE_PATH}
+                  filters={result?.filterParam ?? null}
+                  sort={result?.sort ?? []}
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <FilterButton
+                    fields={result?.surface.filterFields ?? []}
+                    clauses={result?.filters ?? []}
+                    basePath={BASE_PATH}
+                    query={query}
+                  />
+                  {mayEdit && <MacroMenu surface={SURFACE} entityType="Tutor" macros={macros} />}
+                  <ExportButton
+                    surface={SURFACE}
+                    noun="tutors"
+                    filters={result?.filterParam ?? null}
+                    rowCount={total}
+                    containsPii={containsPii}
+                    needsApproval={needsApproval}
+                  />
+                </div>
+              </div>
+            }
+            banner={
+              <>
+                <FilterChips
+                  clauses={result?.filters ?? []}
+                  fields={result?.surface.filterFields ?? []}
+                  basePath={BASE_PATH}
+                  query={query}
+                />
+                {mayEdit && (
+                  <TutorsBulkBar filters={result?.filterParam ?? null} totalMatching={total} />
+                )}
+              </>
+            }
+            empty={{
+              title: filtered ? "No tutors match this filter" : "No tutors yet",
+              detail: filtered
+                ? "Clear a filter above, or widen the range."
+                : "Add one with New tutor, or publish a profile from Tutor signups.",
+            }}
+          />
+        </LedgerSelectionProvider>
+      )}
+
+      {inspectId && (
+        <Inspector
+          record={inspected}
+          basePath={BASE_PATH}
+          query={query}
+          actions={
+            inspected ? (
+              <>
+                <InspectorLink href={`${BASE_PATH}/${inspected.id}`}>Open full profile</InspectorLink>
+                {mayEdit && (
+                  <InspectorLink href={`${BASE_PATH}/${inspected.id}/edit`}>
+                    Edit tutor, subjects & reviews
+                  </InspectorLink>
+                )}
+              </>
+            ) : undefined
+          }
         />
-      </AdminCard>
+      )}
     </AdminShell>
   );
 }

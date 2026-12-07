@@ -1,0 +1,237 @@
+/**
+ * Tutor dashboard — today's column (teacherplan.md §4.3).
+ *
+ * The hero of the dashboard is not a stat grid: it is today's classes in time
+ * order, each row carrying exactly one action, and that action is decided by
+ * the clock rather than by the tutor. Nothing to choose, just the next thing
+ * to do. When today is empty the same column becomes the work supply.
+ */
+import type { ReactNode } from "react";
+import Link from "next/link";
+
+import { cn } from "@/lib/utils";
+import { tutorButton } from "./chrome";
+import { Countdown, Spine, type SpineState } from "./marks";
+import { EmptyInvite, Skeleton } from "./states";
+
+/** A class as today's column needs it. Everything optional is genuinely optional. */
+export type TodayClass = {
+  id: string;
+  startsAt: string | number | Date;
+  /** Preferred. Falls back to `startsAt + durationMins`. */
+  endsAt?: string | number | Date | null;
+  /** Used only when `endsAt` is absent. */
+  durationMins?: number | null;
+  studentName: string;
+  subject: string;
+  mode?: "online" | "home" | "hybrid" | null;
+  /** Set for a group class; renders as "Group · 4". */
+  groupSize?: number | null;
+  cancelled?: boolean;
+  /** Set once the tutor has marked who turned up. */
+  attendanceMarked?: boolean;
+  /** Set once the lesson note is written. */
+  noteWritten?: boolean;
+  /** Meet/Zoom URL. Opens in a new tab when present. */
+  joinUrl?: string | null;
+  /** Where every other action goes. Defaults to the class's own page. */
+  href?: string;
+};
+
+export type ClassAction = "scheduled" | "join" | "attendance" | "note" | "done" | "cancelled";
+
+/** Join opens ten minutes before the start. §4.3. */
+export const JOIN_WINDOW_MS = 10 * 60_000;
+
+/** When neither `endsAt` nor `durationMins` is given. */
+export const DEFAULT_DURATION_MINS = 60;
+
+const time = (value: string | number | Date): number => {
+  const date = value instanceof Date ? value : new Date(value);
+  const ms = date.getTime();
+  return Number.isFinite(ms) ? ms : NaN;
+};
+
+/** Exported for the test and for the lanes that need the same boundary. */
+export function classEnd(klass: TodayClass): number {
+  const explicit = klass.endsAt == null ? NaN : time(klass.endsAt);
+  if (Number.isFinite(explicit)) return explicit;
+  const start = time(klass.startsAt);
+  const mins = klass.durationMins && klass.durationMins > 0 ? klass.durationMins : DEFAULT_DURATION_MINS;
+  return Number.isFinite(start) ? start + mins * 60_000 : NaN;
+}
+
+/**
+ * The one rule this column exists to express.
+ *
+ * Flags win over the clock, because they record something that actually
+ * happened; the clock only predicts it. A class with an unreadable start time
+ * falls back to `scheduled` rather than throwing — a bad row must not take the
+ * dashboard down with it.
+ */
+export function classAction(klass: TodayClass, now: number): ClassAction {
+  if (klass.cancelled) return "cancelled";
+  if (klass.noteWritten) return "done";
+  if (klass.attendanceMarked) return "note";
+
+  const start = time(klass.startsAt);
+  if (!Number.isFinite(start)) return "scheduled";
+
+  const end = classEnd(klass);
+  if (Number.isFinite(end) && now >= end) return "attendance";
+  if (now >= start - JOIN_WINDOW_MS) return "join";
+  return "scheduled";
+}
+
+const SPINE: Record<ClassAction, SpineState> = {
+  scheduled: "active",
+  join: "active",
+  attendance: "attention",
+  note: "attention",
+  done: "done",
+  cancelled: "danger",
+};
+
+const LABEL: Record<ClassAction, string> = {
+  scheduled: "Scheduled",
+  join: "Join",
+  attendance: "Mark attendance",
+  note: "Write note",
+  done: "Done",
+  cancelled: "Cancelled",
+};
+
+const hhmm = (value: string | number | Date): string => {
+  const ms = time(value);
+  if (!Number.isFinite(ms)) return "--:--";
+  return new Intl.DateTimeFormat("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(ms));
+};
+
+const minutes = (klass: TodayClass): number | null => {
+  const start = time(klass.startsAt);
+  const end = classEnd(klass);
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return klass.durationMins ?? null;
+  return Math.round((end - start) / 60_000);
+};
+
+/**
+ * One class. The action is the only control on the row, and it is always the
+ * same control in the same place — a tutor doing this twenty times a week
+ * should never have to look for it.
+ */
+export function ClassRow({ klass, now, action }: { klass: TodayClass; now: number; action?: ClassAction }) {
+  const state = action ?? classAction(klass, now);
+  const mins = minutes(klass);
+  const who = klass.groupSize && klass.groupSize > 1 ? `Group · ${klass.groupSize}` : klass.studentName;
+  const href = klass.href ?? `/tutor/schedule`;
+
+  return (
+    <Spine state={SPINE[state]} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 pr-1 sm:flex-nowrap">
+      <span
+        className="ac-num w-12 shrink-0 font-semibold tabular-nums"
+        style={{ color: state === "cancelled" ? "var(--ac-ink-3)" : "var(--ac-ink)" }}
+      >
+        {hhmm(klass.startsAt)}
+      </span>
+
+      <span className="min-w-0 flex-1 basis-[55%] sm:basis-auto">
+        <span className="block truncate font-semibold" style={{ color: "var(--ac-ink)" }}>
+          {who}
+        </span>
+        <span className="block truncate text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+          {[klass.subject, mins ? `${mins}m` : null, klass.mode].filter(Boolean).join(" · ")}
+        </span>
+      </span>
+
+      <span className="ml-auto flex shrink-0 items-center gap-3">
+        {state === "scheduled" && <Countdown to={klass.startsAt} now={now} className="text-[length:var(--ac-text-xs)]" />}
+
+        {state === "done" || state === "cancelled" ? (
+          <span className="text-[length:var(--ac-text-xs)] font-semibold" style={{ color: "var(--ac-ink-3)" }}>
+            {LABEL[state]}
+          </span>
+        ) : state === "scheduled" ? (
+          <Link href={href} {...tutorButton("ghost")} aria-label={`Open ${klass.subject} with ${who}`}>
+            Open
+          </Link>
+        ) : state === "join" && klass.joinUrl ? (
+          <a href={klass.joinUrl} target="_blank" rel="noopener noreferrer" {...tutorButton("primary")}>
+            {LABEL.join}
+          </a>
+        ) : (
+          <Link href={href} {...tutorButton(state === "join" ? "primary" : "ghost")}>
+            {LABEL[state]}
+          </Link>
+        )}
+      </span>
+    </Spine>
+  );
+}
+
+/**
+ * Today, in time order. `now` is required, not defaulted: reading the clock
+ * during render is impure, and one timer owned by the page keeps every row on
+ * the same second — and lets a test move the clock instead of waiting.
+ */
+export function TodayColumn({
+  classes,
+  now,
+  loading,
+  /** Replaces the default work-supply copy when today is empty. */
+  supply,
+  className,
+}: {
+  classes: TodayClass[];
+  now: number;
+  loading?: boolean;
+  supply?: ReactNode;
+  className?: string;
+}) {
+  if (loading) return <Skeleton lines={3} height={60} className={className} label="Loading today's classes" />;
+
+  // §4.3: when today is empty this column becomes the work supply. An empty
+  // box would tell a tutor with no classes nothing about how to get one.
+  if (!classes.length) {
+    return (
+      <div className={className}>
+        {supply ?? (
+          <EmptyInvite
+            title="No classes today"
+            action={
+              <>
+                <Link href="/tutor/schedule" {...tutorButton("primary")}>
+                  See open requests
+                </Link>
+                <Link href="/tutor/profile" {...tutorButton("ghost")}>
+                  Sharpen my profile
+                </Link>
+              </>
+            }
+          >
+            A free day is a good day to pick up work. Open requests in your subjects are on your classes page, and a
+            complete profile is the single biggest reason a student picks one tutor over another.
+          </EmptyInvite>
+        )}
+      </div>
+    );
+  }
+
+  const ordered = [...classes].sort((a, b) => {
+    const left = time(a.startsAt);
+    const right = time(b.startsAt);
+    // An unreadable time sorts last instead of poisoning the comparator.
+    if (!Number.isFinite(left)) return 1;
+    if (!Number.isFinite(right)) return -1;
+    return left - right;
+  });
+
+  return (
+    <ul className={cn("flex flex-col", className)}>
+      {ordered.map((klass, index) => (
+        <li key={klass.id} className={cn(index > 0 && "border-t")} style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}>
+          <ClassRow klass={klass} now={now} />
+        </li>
+      ))}
+    </ul>
+  );
+}

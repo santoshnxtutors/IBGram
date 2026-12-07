@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AdminShell } from "../_components/AdminShell";
 import { AdminCard, AdminDataTable, AdminStatusBadge } from "../_components/AdminPrimitives";
+import { can } from "../_lib/access";
 import { getAdminDashboardSummary, type AdminDashboardSummary } from "@/lib/admin/dashboard";
 import { getAdminAnalytics } from "@/lib/admin/analytics";
 import {
@@ -12,9 +13,11 @@ import {
   DegradedNotice,
   NeedsAttention,
   SectionHeading,
+  StatRail,
   Stat,
   TrendCharts,
 } from "./AnalyticsSections";
+import { ResponseBands } from "./ResponseBands";
 
 export const dynamic = "force-dynamic";
 
@@ -36,10 +39,10 @@ function ConnectionBanner({ state, error }: { state: AdminDashboardSummary["stat
 
   if (state === "empty") {
     return (
-      <div className="mb-5 rounded-xl border border-sky-300/25 bg-sky-300/[0.07] p-4">
-        <p className="text-xs font-black uppercase tracking-[0.16em] text-sky-300">Database connected · no content yet</p>
-        <p className="mt-2 text-sm font-medium leading-relaxed text-sky-100/90">Prisma is reachable but the tables are empty. Populate them in one command:</p>
-        <pre className="mt-3 overflow-auto rounded-md bg-black/30 p-3 text-xs leading-6 text-emerald-100">
+      <div className="mb-5 rounded-xl border border-[var(--ac-azure-500)] bg-[var(--ac-azure-50)] p-4">
+        <p className="text-xs font-black uppercase tracking-[0.16em] text-[var(--ac-azure-600)]">Database connected · no content yet</p>
+        <p className="mt-2 text-sm font-medium leading-relaxed text-[var(--ac-azure-600)]">Prisma is reachable but the tables are empty. Populate them in one command:</p>
+        <pre className="mt-3 overflow-auto rounded-md bg-[var(--ac-surface-2)] p-3 text-xs leading-6 text-[var(--ac-ok)]">
           <code>npm run db:import-all</code>
         </pre>
       </div>
@@ -47,13 +50,13 @@ function ConnectionBanner({ state, error }: { state: AdminDashboardSummary["stat
   }
 
   return (
-    <div className="mb-5 rounded-xl border border-amber-300/25 bg-amber-300/[0.07] p-4">
-      <p className="text-xs font-black uppercase tracking-[0.16em] text-amber-300">Database unreachable</p>
-      <p className="mt-2 text-sm font-medium leading-relaxed text-amber-100/90">
+    <div className="mb-5 rounded-xl border border-[var(--ac-orange-500)] bg-[var(--ac-warn-50)] p-4">
+      <p className="text-xs font-black uppercase tracking-[0.16em] text-[var(--ac-warn)]">Database unreachable</p>
+      <p className="mt-2 text-sm font-medium leading-relaxed text-[var(--ac-warn)]">
         The admin app cannot reach PostgreSQL via Prisma. Check <code>DATABASE_URL</code>, network reachability to the DB host, and run{" "}
         <code>npx prisma migrate deploy</code> if the schema is missing.
       </p>
-      {error && <p className="mt-3 rounded-md bg-black/30 p-3 font-mono text-xs leading-6 text-amber-200">{error}</p>}
+      {error && <p className="mt-3 rounded-md bg-[var(--ac-surface-2)] p-3 font-mono text-xs leading-6 text-[var(--ac-warn)]">{error}</p>}
     </div>
   );
 }
@@ -64,6 +67,16 @@ export default async function AdminDashboardPage() {
   const summary = await getAdminDashboardSummary();
   const analytics = await getAdminAnalytics();
 
+  /*
+   * This page is everyone's home page, so it carries no requireCapability() —
+   * gating it would lock a viewer out of the console entirely. The money on it
+   * is the exception: /admin/payments enforces money.view, and this dashboard
+   * was rendering the same revenue totals and the same per-order customer names
+   * to anyone signed in, which made that gate decorative. Resolved once here
+   * and passed down, so one query answers it for every section.
+   */
+  const showMoney = await can("money.view");
+
   const seoTone: "emerald" | "amber" | "rose" =
     summary.seo.avgSeoScore >= 75 ? "emerald" : summary.seo.avgSeoScore >= 50 ? "amber" : "rose";
   const missingMeta = summary.seo.missingMetaTitle + summary.seo.missingMetaDescription;
@@ -72,55 +85,65 @@ export default async function AdminDashboardPage() {
   return (
     <AdminShell>
       {/* ───────────── command bar ───────────── */}
-      <header className="mb-6">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <p className="text-xs font-black uppercase tracking-[0.22em] text-emerald-300">Dashboard</p>
-            <h1 className="mt-2 text-3xl font-black tracking-tight text-white md:text-4xl">Website Control Overview</h1>
-            <p className="mt-2 max-w-3xl text-sm font-medium leading-6 text-slate-400">
-              Everything running on IB Gram, live from PostgreSQL: money, demand, people, content, SEO and the full activity log.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {summary.state === "live" && (
-              <span className="inline-flex items-center gap-2 rounded-full border border-emerald-300/30 bg-emerald-300/10 px-3.5 py-2 text-xs font-black text-emerald-200">
-                <span className="size-2 rounded-full bg-emerald-300 shadow-[0_0_8px_rgba(110,231,183,0.9)]" />
-                Live · {analytics.dbLatencyMs} ms
-              </span>
-            )}
-            <span className="rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-2 text-xs font-bold text-slate-400">
-              {timestamp(analytics.generatedAt)} UTC
-            </span>
-          </div>
+      {/* Work first. The page title is a label, not a billboard. */}
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b border-[var(--ac-line)] pb-4">
+        <div className="min-w-0">
+          <h1 className="ac-title">Control overview</h1>
+          <p className="mt-1 text-[length:var(--ac-text-base)] text-[var(--ac-ink-2)]">
+            Everything running on IB Gram, live from PostgreSQL.
+          </p>
         </div>
-
-        {/* Jump links: this page is long on purpose. */}
-        <nav className="mt-5 flex flex-wrap gap-2">
-          {JUMPS.map((j) => (
-            <a
-              key={j.id}
-              href={`#${j.id}`}
-              className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-[11px] font-black uppercase tracking-[0.14em] text-slate-400 transition-colors hover:border-emerald-300/30 hover:text-emerald-200"
-            >
-              {j.label}
-            </a>
-          ))}
-        </nav>
+        <div className="flex flex-wrap items-center gap-3 text-[length:var(--ac-text-xs)] text-[var(--ac-ink-3)]">
+          {summary.state === "live" && (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="size-[6px] rounded-full bg-[var(--ac-green-600)]" />
+              Live · {analytics.dbLatencyMs} ms
+            </span>
+          )}
+          <span className="ac-data">{timestamp(analytics.generatedAt)} UTC</span>
+          <nav className="flex flex-wrap gap-3">
+            {JUMPS.map((j) => (
+              <a key={j.id} href={`#${j.id}`} className="ac-section hover:text-[var(--ac-navy-500)]">
+                {j.label}
+              </a>
+            ))}
+          </nav>
+        </div>
       </header>
 
       <ConnectionBanner state={summary.state} error={summary.error} />
       <DegradedNotice degraded={analytics.degraded} />
 
       {/* ───────────── what needs an admin ───────────── */}
-      {analytics.state === "ok" ? <NeedsAttention analytics={analytics} /> : <AnalyticsUnavailable analytics={analytics} />}
+      {/* Phase 4: how fast demand is answered.
+          OUTSIDE the analytics ternary on purpose — it runs its own queries and
+          returns null on its own failure, so it neither depends on the shared
+          analytics loader nor disappears when that loader degrades. */}
+      <ResponseBands />
+
+      {analytics.state === "ok" ? (
+        <NeedsAttention analytics={analytics} showMoney={showMoney} />
+      ) : (
+        <AnalyticsUnavailable analytics={analytics} />
+      )}
 
       {/* ───────────── business ───────────── */}
       {analytics.state === "ok" && (
         <section className="mt-8">
-          <SectionHeading id="business" title="Business" hint="Money in, demand coming through, and the people on both sides of it." />
-          <BusinessPulse analytics={analytics} />
+          <SectionHeading
+            id="business"
+            title="Business"
+            // The hint has to match the tiles underneath it: promising "money in"
+            // to someone the rail shows no money to reads as a loading failure.
+            hint={
+              showMoney
+                ? "Money in, demand coming through, and the people on both sides of it."
+                : "Demand coming through, and the people on both sides of it."
+            }
+          />
+          <BusinessPulse analytics={analytics} showMoney={showMoney} />
           <div className="mt-4">
-            <TrendCharts analytics={analytics} />
+            <TrendCharts analytics={analytics} showMoney={showMoney} />
           </div>
         </section>
       )}
@@ -129,7 +152,7 @@ export default async function AdminDashboardPage() {
       <section className="mt-8">
         <SectionHeading id="content" title="Content & SEO" hint="Generated routes, tutor pages, the location tree and indexing health." />
 
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatRail className="sm:grid-cols-2 xl:grid-cols-4">
           <Stat big label="Pages total" value={allPages} href="/admin/pages" detail={`${summary.pages.total} generated · ${summary.tutorPages.total} tutor reach · ${summary.cms.blogPosts} blog`} />
           <Stat big label="Published" value={summary.pages.published} tone="emerald" href="/admin/pages?status=published" detail={`${summary.pages.draft} drafts · ${summary.pages.approved} approved`} />
           <Stat
@@ -174,33 +197,33 @@ export default async function AdminDashboardPage() {
             detail={`${summary.seo.missingMetaTitle} titles · ${summary.seo.missingMetaDescription} descriptions`}
           />
           <Stat label="Sitemap entries" value={summary.seo.sitemapEntries} tone="sky" detail={`${summary.pages.sitemapIncluded} pages flagged for sitemap`} />
-        </div>
+        </StatRail>
 
         <div className="mt-4 grid gap-4 xl:grid-cols-3">
           <AdminCard className="xl:col-span-2">
             <CardHeading title="Page pipeline" hint="Where every generated page sits right now." href="/admin/pages" />
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <StatRail className="sm:grid-cols-2 xl:grid-cols-4">
               {(
                 [
-                  ["Published", summary.pages.published, "bg-emerald-300"],
-                  ["Approved", summary.pages.approved, "bg-sky-300"],
-                  ["Needs review", summary.pages.needsReview, "bg-amber-300"],
-                  ["Draft", summary.pages.draft, "bg-rose-300"],
+                  ["Published", summary.pages.published, "bg-[var(--ac-navy-500)]"],
+                  ["Approved", summary.pages.approved, "bg-[var(--ac-azure-500)]"],
+                  ["Needs review", summary.pages.needsReview, "bg-[var(--ac-orange-500)]"],
+                  ["Draft", summary.pages.draft, "bg-[var(--ac-danger)]"],
                 ] as const
               ).map(([label, value, color]) => {
                 const width = Math.min(100, Math.round((value / Math.max(1, summary.pages.total)) * 100));
                 return (
-                  <div key={label} className="rounded-xl border border-white/10 bg-black/20 p-3.5">
-                    <p className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">{label}</p>
-                    <p className="mt-2 text-2xl font-black leading-none text-white">{value}</p>
-                    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10">
+                  <div key={label} className="rounded-xl border border-[var(--ac-line)] bg-[var(--ac-surface-2)] p-3.5">
+                    <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--ac-ink-3)]">{label}</p>
+                    <p className="mt-2 text-2xl font-black leading-none text-[var(--ac-ink)]">{value}</p>
+                    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[var(--ac-surface)]">
                       <div className={`${color} h-full rounded-full`} style={{ width: `${width}%` }} />
                     </div>
-                    <p className="mt-1.5 text-[10px] font-bold text-slate-600">{width}% of all pages</p>
+                    <p className="mt-1.5 text-[10px] font-bold text-[var(--ac-ink-3)]">{width}% of all pages</p>
                   </div>
                 );
               })}
-            </div>
+            </StatRail>
           </AdminCard>
 
           <AdminCard>
@@ -216,10 +239,10 @@ export default async function AdminDashboardPage() {
                   ["Missing canonical", summary.seo.missingCanonical, undefined],
                 ] as const
               ).map(([label, value, hint]) => (
-                <div key={label} className="rounded-xl border border-white/10 bg-black/20 p-3">
-                  <p className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-500">{label}</p>
-                  <p className="mt-1 text-2xl font-black leading-none text-white">{value}</p>
-                  {hint && <p className="mt-1 text-[10px] font-semibold text-slate-600">{hint}</p>}
+                <div key={label} className="rounded-xl border border-[var(--ac-line)] bg-[var(--ac-surface-2)] p-3">
+                  <p className="text-[10px] font-black uppercase tracking-[0.16em] text-[var(--ac-ink-3)]">{label}</p>
+                  <p className="mt-1 text-2xl font-black leading-none text-[var(--ac-ink)]">{value}</p>
+                  {hint && <p className="mt-1 text-[10px] font-semibold text-[var(--ac-ink-3)]">{hint}</p>}
                 </div>
               ))}
             </div>
@@ -233,7 +256,7 @@ export default async function AdminDashboardPage() {
         <div className="grid gap-4 xl:grid-cols-3">
           <AdminCard>
             <CardHeading title="CMS inventory" href="/admin/homepage" />
-            <ul className="space-y-2 text-sm font-bold text-slate-400">
+            <ul className="space-y-2 text-sm font-bold text-[var(--ac-ink-2)]">
               {(
                 [
                   ["Homepage sections", summary.cms.homepageSections, "/admin/homepage"],
@@ -250,9 +273,9 @@ export default async function AdminDashboardPage() {
                 ] as const
               ).map(([label, value, href]) => (
                 <li key={label}>
-                  <Link href={href} className="flex items-center justify-between rounded-lg px-2 py-1.5 transition-colors hover:bg-white/[0.04] hover:text-slate-200">
+                  <Link href={href} className="flex items-center justify-between rounded-lg px-2 py-1.5 transition-colors hover:bg-[var(--ac-azure-50)] hover:text-[var(--ac-ink)]">
                     <span>{label}</span>
-                    <span className="text-white">{value}</span>
+                    <span className="text-[var(--ac-ink)]">{value}</span>
                   </Link>
                 </li>
               ))}
@@ -265,7 +288,7 @@ export default async function AdminDashboardPage() {
               columns={["Path", "Title", "Status", "Updated"]}
               empty="No GeneratedPage rows yet. Run npm run db:import-all to populate."
               rows={summary.activity.recentPageUpdates.map((page) => [
-                <code key={`p-${page.id}`} className="text-xs text-slate-300">{page.fullPath}</code>,
+                <code key={`p-${page.id}`} className="text-xs text-[var(--ac-ink-2)]">{page.fullPath}</code>,
                 page.title ?? "Untitled",
                 <AdminStatusBadge key={page.id} status={page.status as never} />,
                 timestamp(page.updatedAt),
@@ -283,7 +306,11 @@ export default async function AdminDashboardPage() {
 
       {/* ───────────── activity ───────────── */}
       <section className="mt-8">
-        <SectionHeading id="activity" title="Activity" hint="Who did what, when — publishing, admin actions, sign-ins, money and bookings." />
+        <SectionHeading
+          id="activity"
+          title="Activity"
+          hint={`Who did what, when — publishing, admin actions, sign-ins${showMoney ? ", money" : ""} and bookings.`}
+        />
 
         <div className="grid gap-4 xl:grid-cols-2">
           <AdminCard>
@@ -294,8 +321,8 @@ export default async function AdminDashboardPage() {
               rows={summary.activity.recentPagePublishLogs.map((log) => [
                 timestamp(log.createdAt),
                 log.action,
-                <code key={`pp-${log.id}`} className="text-xs text-slate-300">{log.pagePath ?? log.pageTitle ?? log.pageId}</code>,
-                <span key={`s-${log.id}`} className="text-xs font-semibold text-slate-400">
+                <code key={`pp-${log.id}`} className="text-xs text-[var(--ac-ink-2)]">{log.pagePath ?? log.pageTitle ?? log.pageId}</code>,
+                <span key={`s-${log.id}`} className="text-xs font-semibold text-[var(--ac-ink-2)]">
                   {log.fromStatus ?? "—"} → {log.toStatus ?? "—"}
                 </span>,
               ])}
@@ -319,7 +346,7 @@ export default async function AdminDashboardPage() {
 
         {analytics.state === "ok" && (
           <div className="mt-4">
-            <ActivityLogs analytics={analytics} />
+            <ActivityLogs analytics={analytics} showMoney={showMoney} />
           </div>
         )}
       </section>

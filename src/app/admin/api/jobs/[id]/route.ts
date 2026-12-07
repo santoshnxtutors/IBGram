@@ -5,6 +5,8 @@ import { prisma } from "@/lib/db";
 import { jsonNoStore } from "@/lib/cache/revalidation";
 import { JOBS_CACHE_TAG, splitListText } from "@/lib/jobs";
 import { requireAdminRequest } from "../../../_lib/admin-auth";
+import { isResponse, requireCapabilityForApi } from "../../../_lib/access";
+import { mutateAs } from "../../../_lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +54,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
 
+  const ctx = await requireCapabilityForApi("leads.manage");
+  if (isResponse(ctx)) return ctx;
+
   const { id } = await params;
   const parsed = patchSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) return jsonNoStore({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
@@ -60,18 +65,25 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (!existing) return jsonNoStore({ error: "Job not found" }, { status: 404 });
 
   const { responsibilities, requirements, niceToHave, benefits, publishedAt, closesAt, status, ...rest } = parsed.data;
-  const updated = await prisma.job.update({
-    where: { id },
-    data: {
-      ...rest,
-      ...(responsibilities !== undefined ? { responsibilities: splitListText(responsibilities) } : {}),
-      ...(requirements !== undefined ? { requirements: splitListText(requirements) } : {}),
-      ...(niceToHave !== undefined ? { niceToHave: splitListText(niceToHave) } : {}),
-      ...(benefits !== undefined ? { benefits: splitListText(benefits) } : {}),
-      ...(status ? { status, publishedAt: status === "published" && !existing.publishedAt ? new Date() : undefined } : {}),
-      ...(publishedAt !== undefined ? { publishedAt: normalizeDate(publishedAt) } : {}),
-      ...(closesAt !== undefined ? { closesAt: normalizeDate(closesAt) } : {}),
-    },
+  const updated = await mutateAs(ctx, {
+    action: "job.update",
+    entityType: "Job",
+    entityId: id,
+    before: existing,
+    run: (tx) =>
+      tx.job.update({
+        where: { id },
+        data: {
+          ...rest,
+          ...(responsibilities !== undefined ? { responsibilities: splitListText(responsibilities) } : {}),
+          ...(requirements !== undefined ? { requirements: splitListText(requirements) } : {}),
+          ...(niceToHave !== undefined ? { niceToHave: splitListText(niceToHave) } : {}),
+          ...(benefits !== undefined ? { benefits: splitListText(benefits) } : {}),
+          ...(status ? { status, publishedAt: status === "published" && !existing.publishedAt ? new Date() : undefined } : {}),
+          ...(publishedAt !== undefined ? { publishedAt: normalizeDate(publishedAt) } : {}),
+          ...(closesAt !== undefined ? { closesAt: normalizeDate(closesAt) } : {}),
+        },
+      }),
   });
 
   revalidateJobsSurfaces([existing.slug, updated.slug]);
@@ -82,11 +94,20 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
 
+  const ctx = await requireCapabilityForApi("leads.manage");
+  if (isResponse(ctx)) return ctx;
+
   const { id } = await params;
   const existing = await prisma.job.findUnique({ where: { id }, select: { slug: true } });
   if (!existing) return jsonNoStore({ error: "Job not found" }, { status: 404 });
 
-  await prisma.job.delete({ where: { id } });
+  await mutateAs(ctx, {
+    action: "job.delete",
+    entityType: "Job",
+    entityId: id,
+    before: existing,
+    run: (tx) => tx.job.delete({ where: { id } }),
+  });
   revalidateJobsSurfaces([existing.slug]);
   return jsonNoStore({ ok: true });
 }

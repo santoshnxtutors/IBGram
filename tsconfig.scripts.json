@@ -1,0 +1,21 @@
+{
+  // For one-off CLI scripts under scripts/ that import application code.
+  //
+  // Two things the base config does not give a terminal script:
+  //   1. `server-only` resolves to a stub, so `src/lib/db.ts` can be imported
+  //      outside a React Server Component instead of throwing on load.
+  //   2. Nothing generated is typechecked, so a stale .next type cannot fail a
+  //      script run.
+  //
+  // Run as:  npx tsx --tsconfig tsconfig.scripts.json scripts/<file>.ts
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "paths": {
+      "@/*": ["./src/*"],
+      "server-only": ["./scripts/_stubs/server-only.ts"]
+    }
+  },
+  "include": ["scripts/**/*.ts", "src/**/*.ts"],
+  "exclude": ["node_modules", "tmp", ".next", ".next-build", ".next-dev", ".next-dev2", ".next-dev3"]
+}

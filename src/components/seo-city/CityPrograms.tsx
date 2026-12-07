@@ -24,6 +24,7 @@ export function CityPrograms({ page }: { page: CitySeoPage }) {
             <Link
               key={program.slug}
               href={buildCitySubpagePath(page.citySlug, program.slug)}
+              prefetch={false}
               className="group rounded-2xl border border-border/50 bg-background/50 p-6 transition-all hover:-translate-y-1 hover:border-primary/40 hover:bg-primary/5"
             >
               <div className="mb-4 flex items-start justify-between gap-3">

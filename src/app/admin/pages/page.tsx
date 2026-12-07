@@ -3,6 +3,7 @@ import { Eye, FilePenLine, Rocket, Wand2 } from "lucide-react";
 
 import { AdminShell } from "../_components/AdminShell";
 import { AdminPageHeader, AdminButtonLink, AdminCard, AdminDataTable, AdminFilterBar, AdminPill, AdminScoreBadge, AdminStatusBadge, adminFilterHref } from "../_components/AdminPrimitives";
+import { requireCapability } from "../_lib/access";
 import { getPages } from "../_lib/admin-data";
 
 const BASE = "/admin/pages";
@@ -15,6 +16,10 @@ export default async function AdminPagesPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  // content.edit, matching /admin/api/pages: this index lists every draft with
+  // its edit and publish links, so ungated it is a working map of unpublished
+  // content for anybody with a login.
+  await requireCapability("content.edit");
   const params = await searchParams;
   const one = (key: string) => {
     const value = params[key];
@@ -82,7 +87,7 @@ export default async function AdminPagesPage({
           columns={["Title", "Type", "URL", "Location", "Curriculum", "Status", "Index", "SEO", "Words", "Links", "Schema", "Updated", "Actions"]}
           empty="No page matches this search. Clear the filters to see everything."
           rows={pages.map((page) => [
-            <Link key={page.id} href={`/admin/pages/${encodeURIComponent(page.id)}`} className="font-black text-white hover:text-emerald-300">{page.title}</Link>,
+            <Link key={page.id} href={`/admin/pages/${encodeURIComponent(page.id)}`} className="font-black text-[var(--ac-ink)] hover:text-[var(--ac-ok)]">{page.title}</Link>,
             page.pageType,
             <span key={`${page.id}-url`} className="font-mono text-xs">{page.url}</span>,
             page.city || page.locality || "-",
@@ -95,10 +100,10 @@ export default async function AdminPagesPage({
             page.hasSchema ? "Ready" : "Missing",
             page.lastUpdated,
             <div key={`${page.id}-actions`} className="flex gap-2">
-              <Link href={`/admin/pages/${encodeURIComponent(page.id)}`} title="View"><Eye className="size-4 text-slate-300" /></Link>
-              <Link href={`/admin/pages/${encodeURIComponent(page.id)}/edit`} title="Edit"><FilePenLine className="size-4 text-emerald-300" /></Link>
-              <Link href={`/admin/pages/${encodeURIComponent(page.id)}/seo`} title="Regenerate SEO"><Wand2 className="size-4 text-amber-300" /></Link>
-              <Link href={`/admin/pages/${encodeURIComponent(page.id)}/publish`} title="Publish"><Rocket className="size-4 text-sky-300" /></Link>
+              <Link href={`/admin/pages/${encodeURIComponent(page.id)}`} title="View"><Eye className="size-4 text-[var(--ac-ink-2)]" /></Link>
+              <Link href={`/admin/pages/${encodeURIComponent(page.id)}/edit`} title="Edit"><FilePenLine className="size-4 text-[var(--ac-ok)]" /></Link>
+              <Link href={`/admin/pages/${encodeURIComponent(page.id)}/seo`} title="Regenerate SEO"><Wand2 className="size-4 text-[var(--ac-warn)]" /></Link>
+              <Link href={`/admin/pages/${encodeURIComponent(page.id)}/publish`} title="Publish"><Rocket className="size-4 text-[var(--ac-azure-600)]" /></Link>
             </div>,
           ])}
         />

@@ -1,0 +1,473 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { type Room, RoomEvent } from "livekit-client";
+
+/**
+ * Excalidraw ships its own stylesheet and does NOT inject it.
+ *
+ * Without this line the component still mounts and still works — it simply
+ * renders unstyled. What a tutor sees is raw DOM: the "hold mouse wheel or
+ * spacebar" help text as body copy, a bare "Shapes" label, an unlabelled
+ * checkbox, and the toolbar icons at their natural SVG size, which is a
+ * padlock roughly 400px tall filling the canvas.
+ *
+ * It looks like the board is broken. It is the one import that makes it a
+ * whiteboard rather than a pile of divs, and nothing type-checks or lints for
+ * its absence — the only test that catches it is looking at the screen.
+ *
+ * Imported here rather than in `globals.css` so it loads with the dynamic
+ * chunk: a lesson that never opens the board does not download it.
+ */
+import "@excalidraw/excalidraw/index.css";
+
+import {
+  BOARD_TOPIC,
+  type BoardElement,
+  MAX_MESSAGE_BYTES,
+  PUBLISH_EVERY_MS,
+  SNAPSHOT_INTERVAL_MS,
+  boardSignature,
+  changedSince,
+  erased,
+  forSnapshot,
+  mayModerate,
+  packFrames,
+  parseBoardFrame,
+  reconcile,
+  validateEmbeddable,
+  versionsOf,
+} from "@/lib/studio/board";
+import type { BoardPage } from "@/lib/studio/pages";
+
+import { snapshotBoardAction } from "./actions";
+import { BoardPages } from "./BoardPages";
+
+/**
+ * The shared whiteboard.
+ *
+ * Excalidraw (MIT) over LiveKit's own data channel — no second realtime
+ * service, no Yjs bridge. `src/lib/studio/board.ts` holds the merge rule and
+ * the reasoning; this file is the wiring.
+ *
+ * ## Loaded only in the browser, and only when opened
+ *
+ * `ssr: false` is not optional: Excalidraw touches `window` at module scope
+ * and server-rendering it throws. It is also ~1MB, so a lesson where nobody
+ * opens the board never pays for it — which matters on the phone connections
+ * §5.7.1 says this architecture turns on.
+ */
+
+const Excalidraw = dynamic(
+  async () => (await import("@excalidraw/excalidraw")).Excalidraw,
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-full items-center justify-center">
+        <p className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+          Opening the board…
+        </p>
+      </div>
+    ),
+  },
+);
+
+/**
+ * The slice of Excalidraw's imperative API this component uses.
+ *
+ * Declared here rather than imported: `@excalidraw/excalidraw`'s own
+ * `ExcalidrawImperativeAPI` type pulls its whole element type graph into every
+ * file that mentions it, and this component needs exactly two methods. A
+ * narrow local type also means a breaking change upstream surfaces as a type
+ * error here instead of silently widening.
+ */
+type BoardApi = {
+  updateScene: (scene: { elements: readonly BoardElement[] }) => void;
+  getSceneElements: () => readonly BoardElement[];
+};
+
+type Props = {
+  room: Room;
+  roomId: string;
+  /** An observer may read the board but never write to it. */
+  canDraw: boolean;
+};
+
+/** Said to the drawer when something they drew cannot travel live. */
+const TOO_BIG =
+  "Part of what you drew is too large to send live, so the class cannot see it. Redraw it in shorter strokes.";
+
+export function Board({ room, roomId, canDraw }: Props) {
+  const [api, setApi] = useState<BoardApi | null>(null);
+
+  /**
+   * The strokes on the open page, lifted so the page rail can read them.
+   *
+   * The rail lives HERE rather than in `Classroom.tsx` because this is the
+   * only component holding Excalidraw's imperative API — switching a page has
+   * to call `updateScene`, and saving a template has to call
+   * `getSceneElements`. Hoisting the rail to the classroom would mean passing
+   * that API up through a prop and back down, which is two more places for the
+   * open page and the drawn strokes to disagree.
+   */
+  const [elements, setElements] = useState<readonly BoardElement[]>([]);
+
+  /**
+   * What the room has been told, when an operator reached into the lesson.
+   *
+   * Nobody watches their board empty itself and is left guessing. The sentence
+   * is `roomNoticeFor`'s, written for the people in the room — never the
+   * operator's own reason, which may name a safeguarding concern or a
+   * suspicion that is not yet a fact and is kept to the audit trail.
+   */
+  const [notice, setNotice] = useState<string | null>(null);
+
+  /** Versions we have already broadcast, so we send diffs rather than the scene. */
+  const sent = useRef<Map<string, number>>(new Map());
+  /** Set while applying a remote update, so it does not echo straight back out. */
+  const applying = useRef(false);
+  const lastSnapshot = useRef(0);
+
+  /** The scene as `onChange` last handed it over, for the throttled sends. */
+  const latest = useRef<readonly BoardElement[]>([]);
+  const publishTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const lastPublish = useRef(0);
+  const snapshotTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** `boardSignature` of the board as last saved. "" is an empty board, never saved. */
+  const saved = useRef("");
+
+  const encoder = useRef(new TextEncoder());
+  const decoder = useRef(new TextDecoder());
+
+  /* ---------------------------------------------------------------- receive */
+
+  useEffect(() => {
+    /**
+     * `participant` is LiveKit's own record of who sent this, resolved from
+     * the packet's sender identity — never anything inside the payload. It is
+     * `undefined` for a frame injected through the server SDK, which is what
+     * lets the two moderation kinds below be told apart from a forgery.
+     */
+    const onData = (
+      payload: Uint8Array,
+      participant: { identity: string } | undefined,
+      _kind: unknown,
+      topic?: string,
+    ) => {
+      if (topic !== BOARD_TOPIC || !api) return;
+      let body: unknown;
+      try {
+        body = JSON.parse(decoder.current.decode(payload));
+      } catch {
+        // A malformed packet is dropped, never thrown: one bad frame must not
+        // take the board down for the rest of the lesson.
+        return;
+      }
+
+      const frame = parseBoardFrame(body);
+      if (!frame) return;
+
+      /**
+       * An operator has cleared the board, or has something to tell the room.
+       *
+       * Only the server may send either, and `mayModerate` is handed LiveKit's
+       * own record of the sender to decide it — see the rule there for what a
+       * participant-sent erase would be.
+       */
+      if (frame.kind === "erase" || frame.kind === "notice") {
+        if (!mayModerate(participant)) return;
+        if (frame.notice) setNotice(frame.notice);
+        if (frame.kind === "notice") return;
+
+        /**
+         * Deliberately NOT wrapped in `applying`, unlike every other scene
+         * write in this file.
+         *
+         * The tombstones SHOULD go back out through the ordinary diff path.
+         * The server's frame only reaches browsers that are connected with
+         * the board open, and that gossip is what clears a peer it missed.
+         * The echo it would otherwise start is stopped at the far end, where
+         * the merge raises `applying` as it does for any other update — and
+         * `erased` is idempotent, so a tombstone that comes back changes
+         * nothing.
+         *
+         * `setElements` is not called here either: `updateScene` fires
+         * `onChange`, which lifts the cleared scene for the page rail and
+         * publishes the diff. One path, not two that can disagree.
+         */
+        api.updateScene({ elements: erased(api.getSceneElements()) });
+        return;
+      }
+
+      /**
+       * Somebody arrived and has nothing. Send them the scene.
+       *
+       * This is the half of the protocol that was missing. `onChange` only
+       * ever published `changedSince(elements, sent.current)` — a diff against
+       * what THIS peer last sent — so strokes already on the tutor's board
+       * were never re-sent to anybody. A student who opened the Board after
+       * the first stroke saw a blank canvas and stayed blank for the lesson,
+       * and neither person was told their boards differed.
+       *
+       * Answered by anyone who can draw and actually has something. A viewer
+       * with an empty scene stays quiet rather than replying with nothing,
+       * which would look like an answer.
+       */
+      if (frame.kind === "catch-up") {
+        if (!canDraw) return;
+        const scene = api.getSceneElements();
+        if (scene.length === 0) return;
+
+        /**
+         * Packed into frames, because a real diagram is far larger than one.
+         *
+         * `MAX_MESSAGE_BYTES` is 14,000 and a worked physics page passes it
+         * easily. Splitting is safe precisely because `reconcile` merges per
+         * element and is order-independent. Packed by size rather than by a
+         * fixed count, so one long stroke costs only itself, not the 39
+         * elements that happened to share its batch.
+         *
+         * `sent.current` is deliberately NOT advanced here: these are not this
+         * peer's new edits, and advancing it would stop their next real diff
+         * going out.
+         */
+        for (const packet of packFrames(scene, MAX_MESSAGE_BYTES).frames) {
+          void room.localParticipant.publishData(encoder.current.encode(packet), {
+            reliable: true,
+            topic: BOARD_TOPIC,
+          });
+        }
+        return;
+      }
+
+      const incoming = frame.elements;
+
+      /**
+       * `applying` stops the echo.
+       *
+       * `updateScene` fires `onChange`, which would re-broadcast what we just
+       * received straight back to the sender, who would merge it and fire
+       * their own `onChange`. That is an infinite loop that saturates the data
+       * channel within a second or two.
+       */
+      applying.current = true;
+      const merged = reconcile(api.getSceneElements(), incoming);
+      api.updateScene({ elements: merged });
+      // Remote versions count as "sent": we must not echo them back out as
+      // though they were our own edits.
+      for (const element of incoming) sent.current.set(element.id, element.version);
+      applying.current = false;
+    };
+
+    room.on(RoomEvent.DataReceived, onData);
+    return () => {
+      room.off(RoomEvent.DataReceived, onData);
+    };
+  }, [room, api, canDraw]);
+
+  /**
+   * Ask the room for whatever is already drawn.
+   *
+   * Fires once, as soon as Excalidraw hands back its API — which is exactly
+   * the moment this peer becomes able to show anything, and therefore the
+   * moment it needs the scene. Before this, the board was diff-only: a peer
+   * who mounted late had no way to learn what already existed, and never
+   * would, because the sender's `sent` map had already recorded those
+   * elements as published.
+   *
+   * Deliberately NOT gated on `canDraw`. A read-only observer needs to see the
+   * lesson just as much as a student does — more, since they cannot ask.
+   */
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!api || asked.current) return;
+    asked.current = true;
+    void room.localParticipant.publishData(
+      encoder.current.encode(JSON.stringify({ catchUp: true })),
+      { reliable: true, topic: BOARD_TOPIC },
+    );
+  }, [api, room]);
+
+  /* ------------------------------------------------------------------- send */
+
+  /** Send what changed since the last send. Runs at most every `PUBLISH_EVERY_MS`. */
+  const publish = useCallback(() => {
+    clearTimeout(publishTimer.current);
+    publishTimer.current = undefined;
+    lastPublish.current = Date.now();
+
+    const diff = changedSince(latest.current, sent.current);
+    if (diff.length === 0) return;
+    const { frames, oversized } = packFrames(diff, MAX_MESSAGE_BYTES);
+    for (const frame of frames) {
+      /**
+       * Reliable, not lossy.
+       *
+       * A dropped stroke is permanent and silent — the person who drew it
+       * watches it vanish and has no way to know why. Board updates are
+       * small and infrequent next to the media streams, so reliability is
+       * cheap here in a way it would not be for video.
+       */
+      void room.localParticipant.publishData(encoder.current.encode(frame), {
+        reliable: true,
+        topic: BOARD_TOPIC,
+      });
+    }
+    // All of it counts as sent, an element too big for any frame included:
+    // left unsent, it would ride in every later diff and hold the rest back.
+    // The saved board still has it, and the drawer is told.
+    sent.current = versionsOf(latest.current);
+    if (oversized.length > 0) setNotice(TOO_BIG);
+  }, [room]);
+
+  /**
+   * Save the board, if it changed since the last save.
+   *
+   * Evidence that the lesson happened and what was taught — the event stream
+   * is what §5.7.8 puts in place of recording. Not a copy every thirty seconds
+   * of a board nobody touched: a scroll or a selection changes no signature.
+   */
+  const saveSnapshot = useCallback(() => {
+    clearTimeout(snapshotTimer.current);
+    snapshotTimer.current = undefined;
+
+    const signature = boardSignature(latest.current);
+    if (signature === saved.current) return;
+    saved.current = signature;
+    lastSnapshot.current = Date.now();
+    void snapshotBoardAction({ roomId, elements: forSnapshot(latest.current) });
+  }, [roomId]);
+
+  const onChange = useCallback(
+    (elements: readonly BoardElement[]) => {
+      // Lifted on EVERY change, including a remote one being applied: the page
+      // rail stores what is on the board when a page is switched, and a page
+      // switched straight after the other person drew must keep their strokes.
+      setElements(elements);
+
+      if (!canDraw) return;
+      latest.current = elements;
+      if (applying.current) return;
+
+      /**
+       * Both throttled, leading edge and trailing: the first change goes now,
+       * and the last one is never left behind by a timer that was not set.
+       */
+      if (!publishTimer.current) {
+        const wait = PUBLISH_EVERY_MS - (Date.now() - lastPublish.current);
+        if (wait <= 0) publish();
+        else publishTimer.current = setTimeout(publish, wait);
+      }
+      if (!snapshotTimer.current) {
+        const wait = SNAPSHOT_INTERVAL_MS - (Date.now() - lastSnapshot.current);
+        if (wait <= 0) saveSnapshot();
+        else snapshotTimer.current = setTimeout(saveSnapshot, wait);
+      }
+    },
+    [canDraw, publish, saveSnapshot],
+  );
+
+  /**
+   * Whatever is still waiting on a timer goes when the board does — closed, or
+   * hidden behind another tab or app, which is often the last moment a phone
+   * or a laptop lid gives a page to run.
+   */
+  useEffect(() => {
+    const flush = () => {
+      if (publishTimer.current) publish();
+      if (snapshotTimer.current) saveSnapshot();
+    };
+    const onHide = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onHide);
+      flush();
+    };
+  }, [publish, saveSnapshot]);
+
+  /**
+   * Open a page: put its strokes on the canvas.
+   *
+   * `applying` is raised for the same reason a remote update raises it —
+   * `updateScene` fires `onChange`, which would broadcast the whole restored
+   * page as though the tutor had just drawn it, and the peer would merge it
+   * into THEIR open page. Switching pages would quietly copy one page onto
+   * another on the other person's screen.
+   */
+  const openPage = useCallback(
+    (page: BoardPage) => {
+      if (!api) return;
+      // The last stroke on the page being left goes out first, to that page.
+      if (publishTimer.current) publish();
+      applying.current = true;
+      api.updateScene({ elements: page.elements });
+      sent.current = versionsOf(page.elements);
+      applying.current = false;
+      setElements(page.elements);
+    },
+    [api, publish],
+  );
+
+  return (
+    <div className="studio-board-frame flex h-full w-full min-w-0 flex-col gap-2 overflow-hidden">
+      {notice && (
+        /**
+         * `role="status"` rather than `alert`: it is announced without
+         * stealing focus from whatever the tutor is in the middle of saying
+         * or drawing. Dismissible because the sentence is about a moment, and
+         * a banner that cannot be closed eats the board for the rest of the
+         * hour.
+         */
+        <div
+          role="status"
+          className="flex items-start gap-2 rounded-[var(--ac-radius-sm)] border p-2 text-[length:var(--ac-text-sm)]"
+          style={{
+            borderColor: "var(--ac-warn)",
+            background: "var(--ac-warn-50)",
+            color: "var(--ac-ink)",
+          }}
+        >
+          <p className="min-w-0 flex-1">{notice}</p>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            className="shrink-0 rounded-[var(--ac-radius-sm)] px-2 font-semibold"
+            style={{ color: "var(--ac-ink)", minHeight: 44, minWidth: 44 }}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      <BoardPages
+        room={room}
+        roomId={roomId}
+        canEdit={canDraw}
+        elements={elements}
+        onOpenPage={openPage}
+      />
+      <div className="min-h-0 flex-1">
+      <Excalidraw
+        excalidrawAPI={((instance: unknown) => setApi(instance as BoardApi)) as never}
+        onChange={onChange as never}
+        viewModeEnabled={!canDraw}
+        validateEmbeddable={validateEmbeddable}
+        UIOptions={{
+          canvasActions: {
+            // Nobody signs in to Excalidraw's cloud from inside a lesson, and
+            // "Save to..." offers exactly that.
+            saveToActiveFile: false,
+            loadScene: false,
+            export: { saveFileToDisk: true },
+          },
+        }}
+      />
+      </div>
+    </div>
+  );
+}

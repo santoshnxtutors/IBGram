@@ -33,6 +33,26 @@ export type TutorOverview = {
       createdAt: string;
     }>;
   };
+  /**
+   * Approved and paid statements for this tutor.
+   *
+   * Amounts are fixed-scale STRINGS, not numbers: the server holds them as
+   * Decimals and `Number()` on a Decimal reintroduces exactly the float error
+   * the money code exists to avoid. They are rendered, never summed here.
+   */
+  payouts: Array<{
+    id: string;
+    periodStart: string;
+    periodEnd: string;
+    grossAmount: string;
+    commission: string;
+    netAmount: string;
+    currency: string;
+    sessionCount: number;
+    status: string;
+    reference: string | null;
+    paidAt: string | null;
+  }>;
   earnings: {
     currency: string;
     total: number;
@@ -51,6 +71,7 @@ export type TutorOverview = {
 
 const EMPTY: Omit<TutorOverview, "tutor"> = {
   reviews: { rating: null, count: 0, published: 0, pending: 0, items: [] },
+  payouts: [],
   earnings: { currency: "INR", total: 0, thisMonth: 0, payments: [] },
 };
 
@@ -60,7 +81,14 @@ export async function fetchTutorOverview(): Promise<TutorOverview> {
     const res = await fetch("/api/tutor/overview/", { credentials: "include", cache: "no-store" });
     if (!res.ok) return { tutor: null, ...EMPTY };
     const body = (await res.json()) as Partial<TutorOverview>;
-    return { tutor: body.tutor ?? null, reviews: body.reviews ?? EMPTY.reviews, earnings: body.earnings ?? EMPTY.earnings };
+    return {
+      tutor: body.tutor ?? null,
+      reviews: body.reviews ?? EMPTY.reviews,
+      // Defaulted, so an older server that does not send payouts renders the
+      // page rather than throwing on a missing array.
+      payouts: body.payouts ?? EMPTY.payouts,
+      earnings: body.earnings ?? EMPTY.earnings,
+    };
   } catch {
     return { tutor: null, ...EMPTY };
   }

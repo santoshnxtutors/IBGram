@@ -1,11 +1,16 @@
 import { AdminShell } from "../_components/AdminShell";
 import { AdminPageHeader, AdminCard, AdminEmptyState } from "../_components/AdminPrimitives";
+import { requireCapability } from "../_lib/access";
 import { SuccessStoriesClient } from "./SuccessStoriesClient";
 import { prisma } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminSuccessStoriesPage() {
+  // reviews.moderate, because that is what /admin/api/success-stories enforces
+  // on every write: gating the page on the broader content.edit would open the
+  // queue to an operator whose every save the API then refuses.
+  await requireCapability("reviews.moderate");
   let items: Awaited<ReturnType<typeof prisma.successStory.findMany>> = [];
   let dbError: string | null = null;
   try {

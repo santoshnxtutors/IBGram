@@ -34,10 +34,10 @@ export function RobotsClient({ items }: { items: Item[] }) {
 
       {!creating && (
         <div className="flex items-center justify-between gap-3">
-          <p className="text-xs font-bold text-slate-500">{items.length} rules</p>
+          <p className="text-xs font-bold text-[var(--ac-ink-3)]">{items.length} rules</p>
           <button
             onClick={() => setCreating(true)}
-            className="inline-flex h-10 items-center gap-2 rounded-md bg-emerald-400/20 px-4 text-sm font-black text-emerald-200 hover:bg-emerald-400/30"
+            className="inline-flex h-10 items-center gap-2 rounded-md bg-[var(--ac-ok-50)] px-4 text-sm font-black text-[var(--ac-ok)] hover:bg-[var(--ac-ok-50)]"
           >
             <Plus className="size-4" aria-hidden /> New rule
           </button>
@@ -51,9 +51,9 @@ export function RobotsClient({ items }: { items: Item[] }) {
               if (res) setCreating(false);
             })
           }
-          className="rounded-lg border border-white/10 bg-white/[0.03] p-5"
+          className="rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)] p-5"
         >
-          <h3 className="mb-4 text-sm font-black uppercase tracking-[0.18em] text-slate-300">New robots rule</h3>
+          <h3 className="mb-4 text-sm font-black uppercase tracking-[0.18em] text-[var(--ac-ink-2)]">New robots rule</h3>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
             <label>
               <FieldLabel>User-Agent</FieldLabel>
@@ -79,16 +79,16 @@ export function RobotsClient({ items }: { items: Item[] }) {
       )}
 
       {items.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-white/10 p-12 text-center text-sm font-bold text-slate-500">
+        <div className="rounded-lg border border-dashed border-[var(--ac-line)] p-12 text-center text-sm font-bold text-[var(--ac-ink-3)]">
           No robots rules — runtime is using the safe fallback policy.
         </div>
       ) : (
-        <ul className="divide-y divide-white/10 rounded-lg border border-white/10">
+        <ul className="divide-y divide-[var(--ac-line)] rounded-lg border border-[var(--ac-line)]">
           {items.map((item) => (
             <li key={item.id} className="grid grid-cols-12 items-center gap-3 p-3">
-              <code className="col-span-3 truncate text-xs text-slate-200">{item.userAgent}</code>
-              <span className="col-span-2 text-xs font-bold text-slate-400">{item.directive}</span>
-              <code className="col-span-5 truncate text-xs text-slate-200">{item.path}</code>
+              <code className="col-span-3 truncate text-xs text-[var(--ac-ink)]">{item.userAgent}</code>
+              <span className="col-span-2 text-xs font-bold text-[var(--ac-ink-2)]">{item.directive}</span>
+              <code className="col-span-5 truncate text-xs text-[var(--ac-ink)]">{item.path}</code>
               <div className="col-span-2 flex justify-end">
                 <DeleteIconButton onClick={() => remove(item.id, `${item.directive} ${item.path}`)} />
               </div>

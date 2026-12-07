@@ -1,319 +1,802 @@
-"use client";
-
-import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Search, Video, X, CalendarClock, BookOpen, CheckCircle2, Star, ExternalLink, Briefcase, MapPin, MessageSquare, Monitor, Home, Shuffle } from "lucide-react";
-import { PersonAvatar } from "@/components/tutors/PersonAvatar";
-import { createBooking, fetchMyDemoRequests, fetchTutors, type DemoRequest, type Tutor } from "@/lib/bookings/api";
-import { HeaderPill, PageHeader } from "@/components/dashboard/ui";
+import { redirect } from "next/navigation";
 
-const STATUS: Record<DemoRequest["status"], { label: string; cls: string }> = {
-  new: { label: "Requested", cls: "bg-amber-400/15 text-amber-800 dark:text-amber-300" },
-  contacted: { label: "In progress", cls: "bg-sky-400/15 text-sky-800 dark:text-sky-300" },
-  scheduled: { label: "Scheduled", cls: "bg-emerald-400/15 text-emerald-800 dark:text-emerald-300" },
-  completed: { label: "Completed", cls: "bg-violet-400/15 text-violet-800 dark:text-violet-300" },
-  cancelled: { label: "Cancelled", cls: "bg-rose-400/15 text-rose-600 dark:text-rose-300" },
+import {
+  EmptyInvite,
+  MetricRail,
+  NotMigrated,
+  PageTitle,
+  Panel,
+  Section,
+  Spine,
+  StatusDot,
+  TutorChip,
+  Money,
+  studentButton,
+  type Metric,
+} from "@/components/student";
+import { getServerUser } from "@/lib/auth/server";
+import { filterTutors, shortlistCompare, type FilterableTutor } from "@/lib/student/tutor-filters";
+import { effectiveState, isTerminal } from "@/lib/student/proposals";
+import { liveProposals, loadProposalInbox } from "@/lib/student/proposal-inbox";
+import { loadStudentTutors, type MyTutor, type StudentTutors } from "@/lib/student/tutors-loader";
+
+import { BookButton, type BookTarget } from "./_components/book-demo";
+import { ProposalInbox } from "./_components/proposal-inbox";
+import { MyTutorActions, ProposalList } from "./_components/proposal-actions";
+import { SearchLogger } from "./_components/search-logger";
+import {
+  CURRICULA,
+  DAYS,
+  MODES,
+  SHORTLIST_CAP,
+  activeFacetCount,
+  compareHref,
+  matchesQuery,
+  parseFilters,
+  parseQuery,
+  parseShortlist,
+  toggleShortlistHref,
+  value,
+  values,
+  type RawParams,
+} from "./_components/search-params";
+import { WhenLocal, ZoneField } from "./_components/viewer-clock";
+
+/**
+ * Tutors (studentplan.md §5, Phase S3).
+ *
+ * What was here was a client page with a name box and a booking modal: it
+ * fetched every tutor into the browser, filtered on three string fields, and
+ * the deep `Tutor` model — curriculum, level, mode, city, area, language,
+ * rate, weekly availability — did no work at all. §S3 is that model finally
+ * doing some.
+ *
+ * ## A server component, and the filters live in the URL
+ *
+ * The facets intersect over the whole published directory, which means they
+ * have to run where the directory is. Three of them cannot honestly run
+ * anywhere else: the budget compares `Decimal`s, availability crosses the
+ * tutor's own timezone, and mode is folded from three booleans per location.
+ *
+ * Putting the state in the query string rather than in `useState` is what
+ * delivers §S3's "done when": a shortlist and a comparison that *"survive a
+ * reload and are shareable to a parent by link"*. It also makes the filter
+ * panel a plain `<form method="get">` — no controlled inputs, no submit
+ * handler, and no client bundle for the part of the page that is a form.
+ *
+ * The four interactive leaves — book, the reply set, the viewer's clock and
+ * the search log — are the only components that ship JavaScript.
+ *
+ * ## Nothing on this page is invented
+ *
+ * Each of the four reads carries its own "does this table exist" answer, so a
+ * part-migrated environment degrades one section at a time instead of blanking
+ * the page or, worse, showing a plausible empty one. Where the schema has no
+ * column — a proposal's expiry, "open to others", a request's budget — the
+ * page says so rather than filling it in.
+ */
+export const dynamic = "force-dynamic";
+
+const CURRICULUM_LABEL: Record<string, string> = {
+  IB: "IB",
+  IGCSE: "IGCSE",
+  BOTH: "IB and IGCSE",
 };
 
-const MODE_ICON = { online: Monitor, home: Home, hybrid: Shuffle } as const;
+const MODE_LABEL: Record<string, string> = {
+  online: "Online",
+  home: "At home",
+  hybrid: "Either",
+};
 
-const fmtWhen =(iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+/** A facet's real options, in the order the directory ranks them. */
+function options(
+  directory: readonly FilterableTutor[],
+  read: (tutor: FilterableTutor) => readonly string[],
+  labels: Record<string, string> = {},
+): Array<{ value: string; label: string }> {
+  const seen = new Set<string>();
+  for (const tutor of directory) for (const entry of read(tutor)) if (entry) seen.add(entry);
+  return [...seen]
+    .map((entry) => ({ value: entry, label: labels[entry] ?? entry }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+}
 
-export default function FindTutorsPage() {
-  const [tutors, setTutors] = useState<Tutor[]>([]);
-  const [requests, setRequests] = useState<DemoRequest[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [query, setQuery] = useState("");
-  const [active, setActive] = useState<Tutor | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-
-  // Settled independently: the tutor list must not disappear if demo requests fail to load.
-  const load = useCallback(
-    () =>
-      Promise.allSettled([fetchTutors(), fetchMyDemoRequests()]).then(([t, r]) => {
-        if (t.status === "fulfilled") setTutors(t.value.tutors);
-        if (r.status === "fulfilled") setRequests(r.value.requests);
-        setLoading(false);
-      }),
-    [],
+/** One tick box. 44px of target, and the label is the target. */
+function Tick({
+  name,
+  value: entry,
+  label,
+  checked,
+}: {
+  name: string;
+  value: string;
+  label: string;
+  checked: boolean;
+}) {
+  return (
+    <label className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2 pr-3">
+      <input type="checkbox" name={name} value={entry} defaultChecked={checked} className="size-4 shrink-0" />
+      <span className="min-w-0 truncate">{label}</span>
+    </label>
   );
+}
 
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return tutors;
-    return tutors.filter(
-      (t) => t.name.toLowerCase().includes(q) || t.subjects.some((s) => s.toLowerCase().includes(q)) || (t.headline ?? "").toLowerCase().includes(q),
-    );
-  }, [tutors, query]);
+/**
+ * A tutor this student already works with.
+ *
+ * Built from the set's marks rather than from `ClassRow`: that row's status
+ * words are class words — "Attended", "Missed" — and a tutor is not a class.
+ * The grammar is the same one `objects.tsx` documents: a spine, a sentence, a
+ * qualifier, one action.
+ */
+function MyTutorRow({
+  tutor,
+  target,
+  now,
+}: {
+  tutor: MyTutor;
+  target?: BookTarget;
+  now: number;
+}) {
+  const next = tutor.nextClassAt?.toISOString() ?? null;
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow={
-          <>
-            <HeaderPill icon={Search}>Find a tutor</HeaderPill>
-            {!loading && <HeaderPill tone="live">{tutors.length} verified tutors</HeaderPill>}
-          </>
-        }
-        title="Browse IB &amp; IGCSE tutors"
-        subtitle="Compare verified tutors by subject, board and city, then book a free demo class. No card needed."
-      >
-        <div className="relative max-w-md">
-          <Search className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-white/60" />
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by name or subject"
-            className="h-12 rounded-xl border-white/25 bg-white/10 pl-10 text-white placeholder:text-white/60 focus-visible:border-white/60"
+    <Spine state={next ? "active" : "idle"} className="py-3.5 pr-1">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+        <div className="min-w-0 flex-1">
+          <p className="ac-section">
+            {next ? <WhenLocal at={next} now={now} /> : "NO CLASS BOOKED"}
+          </p>
+          <p className="mt-1 min-w-0 truncate font-semibold" style={{ color: "var(--ac-ink)" }}>
+            {tutor.subject ?? "Tuition"}
+          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <TutorChip name={tutor.displayName} photoUrl={tutor.photoUrl} className="min-w-0" />
+            <StatusDot
+              tone={next ? "info" : "idle"}
+              label={
+                next
+                  ? "Scheduled"
+                  : tutor.classesDone > 0
+                    ? `${tutor.classesDone} ${tutor.classesDone === 1 ? "class" : "classes"} done`
+                    : "No classes yet"
+              }
+            />
+          </div>
+          {tutor.lastMessage && (
+            <p
+              className="mt-1.5 min-w-0 truncate text-[length:var(--ac-text-sm)]"
+              style={{ color: "var(--ac-ink-3)" }}
+            >
+              “{tutor.lastMessage}”
+            </p>
+          )}
+        </div>
+        <div className="shrink-0">
+          <MyTutorActions
+            tutorId={tutor.tutorId}
+            tutorName={tutor.displayName}
+            subject={tutor.subject}
+            conversationId={tutor.conversationId}
+            target={target}
           />
         </div>
-      </PageHeader>
+      </div>
+    </Spine>
+  );
+}
 
-      {notice && (
-        <div className="flex items-start gap-2 rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm font-medium text-emerald-800 dark:text-emerald-300">
-          <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
-          <span className="flex-1">{notice}</span>
-          <button onClick={() => setNotice(null)} aria-label="Dismiss" className="shrink-0"><X className="size-4" /></button>
+/** One tutor in the directory. Server-rendered but for the Book button. */
+function DirectoryRow({
+  tutor,
+  shortlisted,
+  shortlistFull,
+  href,
+  target,
+}: {
+  tutor: FilterableTutor;
+  shortlisted: boolean;
+  shortlistFull: boolean;
+  href: string;
+  target: BookTarget;
+}) {
+  return (
+    <Spine state={shortlisted ? "active" : "idle"} className="py-3.5 pr-1">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <TutorChip
+              name={tutor.displayName}
+              subject={tutor.subjectSlugs.slice(0, 2).join(", ") || null}
+              className="min-w-0"
+            />
+            {tutor.verified && <StatusDot tone="ok" label="Verified" />}
+          </div>
+          {tutor.headline && (
+            <p
+              className="mt-1 min-w-0 truncate text-[length:var(--ac-text-sm)]"
+              style={{ color: "var(--ac-ink-2)" }}
+            >
+              {tutor.headline}
+            </p>
+          )}
+          <p
+            className="mt-1 min-w-0 truncate text-[length:var(--ac-text-sm)]"
+            style={{ color: "var(--ac-ink-3)" }}
+          >
+            {[
+              tutor.curricula.join(" · ") || null,
+              tutor.modes.map((mode) => MODE_LABEL[mode] ?? mode).join(" · ") || null,
+              tutor.experienceYears == null
+                ? null
+                : `${tutor.experienceYears} ${tutor.experienceYears === 1 ? "year" : "years"}`,
+              // No reviews is a fact, and a known one. A rating with nothing
+              // behind it is the fabrication to avoid.
+              tutor.reviewCount === 0 || tutor.rating == null
+                ? "No reviews yet"
+                : `${tutor.rating.toFixed(1)} from ${tutor.reviewCount} ${tutor.reviewCount === 1 ? "review" : "reviews"}`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
         </div>
-      )}
 
-      {requests.length > 0 && (
-        <section>
-          <h2 className="mb-3 text-sm font-black uppercase tracking-widest text-muted-foreground">My demo requests</h2>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {requests.map((r) => (
-              <Card key={r.id} className="border-border/50">
-                <CardContent className="p-4">
-                  <div className="flex items-center gap-3">
-                    <PersonAvatar src={r.tutor.avatarUrl} name={r.tutor.displayName} className="size-11 text-sm" />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-bold text-foreground">{r.subject}</p>
-                      <p className="truncate text-sm text-muted-foreground">with {r.tutor.displayName}</p>
-                    </div>
-                    <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider ${STATUS[r.status]?.cls ?? STATUS.new.cls}`}>
-                      {STATUS[r.status]?.label ?? r.status}
-                    </span>
-                  </div>
-                  <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <CalendarClock className="size-3.5" /> Preferred: {fmtWhen(r.preferredAt)}
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {/* The real Google Meet invite when there is one; the in-app room is the fallback. */}
-                    {r.meetLink ? (
-                      <a href={r.meetLink} target="_blank" rel="noreferrer">
-                        <Button size="sm" className="h-8 gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-600/90">
-                          <Video className="size-3.5" /> Join Meet
-                        </Button>
-                      </a>
-                    ) : (
-                      r.demoBookingId &&
-                      (r.demoBookingStatus === "confirmed" || r.demoBookingStatus === "requested") && (
-                        <Link href={`/demo/${r.demoBookingId}`}>
-                          <Button size="sm" className="h-8 rounded-lg gap-1.5"><Video className="size-3.5" /> Join demo</Button>
-                        </Link>
-                      )
-                    )}
-                    {r.demoBookingStatus === "confirmed" && (
-                      <Link href="/student/messages" className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-semibold hover:border-primary/50 hover:text-primary">
-                        <MessageSquare className="size-3.5" /> Message tutor
-                      </Link>
-                    )}
-                    <a href={`/tutor-profile/${r.tutor.slug}/`} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1 rounded-lg border border-border px-3 text-xs font-semibold hover:border-primary/50 hover:text-primary">
-                      Tutor profile <ExternalLink className="size-3" />
-                    </a>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </section>
-      )}
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+          {tutor.hourlyRate && (
+            <span className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+              <Money amount={tutor.hourlyRate} currency={tutor.currency} /> / hour
+            </span>
+          )}
+          <a href={`/tutor-profile/${tutor.slug}/`} target="_blank" rel="noreferrer" {...studentButton("quiet")}>
+            Profile
+          </a>
+          {shortlisted ? (
+            <Link href={href} {...studentButton("ghost")}>
+              Shortlisted — remove
+            </Link>
+          ) : shortlistFull ? (
+            <span
+              className="text-[length:var(--ac-text-sm)]"
+              title={`A shortlist holds ${SHORTLIST_CAP} tutors. Remove one to add another.`}
+              style={{ color: "var(--ac-ink-3)" }}
+            >
+              Shortlist full
+            </span>
+          ) : (
+            <Link href={href} {...studentButton("ghost")}>
+              Shortlist
+            </Link>
+          )}
+          <BookButton target={target} />
+        </div>
+      </div>
+    </Spine>
+  );
+}
 
-      <section>
-        <h2 className="mb-3 text-sm font-black uppercase tracking-widest text-muted-foreground">
-          Available tutors{!loading && tutors.length > 0 && ` (${filtered.length})`}
-        </h2>
-        {loading ? (
-          <p className="text-muted-foreground">Loading tutors…</p>
-        ) : filtered.length === 0 ? (
-          <Card className="border-dashed border-border/60">
-            <CardContent className="p-10 text-center text-muted-foreground">
-              {tutors.length ? "No tutors match your search." : "No tutors are available yet."}
-            </CardContent>
-          </Card>
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {filtered.map((t) => (
-              <Card key={t.id} className="group flex flex-col border-border/50 transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5">
-                <CardContent className="flex flex-1 flex-col p-5">
-                  <div className="flex items-start gap-4">
-                    <PersonAvatar src={t.avatarUrl} name={t.name} className="size-16 text-lg" />
-                    <div className="min-w-0 flex-1">
-                      <h3 className="truncate text-base font-bold text-foreground">{t.name}</h3>
-                      <p className="line-clamp-2 text-xs leading-snug text-muted-foreground">{t.headline || "IB & IGCSE Tutor"}</p>
-                      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-foreground/80">
-                        {t.rating ? (
-                          <span className="inline-flex items-center gap-1"><Star className="size-3.5 fill-amber-400 text-amber-400" /> {t.rating.toFixed(1)}</span>
-                        ) : null}
-                        {t.experienceYears ? (
-                          <span className="inline-flex items-center gap-1"><Briefcase className="size-3.5 text-muted-foreground" /> {t.experienceYears} yrs</span>
-                        ) : null}
-                      </div>
-                    </div>
-                  </div>
+/** Every published tutor, as something the booking sheet can use. */
+function bookTargets(data: StudentTutors): Record<string, BookTarget> {
+  const out: Record<string, BookTarget> = {};
+  for (const tutor of data.directory) {
+    out[tutor.tutorId] = {
+      tutorId: tutor.tutorId,
+      tutorName: tutor.displayName,
+      subjects: tutor.subjectSlugs.map((slug) => data.labels.subjects[slug] ?? slug),
+      availability: tutor.availability,
+    };
+  }
+  return out;
+}
 
-                  {(t.city || t.modes.length > 0) && (
-                    <div className="mt-4 space-y-2 text-xs font-medium text-muted-foreground">
-                      {t.city && (
-                        <p className="flex items-start gap-1.5">
-                          <MapPin className="mt-0.5 size-3.5 shrink-0 text-primary" />
-                          <span className="line-clamp-1">
-                            <span className="font-semibold text-foreground">{t.city}</span>
-                            {t.areas.length > 0 && ` · ${t.areas.slice(0, 2).join(", ")}${t.areas.length > 2 ? ` +${t.areas.length - 2}` : ""}`}
-                          </span>
-                        </p>
-                      )}
-                      {t.modes.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5">
-                          {t.modes.map((m) => {
-                            const Icon = MODE_ICON[m];
-                            return (
-                              <span key={m} className="inline-flex items-center gap-1 rounded-md border border-border/70 px-2 py-0.5 font-semibold capitalize text-foreground/80">
-                                <Icon className="size-3" /> {m}
-                              </span>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  )}
+export default async function StudentTutorsPage({
+  searchParams,
+}: {
+  searchParams: Promise<RawParams>;
+}) {
+  const user = await getServerUser();
+  if (!user) redirect("/login");
 
-                  {t.subjects.length > 0 && (
-                    <div className="mt-3 flex flex-wrap gap-1.5">
-                      {t.subjects.slice(0, 4).map((s) => (
-                        <span key={s} className="rounded-full bg-primary/5 px-2.5 py-0.5 text-[12px] font-semibold text-primary/90">{s}</span>
+  const raw = await searchParams;
+  const data = await loadStudentTutors(user.id);
+
+  // One clock for the whole page, read once — by the loader, with the data.
+  // Every "is this slot still ahead" and every eyebrow below reads this same
+  // instant, and a render may not call `Date.now()` itself.
+  const now = data.now;
+
+  /**
+   * The real proposals, read after the directory so they share that clock.
+   *
+   * Sequential rather than in one `Promise.all`: this read also STAMPS
+   * `viewedAt`, and "the moment the student opened it" has to be the same
+   * instant the rest of the page is reasoning about — otherwise a slot can be
+   * bookable by one clock and past by the other on the same screen.
+   */
+  const inbox = await loadProposalInbox(user.id, new Date(now));
+  const pitches = inbox.state === "ready" ? inbox.proposals : [];
+  const livePitches = liveProposals(pitches, now);
+
+  const query = parseQuery(raw);
+  const filters = parseFilters(raw);
+  const result = filterTutors(data.directory, filters, now);
+  // The typed box intersects with the facets rather than replacing them.
+  const found = result.tutors.filter((tutor) => matchesQuery(tutor, query));
+
+  const shortlistIds = parseShortlist(raw);
+  const comparison = shortlistCompare(data.directory, shortlistIds);
+  const share = compareHref(shortlistIds);
+  const targets = bookTargets(data);
+
+  const live = data.proposals.filter((proposal) => !isTerminal(effectiveState(proposal, now)));
+  const facets = activeFacetCount(raw);
+
+  // Both kinds of row are things waiting on the student, so they are one
+  // number. Two "waiting on you" tiles that have to be added up is a tile that
+  // answers no question.
+  const waiting = live.length + livePitches.length;
+
+  const metrics: Metric[] = [
+    { id: "mine", label: "Your tutors", value: data.mine.length, hint: data.mine.length === 1 ? "tutor" : "tutors" },
+    {
+      id: "proposals",
+      label: "Waiting on you",
+      value: waiting,
+      hint: waiting === 1 ? "proposal" : "proposals",
+      tone: waiting > 0 ? "attention" : "default",
+    },
+    { id: "shortlist", label: "Shortlisted", value: comparison.tutors.length, hint: `of ${SHORTLIST_CAP}` },
+    { id: "found", label: "Matching", value: found.length, hint: data.capped ? "or more" : "tutors" },
+  ];
+
+  return (
+    <div className="flex flex-col gap-7">
+      <PageTitle
+        title="Tutors"
+        lede="Your tutors, and every verified IB and IGCSE tutor we have — filter by what you actually need, then book a free demo. No card needed."
+      />
+
+      {!data.migrated ? (
+        <NotMigrated what="The tutor directory" />
+      ) : (
+        <>
+          <MetricRail metrics={metrics} />
+
+          <Section label="Your tutors">
+            {!data.classesMigrated && !data.messagesMigrated ? (
+              <NotMigrated what="Your classes and messages" />
+            ) : data.mine.length === 0 ? (
+              <EmptyInvite title="No tutors yet">
+                Once you have booked a demo, your tutor appears here with your next class, your last
+                message and one tap to each. Find somebody below.
+              </EmptyInvite>
+            ) : (
+              <Panel className="px-4">
+                <ul className="divide-y" style={{ borderColor: "var(--ac-line)" }}>
+                  {data.mine.map((tutor) => (
+                    <li key={tutor.tutorId}>
+                      <MyTutorRow tutor={tutor} target={targets[tutor.tutorId]} now={now} />
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
+            )}
+            {data.classesMigrated && !data.messagesMigrated && (
+              <p className="mt-2 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+                The last-message line is not switched on in this environment yet.
+              </p>
+            )}
+          </Section>
+
+          {/*
+            * Proposals a TUTOR sent, which is a different row from the demo
+            * requests below: a pitch, a rate and two or three times the tutor
+            * actually offered. Rendered only when there are some — a family
+            * who has never posted a request has nothing to be told here, and
+            * the demo section below already carries the empty state.
+            */}
+          {(inbox.state === "not-migrated" || pitches.length > 0) && (
+            <Section label={`Proposals from tutors${livePitches.length > 0 ? ` · ${livePitches.length} waiting` : ""}`}>
+              {inbox.state === "not-migrated" ? (
+                <NotMigrated what="Tutor proposals" />
+              ) : (
+                <ProposalInbox proposals={pitches} now={now} />
+              )}
+            </Section>
+          )}
+
+          <Section
+            label="Demos you asked for"
+            action={
+              <Link href="/student/messages" {...studentButton("ghost")}>
+                Messages
+              </Link>
+            }
+          >
+            {!data.proposalsMigrated ? (
+              <NotMigrated what="Demo requests" />
+            ) : data.proposals.length === 0 ? (
+              <EmptyInvite title="No proposals">
+                When you ask for a tutor, their reply lands here — with the times they can teach, and one
+                tap to book, decline with a reason, or ask us to keep looking.
+              </EmptyInvite>
+            ) : (
+              <ProposalList
+                proposals={data.proposals}
+                targets={targets}
+                // Reply opens that tutor's thread when one exists. Without this
+                // the list read `threads[tutorId]` from undefined and the whole
+                // page threw for any student holding a proposal.
+                threads={Object.fromEntries(data.mine.map((tutor) => [tutor.tutorId, tutor.conversationId]))}
+                now={now}
+              />
+            )}
+          </Section>
+
+          {comparison.tutors.length > 0 && (
+            <Section
+              label="Shortlist"
+              action={
+                share ? (
+                  <a href={share} target="_blank" rel="noreferrer" {...studentButton("ghost")}>
+                    Share the top two
+                  </a>
+                ) : undefined
+              }
+            >
+              <Panel className="overflow-x-auto px-4">
+                <table className="w-full min-w-0 border-collapse text-left">
+                  <caption className="sr-only">
+                    Your shortlisted tutors compared on the eight things parents ask about.
+                  </caption>
+                  <thead>
+                    <tr className="border-b" style={{ borderColor: "var(--ac-line)" }}>
+                      <th scope="col" className="py-3 pr-3 align-bottom">
+                        <span className="ac-section">COMPARING</span>
+                      </th>
+                      {comparison.tutors.map((tutor) => (
+                        <th key={tutor.tutorId} scope="col" className="min-w-0 py-3 pr-3 align-bottom">
+                          <TutorChip name={tutor.displayName} className="min-w-0" />
+                        </th>
                       ))}
-                      {t.subjects.length > 4 && <span className="px-1 text-[12px] font-semibold text-muted-foreground">+{t.subjects.length - 4} more</span>}
-                    </div>
-                  )}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {comparison.rows.map((row) => (
+                      <tr key={row.key} className="border-b last:border-b-0" style={{ borderColor: "var(--ac-line)" }}>
+                        <th scope="row" className="py-3 pr-3 align-top">
+                          <span className="ac-section">{row.label.toUpperCase()}</span>
+                        </th>
+                        {row.cells.map((cell) => (
+                          <td
+                            key={cell.tutorId}
+                            className="min-w-0 py-3 pr-3 align-top"
+                            style={{ color: cell.value ? "var(--ac-ink)" : "var(--ac-ink-3)" }}
+                          >
+                            {/* A tutor who has not told us is "Not stated", never a guess. */}
+                            {cell.value ?? "Not stated"}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </Panel>
 
-                  <div className="mt-auto grid grid-cols-2 gap-2 pt-5">
-                    <a
-                      href={`/tutor-profile/${t.slug}/`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-border text-sm font-semibold text-foreground transition-colors hover:border-primary/50 hover:text-primary"
-                    >
-                      View profile <ExternalLink className="size-3.5" />
-                    </a>
-                    <Button onClick={() => setActive(t)} className="h-10 rounded-lg gap-2">
-                      <BookOpen className="size-4" /> Book a Demo
-                    </Button>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                {comparison.tutors.map((tutor) => (
+                  <Link
+                    key={tutor.tutorId}
+                    href={toggleShortlistHref(raw, "/student/tutors", tutor.tutorId)}
+                    {...studentButton("quiet")}
+                  >
+                    Remove {tutor.displayName.split(" ")[0]}
+                  </Link>
+                ))}
+              </div>
+
+              {comparison.missingIds.length > 0 && (
+                <p className="mt-2 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-warn)" }}>
+                  {comparison.missingIds.length === 1 ? "One tutor" : `${comparison.missingIds.length} tutors`} on
+                  this shortlist is no longer listed. That is why there {comparison.tutors.length === 1 ? "is" : "are"}{" "}
+                  {comparison.tutors.length} column{comparison.tutors.length === 1 ? "" : "s"} and not more.
+                </p>
+              )}
+            </Section>
+          )}
+
+          <Section
+            label="Find a tutor"
+            action={
+              facets > 0 || shortlistIds.length > 0 ? (
+                <Link href="/student/tutors" {...studentButton("quiet")}>
+                  Clear {facets > 0 ? `${facets} filter${facets === 1 ? "" : "s"}` : "all"}
+                </Link>
+              ) : undefined
+            }
+          >
+            <Panel className="p-4">
+              {/* A GET form: the URL is the state, so this needs no JavaScript. */}
+              <form method="get" action="/student/tutors" className="flex flex-col gap-4">
+                <ZoneField />
+                {shortlistIds.map((id) => (
+                  <input key={id} type="hidden" name="shortlist" value={id} readOnly />
+                ))}
+
+                <div>
+                  <label htmlFor="q" className="ac-section">
+                    NAME OR SUBJECT
+                  </label>
+                  <input
+                    id="q"
+                    name="q"
+                    defaultValue={query}
+                    placeholder="Priya, or maths"
+                    className="mt-1.5 min-h-11 w-full rounded-[var(--ac-radius-sm)] border px-3 outline-none focus:border-[var(--ac-azure-500)]"
+                    style={{
+                      borderColor: "var(--ac-line-strong)",
+                      background: "var(--ac-surface)",
+                      color: "var(--ac-ink)",
+                    }}
+                  />
+                </div>
+
+                <fieldset className="min-w-0">
+                  <legend className="ac-section">BOARD</legend>
+                  <div className="flex flex-wrap">
+                    {CURRICULA.map((entry) => (
+                      <Tick
+                        key={entry}
+                        name="curriculum"
+                        value={entry}
+                        label={CURRICULUM_LABEL[entry] ?? entry}
+                        checked={values(raw, "curriculum").includes(entry)}
+                      />
+                    ))}
                   </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        )}
-      </section>
+                </fieldset>
 
-      {active && (
-        <BookDemoModal
-          tutor={active}
-          onClose={() => setActive(null)}
-          onBooked={() => {
-            setNotice(`Demo request for ${active.name} sent. Our team will confirm the time with you by phone or email.`);
-            setActive(null);
-            load();
-          }}
-        />
+                <fieldset className="min-w-0">
+                  <legend className="ac-section">HOW</legend>
+                  <div className="flex flex-wrap">
+                    {MODES.map((entry) => (
+                      <Tick
+                        key={entry}
+                        name="mode"
+                        value={entry}
+                        label={MODE_LABEL[entry] ?? entry}
+                        checked={values(raw, "mode").includes(entry)}
+                      />
+                    ))}
+                  </div>
+                </fieldset>
+
+                <FacetSelect
+                  name="subject"
+                  label="SUBJECT"
+                  chosen={values(raw, "subject")}
+                  entries={options(data.directory, (tutor) => tutor.subjectSlugs, data.labels.subjects)}
+                />
+                <FacetSelect
+                  name="grade"
+                  label="LEVEL"
+                  chosen={values(raw, "grade")}
+                  entries={options(data.directory, (tutor) => tutor.grades)}
+                />
+                <FacetSelect
+                  name="city"
+                  label="CITY"
+                  chosen={values(raw, "city")}
+                  entries={options(data.directory, (tutor) => tutor.citySlugs, data.labels.cities)}
+                />
+                <FacetSelect
+                  name="area"
+                  label="AREA"
+                  chosen={values(raw, "area")}
+                  entries={options(data.directory, (tutor) => tutor.areaSlugs, data.labels.areas)}
+                />
+                <FacetSelect
+                  name="language"
+                  label="LANGUAGE"
+                  chosen={values(raw, "language")}
+                  entries={options(data.directory, (tutor) => tutor.languages)}
+                />
+
+                <div className="flex flex-wrap gap-3">
+                  <div className="min-w-0 flex-1">
+                    <label htmlFor="min" className="ac-section">
+                      BUDGET FROM
+                    </label>
+                    <input
+                      id="min"
+                      name="min"
+                      type="number"
+                      min="0"
+                      step="1"
+                      inputMode="numeric"
+                      defaultValue={value(raw, "min") ?? ""}
+                      className="mt-1.5 min-h-11 w-full rounded-[var(--ac-radius-sm)] border px-3"
+                      style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" }}
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <label htmlFor="max" className="ac-section">
+                      BUDGET TO
+                    </label>
+                    <input
+                      id="max"
+                      name="max"
+                      type="number"
+                      min="0"
+                      step="1"
+                      inputMode="numeric"
+                      defaultValue={value(raw, "max") ?? ""}
+                      className="mt-1.5 min-h-11 w-full rounded-[var(--ac-radius-sm)] border px-3"
+                      style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" }}
+                    />
+                  </div>
+                </div>
+                <p className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+                  Per hour, in rupees. A tutor who has not published a rate is not shown while a budget is
+                  set — we would rather leave them out than guess their price.
+                </p>
+
+                <fieldset className="min-w-0">
+                  <legend className="ac-section">WHEN YOU ARE FREE</legend>
+                  <div className="flex flex-wrap">
+                    {DAYS.map((day) => (
+                      <Tick
+                        key={day.value}
+                        name="day"
+                        value={String(day.value)}
+                        label={day.label}
+                        checked={values(raw, "day").includes(String(day.value))}
+                      />
+                    ))}
+                  </div>
+                  <div className="mt-1 flex flex-wrap gap-3">
+                    <div className="min-w-0 flex-1">
+                      <label htmlFor="from" className="ac-section">
+                        FROM
+                      </label>
+                      <input
+                        id="from"
+                        name="from"
+                        type="time"
+                        defaultValue={value(raw, "from") ?? ""}
+                        className="mt-1.5 min-h-11 w-full rounded-[var(--ac-radius-sm)] border px-3"
+                        style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" }}
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <label htmlFor="to" className="ac-section">
+                        TO
+                      </label>
+                      <input
+                        id="to"
+                        name="to"
+                        type="time"
+                        defaultValue={value(raw, "to") ?? ""}
+                        className="mt-1.5 min-h-11 w-full rounded-[var(--ac-radius-sm)] border px-3"
+                        style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" }}
+                      />
+                    </div>
+                  </div>
+                  <p className="mt-1.5 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+                    In your own timezone, matched against each tutor&apos;s — including tutors teaching from
+                    another country.
+                  </p>
+                </fieldset>
+
+                <button type="submit" {...studentButton("primary")}>
+                  Show tutors
+                </button>
+              </form>
+            </Panel>
+
+            <div className="mt-4">
+              {result.invite || found.length === 0 ? (
+                /**
+                 * §S3's invite state, not a blank list. `filterTutors` returns
+                 * the flag rather than leaving each surface to decide what
+                 * empty means — and an empty result is the one moment a
+                 * student is most likely to leave.
+                 */
+                <EmptyInvite
+                  title="No tutor matches all of that"
+                  action={
+                    <Link href="/student/tutors" {...studentButton("primary")}>
+                      Loosen the filters
+                    </Link>
+                  }
+                >
+                  Nobody in our list matches every filter at once. Drop the one that matters least — or
+                  message the team and we will go and find somebody: that is how most of our tutors for
+                  rarer subjects were hired.
+                </EmptyInvite>
+              ) : (
+                <Panel className="px-4">
+                  <ul className="divide-y" style={{ borderColor: "var(--ac-line)" }}>
+                    {found.map((tutor) => (
+                      <li key={tutor.tutorId}>
+                        <DirectoryRow
+                          tutor={tutor}
+                          shortlisted={shortlistIds.includes(tutor.tutorId)}
+                          shortlistFull={shortlistIds.length >= SHORTLIST_CAP}
+                          href={toggleShortlistHref(raw, "/student/tutors", tutor.tutorId)}
+                          target={targets[tutor.tutorId]!}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                </Panel>
+              )}
+
+              {data.capped && (
+                <p className="mt-2 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+                  Showing the top {data.directory.length} tutors by rating. Narrow the filters to reach the
+                  rest.
+                </p>
+              )}
+            </div>
+          </Section>
+
+          {/* Fire-and-forget, and the count is the real one. */}
+          <SearchLogger
+            term={query}
+            resultCount={found.length}
+            city={values(raw, "city").join(", ") || null}
+            curriculum={values(raw, "curriculum").join(", ") || null}
+          />
+        </>
       )}
     </div>
   );
 }
 
-function BookDemoModal({ tutor, onClose, onBooked }: { tutor: Tutor; onClose: () => void; onBooked: () => void }) {
-  const [subject, setSubject] = useState(tutor.subjects[0] ?? "");
-  const [when, setWhen] = useState("");
-  const [notes, setNotes] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    if (!subject.trim() || !when) {
-      setError("Please choose a subject and a date/time.");
-      return;
-    }
-    if (new Date(when).getTime() < Date.now()) {
-      setError("Please pick a time in the future.");
-      return;
-    }
-    setBusy(true);
-    try {
-      await createBooking({ tutorId: tutor.id, subject: subject.trim(), scheduledAt: new Date(when).toISOString(), notes });
-      onBooked();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not book the demo.");
-    } finally {
-      setBusy(false);
-    }
-  };
+/**
+ * A multi-select of a facet's real values.
+ *
+ * A native `<select multiple>`, which is rung four of the ladder: it is
+ * keyboard-accessible, it works with no JavaScript, it submits repeated keys
+ * exactly as `parseFilters` reads them, and on a phone it opens the platform's
+ * own picker. The section renders nothing when the directory has no values for
+ * it — an empty "LANGUAGE" box tells a student we have no languages.
+ */
+function FacetSelect({
+  name,
+  label,
+  chosen,
+  entries,
+}: {
+  name: string;
+  label: string;
+  chosen: string[];
+  entries: Array<{ value: string; label: string }>;
+}) {
+  if (entries.length === 0) return null;
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4" onClick={onClose}>
-      <div className="w-full sm:max-w-md bg-background border border-border/60 rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="mb-5 flex items-start justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <PersonAvatar src={tutor.avatarUrl} name={tutor.name} className="size-12 text-base" />
-            <div>
-              <h2 className="text-xl font-black text-foreground">Book a free demo</h2>
-              <p className="text-sm text-muted-foreground">with {tutor.name}</p>
-            </div>
-          </div>
-          <button onClick={onClose} aria-label="Close" className="rounded-full p-1 hover:bg-muted/40">
-            <X className="size-5 text-muted-foreground" />
-          </button>
-        </div>
-
-        {error && <p className="mb-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2 text-sm text-destructive">{error}</p>}
-
-        <form onSubmit={submit} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="subject" className="text-xs">Subject</Label>
-            <Input id="subject" list="tutor-subjects" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="e.g. IB Maths AA HL" className="h-11 rounded-xl" required />
-            <datalist id="tutor-subjects">
-              {tutor.subjects.map((s) => <option key={s} value={s} />)}
-            </datalist>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="when" className="text-xs">Preferred date &amp; time</Label>
-            <Input id="when" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className="h-11 rounded-xl" required />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="notes" className="text-xs">Notes (optional)</Label>
-            <textarea
-              id="notes"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Your grade, topics you're stuck on, anything the tutor should know"
-              className="min-h-[80px] w-full rounded-xl border border-border bg-background/50 p-3 text-sm outline-none focus:border-primary resize-none"
-            />
-          </div>
-          <Button type="submit" disabled={busy} className="w-full h-12 rounded-xl font-bold">
-            {busy ? "Sending…" : "Request demo class"}
-          </Button>
-        </form>
-      </div>
+    <div className="min-w-0">
+      <label htmlFor={`facet-${name}`} className="ac-section">
+        {label}
+      </label>
+      <select
+        id={`facet-${name}`}
+        name={name}
+        multiple
+        defaultValue={chosen}
+        size={Math.min(5, entries.length)}
+        className="mt-1.5 w-full min-w-0 rounded-[var(--ac-radius-sm)] border px-2 py-2"
+        style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" }}
+      >
+        {entries.map((entry) => (
+          <option key={entry.value} value={entry.value}>
+            {entry.label}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }

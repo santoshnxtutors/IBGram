@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Briefcase } from "lucide-react";
 import { getPublishedJobs } from "@/lib/jobs";
 import { APPLY_HREF } from "@/lib/jobs/apply-link";
 import { JobsClient, type PublicJob } from "./JobsClient";
 
-export const dynamic = "force-dynamic";
+/**
+ * ISR, like /jobs/<slug>/. It was force-dynamic: a Job query on every view and
+ * `private, no-store`, so no CDN could hold it. Nothing on it is per-visitor,
+ * and the admin job routes revalidate /jobs/ on every edit; the hour only bounds
+ * how long a role stays listed after its closesAt.
+ */
+export const revalidate = 3600;
 
 // Without this the page inherited the homepage title and had no canonical.
 export const metadata: Metadata = {
@@ -16,26 +21,20 @@ export const metadata: Metadata = {
 };
 
 export default async function JobsPage() {
-  let jobs: PublicJob[] = [];
-  let dbError: string | null = null;
-
-  try {
-    const rows = await getPublishedJobs();
-    jobs = rows.map((job) => ({
-      id: job.id,
-      slug: job.slug,
-      title: job.title,
-      department: job.department,
-      location: job.location,
-      employmentType: job.employmentType,
-      level: job.level,
-      workMode: job.workMode,
-      summary: job.summary,
-      publishedAt: job.publishedAt?.toISOString() ?? job.createdAt.toISOString(),
-    }));
-  } catch (err) {
-    dbError = err instanceof Error ? err.message : String(err);
-  }
+  // No catch: a database error must fail this render, so ISR keeps serving the
+  // last good list instead of caching an error (it used to print the raw error).
+  const jobs: PublicJob[] = (await getPublishedJobs()).map((job) => ({
+    id: job.id,
+    slug: job.slug,
+    title: job.title,
+    department: job.department,
+    location: job.location,
+    employmentType: job.employmentType,
+    level: job.level,
+    workMode: job.workMode,
+    summary: job.summary,
+    publishedAt: job.publishedAt?.toISOString() ?? job.createdAt.toISOString(),
+  }));
 
   return (
     <div className="min-h-screen bg-background pb-32 text-foreground">
@@ -60,15 +59,7 @@ export default async function JobsPage() {
           </p>
         </div>
 
-        {dbError ? (
-          <div className="rounded-lg border border-border/60 bg-card p-8 text-center">
-            <Briefcase className="mx-auto mb-4 size-10 text-muted-foreground" />
-            <h2 className="text-xl font-black text-foreground">Jobs database is not reachable</h2>
-            <p className="mx-auto mt-2 max-w-2xl text-sm font-medium leading-6 text-muted-foreground">{dbError}</p>
-          </div>
-        ) : (
-          <JobsClient jobs={jobs} />
-        )}
+        <JobsClient jobs={jobs} />
       </div>
     </div>
   );

@@ -78,50 +78,88 @@ enum TutorStatus {
 }
 
 model User {
-  id                   String               @id @default(cuid())
-  email                String               @unique
-  username             String               @unique
-  passwordHash         String
-  firstName            String?
-  lastName             String?
-  avatarUrl            String?
-  status               UserStatus           @default(invited)
-  accountType          String? // "student" | "tutor" for public signups (null for staff/admin)
-  headline             String? // short tutor tagline shown on the find-a-tutor cards
-  bio                  String?
-  subjects             String[]             @default([]) // subjects a tutor teaches
-  lastLoginAt          DateTime?
-  createdAt            DateTime             @default(now())
-  updatedAt            DateTime             @updatedAt
-  deletedAt            DateTime?
-  roles                UserRole[]
-  sessions             Session[]
-  refreshTokens        RefreshToken[]
-  passwordResetTokens  PasswordResetToken[]
-  studentConversations Conversation[]       @relation("ConversationStudent")
-  tutorConversations   Conversation[]       @relation("ConversationTutor")
-  sentMessages         Message[]            @relation("MessageSender")
-  loginAttempts        LoginAttempt[]
-  createdPages         GeneratedPage[]      @relation("GeneratedPageCreatedBy")
-  updatedPages         GeneratedPage[]      @relation("GeneratedPageUpdatedBy")
-  approvedPages        GeneratedPage[]      @relation("GeneratedPageApprovedBy")
-  publishedPages       GeneratedPage[]      @relation("GeneratedPagePublishedBy")
-  pageRevisions        PageRevision[]       @relation("PageRevisionCreatedBy")
-  publishLogs          PagePublishLog[]     @relation("PagePublishLogActor")
-  generationJobs       PageGenerationJob[]  @relation("PageGenerationJobRequestedBy")
-  assets               Asset[]              @relation("AssetCreatedBy")
-  csvImports           CsvImport[]          @relation("CsvImportCreatedBy")
-  auditLogs            AuditLog[]           @relation("AuditActor")
-  canonicalRules       CanonicalRule[]      @relation("CanonicalRuleCreatedBy")
-  redirectRules        RedirectRule[]       @relation("RedirectRuleCreatedBy")
-  demosAsStudent       DemoBooking[]        @relation("DemoStudent")
-  demosAsTutor         DemoBooking[]        @relation("DemoTutor")
-  tutorProfile         Tutor?               @relation("TutorOwner")
-  studentProfile       StudentProfile?
-  demoRequests         DemoRequest[]
-  staffMember          StaffMember?         @relation("StaffIdentity")
-  familyMemberships    FamilyMember[]       @relation("FamilyMemberUser")
-  consentRecords       ConsentRecord[]      @relation("ConsentUser")
+  id                    String                   @id @default(cuid())
+  email                 String                   @unique
+  username              String                   @unique
+  passwordHash          String
+  firstName             String?
+  lastName              String?
+  avatarUrl             String?
+  status                UserStatus               @default(invited)
+  accountType           String? // "student" | "tutor" for public signups (null for staff/admin)
+  headline              String? // short tutor tagline shown on the find-a-tutor cards
+  bio                   String?
+  subjects              String[]                 @default([]) // subjects a tutor teaches
+  lastLoginAt           DateTime?
+  createdAt             DateTime                 @default(now())
+  updatedAt             DateTime                 @updatedAt
+  deletedAt             DateTime?
+  roles                 UserRole[]
+  sessions              Session[]
+  refreshTokens         RefreshToken[]
+  passwordResetTokens   PasswordResetToken[]
+  moneyPayments         Payment[]                @relation("PaymentStudent")
+  tuitionPackages       TuitionPackage[]         @relation("PackageStudent")
+  moneyInvoices         Invoice[]                @relation("InvoiceStudent")
+  studentConversations  Conversation[]           @relation("ConversationStudent")
+  tutorConversations    Conversation[]           @relation("ConversationTutor")
+  sentMessages          Message[]                @relation("MessageSender")
+  loginAttempts         LoginAttempt[]
+  createdPages          GeneratedPage[]          @relation("GeneratedPageCreatedBy")
+  updatedPages          GeneratedPage[]          @relation("GeneratedPageUpdatedBy")
+  approvedPages         GeneratedPage[]          @relation("GeneratedPageApprovedBy")
+  publishedPages        GeneratedPage[]          @relation("GeneratedPagePublishedBy")
+  pageRevisions         PageRevision[]           @relation("PageRevisionCreatedBy")
+  publishLogs           PagePublishLog[]         @relation("PagePublishLogActor")
+  generationJobs        PageGenerationJob[]      @relation("PageGenerationJobRequestedBy")
+  assets                Asset[]                  @relation("AssetCreatedBy")
+  csvImports            CsvImport[]              @relation("CsvImportCreatedBy")
+  auditLogs             AuditLog[]               @relation("AuditActor")
+  canonicalRules        CanonicalRule[]          @relation("CanonicalRuleCreatedBy")
+  redirectRules         RedirectRule[]           @relation("RedirectRuleCreatedBy")
+  demosAsStudent        DemoBooking[]            @relation("DemoStudent")
+  demosAsTutor          DemoBooking[]            @relation("DemoTutor")
+  tutorProfile          Tutor?                   @relation("TutorOwner")
+  studentProfile        StudentProfile?
+  demoRequests          DemoRequest[]
+  staffMember           StaffMember?             @relation("StaffIdentity")
+  familyMemberships     FamilyMember[]           @relation("FamilyMemberUser")
+  consentRecords        ConsentRecord[]          @relation("ConsentUser")
+  teachingSessions      TeachingSession[]        @relation("TeachingSessionStudent")
+  resourceLinks         ResourceLink[]           @relation("ResourceLinkStudent")
+  attendanceMarks       Attendance[]             @relation("AttendanceUser")
+  teachingHolidays      TeachingHoliday[]        @relation("TeachingHolidayStudent")
+  threadParticipations  ThreadParticipant[]      @relation("ThreadParticipantUser")
+  notificationPrefs     NotificationPreference[] @relation("NotificationPreferenceUser")
+  emailTemplateEdits    EmailTemplate[]          @relation("EmailTemplateEditor")
+  emailTemplateVersions EmailTemplateVersion[]   @relation("EmailTemplateVersionAuthor")
+  userNotifications     Notification[]           @relation("UserNotifications")
+  /// Reviews this account submitted itself, as opposed to ones staff typed in.
+  submittedReviews      TutorReview[]            @relation("TutorReviewAuthor")
+  reviewRequests        ReviewRequest[]          @relation("ReviewRequestRecipient")
+
+  /// Phase 11: rooms this person has been in.
+  studioParticipations StudioParticipant[] @relation("StudioParticipantUser")
+
+  /// Teacher T2: the family's open asks, before any tutor is attached.
+  studentRequests      StudentRequest[]    @relation("StudentRequestStudent")
+
+  // Student S6: the three sides of a parent invite. Separate relations because
+  // the student invited, the person who sent it and the parent who accepted
+  // are three different questions, and on a family account can be three
+  // different people.
+  parentInvitesAbout    ParentInvite[] @relation("ParentInviteStudent")
+  parentInvitesSent     ParentInvite[] @relation("ParentInviteInviter")
+  parentInvitesAccepted ParentInvite[] @relation("ParentInviteAccepter")
+
+  // Teacher T3 / Student S2: homework set for this student, and what they handed in.
+  homeworkAssigned    Homework[]           @relation("HomeworkStudent")
+  homeworkSubmissions HomeworkSubmission[] @relation("HomeworkSubmissionStudent")
+
+  // Student S4: safety. Reports this person filed, and blocks in both directions.
+  messageReports MessageReport[] @relation("MessageReportReporter")
+  blocksMade     UserBlock[]     @relation("UserBlockBlocker")
+  blocksReceived UserBlock[]     @relation("UserBlockBlocked")
 
   @@index([status])
   @@index([deletedAt])
@@ -132,6 +170,12 @@ enum DemoBookingStatus {
   confirmed
   completed
   cancelled
+  /// Nobody turned up. Distinct from `cancelled`, which somebody chose: a
+  /// no-show is a tutor-quality signal and a cancellation is not.
+  no_show
+  /// Superseded by a later booking. Kept rather than deleted so the demo
+  /// history shows the move instead of a gap.
+  rescheduled
 }
 
 /// What a student (or parent) tells us after signing up on /signup. One per
@@ -148,6 +192,31 @@ model StudentProfile {
   city          String
   learningModes String[] @default([]) // online | home | hybrid
   goals         String?
+
+  /**
+   * So the consent gate can answer its own question.
+   *
+   * `minorConsentGate()` returns `age-unknown` for every account today, and
+   * deliberately will not assume adult — under DPDP that assumption is the
+   * failure that matters. `@db.Date`, not a timestamp: a birthday has no time
+   * of day, and storing one invites a timezone to move somebody's age by a
+   * day across the boundary that decides whether they are a minor.
+   */
+  dateOfBirth   DateTime? @db.Date
+
+  /**
+   * "Don't call before 4pm" — §S6's contact window. "HH:MM", both or neither.
+   *
+   * `contactTimezone` is not optional when the window is set, and it is the
+   * part that is easy to miss: there is no student timezone anywhere else in
+   * the schema, so "16:00" alone would be read by an operator in India as
+   * 4pm IST — which for a family in Dubai is 2:30pm, the exact call they
+   * asked not to receive. A CHECK constraint holds all three together.
+   */
+  contactFrom     String?
+  contactUntil    String?
+  contactTimezone String?
+
   status        String   @default("new") // new | contacted | matched | closed
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -191,10 +260,28 @@ model DemoBooking {
   notes       String?
   meetLink    String?
   meetEventId String?
-  createdAt   DateTime          @default(now())
-  updatedAt   DateTime          @updatedAt
-  student     User              @relation("DemoStudent", fields: [studentId], references: [id], onDelete: Cascade)
-  tutor       User              @relation("DemoTutor", fields: [tutorId], references: [id], onDelete: Cascade)
+
+  /// Phase 4 — the lifecycle a demo desk actually needs.
+  /// A cancellation without a reason is a number nobody can act on, so the
+  /// reason is stored beside the time rather than left in a note.
+  cancelReason      String?
+  cancelledAt       DateTime?
+  noShowAt          DateTime?
+  /// The booking this one replaced, so a reschedule is a chain rather than a
+  /// deleted row and a new one.
+  rescheduledFromId String?
+  /// Stamped when each reminder actually went, so a retry cannot send twice.
+  reminder24SentAt  DateTime?
+  reminder1SentAt   DateTime?
+
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  rescheduledFrom DemoBooking?  @relation("DemoReschedule", fields: [rescheduledFromId], references: [id], onDelete: SetNull)
+  rescheduledTo   DemoBooking[] @relation("DemoReschedule")
+  student         User          @relation("DemoStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  tutor           User          @relation("DemoTutor", fields: [tutorId], references: [id], onDelete: Cascade)
+
+  teachingSessions TeachingSession[] @relation("TeachingSessionBooking")
 
   @@index([studentId])
   @@index([tutorId])
@@ -712,6 +799,50 @@ model Tutor {
   verified        Boolean             @default(false)
   approved        Boolean             @default(false)
   faqs            Json                @default("[]")
+
+  /**
+   * Teacher T2: whether this tutor wants to be shown new work.
+   *
+   * Separate from `status`. A tutor who is full for the term is still live,
+   * still has a public page and still teaches their existing students — they
+   * simply should not appear in the proposal feed. Collapsing the two means
+   * the only way to stop new enquiries is to go dark, which loses the SEO
+   * page and the existing students' route in.
+   */
+  acceptingStudents Boolean @default(true)
+
+  /**
+   * Teacher T1: WHEN bank details were put on file, never the details.
+   *
+   * A timestamp here and the account itself in `TutorBankAccount`, which is
+   * read far less often. "Has this tutor given us somewhere to pay them" is a
+   * question the payouts screen asks about every tutor on every render; it
+   * must not require loading an encrypted account number to answer.
+   */
+  bankDetailsAddedAt DateTime?
+
+  /// Teacher T4: "bank" | "upi". How this tutor wants to be paid.
+  payoutMethod String @default("bank")
+
+  /**
+   * The UPI id to pay to, when that is the method.
+   *
+   * In the clear, and correctly so: a UPI id is a public handle, the
+   * equivalent of an email address. Encrypting it would imply a secrecy it
+   * does not have and would stop the payouts screen showing the tutor what
+   * they entered.
+   */
+  payoutUpiId String?
+
+  /**
+   * The minimum a payout must reach before it is worth making.
+   *
+   * Decimal, matching every other money column. A tutor who would rather be
+   * paid quarterly than receive four transfer fees sets this; null means the
+   * platform default applies.
+   */
+  payoutMinimum Decimal? @db.Decimal(12, 2)
+
   createdAt       DateTime            @default(now())
   updatedAt       DateTime            @updatedAt
   deletedAt       DateTime?
@@ -725,8 +856,31 @@ model Tutor {
   verifications   TutorVerification[]
   quality         TutorQuality?
   reviews         TutorReview[]
+  reviewRequests  ReviewRequest[]     @relation("ReviewRequestTutor")
   reachPages      TutorReachPage[]
   demoRequests    DemoRequest[]
+
+  // Phase 5 - money
+  moneyPayments   Payment[]        @relation("PaymentTutor")
+  tuitionPackages TuitionPackage[] @relation("PackageTutor")
+  moneyInvoices   Invoice[]        @relation("InvoiceTutor")
+  payouts         Payout[]
+
+  teachingSessions TeachingSession[] @relation("TeachingSessionTutor")
+  lessonNotes      LessonNote[]      @relation("LessonNoteTutor")
+  teachingHolidays TeachingHoliday[] @relation("TeachingHolidayTutor")
+  // Teacher T3: the tutor owns both of these outright.
+  lessonTemplates  LessonTemplate[]  @relation("LessonTemplateTutor")
+  resources        TutorResource[]   @relation("TutorResourceTutor")
+  subscription     TutorSubscription? @relation("TutorSubscriptionTutor")
+
+  // Teacher T1/T2: work supply, and where to pay them.
+  proposals   TutorProposal[]   @relation("TutorProposalTutor")
+  bankAccount TutorBankAccount? @relation("TutorBankAccountTutor")
+
+  // Teacher T3: homework set, and one-off changes to the weekly grid.
+  homeworkSet            Homework[]                   @relation("HomeworkTutor")
+  availabilityExceptions TutorAvailabilityException[] @relation("AvailabilityExceptionTutor")
 
   @@index([status])
   @@index([deletedAt])
@@ -780,12 +934,156 @@ model TutorReview {
   sortOrder    Int           @default(0)
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
-  tutor        Tutor         @relation(fields: [tutorId], references: [id], onDelete: Cascade)
-  imageAsset   Asset?        @relation("TutorReviewImage", fields: [imageAssetId], references: [id], onDelete: SetNull)
+
+  /**
+   * Why this review was rejected, in the operator's own words.
+   * `archived` already says a review is not public. It does not say whether it
+   * was fake, abusive, about the wrong tutor, or simply superseded — and those
+   * four need four different follow-ups. Without a reason column the only
+   * record of the decision is in somebody's head, so the next operator to see
+   * the row re-litigates it.
+   * Nullable: the hundreds of existing rows were never rejected, and a
+   * published review has nothing to explain.
+   */
+  rejectionReason String?
+
+  /// When a moderation decision was taken, and by whom. Null means nobody has
+  /// decided yet, which is what puts a review in the queue — distinct from
+  /// `status`, because a review can be `published` as staff-entered content
+  /// without anyone ever having moderated it.
+  moderatedAt   DateTime?
+  moderatedById String?
+
+  /**
+   * The business's public reply, shown under the review.
+   * A reply is the only answer to a bad review that is not a deletion. It
+   * lives on the review rather than in a generic comment table because there
+   * is exactly one, it is written by the business and not by a user, and it
+   * has to load with the review on a public page in one query.
+   */
+  replyBody String?
+  replyAt   DateTime?
+  replyById String?
+
+  /**
+   * The signed-in account that submitted this review, when one did.
+   * Null means staff typed it in — which is how every existing row got here,
+   * and why this cannot be `NOT NULL`. The distinction is load-bearing for
+   * fraud detection: "submitted with no matching class" is a signal, whereas
+   * "typed in by staff with no matching class" is just the old workflow and
+   * must never be flagged as fraud.
+   */
+  authorUserId String?
+
+  /**
+   * The class this review is about.
+   * This is the column that makes fraud detection possible at all. Without it
+   * a review is an unanchored string and the only check available is "does
+   * the text look odd". With it, the question becomes "did this person
+   * actually sit in this tutor's class", which is answerable.
+   * `ON DELETE SET NULL`: a parent's genuine review must survive the tidying
+   * up of a session record. Losing the review would be a worse outcome than
+   * losing the anchor.
+   */
+  sessionId String?
+
+  tutor      Tutor            @relation(fields: [tutorId], references: [id], onDelete: Cascade)
+  imageAsset Asset?           @relation("TutorReviewImage", fields: [imageAssetId], references: [id], onDelete: SetNull)
+  authorUser User?            @relation("TutorReviewAuthor", fields: [authorUserId], references: [id], onDelete: SetNull)
+  session    TeachingSession? @relation("TutorReviewSession", fields: [sessionId], references: [id], onDelete: SetNull)
+
+  /// The campaign invitations that produced this review, if any.
+  fromRequests ReviewRequest[] @relation("ReviewRequestReview")
 
   @@index([tutorId])
   @@index([status])
   @@index([featured])
+  /// The moderation queue: "nothing decided yet, oldest first".
+  @@index([moderatedAt, createdAt])
+  /// Fraud scan: "every review this author has ever left".
+  @@index([authorUserId])
+  @@index([sessionId])
+}
+
+/// An invitation to leave a review, and what became of it.
+///
+/// "Review-request campaigns" needs a row per ASK, not a flag per student. The
+/// questions an operator actually has are "who have we asked", "who ignored
+/// us" and "did that batch work" — and none of them are answerable from a
+/// boolean on a student. A row per ask answers all three.
+///
+/// There is deliberately no `ReviewCampaign` table. A campaign is a label on a
+/// batch of requests; a second table would only hold a name and a date, and
+/// would then need keeping in step with the requests that are the real data.
+model ReviewRequest {
+  id String @id @default(cuid())
+
+  /// The tutor the review is being asked about.
+  tutorId String
+
+  /// The account being asked. Nullable and `SET NULL` on delete so a campaign's
+  /// history survives an account closure instead of silently shrinking.
+  recipientId String?
+
+  /// Where the invitation was sent. Kept even when `recipientId` is null,
+  /// because that is all that is left to deduplicate against afterwards.
+  recipientEmail String?
+
+  /// The class this is about. The anchor the resulting review inherits, and
+  /// the reason a request should only ever follow a class that happened.
+  sessionId String?
+
+  /// A free-text batch label — "nov-2026-dp-cohort". Groups requests into a
+  /// campaign without a second table to keep in step.
+  campaign String?
+
+  /// "email" | "whatsapp" | "sms"
+  channel String @default("email")
+
+  /**
+   * The single-use secret in the invitation link.
+   * Unique, because this is what attributes a submission to an ask without
+   * requiring the parent to log in — and a token that can be reused is a
+   * token that can be shared, which is a way to manufacture reviews.
+   */
+  token String @unique
+
+  /// "pending" | "sent" | "opened" | "submitted" | "expired" | "cancelled"
+  status String @default("pending")
+
+  sentAt      DateTime?
+  openedAt    DateTime?
+  respondedAt DateTime?
+
+  /// After this instant the link stops working. A review invitation that never
+  /// expires is a standing invitation to write a review years after the class.
+  expiresAt DateTime?
+
+  /// The review this ask produced, when it produced one.
+  reviewId String?
+
+  requestedById String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  tutor     Tutor            @relation("ReviewRequestTutor", fields: [tutorId], references: [id], onDelete: Cascade)
+  recipient User?            @relation("ReviewRequestRecipient", fields: [recipientId], references: [id], onDelete: SetNull)
+  session   TeachingSession? @relation("ReviewRequestSession", fields: [sessionId], references: [id], onDelete: SetNull)
+  review    TutorReview?     @relation("ReviewRequestReview", fields: [reviewId], references: [id], onDelete: SetNull)
+
+  /// "have we already asked this person about this tutor" — the lookup that
+  /// feeds `canRequestReview`.
+  ///
+  /// Deliberately an index and NOT a unique constraint. "Don't re-nag" is a
+  /// rule with exceptions an index cannot express: a cancelled ask should be
+  /// re-sendable, and a family asked eleven months ago about a different term
+  /// is not being nagged. A unique key here would be a wall no operator could
+  /// get past, so the rule lives in `canRequestReview` where it can be read,
+  /// tested and overridden. `token` carries the only true once-only invariant.
+  @@index([recipientId, tutorId])
+  @@index([campaign, status])
+  @@index([status, sentAt])
+  @@index([tutorId, createdAt])
 }
 
 model TutorProfile {
@@ -858,6 +1156,21 @@ model TutorLocation {
   hybridTutoringAvailable Boolean  @default(false)
   serviceRadiusKm         Float?
   priority                Int      @default(0)
+
+  /// The one location that IS this tutor's city, chosen by an operator.
+  ///
+  /// Without it the "primary city" was `locations[0]` after an
+  /// `orderBy: { priority: "asc" }` — and every row defaults to priority 0,
+  /// so every tutor with more than one location had a TIE. Postgres returns
+  /// tied rows in whatever order it likes, which meant two things at once:
+  /// the city on a public profile could change between two page loads, and
+  /// an operator editing the city in the admin saw nothing change, because
+  /// they had edited a row that was not the one being read.
+  ///
+  /// That is the "it always says Gurgaon and I cannot change it" bug. A flag
+  /// is the fix rather than re-sorting, because the question "which of these
+  /// is the real city" has an answer a human knows and a sort cannot infer.
+  isPrimary               Boolean  @default(false)
   isActive                Boolean  @default(true)
   notes                   String?
   createdAt               DateTime @default(now())
@@ -881,18 +1194,35 @@ model TutorLocation {
   @@index([societySlug])
 }
 
+/// A tutor's recurring weekly teaching slots — the Phase 8 timetable.
+///
+/// The plan sketches a separate `TimetableSlot`. This model already is one:
+/// same tutor, same weekday, same start and end, same zone. Adding a second
+/// model meaning "when does this tutor teach" would leave the conflict
+/// detector reading two tables that are free to disagree, and the first
+/// disagreement would be a double-booking nobody could explain. So the two
+/// columns it was missing were added here instead.
 model TutorAvailability {
-  id        String   @id @default(cuid())
-  tutorId   String
-  dayOfWeek Int
-  startTime String
-  endTime   String
-  timezone  String   @default("Asia/Kolkata")
-  mode      String   @default("online")
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  tutor     Tutor    @relation(fields: [tutorId], references: [id], onDelete: Cascade)
+  id            String    @id @default(cuid())
+  tutorId       String
+  dayOfWeek     Int
+  startTime     String
+  endTime       String
+  timezone      String    @default("Asia/Kolkata")
+  mode          String    @default("online")
+  isActive      Boolean   @default(true)
+  /// The slot applies from this date. Null means "always has".
+  ///
+  /// Added for Phase 8: a term change or a holiday is a slot that stops
+  /// applying on a date, and without these the only way to express it was to
+  /// delete the row — which also erased why last month's classes were
+  /// scheduled the way they were.
+  effectiveFrom DateTime?
+  /// And until this one. Null means "still does".
+  effectiveTo   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  tutor         Tutor     @relation(fields: [tutorId], references: [id], onDelete: Cascade)
 
   @@index([tutorId])
   @@index([dayOfWeek])
@@ -1032,6 +1362,7 @@ model Asset {
   createdBy             User?             @relation("AssetCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   generatedPageOgImages GeneratedPage[]   @relation("GeneratedPageOgImage")
   tutorAssets           TutorAsset[]
+  tutorResources        TutorResource[]   @relation("TutorResourceAsset")
   csvImports            CsvImport[]       @relation("CsvImportFileAsset")
   testimonialImages     Testimonial[]     @relation("TestimonialImage")
   successStoryImages    SuccessStory[]    @relation("SuccessStoryImage")
@@ -1423,9 +1754,41 @@ model Payment {
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
 
+  /// Phase 5: real foreign keys.
+  ///
+  /// This model identified its payer by a name and an email STRING, so every
+  /// "what has this student paid?" question was a case-insensitive text match
+  /// that silently missed anybody who typed their address differently at
+  /// checkout. Both stay nullable: historic rows cannot be matched
+  /// retroactively with confidence, and a wrong link is worse than a null.
+  studentId String?
+  /**
+   * Who PAID, when that is not the student.
+   *
+   * `studentId` is the beneficiary — whose lessons these are. For a family
+   * the payer is often a parent, and one column doing both jobs meant either
+   * the package landed on the parent (the child could not see their own
+   * lessons) or the receipt went to the child (the parent had no record).
+   *
+   * Null means the student paid for themselves, which is every row written
+   * before this column existed, so none of them changed meaning. No foreign
+   * key, like `assignedById`: a parent erasing their account must not take a
+   * child's paid-for lessons with them.
+   */
+  payerUserId String?
+
+  student  User?            @relation("PaymentStudent", fields: [studentId], references: [id], onDelete: SetNull)
+  tutorRef Tutor?           @relation("PaymentTutor", fields: [tutorId], references: [id], onDelete: SetNull)
+  packages TuitionPackage[]
+  refunds  Refund[]
+  invoices Invoice[]
+
   @@index([status])
+  @@index([payerUserId])
   @@index([createdAt])
   @@index([customerEmail])
+  @@index([studentId])
+  @@index([tutorId])
 }
 
 /// A direct student <-> tutor thread. Opened when a demo is confirmed and made
@@ -1444,6 +1807,8 @@ model Conversation {
   student       User      @relation("ConversationStudent", fields: [studentId], references: [id], onDelete: Cascade)
   tutor         User      @relation("ConversationTutor", fields: [tutorId], references: [id], onDelete: Cascade)
   messages      Message[]
+  /// The Phase 7 mirror of this conversation. Null until the backfill runs.
+  thread        Thread?   @relation("ThreadSource")
 
   @@unique([studentId, tutorId])
   @@index([studentId])
@@ -1452,12 +1817,28 @@ model Conversation {
 }
 
 model Message {
-  id             String       @id @default(cuid())
-  conversationId String
+  id             String        @id @default(cuid())
+  /// The `Conversation` this message belongs to, when it has one.
+  ///
+  /// Nullable, and it has to be: `Thread` carries four kinds and only
+  /// `tutoring` was ever mirrored from a `Conversation`. A support, team or
+  /// broadcast thread has `Thread.conversationId = null` by design — the model
+  /// says so in as many words — so a message in one has no conversation to
+  /// point at, and a required column here made those three kinds unwritable.
+  /// Relaxing NOT NULL is additive for the step-1 diff: every existing row
+  /// keeps its value, and `Conversation` stays authoritative until step 4.
+  conversationId String?
+  /// The Phase 7 thread this message belongs to.
+  ///
+  /// Nullable for the entire migration and not made required at the end
+  /// either: once `Conversation` is read-only, a row with a null here is a row
+  /// the backfill missed, and that is worth being able to find rather than
+  /// being refused at write time.
+  threadId       String?
   senderId       String
-  body           String       @default("")
+  body           String        @default("")
   /// "text" | "image" | "file" | "audio" | "meet" | "system" — drives how the bubble renders.
-  kind           String       @default("text")
+  kind           String        @default("text")
   attachmentUrl  String?
   attachmentName String?
   attachmentMime String?
@@ -1470,13 +1851,17 @@ model Message {
   deletedAt      DateTime?
   /// Set when the other party opens the thread; drives unread counts and email nudges.
   readAt         DateTime?
-  createdAt      DateTime     @default(now())
-  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  sender         User         @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
-  replyTo        Message?     @relation("MessageReply", fields: [replyToId], references: [id], onDelete: SetNull)
-  replies        Message[]    @relation("MessageReply")
+  createdAt      DateTime      @default(now())
+  conversation   Conversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         User          @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  replyTo        Message?      @relation("MessageReply", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies        Message[]     @relation("MessageReply")
+  thread         Thread?       @relation(fields: [threadId], references: [id], onDelete: SetNull)
+  /// Student S4: reports filed against this message.
+  reports        MessageReport[]
 
   @@index([conversationId, createdAt])
+  @@index([threadId, createdAt])
   @@index([senderId])
 }
 
@@ -1622,6 +2007,10 @@ model StaffMember {
   onDutyUntil  DateTime?
   queuePaused  Boolean    @default(false)
   density      String     @default("cozy")
+  /// Subjects, curricula, cities and languages this person can take, lowercased.
+  /// Read by skill-match routing; empty means "no stated speciality", which
+  /// falls back to least-loaded rather than excluding them from the pool.
+  skills       String[]   @default([])
   lastSeenAt   DateTime?
   offboardedAt DateTime?
   createdAt    DateTime   @default(now())
@@ -1639,6 +2028,25 @@ model StaffMember {
   exportRequests   ExportRequest[]
   scheduledReports ScheduledReport[]
   macros           Macro[]
+  automationRules  AutomationRule[]  @relation("AutomationRuleCreatedBy")
+  cannedReplies    CannedReply[]     @relation("CannedReplyCreatedBy")
+
+  // Phase 4 — demand. Named relations because StaffMember is reachable from
+  // Lead, RoutingRule, SlaPolicy and WorkItem by more than one path, and Prisma
+  // cannot disambiguate those on type alone.
+  ownedLeads     Lead[]         @relation("LeadOwner")
+  routingTargets RoutingRule[]  @relation("RoutingTargetStaff")
+  slaEscalations SlaPolicy[]    @relation("SlaEscalateTo")
+  assignedWork   WorkItem[]     @relation("WorkItemAssignee")
+  handedOverWork WorkItem[]     @relation("WorkItemHandedFrom")
+  handedLeads    Lead[]         @relation("LeadHandedFrom")
+  notifications  Notification[] @relation("StaffNotifications")
+
+  // Phase 5 - money approvals
+  refundsRequested    Refund[]           @relation("RefundRequestedBy")
+  refundsApproved     Refund[]           @relation("RefundApprovedBy")
+  payoutsApproved     Payout[]           @relation("PayoutApprovedBy")
+  settlementsResolved SettlementRecord[] @relation("SettlementResolvedBy")
 
   @@index([status])
   @@index([level])
@@ -1688,6 +2096,10 @@ model Team {
 
   lead    StaffMember? @relation("TeamLead", fields: [leadId], references: [id], onDelete: SetNull)
   members TeamMember[]
+
+  // Phase 4 — a team can own demand and be a routing target.
+  demandLeads  Lead[]        @relation("LeadTeam")
+  routingRules RoutingRule[] @relation("RoutingTargetTeam")
 }
 
 model TeamMember {
@@ -1734,7 +2146,13 @@ model AccessLog {
   id        String   @id @default(cuid())
   userId    String?
   email     String?
-  /// "login" | "logout" | "lockout" | "impersonate.start" | "impersonate.end" | "denied"
+  /// "login" | "logout" | "lockout" | "impersonate.start" | "impersonate.end"
+  /// | "denied" | "thread.read"
+  ///
+  /// `thread.read` is a staff member opening a conversation they are not a
+  /// visible participant in. It lives here rather than in `AuditLog` for the
+  /// same reason a sign-in does: nothing changed, so there is no before and
+  /// after — what is being recorded is that somebody looked.
   kind      String
   /// "ok" | "failed"
   outcome   String
@@ -1974,8 +2392,9 @@ model Family {
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
-  members  FamilyMember[]
-  consents ConsentRecord[]
+  members       FamilyMember[]
+  consents      ConsentRecord[]
+  parentInvites ParentInvite[]  @relation("ParentInviteFamily")
 
   @@index([name])
 }
@@ -1993,6 +2412,20 @@ model FamilyMember {
   /// never deleted, so a payment made while a member stays explainable.
   joinedAt  DateTime  @default(now())
   leftAt    DateTime?
+
+  /**
+   * What this parent may see, beyond the default scope.
+   *
+   * `parentScope()` took this as an argument because nothing persisted it, so
+   * every parent silently got the default and a narrower grant could not be
+   * expressed. Accepting an invite copies the permissions it carried here,
+   * which is what makes them durable and editable afterwards.
+   *
+   * Null means "the default scope" and is NOT the same as `{}`, which means
+   * "explicitly granted nothing optional". Only optional scopes set to exactly
+   * `true` are stored — see sanitiseParentPermissions().
+   */
+  permissions Json?
 
   family Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
   user   User   @relation("FamilyMemberUser", fields: [userId], references: [id], onDelete: Cascade)
@@ -2091,6 +2524,10 @@ model TutorQuality {
   conversionScore   Float    @default(0)
   attendanceScore   Float    @default(0)
   reviewScore       Float    @default(0)
+  /// Phase 8. Completion, punctuality, lesson-note quality and class
+  /// attendance over the tutor's recent taught classes. Stored so the board
+  /// can show the whole breakdown rather than six of seven components.
+  teachingScore     Float    @default(0)
   complaintPenalty  Float    @default(0)
   /// Which inputs were missing when this was computed, so a low band caused by
   /// absent data is distinguishable from one caused by poor performance.
@@ -2101,4 +2538,2366 @@ model TutorQuality {
 
   @@index([band])
   @@index([score])
+}
+
+/**
+ * --------------------------------------------------------------------------
+ */
+/**
+ * Phase 4 — Demand: leads, queues, routing, SLA
+ */
+/**
+ * --------------------------------------------------------------------------
+ */
+
+/// One desk over four intake tables.
+///
+/// ContactLead, DemoRequest, Tutor (applications) and JobApplication each
+/// arrive through their own form and keep their own columns. None of them
+/// carries an owner, a stage or a clock, and adding those four times over
+/// would mean four sources of truth for "who is on this and by when" — the
+/// console would then have to union four different shapes to show one queue.
+///
+/// So ownership lives here instead, keyed to the source row rather than copied
+/// from it. The intake tables are untouched, which matters: they are written by
+/// the public site and were working before this phase.
+model Lead {
+  id String @id @default(cuid())
+
+  /// Which intake table `sourceId` points at. Not an enum: a new intake form
+  /// should not need a migration before it can be worked.
+  sourceType String
+  sourceId   String
+
+  /// Pipeline position. The console groups and bands by this.
+  stage  String  @default("new")
+  /// How it arrived — the page, campaign or form. Feeds the funnel breakdown.
+  source String?
+
+  ownerId String?
+  teamId  String?
+
+  /// Routing inputs, denormalised from the source row at ingestion so a
+  /// routing rule is one indexed read rather than a join per candidate rule.
+  subject    String?
+  curriculum String?
+  city       String?
+  language   String?
+  /// Expected value, for value-band routing and the funnel. Null when unknown;
+  /// zero would read as "worth nothing" rather than "not yet estimated".
+  value      Decimal?
+  currency   String   @default("INR")
+
+  /// The SLA clock. `slaDueAt` is stamped at assignment, `firstResponseAt`
+  /// stops the clock, and `slaBreachedAt` is set once by the breach sweep so a
+  /// breach is a fact with a time rather than a recomputation that changes
+  /// every time the page is opened.
+  /// Which rule assigned this, so round-robin can resume from the right place
+  /// and an audit row can name the rule rather than a person.
+  routedByRuleId String?
+
+  slaPolicyId     String?
+  slaDueAt        DateTime?
+  firstResponseAt DateTime?
+  slaBreachedAt   DateTime?
+  escalatedAt     DateTime?
+
+  /// Who held this before the current owner, and when it must go back.
+  /// "Move all work to…" is a cover arrangement, not a transfer: without a
+  /// return date somebody covering a week of leave keeps the queue forever.
+  handedFromId String?
+  giveBackAt   DateTime?
+
+  nextActionAt DateTime?
+  closedAt     DateTime?
+  /// won | lost | duplicate | spam — set when the lead leaves the pipeline.
+  outcome      String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  owner      StaffMember? @relation("LeadOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  handedFrom StaffMember? @relation("LeadHandedFrom", fields: [handedFromId], references: [id], onDelete: SetNull)
+  team       Team?        @relation("LeadTeam", fields: [teamId], references: [id], onDelete: SetNull)
+  slaPolicy  SlaPolicy?   @relation(fields: [slaPolicyId], references: [id], onDelete: SetNull)
+  workItems  WorkItem[]
+
+  /// One desk row per source row. Re-running ingestion is then idempotent,
+  /// which is what stops a retried webhook creating a second owner for the
+  /// same enquiry.
+  @@unique([sourceType, sourceId])
+  @@index([stage, createdAt])
+  @@index([ownerId, stage])
+  @@index([routedByRuleId, createdAt])
+  @@index([slaDueAt])
+  @@index([slaBreachedAt])
+  @@index([giveBackAt])
+  @@index([createdAt])
+}
+
+/// How new work finds an owner.
+///
+/// Evaluated in `priority` order, first match wins. `match` is a JSON object of
+/// optional facets (subject, curriculum, city, language, valueMin, valueMax);
+/// an absent facet matches anything, so an empty `{}` is the catch-all rule.
+model RoutingRule {
+  id       String @id @default(cuid())
+  name     String
+  surface  String @default("leads")
+  priority Int    @default(100)
+  match    Json   @default("{}")
+  /// round-robin | least-loaded | skill-match | named
+  strategy String @default("round-robin")
+
+  targetTeamId  String?
+  targetStaffId String?
+  enabled       Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  targetTeam  Team?        @relation("RoutingTargetTeam", fields: [targetTeamId], references: [id], onDelete: SetNull)
+  targetStaff StaffMember? @relation("RoutingTargetStaff", fields: [targetStaffId], references: [id], onDelete: SetNull)
+
+  @@index([surface, enabled, priority])
+}
+
+/// How long a stage may sit before it is late.
+model SlaPolicy {
+  id      String @id @default(cuid())
+  name    String
+  surface String @default("leads")
+  /// The stage this policy clocks. One policy per surface+stage.
+  stage   String
+  minutes Int
+
+  /// When true the clock only advances inside business hours, so a lead that
+  /// arrives at 7pm Friday is not already breached on Monday morning.
+  businessHoursOnly Boolean @default(true)
+
+  escalateToId String?
+  enabled      Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  escalateTo StaffMember? @relation("SlaEscalateTo", fields: [escalateToId], references: [id], onDelete: SetNull)
+  leads      Lead[]
+
+  @@unique([surface, stage])
+  @@index([enabled])
+}
+
+/// A unit of work on somebody's list.
+///
+/// Named WorkItem, not Job, because `Job` is already the careers vacancy model
+/// that JobApplication hangs off. Two unrelated things called Job in one schema
+/// is how a query ends up reading the wrong table.
+// ---------------------------------------------------------------------------
+// Phase 6 - Automation: rules, their runs, and canned replies.
+//
+// `Macro` (one click, many actions), `RoutingRule` and `SlaPolicy` already
+// exist from earlier phases. What was missing is the middle layer: a rule that
+// fires on its own, and a durable trace of what it did.
+//
+// The trace is the point. Automation that misfires at scale is worse than no
+// automation, so every run writes its steps whether it succeeded, failed, or
+// was a dry run -- a rule that misbehaves has to be debuggable rather than
+// mysterious.
+// ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// Foreign exchange.
+//
+// The business takes payment in more than one currency -- INR, USD and SAR are
+// all live today -- and every revenue figure summed them as though they were
+// the same unit. 34,003 INR + 375 USD + 2,654 SAR was reported as "Rs 37,032",
+// which understated real revenue by roughly two thirds and is not a rounding
+// error but a category error.
+//
+// Rates are stored, not fetched at render time. A report that calls a third
+// party to draw a page is a page that breaks when the third party does, and an
+// accounting figure that silently changes between two refreshes is not a
+// figure anyone can act on. A script refreshes this table; the reports read it.
+// ---------------------------------------------------------------------------
+
+/// One currency's value against the base, on one date.
+model FxRate {
+  id String @id @default(cuid())
+
+  /// ISO 4217, upper case. "USD", "SAR".
+  currency String
+
+  /// Units of BASE currency per 1 unit of `currency`. USD -> 83.50 means one
+  /// dollar is 83.50 rupees. Decimal, never Float: an exchange rate multiplied
+  /// into every amount is the last place a binary rounding error belongs.
+  rate Decimal @db.Decimal(18, 8)
+
+  /// The date this rate applies from. A payment converts at the latest rate on
+  /// or before its own date, so a figure from June does not silently re-price
+  /// itself when today's rate moves.
+  asOf DateTime @db.Date
+
+  /// Where it came from: "manual", or the API that supplied it. An operator
+  /// correcting a report needs to know whether a rate was typed or fetched.
+  source String @default("manual")
+
+  note String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([currency, asOf])
+  @@index([currency, asOf])
+}
+
+/// When -> if -> then.
+model AutomationRule {
+  id   String @id @default(cuid())
+  name String @unique
+
+  /// `{ kind: "event", event }` | `{ kind: "schedule", everyMinutes }` |
+  /// `{ kind: "condition", subject }`. Validated on write, never trusted on
+  /// read -- the same rule the Macro model follows for `actions`.
+  trigger Json
+
+  /// An and/or tree. `{ all: [...] }` / `{ any: [...] }` / a leaf
+  /// `{ field, op, value }`. An empty tree matches everything, deliberately:
+  /// a rule with no conditions is a rule that always fires, which is a
+  /// legitimate thing to want and must not silently match nothing.
+  conditions Json @default("{}")
+
+  /// assign | notify | email | set-field | create-job | webhook | wait
+  actions Json @default("[]")
+
+  enabled Boolean @default(true)
+
+  /// Logs what it WOULD do and takes no real action. The spec's first safety
+  /// rail, and the one the seven starter rules ship switched on.
+  dryRun Boolean @default(true)
+
+  /// Per-rule hourly action ceiling. Crossing it disables the rule and raises
+  /// an urgent notification, because a runaway rule is worse than a stopped
+  /// one.
+  hourlyCeiling Int @default(100)
+
+  /// Set when the ceiling or an unrecoverable error disabled this rule, so the
+  /// console can say WHY it is off rather than leaving an operator to guess.
+  autoDisabledAt     DateTime?
+  autoDisabledReason String?
+
+  runCount  Int       @default(0)
+  lastRunAt DateTime?
+  lastError String?
+
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  createdBy StaffMember?    @relation("AutomationRuleCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  runs      AutomationRun[]
+
+  @@index([enabled])
+}
+
+/// One execution, with its step trace.
+model AutomationRun {
+  id     String @id @default(cuid())
+  ruleId String
+
+  subjectType String?
+  subjectId   String?
+
+  /// ok | failed | skipped | ceiling | looped | killed
+  status String @default("ok")
+
+  /// The step trace: one entry per action with its outcome. This is what makes
+  /// a misbehaving rule debuggable.
+  steps Json @default("[]")
+
+  error String?
+
+  /// True when nothing was actually written. A dry run still writes THIS row --
+  /// that is the whole point of it.
+  dryRun Boolean @default(false)
+
+  /// Loop detection. A rule whose action re-triggers itself is stopped at hop
+  /// 3; `parentRunId` is the chain that proves how it got there.
+  hop         Int     @default(0)
+  parentRunId String?
+
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+
+  rule AutomationRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+
+  @@index([ruleId, startedAt])
+  @@index([status, startedAt])
+  @@index([subjectType, subjectId])
+}
+
+/// A reusable reply, for the inbox.
+model CannedReply {
+  id      String   @id @default(cuid())
+  title   String
+  body    String
+  tags    String[] @default([])
+  surface String   @default("threads")
+
+  createdById String?
+  usageCount  Int       @default(0)
+  lastUsedAt  DateTime?
+  enabled     Boolean   @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  createdBy StaffMember? @relation("CannedReplyCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([surface, title])
+  @@index([surface, enabled])
+}
+
+model WorkItem {
+  id   String @id @default(cuid())
+  /// call | followup | document | demo | problem | handover
+  type String
+
+  /// What the work is about. `leadId` is set when the subject is a lead, so the
+  /// common case is a real foreign key rather than a loose pair.
+  subjectType String?
+  subjectId   String?
+  leadId      String?
+
+  title String
+  notes String?
+
+  assigneeId   String?
+  /// Set when someone hands this off, so "who gave me this" survives the move.
+  handedFromId String?
+
+  /// When a covering assignee must hand this back. See Lead.giveBackAt.
+  giveBackAt DateTime?
+
+  dueAt    DateTime?
+  priority Int       @default(2)
+  /// open | done | cancelled | blocked
+  status   String    @default("open")
+  outcome  String?
+
+  /// Set when an operator raises "need help"; leads answer from the Problems
+  /// queue. Kept here rather than as a separate table because a problem IS a
+  /// work item — it has an assignee, a due time and an outcome.
+  needsHelp      Boolean   @default(false)
+  helpAnsweredAt DateTime?
+
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  assignee   StaffMember? @relation("WorkItemAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  handedFrom StaffMember? @relation("WorkItemHandedFrom", fields: [handedFromId], references: [id], onDelete: SetNull)
+  lead       Lead?        @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([assigneeId, status, dueAt])
+  @@index([status, dueAt])
+  @@index([leadId])
+  @@index([needsHelp, status])
+  @@index([giveBackAt])
+}
+
+/// What people searched for on the public site and we could not serve.
+///
+/// Feeds the SEO backlog: a search with no results is a page that should exist.
+model SearchLog {
+  id          String   @id @default(cuid())
+  term        String
+  normalised  String
+  resultCount Int      @default(0)
+  city        String?
+  curriculum  String?
+  sourcePage  String?
+  userId      String?
+  createdAt   DateTime @default(now())
+
+  @@index([normalised, createdAt])
+  @@index([resultCount, createdAt])
+  @@index([createdAt])
+}
+
+/// Something a staff member needs to know about.
+///
+/// The minimum the demand phase needs: an SLA breach, a work item assigned,
+/// a handover. Phase 6's rules engine (§5.3) will decide WHICH events become
+/// notifications and through which channel; this is the inbox they land in,
+/// built now because a breach that escalates to nobody is not an escalation.
+///
+/// Deliberately not an email: email has a volume guard, a suppression list and
+/// a sandbox that has blocked this project before. In-app first, email later.
+model Notification {
+  id String @id @default(cuid())
+
+  /// The StaffMember this is for, when it is for staff.
+  ///
+  /// Required through Phases 1-6, when every notification was about work and
+  /// work belongs to staff. Nullable from Phase 7, which adds the user side.
+  staffId String?
+
+  /// The User this is for, when it is for a student, tutor or parent.
+  ///
+  /// Phase 7 adds user-facing notifications - a broadcast, a class reminder -
+  /// which have no StaffMember. Exactly one of `staffId` and `userId` is set,
+  /// enforced by a check constraint in the migration rather than by a comment
+  /// nobody reads.
+  userId String?
+
+  /// Dotted, matching the audit action that raised it: "lead.sla_breached",
+  /// "work.assigned", "work.overdue", "lead.handover".
+  kind     String
+  title    String
+  body     String?
+  /// Where to go to act on it.
+  href     String?
+  /// normal | urgent. Only `urgent` may ever break a digest.
+  priority String  @default("normal")
+
+  subjectType String?
+  subjectId   String?
+
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  staff StaffMember? @relation("StaffNotifications", fields: [staffId], references: [id], onDelete: Cascade)
+  user  User?        @relation("UserNotifications", fields: [userId], references: [id], onDelete: Cascade)
+
+  /// The inbox query: unread first, newest first.
+  @@index([staffId, readAt, createdAt])
+  @@index([userId, readAt, createdAt])
+  @@index([subjectType, subjectId])
+  @@index([createdAt])
+}
+
+/**
+ * --------------------------------------------------------------------------
+ */
+/**
+ * Phase 5 — Money
+ */
+/**
+ * --------------------------------------------------------------------------
+ */
+/// Every amount in this block is `Decimal`, never `Float`.
+///
+/// Not a style preference: in IEEE-754, 0.1 + 0.2 is 0.30000000000000004. A
+/// float ledger drifts by fractions of a paisa per row and stops balancing,
+/// and the first time anybody notices is when a payout disagrees with a bank
+/// statement. Prisma maps Decimal to Postgres `numeric`, which is exact.
+
+/// Sessions a student has bought up front.
+model TuitionPackage {
+  id        String  @id @default(cuid())
+  /// Nullable only so a student's deletion can null it rather than destroy the
+  /// package. Every writer requires one: `createPackageAction` refuses without
+  /// a student.
+  studentId String?
+  /**
+   * Who PAID, when that is not the student.
+   *
+   * `studentId` is the beneficiary — whose lessons these are. For a family
+   * the payer is often a parent, and one column doing both jobs meant either
+   * the package landed on the parent (the child could not see their own
+   * lessons) or the receipt went to the child (the parent had no record).
+   *
+   * Null means the student paid for themselves, which is every row written
+   * before this column existed, so none of them changed meaning. No foreign
+   * key, like `assignedById`: a parent erasing their account must not take a
+   * child's paid-for lessons with them.
+   */
+  payerUserId String?
+  tutorId   String?
+
+  subject    String?
+  curriculum String?
+
+  sessionsTotal Int @default(0)
+  /// Incremented as sessions are delivered. Never decremented on its own — a
+  /// correction is an explicit adjustment so the history survives.
+  sessionsUsed  Int @default(0)
+
+  ratePerSession Decimal @db.Decimal(12, 2)
+  currency       String  @default("INR")
+
+  /// active | exhausted | expired | cancelled | transferred
+  status String @default("active")
+
+  startsAt        DateTime  @default(now())
+  expiresAt       DateTime?
+  /// Set when the package moves to another student or tutor, pointing at the
+  /// package that replaced it — a chain, not a deleted row.
+  transferredToId String?
+
+  paymentId String?
+
+  /// Who assigned this, when an operator did it rather than a student buying.
+  ///
+  /// adminplan: "assign a tutor to a student for a period". That is this
+  /// model — a student, a tutor, a subject, a rate, a start and an expiry —
+  /// so a second `Assignment` table would be the same five columns with a
+  /// different name, and `TeachingSession.packageId` already points here.
+  ///
+  /// Null means the student bought it themselves. Set means an operator did,
+  /// and `assignmentNote` says why, because an assignment somebody cannot
+  /// explain later is one nobody can defend.
+  assignedById   String?
+  assignedAt     DateTime?
+  assignmentNote String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// SetNull, not Cascade -- the same choice Payment and Invoice already made.
+  ///
+  /// Deleting a student used to DELETE their packages while KEEPING their
+  /// payments and invoices, so the same money survived in two tables and
+  /// vanished from the third. Worse, a package is what `LedgerEntry` rows of
+  /// `refType = 'TuitionPackage'` point at for deferred-revenue recognition,
+  /// and the payout run reads exactly those rows to decide what a tutor has
+  /// earned. Cascading the package away left them pointing at nothing, against
+  /// this phase's own rule that every rupee traces to a student, tutor,
+  /// package and ledger entry.
+  ///
+  /// A financial record outlives the person it belonged to. Erasure nulls the
+  /// link; it does not destroy the books.
+  student         User?            @relation("PackageStudent", fields: [studentId], references: [id], onDelete: SetNull)
+  tutor           Tutor?           @relation("PackageTutor", fields: [tutorId], references: [id], onDelete: SetNull)
+  payment         Payment?         @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  transferredTo   TuitionPackage?  @relation("PackageTransfer", fields: [transferredToId], references: [id], onDelete: SetNull)
+  transferredFrom TuitionPackage[] @relation("PackageTransfer")
+  invoices        Invoice[]
+
+  teachingSessions TeachingSession[] @relation("TeachingSessionPackage")
+
+  @@index([studentId, status])
+  @@index([payerUserId])
+  @@index([tutorId, status])
+  @@index([status, expiresAt])
+  @@index([assignedById])
+}
+
+/// A numbered demand for money, or a record that money was taken.
+model Invoice {
+  id     String @id @default(cuid())
+  /// Human-facing and unique. Generated, never chosen: a duplicate invoice
+  /// number is the kind of thing an auditor stops on.
+  number String @unique
+
+  /// tuition | package | adjustment | payout
+  kind String @default("tuition")
+
+  studentId String?
+  /**
+   * Who PAID, when that is not the student.
+   *
+   * `studentId` is the beneficiary — whose lessons these are. For a family
+   * the payer is often a parent, and one column doing both jobs meant either
+   * the package landed on the parent (the child could not see their own
+   * lessons) or the receipt went to the child (the parent had no record).
+   *
+   * Null means the student paid for themselves, which is every row written
+   * before this column existed, so none of them changed meaning. No foreign
+   * key, like `assignedById`: a parent erasing their account must not take a
+   * child's paid-for lessons with them.
+   */
+  payerUserId String?
+  tutorId   String?
+  packageId String?
+  paymentId String?
+
+  /// Net of tax. `tax` is carried separately so a future GST change does not
+  /// require re-deriving history from a blended total.
+  amount   Decimal @db.Decimal(12, 2)
+  tax      Decimal @default(0) @db.Decimal(12, 2)
+  currency String  @default("INR")
+
+  /// draft | issued | paid | void
+  status String @default("draft")
+
+  issuedAt DateTime  @default(now())
+  dueAt    DateTime?
+  paidAt   DateTime?
+  pdfUrl   String?
+
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  student User?           @relation("InvoiceStudent", fields: [studentId], references: [id], onDelete: SetNull)
+  tutor   Tutor?          @relation("InvoiceTutor", fields: [tutorId], references: [id], onDelete: SetNull)
+  package TuitionPackage? @relation(fields: [packageId], references: [id], onDelete: SetNull)
+  payment Payment?        @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+
+  @@index([studentId, status])
+  @@index([payerUserId])
+  @@index([tutorId, status])
+  @@index([status, issuedAt])
+  @@index([dueAt])
+}
+
+/// Money going back, and the approval it needed.
+model Refund {
+  id        String  @id @default(cuid())
+  paymentId String
+  amount    Decimal @db.Decimal(12, 2)
+  currency  String  @default("INR")
+
+  /// Typed by the requester and recorded verbatim. A refund with no stated
+  /// reason is unauditable.
+  reason        String
+  requestedById String
+  approvedById  String?
+  /// Why it was turned down, when it was.
+  declineReason String?
+
+  gatewayRefundId String?
+  /// requested | approved | declined | processing | settled | failed
+  status          String  @default("requested")
+  /// What the gateway said when it failed, kept so a retry is informed.
+  failureReason   String?
+
+  createdAt  DateTime  @default(now())
+  approvedAt DateTime?
+  settledAt  DateTime?
+  updatedAt  DateTime  @updatedAt
+
+  payment     Payment      @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  requestedBy StaffMember  @relation("RefundRequestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
+  approvedBy  StaffMember? @relation("RefundApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([paymentId])
+}
+
+/// What a tutor is owed for a period, and whether it has been paid.
+model Payout {
+  id      String @id @default(cuid())
+  tutorId String
+
+  periodStart DateTime
+  periodEnd   DateTime
+
+  grossAmount Decimal @db.Decimal(12, 2)
+  commission  Decimal @db.Decimal(12, 2)
+  netAmount   Decimal @db.Decimal(12, 2)
+  currency    String  @default("INR")
+
+  /// The sessions this statement covers, so the figure can be re-derived
+  /// rather than trusted.
+  sessionCount Int @default(0)
+
+  /// draft | approved | paid | failed | cancelled
+  status    String  @default("draft")
+  /// bank | upi | manual
+  method    String  @default("bank")
+  /// The bank's own reference, typed in when marking paid.
+  reference String?
+
+  approvedById String?
+  approvedAt   DateTime?
+  paidAt       DateTime?
+  notes        String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tutor      Tutor        @relation(fields: [tutorId], references: [id], onDelete: Cascade)
+  approvedBy StaffMember? @relation("PayoutApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+
+  /// One statement per tutor per period. A second one is a double payment.
+  @@unique([tutorId, periodStart, periodEnd])
+  @@index([status, periodEnd])
+  @@index([tutorId, status])
+}
+
+/// What IB Gram keeps, and when.
+///
+/// Resolved by a priority ladder: the LOWEST priority number wins, and a tie
+/// breaks on the narrowest scope. A rule with no dates is always in force.
+model CommissionRule {
+  id String @id @default(cuid())
+
+  /// global | city | tutor | subject
+  scope String
+  /// The city slug, tutor id or subject name this applies to. Null for global.
+  refId String?
+
+  percentage Decimal  @db.Decimal(5, 2)
+  flatFee    Decimal? @db.Decimal(12, 2)
+
+  /// tuition | package — what kind of earning it is taken from.
+  appliesTo String @default("tuition")
+
+  priority Int @default(100)
+
+  effectiveFrom DateTime  @default(now())
+  effectiveTo   DateTime?
+  enabled       Boolean   @default(true)
+
+  note      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([scope, refId, enabled])
+  @@index([enabled, priority])
+}
+
+/// Double-entry. Every transaction writes rows that sum to zero.
+///
+/// `debit` and `credit` are separate columns rather than one signed amount,
+/// because that is how the entries are read back and summed, and a sign error
+/// in a single column is invisible until the totals disagree.
+model LedgerEntry {
+  id        String   @id @default(cuid())
+  entryDate DateTime @default(now())
+
+  /// cash | fees | commission | tutor_payable | refunds | tax
+  account String
+
+  debit    Decimal @default(0) @db.Decimal(12, 2)
+  credit   Decimal @default(0) @db.Decimal(12, 2)
+  currency String  @default("INR")
+
+  /// Payment | Refund | Payout | TuitionPackage | Invoice
+  refType String
+  refId   String
+  /// Groups the rows of ONE transaction. Every group must balance.
+  txnId   String
+
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([txnId])
+  @@index([account, entryDate])
+  @@index([refType, refId])
+  @@index([entryDate])
+}
+
+/// A Razorpay settlement line, imported for reconciliation.
+model SettlementRecord {
+  id String @id @default(cuid())
+
+  /// The gateway's settlement id and the payment it refers to.
+  settlementRef    String
+  gatewayPaymentId String?
+  orderId          String?
+
+  amount   Decimal @db.Decimal(12, 2)
+  fee      Decimal @default(0) @db.Decimal(12, 2)
+  tax      Decimal @default(0) @db.Decimal(12, 2)
+  currency String  @default("INR")
+
+  settledAt DateTime
+
+  /// matched | missing_locally | amount_mismatch | missing_at_gateway
+  matchStatus  String    @default("matched")
+  /// Set once somebody has looked at a mismatch and decided.
+  resolvedAt   DateTime?
+  resolvedById String?
+  resolution   String?
+
+  importedAt DateTime @default(now())
+
+  resolvedBy StaffMember? @relation("SettlementResolvedBy", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  /// One row per settlement line. Re-importing the same report is then a
+  /// no-op rather than a duplicated mismatch queue.
+  @@unique([settlementRef, gatewayPaymentId])
+  @@index([matchStatus, settledAt])
+  @@index([orderId])
+}
+
+/**
+ * --------------------------------------------------------------------------
+ */
+/**
+ * Phase 7 — Conversations
+ */
+/**
+ * --------------------------------------------------------------------------
+ */
+
+/// One conversation of any kind: tutoring, support, team chat or a broadcast.
+///
+/// `Conversation` is the old model and stays authoritative until the migration
+/// in the plan's section 5.4 reaches step 4. This table is additive: for the
+/// whole of steps 1-3 it is a mirror, and the rollback at every step is to
+/// stop writing to it. Nothing here deletes or rewrites a `Conversation` row,
+/// because a lost message cannot be recovered from anywhere.
+model Thread {
+  id String @id @default(cuid())
+
+  /// "tutoring"  - a student and a tutor, migrated from `Conversation`.
+  /// "support"   - a user and operations.
+  /// "team"      - staff only: a direct thread or a group.
+  /// "broadcast" - one sender, many recipients, acknowledgement tracked.
+  kind String
+
+  /// Shown as the thread title. Null for tutoring threads, which are titled by
+  /// the other participant's name.
+  subject String?
+
+  /// "active" | "closed" - closed blocks new messages and hides the thread
+  /// from the user, exactly as `Conversation.status` does today.
+  status String @default("active")
+
+  /// Survives demo cancellation once the student has paid. Carried over from
+  /// `Conversation.permanent` by the backfill.
+  permanent Boolean @default(false)
+
+  /// What this thread is about, when it is about a record: ("Lead", id),
+  /// ("DemoBooking", id), ("TuitionPackage", id).
+  contextType String?
+  contextId   String?
+
+  /// Drives the inbox sort and the "unanswered for N hours" filter.
+  lastMessageAt DateTime?
+
+  /// When a staff member first replied. The SLA clock for support threads
+  /// stops here; null on an active support thread means nobody has answered
+  /// yet, which is the one number the inbox is built to surface.
+  firstStaffReplyAt DateTime?
+
+  /// The `Conversation` this thread mirrors.
+  ///
+  /// Unique, and the reason the backfill is safe to run twice: it upserts on
+  /// this column, so a re-run corrects rows instead of duplicating them. It is
+  /// also how dual-write finds the pair for a given conversation without a
+  /// lookup table, and how `scripts/threads/verify.ts` compares the two models
+  /// row by row rather than guessing at an ordering.
+  ///
+  /// Null for threads that never had a conversation: support, team, broadcast.
+  conversationId String? @unique
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  participants ThreadParticipant[]
+  messages     Message[]
+  conversation Conversation?       @relation("ThreadSource", fields: [conversationId], references: [id], onDelete: SetNull)
+
+  /// The inbox query: by kind, newest first.
+  @@index([kind, lastMessageAt])
+  @@index([contextType, contextId])
+  /// "unanswered support threads, oldest first".
+  @@index([status, lastMessageAt])
+  @@index([kind, status, firstStaffReplyAt])
+}
+
+/// Who is in a thread, and whether the others can see them.
+model ThreadParticipant {
+  id       String @id @default(cuid())
+  threadId String
+  userId   String
+
+  /// "student" | "tutor" | "parent" | "staff" | "observer"
+  role String
+
+  /// An operations observer the other participants must NOT see.
+  ///
+  /// Reading somebody's conversation without appearing in it is a real power,
+  /// so it is recorded twice: this flag keeps the row out of the participant
+  /// list the user is shown, and opening the thread writes an `AccessLog` row.
+  /// Invisible to the student, never invisible to the audit.
+  invisible Boolean @default(false)
+
+  mutedAt    DateTime?
+  lastReadAt DateTime?
+
+  /// "Got it" on a broadcast. Null means delivered but not acknowledged, which
+  /// is the distinction a broadcast's acknowledgement list exists to make.
+  acknowledgedAt DateTime?
+
+  joinedAt DateTime  @default(now())
+  /// Set when somebody leaves. The row stays so the thread keeps its history.
+  leftAt   DateTime?
+
+  thread Thread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  user   User   @relation("ThreadParticipantUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([threadId, userId])
+  @@index([userId, lastReadAt])
+  @@index([threadId, invisible])
+}
+
+/// Every notable thing that happened, as a row.
+///
+/// Distinct from `AuditLog`, which records what a STAFF MEMBER did and exists
+/// for accountability. This records what HAPPENED - including things no human
+/// did, like a payment webhook or a package running low - and exists so a
+/// notification rule has something to match on.
+model EventLog {
+  id String @id @default(cuid())
+
+  /// Dotted and stable: "demo.confirmed", "payment.failed", "package.low".
+  /// Notification rules match on this exact string, so renaming one silently
+  /// disables every rule that watched it.
+  type String
+
+  /// "user" | "staff" | "system" | "webhook"
+  actorType String
+  actorId   String?
+
+  subjectType String?
+  subjectId   String?
+
+  payload Json @default("{}")
+
+  createdAt DateTime @default(now())
+
+  @@index([type, createdAt])
+  @@index([subjectType, subjectId])
+  @@index([createdAt])
+}
+
+/// Who hears about an event, and how.
+///
+/// The section 5.3 coverage matrix, as rows. The point of the table is that
+/// adding a notification stops being a deploy.
+model NotificationRule {
+  id String @id @default(cuid())
+
+  /// Matches `EventLog.type`.
+  eventType String
+
+  /// "student" | "tutor" | "parent" | "staff" | "role" | "user"
+  audience    String
+  /// Narrows `audience`: a staff level for "role", a user id for "user".
+  ///
+  /// Empty string, never null, for "the whole audience". A nullable column in
+  /// a unique key is a trap: Postgres treats two NULLs as distinct, so
+  /// ("demo.confirmed", "student", NULL) could be inserted twice and each copy
+  /// would send its own email. `NULLS NOT DISTINCT` fixes that in SQL but
+  /// cannot be expressed in Prisma, so the column would read as permanent
+  /// schema drift. A sentinel has the same meaning and no edge case.
+  audienceRef String @default("")
+
+  /// Any of "inapp" | "email" | "digest". Empty means the rule is a
+  /// placeholder - it matches and does nothing, which is how the matrix shows
+  /// a dash.
+  channels String[] @default([])
+
+  /// Which `EmailTemplate.key` to render. Null falls back to the built-in
+  /// template for this event type, so a rule is never broken by a missing row.
+  templateKey String?
+
+  /// Minutes between two sends of this rule to the same recipient. 0 means no
+  /// throttle. This is per-rule; the per-recipient ceiling in
+  /// `src/lib/notifications/volume-guard.ts` applies on top and cannot be
+  /// turned off from here.
+  throttleMinutes Int @default(0)
+
+  /// Log what it WOULD send, without sending. Writes `OutboundMessage` rows
+  /// with status "dry-run", so a new rule can be watched for a day before it
+  /// reaches anybody.
+  dryRun Boolean @default(false)
+
+  enabled Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([eventType, audience, audienceRef])
+  @@index([eventType, enabled])
+}
+
+/// What one person wants to hear about.
+///
+/// Absent means "use the rule's channels". Present and empty means "nothing" -
+/// an explicit opt-out, which is why this is a row and not a null check.
+model NotificationPreference {
+  id     String @id @default(cuid())
+  userId String
+
+  eventType String
+  channels  String[] @default([])
+  /// "instant" | "daily" | "weekly" | null (follow the rule).
+  digest    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation("NotificationPreferenceUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, eventType])
+}
+
+/// An email template as a row, so changing wording is not a deploy.
+///
+/// The eight functions in `src/lib/emails.ts` stay in the code as the
+/// fallback. A missing or unparseable row renders the built-in version rather
+/// than sending nothing - a template editor that can break transactional email
+/// by saving a typo is worse than no template editor.
+model EmailTemplate {
+  id String @id @default(cuid())
+
+  /// Matches the built-in function: "tutor.credentials", "demo.scheduled",
+  /// "message.new", "payment.receipt".
+  key String @unique
+
+  subject  String
+  bodyHtml String
+  bodyText String
+
+  /// `[{ name, label, example }]` - drives the variable picker and the
+  /// preview. Declared rather than inferred, so the picker lists what the
+  /// template actually supports instead of what somebody once typed.
+  variables Json @default("[]")
+
+  /// False keeps the built-in version in use while the row is drafted.
+  enabled Boolean @default(false)
+
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  updatedBy User?                  @relation("EmailTemplateEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+  versions  EmailTemplateVersion[]
+
+  @@index([enabled])
+}
+
+/// Every saved version of a template.
+///
+/// Written on each save, before the update, in the same transaction. Email
+/// wording carries legal and payment detail, so "what did we actually send
+/// them in March" has to be answerable - and the answer cannot depend on
+/// somebody having remembered to keep a copy.
+model EmailTemplateVersion {
+  id         String @id @default(cuid())
+  templateId String
+
+  /// 1, 2, 3 - unique per template, so versions are orderable without
+  /// trusting timestamps.
+  version Int
+
+  subject   String
+  bodyHtml  String
+  bodyText  String
+  variables Json   @default("[]")
+
+  savedById String?
+  savedAt   DateTime @default(now())
+
+  template EmailTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  savedBy  User?         @relation("EmailTemplateVersionAuthor", fields: [savedById], references: [id], onDelete: SetNull)
+
+  @@unique([templateId, version])
+  @@index([templateId, savedAt])
+}
+
+/// Every message this platform sent out, and what became of it.
+///
+/// The row is written BEFORE the send attempt, not after. A send that crashes
+/// mid-flight would otherwise leave no trace at all, and "did we email them?"
+/// would have no answer precisely when it matters.
+model OutboundMessage {
+  id String @id @default(cuid())
+
+  /// "email" | "inapp"
+  channel String
+
+  templateKey String?
+  /// The address or user id this went to.
+  toRef       String
+
+  subject String?
+  body    String  @default("")
+
+  /// "queued" | "sent" | "failed" | "bounced" | "complained" | "suppressed"
+  /// | "dry-run" | "throttled"
+  ///
+  /// "throttled" and "suppressed" are recorded rather than dropped: a message
+  /// the volume guard stopped is the single most useful thing to see when
+  /// somebody reports not receiving an email.
+  status String @default("queued")
+
+  /// The SES message id, for matching a bounce notification back to a send.
+  providerId String?
+  error      String?
+
+  /// Which notification rule caused this, when one did.
+  ruleId String?
+
+  openedAt  DateTime?
+  clickedAt DateTime?
+  sentAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([channel, status, createdAt])
+  @@index([toRef, createdAt])
+  @@index([providerId])
+  @@index([templateKey, createdAt])
+}
+
+/// Addresses that must not be emailed again.
+///
+/// SES counts a send to a known-bad address against this account's reputation,
+/// and reputation is what got this project stuck in the sandbox once already.
+/// A hard bounce or a complaint lands here automatically and the guard refuses
+/// the address from then on.
+model EmailSuppression {
+  id      String @id @default(cuid())
+  /// Lower-cased on write, because "A@b.com" and "a@b.com" are one inbox.
+  address String @unique
+
+  /// "bounce" | "complaint" | "manual" | "unsubscribe"
+  reason String
+  detail String?
+
+  /// Set when somebody deliberately lifts it. The row stays, so lifting a
+  /// suppression is itself visible.
+  releasedAt   DateTime?
+  releasedById String?
+
+  createdAt DateTime @default(now())
+
+  @@index([reason, createdAt])
+  @@index([releasedAt])
+}
+
+/**
+ * --------------------------------------------------------------------------
+ */
+/**
+ * Phase 8 — Teaching operations
+ */
+/**
+ * --------------------------------------------------------------------------
+ */
+
+/// One taught class.
+///
+/// Named `TeachingSession`, not `Session`, which the plan's sketch uses: this
+/// schema already has a `Session` and it is the LOGIN session — token hash,
+/// IP, expiry. Two models called `Session`, one holding auth tokens and one
+/// holding a child's maths lesson, is the kind of collision that produces a
+/// query against the wrong table in a hurry at the wrong moment.
+model TeachingSession {
+  id String @id @default(cuid())
+
+  /// The package this class is drawn from, when it is drawn from one. Null for
+  /// a one-off or a converted demo.
+  packageId String?
+  /// The demo this grew out of, when it did.
+  bookingId String?
+
+  tutorId   String
+  studentId String?
+
+  subject String
+
+  /**
+   * When the class starts, in UTC.
+   * ALWAYS UTC in the column, always rendered in the viewer's own zone. The
+   * business teaches students in Dubai and the Gulf from tutors in India, so
+   * "4pm" is two different instants depending on who says it — and a stored
+   * local time with the zone implied by the server is how a family misses a
+   * class and a tutor is marked absent for turning up correctly.
+   */
+  scheduledAt     DateTime
+  durationMinutes Int      @default(60)
+
+  /// "online" | "in-person"
+  mode String @default("online")
+
+  /// "scheduled" | "completed" | "cancelled" | "no_show" | "rescheduled"
+  status String @default("scheduled")
+
+  /// The Meet link for this class. One per session, not one per tutor.
+  meetLink String?
+
+  /// When the tutor actually started and ended. Distinct from `scheduledAt`
+  /// and the duration, because punctuality is a quality signal and "ran late"
+  /// is a different fact from "was scheduled late".
+  startedAt DateTime?
+  endedAt   DateTime?
+
+  /**
+   * What cancelling this class cost, and why.
+   * `Decimal`, never `Float`. The rule is absolute in this schema: in
+   * IEEE-754, 0.1 + 0.2 is 0.30000000000000004, and a fee that disagrees with
+   * what was charged is a dispute. Null means no fee was applied.
+   */
+  cancellationFee  Decimal?  @db.Decimal(12, 2)
+  cancelledAt      DateTime?
+  cancelledById    String?
+  cancellationNote String?
+
+  /// The session this one replaced, when a reschedule created it. Kept so the
+  /// history shows the move rather than a gap.
+  rescheduledFromId String?
+
+  createdAt   DateTime @default(now())
+  createdById String?
+  updatedAt   DateTime @updatedAt
+
+  tutor           Tutor             @relation("TeachingSessionTutor", fields: [tutorId], references: [id], onDelete: Cascade)
+  student         User?             @relation("TeachingSessionStudent", fields: [studentId], references: [id], onDelete: SetNull)
+  package         TuitionPackage?   @relation("TeachingSessionPackage", fields: [packageId], references: [id], onDelete: SetNull)
+  booking         DemoBooking?      @relation("TeachingSessionBooking", fields: [bookingId], references: [id], onDelete: SetNull)
+  rescheduledFrom TeachingSession?  @relation("TeachingSessionReschedule", fields: [rescheduledFromId], references: [id], onDelete: SetNull)
+  rescheduledTo   TeachingSession[] @relation("TeachingSessionReschedule")
+
+  attendance  Attendance[]
+  lessonNotes LessonNote[]
+  /// Teacher T3: material attached to this class.
+  resourceLinks ResourceLink[] @relation("ResourceLinkSession")
+
+  /// Reviews anchored to this class, and the invitations that asked for them.
+  /// Both `SET NULL` on delete: a review outlives the session record it names.
+  reviews        TutorReview[]   @relation("TutorReviewSession")
+  reviewRequests ReviewRequest[] @relation("ReviewRequestSession")
+  /// Phase 11: the Studio room for this class, if one was opened.
+  studioRoom     StudioRoom?     @relation("StudioRoomSession")
+  /// Teacher T3: homework set in this class, as tracked objects.
+  homeworkSet    Homework[]      @relation("HomeworkSession")
+
+  /// "this tutor's week", the single most-run query on the surface.
+  @@index([tutorId, scheduledAt])
+  @@index([studentId, scheduledAt])
+  @@index([packageId])
+  /// "what is running right now" for the live wall.
+  @@index([status, scheduledAt])
+  @@index([scheduledAt])
+}
+
+/// Who turned up, as recorded by whom.
+///
+/// A row per PERSON per session, not a column on the session: a class has a
+/// tutor and a student and they can disagree — a tutor who was present for a
+/// student who was not is the commonest case, and it is the one that decides
+/// whether the session is billable.
+model Attendance {
+  id        String @id @default(cuid())
+  sessionId String
+  userId    String
+
+  /// "tutor" | "student"
+  role String
+
+  /// "present" | "absent" | "late" | "excused"
+  status String
+
+  /**
+   * Who marked it.
+   * A tutor marks their own class; operations can correct it afterwards. The
+   * correction is what this column exists for — "the tutor said present and
+   * ops changed it to absent" is a different fact from either one alone, and
+   * it is the fact a billing dispute turns on. An `AuditLog` row is written
+   * alongside, so the correction has a reason as well as an author.
+   */
+  markedById String?
+  markedAt   DateTime @default(now())
+
+  note String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  session TeachingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user    User            @relation("AttendanceUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  /// One mark per person per session. The guard belongs here rather than in
+  /// application code: two tabs marking at once must produce one row.
+  @@unique([sessionId, userId])
+  @@index([userId, markedAt])
+  @@index([status, markedAt])
+}
+
+/// What was taught, what was set, and what the tutor privately thought.
+model LessonNote {
+  id        String @id @default(cuid())
+  sessionId String
+  tutorId   String
+
+  topicsCovered String
+  homework      String?
+
+  /// The tutor's read on how the student did, 1-5. Not the student's review of
+  /// the tutor — that is `TutorReview`, and conflating the two would let a
+  /// tutor's own note move their public rating.
+  studentRating Int?
+
+  /**
+   * The half the family never sees.
+   * Separate column rather than a flag on one body of text, because "shared"
+   * has to be decidable by the query that loads the parent's view. A single
+   * field with a boolean beside it means one bad `select` leaks a tutor's
+   * candid assessment of a child to their parent.
+   */
+  privateNote String?
+
+  /// Whether the shared part is visible to the parent yet.
+  sharedWithParent Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  session TeachingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  tutor   Tutor           @relation("LessonNoteTutor", fields: [tutorId], references: [id], onDelete: Cascade)
+
+  /// The tracked homework this note set. Named apart from `homework` above,
+  /// which is the free-text record of what was SAID and stays as it is.
+  homeworkRows Homework[] @relation("HomeworkLessonNote")
+
+  /// One note per tutor per session.
+  @@unique([sessionId, tutorId])
+  @@index([tutorId, createdAt])
+  @@index([sharedWithParent])
+}
+
+/// A stretch of time nobody teaches: a closure, a tutor's leave, a family away.
+///
+/// ## Why one model with a scope, and not three things
+///
+/// A platform closure, a tutor's leave and a student's absence are three
+/// different facts with three different consequences — but they are the same
+/// SHAPE (a dated range in a zone, with optional hours), and every reader asks
+/// the same question of all three: "is this time blocked for these two people?"
+/// Three tables would mean three queries and three chances for them to
+/// disagree. The `scope` column is what keeps the consequences apart, and
+/// `holidayApplies` in src/lib/sessions/holidays.ts is the one place that
+/// decides who each kind reaches.
+///
+/// It is deliberately NOT a flag on `TutorAvailability`. That model's
+/// `effectiveFrom`/`effectiveTo` can retire a slot from a date, which is a term
+/// change; it cannot say "away for one week and back after", cannot express a
+/// closure that applies to every tutor at once, and has nowhere at all to put a
+/// family's absence.
+///
+/// ## Why the dates are TEXT
+///
+/// Because a holiday is a DATE, not an instant, and the two are not
+/// interchangeable here. "26 January" in Delhi and "26 January" in Dubai are
+/// different 24 hours, and this business teaches Gulf students from Indian
+/// tutors, so both readings are in play for the same class.
+///
+/// A `DateTime` column would force the zone decision at write time and then
+/// hide it: Postgres hands a timestamp back at midnight UTC, which is 05:30 in
+/// Delhi and 04:00 in Dubai — so "the 26th" would silently mean the wrong 24
+/// hours for everybody not on UTC. `YYYY-MM-DD` plus an explicit `timezone`
+/// says what is meant and leaves the conversion to `fromZone`, which knows the
+/// tz database. The strings also sort and range-compare correctly in SQL,
+/// because ISO dates are lexicographically ordered.
+model TeachingHoliday {
+  id String @id @default(cuid())
+
+  /// "platform" | "tutor" | "student" — see HOLIDAY_SCOPES.
+  scope String
+
+  /// Set on a tutor's leave. Null on the other two.
+  tutorId   String?
+  /// Set on a family's absence. Null on the other two.
+  studentId String?
+
+  /// What it is, as somebody reading the calendar would say it.
+  name String
+
+  /// `YYYY-MM-DD`, inclusive, read in `timezone`. Never a timestamp.
+  startDate String
+  /// `YYYY-MM-DD`, inclusive. Equal to `startDate` for a single day.
+  endDate   String
+
+  /// The zone the two dates are a date IN. Never assumed, never an offset.
+  timezone String @default("Asia/Kolkata")
+
+  /**
+   * A half day: `HH:MM` in `timezone`, blocking only these hours of each day.
+   * Null on BOTH means the whole of each day. In scope because the alternative
+   * is worse than the feature: a tutor away on Tuesday morning, recorded as a
+   * whole day, marks their Tuesday afternoon classes unavailable too — and an
+   * operator then chases a clash against a lesson that is going ahead fine.
+   * Recurring annual holidays are NOT modelled. A recurrence needs an
+   * expansion horizon and an exception list, and for half the holidays this
+   * business observes the Gregorian date is not derivable at all — Eid's is
+   * announced by moon sighting weeks beforehand. One row per year is one
+   * INSERT and is always right.
+   */
+  startTime String?
+  endTime   String?
+
+  /**
+   * The row's natural key, so a double submit is refused by the database.
+   * A composite `@@unique([scope, tutorId, studentId, startDate, endDate])`
+   * does not work: Postgres treats NULLs in a unique index as DISTINCT, and a
+   * platform closure is null in both id columns — so the constraint would guard
+   * a tutor's leave and a family's absence and quietly let the business be
+   * closed twice for the same week. That is the shape of bug that looks tested
+   * because two of the three cases pass.
+   * `holidayKey` collapses the nulls to empty strings, so this column is
+   * never null and one `@unique` is a real constraint evaluated under the row
+   * lock — not an `if` two concurrent submits can both pass.
+   */
+  key String @unique
+
+  /// A lifted holiday is deactivated and kept, never deleted — the same rule as
+  /// a retired availability slot. Deleting it would erase why a week of classes
+  /// was moved.
+  isActive Boolean @default(true)
+
+  /// Why it was declared, carried beside the audit row for whoever reads the
+  /// calendar rather than the log.
+  note String?
+
+  createdAt   DateTime @default(now())
+  createdById String?
+  updatedAt   DateTime @updatedAt
+
+  /// Cascade on both: a leave record for a deleted tutor, or an absence for a
+  /// deleted student, is not a historical fact worth keeping — unlike a taught
+  /// class, which is an accounting record and so uses SetNull.
+  tutor   Tutor? @relation("TeachingHolidayTutor", fields: [tutorId], references: [id], onDelete: Cascade)
+  student User?  @relation("TeachingHolidayStudent", fields: [studentId], references: [id], onDelete: Cascade)
+
+  /// "what is blocked in this window", the only query this table serves. The
+  /// date is part of the index because every read is a range over it.
+  @@index([scope, startDate])
+  @@index([tutorId, startDate])
+  @@index([studentId, startDate])
+  @@index([isActive, startDate])
+}
+
+/// ---------------------------------------------------------------------------
+/// Phase 11 — the Studio. See docs/adminplan.md §5.7.
+///
+/// Five planes: scheduling stays on Google Calendar, identity is this model,
+/// media is LiveKit, the board is Excalidraw+Yjs, and events are `StudioEvent`.
+/// Only the media plane needs a third-party credential; everything here works
+/// without one.
+/// ---------------------------------------------------------------------------
+
+model StudioRoom {
+  id String @id @default(cuid())
+
+  /// The class this room is for. One room per session, enforced by @unique:
+  /// two rooms for one class is two places for a student to wait alone.
+  sessionId String @unique
+
+  /// "livekit" today. Named rather than assumed so a move to a self-hosted
+  /// SFU — or off LiveKit entirely — is a column value, not a migration.
+  provider String @default("livekit")
+
+  /// The provider's own room identifier, once one exists. Null until the room
+  /// is actually opened, which is what distinguishes "scheduled" from "open".
+  providerRoomId String?
+
+  /// "scheduled" | "open" | "live" | "ended"
+  ///
+  /// `open` means the doors are unlocked (T-10m) and `live` means somebody is
+  /// actually in it. The admin wall needs that distinction: a room nobody
+  /// joined is a class that did not happen, and it looks identical to a
+  /// healthy one if the only states are open and ended.
+  status String @default("scheduled")
+
+  openedAt  DateTime?
+  startedAt DateTime?
+  endedAt   DateTime?
+
+  /// The Yjs document holding the board. Null until the board is first drawn
+  /// on, so an empty room costs nothing.
+  boardDocId String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  session      TeachingSession     @relation("StudioRoomSession", fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  participants StudioParticipant[]
+  events       StudioEvent[]
+
+  @@index([status, openedAt])
+  @@index([providerRoomId])
+}
+
+model StudioParticipant {
+  id     String @id @default(cuid())
+  roomId String
+  userId String
+
+  /// "tutor" | "student" | "parent" | "staff"
+  role String
+
+  /// An operations observer the room must NOT see.
+  ///
+  /// Deliberately the same concept as `ThreadParticipant.invisible` (§5.4) and
+  /// it carries the same obligation: invisible to the room, **never** invisible
+  /// to the audit. Every observed room writes an `AccessLog` row, exactly as
+  /// reading somebody's conversation does.
+  invisible Boolean @default(false)
+
+  joinedAt DateTime?
+  leftAt   DateTime?
+
+  /// Removed by a moderator. NOT the same fact as `leftAt`.
+  ///
+  /// `decideJoin` refuses on this and deliberately does not refuse on
+  /// `leftAt`: a tutor who pressed Leave to refill a glass of water — or
+  /// mis-tapped it on a phone — must be able to come back, and conflating the
+  /// two locked people out of lessons their families had paid for. Rejoining
+  /// is the ordinary case; `rejoinCount` exists because a flaky connection is
+  /// expected.
+  ///
+  /// A removal is a decision somebody made, with a reason, recorded in
+  /// `AuditLog` and in a `moderation.remove` StudioEvent. It sticks.
+  removed Boolean @default(false)
+
+  /// How many times this person reconnected.
+  ///
+  /// Recorded because attendance is derived from presence, and a flaky
+  /// connection that rejoins four times is ONE attendance, not four. Without
+  /// the count, a dropped student looks identical to a student who left and
+  /// came back — and one of those is a refund conversation.
+  rejoinCount Int @default(0)
+
+  /// "good" | "fair" | "poor", as the client reported it.
+  ///
+  /// Reported, never scored against a tutor: this measures their ISP, not
+  /// their teaching. It exists so "the class was unwatchable" has evidence.
+  connectionGrade String?
+
+  room StudioRoom @relation(fields: [roomId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user User       @relation("StudioParticipantUser", fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([roomId, userId])
+  @@index([userId, joinedAt])
+  @@index([roomId, invisible])
+}
+
+model StudioEvent {
+  id     String @id @default(cuid())
+  roomId String
+
+  /// Null for events the system raised rather than a person.
+  actorUserId String?
+
+  /// "join" | "leave" | "board.snapshot" | "chat" | "hand.raise" | "poll" |
+  /// "moderation.mute" | "moderation.remove" | "moderation.end" | "board.erase"
+  kind String
+
+  payload Json @default("{}")
+
+  at DateTime @default(now())
+
+  room StudioRoom @relation(fields: [roomId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  /// The room's timeline, which is the query this table exists to serve.
+  @@index([roomId, at])
+  @@index([kind, at])
+  /// One kind within one room, newest first: the lobby, breakout, board and
+  /// IA/EE reads. Migration: database/migrations/phase13/001-studio-event-index.sql
+  @@index([roomId, kind, at])
+}
+
+// ---------------------------------------------------------------------------
+// Phase 10 — the integrations hub and the webhook inbox.
+// Migration: database/migrations/phase10/001-integrations.sql
+// ---------------------------------------------------------------------------
+
+/// One configured third-party provider: Razorpay, SES, GSC, GA4, S3, Cloudinary,
+/// Turnstile, Google Calendar, the LLM provider, Sentry.
+///
+/// The point of the table is that credentials stop living in `.env` and stop
+/// living as loose files in the repo root. `config` holds what is safe to show
+/// back; `secretsEncrypted` holds everything else, AES-256-GCM, and is never
+/// selected into anything a browser will see.
+model Integration {
+  id   String @id @default(cuid())
+  /// Stable provider key from src/lib/integrations/providers.ts, e.g. "razorpay".
+  key  String @unique
+  name String
+
+  /// "live" | "disabled" | "error"
+  status String @default("disabled")
+
+  /// Non-secret settings only — region, bucket, property id, cloud name.
+  config Json @default("{}")
+
+  /// AES-256-GCM over a JSON object of every secret. Null until one is saved.
+  secretsEncrypted Bytes?
+
+  lastCheckAt DateTime?
+  lastCheckOk Boolean?
+  lastError   String?
+  rotatedAt   DateTime?
+
+  /// No relation on purpose: the cutover owner has no User row. The audit row
+  /// written in the same transaction is the authoritative "who".
+  updatedById String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  events IntegrationEvent[]
+
+  @@index([status])
+}
+
+/// Every call in or out of a provider, including the raw body of an inbound
+/// webhook and whether its signature verified.
+model IntegrationEvent {
+  id String @id @default(cuid())
+
+  /// Null when the webhook arrived before anybody configured the provider.
+  integrationId String?
+  /// Always set, even when integrationId is not.
+  source        String
+
+  /// "in" | "out"
+  direction String
+  kind      String
+  payload   Json   @default("{}")
+
+  /// "received" | "rejected" | "failed" | "ok"
+  status String
+  error  String?
+
+  /// The verbatim request body. The only thing a signature can be re-checked
+  /// against — re-serialised JSON changes byte order and every HMAC fails.
+  rawBody     String?
+  signatureOk Boolean?
+
+  /// The provider's own delivery id, or a SHA-256 of the body.
+  dedupeKey String?
+
+  replayCount    Int       @default(0)
+  lastReplayAt   DateTime?
+  lastReplayById String?
+
+  createdAt DateTime @default(now())
+
+  integration Integration? @relation(fields: [integrationId], references: [id], onDelete: SetNull)
+
+  @@unique([source, dedupeKey])
+  @@index([direction, createdAt(sort: Desc)])
+  @@index([status, createdAt(sort: Desc)])
+  @@index([source, createdAt(sort: Desc)])
+  @@index([integrationId, createdAt(sort: Desc)])
+}
+
+/// Teacher T3: a plan the tutor wrote once and teaches from repeatedly.
+///
+/// Deliberately NOT a LessonNote with a flag. A note is a record of a lesson
+/// that happened — pinned to one session, carrying a rating and a private note
+/// about a specific child, and used as evidence. A template belongs to no
+/// session and no student and is an input rather than a record. One table for
+/// both means every "what was taught" query has to remember to exclude the
+/// templates, and the first one that forgets shows a blank plan to a parent as
+/// though it were their child's lesson.
+///
+/// `topics` and `homework` mirror `LessonNote.topicsCovered` and
+/// `LessonNote.homework` on purpose: applying a template IS copying those two
+/// fields into a note, so the shapes match and the copy is a copy.
+model LessonTemplate {
+  id      String @id @default(cuid())
+  tutorId String
+
+  /// What the tutor calls it in the picker. Their words, not a slug.
+  name String
+
+  /// Free text, not a relation to Subject: a tutor files their own plan under
+  /// whatever they call the subject, and requiring the taxonomy row to exist
+  /// first would mean a plan cannot be saved at all.
+  subject String?
+
+  topics   String
+  homework String?
+
+  /// The tutor's working notes ON THE PLAN — how to pitch it, what students
+  /// usually get wrong. Never copied into a student-visible note.
+  notes String?
+
+  /// What it was built for, so the picker can warn when a 90-minute plan is
+  /// dropped into a 60-minute class.
+  durationMinutes Int?
+
+  /// The picker sorts by use, not alphabetically: a tutor has four plans they
+  /// teach weekly and twenty they wrote once.
+  usageCount Int       @default(0)
+  lastUsedAt DateTime?
+
+  /// Retired, never deleted — the same rule as a retired availability slot.
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  tutor Tutor @relation("LessonTemplateTutor", fields: [tutorId], references: [id], onDelete: Cascade)
+
+  /// One name per tutor: two plans called "Projectiles intro" is a tutor
+  /// picking the wrong one in a hurry, so the database refuses, not the form.
+  @@unique([tutorId, name])
+  @@index([tutorId, isActive, lastUsedAt(sort: Desc)])
+}
+
+/// Teacher T3: the tutor's own library of teaching material.
+///
+/// Not `TutorAsset`, which links a tutor to an Asset for their PUBLIC profile
+/// and is read by the public profile renderer. Filing a worksheet in the same
+/// table as a profile photo is how a worksheet ends up on a public page.
+///
+/// A resource is EITHER a file or a link, because half of what a tutor reuses
+/// is a video or a graph they did not author and should not be uploading a
+/// copy of.
+model TutorResource {
+  id      String @id @default(cuid())
+  tutorId String
+
+  title       String
+  description String?
+
+  /// "file" | "link". Named rather than inferred from which column is null:
+  /// "neither is set" and "a link with no url yet" are different bugs and only
+  /// one is worth showing the tutor.
+  kind String @default("file")
+
+  /// Set when kind = "file".
+  assetId String?
+  /// Set when kind = "link".
+  url     String?
+
+  subject String?
+
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  tutor Tutor  @relation("TutorResourceTutor", fields: [tutorId], references: [id], onDelete: Cascade)
+  /// SET NULL, not Cascade: the row records that the tutor filed something
+  /// here. Vanishing it silently is how a tutor loses a worksheet and cannot
+  /// tell what happened; a null renders as "no longer available", which is
+  /// true and actionable.
+  asset Asset? @relation("TutorResourceAsset", fields: [assetId], references: [id], onDelete: SetNull)
+
+  links ResourceLink[]
+
+  @@index([tutorId, isActive, createdAt(sort: Desc)])
+  @@index([assetId])
+}
+
+/// Where a resource has been attached — one class, or one student.
+///
+/// A join table rather than a JSON array because "which resources were used in
+/// this class" is run by the lesson note, the parent recap and the student's
+/// materials list. As an array each of those scans every resource the tutor
+/// owns; as rows it is one index hit.
+model ResourceLink {
+  id         String @id @default(cuid())
+  resourceId String
+
+  /// Exactly one of these two is set.
+  sessionId String?
+  studentId String?
+
+  /**
+   * The row's natural key, so a double submit is refused by the database.
+   * A composite unique over the three columns does NOT work: Postgres treats
+   * NULLs in a unique index as DISTINCT, so a resource attached to a student
+   * (null sessionId) could be attached twice and the constraint would allow
+   * it. `key` collapses the nulls to empty strings, so this column is never
+   * null and the unique is a real constraint evaluated under the row lock —
+   * not an `if` that two concurrent submits both pass. Same device as
+   * `TeachingHoliday.key`, for the same reason.
+   */
+  key String @unique
+
+  createdAt   DateTime @default(now())
+  createdById String?
+
+  /// Cascade on all three: the link is meaningless without the thing it points
+  /// at. The resource itself survives — only the attachment goes.
+  resource TutorResource    @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  session  TeachingSession? @relation("ResourceLinkSession", fields: [sessionId], references: [id], onDelete: Cascade)
+  student  User?            @relation("ResourceLinkStudent", fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@index([studentId])
+  @@index([resourceId])
+}
+
+
+/// IBGram Teacher Pro — the tutor's own subscription.
+///
+/// ## Absence means free
+///
+/// A tutor with no row is on the free plan. The alternative — a row per tutor
+/// at signup — makes the gate's answer depend on a backfill having run, and a
+/// backfill that misses somebody locks a tutor out of their own dashboard.
+///
+/// The same reasoning sets the failure direction everywhere: a database error,
+/// an unmigrated table or an unreadable row all resolve to FREE, never to PRO
+/// and never to an exception. A paid tutor briefly seeing the free tier is a
+/// support ticket; a gate that throws takes down every page that renders it,
+/// and one that fails open gives away content we pay to license.
+///
+/// What each plan actually includes is in `src/lib/tutor/subscription.ts`, not
+/// here — so changing a limit is a deploy, not a data migration.
+model TutorSubscription {
+  id      String @id @default(cuid())
+  tutorId String @unique
+
+  /// "free" | "pro"
+  plan String @default("free")
+
+  /**
+   * "active" | "past_due" | "cancelled" | "expired".
+   * `past_due` is NOT a downgrade. A failed renewal on an expired card must
+   * not take a tutor's past papers away mid-lesson, so the entitlement stands
+   * until `currentPeriodEnd` passes and only then expires.
+   */
+  status String @default("active")
+
+  /**
+   * "paid" | "earned" | "granted" — how they got it, which is a different
+   * question from what they have.
+   * Kept apart so "how many tutors actually pay us" is one query rather than
+   * an inference, and so cancelling a paid plan cannot silently revoke a plan
+   * that was earned by teaching.
+   */
+  source String @default("paid")
+
+  currentPeriodStart DateTime  @default(now())
+  /// Null never expires — an operations grant with no end date.
+  currentPeriodEnd   DateTime?
+
+  /// They keep what they paid for until the period ends. Revoking at the
+  /// moment of cancellation is charging for time not served.
+  cancelAtPeriodEnd Boolean   @default(false)
+  cancelledAt       DateTime?
+  cancelReason      String?
+
+  /**
+   * What they are charged, at the price agreed when they subscribed.
+   * `Decimal`, never `Float` — in IEEE-754, 0.1 + 0.2 is 0.30000000000000004,
+   * and a fee that disagrees with what was charged is a dispute. Held on the
+   * row rather than read from a constant, so a later price change does not
+   * silently re-price everybody who already subscribed.
+   */
+  priceAmount Decimal? @db.Decimal(12, 2)
+  currency    String   @default("INR")
+  /// "half" | "year" | "triennial" — 6 months, 1 year, 3 years.
+  interval    String   @default("half")
+
+  /// The gateway's id, so a webhook can find this row. Null for earned and
+  /// granted plans, which never touch the gateway.
+  externalRef String?
+
+  /// "YYYY-MM" — which month's teaching earned a free month. Set only when
+  /// source = "earned", and what stops the monthly job granting it twice.
+  earnedForMonth String?
+
+  /// A grant always carries who and why: a comped plan with no stated reason
+  /// is indistinguishable from a bug in the billing code.
+  grantedById String?
+  grantNote   String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  tutor Tutor @relation("TutorSubscriptionTutor", fields: [tutorId], references: [id], onDelete: Cascade)
+
+  @@index([status, currentPeriodEnd])
+  @@index([externalRef])
+  @@index([source, earnedForMonth])
+}
+
+
+/// ---------------------------------------------------------------------------
+/// Teacher T2 — work supply
+/// ---------------------------------------------------------------------------
+
+/**
+ * A family's open ask, before any tutor is attached.
+ *
+ * ## Why this is not `DemoRequest`
+ *
+ * `DemoRequest` carries a chosen tutor. It is the record of "this family wants
+ * a trial with THIS person", which is the end of a search. This is the other
+ * end: "we need Physics HL for a Year 12, online, this week" with nobody
+ * chosen yet. Tutors bid on it.
+ *
+ * Collapsing the two would mean either a DemoRequest with a null tutor — a
+ * nullable foreign key that silently changes what every existing query means —
+ * or a tutor being auto-assigned before the family has chosen one, which is
+ * the behaviour families complain about on every marketplace.
+ */
+model StudentRequest {
+  id        String @id @default(cuid())
+  studentId String
+
+  /// As the family typed it, and as a slug for matching against TutorSubject.
+  subjectName String
+  subjectSlug String
+  curriculum  String
+  grade       String
+
+  /// Null for an online-only ask; a city makes home tuition matchable.
+  citySlug String?
+  cityName String?
+  areaName String?
+
+  /// "online" | "home" | "hybrid"
+  mode String @default("online")
+  /// "immediate" | "this-week" | "flexible"
+  urgency String @default("flexible")
+  /// A band, never an exact figure: an exact budget is an anchor the family
+  /// has to defend, and it suppresses proposals from tutors slightly above it.
+  budgetBand String?
+  notes      String?
+
+  /// "open" | "matched" | "closed" | "expired"
+  status      String    @default("open")
+  closedAt    DateTime?
+  closeReason String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  student   User            @relation("StudentRequestStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  proposals TutorProposal[] @relation("TutorProposalRequest")
+
+  /// The feed query: open requests in a subject, newest first. `status` leads
+  /// because it eliminates most rows before anything else is considered.
+  @@index([status, subjectSlug, createdAt])
+  @@index([status, citySlug])
+  @@index([studentId, createdAt])
+}
+
+/**
+ * One tutor's pitch for one request.
+ *
+ * ## Why `declineReason` is a column and not a note
+ *
+ * A declined proposal with no reason is a dead end for everybody: the tutor
+ * learns nothing, the family cannot be matched better next time, and support
+ * cannot tell a price objection from a timing one. The database enforces that
+ * a decline carries a reason — see the CHECK constraint in
+ * `database/migrations/teacher/001-verification-and-proposals.sql`, which
+ * Prisma cannot express.
+ *
+ * ## Why `rate` is on the proposal
+ *
+ * A tutor may pitch below their list rate for a request they want. The rate
+ * agreed is the one on the proposal, not the one on the profile, and holding
+ * it here is what makes the later package price defensible.
+ */
+model TutorProposal {
+  id        String @id @default(cuid())
+  requestId String
+  tutorId   String
+
+  pitch    String
+  rate     Decimal? @db.Decimal(12, 2)
+  currency String   @default("INR")
+
+  /// Times this tutor offered. Stored rather than re-derived from availability,
+  /// because availability changes and a quoted slot must not.
+  slots DateTime[] @default([])
+
+  /// "sent" | "viewed" | "replied" | "booked" | "declined" | "withdrawn" | "expired"
+  state         String  @default("sent")
+  declineReason String?
+
+  sentAt    DateTime  @default(now())
+  viewedAt  DateTime?
+  repliedAt DateTime?
+  closedAt  DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  request StudentRequest @relation("TutorProposalRequest", fields: [requestId], references: [id], onDelete: Cascade)
+  tutor   Tutor          @relation("TutorProposalTutor", fields: [tutorId], references: [id], onDelete: Cascade)
+
+  /// One LIVE proposal per tutor per request. The partial unique index that
+  /// enforces it (excluding withdrawn and expired, so a tutor may pitch again
+  /// after withdrawing) is in the migration — Prisma has no partial unique.
+  @@index([tutorId, state, sentAt])
+  @@index([requestId, state])
+}
+
+/// ---------------------------------------------------------------------------
+/// Teacher T1 — where a tutor is paid
+/// ---------------------------------------------------------------------------
+
+/**
+ * A tutor's bank account.
+ *
+ * ## What is in the clear, and why
+ *
+ * `accountName`, `ifsc` and `bankName` are legible: they are what the tutor
+ * must be shown to confirm they entered the right account, and an IFSC is a
+ * public branch code. `accountMask` is the last four digits, which is what
+ * every payout screen displays.
+ *
+ * The full account number lives ONLY in `secret`, encrypted. Nothing in the
+ * application decrypts it except the payout file builder. A support agent
+ * looking at this row sees enough to help and not enough to leak.
+ */
+model TutorBankAccount {
+  id      String @id @default(cuid())
+  tutorId String @unique
+
+  accountName String
+  /// Last four digits. What a screen shows; never enough to pay to.
+  accountMask String
+  ifsc        String
+  bankName    String?
+
+  /// The encrypted account number. Decrypted in exactly one place.
+  secret String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  tutor Tutor @relation("TutorBankAccountTutor", fields: [tutorId], references: [id], onDelete: Cascade)
+}
+
+
+/// ---------------------------------------------------------------------------
+/// Student S4 — the attainment band's denominator
+/// ---------------------------------------------------------------------------
+
+/**
+ * One topic of one subject's syllabus.
+ *
+ * ## Why this exists
+ *
+ * `attainmentBands()` in src/lib/student/week.ts draws a band only where BOTH
+ * halves are real: enough rated lesson notes, and a syllabus to measure
+ * coverage against. With no topics stored anywhere it returned an empty array
+ * for every student, so the §4.5 row — which the plan calls the signature of
+ * the student dashboard — rendered for nobody. The logic was written and
+ * tested; it had no denominator.
+ *
+ * "Band 5, 14 of 0 topics" is not a softer version of the truth. It is a
+ * different claim, which is why the function refuses rather than guesses.
+ *
+ * ## Why matching is on NAME
+ *
+ * A tutor types a subject on a lesson note; they do not pick a syllabus id
+ * mid-lesson. A normalised Subject -> Unit -> Topic hierarchy would be more
+ * correct and would join to nothing. `subjectSlug` makes the lookup one
+ * indexed equality instead of normalising every row at read time;
+ * `subjectName` is what gets displayed.
+ */
+model SyllabusTopic {
+  id String @id @default(cuid())
+
+  /// "IB" | "IGCSE"
+  curriculum  String
+  /// As a tutor would write it: "Physics HL".
+  subjectName String
+  /// Normalised for matching: "physics hl".
+  subjectSlug String
+  topic       String
+
+  /// The paper or unit it belongs to, for grouping a syllabus list.
+  unit     String?
+  position Int     @default(0)
+
+  /// A retired topic stops counting towards the denominator without losing the
+  /// notes already written against it.
+  active Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  /// Two rows for "Kinematics" in Physics HL would inflate the denominator and
+  /// quietly lower every student's coverage.
+  @@unique([curriculum, subjectSlug, topic])
+  @@index([curriculum, subjectSlug, position])
+}
+
+/// ---------------------------------------------------------------------------
+/// Student S6 — the way into the parent portal
+/// ---------------------------------------------------------------------------
+
+/**
+ * An invitation for a parent to see their child's account.
+ *
+ * §3 of the student plan makes the parent portal the bar for the whole module.
+ * `Family`, `FamilyMember` and `ConsentRecord` all existed; this did not, so a
+ * parent had no way in at all. The state machine is already written and tested
+ * in `src/lib/student/family.ts` against exactly this shape.
+ *
+ * ## The token IS the credential
+ *
+ * §S6 asks for "a passwordless family link for a parent who will not create an
+ * account". That makes the token the credential, which is why it is unique,
+ * why `expiresAt` is required, and why accepted and revoked are two columns
+ * rather than one status: a link that was used and then had access withdrawn
+ * is a different story from one that was never used, and support needs to be
+ * able to tell them apart.
+ *
+ * The token is taken as an argument by the pure functions rather than
+ * generated inside them — a pure function with a random number generator in it
+ * is untestable, and two callers would mint two tokens for one invite.
+ */
+model ParentInvite {
+  id    String @id @default(cuid())
+  /// Unguessable, single-use, and the whole of the credential.
+  token String @unique
+
+  familyId        String
+  /// The child this invite is ABOUT.
+  studentId       String
+  /// Who sent it. On a family account this need not be the student.
+  invitedByUserId String
+
+  /// "email" | "phone"
+  channel String
+  /// Normalised on the way in, so the comparison on accept is not a bet on how
+  /// somebody happened to type their own address.
+  to      String
+
+  /// Only optional scopes granted `true` are stored. A stored `money: false`
+  /// would be a lie a settings screen could render, and a lie about money is
+  /// the worst kind on that page.
+  permissions Json @default("{}")
+
+  expiresAt        DateTime
+  acceptedAt       DateTime?
+  acceptedByUserId String?
+  revokedAt        DateTime?
+  revokedReason    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  family     Family @relation("ParentInviteFamily", fields: [familyId], references: [id], onDelete: Cascade)
+  student    User   @relation("ParentInviteStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  invitedBy  User   @relation("ParentInviteInviter", fields: [invitedByUserId], references: [id], onDelete: Cascade)
+  acceptedBy User?  @relation("ParentInviteAccepter", fields: [acceptedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([studentId, createdAt])
+  @@index([expiresAt, acceptedAt])
+}
+
+
+/// ---------------------------------------------------------------------------
+/// Teacher T3 / Student S2 — homework as a tracked object
+/// ---------------------------------------------------------------------------
+
+/**
+ * Homework a tutor set, with a due date and files.
+ *
+ * `LessonNote.homework` stays: it is the record of what was SAID in the
+ * lesson, every existing note has its homework there, and the schedule
+ * renders it. This row is what a tutor creates when they want it TRACKED —
+ * due, submitted, marked. Three plan bullets (T3 "due date and attachments",
+ * T3 "homework review", S2 "overdue carries an orange spine") cannot be built
+ * on free text without guessing.
+ *
+ * `attachments` is a JSON list of { url, name, mime, size }, not a join table:
+ * a homework file has no life of its own, and `Message` carries its attachment
+ * inline for the same reason. Validated as an array by a CHECK constraint.
+ */
+model Homework {
+  id           String  @id @default(cuid())
+  sessionId    String
+  lessonNoteId String?
+  tutorId      String
+  /// Null only when the student was erased; the tutor's record survives.
+  studentId    String?
+
+  body        String
+  /// Null is "no deadline", a real choice — and nothing without one is overdue.
+  dueAt       DateTime?
+  attachments Json      @default("[]")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  session     TeachingSession      @relation("HomeworkSession", fields: [sessionId], references: [id], onDelete: Cascade)
+  lessonNote  LessonNote?          @relation("HomeworkLessonNote", fields: [lessonNoteId], references: [id], onDelete: SetNull)
+  tutor       Tutor                @relation("HomeworkTutor", fields: [tutorId], references: [id], onDelete: Cascade)
+  student     User?                @relation("HomeworkStudent", fields: [studentId], references: [id], onDelete: SetNull)
+  submissions HomeworkSubmission[]
+
+  @@index([studentId, dueAt])
+  @@index([tutorId, createdAt])
+  @@index([sessionId])
+}
+
+/**
+ * What a student handed in, and the tutor's mark on it.
+ *
+ * One per student per homework: resubmitting UPDATES the row, which is what a
+ * student means by "I fixed it". Two rows would leave the tutor marking the
+ * wrong one.
+ *
+ * `mark` is free text because "6/7", "B+" and "Good — redo Q4" are all marks a
+ * tutor actually gives. The database refuses an empty submission and a review
+ * stamp with neither mark nor feedback (see the migration's CHECKs).
+ */
+model HomeworkSubmission {
+  id         String @id @default(cuid())
+  homeworkId String
+  studentId  String
+
+  body        String?
+  attachments Json     @default("[]")
+  submittedAt DateTime @default(now())
+
+  feedback     String?
+  mark         String?
+  reviewedAt   DateTime?
+  reviewedById String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  homework Homework @relation(fields: [homeworkId], references: [id], onDelete: Cascade)
+  student  User     @relation("HomeworkSubmissionStudent", fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([homeworkId, studentId])
+  @@index([studentId, submittedAt])
+  /// "submitted and not yet reviewed" — the tutor's real to-do list.
+  @@index([reviewedAt])
+}
+
+/**
+ * A one-off change to a tutor's weekly grid.
+ *
+ * `windowsOn()` in src/lib/tutor/availability.ts already implements it: an
+ * "open" exception REPLACES the day's grid, a "closed" one CUTS a span out.
+ * Written and tested, and called with no exceptions because there was nowhere
+ * to keep one. `TeachingHoliday` stays the tool for whole days off; this is
+ * for part of a day, and for the one-off day ON, which a holiday cannot say.
+ *
+ * `date` is a DATE in the tutor's timezone, not a timestamp, so "Saturday the
+ * 14th" cannot slide to Friday because the server runs in UTC. CHECKs in the
+ * migration hold the time format, pairing and order, and require hours on an
+ * "open" row — an open with no hours would replace the real grid with nothing.
+ */
+model TutorAvailabilityException {
+  id      String   @id @default(cuid())
+  tutorId String
+  date    DateTime @db.Date
+  /// "open" | "closed"
+  kind    String
+  /// "HH:MM". Both null on a "closed" row means the whole day.
+  startTime String?
+  endTime   String?
+  timezone  String  @default("Asia/Kolkata")
+  note      String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  tutor Tutor @relation("AvailabilityExceptionTutor", fields: [tutorId], references: [id], onDelete: Cascade)
+
+  @@index([tutorId, date])
+}
+
+/// ---------------------------------------------------------------------------
+/// Student S4 — safety
+/// ---------------------------------------------------------------------------
+
+/**
+ * "Report this message."
+ *
+ * The report is the record; escalation is NOT here. Filing one also writes an
+ * EventLog row and the existing NotificationRule routing decides who in ops
+ * hears — so this table never has to know who ops are.
+ *
+ * The reported text is not copied: unsending sets `Message.deletedAt` and
+ * keeps the body, so the evidence survives without this becoming a second
+ * store of possibly-abusive content.
+ */
+model MessageReport {
+  id         String @id @default(cuid())
+  messageId  String
+  reporterId String
+
+  /// "harassment" | "inappropriate" | "contact-sharing" | "spam" | "other"
+  reason String
+  note   String?
+
+  /// "open" | "actioned" | "dismissed". Closing requires a date and a written
+  /// resolution (CHECK in the migration): a resolution nobody can read back is
+  /// a resolution nobody can audit.
+  status       String    @default("open")
+  resolvedAt   DateTime?
+  resolvedById String?
+  resolution   String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  message  Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  reporter User    @relation("MessageReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+
+  /// Pressing Report twice is one report.
+  @@unique([messageId, reporterId])
+  @@index([status, createdAt])
+}
+
+/**
+ * "Block."
+ *
+ * One-directional and silent: A blocking B stops B reaching A and tells B
+ * nothing, because telling the blocked party is how a block becomes an
+ * escalation. Blocking one's own current tutor is allowed — a child who feels
+ * unsafe must not be told they can't — and the action that does it also files
+ * a report, so ops see it the same day.
+ */
+model UserBlock {
+  id        String   @id @default(cuid())
+  blockerId String
+  blockedId String
+  reason    String?
+  createdAt DateTime @default(now())
+
+  blocker User @relation("UserBlockBlocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("UserBlockBlocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+  /// The send path asks "has the recipient blocked me".
+  @@index([blockedId])
+}
+
+/// Phase 9 Search Console index-request queue. Created by
+/// database/migrations/phase9/001-gsc-index-queue.sql and read with raw SQL;
+/// modelled here so `prisma db push` on deploy does not try to DROP it.
+model GscIndexRequest {
+  id              String    @id
+  url             String
+  kind            String
+  status          String    @default("queued")
+  note            String?
+  coverageState   String?
+  verdict         String?
+  robotsState     String?
+  indexingState   String?
+  googleCanonical String?
+  lastCrawlTime   DateTime?
+  detail          String?
+  actorId         String?
+  inspectedAt     DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@index([status, createdAt(sort: Desc)])
+  @@index([url, createdAt(sort: Desc)])
+}
+
+/// The ledger scripts/migrate-all.mjs keeps (one row per applied SQL file).
+/// Modelled only so `prisma db push` on deploy does not try to DROP it: the
+/// table is not empty, so the push would abort after the deploy has already
+/// stopped the old app.
+model MigrationLog {
+  file       String   @id
+  sha256     String
+  applied_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("_migration_log")
 }

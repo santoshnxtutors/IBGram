@@ -1,5 +1,6 @@
 import { AdminShell } from "../_components/AdminShell";
 import { AdminPageHeader, AdminCard, AdminEmptyState } from "../_components/AdminPrimitives";
+import { requireCapability } from "../_lib/access";
 import { TutorReachClient } from "./TutorReachClient";
 import { prisma } from "@/lib/db";
 
@@ -8,6 +9,9 @@ export const dynamic = "force-dynamic";
 type ReachFaq = { question: string; answer: string };
 
 export default async function AdminTutorReachPage() {
+  // These are per-tutor landing pages whose thin ones are held out of the
+  // sitemap on purpose, so creating and publishing them is seo.manage work.
+  await requireCapability("seo.manage");
   let dbError: string | null = null;
   let items: Array<{
     id: string;

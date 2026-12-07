@@ -1,9 +1,14 @@
-import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { getServerUser } from "@/lib/auth/server";
 import { jsonNoStore } from "@/lib/cache/revalidation";
+import { clientIp } from "@/lib/client-ip";
+import { perKeyLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
+
+/** Anonymous and moderated: five reviews an hour per address keeps a script from flooding the queue. */
+const tooManyReviews = perKeyLimit(5, 60 * 60_000);
 
 const submission = z.object({
   authorName: z.string().trim().min(2, "Please write your name.").max(120, "That name is too long."),
@@ -60,9 +65,28 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   });
   if (duplicate) return jsonNoStore({ ok: true, duplicate: true });
 
+  if (tooManyReviews(clientIp(request.headers))) {
+    return jsonNoStore(
+      { error: "Too many reviews from this connection. Please try again in an hour." },
+      { status: 429 },
+    );
+  }
+
+  /**
+   * Who wrote it, when they are signed in.
+   *
+   * Without this no review could be traced back to the student who left it, so
+   * the "Rate your class" prompt on their Home could never clear: it asks
+   * whether THIS student has reviewed THIS tutor, and every review answered
+   * "nobody". Anonymous reviews stay allowed — a parent may review from the
+   * public page without an account — and simply carry no author.
+   */
+  const author = await getServerUser().catch(() => null);
+
   await prisma.tutorReview.create({
     data: {
       tutorId: tutor.id,
+      authorUserId: author?.id ?? null,
       authorName: input.authorName,
       authorRole: input.authorRole || null,
       location: input.location || null,
@@ -73,9 +97,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     },
   });
 
-  // Nothing is public yet, but clear the cached carousel so an admin publish shows at once.
-  revalidateTag(`cms:tutor-reviews:${tutor.id}`, { expire: 0 });
-  revalidatePath(`/tutor-profile/${tutor.id}/`);
+  // No cache is cleared here: nothing is public until a moderator publishes it,
+  // and the publish paths revalidate. Clearing it on every anonymous POST let a
+  // script keep expiring one tutor's cached profile.
 
   return jsonNoStore({ ok: true });
 }

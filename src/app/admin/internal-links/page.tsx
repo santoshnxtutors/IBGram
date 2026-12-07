@@ -1,6 +1,26 @@
 import { AdminShell } from "../_components/AdminShell";
-import { AdminPageHeader, AdminCard, AdminDataTable, AdminFilterBar, AdminPill, AdminStatusBadge, adminFilterHref } from "../_components/AdminPrimitives";
+import { AdminPageHeader, AdminCard, AdminFilterBar, AdminPill, AdminStatusBadge, adminFilterHref } from "../_components/AdminPrimitives";
+import { requireCapability } from "../_lib/access";
 import { getInternalLinks, getSeoHealth } from "../_lib/admin-data";
+import { Ledger, type LedgerColumn } from "../_ui/ledger";
+import { offsetFor, parsePage, clampPage } from "../_ui/ledger-state";
+
+type LinkRow = Awaited<ReturnType<typeof getInternalLinks>>[number];
+
+const COLUMNS: Array<LedgerColumn<LinkRow>> = [
+  { key: "source", header: "Source", primary: true, cell: (l) => l.sourceTitle },
+  { key: "target", header: "Target", cell: (l) => l.targetUrl },
+  { key: "anchor", header: "Anchor", cell: (l) => l.anchorText },
+  { key: "type", header: "Type", cell: (l) => l.linkType },
+  { key: "priority", header: "Priority", align: "right", cell: (l) => l.priority },
+  { key: "crawlable", header: "Crawlable", cell: (l) => (l.isCrawlable ? "Yes" : "No") },
+  { key: "follow", header: "Follow", cell: (l) => l.followStatus },
+  {
+    key: "status",
+    header: "Status",
+    cell: (l) => <AdminStatusBadge status={l.status === "approved" ? "published" : "review"} />,
+  },
+];
 
 const BASE = "/admin/internal-links";
 
@@ -11,6 +31,9 @@ export default async function AdminInternalLinksPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  // The whole internal link graph, broken links and pending approvals included.
+  // It is SEO working data, and only seo.manage should see it.
+  await requireCapability("seo.manage");
   const params = await searchParams;
   const one = (key: string) => {
     const value = params[key];
@@ -39,9 +62,16 @@ export default async function AdminInternalLinksPage({
     return true;
   });
 
+  // This page used to render EVERY link across every page in one table. With
+  // the site's ~20k pages that is hundreds of thousands of rows, which hung the
+  // server on this route reproducibly. Only a page of rows is materialised now.
+  const paged = clampPage(parsePage(params), links.length);
+  const start = offsetFor(paged);
+  const pageOfLinks = links.slice(start, start + paged.pageSize);
+
   const chip = (label: string, value: string) => ({
     label,
-    href: adminFilterHref(BASE, current, "only", value),
+    href: adminFilterHref(BASE, { ...current, page: undefined }, "only", value),
     active: current.only === value,
   });
   return (
@@ -59,12 +89,23 @@ export default async function AdminInternalLinksPage({
         </AdminPill>
       </AdminFilterBar>
       <div className="grid gap-5 xl:grid-cols-[1fr_360px]">
+        <Ledger
+          caption="Internal links"
+          columns={COLUMNS}
+          rows={pageOfLinks}
+          getRowKey={(link) => link.linkId}
+          basePath={BASE}
+          query={params}
+          total={links.length}
+          pageState={paged}
+          empty={{
+            title: "No internal link matches this search.",
+            detail: "Clear the search or the filter chips above to widen it.",
+          }}
+        />
         <AdminCard>
-          <AdminDataTable columns={["Source", "Target", "Anchor", "Type", "Priority", "Crawlable", "Follow", "Status"]} empty="No internal link matches this search." rows={links.map((link) => [link.sourceTitle, link.targetUrl, link.anchorText, link.linkType, link.priority, link.isCrawlable ? "Yes" : "No", link.followStatus, <AdminStatusBadge key={link.linkId} status={link.status === "approved" ? "published" : "review"} />])} />
-        </AdminCard>
-        <AdminCard>
-          <h2 className="text-xl font-black text-white">Tools</h2>
-          <div className="mt-3 space-y-2 text-sm font-semibold text-slate-300">
+          <h2 className="text-xl font-black text-[var(--ac-ink)]">Tools</h2>
+          <div className="mt-3 space-y-2 text-sm font-semibold text-[var(--ac-ink-2)]">
             <p>Find orphan pages: {seo.weakInternalLinks.length}</p>
             <p>Broken links: {seo.brokenInternalLinks.length}</p>
             <p>Missing city-to-area links: ready</p>

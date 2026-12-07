@@ -1,8 +1,18 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
+import { clientIp } from "@/lib/client-ip";
 import { prisma } from "@/lib/db";
+import { ingestLead } from "@/lib/leads/ingest";
+import { perKeyLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * Every accepted enquiry becomes a routed Lead with an SLA clock, so a script
+ * posting varied text would bury real families on the staff desks. A family
+ * sends one or two; five an hour per address is generous.
+ */
+const tooManyEnquiries = perKeyLimit(5, 60 * 60_000);
 
 const contactSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(160),
@@ -42,11 +52,19 @@ export async function POST(request: NextRequest) {
     return Response.json({ ok: true });
   }
 
-  const ipAddress = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null;
+  // Not the first X-Forwarded-For entry: the client writes that one.
+  const ip = clientIp(request.headers);
+  if (tooManyEnquiries(ip)) {
+    return Response.json(
+      { error: "Too many messages from this connection. Please try again in an hour, or email us directly." },
+      { status: 429 },
+    );
+  }
+  const ipAddress = ip === "unknown" ? null : ip;
   const userAgent = request.headers.get("user-agent")?.slice(0, 400) || null;
 
   try {
-    await prisma.contactLead.create({
+    const created = await prisma.contactLead.create({
       data: {
         name: parsed.data.name,
         email: parsed.data.email || "",
@@ -57,7 +75,29 @@ export async function POST(request: NextRequest) {
         ipAddress,
         userAgent,
       },
+      select: { id: true },
     });
+
+    /**
+     * Route it onto somebody's desk before replying.
+     *
+     * Awaited rather than fired and forgotten: on a serverless invocation the
+     * process can be frozen the moment the response is returned, so a
+     * detached promise is a lead that is sometimes never routed — and
+     * "sometimes" is the hardest kind of bug to find later. The work is four
+     * small indexed queries, well inside the five seconds the phase asks for.
+     *
+     * `ingestLead` never throws: it returns an unrouted result instead. The
+     * enquiry is already saved above, and failing the submission because the
+     * ROUTER had a bad day would turn a staffing problem into a lost customer.
+     */
+    await ingestLead({
+      sourceType: "ContactLead",
+      sourceId: created.id,
+      source: parsed.data.sourcePage || null,
+      subject: parsed.data.inquiryType || null,
+    });
+
     return Response.json({ ok: true });
   } catch {
     return Response.json({ error: "Could not send your message. Please try again or email us directly." }, { status: 500 });

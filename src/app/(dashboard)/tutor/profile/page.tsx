@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { SearchSelect, type Option } from "@/components/ui/search-select";
+import { CURRENCIES } from "@/lib/payment-options";
 import { AlertCircle, BadgeCheck, Camera, CheckCircle2, Clock, ExternalLink, EyeOff, Lock, MessageCircle, Plus, Search, ShieldCheck, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PersonAvatar } from "@/components/tutors/PersonAvatar";
-import { HeaderPill, PageHeader } from "@/components/dashboard/ui";
+import { InlineError, PageTitle, Panel, Skeleton, tutorButton } from "@/components/tutor";
+import { Field, tutorField } from "@/components/tutor/chrome";
+import { Completeness } from "./Completeness";
 import { SubjectPicker } from "@/components/tutors/SubjectPicker";
 import { useCurrentUser } from "@/lib/auth/useCurrentUser";
 import { ALL_COUNTRIES, COUNTRIES, DIAL_CODES, getCountryByCode, splitPhone } from "@/lib/countries";
@@ -77,20 +77,36 @@ const toSlug = (value: string) =>
   value.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+/, "").replace(/-{2,}/g, "-").slice(0, 80);
 const splitList = (value: string) => value.split(",").map((s) => s.trim()).filter(Boolean);
 const toggle = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
-const inputCls = "h-11 rounded-xl";
-const textareaCls = "w-full resize-none rounded-xl border border-border bg-background/50 p-3 text-sm outline-none focus:border-primary";
-const selectCls = "h-11 w-full rounded-xl border border-border bg-background/50 px-3 text-sm outline-none focus:border-primary";
+const textareaField = (minHeight: string) => tutorField(`h-auto resize-none py-2.5 ${minHeight}`);
+
+/** The three status washes. Each colour is the text-safe one on its own wash. */
+const TONE = {
+  warn: { borderColor: "var(--ac-warn)", background: "var(--ac-warn-50)", color: "var(--ac-warn)" },
+  ok: { borderColor: "var(--ac-ok)", background: "var(--ac-ok-50)", color: "var(--ac-ok)" },
+  danger: { borderColor: "var(--ac-danger)", background: "var(--ac-danger-50)", color: "var(--ac-danger)" },
+} as const;
+
+/**
+ * A toggle chip. Its checkbox is visually hidden, which clips the checkbox's
+ * own focus ring to nothing, so the label draws the ring instead — otherwise a
+ * keyboard user tabbing through the chips sees nothing move. The tick is there
+ * so a chosen chip is not told apart by its fill alone.
+ */
+const CHIP =
+  "inline-flex min-h-11 cursor-pointer items-center rounded-full border px-4 font-semibold capitalize transition-colors has-[:focus-visible]:[box-shadow:var(--ac-focus)]";
+const CHIP_ON = { borderColor: "var(--ac-navy-500)", background: "var(--ac-navy-50)", color: "var(--ac-navy-700)" };
+const CHIP_OFF = { borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink-2)" };
 
 function StatusBanner({ status, slug }: { status: TutorProfileStatus; slug?: string }) {
   if (status === "none") return null;
   const map = {
-    pending: { icon: Clock, cls: "border-amber-400/30 bg-amber-400/10 text-amber-800 dark:text-amber-300", text: "Your profile is under review. Once an admin publishes it, you will appear on the Find a Tutor page." },
-    approved: { icon: BadgeCheck, cls: "border-emerald-400/30 bg-emerald-400/10 text-emerald-800 dark:text-emerald-300", text: "Your profile is published and live. Students can find and book demos with you." },
-    rejected: { icon: AlertCircle, cls: "border-rose-400/30 bg-rose-400/10 text-rose-700 dark:text-rose-300", text: "Your profile was not approved. Update the details below and save to resubmit." },
+    pending: { icon: Clock, tone: TONE.warn, text: "Your profile is under review. Once an admin publishes it, you will appear on the Find a Tutor page." },
+    approved: { icon: BadgeCheck, tone: TONE.ok, text: "Your profile is published and live. Students can find and book demos with you." },
+    rejected: { icon: AlertCircle, tone: TONE.danger, text: "Your profile was not approved. Update the details below and save to resubmit." },
   } as const;
-  const { icon: Icon, cls, text } = map[status];
+  const { icon: Icon, tone, text } = map[status];
   return (
-    <div className={`flex flex-wrap items-start gap-2.5 rounded-xl border px-4 py-3 text-sm font-medium ${cls}`}>
+    <div className="flex flex-wrap items-start gap-2.5 rounded-[var(--ac-radius)] border px-4 py-3 font-medium" style={tone}>
       <Icon className="mt-0.5 size-4 shrink-0" /> <span className="flex-1">{text}</span>
       {status === "approved" && slug && (
         <a href={`/tutor-profile/${slug}/`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-bold underline underline-offset-4">
@@ -101,43 +117,65 @@ function StatusBanner({ status, slug }: { status: TutorProfileStatus; slug?: str
   );
 }
 
-function Field({ id, label, hint, className, children }: { id: string; label: string; hint?: string; className?: string; children: React.ReactNode }) {
-  return (
-    <div className={cn("space-y-1.5", className)}>
-      <Label htmlFor={id} className="text-xs">{label}</Label>
-      {children}
-      {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
-    </div>
-  );
-}
-
 function Chips<T extends string>({ options, value, onChange }: { options: readonly T[]; value: T[]; onChange: (next: T[]) => void }) {
   return (
     <div className="flex flex-wrap gap-2">
-      {options.map((option) => (
-        <label key={option} className={`cursor-pointer rounded-full border px-4 py-2 text-sm font-semibold capitalize transition-colors ${value.includes(option) ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:border-primary/50"}`}>
-          <input type="checkbox" className="sr-only" checked={value.includes(option)} onChange={() => onChange(toggle(value, option))} />
-          {option}
-        </label>
-      ))}
+      {options.map((option) => {
+        const on = value.includes(option);
+        return (
+          <label key={option} className={CHIP} style={on ? CHIP_ON : CHIP_OFF}>
+            <input type="checkbox" className="sr-only" checked={on} onChange={() => onChange(toggle(value, option))} />
+            {on && <span aria-hidden className="mr-1.5">✓</span>}
+            {option}
+          </label>
+        );
+      })}
     </div>
   );
 }
 
 function Section({ step, title, description, children }: { step: number; title: string; description?: string; children: React.ReactNode }) {
   return (
-    <Card className="border-border/50">
-      <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2.5 text-lg font-bold">
-          <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-black text-primary">{step}</span>
+    <Panel>
+      <div className="border-b px-5 py-4" style={{ borderColor: "var(--ac-line)" }}>
+        <h2 className="flex items-center gap-2.5 text-[length:var(--ac-text-lg)] font-semibold" style={{ color: "var(--ac-navy-900)" }}>
+          <span
+            className="ac-num grid size-6 shrink-0 place-items-center rounded-full text-[length:var(--ac-text-xs)] font-semibold"
+            style={{ background: "var(--ac-navy-50)", color: "var(--ac-navy-700)" }}
+          >
+            {step}
+          </span>
           {title}
-        </CardTitle>
-        {description && <p className="text-sm text-muted-foreground">{description}</p>}
-      </CardHeader>
-      <CardContent>{children}</CardContent>
-    </Card>
+        </h2>
+        {description && (
+          <p className="mt-1" style={{ color: "var(--ac-ink-2)" }}>
+            {description}
+          </p>
+        )}
+      </div>
+      <div className="px-5 py-5">{children}</div>
+    </Panel>
   );
 }
+
+/**
+ * Every currency a tutor can price themselves in.
+ *
+ * The same `CURRENCIES` list the checkout offers, so a tutor cannot choose
+ * something the buyer's side has no way to quote. Full names on the labels
+ * because "SAR" and "SGD" are one keystroke apart and mean very different
+ * amounts of money.
+ */
+const TUTOR_CURRENCY_OPTIONS: Option[] = CURRENCIES.map((code) => {
+  let label = code;
+  try {
+    const full = new Intl.DisplayNames(["en"], { type: "currency" }).of(code);
+    if (full && full !== code) label = `${code} - ${full}`;
+  } catch {
+    // Intl throws on a code it does not know; the bare code is fine.
+  }
+  return { value: code, label };
+});
 
 export default function TutorProfilePage() {
   const router = useRouter();
@@ -182,7 +220,7 @@ export default function TutorProfilePage() {
     setLists({ areas: p.areas.join(", "), sectors: p.sectors.join(", "), societies: p.societies.join(", ") });
     setCurricula({ ib: p.ibSubjects.length > 0 || p.ibProgrammes.length > 0, igcse: p.igcseSubjects.length > 0 });
     setExperience(p.experienceYears != null ? String(p.experienceYears) : "");
-    setRate(p.hourlyRate != null ? String(p.hourlyRate) : "");
+    setRate(p.hourlyRate ?? "");
     const wa = splitPhone(p.phone);
     setWaCountry(wa.country);
     setWaLocal(wa.local);
@@ -252,7 +290,9 @@ export default function TutorProfilePage() {
         // Only send a photo uploaded here; the server keeps the current one otherwise.
         avatarUrl: form.avatarUrl?.startsWith("/api/media/tutor-photos/") ? form.avatarUrl : null,
         experienceYears: experience ? Number(experience) : null,
-        hourlyRate: rate ? Number(rate) : null,
+        // Sent as the text the tutor typed; the server validates it into the
+        // exact decimal it stores. Never Number(): this is money.
+        hourlyRate: rate.trim() || null,
         qualifications: form.qualifications.filter((q) => q.title.trim()),
         faqs: form.faqs.filter((f) => f.question.trim() && f.answer.trim()),
       });
@@ -266,7 +306,7 @@ export default function TutorProfilePage() {
     }
   };
 
-  if (loading) return <p className="text-muted-foreground">Loading your profile…</p>;
+  if (loading) return <Skeleton lines={4} height={120} className="mx-auto max-w-3xl" label="Loading your profile" />;
 
   const isNew = view?.status === "none";
   const profileWords = [form.displayName, form.headline, form.bio, form.about, ...form.ibSubjects, ...form.igcseSubjects]
@@ -275,7 +315,7 @@ export default function TutorProfilePage() {
     .filter(Boolean).length;
   const allCountries = form.countriesCovered.includes(ALL_COUNTRIES);
   const listInput = (field: ListField, placeholder: string) => (
-    <Input id={field} value={lists[field]} onChange={(e) => setLists((l) => ({ ...l, [field]: e.target.value }))} placeholder={placeholder} className={inputCls} />
+    <input id={field} value={lists[field]} onChange={(e) => setLists((l) => ({ ...l, [field]: e.target.value }))} placeholder={placeholder} {...tutorField()} />
   );
   const rowList = (key: "qualifications" | "faqs") => form[key] as Array<Record<string, string>>;
   const updateRow = (key: "qualifications" | "faqs", i: number, field: string, value: string) =>
@@ -284,50 +324,71 @@ export default function TutorProfilePage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 pb-10">
-      <PageHeader
-        eyebrow={<HeaderPill icon={BadgeCheck}>My tutor profile</HeaderPill>}
+      <PageTitle
         title={isNew ? "Build your public profile" : "Your public profile"}
-        subtitle={
+        lede={
           isNew
             ? "Complete your profile and submit it. Our team reviews new profiles before they go live on the Find a Tutor page."
             : "This is what students see. Changes to a published profile go live within a few minutes."
         }
-      />
+      >
+        {/* Live, not on save: a tutor writing their introduction watches the
+            number move rather than finding out after a reload. */}
+        <Completeness
+          ibSubjects={form.ibSubjects}
+          igcseSubjects={form.igcseSubjects}
+          curricula={curricula}
+          city={form.city}
+          areas={lists.areas}
+          sectors={lists.sectors}
+          societies={lists.societies}
+          modes={form.teachingModes}
+          languages={form.languages}
+          rate={rate}
+          experience={experience}
+          education={form.education}
+          bio={form.bio}
+          about={form.about}
+          avatarUrl={form.avatarUrl}
+          slug={view?.profile?.slug ?? ""}
+          published={view?.status === "approved"}
+        />
+      </PageTitle>
 
       {view && <StatusBanner status={view.status} slug={view.profile?.slug} />}
       {saved && (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm font-medium text-emerald-800 dark:text-emerald-300">
+        <div role="status" className="flex items-center gap-2 rounded-[var(--ac-radius)] border px-4 py-3 font-medium" style={TONE.ok}>
           <CheckCircle2 className="size-4" /> Saved. {view?.status === "approved" ? "Your changes are live." : "Sent for admin review."}
         </div>
       )}
-      {error && <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</div>}
+      {error && <InlineError>{error}</InlineError>}
 
       <form onSubmit={submit} className="space-y-6">
         <Section step={1} title="Profile photo" description="A clear, friendly headshot. Shown on your tutor card and profile page.">
           <div className="flex flex-wrap items-center gap-5">
             <PersonAvatar src={form.avatarUrl ?? user?.avatarUrl} name={form.displayName || "Tutor"} className="size-24 text-2xl" />
             <div className="space-y-2">
-              <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => onPhoto(e.target.files?.[0])} />
-              <Button type="button" variant="outline" disabled={uploading} onClick={() => fileRef.current?.click()} className="h-11 gap-2 rounded-xl font-bold">
+              <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-hidden="true" tabIndex={-1} onChange={(e) => onPhoto(e.target.files?.[0])} />
+              <button type="button" disabled={uploading} onClick={() => fileRef.current?.click()} {...tutorButton("ghost", "min-h-11")}>
                 <Camera className="size-4" /> {uploading ? "Uploading…" : form.avatarUrl ? "Change photo" : "Upload photo"}
-              </Button>
-              <p className="text-xs text-muted-foreground">JPG, PNG or WebP, up to 5 MB.</p>
+              </button>
+              <p style={{ color: "var(--ac-ink-3)" }}>JPG, PNG or WebP, up to 5 MB.</p>
             </div>
           </div>
         </Section>
 
         <Section step={2} title="Contact details" description="Both are required to create your profile.">
-          <div className="mb-5 overflow-hidden rounded-2xl border border-emerald-500/25 bg-linear-to-br from-emerald-500/10 via-primary/5 to-transparent p-4">
+          <div className="mb-5 rounded-[var(--ac-radius)] border border-[var(--ac-line)] bg-[var(--ac-ok-50)] p-4">
             <div className="flex items-start gap-3">
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+              <span className="grid size-10 shrink-0 place-items-center rounded-[var(--ac-radius-sm)] bg-[var(--ac-surface)] text-[var(--ac-ok)]">
                 <ShieldCheck className="size-5" />
               </span>
               <div className="min-w-0">
-                <p className="font-bold text-foreground">Your contact details stay private</p>
-                <ul className="mt-1.5 space-y-1 text-sm text-muted-foreground">
-                  <li className="flex gap-2"><Lock className="mt-0.5 size-3.5 shrink-0 text-emerald-600" /> Never shown on your public profile or tutor card.</li>
-                  <li className="flex gap-2"><EyeOff className="mt-0.5 size-3.5 shrink-0 text-emerald-600" /> Students and parents cannot see them.</li>
-                  <li className="flex gap-2"><MessageCircle className="mt-0.5 size-3.5 shrink-0 text-emerald-600" /> Only the IB Gram team uses them, to send you students and updates.</li>
+                <p className="font-semibold text-[var(--ac-ink)]">Your contact details stay private</p>
+                <ul className="mt-1.5 space-y-1 text-[var(--ac-ink-2)]">
+                  <li className="flex gap-2"><Lock className="mt-0.5 size-3.5 shrink-0 text-[var(--ac-ok)]" /> Never shown on your public profile or tutor card.</li>
+                  <li className="flex gap-2"><EyeOff className="mt-0.5 size-3.5 shrink-0 text-[var(--ac-ok)]" /> Students and parents cannot see them.</li>
+                  <li className="flex gap-2"><MessageCircle className="mt-0.5 size-3.5 shrink-0 text-[var(--ac-ok)]" /> Only the IB Gram team uses them, to send you students and updates.</li>
                 </ul>
               </div>
             </div>
@@ -335,25 +396,25 @@ export default function TutorProfilePage() {
           <div className="grid gap-5">
             <Field id="phone" label="WhatsApp number *">
               <div className="flex flex-col gap-2 sm:flex-row">
-                <select aria-label="Country code" value={waCountry} onChange={(e) => setWaCountry(e.target.value)} className={cn(selectCls, "sm:w-52 sm:shrink-0")}>
+                <select aria-label="Country code" value={waCountry} onChange={(e) => setWaCountry(e.target.value)} {...tutorField("sm:w-52 sm:shrink-0")}>
                   {COUNTRIES.map((c) => (
                     <option key={c.code} value={c.code}>{`${c.name} (+${DIAL_CODES[c.code]})`}</option>
                   ))}
                 </select>
-                <Input
+                <input
                   id="phone"
                   type="tel"
                   inputMode="numeric"
                   value={waLocal}
                   onChange={(e) => setWaLocal(e.target.value.replace(/\D/g, "").slice(0, 14))}
                   placeholder="9876543210"
-                  className={cn(inputCls, "min-w-0 sm:flex-1")}
+                  {...tutorField("min-w-0 sm:flex-1")}
                   required
                 />
               </div>
             </Field>
             <Field id="email" label="Contact email *" hint="Defaults to your login email. Change it if you prefer another address.">
-              <Input id="email" type="email" value={form.email} onChange={(e) => set("email", e.target.value)} className={inputCls} required />
+              <input id="email" type="email" value={form.email} onChange={(e) => set("email", e.target.value)} {...tutorField()} required />
             </Field>
           </div>
         </Section>
@@ -361,15 +422,18 @@ export default function TutorProfilePage() {
         <Section step={3} title="Basic details">
           <div className="grid gap-5">
             <Field id="displayName" label="Full name *">
-              <Input id="displayName" value={form.displayName} onChange={(e) => set("displayName", e.target.value)} className={inputCls} required minLength={2} />
+              <input id="displayName" value={form.displayName} onChange={(e) => set("displayName", e.target.value)} {...tutorField()} required minLength={2} />
             </Field>
             <Field
               id="slug"
               label="Profile link"
               hint={isNew && !form.slug ? "Leave empty to use your name. You can change it later." : "Changing it changes your public URL; old links stop working."}
             >
-              <div className="flex min-w-0 items-stretch overflow-hidden rounded-xl border border-border bg-background/50 focus-within:border-primary">
-                <span className="flex shrink-0 items-center border-r border-border bg-muted/40 px-3 text-xs font-semibold text-muted-foreground">
+              {/* No overflow clip on the group: the input sits flush with its
+                  edges, so clipping would hide the input's focus ring. The
+                  prefix rounds its own corners instead. */}
+              <div className="flex min-w-0 items-stretch rounded-[var(--ac-radius-sm)] border border-[var(--ac-line-strong)] bg-[var(--ac-surface)]">
+                <span className="flex shrink-0 items-center rounded-l-[var(--ac-radius-sm)] border-r border-[var(--ac-line)] bg-[var(--ac-surface-2)] px-3 font-semibold text-[var(--ac-ink-3)]">
                   <span className="hidden sm:inline">ibgram.com</span>/tutor-profile/
                 </span>
                 <input
@@ -377,26 +441,26 @@ export default function TutorProfilePage() {
                   value={form.slug}
                   onChange={(e) => set("slug", toSlug(e.target.value))}
                   placeholder={toSlug(form.displayName).replace(/-+$/, "") || "your-name"}
-                  className="h-11 min-w-0 flex-1 bg-transparent px-3 text-sm outline-none"
+                  className="h-11 min-w-0 flex-1 bg-transparent px-3 text-[var(--ac-ink)] max-md:text-[16px]"
                 />
               </div>
             </Field>
             <Field id="headline" label="Headline">
-              <Input id="headline" value={form.headline} onChange={(e) => set("headline", e.target.value)} placeholder="e.g. IB DP Maths & Physics specialist · 10+ yrs" className={inputCls} />
+              <input id="headline" value={form.headline} onChange={(e) => set("headline", e.target.value)} placeholder="e.g. IB DP Maths & Physics specialist · 10+ yrs" {...tutorField()} />
             </Field>
             <Field id="bio" label="Professional biography (short, shown on your tutor card)">
-              <textarea id="bio" value={form.bio} onChange={(e) => set("bio", e.target.value)} maxLength={600} className={cn(textareaCls, "min-h-24")} placeholder="One or two lines about how you help students." />
+              <textarea id="bio" value={form.bio} onChange={(e) => set("bio", e.target.value)} maxLength={600} {...textareaField("min-h-24")} placeholder="One or two lines about how you help students." />
             </Field>
             <Field id="about" label="About (long, shown on your profile page)">
-              <textarea id="about" value={form.about} onChange={(e) => set("about", e.target.value)} maxLength={5000} className={cn(textareaCls, "min-h-36")} placeholder="Your experience, the students you help and the results they get." />
+              <textarea id="about" value={form.about} onChange={(e) => set("about", e.target.value)} maxLength={5000} {...textareaField("min-h-36")} placeholder="Your experience, the students you help and the results they get." />
             </Field>
             {/* Same count as the sitemap gate in getPublicTutorProfileSitemapEntries (35 words). */}
-            <div className={`rounded-xl border px-4 py-3 text-sm ${profileWords >= 35 ? "border-emerald-500/30 bg-emerald-500/5 text-emerald-800 dark:text-emerald-300" : "border-amber-400/40 bg-amber-400/10 text-amber-900 dark:text-amber-200"}`}>
+            <div className="rounded-[var(--ac-radius)] border px-4 py-3" style={profileWords >= 35 ? TONE.ok : TONE.warn}>
               <div className="flex items-center justify-between gap-3 font-semibold">
                 <span>{profileWords >= 35 ? "Your profile text is long enough to appear on Google." : "Write a little more so your profile can appear on Google."}</span>
-                <span className="shrink-0 tabular-nums">{Math.min(profileWords, 35)}/35 words</span>
+                <span className="ac-num shrink-0">{Math.min(profileWords, 35)}/35 words</span>
               </div>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--ac-line-strong)]">
                 <div className="h-full rounded-full bg-current transition-all" style={{ width: `${Math.min(100, (profileWords / 35) * 100)}%` }} />
               </div>
             </div>
@@ -407,29 +471,30 @@ export default function TutorProfilePage() {
           <div className="space-y-5">
             <div className="flex flex-wrap gap-2">
               {([["ib", "IB"], ["igcse", "IGCSE / Cambridge"]] as const).map(([key, label]) => (
-                <label key={key} className={`cursor-pointer rounded-full border px-5 py-2 text-sm font-bold transition-colors ${curricula[key] ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:border-primary/50"}`}>
+                <label key={key} className={CHIP} style={curricula[key] ? CHIP_ON : CHIP_OFF}>
                   <input type="checkbox" className="sr-only" checked={curricula[key]} onChange={(e) => setCurricula((c) => ({ ...c, [key]: e.target.checked }))} />
+                  {curricula[key] && <span aria-hidden className="mr-1.5">✓</span>}
                   {label}
                 </label>
               ))}
             </div>
 
             {curricula.ib && (
-              <div className="space-y-4 rounded-xl border border-border/60 p-4">
+              <div className="space-y-4 rounded-[var(--ac-radius)] border border-[var(--ac-line)] p-4">
                 <div className="space-y-1.5">
-                  <span className="text-xs font-medium">IB programmes</span>
+                  <span className="ac-section block">IB programmes</span>
                   <Chips options={PROGRAMMES} value={form.ibProgrammes} onChange={(v) => set("ibProgrammes", v)} />
                 </div>
                 <div className="space-y-1.5">
-                  <span className="text-xs font-medium">IB subjects *</span>
+                  <span className="ac-section block">IB subjects *</span>
                   <SubjectPicker idPrefix="ib" searchPlaceholder="Search IB subjects, e.g. Physics" groups={IB_SUBJECT_GROUPS} value={form.ibSubjects} onChange={(v) => set("ibSubjects", v)} />
                 </div>
               </div>
             )}
 
             {curricula.igcse && (
-              <div className="space-y-1.5 rounded-xl border border-border/60 p-4">
-                <span className="text-xs font-medium">IGCSE subjects *</span>
+              <div className="space-y-1.5 rounded-[var(--ac-radius)] border border-[var(--ac-line)] p-4">
+                <span className="ac-section block">IGCSE subjects *</span>
                 <SubjectPicker idPrefix="igcse" searchPlaceholder="Search IGCSE subjects, e.g. Chemistry" groups={IGCSE_SUBJECT_GROUPS} value={form.igcseSubjects} onChange={(v) => set("igcseSubjects", v)} />
               </div>
             )}
@@ -439,25 +504,49 @@ export default function TutorProfilePage() {
         <Section step={5} title="Experience, fees & availability">
           <div className="grid gap-5 sm:grid-cols-2">
             <Field id="exp" label="Experience (years)">
-              <Input id="exp" type="number" min="0" max="60" value={experience} onChange={(e) => setExperience(e.target.value)} className={inputCls} />
+              <input id="exp" type="number" min="0" max="60" value={experience} onChange={(e) => setExperience(e.target.value)} {...tutorField()} />
             </Field>
             <Field id="rate" label="Hourly rate">
               <div className="flex gap-2">
-                <select aria-label="Currency" value={form.currency} onChange={(e) => set("currency", e.target.value as "INR" | "USD")} className={cn(selectCls, "w-28 shrink-0")}>
-                  <option value="INR">₹ INR</option>
-                  <option value="USD">$ USD</option>
-                </select>
-                <Input id="rate" type="number" min="0" value={rate} onChange={(e) => setRate(e.target.value)} placeholder="1500" className={cn(inputCls, "min-w-0 flex-1")} />
+                {/**
+                  * Searchable, and every currency the platform can quote.
+                  *
+                  * This was a two-option dropdown — rupees or dollars. A tutor
+                  * in Dubai, Singapore or London had no way to state what they
+                  * actually charge in, and the admin console could already set
+                  * any of the 165 currencies with a stored rate: so a tutor
+                  * priced in AED by an operator could not see it here, and
+                  * saving this form would have quietly reset them to rupees.
+                  *
+                  * The same control the public checkout and the admin editor
+                  * use, so the three places a currency is chosen now offer the
+                  * same set.
+                  */}
+                <div className="w-44 shrink-0">
+                  <SearchSelect
+                    name="currency"
+                    label="Currency"
+                    value={form.currency}
+                    onChange={(next) => set("currency", next)}
+                    options={TUTOR_CURRENCY_OPTIONS}
+                    searchPlaceholder="Search currency"
+                    // SearchSelect takes no style prop, so the house field
+                    // colours ride along as classes here.
+                    className={cn(tutorField().className, "border-[var(--ac-line-strong)] bg-[var(--ac-surface)] text-[var(--ac-ink)]")}
+                    menuClassName="border-[var(--ac-line)] bg-[var(--ac-surface)] text-[var(--ac-ink)]"
+                  />
+                </div>
+                <input id="rate" type="number" min="0" value={rate} onChange={(e) => setRate(e.target.value)} placeholder="1500" {...tutorField("min-w-0 flex-1")} />
               </div>
             </Field>
             <Field id="successRate" label="Success rate" hint="Only if you can back it up, e.g. 95% of students improved a grade.">
-              <Input id="successRate" value={form.successRate} onChange={(e) => set("successRate", e.target.value)} placeholder="e.g. 95%" maxLength={40} className={inputCls} />
+              <input id="successRate" value={form.successRate} onChange={(e) => set("successRate", e.target.value)} placeholder="e.g. 95%" maxLength={40} {...tutorField()} />
             </Field>
             <Field id="responseTime" label="Response time">
-              <Input id="responseTime" value={form.responseTime} onChange={(e) => set("responseTime", e.target.value)} placeholder="e.g. Within 2 hours" className={inputCls} />
+              <input id="responseTime" value={form.responseTime} onChange={(e) => set("responseTime", e.target.value)} placeholder="e.g. Within 2 hours" {...tutorField()} />
             </Field>
             <Field id="availability" label="Availability" className="sm:col-span-2">
-              <Input id="availability" value={form.availabilityText} onChange={(e) => set("availabilityText", e.target.value)} placeholder="e.g. Mon–Sat, 4–9 pm IST" className={inputCls} />
+              <input id="availability" value={form.availabilityText} onChange={(e) => set("availabilityText", e.target.value)} placeholder="e.g. Mon–Sat, 4–9 pm IST" {...tutorField()} />
             </Field>
           </div>
         </Section>
@@ -465,18 +554,18 @@ export default function TutorProfilePage() {
         <Section step={6} title="Teaching style">
           <div className="space-y-5">
             <div className="space-y-1.5">
-              <span className="text-xs font-medium">Teaching modes *</span>
+              <span className="ac-section block">Teaching modes *</span>
               <Chips options={MODES} value={form.teachingModes} onChange={(v) => set("teachingModes", v)} />
             </div>
             <Field id="methodology" label="Teaching methodology">
-              <textarea id="methodology" value={form.methodology} onChange={(e) => set("methodology", e.target.value)} maxLength={4000} className={cn(textareaCls, "min-h-28")} placeholder="How you structure lessons, practice and feedback." />
+              <textarea id="methodology" value={form.methodology} onChange={(e) => set("methodology", e.target.value)} maxLength={4000} {...textareaField("min-h-28")} placeholder="How you structure lessons, practice and feedback." />
             </Field>
             <div className="space-y-1.5">
-              <span className="text-xs font-medium">Specialties (shown as badges on your card)</span>
+              <span className="ac-section block">Specialties (shown as badges on your card)</span>
               <SubjectPicker idPrefix="tags" searchPlaceholder="Search specialties" groups={SPECIALTY_GROUPS} value={form.tags} onChange={(v) => set("tags", v.slice(0, 12))} />
             </div>
             <div className="space-y-1.5">
-              <span className="text-xs font-medium">Languages you teach in</span>
+              <span className="ac-section block">Languages you teach in</span>
               <SubjectPicker idPrefix="languages" searchPlaceholder="Search languages" groups={LANGUAGE_GROUPS} value={form.languages} onChange={(v) => set("languages", v.slice(0, 10))} />
             </div>
           </div>
@@ -492,7 +581,7 @@ export default function TutorProfilePage() {
                   const c = getCountryByCode(e.target.value);
                   setForm((f) => ({ ...f, country: e.target.value, countryName: c?.name ?? e.target.value.toUpperCase(), state: "", city: "" }));
                 }}
-                className={selectCls}
+                {...tutorField()}
               >
                 {COUNTRIES.map((c) => (
                   <option key={c.code} value={c.code}>{c.name}</option>
@@ -500,7 +589,7 @@ export default function TutorProfilePage() {
               </select>
             </Field>
             <Field id="state" label="State / region *">
-              <Input id="state" list="state-options" value={form.state} onChange={(e) => set("state", e.target.value)} placeholder="Haryana" className={inputCls} required minLength={2} />
+              <input id="state" list="state-options" value={form.state} onChange={(e) => set("state", e.target.value)} placeholder="Haryana" {...tutorField()} required minLength={2} />
               <datalist id="state-options">
                 {[...new Set(citySuggestions.map((c) => c.state))].map((st) => (
                   <option key={st} value={st} />
@@ -508,7 +597,7 @@ export default function TutorProfilePage() {
               </datalist>
             </Field>
             <Field id="city" label="City *" hint="Pick from the list when your city is there.">
-              <Input
+              <input
                 id="city"
                 list="city-options"
                 value={form.city}
@@ -518,7 +607,7 @@ export default function TutorProfilePage() {
                   setForm((f) => ({ ...f, city, ...(known ? { state: known.state } : {}) }));
                 }}
                 placeholder="Gurugram"
-                className={inputCls}
+                {...tutorField()}
                 required
                 minLength={2}
               />
@@ -538,20 +627,20 @@ export default function TutorProfilePage() {
               {listInput("societies", "DLF The Crest, M3M Golf Estate")}
             </Field>
             <Field id="travelNotes" label="Travel notes (home tutoring)" className="sm:col-span-2">
-              <Input id="travelNotes" value={form.travelNotes} onChange={(e) => set("travelNotes", e.target.value)} placeholder="e.g. Travels up to 8 km from Sector 56" className={inputCls} />
+              <input id="travelNotes" value={form.travelNotes} onChange={(e) => set("travelNotes", e.target.value)} placeholder="e.g. Travels up to 8 km from Sector 56" {...tutorField()} />
             </Field>
             <div className="space-y-2 sm:col-span-2">
-              <span className="text-xs font-medium">Countries covered (online lessons, shown on your card)</span>
-              <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={allCountries} onChange={(e) => set("countriesCovered", e.target.checked ? [ALL_COUNTRIES] : [])} className="size-4 accent-primary" />
+              <span className="ac-section block">Countries covered (online lessons, shown on your card)</span>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={allCountries} onChange={(e) => set("countriesCovered", e.target.checked ? [ALL_COUNTRIES] : [])} className="size-4 accent-[var(--ac-navy-500)]" />
                 All countries (worldwide online)
               </label>
               {!allCountries && (
                 <>
                   <div className="relative">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--ac-ink-3)]" />
                     {/* Native datalist: type to search, pick a match and it is added. */}
-                    <Input
+                    <input
                       aria-label="Search and add a country"
                       list="country-options"
                       value={countryQuery}
@@ -565,7 +654,7 @@ export default function TutorProfilePage() {
                         }
                       }}
                       placeholder="Search a country, e.g. Singapore"
-                      className={cn(inputCls, "pl-9")}
+                      {...tutorField("pl-9")}
                     />
                     <datalist id="country-options">
                       {COUNTRIES.filter((c) => !form.countriesCovered.includes(c.code)).map((c) => (
@@ -575,14 +664,18 @@ export default function TutorProfilePage() {
                   </div>
                   {form.countriesCovered.length > 0 && (
                     <div className="flex flex-wrap gap-2">
-                      {form.countriesCovered.map((code) => (
-                        <span key={code} className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-                          {getCountryByCode(code)?.name ?? code.toUpperCase()}
-                          <button type="button" aria-label="Remove" onClick={() => set("countriesCovered", form.countriesCovered.filter((c) => c !== code))}>
-                            <X className="size-3" />
-                          </button>
-                        </span>
-                      ))}
+                      {form.countriesCovered.map((code) => {
+                        const name = getCountryByCode(code)?.name ?? code.toUpperCase();
+                        return (
+                          <span key={code} className="inline-flex items-center gap-1 rounded-full bg-[var(--ac-navy-50)] px-3 py-1 font-semibold text-[var(--ac-navy-700)]">
+                            {name}
+                            {/* Named, because a row of buttons all called "Remove" tells a screen reader nothing. */}
+                            <button type="button" aria-label={`Remove ${name}`} onClick={() => set("countriesCovered", form.countriesCovered.filter((c) => c !== code))}>
+                              <X className="size-3" />
+                            </button>
+                          </span>
+                        );
+                      })}
                     </div>
                   )}
                 </>
@@ -594,25 +687,25 @@ export default function TutorProfilePage() {
         <Section step={8} title="Education & qualifications">
           <div className="space-y-5">
             <Field id="education" label="Education background" hint="One qualification per line. Each line shows as its own card at the top of your profile.">
-              <textarea id="education" value={form.education} onChange={(e) => set("education", e.target.value)} maxLength={2000} className={cn(textareaCls, "min-h-24")} placeholder={"M.Sc. Physics, Delhi University\nB.Ed., Jamia Millia Islamia"} />
+              <textarea id="education" value={form.education} onChange={(e) => set("education", e.target.value)} maxLength={2000} {...textareaField("min-h-24")} placeholder={"M.Sc. Physics, Delhi University\nB.Ed., Jamia Millia Islamia"} />
             </Field>
             <div className="space-y-3">
-              <p className="text-xs font-medium">Qualifications & background (cards on your profile)</p>
+              <p className="ac-section">Qualifications & background (cards on your profile)</p>
               {form.qualifications.map((q, i) => (
-                <div key={i} className="grid gap-2 rounded-xl border border-border/60 p-3 sm:grid-cols-[1fr_auto]">
+                <div key={i} className="grid gap-2 rounded-[var(--ac-radius)] border border-[var(--ac-line)] p-3 sm:grid-cols-[1fr_auto]">
                   <div className="space-y-2">
-                    <Input aria-label="Qualification title" value={q.title} onChange={(e) => updateRow("qualifications", i, "title", e.target.value)} placeholder="e.g. IB Mathematics Examiner" className={inputCls} />
-                    <textarea aria-label="Qualification description" value={q.description} maxLength={600} onChange={(e) => updateRow("qualifications", i, "description", e.target.value)} placeholder="One or two lines of detail (optional)" className={cn(textareaCls, "min-h-16")} />
+                    <input aria-label="Qualification title" value={q.title} onChange={(e) => updateRow("qualifications", i, "title", e.target.value)} placeholder="e.g. IB Mathematics Examiner" {...tutorField()} />
+                    <textarea aria-label="Qualification description" value={q.description} maxLength={600} onChange={(e) => updateRow("qualifications", i, "description", e.target.value)} placeholder="One or two lines of detail (optional)" {...textareaField("min-h-16")} />
                   </div>
-                  <Button type="button" variant="ghost" aria-label="Remove qualification" onClick={() => removeRow("qualifications", i)} className="h-10 text-muted-foreground hover:text-destructive">
+                  <button type="button" aria-label="Remove qualification" onClick={() => removeRow("qualifications", i)} {...tutorButton("ghost", "min-h-11 self-start")}>
                     <Trash2 className="size-4" />
-                  </Button>
+                  </button>
                 </div>
               ))}
               {form.qualifications.length < 10 && (
-                <Button type="button" variant="outline" onClick={() => set("qualifications", [...form.qualifications, { title: "", description: "" }])} className="h-10 gap-2 rounded-xl">
+                <button type="button" onClick={() => set("qualifications", [...form.qualifications, { title: "", description: "" }])} {...tutorButton()}>
                   <Plus className="size-4" /> Add qualification
-                </Button>
+                </button>
               )}
             </div>
           </div>
@@ -621,29 +714,29 @@ export default function TutorProfilePage() {
         <Section step={9} title="FAQs" description="Questions parents and students often ask you. Shown on your profile page.">
           <div className="space-y-3">
             {form.faqs.map((f, i) => (
-              <div key={i} className="grid gap-2 rounded-xl border border-border/60 p-3 sm:grid-cols-[1fr_auto]">
+              <div key={i} className="grid gap-2 rounded-[var(--ac-radius)] border border-[var(--ac-line)] p-3 sm:grid-cols-[1fr_auto]">
                 <div className="space-y-2">
-                  <Input aria-label="Question" value={f.question} onChange={(e) => updateRow("faqs", i, "question", e.target.value)} placeholder="e.g. Do you help with the Maths IA?" className={inputCls} />
-                  <textarea aria-label="Answer" value={f.answer} maxLength={2000} onChange={(e) => updateRow("faqs", i, "answer", e.target.value)} placeholder="Your answer" className={cn(textareaCls, "min-h-16")} />
+                  <input aria-label="Question" value={f.question} onChange={(e) => updateRow("faqs", i, "question", e.target.value)} placeholder="e.g. Do you help with the Maths IA?" {...tutorField()} />
+                  <textarea aria-label="Answer" value={f.answer} maxLength={2000} onChange={(e) => updateRow("faqs", i, "answer", e.target.value)} placeholder="Your answer" {...textareaField("min-h-16")} />
                 </div>
-                <Button type="button" variant="ghost" aria-label="Remove FAQ" onClick={() => removeRow("faqs", i)} className="h-10 text-muted-foreground hover:text-destructive">
+                <button type="button" aria-label="Remove FAQ" onClick={() => removeRow("faqs", i)} {...tutorButton("ghost", "min-h-11 self-start")}>
                   <Trash2 className="size-4" />
-                </Button>
+                </button>
               </div>
             ))}
             {form.faqs.length < 12 && (
-              <Button type="button" variant="outline" onClick={() => set("faqs", [...form.faqs, { question: "", answer: "" }])} className="h-10 gap-2 rounded-xl">
+              <button type="button" onClick={() => set("faqs", [...form.faqs, { question: "", answer: "" }])} {...tutorButton()}>
                 <Plus className="size-4" /> Add FAQ
-              </Button>
+              </button>
             )}
           </div>
         </Section>
 
-        <div className="flex flex-col gap-2 border-t border-border/50 pt-6 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs text-muted-foreground">Fields marked * are required.</p>
-          <Button type="submit" disabled={saving || uploading} className="h-12 w-full rounded-xl font-bold sm:w-auto sm:px-8">
+        <div className="flex flex-col gap-2 border-t border-[var(--ac-line)] pt-6 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-[var(--ac-ink-3)]">Fields marked * are required.</p>
+          <button type="submit" disabled={saving || uploading} {...tutorButton("primary", "min-h-11 w-full sm:w-auto sm:px-8")}>
             {saving ? "Saving…" : isNew ? "Create profile & submit for review" : "Save changes"}
-          </Button>
+          </button>
         </div>
       </form>
     </div>

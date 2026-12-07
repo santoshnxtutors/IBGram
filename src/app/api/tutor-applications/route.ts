@@ -3,7 +3,11 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { PRIVATE_ROOT } from "@/app/admin/_lib/documents";
 import { TUTOR_APPLICATION_TITLE } from "@/lib/tutor-applications";
+import { ingestLead } from "@/lib/leads/ingest";
+import { clientIp } from "@/lib/client-ip";
+import { tooManyApplications, uploadProblem } from "@/lib/application-intake";
 
 export const dynamic = "force-dynamic";
 
@@ -19,13 +23,6 @@ export const dynamic = "force-dynamic";
  * The tutor-specific answers (subjects, curricula, boards, qualification, teaching
  * mode, city) go into answersJson, which the admin view already renders.
  */
-
-const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
-const ALLOWED_RESUME_TYPES = new Set([
-  "application/pdf",
-  "application/msword",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-]);
 
 const tutorSchema = z.object({
   firstName: z.string().min(1, "First name is required").max(120),
@@ -61,19 +58,20 @@ function sanitizeFilename(filename: string) {
 }
 
 async function saveUpload(file: File, folder: "resumes" | "photos") {
-  if (file.size > MAX_UPLOAD_BYTES) throw new Error("File is larger than 5MB");
-  if (folder === "resumes" && file.type && !ALLOWED_RESUME_TYPES.has(file.type)) {
-    throw new Error("Resume must be a PDF or Word document");
-  }
-
-  const uploadDir = path.join(process.cwd(), "public", "uploads", "tutor-applications", folder);
+  // Outside public/. Anything under public/ is served statically by Next with
+  // no authentication, so a tutor applicant's resume was readable by anyone
+  // with the URL — the uuid in the filename is obscurity, not access control.
+  // These are now reachable only through /admin/api/documents/<key>, which
+  // requires an admin session and records a view before releasing the bytes.
+  const uploadDir = path.join(PRIVATE_ROOT, "tutor-applications", folder);
   await mkdir(uploadDir, { recursive: true });
 
   const filename = `${Date.now()}-${crypto.randomUUID()}-${sanitizeFilename(file.name)}`;
   await writeFile(path.join(uploadDir, filename), Buffer.from(await file.arrayBuffer()));
 
   return {
-    url: `/uploads/tutor-applications/${folder}/${filename}`,
+    // A URL path and a storage key, so forward slashes regardless of platform.
+    url: `/admin/api/documents/tutor-applications/${folder}/${filename}`,
     filename: file.name,
     mimeType: file.type || null,
     sizeBytes: file.size,
@@ -81,6 +79,11 @@ async function saveUpload(file: File, folder: "resumes" | "photos") {
 }
 
 export async function POST(request: NextRequest) {
+  // Before the body is read: it is buffered whole and every file lands on disk.
+  if (tooManyApplications(clientIp(request.headers))) {
+    return Response.json({ error: "Too many applications from this connection. Please try again later." }, { status: 429 });
+  }
+
   let formData: FormData;
   try {
     formData = await request.formData();
@@ -120,14 +123,19 @@ export async function POST(request: NextRequest) {
     return Response.json({ error: parsed.error.issues[0]?.message ?? "Invalid application" }, { status: 400 });
   }
 
-  const resume = formData.get("resume");
-  const photo = formData.get("photo");
+  // Resume is optional here — a strong applicant should not be blocked by not
+  // having a CV to hand, and the team can request one on follow-up.
+  const rawResume = formData.get("resume");
+  const rawPhoto = formData.get("photo");
+  const resume = rawResume instanceof File && rawResume.size ? rawResume : null;
+  const photo = rawPhoto instanceof File && rawPhoto.size ? rawPhoto : null;
+  // Both checked before either is written.
+  const uploadError = (resume && uploadProblem(resume, "resumes")) ?? (photo && uploadProblem(photo, "photos"));
+  if (uploadError) return Response.json({ error: uploadError }, { status: 400 });
 
   try {
-    // Resume is optional here — a strong applicant should not be blocked by not
-    // having a CV to hand, and the team can request one on follow-up.
-    const resumeData = resume instanceof File && resume.size ? await saveUpload(resume, "resumes") : null;
-    const photoData = photo instanceof File && photo.size ? await saveUpload(photo, "photos") : null;
+    const resumeData = resume ? await saveUpload(resume, "resumes") : null;
+    const photoData = photo ? await saveUpload(photo, "photos") : null;
 
     const {
       feesRange,
@@ -174,6 +182,26 @@ export async function POST(request: NextRequest) {
           availability,
         },
       },
+    });
+
+    /**
+     * Onto the demand desk.
+     *
+     * Awaited, not detached: a serverless invocation can be frozen the moment
+     * the response returns, so a floating promise is an application that is
+     * sometimes never routed. `ingestLead` never throws — the application row
+     * above is already saved, and a routing problem must not read to the
+     * applicant as a failed submission.
+     *
+     * `city` carries the applicant's stated location so a city routing rule
+     * can reach tutor applications as well as enquiries.
+     */
+    await ingestLead({
+      sourceType: "JobApplication",
+      sourceId: item.id,
+      source: "/join-as-tutor/",
+      subject: TUTOR_APPLICATION_TITLE,
+      city: parsed.data.currentLocation ?? null,
     });
 
     return Response.json({ item: { id: item.id } });

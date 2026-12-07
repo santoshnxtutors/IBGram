@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { AdminShell } from "../_components/AdminShell";
 import { AdminCard, AdminEmptyState, AdminPageHeader } from "../_components/AdminPrimitives";
+import { requireCapability } from "../_lib/access";
 import { JobsAdminClient } from "./JobsAdminClient";
 
 export const dynamic = "force-dynamic";
@@ -10,6 +11,9 @@ type JobWithCount = Awaited<ReturnType<typeof prisma.job.findMany>>[number] & {
 };
 
 export default async function AdminJobsPage() {
+  // Job roles are public content with a draft state, so this page leaks unposted
+  // roles and hands anyone who reaches it the editor that publishes them.
+  await requireCapability("content.edit");
   let items: JobWithCount[] = [];
   let dbError: string | null = null;
 

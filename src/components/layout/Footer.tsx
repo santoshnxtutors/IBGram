@@ -7,7 +7,13 @@ import { Globe, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { CONTACT } from "@/lib/contact";
 
-export function Footer({ countries = [] }: { countries?: Array<{ slug: string; name: string; flagCode: string }> }) {
+/**
+ * Every link here is prefetch={false}, like the header's. A visible <Link>
+ * prefetches its target, and this footer is on every public page with ~80
+ * links: a visitor who scrolled to it fetched 160-320 route payloads they
+ * mostly never opened. A click still navigates client-side.
+ */
+export function Footer({ countries = [] }: { countries?: ReadonlyArray<{ slug: string; name: string; flagCode: string }> }) {
   const pathname = usePathname();
   const isIgcsePage = pathname?.startsWith("/igcse");
 
@@ -26,7 +32,7 @@ export function Footer({ countries = [] }: { countries?: Array<{ slug: string; n
 
           {/* Brand Column */}
           <div className="col-span-2 md:col-span-1">
-            <Link href="/" className="mb-6 inline-flex items-center gap-1">
+            <Link prefetch={false} href="/" className="mb-6 inline-flex items-center gap-1">
               {/* alt="" because the brand name sits right beside it inside the same link. */}
               <Image src="/images/logo.png" alt="" width={40} height={40} className="size-10 rounded-lg" />
               <span className="text-2xl font-bold tracking-tight text-foreground"><span className="text-primary">IB</span> Gram</span>
@@ -92,18 +98,18 @@ export function Footer({ countries = [] }: { countries?: Array<{ slug: string; n
             <ul className="space-y-4 text-sm font-medium text-muted-foreground">
               {isIgcsePage ? (
                 <>
-                  <li><Link href="/igcse/#subjects" className="hover:text-primary transition-colors">Cambridge Subjects</Link></li>
-                  <li><Link href="/igcse/#subjects" className="hover:text-primary transition-colors">Edexcel Specifications</Link></li>
-                  <li><Link href="/igcse/#igcse-tutors" className="hover:text-primary transition-colors">IGCSE Tutors</Link></li>
-                  <li><Link href="/igcse/#assessment" className="hover:text-primary transition-colors">Assessment Guide</Link></li>
+                  <li><Link prefetch={false} href="/igcse/#subjects" className="hover:text-primary transition-colors">Cambridge Subjects</Link></li>
+                  <li><Link prefetch={false} href="/igcse/#subjects" className="hover:text-primary transition-colors">Edexcel Specifications</Link></li>
+                  <li><Link prefetch={false} href="/igcse/#igcse-tutors" className="hover:text-primary transition-colors">IGCSE Tutors</Link></li>
+                  <li><Link prefetch={false} href="/igcse/#assessment" className="hover:text-primary transition-colors">Assessment Guide</Link></li>
                 </>
               ) : (
                 <>
-                  <li><Link href="/programmes/pyp" className="hover:text-primary transition-colors">Primary Years (PYP)</Link></li>
-                  <li><Link href="/programmes/myp" className="hover:text-primary transition-colors">Middle Years (MYP)</Link></li>
-                  <li><Link href="/programmes/dp" className="hover:text-primary transition-colors">Diploma (DP)</Link></li>
-                  <li><Link href="/programmes/cp" className="hover:text-primary transition-colors">Career-related (CP)</Link></li>
-                  <li><Link href="/igcse" className="hover:text-primary transition-colors italic">Cambridge IGCSE</Link></li>
+                  <li><Link prefetch={false} href="/programmes/pyp" className="hover:text-primary transition-colors">Primary Years (PYP)</Link></li>
+                  <li><Link prefetch={false} href="/programmes/myp" className="hover:text-primary transition-colors">Middle Years (MYP)</Link></li>
+                  <li><Link prefetch={false} href="/programmes/dp" className="hover:text-primary transition-colors">Diploma (DP)</Link></li>
+                  <li><Link prefetch={false} href="/programmes/cp" className="hover:text-primary transition-colors">Career-related (CP)</Link></li>
+                  <li><Link prefetch={false} href="/igcse" className="hover:text-primary transition-colors italic">Cambridge IGCSE</Link></li>
                 </>
               )}
             </ul>
@@ -113,16 +119,16 @@ export function Footer({ countries = [] }: { countries?: Array<{ slug: string; n
           <div>
             <h4 className="font-bold text-foreground mb-6 drop-shadow-sm">Platform</h4>
             <ul className="space-y-4 text-sm font-medium text-muted-foreground">
-              <li><Link href="/about-us" className="hover:text-primary transition-colors">About Us</Link></li>
-              <li><Link href="/igcse/" className="hover:text-primary transition-colors">IGCSE</Link></li>
+              <li><Link prefetch={false} href="/about-us" className="hover:text-primary transition-colors">About Us</Link></li>
+              <li><Link prefetch={false} href="/igcse/" className="hover:text-primary transition-colors">IGCSE</Link></li>
               {/* The /gurgaon/ hub is the only page linking the ~700 Gurgaon landing pages; without a
                   sitewide link the whole tree is orphaned and Google leaves it "Discovered - not indexed". */}
-              <li><Link href="/gurgaon/" className="hover:text-primary transition-colors">Tutors in Gurgaon</Link></li>
-              <li><Link href="/mumbai/" className="hover:text-primary transition-colors">Tutors in Mumbai</Link></li>
-              <li><Link href="/india/" className="hover:text-primary transition-colors">Tutors in India</Link></li>
-              <li><Link href="/admissions/" className="hover:text-primary transition-colors">Admissions &amp; Test Prep</Link></li>
-              <li><Link href="/blog" className="hover:text-primary transition-colors">Blogs</Link></li>
-              <li><Link href="/payment/" className="hover:text-primary transition-colors">Payment</Link></li>
+              <li><Link prefetch={false} href="/gurgaon/" className="hover:text-primary transition-colors">Tutors in Gurgaon</Link></li>
+              <li><Link prefetch={false} href="/mumbai/" className="hover:text-primary transition-colors">Tutors in Mumbai</Link></li>
+              <li><Link prefetch={false} href="/india/" className="hover:text-primary transition-colors">Tutors in India</Link></li>
+              <li><Link prefetch={false} href="/admissions/" className="hover:text-primary transition-colors">Admissions &amp; Test Prep</Link></li>
+              <li><Link prefetch={false} href="/blog" className="hover:text-primary transition-colors">Blogs</Link></li>
+              <li><Link prefetch={false} href="/payment/" className="hover:text-primary transition-colors">Payment</Link></li>
             </ul>
           </div>  
 
@@ -130,14 +136,14 @@ export function Footer({ countries = [] }: { countries?: Array<{ slug: string; n
           <div>
             <h4 className="font-bold text-foreground mb-6 drop-shadow-sm">Support</h4>
             <ul className="space-y-4 text-sm font-medium text-muted-foreground">
-              <li><Link href="/contact-us" className="hover:text-primary transition-colors">Contact Us</Link></li>
-              <li><Link href="/#faq" className="hover:text-primary transition-colors">FAQs</Link></li>
-              <li><Link href="/#how-it-works" className="hover:text-primary transition-colors">How {isIgcsePage ? "IGCSE Prep" : "IB Gram"} Works</Link></li>
-              <li><Link href="/jobs" className="hover:text-primary transition-colors">Jobs</Link></li>
+              <li><Link prefetch={false} href="/contact-us" className="hover:text-primary transition-colors">Contact Us</Link></li>
+              <li><Link prefetch={false} href="/#faq" className="hover:text-primary transition-colors">FAQs</Link></li>
+              <li><Link prefetch={false} href="/#how-it-works" className="hover:text-primary transition-colors">How {isIgcsePage ? "IGCSE Prep" : "IB Gram"} Works</Link></li>
+              <li><Link prefetch={false} href="/jobs" className="hover:text-primary transition-colors">Jobs</Link></li>
               <li><JoinAsTutorButton variant="link" className="text-left hover:text-primary transition-colors" /></li>
-              <li><Link href="/tutor-policy/" className="hover:text-primary transition-colors">Tutor Policy</Link></li>
-              <li><Link href="/privacy-policy/" className="hover:text-primary transition-colors">Privacy Policy</Link></li>
-              <li><Link href="/terms-and-conditions/" className="hover:text-primary transition-colors">Terms &amp; Conditions</Link></li>
+              <li><Link prefetch={false} href="/tutor-policy/" className="hover:text-primary transition-colors">Tutor Policy</Link></li>
+              <li><Link prefetch={false} href="/privacy-policy/" className="hover:text-primary transition-colors">Privacy Policy</Link></li>
+              <li><Link prefetch={false} href="/terms-and-conditions/" className="hover:text-primary transition-colors">Terms &amp; Conditions</Link></li>
             </ul>
           </div>
 
@@ -158,13 +164,19 @@ export function Footer({ countries = [] }: { countries?: Array<{ slug: string; n
                 <li key={country.slug}>
                   <Link
                     href={`/${country.slug}/`}
+                    prefetch={false}
                     className="flex items-center gap-1 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-primary md:gap-1.5 md:text-xs"
                   >
+                    {/* 32x24 PNGs from scripts/flags/build-footer-flags.mjs: the SVGs drew whole
+                        coats of arms into this 16px chip (mx.svg alone is 156 KB). Lazy, and
+                        unoptimized so they are plain static files, not image-optimizer work. */}
                     <Image
-                      src={`/images/Countryflag/${country.flagCode}.svg`}
+                      src={`/images/Countryflag/32x24/${country.flagCode}.png`}
                       alt=""
                       width={16}
                       height={12}
+                      loading="lazy"
+                      unoptimized
                       className="h-3 w-4 shrink-0 rounded-[2px] object-cover"
                     />
                     <span className="truncate">{country.name}</span>
@@ -178,11 +190,11 @@ export function Footer({ countries = [] }: { countries?: Array<{ slug: string; n
         <div className="border-t border-border pt-4 flex flex-col md:flex-row items-center justify-between gap-4 text-sm font-semibold text-muted-foreground">
           <p>©(2018-2026) IB Gram. All rights reserved.</p>
           <div className="flex flex-row flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-[11px] md:gap-x-4 md:text-sm">
-            <Link href="/privacy-policy/" className="whitespace-nowrap hover:text-primary transition-colors">Privacy Policy</Link>
+            <Link prefetch={false} href="/privacy-policy/" className="whitespace-nowrap hover:text-primary transition-colors">Privacy Policy</Link>
             <span>|</span>
-            <Link href="/terms-and-conditions/" className="whitespace-nowrap hover:text-primary transition-colors">Terms &amp; Conditions</Link>
+            <Link prefetch={false} href="/terms-and-conditions/" className="whitespace-nowrap hover:text-primary transition-colors">Terms &amp; Conditions</Link>
             <span>|</span>
-            <Link href="/tutor-policy/" className="whitespace-nowrap hover:text-primary transition-colors">Tutor Policy</Link>
+            <Link prefetch={false} href="/tutor-policy/" className="whitespace-nowrap hover:text-primary transition-colors">Tutor Policy</Link>
             <span>|</span>
             <span className="whitespace-nowrap">Independent tutoring platform</span>
           </div>

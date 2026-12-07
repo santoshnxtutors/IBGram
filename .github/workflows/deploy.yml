@@ -8,10 +8,18 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      rollback:
+        description: Skip the build and switch production back to the previous release
+        type: boolean
+        default: false
 
+# Only pull requests cancel an older run. A push used to cancel a deploy
+# halfway; pushes now queue, and the deploy job has its own group below. A
+# rollback gets its own group so it never waits behind a build.
 concurrency:
-  group: deploy-${{ github.ref }}
-  cancel-in-progress: true
+  group: deploy-${{ github.ref }}${{ inputs.rollback && '-rollback' || '' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -27,11 +35,28 @@ env:
   #   BACKEND_PORT  = Express backend port (default 4000)
   APP_PORT: ${{ vars.APP_PORT || '3005' }}
   BACKEND_PORT: ${{ vars.BACKEND_PORT || '4000' }}
+  # Capacity knobs read by ecosystem.config.js. Read docs/scaling.md before
+  # raising them: each Next.js instance needs its own RAM and Postgres slots.
+  # Repo Variables like the ports, not Secrets - they are not secret, and a
+  # one-digit secret would be masked as *** everywhere it appears in the log.
+  #   NEXT_INSTANCES    = Next.js processes on APP_PORT, APP_PORT+1, ... (default 1)
+  #   BACKEND_INSTANCES = backend PM2 cluster workers sharing BACKEND_PORT (default 1)
+  #   NEXT_HEAP_MB / NEXT_MAX_MEMORY = per-Next.js-process heap and PM2 RSS cap
+  NEXT_INSTANCES: ${{ vars.NEXT_INSTANCES || '1' }}
+  BACKEND_INSTANCES: ${{ vars.BACKEND_INSTANCES || '1' }}
+  NEXT_HEAP_MB: ${{ vars.NEXT_HEAP_MB }}
+  NEXT_MAX_MEMORY: ${{ vars.NEXT_MAX_MEMORY }}
+  #   DEPLOY_SLOTS = 1 (default): the new release is health-checked on spare
+  #     ports, then each app restarts from it (a gap of a few seconds per app).
+  #     2: blue/green over APP_PORT and APP_PORT+1, no gap - only after the
+  #     one-time vhost change in docs/scaling.md ("Deploys").
+  DEPLOY_SLOTS: ${{ vars.DEPLOY_SLOTS || '1' }}
 
 jobs:
   lint:
     name: Lint
     runs-on: ubuntu-latest
+    if: ${{ !inputs.rollback }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -52,6 +77,121 @@ jobs:
 
       - name: Run ESLint
         run: npm run lint
+
+      # Scoped to tsconfig.admin.json on purpose. `tsc -p tsconfig.json` pulls
+      # in the whole tree plus every .next-dev*/types directory and dies with a
+      # heap OOM — and a crash prints no "error TS" lines, so grepping its
+      # output reads exactly like a clean run. A type error in src/app/admin
+      # went unreported that way. This config completes and fails honestly.
+      # The heap size is set by the typecheck script itself.
+      - name: Typecheck
+        run: npm run typecheck
+
+      # Phase 0 added guards that lint and typecheck cannot replace: contrast on
+      # every token pair, an invisible-text scan over the admin tree, and
+      # hydration safety. Both the white-on-white and the hydration bug passed
+      # lint and build while they were live.
+      #
+      # This step also satisfies two things the Phase 7 plan asks for by name,
+      # so do NOT narrow it to a subset of paths without moving them:
+      #
+      #   - src/lib/threads/__tests__/verify-rules.test.ts
+      #     "run verify.ts in CI against a seeded fixture". The comparison SQL
+      #     needs a live Postgres, but the judgement is pure and is tested
+      #     against fixtures that are deliberately broken. Before it existed,
+      #     nobody had ever seen that verifier report drift — only agree.
+      #
+      #   - src/lib/threads/__tests__/read-parity.test.ts
+      #     the §5.4 step-4 read flip returns identical rows from either model,
+      #     unread counts included. That is the number nobody notices going
+      #     wrong, and the migration's gate depends on it.
+      - name: Run unit tests
+        run: npx vitest run --reporter=dot
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+
+  e2e:
+    name: Admin E2E
+    runs-on: ubuntu-latest
+    if: ${{ !inputs.rollback }}
+    # The browser sweep is the only check that sees a rendered page. Lint,
+    # typecheck and the unit suite were all green while white-on-white text and
+    # a hydration mismatch were live, so this is the gate that actually catches
+    # that class of bug. It runs here rather than on a developer laptop because
+    # a 46-route sweep needs more headroom than a dev machine running an editor
+    # and a browser has spare.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ibgram
+          POSTGRES_PASSWORD: ibgram
+          POSTGRES_DB: ibgram
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://ibgram:ibgram@localhost:5432/ibgram?schema=public
+      # The E2E setup signs its own admin session with this rather than posting
+      # the login form, so no password is needed in CI. A throwaway value per
+      # run, NEVER the production secret: a failed run uploads traces that hold
+      # the signed cookie, and this job also runs pull-request code.
+      ADMIN_SESSION_SECRET: ci-e2e-${{ github.run_id }}-${{ github.run_attempt }}
+      ADMIN_USERNAME: ci-admin
+      ADMIN_PASSWORD_HASH: unused-in-e2e
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Generate Prisma client
+        run: npx prisma generate --schema database/prisma/schema.prisma
+
+      - name: Create the schema
+        run: npx prisma db push --schema database/prisma/schema.prisma --skip-generate
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Start the dev server
+        run: npm run dev -- -p 3000 &
+        env:
+          DEV_HEAP_MB: 4096
+
+      - name: Wait for the server
+        run: |
+          for i in $(seq 1 60); do
+            if curl -sf -o /dev/null http://localhost:3000/admin/login/; then
+              echo "server ready after ${i}0s"; exit 0
+            fi
+            sleep 10
+          done
+          echo "server did not become ready in 10 minutes"; exit 1
+
+      - name: Run the admin sweep
+        run: npx playwright test --project=admin --workers=1
+        env:
+          PLAYWRIGHT_BASE_URL: http://localhost:3000
+
+      - name: Upload the report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
 
   build:
     name: Build
@@ -80,17 +220,15 @@ jobs:
           NEXT_PUBLIC_APP_URL: ${{ secrets.NEXT_PUBLIC_APP_URL }}
           BACKEND_URL: ${{ secrets.BACKEND_URL }}
           CORS_ORIGIN: ${{ secrets.CORS_ORIGIN }}
-          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
-          ADMIN_USERNAME: ${{ secrets.ADMIN_USERNAME }}
-          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
-          ADMIN_SESSION_SECRET: ${{ secrets.ADMIN_SESSION_SECRET }}
           AUTH_SESSION_SECRET: ${{ secrets.AUTH_SESSION_SECRET }}
           JWT_ACCESS_SECRET: ${{ secrets.JWT_ACCESS_SECRET }}
           JWT_REFRESH_SECRET: ${{ secrets.JWT_REFRESH_SECRET }}
+        # ADMIN_* are checked by the deploy job, the only place they are used:
+        # nothing in either build reads them (src/app/admin is force-dynamic).
         run: |
           set -euo pipefail
           missing=()
-          for key in DATABASE_URL NEXT_PUBLIC_SITE_URL NEXT_PUBLIC_APP_URL BACKEND_URL CORS_ORIGIN ADMIN_EMAIL ADMIN_USERNAME ADMIN_PASSWORD ADMIN_SESSION_SECRET AUTH_SESSION_SECRET JWT_ACCESS_SECRET JWT_REFRESH_SECRET; do
+          for key in DATABASE_URL NEXT_PUBLIC_SITE_URL NEXT_PUBLIC_APP_URL BACKEND_URL CORS_ORIGIN AUTH_SESSION_SECRET JWT_ACCESS_SECRET JWT_REFRESH_SECRET; do
             if [ -z "${!key:-}" ]; then
               missing+=("$key")
             fi
@@ -119,9 +257,6 @@ jobs:
           AUTH_SESSION_SECRET: ${{ secrets.AUTH_SESSION_SECRET }}
           JWT_ACCESS_SECRET: ${{ secrets.JWT_ACCESS_SECRET }}
           JWT_REFRESH_SECRET: ${{ secrets.JWT_REFRESH_SECRET }}
-          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
-          ADMIN_USERNAME: ${{ secrets.ADMIN_USERNAME }}
-          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
 
       - name: Build Next.js
         run: npm run build
@@ -133,16 +268,18 @@ jobs:
           NEXT_PUBLIC_SITE_URL: ${{ secrets.NEXT_PUBLIC_SITE_URL }}
           NEXT_PUBLIC_APP_URL: ${{ secrets.NEXT_PUBLIC_APP_URL }}
           NEXT_PUBLIC_UPLOAD_MAX_BYTES: ${{ secrets.NEXT_PUBLIC_UPLOAD_MAX_BYTES || '5242880' }}
+          # NEXT_PUBLIC_* is inlined into the browser bundle by THIS step. The
+          # same value exported on the VPS later changes nothing the browser runs.
+          NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ secrets.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           PRISMA_CONNECTION_LIMIT: ${{ secrets.PRISMA_CONNECTION_LIMIT || '3' }}
           PRISMA_POOL_TIMEOUT: ${{ secrets.PRISMA_POOL_TIMEOUT || '30' }}
           BACKEND_URL: ${{ secrets.BACKEND_URL }}
           CORS_ORIGIN: ${{ secrets.CORS_ORIGIN }}
-          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
-          ADMIN_USERNAME: ${{ secrets.ADMIN_USERNAME }}
-          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
-          ADMIN_PASSWORD_HASH: ${{ secrets.ADMIN_PASSWORD_HASH }}
-          ADMIN_SESSION_SECRET: ${{ secrets.ADMIN_SESSION_SECRET }}
+          # Server-action IDs derive from this key. Unset, Next makes a random
+          # one per build, and every tab open across a deploy gets "unrecognized
+          # action" on its next form post or Studio poll. Runtime needs it too.
+          NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: ${{ secrets.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           GOOGLE_CALLBACK_URL: ${{ secrets.GOOGLE_CALLBACK_URL || 'https://www.ibgram.com/api/auth/google/callback' }}
@@ -207,25 +344,57 @@ jobs:
   deploy:
     name: Deploy to CloudPanel
     runs-on: ubuntu-latest
+    # e2e still runs and reports on every push, but does not block the deploy
+    # until it has passed once in CI (it has never run there). Add e2e back to
+    # `needs` and to the push condition below once it is green.
     needs: [lint, build]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    # A push to main deploys its build. "Run workflow" with rollback ticked
+    # skips lint and build and switches back to the previous release.
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main' && (
+      (github.event_name == 'push' && needs.lint.result == 'success' && needs.build.result == 'success') ||
+      (github.event_name == 'workflow_dispatch' && inputs.rollback)) }}
+    # Deploys queue, never cancel each other: deploy/remote-deploy.sh keeps the
+    # old release serving until the switch, but a cancel is still wasted work.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
     environment:
       name: production
+    env:
+      ROLLBACK: ${{ inputs.rollback && 'true' || 'false' }}
     steps:
+      # Only deploy/ (the remote script), at the commit being deployed.
+      - name: Checkout deploy script
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: deploy
+
       - name: Download build artifact
+        if: env.ROLLBACK != 'true'
         uses: actions/download-artifact@v4
         with:
           name: ibgram-build
           path: artifact/
 
-      # Unpack into deploy/ so the rsync step below sees the same tree it always has.
-      - name: Unpack build output
+      # Nothing is unpacked here: the VPS unpacks the one tarball into its new
+      # release folder. This checks it and measures it for the disk guard.
+      - name: Check and measure the build
+        if: env.ROLLBACK != 'true'
         run: |
           set -euo pipefail
-          mkdir -p deploy
-          tar -xzf artifact/ibgram-build.tar.gz -C deploy
-          test -f deploy/.next/BUILD_ID
-          du -sh deploy
+          tarball=artifact/ibgram-build.tar.gz
+          listing="$(mktemp)"
+          tar -tzvf "$tarball" > "$listing"
+          grep -qE ' \.next/BUILD_ID$' "$listing" || { echo "::error::.next/BUILD_ID missing from the build"; exit 1; }
+          artifact_bytes="$(stat -c %s "$tarball")"
+          extract_bytes="$(awk '{ s += $3 } END { printf "%.0f", s }' "$listing")"
+          echo "Build: $((artifact_bytes / 1048576)) MB packed, $((extract_bytes / 1048576)) MB unpacked."
+          {
+            echo "ARTIFACT_BYTES=${artifact_bytes}"
+            echo "EXTRACT_BYTES=${extract_bytes}"
+            echo "RELEASE_ID=${GITHUB_SHA::7}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          } >> "$GITHUB_ENV"
 
       - name: Install SSH tools
         run: sudo apt-get update && sudo apt-get install -y rsync sshpass
@@ -237,10 +406,14 @@ jobs:
           VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
           VPS_SSH_PASSWORD: ${{ secrets.VPS_SSH_PASSWORD }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          ADMIN_USERNAME: ${{ secrets.ADMIN_USERNAME }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          ADMIN_SESSION_SECRET: ${{ secrets.ADMIN_SESSION_SECRET }}
         run: |
           set -euo pipefail
           missing=()
-          for key in VPS_HOST VPS_USER VPS_SSH_PORT; do
+          for key in VPS_HOST VPS_USER VPS_SSH_PORT ADMIN_EMAIL ADMIN_USERNAME ADMIN_PASSWORD ADMIN_SESSION_SECRET; do
             if [ -z "${!key:-}" ]; then
               missing+=("$key")
             fi
@@ -255,6 +428,70 @@ jobs:
             printf ' - %s\n' "${missing[@]}"
             exit 1
           fi
+
+      # Not a gate, with one exception. Each of these switches one feature off
+      # when it is missing instead of breaking the deploy, which is exactly why
+      # a missing one went unnoticed. This puts it in the run summary. Names
+      # only, never values. The exception is a Turnstile secret without its
+      # build-time site key: that rejects every signup, so it fails here,
+      # before the VPS is touched.
+      - name: Warn about missing optional secrets
+        env:
+          NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: ${{ secrets.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY }}
+          LIVEKIT_URL: ${{ secrets.LIVEKIT_URL }}
+          LIVEKIT_API_KEY: ${{ secrets.LIVEKIT_API_KEY }}
+          LIVEKIT_API_SECRET: ${{ secrets.LIVEKIT_API_SECRET }}
+          NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ secrets.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
+          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
+          INTEGRATION_ENCRYPTION_KEY: ${{ secrets.INTEGRATION_ENCRYPTION_KEY }}
+          BANK_DETAILS_KEY: ${{ secrets.BANK_DETAILS_KEY }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          SES_SNS_TOPIC_ARN: ${{ secrets.SES_SNS_TOPIC_ARN }}
+          LEADS_SWEEP_SECRET: ${{ secrets.LEADS_SWEEP_SECRET }}
+          MONEY_RECONCILE_SECRET: ${{ secrets.MONEY_RECONCILE_SECRET }}
+          DEMO_REMINDER_SECRET: ${{ secrets.DEMO_REMINDER_SECRET }}
+          AUTOMATION_TICK_SECRET: ${{ secrets.AUTOMATION_TICK_SECRET }}
+          WORK_GIVEBACK_SECRET: ${{ secrets.WORK_GIVEBACK_SECRET }}
+        run: |
+          set -uo pipefail
+          # A rollback runs the previous build, so today's pair says nothing about it.
+          if [ "$ROLLBACK" != true ] && [ -n "${TURNSTILE_SECRET_KEY:-}" ] && [ -z "${NEXT_PUBLIC_TURNSTILE_SITE_KEY:-}" ]; then
+            echo "::error::TURNSTILE_SECRET_KEY is set without NEXT_PUBLIC_TURNSTILE_SITE_KEY. The backend would demand a token from a page built with no widget, so every signup would be rejected. Set both secrets, or neither."
+            exit 1
+          fi
+          # GitHub shows at most 10 warning annotations per step; the summary keeps every name.
+          header_written=0
+          while IFS='|' read -r key effect; do
+            [ -n "$key" ] || continue
+            if [ -z "${!key:-}" ]; then
+              echo "::warning title=Secret ${key} is not set::${effect}"
+              if [ "$header_written" = 0 ]; then
+                echo "### Optional secrets that are not set" >> "$GITHUB_STEP_SUMMARY"
+                header_written=1
+              fi
+              echo "- \`${key}\`: ${effect}" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done <<'OPTIONAL'
+          NEXT_SERVER_ACTIONS_ENCRYPTION_KEY|Every deploy breaks open tabs: form posts and Studio polls fail until a reload (docs/scaling.md).
+          LIVEKIT_URL|Studio classrooms cannot start unless the LiveKit row in /admin/integrations is filled.
+          LIVEKIT_API_KEY|Studio classrooms cannot start unless the LiveKit row in /admin/integrations is filled.
+          LIVEKIT_API_SECRET|Studio classrooms cannot start unless the LiveKit row in /admin/integrations is filled.
+          NEXT_PUBLIC_TURNSTILE_SITE_KEY|Signup has no Turnstile widget (needs this at build time AND TURNSTILE_SECRET_KEY).
+          TURNSTILE_SECRET_KEY|The backend skips Turnstile verification on signup.
+          INTEGRATION_ENCRYPTION_KEY|/admin/integrations refuses to save or read any credential.
+          BANK_DETAILS_KEY|Tutors cannot save bank details; the form refuses.
+          SMTP_HOST|No transactional email is sent.
+          SMTP_USER|No transactional email is sent.
+          SMTP_PASS|No transactional email is sent.
+          SES_SNS_TOPIC_ARN|/api/webhooks/ses answers 503, so bounces and complaints are never suppressed.
+          LEADS_SWEEP_SECRET|The leads sweep answers 503 and never runs.
+          MONEY_RECONCILE_SECRET|The money reconcile sweep answers 503 and never runs.
+          DEMO_REMINDER_SECRET|Demo reminders answer 503 and are never sent.
+          AUTOMATION_TICK_SECRET|The automation tick answers 503, so no scheduled rule ever fires.
+          WORK_GIVEBACK_SECRET|The work give-back sweep answers 503 and never runs.
+          OPTIONAL
 
       - name: Prepare SSH
         env:
@@ -273,81 +510,7 @@ jobs:
 
           ssh-keyscan -p "$VPS_SSH_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
 
-      - name: Prepare empty CloudPanel folder
-        env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-          VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
-          VPS_SSH_PASSWORD: ${{ secrets.VPS_SSH_PASSWORD }}
-          SSHPASS: ${{ secrets.VPS_SSH_PASSWORD }}
-        run: |
-          set -euo pipefail
-          ssh_options="-p ${VPS_SSH_PORT} -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=120 -o TCPKeepAlive=yes"
-          if [ -f ~/.ssh/ibgram_deploy_key ]; then
-            ssh_options="-i ${HOME}/.ssh/ibgram_deploy_key ${ssh_options}"
-          fi
-
-          quoted_deploy_path="$(printf '%q' "$DEPLOY_PATH")"
-          remote_prepare="$(cat <<PREPARE
-          set -e
-          DEPLOY_PATH=${quoted_deploy_path}
-
-          if [ "\$DEPLOY_PATH" != "/home/ibgram/htdocs/www.ibgram.com" ]; then
-            echo "Refusing to clean unexpected deploy path: \$DEPLOY_PATH"
-            exit 1
-          fi
-
-          if command -v pm2 >/dev/null 2>&1; then
-            pm2 delete all >/dev/null 2>&1 || true
-          fi
-
-          if command -v fuser >/dev/null 2>&1; then
-            fuser -k 3000/tcp >/dev/null 2>&1 || true
-            fuser -k ${{ env.APP_PORT }}/tcp >/dev/null 2>&1 || true
-            fuser -k ${{ env.BACKEND_PORT }}/tcp >/dev/null 2>&1 || true
-          fi
-
-          mkdir -p "\$DEPLOY_PATH/public/uploads" /home/ibgram/logs
-          find "\$DEPLOY_PATH" -mindepth 1 -maxdepth 1 ! -name public -exec rm -rf {} +
-          find "\$DEPLOY_PATH/public" -mindepth 1 -maxdepth 1 ! -name uploads -exec rm -rf {} +
-          rm -f "\$DEPLOY_PATH/.env"
-          PREPARE
-          )"
-
-          if [ -n "${VPS_SSH_PASSWORD:-}" ]; then
-            sshpass -e ssh ${ssh_options} "${VPS_USER}@${VPS_HOST}" "$remote_prepare"
-          else
-            ssh ${ssh_options} "${VPS_USER}@${VPS_HOST}" "$remote_prepare"
-          fi
-
-      - name: Rsync files to VPS
-        env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-          VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
-          VPS_SSH_PASSWORD: ${{ secrets.VPS_SSH_PASSWORD }}
-          SSHPASS: ${{ secrets.VPS_SSH_PASSWORD }}
-        run: |
-          set -euo pipefail
-          ssh_options="-p ${VPS_SSH_PORT} -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=120 -o TCPKeepAlive=yes"
-          if [ -f ~/.ssh/ibgram_deploy_key ]; then
-            ssh_options="-i ${HOME}/.ssh/ibgram_deploy_key ${ssh_options}"
-          fi
-
-          rsync_cmd=(rsync -az --delete
-            --exclude='node_modules'
-            --exclude='public/uploads/'
-            -e "ssh ${ssh_options}"
-            deploy/
-            "${VPS_USER}@${VPS_HOST}:${DEPLOY_PATH}/")
-
-          if [ -n "${VPS_SSH_PASSWORD:-}" ]; then
-            sshpass -e "${rsync_cmd[@]}"
-          else
-            "${rsync_cmd[@]}"
-          fi
-
-      - name: Install, prepare database, and restart PM2
+      - name: Deploy release
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
@@ -363,8 +526,13 @@ jobs:
           BACKEND_URL: ${{ secrets.BACKEND_URL }}
           CORS_ORIGIN: ${{ secrets.CORS_ORIGIN }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          PRISMA_CONNECTION_LIMIT: ${{ secrets.PRISMA_CONNECTION_LIMIT || '3' }}
-          PRISMA_POOL_TIMEOUT: ${{ secrets.PRISMA_POOL_TIMEOUT || '30' }}
+          # Per Next.js process. docs/scaling.md has the 100-connection budget.
+          PRISMA_CONNECTION_LIMIT: ${{ secrets.PRISMA_CONNECTION_LIMIT || '10' }}
+          # Seconds to wait for a pool slot: overload fails fast instead of piling up.
+          PRISMA_POOL_TIMEOUT: ${{ secrets.PRISMA_POOL_TIMEOUT || '10' }}
+          # Per backend worker (backend/src/lib/prisma.ts).
+          BACKEND_PRISMA_CONNECTION_LIMIT: ${{ secrets.BACKEND_PRISMA_CONNECTION_LIMIT || '10' }}
+          NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: ${{ secrets.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY }}
           ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
           ADMIN_USERNAME: ${{ secrets.ADMIN_USERNAME }}
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
@@ -421,207 +589,169 @@ jobs:
           DCC_GOOGLE_CONFERENCE_POLL_ATTEMPTS: ${{ vars.DCC_GOOGLE_CONFERENCE_POLL_ATTEMPTS || '4' }}
           DCC_GOOGLE_CONFERENCE_POLL_DELAY_SECONDS: ${{ vars.DCC_GOOGLE_CONFERENCE_POLL_DELAY_SECONDS || '1.5' }}
           DCC_GOOGLE_TIMEOUT_SECONDS: ${{ vars.DCC_GOOGLE_TIMEOUT_SECONDS || '12' }}
+          # Phase 4 scheduled sweeps. Each endpoint refuses outright when its
+          # secret is unset rather than defaulting to open, so a missing value
+          # disables the sweep instead of exposing a write endpoint.
+          LEADS_SWEEP_SECRET: ${{ secrets.LEADS_SWEEP_SECRET }}
+          MONEY_RECONCILE_SECRET: ${{ secrets.MONEY_RECONCILE_SECRET }}
+          DEMO_REMINDER_SECRET: ${{ secrets.DEMO_REMINDER_SECRET }}
+          AUTOMATION_TICK_SECRET: ${{ secrets.AUTOMATION_TICK_SECRET }}
+          WORK_GIVEBACK_SECRET: ${{ secrets.WORK_GIVEBACK_SECRET }}
           # Read by src/app/api/revalidate, admin asset upload and src/lib/db.ts
           REVALIDATION_SECRET: ${{ secrets.REVALIDATION_SECRET }}
           CLOUDINARY_UPLOAD_PRESET: ${{ secrets.CLOUDINARY_UPLOAD_PRESET }}
           PRISMA_LOG_ERRORS: ${{ vars.PRISMA_LOG_ERRORS || 'true' }}
+          # ---------------------------------------------------------------
+          # Everything below is read by the running code (a grep of
+          # process.env across src/, backend/src and ecosystem.config.js) but
+          # was never forwarded, so each feature was dead in production. An
+          # unset secret is skipped by emit_export, so the code's own default
+          # applies - nothing here needs a value to deploy.
+          #
+          # THREADS_READ_SOURCE is deliberately absent: unset keeps message
+          # reads on the old Conversation model, the safe side of the threads
+          # migration. Flipping it is a decision, not a deploy default.
+          # ---------------------------------------------------------------
+          # Studio classrooms. /admin/integrations (LiveKit row) wins over these.
+          LIVEKIT_URL: ${{ secrets.LIVEKIT_URL }}
+          LIVEKIT_API_KEY: ${{ secrets.LIVEKIT_API_KEY }}
+          LIVEKIT_API_SECRET: ${{ secrets.LIVEKIT_API_SECRET }}
+          # Signup bot protection. The site key is also baked in by the build job.
+          NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ secrets.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
+          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
+          REGISTER_RATE_LIMIT_WINDOW_MS: ${{ secrets.REGISTER_RATE_LIMIT_WINDOW_MS }}
+          REGISTER_RATE_LIMIT_MAX: ${{ secrets.REGISTER_RATE_LIMIT_MAX }}
+          # AES-256-GCM keys. No plaintext fallback: unset means the feature refuses.
+          INTEGRATION_ENCRYPTION_KEY: ${{ secrets.INTEGRATION_ENCRYPTION_KEY }}
+          BANK_DETAILS_KEY: ${{ secrets.BANK_DETAILS_KEY }}
+          # Admin sign-in one-time code: on unless this is exactly "false".
+          ADMIN_OTP_ENABLED: ${{ secrets.ADMIN_OTP_ENABLED }}
+          # /admin/platform (VPS agent, deploy history, email quota).
+          PLATFORM_AGENT_SECRET: ${{ secrets.PLATFORM_AGENT_SECRET }}
+          PLATFORM_AGENT_URL: ${{ secrets.PLATFORM_AGENT_URL }}
+          PLATFORM_GITHUB_TOKEN: ${{ secrets.PLATFORM_GITHUB_TOKEN }}
+          PLATFORM_GITHUB_REPO: ${{ secrets.PLATFORM_GITHUB_REPO }}
+          PLATFORM_DEPLOY_WORKFLOW: ${{ secrets.PLATFORM_DEPLOY_WORKFLOW }}
+          PLATFORM_PM2_APPS: ${{ secrets.PLATFORM_PM2_APPS }}
+          SES_DAILY_QUOTA: ${{ secrets.SES_DAILY_QUOTA }}
+          # SES bounce/complaint webhook and the email log's tracking flag.
+          SES_SNS_TOPIC_ARN: ${{ secrets.SES_SNS_TOPIC_ARN }}
+          SES_ENGAGEMENT_TRACKING: ${{ secrets.SES_ENGAGEMENT_TRACKING }}
+          # Search Console and GA4. /admin/integrations rows win over these.
+          GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
+          GSC_SERVICE_ACCOUNT_FILE: ${{ secrets.GSC_SERVICE_ACCOUNT_FILE }}
+          GSC_SITE_URL: ${{ secrets.GSC_SITE_URL }}
+          GA4_SERVICE_ACCOUNT_JSON: ${{ secrets.GA4_SERVICE_ACCOUNT_JSON }}
+          GA4_PROPERTY_ID: ${{ secrets.GA4_PROPERTY_ID }}
+          # AI. src/lib/ai/config.ts reads OPENAI_MODEL first, then AI_MODEL,
+          # then OPENAI_MODEL_FAST - so while OPENAI_MODEL keeps its default
+          # above, the two model names here are never consulted.
+          AI_REPLY_ENABLED: ${{ secrets.AI_REPLY_ENABLED }}
+          GENAI_PROVIDER: ${{ secrets.GENAI_PROVIDER }}
+          AI_MODEL: ${{ secrets.AI_MODEL }}
+          OPENAI_MODEL_FAST: ${{ secrets.OPENAI_MODEL_FAST }}
+          # Google Calendar auth settings carried in the production .env.
+          DCC_GOOGLE_AUTH_MODE: ${{ secrets.DCC_GOOGLE_AUTH_MODE }}
+          DCC_GOOGLE_SCOPES: ${{ secrets.DCC_GOOGLE_SCOPES }}
+          DCC_GOOGLE_CREDENTIALS_SECRET: ${{ secrets.DCC_GOOGLE_CREDENTIALS_SECRET }}
+          # Payments: subscription webhook (falls back to RAZORPAY_WEBHOOK_SECRET)
+          # and the student refund terms (unset = "not agreed yet" on screen).
+          RAZORPAY_SUBSCRIPTION_WEBHOOK_SECRET: ${{ secrets.RAZORPAY_SUBSCRIPTION_WEBHOOK_SECRET }}
+          STUDENT_REFUND_WINDOW_DAYS: ${{ secrets.STUDENT_REFUND_WINDOW_DAYS }}
+          STUDENT_REFUND_RETAINED_PERCENT: ${{ secrets.STUDENT_REFUND_RETAINED_PERCENT }}
+          STUDENT_REFUND_NONREFUNDABLE_SESSIONS: ${{ secrets.STUDENT_REFUND_NONREFUNDABLE_SESSIONS }}
+          # Paths on the VPS. Each has a code default; set only to move it.
+          UPLOAD_PRIVATE_DIR: ${{ secrets.UPLOAD_PRIVATE_DIR }}
+          SEO_GRAPH_PATH: ${{ secrets.SEO_GRAPH_PATH }}
         run: |
           set -euo pipefail
           ssh_options="-p ${VPS_SSH_PORT} -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=120 -o TCPKeepAlive=yes"
           if [ -f ~/.ssh/ibgram_deploy_key ]; then
             ssh_options="-i ${HOME}/.ssh/ibgram_deploy_key ${ssh_options}"
           fi
+          with_pass() {
+            if [ -n "${VPS_SSH_PASSWORD:-}" ]; then sshpass -e "$@"; else "$@"; fi
+          }
 
+          # Empty means unset, so it is not exported. An unset secret reaches
+          # this step as "", and `export X=""` is not the same as no X: code
+          # written as `process.env.X ?? "default"` keeps the "". The backend's
+          # `Number(process.env.REGISTER_RATE_LIMIT_MAX ?? 3)` would turn it into
+          # a limit of 0, which express-rate-limit 8 reads as "refuse every
+          # signup". Nothing on the VPS reads a key only to find it empty.
           emit_export() {
             local key="$1"
-            printf 'export %s=' "$key"
-            printf '%q' "${!key:-}"
-            printf '\n'
+            [ -n "${!key:-}" ] || return 0
+            printf 'export %s=%q\n' "$key" "${!key}"
           }
 
-          run_remote() {
-            if [ -n "${VPS_SSH_PASSWORD:-}" ]; then
-              sshpass -e ssh ${ssh_options} "${VPS_USER}@${VPS_HOST}" "bash -s"
-            else
-              ssh ${ssh_options} "${VPS_USER}@${VPS_HOST}" "bash -s"
-            fi
-          }
-
-          {
-            for key in \
-              DEPLOY_PATH \
-              NODE_ENV NEXT_PUBLIC_SITE_URL NEXT_PUBLIC_APP_URL APP_PORT BACKEND_PORT BACKEND_URL CORS_ORIGIN \
-              DATABASE_URL PRISMA_CONNECTION_LIMIT PRISMA_POOL_TIMEOUT \
-              ADMIN_EMAIL ADMIN_USERNAME ADMIN_PASSWORD ADMIN_PASSWORD_HASH ADMIN_SESSION_SECRET \
-              GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GOOGLE_CALLBACK_URL AUTH_SUCCESS_REDIRECT AUTH_FAILURE_REDIRECT \
-              AUTH_SESSION_SECRET JWT_ACCESS_SECRET JWT_REFRESH_SECRET SESSION_TTL ACCESS_TOKEN_TTL REFRESH_TOKEN_TTL \
-              COOKIE_DOMAIN COOKIE_SECURE AUTH_RATE_LIMIT_WINDOW_MS AUTH_RATE_LIMIT_MAX \
-              UPLOAD_PROVIDER UPLOAD_DIR UPLOAD_MAX_BYTES NEXT_PUBLIC_UPLOAD_MAX_BYTES \
-              CLOUDINARY_CLOUD_NAME CLOUDINARY_API_KEY CLOUDINARY_API_SECRET \
-              AWS_REGION AWS_S3_BUCKET AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY \
-              OPENAI_API_KEY OPENAI_MODEL SENTRY_DSN LOG_LEVEL \
-              RAZORPAY_KEY_ID RAZORPAY_KEY_SECRET RAZORPAY_WEBHOOK_SECRET               SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS MAIL_FROM MAIL_REPLY_TO               DCC_GOOGLE_ENABLED DCC_GOOGLE_CALENDAR_ID DCC_GOOGLE_CREDENTIALS_JSON DCC_GOOGLE_ORGANIZER_EMAIL               DCC_GOOGLE_CONFERENCE_POLL_ATTEMPTS DCC_GOOGLE_CONFERENCE_POLL_DELAY_SECONDS DCC_GOOGLE_TIMEOUT_SECONDS               REVALIDATION_SECRET CLOUDINARY_UPLOAD_PRESET PRISMA_LOG_ERRORS; do
-              emit_export "$key"
-            done
-
-            cat <<'REMOTE_SCRIPT'
-            set -euo pipefail
-
-            load_node_path() {
-              set +u
-              site_home="${DEPLOY_PATH%%/htdocs/*}"
-
-              for profile in /etc/profile "$HOME/.profile" "$HOME/.bash_profile" "$HOME/.bashrc"; do
-                if [ -r "$profile" ]; then
-                  . "$profile" >/dev/null 2>&1 || true
-                fi
+          # remote PHASE: the runtime env, then deploy/remote-deploy.sh, into
+          # bash on the VPS. Secrets travel over ssh stdin, never argv or disk.
+          remote() {
+            {
+              for key in \
+                DEPLOY_PATH DEPLOY_SLOTS RELEASE_ID ARTIFACT_BYTES EXTRACT_BYTES \
+                NODE_ENV NEXT_PUBLIC_SITE_URL NEXT_PUBLIC_APP_URL APP_PORT BACKEND_PORT BACKEND_URL CORS_ORIGIN \
+                DATABASE_URL PRISMA_CONNECTION_LIMIT PRISMA_POOL_TIMEOUT BACKEND_PRISMA_CONNECTION_LIMIT \
+                NEXT_SERVER_ACTIONS_ENCRYPTION_KEY \
+                ADMIN_EMAIL ADMIN_USERNAME ADMIN_PASSWORD ADMIN_PASSWORD_HASH ADMIN_SESSION_SECRET \
+                GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GOOGLE_CALLBACK_URL AUTH_SUCCESS_REDIRECT AUTH_FAILURE_REDIRECT \
+                AUTH_SESSION_SECRET JWT_ACCESS_SECRET JWT_REFRESH_SECRET SESSION_TTL ACCESS_TOKEN_TTL REFRESH_TOKEN_TTL \
+                COOKIE_DOMAIN COOKIE_SECURE AUTH_RATE_LIMIT_WINDOW_MS AUTH_RATE_LIMIT_MAX \
+                UPLOAD_PROVIDER UPLOAD_DIR UPLOAD_MAX_BYTES NEXT_PUBLIC_UPLOAD_MAX_BYTES \
+                CLOUDINARY_CLOUD_NAME CLOUDINARY_API_KEY CLOUDINARY_API_SECRET \
+                AWS_REGION AWS_S3_BUCKET AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY \
+                OPENAI_API_KEY OPENAI_MODEL SENTRY_DSN LOG_LEVEL \
+                RAZORPAY_KEY_ID RAZORPAY_KEY_SECRET RAZORPAY_WEBHOOK_SECRET \
+                SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS MAIL_FROM MAIL_REPLY_TO \
+                DCC_GOOGLE_ENABLED DCC_GOOGLE_CALENDAR_ID DCC_GOOGLE_CREDENTIALS_JSON DCC_GOOGLE_ORGANIZER_EMAIL \
+                DCC_GOOGLE_CONFERENCE_POLL_ATTEMPTS DCC_GOOGLE_CONFERENCE_POLL_DELAY_SECONDS DCC_GOOGLE_TIMEOUT_SECONDS \
+                LEADS_SWEEP_SECRET DEMO_REMINDER_SECRET WORK_GIVEBACK_SECRET MONEY_RECONCILE_SECRET AUTOMATION_TICK_SECRET \
+                REVALIDATION_SECRET CLOUDINARY_UPLOAD_PRESET PRISMA_LOG_ERRORS \
+                NEXT_INSTANCES BACKEND_INSTANCES NEXT_HEAP_MB NEXT_MAX_MEMORY \
+                LIVEKIT_URL LIVEKIT_API_KEY LIVEKIT_API_SECRET \
+                NEXT_PUBLIC_TURNSTILE_SITE_KEY TURNSTILE_SECRET_KEY REGISTER_RATE_LIMIT_WINDOW_MS REGISTER_RATE_LIMIT_MAX \
+                INTEGRATION_ENCRYPTION_KEY BANK_DETAILS_KEY ADMIN_OTP_ENABLED \
+                PLATFORM_AGENT_SECRET PLATFORM_AGENT_URL PLATFORM_GITHUB_TOKEN PLATFORM_GITHUB_REPO \
+                PLATFORM_DEPLOY_WORKFLOW PLATFORM_PM2_APPS SES_DAILY_QUOTA \
+                SES_SNS_TOPIC_ARN SES_ENGAGEMENT_TRACKING \
+                GSC_SERVICE_ACCOUNT_JSON GSC_SERVICE_ACCOUNT_FILE GSC_SITE_URL GA4_SERVICE_ACCOUNT_JSON GA4_PROPERTY_ID \
+                AI_REPLY_ENABLED GENAI_PROVIDER AI_MODEL OPENAI_MODEL_FAST \
+                DCC_GOOGLE_AUTH_MODE DCC_GOOGLE_SCOPES DCC_GOOGLE_CREDENTIALS_SECRET \
+                RAZORPAY_SUBSCRIPTION_WEBHOOK_SECRET \
+                STUDENT_REFUND_WINDOW_DAYS STUDENT_REFUND_RETAINED_PERCENT STUDENT_REFUND_NONREFUNDABLE_SESSIONS \
+                UPLOAD_PRIVATE_DIR SEO_GRAPH_PATH; do
+                emit_export "$key"
               done
+              cat deploy/remote-deploy.sh
+            } | with_pass ssh ${ssh_options} "${VPS_USER}@${VPS_HOST}" "bash -s -- $1"
+          }
 
-              if [ -s "$site_home/.nvm/nvm.sh" ]; then
-                . "$site_home/.nvm/nvm.sh"
-                nvm use 20 >/dev/null 2>&1 || nvm install 20 >/dev/null 2>&1 || nvm use --lts >/dev/null 2>&1 || true
-              fi
+          if [ "$ROLLBACK" = true ]; then
+            remote rollback
+            exit 0
+          fi
 
-              if [ -s "$HOME/.nvm/nvm.sh" ]; then
-                . "$HOME/.nvm/nvm.sh"
-                nvm use 20 >/dev/null 2>&1 || nvm install 20 >/dev/null 2>&1 || nvm use --lts >/dev/null 2>&1 || true
-              fi
-
-              if [ -s "/usr/local/nvm/nvm.sh" ]; then
-                . "/usr/local/nvm/nvm.sh"
-                nvm use 20 >/dev/null 2>&1 || nvm install 20 >/dev/null 2>&1 || nvm use --lts >/dev/null 2>&1 || true
-              fi
-
-              export PATH="$site_home/.npm-global/bin:$site_home/.local/bin:$HOME/.npm-global/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:/snap/bin:$PATH"
-              set -u
-            }
-
-            load_node_path
-
-            if ! command -v npm >/dev/null 2>&1; then
-              echo "npm was not found on the VPS SSH PATH. Install Node.js 20 for this SSH user or add npm to PATH."
-              exit 127
-            fi
-
-            if command -v pm2 >/dev/null 2>&1; then
-              PM2_CMD="pm2"
-            else
-              PM2_CMD="npx --yes pm2"
-            fi
-
-            cd "$DEPLOY_PATH"
-
-            mkdir -p public/uploads /home/ibgram/logs
-            rm -f .env
-
-            # CloudPanel's nginx serves /.well-known/ from the vhost root, not via Next.js.
-            # Source lives at public/well-known (no leading dot) because the
-            # upload/download-artifact round-trip drops hidden paths intermittently.
-            mkdir -p .well-known && cp -a public/well-known/. .well-known/
-
-            echo "Installing dependencies..."
-            npm ci --include=dev --legacy-peer-deps
-
-            echo "Generating Prisma client..."
-            npx --no-install prisma generate --schema database/prisma/schema.prisma
-
-            if [ -d database/prisma/migrations ] && find database/prisma/migrations -mindepth 1 -maxdepth 1 -type d | grep -q .; then
-              echo "Running Prisma migrations..."
-              npx --no-install prisma migrate deploy --schema database/prisma/schema.prisma
-            else
-              # No migration history in this repo, so the schema is synced with
-              # `db push`. Audited 2026-10-17: the pending diff is additive only
-              # (StudentProfile + DemoRequest, their indexes and FKs), which is
-              # what the admin dashboard needs to stop reporting "partial data".
-              # NOTE: no --accept-data-loss on purpose. Without it `db push`
-              # aborts rather than dropping a column or table, so a future
-              # destructive diff fails the deploy instead of eating live data.
-              echo "No Prisma migrations directory found; pushing Prisma schema..."
-              npx --no-install prisma db push --skip-generate --schema database/prisma/schema.prisma
-            fi
-
-            echo "Seeding database..."
-            npm run db:seed
-            npm run db:seed-cms
-
-            # Use the prebuilt .next shipped from CI. The CI build resolves all
-            # CSS deps (shadcn, tw-animate-css) cleanly, and with
-            # serverExternalPackages in next.config.ts, Prisma is NOT bundled —
-            # so the prebuilt .next loads @prisma/client from the server's own
-            # node_modules at runtime (no "@prisma/client-<hash>" mismatch).
-            echo "Verifying prebuilt Next.js build shipped from CI..."
-            if [ ! -f .next/BUILD_ID ]; then
-              echo "ERROR: .next/BUILD_ID missing — prebuilt .next did not arrive."
-              echo "Confirm the CI 'Pack build output' step included .next/ in the tarball."
-              exit 1
-            fi
-            echo "Prebuilt .next present (BUILD_ID found)."
-
-            echo "Stopping old PM2 apps and freeing IBGram ports..."
-            $PM2_CMD delete all >/dev/null 2>&1 || true
-            if command -v fuser >/dev/null 2>&1; then
-              fuser -k 3000/tcp >/dev/null 2>&1 || true
-              fuser -k "${APP_PORT}/tcp" >/dev/null 2>&1 || true
-              fuser -k "${BACKEND_PORT}/tcp" >/dev/null 2>&1 || true
-            fi
-
-            echo "Restarting PM2 apps..."
-            $PM2_CMD startOrReload ecosystem.config.js --update-env
-            $PM2_CMD save
-
-            echo "Waiting for Next.js to start listening on port ${APP_PORT} (up to 120s)..."
-            nextjs_home=""
-            nextjs_ready=0
-            for attempt in $(seq 1 40); do
-              if nextjs_home="$(curl -fsS --max-time 5 "http://127.0.0.1:${APP_PORT}/" 2>/dev/null)"; then
-                nextjs_ready=1
-                echo "Next.js is up after ~$((attempt * 3))s."
-                break
-              fi
-              sleep 3
-            done
-
-            if [ "$nextjs_ready" -ne 1 ]; then
-              echo "ERROR: Next.js never responded on port ${APP_PORT}. Diagnostics:"
-              $PM2_CMD list || true
-              echo "--- ibgram-nextjs logs (last 80 lines) ---"
-              $PM2_CMD logs ibgram-nextjs --lines 80 --nostream || true
-              exit 1
-            fi
-
-            if printf '%s' "$nextjs_home" | grep -qi "BoardPeFocus"; then
-              echo "ERROR: Port ${APP_PORT} is serving BoardPeFocus instead of IBGram."
-              exit 1
-            fi
-
-            echo "Checking backend health on port ${BACKEND_PORT} (up to 60s)..."
-            backend_ready=0
-            for attempt in $(seq 1 20); do
-              if curl -fsS --max-time 5 "http://127.0.0.1:${BACKEND_PORT}/health" >/dev/null 2>&1; then
-                backend_ready=1
-                echo "Backend is up after ~$((attempt * 3))s."
-                break
-              fi
-              sleep 3
-            done
-
-            if [ "$backend_ready" -ne 1 ]; then
-              echo "ERROR: Backend never responded on port ${BACKEND_PORT}. Diagnostics:"
-              $PM2_CMD list || true
-              echo "--- ibgram-backend logs (last 80 lines) ---"
-              $PM2_CMD logs ibgram-backend --lines 80 --nostream || true
-              exit 1
-            fi
-
-            echo "Deployment complete."
-          REMOTE_SCRIPT
-          } | run_remote
+          # The old release serves throughout: preflight only frees and checks
+          # disk, the upload is one file, and deploy switches only after the new
+          # release passed its health check (deploy/remote-deploy.sh).
+          remote preflight
+          echo "Uploading the build..."
+          with_pass rsync -t --partial -e "ssh ${ssh_options}" artifact/ibgram-build.tar.gz \
+            "${VPS_USER}@${VPS_HOST}:${DEPLOY_PATH}/.persist/incoming/${RELEASE_ID}.tgz"
+          remote deploy
 
   smoke-test:
     name: Smoke Test
     runs-on: ubuntu-latest
     needs: deploy
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    # After a rollback too: it proves the old release is what visitors get.
+    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
+    # Every curl below sends an ibgram_ cookie. nginx's microcache
+    # (deploy/nginx/ibgram.conf) and the Cloudflare cache rule in
+    # docs/scaling.md pass any ibgram_ cookie through to the app, and both may
+    # answer a failing app with a stale cached copy - which would let a broken
+    # deploy pass this job. The app reads it as a signed-out visitor.
     steps:
       - name: Wait for app to boot
         run: sleep 15
@@ -630,12 +760,12 @@ jobs:
         run: |
           set -euo pipefail
           body_file="$(mktemp)"
-          status="$(curl -s -L -o "$body_file" -w '%{http_code}' --max-time 30 https://www.ibgram.com/)"
+          status="$(curl -s -L -b ibgram_smoke=1 -o "$body_file" -w '%{http_code}' --max-time 30 https://www.ibgram.com/)"
           echo "HTTP status: ${status}"
           if [ "$status" = "403" ]; then
-            echo "CloudPanel returned 403. Deploy succeeded, but the public Vhost is not proxying to the Next.js app yet."
+            echo "::error::CloudPanel returned 403. The deploy finished, but the public Vhost is not proxying to the Next.js app, so visitors get 403."
             echo "Fix CloudPanel Vhost to proxy / to http://127.0.0.1:${{ env.APP_PORT }}."
-            exit 0
+            exit 1
           fi
           if [ "$status" != "200" ] && [ "$status" != "301" ] && [ "$status" != "302" ]; then
             exit 1
@@ -657,7 +787,7 @@ jobs:
         run: |
           set -euo pipefail
           work="$(mktemp -d)"
-          curl -sf --max-time 60 https://www.ibgram.com/sitemap.xml -o "$work/index.xml"
+          curl -sf -b ibgram_smoke=1 --max-time 60 https://www.ibgram.com/sitemap.xml -o "$work/index.xml"
 
           if ! grep -q "<sitemapindex" "$work/index.xml"; then
             echo "ERROR: /sitemap.xml is not a <sitemapindex>."
@@ -676,7 +806,7 @@ jobs:
           : > "$work/urls.txt"
           while read -r child; do
             [ -n "$child" ] || continue
-            status="$(curl -s -o "$work/child.xml" -w "%{http_code}" --max-time 60 "$child")"
+            status="$(curl -s -b ibgram_smoke=1 -o "$work/child.xml" -w "%{http_code}" --max-time 60 "$child")"
             if [ "$status" != "200" ]; then
               echo "ERROR: child sitemap ${child} returned ${status}."
               exit 1
@@ -708,7 +838,7 @@ jobs:
 
           failed=0
           for url in $(shuf -n 25 "$work/urls.txt"); do
-            status="$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 "$url")"
+            status="$(curl -s -b ibgram_smoke=1 -o /dev/null -w "%{http_code}" --max-time 30 "$url")"
             echo "  ${status}  ${url}"
             if [ "$status" != "200" ]; then
               failed=$((failed + 1))

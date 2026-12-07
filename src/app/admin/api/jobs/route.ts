@@ -5,6 +5,8 @@ import { prisma } from "@/lib/db";
 import { jsonNoStore } from "@/lib/cache/revalidation";
 import { JOBS_CACHE_TAG, slugifyJobTitle, splitListText } from "@/lib/jobs";
 import { requireAdminRequest } from "../../_lib/admin-auth";
+import { isResponse, requireCapabilityForApi } from "../../_lib/access";
+import { mutateAs } from "../../_lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -51,6 +53,9 @@ export async function GET(request: NextRequest) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
 
+  const ctx = await requireCapabilityForApi("leads.view");
+  if (isResponse(ctx)) return ctx;
+
   const items = await prisma.job.findMany({
     orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
     take: 250,
@@ -63,33 +68,42 @@ export async function POST(request: NextRequest) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
 
+  const ctx = await requireCapabilityForApi("leads.manage");
+  if (isResponse(ctx)) return ctx;
+
   const parsed = jobSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) return jsonNoStore({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
 
   const data = parsed.data;
   const status = data.status ?? "draft";
-  const created = await prisma.job.create({
-    data: {
-      slug: data.slug?.trim() || slugifyJobTitle(data.title),
-      title: data.title,
-      department: data.department,
-      location: data.location,
-      employmentType: data.employmentType,
-      level: data.level,
-      workMode: data.workMode,
-      summary: data.summary,
-      roleOverview: data.roleOverview,
-      jobDescription: data.jobDescription,
-      responsibilities: splitListText(data.responsibilities),
-      requirements: splitListText(data.requirements),
-      niceToHave: splitListText(data.niceToHave),
-      benefits: splitListText(data.benefits),
-      applicationPrompt: data.applicationPrompt,
-      status,
-      sortOrder: data.sortOrder ?? 0,
-      publishedAt: normalizeDate(data.publishedAt) ?? (status === "published" ? new Date() : null),
-      closesAt: normalizeDate(data.closesAt),
-    },
+  const created = await mutateAs(ctx, {
+    action: "job.create",
+    entityType: "Job",
+    metadata: { title: data.title, status },
+    run: (tx) =>
+      tx.job.create({
+        data: {
+          slug: data.slug?.trim() || slugifyJobTitle(data.title),
+          title: data.title,
+          department: data.department,
+          location: data.location,
+          employmentType: data.employmentType,
+          level: data.level,
+          workMode: data.workMode,
+          summary: data.summary,
+          roleOverview: data.roleOverview,
+          jobDescription: data.jobDescription,
+          responsibilities: splitListText(data.responsibilities),
+          requirements: splitListText(data.requirements),
+          niceToHave: splitListText(data.niceToHave),
+          benefits: splitListText(data.benefits),
+          applicationPrompt: data.applicationPrompt,
+          status,
+          sortOrder: data.sortOrder ?? 0,
+          publishedAt: normalizeDate(data.publishedAt) ?? (status === "published" ? new Date() : null),
+          closesAt: normalizeDate(data.closesAt),
+        },
+      }),
   });
 
   revalidateJobsSurfaces([created.slug]);

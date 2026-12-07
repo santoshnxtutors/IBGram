@@ -1,0 +1,490 @@
+/**
+ * The board's pages — order, tags and templates. Pure, like `board.ts`.
+ *
+ * §7 T6: *"The board as the subject of the lesson, not a shared screen.
+ * Multi-page, syllabus-taggable per page, with the tutor's own saved templates
+ * one keystroke away."*
+ *
+ * ## The same convergence model as `board.ts`, with one deliberate difference
+ *
+ * Per-item last-writer-wins on `version`, tie-broken on `versionNonce` —
+ * `winner` from `board.ts` is reused rather than restated, because two copies
+ * of a tie-break rule is how two peers end up disagreeing about a tie.
+ *
+ * The difference is ordering. `reconcile` keeps the **local** array order,
+ * which is right for elements: Excalidraw's array order is z-order, and
+ * reordering on every merge makes remote strokes jump in front of local ones.
+ * A page rail is not z-order — it is a numbered list both people read aloud
+ * from ("go back to page 2"), so it must be *identical* on both screens.
+ * Pages are therefore sorted by a total order both peers compute the same way:
+ * `(seq, id)`.
+ *
+ * `id` is compared with `<` rather than `localeCompare`, on purpose.
+ * `localeCompare` depends on the runtime's locale, so a tutor in India and a
+ * student on a phone set to another locale could sort two same-`seq` pages
+ * differently and never reconverge. Code-unit order is the same everywhere.
+ *
+ * Two people adding a page at the same instant both compute `seq = max + 1`,
+ * so they collide — and that is fine: the collision resolves on `id`, the same
+ * way on both sides. What is NOT supported is dragging a page to a new
+ * position; that needs a fractional `seq` between neighbours, which nothing
+ * asks for yet.
+ *
+ * ## Strokes do not travel on the page topic
+ *
+ * A `BoardPage` carries its own elements, but `forWire` strips them and
+ * `parsePages` refuses to read them. `Board.tsx` already syncs the open page's
+ * strokes over topic `"board"`, and a second copy of them on the page topic
+ * would double the traffic on the phone connections §5.7.1 says the whole
+ * architecture turns on — and would blow `MAX_MESSAGE_BYTES` on any page with
+ * a real diagram on it. The page topic carries order and tags; that is all.
+ *
+ * Merging survives the strip for free: `reconcile(mine, [])` returns `mine`,
+ * so a metadata-only update never erases the strokes it arrives without.
+ *
+ * ## Syllabus tags are typed, not chosen from a tree
+ *
+ * There is **no structured IB syllabus dataset in this repo**, so a tag is a
+ * subject and a reference the tutor types: `{ subject: "Maths AA HL",
+ * reference: "5.6 Integration" }`. That is a deliberate limit, not an
+ * oversight — inventing a syllabus tree would put wrong topic codes in front
+ * of a paying family, and the real one has to come from the content side.
+ * When it arrives, these two strings become ids and nothing else changes.
+ */
+
+import { type BoardElement, reconcile, winner } from "./board";
+import { type Node, parse } from "./maths";
+
+/* ------------------------------------------------------------------ the model */
+
+export type PageTag = {
+  /** As the tutor types it: "Maths AA HL". Free text — see the note above. */
+  subject: string;
+  /** As the tutor types it: "5.6 Integration", "Topic 2.3", "Paper 1 Q7". */
+  reference: string;
+};
+
+export type BoardPage = {
+  id: string;
+  version: number;
+  versionNonce: number;
+  /** Position in the rail. Not an index — see `sortPages`. */
+  seq: number;
+  tag: PageTag;
+  /** This page's own strokes. Never sent on the page topic — see `forWire`. */
+  elements: BoardElement[];
+  /**
+   * A tombstone, because removing a page from the array does not remove it.
+   *
+   * The peer still has it and merges it straight back in on their next
+   * update. Nothing in the UI deletes a page yet; this exists so that when
+   * something does, it works instead of resurrecting.
+   */
+  isDeleted?: boolean;
+};
+
+/**
+ * A page the tutor saved to reuse — an axis pair, a proof skeleton, a mark
+ * grid.
+ *
+ * `ownerUserId` is optional *today* and that is the whole caveat: a template
+ * persisted as a `StudioEvent` belongs to a room, so it is gone when the next
+ * lesson starts in a different room. A durable, tutor-owned library needs its
+ * own table. This shape is what that table will hold, so the swap is a change
+ * of loader and nothing else — every consumer takes `Template[]` and a
+ * `(template) => void`, never a query.
+ */
+export type Template = {
+  id: string;
+  name: string;
+  tag: PageTag;
+  elements: BoardElement[];
+  /** Receiver's clock, like `channel.ts` — a sender's clock can be set wrong. */
+  savedAt: number;
+  ownerUserId?: string;
+};
+
+/* -------------------------------------------------------------------- ceilings */
+
+/**
+ * Ceilings, because every one of these strings and arrays reaches either a
+ * database column or another person's browser.
+ *
+ * Fifty pages is more than an hour of teaching produces and few enough that
+ * the rail still renders at 360px. Twenty templates is a working set, not an
+ * archive — the archive is the table that does not exist yet.
+ */
+export const MAX_PAGES = 50;
+export const MAX_TEMPLATES = 20;
+export const MAX_SUBJECT_LENGTH = 60;
+export const MAX_REFERENCE_LENGTH = 120;
+export const MAX_TEMPLATE_NAME_LENGTH = 60;
+
+/** The blank tag, so "untagged" is one shape everywhere instead of two. */
+export const NO_TAG: PageTag = { subject: "", reference: "" };
+
+/**
+ * Trim a tag to something safe to store and show, whatever arrived.
+ *
+ * Takes `unknown` on purpose: this is the one function both the data channel
+ * and the server action use, so a tag cannot be validated in one place and
+ * trusted in the other.
+ */
+export function normaliseTag(raw: unknown): PageTag {
+  const candidate = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const text = (value: unknown, limit: number) =>
+    typeof value === "string" ? value.trim().slice(0, limit) : "";
+  return {
+    subject: text(candidate.subject, MAX_SUBJECT_LENGTH),
+    reference: text(candidate.reference, MAX_REFERENCE_LENGTH),
+  };
+}
+
+/** Whether a page has been tagged at all — one rule, so the rail and the recap agree. */
+export function isTagged(tag: PageTag): boolean {
+  return tag.subject.length > 0 || tag.reference.length > 0;
+}
+
+/** The tag as one line for the rail: "Maths AA HL · 5.6". */
+export function tagLabel(tag: PageTag): string {
+  return [tag.subject, tag.reference].filter(Boolean).join(" · ");
+}
+
+/* -------------------------------------------------------------------- ordering */
+
+/**
+ * The rail's order: `seq`, then `id`.
+ *
+ * A total order, computed identically on every peer. See the file header for
+ * why `localeCompare` is not used.
+ */
+export function sortPages(pages: readonly BoardPage[]): BoardPage[] {
+  return [...pages].sort((a, b) => {
+    if (a.seq !== b.seq) return a.seq - b.seq;
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  });
+}
+
+/** The pages a tutor can actually see, in order. */
+export function visiblePages(pages: readonly BoardPage[]): BoardPage[] {
+  return sortPages(pages).filter((page) => !page.isDeleted);
+}
+
+/** The first page, which is the one to open on arrival. */
+export function firstPageId(pages: readonly BoardPage[]): string | null {
+  return visiblePages(pages)[0]?.id ?? null;
+}
+
+/**
+ * The page one keystroke away.
+ *
+ * Clamped, not wrapped. A tutor pressing `]` at the last page expects nothing
+ * to happen; jumping to page 1 mid-sentence loses their place and is the kind
+ * of two-second recovery §T6 is explicit about not shipping.
+ */
+export function pageAfter(
+  pages: readonly BoardPage[],
+  currentId: string,
+  step: 1 | -1,
+): string {
+  const ordered = visiblePages(pages);
+  const at = ordered.findIndex((page) => page.id === currentId);
+  if (at === -1) return ordered[0]?.id ?? currentId;
+  const next = ordered[Math.min(ordered.length - 1, Math.max(0, at + step))];
+  return next?.id ?? currentId;
+}
+
+/** Human page numbering for the rail and for "go back to page 2". */
+export function pageNumber(pages: readonly BoardPage[], id: string): number {
+  return visiblePages(pages).findIndex((page) => page.id === id) + 1;
+}
+
+/* ------------------------------------------------------------------- the writes */
+
+/**
+ * Add a page at the end.
+ *
+ * `id` and `versionNonce` come from the caller rather than being generated
+ * here, so a test is deterministic and the component stays the only thing
+ * touching `crypto`.
+ */
+export function addPage(
+  pages: readonly BoardPage[],
+  page: { id: string; versionNonce: number; tag?: PageTag; elements?: readonly BoardElement[] },
+): BoardPage[] {
+  // At the ceiling the add is a no-op rather than an error: the caller is a
+  // tutor mid-lesson, and there is nothing useful for them to do about it.
+  if (visiblePages(pages).length >= MAX_PAGES) return sortPages(pages);
+  if (pages.some((existing) => existing.id === page.id)) return sortPages(pages);
+
+  const seq = pages.reduce((high, existing) => Math.max(high, existing.seq), 0) + 1;
+
+  return sortPages([
+    ...pages,
+    {
+      id: page.id,
+      version: 1,
+      versionNonce: page.versionNonce,
+      seq,
+      tag: normaliseTag(page.tag),
+      elements: page.elements ? [...page.elements] : [],
+    },
+  ]);
+}
+
+/** Tag a page. Bumps `version`, so the tag wins over an older one on merge. */
+export function tagPage(
+  pages: readonly BoardPage[],
+  id: string,
+  tag: PageTag,
+  versionNonce: number,
+): BoardPage[] {
+  return sortPages(
+    pages.map((page) =>
+      page.id === id
+        ? { ...page, tag: normaliseTag(tag), version: page.version + 1, versionNonce }
+        : page,
+    ),
+  );
+}
+
+/** Replace a page's strokes locally. The page topic never carries these. */
+export function setPageElements(
+  pages: readonly BoardPage[],
+  id: string,
+  elements: readonly BoardElement[],
+): BoardPage[] {
+  return pages.map((page) => (page.id === id ? { ...page, elements: [...elements] } : page));
+}
+
+/* ------------------------------------------------------------------- the merge */
+
+/**
+ * One page's two versions, merged.
+ *
+ * Metadata is last-writer-wins via `board.ts`'s `winner`. Strokes are NOT:
+ * they go through `reconcile`, per element, for the same reason the board does
+ * — a whole-page last-writer-wins is what makes the student's working vanish
+ * the moment the tutor retags the page they are both drawing on.
+ */
+export function mergePage(mine: BoardPage, theirs: BoardPage): BoardPage {
+  // `winner` returns one of its two arguments, so the cast is sound. Reused
+  // rather than restated: two copies of a tie-break rule is how two peers end
+  // up disagreeing about a tie.
+  const meta = winner(mine, theirs) as BoardPage;
+  return { ...meta, elements: reconcile(mine.elements, theirs.elements) };
+}
+
+/**
+ * Merge an incoming page list into the local one.
+ *
+ * Converges: both peers end with the same list in the same order, whatever
+ * order the updates arrived in. Never mutates either input.
+ */
+export function reconcilePages(
+  local: readonly BoardPage[],
+  incoming: readonly BoardPage[],
+): BoardPage[] {
+  const byId = new Map<string, BoardPage>();
+  for (const page of local) byId.set(page.id, page);
+
+  for (const page of incoming) {
+    const mine = byId.get(page.id);
+    byId.set(page.id, mine ? mergePage(mine, page) : { ...page, elements: [...page.elements] });
+  }
+
+  return sortPages([...byId.values()]);
+}
+
+/* -------------------------------------------------------------------- the wire */
+
+/** Page metadata for the data channel: order and tags, never the strokes. */
+export function forWire(pages: readonly BoardPage[]): BoardPage[] {
+  return sortPages(pages).map((page) => ({ ...page, elements: [] }));
+}
+
+/**
+ * Validate an incoming page list, or drop the whole frame.
+ *
+ * Returns `null` for anything malformed — a bad packet is dropped, never
+ * thrown, because one corrupt frame must not take the rail down for the rest
+ * of the lesson. One bad page invalidates the batch rather than being skipped:
+ * a partially-read list is a page order neither peer can trust.
+ *
+ * `elements` is forced to `[]` here rather than merely ignored, so a peer
+ * cannot push strokes onto a page over the metadata topic at all.
+ */
+export function parsePages(raw: unknown): BoardPage[] | null {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_PAGES) return null;
+
+  const pages: BoardPage[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") return null;
+    const candidate = item as Record<string, unknown>;
+
+    const id = candidate.id;
+    if (typeof id !== "string" || !id || id.length > 64) return null;
+
+    const numbers = [candidate.version, candidate.versionNonce, candidate.seq];
+    if (numbers.some((value) => typeof value !== "number" || !Number.isFinite(value))) return null;
+
+    pages.push({
+      id,
+      version: candidate.version as number,
+      versionNonce: candidate.versionNonce as number,
+      seq: candidate.seq as number,
+      tag: normaliseTag(candidate.tag),
+      elements: [],
+      ...(candidate.isDeleted === true ? { isDeleted: true as const } : {}),
+    });
+  }
+
+  return pages;
+}
+
+/* ------------------------------------------------------------------ templates */
+
+/**
+ * Capture a page as a reusable template.
+ *
+ * Returns `null` for an unnamed one: a template library of "Untitled 4" is a
+ * library nobody opens, and the keystroke that recalls it has to be
+ * recognisable.
+ */
+export function templateFrom(
+  page: BoardPage,
+  input: { id: string; name: string; savedAt: number; ownerUserId?: string },
+): Template | null {
+  const name = input.name.trim().slice(0, MAX_TEMPLATE_NAME_LENGTH);
+  if (!name) return null;
+  return {
+    id: input.id,
+    name,
+    tag: page.tag,
+    // Deleted strokes are dropped for the same reason `forSnapshot` drops
+    // them: a template is what the page looked like, not its edit history.
+    elements: page.elements.filter((element) => !element.isDeleted),
+    savedAt: input.savedAt,
+    ...(input.ownerUserId ? { ownerUserId: input.ownerUserId } : {}),
+  };
+}
+
+/**
+ * Add a page from a template.
+ *
+ * The elements are re-identified. Inserting the same template twice would
+ * otherwise produce two pages holding elements with identical ids, and
+ * `reconcile` would merge them into one — the second copy of the template
+ * would silently take over the first page.
+ */
+export function pageFromTemplate(
+  pages: readonly BoardPage[],
+  template: Template,
+  identity: { id: string; versionNonce: number },
+): BoardPage[] {
+  return addPage(pages, {
+    id: identity.id,
+    versionNonce: identity.versionNonce,
+    tag: template.tag,
+    elements: template.elements.map((element) => ({
+      ...element,
+      id: `${identity.id}:${element.id}`,
+      version: 1,
+      versionNonce: identity.versionNonce,
+    })),
+  });
+}
+
+/** Newest first, capped. The order the keypad numbers a tutor's templates in. */
+export function sortTemplates(templates: readonly Template[]): Template[] {
+  return [...templates].sort((a, b) => b.savedAt - a.savedAt).slice(0, MAX_TEMPLATES);
+}
+
+/* ------------------------------------------------------- the annotation toggle */
+
+/**
+ * Whether the annotation layer over a screen share may take pointer events.
+ *
+ * One line, and it is the line the whole feature turns on. The layer sits on
+ * top of the shared screen, so if it captures pointers while annotation is off
+ * the tutor cannot click anything underneath it — not the screen share
+ * controls, not the video tiles, nothing. An observer never annotates either;
+ * their token forbids publishing, and this is the second check at the place a
+ * UI bug would bypass.
+ */
+export function mayAnnotate(on: boolean, canAnnotate: boolean): boolean {
+  return on && canAnnotate;
+}
+
+/* ----------------------------------------------------- reading back an equation */
+
+/**
+ * Render a typed expression the way it was *parsed*.
+ *
+ * This is the preview under the equation input, and it earns its place by
+ * showing grouping rather than echoing the text: a tutor who types `1/2x` is
+ * shown `1 / 2 · x`, which is what the parser did with it and almost never
+ * what they meant. An echo of their own keystrokes would hide that.
+ *
+ * Throws `MathsSyntaxError` from `parse`. Deliberately not caught here — the
+ * parser's messages are written for a 16-year-old and the caller surfaces
+ * them unchanged.
+ */
+export function renderExpression(input: string): string {
+  return show(parse(input)).text;
+}
+
+const PRECEDENCE = { "+": 1, "-": 1, "*": 2, "/": 2, "^": 3 } as const;
+const SYMBOL = { "+": "+", "-": "−", "*": "·", "/": "/" } as const;
+const SUPERSCRIPTS = ["⁰", "¹", "²", "³", "⁴", "⁵", "⁶", "⁷", "⁸", "⁹"];
+
+/** A single-digit whole exponent reads better raised: `x²`, not `x^2`. */
+function superscript(node: Node): string | null {
+  if (node.type !== "num") return null;
+  if (!Number.isInteger(node.value) || node.value < 0 || node.value > 9) return null;
+  return SUPERSCRIPTS[node.value] ?? null;
+}
+
+/** π and e come back as numbers from the parser; show them as themselves. */
+function numeral(value: number): string {
+  if (Math.abs(value - Math.PI) < 1e-12) return "π";
+  if (Math.abs(value - Math.E) < 1e-12) return "e";
+  return String(Number(value.toPrecision(10)));
+}
+
+function bracket(node: Node, needs: number): string {
+  const { text, precedence } = show(node);
+  return precedence >= needs ? text : `(${text})`;
+}
+
+function show(node: Node): { text: string; precedence: number } {
+  switch (node.type) {
+    case "num":
+      return { text: numeral(node.value), precedence: 4 };
+    case "var":
+      return { text: "x", precedence: 4 };
+    case "call":
+      return { text: `${node.name}(${show(node.arg).text})`, precedence: 4 };
+    case "neg":
+      return { text: `−${bracket(node.arg, 2)}`, precedence: 2 };
+    case "op": {
+      if (node.op === "^") {
+        const raised = superscript(node.right);
+        if (raised) return { text: `${bracket(node.left, 4)}${raised}`, precedence: 4 };
+        // A compound exponent is always bracketed, so `2^3^2` reads as
+        // `2^(3²)`: right-associative, which is what the parser does and what
+        // every maths class means. `2^3²` would read as the other one.
+        const exponent = show(node.right);
+        const text = node.right.type === "op" ? `(${exponent.text})` : exponent.text;
+        return { text: `${bracket(node.left, 4)}^${text}`, precedence: 3 };
+      }
+      const precedence = PRECEDENCE[node.op];
+      // The right child needs brackets at EQUAL precedence too: these
+      // operators are left-associative, so `a - (b - c)` is not `a - b - c`.
+      return {
+        text: `${bracket(node.left, precedence)} ${SYMBOL[node.op]} ${bracket(node.right, precedence + 1)}`,
+        precedence,
+      };
+    }
+  }
+}

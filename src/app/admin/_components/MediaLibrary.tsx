@@ -145,12 +145,12 @@ export function MediaLibrary({ initial }: { initial: ApiResponse | null }) {
   return (
     <div className="space-y-6">
       {toast && (
-        <div className="flex items-center gap-2 rounded-md border border-emerald-400/30 bg-emerald-400/10 px-4 py-2 text-sm font-bold text-emerald-200">
+        <div className="flex items-center gap-2 rounded-md border border-[var(--ac-green-600)] bg-[var(--ac-ok-50)] px-4 py-2 text-sm font-bold text-[var(--ac-ok)]">
           <Check className="size-4" /> {toast}
         </div>
       )}
       {error && (
-        <div className="flex items-center gap-2 rounded-md border border-rose-400/30 bg-rose-400/10 px-4 py-2 text-sm font-bold text-rose-200">
+        <div className="flex items-center gap-2 rounded-md border border-[var(--ac-danger)] bg-[var(--ac-danger-50)] px-4 py-2 text-sm font-bold text-[var(--ac-danger)]">
           <AlertTriangle className="size-4" /> {error}
         </div>
       )}
@@ -167,14 +167,14 @@ export function MediaLibrary({ initial }: { initial: ApiResponse | null }) {
           if (e.dataTransfer.files.length > 0) void upload(e.dataTransfer.files);
         }}
         className={`rounded-lg border-2 border-dashed p-6 text-center transition ${
-          dragActive ? "border-emerald-400 bg-emerald-400/5" : "border-white/15 bg-white/[0.02]"
+          dragActive ? "border-emerald-400 bg-[var(--ac-ok-50)]" : "border-[var(--ac-line)] bg-[var(--ac-surface)]"
         }`}
       >
         <input
           ref={inputRef}
           type="file"
           multiple
-          accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml,image/avif,application/pdf"
+          accept="image/jpeg,image/png,image/webp,image/gif,image/avif,application/pdf"
           className="hidden"
           onChange={(e) => {
             if (e.target.files && e.target.files.length > 0) void upload(e.target.files);
@@ -182,29 +182,29 @@ export function MediaLibrary({ initial }: { initial: ApiResponse | null }) {
           }}
         />
         <div className="mx-auto flex max-w-2xl flex-col items-center gap-3 sm:flex-row sm:items-center sm:justify-center">
-          <Upload className="size-6 text-emerald-300" aria-hidden />
+          <Upload className="size-6 text-[var(--ac-ok)]" aria-hidden />
           <div className="text-left sm:flex-1">
-            <p className="text-sm font-black uppercase tracking-[0.18em] text-slate-300">Drop files here or click to upload</p>
-            <p className="mt-1 text-xs font-semibold text-slate-500">
-              Accepts JPEG, PNG, WebP, GIF, SVG, AVIF or PDF up to {Math.round((Number(process.env.NEXT_PUBLIC_UPLOAD_MAX_BYTES ?? 5242880)) / 1024 / 1024)} MB.
+            <p className="text-sm font-black uppercase tracking-[0.18em] text-[var(--ac-ink-2)]">Drop files here or click to upload</p>
+            <p className="mt-1 text-xs font-semibold text-[var(--ac-ink-3)]">
+              Accepts JPEG, PNG, WebP, GIF, AVIF or PDF up to {Math.round((Number(process.env.NEXT_PUBLIC_UPLOAD_MAX_BYTES ?? 5242880)) / 1024 / 1024)} MB.
             </p>
           </div>
           <button
             onClick={onPickFiles}
             disabled={isLoading}
-            className="inline-flex h-10 items-center justify-center rounded-md bg-emerald-400/20 px-4 text-sm font-black text-emerald-200 hover:bg-emerald-400/30 disabled:opacity-50"
+            className="inline-flex h-10 items-center justify-center rounded-md bg-[var(--ac-ok-50)] px-4 text-sm font-black text-[var(--ac-ok)] hover:bg-[var(--ac-ok-50)] disabled:opacity-50"
           >
             Choose files
           </button>
         </div>
         <div className="mx-auto mt-4 flex max-w-2xl flex-wrap items-center justify-center gap-2 text-xs">
-          <label className="flex items-center gap-2 text-slate-400">
+          <label className="flex items-center gap-2 text-[var(--ac-ink-2)]">
             <span className="font-bold">Folder:</span>
             <input
               value={folder}
               onChange={(e) => setFolder(e.target.value)}
               placeholder="general"
-              className="h-8 rounded-md border border-white/10 bg-white/[0.05] px-2 text-slate-200"
+              className="h-8 rounded-md border border-[var(--ac-line)] bg-[var(--ac-surface)] px-2 text-[var(--ac-ink)]"
             />
           </label>
         </div>
@@ -212,25 +212,25 @@ export function MediaLibrary({ initial }: { initial: ApiResponse | null }) {
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-[200px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-slate-500" aria-hidden />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-[var(--ac-ink-3)]" aria-hidden />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search filename or alt text…"
-            className="h-10 w-full rounded-md border border-white/10 bg-white/[0.04] pl-9 pr-3 text-sm text-slate-200"
+            className="h-10 w-full rounded-md border border-[var(--ac-line)] bg-[var(--ac-surface)] pl-9 pr-3 text-sm text-[var(--ac-ink)]"
           />
         </div>
         <button
           onClick={() => void fetchAssets()}
-          className="inline-flex h-10 items-center gap-2 rounded-md border border-white/15 bg-white/[0.05] px-3 text-sm font-bold text-slate-200 hover:bg-white/10"
+          className="inline-flex h-10 items-center gap-2 rounded-md border border-[var(--ac-line)] bg-[var(--ac-surface)] px-3 text-sm font-bold text-[var(--ac-ink)] hover:bg-[var(--ac-azure-50)]"
         >
           <RefreshCw className={`size-4 ${isLoading ? "animate-spin" : ""}`} aria-hidden /> Refresh
         </button>
-        <p className="text-xs font-bold text-slate-500">{total} total</p>
+        <p className="text-xs font-bold text-[var(--ac-ink-3)]">{total} total</p>
       </div>
 
       {items.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-white/10 p-12 text-center text-sm font-bold text-slate-500">
+        <div className="rounded-lg border border-dashed border-[var(--ac-line)] p-12 text-center text-sm font-bold text-[var(--ac-ink-3)]">
           {isLoading ? "Loading…" : "No assets yet. Upload one above."}
         </div>
       ) : (
@@ -238,23 +238,23 @@ export function MediaLibrary({ initial }: { initial: ApiResponse | null }) {
           {items.map((asset) => {
             const isImage = asset.mimeType.startsWith("image/");
             return (
-              <li key={asset.id} className="overflow-hidden rounded-lg border border-white/10 bg-white/[0.04]">
-                <div className="relative aspect-video bg-black/40">
+              <li key={asset.id} className="overflow-hidden rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)]">
+                <div className="relative aspect-video bg-[var(--ac-surface-2)]">
                   {isImage ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={asset.url} alt={asset.altText ?? asset.filename} className="absolute inset-0 size-full object-contain" />
                   ) : (
                     <div className="absolute inset-0 grid place-items-center">
-                      <FileText className="size-10 text-slate-500" aria-hidden />
+                      <FileText className="size-10 text-[var(--ac-ink-3)]" aria-hidden />
                     </div>
                   )}
                 </div>
                 <div className="space-y-3 p-3">
                   <div>
-                    <p className="truncate text-xs font-black text-slate-200" title={asset.filename}>
+                    <p className="truncate text-xs font-black text-[var(--ac-ink)]" title={asset.filename}>
                       {asset.filename}
                     </p>
-                    <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.15em] text-slate-500">
+                    <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--ac-ink-3)]">
                       {asset.mimeType.split("/")[1]?.toUpperCase() ?? asset.mimeType} · {formatBytes(asset.sizeBytes)}
                       {asset.width && asset.height ? ` · ${asset.width}×${asset.height}` : ""}
                     </p>
@@ -265,17 +265,17 @@ export function MediaLibrary({ initial }: { initial: ApiResponse | null }) {
                         value={editAlt}
                         onChange={(e) => setEditAlt(e.target.value)}
                         rows={2}
-                        className="w-full rounded-md border border-white/10 bg-white/[0.05] p-2 text-xs text-slate-200"
+                        className="w-full rounded-md border border-[var(--ac-line)] bg-[var(--ac-surface)] p-2 text-xs text-[var(--ac-ink)]"
                         placeholder="Alt text…"
                       />
                       <div className="flex gap-2">
                         <button
                           onClick={() => void onSaveAlt(asset.id, editAlt)}
-                          className="flex-1 rounded-md bg-emerald-400/20 py-1 text-xs font-black text-emerald-200 hover:bg-emerald-400/30"
+                          className="flex-1 rounded-md bg-[var(--ac-ok-50)] py-1 text-xs font-black text-[var(--ac-ok)] hover:bg-[var(--ac-ok-50)]"
                         >
                           Save
                         </button>
-                        <button onClick={() => setEditingId(null)} className="flex-1 rounded-md border border-white/10 py-1 text-xs font-bold text-slate-400 hover:bg-white/5">
+                        <button onClick={() => setEditingId(null)} className="flex-1 rounded-md border border-[var(--ac-line)] py-1 text-xs font-bold text-[var(--ac-ink-2)] hover:bg-[var(--ac-azure-50)]">
                           Cancel
                         </button>
                       </div>
@@ -286,22 +286,22 @@ export function MediaLibrary({ initial }: { initial: ApiResponse | null }) {
                         setEditAlt(asset.altText ?? "");
                         setEditingId(asset.id);
                       }}
-                      className="w-full rounded-md border border-white/10 px-2 py-1 text-left text-xs font-medium text-slate-300 hover:bg-white/5"
+                      className="w-full rounded-md border border-[var(--ac-line)] px-2 py-1 text-left text-xs font-medium text-[var(--ac-ink-2)] hover:bg-[var(--ac-azure-50)]"
                     >
-                      {asset.altText ? <>Alt: <span className="text-slate-100">{asset.altText}</span></> : <span className="italic text-slate-500">Add alt text…</span>}
+                      {asset.altText ? <>Alt: <span className="text-[var(--ac-ink)]">{asset.altText}</span></> : <span className="italic text-[var(--ac-ink-3)]">Add alt text…</span>}
                     </button>
                   )}
                   <div className="flex gap-2">
                     <button
                       onClick={() => onCopyUrl(asset.url)}
-                      className="flex-1 rounded-md border border-white/10 py-1 text-xs font-bold text-slate-300 hover:bg-white/5"
+                      className="flex-1 rounded-md border border-[var(--ac-line)] py-1 text-xs font-bold text-[var(--ac-ink-2)] hover:bg-[var(--ac-azure-50)]"
                     >
                       Copy URL
                     </button>
                     <button
                       onClick={() => void onDelete(asset.id, asset.filename)}
                       aria-label={`Delete ${asset.filename}`}
-                      className="inline-flex items-center justify-center rounded-md border border-rose-400/30 bg-rose-400/10 px-2 py-1 text-rose-200 hover:bg-rose-400/20"
+                      className="inline-flex items-center justify-center rounded-md border border-[var(--ac-danger)] bg-[var(--ac-danger-50)] px-2 py-1 text-[var(--ac-danger)] hover:bg-[var(--ac-danger-50)]"
                     >
                       <Trash2 className="size-3.5" aria-hidden />
                     </button>

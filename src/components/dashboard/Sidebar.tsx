@@ -1,48 +1,57 @@
 "use client";
 
-import { type ComponentType, useEffect, useState } from "react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { cn } from "@/lib/utils";
-import { useCurrentUser, logoutCurrentUser } from "@/lib/auth/useCurrentUser";
-import {
-  LayoutDashboard,
-  CalendarDays,
-  MessageSquare,
-  Settings,
-  LogOut,
-  Users,
-  Wallet,
-  Search,
-  ScrollText,
-  Star,
-  UserRound,
-  LifeBuoy,
-} from "lucide-react";
+/**
+ * Only the unread-count hook lives here now. The file is named for the first
+ * dashboard's sidebar, which was deleted with the legacy shell that rendered
+ * it; both live shells and the hook's test import from this path, so moving
+ * the hook means moving those three imports with it.
+ */
 
-type NavItem = { name: string; href: string; icon: ComponentType<{ className?: string }>; badge?: "unread" };
+import { useEffect, useState } from "react";
 
-const studentNavigation: NavItem[] = [
-  { name: "Overview", href: "/student", icon: LayoutDashboard },
-  { name: "My classes", href: "/student/schedule", icon: CalendarDays },
-  { name: "Find a tutor", href: "/student/tutors", icon: Search },
-  { name: "Messages", href: "/student/messages", icon: MessageSquare, badge: "unread" },
-  { name: "My profile", href: "/student/profile", icon: UserRound },
-];
+import { backoff } from "@/lib/threads/stream";
 
-const tutorNavigation: NavItem[] = [
-  { name: "Overview", href: "/tutor", icon: LayoutDashboard },
-  { name: "Demo classes", href: "/tutor/schedule", icon: CalendarDays },
-  { name: "My students", href: "/tutor/students", icon: Users },
-  { name: "Reviews", href: "/tutor/reviews", icon: Star },
-  { name: "Earnings", href: "/tutor/earnings", icon: Wallet },
-  { name: "Messages", href: "/tutor/messages", icon: MessageSquare, badge: "unread" },
-  { name: "My profile", href: "/tutor/profile", icon: UserRound },
-  { name: "Tutor policy", href: "/tutor/policy", icon: ScrollText },
-];
+/** A stream refused outright (signed out, server busy) is reopened after 30 s, doubling to 5 minutes. */
+const REOPEN_BASE_MS = 30_000;
+const REOPEN_MAX_MS = 300_000;
 
-/** Total unread messages, for the sidebar badge. Same endpoint the chat screen uses. */
-function useUnreadCount() {
+/**
+ * How often the backstop fetch runs.
+ *
+ * The stream is the delivery path; this is the floor under it, not the primary
+ * route to the count. A buffering proxy can swallow an SSE response whole —
+ * that has happened on this platform before — and a badge that then never
+ * moves reads as "nobody has messaged me" rather than as a broken stream.
+ *
+ * It is skipped while the tab is hidden. A background tab's count is wanted
+ * the moment it is focused, which `visibilitychange` covers, and this database
+ * has exhausted its 100 connections once already on work nobody was waiting
+ * for.
+ */
+const UNREAD_BACKSTOP_MS = 60_000;
+
+/**
+ * Total unread messages, for the Messages badge in both shells.
+ *
+ * Live over SSE (studentplan.md §S4: "real-time over SSE, replacing the
+ * 60-second poll"), with one slow fetch underneath it rather than in front.
+ * The number itself still comes from `/api/chat/conversations/`, which is the
+ * only place that knows how to count unread per thread for this viewer; the
+ * stream only says *when* to ask.
+ *
+ * The subscription carries no `c` param, so it is the viewer's own channel
+ * rather than one open thread. `components/threads/DashboardThreads.tsx` owns
+ * the per-thread subscription and this must not duplicate it: one stream per
+ * tab, whatever is on screen. Opening one per conversation to count them would
+ * put a database-polling stream per thread per tab against those same 100
+ * connections.
+ *
+ * Live: the stream route emits a `message` frame on this channel (no `c`)
+ * whenever a thread the viewer is in gets a new message, so the badge moves the
+ * moment one lands. The 60-second refresh below is a backstop for a stream
+ * that has dropped, not the mechanism.
+ */
+export function useUnreadCount() {
   const [unread, setUnread] = useState(0);
   useEffect(() => {
     let active = true;
@@ -56,133 +65,72 @@ function useUnreadCount() {
           );
         })
         .catch(() => {});
+
+    const refresh = () => {
+      if (!document.hidden) void load();
+    };
+
     load();
-    const timer = setInterval(load, 60_000);
+
+    let source: EventSource | null = null;
+    let reopen: ReturnType<typeof setTimeout> | undefined;
+    let refused = 0;
+    // The first `ready` is the hook's first connection, which the `load()`
+    // above has already covered. Every later one — on this stream or on one
+    // opened after a refusal — is a reconnect, and anything that arrived during
+    // the gap is only visible in a fresh count.
+    let opened = false;
+
+    const connect = () => {
+      let live: EventSource;
+      try {
+        live = new EventSource("/api/threads/stream/");
+      } catch {
+        // No EventSource in this environment. The backstop is then the whole
+        // feature, which is why it is an interval and not a one-shot.
+        return;
+      }
+      source = live;
+
+      live.addEventListener("ready", () => {
+        if (opened) refresh();
+        opened = true;
+        refused = 0;
+      });
+
+      live.addEventListener("message", refresh);
+
+      // Sent by servers from before the shared poller, when a query failed:
+      // this one stays shut and the backstop carries the count.
+      live.addEventListener("fallback", () => live.close());
+
+      // `reconnect` is deliberately NOT handled. The route sends it and then
+      // closes cleanly every 8-12 minutes, and a clean close is precisely what
+      // `EventSource` reopens by itself, after the jittered `retry:` the route
+      // sent. Closing here would end live updates for the rest of the session.
+
+      live.addEventListener("error", () => {
+        // A drop (still CONNECTING) is retried by EventSource itself. A refusal
+        // — a 401 after logout, a 503 while the server is busy — is final for
+        // this object, so a new one is opened later, on a jittered backoff so
+        // a busy server is not answered by every tab at once.
+        if (live.readyState !== EventSource.CLOSED || !active) return;
+        clearTimeout(reopen);
+        reopen = setTimeout(connect, backoff(refused++, REOPEN_BASE_MS, REOPEN_MAX_MS));
+      });
+    };
+    connect();
+
+    const timer = setInterval(refresh, UNREAD_BACKSTOP_MS);
+    document.addEventListener("visibilitychange", refresh);
+
     return () => {
       active = false;
       clearInterval(timer);
+      clearTimeout(reopen);
+      document.removeEventListener("visibilitychange", refresh);
+      source?.close();
     };
   }, []);
   return unread;
-}
-
-export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
-  const pathname = usePathname();
-  const { user } = useCurrentUser();
-  const unread = useUnreadCount();
-  const isTutor = user?.accountType === "tutor" || (!user && pathname.includes("/tutor"));
-
-  const navigation = isTutor ? tutorNavigation : studentNavigation;
-  const root = isTutor ? "/tutor" : "/student";
-  const displayName =
-    [user?.firstName, user?.lastName].filter(Boolean).join(" ") || user?.email || (isTutor ? "Tutor" : "Student");
-
-  const handleLogout = async () => {
-    await logoutCurrentUser();
-    window.location.href = "/";
-  };
-
-  return (
-    <div className="flex h-screen w-[17rem] flex-col border-r border-border/60 bg-card">
-      <div className="flex h-16 items-center border-b border-border/60 px-6">
-        <Link href="/" className="flex items-center gap-2">
-          <span className="text-2xl font-black tracking-tight text-primary">
-            <span className="text-secondary">IB</span>Gram
-          </span>
-        </Link>
-      </div>
-
-      <div className="flex-1 overflow-y-auto px-3 py-4">
-        {/* Who is signed in, and the way out. */}
-        <Link
-          href={`${root}/profile`}
-          onClick={onNavigate}
-          className="mb-5 flex items-center gap-3 rounded-2xl border border-border/60 bg-background/70 p-3 transition-colors hover:border-primary/30"
-        >
-          <span
-            className={cn(
-              "grid size-10 shrink-0 place-items-center overflow-hidden rounded-xl text-sm font-black",
-              isTutor ? "bg-[#e8780c]/15 text-[#9a4f04]" : "bg-primary/10 text-primary",
-            )}
-          >
-            {user?.avatarUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={user.avatarUrl} alt="" className="size-full object-cover" />
-            ) : (
-              displayName.slice(0, 1).toUpperCase()
-            )}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-bold leading-tight text-foreground">{displayName}</p>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              {isTutor ? "Tutor" : "Student"}
-            </p>
-          </div>
-        </Link>
-
-        <nav className="space-y-1">
-          {navigation.map((item) => {
-            const isActive = item.href === root ? pathname === root : pathname.startsWith(item.href);
-            const count = item.badge === "unread" ? unread : 0;
-            return (
-              <Link
-                key={item.name}
-                href={item.href}
-                onClick={onNavigate}
-                aria-current={isActive ? "page" : undefined}
-                className={cn(
-                  "group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-all",
-                  isActive
-                    ? "bg-primary text-primary-foreground shadow-[0_8px_20px_-12px_rgba(19,47,116,0.9)]"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                )}
-              >
-                <item.icon className={cn("size-[1.15rem] shrink-0", isActive ? "text-primary-foreground" : "text-muted-foreground group-hover:text-foreground")} />
-                <span className="flex-1 truncate">{item.name}</span>
-                {count > 0 && (
-                  <span
-                    className={cn(
-                      "grid min-w-5 shrink-0 place-items-center rounded-full px-1.5 py-0.5 text-[10px] font-black",
-                      isActive ? "bg-white/20 text-white" : "bg-secondary text-secondary-foreground",
-                    )}
-                  >
-                    {count > 9 ? "9+" : count}
-                  </span>
-                )}
-              </Link>
-            );
-          })}
-        </nav>
-      </div>
-
-      <div className="space-y-1 border-t border-border/60 p-3">
-        <Link
-          href={`${root}/settings`}
-          onClick={onNavigate}
-          className={cn(
-            "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors",
-            pathname.startsWith(`${root}/settings`)
-              ? "bg-muted text-foreground"
-              : "text-muted-foreground hover:bg-muted hover:text-foreground",
-          )}
-        >
-          <Settings className="size-[1.15rem]" /> Settings
-        </Link>
-        <Link
-          href="/contact-us"
-          onClick={onNavigate}
-          className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-        >
-          <LifeBuoy className="size-[1.15rem]" /> Help &amp; support
-        </Link>
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-        >
-          <LogOut className="size-[1.15rem]" /> Log out
-        </button>
-      </div>
-    </div>
-  );
 }

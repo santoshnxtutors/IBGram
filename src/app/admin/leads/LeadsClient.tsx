@@ -36,11 +36,11 @@ const STATUS_OPTIONS = [
 ];
 
 function statusClass(status: string) {
-  if (status === "contacted") return "bg-emerald-400/15 text-emerald-300";
-  if (status === "closed") return "bg-slate-400/15 text-slate-300";
-  if (status === "spam") return "bg-rose-400/15 text-rose-200";
-  if (status === "reviewing") return "bg-sky-400/15 text-sky-200";
-  return "bg-amber-400/15 text-amber-200";
+  if (status === "contacted") return "bg-[var(--ac-ok-50)] text-[var(--ac-ok)]";
+  if (status === "closed") return "bg-[var(--ac-surface-2)] text-[var(--ac-ink-2)]";
+  if (status === "spam") return "bg-[var(--ac-danger-50)] text-[var(--ac-danger)]";
+  if (status === "reviewing") return "bg-[var(--ac-azure-50)] text-[var(--ac-azure-600)]";
+  return "bg-[var(--ac-warn-50)] text-[var(--ac-warn)]";
 }
 
 /**
@@ -81,9 +81,9 @@ export function LeadsClient({ items }: { items: LeadItem[] }) {
               if (res) setEditing(null);
             })
           }
-          className="rounded-lg border border-white/10 bg-white/[0.03] p-5"
+          className="rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)] p-5"
         >
-          <h3 className="mb-4 text-sm font-black uppercase tracking-[0.18em] text-slate-300">
+          <h3 className="mb-4 text-sm font-black uppercase tracking-[0.18em] text-[var(--ac-ink-2)]">
             Update {editing.name}
           </h3>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -104,17 +104,17 @@ export function LeadsClient({ items }: { items: LeadItem[] }) {
       )}
 
       {items.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-white/10 p-12 text-center text-sm font-bold text-slate-500">
+        <div className="rounded-lg border border-dashed border-[var(--ac-line)] p-12 text-center text-sm font-bold text-[var(--ac-ink-3)]">
           No messages yet. Submissions from the contact form will appear here.
         </div>
       ) : (
         <ul className="space-y-4">
           {items.map((item) => (
-            <li key={item.id} className="rounded-lg border border-white/10 bg-white/[0.025] p-4">
+            <li key={item.id} className="rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)] p-4">
               <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-base font-black text-slate-100">{item.name}</h3>
+                    <h3 className="text-base font-black text-[var(--ac-ink)]">{item.name}</h3>
                     <span
                       className={`rounded px-1.5 py-0.5 text-[10px] font-black uppercase tracking-[0.15em] ${statusClass(
                         item.status,
@@ -123,17 +123,17 @@ export function LeadsClient({ items }: { items: LeadItem[] }) {
                       {item.status}
                     </span>
                     {item.inquiryType && (
-                      <span className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-black uppercase tracking-[0.15em] text-slate-300">
+                      <span className="rounded bg-[var(--ac-surface)] px-1.5 py-0.5 text-[10px] font-black uppercase tracking-[0.15em] text-[var(--ac-ink-2)]">
                         {item.inquiryType}
                       </span>
                     )}
                   </div>
-                  <div className="mt-3 flex flex-wrap gap-4 text-xs font-bold text-slate-400">
-                    <a href={`mailto:${item.email}`} className="inline-flex items-center gap-1.5 hover:text-emerald-300">
+                  <div className="mt-3 flex flex-wrap gap-4 text-xs font-bold text-[var(--ac-ink-2)]">
+                    <a href={`mailto:${item.email}`} className="inline-flex items-center gap-1.5 hover:text-[var(--ac-ok)]">
                       <Mail className="size-3.5" /> {item.email}
                     </a>
                     {item.phone && (
-                      <a href={`tel:${item.phone}`} className="inline-flex items-center gap-1.5 hover:text-emerald-300">
+                      <a href={`tel:${item.phone}`} className="inline-flex items-center gap-1.5 hover:text-[var(--ac-ok)]">
                         <Phone className="size-3.5" /> {item.phone}
                       </a>
                     )}
@@ -150,7 +150,7 @@ export function LeadsClient({ items }: { items: LeadItem[] }) {
                   <button
                     type="button"
                     onClick={() => setEditing(item)}
-                    className="inline-flex h-9 items-center gap-2 rounded-md border border-white/15 bg-white/[0.05] px-3 text-xs font-bold text-slate-200 hover:bg-white/10"
+                    className="inline-flex h-9 items-center gap-2 rounded-md border border-[var(--ac-line)] bg-[var(--ac-surface)] px-3 text-xs font-bold text-[var(--ac-ink)] hover:bg-[var(--ac-azure-50)]"
                   >
                     <Edit3 className="size-3.5" /> Update
                   </button>
@@ -161,14 +161,14 @@ export function LeadsClient({ items }: { items: LeadItem[] }) {
               {(() => {
                 const { fields, rest } = parseMessage(item.message);
                 return (
-                  <div className="mt-4 rounded-md border border-white/10 bg-white/[0.02] p-3 text-sm leading-6 text-slate-200">
-                    <p className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-500">Enquiry</p>
+                  <div className="mt-4 rounded-md border border-[var(--ac-line)] bg-[var(--ac-surface)] p-3 text-sm leading-6 text-[var(--ac-ink)]">
+                    <p className="text-[10px] font-black uppercase tracking-[0.16em] text-[var(--ac-ink-3)]">Enquiry</p>
                     {fields.length > 0 && (
                       <dl className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-[auto_1fr]">
                         {fields.map((f) => (
                           <div key={f.label} className="contents">
-                            <dt className="text-xs font-black uppercase tracking-[0.12em] text-slate-500">{f.label}</dt>
-                            <dd className="whitespace-pre-wrap text-slate-200">{f.value}</dd>
+                            <dt className="text-xs font-black uppercase tracking-[0.12em] text-[var(--ac-ink-3)]">{f.label}</dt>
+                            <dd className="whitespace-pre-wrap text-[var(--ac-ink)]">{f.value}</dd>
                           </div>
                         ))}
                       </dl>
@@ -179,8 +179,8 @@ export function LeadsClient({ items }: { items: LeadItem[] }) {
               })()}
 
               {item.adminNotes && (
-                <div className="mt-3 rounded-md border border-emerald-300/20 bg-emerald-300/10 p-3 text-sm leading-6 text-emerald-50">
-                  <p className="text-[10px] font-black uppercase tracking-[0.16em] text-emerald-200">Admin notes</p>
+                <div className="mt-3 rounded-md border border-[var(--ac-green-600)] bg-[var(--ac-ok-50)] p-3 text-sm leading-6 text-[var(--ac-ok)]">
+                  <p className="text-[10px] font-black uppercase tracking-[0.16em] text-[var(--ac-ok)]">Admin notes</p>
                   <p className="mt-1 whitespace-pre-wrap">{item.adminNotes}</p>
                 </div>
               )}

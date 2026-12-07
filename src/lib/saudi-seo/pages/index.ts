@@ -22,6 +22,12 @@ const LOADERS: Record<number, () => Promise<Record<string, SaudiSeoContent>>> = 
   0: () => import("./shard-000.json").then((m) => m.default as unknown as Record<string, SaudiSeoContent>),
   1: () => import("./shard-001.json").then((m) => m.default as unknown as Record<string, SaudiSeoContent>),
   2: () => import("./shard-002.json").then((m) => m.default as unknown as Record<string, SaudiSeoContent>),
+  3: () => import("./shard-003.json").then((m) => m.default as unknown as Record<string, SaudiSeoContent>),
+  4: () => import("./shard-004.json").then((m) => m.default as unknown as Record<string, SaudiSeoContent>),
+  5: () => import("./shard-005.json").then((m) => m.default as unknown as Record<string, SaudiSeoContent>),
+  6: () => import("./shard-006.json").then((m) => m.default as unknown as Record<string, SaudiSeoContent>),
+  7: () => import("./shard-007.json").then((m) => m.default as unknown as Record<string, SaudiSeoContent>),
+  8: () => import("./shard-008.json").then((m) => m.default as unknown as Record<string, SaudiSeoContent>),
 };
 
 const cache = new Map<number, Record<string, SaudiSeoContent>>();

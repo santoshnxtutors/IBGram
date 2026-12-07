@@ -1,8 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import type { ReactNode } from "react";
 import Link from "next/link";
-import { CalendarCheck, Calculator, ChevronDown, Home, Monitor, MessageCircle, ScrollText, Wallet } from "lucide-react";
+import { CalendarCheck, ChevronDown, Home, MessageCircle, Monitor } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+
+import { MetricRail, Panel, Section, TrackMeter, tutorButton } from "@/components/tutor";
 
 const WHATSAPP_DISPLAY = "+91 74393 68115";
 const WHATSAPP_URL = `https://wa.me/917439368115?text=${encodeURIComponent(
@@ -12,6 +16,10 @@ const ONLINE_SHARE = 0.7;
 const HOME_FIRST_MONTH_SHARE = 0.5;
 
 const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
+const pct = (share: number) => `${Math.round(share * 100)}%`;
+
+const FIELD = "h-11 w-full rounded-[var(--ac-radius-sm)] border px-3 text-[length:var(--ac-text-base)] outline-none";
+const FIELD_STYLE = { borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" };
 
 const FAQS = [
   { q: "How is home tuition shared?", a: "The first month's fee for each new home student is split 50-50. From the second month, 100% of the fee is yours." },
@@ -21,7 +29,16 @@ const FAQS = [
   { q: "Who do I ask about anything else?", a: `WhatsApp the IB Gram team on ${WHATSAPP_DISPLAY}. We reply on WhatsApp.` },
 ];
 
-/** IB Gram's revenue-share policy for tutors, with a live earnings calculator. */
+/**
+ * IB Gram's revenue-share policy for tutors, with a live earnings calculator.
+ *
+ * No title of its own: the route's `PageTitle` owns the only `h1`, and this
+ * block inherits the page column rather than centring itself narrower than
+ * the panels above and below it.
+ *
+ * `Number()` on the fee is safe here and nowhere near the payout path — these
+ * are figures a tutor types into a what-if calculator, not a Decimal column.
+ */
 export function TutorPolicy() {
   const [mode, setMode] = useState<"home" | "online">("home");
   const [fee, setFee] = useState("1000");
@@ -36,171 +53,243 @@ export function TutorPolicy() {
   const homeFirst = homeValue * HOME_FIRST_MONTH_SHARE;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      {/* Hero */}
-      <section className="relative overflow-hidden rounded-3xl bg-linear-to-br from-primary via-primary to-sky-600 p-6 text-white shadow-xl shadow-primary/20 sm:p-8">
-        <div className="pointer-events-none absolute -right-10 -top-10 size-48 rounded-full bg-white/10 blur-2xl" />
-        <div className="relative">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold uppercase tracking-wider">
-            <ScrollText className="size-3.5" /> IB Gram Tutor Policy
-          </span>
-          <h1 className="mt-3 text-2xl font-black leading-tight sm:text-3xl">Home tuition: 100% yours from month 2. Online: 70% yours.</h1>
-          <p className="mt-2 max-w-xl text-sm text-white/85 sm:text-base">
-            Simple, transparent earnings, paid monthly on the 1st. We find the students and collect the fees; you focus on teaching.
-          </p>
-        </div>
-      </section>
-
-      {/* Calculator */}
-      <section className="rounded-3xl border border-border/60 bg-card p-5 shadow-sm sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="flex items-center gap-2 text-lg font-bold text-foreground">
-            <Calculator className="size-5 text-primary" /> Earnings calculator
-          </h2>
-          <div className="inline-flex rounded-xl bg-muted p-1 text-sm font-semibold">
+    <div className="flex flex-col gap-7">
+      <Section
+        label="Earnings calculator"
+        action={
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Which kind of teaching">
             {(["home", "online"] as const).map((m) => (
               <button
                 key={m}
                 type="button"
                 onClick={() => setMode(m)}
                 aria-pressed={mode === m}
-                className={`rounded-lg px-4 py-1.5 transition-colors ${mode === m ? "bg-card text-primary shadow-sm" : "text-muted-foreground"}`}
+                {...tutorButton(mode === m ? "primary" : "ghost")}
               >
                 {m === "home" ? "Home tuition" : "Online"}
               </button>
             ))}
           </div>
-        </div>
-
-        {mode === "home" ? (
-          <>
-            <label className="mt-4 block space-y-1.5">
-              <span className="text-xs font-medium text-muted-foreground">Monthly fee for the student (₹)</span>
-              <input
-                type="number"
-                min="0"
-                inputMode="numeric"
-                value={homeFee}
-                onChange={(e) => setHomeFee(e.target.value)}
-                className="h-11 w-full rounded-xl border border-border bg-background px-3 text-base font-semibold outline-none focus:border-primary"
+        }
+      >
+        {/* The rail is a sibling of the input panel, not inside it: a bordered
+            rail nested in a bordered panel is the card-in-a-card the redesign
+            removed. */}
+        <div className="flex flex-col gap-3">
+          {mode === "home" ? (
+            <>
+              <Panel>
+                <div className="px-4 py-4">
+                  <Field id="homeFee" label="Monthly fee for the student (₹)" hint="What the family pays you each month.">
+                    <input
+                      id="homeFee"
+                      type="number"
+                      min="0"
+                      inputMode="numeric"
+                      value={homeFee}
+                      onChange={(e) => setHomeFee(e.target.value)}
+                      className={`${FIELD} ac-num`}
+                      style={FIELD_STYLE}
+                    />
+                  </Field>
+                </div>
+              </Panel>
+              <MetricRail
+                metrics={[
+                  { id: "home-you-first", label: "You, month 1", value: inr(homeFirst) },
+                  { id: "home-ibgram", label: "IB Gram, month 1", value: inr(homeValue - homeFirst) },
+                  { id: "home-you-after", label: "You, month 2 on", value: inr(homeValue) },
+                ]}
               />
-            </label>
-            <div className="mt-5 grid gap-3 sm:grid-cols-3">
-              <Stat label="You, month 1" value={inr(homeFirst)} highlight />
-              <Stat label="IB Gram, month 1 only" value={inr(homeValue - homeFirst)} />
-              <Stat label="You, every month from month 2" value={inr(homeValue)} highlight />
-            </div>
-            <p className="mt-3 text-xs text-muted-foreground">The 50-50 split applies once per new student, to the first month only.</p>
-          </>
-        ) : (
-          <>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <label className="block space-y-1.5">
-                <span className="text-xs font-medium text-muted-foreground">Fee per class (₹)</span>
-                <input
-                  type="number"
-                  min="0"
-                  inputMode="numeric"
-                  value={fee}
-                  onChange={(e) => setFee(e.target.value)}
-                  className="h-11 w-full rounded-xl border border-border bg-background px-3 text-base font-semibold outline-none focus:border-primary"
-                />
-              </label>
-              <label className="block space-y-1.5">
-                <span className="flex justify-between text-xs font-medium text-muted-foreground">
-                  Classes per week <span className="font-bold text-foreground">{perWeek}</span>
-                </span>
-                <input type="range" min={1} max={30} value={perWeek} onChange={(e) => setPerWeek(Number(e.target.value))} className="h-11 w-full accent-primary" />
-              </label>
-            </div>
-            <div className="mt-5 grid gap-3 sm:grid-cols-3">
-              <Stat label="You earn per class" value={inr(yours)} highlight />
-              <Stat label="IB Gram per class" value={inr(feeValue - yours)} />
-              <Stat label="Your month (4 weeks)" value={inr(monthly)} highlight />
-            </div>
-            <div className="mt-5 flex h-9 overflow-hidden rounded-xl text-xs font-bold sm:text-sm">
-              <div className="flex w-[70%] items-center justify-center bg-primary text-primary-foreground">You · 70%</div>
-              <div className="flex w-[30%] items-center justify-center bg-secondary/25 text-amber-900 dark:text-amber-200">IB Gram · 30%</div>
-            </div>
-          </>
-        )}
-      </section>
+              <p className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+                The 50-50 split applies once per new student, to the first month only.
+              </p>
+            </>
+          ) : (
+            <>
+              <Panel>
+                <div className="grid grid-cols-1 gap-4 px-4 py-4 sm:grid-cols-2">
+                  <Field id="classFee" label="Fee per class (₹)" hint="What the family pays for one class.">
+                    <input
+                      id="classFee"
+                      type="number"
+                      min="0"
+                      inputMode="numeric"
+                      value={fee}
+                      onChange={(e) => setFee(e.target.value)}
+                      className={`${FIELD} ac-num`}
+                      style={FIELD_STYLE}
+                    />
+                  </Field>
+                  <Field
+                    id="perWeek"
+                    label={`Classes per week — ${perWeek}`}
+                    hint="Your month below assumes four weeks."
+                  >
+                    <input
+                      id="perWeek"
+                      type="range"
+                      min={1}
+                      max={30}
+                      value={perWeek}
+                      onChange={(e) => setPerWeek(Number(e.target.value))}
+                      className="h-11 w-full"
+                      style={{ accentColor: "var(--ac-navy-500)" }}
+                    />
+                  </Field>
+                </div>
+              </Panel>
+              <MetricRail
+                metrics={[
+                  { id: "online-you", label: "You, per class", value: inr(yours) },
+                  { id: "online-ibgram", label: "IB Gram, per class", value: inr(feeValue - yours) },
+                  { id: "online-month", label: "Your month", value: inr(monthly), hint: `${perWeek} a week × 4 weeks` },
+                ]}
+              />
+              {/* Labels and meter both read from ONLINE_SHARE, so a change to
+                  the split cannot leave the bar saying one thing and the
+                  figures another — which a hardcoded 70% width did. */}
+              <div>
+                <div className="flex items-center justify-between text-[length:var(--ac-text-xs)]">
+                  <span className="font-semibold" style={{ color: "var(--ac-ink)" }}>
+                    You · {pct(ONLINE_SHARE)}
+                  </span>
+                  <span style={{ color: "var(--ac-ink-3)" }}>IB Gram · {pct(1 - ONLINE_SHARE)}</span>
+                </div>
+                <TrackMeter className="mt-1.5" value={ONLINE_SHARE * 100} max={100} tone="info" />
+              </div>
+            </>
+          )}
+        </div>
+      </Section>
 
-      {/* Two models */}
-      <section className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-3xl border border-border/60 bg-card p-5 shadow-sm">
-          <span className="grid size-11 place-items-center rounded-2xl bg-primary/10 text-primary"><Monitor className="size-5" /></span>
-          <h3 className="mt-3 font-bold text-foreground">Online classes</h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            A fixed split every month: <span className="font-semibold text-foreground">70% to you, 30% platform fee</span>.
-          </p>
-        </div>
-        <div className="rounded-3xl border border-border/60 bg-card p-5 shadow-sm">
-          <span className="grid size-11 place-items-center rounded-2xl bg-secondary/15 text-amber-800 dark:text-amber-300"><Home className="size-5" /></span>
-          <h3 className="mt-3 font-bold text-foreground">Home tuition</h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            First month <span className="font-semibold text-foreground">50-50</span>, then{" "}
-            <span className="font-semibold text-foreground">100% yours</span> from month 2.
-          </p>
-        </div>
-        <div className="rounded-3xl border border-border/60 bg-card p-5 shadow-sm sm:col-span-2">
-          <span className="grid size-11 place-items-center rounded-2xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"><CalendarCheck className="size-5" /></span>
-          <h3 className="mt-3 font-bold text-foreground">Monthly payouts, on the 1st</h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Paid once a month, not daily. Fees for all classes in a month reach you on the 1st of the next month:{" "}
-            <span className="font-semibold text-foreground">September&apos;s fees are deposited on 1 October</span>.{" "}
-            <Link href="/tutor-policy/" className="font-semibold text-primary hover:underline">
-              Read the full tutor policy
-            </Link>
-          </p>
-        </div>
-      </section>
+      <Section label="How your share is worked out">
+        <Panel>
+          <ul>
+            <SplitRow icon={Monitor} title="Online classes">
+              A fixed split every month: <Strong>70% to you, 30% platform fee</Strong>.
+            </SplitRow>
+            <SplitRow icon={Home} title="Home tuition" divider>
+              First month <Strong>50-50</Strong>, then <Strong>100% yours</Strong> from month 2.
+            </SplitRow>
+            <SplitRow icon={CalendarCheck} title="Monthly payouts, on the 1st" divider>
+              Paid once a month, not daily. Fees for all classes in a month reach you on the 1st of the next month:{" "}
+              <Strong>September&apos;s fees are deposited on 1 October</Strong>.{" "}
+              <Link href="/tutor-policy/" className="font-semibold" style={{ color: "var(--ac-azure-600)" }}>
+                Read the full tutor policy
+              </Link>
+            </SplitRow>
+          </ul>
+        </Panel>
+      </Section>
 
-      {/* FAQs */}
-      <section className="rounded-3xl border border-border/60 bg-card p-2 shadow-sm">
-        {FAQS.map((f, i) => (
-          <div key={f.q} className="border-b border-border/50 last:border-none">
-            <button
-              type="button"
-              onClick={() => setOpen(open === i ? null : i)}
-              aria-expanded={open === i}
-              className="flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-4 text-left font-semibold text-foreground hover:bg-muted/40"
+      <Section label="Questions tutors ask">
+        <Panel>
+          {FAQS.map((faq, index) => (
+            <div
+              key={faq.q}
+              className={index > 0 ? "border-t" : ""}
+              style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}
             >
-              {f.q}
-              <ChevronDown className={`size-4 shrink-0 text-muted-foreground transition-transform ${open === i ? "rotate-180" : ""}`} />
-            </button>
-            {open === i && <p className="px-4 pb-4 text-sm leading-relaxed text-muted-foreground">{f.a}</p>}
-          </div>
-        ))}
-      </section>
+              <button
+                type="button"
+                onClick={() => setOpen(open === index ? null : index)}
+                aria-expanded={open === index}
+                className="flex min-h-11 w-full items-center justify-between gap-3 px-4 py-3 text-left font-semibold transition-colors hover:bg-[var(--ac-surface-2)]"
+                style={{ color: "var(--ac-ink)" }}
+              >
+                <span className="min-w-0">{faq.q}</span>
+                <ChevronDown
+                  className={`size-4 shrink-0 transition-transform ${open === index ? "rotate-180" : ""}`}
+                  style={{ color: "var(--ac-ink-3)" }}
+                />
+              </button>
+              {open === index && (
+                <p className="px-4 pb-3.5" style={{ color: "var(--ac-ink-2)" }}>
+                  {faq.a}
+                </p>
+              )}
+            </div>
+          ))}
+        </Panel>
+      </Section>
 
-      {/* WhatsApp */}
-      <section className="flex flex-col items-start gap-4 rounded-3xl border border-emerald-500/30 bg-linear-to-br from-emerald-500/10 to-transparent p-6 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-3">
-          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"><Wallet className="size-5" /></span>
-          <div>
-            <p className="font-bold text-foreground">Questions about the policy or your earnings?</p>
-            <p className="text-sm text-muted-foreground">WhatsApp us on {WHATSAPP_DISPLAY} for more details.</p>
+      <Section label="Still not sure">
+        <Panel>
+          <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="font-semibold" style={{ color: "var(--ac-ink)" }}>
+                Questions about the policy or your earnings?
+              </p>
+              <p style={{ color: "var(--ac-ink-2)" }}>
+                WhatsApp the IB Gram team on {WHATSAPP_DISPLAY}. We reply on WhatsApp.
+              </p>
+            </div>
+            <a href={WHATSAPP_URL} target="_blank" rel="noreferrer" {...tutorButton("primary", "shrink-0")}>
+              <MessageCircle className="size-4" /> WhatsApp us
+            </a>
           </div>
-        </div>
-        <a
-          href={WHATSAPP_URL}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex h-12 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-[#25D366] px-6 text-sm font-bold text-white shadow-md shadow-emerald-500/20 transition-transform hover:scale-[1.02] hover:bg-[#1ebe5a] sm:w-auto"
-        >
-          <MessageCircle className="size-4" /> WhatsApp us
-        </a>
-      </section>
+        </Panel>
+      </Section>
     </div>
   );
 }
 
-function Stat({ label, value, highlight }: { label: string; value: string; highlight?: boolean }) {
+function Strong({ children }: { children: ReactNode }) {
   return (
-    <div className={`rounded-2xl p-4 ${highlight ? "bg-primary/10" : "bg-muted/40"}`}>
-      <p className="text-xs font-medium text-muted-foreground">{label}</p>
-      <p className={`mt-1 truncate text-xl font-black tabular-nums ${highlight ? "text-primary" : "text-foreground"}`}>{value}</p>
+    <span className="font-semibold" style={{ color: "var(--ac-ink)" }}>
+      {children}
+    </span>
+  );
+}
+
+function SplitRow({
+  icon: Icon,
+  title,
+  divider,
+  children,
+}: {
+  icon: LucideIcon;
+  title: string;
+  divider?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <li className={divider ? "border-t" : ""} style={divider ? { borderColor: "var(--ac-line)" } : undefined}>
+      <div className="flex items-start gap-3 px-4 py-3.5">
+        <Icon className="mt-0.5 size-4 shrink-0" style={{ color: "var(--ac-ink-3)" }} aria-hidden />
+        <div className="min-w-0">
+          {/* h3 under the Section's h2, which sits under the route's single h1. */}
+          <h3 className="font-semibold" style={{ color: "var(--ac-ink)" }}>
+            {title}
+          </h3>
+          <p className="mt-0.5" style={{ color: "var(--ac-ink-2)" }}>
+            {children}
+          </p>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+function Field({
+  id,
+  label,
+  hint,
+  children,
+}: {
+  id: string;
+  label: string;
+  hint: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <label htmlFor={id} className="ac-section">
+        {label}
+      </label>
+      {children}
+      <span style={{ color: "var(--ac-ink-3)" }}>{hint}</span>
     </div>
   );
 }

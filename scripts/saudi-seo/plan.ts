@@ -367,11 +367,60 @@ function metaFor(path: string): SaudiSeoPageMeta {
   };
 }
 
+const TITLE_MAX = 72;
+
+/**
+ * Titles must come in under 72 characters, which the gate checks.
+ *
+ * A long subject phrase overflows it: "IB DP Sports Exercise and Health Science Online Tutor in
+ * Saudi Arabia | IB Gram" is 78. Those rows shipped over the limit and every writer who drew one
+ * had to override the title by hand before the page could pass. Drop the brand suffix first, then
+ * the place, before resorting to a cut - the keyword phrase itself is the part worth keeping.
+ */
 function buildTitle(kind: SaudiSeoPageKind, phrase: string, place: string): string {
-  if (kind === "city" || kind === "area") return `IB & IGCSE Tutors in ${place} | IB Gram`;
+  if (kind === "city" || kind === "area") {
+    const withBrand = `IB & IGCSE Tutors in ${place} | IB Gram`;
+    return withBrand.length <= TITLE_MAX ? withBrand : `IB & IGCSE Tutors in ${place}`;
+  }
   const base = `${titleCasePhrase(phrase)} in ${place}`;
-  // resolvePageTitle clips at 60 and re-adds the brand, so a long one degrades safely.
-  return `${base} | IB Gram`;
+  for (const candidate of [`${base} | IB Gram`, base, titleCasePhrase(phrase)]) {
+    if (candidate.length <= TITLE_MAX) return candidate;
+  }
+  const cut = titleCasePhrase(phrase).slice(0, TITLE_MAX);
+  return cut.slice(0, cut.lastIndexOf(" "));
+}
+
+const DESC_MIN = 120;
+const DESC_MAX = 165;
+
+/**
+ * Picks the longest candidate that lands inside the gate's 120-165 window.
+ *
+ * A single fixed template cannot do this: the place name varies from "Taif" to
+ * "Khamis Mushait" and the keyword phrase from "IB Tutor" to "IB DP Environmental Systems and
+ * Societies Online Tutor", so one sentence shape overflows on 29% of rows and underflows on
+ * others. Writers were overriding metaDescription on nearly a third of pages purely to fix
+ * length, which is work the generator should have done.
+ *
+ * Candidates run longest-first; the last one is the shortest safe form. If even that overflows
+ * (a very long subject phrase), the text is cut at a word boundary rather than mid-word.
+ */
+function pickDescription(candidates: string[]): string {
+  const cleaned = candidates.map((c) => c.replace(/\s{2,}/g, " ").trim());
+  const inRange = cleaned.find((c) => c.length >= DESC_MIN && c.length <= DESC_MAX);
+  if (inRange) return inRange;
+
+  // Nothing landed in the window. Two different failures, two different fallbacks:
+  // a short slug on a short place name ("IB Tutor in Taif") undershoots EVERY candidate, so take
+  // the longest; a very long subject phrase overshoots every one, so take the shortest and cut it
+  // at a word boundary.
+  const longest = cleaned.reduce((a, b) => (b.length > a.length ? b : a));
+  if (longest.length < DESC_MIN) return longest;
+
+  const shortest = cleaned.reduce((a, b) => (b.length < a.length ? b : a));
+  if (shortest.length <= DESC_MAX) return shortest;
+  const cut = shortest.slice(0, DESC_MAX);
+  return `${cut.slice(0, cut.lastIndexOf(" ")).replace(/[,;:]$/, "")}.`;
 }
 
 function buildDescription(
@@ -383,17 +432,39 @@ function buildDescription(
   level: string,
 ): string {
   const boardWords = board === "IB + IGCSE" ? "IB and IGCSE" : board === "IGCSE" ? "IGCSE" : "IB";
+
   if (kind === "city") {
-    return `One-to-one ${boardWords} tuition for families in ${place}, delivered live online and timed to the Sunday-to-Thursday school week. Matched by syllabus, not by postcode.`;
+    return pickDescription([
+      `One-to-one ${boardWords} tuition for families in ${place}, delivered live online and timed to the Sunday-to-Thursday school week. Matched by syllabus, not by postcode.`,
+      `One-to-one ${boardWords} tuition for families in ${place}, delivered live online and timed to the Sunday-to-Thursday school week.`,
+      `One-to-one ${boardWords} tuition for ${place} families, live online on Arabia Standard Time. Matched by syllabus, not by postcode.`,
+      `One-to-one ${boardWords} tuition for ${place} families, delivered live online on Arabia Standard Time.`,
+    ]);
   }
+
   if (kind === "area") {
-    return `${boardWords} tutoring for ${place} families: one-to-one online lessons after the school run, matched to the exact syllabus your child sits.`;
+    return pickDescription([
+      `${boardWords} tutoring for ${place} families: one-to-one online lessons after the school run, matched to the exact syllabus your child sits.`,
+      `${boardWords} tutoring for ${place} families: one-to-one online lessons matched to the exact syllabus your child sits.`,
+      `${boardWords} tutoring for ${place}: one-to-one online lessons matched to your child's syllabus.`,
+    ]);
   }
-  const what = subject ? `${subject} ` : "";
-  const lvl = level ? `${level.replace(/^the /, "")} ` : "";
+
+  // Both tables carry leading articles for sentence use - "the IB Diploma Programme", "the
+  // Extended Essay" - and stitching them straight into a noun phrase produced "one-to-one IB
+  // Diploma Programme the Extended Essay support" on 13 rows. Strip the article from both.
+  const what = subject ? `${subject.replace(/^the /i, "")} ` : "";
+  const lvl = level ? `${level.replace(/^the /i, "")} ` : "";
   const head = titleCasePhrase(phrase);
-  const d = `${head} in ${place}: one-to-one ${lvl}${what}support delivered live online on Arabia Standard Time, with a free trial lesson first.`;
-  return d.replace(/\s{2,}/g, " ");
+  return pickDescription([
+    `${head} in ${place}: one-to-one ${lvl}${what}support delivered live online and timed to Arabia Standard Time, with a free trial lesson first.`,
+    `${head} in ${place}: one-to-one ${lvl}${what}support delivered live online on Arabia Standard Time, with a free trial lesson first.`,
+    `${head} in ${place}: one-to-one ${lvl}${what}support delivered live online, with a free trial lesson first.`,
+    `${head} in ${place}: one-to-one ${what}support delivered live online on Arabia Standard Time, with a free trial lesson first.`,
+    `${head} in ${place}: one-to-one support delivered live online on Arabia Standard Time, with a free trial lesson first.`,
+    `${head} in ${place}: one-to-one online lessons on Arabia Standard Time, free trial lesson first.`,
+    `${head} in ${place}: one-to-one online lessons, free trial first.`,
+  ]);
 }
 
 /* ------------------------------------------------------------------ */

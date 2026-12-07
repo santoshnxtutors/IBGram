@@ -16,6 +16,9 @@ describe("admin auth", () => {
     const token = signSession({
       username: "admin",
       role: "admin",
+      permissions: [],
+      // Set by the emailed-code step; admin-auth-otp.test.ts covers a token without it.
+      mfa: true,
       issuedAt: Date.now(),
       expiresAt: Date.now() + 60_000,
     });
@@ -29,6 +32,8 @@ describe("admin auth", () => {
     const expired = signSession({
       username: "admin",
       role: "admin",
+      permissions: [],
+      mfa: true,
       issuedAt: Date.now() - 120_000,
       expiresAt: Date.now() - 60_000,
     });

@@ -1,90 +1,178 @@
-"use client";
-
-import { useEffect, useState } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { EmptyState, HeaderPill, PageHeader, SectionCard, StatTile } from "@/components/dashboard/ui";
-import { fetchTutorOverview, money, type TutorOverview } from "@/lib/tutor/overview";
-import { CalendarCheck, Loader2, Receipt, ScrollText, Wallet } from "lucide-react";
+import { FileText, Receipt, ScrollText } from "lucide-react";
 
-const day = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—";
+import {
+  EmptyInvite,
+  MetricRail,
+  NotMigrated,
+  PageTitle,
+  Panel,
+  Section,
+  tutorButton,
+  type Metric,
+} from "@/components/tutor";
+import { formatMoney } from "@/lib/money/decimal";
 
-export default function TutorEarningsPage() {
-  const [overview, setOverview] = useState<TutorOverview | null>(null);
+import { isProblem, loadEarnings } from "../_lib/t4-data";
+import { LedgerTable, RollUpTable, TotalsStrip, longDate } from "../_lib/t4-view";
 
-  useEffect(() => {
-    fetchTutorOverview().then(setOverview);
-  }, []);
+export const metadata: Metadata = { title: "Earnings" };
+export const dynamic = "force-dynamic";
 
-  const e = overview?.earnings;
-  const rate = overview?.tutor?.hourlyRate ?? null;
+/**
+ * Phase T4's session ledger.
+ *
+ * The whole page answers one question — "why is this amount" — without anybody
+ * having to be asked. Every line carries its gross, the rate applied to it,
+ * where that rate came from, what was taken and what is left, and the ledger
+ * reference the figure can be traced to. The three roll-ups underneath are the
+ * same rows grouped, so they cannot disagree with the lines above them.
+ *
+ * Rendered on the server, so a `Prisma.Decimal` never has to be serialised to
+ * the browser and is never turned into a float on the way.
+ */
+export default async function TutorEarningsPage() {
+  const result = await loadEarnings();
+
+  if (isProblem(result)) {
+    return (
+      <div className="flex flex-col gap-7">
+        <PageTitle title="Earnings" lede="What you have earned, what has been paid, and the working behind both." />
+        {result.problem === "not-migrated" ? (
+          <NotMigrated what={result.what} />
+        ) : (
+          <EmptyInvite title="We cannot find your tutor profile">
+            This page reads the earnings attached to your tutor profile, and your login is not linked to one yet.
+            Operations can connect them.
+          </EmptyInvite>
+        )}
+      </div>
+    );
+  }
+
+  const { ledger, history, from, to, identity } = result;
+  const currency = ledger.currency;
+
+  const metrics: Metric[] = [
+    {
+      id: "paid",
+      label: "Paid out",
+      value: formatMoney(ledger.byState.paid.net, currency),
+      hint: `${ledger.byState.paid.sessions} lines settled`,
+      href: "/tutor/payouts",
+    },
+    {
+      id: "in-payout",
+      label: "In a statement",
+      value: formatMoney(ledger.byState["in-payout"].net, currency),
+      hint: "approved, awaiting transfer",
+      href: "/tutor/payouts",
+    },
+    {
+      id: "pending",
+      label: "Not yet in a statement",
+      value: formatMoney(ledger.byState.pending.net, currency),
+      hint: "earned, awaiting the next run",
+      // Orange, with the sentence beside it — never colour on its own.
+      tone: ledger.byState.pending.sessions > 0 ? "attention" : "default",
+    },
+    {
+      id: "total",
+      label: "Last 12 months",
+      value: formatMoney(ledger.totals.net, currency),
+      hint: `after ${formatMoney(ledger.totals.commission, currency)} in fees`,
+    },
+  ];
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow={<HeaderPill icon={Wallet}>Earnings</HeaderPill>}
-        title="Your earnings"
-        subtitle="Payments students have made for your classes on IB Gram. Payouts and the fee split are covered in the tutor policy."
+    <div className="flex flex-col gap-7">
+      <PageTitle
+        title="Earnings"
+        lede={`Every class and payment from ${longDate(from)} to ${longDate(to)}, with the fee that was applied to each one and why.`}
         actions={
-          <Link href="/tutor/policy">
-            <Button className="h-11 gap-2 rounded-xl bg-white font-bold text-primary hover:bg-white/90">
-              <ScrollText className="size-4" /> Payout policy
-            </Button>
-          </Link>
+          <>
+            <Link href="/tutor/payouts" {...tutorButton("primary")}>
+              <Receipt className="size-4" aria-hidden /> Statements
+            </Link>
+            <Link href="/tutor/invoices" {...tutorButton("ghost")}>
+              <FileText className="size-4" aria-hidden /> Invoices
+            </Link>
+            <Link href="/tutor/policy" {...tutorButton("ghost")}>
+              <ScrollText className="size-4" aria-hidden /> Payout policy
+            </Link>
+          </>
         }
       />
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
-        <StatTile
-          label="This month"
-          value={e ? money(e.thisMonth, e.currency) : "—"}
-          icon={CalendarCheck}
-          tone="emerald"
-          hint="Paid since the 1st"
-        />
-        <StatTile label="All time" value={e ? money(e.total, e.currency) : "—"} icon={Wallet} tone="primary" />
-        <StatTile
-          label="Your listed rate"
-          value={rate !== null && overview?.tutor ? money(rate, overview.tutor.currency) : "—"}
-          icon={Receipt}
-          tone="orange"
-          href="/tutor/profile"
-          hint="Per hour, shown on your profile"
-        />
-      </div>
+      <MetricRail metrics={metrics} />
 
-      <SectionCard
-        title="Payments received"
-        description="Each row is a completed payment for your classes, newest first."
-        icon={Receipt}
-        bodyClassName="space-y-3"
+      <Section
+        label="Every line"
+        action={
+          <span className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+            {ledger.rows.length} {ledger.rows.length === 1 ? "line" : "lines"}, newest first
+          </span>
+        }
       >
-        {!overview ? (
-          <p className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" /> Loading your payments…
+        <div className="flex flex-col gap-2">
+          <LedgerTable
+            rows={ledger.rows}
+            currency={currency}
+            empty={
+              <EmptyInvite
+                title="Nothing earned in the last 12 months"
+                action={
+                  <Link href="/tutor/schedule" {...tutorButton("primary")}>
+                    See your classes
+                  </Link>
+                }
+              >
+                A line appears here the day a student pays you, and again each time you mark a package class taught.
+                Until then there is nothing to show — not a figure of zero, simply no lines yet.
+              </EmptyInvite>
+            }
+          />
+          {ledger.rows.length > 0 && (
+            <Panel>
+              <TotalsStrip totals={ledger.totals} currency={currency} label="Last 12 months" />
+            </Panel>
+          )}
+        </div>
+      </Section>
+
+      {ledger.rows.length > 0 && (
+        <>
+          <Section label="Month by month">
+            <RollUpTable rows={history.byMonth} currency={currency} heading="Month" />
+          </Section>
+
+          <div className="grid min-w-0 grid-cols-1 gap-7 xl:grid-cols-2">
+            <Section label="By student">
+              <RollUpTable rows={history.byStudent} currency={currency} heading="Student" />
+            </Section>
+            <Section label="By subject">
+              <RollUpTable rows={history.bySubject} currency={currency} heading="Subject" />
+            </Section>
+          </div>
+        </>
+      )}
+
+      <Section label="How the fee is worked out">
+        <Panel className="px-4 py-3.5">
+          <p style={{ color: "var(--ac-ink-2)" }}>
+            IB Gram takes a commission on each line, set by a rule that can be global, or specific to your city, your
+            subject or to you. The rate on every line above is the rate that was actually applied to it on the day it
+            was earned — not today&apos;s rate, and not a rate worked out again for display. A rule that changes on the
+            15th does not re-price the first half of the month.
           </p>
-        ) : !e?.payments.length ? (
-          <EmptyState icon={Wallet} title="No payments yet">
-            When a student pays for your classes, the payment and its invoice number show up here.
-          </EmptyState>
-        ) : (
-          <ul className="divide-y divide-border/50 overflow-hidden rounded-2xl border border-border/60">
-            {e.payments.map((p) => (
-              <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
-                <div className="min-w-0">
-                  <p className="truncate font-bold text-foreground">{p.customerName}</p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {day(p.paidAt)} · <span className="font-mono">{p.orderId}</span>
-                  </p>
-                  {p.note && <p className="truncate text-xs text-muted-foreground">{p.note}</p>}
-                </div>
-                <p className="shrink-0 text-base font-black text-emerald-700">{money(p.amount, p.currency)}</p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </SectionCard>
+          <p className="mt-2" style={{ color: "var(--ac-ink-2)" }}>
+            If a line looks wrong, open <strong>Query this line</strong> on it. That sends finance the line, its
+            figures and the rate, as a thread in your messages — {identity.displayName}, you do not need to email
+            anyone.
+          </p>
+        </Panel>
+      </Section>
     </div>
   );
 }

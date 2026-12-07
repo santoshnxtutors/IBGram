@@ -1,0 +1,881 @@
+/* ============================================================================
+   IBGram Console — design tokens
+   ----------------------------------------------------------------------------
+   Light only. Every colour below is sampled from public/images/logo.png:
+   navy #17356E, orange #F6871F, azure #2B9BE0, the green dot #17A64A.
+
+   Rules this file encodes, enforced by tokens.test.ts:
+     - Orange is a FILL, never text. #F6871F is ~2.3:1 on white and fails AA.
+       --ac-warn (#9c5513) is the text-safe orange; it clears 4.5:1 on
+       --ac-surface, --ac-canvas, --ac-surface-2 and --ac-warn-50.
+     - Elevation is a 1px --ac-line, not a shadow. Only overlays get a shadow.
+     - Every --ac-ink* value is >= 4.5:1 on --ac-surface and --ac-canvas.
+   ========================================================================== */
+
+:root {
+  /* --- brand ------------------------------------------------------------ */
+  --ac-navy-900: #0f2350;
+  --ac-navy-700: #17356e;
+  --ac-navy-500: #1c47a8;
+  --ac-navy-50: #edf2fb;
+
+  --ac-azure-600: #1d7fbd;
+  --ac-azure-500: #2b9be0;
+  --ac-azure-50: #eaf4fc;
+
+  --ac-orange-500: #f6871f;
+  --ac-orange-50: #fef1e3;
+
+  --ac-green-600: #17a64a;
+  --ac-green-50: #e7f6ed;
+
+  /* --- surfaces --------------------------------------------------------- */
+  --ac-canvas: #f6f8fb;
+  --ac-surface: #ffffff;
+  --ac-surface-2: #f0f4f9;
+  --ac-line: #e2e8f1;
+  --ac-line-strong: #cbd5e3;
+
+  /* --- text ------------------------------------------------------------- */
+  --ac-ink: #0b1530; /* 16.5:1 on white */
+  --ac-ink-2: #41506b; /*  8.1:1 on white */
+  --ac-ink-3: #5d6b85; /*  5.4:1 on white */
+  --ac-ink-on-fill: #ffffff;
+
+  /* --- status (desaturated for a light ground) -------------------------- */
+  --ac-danger: #c0392b;
+  --ac-danger-50: #fcedeb;
+  /* The text-safe orange: the brand hue walked down until it clears 4.5:1 on
+     every surface it can sit on, including its own wash. Verified in
+     tokens.test.ts — do not lighten it back towards --ac-orange-500. */
+  --ac-warn: #9c5513;
+  --ac-warn-50: #fef1e3;
+  --ac-ok: #13733a;
+  --ac-ok-50: #e7f6ed;
+  --ac-info: #1c47a8;
+  --ac-info-50: #edf2fb;
+
+  /* --- spine states (the signature) ------------------------------------- */
+  --ac-spine-idle: var(--ac-line);
+  --ac-spine-active: var(--ac-azure-500);
+  --ac-spine-attention: var(--ac-orange-500);
+  --ac-spine-danger: var(--ac-danger);
+  --ac-spine-done: var(--ac-green-600);
+
+  /* --- type ------------------------------------------------------------- */
+  --ac-font-display: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  --ac-font-ui: var(--font-ui), ui-sans-serif, system-ui, sans-serif;
+  --ac-font-data: var(--font-data), ui-monospace, "SFMono-Regular", monospace;
+
+  --ac-text-micro: 0.6875rem; /* 11px — Section label */
+  --ac-text-xs: 0.75rem; /* 12px */
+  --ac-text-sm: 0.8125rem; /* 13px — Body default */
+  --ac-text-base: 0.875rem; /* 14px */
+  --ac-text-lg: 1rem; /* 16px */
+  --ac-text-title: 1.25rem; /* 20px — Title */
+  --ac-text-metric: 1.5rem; /* 24px — metric rail figure */
+
+  /* The student surface, one size up again. studentplan.md §4.2 gives the
+     reason: a student or their parent reads this twice a week on a phone, not
+     eight hours a day on a monitor. Defined here rather than inside
+     `.student-ui` so `src/components/student/__tests__/tokens.test.ts` can
+     read every token from one file. */
+  --ac-text-student: 0.9375rem; /* 15px — student body */
+  --ac-text-student-title: 1.375rem; /* 22px — student Title */
+
+  /* --- density ---------------------------------------------------------- */
+  --ac-row-h: 38px;
+  --ac-cell-y: 9px;
+  --ac-cell-x: 12px;
+
+  /* --- geometry --------------------------------------------------------- */
+  --ac-radius: 8px;
+  --ac-radius-sm: 6px;
+  --ac-rail-w: 248px;
+  --ac-bar-h: 52px;
+  --ac-shadow-overlay: 0 1px 3px rgba(11, 21, 48, 0.08), 0 8px 24px rgba(11, 21, 48, 0.06);
+  /* navy, not azure: a focus indicator needs 3:1 against every surface it can
+     sit on, and azure-500 is only 2.87:1 on --ac-canvas (WCAG 2.4.11). */
+  --ac-focus: 0 0 0 2px var(--ac-surface), 0 0 0 4px var(--ac-navy-500);
+  --ac-scrim: rgba(11, 21, 48, 0.32);
+}
+
+:root[data-ac-density="compact"] {
+  --ac-row-h: 30px;
+  --ac-cell-y: 6px;
+  --ac-cell-x: 10px;
+}
+
+:root[data-ac-density="comfortable"] {
+  --ac-row-h: 46px;
+  --ac-cell-y: 12px;
+  --ac-cell-x: 14px;
+}
+
+/* ----------------------------------------------------------------------------
+   Bridge: shadcn/Tailwind semantic tokens re-pointed at the console palette so
+   any shared component rendered inside /admin inherits the light system.
+   This replaces the old `:root:has(.admin-dark)` dark override.
+   -------------------------------------------------------------------------- */
+:root:has(.admin-ui) {
+  --background: #f6f8fb;
+  --foreground: #0b1530;
+  --card: #ffffff;
+  --card-foreground: #0b1530;
+  --popover: #ffffff;
+  --popover-foreground: #0b1530;
+  --primary: #1c47a8;
+  --primary-foreground: #ffffff;
+  --secondary: #f0f4f9;
+  --secondary-foreground: #0b1530;
+  --muted: #f0f4f9;
+  --muted-foreground: #41506b;
+  --accent: #eaf4fc;
+  --accent-foreground: #0b1530;
+  --destructive: #c0392b;
+  --destructive-foreground: #ffffff;
+  --border: #e2e8f1;
+  --input: #e2e8f1;
+  --ring: #2b9be0;
+  --glass-bg: rgba(255, 255, 255, 0.9);
+  --glass-border: rgba(23, 53, 110, 0.12);
+
+  /* Tailwind default text sizes — the public site bumps these by 1px. */
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+}
+
+/* ----------------------------------------------------------------------------
+   Base typography for everything inside the console.
+   -------------------------------------------------------------------------- */
+.admin-ui {
+  font-family: var(--ac-font-ui);
+  font-size: var(--ac-text-sm);
+  line-height: 1.4;
+  color: var(--ac-ink);
+  font-weight: 450;
+  letter-spacing: normal;
+  text-shadow: none;
+  /* Emails, filenames and URLs have no break opportunity, so a long one pushes
+     its card past the viewport — measured at +16px on /admin/demo-bookings/,
+     +14px on /admin/leads/ and +9px on /admin/new-tutor-apps/ at 360px.
+     `break-word` was tried first and did NOT fix it: it breaks the line but
+     leaves min-content sizing intact, so the flex item is still *sized* by the
+     unbroken word and overflows anyway. `anywhere` is the one that also shrinks
+     min-content, which is exactly what a narrow card needs. */
+  overflow-wrap: anywhere;
+}
+
+/* Numbers align in a column or they are a bug. */
+.ac-num,
+:is(.admin-ui, .ac-overlay) table td,
+:is(.admin-ui, .ac-overlay) table th {
+  font-variant-numeric: tabular-nums;
+}
+
+.ac-title {
+  font-family: var(--ac-font-display);
+  font-size: var(--ac-text-title);
+  line-height: 1.3;
+  font-weight: 600;
+  color: var(--ac-navy-900);
+  letter-spacing: -0.01em;
+}
+
+.ac-section {
+  font-size: var(--ac-text-micro);
+  line-height: 1.27;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ac-ink-3);
+}
+
+.ac-data {
+  font-family: var(--ac-font-data);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--ac-text-xs);
+}
+
+/* One focus treatment, everywhere. */
+:is(.admin-ui, .ac-overlay) :is(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: none;
+  box-shadow: var(--ac-focus);
+  border-radius: var(--ac-radius-sm);
+}
+
+/* An input that is the only focusable thing in an already-outlined container
+   (the command palette) shows focus through the container, not with a ring of
+   its own — a full-width ring around a borderless field reads as an error. */
+:is(.admin-ui, .ac-overlay) .ac-no-ring:focus-visible,
+:is(.admin-ui, .ac-overlay) .ac-no-ring:focus {
+  box-shadow: none;
+  outline: none;
+}
+
+/* The spine: a 3px left edge encoding row/card state. Costs no horizontal space. */
+.ac-spine {
+  position: relative;
+}
+
+.ac-spine::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--ac-spine, var(--ac-spine-idle));
+}
+
+/* Scoped: data-state is a common third-party attribute (Radix and friends),
+   and unscoped these re-pointed --ac-spine for any nested component. */
+:is(.ac-spine, .ac-ledger tbody tr)[data-state="idle"] { --ac-spine: var(--ac-spine-idle); }
+:is(.ac-spine, .ac-ledger tbody tr)[data-state="active"] { --ac-spine: var(--ac-spine-active); }
+:is(.ac-spine, .ac-ledger tbody tr)[data-state="attention"] { --ac-spine: var(--ac-spine-attention); }
+:is(.ac-spine, .ac-ledger tbody tr)[data-state="danger"] { --ac-spine: var(--ac-spine-danger); }
+:is(.ac-spine, .ac-ledger tbody tr)[data-state="done"] { --ac-spine: var(--ac-spine-done); }
+
+/* Scrollbars inside the console stay quiet. */
+.ac-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ac-line-strong) transparent;
+}
+
+.ac-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+.ac-scroll::-webkit-scrollbar-thumb {
+  background: var(--ac-line-strong);
+  border-radius: 999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* <html> carries scroll-behavior: smooth app-wide; a descendant selector can
+     never reach it, so focus-driven scrolling animated regardless. */
+  html:has(.admin-ui) { scroll-behavior: auto !important; }
+
+  :is(.admin-ui, .ac-overlay),
+  :is(.admin-ui, .ac-overlay) *,
+  :is(.admin-ui, .ac-overlay) *::before,
+  :is(.admin-ui, .ac-overlay) *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   Portalled overlays (command palette, mobile nav sheet) mount on document.body,
+   outside .admin-ui, so they opt into the console's typography explicitly.
+   The tokens above are on :root, so their colours already resolve.
+   -------------------------------------------------------------------------- */
+.ac-overlay {
+  overflow-wrap: anywhere;
+  font-family: var(--ac-font-ui);
+  font-size: var(--ac-text-sm);
+  line-height: 1.4;
+  color: var(--ac-ink);
+  font-weight: 450;
+  letter-spacing: normal;
+  text-shadow: none;
+}
+
+/* ============================================================================
+   The Ledger — the console's table engine.
+   Sticky header, optional frozen first column, and a card restack below 768px
+   so a phone never gets a horizontal scrollbar.
+   ========================================================================== */
+
+.ac-ledger {
+  border: 1px solid var(--ac-line);
+  border-radius: var(--ac-radius);
+  background: var(--ac-surface);
+  /* `clip` on the X axis only, not `overflow: hidden`.
+     `hidden` makes this element a scroll container on BOTH axes, which turned
+     the sticky column header into something that sticks to the top of this box
+     rather than to the viewport — and, with the table's own 70vh scrollport
+     inside it, produced two scrollbars and a band of dead canvas under a table
+     that had already ended. The rounded corners still need the horizontal
+     clip; the vertical axis must stay visible so the page is the only
+     scrollport and `position: sticky` resolves against it. */
+  overflow-x: clip;
+  overflow-y: visible;
+}
+
+.ac-ledger-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--ac-line);
+  background: var(--ac-surface-2);
+}
+
+.ac-ledger-scroll {
+  /* Horizontal scrolling only. A vertical cap here meant the table scrolled
+     inside a 70vh window while the page scrolled too: you reached the end of
+     the rows, kept scrolling, and got empty canvas. One scrollport is the
+     whole point — the page's. */
+  overflow-x: auto;
+  overflow-y: visible;
+}
+
+.ac-ledger table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+}
+
+/* A table whose surface has budgeted every column.
+
+   `auto` layout sizes columns by their content, which on a nine-column table
+   is not a layout but an auction: a name-plus-headline cell took ~900px while
+   the publish button, with `width: 7.5rem` declared, was crushed to ~10px and
+   wrapped one letter per line. Under `auto` a declared width is only a hint.
+
+   `fixed` makes it binding, so the table is as wide as the surface asked for
+   and scrolls inside .ac-ledger-scroll rather than compressing to fit. Set
+   from `data-fixed`, which the Ledger only emits when EVERY column carries a
+   width — a surface that has not sized its columns is untouched.
+
+   Desktop only, like the frozen column: below 768px the table restacks into
+   cards, which have no columns to budget. Unscoped, these rules outranked the
+   restack's `width: 100%` — (0,2,1) against (0,1,1) — so every budgeted
+   ledger drew one card as wide as its longest row laid out on one line:
+   1376px at a 360px viewport, clipped by `overflow-x: clip` above, which left
+   the attendance marker's Mark button off screen with no way to scroll to it. */
+@media (min-width: 768px) {
+  .ac-ledger[data-fixed="1"] table {
+    table-layout: fixed;
+    /* The colgroup sums to more than the card on a dense table; without this the
+       100% above wins and `fixed` divides that smaller box instead, undoing the
+       budget. `min-content` under `table-layout: fixed` is the colgroup total. */
+    width: max-content;
+    min-width: 100%;
+  }
+
+  /* Fixed columns cannot grow, so a long value has to be told what to do with
+     the overflow. Clipped with an ellipsis, not wrapped: a wrapped cell makes
+     every row in the band as tall as its worst value, which is what turned the
+     subject lists into paragraphs one word wide. The full value stays reachable
+     through the row's detail view, and `title` is set by the cells that have
+     one. */
+  .ac-ledger[data-fixed="1"] tbody :is(td, th) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* No exception for a PersonChip or a button. The chip stacks two `block`
+   children that each truncate themselves, so it keeps both lines inside the
+   cell, and `nowrap` is exactly what a button label wants — it is the wrapping
+   that broke "Unpublish" into a column of single letters. */
+
+.ac-ledger thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--ac-surface-2);
+  border-bottom: 1px solid var(--ac-line-strong);
+  padding: 8px var(--ac-cell-x);
+  white-space: nowrap;
+  font-size: var(--ac-text-micro);
+  line-height: 1.27;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ac-ink-3);
+}
+
+/* `:is(td, th)`, not `td`. The first cell of every row is a
+   `<th scope="row">` — that is what gives the row its accessible name — and it
+   was matching NONE of these rules. It therefore had no padding, no border, no
+   background and the browser's default `vertical-align: middle`, while every
+   other cell was padded and top-aligned. The result was the name sitting low
+   and the column reading as a different width to its own header. */
+.ac-ledger tbody :is(td, th) {
+  padding: var(--ac-cell-y) var(--ac-cell-x);
+  border-top: 1px solid var(--ac-line);
+  background: var(--ac-surface);
+  color: var(--ac-ink);
+  vertical-align: top;
+}
+
+/* The row header keeps its weight — it is the row's identity and the thing
+   people scan down the column for — but 600 rather than the browser's 700,
+   which was heavier than anything else in the console. */
+.ac-ledger tbody th {
+  font-weight: 600;
+}
+
+.ac-ledger tbody tr:first-child :is(td, th) { border-top: 0; }
+
+.ac-ledger :is(th, td)[data-align="right"] {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.ac-ledger tbody tr:hover :is(td, th) { background: var(--ac-azure-50); }
+
+:is(.admin-ui, .ac-overlay) .ac-ledger tbody tr:focus-visible {
+  outline: none;
+  /* Beats the generic (0,3,0) focus rule, whose outward ring the opaque cell
+     backgrounds cover and `overflow: hidden` then clips. */
+  box-shadow: none;
+}
+
+.ac-ledger tbody tr:focus-visible :is(td, th) {
+  background: var(--ac-azure-50);
+  box-shadow: inset 0 2px 0 var(--ac-navy-500), inset 0 -2px 0 var(--ac-navy-500);
+}
+
+.ac-ledger tbody tr:focus-visible :is(td, th):first-child {
+  box-shadow: inset 2px 0 0 var(--ac-navy-500), inset 0 2px 0 var(--ac-navy-500), inset 0 -2px 0 var(--ac-navy-500);
+}
+
+.ac-ledger tbody tr:focus-visible :is(td, th):last-child {
+  box-shadow: inset -2px 0 0 var(--ac-navy-500), inset 0 2px 0 var(--ac-navy-500), inset 0 -2px 0 var(--ac-navy-500);
+}
+
+/* The spine, as a table row: a border rather than a pseudo-element, because a
+   <tr> is not a positioning context in every engine. */
+.ac-ledger tbody tr > :is(td, th):first-child {
+  border-left: 3px solid var(--ac-spine, transparent);
+}
+
+/* Frozen first column. Only on wide screens — the card layout has no columns. */
+@media (min-width: 768px) {
+  /* The frozen column is marked explicitly rather than taken as :first-child.
+     Once a selection checkbox column exists, :first-child IS the checkbox, so
+     the sticky positioning and its 1px divider were being drawn on a 36px
+     checkbox cell — a stray vertical line beside the names, with the name
+     column scrolling away behind it. */
+  .ac-ledger[data-freeze="1"] :is(thead th, tbody td)[data-freeze-cell="1"] {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+  }
+  .ac-ledger[data-freeze="1"] thead th[data-freeze-cell="1"] { z-index: 3; }
+  .ac-ledger[data-freeze="1"] :is(thead th, tbody td).ac-ledger-check-cell {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: inherit;
+  }
+  .ac-ledger[data-freeze="1"] thead th.ac-ledger-check-cell { z-index: 3; }
+  /* With a checkbox column the frozen name starts where the checkbox ends. */
+  .ac-ledger[data-freeze="1"] table:has(.ac-ledger-check-cell) :is(thead th, tbody td)[data-freeze-cell="1"] {
+    left: 2.25rem;
+  }
+  .ac-ledger[data-freeze="1"] :is(thead th, tbody td)[data-freeze-cell="1"]::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 1px;
+    background: var(--ac-line);
+  }
+}
+
+.ac-ledger-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: inherit;
+}
+
+.ac-ledger-sort[data-active="1"] { color: var(--ac-navy-700); }
+.ac-ledger-sort-glyph { width: 12px; height: 12px; }
+
+/* --- the card restack ------------------------------------------------------
+   Below 768px the table becomes one card per row. Headers are dropped and each
+   cell carries its label from data-label, so nothing scrolls sideways. */
+@media (max-width: 767px) {
+  /* overflow-y stayed `auto`, and a computed `visible` paired with a
+     non-visible value becomes `auto` — so the restack never actually
+     removed the horizontal scrollport it claims to. */
+  .ac-ledger-scroll { overflow: visible; max-height: none; }
+  /* `th` included: the first cell of every row is a <th scope="row">, so
+     without it the row header stayed a table-cell inside a blockified row and
+     the card layout put the name on its own mis-sized line. */
+  .ac-ledger table, .ac-ledger tbody, .ac-ledger tr,
+  .ac-ledger td, .ac-ledger tbody th { display: block; width: 100%; }
+  .ac-ledger thead { display: none; }
+
+  .ac-ledger tbody tr {
+    border-top: 1px solid var(--ac-line);
+    border-left: 3px solid var(--ac-spine, transparent);
+    padding: 10px 12px;
+  }
+
+  .ac-ledger tbody tr:first-child { border-top: 0; }
+
+  /* The <tr> carries the spine on mobile; the desktop first-cell rule has
+     higher specificity than `border: 0` below and painted a second bar. */
+  .ac-ledger tbody tr > :is(td, th):first-child { border-left: 0; }
+
+  .ac-ledger tbody :is(td, th) {
+    border: 0;
+    padding: 2px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    text-align: left;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .ac-ledger tbody :is(td, th) > * { min-width: 0; }
+
+  .ac-ledger tbody :is(td, th)::before {
+    content: attr(data-label);
+    flex: 0 1 auto;
+    max-width: 45%;
+    overflow-wrap: anywhere;
+    font-size: var(--ac-text-micro);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ac-ink-3);
+  }
+
+  /* The primary cell is the card's heading: no label, full width, heavier. */
+  .ac-ledger tbody :is(td, th)[data-primary="1"] {
+    display: block;
+    font-weight: 600;
+    padding-bottom: 6px;
+  }
+  .ac-ledger tbody :is(td, th)[data-primary="1"]::before { content: none; }
+
+  .ac-ledger tbody :is(td, th)[data-hide-mobile="1"] { display: none; }
+  .ac-ledger :is(th, td)[data-align="right"] { text-align: right; }
+
+  /* A cell of controls goes under its label, at the card's full width. Beside
+     the label, the form's one-line width became the flex basis, which crushed
+     the label to a few letters a line and left the controls a strip. */
+  .ac-ledger tbody :is(td, th)[data-stack-mobile="1"] {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+}
+
+/* --- pager ----------------------------------------------------------------- */
+.ac-ledger-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--ac-line);
+  background: var(--ac-surface-2);
+  font-size: var(--ac-text-xs);
+  color: var(--ac-ink-2);
+}
+
+/* Without wrap, 4-digit page numbers overflowed 360px and `overflow: hidden`
+   clipped Next out of reach. */
+.ac-ledger-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+
+.ac-ledger-page {
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: var(--ac-radius-sm);
+  color: var(--ac-ink-2);
+}
+
+.ac-ledger-page[data-current="1"] {
+  background: var(--ac-azure-50);
+  color: var(--ac-navy-700);
+  font-weight: 600;
+}
+
+/* aria-disabled spans, not disabled controls, so the 1.4.3 exemption does
+   not apply; 0.5 opacity put these at ~1.98:1. */
+.ac-ledger-page[data-disabled="1"] { color: var(--ac-ink-3); }
+.ac-ledger-gap { padding: 0 2px; color: var(--ac-ink-3); }
+
+.ac-ledger-sizes { display: flex; align-items: center; gap: 4px; }
+
+.ac-ledger-size {
+  padding: 2px 6px;
+  border-radius: var(--ac-radius-sm);
+  color: var(--ac-ink-3);
+}
+
+.ac-ledger-size[data-current="1"] {
+  background: var(--ac-azure-50);
+  color: var(--ac-navy-700);
+  font-weight: 600;
+}
+
+/* --- empty / error / skeleton ---------------------------------------------- */
+.ac-ledger-empty { padding: 40px 16px; text-align: center; }
+.ac-ledger-empty-title { font-size: var(--ac-text-lg); font-weight: 600; color: var(--ac-ink); }
+.ac-ledger-empty-detail { margin-top: 6px; font-size: var(--ac-text-sm); color: var(--ac-ink-2); }
+
+.ac-ledger-error {
+  padding: 20px 16px;
+  background: var(--ac-danger-50);
+  border-left: 3px solid var(--ac-danger);
+}
+.ac-ledger-error-title { font-weight: 600; color: var(--ac-danger); }
+.ac-ledger-error-detail { margin-top: 4px; font-size: var(--ac-text-sm); color: var(--ac-ink-2); }
+
+.ac-ledger-skeleton {
+  border: 1px solid var(--ac-line);
+  border-radius: var(--ac-radius);
+  background: var(--ac-surface);
+  padding: 8px 0;
+}
+
+.ac-ledger-skeleton-row {
+  display: flex;
+  gap: 12px;
+  padding: 0 var(--ac-cell-x);
+  height: var(--ac-row-h);
+  align-items: center;
+}
+
+.ac-ledger-skeleton-cell {
+  flex: 1;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--ac-surface-2);
+  animation: ac-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes ac-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+/* A row link fills its cell so the whole first cell is the click target. */
+.ac-ledger-row-link {
+  display: block;
+  color: inherit;
+}
+
+/* The palette's search input opts out of its own ring (.ac-no-ring), so the row
+   around it has to show focus — otherwise ⌘K has no focus indicator at all. */
+.ac-overlay [data-palette-input-row]:focus-within {
+  box-shadow: inset 0 0 0 2px var(--ac-navy-500);
+}
+
+/* The palette's search input opts out of its own ring (.ac-no-ring), so the row
+   around it must show focus — otherwise ⌘K has no focus indicator at all. */
+.ac-overlay [data-palette-input-row]:focus-within {
+  box-shadow: inset 0 0 0 2px var(--ac-navy-500);
+}
+
+/* ----------------------------------------------------------------------------
+   Grid and flex children must be allowed to shrink.
+   ----------------------------------------------------------------------------
+   70 grids in the console declare only a responsive `grid-cols-*` (e.g.
+   `grid gap-4 lg:grid-cols-2`). Below that breakpoint there is no explicit
+   track, so the implicit column is `auto` — sized from the item's min-content,
+   which can exceed the container. Measured on /admin/demo-bookings/ at 360px:
+   a 260px grid with a 326px column, overflowing the page by 16px.
+
+   `min-width: 0` removes the min-content floor so an `auto` track collapses to
+   fit. This is the same reason flex items need it, so both are covered. Any
+   element that genuinely needs an intrinsic floor can set its own min-width,
+   which wins on specificity.
+   -------------------------------------------------------------------------- */
+.admin-ui :is(.grid, .flex) > * {
+  min-width: 0;
+}
+
+/* --------------------------------------------------------------------------
+   Ledger v2: selection column and multi-column sort
+   -------------------------------------------------------------------------- */
+
+.ac-ledger-check-cell {
+  width: 2.25rem;
+  padding-right: 0 !important;
+  text-align: center;
+  /* Top, matching every other cell. `middle` centred the box against the whole
+     cell, so beside a name that wrapped to two lines it floated half a line
+     below the name it belongs to. The small offset lines the box up optically
+     with the cap height of the first line of text. */
+  vertical-align: top;
+  padding-top: calc(var(--ac-cell-y) + 1px);
+}
+
+.ac-ledger-check {
+  width: 0.95rem;
+  height: 0.95rem;
+  accent-color: var(--ac-navy-500);
+  cursor: pointer;
+  /* The row is a link; a checkbox inside it must not inherit the pointer
+     behaviour that makes the whole row navigate on click. */
+  position: relative;
+  z-index: 1;
+}
+
+/* The rank badge on a secondary sort column ("1", "2", "3"), so a three-column
+   sort is readable rather than three identical arrows. */
+.ac-ledger-sort-rank {
+  display: inline-grid;
+  place-items: center;
+  min-width: 0.95rem;
+  height: 0.95rem;
+  padding: 0 0.2rem;
+  border-radius: 999px;
+  background: var(--ac-navy-50);
+  color: var(--ac-navy-700);
+  font-size: 0.625rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* Below the card breakpoint the table restacks, and a bare checkbox floating
+   above a card reads as belonging to nothing. Give it its own labelled row. */
+@media (max-width: 767px) {
+  .ac-ledger table .ac-ledger-check-cell {
+    width: auto;
+    text-align: left;
+  }
+  .ac-ledger table .ac-ledger-check-cell::before {
+    content: attr(data-label);
+    font-size: var(--ac-text-micro);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ac-ink-3);
+    margin-right: 0.5rem;
+  }
+}
+
+/* Group bands --------------------------------------------------------------
+   A banded table reads as several small tables; the header has to be clearly
+   not-a-row or people try to click it. */
+.ac-ledger tr.ac-ledger-band > th {
+  position: sticky;
+  /* Under the column header, which is itself sticky at 0. */
+  top: var(--ac-ledger-head-h, 2.25rem);
+  z-index: 2;
+  text-align: left;
+  padding: 0.4rem 0.75rem;
+  background: var(--ac-surface-2);
+  border-top: 1px solid var(--ac-line);
+  border-bottom: 1px solid var(--ac-line);
+  font-size: var(--ac-text-micro);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ac-ink-2);
+}
+
+.ac-ledger-band-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.15rem;
+  margin-left: 0.5rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--ac-navy-50);
+  color: var(--ac-navy-700);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+/* In the mobile card layout the table is restacked to blocks, so a sticky
+   colspan header would float over the cards it labels. */
+@media (max-width: 767px) {
+  .ac-ledger tr.ac-ledger-band > th {
+    position: static;
+    display: block;
+    width: 100%;
+  }
+}
+
+/* ===========================================================================
+   The classroom, after dark.
+
+   teacherplan.md §4.1 removed dark mode from scope, and that still holds for
+   the dashboard and the console: light only, so one palette is verified for
+   contrast rather than two half-verified ones.
+
+   The Studio is the exception, and it earns it. A tutor sits in this room for
+   twenty to twenty-five hours a week, much of it in the evening, looking at a
+   large bright rectangle. That is the one surface in the product where a dark
+   ground is a working condition rather than a preference.
+
+   Scoped to `[data-studio-theme="dark"]`, which only the classroom sets, so it
+   cannot leak into any other page. Everything below is the same token NAME, so
+   every component keeps working without a single conditional.
+
+   Contrast is held to the same bar as the light palette: --ac-ink is 15.8:1 on
+   --ac-surface here, --ac-ink-2 is 8.4:1 and --ac-ink-3 is 5.6:1. The status
+   hues are LIFTED rather than reused — the light palette's #9c5513 and #13733a
+   are walked down for a white ground and fail badly on a dark one.
+   =========================================================================== */
+[data-studio-theme="dark"] {
+  /* --- surfaces --------------------------------------------------------- */
+  --ac-canvas: #0d1117;
+  --ac-surface: #161b22;
+  --ac-surface-2: #21262d;
+  --ac-line: #30363d;
+  --ac-line-strong: #484f58;
+
+  /* --- text ------------------------------------------------------------- */
+  --ac-ink: #e6edf3;
+  --ac-ink-2: #b1bac4;
+  --ac-ink-3: #8b949e;
+  --ac-ink-on-fill: #ffffff;
+
+  /* --- brand, lifted off the dark ground -------------------------------- */
+  --ac-navy-700: #cdd9f0;
+  --ac-navy-500: #3b74d4;
+  --ac-navy-50: #1b2a47;
+
+  --ac-azure-600: #58b6f0;
+  --ac-azure-500: #58b6f0;
+  --ac-azure-50: #10304a;
+
+  --ac-orange-500: #f6871f;
+  --ac-orange-50: #3a2410;
+
+  --ac-green-600: #3fb950;
+  --ac-green-50: #11301c;
+
+  /* --- status ----------------------------------------------------------- */
+  --ac-danger: #f85149;
+  --ac-danger-50: #3d1715;
+  /* The light palette's --ac-warn (#9c5513) is 1.6:1 here. Lifted, not reused. */
+  --ac-warn: #e3993d;
+  --ac-warn-50: #3a2410;
+  --ac-ok: #3fb950;
+  --ac-ok-50: #11301c;
+  --ac-info: #6ea8fe;
+  --ac-info-50: #16243d;
+
+  /* --- the spine keeps its meaning -------------------------------------- */
+  --ac-spine-idle: var(--ac-line-strong);
+  --ac-spine-active: var(--ac-azure-500);
+  --ac-spine-attention: var(--ac-orange-500);
+  --ac-spine-danger: var(--ac-danger);
+  --ac-spine-done: var(--ac-green-600);
+
+  color-scheme: dark;
+}
+
+/* The board is a white canvas by design — Excalidraw's own dark theme is a
+   separate setting and inverting it here would make a tutor's strokes
+   invisible. Only its FRAME follows the room. */
+[data-studio-theme="dark"] .studio-board-frame {
+  background: var(--ac-surface-2);
+}

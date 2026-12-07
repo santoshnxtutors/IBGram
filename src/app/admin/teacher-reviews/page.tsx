@@ -1,11 +1,16 @@
 import { AdminShell } from "../_components/AdminShell";
 import { AdminPageHeader, AdminCard, AdminEmptyState } from "../_components/AdminPrimitives";
+import { requireCapability } from "../_lib/access";
 import { TeacherReviewsClient } from "./TeacherReviewsClient";
 import { prisma } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminTeacherReviewsPage() {
+  // reviews.moderate, matching /admin/api/teacher-reviews: these are named
+  // reviews attached to a real tutor's public profile, and content.edit is held
+  // by operators who are not meant to decide which ones appear there.
+  await requireCapability("reviews.moderate");
   let items: Array<{
     id: string;
     tutorId: string;

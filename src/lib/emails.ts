@@ -1,8 +1,18 @@
 /**
  * Email bodies. One function per message: returns { subject, html, text }
- * ready to hand to sendMail().
+ * ready to spread into sendGuardedEmail().
  */
 import { emailLayout } from "@/lib/mail";
+
+/**
+ * Whether a class link is a Google Meet, as opposed to an IBGram Studio room.
+ *
+ * Demos accepted since the Studio shipped get a /studio/ link with no calendar
+ * event behind it. Their emails still said "Join Google Meet" and "The invite is
+ * in your calendar" — a family went looking for an invite that never existed.
+ */
+const isMeetLink = (url: string) => /^https:\/\/meet\.google\.com\//.test(url);
+
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") || "https://www.ibgram.com";
 
@@ -26,7 +36,7 @@ export function tutorCredentialsEmail(input: { name: string; email: string; pass
          <tr><td style="padding:16px 18px;">
            <p style="margin:0 0 8px;font-size:13px;color:#6b7280;text-transform:uppercase;letter-spacing:.5px;">Your login details</p>
            <p style="margin:0 0 6px;font-size:15px;color:#111827;"><strong>Email:</strong> ${input.email}</p>
-           <p style="margin:0;font-size:15px;color:#111827;"><strong>Password:</strong> <code style="background:#eef2f7;padding:2px 6px;border-radius:4px;">${input.password}</code></p>
+           <p style="margin:0;font-size:15px;color:#111827;"><strong>Password:</strong> <code style="background:#eef2f7;padding:2px 6px;border-radius:4px;">${esc(input.password)}</code></p>
          </td></tr>
        </table>` +
       button(loginUrl, "Log in to your dashboard") +
@@ -65,7 +75,7 @@ export function studentCredentialsEmail(input: { name: string; email: string; pa
          <tr><td style="padding:16px 18px;">
            <p style="margin:0 0 8px;font-size:13px;color:#6b7280;text-transform:uppercase;letter-spacing:.5px;">Your login details</p>
            <p style="margin:0 0 6px;font-size:15px;color:#111827;"><strong>Email:</strong> ${input.email}</p>
-           <p style="margin:0;font-size:15px;color:#111827;"><strong>Password:</strong> <code style="background:#eef2f7;padding:2px 6px;border-radius:4px;">${input.password}</code></p>
+           <p style="margin:0;font-size:15px;color:#111827;"><strong>Password:</strong> <code style="background:#eef2f7;padding:2px 6px;border-radius:4px;">${esc(input.password)}</code></p>
          </td></tr>
        </table>` +
       button(loginUrl, "Log in to your dashboard") +
@@ -105,15 +115,15 @@ export function demoScheduledEmail(input: {
 }) {
   const withWhom =
     input.viewerRole === "student"
-      ? `with <strong>${input.otherPartyName}</strong>`
-      : `with your student <strong>${input.otherPartyName}</strong>`;
+      ? `with <strong>${esc(input.otherPartyName)}</strong>`
+      : `with your student <strong>${esc(input.otherPartyName)}</strong>`;
 
   const creds = input.credentials
     ? `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:18px 0;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;">
          <tr><td style="padding:16px 18px;">
            <p style="margin:0 0 8px;font-size:13px;color:#6b7280;text-transform:uppercase;letter-spacing:.5px;">Your new account</p>
            <p style="margin:0 0 6px;font-size:15px;color:#111827;"><strong>Email:</strong> ${input.credentials.email}</p>
-           <p style="margin:0;font-size:15px;color:#111827;"><strong>Password:</strong> <code style="background:#eef2f7;padding:2px 6px;border-radius:4px;">${input.credentials.password}</code></p>
+           <p style="margin:0;font-size:15px;color:#111827;"><strong>Password:</strong> <code style="background:#eef2f7;padding:2px 6px;border-radius:4px;">${esc(input.credentials.password)}</code></p>
          </td></tr>
        </table>` +
       p("Please change this password after your first login.")
@@ -125,13 +135,16 @@ export function demoScheduledEmail(input: {
       p(`A demo class ${withWhom} has been scheduled for you.`) +
       `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:18px 0;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;">
          <tr><td style="padding:16px 18px;">
-           <p style="margin:0 0 6px;font-size:15px;color:#111827;"><strong>Subject:</strong> ${input.subject}</p>
+           <p style="margin:0 0 6px;font-size:15px;color:#111827;"><strong>Subject:</strong> ${esc(input.subject)}</p>
            <p style="margin:0;font-size:15px;color:#111827;"><strong>When:</strong> ${fmt(input.scheduledAt)}</p>
          </td></tr>
        </table>` +
       (input.meetLink
-        ? button(input.meetLink, "Join Google Meet") +
-          p(`The invite is in your calendar. Link: <a href="${input.meetLink}" style="color:#0f766e;">${input.meetLink}</a>`)
+        ? isMeetLink(input.meetLink)
+          ? button(input.meetLink, "Join Google Meet") +
+            p(`The invite is in your calendar. Link: <a href="${input.meetLink}" style="color:#0f766e;">${input.meetLink}</a>`)
+          : button(input.meetLink, "Join the class") +
+            p(`The class runs in the IB Gram classroom. It opens a few minutes before the start. Link: <a href="${input.meetLink}" style="color:#0f766e;">${input.meetLink}</a>`)
         : p("We'll email the Google Meet link shortly.")) +
       creds,
   );
@@ -143,7 +156,7 @@ export function demoScheduledEmail(input: {
     "",
     `Subject: ${input.subject}`,
     `When: ${fmt(input.scheduledAt)}`,
-    input.meetLink ? `Join Google Meet: ${input.meetLink}` : "",
+    input.meetLink ? `${isMeetLink(input.meetLink) ? "Join Google Meet" : "Join the class"}: ${input.meetLink}` : "",
     input.credentials ? `\nLogin: ${input.credentials.email}\nPassword: ${input.credentials.password}` : "",
     "",
     "- IB Gram",
@@ -151,7 +164,13 @@ export function demoScheduledEmail(input: {
   return { subject: `Demo scheduled: ${input.subject} on ${fmt(input.scheduledAt)}`, html, text };
 }
 
-/** Nudge the other party when a new chat message arrives. */
+/**
+ * Nudge the other party when a new chat message arrives.
+ *
+ * The sender typed both their name and the preview, so both are escaped in the
+ * HTML. Raw, a message like `<a href="...">Join the class</a>` showed as text in
+ * the app but arrived as a live link in a mail sent from our own domain.
+ */
 export function newMessageEmail(input: {
   recipientName: string;
   senderName: string;
@@ -161,12 +180,12 @@ export function newMessageEmail(input: {
 }) {
   const who = input.senderRole === "tutor" ? "your tutor" : "your student";
   const html = emailLayout(
-    `New message from ${input.senderName}`,
+    `New message from ${esc(input.senderName)}`,
     p(`Hi ${input.recipientName.split(" ")[0]},`) +
-      p(`You have a new message from ${who}, <strong>${input.senderName}</strong>.`) +
+      p(`You have a new message from ${who}, <strong>${esc(input.senderName)}</strong>.`) +
       `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:18px 0;background:#f9fafb;border-left:3px solid #0f766e;border-radius:6px;">
          <tr><td style="padding:14px 18px;">
-           <p style="margin:0;font-size:15px;line-height:1.6;color:#374151;white-space:pre-line;">${input.preview}</p>
+           <p style="margin:0;font-size:15px;line-height:1.6;color:#374151;white-space:pre-line;">${esc(input.preview)}</p>
          </td></tr>
        </table>` +
       button(input.threadUrl, "Reply in your dashboard") +
@@ -197,15 +216,15 @@ export function chatUnlockedEmail(input: {
   const threadUrl = `${SITE_URL}/${input.viewerRole}/messages/`;
   const lead =
     input.viewerRole === "student"
-      ? `Your payment of <strong>${input.amount}</strong> went through, and your chat with <strong>${input.otherPartyName}</strong> is now open for good.`
-      : `<strong>${input.otherPartyName}</strong> has paid for tutoring with you (<strong>${input.amount}</strong>). Your chat with them is now open.`;
+      ? `Your payment of <strong>${input.amount}</strong> went through, and your chat with <strong>${esc(input.otherPartyName)}</strong> is now open for good.`
+      : `<strong>${esc(input.otherPartyName)}</strong> has paid for tutoring with you (<strong>${input.amount}</strong>). Your chat with them is now open.`;
 
   const creds = input.credentials
     ? `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:18px 0;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;">
          <tr><td style="padding:16px 18px;">
            <p style="margin:0 0 8px;font-size:13px;color:#6b7280;text-transform:uppercase;letter-spacing:.5px;">Your new account</p>
            <p style="margin:0 0 6px;font-size:15px;color:#111827;"><strong>Email:</strong> ${input.credentials.email}</p>
-           <p style="margin:0;font-size:15px;color:#111827;"><strong>Password:</strong> <code style="background:#eef2f7;padding:2px 6px;border-radius:4px;">${input.credentials.password}</code></p>
+           <p style="margin:0;font-size:15px;color:#111827;"><strong>Password:</strong> <code style="background:#eef2f7;padding:2px 6px;border-radius:4px;">${esc(input.credentials.password)}</code></p>
          </td></tr>
        </table>` + p("Please change this password after your first login.")
     : "";
@@ -307,8 +326,13 @@ export function tutorProfileReminderEmail(input: { name: string; reminderNumber:
   };
 }
 
-/** HTML-escapes customer-supplied text (name, note) before it goes into an email body. */
-const esc = (value: string) =>
+/**
+ * HTML-escapes text a person typed (name, note, message) before it goes into an
+ * email body. Used above it as well; the functions only run once the module has loaded.
+ * Exported because some email bodies are built in other files (the parent invite,
+ * the editable template rows), and they should escape the same way, not keep a copy.
+ */
+export const esc = (value: string) =>
   value.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
 
 /** Sent to the customer the moment Razorpay captures their payment: receipt plus the invoice. */
@@ -373,4 +397,82 @@ export function paymentReceiptEmail(input: {
   ].join("\n");
 
   return { subject: `Payment received - invoice ${input.orderId}`, html, text };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Automation emails                                                          */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * The body an automation rule sends.
+ *
+ * One builder rather than four hand-written templates, for a reason the plan
+ * states itself: Phase 7 turns the hardcoded email functions above into
+ * editable rows with a variable picker and a preview. Writing four more
+ * bespoke functions now would be writing them twice. This takes a heading,
+ * some paragraphs and an optional button — which is exactly the shape those
+ * rows will hold, so the migration is a copy rather than a rewrite.
+ *
+ * It exists because four of the seven starter rules named template keys that
+ * had no implementation. Every one of them failed at send with `No email
+ * template "<key>"`, so four of the seven shipped rules were inert and their
+ * only action could never succeed.
+ */
+export function automationEmail(input: {
+  heading: string;
+  greetingName?: string | null;
+  paragraphs: string[];
+  cta?: { href: string; label: string };
+  /** Appended verbatim; already-escaped HTML only. */
+  footerNote?: string;
+}): { subject: string; html: string; text: string } {
+  const firstName = (input.greetingName ?? "").trim().split(" ")[0] || "there";
+  const greeting = `Hi ${esc(firstName)},`;
+
+  const bodyHtml =
+    p(greeting) +
+    input.paragraphs.map((line) => p(esc(line))).join("") +
+    (input.cta ? button(input.cta.href, input.cta.label) : "") +
+    (input.footerNote ? p(input.footerNote) : "");
+
+  const text = [
+    greeting,
+    "",
+    ...input.paragraphs.flatMap((line) => [line, ""]),
+    ...(input.cta ? [`${input.cta.label}: ${input.cta.href}`, ""] : []),
+    "- IB Gram",
+  ].join("\n");
+
+  return { subject: input.heading, html: emailLayout(input.heading, bodyHtml), text };
+}
+
+/**
+ * The emailed second step of an admin sign-in (src/app/admin/_lib/admin-otp.ts).
+ * The IP comes off the request headers, so it is escaped like anything typed.
+ */
+export function adminSignInCodeEmail(input: { code: string; ip: string; requestedAt: Date }) {
+  const when = fmt(input.requestedAt);
+  const html = emailLayout(
+    "Your admin sign-in code",
+    p("Enter this code to finish signing in to the IB Gram admin panel:") +
+      `<p style="margin:18px 0;font-size:32px;font-weight:700;letter-spacing:8px;color:#111827;font-family:Consolas,Menlo,monospace;">${esc(input.code)}</p>` +
+      p("It expires in 10 minutes and works once.") +
+      p(`Requested on ${esc(when)} (India time) from IP address ${esc(input.ip)}.`) +
+      p("<strong>If this was not you, change your admin password.</strong> Whoever asked for this code typed it correctly."),
+  );
+
+  const text = [
+    "Enter this code to finish signing in to the IB Gram admin panel:",
+    "",
+    input.code,
+    "",
+    "It expires in 10 minutes and works once.",
+    `Requested on ${when} (India time) from IP address ${input.ip}.`,
+    "",
+    "If this was not you, change your admin password. Whoever asked for this code typed it correctly.",
+    "",
+    "- IB Gram",
+  ].join("\n");
+
+  return { subject: "Your IB Gram admin sign-in code", html, text };
 }

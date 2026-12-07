@@ -4,6 +4,12 @@ import { getEnv } from "../../config/env";
 import { sendMail } from "../../lib/mail";
 import { demoConfirmedEmail, demoRequestedStudentEmail, demoRequestedTutorEmail } from "../../lib/emails";
 import { cancelDemoMeeting, createDemoMeeting } from "../../lib/google-calendar";
+import {
+  isMinorAt,
+  minorConsentVerdict,
+  type MinorConsentVerdict,
+  type ParentConsentRow,
+} from "./minor-consent";
 
 export type TutorCard = {
   id: string; // Tutor id
@@ -93,6 +99,59 @@ function teachingModes(
     .map(([mode]) => mode);
 }
 
+/* -------------------------------------------------------------------------- */
+/* The under-18 gate (§S6)                                                    */
+/* -------------------------------------------------------------------------- */
+
+/** P2021/P2022 and the raw Postgres equivalents, by CODE and never by message
+ *  text. A gate that 500s every demo request because a migration has not
+ *  reached an environment is worse than one that admits it does not know. */
+function isMissingSchema(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code;
+  return code === "P2021" || code === "P2022" || code === "42P01" || code === "42703";
+}
+
+/**
+ * §S6's consent gate, against this student's real date of birth and real
+ * consent rows. The rule itself is in `./minor-consent`, which holds no
+ * database; this is only the reading.
+ *
+ * Both reads degrade to "we do not know" and never to "adult". A missing
+ * table, a student with no profile, a profile with no date of birth: each
+ * leaves `isMinor` null, which the rule answers with `AGE_UNKNOWN`. Assuming
+ * adult is the one failure mode that would make this gate worse than not
+ * having it.
+ */
+async function minorConsentFor(studentId: string, now: Date): Promise<MinorConsentVerdict> {
+  let dateOfBirth: Date | null = null;
+  try {
+    const profile = await prisma.studentProfile.findUnique({
+      where: { userId: studentId },
+      select: { dateOfBirth: true },
+    });
+    dateOfBirth = profile?.dateOfBirth ?? null;
+  } catch (error) {
+    if (!isMissingSchema(error)) throw error;
+  }
+
+  const isMinor = isMinorAt(dateOfBirth, now);
+  if (isMinor === false) return minorConsentVerdict({ isMinor, records: [] }, now);
+
+  let records: ParentConsentRow[] = [];
+  try {
+    records = await prisma.consentRecord.findMany({
+      where: { userId: studentId, kind: "parent-for-minor" },
+      select: { granted: true, revokedAt: true, createdAt: true },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+    });
+  } catch (error) {
+    if (!isMissingSchema(error)) throw error;
+  }
+
+  return minorConsentVerdict({ isMinor, records }, now);
+}
+
 const PARTY_SELECT = { id: true, firstName: true, lastName: true, email: true, avatarUrl: true } as const;
 
 function shapeBooking(
@@ -149,7 +208,47 @@ export async function createBooking(
   if (!tutor) throw new AppError(404, "TUTOR_NOT_FOUND", "That tutor is not available.");
   if (tutor.userId === studentId) throw new AppError(400, "INVALID_BOOKING", "You cannot book a demo with yourself.");
 
-  const tutorUserId = tutor.userId;
+  /**
+   * §S6's gate, before anything is written. Checked here rather than inside the
+   * transaction so a refusal costs no rows at all.
+   *
+   * `AGE_UNKNOWN` does not refuse, and the gate's four distinct reasons are
+   * what make that a decision rather than a leak. It means "ask for the date
+   * of birth", and `StudentProfile.dateOfBirth` is new and optional, so
+   * refusing on it would stop every existing account from requesting a demo
+   * over a field none of them has filled in yet. It travels back on the
+   * response instead, so the form can ask. The three consent reasons mean we
+   * KNOW the student is under 18 and the agreement is not on record, and those
+   * do refuse — that is the §S6 rule.
+   */
+  const consent = await minorConsentFor(studentId, new Date());
+  if (!consent.ok && consent.code !== "AGE_UNKNOWN") {
+    throw new AppError(403, consent.code, consent.message);
+  }
+
+  /**
+   * A tutor who blocked this student gets no booking and no email.
+   *
+   * `UserBlock` promises "A blocking B stops B reaching A", and a booking puts
+   * the student's own subject and notes on the tutor's desk and in their inbox.
+   * The `DemoRequest` is still written, so the admin desk has the ask, and the
+   * student gets the same answer a tutor with no login gives: a block is silent.
+   *
+   * A missing `UserBlock` table means nobody has blocked anybody. Any other
+   * failure throws, because a database that cannot answer is not "not blocked".
+   */
+  const blocked = tutor.userId
+    ? await prisma.userBlock
+        .findUnique({
+          where: { blockerId_blockedId: { blockerId: tutor.userId, blockedId: studentId } },
+          select: { id: true },
+        })
+        .catch((error: unknown) => {
+          if (isMissingSchema(error)) return null;
+          throw error;
+        })
+    : null;
+  const tutorUserId = blocked ? null : tutor.userId;
   const result = await prisma.$transaction(async (tx) => {
     const booking = tutorUserId
       ? await tx.demoBooking.create({
@@ -195,7 +294,13 @@ export async function createBooking(
     ]);
   }
 
-  return { booking: result.shaped };
+  // `consent` rides along so the booking form can ask for the date of birth
+  // when we still do not have one. Null when there is nothing to ask: a silent
+  // field would have the student wondering why a later booking is refused.
+  return {
+    booking: result.shaped,
+    consent: consent.ok ? null : { code: consent.code, message: consent.message },
+  };
 }
 
 /** The student's own demo requests with the tutor's card details, newest first. */
@@ -271,9 +376,23 @@ const ALLOWED: Record<string, string[]> = {
   student: ["completed", "cancelled"],
 };
 
-/** Update a booking's status. Tutors confirm/complete/cancel; students may cancel. */
+/** The statuses a demo can still leave. */
+const LIVE = new Set(["requested", "confirmed"]);
+
+/**
+ * Update a booking's status. Tutors confirm/complete/cancel; students may cancel.
+ *
+ * A demo with a classroom is also a class: a `TeachingSession` joined to it by
+ * `bookingId`, which both timetables, the room and every clash check read. So
+ * a cancellation here cancels that class in the same transaction. Without it
+ * the declined demo stays on both timetables with a working room and keeps
+ * holding the tutor's hour.
+ */
 export async function updateBookingStatus(userId: string, id: string, status: string) {
-  const booking = await prisma.demoBooking.findUnique({ where: { id }, select: { studentId: true, tutorId: true } });
+  const booking = await prisma.demoBooking.findUnique({
+    where: { id },
+    select: { studentId: true, tutorId: true, status: true },
+  });
   if (!booking || (booking.studentId !== userId && booking.tutorId !== userId)) {
     throw new AppError(404, "BOOKING_NOT_FOUND", "Demo not found.");
   }
@@ -281,10 +400,30 @@ export async function updateBookingStatus(userId: string, id: string, status: st
   if (!ALLOWED[role].includes(status)) {
     throw new AppError(403, "FORBIDDEN_STATUS", "You cannot set the demo to that status.");
   }
-  const updated = await prisma.demoBooking.update({
-    where: { id },
-    data: { status: status as never },
-    include: { student: { select: PARTY_SELECT }, tutor: { select: PARTY_SELECT } },
+  // Reviving a closed demo would confirm a booking whose class was cancelled
+  // or moved with it. Repeating the closed status stays harmless.
+  if (!LIVE.has(booking.status) && booking.status !== status) {
+    throw new AppError(409, "DEMO_CLOSED", "This demo is already closed. Book a new one instead.");
+  }
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const row = await tx.demoBooking.update({
+      where: { id },
+      data: { status: status as never },
+      include: { student: { select: PARTY_SELECT }, tutor: { select: PARTY_SELECT } },
+    });
+    if (status === "cancelled") {
+      await tx.teachingSession.updateMany({
+        where: { bookingId: id, status: "scheduled" },
+        data: {
+          status: "cancelled",
+          cancelledAt: new Date(),
+          cancelledById: userId,
+          cancellationNote: role === "tutor" ? "Demo declined by the tutor." : "Demo cancelled by the student.",
+        },
+      });
+    }
+    return row;
   });
 
   const nameOf = (u: { firstName: string | null; lastName: string | null; email: string }) =>
@@ -292,6 +431,8 @@ export async function updateBookingStatus(userId: string, id: string, status: st
   const base = getEnv().NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
 
   // Tutor accepted: mint the Meet link, store it, open the chat, then tell both sides.
+  // A demo that is already a class carries its classroom path instead, so no
+  // Meet is minted for it: that would be a second room.
   if (status === "confirmed") {
     await openConversation(updated.studentId, updated.tutorId);
     let meetLink = updated.meetLink;
@@ -312,19 +453,23 @@ export async function updateBookingStatus(userId: string, id: string, status: st
       }
     }
 
+    // The classroom is stored as a path (`/studio/<id>/`); an email has no
+    // page for it to be relative to.
+    const joinUrl = meetLink?.startsWith("/") ? `${base}${meetLink}` : meetLink;
+
     await Promise.all([
       sendMail({
         to: updated.student.email,
         ...demoConfirmedEmail({
           recipientName: nameOf(updated.student), otherPartyName: nameOf(updated.tutor), viewerRole: "student",
-          subject: updated.subject, scheduledAt: updated.scheduledAt, meetLink, dashboardUrl: `${base}/student/`,
+          subject: updated.subject, scheduledAt: updated.scheduledAt, meetLink: joinUrl, dashboardUrl: `${base}/student/`,
         }),
       }),
       sendMail({
         to: updated.tutor.email,
         ...demoConfirmedEmail({
           recipientName: nameOf(updated.tutor), otherPartyName: nameOf(updated.student), viewerRole: "tutor",
-          subject: updated.subject, scheduledAt: updated.scheduledAt, meetLink, dashboardUrl: `${base}/tutor/`,
+          subject: updated.subject, scheduledAt: updated.scheduledAt, meetLink: joinUrl, dashboardUrl: `${base}/tutor/`,
         }),
       }),
     ]);

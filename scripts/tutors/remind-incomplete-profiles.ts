@@ -1,9 +1,9 @@
 /**
  * Emails tutors who signed up but never submitted a profile.
  *
- *   npx tsx scripts/tutors/remind-incomplete-profiles.ts            dry run - lists who would be emailed
- *   npx tsx scripts/tutors/remind-incomplete-profiles.ts --send     actually send
- *   npx tsx scripts/tutors/remind-incomplete-profiles.ts --send --grace-days 0   include today's signups
+ *   npx tsx --tsconfig tsconfig.scripts.json scripts/tutors/remind-incomplete-profiles.ts            dry run - lists who would be emailed
+ *   npx tsx --tsconfig tsconfig.scripts.json scripts/tutors/remind-incomplete-profiles.ts --send     actually send
+ *   npx tsx --tsconfig tsconfig.scripts.json scripts/tutors/remind-incomplete-profiles.ts --send --grace-days 0   include today's signups
  *
  * A tutor account with no Tutor row is invisible to families: they signed up, stopped, and
  * nothing happens. This nudges them weekly until they either finish or are closed.
@@ -157,8 +157,29 @@ async function main() {
     return;
   }
 
-  // Imported lazily so a dry run needs no mail configuration at all.
-  const { sendMail } = await import("../../src/lib/mail");
+  /**
+   * Imported lazily so a dry run needs no mail configuration at all.
+   *
+   * Through `sendGuardedEmail`, not the raw transport. This is a BULK sender —
+   * one email per incomplete tutor profile, in a loop, to addresses nobody has
+   * re-verified since signup. Sent raw it consulted no suppression list, so a
+   * hard-bounced address was re-mailed every run; obeyed no kill switch, so
+   * halting email during an SES incident did not halt this; and wrote no
+   * `OutboundMessage` row, so neither ceiling could count it and the email
+   * centre could not show it. Its only protection was its own `EVERY_DAYS`
+   * per-tutor gap, which bounds how often ONE tutor is mailed and says nothing
+   * about the account's bounce rate. That is the exact shape of the problem
+   * that put this project in the SES sandbox.
+   *
+   * It runs under `tsconfig.scripts.json`, which maps `server-only` to
+   * `scripts/_stubs/server-only.ts` — so the guard imports cleanly here. That
+   * is why the invocation at the top of this file now names the tsconfig; run
+   * without it, the `server-only` import throws.
+   *
+   * `tutor.profile-reminder` is not transactional, which is correct: a profile
+   * nudge is exactly the kind of mail a ceiling should bound.
+   */
+  const { sendGuardedEmail } = await import("@/lib/notifications/send");
   const { tutorProfileReminderEmail } = await import("../../src/lib/emails");
 
   let sent = 0;
@@ -168,13 +189,23 @@ async function main() {
     const name = [user.firstName, user.lastName].filter(Boolean).join(" ") || user.email.split("@")[0];
     const mail = tutorProfileReminderEmail({ name, reminderNumber, signedUpOn: fmt(user.createdAt) });
     try {
-      // sendMail returns false rather than throwing - both when SMTP is unconfigured and when
-      // the send fails - so the boolean has to be checked or an unsent email gets logged as
-      // delivered and the tutor is never reminded again.
-      const delivered = await sendMail({ to: user.email, subject: mail.subject, html: mail.html, text: mail.text });
-      if (!delivered) {
+      // `sendGuardedEmail` never throws; it reports. The result has to be
+      // checked or an unsent email gets logged as delivered below and the
+      // tutor is never reminded again.
+      const result = await sendGuardedEmail({
+        eventType: "tutor.profile_incomplete",
+        templateKey: reminderNumber >= 2 ? "tutor.profile-reminder.2" : "tutor.profile-reminder",
+        to: user.email,
+        subject: mail.subject,
+        html: mail.html,
+        text: mail.text,
+      });
+      if (!result.ok) {
         failed += 1;
-        console.log(`  NOT SENT  ${user.email} - sendMail returned false (SMTP unconfigured or rejected)`);
+        // The detail distinguishes a throttle or a suppression from an SMTP
+        // outage. Without it an operator chases a mail server over a ceiling
+        // that is working exactly as intended.
+        console.log(`  NOT SENT  ${user.email} - ${result.detail ?? "refused"}`);
         continue;
       }
       // Logged only after a successful send, so a failure is retried next run rather than

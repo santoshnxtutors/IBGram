@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import type { Request, Response } from "express";
 import type { PermissionName, RoleName } from "@ibgram/shared";
 import { buildHttpOnlyCookieOptions, createOpaqueToken, hashToken, parseTtlToMs, safeCompareTokenHash, SESSION_COOKIE_NAME } from "@ibgram/authentication";
@@ -11,8 +12,32 @@ import { sendMail } from "../../lib/mail";
 import { passwordResetEmail } from "../../lib/emails";
 import type { AuthResult, SafeAuthUser } from "./auth.types";
 
-type UserWithRoles = Awaited<ReturnType<typeof getUserWithRolesById>>;
 const GOOGLE_STATE_COOKIE = "ibgram_google_state";
+
+/**
+ * The columns a signed-in request needs and nothing more. The session lookup runs on every
+ * backend request, and `include` dragged the password hash, bio and subject list along each time.
+ */
+const AUTH_USER_SELECT = {
+  id: true,
+  email: true,
+  username: true,
+  firstName: true,
+  lastName: true,
+  avatarUrl: true,
+  status: true,
+  accountType: true,
+  lastLoginAt: true,
+  createdAt: true,
+  updatedAt: true,
+  deletedAt: true,
+  roles: { select: { role: { select: { name: true, permissions: { select: { permission: { select: { name: true } } } } } } } },
+  // A tutor who signed up with Google has that account picture on `User`,
+  // while the photo on their public profile sits on `Tutor` — prefer it.
+  tutorProfile: { select: { avatarUrl: true, deletedAt: true } },
+} satisfies Prisma.UserSelect;
+
+type AuthUser = Prisma.UserGetPayload<{ select: typeof AUTH_USER_SELECT }>;
 
 function getClientIp(req: Request): string | undefined {
   return req.ip || req.headers["x-forwarded-for"]?.toString().split(",")[0]?.trim();
@@ -58,26 +83,7 @@ async function uniqueUsername(email: string): Promise<string> {
   return candidate;
 }
 
-async function assignDefaultViewerRole(userId: string): Promise<void> {
-  const role = await prisma.role.findUnique({ where: { name: "viewer" }, select: { id: true } });
-  if (!role) return;
-
-  await prisma.userRole.upsert({
-    where: {
-      userId_roleId: {
-        userId,
-        roleId: role.id,
-      },
-    },
-    update: {},
-    create: {
-      userId,
-      roleId: role.id,
-    },
-  });
-}
-
-function mapUser(user: NonNullable<UserWithRoles>): SafeAuthUser {
+function mapUser(user: AuthUser): SafeAuthUser {
   const roles = user.roles.map((userRole) => userRole.role.name as RoleName);
   const permissions = Array.from(
     new Set(
@@ -104,48 +110,14 @@ function mapUser(user: NonNullable<UserWithRoles>): SafeAuthUser {
   };
 }
 
-/** Full, safe (no password) user by id — used by /me so the client gets names + accountType. */
-export async function getSafeUserById(userId: string): Promise<SafeAuthUser | null> {
-  const user = await getUserWithRolesById(userId);
-  return user ? mapUser(user) : null;
-}
-
 export async function getUserWithRolesById(userId: string) {
   return prisma.user.findFirst({
     where: {
       id: userId,
       deletedAt: null,
     },
-    include: {
-      roles: {
-        include: {
-          role: {
-            include: {
-              permissions: {
-                include: {
-                  permission: true,
-                },
-              },
-            },
-          },
-        },
-      },
-      // A tutor who signed up with Google has that account picture on `User`,
-      // while the photo on their public profile sits on `Tutor` — prefer it.
-      tutorProfile: { select: { avatarUrl: true, deletedAt: true } },
-    },
+    select: AUTH_USER_SELECT,
   });
-}
-
-export async function getUserPermissions(userId: string): Promise<PermissionName[]> {
-  const user = await getUserWithRolesById(userId);
-  if (!user || user.status !== "active") return [];
-  return mapUser(user).permissions;
-}
-
-export async function hasPermission(userId: string, permission: PermissionName): Promise<boolean> {
-  const permissions = await getUserPermissions(userId);
-  return permissions.includes(permission);
 }
 
 export async function createSession(userId: string, req: Request) {
@@ -317,8 +289,6 @@ export async function register(
     },
     select: { id: true },
   });
-
-  await assignDefaultViewerRole(user.id);
 
   const { token, session, ttlMs } = await createSession(user.id, req);
   setSessionCookie(res, token, ttlMs);
@@ -498,8 +468,23 @@ export async function handleGoogleCallback(req: Request, res: Response): Promise
         },
         select: { id: true, accountType: true },
       });
-      await assignDefaultViewerRole(user.id);
     } else {
+      // A password signup never proves the address; Google just did. If nothing proved it in
+      // between (an earlier Google sign-in, an emailed reset), the registrant may have squatted
+      // it: retire that password and every session before letting the owner in.
+      const [registered, proven] = await Promise.all([
+        prisma.auditLog.count({ where: { actorId: user.id, action: "register.success" } }),
+        prisma.auditLog.count({ where: { actorId: user.id, action: { in: ["google.login.success", "password.reset"] } } }),
+      ]);
+      if (registered > 0 && proven === 0) {
+        const now = new Date();
+        await prisma.$transaction([
+          prisma.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(`Google-${createOpaqueToken(32)}aA1!`) } }),
+          prisma.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: now } }),
+          prisma.refreshToken.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: now } }),
+        ]);
+        await writeAuditLog({ actorId: user.id, action: "password.revoked", entityType: "User", entityId: user.id, metadata: { reason: "unverified_signup_claimed_by_google" }, req });
+      }
       // Older accounts have no type; give them the role they chose so they land on a dashboard.
       user = await prisma.user.update({
         where: { id: user.id },
@@ -549,28 +534,10 @@ export async function resolveSession(token: string | undefined): Promise<AuthRes
   if (!token) return null;
 
   const tokenHash = hashToken(token);
+  // The only user read on /api/auth/me as well: the middleware keeps this result for the controller.
   const session = await prisma.session.findUnique({
     where: { tokenHash },
-    include: {
-      user: {
-        include: {
-          roles: {
-            include: {
-              role: {
-                include: {
-                  permissions: {
-                    include: {
-                      permission: true,
-                    },
-                  },
-                },
-              },
-            },
-          },
-          tutorProfile: { select: { avatarUrl: true, deletedAt: true } },
-        },
-      },
-    },
+    select: { id: true, tokenHash: true, revokedAt: true, expiresAt: true, user: { select: AUTH_USER_SELECT } },
   });
 
   if (!session || !safeCompareTokenHash(token, session.tokenHash)) return null;
@@ -648,10 +615,13 @@ export async function changePassword(userId: string, currentPassword: string, ne
   }
 
   const passwordHash = await hashPassword(newPassword);
-  await prisma.user.update({
-    where: { id: user.id },
-    data: { passwordHash },
-  });
+  const now = new Date();
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: user.id }, data: { passwordHash } }),
+    // People change a password to lock someone out: end every session but this one.
+    prisma.session.updateMany({ where: { userId: user.id, revokedAt: null, id: { not: req.auth?.sessionId } }, data: { revokedAt: now } }),
+    prisma.refreshToken.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: now } }),
+  ]);
 
   await writeAuditLog({
     actorId: user.id,
@@ -663,6 +633,7 @@ export async function changePassword(userId: string, currentPassword: string, ne
 }
 
 const PASSWORD_RESET_TTL_MINUTES = 60;
+const PASSWORD_RESET_COOLDOWN_MINUTES = 5;
 
 /**
  * Emails a one-time reset link. Returns void regardless of whether the account
@@ -680,6 +651,13 @@ export async function requestPasswordReset(usernameOrEmail: string, req: Request
     return;
   }
 
+  // One email per account per cooldown, whichever IP asks: the per-IP limit alone lets
+  // rotating IPs mail-bomb an inbox through our SES sender.
+  const recent = await prisma.passwordResetToken.count({
+    where: { userId: user.id, usedAt: null, createdAt: { gt: new Date(Date.now() - PASSWORD_RESET_COOLDOWN_MINUTES * 60_000) } },
+  });
+  if (recent > 0) return;
+
   // One live token per user: older ones stop working the moment a new one is issued.
   await prisma.passwordResetToken.updateMany({
     where: { userId: user.id, usedAt: null },
@@ -693,7 +671,9 @@ export async function requestPasswordReset(usernameOrEmail: string, req: Request
   });
 
   const base = getEnv().NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
-  await sendMail({
+  // Not awaited: the SMTP round-trip made a real account answer visibly slower than an
+  // unknown one. sendMail never throws, and this long-lived process finishes the send.
+  void sendMail({
     to: user.email,
     ...passwordResetEmail({
       name: user.firstName,

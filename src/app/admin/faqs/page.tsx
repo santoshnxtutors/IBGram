@@ -1,11 +1,16 @@
 import { AdminShell } from "../_components/AdminShell";
 import { AdminPageHeader, AdminCard, AdminEmptyState } from "../_components/AdminPrimitives";
+import { requireCapability } from "../_lib/access";
 import { FaqsClient } from "./FaqsClient";
 import { prisma } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminFaqsPage() {
+  // content.edit, matching /admin/api/faqs: the pool is global and surfaces on
+  // public pages, so an ungated editor here lets any signed-in viewer reach
+  // every answer the site shows.
+  await requireCapability("content.edit");
   let items: Awaited<ReturnType<typeof prisma.faqItem.findMany>> = [];
   let dbError: string | null = null;
   try {

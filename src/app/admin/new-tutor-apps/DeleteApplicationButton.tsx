@@ -30,15 +30,27 @@ export function DeleteApplicationButton({ id, name }: { id: string; name: string
 
   return (
     <>
+      {/* Console geometry: --ac-radius-sm and a 1px hairline, never a pill with
+          an off-palette `destructive` wash. --ac-danger is the text-safe red. */}
       <button
         type="button"
         onClick={handleDelete}
         disabled={busy}
-        className="rounded-full border border-destructive/40 px-4 py-2 text-xs font-bold text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
+        className="rounded-[var(--ac-radius-sm)] border px-2.5 py-1.5 font-semibold disabled:cursor-not-allowed disabled:opacity-40"
+        style={{
+          borderColor: "var(--ac-line-strong)",
+          background: "var(--ac-surface)",
+          color: "var(--ac-danger)",
+          fontSize: "var(--ac-text-xs)",
+        }}
       >
         {busy ? "Deleting…" : "Delete"}
       </button>
-      {error && <span className="text-xs font-semibold text-destructive">{error}</span>}
+      {error && (
+        <span role="alert" style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-danger)" }}>
+          {error}
+        </span>
+      )}
     </>
   );
 }

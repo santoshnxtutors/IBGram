@@ -1,12 +1,19 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
+import { hashPassword, validatePasswordPolicy } from "@ibgram/authentication";
 import { normaliseCountryCodes } from "@/lib/countries";
 import { prisma } from "@/lib/db";
+import { tutorCredentialsEmail } from "@/lib/emails";
+import { sendGuardedEmail } from "@/lib/notifications/send";
+import { uniqueUsername } from "@/lib/users";
 import { getAffectedPathsForTutor } from "@/lib/cache/affected-paths";
 import { applyRevalidationTargets, jsonNoStore } from "@/lib/cache/revalidation";
 import { resolveCityForTutor, unknownCityMessage } from "@/lib/cms/resolve-city";
+import { markPrimaryRow } from "@/lib/tutors/admin-tutor-location-fields";
 import { getTutors } from "../../_lib/admin-data";
 import { requireAdminRequest } from "../../_lib/admin-auth";
+import { isResponse, requireCapabilityForApi } from "../../_lib/access";
+import { mutateAs } from "../../_lib/audit";
 import { slugifyAdmin } from "../../_lib/admin-url";
 
 export const dynamic = "force-dynamic";
@@ -14,12 +21,20 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
+
+  const ctx = await requireCapabilityForApi("people.view");
+  if (isResponse(ctx)) return ctx;
+
   return jsonNoStore({ tutors: await getTutors() });
 }
 
 export async function POST(request: NextRequest) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
+
+  const ctx = await requireCapabilityForApi("tutors.edit");
+  if (isResponse(ctx)) return ctx;
+
   const parsed = createTutorSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
     return jsonNoStore(
@@ -28,106 +43,172 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const data = parsed.data;
+  const { loginEmail, loginPhone, loginPassword, ...data } = parsed.data;
   const slug = slugifyAdmin(data.slug || data.displayName);
   if (!slug) return jsonNoStore({ error: "Tutor slug is required." }, { status: 400 });
+
+  const policy = validatePasswordPolicy(loginPassword);
+  if (!policy.valid) return jsonNoStore({ error: policy.errors.join(" ") }, { status: 400 });
 
   try {
     const existing = await prisma.tutor.findUnique({ where: { slug }, select: { id: true } });
     if (existing) return jsonNoStore({ error: `Slug "${slug}" is already used by another tutor.` }, { status: 409 });
 
+    const clash = await prisma.user.findFirst({ where: { email: loginEmail }, select: { id: true } });
+    if (clash) {
+      return jsonNoStore(
+        { error: "Another account already uses that login email. Use a different one." },
+        { status: 409 },
+      );
+    }
+
+    /**
+     * A blank city is refused, not defaulted.
+     *
+     * `resolveCityForTutor(null)` falls back to `gurugram`, so a tutor created
+     * with the city field left empty silently became a Gurgaon tutor — on the
+     * public profile, on every local page and in every match. The owner's
+     * report of this reads "by default city is Gurgaon". A city that was never
+     * typed is missing data, and the honest answer is to ask for it.
+     */
+    if (!data.primaryCitySlug?.trim()) {
+      return jsonNoStore(
+        { error: "Primary city is required. Type the city this tutor teaches in — it is what their local pages and matching are built around." },
+        { status: 400 },
+      );
+    }
     // Resolved before the transaction so an unknown place is rejected outright instead of
     // creating a tutor with no location rows and reporting success.
     const city = await resolveCityForTutor(prisma, data.primaryCitySlug);
     if (!city) {
       return jsonNoStore({ error: await unknownCityMessage(prisma, data.primaryCitySlug) }, { status: 400 });
     }
-    const tutor = await prisma.$transaction(async (tx) => {
-      const created = await tx.tutor.create({
-        data: {
-          slug,
-          displayName: data.displayName,
-          headline: data.headline ?? null,
-          bio: data.bio ?? null,
-          about: data.about ?? null,
-          status: data.approved ? "active" : data.status ?? "draft",
-          verified: data.verified ?? false,
-          approved: data.approved ?? false,
-          avatarUrl: data.avatarUrl ?? null,
-          rating: data.rating ?? null,
-          reviewCount: data.reviewCount ?? 0,
-          experienceYears: data.experienceYears ?? null,
-          hourlyRate: data.hourlyRate ?? null,
-          currency: (data.currency || "INR").toUpperCase(),
-          faqs: data.faqs ?? [],
-        },
-      });
+    // Outside the transaction, as in /admin/api/tutors/[id]/login: the username
+    // loop polls the database and the hash is deliberately slow.
+    const username = await uniqueUsername(loginEmail, "tutor");
+    const passwordHash = await hashPassword(loginPassword);
+    const [firstName, ...rest] = data.displayName.trim().split(/\s+/);
 
-      await tx.tutorProfile.create({
-        data: {
-          tutorId: created.id,
-          education: data.education ?? null,
-          methodology: data.methodology ?? null,
-          successRate: data.successRate ?? null,
-          responseTime: data.responseTime ?? null,
-          availabilityText: data.availabilityText ?? null,
-          languages: data.languages ?? [],
-          tags: data.tags ?? [],
-          ...(data.qualifications || data.teachingModes || data.countriesCovered
-            ? {
-                metadata: {
-                  qualifications: data.qualifications ?? [],
-                  teachingModes: data.teachingModes ?? [],
-                  countriesCovered: normaliseCountryCodes(data.countriesCovered ?? []),
-                },
-              }
-            : {}),
-        },
-      });
+    /**
+     * The tutor and the login they sign in with, in one transaction, so no
+     * Tutor row exists without a User. This was two requests, the second
+     * optional and gated on access.manage, so a tutor could be published with
+     * no way to sign in. tutors.edit is enough now, because creating a tutor
+     * IS creating their login; the account is a new tutor account and can
+     * never take over an existing one (the email clash above).
+     */
+    const tutor = await mutateAs(ctx, {
+      action: "tutor.create",
+      entityType: "Tutor",
+      metadata: { slug, loginEmail },
+      run: async (tx) => {
+        const user = await tx.user.create({
+          data: {
+            email: loginEmail,
+            username,
+            passwordHash,
+            firstName: firstName || data.displayName,
+            lastName: rest.join(" ") || null,
+            accountType: "tutor",
+            status: "active",
+          },
+          select: { id: true },
+        });
 
-      const subjectRows = [
-        ...(data.ibSubjects ?? []).map((subjectName, priority) => ({
-          tutorId: created.id,
-          subjectName,
-          subjectSlug: slugifyAdmin(subjectName),
-          curriculum: "IB" as const,
-          priority,
-        })),
-        ...(data.igcseSubjects ?? []).map((subjectName, priority) => ({
-          tutorId: created.id,
-          subjectName,
-          subjectSlug: slugifyAdmin(subjectName),
-          curriculum: "IGCSE" as const,
-          priority,
-        })),
-      ].filter((row) => row.subjectName && row.subjectSlug);
-      if (subjectRows.length) await tx.tutorSubject.createMany({ data: subjectRows, skipDuplicates: true });
+        const created = await tx.tutor.create({
+          data: {
+            slug,
+            userId: user.id,
+            displayName: data.displayName,
+            email: data.email || loginEmail,
+            phone: data.phone || loginPhone || null,
+            headline: data.headline ?? null,
+            bio: data.bio ?? null,
+            about: data.about ?? null,
+            status: data.approved ? "active" : data.status ?? "draft",
+            approved: data.approved ?? false,
+            avatarUrl: data.avatarUrl ?? null,
+            rating: data.rating ?? null,
+            reviewCount: data.reviewCount ?? 0,
+            experienceYears: data.experienceYears ?? null,
+            hourlyRate: data.hourlyRate ?? null,
+            currency: (data.currency || "INR").toUpperCase(),
+            faqs: data.faqs ?? [],
+          },
+        });
 
-      const curriculumRows = buildCurriculumRows(created.id, data.curriculums, data.ibProgrammes);
-      if (curriculumRows.length) await tx.tutorCurriculum.createMany({ data: curriculumRows, skipDuplicates: true });
+        await tx.tutorProfile.create({
+          data: {
+            tutorId: created.id,
+            education: data.education ?? null,
+            methodology: data.methodology ?? null,
+            successRate: data.successRate ?? null,
+            responseTime: data.responseTime ?? null,
+            availabilityText: data.availabilityText ?? null,
+            languages: data.languages ?? [],
+            tags: data.tags ?? [],
+            ...(data.qualifications || data.teachingModes || data.countriesCovered
+              ? {
+                  metadata: {
+                    qualifications: data.qualifications ?? [],
+                    teachingModes: data.teachingModes ?? [],
+                    countriesCovered: normaliseCountryCodes(data.countriesCovered ?? []),
+                  },
+                }
+              : {}),
+          },
+        });
 
-      await tx.tutorLocation.createMany({
-        data: buildLocationRows(
-          created.id,
-          city,
-          data.areas,
-          data.sectors,
-          data.societies,
-          data.teachingModes,
-          data.travelNotes,
-        ),
-      });
+        const subjectRows = [
+          ...(data.ibSubjects ?? []).map((subjectName, priority) => ({
+            tutorId: created.id,
+            subjectName,
+            subjectSlug: slugifyAdmin(subjectName),
+            curriculum: "IB" as const,
+            priority,
+          })),
+          ...(data.igcseSubjects ?? []).map((subjectName, priority) => ({
+            tutorId: created.id,
+            subjectName,
+            subjectSlug: slugifyAdmin(subjectName),
+            curriculum: "IGCSE" as const,
+            priority,
+          })),
+        ].filter((row) => row.subjectName && row.subjectSlug);
+        if (subjectRows.length) await tx.tutorSubject.createMany({ data: subjectRows, skipDuplicates: true });
 
-      if (data.avatarAssetId) {
-        const asset = await tx.asset.findUnique({ where: { id: data.avatarAssetId } });
-        if (asset) {
-          await tx.tutorAsset.create({
-            data: { tutorId: created.id, assetId: data.avatarAssetId, role: "avatar", sortOrder: 0 },
-          });
+        const curriculumRows = buildCurriculumRows(created.id, data.curriculums, data.ibProgrammes);
+        if (curriculumRows.length) await tx.tutorCurriculum.createMany({ data: curriculumRows, skipDuplicates: true });
+
+        await tx.tutorLocation.createMany({
+          // Exactly one row is the tutor's city from the moment they exist. A
+          // tutor with locations and no primary is the tie that made the city
+          // on their public profile change between two page loads.
+          data: markPrimaryRow(
+            buildLocationRows(
+              created.id,
+              city,
+              data.areas,
+              data.sectors,
+              data.societies,
+              data.teachingModes,
+              data.travelNotes,
+            ),
+            null,
+          ),
+        });
+
+        if (data.avatarAssetId) {
+          const asset = await tx.asset.findUnique({ where: { id: data.avatarAssetId } });
+          if (asset) {
+            await tx.tutorAsset.create({
+              data: { tutorId: created.id, assetId: data.avatarAssetId, role: "avatar", sortOrder: 0 },
+            });
+          }
         }
-      }
 
-      return created;
+        return created;
+      },
     });
 
     const revalidated = applyRevalidationTargets(
@@ -137,7 +218,18 @@ export async function POST(request: NextRequest) {
         slug: tutor.slug,
       }),
     );
-    return jsonNoStore({ ok: true, id: tutor.id, slug: tutor.slug, tutor, revalidated }, { status: 201 });
+    // After the commit, and reported rather than thrown: the tutor and the
+    // login exist either way, and the editor's login panel can reset and resend.
+    const { ok: emailed } = await sendGuardedEmail({
+      eventType: "user.credentials",
+      templateKey: "tutor.credentials",
+      to: loginEmail,
+      ...tutorCredentialsEmail({ name: tutor.displayName, email: loginEmail, password: loginPassword }),
+    }).catch(() => ({ ok: false }));
+    return jsonNoStore(
+      { ok: true, id: tutor.id, slug: tutor.slug, tutor, revalidated, login: { email: loginEmail, emailed } },
+      { status: 201 },
+    );
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     return jsonNoStore({ error: `Create failed: ${message.slice(0, 500)}` }, { status: 500 });
@@ -147,6 +239,13 @@ export async function POST(request: NextRequest) {
 const createTutorSchema = z.object({
   slug: z.string().max(180).optional(),
   displayName: z.string().trim().min(1, "Name is required.").max(200),
+  // Neither was accepted before, so every operator-created tutor started with
+  // no contact details at all.
+  email: z
+    .union([z.literal(""), z.string().trim().toLowerCase().email("Enter a valid email address.").max(240)])
+    .optional()
+    .nullable(),
+  phone: z.string().trim().max(40, "Phone number is too long.").optional().nullable(),
   headline: z.string().max(300).optional().nullable(),
   bio: z.string().max(8000).optional().nullable(),
   about: z.string().max(20000).optional().nullable(),
@@ -162,8 +261,22 @@ const createTutorSchema = z.object({
   societies: z.array(z.string()).optional(),
   travelNotes: z.string().max(2000).optional().nullable(),
   status: z.enum(["draft", "active", "paused", "archived"]).optional(),
-  verified: z.boolean().optional(),
+  // No `verified`: the badge is derived under tutors.verify; a new tutor starts
+  // unverified (the column default).
   approved: z.boolean().optional(),
+  // Creating a tutor creates their login, so these are required.
+  loginEmail: z
+    .string({ message: "A login email is required: creating a tutor creates the account they sign in with." })
+    .trim()
+    .toLowerCase()
+    .min(1, "A login email is required: creating a tutor creates the account they sign in with.")
+    .email("Enter a valid login email address.")
+    .max(240, "That login email is too long."),
+  loginPhone: z.string().trim().max(40, "Phone number is too long.").optional().nullable(),
+  loginPassword: z
+    .string({ message: "A first password is required." })
+    .min(10, "Password must be at least 10 characters.")
+    .max(200, "Password is too long."),
   avatarUrl: z.string().max(1000).optional().nullable(),
   avatarAssetId: z.string().max(60).optional().nullable(),
   tags: z.array(z.string()).optional(),
@@ -171,7 +284,13 @@ const createTutorSchema = z.object({
   rating: z.number().min(0).max(5).optional().nullable(),
   reviewCount: z.number().int().min(0).optional().nullable(),
   experienceYears: z.number().int().min(0).max(80).optional().nullable(),
-  hourlyRate: z.number().min(0).max(100000).optional().nullable(),
+  // Not zero: a tutor at 0 cannot be booked, and the "No rate" queue counts null.
+  hourlyRate: z
+    .number({ message: "Enter the rate as a number." })
+    .positive("A rate has to be more than zero. Leave it blank if this tutor has no rate yet.")
+    .max(100000, "That is above the 100,000 ceiling for an hourly rate.")
+    .optional()
+    .nullable(),
   currency: z.string().max(8).optional().nullable(),
   education: z.string().max(500).optional().nullable(),
   successRate: z.string().max(40).optional().nullable(),

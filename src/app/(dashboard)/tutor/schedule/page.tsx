@@ -1,29 +1,113 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { BookingsPanel } from "@/components/dashboard/BookingsPanel";
-import { HeaderPill, PageHeader } from "@/components/dashboard/ui";
-import { CalendarDays, Star } from "lucide-react";
 
-export const metadata: Metadata = { title: "Demo classes" };
+import { BookingsPanel } from "@/components/dashboard/BookingsPanel";
+import { EmptyInvite, NotMigrated, PageTitle, Section, tutorButton } from "@/components/tutor";
+import { startOfLocalDay } from "@/lib/sessions/holidays";
+
+import { TimetableView, type View } from "./TimetableView";
+import { TeachingNav } from "../_lib/teaching-nav";
+import { loadTimetable, tutorScope } from "../_lib/t3-data";
+
+export const metadata: Metadata = { title: "Timetable" };
 export const dynamic = "force-dynamic";
 
-export default function TutorSchedulePage() {
+const DAY_MS = 86_400_000;
+
+/**
+ * The range a view covers, as two UTC instants.
+ *
+ * Both ends are derived with `startOfLocalDay` in the tutor's own zone, so
+ * "Monday" is Monday where they are. Reading a calendar date as UTC is how a
+ * 23:45 IST class lands on the wrong day of a Gulf tutor's week.
+ */
+function rangeFor(view: View, on: string, zone: string): { from: Date; to: Date } | null {
+  const start = startOfLocalDay(on, zone);
+  if (!start) return null;
+
+  if (view === "day") return { from: start, to: new Date(start.getTime() + DAY_MS) };
+
+  if (view === "week") {
+    // Weeks begin on Monday. `getUTCDay()` on the calendar date gives the
+    // local weekday, because `on` is already a date in the tutor's zone.
+    const weekday = new Date(`${on}T00:00:00.000Z`).getUTCDay();
+    const back = (weekday + 6) % 7;
+    const monday = startOfLocalDay(
+      new Date(Date.parse(`${on}T00:00:00.000Z`) - back * DAY_MS).toISOString().slice(0, 10),
+      zone,
+    );
+    if (!monday) return null;
+    return { from: monday, to: new Date(monday.getTime() + 7 * DAY_MS) };
+  }
+
+  const first = startOfLocalDay(`${on.slice(0, 7)}-01`, zone);
+  if (!first) return null;
+  const year = Number(on.slice(0, 4));
+  const month = Number(on.slice(5, 7));
+  const nextMonth = startOfLocalDay(
+    new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10),
+    zone,
+  );
+  return { from: first, to: nextMonth ?? new Date(first.getTime() + 31 * DAY_MS) };
+}
+
+function one(value: string | string[] | undefined): string {
+  return (Array.isArray(value) ? value[0] : value)?.trim() ?? "";
+}
+
+export default async function TutorSchedulePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
+  const viewParam = one(params.view);
+  const view: View = viewParam === "day" || viewParam === "month" ? viewParam : "week";
+  const onParam = one(params.on);
+  const on = /^\d{4}-\d{2}-\d{2}$/.test(onParam) ? onParam : new Date().toISOString().slice(0, 10);
+
+  const scope = await tutorScope();
+  const range = scope ? rangeFor(view, on, scope.timezone) : null;
+  const timetable = scope && range ? await loadTimetable(scope, range.from, range.to) : null;
+
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow={<HeaderPill icon={CalendarDays}>Demo classes</HeaderPill>}
-        title="Requests & classes"
-        subtitle="Accept a request to create the Google Meet link and open the chat. Mark a class done once you have taught it."
+    <div className="flex flex-col gap-7">
+      <PageTitle
+        title="Timetable"
+        lede="Every class you are teaching, with anything that overlaps called out. Move or cancel from the class itself — what a cancellation does to your pay is shown before you confirm it."
         actions={
-          <Link href="/tutor/reviews">
-            <Button className="h-11 gap-2 rounded-xl bg-white font-bold text-primary hover:bg-white/90">
-              <Star className="size-4" /> Ask for a review
-            </Button>
+          <Link href="/tutor/availability" {...tutorButton("ghost")}>
+            Set availability
           </Link>
         }
-      />
-      <BookingsPanel role="tutor" showPast title="All requests & classes" />
+      >
+        <TeachingNav />
+      </PageTitle>
+
+      {!scope ? (
+        <EmptyInvite title="Your tutor profile is not set up yet">
+          Your timetable appears here once your tutor profile exists and classes are booked against it.
+        </EmptyInvite>
+      ) : timetable === "migration-pending" ? (
+        <NotMigrated what="The timetable" />
+      ) : !timetable ? (
+        <EmptyInvite title="That date could not be read">
+          Pick a day from the calendar and the timetable will load.
+        </EmptyInvite>
+      ) : (
+        <TimetableView timetable={timetable} view={view} on={on} />
+      )}
+
+      {/*
+        Demo requests kept where they already were. They are not part of the
+        timetable — a request is not yet a class — but accepting one is what
+        puts the class on the timetable with its classroom and opens the chat,
+        and moving it somewhere else
+        would break a flow that works.
+      */}
+      <Section label="Demo requests">
+        <BookingsPanel role="tutor" showPast />
+      </Section>
     </div>
   );
 }

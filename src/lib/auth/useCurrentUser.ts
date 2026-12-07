@@ -4,8 +4,33 @@ import { useCallback, useEffect, useState } from "react";
 import type { CurrentUser } from "./types";
 
 /**
- * Client hook for the logged-in user. Calls GET /api/auth/me (which proxies to
- * the backend with the session cookie). Returns null when signed out.
+ * One GET /api/auth/me per page load, shared by every caller: the header, the tutor directory
+ * and the decision panel each used to send their own. A failed request is not kept, so the
+ * next caller asks again. Signing in or out is a full page load, which starts this over.
+ */
+let shared: Promise<CurrentUser | null> | null = null;
+
+/** The signed-in user, or null when signed out or unknown. Never rejects. */
+export function fetchCurrentUser(): Promise<CurrentUser | null> {
+  if (shared) return shared;
+  const request: Promise<CurrentUser | null> = fetch("/api/auth/me/", { credentials: "include", cache: "no-store" })
+    .then(async (res) => {
+      if (res.status === 401) return null;
+      const user = res.ok ? (await res.json())?.data?.user : null;
+      if (!user?.id) throw new Error(`/api/auth/me answered ${res.status}`);
+      return user as CurrentUser;
+    })
+    .catch(() => {
+      if (shared === request) shared = null;
+      return null;
+    });
+  shared = request;
+  return request;
+}
+
+/**
+ * Client hook for the logged-in user. Returns null when signed out.
+ * `refresh` asks the backend again, after a change to the account (a name, a password).
  */
 export function useCurrentUser() {
   const [user, setUser] = useState<CurrentUser | null>(null);
@@ -14,31 +39,27 @@ export function useCurrentUser() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/auth/me/", { credentials: "include", cache: "no-store" })
-      .then((res) => (res.ok ? res.json().catch(() => null) : null))
-      .then((body) => {
-        if (!active) return;
-        const u = body?.data?.user;
-        setUser(u && u.id ? (u as CurrentUser) : null);
-        setLoading(false);
-      })
-      .catch(() => {
-        if (!active) return;
-        setUser(null);
-        setLoading(false);
-      });
+    void fetchCurrentUser().then((found) => {
+      if (!active) return;
+      setUser(found);
+      setLoading(false);
+    });
     return () => {
       active = false;
     };
   }, [reloadKey]);
 
-  const refresh = useCallback(() => setReloadKey((key) => key + 1), []);
+  const refresh = useCallback(() => {
+    shared = null;
+    setReloadKey((key) => key + 1);
+  }, []);
 
   return { user, loading, refresh };
 }
 
 /** POST /api/auth/logout, then the caller should hard-navigate to reset state. */
 export async function logoutCurrentUser(): Promise<void> {
+  shared = null;
   try {
     await fetch("/api/auth/logout/", { method: "POST", credentials: "include" });
   } catch {

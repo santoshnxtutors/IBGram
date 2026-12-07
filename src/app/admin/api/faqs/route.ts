@@ -4,6 +4,8 @@ import { prisma } from "@/lib/db";
 import { getAffectedPathsForFaq } from "@/lib/cache/affected-paths";
 import { applyRevalidationTargets, jsonNoStore } from "@/lib/cache/revalidation";
 import { requireAdminRequest } from "../../_lib/admin-auth";
+import { isResponse, requireCapabilityForApi, refusePublishWithoutRights } from "../../_lib/access";
+import { mutateAs } from "../../_lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +23,8 @@ const createSchema = z.object({
 export async function GET(request: NextRequest) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
+  const ctx = await requireCapabilityForApi("content.edit");
+  if (isResponse(ctx)) return ctx;
   const items = await prisma.faqItem.findMany({ orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }], take: 500 });
   return jsonNoStore({ items });
 }
@@ -28,9 +32,17 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
+  const ctx = await requireCapabilityForApi("content.edit");
+  if (isResponse(ctx)) return ctx;
   const parsed = createSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) return jsonNoStore({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
-  const created = await prisma.faqItem.create({ data: parsed.data });
+  const publishDenied = refusePublishWithoutRights(ctx, parsed.data.status);
+  if (publishDenied) return publishDenied;
+  const created = await mutateAs(ctx, {
+    action: "faq.create",
+    entityType: "FaqItem",
+    run: (tx) => tx.faqItem.create({ data: parsed.data }),
+  });
   const revalidated = applyRevalidationTargets(getAffectedPathsForFaq(created));
   return jsonNoStore({ item: created, revalidated });
 }

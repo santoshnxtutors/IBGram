@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/db";
 
 export type AdminDashboardConnectionState = "live" | "empty" | "unreachable";
@@ -57,9 +58,9 @@ export type AdminDashboardSummary = {
   };
   users: { total: number; active: number; suspended: number; invited: number };
   activity: {
-    recentPagePublishLogs: Array<{ id: string; action: string; fromStatus: string | null; toStatus: string | null; createdAt: Date; pageId: string; pageTitle: string | null; pagePath: string | null }>;
-    recentPageUpdates: Array<{ id: string; fullPath: string; title: string | null; status: string; updatedAt: Date }>;
-    recentAuditLogs: Array<{ id: string; action: string; entityType: string; entityId: string | null; createdAt: Date; actor: string | null }>;
+    recentPagePublishLogs: Array<{ id: string; action: string; fromStatus: string | null; toStatus: string | null; createdAt: Date | string; pageId: string; pageTitle: string | null; pagePath: string | null }>;
+    recentPageUpdates: Array<{ id: string; fullPath: string; title: string | null; status: string; updatedAt: Date | string }>;
+    recentAuditLogs: Array<{ id: string; action: string; entityType: string; entityId: string | null; createdAt: Date | string; actor: string | null }>;
   };
 };
 
@@ -78,7 +79,7 @@ const EMPTY: Omit<AdminDashboardSummary, "state" | "error"> = {
   activity: { recentPagePublishLogs: [], recentPageUpdates: [], recentAuditLogs: [] },
 };
 
-export async function getAdminDashboardSummary(): Promise<AdminDashboardSummary> {
+async function computeAdminDashboardSummary(): Promise<AdminDashboardSummary> {
   try {
     // Run all reads in a single Prisma transaction so they share ONE database
     // connection. This avoids exhausting the connection pool on remote
@@ -315,3 +316,16 @@ export async function getAdminDashboardSummary(): Promise<AdminDashboardSummary>
     };
   }
 }
+
+/**
+ * Cached for 60 s, shared by every viewer, and tagged `admin-overview`. This
+ * is everyone's home page and each computation reads whole tables, so a
+ * refresh must not re-run them. A failed read is cached too, on purpose:
+ * refreshing during an outage must not repeat the heaviest reads against a
+ * database that is already struggling, so the page can lag a recovery by a
+ * minute. Dates come back as ISO strings on a cache hit, hence `Date | string`.
+ */
+export const getAdminDashboardSummary = unstable_cache(computeAdminDashboardSummary, ["admin-dashboard-summary"], {
+  revalidate: 60,
+  tags: ["admin-overview"],
+});

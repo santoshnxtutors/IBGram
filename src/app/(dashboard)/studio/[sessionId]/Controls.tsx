@@ -1,0 +1,197 @@
+"use client";
+
+import { useState } from "react";
+
+/**
+ * The bar along the bottom.
+ *
+ * Two things are deliberate here.
+ *
+ * **An observer sees no publish buttons at all**, rather than disabled ones.
+ * A greyed-out microphone invites "why can't I unmute?" and implies the right
+ * exists somewhere; the honest rendering for somebody whose token forbids
+ * publishing is that those controls are not part of their classroom. The ban
+ * itself is in the token and enforced by the SFU — this is only about the UI
+ * not lying.
+ *
+ * **Ending the class asks first.** It disconnects everybody and cannot be
+ * undone: `decideJoin` refuses `room-ended` before it checks the clock, so a
+ * misclick 20 minutes in does not merely hide the room, it closes it. Leaving
+ * does not ask, because leaving is recoverable — you press the link again.
+ */
+
+type Props = {
+  canPublish: boolean;
+  canModerate: boolean;
+  micOn: boolean;
+  camOn: boolean;
+  sharing: boolean;
+  connected: boolean;
+  onToggleMic: () => void;
+  onToggleCam: () => void;
+  onToggleShare: () => void;
+  /**
+   * No camera video in either direction. Offered to observers too: it is as
+   * much about what somebody receives as about what they send.
+   */
+  lowBandwidth: boolean;
+  onToggleLowBandwidth: () => void;
+  onLeave: () => void;
+  onEndForAll: () => void;
+};
+
+function Button({
+  label,
+  active,
+  danger,
+  disabled,
+  onClick,
+  title,
+}: {
+  label: string;
+  active?: boolean;
+  danger?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  /** The longer explanation, on hover and to assistive technology. */
+  title?: string;
+}) {
+  return (
+    <button
+      type="button"
+      title={title}
+      onClick={onClick}
+      disabled={disabled}
+      aria-pressed={active}
+      className="rounded-[var(--ac-radius-sm)] border px-4 py-2.5 text-[length:var(--ac-text-sm)] font-semibold transition-colors disabled:opacity-40"
+      style={{
+        borderColor: danger ? "var(--ac-danger)" : active ? "var(--ac-navy-500)" : "var(--ac-line-strong)",
+        background: danger ? "var(--ac-danger-50)" : active ? "var(--ac-navy-500)" : "var(--ac-surface)",
+        color: danger ? "var(--ac-danger)" : active ? "#fff" : "var(--ac-ink)",
+        // 44px min target: this bar is used on phones, mid-lesson, in a hurry.
+        minHeight: 44,
+      }}
+    >
+      {label}
+    </button>
+  );
+}
+
+export function Controls({
+  canPublish,
+  canModerate,
+  micOn,
+  camOn,
+  sharing,
+  connected,
+  onToggleMic,
+  onToggleCam,
+  onToggleShare,
+  lowBandwidth,
+  onToggleLowBandwidth,
+  onLeave,
+  onEndForAll,
+}: Props) {
+  const [confirmEnd, setConfirmEnd] = useState(false);
+
+  return (
+    <div
+      className="flex flex-wrap items-center justify-center gap-2 rounded-[var(--ac-radius)] border p-2"
+      style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface)" }}
+    >
+      {canPublish && (
+        <>
+          <Button
+            label={micOn ? "Mute" : "Unmute"}
+            active={micOn}
+            disabled={!connected}
+            onClick={onToggleMic}
+          />
+          {/* Absent rather than disabled in low-bandwidth mode, for the same
+              reason an observer has no publish buttons: the switch beside
+              "Leave" is the way back to video, and it says so. */}
+          {!lowBandwidth && (
+            <Button
+              label={camOn ? "Stop video" : "Start video"}
+              active={camOn}
+              disabled={!connected}
+              onClick={onToggleCam}
+            />
+          )}
+          {/**
+            * "Share an app", not "Share screen".
+            *
+            * The board, the graph and the past paper are ALREADY on both
+            * screens — they travel over the data channel, live, and need no
+            * capture at all. A tutor who reads "Share screen" assumes that is
+            * how the whiteboard gets to the student, and shares their whole
+            * desktop to do something the product was already doing.
+            *
+            * So the label names what it is genuinely for: the things that are
+            * not ours. The picker is asked for a window rather than the
+            * desktop in `Classroom.tsx`, and the title says what will be
+            * visible, because the one thing the browser will not tell them is
+            * what their notifications look like to a fourteen-year-old.
+            */}
+          <Button
+            label={sharing ? "Stop sharing" : "Share an app"}
+            active={sharing}
+            disabled={!connected}
+            onClick={onToggleShare}
+            title={
+              sharing
+                ? "Stop showing the other app"
+                : "Show a PDF or another app. The board, graph and past paper are already shared — you do not need this for them."
+            }
+          />
+        </>
+      )}
+
+      {!canPublish && (
+        <p className="px-2 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+          You are observing this class. The room cannot see or hear you.
+        </p>
+      )}
+
+      {/**
+        * A switch, both ways, because the pre-flight promised one: it turns
+        * this on for a weak line and says it can be switched off here, and
+        * it tells a borderline line to come here if the lesson feels rough.
+        * Said in words while it is on, because the tiles alone would read
+        * "Camera off" for cameras that are on and simply not being sent.
+        */}
+      <Button
+        label="Low bandwidth"
+        active={lowBandwidth}
+        onClick={onToggleLowBandwidth}
+        title={
+          lowBandwidth
+            ? "On: no camera video in or out, so audio and the board stay smooth. Press to switch video back on."
+            : "Turn camera video off in both directions if the lesson stutters. Audio and the board are unaffected."
+        }
+      />
+      {lowBandwidth && (
+        <p className="px-2 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+          Low-bandwidth mode: no camera video either way. Audio and the board are unaffected.
+        </p>
+      )}
+
+      <span className="mx-1 hidden h-6 w-px sm:block" style={{ background: "var(--ac-line)" }} />
+
+      <Button label="Leave" onClick={onLeave} />
+
+      {canModerate &&
+        (confirmEnd ? (
+          <span className="flex items-center gap-2">
+            <span className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+              End for everyone? This cannot be undone.
+            </span>
+            <Button label="Yes, end it" danger onClick={onEndForAll} />
+            <Button label="Cancel" onClick={() => setConfirmEnd(false)} />
+          </span>
+        ) : (
+          <Button label="End class" danger onClick={() => setConfirmEnd(true)} />
+        ))}
+    </div>
+  );
+}

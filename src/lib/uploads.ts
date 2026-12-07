@@ -1,17 +1,26 @@
 // No "server-only" guard here: the chat service imports this module, and that
 // service is pulled into tests that run outside a server bundle. The node:fs
 // import below is what actually keeps it off the client.
-import { promises as fs } from "node:fs";
+import { createWriteStream, promises as fs } from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { Readable, Transform } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import type { ReadableStream as NodeReadableStream } from "node:stream/web";
+
+import { PARTICIPANT_UPLOAD_ROOTS } from "@/lib/uploads-privacy";
 
 /**
  * One place that puts an uploaded File somewhere it can be served from.
  *
  * Cloudinary when it is configured, the local upload dir otherwise — the local
  * copy is served back through /api/media/<key> (see that route for why it does
- * not go through /public directly). Used by the admin media library and by chat
- * attachments.
+ * not go through /public directly). Used by the admin media library, chat
+ * attachments and homework.
+ *
+ * Chat files and homework are the exception: they go to the PRIVATE directory
+ * and never to Cloudinary, which serves whatever it holds to anybody with the
+ * URL. /api/media hands them only to the people in that chat or class.
  */
 export type StoredUpload = {
   provider: "cloudinary" | "local";
@@ -21,6 +30,9 @@ export type StoredUpload = {
   height?: number;
 };
 
+/** A File, or the same facts about a request body that is still arriving. */
+export type Upload = { name: string; type: string; size: number; stream(): ReadableStream<Uint8Array> };
+
 export function getUploadDir(): string {
   const envDir = process.env.UPLOAD_DIR?.trim();
   if (envDir) {
@@ -28,6 +40,23 @@ export function getUploadDir(): string {
     return path.resolve(/* turbopackIgnore: true */ envDir);
   }
   return path.join(/* turbopackIgnore: true */ process.cwd(), "public", "uploads");
+}
+
+/**
+ * Where private uploads live: outside the web root, kept across deploys (the
+ * deploy's rsync and cleanup both exclude `private-uploads/`).
+ */
+export function getPrivateUploadDir(): string {
+  const envDir = process.env.UPLOAD_PRIVATE_DIR?.trim();
+  if (envDir) {
+    return path.resolve(/* turbopackIgnore: true */ envDir);
+  }
+  return path.join(/* turbopackIgnore: true */ process.cwd(), "private-uploads");
+}
+
+/** Chat files and homework: readable only by their people, so private and off the CDN. */
+function forParticipants(folder: string): boolean {
+  return PARTICIPANT_UPLOAD_ROOTS.includes(folder.split("/")[0] ?? "");
 }
 
 export function safeFilename(input: string): string {
@@ -69,22 +98,62 @@ export async function uploadToCloudinary(
   };
 }
 
-/** Writes the file to disk under <uploadDir>/<folder>/ and returns its /api/media URL. */
-export async function saveToDisk(file: File, folder: string): Promise<StoredUpload> {
-  const targetDir = path.join(getUploadDir(), folder);
-  const stamp = Date.now().toString(36);
-  const rand = crypto.randomBytes(4).toString("hex");
-  const filename = `${stamp}-${rand}-${safeFilename(file.name || "upload")}`;
+/** The bytes went past the limit the caller set. Nothing was kept. */
+export class UploadTooLargeError extends Error {
+  constructor(limit: number) {
+    super(`The upload is larger than ${limit} bytes.`);
+    this.name = "UploadTooLargeError";
+  }
+}
+
+/**
+ * Streams `body` to `<dir>/<folder>/<stamp>-<rand>-<name>` and returns its
+ * /api/media URL and the size actually written.
+ *
+ * Chunk by chunk: a 25 MB file used to be held twice over in the one Next
+ * process (the parsed form, then `arrayBuffer()`), and a few dozen at once
+ * pushed it past PM2's memory restart. The limit is counted on the bytes
+ * that arrive, not on what the client declared; past it, the write stops and
+ * the partial file is removed, as on any other failure.
+ */
+export async function writeUpload(
+  body: ReadableStream<Uint8Array>,
+  folder: string,
+  name: string,
+  maxBytes = Number.POSITIVE_INFINITY,
+): Promise<StoredUpload & { size: number }> {
+  const targetDir = path.join(forParticipants(folder) ? getPrivateUploadDir() : getUploadDir(), folder);
+  const filename = `${Date.now().toString(36)}-${crypto.randomBytes(4).toString("hex")}-${safeFilename(name || "upload")}`;
+  const target = path.join(targetDir, filename);
+
+  let size = 0;
+  const limit = new Transform({
+    transform(chunk: Buffer, _encoding, done) {
+      size += chunk.length;
+      done(size > maxBytes ? new UploadTooLargeError(maxBytes) : null, chunk);
+    },
+  });
 
   await fs.mkdir(targetDir, { recursive: true });
-  await fs.writeFile(path.join(targetDir, filename), Buffer.from(await file.arrayBuffer()));
+  try {
+    await pipeline(Readable.fromWeb(body as NodeReadableStream<Uint8Array>), limit, createWriteStream(target));
+  } catch (error) {
+    await fs.rm(target, { force: true });
+    throw error;
+  }
 
   const key = `${folder}/${filename}`;
-  return { provider: "local", key, url: `/api/media/${key}` };
+  return { provider: "local", key, url: `/api/media/${key}`, size };
+}
+
+/** Writes the file to disk under <dir>/<folder>/ and returns its /api/media URL. */
+export async function saveToDisk(file: File, folder: string): Promise<StoredUpload> {
+  return writeUpload(file.stream(), folder, file.name);
 }
 
 /** Cloudinary first, local disk as the fallback. Throws only if both fail. */
 export async function storeUpload(file: File, folder: string): Promise<StoredUpload> {
+  if (forParticipants(folder)) return saveToDisk(file, folder);
   try {
     const cloud = await uploadToCloudinary(file, folder);
     return { provider: "cloudinary", key: cloud.publicId, url: cloud.url, width: cloud.width, height: cloud.height };

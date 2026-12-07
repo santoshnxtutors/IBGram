@@ -1,10 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { AdminCard } from "../_components/AdminPrimitives";
+import { Panel } from "../_ui/page-shell";
 import { SearchSelect } from "@/components/ui/search-select";
 
 export type TutorOption = { id: string; displayName: string; hasLogin: boolean };
+/** `email` arrives MASKED unless the viewer is an owner or a lead — it is only
+ *  a disambiguating hint, and the form submits `id`. Do not reach for the raw
+ *  address here: this list ships to the browser for everyone who can open the
+ *  page, which is a lower bar than `pii.reveal`. */
 export type StudentOption = { id: string; name: string; email: string };
 
 /** Admin-side scheduling: pairs a tutor with an existing or brand-new student. */
@@ -41,7 +45,7 @@ export function ScheduleDemoForm({ tutors, students }: { tutors: TutorOption[]; 
       if (!res.ok) throw new Error(body.error ?? "Could not schedule the demo.");
 
       const bits = [
-        body.meetLink ? "Meet link created" : "no Meet link (check Google credentials)",
+        "on both timetables with its classroom",
         body.studentEmailed ? "student emailed" : "student email FAILED",
         body.tutorEmailed ? "tutor emailed" : "tutor email FAILED",
         body.chatOpened ? "chat opened" : "chat NOT opened",
@@ -59,18 +63,23 @@ export function ScheduleDemoForm({ tutors, students }: { tutors: TutorOption[]; 
     }
   };
 
-  const input = "h-9 w-full rounded-md border border-white/15 bg-white/[0.04] px-3 text-sm text-slate-100 outline-none focus:border-emerald-400";
-  const menu = "border-white/15 bg-[#121a28] text-slate-100";
-  const label = "mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-400";
+  // Focus is the azure token, not emerald-400: an off-palette Tailwind colour
+  // here is what no-invisible-text.test.ts and tokens.test.ts scan for.
+  const input =
+    "h-9 w-full rounded-[var(--ac-radius-sm)] border border-[var(--ac-line)] bg-[var(--ac-surface)] px-3 text-[length:var(--ac-text-sm)] text-[var(--ac-ink)] outline-none focus:border-[var(--ac-azure-500)]";
+  const menu = "border-[var(--ac-line)] bg-[var(--ac-surface)] text-[var(--ac-ink)]";
+  const label = "ac-section mb-1 block";
   const bookable = tutors.filter((t) => t.hasLogin);
   const noLogin = tutors.length - bookable.length;
   const ready = tutorId && subject && scheduledAt && (mode === "existing" ? studentId : newStudentName && newStudentEmail);
 
   return (
-    <AdminCard className="relative z-30">
-      <h3 className="mb-1 text-sm font-black uppercase tracking-[0.18em] text-slate-300">Schedule a demo</h3>
-      <p className="mb-4 text-xs text-slate-500">
-        Books the demo as confirmed, creates a Google Meet link, opens the student–tutor chat, and emails both sides.
+    // z-30 stays: the tutor/student menus overlay the fields below them.
+    <Panel className="relative z-30">
+      <h2 className="ac-section mb-1">Schedule a demo</h2>
+      <p className="mb-4 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+        Books the demo as confirmed and puts it on both timetables as a class with its own classroom, opens the
+        student–tutor chat, and emails both sides the classroom link. A time that clashes with another class is refused.
       </p>
 
       <div className="grid gap-3 md:grid-cols-2">
@@ -88,7 +97,7 @@ export function ScheduleDemoForm({ tutors, students }: { tutors: TutorOption[]; 
             menuClassName={menu}
           />
           {noLogin > 0 && (
-            <p className="mt-2 text-[11px] text-slate-500">
+            <p className="mt-2 text-[length:var(--ac-text-micro)] text-[var(--ac-ink-3)]">
               {noLogin} tutor{noLogin === 1 ? "" : "s"} hidden — no login account yet. Create one from Tutor Applications.
             </p>
           )}
@@ -96,7 +105,7 @@ export function ScheduleDemoForm({ tutors, students }: { tutors: TutorOption[]; 
 
         <div>
           <label className={label}>Student</label>
-          <div className="mb-2 flex gap-3 text-xs text-slate-400">
+          <div className="mb-2 flex gap-3 text-[length:var(--ac-text-xs)] text-[var(--ac-ink-2)]">
             <label className="flex items-center gap-1.5">
               <input type="radio" checked={mode === "existing"} onChange={() => setMode("existing")} /> Existing
             </label>
@@ -149,22 +158,33 @@ export function ScheduleDemoForm({ tutors, students }: { tutors: TutorOption[]; 
         </div>
       </div>
 
-      {error && <p className="mt-3 text-sm text-rose-400">{error}</p>}
-      {result && <p className="mt-3 text-sm text-emerald-400">{result}</p>}
+      {/* Announced, like every other outcome in the console: both of these
+          swapped in silently, so a screen reader was told nothing at all about
+          whether the demo was booked. */}
+      {error && (
+        <p role="alert" className="mt-3 text-[length:var(--ac-text-sm)] text-[var(--ac-danger)]">
+          {error}
+        </p>
+      )}
+      {result && (
+        <p role="status" className="mt-3 text-[length:var(--ac-text-sm)] text-[var(--ac-ok)]">
+          {result}
+        </p>
+      )}
 
       <button
         disabled={busy || !ready}
         onClick={submit}
-        className="mt-4 h-9 rounded-md bg-emerald-500/90 px-4 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-40"
+        className="mt-4 h-9 rounded-[var(--ac-radius-sm)] bg-[var(--ac-navy-500)] px-4 text-[length:var(--ac-text-xs)] font-bold text-white hover:bg-[var(--ac-navy-700)] disabled:opacity-40"
       >
-        {busy ? "Scheduling…" : "Schedule demo & send Meet link"}
+        {busy ? "Scheduling…" : "Schedule demo"}
       </button>
 
       {mode === "new" && (
-        <p className="mt-2 text-[11px] text-slate-500">
+        <p className="mt-2 text-[length:var(--ac-text-micro)] text-[var(--ac-ink-3)]">
           A new student gets an account created automatically and their login details included in the email.
         </p>
       )}
-    </AdminCard>
+    </Panel>
   );
 }

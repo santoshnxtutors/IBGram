@@ -1,0 +1,115 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+
+import { EmptyInvite, NotMigrated, PageTitle, Panel, Section, tutorButton } from "@/components/tutor";
+
+import { NoteDesk } from "./NoteDesk";
+import { ParentReport } from "./ParentReport";
+import { TeachingNav } from "../_lib/teaching-nav";
+import { loadNoteDesk, loadReportStudents, tutorScope, type NoteDesk as NoteDeskData } from "../_lib/t3-data";
+
+export const metadata: Metadata = { title: "Lesson notes" };
+export const dynamic = "force-dynamic";
+
+/** The recent end of the desk's sixty days, which is the part anybody reopens. */
+const RECORDS_SHOWN = 12;
+
+/**
+ * Each pinned doubt, with the class it was pinned in.
+ *
+ * The note desk shows the board behind a doubt, and the board reader checks
+ * the viewer against the class before it hands over a still — so the doubt
+ * has to carry its class id to the client. It is added here because this is
+ * where the desk's rows meet the client, and the desk passes doubts straight
+ * through to `PinnedDoubts`.
+ */
+function withClass(desk: NoteDeskData): NoteDeskData {
+  const tag = (rows: NoteDeskData["awaiting"]) =>
+    rows.map((row) => ({
+      ...row,
+      doubts: row.doubts.map((doubt) => ({ ...doubt, sessionId: row.session.id })),
+    }));
+  return { ...desk, awaiting: tag(desk.awaiting), written: tag(desk.written) };
+}
+
+export default async function TutorNotesPage() {
+  const scope = await tutorScope();
+  const now = new Date();
+
+  const [desk, students] = scope
+    ? await Promise.all([loadNoteDesk(scope, now), loadReportStudents(scope)])
+    : [null, null];
+
+  /**
+   * The classes whose record is worth opening: written up or waiting to be,
+   * newest first. A class waiting for its write-up is included on purpose —
+   * its board and pinned questions are already there, and they are what the
+   * tutor writes the note from.
+   */
+  const records =
+    desk && desk !== "migration-pending"
+      ? [...desk.awaiting, ...desk.written]
+          .sort((a, b) => (a.session.startsAt < b.session.startsAt ? 1 : -1))
+          .slice(0, RECORDS_SHOWN)
+      : [];
+
+  return (
+    <div className="flex flex-col gap-7">
+      <PageTitle
+        title="Lesson notes"
+        lede="What was taught, what was set, and what you privately thought. The family sees the topics and the homework; the private note stays with you, and the weekly report is built from the rest."
+      >
+        <TeachingNav />
+      </PageTitle>
+
+      {!scope ? (
+        <EmptyInvite title="Your tutor profile is not set up yet">
+          Lesson notes belong to a tutor profile. Once yours exists, the classes you teach appear here to write up.
+        </EmptyInvite>
+      ) : desk === "migration-pending" ? (
+        <NotMigrated what="Lesson notes" />
+      ) : (
+        <>
+          <NoteDesk desk={withClass(desk!)} />
+
+          {records.length > 0 && (
+            <Section label="What we covered">
+              <p className="mb-2 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+                Each class as it is kept instead of a recording: the boards the room saved, the questions your student
+                pinned, and your note. Your private note is not on it.
+              </p>
+              <Panel>
+                <ul>
+                  {records.map((row, index) => (
+                    <li
+                      key={row.session.id}
+                      className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-3 py-2.5 ${index > 0 ? "border-t" : ""}`}
+                      style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-semibold" style={{ color: "var(--ac-ink)" }}>
+                          {row.session.subject} · {row.session.studentName}
+                        </span>
+                        <span
+                          className="ac-num block truncate text-[length:var(--ac-text-xs)] tabular-nums"
+                          style={{ color: "var(--ac-ink-3)" }}
+                        >
+                          {row.session.date} {row.session.clock}
+                        </span>
+                      </span>
+                      <Link href={`/tutor/notes/${row.session.id}/`} {...tutorButton("ghost")}>
+                        Open the record
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
+            </Section>
+          )}
+
+          <ParentReport students={students === "migration-pending" || !students ? [] : students} />
+        </>
+      )}
+    </div>
+  );
+}

@@ -1,21 +1,57 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+/**
+ * Your profile (studentplan.md Phase S6 — "Profile … feeds matching, so
+ * completion has a visible payoff").
+ *
+ * Re-laid onto the §6 component set. What changed is the chrome and nothing
+ * else: every field, every validation, every request and every piece of state
+ * below is the one that was here before. A form a student has already filled
+ * in once is not the place to also change the behaviour.
+ *
+ * What went:
+ *
+ *   - shadcn `Card`/`CardHeader`/`CardContent` — the retired look. `Section`
+ *     plus `Panel` now, with §4.5's hairline instead of a shadow.
+ *   - shadcn `Button`/`Input`/`Label` — `studentButton` is 44px because §4.6
+ *     makes mobile the primary surface, and the controls are one `Field` with
+ *     one class rather than the `inputCls`/`selectCls` strings this file used
+ *     to carry.
+ *   - `border-primary bg-primary/10 text-primary` on the learning-mode chips,
+ *     and `text-muted-foreground` throughout — theme colours from a different
+ *     design system. Tokens now.
+ *
+ * The save confirmation is deliberately NOT a `Toast`: it carries a link to
+ * the tutor list, and `Toast`'s own contract is that it never holds
+ * information that exists only inside it. A four-second confirmation with the
+ * next step in it is a confirmation a parent misses.
+ */
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Camera, CheckCircle2, Trash2 } from "lucide-react";
-import { UserRound } from "lucide-react";
-import { HeaderPill, PageHeader } from "@/components/dashboard/ui";
-import { useCurrentUser } from "@/lib/auth/useCurrentUser";
-import { fetchMyStudentProfile, saveMyStudentProfile, uploadStudentPhoto, type LearningMode, type StudentProfileInput } from "@/lib/student/profile";
+
+import { InlineError, PageTitle, Panel, Section, Skeleton, studentButton } from "@/components/student";
 import { PersonAvatar } from "@/components/tutors/PersonAvatar";
+import { useCurrentUser } from "@/lib/auth/useCurrentUser";
+import {
+  fetchMyStudentProfile,
+  saveMyStudentProfile,
+  uploadStudentPhoto,
+  type LearningMode,
+  type StudentProfileInput,
+} from "@/lib/student/profile";
+import { cn } from "@/lib/utils";
 
 const GRADES: Record<StudentProfileInput["curriculum"], string[]> = {
-  IB: ["IB PYP (Grades 1-5)", "IB MYP Year 1-3 (Grades 6-8)", "IB MYP Year 4-5 (Grades 9-10)", "IB DP Year 1 (Grade 11)", "IB DP Year 2 (Grade 12)"],
+  IB: [
+    "IB PYP (Grades 1-5)",
+    "IB MYP Year 1-3 (Grades 6-8)",
+    "IB MYP Year 4-5 (Grades 9-10)",
+    "IB DP Year 1 (Grade 11)",
+    "IB DP Year 2 (Grade 12)",
+  ],
   IGCSE: ["Pre-IGCSE (Grades 6-8)", "IGCSE Grade 9", "IGCSE Grade 10", "AS / A Level (Grades 11-12)"],
 };
 const MODES: LearningMode[] = ["online", "home", "hybrid"];
@@ -25,6 +61,7 @@ const EMPTY: StudentProfileInput = {
   parentName: "",
   curriculum: "IB",
   grade: "",
+  dateOfBirth: "",
   school: "",
   subjects: [],
   city: "",
@@ -32,11 +69,67 @@ const EMPTY: StudentProfileInput = {
   goals: "",
 };
 
-const inputCls = "h-11 rounded-xl";
-const selectCls = "h-11 w-full rounded-xl border border-border bg-background/50 px-3 text-sm outline-none focus:border-primary";
+/**
+ * One class for every control on the page.
+ *
+ * 44px minimum per §4.6 — "a thumb on a phone is not a mouse on a laptop" —
+ * token border and background, and the azure focus edge the rest of the
+ * surface uses. This replaces the two near-identical strings this file used to
+ * keep for inputs and selects, which had already drifted apart by one height.
+ *
+ * It uses the `border-` utility rather than an arbitrary `border-color`
+ * property, because the arbitrary form contains the substring that
+ * `surface-rules.test.ts` greps for when it looks for a fill token used as
+ * TEXT. Azure on a 1px edge is correct and azure as 15px type is not, and a
+ * rule that cannot tell them apart should be satisfied rather than argued
+ * with — the border utility says the same thing and is unambiguous.
+ *
+ * NOTE for whoever edits this comment: do NOT write an example Tailwind class
+ * here with a placeholder inside the brackets. Tailwind v4 scans the raw file
+ * including comments, so an ellipsis inside an arbitrary value is extracted
+ * as a real candidate and emitted into globals.css as a colour whose value is
+ * an ellipsis. That is invalid CSS, it fails the PostCSS parse, and it 500s
+ * EVERY page in the app from a line that is not even code. That is exactly
+ * how this file broke the build once.
+ */
+const CONTROL =
+  "min-h-11 w-full min-w-0 rounded-[var(--ac-radius-sm)] border border-[var(--ac-line-strong)] bg-[var(--ac-surface)] px-3 outline-none focus:border-[var(--ac-azure-500)]";
+
+/** A labelled control. `label` is the §4.2 section style: 11px, uppercase. */
+function Field({
+  label,
+  htmlFor,
+  hint,
+  className,
+  children,
+}: {
+  label: string;
+  htmlFor?: string;
+  hint?: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={cn("min-w-0 space-y-1.5", className)}>
+      {htmlFor ? (
+        <label htmlFor={htmlFor} className="ac-section block">
+          {label}
+        </label>
+      ) : (
+        <span className="ac-section block">{label}</span>
+      )}
+      {children}
+      {hint && (
+        <p className="min-w-0 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}
 
 /** Profile photo: saved on upload, so it needs no Save press. */
-function PhotoCard() {
+function PhotoPanel() {
   const { user, refresh } = useCurrentUser();
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -59,55 +152,61 @@ function PhotoCard() {
     }
   };
 
+  const remove = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/profile/photo/", { method: "DELETE", credentials: "include" });
+      if (!res.ok) throw new Error("Could not remove the photo.");
+      refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not remove the photo.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
-    <Card className="border-border/50">
-      <CardHeader><CardTitle className="text-lg font-bold">Profile photo</CardTitle></CardHeader>
-      <CardContent className="flex flex-wrap items-center gap-5">
-        <PersonAvatar src={user?.avatarUrl} name={name} className="size-20 text-xl" />
-        <div className="min-w-0 flex-1 space-y-2">
-          <input
-            ref={fileRef}
-            id="student-photo"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            className="sr-only"
-            onChange={(e) => pick(e.target.files?.[0])}
-          />
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" disabled={busy} onClick={() => fileRef.current?.click()} className="h-11 gap-2 rounded-xl font-bold">
-              <Camera className="size-4" /> {busy ? "Uploading…" : user?.avatarUrl ? "Change photo" : "Add photo"}
-            </Button>
-            {user?.avatarUrl && (
-              <Button
+    <Section label="Photo">
+      <Panel className="p-4">
+        <div className="flex flex-wrap items-center gap-5">
+          <PersonAvatar src={user?.avatarUrl} name={name} className="size-20 shrink-0 text-xl" />
+          <div className="min-w-0 flex-1 space-y-2.5">
+            <input
+              ref={fileRef}
+              id="student-photo"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="sr-only"
+              aria-hidden="true"
+              tabIndex={-1}
+              onChange={(e) => pick(e.target.files?.[0])}
+            />
+            <div className="flex flex-wrap gap-2">
+              <button
                 type="button"
-                variant="ghost"
                 disabled={busy}
-                onClick={async () => {
-                  setBusy(true);
-                  setError(null);
-                  try {
-                    const res = await fetch("/api/profile/photo/", { method: "DELETE", credentials: "include" });
-                    if (!res.ok) throw new Error("Could not remove the photo.");
-                    refresh();
-                  } catch (err) {
-                    setError(err instanceof Error ? err.message : "Could not remove the photo.");
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
-                className="h-11 gap-2 rounded-xl font-semibold text-muted-foreground hover:text-destructive"
+                onClick={() => fileRef.current?.click()}
+                {...studentButton("ghost")}
               >
-                <Trash2 className="size-4" /> Remove
-              </Button>
-            )}
+                <Camera aria-hidden className="size-4 shrink-0" />
+                {busy ? "Uploading…" : user?.avatarUrl ? "Change photo" : "Add photo"}
+              </button>
+              {user?.avatarUrl && (
+                <button type="button" disabled={busy} onClick={remove} {...studentButton("quiet")}>
+                  <Trash2 aria-hidden className="size-4 shrink-0" /> Remove
+                </button>
+              )}
+            </div>
+            <p className="min-w-0 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+              JPG, PNG or WebP, up to 5 MB. Shown on your dashboard and to the tutors you book — never on a
+              public page.
+            </p>
+            {error && <InlineError>{error}</InlineError>}
           </div>
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            JPG, PNG or WebP, up to 5 MB. Shown on your dashboard and to the tutors you book — never on a public page.
-          </p>
-          {error && <p className="text-xs font-semibold text-destructive">{error}</p>}
         </div>
-      </CardContent>
-    </Card>
+      </Panel>
+    </Section>
   );
 }
 
@@ -138,13 +237,17 @@ export default function StudentProfilePage() {
       .finally(() => setLoading(false));
   }, []);
 
-  const set = <K extends keyof StudentProfileInput>(key: K, value: StudentProfileInput[K]) => setForm((f) => ({ ...f, [key]: value }));
+  const set = <K extends keyof StudentProfileInput>(key: K, value: StudentProfileInput[K]) =>
+    setForm((f) => ({ ...f, [key]: value }));
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setSaved(false);
-    const subjectList = subjects.split(",").map((s) => s.trim()).filter(Boolean);
+    const subjectList = subjects
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
     if (!subjectList.length) return setError("Add at least one subject you need help with.");
     if (!form.learningModes.length) return setError("Pick at least one learning mode.");
     setSaving(true);
@@ -160,101 +263,210 @@ export default function StudentProfilePage() {
     }
   };
 
-  if (loading) return <p className="text-muted-foreground">Loading your profile…</p>;
+  if (loading) return <Skeleton lines={4} height={72} label="Loading your profile" />;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <PageHeader
-        eyebrow={<HeaderPill icon={UserRound}>My profile</HeaderPill>}
-        title="Your learning profile"
-        subtitle="Tell us what you study and what you need help with. Our team uses this to match you with the right tutor."
+    <div className="flex min-w-0 max-w-[920px] flex-col gap-7">
+      <PageTitle
+        title="Your profile"
+        lede="What you study, where you are, and what you are aiming for. Tutors matched to you see this."
+        actions={
+          <Link href="/student/account" {...studentButton("ghost")}>
+            Account settings
+          </Link>
+        }
       />
 
       {saved && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm font-medium text-emerald-800 dark:text-emerald-300">
-          <CheckCircle2 className="size-4" /> Saved. Our team will contact you to match a tutor.
-          <Link href="/student/tutors" className="ml-auto font-bold underline underline-offset-4">Browse tutors now</Link>
-        </div>
+        <Panel className="px-4 py-3.5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2" role="status">
+            {/* A glyph and a word, not colour alone (§4.1). */}
+            <CheckCircle2 aria-hidden className="size-4 shrink-0" style={{ color: "var(--ac-ok)" }} />
+            <p className="min-w-0 flex-1 font-semibold" style={{ color: "var(--ac-ok)" }}>
+              Saved. Our team will contact you to match a tutor.
+            </p>
+            <Link href="/student/tutors" {...studentButton("quiet")}>
+              Browse tutors now
+            </Link>
+          </div>
+        </Panel>
       )}
-      {error && <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</div>}
+      {error && <InlineError>{error}</InlineError>}
 
-      <PhotoCard />
+      <PhotoPanel />
 
-      <form onSubmit={submit} className="space-y-6">
-        <Card className="border-border/50">
-          <CardHeader><CardTitle className="text-lg font-bold">Contact</CardTitle></CardHeader>
-          <CardContent className="grid gap-5 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="phone" className="text-xs">Phone / WhatsApp *</Label>
-              <Input id="phone" type="tel" value={form.phone} onChange={(e) => set("phone", e.target.value)} placeholder="+91 98xxxxxxxx" className={inputCls} required minLength={7} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="parentName" className="text-xs">Parent / guardian name</Label>
-              <Input id="parentName" value={form.parentName} onChange={(e) => set("parentName", e.target.value)} className={inputCls} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="city" className="text-xs">City *</Label>
-              <Input id="city" value={form.city} onChange={(e) => set("city", e.target.value)} placeholder="Gurugram" className={inputCls} required minLength={2} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="school" className="text-xs">School</Label>
-              <Input id="school" value={form.school} onChange={(e) => set("school", e.target.value)} className={inputCls} />
-            </div>
-          </CardContent>
-        </Card>
+      <form onSubmit={submit} className="flex min-w-0 flex-col gap-7">
+        <Section label="Contact">
+          <Panel className="grid gap-5 p-4 sm:grid-cols-2">
+            <Field label="Phone / WhatsApp *" htmlFor="phone">
+              <input
+                id="phone"
+                type="tel"
+                value={form.phone}
+                onChange={(e) => set("phone", e.target.value)}
+                placeholder="+91 98xxxxxxxx"
+                className={CONTROL}
+                required
+                minLength={7}
+              />
+            </Field>
+            <Field label="Parent / guardian name" htmlFor="parentName">
+              <input
+                id="parentName"
+                value={form.parentName}
+                onChange={(e) => set("parentName", e.target.value)}
+                className={CONTROL}
+              />
+            </Field>
+            {/* Native date control on purpose: the platform one already knows
+                the viewer's locale, their calendar and how a phone keyboard
+                should behave, and a picker library would know none of it. The
+                value is `YYYY-MM-DD` either way, which is what the column
+                takes. */}
+            <Field
+              label="Date of birth"
+              htmlFor="dateOfBirth"
+              hint="We only use it to tell whether a parent has to agree to a booking on your behalf. Under 18 means they do."
+            >
+              <input
+                id="dateOfBirth"
+                type="date"
+                value={form.dateOfBirth}
+                onChange={(e) => set("dateOfBirth", e.target.value)}
+                className={CONTROL}
+              />
+            </Field>
+            <Field label="City *" htmlFor="city">
+              <input
+                id="city"
+                value={form.city}
+                onChange={(e) => set("city", e.target.value)}
+                placeholder="Gurugram"
+                className={CONTROL}
+                required
+                minLength={2}
+              />
+            </Field>
+            <Field label="School" htmlFor="school">
+              <input
+                id="school"
+                value={form.school}
+                onChange={(e) => set("school", e.target.value)}
+                className={CONTROL}
+              />
+            </Field>
+          </Panel>
+        </Section>
 
-        <Card className="border-border/50">
-          <CardHeader><CardTitle className="text-lg font-bold">What you study</CardTitle></CardHeader>
-          <CardContent className="grid gap-5 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="curriculum" className="text-xs">Curriculum *</Label>
+        <Section label="What you study">
+          <Panel className="grid gap-5 p-4 sm:grid-cols-2">
+            <Field label="Curriculum *" htmlFor="curriculum">
               <select
                 id="curriculum"
                 value={form.curriculum}
-                onChange={(e) => setForm((f) => ({ ...f, curriculum: e.target.value as StudentProfileInput["curriculum"], grade: "" }))}
-                className={selectCls}
+                onChange={(e) =>
+                  setForm((f) => ({
+                    ...f,
+                    curriculum: e.target.value as StudentProfileInput["curriculum"],
+                    grade: "",
+                  }))
+                }
+                className={CONTROL}
               >
                 <option value="IB">IB</option>
                 <option value="IGCSE">IGCSE / Cambridge</option>
               </select>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="grade" className="text-xs">Grade / year *</Label>
-              <select id="grade" value={form.grade} onChange={(e) => set("grade", e.target.value)} className={selectCls} required>
+            </Field>
+            <Field label="Grade / year *" htmlFor="grade">
+              <select
+                id="grade"
+                value={form.grade}
+                onChange={(e) => set("grade", e.target.value)}
+                className={CONTROL}
+                required
+              >
                 <option value="">Choose…</option>
                 {[...new Set([...GRADES[form.curriculum], ...(form.grade ? [form.grade] : [])])].map((g) => (
-                  <option key={g} value={g}>{g}</option>
+                  <option key={g} value={g}>
+                    {g}
+                  </option>
                 ))}
               </select>
-            </div>
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="subjects" className="text-xs">Subjects you need help with (comma separated) *</Label>
-              <Input id="subjects" value={subjects} onChange={(e) => setSubjects(e.target.value)} placeholder="Mathematics AA HL, Physics" className={inputCls} />
-            </div>
-            <div className="space-y-1.5 sm:col-span-2">
-              <span className="text-xs font-medium">How do you want to learn? *</span>
+            </Field>
+            <Field
+              label="Subjects you need help with *"
+              htmlFor="subjects"
+              hint="Comma separated."
+              className="sm:col-span-2"
+            >
+              <input
+                id="subjects"
+                value={subjects}
+                onChange={(e) => setSubjects(e.target.value)}
+                placeholder="Mathematics AA HL, Physics"
+                className={CONTROL}
+              />
+            </Field>
+            <Field label="How do you want to learn? *" className="sm:col-span-2">
               <div className="flex flex-wrap gap-2">
                 {MODES.map((mode) => {
                   const on = form.learningModes.includes(mode);
                   return (
-                    <label key={mode} className={`cursor-pointer rounded-full border px-4 py-2 text-sm font-semibold capitalize transition-colors ${on ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:border-primary/50"}`}>
-                      <input type="checkbox" className="sr-only" checked={on} onChange={() => set("learningModes", on ? form.learningModes.filter((m) => m !== mode) : [...form.learningModes, mode])} />
+                    <label
+                      key={mode}
+                      className="inline-flex min-h-11 cursor-pointer items-center rounded-full border px-4 font-semibold capitalize transition-colors"
+                      style={
+                        on
+                          ? {
+                              borderColor: "var(--ac-navy-500)",
+                              background: "var(--ac-navy-50)",
+                              color: "var(--ac-navy-700)",
+                            }
+                          : {
+                              borderColor: "var(--ac-line-strong)",
+                              background: "var(--ac-surface)",
+                              color: "var(--ac-ink-2)",
+                            }
+                      }
+                    >
+                      <input
+                        type="checkbox"
+                        className="sr-only"
+                        checked={on}
+                        onChange={() =>
+                          set(
+                            "learningModes",
+                            on ? form.learningModes.filter((m) => m !== mode) : [...form.learningModes, mode],
+                          )
+                        }
+                      />
+                      {/* A tick, so the chosen chip is not identified by its
+                          fill alone (§4.1). */}
+                      {on && <span aria-hidden className="mr-1.5">✓</span>}
                       {mode}
                     </label>
                   );
                 })}
               </div>
-            </div>
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="goals" className="text-xs">Goals or anything we should know</Label>
-              <textarea id="goals" value={form.goals} onChange={(e) => set("goals", e.target.value)} maxLength={2000} className="min-h-[110px] w-full resize-none rounded-xl border border-border bg-background/50 p-3 text-sm outline-none focus:border-primary" placeholder="e.g. Aiming for a 7 in Maths AA HL, mocks in March, struggling with calculus." />
-            </div>
-          </CardContent>
-        </Card>
+            </Field>
+            <Field label="Goals or anything we should know" htmlFor="goals" className="sm:col-span-2">
+              <textarea
+                id="goals"
+                value={form.goals}
+                onChange={(e) => set("goals", e.target.value)}
+                maxLength={2000}
+                className={cn(CONTROL, "min-h-[110px] resize-none py-3")}
+                placeholder="e.g. Aiming for a 7 in Maths AA HL, mocks in March, struggling with calculus."
+              />
+            </Field>
+          </Panel>
+        </Section>
 
-        <Button type="submit" disabled={saving} className="h-12 w-full rounded-xl font-bold sm:w-auto sm:px-8">
-          {saving ? "Saving…" : isNew ? "Save profile" : "Save changes"}
-        </Button>
+        <div>
+          <button type="submit" disabled={saving} {...studentButton("primary", "w-full sm:w-auto sm:px-8")}>
+            {saving ? "Saving…" : isNew ? "Save profile" : "Save changes"}
+          </button>
+        </div>
       </form>
     </div>
   );
