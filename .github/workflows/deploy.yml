@@ -377,7 +377,7 @@ jobs:
           set -u
           dir=/mnt; mountpoint -q /mnt || dir=/
           avail=$(df -BG --output=avail "$dir" | tail -1 | tr -dc '0-9')
-          size=12; [ "${avail:-0}" -gt 40 ] || size=6
+          size=16; [ "${avail:-0}" -gt 40 ] || size=6
           if sudo fallocate -l "${size}G" "$dir/swapfile" && sudo chmod 600 "$dir/swapfile" \
              && sudo mkswap "$dir/swapfile" >/dev/null && sudo swapon "$dir/swapfile"; then
             echo "swap: ${size}G on $dir"
@@ -396,10 +396,14 @@ jobs:
           # public repositories get, with the swap above as the safety net. A
           # private repository gets a 7 GB runner, where this build cannot fit.
           NODE_OPTIONS: --max-old-space-size=12288
-          # Two pre-render workers (default would be three on 4 vCPUs): each one
-          # loads the content stores, so this trims peak memory for a few minutes
-          # of extra static generation.
-          NEXT_BUILD_CPUS: "2"
+          # ONE pre-render worker. Each worker loads the whole server bundle with
+          # the content stores inside it; with two, the build was killed for
+          # memory the moment they started ("Compiled successfully in 4.9min",
+          # then "Killed"), on 15 GB with 12 GB of swap. One worker is the
+          # setting every local build of this app has needed too. Static
+          # generation takes longer; a build that finishes beats a fast one that
+          # dies.
+          NEXT_BUILD_CPUS: "1"
           # next.config.ts turns on experimental.webpackMemoryOptimizations.
           NEXT_WEBPACK_MEMORY_OPTIMIZATIONS: "1"
           NODE_ENV: production
