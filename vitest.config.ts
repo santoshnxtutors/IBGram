@@ -1,10 +1,13 @@
-import { defineConfig } from 'vitest/config'
+import { configDefaults, defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import path from 'path'
 
 export default defineConfig({
   plugins: [react()],
   test: {
+    // Vitest's default pattern also matches the Playwright specs in e2e/, which
+    // fail at collection ("Playwright Test did not expect test.describe()").
+    exclude: [...configDefaults.exclude, 'e2e/**', '.next*/**', 'tmp/**', 'deploy/**'],
     environment: 'jsdom',
     globals: true,
     testTimeout: 30000,
