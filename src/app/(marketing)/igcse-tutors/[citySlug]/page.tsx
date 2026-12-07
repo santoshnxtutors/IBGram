@@ -6,6 +6,7 @@ import { GeneratedPageRenderer } from "@/components/generated-pages/GeneratedPag
 import { getDbGeneratedSeoPageByPath } from "@/lib/cms/generated-pages-db";
 import { getGeneratedPageForRoute } from "@/lib/generated-pages/routes";
 import { buildGeneratedMetadata } from "@/lib/page-generator/metadata-generator";
+import { prerenderSlice } from "@/lib/seo/prerender";
 
 type IgcseTutorCityProps = {
   params: Promise<{ citySlug: string }>;
@@ -15,7 +16,7 @@ export const dynamicParams = true;
 export const revalidate = 86400;
 
 export function generateStaticParams() {
-  return getIgcseTutorCityStaticParams();
+  return prerenderSlice(getIgcseTutorCityStaticParams());
 }
 
 export async function generateMetadata({ params }: IgcseTutorCityProps): Promise<Metadata> {

@@ -14,6 +14,7 @@ import { buildGeneratedMetadata } from "@/lib/page-generator/metadata-generator"
 import { TutorAvailabilitySection } from "@/components/tutors/TutorAvailabilitySection";
 import { buildTutorAvailabilityIntro, getTutorsForGeneratedPage, type TutorPageContext } from "@/lib/tutors/tutor-location-matching";
 import { JsonLd } from "@/components/generated-pages/JsonLd";
+import { prerenderSlice } from "@/lib/seo/prerender";
 
 type CitySubpageProps = {
   params: Promise<{ citySlug: string; pageSlug: string }>;
@@ -23,7 +24,7 @@ export const dynamicParams = true;
 export const revalidate = 86400;
 
 export function generateStaticParams() {
-  return [
+  return prerenderSlice([
     ...getLiveCitySeoPages().flatMap((page) =>
     CITY_CONTENT_PAGE_SLUGS.map((pageSlug) => ({
       citySlug: page.citySlug,
@@ -31,7 +32,7 @@ export function generateStaticParams() {
     })),
     ),
     ...getGeneratedStaticParamsForTypes(["subject", "programme"]).map(({ citySlug, pageSlug }) => ({ citySlug, pageSlug })),
-  ];
+  ]);
 }
 
 export async function generateMetadata({ params }: CitySubpageProps): Promise<Metadata> {

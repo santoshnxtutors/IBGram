@@ -13,6 +13,7 @@ import { buildGeneratedMetadata } from "@/lib/page-generator/metadata-generator"
 import { TutorAvailabilitySection } from "@/components/tutors/TutorAvailabilitySection";
 import { buildTutorAvailabilityIntro, getTutorsForArea } from "@/lib/tutors/tutor-location-matching";
 import { JsonLd } from "@/components/generated-pages/JsonLd";
+import { prerenderSlice } from "@/lib/seo/prerender";
 
 type AreaPageProps = {
   params: Promise<{ citySlug: string; areaSlug: string }>;
@@ -22,7 +23,7 @@ export const dynamicParams = true;
 export const revalidate = 86400;
 
 export function generateStaticParams() {
-  return [
+  return prerenderSlice([
     ...getLiveCitySeoPages().flatMap((page) =>
     page.premiumAreas
       .filter((area) => area.pageEnabled)
@@ -32,7 +33,7 @@ export function generateStaticParams() {
       })),
     ),
     ...getGeneratedStaticParamsForTypes(["area"]).map(({ citySlug, areaSlug }) => ({ citySlug, areaSlug })),
-  ];
+  ]);
 }
 
 export async function generateMetadata({ params }: AreaPageProps): Promise<Metadata> {

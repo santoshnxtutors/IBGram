@@ -24,6 +24,7 @@ import { getCitySeoPageBySlug, getLiveCitySeoPages } from "@/lib/seo/city-pages"
 import { getIndexingDecision } from "@/lib/seo/indexing";
 import { buildCityMetadata } from "@/lib/seo/metadata";
 import { buildCitySchema } from "@/lib/seo/schema";
+import { prerenderSlice } from "@/lib/seo/prerender";
 
 type CityPageProps = {
   params: Promise<{ citySlug: string }>;
@@ -33,10 +34,10 @@ export const dynamicParams = true;
 export const revalidate = 86400;
 
 export function generateStaticParams() {
-  return [
+  return prerenderSlice([
     ...getLiveCitySeoPages().map((page) => ({ citySlug: page.citySlug })),
     ...getGeneratedStaticParamsForTypes(["city"]).map(({ citySlug }) => ({ citySlug })),
-  ];
+  ]);
 }
 
 export async function generateMetadata({ params }: CityPageProps): Promise<Metadata> {

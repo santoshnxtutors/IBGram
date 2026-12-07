@@ -11,6 +11,7 @@ import {
   getMumbaiStaticParams,
 } from "@/lib/mumbai-seo";
 import { getMumbaiPageTutors, showsIgcseTutors } from "@/lib/mumbai-seo/tutors";
+import { prerenderSlice } from "@/lib/seo/prerender";
 
 // Everything under the /mumbai/ hub: zone pages (/mumbai/western-suburbs/), locality pages
 // (/mumbai/powai/), keyword pages (/mumbai/ib-dp-physics-sl-private-tutor/) and the
@@ -23,7 +24,7 @@ type PageProps = { params: Promise<{ slug: string }> };
 export const revalidate = 86400;
 
 export function generateStaticParams() {
-  return getMumbaiStaticParams();
+  return prerenderSlice(getMumbaiStaticParams());
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {

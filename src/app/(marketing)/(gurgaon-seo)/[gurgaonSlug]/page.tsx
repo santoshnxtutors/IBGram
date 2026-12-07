@@ -23,6 +23,7 @@ import { getVisibleTutorsForPage } from "@/lib/cms/tutor-visibility";
 import { getPublicHomepageReviews } from "@/lib/cms/public-reviews";
 import { getBlogPostsByCountry } from "@/lib/cms/blog";
 import { blogPath } from "@/lib/cms/blog-path";
+import { prerenderSlice } from "@/lib/seo/prerender";
 
 // This is the site's only root-level dynamic segment, so it serves every
 // top-level SEO slug: country landing pages (/usa/), Indian city pages (/mumbai/), the Gurgaon keyword pages
@@ -44,7 +45,7 @@ export const dynamicParams = true;
 export const revalidate = 86400;
 
 export function generateStaticParams() {
-  return [
+  return prerenderSlice([
     // "india" is excluded: /india/ has its own static route, which also lists the
     // /india/<slug>/ keyword pages.
     ...countrySeoSlugs.filter((slug) => slug !== "india").map((slug) => ({ gurgaonSlug: slug })),
@@ -52,7 +53,7 @@ export function generateStaticParams() {
     ...tutorJobSeoSlugs.map((slug) => ({ gurgaonSlug: slug })),
     ...gurgaonKeywordSlugs.map((slug) => ({ gurgaonSlug: slug })),
     ...getGurgaonSeoStaticParams(),
-  ];
+  ]);
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {

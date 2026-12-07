@@ -17,6 +17,7 @@ import {
 } from "@/lib/uae-seo";
 import { getUaePageTutors, showsIgcseTutors } from "@/lib/uae-seo/tutors";
 import type { UaeSeoPage } from "@/lib/uae-seo/types";
+import { prerenderSlice } from "@/lib/seo/prerender";
 
 // Everything under the /uae/ hub, at both depths:
 //   /uae/dubai/                                  emirate hub
@@ -39,7 +40,7 @@ export const dynamicParams = true;
 export const revalidate = 86400;
 
 export function generateStaticParams() {
-  return getUaeStaticParams();
+  return prerenderSlice(getUaeStaticParams());
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {

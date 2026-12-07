@@ -12,6 +12,7 @@ import {
   getGurgaonHubStaticParams,
 } from "@/lib/gurgaon-seo";
 import { buildGeneratedMetadata } from "@/lib/page-generator/metadata-generator";
+import { prerenderSlice } from "@/lib/seo/prerender";
 
 // Everything under the /gurgaon/ hub: the IB/IGCSE keyword pages (/gurgaon/ib-maths-home-tutor/)
 // and the 500-page locality expansion (/gurgaon/ib-dp-physics-home-tutor-in-ardee-city-gurgaon/).
@@ -23,7 +24,7 @@ type PageProps = { params: Promise<{ slug: string }> };
 export const revalidate = 86400;
 
 export function generateStaticParams() {
-  return [...gurgaonHubKeywordSlugs.map((slug) => ({ slug })), ...getGurgaonHubStaticParams()];
+  return prerenderSlice([...gurgaonHubKeywordSlugs.map((slug) => ({ slug })), ...getGurgaonHubStaticParams()]);
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {

@@ -4,6 +4,7 @@ import { GeneratedPageRenderer } from "@/components/generated-pages/GeneratedPag
 import { buildGeneratedMetadata } from "@/lib/page-generator/metadata-generator";
 import { getGeneratedPageForRoute, getGeneratedStaticParamsForTypes } from "@/lib/generated-pages/routes";
 import { getDbGeneratedSeoPageByPath } from "@/lib/cms/generated-pages-db";
+import { prerenderSlice } from "@/lib/seo/prerender";
 
 type SocietyPageProps = {
   params: Promise<{ citySlug: string; societySlug: string }>;
@@ -13,7 +14,7 @@ export const revalidate = 86400;
 export const dynamicParams = true;
 
 export function generateStaticParams() {
-  return getGeneratedStaticParamsForTypes(["society"]).map(({ citySlug, societySlug }) => ({ citySlug, societySlug }));
+  return prerenderSlice(getGeneratedStaticParamsForTypes(["society"]).map(({ citySlug, societySlug }) => ({ citySlug, societySlug })));
 }
 
 export async function generateMetadata({ params }: SocietyPageProps): Promise<Metadata> {

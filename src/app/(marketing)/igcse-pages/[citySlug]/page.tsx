@@ -26,6 +26,7 @@ import { buildIgcseCityPageSchema } from "@/lib/seo/schema";
 import { getIgcseCityPageBySlug, getLiveIgcseCityPages } from "@/lib/seo/igcse-city-pages";
 import { TutorAvailabilitySection } from "@/components/tutors/TutorAvailabilitySection";
 import { buildTutorAvailabilityIntro, getTutorsForCity } from "@/lib/tutors/tutor-location-matching";
+import { prerenderSlice } from "@/lib/seo/prerender";
 
 type IgcseCityPageProps = {
   params: Promise<{ citySlug: string }>;
@@ -35,7 +36,7 @@ export const dynamicParams = true;
 export const revalidate = 86400;
 
 export function generateStaticParams() {
-  return getLiveIgcseCityPages().map((page) => ({ citySlug: page.citySlug }));
+  return prerenderSlice(getLiveIgcseCityPages().map((page) => ({ citySlug: page.citySlug })));
 }
 
 export async function generateMetadata({ params }: IgcseCityPageProps): Promise<Metadata> {

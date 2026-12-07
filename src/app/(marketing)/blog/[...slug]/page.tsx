@@ -8,6 +8,7 @@ import { JsonLd } from "@/components/seo-city/JsonLd";
 import { headingId, Markdown } from "@/components/blog/Markdown";
 import { absoluteUrl, normalizeSlug, SITE_URL } from "@/lib/seo/slug-utils";
 import { blogPath, getBlogPostBySlug, getPublishedBlogSlugs, getBlogCardPosts, parseBlogPath } from "@/lib/cms/blog";
+import { prerenderSlice } from "@/lib/seo/prerender";
 
 export const revalidate = 600;
 export const dynamicParams = true;
@@ -20,7 +21,7 @@ type Props = { params: Promise<{ slug: string[] }> };
 
 export async function generateStaticParams() {
   const paths = await getPublishedBlogSlugs();
-  return paths.map((slug) => ({ slug }));
+  return prerenderSlice(paths.map((slug) => ({ slug })));
 }
 
 function formatDate(iso: string | null): string {

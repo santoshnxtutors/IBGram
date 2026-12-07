@@ -5,6 +5,7 @@ import { TutorDiscovery } from "@/components/home/TutorDiscovery";
 import { getVisibleTutorsForPage } from "@/lib/cms/tutor-visibility";
 import { getIndiaKeywordPage, indiaKeywordSlugs } from "@/lib/india-keywords";
 import { buildGeneratedMetadata } from "@/lib/page-generator/metadata-generator";
+import { prerenderSlice } from "@/lib/seo/prerender";
 
 // The 100 India keyword pages: /india/ib-tutors, /india/igcse-home-tuition, and so on.
 // Same renderer as the /gurgaon/<slug>/ keyword pages; only known slugs render.
@@ -15,7 +16,7 @@ type PageProps = { params: Promise<{ slug: string }> };
 export const revalidate = 86400;
 
 export function generateStaticParams() {
-  return indiaKeywordSlugs.map((slug) => ({ slug }));
+  return prerenderSlice(indiaKeywordSlugs.map((slug) => ({ slug })));
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {

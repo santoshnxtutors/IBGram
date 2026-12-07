@@ -17,6 +17,7 @@ import {
 } from "@/lib/saudi-seo";
 import { getSaudiPageTutors, showsIgcseTutors } from "@/lib/saudi-seo/tutors";
 import type { SaudiSeoPage } from "@/lib/saudi-seo/types";
+import { prerenderSlice } from "@/lib/seo/prerender";
 
 // Everything under the /saudi-arabia/ hub, at both depths:
 //   /saudi-arabia/riyadh/                                  city hub
@@ -39,7 +40,7 @@ export const dynamicParams = true;
 export const revalidate = 86400;
 
 export function generateStaticParams() {
-  return getSaudiStaticParams();
+  return prerenderSlice(getSaudiStaticParams());
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {

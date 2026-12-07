@@ -10,6 +10,7 @@ import {
   liveIgcseSubjectSlugs,
 } from "@/lib/igcse-subjects";
 import { CourseTutorSection } from "../../../courses/[curriculum]/[subject]/course-tutor-section";
+import { prerenderSlice } from "@/lib/seo/prerender";
 
 export const revalidate = 3600;
 // No dynamicParams=false: a build that prerenders only part of this set would turn every
@@ -18,7 +19,7 @@ export const revalidate = 3600;
 type SubjectProps = { params: Promise<{ subject: string }> };
 
 export function generateStaticParams() {
-  return liveIgcseSubjectSlugs.map((subject) => ({ subject }));
+  return prerenderSlice(liveIgcseSubjectSlugs.map((subject) => ({ subject })));
 }
 
 export async function generateMetadata({ params }: SubjectProps): Promise<Metadata> {

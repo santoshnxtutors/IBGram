@@ -10,6 +10,7 @@ import { SchoolDisclaimer } from "@/components/seo-city/SchoolDisclaimer";
 import { Markdown } from "@/components/blog/Markdown";
 import { absoluteUrl } from "@/lib/seo/slug-utils";
 import { getPublishedTutorReachSlugs, getTutorReachPageBySlug } from "@/lib/cms/tutor-reach";
+import { prerenderSlice } from "@/lib/seo/prerender";
 
 export const revalidate = 120;
 export const dynamicParams = true;
@@ -18,7 +19,7 @@ type Props = { params: Promise<{ slug: string }> };
 
 export async function generateStaticParams() {
   const slugs = await getPublishedTutorReachSlugs();
-  return slugs.map((slug) => ({ slug }));
+  return prerenderSlice(slugs.map((slug) => ({ slug })));
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
