@@ -125,17 +125,20 @@ jobs:
       #     wrong, and the migration's gate depends on it.
 
   test:
-    name: Unit tests (shard ${{ matrix.shard }}/8)
+    name: Unit tests (shard ${{ matrix.shard }}/16)
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     if: ${{ !inputs.rollback }}
-    # Eight slices in parallel, each its own machine and its own vitest process.
-    # The whole suite in one run outgrows the heap and dies with exit 134 (no
-    # failing test printed); a slice of ~60 files fits with room to spare.
+    # Sixteen slices in parallel, each its own machine and its own vitest
+    # process. A worker's heap grows across the files it runs (jsdom + React
+    # trees are not fully released between files): the whole suite in one run
+    # dies with exit 134 and no failing test printed, and so did 2 of 8 slices
+    # of 60 files over two workers. ~30 files over four workers is ~8 files per
+    # worker, well inside 3 GB each; the swap below is the net under that.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -157,10 +160,20 @@ jobs:
       - name: Build workspace packages
         run: npm run build -w @ibgram/shared && npm run build -w @ibgram/authentication
 
+      - name: Add swap space
+        run: |
+          set -u
+          dir=/mnt; mountpoint -q /mnt || dir=/
+          if sudo fallocate -l 8G "$dir/swapfile" && sudo chmod 600 "$dir/swapfile"              && sudo mkswap "$dir/swapfile" >/dev/null && sudo swapon "$dir/swapfile"; then
+            echo "swap: 8G on $dir"
+          else
+            echo "::warning::Could not add swap on $dir; continuing without it."
+          fi
+
       - name: Run the slice
         env:
-          NODE_OPTIONS: --max-old-space-size=5120
-        run: npx vitest run --shard="${{ matrix.shard }}/8" --maxWorkers=2 --minWorkers=1 --reporter=dot
+          NODE_OPTIONS: --max-old-space-size=3072
+        run: npx vitest run --shard="${{ matrix.shard }}/16" --maxWorkers=4 --minWorkers=1 --reporter=dot
 
   e2e:
     name: Admin E2E
