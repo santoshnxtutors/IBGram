@@ -109,7 +109,7 @@ const sections = (showMoney: boolean) =>
       <NeedsAttention analytics={analytics} showMoney={showMoney} />
       <BusinessPulse analytics={analytics} showMoney={showMoney} />
       <TrendCharts analytics={analytics} showMoney={showMoney} />
-      <ActivityLogs analytics={analytics} showMoney={showMoney} />
+      <ActivityLogs analytics={analytics} showMoney={showMoney} access={{ signIns: true, leads: true, people: true, seeContacts: true }} />
     </>,
   );
 

@@ -462,3 +462,33 @@ export async function loadStudentAccount(
     deletion: deletionPlan({ studentId: viewerId }, now),
   };
 }
+
+export type StudentDevice = {
+  id: string;
+  ipAddress: string | null;
+  userAgent: string | null;
+  createdAt: Date;
+  revoked: boolean;
+};
+
+/**
+ * The viewer's own live sign-ins, newest first — the same read as the tutor
+ * device list. Always the viewer's: a parent looking at a child sees their own
+ * devices. `null` when the Session table cannot be read.
+ */
+export async function loadStudentDevices(viewerId: string, now: Date): Promise<StudentDevice[] | null> {
+  const flag = { missing: false };
+  const rows = await soft(
+    () =>
+      prisma.session.findMany({
+        where: { userId: viewerId, expiresAt: { gte: now } },
+        orderBy: { createdAt: "desc" },
+        take: 25,
+        select: { id: true, ipAddress: true, userAgent: true, createdAt: true, revokedAt: true },
+      }),
+    [],
+    flag,
+  );
+  if (flag.missing) return null;
+  return rows.map(({ revokedAt, ...row }) => ({ ...row, revoked: revokedAt !== null }));
+}

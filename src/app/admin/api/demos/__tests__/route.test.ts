@@ -16,7 +16,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = {
   tutor: { findFirst: vi.fn() },
-  user: { findUnique: vi.fn() },
+  user: { findUnique: vi.fn(), findFirst: vi.fn() },
   tutorAvailability: { findFirst: vi.fn() },
   teachingSession: { findMany: vi.fn() },
 };
@@ -25,13 +25,14 @@ const h = {
   mutateAs: vi.fn(),
   ensureStudentAccount: vi.fn(),
   announceDemo: vi.fn(),
+  capabilities: new Set<string>(["leads.manage", "students.edit"]),
 };
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 vi.mock("@/lib/db", () => ({ prisma: db, default: db }));
 vi.mock("../../../_lib/admin-auth", () => ({ requireAdminRequest: () => ({ ok: true }) }));
 vi.mock("../../../_lib/access", () => ({
-  requireCapabilityForApi: async () => ({ userId: "staff-user", staffId: "staff-1" }),
+  requireCapabilityForApi: async () => ({ userId: "staff-user", staffId: "staff-1", capabilities: h.capabilities }),
   isResponse: (value: unknown) => value instanceof Response,
   isMissingTableError: () => false,
 }));
@@ -66,6 +67,8 @@ beforeEach(() => {
       ? { email: "priya@example.com" }
       : { id: "student-1", email: "aarav@example.com", firstName: "Aarav", lastName: "Shah" },
   );
+  h.capabilities = new Set(["leads.manage", "students.edit"]);
+  db.user.findFirst.mockResolvedValue(null);
   db.tutorAvailability.findFirst.mockResolvedValue({ timezone: "Asia/Kolkata" });
   db.teachingSession.findMany.mockResolvedValue([]);
   h.ensureStudentAccount.mockResolvedValue({ id: "student-1", credentials: { email: "aarav@example.com", password: "x" } });
@@ -100,5 +103,36 @@ describe("POST /admin/api/demos", () => {
     expect(res.status).toBe(200);
     expect(h.mutateAs).toHaveBeenCalledTimes(1);
     expect(h.announceDemo).toHaveBeenCalledWith(expect.objectContaining({ sessionId: "class-1" }));
+  });
+
+  it("records the account it created on the audit row", async () => {
+    await post(NEW_STUDENT);
+    expect(h.mutateAs.mock.calls[0]![1].metadata).toMatchObject({ createdStudentAccount: true, createdUserId: "student-1" });
+  });
+
+  it("answers 404 to a new-student booking without students.edit, creating nothing", async () => {
+    h.capabilities = new Set(["leads.manage"]);
+    const res = await post(NEW_STUDENT);
+    expect(res.status).toBe(404);
+    expect(h.ensureStudentAccount).not.toHaveBeenCalled();
+    expect(h.mutateAs).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a staff member", { accountType: null, staffMember: { id: "s" }, tutorProfile: null }],
+    ["a tutor", { accountType: "tutor", staffMember: null, tutorProfile: { id: "t" } }],
+    ["a student who is also staff", { accountType: "student", staffMember: { id: "s" }, tutorProfile: null }],
+  ])("refuses an email that belongs to %s", async (_label, owner) => {
+    db.user.findFirst.mockResolvedValue(owner);
+    const res = await post(NEW_STUDENT);
+    expect(res.status).toBe(409);
+    expect(h.ensureStudentAccount).not.toHaveBeenCalled();
+    expect(h.mutateAs).not.toHaveBeenCalled();
+  });
+
+  it("reuses an existing student account", async () => {
+    db.user.findFirst.mockResolvedValue({ accountType: "student", staffMember: null, tutorProfile: null });
+    const res = await post(NEW_STUDENT);
+    expect(res.status).toBe(200);
   });
 });

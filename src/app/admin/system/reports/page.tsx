@@ -117,7 +117,7 @@ export default async function ScheduledReportsPage() {
       <AdminPageHeader
         eyebrow="System"
         title="Scheduled reports"
-        description="A saved view, mailed on a timer. The report sends whatever the view shows at the time it runs, so changing the view changes the report — there is no second query to keep in step."
+        description="A saved view, mailed on a timer by the automation tick. Each email carries the row count and a link to the view — never the rows themselves, so reading them still takes signing in. Changing the view changes the report."
       />
 
       <MetricRail

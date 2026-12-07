@@ -6,8 +6,7 @@
  * `Countdown`. One implementation, two surfaces."
  *
  * So this file is a seam, not a second copy. The marks live in
- * `app/admin/_ui/marks` and are already covered by that folder's tests; when
- * they move to a neutral path, this one line changes and nothing else does.
+ * `@/components/marks`, covered by the console's marks tests.
  */
 export {
   Spine,
@@ -21,12 +20,12 @@ export {
   PersonChip,
   formatMoney,
   formatRelative,
-} from "@/app/admin/_ui/marks";
-export type { SpineState, DotTone } from "@/app/admin/_ui/marks";
+} from "@/components/marks";
+export type { SpineState, DotTone } from "@/components/marks";
 
 export { Countdown } from "@/components/tutor";
 
-import { BandStrip, PersonChip } from "@/app/admin/_ui/marks";
+import { BandStrip, PersonChip } from "@/components/marks";
 import { cn } from "@/lib/utils";
 
 /**

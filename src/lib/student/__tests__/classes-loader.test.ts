@@ -211,3 +211,35 @@ describe("pinned doubts", () => {
     expect(loaded.classes.map((row) => row.id)).toEqual(["demo_1"]);
   });
 });
+
+describe("monthWindow (?month= paging)", () => {
+  it("covers the UTC month plus a day either side", async () => {
+    const { monthWindow } = await import("../classes-loader");
+    expect(monthWindow("2026-03")).toEqual({
+      gte: new Date("2026-02-28T00:00:00.000Z"),
+      lt: new Date("2026-04-02T00:00:00.000Z"),
+    });
+    // December rolls into the next year.
+    expect(monthWindow("2026-12")?.lt).toEqual(new Date("2027-01-02T00:00:00.000Z"));
+  });
+
+  it("is null for anything that is not a real month", async () => {
+    const { monthWindow } = await import("../classes-loader");
+    for (const bad of [null, undefined, "", "2026-13", "2026-3", "march", "2026-03-01"]) {
+      expect(monthWindow(bad)).toBeNull();
+    }
+  });
+
+  it("asks for the month plus everything upcoming, and nothing else changes without it", async () => {
+    db.teachingSession.findMany.mockResolvedValue([]);
+    db.demoBooking.findMany.mockResolvedValue([]);
+    await loadStudentClasses(STUDENT, "2026-03");
+    const where = db.teachingSession.findMany.mock.calls.at(-1)![0].where;
+    expect(where.studentId).toBe(STUDENT);
+    expect(where.OR[0].scheduledAt.gte).toEqual(new Date("2026-02-28T00:00:00.000Z"));
+    expect(where.OR[1].scheduledAt.gte).toBeInstanceOf(Date);
+
+    await loadStudentClasses(STUDENT, "nonsense");
+    expect(db.teachingSession.findMany.mock.calls.at(-1)![0].where).toEqual({ studentId: STUDENT });
+  });
+});

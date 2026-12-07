@@ -550,11 +550,13 @@ const COPY: Record<string, { title: string; lede: string; money?: boolean; footn
     title: "Site",
     lede: "The identity the platform states about itself.",
     footnote:
-      "Surfaces rendered per request pick these up immediately. The statically generated marketing pages carry their build-time values until the next deploy — so changing the domain here does not move the site.",
+      "Recorded only — no page reads this yet. Changing these values does not change the site, its domain or its emails.",
   },
   seo: {
     title: "SEO defaults",
     lede: "What a page falls back to when it declares nothing of its own.",
+    footnote:
+      "Recorded only — no page reads this yet. Page titles, descriptions and robots directives still come from each page's own metadata.",
   },
 };
 

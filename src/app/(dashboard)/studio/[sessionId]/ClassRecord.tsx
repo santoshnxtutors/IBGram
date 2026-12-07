@@ -63,6 +63,19 @@ export function ClassRecordView({
 
       {record.status === "cancelled" && <Empty>This class was cancelled, so nothing was taught in it.</Empty>}
 
+      {record.editedRecap && (
+        <Section label="From your tutor">
+          <Panel className="px-4 py-3.5">
+            <p className="text-[length:var(--ac-text-sm)]" style={muted}>
+              Written up <LocalWhen at={record.editedRecap.at} />
+            </p>
+            <p className="mt-2 min-w-0 whitespace-pre-wrap break-words" style={{ color: "var(--ac-ink)" }}>
+              {record.editedRecap.body}
+            </p>
+          </Panel>
+        </Section>
+      )}
+
       {RECAP_SECTION_ORDER.map((key) => {
         // A note that exists and is held back is not "nothing was written
         // down", which is what the recap's empty sentence would say here.

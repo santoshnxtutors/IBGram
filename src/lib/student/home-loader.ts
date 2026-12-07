@@ -282,7 +282,9 @@ export async function loadStudentHome(
           mode: true,
           status: true,
           meetLink: true,
-          tutor: { select: { displayName: true, avatarUrl: true } },
+          // `userId` decides the door: a tutor with a login teaches in the
+          // Studio, which `join.ts` provisions on arrival.
+          tutor: { select: { displayName: true, avatarUrl: true, userId: true } },
           // A review attached to this class by `sessionId`.
           reviews: { take: 1, select: { id: true } },
           // Its Studio room, if one was opened — which is what makes a class
@@ -423,7 +425,13 @@ export async function loadStudentHome(
         meetLink: row.meetLink,
         tutorName: row.tutor?.displayName ?? null,
         tutorPhotoUrl: row.tutor?.avatarUrl ?? null,
-        joinUrl: row.meetLink ?? (row.studioRoom ? `/studio/${row.id}/` : null),
+        // The same rule as `classes-loader.ts`: the Studio whenever the tutor
+        // can be in it — the waiting room handles a tutor who is late — and the
+        // external link only for a tutor with no login.
+        joinUrl:
+          row.tutor?.userId && row.status === "scheduled" && row.mode === "online"
+            ? `/studio/${row.id}/`
+            : row.meetLink,
         reviewed: row.reviews.length > 0 || reviewedTutors.has(row.tutorId),
       })) ?? null,
     attendance: attendance?.map((row) => ({ status: row.status })) ?? null,

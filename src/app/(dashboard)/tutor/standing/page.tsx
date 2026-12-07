@@ -21,7 +21,7 @@ import {
   qualityInputLabel,
   type QualityInputKey,
 } from "@/lib/tutors/quality-score";
-import { QUALITY_COMPONENT_SOURCES } from "@/app/admin/_lib/quality";
+import { QUALITY_COMPONENT_SOURCES } from "@/lib/quality/inputs";
 
 import { loadDigest, loadStanding } from "../_lib/t5-data";
 import { toStandingPanelMeasures } from "../_lib/t5-view";

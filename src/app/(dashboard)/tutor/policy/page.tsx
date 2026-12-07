@@ -67,7 +67,7 @@ export default async function TutorPolicyPage() {
               <Link href="/tutor/settings" {...tutorButton("primary")}>
                 Hide my profile instead
               </Link>
-              <Link href="/tutor/settings" {...tutorButton("ghost")}>
+              <Link href="/tutor/settings#delete-account" {...tutorButton("ghost")}>
                 Close my account
               </Link>
             </div>

@@ -62,6 +62,12 @@ export type ClassRecord =
       studioMigrated: boolean;
       boards: BoardStillRef[];
       doubts: PinnedDoubt[];
+      /**
+       * The recap the tutor edited and kept in the room (`saveRecapAction`),
+       * newest. Behind the same share gate as the note for a student, because
+       * it carries the same topics and homework.
+       */
+      editedRecap: { body: string; at: Date } | null;
     };
 
 const NOT_FOUND: ClassRecord = { state: "not-found" };
@@ -164,13 +170,14 @@ export async function loadClassRecord(
   let studioMigrated = true;
   let boards: BoardStillRef[] = [];
   let doubts: PinnedDoubt[] = [];
+  let editedRecap: { body: string; at: Date } | null = null;
   try {
     const room = await prisma.studioRoom.findUnique({
       where: { sessionId: session.id },
       select: { id: true },
     });
     if (room) {
-      const [snapshots, pageAdds, pinned] = await Promise.all([
+      const [snapshots, pageAdds, pinned, recapRow] = await Promise.all([
         // Ids and times only. The payload is the whole board, and it is
         // fetched per still, when somebody opens one.
         prisma.studioEvent.findMany({
@@ -186,9 +193,22 @@ export async function loadClassRecord(
           take: 100,
         }),
         doubtsForSession(session.id),
+        readable
+          ? prisma.studioEvent.findMany({
+              where: { roomId: room.id, kind: "recap.saved" },
+              orderBy: { at: "desc" },
+              select: { payload: true, at: true },
+              take: 1,
+            })
+          : [],
       ]);
       boards = boardStills(snapshots, pageAdds.map((row) => row.at));
       doubts = pinned;
+      const latest = recapRow[0];
+      const saved = (latest?.payload as { body?: unknown } | null | undefined)?.body;
+      if (latest && typeof saved === "string" && saved.trim()) {
+        editedRecap = { body: saved.trim().slice(0, 20_000), at: latest.at };
+      }
     }
   } catch (error) {
     if (!isMissingSchema(error)) throw error;
@@ -230,5 +250,6 @@ export async function loadClassRecord(
     studioMigrated,
     boards,
     doubts,
+    editedRecap,
   };
 }

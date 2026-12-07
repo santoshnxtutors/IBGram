@@ -9,21 +9,36 @@ import { announceDemo, attachDemoSession } from "@/lib/studio/demo-booking";
 import { requireAdminRequest } from "../../_lib/admin-auth";
 import { isResponse, requireCapabilityForApi } from "../../_lib/access";
 import { mutateAs } from "../../_lib/audit";
+import { closureProblem } from "../../_lib/holiday-reads";
 import { describeConflicts, neighbouringSessions } from "../../_lib/sessions";
 
 export const dynamic = "force-dynamic";
 
 const bodySchema = z
   .object({
-    tutorId: z.string().min(1),
-    subject: z.string().trim().min(1).max(160),
-    scheduledAt: z.string().min(1),
-    durationMinutes: z.coerce.number().int().min(15).max(180).default(45),
+    tutorId: z.string({ message: "Pick a tutor." }).min(1, { message: "Pick a tutor." }),
+    subject: z
+      .string({ message: "Enter a subject." })
+      .trim()
+      .min(1, { message: "Enter a subject." })
+      .max(160, { message: "Keep the subject under 160 characters." }),
+    scheduledAt: z.string({ message: "Pick a date and time." }).min(1, { message: "Pick a date and time." }),
+    durationMinutes: z.coerce
+      .number({ message: "Duration must be a number of minutes." })
+      .int({ message: "Duration must be whole minutes." })
+      .min(15, { message: "A demo is at least 15 minutes." })
+      .max(180, { message: "A demo is at most 180 minutes." })
+      .default(45),
     // Either an existing student account…
-    studentId: z.string().optional(),
+    studentId: z.string({ message: "Pick a student." }).optional(),
     // …or a new one to create on the spot.
-    newStudentName: z.string().trim().max(120).optional(),
-    newStudentEmail: z.string().trim().email().max(240).optional(),
+    newStudentName: z.string({ message: "Enter the student's name." }).trim().max(120, { message: "Keep the name under 120 characters." }).optional(),
+    newStudentEmail: z
+      .string({ message: "Enter the student's email." })
+      .trim()
+      .email({ message: "Enter a valid email address." })
+      .max(240, { message: "Keep the email under 240 characters." })
+      .optional(),
   })
   .refine((v) => v.studentId || (v.newStudentName && v.newStudentEmail), {
     message: "Pick an existing student, or give a name and email for a new one.",
@@ -54,6 +69,12 @@ export async function POST(request: NextRequest) {
   const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) return jsonNoStore({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   const input = parsed.data;
+
+  // Creating a login is students.edit's job, not just leads.manage's, and is
+  // answered with the same 404 the gate gives.
+  if (!input.studentId && !ctx.capabilities.has("students.edit")) {
+    return jsonNoStore({ error: "Not found." }, { status: 404 });
+  }
 
   const when = new Date(input.scheduledAt);
   if (Number.isNaN(when.getTime())) return jsonNoStore({ error: "Invalid date/time." }, { status: 400 });
@@ -105,12 +126,32 @@ export async function POST(request: NextRequest) {
       { status: 409 },
     );
   }
+  const closed = await closureProblem({
+    tutorId: tutor.id,
+    studentId: input.studentId ?? null,
+    at: when,
+    durationMinutes: input.durationMinutes,
+    zone,
+  });
+  if (closed) return jsonNoStore({ error: closed }, { status: 409 });
 
   // Resolve the student, creating the account when the admin typed a new one.
   let credentials: { email: string; password: string } | null = null;
   let studentId = input.studentId ?? "";
 
   if (!studentId) {
+    // ensureStudentAccount reuses whoever owns the address. Staff and tutors
+    // must never be silently booked (and mailed) as "the student".
+    const owner = await prisma.user.findFirst({
+      where: { email: input.newStudentEmail!.trim().toLowerCase(), deletedAt: null },
+      select: { accountType: true, staffMember: { select: { id: true } }, tutorProfile: { select: { id: true } } },
+    });
+    if (owner && (owner.accountType !== "student" || owner.staffMember || owner.tutorProfile)) {
+      return jsonNoStore(
+        { error: "That email belongs to an account that is not a student. Pick the student from the list or use another email." },
+        { status: 409 },
+      );
+    }
     const account = await ensureStudentAccount(input.newStudentEmail!, input.newStudentName);
     studentId = account.id;
     credentials = account.credentials;
@@ -126,7 +167,14 @@ export async function POST(request: NextRequest) {
   const booking = await mutateAs(ctx, {
     action: "demo.schedule",
     entityType: "DemoBooking",
-    metadata: { studentId: student.id, tutorId: tutor.id, subject: input.subject, scheduledAt: when },
+    metadata: {
+      studentId: student.id,
+      tutorId: tutor.id,
+      subject: input.subject,
+      scheduledAt: when,
+      // The credential mint is part of this action and is logged with it.
+      ...(credentials ? { createdStudentAccount: true, createdUserId: student.id } : {}),
+    },
     run: async (tx) => {
       const created = await tx.demoBooking.create({
         data: {

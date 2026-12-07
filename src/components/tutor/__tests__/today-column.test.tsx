@@ -60,6 +60,25 @@ describe("classAction — the action follows the clock", () => {
   });
 });
 
+describe("late start", () => {
+  it("turns Join into a danger nudge once the class has started and the tutor is not in", () => {
+    expect(classAction(klass({ tutorJoinedAt: null }), START - MINUTE)).toBe("join");
+    expect(classAction(klass({ tutorJoinedAt: null }), START + 6 * MINUTE)).toBe("late");
+    expect(classAction(klass({ tutorJoinedAt: null }), END)).toBe("attendance");
+  });
+
+  it("stays plain Join when the tutor has joined, or presence is unknown", () => {
+    expect(classAction(klass({ tutorJoinedAt: new Date(START).toISOString() }), START + 6 * MINUTE)).toBe("join");
+    expect(classAction(klass(), START + 6 * MINUTE)).toBe("join");
+  });
+
+  it("says how late, and links to the classroom", () => {
+    render(<TodayColumn classes={[klass({ tutorJoinedAt: null })]} now={START + 7 * MINUTE} />);
+    const link = screen.getByRole("link", { name: "Join now - started 7m ago" });
+    expect(link.getAttribute("href")).toMatch(/^\/studio\/c1\/?$/);
+  });
+});
+
 describe("TodayColumn", () => {
   it("renders one row per class, in time order, each with its own action", () => {
     // Inside the join window for the 16:30, after the 11:30, before the 18:30.

@@ -1,4 +1,9 @@
+import { redirect } from "next/navigation";
+
 import { requireAdminSession } from "../_lib/admin-auth";
+import { getStaffContext } from "../_lib/access";
+import { pinnedRailViews } from "../_lib/pinned-views";
+import { NAV_CAPABILITIES } from "../_ui/nav";
 import { AdminBreadcrumbs, AdminRail } from "./AdminNav";
 import { CommandPalette } from "./CommandPalette";
 import { ImpersonationBanner } from "./ImpersonationBanner";
@@ -8,6 +13,14 @@ import { MobileAdminNav } from "./MobileAdminNav";
 
 export async function AdminShell({ children }: { children: React.ReactNode }) {
   const session = await requireAdminSession();
+  // A valid cookie is not enough: getStaffContext also refuses a revoked or
+  // expired Session row, paused or offboarded staff, and users with no
+  // StaffMember. Without this, ungated pages (dashboard, imports, ui-gallery)
+  // rendered for all of them.
+  const ctx = await getStaffContext();
+  if (!ctx) redirect("/admin/login");
+  const held = NAV_CAPABILITIES.filter((capability) => (ctx.capabilities as ReadonlySet<string>).has(capability));
+  const pinned = await pinnedRailViews(ctx);
 
   return (
     <div className="min-h-screen" style={{ background: "var(--ac-canvas)", color: "var(--ac-ink)" }}>
@@ -19,7 +32,7 @@ export async function AdminShell({ children }: { children: React.ReactNode }) {
           className="fixed inset-y-0 left-0 z-30 hidden w-[var(--ac-rail-w)] flex-col border-r lg:flex"
           style={{ background: "var(--ac-surface-2)", borderColor: "var(--ac-line)" }}
         >
-          <AdminRail />
+          <AdminRail held={held} pinned={pinned} />
         </aside>
 
         <div className="min-w-0 flex-1 lg:pl-[var(--ac-rail-w)]">
@@ -28,7 +41,7 @@ export async function AdminShell({ children }: { children: React.ReactNode }) {
             style={{ background: "var(--ac-surface)", borderColor: "var(--ac-line)" }}
           >
             <MobileAdminNav>
-              <AdminRail />
+              <AdminRail held={held} pinned={pinned} />
             </MobileAdminNav>
 
             <div className="min-w-0 flex-1">

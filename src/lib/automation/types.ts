@@ -424,3 +424,10 @@ export const MAX_HOPS = 3;
 
 /** The `SiteSetting` key holding the global kill switch. */
 export const KILL_SWITCH_KEY = "automation.killSwitch";
+
+/**
+ * The events something in the app actually raises (via `emitEvent` in
+ * `./emit.ts`). A rule listening for any other event can be saved but never
+ * runs, and the console says so.
+ */
+export const WIRED_EVENTS: readonly string[] = ["payment.failed", "package.low_balance", "lead.created"];

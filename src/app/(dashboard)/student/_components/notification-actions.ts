@@ -10,8 +10,8 @@ import { isMissingSchema } from "@/lib/student/payments";
 /**
  * Mark-read for the student's notification bell (studentplan.md S1).
  *
- * A `"use server"` module is a public POST endpoint, so this file exports one
- * async function and nothing else — no types, no constants, which is why the
+ * A `"use server"` module is a public POST endpoint, so this file exports only
+ * async functions — no types, no constants, which is why the
  * caller infers the result shape instead of importing it.
  *
  * Three rules it keeps, in the order of what they cost when broken:
@@ -59,5 +59,70 @@ export async function markStudentNotificationsRead(
       return { ok: false, marked: 0, error: "Notifications are not switched on yet." };
     }
     throw error;
+  }
+}
+
+/**
+ * The viewer's own newest notifications, for the bell in the shell on every
+ * student page. Keyed to the session user, never to a `?child=`: a parent
+ * viewing a child sees their own bell. Newest first, so the day grouping
+ * holds; served by `Notification_userId_readAt_createdAt`.
+ */
+export async function loadMyNotifications(): Promise<{
+  ok: boolean;
+  now: number;
+  /** null when `Notification` is not migrated. */
+  rows:
+    | {
+        id: string;
+        kind: string;
+        title: string;
+        body: string | null;
+        href: string | null;
+        priority: string;
+        subjectType: string | null;
+        subjectId: string | null;
+        readAt: string | null;
+        createdAt: string;
+      }[]
+    | null;
+  truncated: boolean;
+}> {
+  const now = Date.now();
+  const user = await getServerUser().catch(() => null);
+  if (!user) return { ok: false, now, rows: [], truncated: false };
+
+  const TAKE = 20;
+  try {
+    const rows = await prisma.notification.findMany({
+      where: { userId: user.id },
+      orderBy: { createdAt: "desc" },
+      take: TAKE,
+      select: {
+        id: true,
+        kind: true,
+        title: true,
+        body: true,
+        href: true,
+        priority: true,
+        subjectType: true,
+        subjectId: true,
+        readAt: true,
+        createdAt: true,
+      },
+    });
+    return {
+      ok: true,
+      now,
+      truncated: rows.length >= TAKE,
+      rows: rows.map((row) => ({
+        ...row,
+        readAt: row.readAt ? row.readAt.toISOString() : null,
+        createdAt: row.createdAt.toISOString(),
+      })),
+    };
+  } catch (error) {
+    if (isMissingSchema(error)) return { ok: true, now, rows: null, truncated: false };
+    return { ok: false, now, rows: [], truncated: false };
   }
 }

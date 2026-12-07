@@ -79,6 +79,8 @@ export type FilterableTutor = {
   tutorId: string;
   slug: string;
   displayName: string;
+  /** `Tutor.avatarUrl`. Display only; optional so fixtures need not invent one. */
+  photoUrl?: string | null;
   /** `TutorCurriculum.curriculum` — "IB" | "IGCSE" | "BOTH". */
   curricula: readonly string[];
   /** `TutorSubject.subjectSlug`. */

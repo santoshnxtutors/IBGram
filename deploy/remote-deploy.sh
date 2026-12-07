@@ -610,17 +610,32 @@ lock() {
 # The standby check runs a second Next.js beside the live one, so die here,
 # before anything is touched, when the box cannot hold both.
 check_memory() {
-  local cap="${NEXT_MAX_MEMORY:-2560M}" need_mb avail_mb
+  local cap="${NEXT_MAX_MEMORY:-2560M}" need_mb avail_mb live_mb
   case "$cap" in
     *[Gg]) need_mb=$((${cap%[Gg]} * 1024)) ;;
     *[Mm]) need_mb="${cap%[Mm]}" ;;
     *) need_mb="$cap" ;;
   esac
   case "$need_mb" in '' | *[!0-9]*) return 0 ;; esac   # unparseable: do not guess
+  # NEXT_MAX_MEMORY is the restart cap, not what a Next.js process uses. Size the
+  # standby from the live one instead (largest ibgram-nextjs RSS, plus 512 MB for
+  # the standby backend), never above the cap; the cap is only the fallback when
+  # nothing is running yet.
+  live_mb="$({ $PM2 jlist 2>/dev/null || true; } | node -e '
+    let raw = "";
+    process.stdin.on("data", (d) => (raw += d)).on("end", () => {
+      let list = [], max = 0;
+      try { list = JSON.parse(raw.slice(raw.indexOf("["))); } catch {}
+      for (const p of list) {
+        if (/^ibgram-nextjs(-[0-9]+)?$/.test(p.name) && p.monit) max = Math.max(max, p.monit.memory || 0);
+      }
+      if (max > 0) console.log(Math.ceil(max / 1048576));
+    });' 2>/dev/null || true)"
+  case "$live_mb" in '' | *[!0-9]*) ;; *) [ $((live_mb + 512)) -ge "$need_mb" ] || need_mb=$((live_mb + 512)) ;; esac
   need_mb=$((need_mb + 1024))
   avail_mb="$(awk '/^MemAvailable:/ { printf "%d", $2 / 1024 }' /proc/meminfo 2>/dev/null || true)"
   [ -n "$avail_mb" ] || return 0
-  say "Memory: the standby check needs $need_mb MB (NEXT_MAX_MEMORY + 1 GB); $avail_mb MB available."
+  say "Memory: the standby check needs $need_mb MB (live Next.js ${live_mb:-unknown} MB + standby backend + 1 GB, capped by NEXT_MAX_MEMORY); $avail_mb MB available."
   [ "$avail_mb" -ge "$need_mb" ] || die "only $avail_mb MB of memory is available, $need_mb MB needed to health-check beside the live release. The running app was not touched."
 }
 

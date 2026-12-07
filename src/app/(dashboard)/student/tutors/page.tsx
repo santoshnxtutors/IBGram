@@ -15,6 +15,7 @@ import {
   studentButton,
   type Metric,
 } from "@/components/student";
+import { PersonAvatar } from "@/components/tutors/PersonAvatar";
 import { getServerUser } from "@/lib/auth/server";
 import { filterTutors, shortlistCompare, type FilterableTutor } from "@/lib/student/tutor-filters";
 import { effectiveState, isTerminal } from "@/lib/student/proposals";
@@ -26,9 +27,6 @@ import { ProposalInbox } from "./_components/proposal-inbox";
 import { MyTutorActions, ProposalList } from "./_components/proposal-actions";
 import { SearchLogger } from "./_components/search-logger";
 import {
-  CURRICULA,
-  DAYS,
-  MODES,
   SHORTLIST_CAP,
   activeFacetCount,
   compareHref,
@@ -37,11 +35,10 @@ import {
   parseQuery,
   parseShortlist,
   toggleShortlistHref,
-  value,
   values,
   type RawParams,
 } from "./_components/search-params";
-import { WhenLocal, ZoneField } from "./_components/viewer-clock";
+import { WhenLocal } from "./_components/viewer-clock";
 
 /**
  * Tutors (studentplan.md §5, Phase S3).
@@ -78,12 +75,6 @@ import { WhenLocal, ZoneField } from "./_components/viewer-clock";
  */
 export const dynamic = "force-dynamic";
 
-const CURRICULUM_LABEL: Record<string, string> = {
-  IB: "IB",
-  IGCSE: "IGCSE",
-  BOTH: "IB and IGCSE",
-};
-
 const MODE_LABEL: Record<string, string> = {
   online: "Online",
   home: "At home",
@@ -101,26 +92,6 @@ function options(
   return [...seen]
     .map((entry) => ({ value: entry, label: labels[entry] ?? entry }))
     .sort((a, b) => a.label.localeCompare(b.label));
-}
-
-/** One tick box. 44px of target, and the label is the target. */
-function Tick({
-  name,
-  value: entry,
-  label,
-  checked,
-}: {
-  name: string;
-  value: string;
-  label: string;
-  checked: boolean;
-}) {
-  return (
-    <label className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2 pr-3">
-      <input type="checkbox" name={name} value={entry} defaultChecked={checked} className="size-4 shrink-0" />
-      <span className="min-w-0 truncate">{label}</span>
-    </label>
-  );
 }
 
 /**
@@ -174,7 +145,7 @@ function MyTutorRow({
             </p>
           )}
         </div>
-        <div className="shrink-0">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <MyTutorActions
             tutorId={tutor.tutorId}
             tutorName={tutor.displayName}
@@ -182,94 +153,125 @@ function MyTutorRow({
             conversationId={tutor.conversationId}
             target={target}
           />
+          {/* Straight to this tutor's plans, priced from their rate. */}
+          <Link href={`/payment/?tutor=${encodeURIComponent(tutor.slug)}`} {...studentButton("ghost")}>
+            Buy lessons
+          </Link>
         </div>
       </div>
     </Spine>
   );
 }
 
-/** One tutor in the directory. Server-rendered but for the Book button. */
+/**
+ * One tutor in the directory: photo, who they are, what they cost, and the two
+ * ways to start — a free demo, or paying for lessons straight away.
+ *
+ * "Book & pay" goes to that tutor's checkout (`/payment/?tutor=`), which shows
+ * their plans priced from their own rate. It only appears when the tutor has
+ * published a rate; without one there is nothing to charge.
+ */
 function DirectoryRow({
   tutor,
+  subjects,
   shortlisted,
   shortlistFull,
   href,
   target,
 }: {
   tutor: FilterableTutor;
+  /** The tutor's subjects as names, not slugs. */
+  subjects: string[];
   shortlisted: boolean;
   shortlistFull: boolean;
   href: string;
   target: BookTarget;
 }) {
+  const facts = [
+    tutor.curricula.join(" · ") || null,
+    tutor.modes.map((mode) => MODE_LABEL[mode] ?? mode).join(" · ") || null,
+    tutor.experienceYears == null
+      ? null
+      : `${tutor.experienceYears} ${tutor.experienceYears === 1 ? "year" : "years"}`,
+    // No reviews is a fact, and a known one. A rating with nothing behind it
+    // is the fabrication to avoid.
+    tutor.reviewCount === 0 || tutor.rating == null
+      ? "No reviews yet"
+      : `★ ${tutor.rating.toFixed(1)} from ${tutor.reviewCount} ${tutor.reviewCount === 1 ? "review" : "reviews"}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
-    <Spine state={shortlisted ? "active" : "idle"} className="py-3.5 pr-1">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <TutorChip
-              name={tutor.displayName}
-              subject={tutor.subjectSlugs.slice(0, 2).join(", ") || null}
-              className="min-w-0"
-            />
-            {tutor.verified && <StatusDot tone="ok" label="Verified" />}
+    <Spine state={shortlisted ? "active" : "idle"} className="py-4 pr-1">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-5">
+        <div className="flex min-w-0 flex-1 items-start gap-3.5">
+          <PersonAvatar src={tutor.photoUrl} name={tutor.displayName} className="size-14 text-lg" />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <p className="min-w-0 break-words font-semibold" style={{ color: "var(--ac-ink)" }}>
+                {tutor.displayName}
+              </p>
+              {tutor.verified && <StatusDot tone="ok" label="Verified" />}
+            </div>
+            {subjects.length > 0 && (
+              <p className="mt-0.5 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+                {subjects.slice(0, 3).join(" · ")}
+                {subjects.length > 3 ? ` · +${subjects.length - 3} more` : ""}
+              </p>
+            )}
+            {tutor.headline && (
+              <p className="mt-1 line-clamp-2 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+                {tutor.headline}
+              </p>
+            )}
+            {facts && (
+              <p className="mt-1 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+                {facts}
+              </p>
+            )}
           </div>
-          {tutor.headline && (
-            <p
-              className="mt-1 min-w-0 truncate text-[length:var(--ac-text-sm)]"
-              style={{ color: "var(--ac-ink-2)" }}
-            >
-              {tutor.headline}
-            </p>
-          )}
-          <p
-            className="mt-1 min-w-0 truncate text-[length:var(--ac-text-sm)]"
-            style={{ color: "var(--ac-ink-3)" }}
-          >
-            {[
-              tutor.curricula.join(" · ") || null,
-              tutor.modes.map((mode) => MODE_LABEL[mode] ?? mode).join(" · ") || null,
-              tutor.experienceYears == null
-                ? null
-                : `${tutor.experienceYears} ${tutor.experienceYears === 1 ? "year" : "years"}`,
-              // No reviews is a fact, and a known one. A rating with nothing
-              // behind it is the fabrication to avoid.
-              tutor.reviewCount === 0 || tutor.rating == null
-                ? "No reviews yet"
-                : `${tutor.rating.toFixed(1)} from ${tutor.reviewCount} ${tutor.reviewCount === 1 ? "review" : "reviews"}`,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+        <div className="flex flex-col gap-2 md:w-52 md:shrink-0">
           {tutor.hourlyRate && (
-            <span className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
-              <Money amount={tutor.hourlyRate} currency={tutor.currency} /> / hour
-            </span>
+            <p className="font-semibold md:text-right" style={{ color: "var(--ac-ink)" }}>
+              <Money amount={tutor.hourlyRate} currency={tutor.currency} />
+              <span className="font-normal" style={{ color: "var(--ac-ink-3)" }}>
+                {" "}
+                / hour
+              </span>
+            </p>
           )}
-          <a href={`/tutor-profile/${tutor.slug}/`} target="_blank" rel="noreferrer" {...studentButton("quiet")}>
-            Profile
-          </a>
-          {shortlisted ? (
-            <Link href={href} {...studentButton("ghost")}>
-              Shortlisted — remove
-            </Link>
-          ) : shortlistFull ? (
-            <span
-              className="text-[length:var(--ac-text-sm)]"
-              title={`A shortlist holds ${SHORTLIST_CAP} tutors. Remove one to add another.`}
-              style={{ color: "var(--ac-ink-3)" }}
-            >
-              Shortlist full
-            </span>
-          ) : (
-            <Link href={href} {...studentButton("ghost")}>
-              Shortlist
-            </Link>
-          )}
-          <BookButton target={target} />
+          <div className={`grid gap-2 ${tutor.hourlyRate ? "grid-cols-2 md:grid-cols-1" : "grid-cols-1"}`}>
+            {tutor.hourlyRate && (
+              <Link href={`/payment/?tutor=${encodeURIComponent(tutor.slug)}`} {...studentButton("primary")}>
+                Book &amp; pay
+              </Link>
+            )}
+            <BookButton target={target} label="Free demo" tone={tutor.hourlyRate ? "ghost" : "primary"} />
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 text-[length:var(--ac-text-sm)] md:justify-end">
+            <a href={`/tutor-profile/${tutor.slug}/`} target="_blank" rel="noreferrer" {...studentButton("quiet")}>
+              View profile
+            </a>
+            {shortlisted ? (
+              <Link href={href} {...studentButton("quiet")}>
+                Shortlisted — remove
+              </Link>
+            ) : shortlistFull ? (
+              <span
+                title={`A shortlist holds ${SHORTLIST_CAP} tutors. Remove one to add another.`}
+                style={{ color: "var(--ac-ink-3)" }}
+              >
+                Shortlist full
+              </span>
+            ) : (
+              <Link href={href} {...studentButton("quiet")}>
+                Shortlist
+              </Link>
+            )}
+          </div>
         </div>
       </div>
     </Spine>
@@ -319,6 +321,7 @@ export default async function StudentTutorsPage({
   const livePitches = liveProposals(pitches, now);
 
   const query = parseQuery(raw);
+  const subjectOptions = options(data.directory, (tutor) => tutor.subjectSlugs, data.labels.subjects);
   const filters = parseFilters(raw);
   const result = filterTutors(data.directory, filters, now);
   // The typed box intersects with the facets rather than replacing them.
@@ -518,21 +521,25 @@ export default async function StudentTutorsPage({
           >
             <Panel className="p-4">
               {/* A GET form: the URL is the state, so this needs no JavaScript. */}
-              <form method="get" action="/student/tutors" className="flex flex-col gap-4">
-                <ZoneField />
+              <form
+                method="get"
+                action="/student/tutors"
+                className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)_auto] md:items-end"
+              >
                 {shortlistIds.map((id) => (
                   <input key={id} type="hidden" name="shortlist" value={id} readOnly />
                 ))}
 
-                <div>
+                <div className="min-w-0">
                   <label htmlFor="q" className="ac-section">
-                    NAME OR SUBJECT
+                    TUTOR NAME
                   </label>
                   <input
                     id="q"
                     name="q"
+                    type="search"
                     defaultValue={query}
-                    placeholder="Priya, or maths"
+                    placeholder="Search by name"
                     className="mt-1.5 min-h-11 w-full rounded-[var(--ac-radius-sm)] border px-3 outline-none focus:border-[var(--ac-azure-500)]"
                     style={{
                       borderColor: "var(--ac-line-strong)",
@@ -542,152 +549,25 @@ export default async function StudentTutorsPage({
                   />
                 </div>
 
-                <fieldset className="min-w-0">
-                  <legend className="ac-section">BOARD</legend>
-                  <div className="flex flex-wrap">
-                    {CURRICULA.map((entry) => (
-                      <Tick
-                        key={entry}
-                        name="curriculum"
-                        value={entry}
-                        label={CURRICULUM_LABEL[entry] ?? entry}
-                        checked={values(raw, "curriculum").includes(entry)}
-                      />
+                <div className="min-w-0">
+                  <label htmlFor="subject" className="ac-section">
+                    SUBJECT
+                  </label>
+                  <select
+                    id="subject"
+                    name="subject"
+                    defaultValue={values(raw, "subject")[0] ?? ""}
+                    className="mt-1.5 min-h-11 w-full min-w-0 rounded-[var(--ac-radius-sm)] border px-3"
+                    style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" }}
+                  >
+                    <option value="">All subjects</option>
+                    {subjectOptions.map((entry) => (
+                      <option key={entry.value} value={entry.value}>
+                        {entry.label}
+                      </option>
                     ))}
-                  </div>
-                </fieldset>
-
-                <fieldset className="min-w-0">
-                  <legend className="ac-section">HOW</legend>
-                  <div className="flex flex-wrap">
-                    {MODES.map((entry) => (
-                      <Tick
-                        key={entry}
-                        name="mode"
-                        value={entry}
-                        label={MODE_LABEL[entry] ?? entry}
-                        checked={values(raw, "mode").includes(entry)}
-                      />
-                    ))}
-                  </div>
-                </fieldset>
-
-                <FacetSelect
-                  name="subject"
-                  label="SUBJECT"
-                  chosen={values(raw, "subject")}
-                  entries={options(data.directory, (tutor) => tutor.subjectSlugs, data.labels.subjects)}
-                />
-                <FacetSelect
-                  name="grade"
-                  label="LEVEL"
-                  chosen={values(raw, "grade")}
-                  entries={options(data.directory, (tutor) => tutor.grades)}
-                />
-                <FacetSelect
-                  name="city"
-                  label="CITY"
-                  chosen={values(raw, "city")}
-                  entries={options(data.directory, (tutor) => tutor.citySlugs, data.labels.cities)}
-                />
-                <FacetSelect
-                  name="area"
-                  label="AREA"
-                  chosen={values(raw, "area")}
-                  entries={options(data.directory, (tutor) => tutor.areaSlugs, data.labels.areas)}
-                />
-                <FacetSelect
-                  name="language"
-                  label="LANGUAGE"
-                  chosen={values(raw, "language")}
-                  entries={options(data.directory, (tutor) => tutor.languages)}
-                />
-
-                <div className="flex flex-wrap gap-3">
-                  <div className="min-w-0 flex-1">
-                    <label htmlFor="min" className="ac-section">
-                      BUDGET FROM
-                    </label>
-                    <input
-                      id="min"
-                      name="min"
-                      type="number"
-                      min="0"
-                      step="1"
-                      inputMode="numeric"
-                      defaultValue={value(raw, "min") ?? ""}
-                      className="mt-1.5 min-h-11 w-full rounded-[var(--ac-radius-sm)] border px-3"
-                      style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" }}
-                    />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <label htmlFor="max" className="ac-section">
-                      BUDGET TO
-                    </label>
-                    <input
-                      id="max"
-                      name="max"
-                      type="number"
-                      min="0"
-                      step="1"
-                      inputMode="numeric"
-                      defaultValue={value(raw, "max") ?? ""}
-                      className="mt-1.5 min-h-11 w-full rounded-[var(--ac-radius-sm)] border px-3"
-                      style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" }}
-                    />
-                  </div>
+                  </select>
                 </div>
-                <p className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
-                  Per hour, in rupees. A tutor who has not published a rate is not shown while a budget is
-                  set — we would rather leave them out than guess their price.
-                </p>
-
-                <fieldset className="min-w-0">
-                  <legend className="ac-section">WHEN YOU ARE FREE</legend>
-                  <div className="flex flex-wrap">
-                    {DAYS.map((day) => (
-                      <Tick
-                        key={day.value}
-                        name="day"
-                        value={String(day.value)}
-                        label={day.label}
-                        checked={values(raw, "day").includes(String(day.value))}
-                      />
-                    ))}
-                  </div>
-                  <div className="mt-1 flex flex-wrap gap-3">
-                    <div className="min-w-0 flex-1">
-                      <label htmlFor="from" className="ac-section">
-                        FROM
-                      </label>
-                      <input
-                        id="from"
-                        name="from"
-                        type="time"
-                        defaultValue={value(raw, "from") ?? ""}
-                        className="mt-1.5 min-h-11 w-full rounded-[var(--ac-radius-sm)] border px-3"
-                        style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" }}
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <label htmlFor="to" className="ac-section">
-                        TO
-                      </label>
-                      <input
-                        id="to"
-                        name="to"
-                        type="time"
-                        defaultValue={value(raw, "to") ?? ""}
-                        className="mt-1.5 min-h-11 w-full rounded-[var(--ac-radius-sm)] border px-3"
-                        style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" }}
-                      />
-                    </div>
-                  </div>
-                  <p className="mt-1.5 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
-                    In your own timezone, matched against each tutor&apos;s — including tutors teaching from
-                    another country.
-                  </p>
-                </fieldset>
 
                 <button type="submit" {...studentButton("primary")}>
                   Show tutors
@@ -722,6 +602,7 @@ export default async function StudentTutorsPage({
                       <li key={tutor.tutorId}>
                         <DirectoryRow
                           tutor={tutor}
+                          subjects={tutor.subjectSlugs.map((slug) => data.labels.subjects[slug] ?? slug)}
                           shortlisted={shortlistIds.includes(tutor.tutorId)}
                           shortlistFull={shortlistIds.length >= SHORTLIST_CAP}
                           href={toggleShortlistHref(raw, "/student/tutors", tutor.tutorId)}
@@ -751,52 +632,6 @@ export default async function StudentTutorsPage({
           />
         </>
       )}
-    </div>
-  );
-}
-
-/**
- * A multi-select of a facet's real values.
- *
- * A native `<select multiple>`, which is rung four of the ladder: it is
- * keyboard-accessible, it works with no JavaScript, it submits repeated keys
- * exactly as `parseFilters` reads them, and on a phone it opens the platform's
- * own picker. The section renders nothing when the directory has no values for
- * it — an empty "LANGUAGE" box tells a student we have no languages.
- */
-function FacetSelect({
-  name,
-  label,
-  chosen,
-  entries,
-}: {
-  name: string;
-  label: string;
-  chosen: string[];
-  entries: Array<{ value: string; label: string }>;
-}) {
-  if (entries.length === 0) return null;
-
-  return (
-    <div className="min-w-0">
-      <label htmlFor={`facet-${name}`} className="ac-section">
-        {label}
-      </label>
-      <select
-        id={`facet-${name}`}
-        name={name}
-        multiple
-        defaultValue={chosen}
-        size={Math.min(5, entries.length)}
-        className="mt-1.5 w-full min-w-0 rounded-[var(--ac-radius-sm)] border px-2 py-2"
-        style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" }}
-      >
-        {entries.map((entry) => (
-          <option key={entry.value} value={entry.value}>
-            {entry.label}
-          </option>
-        ))}
-      </select>
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { PRIVATE_ROOT } from "@/app/admin/_lib/documents";
+import { PRIVATE_ROOT } from "@/lib/documents/private-root";
 import { TUTOR_APPLICATION_TITLE } from "@/lib/tutor-applications";
 import { ingestLead } from "@/lib/leads/ingest";
 import { clientIp } from "@/lib/client-ip";

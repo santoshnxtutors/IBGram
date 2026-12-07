@@ -34,7 +34,10 @@ const db = vi.hoisted(() => ({
   commissionRule: { findMany: vi.fn() },
   payout: { findMany: vi.fn(), findUnique: vi.fn(), upsert: vi.fn(), updateMany: vi.fn() },
   ledgerEntry: { createMany: vi.fn(), findMany: vi.fn() },
+  tutor: { findUnique: vi.fn(async () => ({ userId: "tutor-user-1" })) },
 }));
+const notify = vi.hoisted(() => ({ notifyUsers: vi.fn(async () => ({ created: 1, duplicates: 0, error: null })) }));
+vi.mock("@/lib/notify/user", () => notify);
 
 const h = vi.hoisted(() => ({ mutateAs: vi.fn(), requireCapability: vi.fn(), requireConfirmed: vi.fn() }));
 
@@ -495,6 +498,20 @@ describe("markPayoutPaidAction", () => {
       expect.objectContaining({ account: "cash", debit: "0.00", credit: "2800.00", refType: "Payout" }),
     ]);
     expect(rows.every((row: { txnId: string }) => row.txnId === "payout:payout-1")).toBe(true);
+  });
+
+  it("tells the tutor in-app once paid, and a notify failure does not fail the payment", async () => {
+    approved();
+    // notifyUsers reports failure in its result and never throws; the payment stands.
+    notify.notifyUsers.mockResolvedValueOnce({ created: 0, duplicates: 0, error: "notification table down" });
+    const result = await markPayoutPaidAction(
+      form({ id: "payout-1", reason: "Transfer sent this morning", reference: "UTR99881234", method: "bank" }),
+    );
+    expect(result).toMatchObject({ ok: true });
+    expect(notify.notifyUsers).toHaveBeenLastCalledWith(
+      expect.objectContaining({ kind: "payout.paid", subjectType: "Payout", subjectId: "payout-1" }),
+      ["tutor-user-1"],
+    );
   });
 
   it("refuses a statement nobody has approved", async () => {

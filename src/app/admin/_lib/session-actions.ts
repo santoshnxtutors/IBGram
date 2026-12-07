@@ -1,5 +1,6 @@
 "use server";
 
+import { emitLowBalance } from "@/lib/automation/emit";
 import { syncDemoFromSession } from "@/lib/studio/demo-booking";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -29,6 +30,8 @@ import { fromZone, inZone, safeZone } from "@/lib/sessions/timezone";
 
 import { AccessDeniedError, isMissingTableError, requireCapability, requireConfirmed } from "./access";
 import { AuditRequiredError, mutateAs } from "./audit";
+import { closureProblem, loadHolidays } from "./holiday-reads";
+import { holidaysBlockingSession } from "@/lib/sessions/holidays";
 import { loadRules } from "./commission-admin";
 import {
   QUOTE_TTL_MINUTES,
@@ -291,6 +294,8 @@ export async function createSessionAction(form: FormData): Promise<SessionAction
     if (conflicts.length > 0) {
       return { ok: false, error: describeConflicts(conflicts, zone) };
     }
+    const closed = await closureProblem({ tutorId: input.tutorId, studentId, at, durationMinutes: input.durationMinutes, zone });
+    if (closed) return { ok: false, error: closed };
 
     await mutateAs(ctx, {
       action: "session.create",
@@ -376,6 +381,16 @@ export async function planPackageScheduleAction(
       tutorTimezone: inputs.tutorZone,
       studentTimezone: inputs.studentZone,
     });
+
+    // A closure (platform, this tutor, this student) takes its date out of the
+    // plan and into the "could not place" count.
+    // ponytail: blocked dates are dropped, not re-planned further out; draw again from a later date if needed.
+    const blocked = await blockedInstants(inputs.tutorId, inputs.studentId, plan.sessions.map((s) => s.scheduledAt), parsed.data.durationMinutes);
+    if (blocked.size > 0) {
+      plan.sessions = plan.sessions.filter((session) => !blocked.has(session.scheduledAt.getTime()));
+      plan.unplaced += blocked.size;
+      plan.note = `${blocked.size} date${blocked.size === 1 ? "" : "s"} fell inside a closure and ${blocked.size === 1 ? "was" : "were"} left out.${plan.note ? ` ${plan.note}` : ""}`;
+    }
 
     const endsAt = planEndsAt(plan);
     return {
@@ -495,6 +510,15 @@ export async function schedulePackageAction(form: FormData): Promise<SessionActi
       return {
         ok: false,
         error: `${uncovered.length} of these times is outside ${inputs.tutorName}'s declared hours (first: ${uncovered[0]!.tutorLocal} ${inputs.tutorZone}). Draw the schedule again.`,
+      };
+    }
+
+    // Re-checked at write time: a closure declared after the preview still wins.
+    const closed = await blockedInstants(inputs.tutorId, inputs.studentId, instants, input.durationMinutes);
+    if (closed.size > 0) {
+      return {
+        ok: false,
+        error: `${closed.size} of these times falls inside a closure declared since the preview. Draw the schedule again.`,
       };
     }
 
@@ -1385,6 +1409,15 @@ export async function markAttendanceAction(form: FormData): Promise<SessionActio
       },
     });
 
+    // Committed: the CAS above either applied or unwound the whole write.
+    if (consumeDelta > 0 && session.package) {
+      await emitLowBalance(
+        { id: session.package.id, sessionsTotal: session.package.sessionsTotal, status: session.package.status, subject: session.subject },
+        session.package.sessionsUsed,
+        session.package.sessionsUsed + consumeDelta,
+      );
+    }
+
     revalidatePath(ATTENDANCE);
     revalidatePath(SESSIONS);
     return {
@@ -1685,4 +1718,27 @@ export async function postOneOffEarningsAction(form: FormData): Promise<SessionA
   } catch (caught) {
     return { ok: false, error: describe(caught) };
   }
+}
+
+/** The instants (as epoch ms) a holiday covers for this tutor and student. */
+async function blockedInstants(
+  tutorId: string,
+  studentId: string | null,
+  instants: readonly Date[],
+  durationMinutes: number,
+): Promise<Set<number>> {
+  if (instants.length === 0) return new Set();
+  const times = instants.map((at) => at.getTime());
+  const { holidays } = await loadHolidays(
+    tutorId,
+    studentId ? [studentId] : [],
+    new Date(Math.min(...times)),
+    new Date(Math.max(...times) + durationMinutes * 60_000),
+  );
+  if (holidays.length === 0) return new Set();
+  return new Set(
+    instants
+      .filter((scheduledAt) => holidaysBlockingSession({ id: "candidate", scheduledAt, durationMinutes, tutorId, studentId }, holidays).length > 0)
+      .map((at) => at.getTime()),
+  );
 }

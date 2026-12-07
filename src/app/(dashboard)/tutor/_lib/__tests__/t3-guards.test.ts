@@ -48,7 +48,7 @@ vi.mock("@/lib/db", () => ({ prisma: db.prisma, default: db.prisma }));
 vi.mock("@/lib/chat/safety", () => ({ blockersAmong: vi.fn(async () => db.blockers) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/studio/demo-booking", () => ({ syncDemoFromSession: vi.fn() }));
-vi.mock("@/app/admin/_lib/commission-admin", () => ({ loadRules: vi.fn(async () => []) }));
+vi.mock("@/lib/money/commission-rules", () => ({ loadRules: vi.fn(async () => []) }));
 vi.mock("@/lib/settings/store", () => ({ activeCancellationPolicy: vi.fn() }));
 vi.mock("../t3-data", async (original) => ({
   ...(await original<typeof import("../t3-data")>()),

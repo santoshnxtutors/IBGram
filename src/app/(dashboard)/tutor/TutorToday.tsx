@@ -105,6 +105,7 @@ export function TutorToday({
         noteWritten: klass.noteWritten,
         joinUrl: klass.joinUrl,
         href: klass.href,
+        tutorJoinedAt: klass.tutorJoinedAt,
       })),
     [classes],
   );

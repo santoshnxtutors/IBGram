@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { getServerUser } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
 import { recordCancellationFee, toStoredEntries } from "@/lib/money/ledger";
+import { notifyUsers } from "@/lib/notify/user";
 import { statusAfterDelivery } from "@/lib/packages/balance";
 import { activeCancellationPolicy } from "@/lib/settings/store";
 import {
@@ -16,7 +17,11 @@ import {
   type StudentCancellationPolicy,
 } from "@/lib/student/cancellation";
 import { HOMEWORK_DONE, HOMEWORK_UNDONE } from "@/lib/student/classes-loader";
+import { bookedBetween, openHoursBetween } from "@/lib/student/open-hours";
 import { isMissingSchema } from "@/lib/student/payments";
+import { freeSlots, RESCHEDULE_DAYS } from "@/lib/student/reschedule";
+import { checkBooking } from "@/lib/tutor/availability";
+import { z } from "zod";
 
 /**
  * Everything the Classes page WRITES (studentplan.md §S2).
@@ -392,10 +397,10 @@ class StaleClass extends Error {}
 /**
  * "Reschedule" — ask for this class to be moved, at the quoted fee.
  *
- * It does not move the class, and it says so. Picking a new time needs the
- * tutor's real availability, which is Phase S3's work; until then a student
- * choosing a slot the tutor cannot teach is a worse outcome than a request
- * somebody answers. So this writes the ASK — an event the notification rules
+ * It does not move the class, and it says so. This is the fallback for a
+ * demo booking with no class behind it, and for a tutor with no weekly hours
+ * set — otherwise `rescheduleClassAction` moves it to a real free slot. So
+ * this writes the ASK — an event the notification rules
  * route to the tutor, and a work item the desk can see — and changes nothing
  * about the class, which is what the student is told.
  */
@@ -446,6 +451,236 @@ export async function requestRescheduleAction(form: FormData): Promise<Result> {
   };
 }
 
+/**
+ * The free times this class can move to in the next fortnight, from the
+ * tutor's real hours minus everything already booked, or `slots: null` when
+ * the tutor has no weekly hours set (the sheet then falls back to asking).
+ * Only for a scheduled `TeachingSession` on the viewer's own timetable.
+ */
+export async function loadRescheduleSlotsAction(
+  id: string,
+): Promise<{ ok: true; slots: string[] | null } | { ok: false; error: string }> {
+  const viewer = await studentId();
+  if (!viewer) return { ok: false, error: "Sign in again to change this class." };
+  if (typeof id !== "string" || !id || id.length > 64) return { ok: false, error: "Reload the page and try again." };
+
+  try {
+    const found = await prisma.teachingSession.findFirst({
+      where: { id, studentId: viewer, status: "scheduled" },
+      select: { id: true, tutorId: true, durationMinutes: true, tutor: { select: { userId: true } } },
+    });
+    if (!found) return { ok: false, error: "That class is not on your timetable." };
+    if (!found.tutor.userId) return { ok: true, slots: null };
+
+    const now = new Date();
+    const until = new Date(now.getTime() + (RESCHEDULE_DAYS + 1) * 86_400_000);
+    const hours = await openHoursBetween(found.tutorId, viewer, now, until);
+    if (hours.grid.length === 0) return { ok: true, slots: null };
+
+    const booked = await bookedBetween(
+      prisma,
+      { tutorId: found.tutorId, tutorUserId: found.tutor.userId, studentId: viewer },
+      { gte: new Date(now.getTime() - 86_400_000), lt: until },
+    );
+    const slots = freeSlots({
+      hours,
+      booked,
+      klass: { id: found.id, durationMinutes: found.durationMinutes, tutorId: found.tutorId, studentId: viewer },
+      now,
+    });
+    return { ok: true, slots: slots.map((at) => at.toISOString()) };
+  } catch (error) {
+    if (isMissingSchema(error)) return { ok: true, slots: null };
+    return { ok: false, error: "We could not read your tutor's free times. Please try again." };
+  }
+}
+
+const RescheduleForm = z.object({
+  id: z.string({ message: "That class could not be identified. Reload the page." }).min(1, {
+    message: "That class could not be identified. Reload the page.",
+  }).max(64, { message: "That class could not be identified. Reload the page." }),
+  to: z.iso.datetime({ message: "Pick one of the free times." }),
+  quotedFeeMinor: z.coerce
+    .number({ message: "Reload the page to see the fee again." })
+    .int({ message: "Reload the page to see the fee again." })
+    .min(0, { message: "Reload the page to see the fee again." }),
+});
+
+/**
+ * Move a class to one of the tutor's free times, at the fee the sheet showed.
+ *
+ * The clash is re-read with the tutor's row locked, as `bookDemo` does, so two
+ * families cannot both take the hour. The class keeps its id, so its Studio
+ * link still works; a demo's booking is moved with it. A late-move fee is
+ * written to the class and the ledger exactly as quoted, or the move is
+ * refused and re-quoted.
+ */
+export async function rescheduleClassAction(form: FormData): Promise<Result> {
+  const viewer = await studentId();
+  if (!viewer) return { ok: false, error: "Sign in again to change this class." };
+
+  const parsed = RescheduleForm.safeParse({
+    id: text(form, "id"),
+    to: text(form, "to"),
+    quotedFeeMinor: text(form, "quotedFeeMinor"),
+  });
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Please try again." };
+  const { id, quotedFeeMinor } = parsed.data;
+  const to = new Date(parsed.data.to);
+  const at = new Date();
+  if (to.getTime() <= at.getTime()) return { ok: false, error: "Pick a time in the future." };
+
+  const found = await prisma.teachingSession.findFirst({
+    where: { id, studentId: viewer },
+    select: {
+      id: true,
+      tutorId: true,
+      subject: true,
+      scheduledAt: true,
+      durationMinutes: true,
+      status: true,
+      tutor: { select: { userId: true } },
+      package: { select: { ratePerSession: true, currency: true } },
+    },
+  });
+  if (!found) return { ok: false, error: "That class is not on your timetable." };
+  if (found.status !== "scheduled") {
+    return { ok: false, error: `This class is already ${found.status.replace("_", " ")}.` };
+  }
+  const tutorUserId = found.tutor.userId;
+  if (!tutorUserId) return { ok: false, error: "Your tutor's calendar is not set up yet. Ask to move it instead." };
+
+  const value = found.package?.ratePerSession.toString() ?? null;
+  const currency = found.package?.currency ?? "INR";
+  const outcome =
+    value === null
+      ? null
+      : cancellationOutcome({
+          startsAt: found.scheduledAt,
+          now: at,
+          policy: await policyFor(value, currency),
+          action: "reschedule",
+        });
+  const feeMinor = outcome?.feeMinor ?? 0;
+  if (feeMinor !== quotedFeeMinor) {
+    return {
+      ok: false,
+      error:
+        `The fee has changed since it was quoted — it is ${outcome?.feeLabel ?? formatMinor(0, currency)} now, not ` +
+        `${formatMinor(quotedFeeMinor, currency)}. Nothing has been moved or charged.`,
+      ...(outcome ? { requote: { feeLabel: outcome.feeLabel, reason: outcome.reason } } : {}),
+    };
+  }
+  const fee = feeMinor > 0 ? decimalFromMinor(feeMinor) : null;
+
+  const hours = await openHoursBetween(
+    found.tutorId,
+    viewer,
+    new Date(to.getTime() - 86_400_000),
+    new Date(to.getTime() + 86_400_000),
+  );
+  if (hours.grid.length === 0) {
+    return { ok: false, error: "Your tutor has not set their weekly hours. Ask to move it instead." };
+  }
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Tutor" WHERE id = ${found.tutorId} FOR UPDATE`;
+      const booked = await bookedBetween(
+        tx,
+        { tutorId: found.tutorId, tutorUserId, studentId: viewer },
+        { gte: new Date(to.getTime() - 43_200_000), lt: new Date(to.getTime() + 43_200_000) },
+      );
+      const verdict = checkBooking(
+        { id: found.id, scheduledAt: to, durationMinutes: found.durationMinutes, tutorId: found.tutorId, studentId: viewer },
+        hours,
+        { booked: booked.filter((row) => row.id !== found.id) },
+      );
+      if (!verdict.ok) throw new SlotTaken();
+
+      const moved = await tx.teachingSession.updateMany({
+        where: { id: found.id, studentId: viewer, status: "scheduled", scheduledAt: found.scheduledAt },
+        data: {
+          scheduledAt: to,
+          ...(fee ? { cancellationFee: fee, cancellationNote: `Moved late. ${outcome?.reason ?? ""}`.trim() } : {}),
+        },
+      });
+      if (moved.count === 0) throw new StaleClass();
+      await syncDemoFromSession(tx, found.id, { movedTo: to });
+
+      if (fee && value !== null) {
+        const entries = recordCancellationFee({
+          txnId: `sresch_${found.id}_${at.getTime()}`,
+          sessionId: found.id,
+          fee,
+          fromDeferred: false,
+          sessionValue: value,
+          currency,
+          entryDate: at,
+          note: `${found.subject} — moved late`,
+        });
+        if (entries.length > 0) await tx.ledgerEntry.createMany({ data: toStoredEntries(entries) });
+      }
+
+      await tx.auditLog.create({
+        data: {
+          actorId: viewer,
+          action: "session.rescheduled_by_student",
+          entityType: "TeachingSession",
+          entityId: found.id,
+          beforeJson: { scheduledAt: found.scheduledAt.toISOString() },
+          afterJson: { scheduledAt: to.toISOString(), cancellationFee: fee },
+          metadata: { currency, quotedFeeMinor, chargedFeeMinor: feeMinor },
+        },
+      });
+    });
+  } catch (error) {
+    if (error instanceof SlotTaken) {
+      return { ok: false, error: "That time has just been taken or is no longer free. Pick another." };
+    }
+    if (error instanceof StaleClass) {
+      return { ok: false, error: "This class changed while you were looking at it. Reload and try again." };
+    }
+    throw error;
+  }
+
+  await event(viewer, "session.rescheduled", "TeachingSession", found.id, {
+    subject: found.subject,
+    tutorUserId,
+    from: found.scheduledAt.toISOString(),
+    to: to.toISOString(),
+    feeMinor,
+    currency,
+  });
+
+  // In-app, after the commit; never throws, so it cannot undo the move. Keyed
+  // to the new time, so a second move of the same class is announced too.
+  await notifyUsers(
+    {
+      kind: "session.rescheduled",
+      title: `${found.subject} — moved by the student`,
+      body: `Now at ${to.toISOString().slice(0, 16).replace("T", " ")} UTC. It is on your schedule.`,
+      href: "/tutor/schedule",
+      priority: "urgent",
+      subjectType: "TeachingSession",
+      subjectId: `${found.id}@${to.toISOString()}`,
+    },
+    [tutorUserId],
+  );
+
+  revalidatePath("/student/schedule");
+  revalidatePath("/student");
+  if (fee) revalidatePath("/student/payments");
+  return {
+    ok: true,
+    message: fee
+      ? `${found.subject} is moved. ${outcome?.feeLabel} has been charged, exactly as quoted. Your tutor has been told.`
+      : `${found.subject} is moved and nothing has been charged. Your tutor has been told.`,
+  };
+}
+
+class SlotTaken extends Error {}
+
 /* ------------------------------------------------------------- tell IBGram */
 
 /**
@@ -470,15 +705,25 @@ export async function reportNobodyJoinedAction(form: FormData): Promise<Result> 
   if (!owned) return { ok: false, error: "That class is not on your timetable." };
 
   await event(viewer, "session.tutor_absent_reported", "TeachingSession", id, { subject });
-  await raiseWorkItem({
-    type: "problem",
-    title: `Nobody joined — ${subject}`,
-    notes: "The student reported from their dashboard that the class started and the tutor had not joined.",
-    subjectType: "TeachingSession",
-    subjectId: id,
-    // An empty classroom is happening NOW, so it outranks the queue.
-    priority: 1,
-  });
+  // One open row per class: a second press, a second tab, or the scheduler's
+  // own five-minute escalation already put it in the queue.
+  const already = await prisma.workItem
+    .count({ where: { type: "problem", subjectType: "TeachingSession", subjectId: id, status: "open" } })
+    .catch((error: unknown) => {
+      if (isMissingSchema(error)) return 0;
+      throw error;
+    });
+  if (already === 0) {
+    await raiseWorkItem({
+      type: "problem",
+      title: `Nobody joined — ${subject}`,
+      notes: "The student reported that the class started and the tutor had not joined.",
+      subjectType: "TeachingSession",
+      subjectId: id,
+      // An empty classroom is happening NOW, so it outranks the queue.
+      priority: 1,
+    });
+  }
 
   return {
     ok: true,

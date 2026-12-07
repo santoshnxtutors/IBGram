@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import type { LobbyState } from "@/lib/studio/lobby";
 
@@ -30,6 +30,9 @@ vi.mock("../lobby-actions", () => ({
   admitLobbyAction: lobby.admit,
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => lobby.router }));
+
+const report = vi.hoisted(() => vi.fn(async () => ({ ok: true as const, message: "Reported." })));
+vi.mock("@/app/(dashboard)/student/schedule/actions", () => ({ reportNobodyJoinedAction: report }));
 
 const { Lobby } = await import("../Lobby");
 const { WaitingRoom } = await import("../WaitingRoom");
@@ -135,5 +138,23 @@ describe("the waiting page", () => {
     lobby.state.mockResolvedValue({ ...STATE, admitted: true, canAdmit: false });
     await wait(5_000);
     expect(lobby.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("escalates to IBGram once after five minutes, however often it is pressed", async () => {
+    lobby.state.mockResolvedValue({ ...STATE, admitted: false, canAdmit: false });
+    render(<WaitingRoom roomId="room-1" message="Waiting." reportSessionId="session-1" />);
+    await wait(0);
+    expect(screen.queryByRole("button", { name: "Tell IBGram" })).toBeNull();
+
+    await wait(5 * 60_000);
+    const button = screen.getByRole("button", { name: "Tell IBGram" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await wait(0);
+
+    expect(report).toHaveBeenCalledTimes(1);
+    expect((report.mock.calls[0] as unknown as [FormData])[0].get("id")).toBe("session-1");
+    expect(screen.getByText("Reported.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Message my tutor" })).toBeTruthy();
   });
 });

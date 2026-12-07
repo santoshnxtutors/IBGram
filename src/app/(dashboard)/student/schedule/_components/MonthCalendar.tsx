@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 
 import { Panel, studentButton } from "@/components/student";
 import type { StudentClass } from "@/lib/student/classes-loader";
@@ -28,39 +30,47 @@ export function MonthCalendar({
   now,
   zone,
   renderDay,
+  month: asked = null,
 }: {
   classes: StudentClass[];
   now: number;
   zone: string;
   renderDay: (classes: StudentClass[]) => ReactNode;
+  /** `?month=` from the URL; the server loaded that month's classes. */
+  month?: string | null;
 }) {
   const today = localParts(now, zone).isoDate;
-  const [month, setMonth] = useState(today.slice(0, 7));
-  const [picked, setPicked] = useState(today);
+  const month = asked ?? today.slice(0, 7);
+  const [picked, setPicked] = useState(month === today.slice(0, 7) ? today : `${month}-01`);
+  const params = useSearchParams();
 
   const weeks = useMemo(() => monthGrid(classes, month, zone), [classes, month, zone]);
   const chosen = weeks.flat().find((day) => day.isoDate === picked);
 
-  // Moving the month moves the selection with it, so the list under the grid
-  // never describes a day that is no longer on screen.
-  const move = (by: number) => {
-    const next = shiftMonth(month, by);
-    setMonth(next);
-    setPicked(next === today.slice(0, 7) ? today : `${next}-01`);
+  /**
+   * Prev/next are links: the server reads that month's classes (older ones
+   * are not in the default read), and the page remounts the calendar with the
+   * selection on that month. `?child=` is kept so a parent stays on the child.
+   */
+  const hrefFor = (by: number) => {
+    const next = new URLSearchParams(params?.toString() ?? "");
+    next.set("month", shiftMonth(month, by));
+    next.delete("rate");
+    return `?${next.toString()}`;
   };
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
-        <button type="button" onClick={() => move(-1)} aria-label="Previous month" {...studentButton("ghost")}>
+        <Link href={hrefFor(-1)} scroll={false} aria-label="Previous month" {...studentButton("ghost")}>
           ←
-        </button>
+        </Link>
         <p className="min-w-0 flex-1 text-center font-semibold" style={{ color: "var(--ac-ink)" }} aria-live="polite">
           {monthLabel(month)}
         </p>
-        <button type="button" onClick={() => move(1)} aria-label="Next month" {...studentButton("ghost")}>
+        <Link href={hrefFor(1)} scroll={false} aria-label="Next month" {...studentButton("ghost")}>
           →
-        </button>
+        </Link>
       </div>
 
       <Panel>

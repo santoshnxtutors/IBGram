@@ -92,11 +92,22 @@ describe("where Join goes", () => {
     expect(home.classes![0]!.joinUrl).toBe("https://meet.google.com/abc");
   });
 
-  it("goes to the Studio room for a class with no Meet link but a room", async () => {
+  it("goes to the Studio whenever the tutor has a login, room opened or not", async () => {
     // The regression: every Studio class had a null meetLink, so no Join button.
-    rows.classes = [session("s-2", { studioRoom: { id: "room-1" } })];
+    rows.classes = [session("s-2", { tutor: { displayName: "Tara", avatarUrl: null, userId: "u-tara" } })];
     const home = await loadStudentHome("student-1", NOW);
     expect(home.classes![0]!.joinUrl).toBe("/studio/s-2/");
+  });
+
+  it("does not let a legacy Meet link override the Studio", async () => {
+    rows.classes = [
+      session("s-4", {
+        meetLink: "https://meet.google.com/old",
+        tutor: { displayName: "Tara", avatarUrl: null, userId: "u-tara" },
+      }),
+    ];
+    const home = await loadStudentHome("student-1", NOW);
+    expect(home.classes![0]!.joinUrl).toBe("/studio/s-4/");
   });
 
   it("offers nowhere to join when there is neither, rather than a dead button", async () => {

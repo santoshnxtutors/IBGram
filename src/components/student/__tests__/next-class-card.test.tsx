@@ -106,13 +106,13 @@ describe("the join window", () => {
     expect(screen.getByText(/waiting for your tutor to confirm/i)).toBeInTheDocument();
   });
 
-  it("does not offer a live Join when the room does not exist yet", () => {
-    // Inside the window, confirmed, but no `joinUrl`: the tutor has not opened
-    // the classroom. Saying so beats a link to nowhere.
+  it("does not offer a live Join when there is nowhere to join", () => {
+    // Inside the window, confirmed, but no `joinUrl`: a tutor with no login
+    // and no external link yet. Saying so beats a link to nowhere.
     const noRoom = { ...CLASS, joinUrl: null };
     render(<NextClassCard klass={noRoom} now={START} timeZone="Asia/Kolkata" />);
     expect(joinControl()).toBeDisabled();
-    expect(screen.getByText(/has not opened the classroom/i)).toBeInTheDocument();
+    expect(screen.getByText(/will send the class link/i)).toBeInTheDocument();
   });
 });
 

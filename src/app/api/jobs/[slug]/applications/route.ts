@@ -4,7 +4,7 @@ import path from "node:path";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { PRIVATE_ROOT } from "@/app/admin/_lib/documents";
+import { PRIVATE_ROOT } from "@/lib/documents/private-root";
 import { ingestLead } from "@/lib/leads/ingest";
 import { clientIp } from "@/lib/client-ip";
 import { tooManyApplications, uploadProblem } from "@/lib/application-intake";

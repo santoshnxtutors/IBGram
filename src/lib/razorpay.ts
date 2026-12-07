@@ -1,3 +1,4 @@
+import { emitEvent } from "@/lib/automation/emit";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/db";
 import { openConversation, displayName } from "@/lib/chat/service";
@@ -102,6 +103,12 @@ export async function syncPayment(orderId: string) {
     },
   });
   const payment = await prisma.payment.findUnique({ where: { orderId } });
+
+  // Once per transition into failed (count > 0 only on the sync that wrote it),
+  // after the write, and never able to fail the sync.
+  if (payment?.status === "failed" && existing.status !== "failed" && count > 0) {
+    await emitEvent("payment.failed", "Payment", payment.id, { ...payment });
+  }
 
   // The receipt and the chat unlock fire exactly once: `count` is 1 only on the sync that actually
   // wrote the row (so the webhook and the result page landing together cannot both send), and

@@ -23,7 +23,7 @@
  * render would leave both callers with a blank where the explanation should be.
  */
 
-import type { Action, ConditionOp, SubjectType, Trigger } from "@/lib/automation/types";
+import { WIRED_EVENTS, type Action, type ConditionOp, type SubjectType, type Trigger } from "@/lib/automation/types";
 
 /* -------------------------------------------------------------------------- */
 /* Option lists                                                               */
@@ -256,7 +256,7 @@ export const SUBJECT_FIELDS: Record<SubjectType, readonly string[]> = {
  * plausible-looking keys would read as a menu of events that work, and every
  * one of them would produce a rule that silently never runs.
  */
-export const SUGGESTED_EVENTS: readonly string[] = ["package.low_balance", "payment.failed"];
+export const SUGGESTED_EVENTS: readonly string[] = WIRED_EVENTS;
 
 /** Minutes offered for a schedule. The engine accepts any integer above zero. */
 export const SCHEDULE_INTERVALS: ReadonlyArray<{ value: number; label: string }> = [
@@ -474,26 +474,19 @@ export const RULE_LIMITS = {
 /**
  * Can a rule with this trigger actually run today?
  *
- * Three trigger kinds exist in the contract and exactly one of them is wired
- * to anything:
- *
  *   - `schedule`  — swept by `/api/automation/tick`. Works.
- *   - `event`     — would be served by `fireEvent`, which has NO caller
- *                   anywhere in the app. Nothing raises an event.
+ *   - `event`     — works for the events in `WIRED_EVENTS`, which the app
+ *                   raises through `emitEvent`. Any other event never fires.
  *   - `condition` — nothing evaluates it at all.
  *
- * So a rule on either of the last two can be built, saved, switched off dry
- * run and shown as Live, and will never run: no `AutomationRun` row, no
- * error, and a blank "Last run" that reads as "nothing has matched yet"
- * rather than "this can never match".
- *
- * The console uses this to say so on the row instead. The honest fix is to
- * wire `fireEvent` into the mutations that should raise events, which is work
- * this phase did not do — until then, saying it plainly beats a green dot.
+ * A rule that cannot fire is shown as such on its row rather than as Live
+ * with a blank "Last run".
  */
 export function canEverFire(trigger: unknown): boolean {
   if (!trigger || typeof trigger !== "object" || Array.isArray(trigger)) return false;
-  return (trigger as { kind?: unknown }).kind === "schedule";
+  const t = trigger as { kind?: unknown; event?: unknown };
+  if (t.kind === "schedule") return true;
+  return t.kind === "event" && typeof t.event === "string" && WIRED_EVENTS.includes(t.event);
 }
 
 /**

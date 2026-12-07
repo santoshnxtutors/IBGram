@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { type Room, RoomEvent } from "livekit-client";
 
 import { type BoardElement, MAX_MESSAGE_BYTES } from "@/lib/studio/board";
@@ -26,6 +26,7 @@ import {
   addPageAction,
   listTemplatesAction,
   saveTemplateAction,
+  syllabusSuggestionsAction,
   tagPageAction,
 } from "./pages-actions";
 
@@ -98,6 +99,8 @@ export function BoardPages({ room, roomId, canEdit, elements, onOpenPage }: Prop
   const [reference, setReference] = useState("");
 
   const [templates, setTemplates] = useState<Template[]>([]);
+  const [syllabus, setSyllabus] = useState<{ topic: string; unit: string | null }[]>([]);
+  const syllabusListId = useId();
   const [templateName, setTemplateName] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -179,6 +182,13 @@ export function BoardPages({ room, roomId, canEdit, elements, onOpenPage }: Prop
     void listTemplatesAction({ roomId }).then((saved) => {
       if (live) setTemplates(sortTemplates(saved));
     });
+    // Suggestions only; a failure leaves the tag as free text.
+    syllabusSuggestionsAction({ roomId }).then(
+      (topics) => {
+        if (live) setSyllabus(topics);
+      },
+      () => undefined,
+    );
     return () => {
       live = false;
     };
@@ -415,6 +425,7 @@ export function BoardPages({ room, roomId, canEdit, elements, onOpenPage }: Prop
                   <input
                     value={reference}
                     maxLength={120}
+                    list={syllabus.length > 0 ? syllabusListId : undefined}
                     onChange={(event) => setReference(event.target.value)}
                     placeholder="5.6 Integration"
                     className="rounded-[var(--ac-radius-sm)] border px-2 text-[length:var(--ac-text-sm)]"
@@ -425,6 +436,13 @@ export function BoardPages({ room, roomId, canEdit, elements, onOpenPage }: Prop
                       color: "var(--ac-ink)",
                     }}
                   />
+                  {syllabus.length > 0 && (
+                    <datalist id={syllabusListId}>
+                      {syllabus.map((item) => (
+                        <option key={`${item.unit ?? ""}|${item.topic}`} value={item.topic} label={item.unit ?? undefined} />
+                      ))}
+                    </datalist>
+                  )}
                 </label>
               </div>
 
@@ -443,8 +461,9 @@ export function BoardPages({ room, roomId, canEdit, elements, onOpenPage }: Prop
               </button>
 
               <p className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
-                Type the reference as you say it in class. There is no syllabus list to pick
-                from yet, so whatever you type is what the recap will show.
+                {syllabus.length > 0
+                  ? "Pick a syllabus topic from the suggestions, or type the reference as you say it in class. Whatever is in the box is what the recap will show."
+                  : "Type the reference as you say it in class. There is no syllabus list for this subject yet, so whatever you type is what the recap will show."}
               </p>
             </div>
 

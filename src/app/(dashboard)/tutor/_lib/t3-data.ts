@@ -39,21 +39,8 @@ import type { ReportSession } from "./t3-rules";
 
 export const MIGRATION_PENDING = "migration-pending" as const;
 
-export function isMissingTableError(error: unknown): boolean {
-  if (!error || typeof error !== "object") return false;
-  const code = (error as { code?: unknown }).code;
-  if (code === "P2021" || code === "42P01") return true;
-  const cause = (error as { cause?: unknown }).cause;
-  return Boolean(cause && cause !== error && isMissingTableError(cause));
-}
-
-export function isMissingColumnError(error: unknown): boolean {
-  if (!error || typeof error !== "object") return false;
-  const code = (error as { code?: unknown }).code;
-  if (code === "P2022" || code === "42703") return true;
-  const cause = (error as { cause?: unknown }).cause;
-  return Boolean(cause && cause !== error && isMissingColumnError(cause));
-}
+export { isMissingTableError, isMissingColumnError } from "@/lib/db-errors";
+import { isMissingTableError, isMissingColumnError } from "@/lib/db-errors";
 
 /** True when the only thing wrong is that this environment has not migrated. */
 export function isNotMigrated(error: unknown): boolean {

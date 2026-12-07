@@ -46,7 +46,7 @@ vi.mock("@/lib/student/payments", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/student/payments")>()),
   loadChildren: h.loadChildren,
 }));
-vi.mock("@/lib/student/classes-loader", () => ({ loadStudentClasses: h.loadStudentClasses }));
+vi.mock("@/lib/student/classes-loader", () => ({ loadStudentClasses: h.loadStudentClasses, monthWindow: () => null }));
 // The student's own board is interactive and tested on its own. Here it only
 // has to be told apart from the parent's view.
 vi.mock("../_components/ClassesBoard", () => ({ ClassesBoard: () => <div>the student board</div> }));
@@ -153,7 +153,7 @@ describe("a parent's view of a child's classes", () => {
   it("reads a listed child's classes under the child's id, never the parent's", async () => {
     const html = await markup("stu_1");
 
-    expect(h.loadStudentClasses).toHaveBeenCalledWith("stu_1");
+    expect(h.loadStudentClasses).toHaveBeenCalledWith("stu_1", null);
     expect(html).toContain("Viewing as parent of");
     expect(html).toContain("Aarav Mehta");
   });
@@ -172,7 +172,7 @@ describe("the viewer's own Classes page", () => {
   it("gives a parent a way in to each child they may see", async () => {
     const html = await markup();
 
-    expect(h.loadStudentClasses).toHaveBeenCalledWith("par_1");
+    expect(h.loadStudentClasses).toHaveBeenCalledWith("par_1", null);
     expect(html).toContain("the student board");
     expect(html).toContain('href="/student/schedule?child=stu_1"');
   });
@@ -184,7 +184,7 @@ describe("the viewer's own Classes page", () => {
     const html = await markup();
 
     expect(html).not.toContain("Your children");
-    expect(h.loadStudentClasses).toHaveBeenCalledWith("stu_1");
+    expect(h.loadStudentClasses).toHaveBeenCalledWith("stu_1", null);
   });
 });
 

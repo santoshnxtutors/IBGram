@@ -354,7 +354,7 @@ export function NextClassCard({
               {state === "unconfirmed"
                 ? "Waiting for your tutor to confirm the time."
                 : joinable && !klass.joinUrl
-                  ? "Your tutor has not opened the classroom yet."
+                  ? "Your tutor will send the class link."
                   : opensAt
                     ? `Opens ${clockLabel(opensAt, timeZone)}`
                     : null}

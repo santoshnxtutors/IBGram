@@ -78,7 +78,6 @@ import {
   type WeekClassInput,
 } from "@/lib/student/week";
 
-import { NotificationBell } from "./notification-bell";
 import { WeekStrip } from "./week-strip";
 
 /** One tick a minute. A countdown reading "in 19h" does not need a second hand. */
@@ -477,14 +476,6 @@ export function StudentHomeClient({
       <PageTitle
         title={firstName ? `Hello, ${firstName}` : "Your classes"}
         lede="What happens next, and anything that needs you."
-        actions={
-          <NotificationBell
-            rows={home.notifications}
-            truncated={home.notificationsTruncated}
-            now={now}
-            zone={zone}
-          />
-        }
       />
 
       {state && state.failed > 0 && (

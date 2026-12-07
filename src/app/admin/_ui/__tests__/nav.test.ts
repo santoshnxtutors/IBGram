@@ -12,6 +12,7 @@ import {
   breadcrumbsFor,
   isNavItemActive,
   normalisePath,
+  visibleNavGroups,
 } from "../nav";
 
 describe("normalisePath", () => {
@@ -141,5 +142,22 @@ describe("breadcrumbsFor", () => {
 
   it("degrades gracefully on an unknown route", () => {
     expect(breadcrumbsFor("/admin/not-a-real-page")).toEqual([{ label: "Admin" }]);
+  });
+});
+
+describe("visibleNavGroups", () => {
+  it("drops items a viewer cannot open and the groups they empty", () => {
+    const groups = visibleNavGroups(new Set(["people.view", "leads.view", "convos.view"]));
+    expect(groups.map((g) => g.id)).not.toContain("money");
+    for (const item of groups.flatMap((g) => g.items)) {
+      expect(!item.capability || ["people.view", "leads.view", "convos.view"].includes(item.capability)).toBe(true);
+    }
+    // Ungated destinations (Home) stay.
+    expect(groups.flatMap((g) => g.items).some((i) => i.href === "/admin/dashboard")).toBe(true);
+  });
+
+  it("shows every item to someone holding every capability", () => {
+    const all = new Set(NAV_ITEMS.flatMap((i) => (i.capability ? [i.capability] : [])));
+    expect(visibleNavGroups(all)).toHaveLength(NAV_GROUPS.length);
   });
 });

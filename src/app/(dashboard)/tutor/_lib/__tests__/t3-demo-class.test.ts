@@ -39,7 +39,7 @@ const db = vi.hoisted(() => {
 vi.mock("@/lib/db", () => ({ prisma: db.prisma, default: db.prisma }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/studio/demo-booking", () => ({ syncDemoFromSession: db.syncDemoFromSession }));
-vi.mock("@/app/admin/_lib/commission-admin", () => ({ loadRules: vi.fn(async () => []) }));
+vi.mock("@/lib/money/commission-rules", () => ({ loadRules: vi.fn(async () => []) }));
 vi.mock("@/lib/settings/store", () => ({
   // DEFAULT_POLICY's figures: free with 24 hours' notice, half the class after.
   activeCancellationPolicy: vi.fn(async () => ({

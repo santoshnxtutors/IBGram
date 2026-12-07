@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { AdminCard, AdminDataTable } from "../_components/AdminPrimitives";
 import type { AdminAnalytics, Counter, SeriesPoint } from "@/lib/admin/analytics";
+import { maskEmail, maskName } from "../_lib/masking";
 
 /**
  * The operations half of the admin dashboard: money, demand, people, the
@@ -258,7 +259,7 @@ export function BusinessPulse({ analytics, showMoney }: { analytics: AdminAnalyt
         label="Students & tutors"
         value={`${people.students} / ${people.tutors}`}
         tone="sky"
-        href="/admin/users"
+        href="/admin/students"
         detail={`${people.newLast7Days} new in 7 days · ${people.newLast30Days} in 30`}
       />
       {showMoney && (
@@ -452,18 +453,41 @@ export function Breakdowns({ analytics }: { analytics: AdminAnalytics }) {
   );
 }
 
-export function ActivityLogs({ analytics, showMoney }: { analytics: AdminAnalytics; showMoney: boolean }) {
+/**
+ * Who may read which activity log, resolved once in page.tsx. The dashboard is
+ * ungated, so each log is gated on the capability its own page needs, and
+ * contact details are masked here — on the server — for anyone below lead.
+ */
+export type DashboardAccess = {
+  signIns: boolean;
+  leads: boolean;
+  people: boolean;
+  seeContacts: boolean;
+};
+
+export function ActivityLogs({
+  analytics,
+  showMoney,
+  access,
+}: {
+  analytics: AdminAnalytics;
+  showMoney: boolean;
+  access: DashboardAccess;
+}) {
   const { logs } = analytics;
+  const email = (value: string | null | undefined) => (access.seeContacts ? value ?? "—" : maskEmail(value));
+  const person = (value: string | null | undefined) => (access.seeContacts ? value ?? "—" : maskName(value));
   return (
     <div className="grid gap-4 xl:grid-cols-2">
+      {access.signIns && (
       <AdminCard>
-        <CardHeading title="Sign-in log" hint="Every login attempt, successful or not." href="/admin/users" />
+        <CardHeading title="Sign-in log" hint="Every login attempt, successful or not." href="/admin/logs/sign-ins" />
         <AdminDataTable
           columns={["Time", "Email", "Result", "IP"]}
           empty="No login attempts recorded yet."
           rows={logs.logins.map((l) => [
             stamp(l.createdAt),
-            <span key={`e-${l.id}`} className="font-mono text-xs text-[var(--ac-ink-2)]">{l.email ?? "—"}</span>,
+            <span key={`e-${l.id}`} className="font-mono text-xs text-[var(--ac-ink-2)]">{email(l.email)}</span>,
             <span key={`r-${l.id}`} className={l.success ? "font-black text-[var(--ac-ok)]" : "font-black text-[var(--ac-danger)]"}>
               {l.success ? "success" : l.reason || "failed"}
             </span>,
@@ -471,20 +495,23 @@ export function ActivityLogs({ analytics, showMoney }: { analytics: AdminAnalyti
           ])}
         />
       </AdminCard>
+      )}
 
+      {access.people && (
       <AdminCard>
-        <CardHeading title="New accounts" hint="Student and tutor signups as they arrive." href="/admin/users" />
+        <CardHeading title="New accounts" hint="Student and tutor signups as they arrive." href="/admin/student-signups" />
         <AdminDataTable
           columns={["Time", "Email", "Type", "Status"]}
           empty="No accounts yet."
           rows={logs.signups.map((u) => [
             stamp(u.createdAt),
-            <span key={`e-${u.id}`} className="font-mono text-xs text-[var(--ac-ink-2)]">{u.email}</span>,
+            <span key={`e-${u.id}`} className="font-mono text-xs text-[var(--ac-ink-2)]">{email(u.email)}</span>,
             <span key={`t-${u.id}`} className="font-black uppercase tracking-wider text-[var(--ac-ok)]">{u.accountType ?? "staff"}</span>,
             u.status,
           ])}
         />
       </AdminCard>
+      )}
 
       {/*
        * The whole card goes, not just the Amount column: the customer name next
@@ -499,7 +526,7 @@ export function ActivityLogs({ analytics, showMoney }: { analytics: AdminAnalyti
             empty="No payments recorded yet."
             rows={logs.payments.map((p) => [
               stamp(p.createdAt),
-              p.customerName,
+              person(p.customerName),
               p.tutorName ?? "—",
               <span key={`a-${p.id}`} className="font-black text-[var(--ac-ink)]">{money(p.amount, p.currency)}</span>,
               <span
@@ -515,6 +542,7 @@ export function ActivityLogs({ analytics, showMoney }: { analytics: AdminAnalyti
         </AdminCard>
       )}
 
+      {access.people && (
       <AdminCard>
         <CardHeading title="Demo booking log" hint="Who booked whom, and where it got to." href="/admin/demo-bookings" />
         <AdminDataTable
@@ -522,7 +550,7 @@ export function ActivityLogs({ analytics, showMoney }: { analytics: AdminAnalyti
           empty="No demo bookings yet."
           rows={logs.bookings.map((b) => [
             stamp(b.createdAt),
-            b.studentName,
+            person(b.studentName),
             b.tutorName,
             b.subject,
             <span
@@ -540,7 +568,9 @@ export function ActivityLogs({ analytics, showMoney }: { analytics: AdminAnalyti
           ])}
         />
       </AdminCard>
+      )}
 
+      {access.leads && (
       <AdminCard>
         <CardHeading title="Enquiry log" hint="Contact form submissions and the page they came from." href="/admin/leads" />
         <AdminDataTable
@@ -548,8 +578,8 @@ export function ActivityLogs({ analytics, showMoney }: { analytics: AdminAnalyti
           empty="No enquiries yet."
           rows={logs.leads.map((l) => [
             stamp(l.createdAt),
-            l.name,
-            <span key={`e-${l.id}`} className="font-mono text-xs text-[var(--ac-ink-2)]">{l.email}</span>,
+            person(l.name),
+            <span key={`e-${l.id}`} className="font-mono text-xs text-[var(--ac-ink-2)]">{email(l.email)}</span>,
             <span key={`s-${l.id}`} className="font-mono text-xs text-[var(--ac-ink-3)]">{l.sourcePage ?? l.inquiryType ?? "—"}</span>,
             <span key={`st-${l.id}`} className={l.status === "new" ? "font-black text-[var(--ac-warn)]" : "font-semibold text-[var(--ac-ink-2)]"}>
               {l.status}
@@ -557,6 +587,7 @@ export function ActivityLogs({ analytics, showMoney }: { analytics: AdminAnalyti
           ])}
         />
       </AdminCard>
+      )}
 
       <AdminCard>
         <CardHeading title="Review submissions" hint="Reviews students send from a tutor's share link or QR." href="/admin/teacher-reviews" />
@@ -565,7 +596,7 @@ export function ActivityLogs({ analytics, showMoney }: { analytics: AdminAnalyti
           empty="No tutor reviews submitted yet."
           rows={logs.reviews.map((r) => [
             stamp(r.createdAt),
-            r.authorName,
+            person(r.authorName),
             r.tutorName,
             <span key={`r-${r.id}`} className="font-black text-[var(--ac-warn)]">{"★".repeat(Math.max(1, Math.min(5, r.rating)))}</span>,
             <span key={`s-${r.id}`} className={r.status === "published" ? "font-black text-[var(--ac-ok)]" : "font-black text-[var(--ac-warn)]"}>

@@ -110,8 +110,13 @@ export async function saveIaEeAction({
 /**
  * The document as it was last saved.
  *
- * Returns the newest `iaee.save` for this room. Null when there is none, which
- * is the ordinary first-open case and not an error.
+ * Returns the newest `iaee.save` for this room. With none, the newest one from
+ * any earlier room of the same tutor and student — an essay is written over
+ * many lessons, and it opening blank every week made the workspace a scratch
+ * pad. The pair is read from this room's class, never from the client, and a
+ * group class (no single student) gets no carry-over. Saves still go to the
+ * current room, so the drafts stay append-only. Null when there is nothing,
+ * which is the ordinary first-open case and not an error.
  */
 export async function loadIaEeAction({ roomId }: { roomId: string }): Promise<{
   setId: string;
@@ -123,11 +128,25 @@ export async function loadIaEeAction({ roomId }: { roomId: string }): Promise<{
   if (!participant) return null;
 
   try {
-    const latest = await prisma.studioEvent.findFirst({
+    let latest = await prisma.studioEvent.findFirst({
       where: { roomId, kind: "iaee.save" },
       orderBy: { at: "desc" },
       select: { payload: true },
     });
+    if (!latest) {
+      const room = await prisma.studioRoom.findUnique({
+        where: { id: roomId },
+        select: { session: { select: { tutorId: true, studentId: true } } },
+      });
+      const pair = room?.session;
+      if (pair?.studentId) {
+        latest = await prisma.studioEvent.findFirst({
+          where: { kind: "iaee.save", room: { session: { tutorId: pair.tutorId, studentId: pair.studentId } } },
+          orderBy: { at: "desc" },
+          select: { payload: true },
+        });
+      }
+    }
     if (!latest) return null;
 
     const payload = latest.payload as Record<string, unknown> | null;

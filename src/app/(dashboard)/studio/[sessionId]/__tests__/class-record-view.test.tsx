@@ -45,6 +45,7 @@ function record(over: Partial<Loaded> = {}): Loaded {
     studioMigrated: true,
     boards: [],
     doubts: [],
+    editedRecap: null,
     ...over,
   };
 }
@@ -109,5 +110,15 @@ describe("ClassRecordView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Show the board" }));
 
     await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/could not be opened/));
+  });
+
+  it("leads with the recap the tutor wrote, and keeps the assembled sections below it", async () => {
+    const editedRecap = { body: "We nailed the chain rule.\nNext: parts.", at: AT };
+    render(<ClassRecordView record={record({ editedRecap })} back={back} />);
+    await screen.findAllByText(/2026/);
+
+    expect(screen.getByText("From your tutor")).toBeTruthy();
+    expect(screen.getByText(/We nailed the chain rule\./)).toBeTruthy();
+    expect(screen.getByText("Integration by parts")).toBeTruthy();
   });
 });

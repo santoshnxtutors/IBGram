@@ -34,7 +34,7 @@ import {
 } from "./bank-details";
 import { buildPayStrip, monthWindow, settledThrough, type StatementRow } from "./pay-strip";
 import { earningsFor, ledgerWindow } from "./t4-data";
-import { loadRules } from "@/app/admin/_lib/commission-admin";
+import { loadRules } from "@/lib/money/commission-rules";
 
 /** The three requirements that are satisfied by a document somebody reviews. */
 const DOCUMENT_KINDS: readonly RequirementKey[] = ["id-front", "id-back", "degree"];

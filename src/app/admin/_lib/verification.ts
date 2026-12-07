@@ -6,6 +6,7 @@ import { applyRevalidationTargets } from "@/lib/cache/revalidation";
 
 import { isMissingTableError, requireConfirmed } from "./access";
 import { mutate } from "./audit";
+import { notifyUsers } from "@/lib/notify/user";
 
 /**
  * The verification desk.
@@ -580,7 +581,7 @@ export async function decide(input: DecisionInput, now: Date = new Date()): Prom
         filename: true,
         decisionNote: true,
         decidedAt: true,
-        tutor: { select: { id: true, slug: true, displayName: true, verified: true, deletedAt: true } },
+        tutor: { select: { id: true, slug: true, displayName: true, verified: true, deletedAt: true, userId: true } },
       },
     });
   } catch (error) {
@@ -667,6 +668,26 @@ export async function decide(input: DecisionInput, now: Date = new Date()): Prom
     // The badge is rendered on cached public pages.
     purgeTutorPages({ id: row.tutor.id, slug: row.tutor.slug });
   }
+
+  // After the commit and never allowed to fail it: the tutor hears the outcome,
+  // with the reviewer's reason when there is something to fix.
+  await notifyUsers(
+    {
+      kind: decision === "approved" ? "document.verified" : "document.rejected",
+      title:
+        decision === "approved"
+          ? `${kindLabel(row.kind)} approved`
+          : decision === "rejected"
+            ? `${kindLabel(row.kind)} was not accepted`
+            : `${kindLabel(row.kind)}: more information needed`,
+      body: decision === "approved" ? null : reason,
+      href: "/tutor/verification",
+      priority: "normal",
+      subjectType: "TutorVerification",
+      subjectId: row.id,
+    },
+    [row.tutor.userId],
+  );
 
   return {
     verificationId: row.id,

@@ -43,6 +43,8 @@ export function NotificationBell({
   truncated,
   now,
   zone,
+  align = "right",
+  panelId = "student-notifications",
 }: {
   /** null when `Notification` is not migrated on this environment. */
   rows: HomeNotification[] | null;
@@ -51,6 +53,10 @@ export function NotificationBell({
   now: number;
   /** The viewer's IANA zone, or null until the client has resolved it. */
   zone: string | null;
+  /** Which edge the panel opens from. "left" for the desktop rail. */
+  align?: "left" | "right";
+  /** Unique per rendered bell; the shell draws one in the rail and one in the phone bar. */
+  panelId?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [marked, setMarked] = useState<string[]>([]);
@@ -116,7 +122,7 @@ export function NotificationBell({
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        aria-controls="student-notifications"
+        aria-controls={panelId}
         className="relative inline-flex size-11 shrink-0 items-center justify-center rounded-[var(--ac-radius-sm)] border"
         style={{
           background: "var(--ac-surface)",
@@ -148,10 +154,10 @@ export function NotificationBell({
       {open && (
         <>
           <div
-            id="student-notifications"
+            id={panelId}
             role="region"
             aria-label="Notifications"
-            className="absolute right-0 top-[calc(100%+8px)] z-50 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-[var(--ac-radius)] border"
+            className={`absolute ${align === "left" ? "left-0" : "right-0"} top-[calc(100%+8px)] z-50 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-[var(--ac-radius)] border`}
             // The one place a shadow is right: an overlay has to separate from
             // the page under it, and `Toast` in the component set uses the same
             // token for the same reason. Everything flat keeps the hairline.
@@ -262,7 +268,7 @@ export function NotificationBell({
                 className="border-t px-3 py-2 text-[length:var(--ac-text-xs)]"
                 style={{ borderColor: "var(--ac-line)", color: "var(--ac-ink-3)" }}
               >
-                Showing your 50 most recent.
+                Showing your {rows?.length ?? 0} most recent.
               </p>
             )}
           </div>

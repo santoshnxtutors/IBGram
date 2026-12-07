@@ -42,14 +42,15 @@
  * Merging survives the strip for free: `reconcile(mine, [])` returns `mine`,
  * so a metadata-only update never erases the strokes it arrives without.
  *
- * ## Syllabus tags are typed, not chosen from a tree
+ * ## Syllabus tags are typed, with suggestions from `SyllabusTopic`
  *
- * There is **no structured IB syllabus dataset in this repo**, so a tag is a
- * subject and a reference the tutor types: `{ subject: "Maths AA HL",
- * reference: "5.6 Integration" }`. That is a deliberate limit, not an
- * oversight — inventing a syllabus tree would put wrong topic codes in front
- * of a paying family, and the real one has to come from the content side.
- * When it arrives, these two strings become ids and nothing else changes.
+ * A tag is a subject and a reference the tutor types: `{ subject: "Maths AA
+ * HL", reference: "5.6 Integration" }`. Where the class's subject matches
+ * seeded `SyllabusTopic` rows (`syllabusSuggestionsAction`), the reference
+ * box suggests those topics, but the stored tag is still the string in the
+ * box — nothing is invented when the table has no rows for the subject, and a
+ * typed reference keeps working. Turning these strings into ids is a later
+ * step that changes nothing here.
  */
 
 import { type BoardElement, reconcile, winner } from "./board";
@@ -87,12 +88,13 @@ export type BoardPage = {
  * A page the tutor saved to reuse — an axis pair, a proof skeleton, a mark
  * grid.
  *
- * `ownerUserId` is optional *today* and that is the whole caveat: a template
- * persisted as a `StudioEvent` belongs to a room, so it is gone when the next
- * lesson starts in a different room. A durable, tutor-owned library needs its
- * own table. This shape is what that table will hold, so the swap is a change
- * of loader and nothing else — every consumer takes `Template[]` and a
- * `(template) => void`, never a query.
+ * Persisted as a `StudioEvent` and read back by the tutor's user id across
+ * all their rooms (`listTemplatesAction`), so it follows them to the next
+ * lesson. The caveat that remains: `StudioEvent` cascades with its
+ * `StudioRoom`, so erasing or deleting the room a template was saved in loses
+ * it. A tutor-owned table is the long-term fix; this shape is what that table
+ * will hold, so the swap is a change of loader and nothing else — every
+ * consumer takes `Template[]` and a `(template) => void`, never a query.
  */
 export type Template = {
   id: string;

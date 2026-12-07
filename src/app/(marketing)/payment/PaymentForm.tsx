@@ -57,6 +57,7 @@ export function PaymentForm({
   /** Already exact and already formatted, by the server. Display only. */
   amountLabel,
   subjects,
+  prefill,
 }: {
   tutorSlug: string;
   tutorName: string;
@@ -65,6 +66,8 @@ export function PaymentForm({
   sessions: number;
   amountLabel: string;
   subjects: string[];
+  /** The signed-in account's name and login email; both stay editable. */
+  prefill?: { name?: string; email?: string };
 }) {
   const [country, setCountry] = useState("IN");
   const [subject, setSubject] = useState("");
@@ -148,12 +151,12 @@ export function PaymentForm({
       >
         <label className="min-w-0 sm:col-span-6">
           <span className={caption}>Full name</span>
-          <input required name="name" minLength={3} maxLength={100} autoComplete="name" className={field} />
+          <input required name="name" minLength={3} maxLength={100} autoComplete="name" defaultValue={prefill?.name} className={field} />
         </label>
 
         <label className="min-w-0 sm:col-span-6">
           <span className={caption}>Email</span>
-          <input required name="email" type="email" maxLength={100} autoComplete="email" className={field} />
+          <input required name="email" type="email" maxLength={100} autoComplete="email" defaultValue={prefill?.email} className={field} />
           <span className="mt-2 block text-xs font-medium leading-relaxed text-muted-foreground">
             Use your IB Gram login email — the package and your chat with {tutorName} land on it.
           </span>

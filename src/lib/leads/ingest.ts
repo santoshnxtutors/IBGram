@@ -1,5 +1,6 @@
 import "server-only";
 
+import { emitEvent } from "@/lib/automation/emit";
 import { prisma } from "@/lib/db";
 import { activeBusinessHours } from "@/lib/settings/store";
 
@@ -246,6 +247,17 @@ export async function ingestLead(input: IngestInput): Promise<IngestResult> {
       // An audit row that fails must not undo a correctly routed lead. The
       // routing is the product; the record of it is important but secondary.
       .catch(() => undefined);
+
+    // Not awaited: rules must not slow the public form. emitEvent never rejects.
+    void emitEvent("lead.created", "Lead", lead.id, {
+      id: lead.id,
+      stage: "new",
+      source: input.source ?? null,
+      sourceType: input.sourceType,
+      subject: input.subject ?? null,
+      city: input.city ?? null,
+      ownerId: decision.ownerId,
+    });
 
     return {
       leadId: lead.id,

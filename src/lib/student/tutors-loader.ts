@@ -313,6 +313,7 @@ export async function loadStudentTutors(studentId: string): Promise<StudentTutor
       tutorId: row.id,
       slug: row.slug,
       displayName: row.displayName,
+      photoUrl: row.avatarUrl ?? null,
       curricula: row.curriculums.map((entry) => entry.curriculum),
       subjectSlugs: [...new Set(row.subjects.map((entry) => entry.subjectSlug))],
       // `level` is nullable and often empty. The nulls are dropped rather than

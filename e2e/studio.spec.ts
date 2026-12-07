@@ -305,6 +305,52 @@ test.describe("one lesson, two people", () => {
     }
   });
 
+  test("a doubt the student pins reaches their homework record with the board behind it", async ({
+    page,
+    browser,
+  }) => {
+    /**
+     * §5.7.7's loop end to end: the student pins (rail key D), the tutor takes
+     * it into homework from the in-room note as the `• ` line `doubtLine`
+     * writes, shares the note, and the student's class record shows the doubt
+     * with the board as it was when it was pinned.
+     */
+    requireStates();
+    const sessionId = await findOpenClass(page);
+    await goIn(page);
+    await drawOnBoard(page);
+
+    const context = await browser.newContext({ storageState: STUDENT_STATE });
+    try {
+      const studentPage = await context.newPage();
+      await studentPage.goto(`/studio/${sessionId}/`, { waitUntil: "domcontentloaded", timeout: CONNECT_MS });
+      if (await studentPage.getByText(/waiting to come in/i).isVisible().catch(() => false)) {
+        await page.getByRole("tab", { name: "Hands" }).click();
+        await page.getByRole("button", { name: /admit|let in/i }).first().click();
+      }
+      await goIn(studentPage).catch(() => {});
+
+      const doubt = `why does the sign flip ${Date.now()}`;
+      await studentPage.locator("body").click({ position: { x: 5, y: 5 } });
+      await studentPage.keyboard.press("d");
+      await studentPage.getByLabel("Pin a doubt").fill(doubt);
+      await studentPage.getByRole("button", { name: "Pin", exact: true }).click();
+
+      await page.keyboard.press("n");
+      await page.getByLabel("What the lesson covered").fill("Integration by parts, signs");
+      await page.getByLabel("Homework", { exact: true }).fill(`From the doubt you pinned in class:\n• ${doubt}`);
+      await page.getByLabel("Share the topics and homework with the family").check();
+      await page.getByRole("button", { name: "Save the note" }).click();
+      await expect(page.getByRole("button", { name: "Save the note" })).toBeEnabled({ timeout: 30_000 });
+
+      await studentPage.goto(`/student/schedule/${sessionId}/`, { waitUntil: "domcontentloaded", timeout: CONNECT_MS });
+      await expect(studentPage.getByText(doubt, { exact: false }).first()).toBeVisible({ timeout: 30_000 });
+      await expect(studentPage.getByRole("button", { name: "Show the board when this was pinned" }).first()).toBeVisible();
+    } finally {
+      await context.close();
+    }
+  });
+
   test("the whole room fits 360px for both people at once", async ({ page, browser }) => {
     requireStates();
     await page.setViewportSize({ width: 360, height: 740 });

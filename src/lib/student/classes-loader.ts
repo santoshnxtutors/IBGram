@@ -270,15 +270,42 @@ function latestHomeworkMark(
   return held;
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The `?month=YYYY-MM` window for Classes: the month in UTC, widened by a day
+ * each side so a class near midnight in any viewer zone is still read. Null
+ * for anything that is not a real month, so a bad parameter falls back to the
+ * default view instead of an empty page.
+ */
+export function monthWindow(month: string | null | undefined): { gte: Date; lt: Date } | null {
+  if (!month || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return null;
+  const [year, index] = month.split("-").map(Number);
+  const start = Date.UTC(year!, index! - 1, 1);
+  const end = Date.UTC(year!, index!, 1);
+  return { gte: new Date(start - DAY_MS), lt: new Date(end + DAY_MS) };
+}
+
+/**
+ * The `scheduledAt` filter: everything (newest first, capped) by default, or
+ * the month window plus everything still to come when a month is asked for,
+ * so paging back never empties the Upcoming list.
+ */
+function scheduledFilter(range: { gte: Date; lt: Date } | null, now: Date) {
+  return range ? { OR: [{ scheduledAt: range }, { scheduledAt: { gte: now } }] } : {};
+}
+
 async function loadPhase8(
   studentId: string,
   reviewed: Promise<ReadonlySet<string>>,
+  range: { gte: Date; lt: Date } | null = null,
 ): Promise<StudentClasses> {
   try {
     const [sessions, marks, events, links, reviewedTutors] = await Promise.all([
       prisma.teachingSession.findMany({
-        where: { studentId },
+        where: { studentId, ...scheduledFilter(range, new Date()) },
         orderBy: { scheduledAt: "desc" },
+        // A safety ceiling. Older classes are reached a month at a time.
         take: 120,
         select: {
           id: true,
@@ -480,11 +507,12 @@ async function loadPhase8(
 async function loadDemos(
   studentId: string,
   reviewed: Promise<ReadonlySet<string>>,
+  range: { gte: Date; lt: Date } | null = null,
 ): Promise<StudentClass[]> {
   try {
     const [rows, reviewedTutors] = await Promise.all([
       prisma.demoBooking.findMany({
-        where: { studentId },
+        where: { studentId, ...scheduledFilter(range, new Date()) },
         orderBy: { scheduledAt: "desc" },
         take: 60,
         select: {
@@ -556,14 +584,19 @@ async function loadDemos(
  *                   below is keyed to this id and nothing else, so the family
  *                   rules have to have answered before it is passed in.
  */
-export async function loadStudentClasses(studentId: string): Promise<StudentClasses> {
+export async function loadStudentClasses(
+  studentId: string,
+  /** `YYYY-MM` from `?month=`; anything else is the default view. */
+  month: string | null = null,
+): Promise<StudentClasses> {
   if (!studentId) return { ...EMPTY, now: Date.now() };
+  const range = monthWindow(month);
 
   // Read once and awaited by both halves, which each need it for their own rows.
   const reviewed = reviewedTutorIds(studentId);
   const [phase8, demos] = await Promise.all([
-    loadPhase8(studentId, reviewed),
-    loadDemos(studentId, reviewed),
+    loadPhase8(studentId, reviewed, range),
+    loadDemos(studentId, reviewed, range),
   ]);
 
   /**

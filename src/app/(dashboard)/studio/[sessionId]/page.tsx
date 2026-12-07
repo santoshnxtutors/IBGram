@@ -73,7 +73,13 @@ export default async function StudioPage({
      * is not safe for the rest.
      */
     if (result.reason === "waiting-for-admission" && result.roomId) {
-      return <WaitingRoom roomId={result.roomId} message={result.message} />;
+      return (
+        <WaitingRoom
+          roomId={result.roomId}
+          message={result.message}
+          reportSessionId={user.accountType === "student" ? sessionId : undefined}
+        />
+      );
     }
     return <Refused reason={result.reason} message={result.message} role={user.accountType} />;
   }

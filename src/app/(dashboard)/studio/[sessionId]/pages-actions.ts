@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/db";
 import type { BoardElement } from "@/lib/studio/board";
+import { isStudioNotMigrated } from "@/lib/studio/provision";
 import { participantOf } from "@/lib/studio/seat";
 import {
   MAX_PAGES,
@@ -29,13 +30,12 @@ import {
  *
  * ## The template caveat, stated where it is caused
  *
- * A `StudioEvent` belongs to a **room**, so a template saved here is gone when
- * the tutor's next lesson starts in a different room. §T6 asks for *"the
- * tutor's own saved templates one keystroke away"*, which is a tutor-owned
- * library and needs its own table. Until that exists, this is a within-lesson
- * clipboard and `listTemplatesAction` can only ever return this room's.
- * `Template` in `pages.ts` is already the shape that table will hold, so the
- * swap replaces this loader and changes nothing in the UI.
+ * A `StudioEvent` belongs to a **room**, but `listTemplatesAction` reads the
+ * tutor's saves across every room by `actorUserId`, so §T6's *"the tutor's own
+ * saved templates one keystroke away"* holds from one lesson to the next. A
+ * template is still lost if the room it was saved in is erased or deleted
+ * (`StudioEvent` cascades with `StudioRoom`); a tutor-owned table is the
+ * long-term fix, and `Template` in `pages.ts` is already its shape.
  */
 
 /** Is this JSON blob, written by somebody's browser, actually an element? */
@@ -185,10 +185,12 @@ export async function saveTemplateAction({
 }
 
 /**
- * The templates this tutor saved in this room.
+ * The templates this tutor saved, in any of their rooms.
  *
  * Only their own: `actorUserId` is the caller's id from the session, so a
- * co-teacher in the same room does not get the other's library. A refusal
+ * co-teacher in the same room does not get the other's library. Read across
+ * rooms, so a template saved last week is there this week; the seat in THIS
+ * room is still required, so it is not a public lookup by user. A refusal
  * returns an empty list rather than an error, for the same reason the writes
  * return `void`.
  */
@@ -197,11 +199,11 @@ export async function listTemplatesAction({ roomId }: { roomId: string }): Promi
   if (!participant || participant.invisible || participant.role === "student") return [];
 
   const rows = await prisma.studioEvent.findMany({
-    where: { roomId, kind: "template.save", actorUserId: participant.userId },
+    where: { kind: "template.save", actorUserId: participant.userId },
     orderBy: { at: "desc" },
-    // One extra row of headroom over the display cap, so a re-saved template
-    // does not push an older one out of reach before `sortTemplates` runs.
-    take: MAX_TEMPLATES * 2,
+    // Headroom over the display cap for re-saves of the same template, which
+    // arrive as extra rows and are folded below.
+    take: MAX_TEMPLATES * 5,
     select: { payload: true, at: true },
   });
 
@@ -226,11 +228,54 @@ export async function listTemplatesAction({ roomId }: { roomId: string }): Promi
     });
   }
 
-  // A template re-saved under the same name arrives twice; the newest wins.
+  // A template re-saved arrives twice; rows are newest first, so the first
+  // one kept wins. Folded BEFORE the display cap, or duplicates eat slots.
   const seen = new Set<string>();
-  return sortTemplates(templates).filter((template) => {
-    if (seen.has(template.id)) return false;
-    seen.add(template.id);
-    return true;
-  });
+  return sortTemplates(
+    templates.filter((template) => {
+      if (seen.has(template.id)) return false;
+      seen.add(template.id);
+      return true;
+    }),
+  );
+}
+
+/**
+ * Syllabus topics for this class's subject, as suggestions on the page tag.
+ *
+ * The subject is read from the room's class on the server and normalised the
+ * way `SyllabusTopic.subjectSlug` is written (`slugifySubject` in
+ * `scripts/seed-syllabus/topics.ts`, `normaliseSubject` in `home-loader.ts` —
+ * the three must agree). Nothing is invented: no rows, or no table, is an
+ * empty list and the tag stays free text.
+ */
+export async function syllabusSuggestionsAction({
+  roomId,
+}: {
+  roomId: string;
+}): Promise<{ topic: string; unit: string | null }[]> {
+  const participant = await participantOf(roomId);
+  if (!participant || participant.invisible || participant.role === "student") return [];
+
+  try {
+    const room = await prisma.studioRoom.findUnique({
+      where: { id: roomId },
+      select: { session: { select: { subject: true } } },
+    });
+    const slug = (room?.session.subject ?? "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+    if (!slug) return [];
+
+    return await prisma.syllabusTopic.findMany({
+      where: { subjectSlug: slug, active: true },
+      orderBy: { position: "asc" },
+      take: 200,
+      select: { topic: true, unit: true },
+    });
+  } catch (error) {
+    if (isStudioNotMigrated(error)) return [];
+    throw error;
+  }
 }

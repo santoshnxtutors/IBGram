@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { reloadIfDeployed, startPoll, useReloadOnDeploy } from "@/lib/studio/poll";
+import { reportNobodyJoinedAction } from "@/app/(dashboard)/student/schedule/actions";
 
 import { knockLobbyAction, lobbyStateAction } from "./lobby-actions";
 
@@ -67,8 +68,14 @@ export function WaitingRoom({
   roomId,
   message,
   tutorName,
+  reportSessionId,
 }: {
   roomId: string;
+  /**
+   * The class to escalate after five minutes. Set only for a student — the
+   * action is scoped to the student's own timetable, and a tutor is never held.
+   */
+  reportSessionId?: string;
   /** The sentence `joinStudio` already wrote. Not re-worded here. */
   message: string;
   tutorName?: string | null;
@@ -79,6 +86,9 @@ export function WaitingRoom({
   const [knocked, setKnocked] = useState(false);
   const [closed, setClosed] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [reporting, setReporting] = useState(false);
+  const [reported, setReported] = useState(false);
+  const [reportNote, setReportNote] = useState<string | null>(null);
 
   // This page holds no LiveKit connection, so after a deploy its server
   // actions are all it has — and they all stop working at once.
@@ -140,6 +150,23 @@ export function WaitingRoom({
   const waited = now - waitingSince;
   const minutes = Math.floor(waited / 60_000);
   const tooLong = waited >= TOO_LONG_MS && !closed;
+
+  /** A row in the ops queue. Once only: the button stays disabled after it lands. */
+  async function tellIbgram() {
+    if (!reportSessionId || reporting || reported) return;
+    setReporting(true);
+    const form = new FormData();
+    form.set("id", reportSessionId);
+    try {
+      const result = await reportNobodyJoinedAction(form);
+      if (result.ok) setReported(true);
+      setReportNote(result.ok ? result.message : result.error);
+    } catch (failure) {
+      if (!reloadIfDeployed(failure)) setReportNote("We could not reach IBGram. Message your tutor instead.");
+    } finally {
+      setReporting(false);
+    }
+  }
 
   return (
     <main className="mx-auto flex min-h-[60vh] max-w-xl flex-col justify-center px-4 py-10">
@@ -216,20 +243,36 @@ export function WaitingRoom({
               You have waited {minutes} minutes. This is not your connection — you are at the door and it
               has not been answered. Tell us and we will chase it.
             </p>
+            {reportNote && (
+              <p className="mt-2 text-[length:var(--ac-text-sm)] font-semibold" style={{ color: "var(--ac-ink)" }}>
+                {reportNote}
+              </p>
+            )}
           </div>
         )}
 
         <div className="mt-5 flex flex-wrap gap-3">
+          {tooLong && reportSessionId && (
+            <button
+              type="button"
+              onClick={tellIbgram}
+              disabled={reporting || reported}
+              className="rounded-[var(--ac-radius-sm)] border px-4 py-2.5 font-semibold disabled:opacity-60"
+              style={{
+                borderColor: "var(--ac-navy-500)",
+                background: "var(--ac-navy-500)",
+                color: "var(--ac-ink-on-fill)",
+              }}
+            >
+              {reported ? "IBGram has been told" : reporting ? "Telling IBGram…" : "Tell IBGram"}
+            </button>
+          )}
           <Link
             href="/student/messages/"
             className="rounded-[var(--ac-radius-sm)] border px-4 py-2.5 font-semibold"
-            style={{
-              borderColor: tooLong ? "var(--ac-navy-500)" : "var(--ac-line-strong)",
-              background: tooLong ? "var(--ac-navy-500)" : "var(--ac-surface)",
-              color: tooLong ? "var(--ac-ink-on-fill)" : "var(--ac-ink)",
-            }}
+            style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" }}
           >
-            {tooLong ? "Tell IBGram" : "Message my tutor"}
+            Message my tutor
           </Link>
           <Link
             href="/student/schedule/"

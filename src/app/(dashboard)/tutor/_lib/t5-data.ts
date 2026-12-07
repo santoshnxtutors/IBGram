@@ -29,7 +29,7 @@ import { CHANNELS, EVENTS, type Channel } from "@/lib/notifications/types";
 import { rosterFor, studentFor, type RosterEntry, type RosterStudent } from "@/lib/tutor/roster-scope";
 import { tutorStanding, type Standing } from "@/lib/tutor/standing";
 import { computeQualityScore, type QualityInputs, type Tally } from "@/lib/tutors/quality-score";
-import { loadQualityInputs } from "@/app/admin/_lib/quality";
+import { loadQualityInputs } from "@/lib/quality/inputs";
 
 import {
   attendanceTrack,

@@ -18,7 +18,7 @@ import { findConflicts, type SessionWindow } from "@/lib/sessions/conflicts";
 import { holidayKey, holidayProblem, startOfLocalDay, type Holiday } from "@/lib/sessions/holidays";
 import { fromZone, inZone, safeZone } from "@/lib/sessions/timezone";
 import { homeworkFolder, parseFiles, readFiles, type HomeworkFile } from "@/lib/tutor/homework";
-import { loadRules } from "@/app/admin/_lib/commission-admin";
+import { loadRules } from "@/lib/money/commission-rules";
 
 import {
   isNotMigrated,
@@ -378,6 +378,12 @@ export async function loadTodayClasses(): Promise<{
     noteWritten: boolean;
     joinUrl: string | null;
     href: string;
+    /**
+     * When the tutor entered the classroom, ISO. Null = an online class they
+     * have not joined yet (drives the "started Nm ago" nudge); undefined =
+     * not applicable (in person, or presence could not be read).
+     */
+    tutorJoinedAt?: string | null;
   }>;
   /** Classes still to teach in the seven days from the start of today. */
   weekCount: number;
@@ -406,15 +412,18 @@ export async function loadTodayClasses(): Promise<{
   }
 
   const live = timetable.classes.filter((klass) => klass.status !== "cancelled" && klass.status !== "rescheduled");
+  const todays = timetable.classes.filter((klass) => klass.date === today);
+  const joined = await tutorJoinTimes(
+    scope.userId,
+    todays.filter((klass) => klass.status === "scheduled" && klass.mode !== "in-person").map((klass) => klass.id),
+  );
 
   return {
     tutor: true,
     pending: false,
     zone: timetable.zone,
     today,
-    classes: timetable.classes
-      .filter((klass) => klass.date === today)
-      .map((klass) => ({
+    classes: todays.map((klass) => ({
         id: klass.id,
         startsAt: klass.startsAt,
         endsAt: klass.endsAt,
@@ -440,12 +449,35 @@ export async function loadTodayClasses(): Promise<{
          */
         joinUrl: klass.status === "scheduled" ? (klass.studioHref ?? klass.meetLink) : null,
         href: "/tutor/schedule/?view=day&on=" + klass.date,
+        tutorJoinedAt: joined ? joined.get(klass.id) : undefined,
       })),
     // Still to teach, so a class taught this morning is not counted as one of
     // the next seven days' work.
     weekCount: live.filter((klass) => klass.status === "scheduled").length,
     studentCount: new Set(live.map((klass) => klass.studentId).filter((id): id is string => id !== null)).size,
   };
+}
+
+/**
+ * When the tutor first entered each class's Studio room, by session id. Every
+ * id asked about is present in the map (null = not joined). Null overall when
+ * the Studio tables are not migrated, so the nudge stays off rather than
+ * telling every tutor they are late.
+ */
+async function tutorJoinTimes(userId: string, sessionIds: string[]): Promise<Map<string, string | null> | null> {
+  if (sessionIds.length === 0) return new Map();
+  try {
+    const rows = await prisma.studioParticipant.findMany({
+      where: { userId, joinedAt: { not: null }, room: { sessionId: { in: sessionIds } } },
+      select: { joinedAt: true, room: { select: { sessionId: true } } },
+    });
+    const out = new Map<string, string | null>(sessionIds.map((id) => [id, null]));
+    for (const row of rows) out.set(row.room.sessionId, row.joinedAt?.toISOString() ?? null);
+    return out;
+  } catch (caught) {
+    if (isNotMigrated(caught)) return null;
+    throw caught;
+  }
 }
 
 /* -------------------------------------------------------------------------- */

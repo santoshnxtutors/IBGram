@@ -18,7 +18,7 @@
  * every page in the (dashboard) route group with a 500.
  */
 
-import type { ComponentType, ReactNode } from "react";
+import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -48,7 +48,7 @@ export type TutorDestination = {
   name: string;
   href: string;
   icon: ComponentType<{ className?: string }>;
-  /** Shows the unread-message count. */
+  /** Shows unread messages plus unread notifications. */
   badge?: boolean;
 };
 
@@ -345,8 +345,31 @@ function MobileBar({ name }: { name: string }) {
  * The frame. `name` comes from the server layout, so the rail has a name on
  * the first paint instead of flashing a placeholder.
  */
+/**
+ * Unread in-app notifications (document decisions, payouts, demos, reviews).
+ * Re-read on every navigation, which is when a tutor would look at the badge.
+ */
+function useAlertCount(): number {
+  const pathname = usePathname();
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    let active = true;
+    fetch("/api/tutor/alerts/", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body: { unread?: number } | null) => {
+        if (active && typeof body?.unread === "number") setCount(body.unread);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [pathname]);
+  return count;
+}
+
 export function TutorShell({ name, children }: { name: string; children: ReactNode }) {
-  const unread = useUnreadCount();
+  // One badge on Messages for both halves of the inbox: threads and alerts.
+  const unread = useUnreadCount() + useAlertCount();
 
   return (
     <div className="tutor-ui min-h-screen" style={{ background: "var(--ac-canvas)" }}>

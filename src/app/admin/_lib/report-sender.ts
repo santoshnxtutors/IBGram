@@ -1,0 +1,84 @@
+import "server-only";
+
+import { prisma } from "@/lib/db";
+import { sendMailRaw } from "@/lib/mail";
+import { SITE_URL } from "@/lib/seo/slug-utils";
+import { serialiseFilters } from "../_ui/ledger-filters";
+import { computeNextRun, dueReports, markReportRun } from "./reports";
+import { DEFAULT_DENSITY, isSavedViewDensity, sanitiseColumns, sanitiseClauses, viewHref } from "./saved-views";
+import { countMatching } from "./surface-query";
+
+/**
+ * Mail every scheduled report that is due.
+ *
+ * Called from the tick ROUTE, never from `src/lib/automation/tick.ts`: that file
+ * also runs under node via scripts/automation/run-tick.ts, and this module
+ * imports server-only code.
+ *
+ * The email carries the report's name, a row count and a link to the saved
+ * view — no rows and no personal data, so the export-approval rule is not
+ * bypassed by a timer. Reading the rows still takes signing in.
+ */
+export async function sendDueReports(now: Date = new Date()): Promise<{ due: number; sent: number; failed: number }> {
+  const due = await dueReports(now);
+  let sent = 0;
+  let failed = 0;
+
+  for (const report of due) {
+    // Claim first (compare-and-swap on nextRunAt), so two overlapping ticks
+    // cannot both send the same report.
+    const claimed = await prisma.scheduledReport.updateMany({
+      where: { id: report.id, active: true, nextRunAt: report.nextRunAt },
+      data: { nextRunAt: computeNextRun(report, now) },
+    });
+    if (claimed.count === 0) continue;
+
+    let error: string | null = null;
+    try {
+      const view = await prisma.savedView.findUnique({
+        where: { id: report.savedViewId },
+        select: { id: true, surface: true, filters: true, columns: true, sort: true, density: true },
+      });
+      if (!view) throw new Error("The saved view behind this report no longer exists.");
+
+      const clauses = sanitiseClauses(view.filters);
+      const count = await countMatching(view.surface, serialiseFilters(clauses));
+      const link = `${SITE_URL}${viewHref(`/admin/${view.surface}`, {
+        id: view.id,
+        filters: clauses,
+        columns: sanitiseColumns(view.columns),
+        sort: view.sort,
+        density: isSavedViewDensity(view.density) ? view.density : DEFAULT_DENSITY,
+      })}`;
+      const mail = reportMail(report.name, count, now, link);
+
+      const misses: string[] = [];
+      for (const to of report.recipients) {
+        if (!(await sendMailRaw({ to, ...mail }))) misses.push(to);
+      }
+      if (misses.length > 0) error = `Could not send to ${misses.length} of ${report.recipients.length} recipients.`;
+    } catch (caught) {
+      error = caught instanceof Error ? caught.message : "The report could not be sent.";
+    }
+
+    await markReportRun({ id: report.id, error });
+    if (error) failed += 1;
+    else sent += 1;
+  }
+
+  return { due: due.length, sent, failed };
+}
+
+function escape(value: string): string {
+  return value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+export function reportMail(name: string, count: number, at: Date, link: string) {
+  const when = at.toISOString().slice(0, 16).replace("T", " ");
+  const rows = `${count} row${count === 1 ? "" : "s"}`;
+  return {
+    subject: `${name}: ${rows}`,
+    text: `${name}\n${rows} match this view at ${when} UTC.\n\nOpen it: ${link}\n`,
+    html: `<p><strong>${escape(name)}</strong></p><p>${rows} match this view at ${when} UTC.</p><p><a href="${escape(link)}">Open the view</a></p>`,
+  };
+}

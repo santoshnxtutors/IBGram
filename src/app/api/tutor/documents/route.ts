@@ -5,8 +5,8 @@ import path from "node:path";
 import { prisma } from "@/lib/db";
 import { getServerUser } from "@/lib/auth/server";
 import { jsonNoStore } from "@/lib/cache/revalidation";
-import { isMissingTableError } from "@/app/admin/_lib/access";
-import { PRIVATE_ROOT } from "@/app/admin/_lib/documents";
+import { isMissingTableError } from "@/lib/db-errors";
+import { PRIVATE_ROOT } from "@/lib/documents/private-root";
 
 export const dynamic = "force-dynamic";
 

@@ -7,6 +7,7 @@ import { revalidateTag } from "next/cache";
 import { z } from "zod";
 
 import { prisma } from "@/lib/db";
+import { notifyUsers } from "@/lib/notify/user";
 import {
   MIN_REJECTION_REASON,
   canRequestReview,
@@ -257,6 +258,26 @@ async function decide(
   revalidateTag(`cms:tutor-reviews:${row.tutorId}`, { expire: 0 });
   revalidatePath(REVIEWS);
   revalidatePath(TEACHER_REVIEWS);
+
+  // The tutor hears when a review goes live on their profile. After the commit;
+  // `notifyUsers` never throws, and the lookup is caught for the same reason.
+  if (decision.kind === "approve") {
+    const tutor = await Promise.resolve()
+      .then(() => prisma.tutor.findUnique({ where: { id: row.tutorId }, select: { userId: true } }))
+      .catch(() => null);
+    await notifyUsers(
+      {
+        kind: "review.published",
+        title: `New ${row.rating}-star review published on your profile`,
+        body: row.quote ? row.quote.slice(0, 200) : null,
+        href: "/tutor/reviews",
+        priority: "normal",
+        subjectType: "TutorReview",
+        subjectId: row.id,
+      },
+      [tutor?.userId],
+    );
+  }
 
   return { ok: true, message: plan.auditSummary };
 }

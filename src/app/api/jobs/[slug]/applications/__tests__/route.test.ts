@@ -19,14 +19,14 @@ const db = vi.hoisted(() => ({
 vi.mock("@/lib/db", () => ({ prisma: db }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/leads/ingest", () => ({ ingestLead: vi.fn() }));
-vi.mock("@/app/admin/_lib/documents", async () => {
+vi.mock("@/lib/documents/private-root", async () => {
   const { mkdtempSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const path = await import("node:path");
   return { PRIVATE_ROOT: mkdtempSync(path.join(tmpdir(), "job-applications-test-")) };
 });
 
-const { PRIVATE_ROOT } = await import("@/app/admin/_lib/documents");
+const { PRIVATE_ROOT } = await import("@/lib/documents/private-root");
 const { POST } = await import("../route");
 
 afterAll(() => rmSync(PRIVATE_ROOT, { recursive: true, force: true }));

@@ -15,6 +15,8 @@ import { CheckoutError } from "@/lib/student/checkout";
 import { CONTACT } from "@/lib/contact";
 import { prisma } from "@/lib/db";
 import { PaymentForm } from "./PaymentForm";
+import { getServerUser } from "@/lib/auth/server";
+import { dashboardPathForUser } from "@/lib/auth/types";
 import { convertPrice, ratedCurrencies } from "@/lib/booking/currency-rates";
 import { CurrencyChooser } from "./CurrencyChooser";
 import { FreeAmountForm } from "./FreeAmountForm";
@@ -297,6 +299,7 @@ async function PaymentStart({ tutorRef, planRef, curRef }: { tutorRef?: string; 
         sessions={plan.sessions}
         amountLabel={charged}
         subjects={tutor.subjects.map((subject) => subject.name)}
+        prefill={await checkoutPrefill()}
       />
       </div>
     </>
@@ -563,6 +566,7 @@ async function PaymentResult({ orderId }: { orderId: string }) {
      * whichever arrives first does the work.
      */
     const fulfilment = await fulfilPackage(orderId).catch(() => null);
+    const viewer = await signedInViewer();
 
     return (
       <>
@@ -610,6 +614,14 @@ async function PaymentResult({ orderId }: { orderId: string }) {
           <Link href="/payment/" className="text-sm font-bold text-primary hover:underline">
             Buy another package
           </Link>
+          {viewer ? (
+            <>
+              {" · "}
+              <Link href={dashboardPathForUser(viewer)} className="text-sm font-bold text-primary hover:underline">
+                Back to my dashboard
+              </Link>
+            </>
+          ) : null}
         </p>
       </>
     );
@@ -640,6 +652,22 @@ async function PaymentResult({ orderId }: { orderId: string }) {
       actionHref={retryHref(payment)}
     />
   );
+}
+
+/** The signed-in account, or null. A public page never fails because auth is down. */
+function signedInViewer() {
+  return getServerUser().catch(() => null);
+}
+
+/**
+ * The signed-in account's name and login email, so the package lands on the
+ * right account. Still editable: a parent may be paying for a child.
+ */
+async function checkoutPrefill(): Promise<{ name?: string; email?: string } | undefined> {
+  const user = await signedInViewer();
+  if (!user) return undefined;
+  const name = [user.firstName, user.lastName].filter(Boolean).join(" ").trim();
+  return { name: name || undefined, email: user.email };
 }
 
 /** Back to the same tutor's plans, not to a blank page. */

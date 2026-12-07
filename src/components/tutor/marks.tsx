@@ -4,8 +4,7 @@
  * teacherplan.md §6 lists the marks as "shared with the student dashboard".
  * They already exist, fully tested, as the console's marks; this file is the
  * seam, not a second copy. Import marks from `@/components/tutor` and never
- * from the console path directly — when the marks move out of `app/admin/_ui`
- * into a neutral folder, this one line changes and nothing else does.
+ * from the neutral `@/components/marks` directly.
  */
 export {
   Spine,
@@ -20,10 +19,10 @@ export {
   PersonChip,
   formatMoney,
   formatRelative,
-} from "@/app/admin/_ui/marks";
-export type { SpineState, DotTone } from "@/app/admin/_ui/marks";
+} from "@/components/marks";
+export type { SpineState, DotTone } from "@/components/marks";
 
-import { formatRelative } from "@/app/admin/_ui/marks";
+import { formatRelative } from "@/components/marks";
 
 /**
  * "in 19m" beside a class that has not started.

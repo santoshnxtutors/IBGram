@@ -36,9 +36,14 @@ export type TodayClass = {
   joinUrl?: string | null;
   /** Where every other action goes. Defaults to the class's own page. */
   href?: string;
+  /**
+   * When the tutor entered the classroom. `null` means an online class they
+   * have not joined; leave it undefined when presence is unknown or irrelevant.
+   */
+  tutorJoinedAt?: string | number | Date | null;
 };
 
-export type ClassAction = "scheduled" | "join" | "attendance" | "note" | "done" | "cancelled";
+export type ClassAction = "scheduled" | "join" | "late" | "attendance" | "note" | "done" | "cancelled";
 
 /** Join opens ten minutes before the start. §4.3. */
 export const JOIN_WINDOW_MS = 10 * 60_000;
@@ -79,6 +84,8 @@ export function classAction(klass: TodayClass, now: number): ClassAction {
 
   const end = classEnd(klass);
   if (Number.isFinite(end) && now >= end) return "attendance";
+  // Started, still running, and the tutor is not in the room: say so loudly.
+  if (now >= start && klass.tutorJoinedAt === null) return "late";
   if (now >= start - JOIN_WINDOW_MS) return "join";
   return "scheduled";
 }
@@ -86,6 +93,7 @@ export function classAction(klass: TodayClass, now: number): ClassAction {
 const SPINE: Record<ClassAction, SpineState> = {
   scheduled: "active",
   join: "active",
+  late: "danger",
   attendance: "attention",
   note: "attention",
   done: "done",
@@ -95,6 +103,7 @@ const SPINE: Record<ClassAction, SpineState> = {
 const LABEL: Record<ClassAction, string> = {
   scheduled: "Scheduled",
   join: "Join",
+  late: "Join now",
   attendance: "Mark attendance",
   note: "Write note",
   done: "Done",
@@ -153,6 +162,14 @@ export function ClassRow({ klass, now, action }: { klass: TodayClass; now: numbe
         ) : state === "scheduled" ? (
           <Link href={href} {...tutorButton("ghost")} aria-label={`Open ${klass.subject} with ${who}`}>
             Open
+          </Link>
+        ) : state === "late" ? (
+          <Link
+            href={klass.joinUrl ?? `/studio/${klass.id}/`}
+            {...tutorButton("primary")}
+            style={{ background: "var(--ac-danger)", borderColor: "var(--ac-danger)", color: "var(--ac-ink-on-fill)" }}
+          >
+            {`Join now - started ${Math.max(1, Math.floor((now - time(klass.startsAt)) / 60_000))}m ago`}
           </Link>
         ) : state === "join" && klass.joinUrl ? (
           <a href={klass.joinUrl} target="_blank" rel="noopener noreferrer" {...tutorButton("primary")}>

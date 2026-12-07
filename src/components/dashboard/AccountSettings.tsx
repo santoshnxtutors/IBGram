@@ -146,7 +146,7 @@ function DeleteAccountCard() {
   };
 
   return (
-    <Card className="border-destructive/30">
+    <Card id="delete-account" className="scroll-mt-20 border-destructive/30">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-lg font-bold text-destructive">
           <Trash2 className="size-5" /> Delete account

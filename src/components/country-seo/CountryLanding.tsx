@@ -33,6 +33,27 @@ export type LandingDirectory = {
   groups: Array<{ name: string; links: Array<{ label: string; href: string }> }>;
 };
 
+/** Links shown per directory column before "Show all". */
+const DIRECTORY_VISIBLE = 10;
+
+function DirectoryLinks({ links }: { links: Array<{ label: string; href: string }> }) {
+  return (
+    <ul className="space-y-2">
+      {links.map((link) => (
+        <li key={link.href}>
+          <Link
+            href={link.href}
+            prefetch={false}
+            className="text-sm font-medium leading-snug text-muted-foreground transition-colors hover:text-primary"
+          >
+            {link.label}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * Appends the page's own authored `internalLinks` to the route's directory (or makes a directory
  * out of them when the route passed none), dropping any href the directory already carries.
@@ -765,40 +786,38 @@ export function CountryLanding({
             title={`Guides for ${page.countryName} families`}
             lead={`Longer reads on fees, exam calendars, school choice and the rules that apply in ${page.countryName}.`}
           />
-          <BlogCardGrid
-            posts={articles.map((a) => ({
-              href: a.href,
-              title: a.title,
-              excerpt: a.excerpt,
-              readingTimeMinutes: a.readingTimeMinutes,
-              imageUrl: a.imageUrl,
-              categoryName: a.categoryName,
-              publishedAt: a.publishedAt,
-            }))}
-          />
+          <BlogCardGrid posts={articles.slice(0, 3)} />
+          {/* The rest stay in the HTML (closed <details>), so no post loses its link from here. */}
+          {articles.length > 3 ? (
+            <details className="group/more mt-10">
+              <summary className="mx-auto flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 rounded-xl border border-border bg-card px-6 text-sm font-bold text-foreground transition-colors hover:border-primary hover:text-primary marker:content-none group-open/more:mb-10">
+                <span className="group-open/more:hidden">Read more guides ({articles.length - 3})</span>
+                <span className="hidden group-open/more:inline">Show fewer</span>
+              </summary>
+              <BlogCardGrid posts={articles.slice(3)} />
+            </details>
+          ) : null}
         </Band>
       ) : null}
 
       {resolvedDirectory ? (
         <Band tone="raised">
           <SectionHead eyebrow={resolvedDirectory.eyebrow} icon="map-pin" title={resolvedDirectory.title} lead={resolvedDirectory.lead} />
-          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid items-start gap-5 md:grid-cols-2 lg:grid-cols-3">
             {resolvedDirectory.groups.map((group) => (
               <div key={group.name} className="rounded-2xl border border-border bg-background/40 p-5">
                 <h3 className="mb-3 text-base font-black text-foreground">{group.name}</h3>
-                <ul className="space-y-2">
-                  {group.links.map((link) => (
-                    <li key={link.href}>
-                      <Link
-                        href={link.href}
-                        prefetch={false}
-                        className="text-sm font-medium leading-snug text-muted-foreground transition-colors hover:text-primary"
-                      >
-                        {link.label}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+                <DirectoryLinks links={group.links.slice(0, DIRECTORY_VISIBLE)} />
+                {/* The rest stay in the HTML (closed <details>), so every page keeps its inbound link. */}
+                {group.links.length > DIRECTORY_VISIBLE ? (
+                  <details className="group/more mt-2">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center text-sm font-bold text-primary marker:content-none">
+                      <span className="group-open/more:hidden">Show all {group.links.length}</span>
+                      <span className="hidden group-open/more:inline">Show fewer</span>
+                    </summary>
+                    <DirectoryLinks links={group.links.slice(DIRECTORY_VISIBLE)} />
+                  </details>
+                ) : null}
               </div>
             ))}
           </div>

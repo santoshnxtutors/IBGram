@@ -17,6 +17,7 @@ import { AccessDeniedError, isMissingTableError, requireCapability, requireConfi
 import { AuditRequiredError, mutateAs } from "./audit";
 import { loadRules } from "./commission-admin";
 import { isPlaceholderStaffId } from "./work";
+import { notifyUsers } from "@/lib/notify/user";
 
 /**
  * Paying tutors.
@@ -818,6 +819,24 @@ export async function markPayoutPaidAction(form: FormData): Promise<PayoutAction
         return changed;
       },
     });
+
+    // After the commit; `notifyUsers` never throws, and a lookup failure must
+    // not turn a recorded payment into an error the operator retries.
+    const tutor = await Promise.resolve()
+      .then(() => prisma.tutor.findUnique({ where: { id: payout.tutorId }, select: { userId: true } }))
+      .catch(() => null);
+    await notifyUsers(
+      {
+        kind: "payout.paid",
+        title: `Payout sent — ${formatMoney(net, payout.currency)}`,
+        body: `Reference ${reference}. Allow a working day for it to reach your account.`,
+        href: "/tutor/payouts",
+        priority: "normal",
+        subjectType: "Payout",
+        subjectId: id,
+      },
+      [tutor?.userId],
+    );
 
     refresh();
     return { ok: true, message: `Marked paid — ${formatMoney(net, payout.currency)}, reference ${reference}.` };

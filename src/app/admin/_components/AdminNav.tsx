@@ -10,13 +10,14 @@ import {
   GraduationCap,
   Inbox,
   LayoutDashboard,
+  Pin,
   ScrollText,
   Settings,
   TrendingUp,
   Users,
 } from "lucide-react";
 
-import { NAV_GROUPS, activeGroupId, breadcrumbsFor, isNavItemActive } from "../_ui/nav";
+import { activeGroupId, breadcrumbsFor, isNavItemActive, visibleNavGroups } from "../_ui/nav";
 
 const GROUP_ICONS: Record<string, ComponentType<{ className?: string }>> = {
   today: LayoutDashboard,
@@ -34,9 +35,20 @@ const GROUP_ICONS: Record<string, ComponentType<{ className?: string }>> = {
  * The rail. Ten groups, and — unlike the old flat list — the item you are on is
  * visibly the item you are on: an azure wash plus a 2px left edge.
  */
-export function AdminRail({ onNavigate }: { onNavigate?: () => void }) {
+export function AdminRail({
+  onNavigate,
+  held,
+  pinned = [],
+}: {
+  onNavigate?: () => void;
+  held: readonly string[];
+  /** Saved views pinned to the rail, resolved with live counts by the shell. */
+  pinned?: ReadonlyArray<{ id: string; label: string; href: string; count: number | null }>;
+}) {
   const pathname = usePathname() ?? "/admin";
   const openGroup = useMemo(() => activeGroupId(pathname), [pathname]);
+  // Only what this person can open; the shell resolves `held` on the server.
+  const groups = useMemo(() => visibleNavGroups(new Set(held)), [held]);
 
   return (
     <>
@@ -63,7 +75,36 @@ export function AdminRail({ onNavigate }: { onNavigate?: () => void }) {
       </div>
 
       <nav aria-label="Admin sections" className="ac-scroll min-h-0 flex-1 overflow-y-auto px-3 pb-4">
-        {NAV_GROUPS.map((group) => {
+        {pinned.length > 0 && (
+          <div className="mb-3">
+            <p className="ac-section flex items-center gap-2 px-2 py-1" style={{ fontWeight: 800, color: "var(--ac-ink)" }}>
+              <Pin aria-hidden className="size-3.5" />
+              Pinned
+            </p>
+            <ul className="mt-0.5">
+              {pinned.map((view) => (
+                <li key={view.id}>
+                  <Link
+                    href={view.href}
+                    onClick={onNavigate}
+                    className="flex items-center justify-between gap-2 rounded-[var(--ac-radius-sm)] border-l-2 border-transparent px-2.5 py-1.5 text-[length:var(--ac-text-sm)] transition-colors hover:bg-[var(--ac-azure-50)]"
+                    style={{ color: "var(--ac-ink-2)" }}
+                  >
+                    <span className="min-w-0 truncate">{view.label}</span>
+                    {view.count !== null && (
+                      <span className="ac-data shrink-0 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+                        {view.count}
+                        <span className="sr-only"> rows</span>
+                      </span>
+                    )}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {groups.map((group) => {
           const Icon = GROUP_ICONS[group.id] ?? LayoutDashboard;
           const isOpen = openGroup === group.id;
 

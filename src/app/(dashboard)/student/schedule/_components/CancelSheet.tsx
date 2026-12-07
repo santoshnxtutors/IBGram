@@ -12,7 +12,12 @@ import {
 import type { StudentClass } from "@/lib/student/classes-loader";
 import { formatClassTime } from "@/lib/student/timezone";
 
-import { cancelClassAction, requestRescheduleAction } from "../actions";
+import {
+  cancelClassAction,
+  loadRescheduleSlotsAction,
+  requestRescheduleAction,
+  rescheduleClassAction,
+} from "../actions";
 
 /**
  * "Can't make it" and "Reschedule" — the fee, before the button.
@@ -110,6 +115,36 @@ export function CancelSheet({
 
   const when = formatClassTime(klass.scheduledAt, zone, quotedAt);
   const moving = action === "reschedule";
+
+  /**
+   * The tutor's free times, for a class (not a bare demo booking). `undefined`
+   * while loading, `null` when the tutor has no weekly hours — then the sheet
+   * falls back to asking, which is what it did before self-serve existed.
+   */
+  const selfServe = moving && klass.kind !== "demo";
+  const [slots, setSlots] = useState<string[] | null | undefined>(selfServe ? undefined : null);
+  const [slotError, setSlotError] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<string | null>(null);
+  useEffect(() => {
+    if (!selfServe) return;
+    let live = true;
+    loadRescheduleSlotsAction(klass.id)
+      .then((answer) => {
+        if (!live) return;
+        if (answer.ok) setSlots(answer.slots);
+        else {
+          setSlots(null);
+          setSlotError(answer.error);
+        }
+      })
+      .catch(() => {
+        if (live) setSlots(null);
+      });
+    return () => {
+      live = false;
+    };
+  }, [selfServe, klass.id]);
+  const direct = selfServe && Array.isArray(slots) && slots.length > 0;
   const title = moving ? "Move this class" : "Cancel this class";
 
   const confirm = () => {
@@ -122,7 +157,19 @@ export function CancelSheet({
       // The number that reaches the ledger is the one this sheet showed.
       form.set("quotedFeeMinor", String(outcome?.feeMinor ?? 0));
 
-      const result = moving ? await requestRescheduleAction(form) : await cancelClassAction(form);
+      if (direct) {
+        if (!chosen) {
+          setError("Pick one of the free times first.");
+          return;
+        }
+        form.set("to", chosen);
+      }
+
+      const result = direct
+        ? await rescheduleClassAction(form)
+        : moving
+          ? await requestRescheduleAction(form)
+          : await cancelClassAction(form);
       if (result.ok) {
         onDone(result.message);
         return;
@@ -188,7 +235,9 @@ export function CancelSheet({
                 {outcome.feeLabel}
               </p>
               <p className="mt-2.5" style={{ color: "var(--ac-ink-2)" }}>
-                {moving
+                {direct
+                  ? outcome.reason
+                  : moving
                   ? `Nothing is charged now. If this class is moved inside the ${policy.freeHours}-hour notice period, this is the fee that applies. ${outcome.reason}`
                   : outcome.reason}
               </p>
@@ -217,9 +266,56 @@ export function CancelSheet({
           )}
         </div>
 
+        {selfServe && slots === undefined && (
+          <p role="status" className="mt-4" style={{ color: "var(--ac-ink-2)" }}>
+            Finding your tutor&rsquo;s free times…
+          </p>
+        )}
+        {selfServe && Array.isArray(slots) && slots.length === 0 && (
+          <p className="mt-4" style={{ color: "var(--ac-ink-2)" }}>
+            Your tutor has no free time in the next two weeks. Ask to move it below and they will offer one.
+          </p>
+        )}
+        {slotError && (
+          <p className="mt-4" style={{ color: "var(--ac-ink-2)" }}>
+            {slotError} You can still ask to move it below.
+          </p>
+        )}
+        {direct && (
+          <fieldset className="mt-4">
+            <legend className="ac-section">PICK A NEW TIME (YOUR TIME)</legend>
+            <div className="mt-1.5 grid max-h-[40vh] grid-cols-1 gap-1.5 overflow-y-auto sm:grid-cols-2">
+              {slots.map((iso) => {
+                const label = formatClassTime(new Date(iso), zone, quotedAt).label;
+                const picked = chosen === iso;
+                return (
+                  <label
+                    key={iso}
+                    className="flex min-h-11 cursor-pointer items-center gap-2 rounded-[var(--ac-radius-sm)] border px-3"
+                    style={{
+                      borderColor: picked ? "var(--ac-navy-500)" : "var(--ac-line-strong)",
+                      background: picked ? "var(--ac-surface-2)" : "var(--ac-surface)",
+                      color: "var(--ac-ink)",
+                    }}
+                  >
+                    <input
+                      type="radio"
+                      name="reschedule-slot"
+                      value={iso}
+                      checked={picked}
+                      onChange={() => setChosen(iso)}
+                    />
+                    <span className="min-w-0 truncate">{label}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+        )}
+
         <label className="mt-4 block">
           <span className="ac-section">
-            {moving ? "WHEN WOULD SUIT YOU? (OPTIONAL)" : "TELL YOUR TUTOR WHY (OPTIONAL)"}
+            {moving && !direct ? "WHEN WOULD SUIT YOU? (OPTIONAL)" : "TELL YOUR TUTOR WHY (OPTIONAL)"}
           </span>
           <textarea
             value={note}
@@ -246,12 +342,16 @@ export function CancelSheet({
           <button
             type="button"
             onClick={confirm}
-            disabled={pending}
+            disabled={pending || (selfServe && slots === undefined) || (direct && !chosen)}
             {...studentButton("primary", "w-full sm:w-auto")}
           >
             {pending
               ? "Working…"
-              : moving
+              : direct
+                ? outcome && !outcome.waived
+                  ? `Move it — ${outcome.feeLabel}`
+                  : "Move it"
+                : moving
                 ? "Ask to move it"
                 : outcome
                   ? `Cancel it — ${outcome.feeLabel}`

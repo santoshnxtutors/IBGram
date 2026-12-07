@@ -107,6 +107,7 @@ export function ClassesBoard({
   policy,
   serverNow,
   rateId,
+  month = null,
 }: {
   classes: StudentClass[];
   attendance: AttendanceRecord[];
@@ -118,10 +119,12 @@ export function ClassesBoard({
   serverNow: number;
   /** `?rate=<id>` from Home's work column, so the prompt it promised is here. */
   rateId: string | null;
+  /** `?month=YYYY-MM`: the month the calendar opens on, which also opens it. */
+  month?: string | null;
 }) {
   const [now, setNow] = useState(serverNow);
   const [zone, setZone] = useState<string | null>(null);
-  const [view, setView] = useState<"list" | "month">("list");
+  const [view, setView] = useState<"list" | "month">(month ? "month" : "list");
   const [sheet, setSheet] = useState<{ klass: StudentClass; action: CancellationAction } | null>(null);
   const [toast, setToast] = useState<{ message: string; tone: ToastTone } | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -470,9 +473,11 @@ export function ClassesBoard({
           <Skeleton lines={2} height={96} label="Working out your local times" />
         ) : view === "month" ? (
           <MonthCalendar
+            key={month ?? "current"}
             classes={live}
             now={now}
             zone={zone}
+            month={month}
             renderDay={(rows) => (
               <Panel className="px-4">
                 <ul className="divide-y" style={{ borderColor: "var(--ac-line)" }}>

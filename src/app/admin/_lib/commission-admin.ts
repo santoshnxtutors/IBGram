@@ -4,12 +4,14 @@ import { prisma } from "@/lib/db";
 import {
   DEFAULT_COMMISSION_PERCENTAGE,
   resolveCommission,
-  type CommissionRuleInput,
 } from "@/lib/money/commission";
 import { formatMoney, toMoney, toStored, MoneyError, type Money } from "@/lib/money/decimal";
 
 import { requireConfirmed, requireCapability } from "./access";
 import { mutateAs } from "./audit";
+import { loadRules, toRuleInputs } from "@/lib/money/commission-rules";
+
+export { loadRules, toRuleInputs };
 
 /**
  * Managing the rules that decide what IB Gram keeps.
@@ -258,46 +260,6 @@ export async function setRuleEnabled(id: string, enabled: boolean, reason: strin
     before,
     run: (tx) => tx.commissionRule.update({ where: { id }, data: { enabled } }),
   });
-}
-
-/** Prisma rows in the shape the pure resolver wants. */
-export function toRuleInputs(
-  rows: ReadonlyArray<{
-    id: string;
-    scope: string;
-    refId: string | null;
-    percentage: unknown;
-    flatFee: unknown;
-    appliesTo: string;
-    priority: number;
-    effectiveFrom: Date;
-    effectiveTo: Date | null;
-    enabled: boolean;
-  }>,
-): CommissionRuleInput[] {
-  return rows.map((row) => ({
-    id: row.id,
-    scope: row.scope,
-    refId: row.refId,
-    // Already a Prisma.Decimal off the wire; `toMoney` passes it through and
-    // refuses anything that is not finite rather than poisoning a total.
-    percentage: toMoney(row.percentage),
-    flatFee: row.flatFee === null || row.flatFee === undefined ? null : toMoney(row.flatFee),
-    appliesTo: row.appliesTo,
-    priority: row.priority,
-    effectiveFrom: row.effectiveFrom,
-    effectiveTo: row.effectiveTo,
-    enabled: row.enabled,
-  }));
-}
-
-/** Every rule in force, newest-effective first within each priority. */
-export async function loadRules(options: { enabledOnly?: boolean } = {}): Promise<CommissionRuleInput[]> {
-  const rows = await prisma.commissionRule.findMany({
-    where: options.enabledOnly ? { enabled: true } : {},
-    orderBy: [{ priority: "asc" }, { effectiveFrom: "desc" }, { id: "asc" }],
-  });
-  return toRuleInputs(rows);
 }
 
 export type CommissionPreview = {

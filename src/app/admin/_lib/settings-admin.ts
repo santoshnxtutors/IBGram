@@ -201,8 +201,8 @@ function savedMessage(group: SettingsGroup, value: unknown): string {
   if (group === "retention") {
     return "Saved. This records the policy; it does not delete anything. No scheduled job reads these numbers yet, so treat them as the commitment, not the mechanism.";
   }
-  if (group === "seo") {
-    return "Saved. Pages rendered per request pick this up immediately; the statically generated marketing pages carry their build-time values until the next deploy.";
+  if (group === "seo" || group === "site") {
+    return "Saved. Recorded only: no page reads this group yet, so the live site is unchanged.";
   }
   return "Saved.";
 }

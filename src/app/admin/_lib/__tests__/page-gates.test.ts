@@ -44,14 +44,14 @@ const ADMIN_ROOT = path.join(process.cwd(), "src/app/admin");
  * not a reason — "it only shows a list" is how /admin/payments ended up open.
  */
 const EXEMPT: Record<string, string> = {
-  "login/page.tsx": "The sign-in form. Public by design; uses the inverse guard, redirectIfAdminSession().",
+  "login/page.tsx": "The sign-in form. Public by design; uses the inverse guard (a live staff context redirects to the dashboard).",
   "page.tsx": "Three lines of redirect to dashboard or login. Renders no data.",
   "seo-generator/page.tsx": "A bare redirect to /admin/generator. Renders no data.",
+  "users/page.tsx": "A bare redirect to /admin/people (the JSON admin store is retired). Renders no data.",
   "dashboard/page.tsx":
     "Everyone's home page, so gating it would lock a viewer out of the console entirely. " +
     "Its money sections are gated individually on money.view instead — see the showMoney prop.",
   "ui-gallery/page.tsx": "A static design gallery. No queries, no data, not in nav.ts.",
-  "imports/page.tsx": "A static placeholder table. No queries.",
 };
 
 function pageFiles(dir: string, prefix = ""): string[] {

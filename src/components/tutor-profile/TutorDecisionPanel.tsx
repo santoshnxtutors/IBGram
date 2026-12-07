@@ -256,8 +256,12 @@ function TutorPlans({
   /** The tutor's own stated reply time. Shown as theirs, never as a platform stat. */
   responseTime?: string;
 }) {
-  const [selected, setSelected] = useState(pricing.plans[1]?.id ?? pricing.plans[0]?.id ?? "");
-  const chosen = pricing.plans.find((plan) => plan.id === selected) ?? pricing.plans[0] ?? null;
+  const single = pricing.plans.find((plan) => plan.sessions === 1) ?? null;
+  const packages = pricing.plans.filter((plan) => plan.sessions > 1);
+  const [mode, setMode] = useState<"package" | "class">("package");
+  const [selected, setSelected] = useState(packages[1]?.id ?? packages[0]?.id ?? "");
+  const perClass = mode === "class" && single !== null;
+  const chosen = perClass ? single : (packages.find((plan) => plan.id === selected) ?? packages[0] ?? null);
 
   return (
     <div className="rounded-2xl border border-border bg-background p-4 shadow-sm sm:p-5">
@@ -270,8 +274,46 @@ function TutorPlans({
 
       {pricing.bookable ? (
         <>
-          <ul role="group" aria-label="Lesson plans" className="mt-4 flex flex-col gap-2">
-            {pricing.plans.map((plan) => {
+          {single ? (
+            <div role="group" aria-label="How to pay" className="mt-4 grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+              {(
+                [
+                  ["package", "Package"],
+                  ["class", "Per class"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setMode(value)}
+                  aria-pressed={mode === value}
+                  className={`min-h-10 rounded-lg text-sm font-bold transition-colors ${
+                    mode === value ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          {perClass ? (
+            <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-primary bg-primary/5 p-4">
+              <span className="min-w-0">
+                <span className="block text-sm font-bold text-foreground">One class</span>
+                <span className="block text-xs font-medium text-muted-foreground">
+                  Pay per class · use within {single.validDays} days
+                </span>
+              </span>
+              <span className="shrink-0 text-right">
+                <span className="block text-xl font-black tabular-nums text-foreground">{single.total}</span>
+                <span className="block text-xs font-medium text-muted-foreground">per class</span>
+              </span>
+            </div>
+          ) : null}
+
+          <ul role="group" aria-label="Lesson plans" className={perClass ? "hidden" : "mt-4 flex flex-col gap-2"}>
+            {packages.map((plan) => {
               const active = chosen?.id === plan.id;
               return (
                 <li key={plan.id}>
@@ -327,7 +369,7 @@ function TutorPlans({
                 className: "h-12 w-full rounded-xl text-base font-black",
               })}
             >
-              Book {firstName} — {chosen?.total}
+              {perClass ? `Pay for 1 class — ${chosen?.total}` : `Book ${firstName} — ${chosen?.total}`}
             </Link>
             <Button
               type="button"

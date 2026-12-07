@@ -38,7 +38,7 @@ const db = vi.hoisted(() => {
 
 vi.mock("@/lib/db", () => ({ prisma: db.prisma, default: db.prisma }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-vi.mock("@/app/admin/_lib/commission-admin", () => ({ loadRules: vi.fn() }));
+vi.mock("@/lib/money/commission-rules", () => ({ loadRules: vi.fn() }));
 vi.mock("@/lib/settings/store", () => ({ activeCancellationPolicy: vi.fn() }));
 vi.mock("../t3-data", async (original) => ({
   ...(await original<typeof import("../t3-data")>()),

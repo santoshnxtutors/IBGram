@@ -31,7 +31,7 @@
  * the safe direction, and no rule in the system carries a flat fee today.
  */
 
-import { loadRules } from "@/app/admin/_lib/commission-admin";
+import { loadRules } from "@/lib/money/commission-rules";
 import { prisma } from "@/lib/db";
 import type { CommissionRuleInput } from "@/lib/money/commission";
 import { MoneyError } from "@/lib/money/decimal";

@@ -20,7 +20,8 @@ import { getStaffContext, isMissingTableError } from "./access";
  * must not import this module, because `server-only` throws outside a request.
  * Change one, change the other.
  */
-export const PRIVATE_ROOT = path.join(process.cwd(), "storage", "private");
+import { PRIVATE_ROOT } from "@/lib/documents/private-root";
+export { PRIVATE_ROOT };
 
 /**
  * The only characters our own upload naming can produce.

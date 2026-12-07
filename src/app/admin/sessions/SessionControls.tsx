@@ -286,7 +286,7 @@ export function SessionCreateForm({
           </label>
 
           <label style={LABEL}>
-            Meeting link (optional)
+            External link (only if this class is not in the IBGram classroom)
             <input type="url" name="meetLink" style={{ ...FIELD, minWidth: "14rem" }} />
           </label>
 

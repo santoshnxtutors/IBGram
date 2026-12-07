@@ -92,7 +92,7 @@ export function AssignClient({
   const [pending, startTransition] = useTransition();
 
   const [tutorId, setTutorId] = useState("");
-  const [planId, setPlanId] = useState<string>(PAID_PLANS[0]?.id ?? CUSTOM);
+  const [planId, setPlanId] = useState<string>(PAID_PLANS.find((plan) => plan.sessions > 1)?.id ?? CUSTOM);
   const [sessions, setSessions] = useState("8");
   const [validDays, setValidDays] = useState("90");
   const [rateOverride, setRateOverride] = useState("");

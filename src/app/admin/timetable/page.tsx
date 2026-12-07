@@ -1,19 +1,18 @@
 import Link from "next/link";
 
-import { prisma } from "@/lib/db";
 import {
   HOLIDAY_SCOPE_LABELS,
   describeHoliday,
   holidaysBlockingSession,
   holidaysBlockingSlot,
-  isHolidayScope,
   type Holiday,
 } from "@/lib/sessions/holidays";
 import { DEFAULT_TIMEZONE, inZone } from "@/lib/sessions/timezone";
 
 import { AdminShell } from "../_components/AdminShell";
 import { AdminEmptyState, AdminPageHeader } from "../_components/AdminPrimitives";
-import { isMissingTableError, requireCapability } from "../_lib/access";
+import { requireCapability } from "../_lib/access";
+import { loadHolidays } from "../_lib/holiday-reads";
 import {
   WEEKDAY_LABELS,
   listStudentPicks,
@@ -59,99 +58,6 @@ export const metadata = { title: "Timetable | IB Gram Admin" };
 const BASE_PATH = "/admin/timetable";
 
 type SlotView = SlotRow & { covers: string[]; blockedBy: Holiday[] };
-
-/**
- * The holidays that could touch this tutor's week.
- *
- * A local function rather than another export from `_lib/sessions.ts`: this is
- * the only page that asks, and `page-exports.test.ts` means it cannot be
- * exported from here anyway.
- *
- * ## Why the date window is padded by a day at each end
- *
- * The rows store `YYYY-MM-DD` plus a zone, and the week is a pair of instants.
- * A holiday dated the 25th in Pacific/Kiritimati (+14) and one dated the 26th
- * in Pacific/Midway (-11) can both cover the same hour, so a SQL range over
- * the bare week would miss a holiday at either edge. One day of slack covers
- * the whole 26-hour spread of real offsets, and `blockingHolidays` then does
- * the exact comparison in the holiday's own zone. Widen in SQL, narrow in the
- * pure module — the alternative is re-deriving zone maths in a query.
- *
- * ISO dates sort lexicographically, which is why a TEXT column takes a range
- * query at all.
- */
-async function loadHolidays(
-  tutorId: string,
-  studentIds: readonly string[],
-  weekStart: Date,
-  weekEnd: Date,
-): Promise<{ holidays: Holiday[]; error: string | null }> {
-  const asDate = (at: Date): string => at.toISOString().slice(0, 10);
-  const from = asDate(new Date(weekStart.getTime() - 86_400_000));
-  const to = asDate(new Date(weekEnd.getTime() + 86_400_000));
-
-  try {
-    const rows = await prisma.teachingHoliday.findMany({
-      where: {
-        isActive: true,
-        endDate: { gte: from },
-        startDate: { lte: to },
-        // Scoped in the query as well as in `holidayApplies`, so a platform
-        // with a thousand tutors on leave does not read all of them to render
-        // one week.
-        OR: [
-          { scope: "platform" },
-          { scope: "tutor", tutorId },
-          { scope: "student", studentId: { in: [...studentIds] } },
-        ],
-      },
-      orderBy: [{ startDate: "asc" }, { name: "asc" }],
-      take: 200,
-      select: {
-        id: true,
-        scope: true,
-        tutorId: true,
-        studentId: true,
-        name: true,
-        startDate: true,
-        endDate: true,
-        timezone: true,
-        startTime: true,
-        endTime: true,
-        isActive: true,
-      },
-    });
-
-    return {
-      // `scope` is a TEXT column with a CHECK, not an enum, so it is narrowed
-      // here rather than asserted. A row that somehow holds something else is
-      // dropped: `holidayApplies` would return false for it anyway, and a
-      // holiday that silently applies to nobody is better read as absent.
-      //
-      // `flatMap` rather than a `row is Holiday` predicate, which TypeScript
-      // refuses: `Holiday`'s id columns are optional and the row's are not, so
-      // the predicate type is not assignable to the parameter type. Re-spreading
-      // with the narrowed `scope` is the honest version of the same narrowing.
-      holidays: rows.flatMap((row) => (isHolidayScope(row.scope) ? [{ ...row, scope: row.scope }] : [])),
-      error: null,
-    };
-  } catch (error) {
-    // Rule 12: P2021 by CODE, never by message. Until
-    // database/migrations/phase8/004-holidays.sql is applied this is the
-    // expected state, and the slots, conflicts and uncovered classes above
-    // must keep working.
-    if (isMissingTableError(error)) {
-      return {
-        holidays: [],
-        error:
-          "Holidays are not available on this environment yet — " +
-          "database/migrations/phase8/004-holidays.sql has not been run. " +
-          "Everything else on this page is unaffected.",
-      };
-    }
-    return { holidays: [], error: "Could not load holidays for this week." };
-  }
-}
 
 function activeLabel(slot: SlotView): string {
   if (!slot.isActive) return "Retired";

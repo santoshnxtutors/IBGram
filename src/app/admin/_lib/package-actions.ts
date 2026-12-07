@@ -1,5 +1,6 @@
 "use server";
 
+import { emitLowBalance } from "@/lib/automation/emit";
 import { revalidatePath } from "next/cache";
 
 import { prisma } from "@/lib/db";
@@ -447,6 +448,12 @@ export async function consumeSessionAction(form: FormData): Promise<PackageActio
     });
 
     const left = before.sessionsTotal - sessionNumber;
+    // After the commit, and never able to fail the recorded session.
+    await emitLowBalance(
+      { id, sessionsTotal: before.sessionsTotal, status: nextStatus, subject: before.subject, tutorId: before.tutorId },
+      before.sessionsUsed,
+      sessionNumber,
+    );
 
     /**
      * The low-balance alert, raised AFTER the money write and never allowed to

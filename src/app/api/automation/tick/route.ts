@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 
+import { sendDueReports } from "@/app/admin/_lib/report-sender";
 import { tick } from "@/lib/automation/tick";
 
 export const dynamic = "force-dynamic";
@@ -30,10 +31,10 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Bearer header or `?key=`, because schedulers differ in what they can send.
+  // Bearer header only: a secret in `?key=` lands in nginx access logs.
   const header = request.headers.get("authorization") ?? "";
   const bearer = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
-  const key = bearer || request.nextUrl.searchParams.get("key") || "";
+  const key = bearer;
 
   if (!timingSafeEqual(key, expected)) {
     // 404, not 401: the same disclosure rule the admin routes follow. A 401
@@ -42,7 +43,16 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    return Response.json(await tick());
+    const result = await tick();
+    // Scheduled reports ride the same cron. Their failure is reported, never
+    // allowed to fail the rule sweep.
+    let reports: Awaited<ReturnType<typeof sendDueReports>> | { error: string };
+    try {
+      reports = await sendDueReports();
+    } catch (error) {
+      reports = { error: error instanceof Error ? error.message : "Reports failed" };
+    }
+    return Response.json({ ...result, reports });
   } catch (error) {
     return Response.json(
       { error: error instanceof Error ? error.message : "Tick failed" },

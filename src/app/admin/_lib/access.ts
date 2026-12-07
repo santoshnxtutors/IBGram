@@ -369,39 +369,8 @@ export function isResponse(value: unknown): value is Response {
   return value instanceof Response;
 }
 
-/**
- * Prisma's "table does not exist" (P2021), and the raw Postgres 42P01 it wraps.
- *
- * Matched narrowly and by code, never by message text or by catching
- * everything: this predicate is what decides whether a database error is
- * allowed to downgrade the access model, so it must say yes to exactly one
- * situation — the schema has not been migrated yet.
- */
-export function isMissingTableError(error: unknown): boolean {
-  if (!error || typeof error !== "object") return false;
-  const code = (error as { code?: unknown }).code;
-  if (code === "P2021" || code === "42P01") return true;
-  // Prisma wraps the driver error; the cause carries the SQLSTATE.
-  const cause = (error as { cause?: unknown }).cause;
-  return Boolean(cause && cause !== error && isMissingTableError(cause));
-}
-
-/**
- * Prisma's "column does not exist" (P2022) and the raw Postgres 42703.
- *
- * The other half of the pre-migration window: `db push` adds a table in one
- * deploy and a column in the next, so a surface can find its table present and
- * a field missing. Matched by code for the same reason as its sibling — a
- * message-text match would also swallow a genuine typo in a raw query, and
- * then the page would claim "the migration has not run" forever.
- */
-export function isMissingColumnError(error: unknown): boolean {
-  if (!error || typeof error !== "object") return false;
-  const code = (error as { code?: unknown }).code;
-  if (code === "P2022" || code === "42703") return true;
-  const cause = (error as { cause?: unknown }).cause;
-  return Boolean(cause && cause !== error && isMissingColumnError(cause));
-}
+export { isMissingTableError, isMissingColumnError } from "@/lib/db-errors";
+import { isMissingTableError, isMissingColumnError } from "@/lib/db-errors";
 
 /** Either half of the pre-migration window: the table or one of its columns. */
 export function isUnmigratedSchemaError(error: unknown): boolean {

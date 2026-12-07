@@ -64,7 +64,7 @@ export const NAV_GROUPS: NavGroup[] = [
     id: "people",
     label: "People",
     items: [
-      { label: "People & access", href: "/admin/people", capability: "people.view", keywords: "staff access roles levels grants permissions team" },
+      { label: "People & access", href: "/admin/people", capability: "people.view", keywords: "staff access roles levels grants permissions team users admins" },
       { label: "Tutors", href: "/admin/tutors", capability: "people.view", keywords: "teachers staff educators" },
       { label: "Tutor signups", href: "/admin/tutor-signups", capability: "people.view", keywords: "new tutor registrations" },
       { label: "Tutor applications", href: "/admin/tutor-applications", capability: "tutors.edit", keywords: "apply" },
@@ -94,7 +94,6 @@ export const NAV_GROUPS: NavGroup[] = [
         keywords: "assign tutor student package add create account new login",
       },
       { label: "Tutor visibility", href: "/admin/tutor-visibility", capability: "tutors.edit", keywords: "publish hide pause" },
-      { label: "Users", href: "/admin/users", capability: "access.manage", keywords: "admins roles access permissions" },
     ],
   },
   {
@@ -186,7 +185,7 @@ export const NAV_GROUPS: NavGroup[] = [
       // as a `match` alias rather than a second rail item — two entries would
       // both highlight and neither would say which one is current.
       { label: "Media library", href: "/admin/media", capability: "media.manage", match: ["/admin/assets"], keywords: "images files uploads alt text orphan unused folders" },
-      { label: "Imports", href: "/admin/imports", keywords: "csv bulk upload" },
+      { label: "Imports", href: "/admin/imports", capability: "content.edit", keywords: "csv bulk upload" },
     ],
   },
   {
@@ -336,6 +335,22 @@ export const NAV_GROUPS: NavGroup[] = [
 export const NAV_ITEMS: Array<NavItem & { group: string }> = NAV_GROUPS.flatMap((group) =>
   group.items.map((item) => ({ ...item, group: group.label })),
 );
+
+/** Every capability some rail item asks for — what the shell resolves once per request. */
+export const NAV_CAPABILITIES: string[] = [
+  ...new Set(NAV_ITEMS.flatMap((item) => (item.capability ? [item.capability] : []))),
+];
+
+/**
+ * The rail a person holding `held` should see: items they cannot open are
+ * dropped, and so is any group left empty. A courtesy, never the boundary —
+ * every route still enforces its own capability.
+ */
+export function visibleNavGroups(held: ReadonlySet<string>, groups: NavGroup[] = NAV_GROUPS): NavGroup[] {
+  return groups
+    .map((group) => ({ ...group, items: group.items.filter((item) => !item.capability || held.has(item.capability)) }))
+    .filter((group) => group.items.length > 0);
+}
 
 /** Normalise a pathname for comparison: no trailing slash, no query. */
 export function normalisePath(pathname: string): string {

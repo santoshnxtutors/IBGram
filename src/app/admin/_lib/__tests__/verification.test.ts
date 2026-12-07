@@ -215,6 +215,9 @@ vi.mock("@/lib/cache/revalidation", () => ({
   applyRevalidationTargets: (targets: unknown) => applied(targets),
 }));
 
+const notify = vi.hoisted(() => ({ notifyUsers: vi.fn(async () => ({ created: 1, duplicates: 0, error: null })) }));
+vi.mock("@/lib/notify/user", () => notify);
+
 import { AccessDeniedError } from "../access";
 import {
   DECISIONS,
@@ -537,6 +540,24 @@ describe("reject and request-more need a written reason", () => {
     expect(db.verifications[0]!.decisionNote).toBe(note);
     expect(db.verifications[0]!.decidedById).toBe("staff-1");
     expect(db.verifications[0]!.decidedAt).toBeInstanceOf(Date);
+  });
+});
+
+describe("the tutor is told", () => {
+  it("sends the reviewer's reason to the tutor's account on a rejection", async () => {
+    seedTutor({ userId: "tutor-user-1" });
+    const row = seedVerification();
+    const note = "The back of the card is cut off — re-upload with all four corners visible.";
+    // A notify failure is reported in the result, never thrown: the decision stands.
+    notify.notifyUsers.mockResolvedValueOnce({ created: 0, duplicates: 0, error: "down" });
+
+    await decide({ verificationId: row.id, decision: "rejected", reason: note });
+
+    expect(db.verifications[0]!.status).toBe("rejected");
+    expect(notify.notifyUsers).toHaveBeenLastCalledWith(
+      expect.objectContaining({ kind: "document.rejected", body: note, subjectId: row.id }),
+      ["tutor-user-1"],
+    );
   });
 });
 

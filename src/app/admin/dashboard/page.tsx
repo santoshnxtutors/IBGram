@@ -1,7 +1,8 @@
+import { redirect } from "next/navigation";
 import Link from "next/link";
 import { AdminShell } from "../_components/AdminShell";
 import { AdminCard, AdminDataTable, AdminStatusBadge } from "../_components/AdminPrimitives";
-import { can } from "../_lib/access";
+import { can, canSeeContactDetails, getStaffContext } from "../_lib/access";
 import { getAdminDashboardSummary, type AdminDashboardSummary } from "@/lib/admin/dashboard";
 import { getAdminAnalytics } from "@/lib/admin/analytics";
 import {
@@ -64,6 +65,8 @@ function ConnectionBanner({ state, error }: { state: AdminDashboardSummary["stat
 export default async function AdminDashboardPage() {
   // Sequential on purpose: with no PRISMA_CONNECTION_LIMIT set the pool is a
   // single connection, so running both query sets at once would only queue.
+  // Gate before the queries, not only in AdminShell: an anonymous hit should cost nothing.
+  if (!(await getStaffContext())) redirect("/admin/login/");
   const summary = await getAdminDashboardSummary();
   const analytics = await getAdminAnalytics();
 
@@ -76,6 +79,15 @@ export default async function AdminDashboardPage() {
    * and passed down, so one query answers it for every section.
    */
   const showMoney = await can("money.view");
+  // Same reasoning for the activity logs: each one is gated on the capability
+  // its own page needs, and contact details are masked below lead level.
+  const [signIns, leads, people, seeContacts] = await Promise.all([
+    can("logs.view"),
+    can("leads.view"),
+    can("people.view"),
+    canSeeContactDetails(),
+  ]);
+  const access = { signIns, leads, people, seeContacts };
 
   const seoTone: "emerald" | "amber" | "rose" =
     summary.seo.avgSeoScore >= 75 ? "emerald" : summary.seo.avgSeoScore >= 50 ? "amber" : "rose";
@@ -269,7 +281,7 @@ export default async function AdminDashboardPage() {
                   ["Footer blocks", summary.cms.footerBlocks, "/admin/menus"],
                   ["CTA blocks", summary.cms.ctaBlocks, "/admin/homepage"],
                   ["Media assets", summary.cms.mediaAssets, "/admin/assets"],
-                  ["Admin & app users", `${summary.users.total} (${summary.users.active} active)`, "/admin/users"],
+                  ["Admin & app users", `${summary.users.total} (${summary.users.active} active)`, "/admin/people"],
                 ] as const
               ).map(([label, value, href]) => (
                 <li key={label}>
@@ -329,6 +341,7 @@ export default async function AdminDashboardPage() {
             />
           </AdminCard>
 
+          {signIns && (
           <AdminCard>
             <CardHeading title="Admin audit" hint="Every authenticated mutation." href="/admin/audit-logs" />
             <AdminDataTable
@@ -342,11 +355,12 @@ export default async function AdminDashboardPage() {
               ])}
             />
           </AdminCard>
+          )}
         </div>
 
         {analytics.state === "ok" && (
           <div className="mt-4">
-            <ActivityLogs analytics={analytics} showMoney={showMoney} />
+            <ActivityLogs analytics={analytics} showMoney={showMoney} access={access} />
           </div>
         )}
       </section>

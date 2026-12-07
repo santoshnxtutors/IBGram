@@ -432,29 +432,13 @@ describe("admin sign-in code", () => {
     expect(lastMail().to).toBe("ops.manager@example.com");
   });
 
-  it("local JSON path: the user's own email, else ADMIN_EMAIL", async () => {
-    const editor = { username: "editor1", role: "editor" as const, permissions: ["dashboard:read" as const] };
-    vi.mocked(verifyLocalAdminUser).mockReturnValueOnce(editor).mockReturnValueOnce(editor);
-    vi.mocked(getAdminUsers)
-      .mockReturnValueOnce([{ username: "editor1", email: "editor.one@example.com", source: "local" } as never])
-      .mockReturnValueOnce([]);
+  it("the retired JSON admin store signs nobody in, even with a matching record", async () => {
+    vi.mocked(verifyLocalAdminUser).mockReturnValue({ username: "editor1", role: "editor", permissions: ["dashboard:read"] });
+    vi.mocked(getAdminUsers).mockReturnValue([{ username: "editor1", email: "editor.one@example.com", source: "local" } as never]);
+    h.findFirst.mockResolvedValue(null);
 
-    await signIn(freshIp(), "editor1");
-    expect(lastMail().to).toBe("editor.one@example.com");
-    await signIn(freshIp(), "editor1");
-    expect(lastMail().to).toBe("ibgram24@gmail.com");
-  });
-
-  it("local JSON path: refused when a database account has the record's username or its email", async () => {
-    vi.mocked(verifyLocalAdminUser).mockReturnValue({ username: "rhea", role: "editor", permissions: ["dashboard:read"] });
-    vi.mocked(getAdminUsers).mockReturnValue([{ username: "rhea", email: "rhea.json@example.com", source: "local" } as never]);
-
-    // getStaffContext resolves by username, so this record would sign in as that account.
-    for (const taken of ['"rhea"', '"rhea.json@example.com"']) {
-      h.findFirst.mockImplementation(async (query) => (JSON.stringify(query).includes(taken) ? { id: "u-rhea", staffMember: null } : null));
-      const response = await handleAdminLogin(post("/admin/api/auth/login/", { username: "rhea", password: PASSWORD }, freshIp()));
-      expect(response.status).toBe(401);
-    }
+    const response = await handleAdminLogin(post("/admin/api/auth/login/", { username: "editor1", password: PASSWORD }, freshIp()));
+    expect(response.status).toBe(401);
     expect(h.sendMailRaw).not.toHaveBeenCalled();
   });
 

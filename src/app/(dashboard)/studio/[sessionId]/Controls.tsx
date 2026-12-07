@@ -35,6 +35,8 @@ type Props = {
    * much about what somebody receives as about what they send.
    */
   lowBandwidth: boolean;
+  /** The room switched it on for a sustained poor connection. */
+  autoLowBandwidth?: boolean;
   onToggleLowBandwidth: () => void;
   onLeave: () => void;
   onEndForAll: () => void;
@@ -88,6 +90,7 @@ export function Controls({
   onToggleCam,
   onToggleShare,
   lowBandwidth,
+  autoLowBandwidth = false,
   onToggleLowBandwidth,
   onLeave,
   onEndForAll,
@@ -170,11 +173,19 @@ export function Controls({
             : "Turn camera video off in both directions if the lesson stutters. Audio and the board are unaffected."
         }
       />
-      {lowBandwidth && (
-        <p className="px-2 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
-          Low-bandwidth mode: no camera video either way. Audio and the board are unaffected.
-        </p>
-      )}
+      {lowBandwidth &&
+        (autoLowBandwidth ? (
+          <p role="status" className="px-2 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+            Switched to audio and board because your connection dropped.{" "}
+            <button type="button" onClick={onToggleLowBandwidth} className="font-semibold underline" style={{ minHeight: 44 }}>
+              Turn video back on
+            </button>
+          </p>
+        ) : (
+          <p className="px-2 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+            Low-bandwidth mode: no camera video either way. Audio and the board are unaffected.
+          </p>
+        ))}
 
       <span className="mx-1 hidden h-6 w-px sm:block" style={{ background: "var(--ac-line)" }} />
 

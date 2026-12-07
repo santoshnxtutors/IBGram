@@ -247,10 +247,14 @@ export async function alertOnNewDevice(input: {
 
     const when = signIn.signedInAt.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
     const where = input.ipAddress ? ` from ${input.ipAddress}` : "";
-    // Only tutors have a signed-in device list to be sent to. Linking students
-    // at a page that does not show them their devices would be worse than not
-    // linking at all.
-    const deviceList = input.accountType === "tutor" ? "/tutor/policy" : null;
+    // Tutors and students each have a signed-in device list to be sent to.
+    // Staff accounts have none, and get no link rather than a wrong one.
+    const deviceList =
+      input.accountType === "tutor"
+        ? "/tutor/policy"
+        : input.accountType === "student"
+          ? "/student/account#security"
+          : null;
 
     const payload: Record<string, string> = {
       // Not optional. See the note on this function.

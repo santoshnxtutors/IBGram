@@ -4,11 +4,12 @@ import { redirect } from "next/navigation";
 import { NotMigrated, PageTitle, Panel, ParentBand, Section, studentButton } from "@/components/student";
 import { getServerUser } from "@/lib/auth/server";
 import { activeCancellationPolicy } from "@/lib/settings/store";
-import { loadStudentClasses } from "@/lib/student/classes-loader";
+import { loadStudentClasses, monthWindow } from "@/lib/student/classes-loader";
 import { canOpen, childView, loadChildren, VIEW_SCOPES } from "@/lib/student/payments";
 
 import { ChildClasses } from "./_components/ChildClasses";
 import { ClassesBoard } from "./_components/ClassesBoard";
+import { ResourcesList } from "./_components/ResourcesList";
 
 /**
  * Classes (studentplan.md §5, Phase S2).
@@ -78,12 +79,13 @@ export const dynamic = "force-dynamic";
 export default async function StudentClassesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ rate?: string; child?: string | string[] }>;
+  searchParams: Promise<{ rate?: string; child?: string | string[]; month?: string | string[] }>;
 }) {
   const user = await getServerUser();
   if (!user) redirect("/login");
 
-  const { rate, child: asked } = await searchParams;
+  const { rate, child: asked, month: monthParam } = await searchParams;
+  const month = typeof monthParam === "string" && monthWindow(monthParam) ? monthParam : null;
 
   const [children, policy] = await Promise.all([loadChildren(user.id), activeCancellationPolicy()]);
   const { child, refused } = childView(user.id, asked, children, VIEW_SCOPES.classes);
@@ -117,7 +119,7 @@ export default async function StudentClassesPage({
 
   // Whose classes are on screen: the child the family rules just allowed, or
   // the viewer. Every query in the loader is keyed to this one id.
-  const data = await loadStudentClasses(child?.studentId ?? user.id);
+  const data = await loadStudentClasses(child?.studentId ?? user.id, month);
 
   if (child) {
     const childName = child.name ?? "your child";
@@ -167,14 +169,6 @@ export default async function StudentClassesPage({
    */
   const serverNow = data.now;
 
-  const bySubject = new Map<string, typeof data.resources>();
-  for (const row of data.resources) {
-    const key = row.subject?.trim() || "For you";
-    const held = bySubject.get(key);
-    if (held) held.push(row);
-    else bySubject.set(key, [row]);
-  }
-
   return (
     <div className="flex flex-col gap-7">
       <PageTitle
@@ -223,62 +217,20 @@ export default async function StudentClassesPage({
         }}
         serverNow={serverNow}
         rateId={typeof rate === "string" && rate ? rate : null}
+        month={month}
       />
 
       <Section label="Resources">
         {!data.migrated ? (
           <NotMigrated what="Resources" />
-        ) : bySubject.size === 0 ? (
+        ) : data.resources.length === 0 ? (
           <Panel className="px-4 py-4">
             <p style={{ color: "var(--ac-ink-2)" }}>
               Worksheets, past papers and links your tutor shares will appear here, grouped by subject.
             </p>
           </Panel>
         ) : (
-          <Panel className="px-4">
-            <ul className="divide-y" style={{ borderColor: "var(--ac-line)" }}>
-              {[...bySubject.entries()].map(([subject, rows]) => (
-                <li key={subject} className="py-3.5">
-                  <p className="ac-section">{subject}</p>
-                  <ul className="mt-1.5 flex flex-col gap-1.5">
-                    {rows.map((row) => (
-                      <li
-                        key={row.id}
-                        className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1"
-                      >
-                        <span className="min-w-0 flex-1 truncate" style={{ color: "var(--ac-ink)" }}>
-                          {row.title}
-                        </span>
-                        {row.url ? (
-                          <a
-                            href={row.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            {...studentButton("quiet", "shrink-0")}
-                          >
-                            {row.kind === "link" ? "Open" : "Download"}
-                          </a>
-                        ) : (
-                          /**
-                           * A file whose asset row has gone keeps its name and
-                           * loses its link. A "Download" that 404s is worse
-                           * than a sentence saying so, because the student
-                           * tries it the night before a test.
-                           */
-                          <span
-                            className="shrink-0 text-[length:var(--ac-text-sm)]"
-                            style={{ color: "var(--ac-ink-3)" }}
-                          >
-                            No longer available
-                          </span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              ))}
-            </ul>
-          </Panel>
+          <ResourcesList rows={data.resources} />
         )}
       </Section>
 

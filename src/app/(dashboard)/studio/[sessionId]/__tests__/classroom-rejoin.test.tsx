@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
-import { ConnectionState, DisconnectReason, type Room, RoomEvent, Track } from "livekit-client";
+import { ConnectionQuality, ConnectionState, DisconnectReason, type Room, RoomEvent, Track } from "livekit-client";
 
 import { RECONNECT_WINDOW_MS } from "@/lib/student/preflight";
 import { TOKEN_TTL_SECONDS } from "@/lib/studio/tokens";
@@ -560,6 +560,36 @@ describe("low-bandwidth mode", () => {
 
     expect(tutor.camera.setSubscribed).not.toHaveBeenCalled();
     expect(view.getByRole("button", { name: "Start video" })).toBeInTheDocument();
+    expect(view.getByRole("button", { name: "Low bandwidth" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("switches itself on after fifteen seconds of a poor line, says why, and ignores a blip", async () => {
+    const view = await enter();
+    const local = classRoom().localParticipant;
+    const quality = (grade: ConnectionQuality) =>
+      act(() => {
+        classRoom().emit(RoomEvent.ConnectionQualityChanged, grade, local);
+      });
+
+    // A blip: poor, then back before the timer runs out.
+    quality(ConnectionQuality.Poor);
+    await settle(10_000);
+    quality(ConnectionQuality.Good);
+    await settle(10_000);
+    expect(view.getByRole("button", { name: "Low bandwidth" })).toHaveAttribute("aria-pressed", "false");
+
+    quality(ConnectionQuality.Poor);
+    await settle(15_000);
+    expect(view.getByRole("button", { name: "Low bandwidth" })).toHaveAttribute("aria-pressed", "true");
+    expect(view.getByText(/because your connection dropped/)).toBeInTheDocument();
+
+    // Recovering does not switch it off; the person does.
+    quality(ConnectionQuality.Excellent);
+    await settle(60_000);
+    expect(view.getByRole("button", { name: "Low bandwidth" })).toHaveAttribute("aria-pressed", "true");
+    await act(async () => {
+      view.getByRole("button", { name: "Turn video back on" }).click();
+    });
     expect(view.getByRole("button", { name: "Low bandwidth" })).toHaveAttribute("aria-pressed", "false");
   });
 });

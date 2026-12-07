@@ -34,6 +34,7 @@ import { runRule } from "@/lib/automation/run";
 import { parseRule, type ParsedRule, type SubjectType, type Trigger } from "@/lib/automation/types";
 import { prisma } from "@/lib/db";
 import { sendWeeklyDigests, type DigestPass } from "@/lib/notifications/digest";
+import { escalateAbsentTutors } from "@/lib/studio/absent-tutor";
 import { endOverdueStudioRooms } from "@/lib/studio/join";
 
 /**
@@ -91,6 +92,10 @@ export async function tick() {
    */
   await endOverdueStudioRooms().catch((error: unknown) => {
     console.error("[studio] closing overdue classrooms failed:", error);
+  });
+  // Same footing: a class with no tutor five minutes in is an ops alarm.
+  await escalateAbsentTutors().catch((error: unknown) => {
+    console.error("[studio] escalating absent tutors failed:", error);
   });
 
   /**

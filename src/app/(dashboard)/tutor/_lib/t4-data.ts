@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { getServerUser } from "@/lib/auth/server";
-import { loadRules } from "@/app/admin/_lib/commission-admin";
+import { loadRules } from "@/lib/money/commission-rules";
 import { toMoney, type Money } from "@/lib/money/decimal";
 import { buildPayout, inPeriod, type PayoutStatement } from "@/lib/money/payout";
 import {

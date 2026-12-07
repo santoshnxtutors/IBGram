@@ -47,6 +47,8 @@ import { cn } from "@/lib/utils";
 import { logoutCurrentUser } from "@/lib/auth/useCurrentUser";
 import { useUnreadCount } from "@/components/dashboard/Sidebar";
 
+import { ShellBell, useShellNotifications, type ShellNotifications } from "./shell-bell";
+
 export type StudentDestination = {
   name: string;
   href: string;
@@ -193,7 +195,15 @@ function useNavHref(): (href: string) => string {
   return (href) => (child && CHILD_AWARE.has(href) ? `${href}?child=${encodeURIComponent(child)}` : href);
 }
 
-export function StudentSideRail({ name, unread }: { name: string; unread: number }) {
+export function StudentSideRail({
+  name,
+  unread,
+  bell,
+}: {
+  name: string;
+  unread: number;
+  bell?: { data: ShellNotifications | null; zone: string | null };
+}) {
   const pathname = usePathname();
   const hrefFor = useNavHref();
 
@@ -208,6 +218,11 @@ export function StudentSideRail({ name, unread }: { name: string; unread: number
         style={{ borderColor: "var(--ac-line)" }}
       >
         <Wordmark className="text-lg" />
+        {bell && (
+          <div className="ml-auto">
+            <ShellBell data={bell.data} zone={bell.zone} align="left" panelId="student-notifications-rail" />
+          </div>
+        )}
       </div>
 
       <div className="ac-scroll min-h-0 flex-1 overflow-y-auto p-3">
@@ -336,7 +351,13 @@ export function StudentBottomTabs({ unread }: { unread: number }) {
  * The mobile top bar. Holds the one destination that is not a tab — Tutors —
  * and its task, plus help, the public site and sign-out.
  */
-function StudentMobileBar({ name }: { name: string }) {
+function StudentMobileBar({
+  name,
+  bell,
+}: {
+  name: string;
+  bell: { data: ShellNotifications | null; zone: string | null };
+}) {
   const hrefFor = useNavHref();
   const close = (event: { currentTarget: HTMLElement }) =>
     event.currentTarget.closest("details")?.removeAttribute("open");
@@ -354,6 +375,7 @@ function StudentMobileBar({ name }: { name: string }) {
     >
       <Wordmark className="text-base" />
       <span className="ac-section min-w-0 flex-1 truncate">{name}</span>
+      <ShellBell data={bell.data} zone={bell.zone} panelId="student-notifications-bar" />
 
       <details className="relative shrink-0">
         <summary
@@ -403,12 +425,14 @@ function StudentMobileBar({ name }: { name: string }) {
  */
 export function StudentShell({ name, children }: { name: string; children: ReactNode }) {
   const unread = useUnreadCount();
+  // One read for both bells: only one of the two is visible at any width.
+  const bell = useShellNotifications();
 
   return (
     <div className="student-ui min-h-screen" style={{ background: "var(--ac-canvas)" }}>
-      <StudentSideRail name={name} unread={unread} />
+      <StudentSideRail name={name} unread={unread} bell={bell} />
       <div className="md:pl-60">
-        <StudentMobileBar name={name} />
+        <StudentMobileBar name={name} bell={bell} />
         {/**
          * The width ladder: 920px, then 1100px, then 1280px.
          *

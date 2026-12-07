@@ -27,7 +27,7 @@ import {
   type OtpChallenge,
   type PendingSignIn,
 } from "./admin-otp";
-import { ROLE_PERMISSIONS, getAdminUsers, isDatabaseUser, verifyLocalAdminUser } from "./admin-users";
+import { ROLE_PERMISSIONS } from "./admin-users";
 import type { AdminPermission, AdminUserRole } from "../_types/admin";
 
 const COOKIE_NAME = "ibgram_admin_session";
@@ -510,24 +510,9 @@ async function verifyAdminCredentials(username: string, password: string): Promi
     };
   }
 
-  const localUser = verifyLocalAdminUser(username, password);
-  if (!localUser) return null;
-  const email = localAdminEmail(localUser.username);
-  // getStaffContext resolves a session by username, so a JSON record named like
-  // a database account would get that account's access, its code going to the
-  // record's own inbox.
-  if (await isDatabaseUser(localUser.username, email)) return null;
-  return { identity: localUser, email: email ?? process.env.ADMIN_EMAIL };
-}
-
-/** The JSON store keeps an email per user; verifyLocalAdminUser just does not return it. */
-function localAdminEmail(username: string): string | undefined {
-  try {
-    return getAdminUsers().find((user) => user.source === "local" && user.username === username)?.email || undefined;
-  } catch {
-    // getAdminUsers() throws without ADMIN_USERNAME; the caller falls back to ADMIN_EMAIL.
-    return undefined;
-  }
+  // The legacy JSON admin store is retired: its users never had a StaffMember,
+  // so getStaffContext refused them on every page anyway.
+  return null;
 }
 
 /** The new path: a User with a StaffMember row and an scrypt password. */

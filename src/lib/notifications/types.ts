@@ -132,6 +132,11 @@ export const EVENTS: readonly EventDefinition[] = [
   { type: "demo.reminder_1h", label: "Demo reminder (1h)", group: "Demos", audiences: ["student", "tutor", "parent"] },
   { type: "demo.cancelled", label: "Demo cancelled", group: "Demos", audiences: ["student", "tutor", "parent", "staff"] },
   { type: "demo.no_show", label: "Demo no-show", group: "Demos", audiences: ["student", "tutor", "parent", "staff"] },
+  // In-app notices to the tutor when a family answers a proposal (notifyUsers,
+  // not dispatchEvent, so not `wired` in the rules-grid sense).
+  { type: "proposal.booked", label: "Proposal accepted", group: "Demos", audiences: ["tutor"] },
+  { type: "proposal.declined", label: "Proposal declined", group: "Demos", audiences: ["tutor"] },
+  { type: "proposal.replied", label: "Proposal reply", group: "Demos", audiences: ["tutor"] },
 
   // --- conversations ------------------------------------------------------
   { type: "message.first", label: "First message", group: "Conversations", audiences: ["student", "tutor", "staff"] },

@@ -135,6 +135,9 @@ type Rejoin =
  */
 const TOKEN_MARGIN_MS = 30_000;
 
+/** How long a POOR grade has to last before low-bandwidth mode switches itself on. */
+const POOR_LINE_MS = 15_000;
+
 /** LiveKit's own grade, mapped to the three words the database stores. */
 function gradeOf(quality: ConnectionQuality): "good" | "fair" | "poor" {
   if (quality === ConnectionQuality.Excellent || quality === ConnectionQuality.Good) return "good";
@@ -245,6 +248,8 @@ export function Classroom({
    * that is merely hidden is still being downloaded.
    */
   const [lowBandwidth, setLowBandwidth] = useState(false);
+  /** Set when the room switched it on for a sustained poor line, so the bar can say why. */
+  const [autoLowBandwidth, setAutoLowBandwidth] = useState(false);
 
   const [view, setView] = useState<View>("people");
 
@@ -730,6 +735,7 @@ export function Classroom({
   const toggleLowBandwidth = useCallback(async () => {
     const next = !lowBandwidth;
     setLowBandwidth(next);
+    setAutoLowBandwidth(false);
     // Entering it stops a running camera, because the mode means none going
     // out either. Leaving it switches nothing on: the camera waits for its own
     // button, the same promise the room makes on entry.
@@ -739,6 +745,44 @@ export function Classroom({
       snapshot();
     }
   }, [room, lowBandwidth, camOn, snapshot]);
+
+  /**
+   * Low-bandwidth mode, entered by itself after fifteen seconds of a POOR line.
+   *
+   * Only ever entered, never left: the person turns video back on from the
+   * bar, and the bar says it was switched for them. Audio is untouched. The
+   * timer is cleared the moment the grade recovers, so a blip changes nothing.
+   * The entry runs through a ref so the latest `toggleLowBandwidth` is used
+   * without re-binding the listener — re-binding would reset the timer.
+   */
+  const enterLowBandwidthAuto = useRef<() => void>(() => {});
+  useEffect(() => {
+    enterLowBandwidthAuto.current = () => {
+      if (lowBandwidth) return;
+      void toggleLowBandwidth().then(() => setAutoLowBandwidth(true));
+    };
+  });
+  useEffect(() => {
+    if (!entered) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const clear = () => {
+      if (timer) clearTimeout(timer);
+      timer = null;
+    };
+    const onLocalQuality = (quality: ConnectionQuality, participant: Participant) => {
+      if (participant !== room.localParticipant) return;
+      if (gradeOf(quality) !== "poor") return clear();
+      timer ??= setTimeout(() => {
+        timer = null;
+        enterLowBandwidthAuto.current();
+      }, POOR_LINE_MS);
+    };
+    room.on(RoomEvent.ConnectionQualityChanged, onLocalQuality);
+    return () => {
+      room.off(RoomEvent.ConnectionQualityChanged, onLocalQuality);
+      clear();
+    };
+  }, [entered, room]);
 
   /**
    * Low-bandwidth mode, applied to what this person RECEIVES.
@@ -965,7 +1009,13 @@ export function Classroom({
     return <Refused reason={rejoin.reason} message={rejoin.message} role={role} />;
   }
   if (rejoin?.kind === "waiting") {
-    return <WaitingRoom roomId={roomId} message={rejoin.message} />;
+    return (
+      <WaitingRoom
+        roomId={roomId}
+        message={rejoin.message}
+        reportSessionId={role === "student" ? sessionId : undefined}
+      />
+    );
   }
 
   /**
@@ -1479,6 +1529,7 @@ export function Classroom({
         onToggleCam={toggleCam}
         onToggleShare={toggleShare}
         lowBandwidth={lowBandwidth}
+        autoLowBandwidth={autoLowBandwidth}
         onToggleLowBandwidth={toggleLowBandwidth}
         onLeave={leave}
         onEndForAll={endForAll}

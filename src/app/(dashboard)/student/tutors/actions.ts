@@ -39,7 +39,6 @@
  * which is what the button promised in the first place.
  */
 
-import type { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 
 import { getServerUser } from "@/lib/auth/server";
@@ -48,10 +47,9 @@ import { blockRefusal } from "@/lib/chat/safety";
 import { MESSAGE_MAX, openConversation, postMessage } from "@/lib/chat/service";
 import { prisma } from "@/lib/db";
 import { ingestLead } from "@/lib/leads/ingest";
+import { notifyUsers } from "@/lib/notify/user";
 import type { SessionWindow } from "@/lib/sessions/conflicts";
-import { isHolidayScope } from "@/lib/sessions/holidays";
-import { inZone, safeZone } from "@/lib/sessions/timezone";
-import { isMissingSchema } from "@/lib/student/payments";
+import { bookedBetween, openHoursBetween } from "@/lib/student/open-hours";
 import {
   PITCH_SELECT,
   isProposalState,
@@ -72,7 +70,7 @@ import {
   type TutorPitch,
 } from "@/lib/student/proposals";
 import { DEMO_MINUTES, announceDemo, attachDemoSession, studioPath } from "@/lib/studio/demo-booking";
-import { checkBooking, type AvailabilityInput, type BookingProblem, type GridSlot } from "@/lib/tutor/availability";
+import { checkBooking, type BookingProblem } from "@/lib/tutor/availability";
 import { applyTransition, type Proposal } from "@/lib/tutor/proposal-state";
 import {
   MatchError,
@@ -482,20 +480,49 @@ export async function answerTutorProposal(input: {
       return { ok: false, message: verdict.reason ?? "That is no longer possible." };
     }
 
-    if (answer === "reply") return await replyToPitch(pitch, row, user.id, body, now);
-    if (answer === "decline") {
+    let reply: ProposalReply;
+    if (answer === "reply") reply = await replyToPitch(pitch, row, user.id, body, now);
+    else if (answer === "decline") {
       // Narrowed above; repeated for the type, not for the rule.
-      return isDeclineReason(reasonCode)
+      reply = isDeclineReason(reasonCode)
         ? await declinePitch(pitch, reasonCode, now)
         : { ok: false, message: "Please choose a reason from the list." };
-    }
-    return await bookPitch(pitch, row, user, input.slot ?? null, now);
+    } else reply = await bookPitch(pitch, row, user, input.slot ?? null, now);
+
+    if (reply.ok) await tellTutorProposalAnswered(pitch.id, row.tutor.userId, answer);
+    return reply;
   } catch {
     // Swallowed for the reason the function above documents: this runs from a
     // button a parent is mid-decision on, and a thrown server action reaches
     // the browser as an opaque digest.
     return { ok: false, message: "We could not record that. Please try again, or message the team." };
   }
+}
+
+const PROPOSAL_ANSWER_TITLE: Record<ProposalAnswer, string> = {
+  book: "A family accepted your proposal and booked a time",
+  decline: "A family declined your proposal",
+  reply: "A family replied to your proposal",
+};
+
+/** In-app notice to the tutor who sent the pitch. Never throws. */
+async function tellTutorProposalAnswered(
+  proposalId: string,
+  tutorUserId: string | null | undefined,
+  answer: ProposalAnswer,
+): Promise<void> {
+  await notifyUsers(
+    {
+      kind: answer === "book" ? "proposal.booked" : answer === "decline" ? "proposal.declined" : "proposal.replied",
+      title: PROPOSAL_ANSWER_TITLE[answer],
+      body: null,
+      href: "/tutor/proposals",
+      priority: "normal",
+      subjectType: "TutorProposal",
+      subjectId: proposalId,
+    },
+    [tutorUserId],
+  );
 }
 
 /**
@@ -905,7 +932,14 @@ export async function bookDemo(input: {
     if (!tutor.acceptingStudents) return answered;
     if (await blockRefusal(user.id, { studentId: user.id, tutorId: tutorUserId })) return answered;
 
-    const hours = await openHours(tutor.id, user.id, when);
+    // A day either side: which local date an instant falls on depends on the
+    // zone, so `coveredByAvailability` reads the neighbouring dates too.
+    const hours = await openHoursBetween(
+      tutor.id,
+      user.id,
+      new Date(when.getTime() - DAY_MS),
+      new Date(when.getTime() + DAY_MS),
+    );
     // No grid is a tutor who has not set their hours, not one free all week.
     if (hours.grid.length === 0) return answered;
 
@@ -923,7 +957,11 @@ export async function bookDemo(input: {
       // tutor's row held: this is what serialises two families on one hour.
       await tx.$queryRaw`SELECT id FROM "Tutor" WHERE id = ${tutor.id} FOR UPDATE`;
 
-      const booked = await bookedAround(tx, { tutorId: tutor.id, tutorUserId, studentId: user.id }, when);
+      const booked = await bookedBetween(
+        tx,
+        { tutorId: tutor.id, tutorUserId, studentId: user.id },
+        { gte: new Date(when.getTime() - DAY_MS / 2), lt: new Date(when.getTime() + DAY_MS / 2) },
+      );
       const verdict = slotVerdict(checkBooking(candidate, hours, { booked }).problems, name, first);
       if (verdict) return verdict;
 
@@ -1042,140 +1080,4 @@ function slotVerdict(problems: readonly BookingProblem[], name: string, first: s
     default:
       return refused("Please pick a real date and time.");
   }
-}
-
-/**
- * The tutor's real hours around one instant, as `checkBooking` reads them.
- *
- * The weekly grid as stored, the exceptions written for these days, and every
- * closure that applies — the platform's, the tutor's own leave and this
- * family's time away. The closures are not decoration: `windowsOn` cuts them
- * out, so leaving them off reads a closed day as open. Read outside the
- * transaction, because none of it is what two families race for.
- */
-async function openHours(
-  tutorId: string,
-  studentId: string,
-  when: Date,
-): Promise<AvailabilityInput & { timezone: string; grid: GridSlot[] }> {
-  const grid = await prisma.tutorAvailability.findMany({
-    where: { tutorId, isActive: true },
-    orderBy: { createdAt: "asc" },
-    select: {
-      dayOfWeek: true,
-      startTime: true,
-      endTime: true,
-      timezone: true,
-      isActive: true,
-      effectiveFrom: true,
-      effectiveTo: true,
-    },
-  });
-
-  // The tutor's zone, from the row `tutorScope` derives it from.
-  const timezone = safeZone(grid[0]?.timezone);
-  // A day either side: which local date an instant falls on depends on the
-  // zone, so `coveredByAvailability` reads the neighbouring dates too.
-  const from = inZone(new Date(when.getTime() - DAY_MS), timezone).date;
-  const to = inZone(new Date(when.getTime() + DAY_MS), timezone).date;
-
-  const [exceptions, holidays] = await Promise.all([
-    prisma.tutorAvailabilityException
-      .findMany({
-        where: { tutorId, date: { gte: new Date(`${from}T00:00:00.000Z`), lte: new Date(`${to}T00:00:00.000Z`) } },
-        select: { id: true, date: true, kind: true, startTime: true, endTime: true, timezone: true },
-      })
-      // An unmigrated table holds no rows, which is an answer, not a fault.
-      .catch((error: unknown) => (isMissingSchema(error) ? [] : Promise.reject(error))),
-    prisma.teachingHoliday
-      .findMany({
-        where: {
-          isActive: true,
-          OR: [{ scope: "platform" }, { scope: "tutor", tutorId }, { scope: "student", studentId }],
-          startDate: { lte: to },
-          endDate: { gte: from },
-        },
-        select: {
-          id: true,
-          scope: true,
-          tutorId: true,
-          studentId: true,
-          name: true,
-          startDate: true,
-          endDate: true,
-          timezone: true,
-          startTime: true,
-          endTime: true,
-          isActive: true,
-        },
-      })
-      .catch((error: unknown) => (isMissingSchema(error) ? [] : Promise.reject(error))),
-  ]);
-
-  return {
-    tutorId,
-    timezone,
-    grid: grid.map((slot) => ({ ...slot, timezone: safeZone(slot.timezone) })),
-    exceptions: exceptions.map((row) => ({
-      id: row.id,
-      // `@db.Date` arrives as UTC midnight of the stored day.
-      date: row.date.toISOString().slice(0, 10),
-      // A CHECK holds this to open|closed. Anything else reads as closed, the
-      // direction that refuses rather than books.
-      kind: row.kind === "open" ? ("open" as const) : ("closed" as const),
-      startTime: row.startTime,
-      endTime: row.endTime,
-      timezone: row.timezone,
-    })),
-    holidays: holidays.map((row) => ({
-      ...row,
-      // The `where` asks for three scopes, so this is the cast and not a rule.
-      scope: isHolidayScope(row.scope) ? row.scope : ("platform" as const),
-      timezone: safeZone(row.timezone),
-    })),
-  };
-}
-
-/**
- * Everything already holding this tutor's or this family's time near `when`.
- *
- * Classes, and the confirmed demos with no class behind them — the older Meet
- * bookings, which are on the tutor's calendar as surely as a class is. A demo
- * that has a class is counted once, through the class.
- */
-async function bookedAround(
-  tx: Prisma.TransactionClient,
-  ids: { tutorId: string; tutorUserId: string; studentId: string },
-  when: Date,
-): Promise<SessionWindow[]> {
-  const near = { gte: new Date(when.getTime() - DAY_MS / 2), lt: new Date(when.getTime() + DAY_MS / 2) };
-
-  const classes = await tx.teachingSession.findMany({
-    where: { scheduledAt: near, OR: [{ tutorId: ids.tutorId }, { studentId: ids.studentId }] },
-    select: { id: true, scheduledAt: true, durationMinutes: true, status: true, tutorId: true, studentId: true },
-    take: 100,
-  });
-  const demos = await tx.demoBooking.findMany({
-    where: {
-      status: "confirmed",
-      scheduledAt: near,
-      teachingSessions: { none: {} },
-      OR: [{ tutorId: ids.tutorUserId }, { studentId: ids.studentId }],
-    },
-    select: { id: true, scheduledAt: true, tutorId: true, studentId: true },
-    take: 100,
-  });
-
-  return [
-    ...classes,
-    ...demos.map((demo) => ({
-      id: demo.id,
-      scheduledAt: demo.scheduledAt,
-      durationMinutes: DEMO_MINUTES,
-      // `DemoBooking.tutorId` is a User id and the candidate's is a Tutor id:
-      // translated, or this tutor's own Meet demo would never read as a clash.
-      tutorId: demo.tutorId === ids.tutorUserId ? ids.tutorId : undefined,
-      studentId: demo.studentId,
-    })),
-  ];
 }

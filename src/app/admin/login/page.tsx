@@ -1,8 +1,13 @@
-import { redirectIfAdminSession } from "../_lib/admin-auth";
+import { redirect } from "next/navigation";
+
+import { getStaffContext } from "../_lib/access";
 import { AdminLoginForm } from "../_components/AdminLoginForm";
 
 export default async function AdminLoginPage() {
-  await redirectIfAdminSession();
+  // The inverse guard, on the same test AdminShell applies. Checking only the
+  // cookie bounced a revoked or offboarded session between here and the shell
+  // forever. A database failure shows the form rather than an error page.
+  if (await getStaffContext().catch(() => null)) redirect("/admin/dashboard");
 
   return (
     <main className="grid min-h-screen place-items-center bg-[var(--ac-canvas)] px-4 py-10 text-[var(--ac-ink)]">

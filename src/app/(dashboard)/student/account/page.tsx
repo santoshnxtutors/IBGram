@@ -7,7 +7,7 @@ import { PersonAvatar } from "@/components/tutors/PersonAvatar";
 import { getServerUser } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
 import { loginPath } from "@/lib/return-to";
-import { loadStudentAccount } from "@/lib/student/account-loader";
+import { loadStudentAccount, loadStudentDevices } from "@/lib/student/account-loader";
 import type { ContactWindow } from "@/lib/student/contact-window";
 import { isMissingSchema } from "@/lib/student/payments";
 
@@ -15,6 +15,7 @@ import { ContactWindowForm } from "./_components/contact-window";
 import { ChildSwitcher, FamilyPanel } from "./_components/family-panel";
 import { ConsentList, DeletionPlanList, ExportManifest } from "./_components/privacy-panel";
 import { ProfileStrength } from "./_components/ProfileStrength";
+import { SecurityPanel } from "./_components/security-panel";
 
 /**
  * Account (studentplan.md §5, Phase S6 — "Account, family, privacy").
@@ -109,9 +110,10 @@ export default async function StudentAccountPage({
    * the next. Nothing below this line reads a clock.
    */
   const now = new Date();
-  const [account, contact] = await Promise.all([
+  const [account, contact, devices] = await Promise.all([
     loadStudentAccount(user.id, asked ?? null, now),
     contactWindowOf(user.id),
+    loadStudentDevices(user.id, now),
   ]);
 
   const fullName = [user.firstName, user.lastName].filter(Boolean).join(" ");
@@ -209,9 +211,21 @@ export default async function StudentAccountPage({
         <DeletionPlanList plan={account.deletion} />
       </Section>
 
-      <Section label="Sign-in and security">
-        <AccountSettings />
-      </Section>
+      {/* The new-device alert links here. Always the viewer's own devices. */}
+      <div id="security" className="scroll-mt-20">
+        <Section label="Sign-in and security">
+          <div className="flex flex-col gap-5">
+            {devices ? (
+              <SecurityPanel
+                devices={devices.map((device) => ({ ...device, createdAt: device.createdAt.toISOString() }))}
+              />
+            ) : (
+              <NotMigrated what="Your signed-in devices" />
+            )}
+            <AccountSettings />
+          </div>
+        </Section>
+      </div>
     </div>
   );
 }

@@ -47,6 +47,7 @@ const db = vi.hoisted(() => {
             if (name === "reviewRequest" && method === "create") return { id: "rr-1" };
             if (name === "emailSuppression" && method === "findFirst") return state.suppression;
             if (name === "user" && method === "findUnique") return state.recipient;
+            if (name === "tutor" && method === "findUnique") return { userId: "u-tutor" };
             if (name === "auditLog" && method === "create") return { id: "a-1" };
             if (method === "findMany") return [];
             if (method === "count") return 0;
@@ -96,6 +97,9 @@ vi.mock("next/cache", () => ({
   revalidatePath: (p: string) => revalidated.paths.push(p),
   revalidateTag: (t: string) => revalidated.tags.push(t),
 }));
+
+const notify = vi.hoisted(() => ({ notifyUsers: vi.fn(async () => ({ created: 1, duplicates: 0, error: null })) }));
+vi.mock("@/lib/notify/user", () => notify);
 
 const { approveReviewAction, rejectReviewAction, replyToReviewAction, requestReviewAction } =
   await import("../review-actions");
@@ -185,6 +189,16 @@ describe("rejecting a review", () => {
 });
 
 describe("approving a review", () => {
+  it("tells the tutor it is live, and a notify failure does not fail the approval", async () => {
+    notify.notifyUsers.mockResolvedValueOnce({ created: 0, duplicates: 0, error: "down" });
+    const result = await approveReviewAction(form({ reviewId: "rev-1", reason: "verified against the class" }));
+    expect(result.ok).toBe(true);
+    expect(notify.notifyUsers).toHaveBeenLastCalledWith(
+      expect.objectContaining({ kind: "review.published", subjectType: "TutorReview", subjectId: "rev-1" }),
+      ["u-tutor"],
+    );
+  });
+
   it("publishes and clears any stale rejection reason", async () => {
     // A published review carrying last month's rejection note reads, to the
     // next operator, as a review that is live by mistake.

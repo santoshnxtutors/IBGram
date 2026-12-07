@@ -15,6 +15,8 @@ import Link from "next/link";
 
 import { NotMigrated, Panel, StatusDot, Timestamp, studentButton } from "@/components/student";
 import { recordParentConsent } from "@/lib/student/consent-actions";
+
+import { DownloadMyData } from "./download-data";
 import {
   MINOR_CONSENT_STATEMENT,
   STAFF_REVIEW_NOTICE,
@@ -80,16 +82,14 @@ export function ExportManifest({ manifest }: { manifest: DataExportManifest }) {
       </Panel>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Link href="/student/messages" {...studentButton("primary")}>
-          Ask for my data
-        </Link>
+        <DownloadMyData />
         <Link href="/privacy-policy" {...studentButton("ghost")}>
           Privacy policy
         </Link>
       </div>
       <p className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
-        There is no one-click download yet. Ask us and we build the archive above by hand, which is why it takes a
-        few days rather than a few seconds.
+        The download is your own account&rsquo;s data, even when you are viewing a child. For anything listed as not
+        in the download, ask us in Messages.
       </p>
     </div>
   );

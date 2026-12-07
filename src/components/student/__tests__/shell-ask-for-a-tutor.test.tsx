@@ -30,6 +30,8 @@ vi.mock("next/link", () => ({
 // The unread poll and the logout call reach the network; neither is under test.
 vi.mock("@/components/dashboard/Sidebar", () => ({ useUnreadCount: () => 0 }));
 vi.mock("@/lib/auth/useCurrentUser", () => ({ logoutCurrentUser: vi.fn() }));
+// The bell reads notifications through a server action; not under test here.
+vi.mock("../shell-bell", () => ({ ShellBell: () => null, useShellNotifications: () => ({ data: null, zone: null }) }));
 
 const { StudentShell, StudentSideRail, STUDENT_NAV, STUDENT_TABS } = await import("../shell");
 

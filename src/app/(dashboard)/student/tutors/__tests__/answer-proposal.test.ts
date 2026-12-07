@@ -52,6 +52,9 @@ vi.mock("@/lib/chat/service", () => ({
   postMessage: h.postMessage,
 }));
 
+const notify = vi.hoisted(() => ({ notifyUsers: vi.fn(async () => ({ created: 1, duplicates: 0, error: null })) }));
+vi.mock("@/lib/notify/user", () => notify);
+
 const { answerTutorProposal } = await import("../actions");
 
 const SOON = new Date(Date.now() + 3 * 24 * 60 * 60_000);
@@ -420,5 +423,26 @@ describe("answerTutorProposal — reply", () => {
     expect(reply.ok).toBe(true);
     expect(h.postMessage).toHaveBeenCalled();
     expect(db.tutorProposal.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("answerTutorProposal — the tutor hears the answer", () => {
+  it("notifies the pitching tutor's account, and a notify failure does not fail the answer", async () => {
+    given();
+    notify.notifyUsers.mockResolvedValueOnce({ created: 0, duplicates: 0, error: "down" });
+
+    const reply = await answerTutorProposal({ proposalId: "p-1", answer: "decline", reasonCode: "too-expensive" });
+
+    expect(reply.ok).toBe(true);
+    expect(notify.notifyUsers).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "proposal.declined", subjectType: "TutorProposal", subjectId: "p-1" }),
+      ["u-t-1"],
+    );
+  });
+
+  it("tells nobody when the answer was refused", async () => {
+    given({ state: "booked" });
+    await answerTutorProposal({ proposalId: "p-1", answer: "decline", reasonCode: "too-expensive" });
+    expect(notify.notifyUsers).not.toHaveBeenCalled();
   });
 });
