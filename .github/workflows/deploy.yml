@@ -355,10 +355,53 @@ jobs:
             exit 1
           fi
 
-      - name: Generate Prisma client
-        run: npx prisma generate --schema database/prisma/schema.prisma
+      # The build reads the production database (tutor lists, reviews, jobs,
+      # blog) while it pre-renders. The database port is not open to the
+      # internet any more, so this reaches it through an SSH tunnel to the
+      # server, with the same access the deploy uses. If the port does answer
+      # directly, the URL is used as is. Either way the URL the build steps see
+      # comes from GITHUB_ENV, set here.
+      - name: Reach the database
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
+          VPS_SSH_PASSWORD: ${{ secrets.VPS_SSH_PASSWORD }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          db_host=$(node -e 'console.log(new URL(process.env.DATABASE_URL).hostname)')
+          db_port=$(node -e 'console.log(new URL(process.env.DATABASE_URL).port || "5432")')
+          if timeout 5 bash -c "</dev/tcp/${db_host}/${db_port}" 2>/dev/null; then
+            echo "database port answers directly"
+            echo "DATABASE_URL=${DATABASE_URL}" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          echo "database port is closed to this runner; opening an SSH tunnel to the server"
+          : "${VPS_HOST:?}" "${VPS_USER:?}" "${VPS_SSH_PORT:?}"
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          ssh-keyscan -p "$VPS_SSH_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          opts=(-p "$VPS_SSH_PORT" -o StrictHostKeyChecking=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -f -N -L "15432:127.0.0.1:${db_port}")
+          if [ -n "${VPS_SSH_KEY:-}" ]; then
+            echo "$VPS_SSH_KEY" > ~/.ssh/ibgram_build_key && chmod 600 ~/.ssh/ibgram_build_key
+            ssh -i ~/.ssh/ibgram_build_key "${opts[@]}" "${VPS_USER}@${VPS_HOST}"
+          else
+            command -v sshpass >/dev/null 2>&1 || sudo apt-get install -y sshpass >/dev/null 2>&1 || { sudo apt-get update >/dev/null 2>&1; sudo apt-get install -y sshpass >/dev/null 2>&1; }
+            SSHPASS="$VPS_SSH_PASSWORD" sshpass -e ssh "${opts[@]}" "${VPS_USER}@${VPS_HOST}"
+          fi
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            if timeout 3 bash -c "</dev/tcp/127.0.0.1/15432" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          timeout 3 bash -c "</dev/tcp/127.0.0.1/15432" 2>/dev/null || { echo "::error::The SSH tunnel to the database did not come up."; exit 1; }
+          tunnel_url=$(node -e 'const u=new URL(process.env.DATABASE_URL); u.hostname="127.0.0.1"; u.port="15432"; console.log(u.toString())')
+          echo "::add-mask::${tunnel_url}"
+          echo "DATABASE_URL=${tunnel_url}" >> "$GITHUB_ENV"
+          echo "tunnel up: the build talks to the database through the server"
+
+      - name: Generate Prisma client
+        run: npx prisma generate --schema database/prisma/schema.prisma
 
       # webpack's persistent cache. Restored from the last build on this
       # lockfile, so only changed modules recompile; the pre-render of every
@@ -376,7 +419,6 @@ jobs:
         run: npm run backend:build
         env:
           NODE_ENV: production
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
           PRISMA_CONNECTION_LIMIT: ${{ secrets.PRISMA_CONNECTION_LIMIT || '3' }}
           PRISMA_POOL_TIMEOUT: ${{ secrets.PRISMA_POOL_TIMEOUT || '30' }}
           BACKEND_URL: ${{ secrets.BACKEND_URL }}
@@ -433,7 +475,6 @@ jobs:
           # NEXT_PUBLIC_* is inlined into the browser bundle by THIS step. The
           # same value exported on the VPS later changes nothing the browser runs.
           NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ secrets.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
           PRISMA_CONNECTION_LIMIT: ${{ secrets.PRISMA_CONNECTION_LIMIT || '3' }}
           PRISMA_POOL_TIMEOUT: ${{ secrets.PRISMA_POOL_TIMEOUT || '30' }}
           BACKEND_URL: ${{ secrets.BACKEND_URL }}
