@@ -56,6 +56,14 @@ const nextConfig: NextConfig = {
      * build compiled in ~5 min and was then killed for memory every time.
      */
     webpackBuildWorker: true,
+    /**
+     * Server bundles are not minified. Nobody downloads them, so minification
+     * buys nothing there, and minifying the ~190 MB of SEO content embedded
+     * in them was the most memory-hungry part of the compile: on a 15 GB CI
+     * runner it fit three times in ~5 min and the fourth time thrashed in
+     * swap until the runner was lost. Browser bundles are still minified.
+     */
+    serverMinification: false,
     optimizePackageImports: ["lucide-react", "recharts", "framer-motion"],
     serverComponentsHmrCache: true,
     /**
