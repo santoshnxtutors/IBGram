@@ -175,9 +175,14 @@ export default async function StudentClassesPage({
         title="Classes"
         lede="Everything booked, everything that has happened, and what was covered in each one."
         actions={
-          <Link href="/student/tutors" {...studentButton("ghost")}>
-            Book a class
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/student/schedule/documents/" {...studentButton("ghost")}>
+              IA / EE documents
+            </Link>
+            <Link href="/student/tutors" {...studentButton("ghost")}>
+              Book a class
+            </Link>
+          </div>
         }
       />
 

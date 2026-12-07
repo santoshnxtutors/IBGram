@@ -3,6 +3,8 @@ import { AdminEmptyState, AdminPageHeader } from "../_components/AdminPrimitives
 import { can, requireCapability } from "../_lib/access";
 import { loadStudioWall } from "../_lib/studio";
 import { loadStudioHealth } from "@/lib/studio/health";
+import { PREFLIGHT_TONE } from "@/lib/studio/preflight";
+import { lastPreflights } from "@/lib/studio/preflight-store";
 import { Timestamp } from "../_ui/marks";
 import { MetricRail, Panel } from "../_ui/page-shell";
 
@@ -63,6 +65,17 @@ export default async function AdminStudioPage({
      */
     can("studio.moderate"),
   ]);
+
+  /**
+   * Each person's last device check, read once per page load — no polling.
+   * `null` session: the wall wants their latest check, whichever class it was
+   * for. ponytail: one indexed findFirst per person (up to WALL_CAP rooms of
+   * people); batch into one DISTINCT ON query if the wall ever gets slow.
+   */
+  const preflights = await lastPreflights(
+    [...new Set(wall.rows.flatMap((row) => row.present.map((person) => person.userId)))],
+    null,
+  );
 
   const live = wall.rows.filter((row) => row.present.length > 0);
   const silent = wall.rows.filter((row) => row.nobodyCame);
@@ -195,6 +208,34 @@ export default async function AdminStudioPage({
                       </span>
                     )}
                   </p>
+
+                  {row.present.length > 0 && (
+                    <ul
+                      aria-label={`Device checks: ${row.subject} with ${row.tutorName}`}
+                      style={{ margin: "6px 0 0", padding: 0, listStyle: "none", fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-2)" }}
+                    >
+                      {row.present.map((person) => {
+                        const check = preflights.get(person.userId);
+                        const tone = check ? PREFLIGHT_TONE[check.worst] : null;
+                        return (
+                          <li key={person.userId} style={{ overflowWrap: "anywhere" }}>
+                            <span style={{ textTransform: "capitalize" }}>{person.role}</span>:{" "}
+                            {check && tone ? (
+                              <>
+                                <span aria-hidden="true" style={{ fontWeight: 600, color: tone.colour }}>
+                                  {tone.mark}
+                                </span>{" "}
+                                <span className="sr-only">{tone.word}: </span>
+                                {check.line} · <Timestamp value={check.at} />
+                              </>
+                            ) : (
+                              <span style={{ color: "var(--ac-ink-3)" }}>No device check yet</span>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
 
                   {/**
                     * Watching, on every row, for everybody who can see this

@@ -14,6 +14,7 @@ import {
   waitedMs,
 } from "@/lib/studio/lobby";
 import { coalesce, startPoll } from "@/lib/studio/poll";
+import { PREFLIGHT_TONE } from "@/lib/studio/preflight";
 
 import { admitLobbyAction, knockLobbyAction, lobbyStateAction } from "./lobby-actions";
 
@@ -356,13 +357,6 @@ export function Lobby({ room, roomId, role, canModerate, connected }: Props) {
     </section>
   );
 }
-
-const PREFLIGHT_TONE = {
-  pass: { mark: "✓", colour: "var(--ac-ok)", word: "Device check passed" },
-  unknown: { mark: "?", colour: "var(--ac-ink-3)", word: "Device check incomplete" },
-  warn: { mark: "!", colour: "var(--ac-warn)", word: "Device check: weak" },
-  fail: { mark: "✕", colour: "var(--ac-danger)", word: "Device check: problem" },
-} as const;
 
 /**
  * Their last pre-flight, one line, so a tutor knows "no microphone" before

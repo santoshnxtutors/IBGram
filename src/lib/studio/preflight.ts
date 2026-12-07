@@ -81,3 +81,14 @@ export function summarisePreflight(
     thisClass: sessionId !== null && row.sessionId === sessionId,
   };
 }
+
+/**
+ * How a summary is shown: a mark AND a word for every outcome, so the result
+ * never rests on colour alone. Shared by the tutor's lobby and the admin wall.
+ */
+export const PREFLIGHT_TONE: Record<PreflightOutcome, { mark: string; colour: string; word: string }> = {
+  pass: { mark: "✓", colour: "var(--ac-ok)", word: "Device check passed" },
+  unknown: { mark: "?", colour: "var(--ac-ink-3)", word: "Device check incomplete" },
+  warn: { mark: "!", colour: "var(--ac-warn)", word: "Device check: weak" },
+  fail: { mark: "✕", colour: "var(--ac-danger)", word: "Device check: problem" },
+};

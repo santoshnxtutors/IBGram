@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { preflightResultsSchema, summarisePreflight } from "../preflight";
+import { OUTCOMES, PREFLIGHT_TONE, preflightResultsSchema, summarisePreflight } from "../preflight";
 
 const at = new Date("2026-12-08T09:55:00.000Z");
 const check = (id: string, outcome: string) => ({ id, label: id === "mic" ? "Microphone" : "Camera", outcome, detail: "" });
@@ -28,5 +28,15 @@ describe("summarisePreflight", () => {
     const bad = preflightResultsSchema.safeParse({ checks: [check("mic", "great")], mode: "normal", belowSpeechFloor: false });
     expect(bad.success).toBe(false);
     if (!bad.success) expect(bad.error.issues[0]!.message).toMatch(/pass, warn, fail or unknown/);
+  });
+});
+
+describe("PREFLIGHT_TONE", () => {
+  it("gives every outcome its own mark and words, never colour alone", () => {
+    const marks = OUTCOMES.map((outcome) => PREFLIGHT_TONE[outcome].mark);
+    const words = OUTCOMES.map((outcome) => PREFLIGHT_TONE[outcome].word);
+    expect(new Set(marks).size).toBe(OUTCOMES.length);
+    expect(new Set(words).size).toBe(OUTCOMES.length);
+    for (const word of words) expect(word).toMatch(/Device check/);
   });
 });
