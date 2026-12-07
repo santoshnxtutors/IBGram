@@ -55,6 +55,12 @@ const nextConfig: NextConfig = {
      */
     cpus: process.env.NEXT_BUILD_CPUS ? Number(process.env.NEXT_BUILD_CPUS) : undefined,
     /**
+     * Lower webpack's peak memory during `next build`, at a little CPU cost.
+     * Opt-in by env: CI sets it (its runner has 16 GB and no headroom); a local
+     * build keeps Next's default.
+     */
+    ...(process.env.NEXT_WEBPACK_MEMORY_OPTIMIZATIONS === "1" ? { webpackMemoryOptimizations: true } : {}),
+    /**
      * Answer an RSC request only at its `_rsc` cache-busting URL.
      *
      * Off by default on stable builds, so a request for /x/ carrying an `RSC: 1`

@@ -13,6 +13,10 @@ on:
         description: Skip the build and switch production back to the previous release
         type: boolean
         default: false
+      e2e:
+        description: Also run the Admin E2E browser sweep (manual only - it drives a dev server and needs a lot of memory)
+        type: boolean
+        default: false
 
 # Only pull requests cancel an older run. A push used to cancel a deploy
 # halfway; pushes now queue, and the deploy job has its own group below. A
@@ -55,7 +59,7 @@ env:
 jobs:
   lint:
     name: Lint
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     if: ${{ !inputs.rollback }}
     steps:
       - name: Checkout
@@ -111,17 +115,46 @@ jobs:
       #     the §5.4 step-4 read flip returns identical rows from either model,
       #     unread counts included. That is the number nobody notices going
       #     wrong, and the migration's gate depends on it.
+      - name: Add swap space
+        # Hosted runners have no swap. A Node process the kernel kills for memory
+        # prints only "Killed", and the runner dies with it, so the job hangs
+        # until GitHub times it out. Swap turns that into a slower step instead.
+        run: |
+          set -u
+          dir=/mnt; mountpoint -q /mnt || dir=/
+          avail=$(df -BG --output=avail "$dir" | tail -1 | tr -dc '0-9')
+          size=12; [ "${avail:-0}" -gt 40 ] || size=6
+          if sudo fallocate -l "${size}G" "$dir/swapfile" && sudo chmod 600 "$dir/swapfile" \
+             && sudo mkswap "$dir/swapfile" >/dev/null && sudo swapon "$dir/swapfile"; then
+            echo "swap: ${size}G on $dir"
+          else
+            echo "::warning::Could not add swap on $dir; continuing without it."
+          fi
+          free -h
+          df -h "$dir" /
+
       - name: Run unit tests
-        run: npx vitest run --reporter=dot
+        # Eight slices, each a fresh vitest process. The whole suite in one run
+        # grows past the heap and dies with exit 134, which prints no failing
+        # test (seen locally on a 16 GB machine); a slice of ~60 files does not.
         env:
-          NODE_OPTIONS: --max-old-space-size=6144
+          NODE_OPTIONS: --max-old-space-size=5120
+        run: |
+          set -euo pipefail
+          for i in 1 2 3 4 5 6 7 8; do
+            echo "::group::vitest shard $i/8"
+            npx vitest run --shard="$i/8" --maxWorkers=2 --minWorkers=1 --reporter=dot
+            echo "::endgroup::"
+          done
 
   e2e:
     name: Admin E2E
     # Pinned: ubuntu-latest is now 26.04, which Playwright 1.59 cannot install
     # Chromium on ("does not support chromium on ubuntu26.04-x64").
     runs-on: ubuntu-24.04
-    if: ${{ !inputs.rollback }}
+    # Manual only ("Run workflow" with e2e ticked). It drives `next dev` on a
+    # hosted runner and has never passed there, so it must not run on every push.
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.e2e }}
     # The browser sweep is the only check that sees a rendered page. Lint,
     # typecheck and the unit suite were all green while white-on-white text and
     # a hydration mismatch were live, so this is the gate that actually catches
@@ -206,7 +239,7 @@ jobs:
 
   build:
     name: Build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # Deliberately not `needs: lint` - the two ran back to back and lint added 2m18s of
     # wall clock before the build even started. They are independent, so they run in
     # parallel and `deploy` below waits for both, which still blocks a lint failure.
@@ -269,12 +302,39 @@ jobs:
           JWT_ACCESS_SECRET: ${{ secrets.JWT_ACCESS_SECRET }}
           JWT_REFRESH_SECRET: ${{ secrets.JWT_REFRESH_SECRET }}
 
+      - name: Add swap space
+        # Hosted runners have no swap. A Node process the kernel kills for memory
+        # prints only "Killed", and the runner dies with it, so the job hangs
+        # until GitHub times it out. Swap turns that into a slower step instead.
+        run: |
+          set -u
+          dir=/mnt; mountpoint -q /mnt || dir=/
+          avail=$(df -BG --output=avail "$dir" | tail -1 | tr -dc '0-9')
+          size=12; [ "${avail:-0}" -gt 40 ] || size=6
+          if sudo fallocate -l "${size}G" "$dir/swapfile" && sudo chmod 600 "$dir/swapfile" \
+             && sudo mkswap "$dir/swapfile" >/dev/null && sudo swapon "$dir/swapfile"; then
+            echo "swap: ${size}G on $dir"
+          else
+            echo "::warning::Could not add swap on $dir; continuing without it."
+          fi
+          free -h
+          df -h "$dir" /
+
       - name: Build Next.js
         run: npm run build
         env:
-          # The generated-page stores (Gurgaon ~19MB + India ~5MB of JSON) push the
-          # build past Node's default heap; without this it dies with an OOM.
-          NODE_OPTIONS: --max-old-space-size=8192
+          # ~9,800 pages plus ~190 MB of SEO content stores imported as modules:
+          # the build needs more than 8 GB of V8 heap (a local build needed 11 GB
+          # with one worker), so this is sized for the 16 GB hosted runner that
+          # public repositories get, with the swap above as the safety net. A
+          # private repository gets a 7 GB runner, where this build cannot fit.
+          NODE_OPTIONS: --max-old-space-size=12288
+          # Two pre-render workers (default would be three on 4 vCPUs): each one
+          # loads the content stores, so this trims peak memory for a few minutes
+          # of extra static generation.
+          NEXT_BUILD_CPUS: "2"
+          # next.config.ts turns on experimental.webpackMemoryOptimizations.
+          NEXT_WEBPACK_MEMORY_OPTIMIZATIONS: "1"
           NODE_ENV: production
           NEXT_PUBLIC_SITE_URL: ${{ secrets.NEXT_PUBLIC_SITE_URL }}
           NEXT_PUBLIC_APP_URL: ${{ secrets.NEXT_PUBLIC_APP_URL }}
@@ -340,8 +400,14 @@ jobs:
 
           # --exclude drops webpack's build cache. It is a build-time artifact that
           # `next start` never reads, and it was being shipped to the VPS every deploy.
-          tar -czf ibgram-build.tar.gz --exclude=.next/cache "${paths[@]}"
-          ls -lh ibgram-build.tar.gz
+          # /mnt is the runner's large scratch disk; the root disk already holds
+          # the ~10 GB .next output and would be tight with a second copy.
+          out=/mnt/work
+          { mountpoint -q /mnt && sudo mkdir -p "$out" && sudo chown "$(id -u)" "$out"; } || out=.
+          tar -czf "$out/ibgram-build.tar.gz" --exclude=.next/cache "${paths[@]}"
+          ls -lh "$out/ibgram-build.tar.gz"
+          df -h "$out" .
+          echo "IBGRAM_TARBALL=$out/ibgram-build.tar.gz" >> "$GITHUB_ENV"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
@@ -350,14 +416,14 @@ jobs:
           retention-days: 1
           # Already gzip-compressed, so zipping it again only burns CPU.
           compression-level: 0
-          path: ibgram-build.tar.gz
+          path: ${{ env.IBGRAM_TARBALL }}
 
   deploy:
     name: Deploy to CloudPanel
-    runs-on: ubuntu-latest
-    # e2e still runs and reports on every push, but does not block the deploy
-    # until it has passed once in CI (it has never run there). Add e2e back to
-    # `needs` and to the push condition below once it is green.
+    runs-on: ubuntu-24.04
+    # The Admin E2E sweep is manual only (workflow_dispatch with e2e ticked):
+    # it drives a dev server and has never passed on a hosted runner, so it
+    # does not decide whether a push deploys. Add it to `needs` once it is green.
     needs: [lint, build]
     # A push to main deploys its build. "Run workflow" with rollback ticked
     # skips lint and build and switches back to the previous release.
@@ -754,7 +820,7 @@ jobs:
 
   smoke-test:
     name: Smoke Test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: deploy
     # After a rollback too: it proves the old release is what visitors get.
     if: ${{ !cancelled() && needs.deploy.result == 'success' }}
