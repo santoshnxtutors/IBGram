@@ -109,7 +109,17 @@ jobs:
       # type-checks (next.config.ts: typescript.ignoreBuildErrors), because that
       # check uses the root tsconfig and runs out of memory on this repo.
       - name: Typecheck (whole app)
-        run: node --max-old-space-size=8192 ./node_modules/typescript/bin/tsc -p tsconfig.ci.json
+        run: |
+          set -euo pipefail
+          # next-env.d.ts (image-module and route types) is generated and
+          # git-ignored, so a fresh checkout has none; without it every
+          # `import x from "../public/x.jpg"` is "Cannot find module".
+          npx next typegen
+          if [ ! -f next-env.d.ts ]; then
+            echo '/// <reference types="next" />' > next-env.d.ts
+            echo '/// <reference types="next/image-types/global" />' >> next-env.d.ts
+          fi
+          node --max-old-space-size=8192 ./node_modules/typescript/bin/tsc -p tsconfig.ci.json
 
       # Phase 0 added guards that lint and typecheck cannot replace: contrast on
       # every token pair, an invisible-text scan over the admin tree, and
