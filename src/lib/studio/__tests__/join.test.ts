@@ -42,6 +42,7 @@ const db = {
   user: null as { firstName: string | null; lastName: string | null } | null,
   roomUpdates: [] as Array<Record<string, unknown>>,
   participantUpdates: [] as Array<{ where: Record<string, unknown>; data: Record<string, unknown> }>,
+  sessionUpdates: [] as Array<{ where: Record<string, unknown>; data: Record<string, unknown> }>,
 };
 
 const tx = {
@@ -83,7 +84,13 @@ vi.mock("@/lib/db", () => ({
       // The join's batch transaction builds its writes on the client itself.
       update: tx.studioRoom.update,
     },
-    teachingSession: { findUnique: vi.fn(async () => db.session) },
+    teachingSession: {
+      findUnique: vi.fn(async () => db.session),
+      updateMany: vi.fn(async (args: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
+        db.sessionUpdates.push(args);
+        return { count: 1 };
+      }),
+    },
     user: { findUnique: vi.fn(async () => db.user) },
     studioParticipant: {
       createMany: vi.fn(async (args: { data: Array<Record<string, unknown>> }) => {
@@ -194,6 +201,7 @@ beforeEach(() => {
   db.lobbyEvents = [];
   db.roomUpdates = [];
   db.participantUpdates = [];
+  db.sessionUpdates = [];
   db.room = null;
   db.session = null;
   db.participants = [];
@@ -698,5 +706,32 @@ describe("the name on the tile", () => {
     db.user = { firstName: null, lastName: "  " };
     await joinStudio("sess-1", "student-1", NOW);
     expect(issueToken).toHaveBeenCalledWith(expect.anything(), expect.anything(), "Student");
+  });
+});
+
+describe("late start is recorded from the tutor's first join", () => {
+  it("stamps the minutes late once, guarded so a rejoin cannot rewrite it", async () => {
+    classAt(-7);
+    const result = await joinStudio("sess-1", "tutor-1", NOW);
+
+    expect(result.ok).toBe(true);
+    expect(db.sessionUpdates).toEqual([
+      { where: { id: "sess-1", lateStartMinutes: null }, data: { lateStartMinutes: 7 } },
+    ]);
+  });
+
+  it("does not record a start from a student's arrival", async () => {
+    classAt(-3);
+    await joinStudio("sess-1", "student-1", NOW);
+    expect(db.sessionUpdates).toEqual([]);
+  });
+
+  it("still lets the tutor in when the column is not migrated yet", async () => {
+    classAt(0);
+    const { prisma } = await import("@/lib/db");
+    vi.mocked(prisma.teachingSession.updateMany).mockRejectedValueOnce(
+      Object.assign(new Error("column missing"), { code: "P2022" }),
+    );
+    expect((await joinStudio("sess-1", "tutor-1", NOW)).ok).toBe(true);
   });
 });

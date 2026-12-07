@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/db";
+import { lastPreflights } from "@/lib/studio/preflight-store";
 import { isStudioNotMigrated } from "@/lib/studio/provision";
 import { participantOf } from "@/lib/studio/seat";
 import { doorsCloseAt, needsAdmission } from "@/lib/studio/tokens";
@@ -178,7 +179,7 @@ export async function lobbyStateAction({ roomId }: { roomId: string }): Promise<
     const [room, rows, seats] = await Promise.all([
       prisma.studioRoom.findUnique({
         where: { id: roomId },
-        select: { status: true, session: { select: { scheduledAt: true, durationMinutes: true } } },
+        select: { status: true, sessionId: true, session: { select: { scheduledAt: true, durationMinutes: true } } },
       }),
       lobbyRows(roomId),
       // Only the admitter needs to know whether anybody is still to come.
@@ -223,8 +224,17 @@ export async function lobbyStateAction({ roomId }: { roomId: string }): Promise<
       people.map((p) => [p.id, [p.firstName, p.lastName].filter(Boolean).join(" ") || "Guest"]),
     );
 
+    const checks = await lastPreflights(
+      waiting.map((w) => w.userId),
+      room?.sessionId ?? null,
+    );
+
     return {
-      waiting: waiting.map((w) => ({ ...w, name: names.get(w.userId) ?? "Guest" })),
+      waiting: waiting.map((w) => ({
+        ...w,
+        name: names.get(w.userId) ?? "Guest",
+        preflight: checks.get(w.userId) ?? null,
+      })),
       admitted,
       startsAt,
       canAdmit,
@@ -238,3 +248,4 @@ export async function lobbyStateAction({ roomId }: { roomId: string }): Promise<
     throw error;
   }
 }
+

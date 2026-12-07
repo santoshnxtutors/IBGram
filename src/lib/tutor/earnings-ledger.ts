@@ -114,6 +114,10 @@ export type TutorEarning = {
   /** Anything unrecognised reads as `pending` — see `normaliseState`. */
   state?: LedgerState | string | null;
   payoutId?: string | null;
+  /** Display-only: what this money paid for ("Pays for Physics on 3 Dec"). */
+  covers?: string | null;
+  /** The class started this many minutes late (Studio join). Shown as "under review"; never re-prices. */
+  lateStartMinutes?: number | null;
 };
 
 export type LedgerRow = CommissionBreakdown & {
@@ -126,6 +130,8 @@ export type LedgerRow = CommissionBreakdown & {
   durationMinutes: number;
   state: LedgerState;
   payoutId: string | null;
+  covers?: string | null;
+  lateStartMinutes?: number | null;
 };
 
 export type LedgerTotals = {
@@ -205,6 +211,8 @@ export function buildEarningsLedger(input: {
       durationMinutes: earning.durationMinutes,
       state: normaliseState(earning.state),
       payoutId: earning.payoutId ?? null,
+      covers: earning.covers ?? null,
+      lateStartMinutes: earning.lateStartMinutes ?? null,
     };
   });
 

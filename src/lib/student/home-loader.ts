@@ -1,6 +1,7 @@
 import "server-only";
 
 import { prisma } from "@/lib/db";
+import { actorNamesFor } from "@/lib/student/notification-actors";
 import { isMissingSchema } from "@/lib/student/payments";
 import { attainmentBands, type AttainmentBand } from "@/lib/student/week";
 
@@ -57,6 +58,8 @@ export type HomeNotification = {
   readAt: string | null;
   /** ISO 8601. */
   createdAt: string;
+  /** `Notification.actorName` (phase14): who caused it, when a person did. */
+  actor?: string | null;
 };
 
 /** The minimum of a `TeachingSession` row Home reads. */
@@ -394,6 +397,7 @@ export async function loadStudentHome(
         )) ?? []);
 
   const reviewedTutors = new Set((myReviews ?? []).map((review) => review.tutorId));
+  const actors = notifications ? await actorNamesFor(notifications.map((row) => row.id)) : new Map<string, string>();
 
   return {
     now,
@@ -401,6 +405,7 @@ export async function loadStudentHome(
       notifications !== null || classes !== null || attendance !== null || packages !== null,
     notifications:
       notifications?.map((row) => ({
+        actor: actors.get(row.id) ?? null,
         id: row.id,
         kind: row.kind,
         title: row.title,

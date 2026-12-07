@@ -8,6 +8,7 @@ import {
   encodeLobbyFrame,
   LOBBY_TOPIC,
   type LobbyState,
+  type QueueEntry,
   nextToAdmit,
   parseLobbyFrame,
   waitedMs,
@@ -290,6 +291,7 @@ export function Lobby({ room, roomId, role, canModerate, connected }: Props) {
                   >
                     {describeWait(waitedMs(person, now))}
                   </span>
+                  <PreflightLine check={person.preflight ?? null} />
                 </span>
                 <button
                   type="button"
@@ -352,5 +354,37 @@ export function Lobby({ room, roomId, role, canModerate, connected }: Props) {
         Keep this page open — you will go straight in when they let you.
       </p>
     </section>
+  );
+}
+
+const PREFLIGHT_TONE = {
+  pass: { mark: "✓", colour: "var(--ac-ok)", word: "Device check passed" },
+  unknown: { mark: "?", colour: "var(--ac-ink-3)", word: "Device check incomplete" },
+  warn: { mark: "!", colour: "var(--ac-warn)", word: "Device check: weak" },
+  fail: { mark: "✕", colour: "var(--ac-danger)", word: "Device check: problem" },
+} as const;
+
+/**
+ * Their last pre-flight, one line, so a tutor knows "no microphone" before
+ * letting somebody in rather than after five minutes of "can you hear me".
+ */
+function PreflightLine({ check }: { check: QueueEntry["preflight"] }) {
+  if (!check) {
+    return (
+      <span className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+        No device check yet
+      </span>
+    );
+  }
+  const tone = PREFLIGHT_TONE[check.worst];
+  return (
+    <span className="text-[length:var(--ac-text-xs)] break-words" style={{ color: "var(--ac-ink-2)" }}>
+      <span aria-hidden="true" className="mr-1 font-semibold" style={{ color: tone.colour }}>
+        {tone.mark}
+      </span>
+      <span className="sr-only">{tone.word}: </span>
+      {check.line}
+      {check.thisClass ? "" : " (from an earlier class)"}
+    </span>
   );
 }

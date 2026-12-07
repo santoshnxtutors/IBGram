@@ -19,6 +19,7 @@ const db = vi.hoisted(() => {
     tx,
     getServerUser: vi.fn(),
     syncDemoFromSession: vi.fn(),
+    columnReady: vi.fn(),
     prisma: {
       teachingSession: { findFirst: vi.fn(), updateMany: vi.fn() },
       eventLog: { create: vi.fn() },
@@ -31,6 +32,8 @@ vi.mock("@/lib/db", () => ({ prisma: db.prisma, default: db.prisma }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/auth/server", () => ({ getServerUser: db.getServerUser }));
 vi.mock("@/lib/studio/demo-booking", () => ({ syncDemoFromSession: db.syncDemoFromSession }));
+vi.mock("@/lib/admin/schema-ready", () => ({ columnReady: db.columnReady }));
+vi.mock("@/lib/automation/emit", () => ({ emitLowBalance: vi.fn() }));
 vi.mock("@/lib/settings/store", () => ({ activeCancellationPolicy: vi.fn() }));
 vi.mock("@/lib/student/classes-loader", () => ({ HOMEWORK_DONE: "homework.done", HOMEWORK_UNDONE: "homework.undone" }));
 
@@ -60,6 +63,7 @@ beforeEach(() => {
   db.prisma.eventLog.create.mockResolvedValue({});
   db.tx.teachingSession.updateMany.mockResolvedValue({ count: 1 });
   db.syncDemoFromSession.mockResolvedValue(undefined);
+  db.columnReady.mockResolvedValue(false);
 });
 
 describe("cancelling a class with no package", () => {
@@ -96,5 +100,20 @@ describe("cancelling a class with no package", () => {
       error: "This class changed while you were looking at it. Reload and try again.",
     });
     expect(db.syncDemoFromSession).not.toHaveBeenCalled();
+  });
+
+  it("records that the student cancelled, once the phase14 column exists", async () => {
+    db.columnReady.mockResolvedValue(true);
+    await cancelClassAction(cancelForm());
+    expect(db.tx.teachingSession.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ cancelledBy: "student" }) }),
+    );
+  });
+
+  it("leaves the attribution out before the migration, so the cancel still goes through", async () => {
+    const result = await cancelClassAction(cancelForm());
+    expect(result.ok).toBe(true);
+    const data = db.tx.teachingSession.updateMany.mock.calls[0][0].data;
+    expect(data).not.toHaveProperty("cancelledBy");
   });
 });

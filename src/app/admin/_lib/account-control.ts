@@ -7,8 +7,8 @@ import { getAffectedPathsForTutor } from "@/lib/cache/affected-paths";
 import { applyRevalidationTargets } from "@/lib/cache/revalidation";
 import { TUTOR_REACH_CACHE_TAG } from "@/lib/cms/tutor-reach";
 
-import { isMissingTableError, requireCapability, requireConfirmed } from "./access";
-import { mutate } from "./audit";
+import { isMissingTableError, requireCapability, requireConfirmed, type StaffContext } from "./access";
+import { mutate, mutateAs } from "./audit";
 import { outranks, type StaffLevelName } from "./capabilities";
 
 /**
@@ -797,8 +797,30 @@ export async function eraseAccount(input: {
   userId: string;
   reason: string;
 }): Promise<EraseResult> {
-  await requireConfirmed("access.manage", input.reason);
+  const ctx = await requireConfirmed("access.manage", input.reason);
+  return eraseAccountAs(ctx, input);
+}
 
+/**
+ * The erase itself, with the actor already resolved. `eraseAccount` is the
+ * staff path; the account-deletion sweep calls this with its own scheduler
+ * actor, because a cron has no session. Not exported to the browser: this
+ * module is server-only and has no "use server".
+ */
+export async function eraseAccountAs(
+  ctx: StaffContext,
+  input: {
+    userId: string;
+    reason: string;
+    metadata?: Record<string, unknown>;
+    /**
+     * Scheduled-deletion sweep only: erase only if the account is STILL due by
+     * this time, re-checked under a row lock inside the transaction, so a
+     * cancel that lands after the sweep read its list wins.
+     */
+    onlyIfDueBy?: Date;
+  },
+): Promise<EraseResult> {
   const user = await prisma.user.findUnique({
     where: { id: input.userId },
     select: { ...STAFF_SELECT, tutorProfile: { select: { id: true, slug: true } } },
@@ -829,7 +851,7 @@ export async function eraseAccount(input: {
     }
   }
 
-  const redacted = await mutate({
+  const redacted = await mutateAs(ctx, {
     action: "account.erase",
     entityType: "User",
     entityId: user.id,
@@ -840,11 +862,20 @@ export async function eraseAccount(input: {
       erasedAt: now.toISOString(),
       hadTutorProfile: Boolean(tutorId),
       irreversible: true,
+      ...(input.metadata ?? {}),
       ...(tutorId && !verificationsReady ? { verificationsSkipped: "table not migrated" } : {}),
     },
     transaction: LONG_TX,
     run: async (tx) => {
       const counts: Record<string, number> = {};
+
+      if (input.onlyIfDueBy) {
+        const still = await tx.user.updateMany({
+          where: { id: user.id, deletedAt: null, deletionScheduledFor: { lte: input.onlyIfDueBy } },
+          data: { deletionScheduledFor: null },
+        });
+        if (still.count === 0) throw new AccountControlError("The deletion was cancelled or is no longer due. Nothing was erased.");
+      }
 
       await tx.user.update({
         where: { id: user.id },
@@ -861,6 +892,8 @@ export async function eraseAccount(input: {
           status: "deleted",
           deletedAt: now,
         },
+        // Named, so the write does not RETURN columns a newer schema added.
+        select: { id: true },
       });
       counts.user = 1;
 

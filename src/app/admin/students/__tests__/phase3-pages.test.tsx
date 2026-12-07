@@ -48,6 +48,8 @@ vi.mock("@/app/admin/_components/AdminShell", () => ({
 }));
 vi.mock("@/app/admin/_lib/access", () => ({
   requireCapability: vi.fn(async () => ({})),
+  // The merge panel is for owners and leads; a null context hides it.
+  getStaffContext: vi.fn(async () => null),
   can: h.can,
   canSeeContactDetails: h.showContact,
   isMissingTableError: (e: unknown) => (e as { code?: string })?.code === "P2021",

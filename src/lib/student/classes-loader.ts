@@ -12,6 +12,7 @@ import {
   doubtsInHomework,
   type HomeworkDoubt,
 } from "@/lib/studio/doubts";
+import { columnReady } from "@/lib/admin/schema-ready";
 import { prisma } from "@/lib/db";
 
 /**
@@ -128,6 +129,11 @@ export type StudentClass = {
   /** What cancelling this one actually cost, once it has been cancelled. */
   cancellationFee: string | null;
   cancellationNote: string | null;
+  /**
+   * Which side cancelled — "student" | "tutor" | "admin" | "system". Absent
+   * before phase14 is applied and on demos; the page then says nothing.
+   */
+  cancelledBy?: string | null;
 };
 
 /** Material the tutor attached, for the §5 "resources" slot. */
@@ -295,6 +301,18 @@ function scheduledFilter(range: { gte: Date; lt: Date } | null, now: Date) {
   return range ? { OR: [{ scheduledAt: range }, { scheduledAt: { gte: now } }] } : {};
 }
 
+/**
+ * Who cancelled each of these classes. Its own read, after asking whether the
+ * column exists, so the main select keeps working before phase14 is applied.
+ */
+async function cancelledByOf(ids: string[]): Promise<Map<string, string>> {
+  if (ids.length === 0 || !(await columnReady("TeachingSession", "cancelledBy"))) return new Map();
+  const rows = await prisma.teachingSession
+    .findMany({ where: { id: { in: ids } }, select: { id: true, cancelledBy: true } })
+    .catch(() => []);
+  return new Map(rows.flatMap((row) => (row.cancelledBy ? [[row.id, row.cancelledBy] as const] : [])));
+}
+
 async function loadPhase8(
   studentId: string,
   reviewed: Promise<ReadonlySet<string>>,
@@ -399,6 +417,7 @@ async function loadPhase8(
     ]);
 
     const homeworkMarks = latestHomeworkMark(events);
+    const cancelledBy = await cancelledByOf(sessions.filter((row) => row.status === "cancelled").map((row) => row.id));
 
     const classes: StudentClass[] = sessions.map((row) => {
       const note = row.lessonNotes[0] ?? null;
@@ -444,6 +463,7 @@ async function loadPhase8(
         packageId: row.packageId,
         cancellationFee: row.cancellationFee?.toString() ?? null,
         cancellationNote: row.cancellationNote,
+        cancelledBy: cancelledBy.get(row.id) ?? null,
       };
     });
 

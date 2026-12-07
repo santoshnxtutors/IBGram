@@ -41,8 +41,8 @@ export function AcceptForm({ token }: { token: string }) {
           {result.message}
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
-          <Link href="/student/account" className={buttonVariants({ className: TAP })}>
-            Open the account
+          <Link href="/parent/" className={buttonVariants({ className: TAP })}>
+            Open the parent view
           </Link>
         </div>
       </div>

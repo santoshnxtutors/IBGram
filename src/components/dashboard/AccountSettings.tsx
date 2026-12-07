@@ -28,11 +28,12 @@ const fieldCls = "h-11 rounded-xl";
  * Both pages own their title and section label, so this renders the forms and
  * nothing around them — a heading here is a second title on the page.
  */
-export function AccountSettings() {
+export function AccountSettings({ showDelete = true }: { showDelete?: boolean } = {}) {
   return (
     <div className="space-y-6">
       <ChangePasswordCard />
-      <DeleteAccountCard />
+      {/* Tutors schedule deletion with a 30-day window from their own panel. */}
+      {showDelete && <DeleteAccountCard />}
     </div>
   );
 }

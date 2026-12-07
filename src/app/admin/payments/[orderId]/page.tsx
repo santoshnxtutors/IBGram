@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Invoice } from "@/components/payment/Invoice";
 import { InvoiceDownloadButton } from "@/components/payment/InvoiceDownloadButton";
 import { ORDER_ID_RE } from "@/lib/razorpay";
+import { orLegacy } from "@/lib/admin/schema-ready";
 import { prisma } from "@/lib/db";
 import { formatMoney, toMoney } from "@/lib/money/decimal";
 import { AdminShell } from "../../_components/AdminShell";
@@ -52,7 +53,26 @@ export default async function AdminInvoicePage({ params, searchParams }: {
    * `payments.record`, with an audit row. See `syncPaymentAction`.
    */
   const payment = ORDER_ID_RE.test(orderId)
-    ? await prisma.payment.findUnique({ where: { orderId } }).catch(() => null)
+    ? await orLegacy(
+        () => prisma.payment.findUnique({ where: { orderId } }),
+        // Before phase14 there is no `sessionId` column; a bare read would 500.
+        async () => {
+          const row = await prisma.payment.findUnique({ where: { orderId }, omit: { sessionId: true } });
+          return row ? { ...row, sessionId: null } : null;
+        },
+      ).catch(() => null)
+    : null;
+  const bought = payment
+    ? await Promise.all([
+        prisma.tuitionPackage
+          .findMany({ where: { paymentId: payment.id }, select: { id: true, subject: true, sessionsTotal: true, sessionsUsed: true, status: true } })
+          .catch(() => []),
+        payment.sessionId
+          ? prisma.teachingSession
+              .findUnique({ where: { id: payment.sessionId }, select: { id: true, subject: true, scheduledAt: true, status: true } })
+              .catch(() => null)
+          : Promise.resolve(null),
+      ])
     : null;
   const mayRecord = await can("payments.record");
   const base = `/admin/payments/${orderId}/`;
@@ -143,6 +163,36 @@ export default async function AdminInvoicePage({ params, searchParams }: {
               <Fact label="Paid at" value={payment.paidAt ? payment.paidAt.toISOString() : "Not paid"} />
               <Fact label="Amount" value={formatMoney(payment.amount, payment.currency)} />
             </dl>
+          </AdminCard>
+
+          <AdminCard>
+            <h2 className="ac-section mb-3">What it paid for</h2>
+            {bought && (bought[0].length > 0 || bought[1]) ? (
+              <ul className="space-y-2 text-sm">
+                {bought[0].map((pkg) => (
+                  <li key={pkg.id}>
+                    <Link href={`/admin/packages/?focus=${pkg.id}`} className="font-semibold text-[var(--ac-azure-600)] hover:underline">
+                      Package: {pkg.subject}
+                    </Link>{" "}
+                    <span className="text-[var(--ac-ink-2)]">
+                      · {pkg.sessionsUsed} of {pkg.sessionsTotal} used · {pkg.status}
+                    </span>
+                  </li>
+                ))}
+                {bought[1] && (
+                  <li>
+                    <Link href={`/admin/sessions/${bought[1].id}`} className="font-semibold text-[var(--ac-azure-600)] hover:underline">
+                      Class: {bought[1].subject}
+                    </Link>{" "}
+                    <span className="text-[var(--ac-ink-2)]">
+                      · {bought[1].scheduledAt.toISOString().slice(0, 16).replace("T", " ")} UTC · {bought[1].status}
+                    </span>
+                  </li>
+                )}
+              </ul>
+            ) : (
+              <p className="text-sm text-[var(--ac-ink-3)]">Not linked to a package or a class.</p>
+            )}
           </AdminCard>
 
           <AdminCard>

@@ -35,6 +35,8 @@ const db = vi.hoisted(() => ({
   tutorLocation: { findMany: vi.fn() },
   tuitionPackage: { findMany: vi.fn() },
   ledgerEntry: { findMany: vi.fn(), createMany: vi.fn() },
+  // The approvals queue's late-start flag (phase14).
+  teachingSession: { findMany: vi.fn(async () => []) },
 }));
 
 vi.mock("@/lib/db", () => ({ prisma: db }));

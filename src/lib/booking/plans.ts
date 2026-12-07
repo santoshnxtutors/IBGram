@@ -43,7 +43,7 @@ import {
   type PackageQuote,
 } from "@/lib/student/checkout";
 
-export type PlanId = "demo" | "single" | "starter" | "standard" | "intensive";
+export type PlanId = "demo" | "starter" | "standard" | "intensive";
 
 export type Plan = {
   id: PlanId;
@@ -82,17 +82,6 @@ export const PLANS: readonly Plan[] = [
     validDays: 14,
     discountPercent: 0,
     free: true,
-  },
-  {
-    // "Per class" on the profile. Same 45 days as `validDaysFor(1)`, so a
-    // single class bought here and one typed into the custom field match.
-    id: "single",
-    name: "1 lesson",
-    summary: "Pay for one class at a time.",
-    sessions: 1,
-    validDays: 45,
-    discountPercent: 0,
-    free: false,
   },
   {
     id: "starter",

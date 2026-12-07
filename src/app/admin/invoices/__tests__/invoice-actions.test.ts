@@ -26,7 +26,15 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 const db = vi.hoisted(() => ({
   invoice: { count: vi.fn(), create: vi.fn(), findUnique: vi.fn(), updateMany: vi.fn() },
   ledgerEntry: { createMany: vi.fn() },
+  user: { findUnique: vi.fn() },
 }));
+
+const mail = vi.hoisted(() => ({
+  sendGuardedEmail: vi.fn(async () => ({ ok: true, messageId: "m1", status: "sent" })),
+  renderTemplate: vi.fn(async () => ({ subject: "Invoice", html: "<p>x</p>", text: "x", source: "built-in" })),
+}));
+vi.mock("@/lib/notifications/send", () => ({ sendGuardedEmail: mail.sendGuardedEmail }));
+vi.mock("@/lib/notifications/templates", () => ({ renderTemplate: mail.renderTemplate }));
 
 const h = vi.hoisted(() => ({ mutateAs: vi.fn(), requireConfirmed: vi.fn() }));
 
@@ -238,6 +246,38 @@ describe("issueInvoiceAction", () => {
     await expect(issueInvoiceAction(form({ id: "inv-1", reason: REASON }))).resolves.toMatchObject({
       ok: false,
     });
+  });
+});
+
+describe("issueInvoiceAction emails the payer", () => {
+  it("sends the issued invoice to the recorded payer, through the guarded (logged) sender", async () => {
+    db.invoice.findUnique
+      .mockResolvedValueOnce({ id: "inv-1", number: "INV-1", status: "draft", dueAt: null })
+      .mockResolvedValueOnce({
+        number: "INV-1",
+        amount: "1000.00",
+        tax: "180.00",
+        currency: "INR",
+        dueAt: null,
+        studentId: "child",
+        payerUserId: "parent",
+      });
+    db.user.findUnique.mockResolvedValue({ email: "Parent@Example.com", firstName: "Asha", lastName: null, deletedAt: null });
+
+    const result = await issueInvoiceAction(form({ id: "inv-1", reason: REASON }));
+
+    expect(result).toMatchObject({ ok: true });
+    expect(db.user.findUnique.mock.calls[0]![0].where).toEqual({ id: "parent" });
+    expect(mail.renderTemplate).toHaveBeenCalledWith("invoice.issued", expect.objectContaining({ number: "INV-1" }));
+    expect(mail.sendGuardedEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ eventType: "invoice.issued", templateKey: "invoice.issued", to: "Parent@Example.com" }),
+    );
+  });
+
+  it("still issues, and says so, when there is nobody to email", async () => {
+    const result = await issueInvoiceAction(form({ id: "inv-1", reason: REASON }));
+    expect(result).toMatchObject({ ok: true });
+    expect(mail.sendGuardedEmail).not.toHaveBeenCalled();
   });
 });
 

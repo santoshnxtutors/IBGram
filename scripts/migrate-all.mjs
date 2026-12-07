@@ -73,6 +73,7 @@ const ORDER = [
   "phase13",
   "teacher",
   "student",
+  "phase14",
 ];
 
 const WRITE = process.argv.includes("--write");
@@ -286,6 +287,10 @@ const pgCode = (error) =>
 /** Thrown to roll a probe back once we have learned what we needed. */
 class ProbeDone extends Error {}
 
+// Prisma's default interactive-transaction timeout is 5 s; a 30-statement file
+// over an SSH tunnel takes longer. Two minutes, never unbounded.
+const TX_OPTIONS = { maxWait: 10_000, timeout: 120_000 };
+
 /**
  * Run a migration against the real database and roll it back, to find out
  * whether it has already been applied.
@@ -334,7 +339,7 @@ async function probe(prisma, file) {
       }
       // Every statement ran. Undo all of it.
       throw new ProbeDone();
-    });
+    }, TX_OPTIONS);
   } catch (error) {
     if (!(error instanceof ProbeDone)) {
       // The transaction itself failed — connection, timeout, permissions.
@@ -685,7 +690,7 @@ async function main() {
           file.id,
           file.digest,
         );
-      });
+      }, TX_OPTIONS);
       console.log("  recorded.");
     } catch (error) {
       const detail =

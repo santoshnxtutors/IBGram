@@ -225,3 +225,14 @@ export function proposeRoomAttendance(
 export function classDidNotHappen(records: readonly PresenceRecord[]): boolean {
   return records.every((record) => !record.joinedAt);
 }
+
+/**
+ * How late the class actually started, in whole minutes, from the tutor's
+ * first join. Never negative: a tutor in the room early is an on-time start.
+ *
+ * Recorded on `TeachingSession.lateStartMinutes` and read by the payout review
+ * queue as a flag. It changes no pay by itself — a human decides that.
+ */
+export function lateStartMinutes(scheduledAt: Date, tutorJoinedAt: Date): number {
+  return Math.max(0, Math.floor(minutesBetween(scheduledAt, tutorJoinedAt)));
+}

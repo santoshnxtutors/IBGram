@@ -386,3 +386,119 @@ export function wordCountNote(setId: string, count: number): { text: string; ove
 
   return { text: `${count.toLocaleString()} of ${limit.toLocaleString()} words`, over: false };
 }
+
+/* -------------------------------------------------------------------------- */
+/* 4 — the stored document and its history                                    */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * The document as it is kept in `IaEeDocument.body`: plain text, paragraphs
+ * separated by a blank line.
+ *
+ * Plain on purpose. The same row is edited between lessons from the tutor's
+ * roster and the student's classes, in an ordinary text box, and a JSON body
+ * would show up there as JSON. Criterion tags, the checklist and the set live
+ * on in the room's `iaee.save` events; `paragraphsFromText` reattaches tags to
+ * any paragraph whose text did not change.
+ */
+export function documentText(paragraphs: readonly Paragraph[]): string {
+  return visible(paragraphs)
+    .map((paragraph) => paragraph.text.trim())
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+/** Small and stable: the same text gives the same id in every browser. */
+function textHash(text: string): string {
+  let hash = 5381;
+  for (let at = 0; at < text.length; at++) hash = ((hash << 5) + hash + text.charCodeAt(at)) | 0;
+  return (hash >>> 0).toString(36);
+}
+
+/**
+ * Plain text back into paragraphs.
+ *
+ * A paragraph whose text is unchanged keeps its id, version and criterion
+ * from `previous`; a new one gets an id derived from its position and text,
+ * so two browsers loading the same body build the SAME paragraphs and their
+ * merge does not double the document.
+ */
+export function paragraphsFromText(body: string, previous: readonly Paragraph[]): Paragraph[] {
+  const pool = visible(previous);
+  const used = new Set<string>();
+  const chunks = body
+    .split(/\n\s*\n/)
+    .map((chunk) => chunk.trim())
+    .filter(Boolean)
+    .slice(0, MAX_PARAGRAPHS);
+
+  return chunks.map((raw, index) => {
+    const text = raw.slice(0, MAX_PARAGRAPH_LENGTH);
+    const same = pool.find((paragraph) => !used.has(paragraph.id) && paragraph.text.trim() === text);
+    if (same) {
+      used.add(same.id);
+      return { ...same, deleted: false };
+    }
+    const hash = textHash(text);
+    return {
+      id: `txt-${index}-${hash}`,
+      version: 1,
+      versionNonce: parseInt(hash, 36) % 2 ** 31,
+      text,
+      criterion: null,
+    };
+  });
+}
+
+/**
+ * Replace the live document with a restored draft, as edits the peer will
+ * accept.
+ *
+ * Every paragraph not in the draft is soft-deleted, every one in it is bumped
+ * past its local version — a merge only ever lets a higher version win, so a
+ * restore that did not bump would be ignored by the other browser.
+ */
+export function restoreOnto(
+  local: readonly Paragraph[],
+  restored: readonly Paragraph[],
+  nonce: () => number,
+): Paragraph[] {
+  const mine = new Map(local.map((paragraph) => [paragraph.id, paragraph]));
+  const keep = new Set(restored.map((paragraph) => paragraph.id));
+
+  const next: Paragraph[] = restored.map((paragraph) => {
+    const existing = mine.get(paragraph.id);
+    if (!existing) return { ...paragraph, deleted: false };
+    return {
+      ...paragraph,
+      version: Math.max(existing.version, paragraph.version) + 1,
+      versionNonce: nonce(),
+      deleted: false,
+    };
+  });
+
+  for (const paragraph of local) {
+    if (keep.has(paragraph.id) || paragraph.deleted) continue;
+    next.push({ ...paragraph, deleted: true, version: paragraph.version + 1, versionNonce: nonce() });
+  }
+  return next;
+}
+
+/**
+ * How often the history gets a new entry while one person keeps typing.
+ *
+ * Saves arrive every twenty seconds; a revision per save would bury the
+ * history in near-identical rows. One person's run of edits inside this window
+ * updates their newest revision instead; a different author, or a pause
+ * longer than this, starts a new one.
+ */
+export const REVISION_EVERY_MS = 10 * 60_000;
+
+export function revisionPlan(
+  last: { createdAt: Date; authorUserId: string | null } | null,
+  authorUserId: string,
+  now: Date,
+): "create" | "update" {
+  if (!last || last.authorUserId !== authorUserId) return "create";
+  return now.getTime() - last.createdAt.getTime() < REVISION_EVERY_MS ? "update" : "create";
+}

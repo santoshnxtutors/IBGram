@@ -4,6 +4,9 @@ import { randomBytes } from "node:crypto";
 
 import { revalidatePath } from "next/cache";
 
+import { z } from "zod";
+
+import { columnReady } from "@/lib/admin/schema-ready";
 import { getServerUser } from "@/lib/auth/server";
 import { PER_SESSION_NOTE, RENEWS_NOTE } from "@/lib/booking/checkout-loader";
 import { prisma } from "@/lib/db";
@@ -392,54 +395,48 @@ export async function startPackageRenewal(packageId: string): Promise<ActionResu
 /**
  * Ask for a refund, in writing.
  *
- * ## Why this is a thread and not a `Refund` row
+ * Two records, both keyed to the session's own user:
  *
- * `Refund.requestedById` is a foreign key to `StaffMember` with
- * `onDelete: Restrict`. A student has no `StaffMember` row, so a student
- * CANNOT be the requester of a `Refund` — the table models an operator
- * raising one on their behalf. Writing one anyway would mean attributing the
- * request to a staff member who never made it, on the row an auditor reads.
+ *   - **A `Refund` row** in `requested`, on the package's payment, with
+ *     `source: "student"` and `requestedByUserId` (phase14). That is what lands
+ *     in `/admin/refunds` and the approvals queue, beside the ones staff raise.
+ *     One open request per payment: a second press finds the open row and
+ *     adds to the thread instead of raising another.
+ *   - **A support thread** about the package, so the conversation about it has
+ *     somewhere to happen and the student can read the answer in Messages.
  *
- * So the request is the written record the schema already provides for
- * exactly this: a thread with operations, carrying
- * `contextType = "TuitionPackage"` and the package's id — the example the
- * model's own comment gives. The `Refund` row is created by whoever approves
- * it, from this thread, with their own id on it. §S5's "a refund request is a
- * written record, never a phone call" is satisfied either way; this way
- * nothing is forged.
+ * Before phase14 is applied the `Refund` row cannot be written (no
+ * `requestedByUserId`, and `requestedById` is still NOT NULL), so the thread
+ * alone is the request, exactly as before.
  *
- * One thread per package, found by that context, so pressing the button twice
- * adds a message to the open case instead of opening a second one. (A
- * side-effect worth knowing: `supportThreadFor` picks a student's earliest
- * active support thread, so for a student whose first ever contact with the
- * team is a refund request, this thread becomes the one their Messages page
- * shows. That is one conversation with the team rather than two, which is the
- * better of the two behaviours.)
- *
- * Deliberately NOT behind `minorConsentForBooking`. §S6's gate is about a
- * booking completing; standing it in front of a refund would mean a student
- * whose parental agreement has lapsed cannot ask for their own money back,
- * which is the gate on the wrong side of the transaction.
+ * Deliberately NOT behind `minorConsentForBooking`: a student whose parental
+ * agreement has lapsed can still ask for their own money back.
  */
+const refundInput = z.object({
+  packageId: z.string({ message: "We could not find that package." }).min(1, { message: "We could not find that package." }).max(40, { message: "We could not find that package." }),
+  timeZone: z.string({ message: "Your time zone could not be read." }).max(64, { message: "Your time zone could not be read." }).optional(),
+  note: z
+    .string({ message: "Tell the team why you are asking for a refund." })
+    .trim()
+    .min(5, { message: "Tell the team why you are asking for a refund — a sentence is enough." })
+    .max(1000, { message: "Keep the reason under 1,000 characters." }),
+});
+
 export async function requestPackageRefund(input: {
   packageId: string;
   /** The zone the student's own browser is in. The deadline is judged in it. */
   timeZone: string;
-  /** The student's own words. Optional — the quote is the substance. */
-  note?: string;
+  /** The student's own words: why they are asking. Required. */
+  note: string;
 }): Promise<ActionResult<{ alreadyOpen: boolean }>> {
   const user = await getServerUser();
   if (!user) return { ok: false, error: "Please sign in again — your session has expired." };
 
-  const { packageId } = input;
-  if (typeof packageId !== "string" || !packageId || packageId.length > 40) {
-    return { ok: false, error: "We could not find that package." };
-  }
-  // A zone only moves a civil-date boundary, but it arrives from the browser,
-  // so it is length-capped like any other untrusted string. `inZone` falls
-  // back to UTC for anything it cannot resolve.
-  const timeZone = typeof input.timeZone === "string" && input.timeZone.length <= 64 ? input.timeZone : undefined;
-  const note = typeof input.note === "string" ? input.note.trim().slice(0, 1000) : "";
+  const parsed = refundInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the form and try again." };
+  const { packageId, note } = parsed.data;
+  // `inZone` falls back to UTC for anything it cannot resolve.
+  const timeZone = parsed.data.timeZone || undefined;
 
   let terms;
   try {
@@ -478,7 +475,7 @@ export async function requestPackageRefund(input: {
     configured
       ? `Terms applied: ${policy.windowDays === null ? "no deadline" : `${policy.windowDays}-day window`}, ${policy.retainedPercent}% administration charge, ${policy.nonRefundableSessions} session(s) held back.`
       : "No refund terms are configured, so this is the plain value of the unused sessions and the final figure is whatever the team confirms against the package terms.",
-    note ? `From the student: ${note}` : null,
+    `From the student: ${note}`,
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -524,8 +521,21 @@ export async function requestPackageRefund(input: {
       prisma.thread.update({ where: { id: threadId }, data: { lastMessageAt: new Date() } }),
     ]);
 
+    const raised = await raiseStudentRefund({
+      paymentId: pkg.paymentId,
+      userId: user.id,
+      amount: quote.amount,
+      currency: quote.currency,
+      reason: note,
+    }).catch((error: unknown) => {
+      // The thread above already holds the request in writing; the team can
+      // raise the row from it. Logged, not shown as a failure.
+      console.error("[student/payments] could not raise the Refund row:", error);
+      return "failed" as const;
+    });
+
     revalidatePath("/student/payments");
-    return { ok: true, alreadyOpen: Boolean(existing) };
+    return { ok: true, alreadyOpen: Boolean(existing) || raised === "already-open" };
   } catch (error) {
     if (isMissingSchema(error)) {
       return {
@@ -536,4 +546,51 @@ export async function requestPackageRefund(input: {
     console.error("[student/payments] could not record the refund request:", error);
     return { ok: false, error: "We could not record that request. Please try again — nothing has been sent yet." };
   }
+}
+
+/**
+ * The `Refund` row a student's request becomes, or why there is none.
+ *
+ * Not exported: every export of a "use server" module is a callable endpoint.
+ */
+async function raiseStudentRefund(input: {
+  paymentId: string | null;
+  userId: string;
+  amount: string;
+  currency: string;
+  reason: string;
+}): Promise<"raised" | "already-open" | "no-payment" | "not-migrated"> {
+  if (!input.paymentId) return "no-payment";
+  if (!(await columnReady("Refund", "requestedByUserId"))) return "not-migrated";
+
+  const open = await prisma.refund.findFirst({
+    where: { paymentId: input.paymentId, status: "requested" },
+    select: { id: true },
+  });
+  if (open) return "already-open";
+
+  const refund = await prisma.refund.create({
+    data: {
+      paymentId: input.paymentId,
+      amount: input.amount,
+      currency: input.currency,
+      reason: input.reason,
+      status: "requested",
+      source: "student",
+      requestedByUserId: input.userId,
+    },
+    select: { id: true },
+  });
+  await prisma.auditLog
+    .create({
+      data: {
+        actorId: input.userId,
+        action: "refund.requested_by_student",
+        entityType: "Refund",
+        entityId: refund.id,
+        afterJson: { paymentId: input.paymentId, amount: input.amount, currency: input.currency, status: "requested" },
+      },
+    })
+    .catch((error: unknown) => console.error("[student/payments] refund audit failed:", error));
+  return "raised";
 }

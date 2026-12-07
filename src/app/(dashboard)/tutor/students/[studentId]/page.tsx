@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, MessageSquare } from "lucide-react";
+import { ArrowLeft, FileText, MessageSquare } from "lucide-react";
 
 import {
   EmptyInvite,
@@ -92,6 +92,10 @@ export default async function TutorStudentRecordPage({ params }: { params: Promi
           <div className="flex flex-wrap items-center gap-2">
             <Link href="/tutor/students" {...tutorButton("ghost")}>
               <ArrowLeft className="size-4" /> Roster
+            </Link>
+            {/* The IA / EE drafts the Studio opens in class, editable between lessons. */}
+            <Link href={`/tutor/students/${entry.id}/documents`} {...tutorButton("ghost")}>
+              <FileText className="size-4" aria-hidden /> IA / EE documents
             </Link>
             {/* Straight into the thread with this student, as on the roster.
                 The bare inbox opens whichever thread is newest, which can be

@@ -61,6 +61,7 @@ import {
 } from "@/lib/bookings/api";
 /** `import type` only — `home-loader.ts` imports `server-only` (see S0 note). */
 import type { HomeAttainment, StudentHomeData } from "@/lib/student/home-loader";
+import type { HomeInline } from "@/lib/student/home-inline";
 import {
   WEEK_MS,
   needsYou,
@@ -78,6 +79,8 @@ import {
   type WeekClassInput,
 } from "@/lib/student/week";
 
+import { RenewButton } from "../payments/_components/package-actions";
+import { ProposalInbox } from "../tutors/_components/proposal-inbox";
 import { WeekStrip } from "./week-strip";
 
 /** One tick a minute. A countdown reading "in 19h" does not need a second hand. */
@@ -163,9 +166,12 @@ async function loadHome(): Promise<{ data: Loaded; failed: number }> {
 export function StudentHomeClient({
   firstName,
   home,
+  inline,
 }: {
   firstName: string | null;
   home: StudentHomeData;
+  /** Phase 14: what "Needs you" can resolve right here. Absent = links only. */
+  inline?: HomeInline;
 }) {
   const [state, setState] = useState<{ data: Loaded; failed: number } | null>(null);
   // `home.now` is the SERVER's clock, so the first client render matches the
@@ -418,17 +424,50 @@ export function StudentHomeClient({
     },
   ];
 
-  const workItems: WorkItem[] = work.map((item) => ({
-    id: item.id,
-    title: item.title,
-    detail: item.detail,
-    tone: item.tone === "danger" ? "danger" : "attention",
-    action: (
-      <Link href={item.href} {...studentButton(item.kind === "confirm-demo" ? "primary" : "ghost")}>
-        {item.action}
-      </Link>
-    ),
-  }));
+  const pitches = inline?.proposals ?? [];
+  const renewal = inline?.renewal ?? null;
+
+  /**
+   * Rows that resolve on this page point at the control below the list rather
+   * than at another page: a tutor's pitch is answered in place, and a thin
+   * package is renewed in place.
+   */
+  const workItems: WorkItem[] = [
+    ...(pitches.length > 0
+      ? [
+          {
+            id: "proposals",
+            title:
+              pitches.length === 1
+                ? `${pitches[0].tutorName} is waiting for your answer`
+                : `${pitches.length} tutors are waiting for your answer`,
+            detail: "Answer below — accept a time, reply, or say no",
+            tone: "attention" as const,
+            action: (
+              <a href="#home-proposals" {...studentButton("primary")}>
+                Answer
+              </a>
+            ),
+          },
+        ]
+      : []),
+    ...work.map((item) => ({
+      id: item.id,
+      title: item.title,
+      detail: item.detail,
+      tone: item.tone === "danger" ? ("danger" as const) : ("attention" as const),
+      action:
+        item.id === "pay-sessions" && renewal ? (
+          <a href="#home-renew" {...studentButton("primary")}>
+            Renew here
+          </a>
+        ) : (
+          <Link href={item.href} {...studentButton(item.kind === "confirm-demo" ? "primary" : "ghost")}>
+            {item.action}
+          </Link>
+        ),
+    })),
+  ];
 
   /**
    * Memoised because `?? []` makes a NEW empty array on every render, and every
@@ -516,6 +555,21 @@ export function StudentHomeClient({
                 : "Nothing needs you right now."
             }
           />
+        )}
+        {!loading && renewal && work.some((item) => item.id === "pay-sessions") && (
+          <div id="home-renew" className="mt-4 min-w-0 scroll-mt-20">
+            <Panel className="p-4">
+              <p className="mb-2 font-semibold" style={{ color: "var(--ac-ink)" }}>
+                Renew {renewal.pkg.subject}
+              </p>
+              <RenewButton pkg={renewal.pkg} quote={renewal.quote} emphasis />
+            </Panel>
+          </div>
+        )}
+        {pitches.length > 0 && (
+          <div id="home-proposals" className="mt-4 min-w-0 scroll-mt-20">
+            <ProposalInbox proposals={pitches} now={inline?.now ?? home.now} />
+          </div>
         )}
       </Section>
 

@@ -100,6 +100,10 @@ function payment(overrides: Record<string, unknown> = {}) {
     student: { id: "user-7", firstName: "Priya", lastName: "Menon", email: "priya@example.com" },
     tutorRef: { id: "tutor-1", displayName: "Asha R", slug: "asha-r" },
     refunds: [],
+    // What it bought (phase14): the package fulfilment wrote, and a single class.
+    packages: [],
+    sessionId: null,
+    session: null,
     ...overrides,
   };
 }
@@ -152,6 +156,20 @@ describe("the payments ledger renders", () => {
     // 1,000.10 + 2,000.20 = 3,000.30 — and the pending 500.00 is excluded.
     expect(html).toMatch(/3,000\.30/);
     expect(html).not.toMatch(/3,500\.30/);
+  });
+
+  it("links the package and the class a payment bought", async () => {
+    h.paymentFindMany.mockResolvedValue([
+      payment({
+        packages: [{ id: "pkg-1", subject: "IB Physics HL", sessionsTotal: 10 }],
+        sessionId: "ses-1",
+        session: { id: "ses-1", subject: "IB Maths AA", scheduledAt: new Date("2026-05-02T10:00:00Z") },
+      }),
+    ]);
+    const html = await render();
+    expect(html).toContain("focus=pkg-1");
+    expect(html).toContain("Package: IB Physics HL");
+    expect(html).toContain("/admin/sessions/ses-1");
   });
 
   it("shows how much of a payment has already been refunded", async () => {

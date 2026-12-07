@@ -128,6 +128,7 @@ vi.mock("../actions", () => ({
   endStudioAction: vi.fn(),
   reportGradeAction: vi.fn(),
 }));
+vi.mock("../preflight-actions", () => ({ savePreflightAction: vi.fn(async () => ({ ok: true })) }));
 vi.mock("../Annotate", () => ({ Annotate: () => null }));
 vi.mock("../AttendanceConfirm", () => ({ AttendanceConfirm: () => null }));
 vi.mock("../Board", () => ({

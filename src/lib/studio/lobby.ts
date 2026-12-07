@@ -30,6 +30,8 @@
  */
 
 /** The data-channel topic this feature owns. */
+import type { PreflightSummary } from "./preflight";
+
 export const LOBBY_TOPIC = "lobby";
 
 /** `StudioEvent.kind` for an arrival and for an admission. */
@@ -65,7 +67,11 @@ export type LobbyRecord = {
 export type Waiting = { userId: string; since: number };
 
 /** A row the tutor actually reads. The name is joined on at the server. */
-export type QueueEntry = Waiting & { name: string };
+export type QueueEntry = Waiting & {
+  name: string;
+  /** Their most recent device check, so the tutor knows before letting them in. */
+  preflight?: PreflightSummary | null;
+};
 
 /** What a client needs to render either side of the door. */
 export type LobbyState = {

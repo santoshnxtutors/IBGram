@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { getServerUser } from "@/lib/auth/server";
+import { deletionBanner } from "@/lib/student/account-extras";
+
+import { DeletionBanner } from "./account/_components/deletion-panel";
 
 /**
  * The student tree, and the role gate on it (studentplan.md S0: "Role redirect
@@ -40,5 +43,15 @@ export default async function StudentLayout({ children }: { children: React.Reac
   const user = await getServerUser();
   // Signed out is the parent layout's job; it has already redirected.
   if (user?.accountType === "tutor") redirect("/tutor");
-  return <>{children}</>;
+
+  // Phase 14: a pending "delete my account" is said on every page, with the
+  // way back beside it. Never throws; before the migration it is absent.
+  const banner = user ? await deletionBanner(user.id) : null;
+
+  return (
+    <>
+      {banner && <DeletionBanner onLabel={banner.onLabel} daysLeft={banner.daysLeft} />}
+      {children}
+    </>
+  );
 }

@@ -1,4 +1,5 @@
 import { AdminShell } from "../_components/AdminShell";
+import { cancelledByLabel } from "@/lib/admin/attribution";
 import { AdminPageHeader } from "../_components/AdminPrimitives";
 import { can, requireCapability } from "../_lib/access";
 import {
@@ -140,10 +141,18 @@ function columns(): Array<LedgerColumn<SessionRow>> {
       width: "8rem",
       sortable: true,
       cell: (row) => (
-        <StatusDot
-          tone={STATUS_TONE[row.status] ?? "idle"}
-          label={SESSION_STATUS_LABELS[row.status as keyof typeof SESSION_STATUS_LABELS] ?? row.status}
-        />
+        <span style={{ display: "inline-flex", flexDirection: "column", gap: "2px" }}>
+          <StatusDot
+            tone={STATUS_TONE[row.status] ?? "idle"}
+            label={SESSION_STATUS_LABELS[row.status as keyof typeof SESSION_STATUS_LABELS] ?? row.status}
+          />
+          {cancelledByLabel(row.cancelledBy) ? (
+            <span style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>{cancelledByLabel(row.cancelledBy)}</span>
+          ) : null}
+          {row.lateStartMinutes ? (
+            <span style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-2)" }}>Started {row.lateStartMinutes} min late</span>
+          ) : null}
+        </span>
       ),
     },
     {

@@ -1,5 +1,7 @@
 "use server";
 
+import { emitLowBalance } from "@/lib/automation/emit";
+import { columnReady } from "@/lib/admin/schema-ready";
 import { syncDemoFromSession } from "@/lib/studio/demo-booking";
 import { revalidatePath } from "next/cache";
 
@@ -70,6 +72,15 @@ function decimalFromMinor(minor: number): string {
   const sign = minor < 0 ? "-" : "";
   const absolute = Math.abs(minor);
   return `${sign}${Math.floor(absolute / 100)}.${String(absolute % 100).padStart(2, "0")}`;
+}
+
+/**
+ * `{ cancelledBy: "student" }` once phase14 has added the column, `{}` before.
+ * Asked before the transaction: a write naming a missing column aborts the
+ * whole Postgres transaction, so it cannot be caught around the one field.
+ */
+async function byStudent(): Promise<{ cancelledBy?: "student" }> {
+  return (await columnReady("TeachingSession", "cancelledBy")) ? { cancelledBy: "student" } : {};
 }
 
 async function studentId(): Promise<string | null> {
@@ -172,6 +183,7 @@ async function cancelDemo(
 
   const cancelledAt = new Date();
   const reason = note || "Cancelled by the student from their dashboard.";
+  const attribution = await byStudent();
   /**
    * The booking AND its class, together. A demo is two rows now, and this
    * cancelled only the booking: the tutor's timetable kept a scheduled class
@@ -185,7 +197,7 @@ async function cancelDemo(
     if (booking.count === 0) return booking;
     await tx.teachingSession.updateMany({
       where: { bookingId: demo.id, status: "scheduled" },
-      data: { status: "cancelled", cancelledAt, cancelledById: viewer, cancellationNote: reason },
+      data: { status: "cancelled", cancelledAt, cancelledById: viewer, cancellationNote: reason, ...attribution },
     });
     return booking;
   });
@@ -236,6 +248,8 @@ async function cancelSession(
    * zero would be a guess in the student's favour and pricing it at anything
    * else would be a guess against them; both are numbers nobody agreed.
    */
+  const attribution = await byStudent();
+
   if (value === null) {
     /**
      * The class and its demo booking, together. Written one after the other, a
@@ -250,6 +264,7 @@ async function cancelSession(
           status: "cancelled",
           cancelledAt: at,
           cancelledById: viewer,
+          ...attribution,
           cancellationNote:
             "Cancelled by the student. This class is not drawn from a package, so no fee was priced " +
             `automatically and the team will confirm any charge in writing.${note ? ` — ${note}` : ""}`,
@@ -294,6 +309,10 @@ async function cancelSession(
 
   const fee = decimalFromMinor(outcome.feeMinor);
 
+  // The package this cancel burned a session from, for `package.low_balance`
+  // after commit. Null when nothing was consumed.
+  let burnedFrom: { id: string; sessionsTotal: number; sessionsUsed: number; status: string } | null = null;
+
   try {
     await prisma.$transaction(async (tx) => {
       const applied = await tx.teachingSession.updateMany({
@@ -304,6 +323,7 @@ async function cancelSession(
           cancellationFee: fee,
           cancelledAt: at,
           cancelledById: viewer,
+          ...attribution,
           cancellationNote: `${outcome.reason}${note ? ` — ${note}` : ""}`,
         },
       });
@@ -328,6 +348,7 @@ async function cancelSession(
           // Read from the WRITE, not the intent: which ledger account the fee
           // lands in depends on whether a prepaid session was actually burned.
           consumedPrepaidSession = burned.count > 0;
+          if (consumedPrepaidSession) burnedFrom = pkg;
         }
       }
 
@@ -369,6 +390,17 @@ async function cancelSession(
       return { ok: false, error: "This class changed while you were looking at it. Reload and try again." };
     }
     throw error;
+  }
+
+  // Committed. A late cancel that used up a session can be the one that takes
+  // the package to its low-balance line, so the renewal rule hears about it.
+  const burned = burnedFrom as { id: string; sessionsTotal: number; sessionsUsed: number; status: string } | null;
+  if (burned) {
+    await emitLowBalance(
+      { id: burned.id, sessionsTotal: burned.sessionsTotal, status: burned.status, subject: found.subject, studentId: viewer },
+      burned.sessionsUsed,
+      burned.sessionsUsed + 1,
+    );
   }
 
   await event(viewer, "session.cancelled_by_student", "TeachingSession", found.id, {

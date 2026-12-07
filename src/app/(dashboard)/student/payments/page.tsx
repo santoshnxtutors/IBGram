@@ -24,6 +24,7 @@ import {
   loadChildren,
   loadStudentMoney,
   loadStudentPackageTerms,
+  REFUND_WORDS,
   VIEW_SCOPES,
 } from "@/lib/student/payments";
 
@@ -121,6 +122,13 @@ const day = (value: Date | null) =>
  * currency — a data error, not a sale. It returns null, the card shows no
  * Renew button, and nothing invented takes its place.
  */
+/** A refund's state as a dot colour. */
+function refundTone(status: string): "ok" | "warn" | "danger" | "idle" {
+  if (status === "settled" || status === "approved" || status === "processing") return "ok";
+  if (status === "declined" || status === "failed") return "danger";
+  return "warn";
+}
+
 function renewalQuote(pkg: {
   sessionsTotal: number;
   ratePerSession: string;
@@ -380,6 +388,8 @@ export default async function StudentPaymentsPage({
                               requestedLabel: day(request.requestedAt),
                               answered: request.answeredAt !== null,
                               closed: request.closed,
+                              refundLabel: request.refund ? (REFUND_WORDS[request.refund.status] ?? null) : null,
+                              refundTone: request.refund ? refundTone(request.refund.status) : undefined,
                             }
                           : null
                       }
@@ -520,7 +530,14 @@ export default async function StudentPaymentsPage({
                         currency={row.currency}
                         status={PAYMENT_STATUS[row.status] ?? "due"}
                         detail={
-                          [row.paidFor && `For ${row.paidFor}`, row.tutorName, row.note, row.method]
+                          [
+                            row.paidFor && `For ${row.paidFor}`,
+                            row.bought,
+                            row.tutorName,
+                            row.note,
+                            row.method,
+                            row.refund && (REFUND_WORDS[row.refund.status] ?? `Refund ${row.refund.status}`),
+                          ]
                             .filter(Boolean)
                             .join(" · ") || undefined
                         }

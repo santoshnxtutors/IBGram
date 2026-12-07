@@ -73,6 +73,13 @@ export type OpenRefundRequest = {
   requestedLabel: string | null;
   answered: boolean;
   closed: boolean;
+  /**
+   * The approval queue's verdict, worded by the page from `Refund.status`
+   * ("Refund requested — waiting for approval", "Refunded", ...). Absent while
+   * there is only the written request.
+   */
+  refundLabel?: string | null;
+  refundTone?: "ok" | "warn" | "danger" | "idle";
 };
 
 /* ------------------------------------------------------------------ renew */
@@ -92,7 +99,7 @@ export type OpenRefundRequest = {
  * the public checkout uses, so the ledger entry, the receipt email and the
  * attribution all happen exactly once, in the code that already does them.
  */
-function RenewButton({
+export function RenewButton({
   pkg,
   quote,
   emphasis,
@@ -288,12 +295,14 @@ function RefundRequest({
   const toast = sent ? <Toast message={sent} onDone={() => setSent(null)} /> : null;
 
   if (request) {
-    const tone = request.closed ? "idle" : request.answered ? "ok" : "warn";
-    const word = request.closed
-      ? "Refund request closed"
-      : request.answered
-        ? "Refund request answered"
-        : "Refund request with the team";
+    const tone = request.refundTone ?? (request.closed ? "idle" : request.answered ? "ok" : "warn");
+    const word =
+      request.refundLabel ??
+      (request.closed
+        ? "Refund request closed"
+        : request.answered
+          ? "Refund request answered"
+          : "Refund request with the team");
     return (
       <>
         <p className="mt-3 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[length:var(--ac-text-sm)]">
@@ -373,10 +382,12 @@ function RefundRequest({
           {quote.eligible && deskReady ? (
             <form onSubmit={submit} className="mt-3 min-w-0">
               <label className="block min-w-0">
-                <span className="ac-section">ANYTHING THE TEAM SHOULD KNOW</span>
+                <span className="ac-section">WHY YOU ARE ASKING (REQUIRED)</span>
                 <textarea
                   name="note"
                   rows={3}
+                  required
+                  minLength={5}
                   maxLength={1000}
                   className="mt-1.5 block w-full min-w-0 rounded-[var(--ac-radius-sm)] border p-2.5"
                   style={{
@@ -384,7 +395,7 @@ function RefundRequest({
                     background: "var(--ac-surface)",
                     color: "var(--ac-ink)",
                   }}
-                  placeholder="Optional — why you are asking, or anything about the sessions so far."
+                  placeholder="Why you are asking, and anything about the sessions so far."
                 />
               </label>
               <button type="submit" disabled={busy} {...studentButton("ghost", "mt-2.5")}>

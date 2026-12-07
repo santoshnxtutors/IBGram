@@ -8,7 +8,9 @@ import {
   AdminEmptyState,
   AdminPageHeader,
 } from "../../_components/AdminPrimitives";
-import { requireCapability } from "../../_lib/access";
+import { prisma } from "@/lib/db";
+
+import { getStaffContext, requireCapability } from "../../_lib/access";
 import { consentLabel, roleLabel } from "../../_lib/families";
 import {
   type Section,
@@ -20,6 +22,7 @@ import type { MaskedValue } from "../../_lib/tutor-360";
 import { MetricRail, Panel, Section as Block } from "../../_ui/page-shell";
 import { Money, Ref, StatusDot, Timestamp } from "../../_ui/marks";
 import { RevealField } from "../../_ui/RevealField";
+import { MergeStudentForm } from "./MergeStudentForm";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Student record | IB Gram Admin" };
@@ -222,6 +225,19 @@ export default async function AdminStudentRecordPage({
 
   const profile = student.profile.ok ? student.profile.data : null;
   const record = student;
+  const ctx = await getStaffContext();
+  const mayMerge = Boolean(ctx && ctx.capabilities.has("students.edit") && (ctx.level === "owner" || ctx.level === "lead"));
+  // Merge history; empty until the phase14 table exists.
+  const merges = mayMerge
+    ? await prisma.studentMerge
+        .findMany({
+          where: { survivorId: record.userId },
+          orderBy: { createdAt: "desc" },
+          take: 10,
+          select: { id: true, mergedId: true, reason: true, createdAt: true },
+        })
+        .catch(() => [])
+    : [];
 
   return (
     <AdminShell>
@@ -600,6 +616,27 @@ export default async function AdminStudentRecordPage({
           )}
         </Body>
       </Block>
+
+      {mayMerge && !record.deletedAt ? (
+        <Block label="Merge a duplicate account">
+          <Panel>
+            <p className="mb-3 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+              Use when the same student signed up twice. Everything on the duplicate moves here and the duplicate is
+              closed. Owners and leads only.
+            </p>
+            <MergeStudentForm survivorId={record.userId} survivorName={record.name} />
+            {merges.length > 0 ? (
+              <ul className="mt-3 space-y-1 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-2)" }}>
+                {merges.map((merge) => (
+                  <li key={merge.id}>
+                    {ts(merge.createdAt)} · merged <Ref value={merge.mergedId} /> · {merge.reason}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </Panel>
+        </Block>
+      ) : null}
 
       {/* ------------------------------------------------------------------ */}
       <Block label="Every change ever made">

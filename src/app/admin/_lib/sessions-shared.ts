@@ -156,6 +156,10 @@ export type SessionRow = {
 
   cancellationFee: string | null;
   cancellationNote: string | null;
+  /** "student" | "tutor" | "admin" | "system"; null before phase14 or when never cancelled. */
+  cancelledBy: string | null;
+  /** Minutes the tutor joined the Studio after the start; null when on time or unknown. */
+  lateStartMinutes: number | null;
   currency: string;
   rescheduledFromId: string | null;
 

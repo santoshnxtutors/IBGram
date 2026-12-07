@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 
+import { eraseDueDeletions } from "@/app/admin/_lib/account-deletion";
 import { sendDueReports } from "@/app/admin/_lib/report-sender";
 import { tick } from "@/lib/automation/tick";
 
@@ -52,7 +53,15 @@ export async function POST(request: NextRequest) {
     } catch (error) {
       reports = { error: error instanceof Error ? error.message : "Reports failed" };
     }
-    return Response.json({ ...result, reports });
+    // Self-service deletions whose 30-day window has ended. Same footing as
+    // reports: reported, never allowed to fail the rule sweep.
+    let deletions: Awaited<ReturnType<typeof eraseDueDeletions>> | { error: string };
+    try {
+      deletions = await eraseDueDeletions();
+    } catch (error) {
+      deletions = { error: error instanceof Error ? error.message : "Deletion sweep failed" };
+    }
+    return Response.json({ ...result, reports, deletions });
   } catch (error) {
     return Response.json(
       { error: error instanceof Error ? error.message : "Tick failed" },

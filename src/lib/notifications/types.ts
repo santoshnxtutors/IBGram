@@ -163,6 +163,7 @@ export const EVENTS: readonly EventDefinition[] = [
   { type: "payment.succeeded", label: "Payment succeeded", group: "Money", audiences: ["student", "parent", "staff"], transactional: true, wired: true },
   { type: "payment.failed", label: "Payment failed", group: "Money", audiences: ["student", "parent", "staff"], transactional: true },
   { type: "payment.refunded", label: "Payment refunded", group: "Money", audiences: ["student", "parent", "staff"], transactional: true },
+  { type: "invoice.issued", label: "Invoice issued", group: "Money", audiences: ["student", "parent"], transactional: true },
   { type: "payout.initiated", label: "Payout initiated", group: "Money", audiences: ["tutor", "staff"], transactional: true },
   { type: "payout.paid", label: "Payout paid", group: "Money", audiences: ["tutor", "staff"], transactional: true },
   { type: "payout.failed", label: "Payout failed", group: "Money", audiences: ["tutor", "staff"], transactional: true, urgent: true },

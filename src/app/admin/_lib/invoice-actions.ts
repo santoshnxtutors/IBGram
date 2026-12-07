@@ -3,7 +3,9 @@
 import { revalidatePath } from "next/cache";
 
 import { prisma } from "@/lib/db";
-import { toMoney, toStored, type Money } from "@/lib/money/decimal";
+import { formatMoney, toMoney, toStored, type Money } from "@/lib/money/decimal";
+import { sendGuardedEmail } from "@/lib/notifications/send";
+import { renderTemplate } from "@/lib/notifications/templates";
 import { isInvoiceKind, isIssuable, isVoidable } from "@/lib/packages/invoice";
 import {
   InvoiceNumberError,
@@ -33,6 +35,7 @@ export type InvoiceActionResult =
   | { ok: false; error: string };
 
 const PATH = "/admin/invoices";
+const SITE = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.ibgram.com").replace(/\/$/, "");
 
 /** A refusal raised inside the transaction, to roll it back. See package-actions. */
 class InvoiceRefused extends Error {}
@@ -230,10 +233,64 @@ export async function issueInvoiceAction(form: FormData): Promise<InvoiceActionR
       },
     });
 
+    // After the commit, and never able to un-issue it: a failed send is
+    // reported to the operator and sits in the email log for a retry.
+    const sent = await emailIssuedInvoice(id);
+
     revalidatePath(PATH);
-    return { ok: true, message: `Invoice ${before.number} issued.`, number: before.number };
+    return {
+      ok: true,
+      message: `Invoice ${before.number} issued. ${sent}`,
+      number: before.number,
+    };
   } catch (caught) {
     return { ok: false, error: describe(caught) };
+  }
+}
+
+/**
+ * Email an issued invoice to whoever pays it: the recorded payer (a parent),
+ * else the student. Through the guarded sender, so it lands in the email log
+ * (`OutboundMessage`) with its template key like every other send. Returns a
+ * sentence for the operator; never throws.
+ */
+async function emailIssuedInvoice(id: string): Promise<string> {
+  try {
+    const invoice = await prisma.invoice.findUnique({
+      where: { id },
+      select: { number: true, amount: true, tax: true, currency: true, dueAt: true, studentId: true, payerUserId: true },
+    });
+    const payerId = invoice?.payerUserId ?? invoice?.studentId ?? null;
+    if (!invoice || !payerId) return "Not emailed: the invoice has no student or payer to send it to.";
+    const payer = await prisma.user.findUnique({
+      where: { id: payerId },
+      select: { email: true, firstName: true, lastName: true, deletedAt: true },
+    });
+    if (!payer || payer.deletedAt || !payer.email || payer.email.endsWith(".invalid")) {
+      return "Not emailed: the payer has no usable email address.";
+    }
+    const rendered = await renderTemplate("invoice.issued", {
+      name: [payer.firstName, payer.lastName].filter(Boolean).join(" "),
+      number: invoice.number,
+      amount: formatMoney(toMoney(invoice.amount).plus(toMoney(invoice.tax)), invoice.currency),
+      dueOn: invoice.dueAt
+        ? new Intl.DateTimeFormat("en-IN", { dateStyle: "long", timeZone: "Asia/Kolkata" }).format(invoice.dueAt)
+        : "",
+      ctaHref: `${SITE}/student/payments/`,
+    });
+    if (!rendered) return "Not emailed: the invoice template is disabled.";
+    const result = await sendGuardedEmail({
+      eventType: "invoice.issued",
+      to: payer.email,
+      templateKey: "invoice.issued",
+      subject: rendered.subject,
+      html: rendered.html,
+      text: rendered.text,
+    });
+    return result.ok ? `Emailed to ${payer.email}.` : `Not emailed (${result.status}): ${result.detail} See the email centre.`;
+  } catch (caught) {
+    console.error(`[invoices] emailing ${id} failed:`, caught);
+    return "Not emailed: the send failed. See the email centre.";
   }
 }
 

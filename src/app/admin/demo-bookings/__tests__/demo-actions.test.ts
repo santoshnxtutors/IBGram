@@ -123,6 +123,8 @@ describe("rescheduleDemoAction", () => {
     expect(db.demoBooking.update).toHaveBeenCalledWith({
       where: { id: "demo-1" },
       data: { status: "rescheduled" },
+      // Named, so the write does not RETURN columns a newer schema added.
+      select: { id: true },
     });
   });
 

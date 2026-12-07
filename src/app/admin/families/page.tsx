@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { prisma } from "@/lib/db";
 
 import { AdminShell } from "../_components/AdminShell";
 import { AdminEmptyState, AdminPageHeader } from "../_components/AdminPrimitives";
@@ -18,6 +19,8 @@ import { Ledger, type LedgerColumn } from "../_ui/ledger";
 import { buildHref, offsetFor, parsePage } from "../_ui/ledger-state";
 import { MetricRail, Section as Block } from "../_ui/page-shell";
 import { Timestamp } from "../_ui/marks";
+import { ReasonActionButton } from "../_ui/ReasonActionButton";
+import { revokeParentInviteAction } from "./actions";
 import { FamilyDetail, NewFamilyButton } from "./FamiliesClient";
 
 export const dynamic = "force-dynamic";
@@ -134,6 +137,19 @@ function buildColumns(query: Record<string, string | string[] | undefined>): Arr
   ];
 }
 
+async function loadInvites(familyId: string) {
+  try {
+    return await prisma.parentInvite.findMany({
+      where: { familyId },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+      select: { id: true, to: true, channel: true, expiresAt: true, acceptedAt: true, revokedAt: true, createdAt: true },
+    });
+  } catch {
+    return [];
+  }
+}
+
 export default async function AdminFamiliesPage({
   searchParams,
 }: {
@@ -185,6 +201,10 @@ export default async function AdminFamiliesPage({
   }
 
   const mayManage = await can("families.manage");
+  // Parent invites for the open household, sent from a student's account page
+  // or by staff. Tolerant of an environment without the table.
+  const invites = open && !openError ? await loadInvites(open.id) : [];
+  const now = new Date();
   const withoutPayer = rows.filter((row) => !row.payer).length;
 
   return (
@@ -283,6 +303,42 @@ export default async function AdminFamiliesPage({
               consentOptions={CONSENT_OPTIONS}
             />
           )}
+        </Block>
+      )}
+
+      {open && invites.length > 0 && (
+        <Block label="Parent invites">
+          <ul className="flex flex-col gap-2 text-[length:var(--ac-text-sm)]">
+            {invites.map((invite) => {
+              const live = !invite.acceptedAt && !invite.revokedAt && invite.expiresAt.getTime() > now.getTime();
+              const state = invite.acceptedAt
+                ? "Accepted"
+                : invite.revokedAt
+                  ? "Withdrawn"
+                  : live
+                    ? "Waiting"
+                    : "Expired";
+              return (
+                <li key={invite.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="font-semibold" style={{ wordBreak: "break-all" }}>{invite.to}</span>
+                  <span style={{ color: "var(--ac-ink-3)" }}>
+                    {invite.channel} · sent <Timestamp value={invite.createdAt} /> · {state}
+                  </span>
+                  {live && mayManage ? (
+                    <ReasonActionButton
+                      label="Withdraw…"
+                      title={`Withdraw the invite to ${invite.to}`}
+                      detail="The link in their email stops working. Nothing else changes."
+                      confirmLabel="Withdraw invite"
+                      tone="danger"
+                      fields={{ inviteId: invite.id }}
+                      action={revokeParentInviteAction}
+                    />
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
         </Block>
       )}
     </AdminShell>

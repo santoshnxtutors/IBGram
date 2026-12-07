@@ -8,8 +8,8 @@ import {
   MAX_PAGES,
   MAX_TEMPLATES,
   type Template,
+  mergeTemplateSources,
   normaliseTag,
-  sortTemplates,
 } from "@/lib/studio/pages";
 
 /**
@@ -28,14 +28,11 @@ import {
  * is only trustworthy if something recorded that the page tagged 5.6 existed
  * during the lesson. That is what `page.tag` is for; it is not telemetry.
  *
- * ## The template caveat, stated where it is caused
+ * ## Templates are tutor-owned
  *
- * A `StudioEvent` belongs to a **room**, but `listTemplatesAction` reads the
- * tutor's saves across every room by `actorUserId`, so §T6's *"the tutor's own
- * saved templates one keystroke away"* holds from one lesson to the next. A
- * template is still lost if the room it was saved in is erased or deleted
- * (`StudioEvent` cascades with `StudioRoom`); a tutor-owned table is the
- * long-term fix, and `Template` in `pages.ts` is already its shape.
+ * Saved to `StudioTemplate` (phase14), keyed by the tutor's user id, so they
+ * survive a room erase. The old room-scoped `template.save` events are still
+ * read as a fallback, and written only while the table is not migrated yet.
  */
 
 /** Is this JSON blob, written by somebody's browser, actually an element? */
@@ -129,10 +126,35 @@ export async function tagPageAction({
   });
 }
 
+/** Prisma's "unique constraint" — a template id somebody else already holds. */
+function isDuplicate(error: unknown): boolean {
+  return (error as { code?: unknown } | null)?.code === "P2002";
+}
+
+/** A legacy `template.save` row, validated: it was written by a browser. */
+function legacyTemplate(row: { payload: unknown; at: Date }, ownerUserId: string): Template | null {
+  const payload = (row.payload ?? {}) as Record<string, unknown>;
+  const id = typeof payload.templateId === "string" ? payload.templateId : null;
+  const name = typeof payload.name === "string" ? payload.name : "";
+  if (!id || !name) return null;
+  return {
+    id,
+    name,
+    tag: normaliseTag(payload),
+    // An element with a missing `version` would poison `reconcile` on the
+    // page it is pasted onto, so the array is filtered, not assumed.
+    elements: Array.isArray(payload.elements) ? payload.elements.filter(isElement) : [],
+    savedAt: row.at.getTime(),
+    ownerUserId,
+  };
+}
+
 /**
- * Save the open page as a named template.
+ * Save the open page as a named template, to the tutor's own library.
  *
- * Room-scoped, and that is the known ceiling — see the file header.
+ * The room is only the proof of seat; the template belongs to the tutor's user
+ * id. Before the phase14 migration it falls back to the old room event, so a
+ * save is never lost — it just does not survive a room erase until then.
  */
 export async function saveTemplateAction({
   roomId,
@@ -148,25 +170,40 @@ export async function saveTemplateAction({
   subject: string;
   reference: string;
   elements: unknown[];
-}): Promise<void> {
+}): Promise<{ ok: boolean }> {
   const participant = await participantOf(roomId);
-  if (!participant || participant.invisible || participant.role === "student") return;
+  if (!participant || participant.invisible || participant.role === "student") return { ok: false };
 
-  if (typeof templateId !== "string" || !templateId || templateId.length > 64) return;
+  if (typeof templateId !== "string" || !templateId || templateId.length > 64) return { ok: false };
 
   const trimmed = typeof name === "string" ? name.trim().slice(0, 60) : "";
-  if (!trimmed) return;
+  if (!trimmed) return { ok: false };
 
   /**
    * A ceiling on the array, because this is a public endpoint taking one.
-   *
-   * Without it a crafted call writes an arbitrarily large JSON blob on every
-   * POST. Two thousand elements is far more than one page of teaching
-   * produces and far less than a problem.
+   * Two thousand elements is far more than one page of teaching produces and
+   * far less than a problem.
    */
-  if (!Array.isArray(elements) || elements.length > 2_000) return;
+  if (!Array.isArray(elements) || elements.length > 2_000) return { ok: false };
 
   const tag = normaliseTag({ subject, reference });
+  const clean = elements.filter(isElement);
+
+  try {
+    await prisma.studioTemplate.create({
+      data: {
+        id: templateId,
+        tutorUserId: participant.userId,
+        name: trimmed,
+        content: { subject: tag.subject, reference: tag.reference, elements: clean } as never,
+      },
+    });
+    return { ok: true };
+  } catch (error) {
+    // Somebody else's id: refuse quietly rather than overwrite or 500.
+    if (isDuplicate(error)) return { ok: false };
+    if (!isStudioNotMigrated(error)) throw error;
+  }
 
   await prisma.studioEvent.create({
     data: {
@@ -178,66 +215,98 @@ export async function saveTemplateAction({
         name: trimmed,
         subject: tag.subject,
         reference: tag.reference,
-        elements,
+        elements: clean,
       } as never,
     },
   });
+  return { ok: true };
 }
 
 /**
- * The templates this tutor saved, in any of their rooms.
+ * Delete one of the caller's own templates.
  *
- * Only their own: `actorUserId` is the caller's id from the session, so a
- * co-teacher in the same room does not get the other's library. Read across
- * rooms, so a template saved last week is there this week; the seat in THIS
- * room is still required, so it is not a public lookup by user. A refusal
- * returns an empty list rather than an error, for the same reason the writes
- * return `void`.
+ * Scoped by `tutorUserId` in the `where`, so another tutor's id deletes
+ * nothing. A legacy event template cannot be removed from the append-only
+ * timeline, so a `template.delete` tombstone hides it instead.
+ */
+export async function deleteTemplateAction({
+  roomId,
+  templateId,
+}: {
+  roomId: string;
+  templateId: string;
+}): Promise<{ ok: boolean }> {
+  const participant = await participantOf(roomId);
+  if (!participant || participant.invisible || participant.role === "student") return { ok: false };
+  if (typeof templateId !== "string" || !templateId || templateId.length > 64) return { ok: false };
+
+  try {
+    await prisma.studioTemplate.deleteMany({ where: { id: templateId, tutorUserId: participant.userId } });
+  } catch (error) {
+    if (!isStudioNotMigrated(error)) throw error;
+  }
+  await prisma.studioEvent.create({
+    data: { roomId, actorUserId: participant.userId, kind: "template.delete", payload: { templateId } },
+  });
+  return { ok: true };
+}
+
+/**
+ * The templates this tutor saved — their own library plus any older
+ * room-event saves, folded by `mergeTemplateSources`.
+ *
+ * Only their own: both reads key on the caller's id from the session. The seat
+ * in THIS room is still required, so it is not a public lookup by user. A
+ * refusal returns an empty list rather than an error.
  */
 export async function listTemplatesAction({ roomId }: { roomId: string }): Promise<Template[]> {
   const participant = await participantOf(roomId);
   if (!participant || participant.invisible || participant.role === "student") return [];
 
-  const rows = await prisma.studioEvent.findMany({
-    where: { kind: "template.save", actorUserId: participant.userId },
-    orderBy: { at: "desc" },
-    // Headroom over the display cap for re-saves of the same template, which
-    // arrive as extra rows and are folded below.
-    take: MAX_TEMPLATES * 5,
-    select: { payload: true, at: true },
-  });
-
-  const templates: Template[] = [];
-  for (const row of rows) {
-    const payload = (row.payload ?? {}) as Record<string, unknown>;
-    const id = typeof payload.templateId === "string" ? payload.templateId : null;
-    const name = typeof payload.name === "string" ? payload.name : "";
-    if (!id || !name) continue;
-
-    templates.push({
-      id,
-      name,
-      tag: normaliseTag(payload),
-      // Rows are read back as untyped JSON, so the element array is validated
-      // here rather than assumed — this blob was written by a browser, and an
-      // element with a missing `version` would poison `reconcile` on the page
-      // it is pasted onto.
-      elements: Array.isArray(payload.elements) ? payload.elements.filter(isElement) : [],
-      savedAt: row.at.getTime(),
-      ownerUserId: participant.userId,
+  let owned: Template[] = [];
+  try {
+    const rows = await prisma.studioTemplate.findMany({
+      where: { tutorUserId: participant.userId },
+      orderBy: { updatedAt: "desc" },
+      take: MAX_TEMPLATES,
+      select: { id: true, name: true, content: true, updatedAt: true },
     });
+    owned = rows.map((row) => {
+      const content = (row.content ?? {}) as Record<string, unknown>;
+      return {
+        id: row.id,
+        name: row.name,
+        tag: normaliseTag(content),
+        elements: Array.isArray(content.elements) ? content.elements.filter(isElement) : [],
+        savedAt: row.updatedAt.getTime(),
+        ownerUserId: participant.userId,
+      };
+    });
+  } catch (error) {
+    if (!isStudioNotMigrated(error)) throw error;
   }
 
-  // A template re-saved arrives twice; rows are newest first, so the first
-  // one kept wins. Folded BEFORE the display cap, or duplicates eat slots.
-  const seen = new Set<string>();
-  return sortTemplates(
-    templates.filter((template) => {
-      if (seen.has(template.id)) return false;
-      seen.add(template.id);
-      return true;
-    }),
-  );
+  const events = await prisma.studioEvent.findMany({
+    where: { kind: { in: ["template.save", "template.delete"] }, actorUserId: participant.userId },
+    orderBy: { at: "desc" },
+    // Headroom over the display cap for re-saves, folded below.
+    take: MAX_TEMPLATES * 5,
+    select: { kind: true, payload: true, at: true },
+  });
+
+  const deleted = new Set<string>();
+  const legacy: Template[] = [];
+  for (const row of events) {
+    if (row.kind === "template.delete") {
+      const id = (row.payload as Record<string, unknown> | null)?.templateId;
+      if (typeof id === "string") deleted.add(id);
+      continue;
+    }
+    const template = legacyTemplate(row, participant.userId);
+    if (template) legacy.push(template);
+  }
+
+  return mergeTemplateSources(owned, legacy, deleted);
 }
 
 /**

@@ -1,5 +1,7 @@
 "use server";
 
+import { z } from "zod";
+
 import { prisma } from "@/lib/db";
 import { isStudioNotMigrated } from "@/lib/studio/provision";
 import { participantOf } from "@/lib/studio/seat";
@@ -8,9 +10,18 @@ import {
   type Checklist,
   type Paragraph,
   criterionSet,
+  documentText,
   isCriterionState,
+  paragraphsFromText,
   parseParagraph,
 } from "@/lib/studio/iaee";
+import {
+  type IaEePair,
+  currentIaEeDocument,
+  iaEeRevisions,
+  restoreIaEeRevision,
+  writeIaEeDocument,
+} from "@/lib/studio/iaee-store";
 
 /**
  * The IA / EE workspace's writes.
@@ -24,14 +35,14 @@ import {
  * nothing more, so none of these takes a `userId`: it comes from the session
  * each time, and a caller may only affect a room they are a participant of.
  *
- * ## Why the document is an event and not a column
+ * ## Where the document lives
  *
- * `StudioEvent` is append-only and already migrated, so the workspace needs no
- * schema change and the drafts of an essay are kept rather than overwritten.
- * That second part is the point: an IA goes through a dozen drafts, a student
- * deletes a paragraph they later want back, and "what did it say last Tuesday"
- * is a question families genuinely ask. A single mutable column answers none
- * of them.
+ * Two places, each for what it is good at. The text goes to `IaEeDocument`
+ * (phase14) with its `IaEeRevision` history, keyed by the tutor-and-student
+ * pair, so it can be edited between lessons and any draft restored. The
+ * structure only the Studio understands — criterion tags, checklist, which
+ * guide — stays in the room's append-only `iaee.save` events. Before phase14
+ * is applied only the events are written, as before.
  *
  * Saves are throttled by the client, not here — a keystroke-per-row would
  * bury the room's timeline, which is also the attendance evidence.
@@ -99,24 +110,53 @@ export async function saveIaEeAction({
         } as never,
       },
     });
-    return { ok: true };
   } catch (caught) {
     // An unmigrated Studio is a classroom that still works, minus the record.
     if (isStudioNotMigrated(caught)) return { ok: false };
     throw caught;
   }
+
+  try {
+    const pair = await pairOf(roomId);
+    if (pair) {
+      await writeIaEeDocument(
+        pair,
+        { title: String(title ?? "").slice(0, 200), body: documentText(clean) },
+        participant.userId,
+      );
+    }
+  } catch (caught) {
+    // phase14 not applied yet: the event above is the record until it is.
+    if (!isStudioNotMigrated(caught)) throw caught;
+  }
+  return { ok: true };
+}
+
+/**
+ * The tutor-and-student pair this room's class belongs to, read from the
+ * class on the server. Null for a group class (no single student), which keeps
+ * no carried-over document.
+ */
+async function pairOf(roomId: string): Promise<IaEePair | null> {
+  const room = await prisma.studioRoom.findUnique({
+    where: { id: roomId },
+    select: { session: { select: { tutorId: true, studentId: true } } },
+  });
+  const session = room?.session;
+  return session?.studentId ? { tutorId: session.tutorId, studentId: session.studentId } : null;
 }
 
 /**
  * The document as it was last saved.
  *
- * Returns the newest `iaee.save` for this room. With none, the newest one from
- * any earlier room of the same tutor and student — an essay is written over
- * many lessons, and it opening blank every week made the workspace a scratch
- * pad. The pair is read from this room's class, never from the client, and a
- * group class (no single student) gets no carry-over. Saves still go to the
- * current room, so the drafts stay append-only. Null when there is nothing,
- * which is the ordinary first-open case and not an error.
+ * The structure comes from the newest `iaee.save` for this room, or with none
+ * the newest from any earlier room of the same pair — an essay is written over
+ * many lessons. The TEXT comes from the pair's `IaEeDocument` when it exists
+ * and differs: that row is written on every save and also edited between
+ * lessons, so it is never older than the events. Tags are reattached to the
+ * paragraphs that did not change. The pair is read from this room's class,
+ * never from the client; a group class gets no carry-over. Null when there is
+ * nothing, which is the ordinary first-open case and not an error.
  */
 export async function loadIaEeAction({ roomId }: { roomId: string }): Promise<{
   setId: string;
@@ -127,61 +167,150 @@ export async function loadIaEeAction({ roomId }: { roomId: string }): Promise<{
   const participant = await participantOf(roomId);
   if (!participant) return null;
 
+  let stored: { setId: string; title: string; paragraphs: Paragraph[]; checklist: Record<string, string> } | null =
+    null;
+  let pair: IaEePair | null = null;
+
   try {
     let latest = await prisma.studioEvent.findFirst({
       where: { roomId, kind: "iaee.save" },
       orderBy: { at: "desc" },
       select: { payload: true },
     });
-    if (!latest) {
-      const room = await prisma.studioRoom.findUnique({
-        where: { id: roomId },
-        select: { session: { select: { tutorId: true, studentId: true } } },
+    pair = await pairOf(roomId);
+    if (!latest && pair) {
+      latest = await prisma.studioEvent.findFirst({
+        where: { kind: "iaee.save", room: { session: { tutorId: pair.tutorId, studentId: pair.studentId } } },
+        orderBy: { at: "desc" },
+        select: { payload: true },
       });
-      const pair = room?.session;
-      if (pair?.studentId) {
-        latest = await prisma.studioEvent.findFirst({
-          where: { kind: "iaee.save", room: { session: { tutorId: pair.tutorId, studentId: pair.studentId } } },
-          orderBy: { at: "desc" },
-          select: { payload: true },
-        });
-      }
     }
-    if (!latest) return null;
-
-    const payload = latest.payload as Record<string, unknown> | null;
-    if (!payload || typeof payload !== "object") return null;
-
-    const setId = typeof payload.setId === "string" ? payload.setId : "";
-    if (!criterionSet(setId)) return null;
-
-    // Parsed on the way OUT as well as in. A row written before a validation
-    // rule existed, or by a direct SQL edit, must not become trusted data
-    // because it is in our own database.
-    const paragraphs: Paragraph[] = [];
-    if (Array.isArray(payload.paragraphs)) {
-      for (const raw of payload.paragraphs.slice(0, MAX_PARAGRAPHS)) {
-        const paragraph = parseParagraph(raw);
-        if (paragraph) paragraphs.push(paragraph);
-      }
-    }
-
-    const checklist: Record<string, string> = {};
-    const stored = payload.checklist;
-    if (stored && typeof stored === "object") {
-      for (const [key, value] of Object.entries(stored as Record<string, unknown>)) {
-        if (key.length <= 8 && isCriterionState(value)) checklist[key] = value;
-      }
-    }
-
-    return {
-      setId,
-      title: typeof payload.title === "string" ? payload.title : "",
-      paragraphs,
-      checklist,
-    };
+    stored = latest ? fromPayload(latest.payload) : null;
   } catch (caught) {
     if (isStudioNotMigrated(caught)) return null;
+    throw caught;
+  }
+
+  if (!pair) return stored;
+
+  try {
+    const doc = await currentIaEeDocument(pair);
+    if (!doc) return stored;
+    if (stored && documentText(stored.paragraphs) === doc.body && stored.title === doc.title) return stored;
+    return {
+      setId: stored?.setId ?? "ee",
+      title: doc.title,
+      paragraphs: paragraphsFromText(doc.body, stored?.paragraphs ?? []),
+      checklist: stored?.checklist ?? {},
+    };
+  } catch (caught) {
+    if (isStudioNotMigrated(caught)) return stored;
+    throw caught;
+  }
+}
+
+/**
+ * A saved payload, parsed on the way OUT as well as in. A row written before a
+ * validation rule existed, or by a direct SQL edit, must not become trusted
+ * data because it is in our own database.
+ */
+function fromPayload(raw: unknown): {
+  setId: string;
+  title: string;
+  paragraphs: Paragraph[];
+  checklist: Record<string, string>;
+} | null {
+  const payload = raw as Record<string, unknown> | null;
+  if (!payload || typeof payload !== "object") return null;
+
+  const setId = typeof payload.setId === "string" ? payload.setId : "";
+  if (!criterionSet(setId)) return null;
+
+  const paragraphs: Paragraph[] = [];
+  if (Array.isArray(payload.paragraphs)) {
+    for (const item of payload.paragraphs.slice(0, MAX_PARAGRAPHS)) {
+      const paragraph = parseParagraph(item);
+      if (paragraph) paragraphs.push(paragraph);
+    }
+  }
+
+  const checklist: Record<string, string> = {};
+  const states = payload.checklist;
+  if (states && typeof states === "object") {
+    for (const [key, value] of Object.entries(states as Record<string, unknown>)) {
+      if (key.length <= 8 && isCriterionState(value)) checklist[key] = value;
+    }
+  }
+
+  return { setId, title: typeof payload.title === "string" ? payload.title : "", paragraphs, checklist };
+}
+
+/**
+ * The draft history for this room's pair, newest first.
+ *
+ * Any seated participant may read it — the student wrote half of it. Empty
+ * for a group class, a refusal, or before phase14 is applied.
+ */
+export async function listIaEeRevisionsAction({ roomId }: { roomId: string }): Promise<
+  { id: string; at: string; author: string; words: number; preview: string }[]
+> {
+  const participant = await participantOf(roomId);
+  if (!participant) return [];
+
+  try {
+    const pair = await pairOf(roomId);
+    if (!pair) return [];
+    const rows = await iaEeRevisions(pair);
+    return rows.map((row) => ({
+      id: row.id,
+      at: row.createdAt.toISOString(),
+      author: [row.author?.firstName, row.author?.lastName].filter(Boolean).join(" ") || "Former user",
+      words: row.body.trim() ? row.body.trim().split(/\s+/).length : 0,
+      preview: row.body.slice(0, 160),
+    }));
+  } catch (caught) {
+    if (isStudioNotMigrated(caught)) return [];
+    throw caught;
+  }
+}
+
+const restoreInput = z.object({
+  roomId: z.string({ message: "Room id is required." }).min(1, { message: "Room id is required." }).max(64, { message: "Room id is too long." }),
+  revisionId: z
+    .string({ message: "Choose a draft to restore." })
+    .min(1, { message: "Choose a draft to restore." })
+    .max(64, { message: "That draft id is too long." }),
+});
+
+/**
+ * Put an earlier draft back. The tutor's call — a restore replaces what both
+ * people see — so a student or an observer is refused. The current text is
+ * kept as a revision first (it already is: every save writes one), and the
+ * restore itself is a new entry, so a restore can be undone by restoring.
+ *
+ * Returns the restored text; the browser turns it into paragraph edits
+ * (`paragraphsFromText` + `restoreOnto`) so the other person receives it.
+ */
+export async function restoreIaEeRevisionAction(
+  input: { roomId: string; revisionId: string },
+): Promise<{ ok: true; title: string; body: string } | { ok: false; error: string }> {
+  const parsed = restoreInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid request." };
+  const { roomId, revisionId } = parsed.data;
+
+  const participant = await participantOf(roomId);
+  if (!participant || participant.invisible || participant.role !== "tutor") {
+    return { ok: false, error: "Only the tutor can restore an earlier draft." };
+  }
+
+  try {
+    const pair = await pairOf(roomId);
+    if (!pair) return { ok: false, error: "This class has no single student, so it keeps no draft history." };
+    const restored = await restoreIaEeRevision(pair, revisionId, participant.userId);
+    if (!restored) return { ok: false, error: "That draft is not part of this document." };
+    return { ok: true, ...restored };
+  } catch (caught) {
+    if (isStudioNotMigrated(caught)) return { ok: false, error: "Draft history is not switched on yet." };
     throw caught;
   }
 }

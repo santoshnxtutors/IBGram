@@ -24,6 +24,7 @@ import {
 
 import {
   addPageAction,
+  deleteTemplateAction,
   listTemplatesAction,
   saveTemplateAction,
   syllabusSuggestionsAction,
@@ -262,6 +263,17 @@ export function BoardPages({ room, roomId, canEdit, elements, onOpenPage }: Prop
       elements: template.elements,
     });
   }, [canEdit, open, elements, templateName, roomId]);
+
+  const removeTemplate = useCallback(
+    (template: Template) => {
+      if (!canEdit) return;
+      if (!window.confirm(`Delete the template "${template.name}"? This cannot be undone.`)) return;
+      setTemplates((current) => current.filter((item) => item.id !== template.id));
+      setNotice(`Deleted "${template.name}".`);
+      void deleteTemplateAction({ roomId, templateId: template.id });
+    },
+    [canEdit, roomId],
+  );
 
   const insert = useCallback(
     (template: Template) => {
@@ -505,7 +517,7 @@ export function BoardPages({ room, roomId, canEdit, elements, onOpenPage }: Prop
               {templates.length > 0 ? (
                 <ul className="flex flex-wrap gap-1.5">
                   {templates.map((template, index) => (
-                    <li key={template.id}>
+                    <li key={template.id} className="flex items-center">
                       <button
                         type="button"
                         onClick={() => insert(template)}
@@ -529,6 +541,22 @@ export function BoardPages({ room, roomId, canEdit, elements, onOpenPage }: Prop
                         ) : null}
                         {template.name}
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => removeTemplate(template)}
+                        aria-label={`Delete template ${template.name}`}
+                        title="Delete template"
+                        className="ml-0.5 rounded-[var(--ac-radius-sm)] border px-2 text-[length:var(--ac-text-sm)]"
+                        style={{
+                          minHeight: 44,
+                          minWidth: 44,
+                          borderColor: "var(--ac-line)",
+                          color: "var(--ac-ink-3)",
+                          background: "var(--ac-surface)",
+                        }}
+                      >
+                        <span aria-hidden="true">×</span>
+                      </button>
                     </li>
                   ))}
                 </ul>
@@ -537,7 +565,7 @@ export function BoardPages({ room, roomId, canEdit, elements, onOpenPage }: Prop
               <p className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
                 <span className="ac-num">[</span> and <span className="ac-num">]</span> move a
                 page. <span className="ac-num">⌥1</span>–<span className="ac-num">⌥9</span> drop
-                in a template. Templates are saved for this class only, so far.
+                in a template. Templates are saved to your account and follow you to every class.
               </p>
             </div>
 

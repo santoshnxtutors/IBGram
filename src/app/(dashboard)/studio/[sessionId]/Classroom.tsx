@@ -37,6 +37,7 @@ import { Preflight, type PreflightDevices } from "./Preflight";
 import { Recap } from "./Recap";
 import { Refused } from "./Refused";
 import { rejoinStudioAction } from "./rejoin-actions";
+import { savePreflightAction } from "./preflight-actions";
 import { SidePanel } from "./SidePanel";
 import { VideoTile } from "./VideoTile";
 import { WaitingRoom } from "./WaitingRoom";
@@ -970,6 +971,9 @@ export function Classroom({
           onDevices={(chosen) => {
             devices.current = chosen;
           }}
+          onReport={(results) => {
+            void savePreflightAction({ roomId, results });
+          }}
           onEnter={() => {
             applyStoredTheme();
             setLowBandwidth(devices.current?.video === false);
@@ -1338,7 +1342,7 @@ export function Classroom({
               typed since the last broadcast. */}
           {opened.iaee && (
             <div className={view === "iaee" ? "min-h-0 flex-1" : "hidden"}>
-              <IaEeDocument room={room} roomId={roomId} canEdit={canPublish} />
+              <IaEeDocument room={room} roomId={roomId} canEdit={canPublish} canRestore={canModerate} />
             </div>
           )}
 

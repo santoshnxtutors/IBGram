@@ -7,12 +7,15 @@ import { PersonAvatar } from "@/components/tutors/PersonAvatar";
 import { getServerUser } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
 import { loginPath } from "@/lib/return-to";
+import { deletionDateLabel, loadAccountExtras } from "@/lib/student/account-extras";
 import { loadStudentAccount, loadStudentDevices } from "@/lib/student/account-loader";
 import type { ContactWindow } from "@/lib/student/contact-window";
 import { isMissingSchema } from "@/lib/student/payments";
 
 import { ContactWindowForm } from "./_components/contact-window";
 import { ChildSwitcher, FamilyPanel } from "./_components/family-panel";
+import { DeletionForm } from "./_components/deletion-panel";
+import { LanguageForm } from "./_components/language-form";
 import { ConsentList, DeletionPlanList, ExportManifest } from "./_components/privacy-panel";
 import { ProfileStrength } from "./_components/ProfileStrength";
 import { SecurityPanel } from "./_components/security-panel";
@@ -110,10 +113,11 @@ export default async function StudentAccountPage({
    * the next. Nothing below this line reads a clock.
    */
   const now = new Date();
-  const [account, contact, devices] = await Promise.all([
+  const [account, contact, devices, extras] = await Promise.all([
     loadStudentAccount(user.id, asked ?? null, now),
     contactWindowOf(user.id),
     loadStudentDevices(user.id, now),
+    loadAccountExtras(user.id),
   ]);
 
   const fullName = [user.firstName, user.lastName].filter(Boolean).join(" ");
@@ -189,6 +193,10 @@ export default async function StudentAccountPage({
         </Panel>
       </Section>
 
+      <Section label="Language">
+        <LanguageForm migrated={extras.migrated} current={extras.preferredLanguage} />
+      </Section>
+
       <Section label="When we may call">
         {contact.migrated ? (
           <ContactWindowForm saved={contact.saved} hasProfile={contact.hasProfile} />
@@ -208,7 +216,13 @@ export default async function StudentAccountPage({
       {/* The plan sits directly above the form that acts on it. A student who
           reads what is kept only after confirming has not been told. */}
       <Section label="Before you delete your account">
-        <DeletionPlanList plan={account.deletion} />
+        <div className="flex min-w-0 flex-col gap-4">
+          <DeletionPlanList plan={account.deletion} scheduled={extras.migrated} />
+          <DeletionForm
+            migrated={extras.migrated}
+            scheduledLabel={extras.deletionScheduledFor ? deletionDateLabel(extras.deletionScheduledFor) : null}
+          />
+        </div>
       </Section>
 
       {/* The new-device alert links here. Always the viewer's own devices. */}
@@ -222,7 +236,8 @@ export default async function StudentAccountPage({
             ) : (
               <NotMigrated what="Your signed-in devices" />
             )}
-            <AccountSettings />
+            {/* Deleting is the 30-day form above; this keeps the password card. */}
+            <AccountSettings showDelete={false} />
           </div>
         </Section>
       </div>

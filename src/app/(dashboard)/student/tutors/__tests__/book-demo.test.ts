@@ -294,8 +294,9 @@ describe("bookDemo — what becomes a request", () => {
 });
 
 describe("bookDemo — refusals before anything is read", () => {
-  it("refuses a known minor without a parent's consent, with the gate's own sentence", async () => {
-    // Point 5. The same rule as the request path, where only AGE_UNKNOWN passes.
+  it("asks a known minor with nothing on record for a parent or guardian, and books nothing yet", async () => {
+    // Phase 14: the sheet collects the guardian's email and tick instead of a
+    // dead end. Only AGE_UNKNOWN passes without it, as on the request path.
     h.minorConsentFor.mockResolvedValue({
       ok: false,
       code: "CONSENT_MISSING",
@@ -305,7 +306,21 @@ describe("bookDemo — refusals before anything is read", () => {
 
     const reply = await ask();
 
-    expect(reply).toEqual({ kind: "refused", message: "A parent or guardian has to agree first." });
+    expect(reply).toMatchObject({ kind: "refused", guardian: true });
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("refuses a withdrawn agreement with the gate's own sentence, whatever the sheet sends", async () => {
+    h.minorConsentFor.mockResolvedValue({
+      ok: false,
+      code: "CONSENT_WITHDRAWN",
+      ask: "parent-consent",
+      message: "The agreement was withdrawn.",
+    });
+
+    const reply = await ask();
+
+    expect(reply).toEqual({ kind: "refused", message: "The agreement was withdrawn." });
     expect(db.$transaction).not.toHaveBeenCalled();
   });
 

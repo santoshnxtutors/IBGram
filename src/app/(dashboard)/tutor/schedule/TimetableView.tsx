@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, CalendarClock, ExternalLink, Video, XCircle } from "lucide-react";
 
 import { EmptyInvite, InlineError, Panel, Section, Spine, StatusDot, tutorButton } from "@/components/tutor";
+import { cancelledByLabel } from "@/lib/tutor/class-facts";
 import { cn } from "@/lib/utils";
 
 import { cancelSessionAction, quoteSessionCancellationAction, rescheduleSessionAction } from "../_lib/t3-actions";
@@ -279,7 +280,10 @@ function ClassBlock({ klass, zone, onChanged }: { klass: TimetableClass; zone: s
             {klass.hasNote ? " · note written" : ""}
           </span>
         </span>
-        <StatusDot tone={STATUS_TONE[klass.status] ?? "idle"} label={STATUS_LABEL[klass.status] ?? klass.status} />
+        <StatusDot
+          tone={STATUS_TONE[klass.status] ?? "idle"}
+          label={(klass.status === "cancelled" && cancelledByLabel(klass.cancelledBy)) || STATUS_LABEL[klass.status] || klass.status}
+        />
       </div>
 
       {klass.clashes.length > 0 && (

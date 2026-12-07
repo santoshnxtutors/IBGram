@@ -8,7 +8,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({
   seat: { userId: "tutor-u", role: "tutor", invisible: false } as { userId: string; role: string; invisible: boolean } | null,
-  studioEvent: { findMany: vi.fn() },
+  studioEvent: { findMany: vi.fn(), create: vi.fn() },
+  studioTemplate: { findMany: vi.fn(), create: vi.fn(), deleteMany: vi.fn() },
   studioRoom: { findUnique: vi.fn() },
   syllabusTopic: { findMany: vi.fn() },
 }));
@@ -16,10 +17,13 @@ const db = vi.hoisted(() => ({
 vi.mock("@/lib/db", () => ({ prisma: db, default: db }));
 vi.mock("@/lib/studio/seat", () => ({ participantOf: vi.fn(async () => db.seat) }));
 
-const { listTemplatesAction, syllabusSuggestionsAction } = await import("../pages-actions");
+const { deleteTemplateAction, listTemplatesAction, saveTemplateAction, syllabusSuggestionsAction } = await import(
+  "../pages-actions"
+);
 const { MAX_TEMPLATES } = await import("@/lib/studio/pages");
 
 const row = (templateId: string, at: number, name = templateId) => ({
+  kind: "template.save",
   at: new Date(at),
   payload: { templateId, name, subject: "", reference: "", elements: [{ id: "e", version: 1 }] },
 });
@@ -27,7 +31,13 @@ const row = (templateId: string, at: number, name = templateId) => ({
 beforeEach(() => {
   db.seat = { userId: "tutor-u", role: "tutor", invisible: false };
   db.studioEvent.findMany.mockReset();
+  db.studioEvent.create.mockReset();
+  db.studioTemplate.findMany.mockReset().mockResolvedValue([]);
+  db.studioTemplate.create.mockReset();
+  db.studioTemplate.deleteMany.mockReset();
 });
+
+const missing = () => Object.assign(new Error("missing"), { code: "P2021" });
 
 describe("listTemplatesAction", () => {
   it("reads every room's saves for this tutor, folds re-saves, then caps", async () => {
@@ -39,10 +49,31 @@ describe("listTemplatesAction", () => {
     const list = await listTemplatesAction({ roomId: "room-next-week" });
 
     const where = db.studioEvent.findMany.mock.calls[0]![0].where;
-    expect(where).toEqual({ kind: "template.save", actorUserId: "tutor-u" });
+    expect(where).toEqual({ kind: { in: ["template.save", "template.delete"] }, actorUserId: "tutor-u" });
     expect(list).toHaveLength(MAX_TEMPLATES);
     expect(list[0]!.name).toBe("Axis pair v2");
     expect(new Set(list.map((t) => t.id)).size).toBe(MAX_TEMPLATES);
+  });
+
+  it("puts the tutor's own table first and hides a deleted legacy template", async () => {
+    db.studioTemplate.findMany.mockResolvedValue([
+      { id: "t0", name: "Axis pair (table)", content: { subject: "Maths", reference: "", elements: [] }, updatedAt: new Date(2_000) },
+    ]);
+    db.studioEvent.findMany.mockResolvedValue([
+      { kind: "template.delete", at: new Date(1_500), payload: { templateId: "gone" } },
+      row("t0", 1_000, "Axis pair (event)"),
+      row("gone", 900),
+      row("kept", 800),
+    ]);
+
+    const list = await listTemplatesAction({ roomId: "room-1" });
+    expect(list.map((t) => t.name)).toEqual(["Axis pair (table)", "kept"]);
+  });
+
+  it("still lists legacy templates before the table is migrated", async () => {
+    db.studioTemplate.findMany.mockRejectedValue(missing());
+    db.studioEvent.findMany.mockResolvedValue([row("t1", 1_000)]);
+    expect((await listTemplatesAction({ roomId: "room-1" })).map((t) => t.id)).toEqual(["t1"]);
   });
 
   it("gives a student nothing", async () => {
@@ -66,5 +97,34 @@ describe("syllabusSuggestionsAction", () => {
     db.syllabusTopic.findMany.mockRejectedValue(Object.assign(new Error("missing"), { code: "P2021" }));
 
     expect(await syllabusSuggestionsAction({ roomId: "room-1" })).toEqual([]);
+  });
+});
+
+describe("saving and deleting", () => {
+  const save = { roomId: "room-1", templateId: "t9", name: " Grid ", subject: "", reference: "", elements: [{ id: "e", version: 1, versionNonce: 2 }] };
+
+  it("saves to the tutor's own library, not the room", async () => {
+    expect(await saveTemplateAction(save)).toEqual({ ok: true });
+    expect(db.studioTemplate.create.mock.calls[0]![0].data).toMatchObject({ id: "t9", tutorUserId: "tutor-u", name: "Grid" });
+    expect(db.studioEvent.create).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the room event while the table is missing", async () => {
+    db.studioTemplate.create.mockRejectedValue(missing());
+    expect(await saveTemplateAction(save)).toEqual({ ok: true });
+    expect(db.studioEvent.create.mock.calls[0]![0].data.kind).toBe("template.save");
+  });
+
+  it("deletes only the caller's own row and tombstones the legacy copy", async () => {
+    await deleteTemplateAction({ roomId: "room-1", templateId: "t9" });
+    expect(db.studioTemplate.deleteMany.mock.calls[0]![0].where).toEqual({ id: "t9", tutorUserId: "tutor-u" });
+    expect(db.studioEvent.create.mock.calls[0]![0].data).toMatchObject({ kind: "template.delete", payload: { templateId: "t9" } });
+  });
+
+  it("refuses a student", async () => {
+    db.seat = { userId: "stu", role: "student", invisible: false };
+    expect(await saveTemplateAction(save)).toEqual({ ok: false });
+    expect(await deleteTemplateAction({ roomId: "room-1", templateId: "t9" })).toEqual({ ok: false });
+    expect(db.studioTemplate.create).not.toHaveBeenCalled();
   });
 });

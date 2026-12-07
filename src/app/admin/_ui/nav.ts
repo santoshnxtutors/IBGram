@@ -308,6 +308,8 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Routing & SLA", href: "/admin/system/routing", capability: "automation.manage", keywords: "rules round robin least loaded skill match named escalation breach queue assign owner" },
       { label: "Scheduled reports", href: "/admin/system/reports", capability: "analytics.view", keywords: "report builder email schedule saved view daily weekly recurring" },
       { label: "Teams", href: "/admin/system/teams", capability: "people.view", keywords: "squads groups membership lead" },
+      { label: "Pending deletions", href: "/admin/system/deletions", capability: "people.view", keywords: "delete my account erase dpdp 30 day window cancel deletion scheduled" },
+      { label: "Data retention", href: "/admin/system/retention", capability: "platform.view", keywords: "retention policy purge old logs expired sessions stale exports dry run cleanup" },
       { label: "Notifications", href: "/admin/system/notifications", capability: "settings.manage", keywords: "coverage matrix events audiences channels inapp email digest throttle dry run kill switch halt email volume guard ceiling who gets told" },
       { label: "Email templates", href: "/admin/email-templates", capability: "settings.manage", keywords: "wording subject body variable picker preview send test version history restore receipt credentials demo reminder" },
 

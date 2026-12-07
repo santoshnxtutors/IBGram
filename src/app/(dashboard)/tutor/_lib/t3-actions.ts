@@ -19,6 +19,8 @@ import { holidayKey, holidayProblem, startOfLocalDay, type Holiday } from "@/lib
 import { fromZone, inZone, safeZone } from "@/lib/sessions/timezone";
 import { homeworkFolder, parseFiles, readFiles, type HomeworkFile } from "@/lib/tutor/homework";
 import { loadRules } from "@/lib/money/commission-rules";
+import { emitLowBalance } from "@/lib/automation/emit";
+import { cancelledByFromAttendance } from "@/lib/admin/attribution";
 
 import {
   isNotMigrated,
@@ -29,6 +31,7 @@ import {
   type TutorScope,
 } from "./t3-data";
 import { attendanceChange, buildParentReport, ownedSessionWhere, payEffect, planBulkAttendance } from "./t3-rules";
+import { phase14Ready } from "./phase14";
 
 /**
  * Everything the T3 surfaces WRITE.
@@ -85,6 +88,15 @@ const TUTOR_PATHS = [
   "/tutor/notes",
   "/tutor/homework",
 ];
+
+/**
+ * `Notification.actorName` — the tutor's name on what the family's bell shows —
+ * once the phase 14 column exists. Spread into a notification's data; empty
+ * before the migration so the write inside the transaction cannot P2022.
+ */
+async function actorFields(scope: TutorScope): Promise<{ actorName?: string }> {
+  return (await phase14Ready()) ? { actorName: scope.displayName } : {};
+}
 
 function refreshTutorSurfaces(): void {
   for (const path of TUTOR_PATHS) revalidatePath(path);
@@ -909,6 +921,11 @@ async function applyMark(
 
   const now = new Date();
   const rules = await loadRules({ enabledOnly: true }).catch(() => []);
+  // A register that ends the class (tutor absent, family absent) attributes
+  // it the way the console does, so quality counts only the tutor's own.
+  const attribution = (await phase14Ready())
+    ? cancelledByFromAttendance(input.tutorStatus, change.outcome.sessionStatus)
+    : null;
   const split = commissionFor(rate, rules, {
     tutorId: session.tutorId,
     subject: session.subject,
@@ -916,6 +933,7 @@ async function applyMark(
     on: now,
   });
 
+  const actor = await actorFields(scope);
   await prisma.$transaction(async (tx) => {
     /* 1 ── the marks. `upsert` on @@unique([sessionId, userId]), so two taps
      * produce one row: the guard is the constraint, not an if-then-insert. */
@@ -946,6 +964,7 @@ async function applyMark(
       data: {
         status: change.outcome.sessionStatus,
         ...(change.outcome.sessionStatus === "completed" ? { endedAt: now } : {}),
+        ...(attribution ? { cancelledBy: attribution } : {}),
       },
     });
     if (claimed.count === 0) {
@@ -1040,6 +1059,7 @@ async function applyMark(
       await tx.notification.createMany({
         data: recipients.map((userId) => ({
           userId,
+          ...actor,
           kind: "session.attendance",
           title: `${session.subject} — ${ATTENDANCE_LABELS[input.studentStatus]}`,
           body: change.outcome.parentMessage!,
@@ -1068,6 +1088,16 @@ async function applyMark(
       },
     });
   });
+
+  // Committed: tell the automation rules if this lesson took the family's
+  // package to its last few. `emitLowBalance` fires only on the crossing.
+  if (change.consumeDelta > 0 && session.package) {
+    await emitLowBalance(
+      { id: session.package.id, sessionsTotal: session.package.sessionsTotal, status: session.package.status, subject: session.subject },
+      session.package.sessionsUsed,
+      session.package.sessionsUsed + change.consumeDelta,
+    );
+  }
 
   if (change.noop) {
     return { ok: true, message: `Already ${ATTENDANCE_LABELS[input.studentStatus].toLowerCase()} — nothing changed.` };
@@ -1162,6 +1192,7 @@ export async function saveLessonNoteAction(form: FormData): Promise<Result> {
     const existed = session.lessonNotes.length > 0;
     const studentBlocked = share && session.studentId ? await blockedBy(scope, session.studentId) : false;
 
+    const actor = await actorFields(scope);
     const outcome = await prisma.$transaction(async (tx) => {
       const saved = await tx.lessonNote.upsert({
         where: { sessionId_tutorId: { sessionId: session.id, tutorId: scope.tutorId } },
@@ -1268,6 +1299,7 @@ export async function saveLessonNoteAction(form: FormData): Promise<Result> {
         await tx.notification.createMany({
           data: delivered.map((userId) => ({
             userId,
+            ...actor,
             kind: "session.lesson_note",
             title: `${session.subject} — lesson note`,
             body,
@@ -1393,6 +1425,7 @@ export async function reviewHomeworkAction(form: FormData): Promise<Result> {
     const feedback = input.feedback || null;
     // See `blockedBy`: the mark is the fact; the feedback is the tutor's words.
     const told = (await blockedBy(scope, found.studentId)) ? null : feedback;
+    const actor = await actorFields(scope);
     await prisma.$transaction(async (tx) => {
       const marked = await tx.homeworkSubmission.updateMany({
         where: { id: found.id, submittedAt: seen },
@@ -1404,6 +1437,7 @@ export async function reviewHomeworkAction(form: FormData): Promise<Result> {
       await tx.notification.create({
         data: {
           userId: found.studentId,
+          ...actor,
           kind: "homework.reviewed",
           title: `${found.homework.session.subject} homework — marked`,
           body: [mark ? `Mark: ${mark}` : null, told].filter((line): line is string => line !== null).join("\n"),
@@ -1529,6 +1563,7 @@ export async function rescheduleSessionAction(form: FormData): Promise<Result> {
 
     const studentBlocked = before.studentId ? await blockedBy(scope, before.studentId) : false;
 
+    const actor = await actorFields(scope);
     const moved = await prisma.$transaction(async (tx) => {
       const released = await tx.teachingSession.updateMany({
         where: { id: before.id, tutorId: scope.tutorId, status: "scheduled" },
@@ -1561,6 +1596,7 @@ export async function rescheduleSessionAction(form: FormData): Promise<Result> {
         await tx.notification.create({
           data: {
             userId: before.studentId,
+            ...actor,
             kind: "session.rescheduled",
             title: `${before.subject} — moved`,
             // See `blockedBy`: the new time always goes, the tutor's reason does not.
@@ -1754,6 +1790,9 @@ export async function cancelSessionAction(form: FormData): Promise<Result> {
 
     const studentBlocked = found.studentId ? await blockedBy(scope, found.studentId) : false;
 
+    const actor = await actorFields(scope);
+    const attribute = await phase14Ready();
+    let burned: { id: string; sessionsTotal: number; usedBefore: number } | null = null;
     await prisma.$transaction(async (tx) => {
       const applied = await tx.teachingSession.updateMany({
         where: { id: found.id, tutorId: scope.tutorId, status: "scheduled" },
@@ -1763,6 +1802,10 @@ export async function cancelSessionAction(form: FormData): Promise<Result> {
           cancellationFee: toStored(quote.fee),
           cancelledAt: quotedAt,
           cancelledById: scope.userId,
+          // Whose cancellation it is, not who pressed the button: a tutor
+          // cancelling at the family's request is a family cancellation, and
+          // tutor quality counts only the tutor's own.
+          ...(attribute ? { cancelledBy: input.cancelledBy } : {}),
           cancellationNote: `${quote.explanation} — ${input.reason}`,
         },
       });
@@ -1778,13 +1821,14 @@ export async function cancelSessionAction(form: FormData): Promise<Result> {
           select: { id: true, sessionsUsed: true, sessionsTotal: true, status: true },
         });
         if (pkg && pkg.status === "active" && pkg.sessionsUsed < pkg.sessionsTotal) {
-          const burned = await tx.tuitionPackage.updateMany({
+          const consumed = await tx.tuitionPackage.updateMany({
             where: { id: pkg.id, sessionsUsed: pkg.sessionsUsed, status: "active" },
             data: { sessionsUsed: pkg.sessionsUsed + 1, status: statusAfterDelivery(pkg) },
           });
           // Read from the WRITE, not the intent: the ledger account depends on
           // whether a prepaid session was actually burned.
-          consumedPrepaidSession = burned.count > 0;
+          consumedPrepaidSession = consumed.count > 0;
+          if (consumedPrepaidSession) burned = { id: pkg.id, sessionsTotal: pkg.sessionsTotal, usedBefore: pkg.sessionsUsed };
         }
       }
 
@@ -1805,6 +1849,7 @@ export async function cancelSessionAction(form: FormData): Promise<Result> {
         await tx.notification.create({
           data: {
             userId: found.studentId,
+            ...actor,
             kind: "session.cancelled",
             title: `${found.subject} — cancelled`,
             // See `blockedBy`: that it is cancelled always goes, the tutor's reason does not.
@@ -1834,6 +1879,13 @@ export async function cancelSessionAction(form: FormData): Promise<Result> {
         },
       });
     });
+
+    // A late cancel burns a lesson, so it can cross the low-balance line too.
+    // After the commit, never inside it (see emit.ts).
+    if (burned) {
+      const pkg: { id: string; sessionsTotal: number; usedBefore: number } = burned;
+      await emitLowBalance({ id: pkg.id, sessionsTotal: pkg.sessionsTotal, subject: found.subject }, pkg.usedBefore, pkg.usedBefore + 1);
+    }
 
     refreshTutorSurfaces();
     return {
@@ -1879,6 +1931,7 @@ export async function sendParentReportAction(form: FormData): Promise<Result> {
     if (!taught) return { ok: false, error: "You have not taught that student." };
     const studentBlocked = await blockedBy(scope, input.studentId);
 
+    const actor = await actorFields(scope);
     const notified = await prisma.$transaction(async (tx) => {
       const parents = await tx.familyMember.findMany({
         where: {
@@ -1897,6 +1950,7 @@ export async function sendParentReportAction(form: FormData): Promise<Result> {
       await tx.notification.createMany({
         data: delivered.map((userId) => ({
           userId,
+          ...actor,
           kind: "tutor.weekly_report",
           title: `Weekly report from ${scope.displayName}`,
           body: input.body,

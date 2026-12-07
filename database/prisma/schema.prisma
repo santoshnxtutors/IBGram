@@ -161,8 +161,25 @@ model User {
   blocksMade     UserBlock[]     @relation("UserBlockBlocker")
   blocksReceived UserBlock[]     @relation("UserBlockBlocked")
 
+  /// Phase 14: "Delete my account" schedules erasure 30 days out. Both null
+  /// means no deletion pending; cancelling clears both. The automation tick
+  /// erases accounts whose `deletionScheduledFor` has passed.
+  deletionRequestedAt  DateTime?
+  deletionScheduledFor DateTime?
+
+  /// Phase 14: language for emails and UI. "en" unless the user chose otherwise.
+  preferredLanguage String @default("en")
+
+  // Phase 14 relations.
+  refundRequests   Refund[]         @relation("RefundRequestedByUser")
+  studioPreflights StudioPreflight[] @relation("StudioPreflightUser")
+  iaEeDocuments    IaEeDocument[]   @relation("IaEeDocumentStudent")
+  iaEeRevisions    IaEeRevision[]   @relation("IaEeRevisionAuthor")
+  studioTemplates  StudioTemplate[] @relation("StudioTemplateTutorUser")
+
   @@index([status])
   @@index([deletedAt])
+  @@index([deletionScheduledFor])
 }
 
 enum DemoBookingStatus {
@@ -273,6 +290,11 @@ model DemoBooking {
   /// Stamped when each reminder actually went, so a retry cannot send twice.
   reminder24SentAt  DateTime?
   reminder1SentAt   DateTime?
+
+  /// Phase 14: the minor-consent gate. Set together when the student is under
+  /// 18; a ConsentRecord (kind "parent-for-minor") is written alongside.
+  guardianEmail     String?
+  guardianConsentAt DateTime?
 
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
@@ -881,6 +903,9 @@ model Tutor {
   // Teacher T3: homework set, and one-off changes to the weekly grid.
   homeworkSet            Homework[]                   @relation("HomeworkTutor")
   availabilityExceptions TutorAvailabilityException[] @relation("AvailabilityExceptionTutor")
+
+  // Phase 14: IA/EE documents worked on between lessons.
+  iaEeDocuments IaEeDocument[] @relation("IaEeDocumentTutor")
 
   @@index([status])
   @@index([deletedAt])
@@ -1777,8 +1802,13 @@ model Payment {
    */
   payerUserId String?
 
+  /// Phase 14: the single class this payment bought, when it bought one. The
+  /// package link already lives on `TuitionPackage.paymentId` (`packages`).
+  sessionId String?
+
   student  User?            @relation("PaymentStudent", fields: [studentId], references: [id], onDelete: SetNull)
   tutorRef Tutor?           @relation("PaymentTutor", fields: [tutorId], references: [id], onDelete: SetNull)
+  session  TeachingSession? @relation("PaymentSession", fields: [sessionId], references: [id], onDelete: SetNull)
   packages TuitionPackage[]
   refunds  Refund[]
   invoices Invoice[]
@@ -1789,6 +1819,7 @@ model Payment {
   @@index([customerEmail])
   @@index([studentId])
   @@index([tutorId])
+  @@index([sessionId])
 }
 
 /// A direct student <-> tutor thread. Opened when a demo is confirmed and made
@@ -2964,6 +2995,10 @@ model Notification {
   subjectType String?
   subjectId   String?
 
+  /// Phase 14: who caused it ("Asha R."), when a person did. Denormalised so
+  /// the bell renders without a join and survives the actor's erasure.
+  actorName String?
+
   readAt    DateTime?
   createdAt DateTime  @default(now())
 
@@ -3153,7 +3188,13 @@ model Refund {
   /// Typed by the requester and recorded verbatim. A refund with no stated
   /// reason is unauditable.
   reason        String
-  requestedById String
+  /// The staff member who raised it. Null when a student raised it
+  /// themselves (Phase 14), in which case `requestedByUserId` is set.
+  requestedById String?
+  /// Phase 14: the student (or payer) who asked, when it was not staff.
+  requestedByUserId String?
+  /// "staff" | "student"
+  source            String  @default("staff")
   approvedById  String?
   /// Why it was turned down, when it was.
   declineReason String?
@@ -3170,11 +3211,13 @@ model Refund {
   updatedAt  DateTime  @updatedAt
 
   payment     Payment      @relation(fields: [paymentId], references: [id], onDelete: Cascade)
-  requestedBy StaffMember  @relation("RefundRequestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
-  approvedBy  StaffMember? @relation("RefundApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  requestedBy     StaffMember? @relation("RefundRequestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
+  requestedByUser User?        @relation("RefundRequestedByUser", fields: [requestedByUserId], references: [id], onDelete: SetNull)
+  approvedBy      StaffMember? @relation("RefundApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
 
   @@index([status, createdAt])
   @@index([paymentId])
+  @@index([requestedByUserId])
 }
 
 /// What a tutor is owed for a period, and whether it has been paid.
@@ -3731,6 +3774,14 @@ model TeachingSession {
   cancelledAt      DateTime?
   cancelledById    String?
   cancellationNote String?
+  /// Phase 14: which side cancelled — "student" | "tutor" | "admin" | "system".
+  /// Only "tutor" counts against tutor quality. The reason is `cancellationNote`.
+  cancelledBy      String?
+
+  /// Phase 14: minutes the tutor joined the Studio after `scheduledAt`. Never
+  /// changes pay on its own; a positive value flags the period's payout for
+  /// review in the approvals queue.
+  lateStartMinutes Int?
 
   /// The session this one replaced, when a reschedule created it. Kept so the
   /// history shows the move rather than a gap.
@@ -3760,6 +3811,9 @@ model TeachingSession {
   studioRoom     StudioRoom?     @relation("StudioRoomSession")
   /// Teacher T3: homework set in this class, as tracked objects.
   homeworkSet    Homework[]      @relation("HomeworkSession")
+  /// Phase 14.
+  payments         Payment[]         @relation("PaymentSession")
+  studioPreflights StudioPreflight[] @relation("StudioPreflightSession")
 
   /// "this tutor's week", the single most-run query on the surface.
   @@index([tutorId, scheduledAt])
@@ -4900,4 +4954,92 @@ model MigrationLog {
   applied_at DateTime @default(now()) @db.Timestamptz(6)
 
   @@map("_migration_log")
+}
+
+// ---------------------------------------------------------------------------
+// Phase 14 — finishing the admin, student, teacher and Studio plans.
+// Migration: database/migrations/phase14/001-finish-phases.sql
+// ---------------------------------------------------------------------------
+
+/// A participant's device check before a class, kept so a tutor or admin can
+/// see what the student's camera, mic and network looked like.
+model StudioPreflight {
+  id        String   @id @default(cuid())
+  userId    String
+  /// The class it was run for. Null for a check run from settings.
+  sessionId String?
+  /// { camera, microphone, speakers, network, browser, ... } as the client reported.
+  results   Json
+  createdAt DateTime @default(now())
+
+  user    User             @relation("StudioPreflightUser", fields: [userId], references: [id], onDelete: Cascade)
+  session TeachingSession? @relation("StudioPreflightSession", fields: [sessionId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([sessionId])
+}
+
+/// An IA/EE draft a tutor and student work on, in the Studio and between lessons.
+model IaEeDocument {
+  id        String   @id @default(cuid())
+  tutorId   String
+  studentId String
+  title     String
+  body      String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tutor     Tutor          @relation("IaEeDocumentTutor", fields: [tutorId], references: [id], onDelete: Cascade)
+  student   User           @relation("IaEeDocumentStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  revisions IaEeRevision[]
+
+  @@index([tutorId, studentId])
+  @@index([studentId, updatedAt])
+}
+
+/// One saved version of an IA/EE document. Restoring writes a new revision.
+model IaEeRevision {
+  id           String   @id @default(cuid())
+  documentId   String
+  body         String
+  /// Null once the author's account is erased; the revision stays.
+  authorUserId String?
+  createdAt    DateTime @default(now())
+
+  document IaEeDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  author   User?        @relation("IaEeRevisionAuthor", fields: [authorUserId], references: [id], onDelete: SetNull)
+
+  @@index([documentId, createdAt])
+}
+
+/// A tutor's saved board, owned by the tutor rather than a room, so it
+/// survives a room's erase. Older templates live as `template.save` StudioEvents.
+model StudioTemplate {
+  id          String   @id @default(cuid())
+  tutorUserId String
+  name        String
+  content     Json
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tutorUser User @relation("StudioTemplateTutorUser", fields: [tutorUserId], references: [id], onDelete: Cascade)
+
+  @@index([tutorUserId, updatedAt])
+}
+
+/// The record of merging a duplicate student into a survivor. No foreign keys
+/// on purpose: the log must outlive either account being erased.
+model StudentMerge {
+  id           String   @id @default(cuid())
+  survivorId   String
+  mergedId     String
+  /// { bookings: n, sessions: n, packages: n, payments: n, threads: n, ... }
+  movedCounts  Json
+  actorStaffId String
+  reason       String
+  createdAt    DateTime @default(now())
+
+  @@index([survivorId])
+  @@index([mergedId])
+  @@index([createdAt])
 }

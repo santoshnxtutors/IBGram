@@ -313,6 +313,30 @@ export const BUILT_IN_TEMPLATES: readonly BuiltInTemplate[] = [
       }),
   },
   {
+    /** An invoice staff raised and issued, sent to whoever pays it. */
+    key: "invoice.issued",
+    label: "Invoice issued",
+    fn: "automationEmail",
+    variables: [
+      NAME,
+      v("number", "Invoice number", "IBG-2026-0042"),
+      v("amount", "Amount due", "₹12,000.00"),
+      v("dueOn", "Due date", "15 December 2026"),
+      v("ctaHref", "Link to pay or view", "https://www.ibgram.com/student/payments/"),
+    ],
+    render: (variables) =>
+      automationEmail({
+        heading: `Invoice ${str(variables, "number")}`,
+        greetingName: str(variables, "name") || null,
+        paragraphs: [
+          `IB Gram has issued invoice ${str(variables, "number")} for ${str(variables, "amount")}.`,
+          str(variables, "dueOn") ? `It is due on ${str(variables, "dueOn")}.` : "",
+          "Reply to this email if anything on it looks wrong.",
+        ].filter(Boolean),
+        cta: { href: str(variables, "ctaHref", "https://www.ibgram.com/student/payments/"), label: "View in your account" },
+      }),
+  },
+  {
     /**
      * The catch-all, and the fallback for every event with no bespoke body.
      *

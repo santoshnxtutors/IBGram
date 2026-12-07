@@ -2,6 +2,7 @@ import "server-only";
 
 import { Prisma } from "@prisma/client";
 
+import { columnReady } from "@/lib/admin/schema-ready";
 import { prisma } from "@/lib/db";
 import { toStored } from "@/lib/money/decimal";
 import { invoiceTotal } from "@/lib/packages/invoice";
@@ -96,7 +97,86 @@ export type StudentPaymentRow = {
    * payment for a child. Null on the account's own payments.
    */
   paidFor: string | null;
+  /** What it bought, in words: the package, or the one class (phase14 `sessionId`). */
+  bought?: string | null;
+  /** The newest refund on this payment, whoever raised it. */
+  refund?: RefundState | null;
 };
+
+/** `Refund.status` as the family reads it, plus the bits the page words it from. */
+export type RefundState = {
+  status: string;
+  /** "student" when the family asked; "staff" when the team raised it. */
+  source: string;
+  amount: string;
+  currency: string;
+  declineReason: string | null;
+};
+
+/** The words for a refund's state. One table, read by every money surface. */
+export const REFUND_WORDS: Record<string, string> = {
+  requested: "Refund requested — waiting for approval",
+  approved: "Refund approved — being sent",
+  processing: "Refund being sent",
+  settled: "Refunded",
+  declined: "Refund declined",
+  failed: "Refund failed — the team is retrying",
+};
+
+/**
+ * The newest refund per payment. `source` is phase14's column, so it is only
+ * selected once that column exists; before then every refund is the team's.
+ */
+export async function refundsFor(paymentIds: readonly string[]): Promise<Map<string, RefundState>> {
+  const out = new Map<string, RefundState>();
+  if (paymentIds.length === 0) return out;
+  try {
+    const withSource = await columnReady("Refund", "source");
+    const rows = await prisma.refund.findMany({
+      where: { paymentId: { in: [...paymentIds] } },
+      orderBy: { createdAt: "desc" },
+      select: {
+        paymentId: true,
+        status: true,
+        amount: true,
+        currency: true,
+        declineReason: true,
+        ...(withSource ? { source: true } : {}),
+      },
+    });
+    for (const row of rows) {
+      if (out.has(row.paymentId)) continue;
+      out.set(row.paymentId, {
+        status: row.status,
+        source: (row as { source?: string }).source ?? "staff",
+        amount: row.amount.toString(),
+        currency: row.currency,
+        declineReason: row.declineReason,
+      });
+    }
+  } catch (error) {
+    // A refund state is a detail on the row; a read that fails must not take
+    // the whole money page down with it.
+    if (!isMissingSchema(error)) console.error("[student/payments] could not read refunds:", error);
+  }
+  return out;
+}
+
+/** The one class each payment bought, where phase14's `Payment.sessionId` says. */
+async function classesBought(paymentIds: readonly string[]): Promise<Map<string, string>> {
+  if (paymentIds.length === 0 || !(await columnReady("Payment", "sessionId"))) return new Map();
+  const rows = await prisma.payment
+    .findMany({
+      where: { id: { in: [...paymentIds] }, sessionId: { not: null } },
+      select: { id: true, session: { select: { subject: true, scheduledAt: true } } },
+    })
+    .catch(() => []);
+  return new Map(
+    rows.flatMap((row) =>
+      row.session ? [[row.id, `${row.session.subject}, ${row.session.scheduledAt.toISOString().slice(0, 10)}`] as const] : [],
+    ),
+  );
+}
 
 export type StudentMoney = {
   migrated: boolean;
@@ -203,9 +283,13 @@ export async function loadStudentMoney(studentId: string): Promise<StudentMoney>
           createdAt: true,
           studentId: true,
           student: { select: { firstName: true, lastName: true } },
+          packages: { take: 1, select: { subject: true, sessionsTotal: true } },
         },
       }),
     ]);
+
+    const paymentIds = payments.map((row) => row.id);
+    const [refunds, single] = await Promise.all([refundsFor(paymentIds), classesBought(paymentIds)]);
 
     const shapedPackages: StudentPackage[] = packages.map((row) => ({
       id: row.id,
@@ -253,6 +337,12 @@ export async function loadStudentMoney(studentId: string): Promise<StudentMoney>
           row.studentId === studentId
             ? null
             : [row.student?.firstName, row.student?.lastName].filter(Boolean).join(" ").trim() || "another account",
+        bought:
+          single.get(row.id) ??
+          (row.packages?.[0]
+            ? `${row.packages[0].subject ?? "Tuition"} · ${row.packages[0].sessionsTotal} ${row.packages[0].sessionsTotal === 1 ? "lesson" : "lessons"}`
+            : null),
+        refund: refunds.get(row.id) ?? null,
       })),
       /**
        * Clamped at each package, not at the end.
@@ -324,6 +414,8 @@ export type StudentRefundRequest = {
   /** When operations first replied. Null means nobody has yet. */
   answeredAt: Date | null;
   closed: boolean;
+  /** The `Refund` row on the package's payment, once one exists. */
+  refund?: RefundState | null;
 };
 
 export type StudentPackageTermsResult = {
@@ -450,6 +542,23 @@ export async function loadStudentPackageTerms(
         requestedAt: row.createdAt,
         answeredAt: row.firstStaffReplyAt,
         closed: row.status === "closed",
+      });
+    }
+
+    // The Refund row on each package's payment: the approval queue's record,
+    // and the state the family is actually waiting on.
+    const refunds = await refundsFor(packages.flatMap((row) => (row.paymentId ? [row.paymentId] : [])));
+    for (const pkg of packages) {
+      const refund = pkg.paymentId ? refunds.get(pkg.paymentId) : undefined;
+      if (!refund) continue;
+      const held = byPackage.get(pkg.id);
+      byPackage.set(pkg.id, {
+        packageId: pkg.id,
+        threadId: held?.threadId ?? "",
+        requestedAt: held?.requestedAt ?? pkg.startsAt,
+        answeredAt: held?.answeredAt ?? null,
+        closed: held?.closed ?? false,
+        refund,
       });
     }
 

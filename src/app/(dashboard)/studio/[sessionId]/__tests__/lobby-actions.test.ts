@@ -45,6 +45,12 @@ vi.mock("@/lib/db", () => ({
       }),
     },
     user: { findMany: vi.fn(async () => [{ id: "student-1", firstName: "Asha", lastName: "Rao" }]) },
+    // Not migrated yet: the queue must still work, just without the check.
+    studioPreflight: {
+      findFirst: vi.fn(async () => {
+        throw Object.assign(new Error("relation missing"), { code: "P2021" });
+      }),
+    },
   },
 }));
 

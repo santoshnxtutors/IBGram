@@ -194,6 +194,19 @@ export const BUILT_IN_TEMPLATES: readonly BuiltInTemplate[] = [
     ],
   },
   {
+    key: "invoice.issued",
+    label: "Invoice issued",
+    what: "Staff issued an invoice from /admin/invoices. Sent to the payer (the parent when one is recorded, otherwise the student).",
+    transactional: true,
+    variables: [
+      NAME,
+      { name: "number", label: "Invoice number", example: "IBG-2026-0042" },
+      { name: "amount", label: "Amount due", example: "₹12,000.00" },
+      { name: "dueOn", label: "Due date", example: "15 December 2026" },
+      { name: "ctaHref", label: "Link to pay or view", example: "https://www.ibgram.com/student/payments/" },
+    ],
+  },
+  {
     key: "automation.generic",
     label: "Generic notice",
     what: "The catch-all: a heading, one paragraph and an optional button. Every event with no bespoke body falls back to this.",

@@ -260,6 +260,7 @@ export async function loadQualityInputs(
       .findMany({
         where: { tutorId, scheduledAt: { lt: now } },
         select: {
+          id: true,
           status: true,
           scheduledAt: true,
           durationMinutes: true,
@@ -277,6 +278,29 @@ export async function loadQualityInputs(
         throw error;
       }),
   ]);
+
+  /**
+   * Phase 14's recorded attribution (`TeachingSession.cancelledBy`), read
+   * separately so that before the column exists teaching quality is still
+   * measured from `cancelledById` exactly as before. The recorded cause wins
+   * over the clicker: a tutor cancelling at the family's request is "student".
+   */
+  const cancelledIds = taughtClasses.filter((row) => row.status === "cancelled").map((row) => row.id);
+  const attributed = new Map<string, string>();
+  if (cancelledIds.length > 0) {
+    const rows = await prisma.teachingSession
+      .findMany({ where: { id: { in: cancelledIds }, cancelledBy: { not: null } }, select: { id: true, cancelledBy: true } })
+      .catch((error: unknown) => {
+        if (isMissingColumnError(error)) return [];
+        throw error;
+      });
+    for (const row of rows) if (row.cancelledBy) attributed.set(row.id, row.cancelledBy);
+  }
+  const recordedCause = (id: string): "tutor" | "student" | "operations" | null => {
+    const value = attributed.get(id);
+    if (value === "tutor" || value === "student") return value;
+    return value ? "operations" : null;
+  };
 
   const documentState = verificationCounts ? verificationStateFrom(countsByStatus(verificationCounts)) : null;
   // No documents on file: the legacy boolean is the only verification fact this
@@ -326,13 +350,14 @@ export async function loadQualityInputs(
           durationMinutes: row.durationMinutes,
           startedAt: row.startedAt,
           cancelledBy:
-            row.cancelledById === null
+            recordedCause(row.id) ??
+            (row.cancelledById === null
               ? null
               : row.cancelledById === tutor.userId
                 ? "tutor"
                 : row.cancelledById === row.studentId
                   ? "student"
-                  : "operations",
+                  : "operations"),
           note: row.lessonNotes[0] ?? null,
           studentAttendance:
             (row.attendance.find((mark) => mark.role === "student")?.status as

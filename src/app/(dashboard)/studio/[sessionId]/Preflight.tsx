@@ -13,6 +13,7 @@ import {
   type DeviceProbe,
   type ModeRecommendation,
 } from "@/lib/student/preflight";
+import type { PreflightResults } from "@/lib/studio/preflight";
 
 /**
  * The check before the door, every time.
@@ -111,6 +112,8 @@ type Props = {
   onEnter?: () => void;
   /** The remembered device choice, so the room can open the right ones. */
   onDevices?: (devices: PreflightDevices) => void;
+  /** Each finished run, so the room can keep it for the tutor and ops. */
+  onReport?: (results: PreflightResults) => void;
 };
 
 export type Outcome = "pass" | "warn" | "fail" | "unknown";
@@ -618,7 +621,7 @@ function Picker({
   );
 }
 
-export function Preflight({ onEnter, onDevices }: Props) {
+export function Preflight({ onEnter, onDevices, onReport }: Props) {
   const [report, setReport] = useState<Report | null>(null);
   const [running, setRunning] = useState(true);
   const [cameraId, setCameraId] = useState<string | null>(null);
@@ -634,9 +637,11 @@ export function Preflight({ onEnter, onDevices }: Props) {
    * the camera over and over.
    */
   const notify = useRef(onDevices);
+  const reported = useRef(onReport);
   useEffect(() => {
     notify.current = onDevices;
-  }, [onDevices]);
+    reported.current = onReport;
+  }, [onDevices, onReport]);
 
   /**
    * Put a finished report on screen.
@@ -671,6 +676,11 @@ export function Preflight({ onEnter, onDevices }: Props) {
     setReport(next);
     setRunning(false);
     notify.current?.({ cameraId: camera, microphoneId: mic, video: next.mode.video });
+    reported.current?.({
+      checks: next.checks.map(({ id, label, outcome, detail }) => ({ id, label, outcome, detail: detail.slice(0, 400) })),
+      mode: next.mode.mode,
+      belowSpeechFloor: next.belowSpeechFloor,
+    });
   }, []);
 
   useEffect(() => {

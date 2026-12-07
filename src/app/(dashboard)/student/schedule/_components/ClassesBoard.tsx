@@ -93,6 +93,14 @@ const ATTENDANCE_TONE: Record<AttendanceStatus, "ok" | "warn" | "danger" | "idle
   excused: "idle",
 };
 
+/** `TeachingSession.cancelledBy`, as the family reads it. */
+const CANCELLED_BY: Record<string, string> = {
+  student: "Cancelled from the student's account.",
+  tutor: "Your tutor cancelled this class.",
+  admin: "The IBGram team cancelled this class.",
+  system: "This class was cancelled automatically.",
+};
+
 const isPast = (row: StudentClass, now: number) =>
   row.status === "completed" ||
   row.status === "cancelled" ||
@@ -560,6 +568,9 @@ export function ClassesBoard({
                             <span>No lesson note for this class yet.</span>
                           ) : null}
                           {row.homework && <span>Homework was set — it is in the list below.</span>}
+                          {row.status === "cancelled" && row.cancelledBy && CANCELLED_BY[row.cancelledBy] && (
+                            <span>{CANCELLED_BY[row.cancelledBy]}</span>
+                          )}
                           {row.status === "cancelled" && row.cancellationNote && (
                             <span>{row.cancellationNote}</span>
                           )}

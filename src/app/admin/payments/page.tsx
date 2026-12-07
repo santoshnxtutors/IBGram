@@ -110,8 +110,25 @@ function columns(mayRecord: boolean, mayRefund: boolean): Array<LedgerColumn<Row
     {
       key: "bought",
       header: "What was bought",
-      cell: (p) =>
-        p.note ? <span>{p.note}</span> : <span className="text-xs text-[var(--ac-ink-3)]">Not recorded</span>,
+      cell: (p) => (
+        <>
+          {p.note ? <span>{p.note}</span> : <span className="text-xs text-[var(--ac-ink-3)]">Not recorded</span>}
+          {p.packages.map((pkg) => (
+            <p key={pkg.id} className="text-xs">
+              <Link href={`/admin/packages/?focus=${pkg.id}`} className="text-[var(--ac-azure-600)] hover:underline">
+                Package: {pkg.subject} · {pkg.sessionsTotal} sessions
+              </Link>
+            </p>
+          ))}
+          {p.session && (
+            <p className="text-xs">
+              <Link href={`/admin/sessions/${p.session.id}`} className="text-[var(--ac-azure-600)] hover:underline">
+                Class: {p.session.subject} · <Timestamp value={p.session.scheduledAt} />
+              </Link>
+            </p>
+          )}
+        </>
+      ),
     },
     {
       key: "amount",

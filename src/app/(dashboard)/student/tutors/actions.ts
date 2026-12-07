@@ -41,6 +41,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { columnReady } from "@/lib/admin/schema-ready";
 import { getServerUser } from "@/lib/auth/server";
 import { minorConsentFor } from "@/lib/booking/checkout-loader";
 import { blockRefusal } from "@/lib/chat/safety";
@@ -49,7 +50,9 @@ import { prisma } from "@/lib/db";
 import { ingestLead } from "@/lib/leads/ingest";
 import { notifyUsers } from "@/lib/notify/user";
 import type { SessionWindow } from "@/lib/sessions/conflicts";
+import { demoConsentStep } from "@/lib/student/demo-consent";
 import { bookedBetween, openHoursBetween } from "@/lib/student/open-hours";
+import { MINOR_CONSENT_STATEMENT } from "@/lib/student/privacy";
 import {
   PITCH_SELECT,
   isProposalState,
@@ -851,7 +854,8 @@ export type DemoBookingReply =
       subject: string;
     }
   | { kind: "request"; message: string }
-  | { kind: "refused"; message: string };
+  /** `guardian` asks the sheet to show the parent-or-guardian fields (phase14). */
+  | { kind: "refused"; message: string; guardian?: true };
 
 type NotBooked = Extract<DemoBookingReply, { kind: "request" | "refused" }>;
 
@@ -886,6 +890,9 @@ export async function bookDemo(input: {
   /** ISO. The sheet converts the browser's wall clock before it sends. */
   scheduledAt: string;
   notes?: string | null;
+  /** Phase 14: for an under-18 student with no agreement on record. */
+  guardianEmail?: string;
+  guardianConsent?: boolean;
 }): Promise<DemoBookingReply> {
   const user = await getServerUser();
   if (!user?.id) return refused("Please sign in again.");
@@ -923,8 +930,30 @@ export async function bookDemo(input: {
       );
     }
 
-    const consent = await minorConsentFor(user.id, new Date());
-    if (!consent.ok && consent.code !== "AGE_UNKNOWN") return refused(consent.message);
+    const consent = demoConsentStep(
+      await minorConsentFor(user.id, new Date()),
+      { guardianEmail: input.guardianEmail, guardianConsent: input.guardianConsent },
+      user.email,
+    );
+    if (consent.kind === "refuse") return refused(consent.message);
+    if (consent.kind === "ask") return { kind: "refused", message: consent.message, guardian: true };
+    const guardian = consent.kind === "record" ? { email: consent.guardianEmail, at: new Date() } : null;
+    if (guardian) {
+      // The agreement is a fact the moment it is given, whatever happens to the
+      // booking below — so it is written first, in the exact words shown.
+      await prisma.consentRecord.create({
+        data: {
+          userId: user.id,
+          kind: "parent-for-minor",
+          granted: true,
+          statement: `${MINOR_CONSENT_STATEMENT} (Given on the demo booking sheet; guardian email ${guardian.email}.)`,
+        },
+      });
+    }
+    const guardianColumns =
+      guardian && (await columnReady("DemoBooking", "guardianConsentAt"))
+        ? { guardianEmail: guardian.email, guardianConsentAt: guardian.at }
+        : {};
 
     const answered = asRequest(
       `Demo request for ${name} sent. ${first} will confirm it or offer another time — you will see the answer on your schedule.`,
@@ -985,7 +1014,15 @@ export async function bookDemo(input: {
       }
 
       const booking = await tx.demoBooking.create({
-        data: { studentId: user.id, tutorId: tutorUserId, subject, scheduledAt: when, notes, status: "confirmed" },
+        data: {
+          studentId: user.id,
+          tutorId: tutorUserId,
+          subject,
+          scheduledAt: when,
+          notes,
+          status: "confirmed",
+          ...guardianColumns,
+        },
         select: { id: true },
       });
       // The row the admin desk and the family's request list read, already

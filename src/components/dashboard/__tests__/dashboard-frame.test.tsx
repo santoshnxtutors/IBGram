@@ -58,7 +58,7 @@ describe("DashboardFrame", () => {
       folders,
       "(dashboard) has a route folder DashboardFrame has no branch for, so it is getting the student " +
         "shell by default. Decide its shell in DashboardFrame.tsx, then add it to this list.",
-    ).toEqual(["student", "studio", "tutor"]);
+    ).toEqual(["parent", "student", "studio", "tutor"]);
   });
 
   it.each([
@@ -72,6 +72,8 @@ describe("DashboardFrame", () => {
     ["/tutor/settings/", "the tutor shell"],
     ["/student", "the student shell"],
     ["/student/account/", "the student shell"],
+    // A parent is a family account: same rail, their own portal page.
+    ["/parent/", "the student shell"],
   ])("gives %s %s", (route, expected) => {
     expect(shellFor(route)).toBe(expected);
   });

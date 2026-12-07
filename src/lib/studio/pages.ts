@@ -88,13 +88,10 @@ export type BoardPage = {
  * A page the tutor saved to reuse — an axis pair, a proof skeleton, a mark
  * grid.
  *
- * Persisted as a `StudioEvent` and read back by the tutor's user id across
- * all their rooms (`listTemplatesAction`), so it follows them to the next
- * lesson. The caveat that remains: `StudioEvent` cascades with its
- * `StudioRoom`, so erasing or deleting the room a template was saved in loses
- * it. A tutor-owned table is the long-term fix; this shape is what that table
- * will hold, so the swap is a change of loader and nothing else — every
- * consumer takes `Template[]` and a `(template) => void`, never a query.
+ * Persisted in the tutor-owned `StudioTemplate` table (phase14), so it
+ * follows them to every lesson and survives a room erase. Templates saved
+ * before that table existed are still read from the old `template.save`
+ * events — see `mergeTemplateSources`.
  */
 export type Template = {
   id: string;
@@ -400,6 +397,35 @@ export function pageFromTemplate(
 /** Newest first, capped. The order the keypad numbers a tutor's templates in. */
 export function sortTemplates(templates: readonly Template[]): Template[] {
   return [...templates].sort((a, b) => b.savedAt - a.savedAt).slice(0, MAX_TEMPLATES);
+}
+
+/**
+ * A tutor's library from both places it has lived.
+ *
+ * `owned` is the `StudioTemplate` table — tutor-owned, survives a room erase,
+ * and wins on id. `legacy` is the old `template.save` events, read as a
+ * fallback so nothing saved before the table existed disappears; a legacy one
+ * is dropped once a `template.delete` tombstone names it (events are
+ * append-only, so deleting one is a new row, not a removed one). Re-saves are
+ * folded to the newest BEFORE the cap, or duplicates eat slots.
+ */
+export function mergeTemplateSources(
+  owned: readonly Template[],
+  legacy: readonly Template[],
+  deleted: ReadonlySet<string>,
+): Template[] {
+  const byId = new Map<string, Template>();
+  for (const template of owned) {
+    const kept = byId.get(template.id);
+    if (!kept || kept.savedAt < template.savedAt) byId.set(template.id, template);
+  }
+  const ownedIds = new Set(byId.keys());
+  for (const template of legacy) {
+    if (ownedIds.has(template.id) || deleted.has(template.id)) continue;
+    const kept = byId.get(template.id);
+    if (!kept || kept.savedAt < template.savedAt) byId.set(template.id, template);
+  }
+  return sortTemplates([...byId.values()]);
 }
 
 /* ------------------------------------------------------- the annotation toggle */

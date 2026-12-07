@@ -213,6 +213,7 @@ function NotificationCentre({
                               </span>
                             )}
                             <span className="mt-1 block text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+                              {item.actorName ? <>From {item.actorName} · </> : null}
                               <Timestamp value={item.createdAt} />
                             </span>
                           </span>

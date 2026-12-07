@@ -452,6 +452,7 @@ export async function requestRefundAction(input: {
     await mutateAs(ctx, {
       action: "refund.request",
       entityType: "Refund",
+      entityId: (created: { id: string }) => created.id,
       reason,
       metadata: {
         paymentId: payment.id,
@@ -470,6 +471,9 @@ export async function requestRefundAction(input: {
             requestedById: ctx.staffId,
             status: "requested",
           },
+          // Named: a bare create RETURNs every column, and the phase14 ones
+          // may not exist yet on a database the migration has not reached.
+          select: { id: true },
         }),
     });
 

@@ -41,6 +41,7 @@ import {
   UserPlus,
   UserRound,
   Users,
+  UsersRound,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -98,6 +99,8 @@ export const STUDENT_TABS: StudentDestination[] = STUDENT_NAV.filter(
 
 /** Not destinations. Reached from the rail footer and from "More". */
 const STUDENT_SECONDARY: StudentDestination[] = [
+  // Phase 14: the read-only portal for a parent or guardian linked to a child.
+  { name: "Parent view", href: "/parent", icon: UsersRound },
   { name: "Help & support", href: "/contact-us", icon: LifeBuoy },
 ];
 

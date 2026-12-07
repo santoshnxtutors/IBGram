@@ -1,6 +1,10 @@
 import { AccountSettings } from "@/components/dashboard/AccountSettings";
 import { PageTitle, Section } from "@/components/tutor";
+import { deletionNotice } from "@/lib/tutor/account-deletion";
 import { loadBankDetails } from "../_lib/t1-actions";
+import { loadDeletionState } from "../_lib/deletion-data";
+
+import { DeletionPanel } from "./AccountDeletion";
 
 import { BankDetails } from "./BankDetails";
 import { Visibility } from "./Visibility";
@@ -18,7 +22,8 @@ export const dynamic = "force-dynamic";
  * Only `default` and `dynamic` are exported from this file.
  */
 export default async function TutorSettingsPage() {
-  const { account, migrated } = await loadBankDetails();
+  const [{ account, migrated }, deletion] = await Promise.all([loadBankDetails(), loadDeletionState()]);
+  const notice = deletionNotice(deletion.scheduledFor, new Date());
 
   return (
     <div className="flex flex-col gap-7">
@@ -36,7 +41,14 @@ export default async function TutorSettingsPage() {
       </Section>
 
       <Section label="Account">
-        <AccountSettings />
+        <AccountSettings showDelete={false} />
+      </Section>
+
+      <Section label="Delete account">
+        {/* The anchor /tutor/policy links to. */}
+        <div id="delete-account" className="scroll-mt-20">
+          <DeletionPanel migrated={deletion.migrated} sentence={notice?.sentence ?? null} />
+        </div>
       </Section>
     </div>
   );

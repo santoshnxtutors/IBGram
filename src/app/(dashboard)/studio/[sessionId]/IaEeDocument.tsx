@@ -16,8 +16,10 @@ import {
   isCriterionState,
   mergeParagraphs,
   nextCriterion,
+  paragraphsFromText,
   parseParagraph,
   progress,
+  restoreOnto,
   totalMarks,
   versionsOf,
   visible,
@@ -26,7 +28,12 @@ import {
 } from "@/lib/studio/iaee";
 import { MAX_MESSAGE_BYTES } from "@/lib/studio/board";
 
-import { loadIaEeAction, saveIaEeAction } from "./iaee-actions";
+import {
+  listIaEeRevisionsAction,
+  loadIaEeAction,
+  restoreIaEeRevisionAction,
+  saveIaEeAction,
+} from "./iaee-actions";
 
 /**
  * The IA / EE workspace — teacherplan.md §7 Phase T6.
@@ -71,7 +78,13 @@ type Props = {
   roomId: string;
   /** An observer may read the draft but never change it. */
   canEdit: boolean;
+  /** The tutor may put an earlier draft back. The server re-checks. */
+  canRestore?: boolean;
 };
+
+type Revision = Awaited<ReturnType<typeof listIaEeRevisionsAction>>[number];
+
+const nonce = () => Math.floor(Math.random() * 2 ** 31);
 
 /** A new paragraph's identity. Random nonce: see `winner` in board.ts. */
 function freshParagraph(criterion: string | null): Paragraph {
@@ -84,13 +97,17 @@ function freshParagraph(criterion: string | null): Paragraph {
   };
 }
 
-export function IaEeDocument({ room, roomId, canEdit }: Props) {
+export function IaEeDocument({ room, roomId, canEdit, canRestore = false }: Props) {
   const [setId, setSetId] = useState<string>("ee");
   const [title, setTitle] = useState("");
   const [paragraphs, setParagraphs] = useState<Paragraph[]>([]);
   const [checklist, setChecklist] = useState<Checklist>({});
   const [loaded, setLoaded] = useState(false);
   const [focus, setFocus] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [revisions, setRevisions] = useState<Revision[] | null>(null);
+  const [historyNote, setHistoryNote] = useState<string | null>(null);
+  const [restoring, setRestoring] = useState<string | null>(null);
 
   const sent = useRef<Map<string, number>>(new Map());
   const applying = useRef(false);
@@ -302,6 +319,62 @@ export function IaEeDocument({ room, roomId, canEdit }: Props) {
     [checklist, broadcast, persist, setId, title, paragraphs],
   );
 
+  /* ---------------------------------------------------------------- history */
+
+  const loadHistory = useCallback(() => {
+    setHistoryNote(null);
+    void listIaEeRevisionsAction({ roomId }).then(
+      (rows) => setRevisions(rows),
+      () => setHistoryNote("The history could not be loaded. Try again in a moment."),
+    );
+  }, [roomId]);
+
+  const toggleHistory = useCallback(() => {
+    const opening = !historyOpen;
+    setHistoryOpen(opening);
+    // Saved first, so the newest entry in the list is what is on screen now.
+    if (opening) {
+      flush();
+      loadHistory();
+    }
+  }, [historyOpen, flush, loadHistory]);
+
+  /**
+   * Put a draft back, as ordinary edits: every paragraph not in it is
+   * soft-deleted and every one in it is bumped, so the other browser's merge
+   * accepts the restore instead of ignoring it.
+   */
+  const restore = useCallback(
+    async (revision: Revision) => {
+      if (!canEdit || !canRestore) return;
+      if (!window.confirm("Replace the current draft with this one? The current text stays in the history.")) return;
+      setRestoring(revision.id);
+      setHistoryNote(null);
+      try {
+        const result = await restoreIaEeRevisionAction({ roomId, revisionId: revision.id });
+        if (!result.ok) {
+          setHistoryNote(result.error);
+          return;
+        }
+        setTitle(result.title);
+        broadcast({ title: result.title });
+        setParagraphs((local) => {
+          const next = restoreOnto(local, paragraphsFromText(result.body, local), nonce);
+          broadcast({ paragraphs: next });
+          persist(Date.now(), { ...draft.current, title: result.title, paragraphs: next }, true);
+          return next;
+        });
+        setHistoryNote("Restored. The draft you replaced is still in the history.");
+        loadHistory();
+      } catch {
+        setHistoryNote("The draft could not be restored. Try again in a moment.");
+      } finally {
+        setRestoring(null);
+      }
+    },
+    [canEdit, canRestore, roomId, broadcast, persist, loadHistory],
+  );
+
   /**
    * A pending save goes on the way out, whatever the throttle says — and when
    * the tab is hidden, which is often the last moment a phone gives a page.
@@ -481,7 +554,74 @@ export function IaEeDocument({ room, roomId, canEdit }: Props) {
           >
             {note.text}
           </span>
+          <button
+            type="button"
+            onClick={toggleHistory}
+            aria-expanded={historyOpen}
+            aria-controls="iaee-history"
+            className="min-h-11 rounded-[var(--ac-radius-sm)] border px-3 text-[length:var(--ac-text-xs)] font-semibold"
+            style={{ borderColor: "var(--ac-line-strong)", color: "var(--ac-ink)", background: "var(--ac-surface)" }}
+          >
+            {historyOpen ? "Hide history" : "History"}
+          </button>
         </div>
+
+        {historyOpen && (
+          <section
+            id="iaee-history"
+            aria-label="Draft history"
+            className="flex max-h-64 flex-col gap-2 overflow-y-auto rounded-[var(--ac-radius-sm)] border p-2"
+            style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface-2)" }}
+          >
+            {historyNote && (
+              <p role="status" className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-2)" }}>
+                {historyNote}
+              </p>
+            )}
+            {revisions === null ? (
+              <p className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+                Loading the history…
+              </p>
+            ) : revisions.length === 0 ? (
+              <p className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+                No saved drafts yet. Drafts are kept from the first save, about every ten minutes of writing.
+              </p>
+            ) : (
+              <ol className="flex flex-col gap-1.5">
+                {revisions.map((revision) => (
+                  <li
+                    key={revision.id}
+                    className="flex flex-wrap items-start justify-between gap-2 rounded-[var(--ac-radius-sm)] border p-2"
+                    style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface)" }}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[length:var(--ac-text-xs)] font-semibold" style={{ color: "var(--ac-ink)" }}>
+                        <time dateTime={revision.at}>{new Date(revision.at).toLocaleString()}</time> · {revision.author}{" "}
+                        · <span className="ac-num">{revision.words.toLocaleString()}</span> words
+                      </p>
+                      <p className="mt-0.5 break-words text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-2)" }}>
+                        {revision.preview || "Empty"}
+                        {revision.preview.length >= 160 ? "…" : ""}
+                      </p>
+                    </div>
+                    {canEdit && canRestore && (
+                      <button
+                        type="button"
+                        onClick={() => void restore(revision)}
+                        disabled={restoring !== null}
+                        aria-label={`Restore the draft from ${new Date(revision.at).toLocaleString()}`}
+                        className="min-h-11 shrink-0 rounded-[var(--ac-radius-sm)] border px-3 text-[length:var(--ac-text-xs)] font-semibold disabled:opacity-40"
+                        style={{ borderColor: "var(--ac-navy-500)", color: "var(--ac-navy-500)", background: "var(--ac-surface)" }}
+                      >
+                        {restoring === revision.id ? "Restoring…" : "Restore"}
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+        )}
 
         {focus && (
           <p className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-2)" }}>

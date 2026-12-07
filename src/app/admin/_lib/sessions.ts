@@ -410,7 +410,27 @@ function personName(
   return full || person.username;
 }
 
-function toRow(raw: RawSession, book: ZoneBook): SessionRow {
+type SessionExtras = Map<string, { cancelledBy: string | null; lateStartMinutes: number | null }>;
+
+/**
+ * The phase14 columns, read on their own so a database that has not had the
+ * migration yet loses only these two fields (P2022), never the whole ledger.
+ */
+export async function sessionExtras(ids: string[]): Promise<SessionExtras> {
+  if (ids.length === 0) return new Map();
+  try {
+    const rows = await prisma.teachingSession.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, cancelledBy: true, lateStartMinutes: true },
+    });
+    return new Map(rows.map((row) => [row.id, { cancelledBy: row.cancelledBy, lateStartMinutes: row.lateStartMinutes }]));
+  } catch (error) {
+    if (isMissingColumnError(error)) return new Map();
+    throw error;
+  }
+}
+
+function toRow(raw: RawSession, book: ZoneBook, extras: SessionExtras = new Map()): SessionRow {
   const tutorZone = tutorZoneOf(book, raw.tutorId);
   const studentZone = studentZoneOf(book, raw.studentId);
 
@@ -443,6 +463,8 @@ function toRow(raw: RawSession, book: ZoneBook): SessionRow {
         ? null
         : round(toMoney(raw.cancellationFee)).toFixed(2),
     cancellationNote: raw.cancellationNote,
+    cancelledBy: extras.get(raw.id)?.cancelledBy ?? null,
+    lateStartMinutes: extras.get(raw.id)?.lateStartMinutes ?? null,
     currency: raw.package?.currency ?? raw.tutor?.currency ?? "INR",
     rescheduledFromId: raw.rescheduledFromId,
 
@@ -469,7 +491,8 @@ async function rowsFrom(raw: RawSession[]): Promise<SessionRow[]> {
     [...new Set(raw.map((row) => row.tutorId))],
     [...new Set(raw.map((row) => row.studentId).filter((id): id is string => Boolean(id)))],
   );
-  return raw.map((row) => toRow(row, book));
+  const extras = await sessionExtras(raw.map((row) => row.id));
+  return raw.map((row) => toRow(row, book, extras));
 }
 
 /* -------------------------------------------------------------------------- */

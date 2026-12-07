@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { getServerUser } from "@/lib/auth/server";
+import { deletionNotice } from "@/lib/tutor/account-deletion";
+
+import { loadDeletionState } from "./_lib/deletion-data";
+import { DeletionBanner } from "./settings/AccountDeletion";
 
 /**
  * The tutor tree, and the role gate on it.
@@ -26,5 +30,12 @@ export default async function TutorLayout({ children }: { children: React.ReactN
   const user = await getServerUser();
   // Signed out is the parent layout's job; it has already redirected.
   if (user?.accountType === "student") redirect("/student");
-  return <>{children}</>;
+  // A pending 30-day deletion is on every tutor page, with the way back on it.
+  const notice = user?.accountType === "tutor" ? deletionNotice((await loadDeletionState()).scheduledFor, new Date()) : null;
+  return (
+    <>
+      {notice && <DeletionBanner sentence={notice.sentence} />}
+      {children}
+    </>
+  );
 }

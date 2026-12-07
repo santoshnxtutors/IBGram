@@ -17,7 +17,12 @@ const actions = vi.hoisted(() => ({
   save: vi.fn(async () => ({ ok: true })),
 }));
 
-vi.mock("../iaee-actions", () => ({ loadIaEeAction: actions.load, saveIaEeAction: actions.save }));
+vi.mock("../iaee-actions", () => ({
+  loadIaEeAction: actions.load,
+  saveIaEeAction: actions.save,
+  listIaEeRevisionsAction: vi.fn(async () => []),
+  restoreIaEeRevisionAction: vi.fn(async () => ({ ok: false, error: "" })),
+}));
 
 const { IaEeDocument } = await import("../IaEeDocument");
 

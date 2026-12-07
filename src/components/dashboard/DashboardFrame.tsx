@@ -64,8 +64,9 @@ export function DashboardFrame({ name, children }: { name: string; children: Rea
   }
 
   /**
-   * `student/` is the only other folder in the group, so this is its branch
-   * rather than a fallback. A new folder needs a branch of its own above this
+   * `student/` and `parent/` (phase14's read-only family portal, which shares
+   * the student rail) are the other folders in the group, so this is their
+   * branch rather than a fallback. A new folder needs a branch of its own above this
    * one or it quietly gets the student rail — `__tests__/dashboard-frame.test.tsx`
    * fails until it has one.
    */

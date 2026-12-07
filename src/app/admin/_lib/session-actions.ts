@@ -1,6 +1,8 @@
 "use server";
 
 import { emitLowBalance } from "@/lib/automation/emit";
+import { cancelledByFromAdminReason, cancelledByFromAttendance } from "@/lib/admin/attribution";
+import { columnReady } from "@/lib/admin/schema-ready";
 import { syncDemoFromSession } from "@/lib/studio/demo-booking";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -892,6 +894,10 @@ export async function cancelSessionAction(form: FormData): Promise<SessionAction
     }
 
     const nextStatus = input.cancelledBy === "no-show" ? "no_show" : "cancelled";
+    // Probed before the transaction: a missing column would abort it whole.
+    const attribute = await columnReady("TeachingSession", "cancelledBy");
+    const cancelledBy = cancelledByFromAdminReason(input.cancelledBy);
+    let burnedPackage: { id: string; sessionsTotal: number; usedBefore: number } | null = null;
 
     await mutateAs(ctx, {
       action: input.cancelledBy === "no-show" ? "session.no_show" : "session.cancel",
@@ -919,6 +925,7 @@ export async function cancelSessionAction(form: FormData): Promise<SessionAction
             cancelledAt: quotedAt,
             cancelledById: ctx.userId.startsWith("env:") ? null : ctx.userId,
             cancellationNote: `${quote.explanation} — ${input.reason}`,
+            ...(attribute ? { cancelledBy } : {}),
           },
         });
         if (applied.count === 0) {
@@ -964,6 +971,9 @@ export async function cancelSessionAction(form: FormData): Promise<SessionAction
              * the package.
              */
             consumedPrepaidSession = burned.count > 0;
+            if (consumedPrepaidSession) {
+              burnedPackage = { id: pkg.id, sessionsTotal: pkg.sessionsTotal, usedBefore: pkg.sessionsUsed };
+            }
           }
         }
 
@@ -1008,6 +1018,17 @@ export async function cancelSessionAction(form: FormData): Promise<SessionAction
         };
       },
     });
+
+    // A late cancel that burned a session is consumption too: the same event the
+    // attendance path raises, after the commit, never able to fail the cancel.
+    const burned = burnedPackage as { id: string; sessionsTotal: number; usedBefore: number } | null;
+    if (burned) {
+      await emitLowBalance(
+        { id: burned.id, sessionsTotal: burned.sessionsTotal, status: "active", subject: found.session.subject },
+        burned.usedBefore,
+        burned.usedBefore + 1,
+      );
+    }
 
     revalidatePath(SESSIONS);
     revalidatePath(ATTENDANCE);
@@ -1199,6 +1220,9 @@ export async function markAttendanceAction(form: FormData): Promise<SessionActio
       on: session.scheduledAt,
     });
 
+    const attribute = await columnReady("TeachingSession", "cancelledBy");
+    const cancelledBy = cancelledByFromAttendance(tutorStatus, outcome.sessionStatus);
+
     await mutateAs(ctx, {
       action: prior ? "session.attendance_corrected" : "session.attendance_marked",
       entityType: "TeachingSession",
@@ -1263,6 +1287,8 @@ export async function markAttendanceAction(form: FormData): Promise<SessionActio
           data: {
             status: outcome.sessionStatus,
             ...(outcome.sessionStatus === "completed" ? { endedAt: now } : {}),
+            // A correction back to "completed" clears it, so the tutor is not blamed for a class they taught.
+            ...(attribute ? { cancelledBy } : {}),
           },
         });
         if (claimed.count === 0) {

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { getServerUser } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
+import { actorNamesFor } from "@/lib/student/notification-actors";
 import { markReadPatch } from "@/lib/student/notifications";
 import { isMissingSchema } from "@/lib/student/payments";
 
@@ -84,6 +85,7 @@ export async function loadMyNotifications(): Promise<{
         subjectId: string | null;
         readAt: string | null;
         createdAt: string;
+        actor: string | null;
       }[]
     | null;
   truncated: boolean;
@@ -111,12 +113,14 @@ export async function loadMyNotifications(): Promise<{
         createdAt: true,
       },
     });
+    const actors = await actorNamesFor(rows.map((row) => row.id));
     return {
       ok: true,
       now,
       truncated: rows.length >= TAKE,
       rows: rows.map((row) => ({
         ...row,
+        actor: actors.get(row.id) ?? null,
         readAt: row.readAt ? row.readAt.toISOString() : null,
         createdAt: row.createdAt.toISOString(),
       })),

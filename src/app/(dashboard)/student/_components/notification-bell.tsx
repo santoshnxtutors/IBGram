@@ -239,6 +239,10 @@ export function NotificationBell({
                           style={{ color: "var(--ac-ink-3)" }}
                         >
                           {[
+                            // A group of one has the writer's own title, so
+                            // the sender is said here; a bigger group's title
+                            // already carries it.
+                            group.count === 1 && group.actor ? `From ${group.actor}` : null,
                             group.dayLabel,
                             group.unread > 0 ? "New" : null,
                             group.urgent ? "Urgent" : null,

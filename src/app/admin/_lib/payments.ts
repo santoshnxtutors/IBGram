@@ -1,5 +1,6 @@
 import "server-only";
 
+import { orLegacy } from "@/lib/admin/schema-ready";
 import { prisma } from "@/lib/db";
 import { commissionFor, type CommissionRuleInput } from "@/lib/money/commission";
 import { add, round, subtract, toMoney, zero, type Money } from "@/lib/money/decimal";
@@ -240,13 +241,32 @@ const PAYMENT_INCLUDE = {
 } as const;
 
 /** Every order, newest first, with the person and the refunds that hold against it. */
+/** What a payment bought: the package fulfilment wrote, and the single class it paid for. */
+const BOUGHT_INCLUDE = {
+  packages: { select: { id: true, subject: true, sessionsTotal: true } },
+  session: { select: { id: true, subject: true, scheduledAt: true } },
+} as const;
+
 export async function listPayments(take = 500) {
   try {
-    const rows = await prisma.payment.findMany({
-      orderBy: [{ createdAt: "desc" }],
-      take,
-      include: PAYMENT_INCLUDE,
-    });
+    const rows = await orLegacy(
+      () =>
+        prisma.payment.findMany({
+          orderBy: [{ createdAt: "desc" }],
+          take,
+          include: { ...PAYMENT_INCLUDE, ...BOUGHT_INCLUDE },
+        }),
+      // Before phase14: no `sessionId` column to read or join through.
+      async () =>
+        (
+          await prisma.payment.findMany({
+            orderBy: [{ createdAt: "desc" }],
+            take,
+            omit: { sessionId: true },
+            include: { ...PAYMENT_INCLUDE, packages: BOUGHT_INCLUDE.packages },
+          })
+        ).map((row) => ({ ...row, sessionId: null, session: null })),
+    );
     return { rows, error: null as string | null };
   } catch (error) {
     return { rows: [], error: describeReadFailure(error) };
@@ -255,34 +275,53 @@ export async function listPayments(take = 500) {
 
 export type PaymentRow = Awaited<ReturnType<typeof listPayments>>["rows"][number];
 
+const REFUND_INCLUDE = {
+  payment: {
+    select: {
+      id: true,
+      orderId: true,
+      amount: true,
+      currency: true,
+      status: true,
+      customerName: true,
+      customerEmail: true,
+      tutorId: true,
+      tutorName: true,
+      gatewayPaymentId: true,
+      paidAt: true,
+      student: { select: { id: true, firstName: true, lastName: true, email: true } },
+      tutorRef: { select: { id: true, displayName: true, slug: true } },
+      refunds: { select: { id: true, amount: true, status: true } },
+    },
+  },
+  requestedBy: { select: { id: true, user: { select: { username: true, firstName: true, lastName: true } } } },
+  approvedBy: { select: { id: true, user: { select: { username: true, firstName: true, lastName: true } } } },
+} as const;
+
+const REFUND_REQUESTER_INCLUDE = {
+  requestedByUser: { select: { id: true, firstName: true, lastName: true, username: true } },
+} as const;
+
 export async function listRefunds(take = 300) {
   try {
-    const rows = await prisma.refund.findMany({
-      orderBy: [{ createdAt: "desc" }],
-      take,
-      include: {
-        payment: {
-          select: {
-            id: true,
-            orderId: true,
-            amount: true,
-            currency: true,
-            status: true,
-            customerName: true,
-            customerEmail: true,
-            tutorId: true,
-            tutorName: true,
-            gatewayPaymentId: true,
-            paidAt: true,
-            student: { select: { id: true, firstName: true, lastName: true, email: true } },
-            tutorRef: { select: { id: true, displayName: true, slug: true } },
-            refunds: { select: { id: true, amount: true, status: true } },
-          },
-        },
-        requestedBy: { select: { id: true, user: { select: { username: true, firstName: true, lastName: true } } } },
-        approvedBy: { select: { id: true, user: { select: { username: true, firstName: true, lastName: true } } } },
-      },
-    });
+    const rows = await orLegacy(
+      () =>
+        prisma.refund.findMany({
+          orderBy: [{ createdAt: "desc" }],
+          take,
+          include: { ...REFUND_INCLUDE, ...REFUND_REQUESTER_INCLUDE },
+        }),
+      // Before phase14: every refund was raised by staff.
+      async () =>
+        (
+          await prisma.refund.findMany({
+            orderBy: [{ createdAt: "desc" }],
+            take,
+            omit: { source: true, requestedByUserId: true },
+            include: REFUND_INCLUDE,
+          })
+        ).map((row) => ({ ...row, source: "staff", requestedByUserId: null as string | null, requestedByUser: null })),
+    );
     return { rows, error: null as string | null };
   } catch (error) {
     return { rows: [], error: describeReadFailure(error) };

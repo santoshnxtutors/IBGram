@@ -30,6 +30,7 @@ import { useState } from "react";
 
 import { Panel, Toast, studentButton } from "@/components/student";
 import { createBooking } from "@/lib/bookings/api";
+import { MINOR_CONSENT_STATEMENT } from "@/lib/student/privacy";
 import type { AvailabilitySlot } from "@/lib/student/tutor-filters";
 
 import { bookDemo, type DemoBookingReply } from "../actions";
@@ -136,6 +137,11 @@ export function BookDemoSheet({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [booked, setBooked] = useState<Booked | null>(null);
+  // Phase 14: shown once the server says this student is under 18 with no
+  // parent or guardian agreement on record.
+  const [guardianAsk, setGuardianAsk] = useState(false);
+  const [guardianEmail, setGuardianEmail] = useState("");
+  const [guardianConsent, setGuardianConsent] = useState(false);
 
   const hours = windows(target.availability);
   const first = target.tutorName.split(" ")[0] || target.tutorName;
@@ -162,8 +168,9 @@ export function BookDemoSheet({
 
     setBusy(true);
     try {
-      const reply = await bookDemo(request);
+      const reply = await bookDemo(guardianAsk ? { ...request, guardianEmail, guardianConsent } : request);
       if (reply.kind === "refused") {
+        if (reply.guardian) setGuardianAsk(true);
         setError(reply.message);
         return;
       }
@@ -328,6 +335,43 @@ export function BookDemoSheet({
                     style={fieldStyle}
                   />
                 </div>
+
+                {guardianAsk && (
+                  <fieldset
+                    className="flex min-w-0 flex-col gap-3 rounded-[var(--ac-radius-sm)] border p-3"
+                    style={{ borderColor: "var(--ac-line-strong)" }}
+                  >
+                    <legend className="ac-section px-1">PARENT OR GUARDIAN</legend>
+                    <div>
+                      <label htmlFor="demo-guardian-email" className="font-semibold" style={{ color: "var(--ac-ink)" }}>
+                        Their email address
+                      </label>
+                      <input
+                        id="demo-guardian-email"
+                        type="email"
+                        value={guardianEmail}
+                        onChange={(event) => setGuardianEmail(event.target.value)}
+                        required
+                        autoComplete="off"
+                        maxLength={200}
+                        placeholder="parent@example.com"
+                        className={`mt-1.5 ${FIELD}`}
+                        style={fieldStyle}
+                      />
+                    </div>
+                    <label className="flex min-w-0 items-start gap-3" style={{ color: "var(--ac-ink-2)" }}>
+                      <input
+                        type="checkbox"
+                        checked={guardianConsent}
+                        onChange={(event) => setGuardianConsent(event.target.checked)}
+                        required
+                        className="mt-0.5 size-5 shrink-0"
+                        style={{ accentColor: "var(--ac-navy-500)" }}
+                      />
+                      <span className="min-w-0 text-[length:var(--ac-text-sm)]">{MINOR_CONSENT_STATEMENT}</span>
+                    </label>
+                  </fieldset>
+                )}
 
                 <button type="submit" disabled={busy} {...studentButton("primary", "w-full")}>
                   {busy ? "Booking…" : "Book the demo"}

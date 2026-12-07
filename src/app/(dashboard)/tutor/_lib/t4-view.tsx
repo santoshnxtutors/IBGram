@@ -120,6 +120,11 @@ export function LedgerRowView({
         <span className="block truncate text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
           {[source, duration].filter(Boolean).join(" · ")}
         </span>
+        {row.covers && (
+          <span className="block truncate text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+            {row.covers}
+          </span>
+        )}
       </span>
 
       <Stacked label="Gross">{formatMoney(row.gross, currency)}</Stacked>
@@ -140,6 +145,13 @@ export function LedgerRowView({
 
       <span className="t4-cell-status flex flex-wrap items-center justify-between gap-2 lg:block lg:text-right">
         <StatusDot tone={DOT[row.state]} label={LEDGER_STATE_LABELS[row.state]} />
+        {/* Recorded from the Studio join, never deducted: finance reviews the
+            draft statement that covers it. Words beside the dot, not colour alone. */}
+        {row.lateStartMinutes ? (
+          <span className="block lg:mt-1">
+            <StatusDot tone="warn" label={`Started ${row.lateStartMinutes} min late · under review`} />
+          </span>
+        ) : null}
       </span>
 
       {/* The working, and the way out of it. Full width under the row at every

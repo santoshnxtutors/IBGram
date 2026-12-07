@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { getServerUser } from "@/lib/auth/server";
+import { loadHomeInline } from "@/lib/student/home-inline";
 import { loadStudentHome } from "@/lib/student/home-loader";
 
 import { StudentHomeClient } from "./_components/home-client";
@@ -38,7 +39,7 @@ export default async function StudentHomePage() {
   // and it is also what tells TypeScript the id below exists.
   if (!user) redirect("/login");
 
-  const home = await loadStudentHome(user.id);
+  const [home, inline] = await Promise.all([loadStudentHome(user.id), loadHomeInline(user.id)]);
 
-  return <StudentHomeClient firstName={user.firstName} home={home} />;
+  return <StudentHomeClient firstName={user.firstName} home={home} inline={inline} />;
 }

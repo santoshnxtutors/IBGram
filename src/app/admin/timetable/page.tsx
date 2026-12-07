@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cancelledByLabel } from "@/lib/admin/attribution";
 
 import {
   HOLIDAY_SCOPE_LABELS,
@@ -524,6 +525,8 @@ export default async function AdminTimetablePage({
                     <li key={row.id} style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-2)" }}>
                       <span className="ac-num">{row.tutorLocal.label}</span> · {row.subject} ·{" "}
                       {row.studentName} · {row.status}
+                      {cancelledByLabel(row.cancelledBy) ? ` · ${cancelledByLabel(row.cancelledBy)}` : ""}
+                      {row.lateStartMinutes ? ` · started ${row.lateStartMinutes} min late` : ""}
                       {row.studentId ? (
                         <span style={{ color: "var(--ac-ink-3)" }}>
                           {" "}

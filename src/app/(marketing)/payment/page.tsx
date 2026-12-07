@@ -88,6 +88,7 @@ async function PaymentStart({ tutorRef, planRef, curRef }: { tutorRef?: string; 
    *                                agreed figure, which no plan can express.
    *   /payment/?tutor=X         -> that tutor's plans, priced from their rate.
    *   /payment/?tutor=X&plan=Y  -> one plan, quoted, amount not editable.
+   *   /payment/?tutor=X&plan=open -> the open-amount form with X selected.
    *
    * The bare URL used to show a list of bookable tutors. That was wrong for
    * the person who actually arrives there — they are not starting a purchase,
@@ -95,6 +96,8 @@ async function PaymentStart({ tutorRef, planRef, curRef }: { tutorRef?: string; 
    * no way to do it.
    */
   if (!tutorRef) return <OpenAmountPayment />;
+  // "Direct payment" on a tutor's profile: the open-amount form, tutor picked.
+  if (planRef === "open") return <OpenAmountPayment tutorRef={tutorRef} />;
 
   const tutor = await loadCheckoutTutor(tutorRef);
 

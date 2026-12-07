@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 
 import { getProvider, ProviderUnavailable, providerStatus, ensureProviderConfig } from "./provider";
 import { ensureStudioRoom, isStudioNotMigrated } from "./provision";
+import { lateStartMinutes } from "./attendance";
 import { ADMIT_KIND, KNOCK_KIND, isAdmitted, recordsFromEvents } from "./lobby";
 import {
   claimsFor,
@@ -416,6 +417,24 @@ export async function joinStudio(sessionId: string, userId: string, now = new Da
         },
       }),
     ]);
+
+    /**
+     * The class's actual start, from the tutor's first arrival.
+     *
+     * `lateStartMinutes: null` in the `where` is the compare-and-swap: only the
+     * first visible tutor join writes it, so a drop-and-rejoin twenty minutes
+     * in cannot rewrite an on-time start as a late one. Outside the
+     * transaction and allowed to fail — before the phase14 migration the
+     * column does not exist (P2022), and a join must never die on telemetry.
+     */
+    if (grant.role === "tutor" && !grant.invisible) {
+      await prisma.teachingSession
+        .updateMany({
+          where: { id: sessionId, lateStartMinutes: null },
+          data: { lateStartMinutes: lateStartMinutes(room.session.scheduledAt, now) },
+        })
+        .catch(() => undefined);
+    }
 
     /**
      * An invisible observer's presence is logged where reads are logged.

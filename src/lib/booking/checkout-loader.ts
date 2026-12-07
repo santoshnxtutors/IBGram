@@ -2,6 +2,7 @@ import "server-only";
 
 import type { Prisma } from "@prisma/client";
 
+import { columnReady } from "@/lib/admin/schema-ready";
 import { prisma } from "@/lib/db";
 import { add, toMoney } from "@/lib/money/decimal";
 import { ACCOUNTS, buildTransaction, toStoredEntries, type Account } from "@/lib/money/ledger";
@@ -451,7 +452,7 @@ export async function fulfilPackage(orderId: string): Promise<Fulfilment> {
       renewed ? scheduleFor(renewed, payment.studentId, payment.tutorId) : null,
     ]);
 
-    return await createPackage({
+    const made = await createPackage({
       paymentId: payment.id,
       studentId: payment.studentId,
       payerUserId: payment.payerUserId,
@@ -469,9 +470,32 @@ export async function fulfilPackage(orderId: string): Promise<Fulfilment> {
       classes: schedule?.sessions ?? [],
       mode: schedule?.mode ?? "online",
     });
+    if (made.state === "package" && made.created && made.sessions === 1) await linkSingleClass(payment.id);
+    return made;
   } catch (error) {
     if (isMissingSchema(error)) return { state: "none", reason: "not switched on here yet" };
     throw error;
+  }
+}
+
+/**
+ * Phase 14: a payment that bought exactly one class, with that class already
+ * on the timetable, points at it (`Payment.sessionId`). The package link is
+ * `TuitionPackage.paymentId` and needs nothing here. After the transaction and
+ * best-effort: the lessons are what was paid for, the pointer is a convenience.
+ */
+async function linkSingleClass(paymentId: string): Promise<void> {
+  try {
+    if (!(await columnReady("Payment", "sessionId"))) return;
+    const classes = await prisma.teachingSession.findMany({
+      where: { package: { paymentId } },
+      select: { id: true },
+      take: 2,
+    });
+    if (classes.length !== 1) return;
+    await prisma.payment.updateMany({ where: { id: paymentId, sessionId: null }, data: { sessionId: classes[0].id } });
+  } catch (error) {
+    console.error("[checkout] could not link the payment to its class:", error);
   }
 }
 

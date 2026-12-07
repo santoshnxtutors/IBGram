@@ -12,7 +12,9 @@ import {
   type LedgerState,
   type TutorEarning,
 } from "@/lib/tutor/earnings-ledger";
+import { coversLabel } from "@/lib/tutor/class-facts";
 import { earningsHistory } from "./t4-history";
+import { phase14Ready } from "./phase14";
 
 /**
  * Everything the three T4 surfaces read. Server only — `@/lib/db` carries
@@ -349,13 +351,73 @@ export async function earningsFor(
       // the package rung, and its city is not on the entry.
       citySlug: null,
       appliesTo: "package",
+      covers: coversLabel({ kind: "package", session, packageSubject: pkg.subject }),
     });
   }
+
+  await annotateFromPhase14(tutorId, earnings);
 
   const currency =
     payments[0]?.currency ?? packages[0]?.currency ?? deliveries[0]?.currency ?? fallbackCurrency;
 
   return { earnings, currency };
+}
+
+/**
+ * The phase 14 facts on each line, once that migration has run: the class a
+ * one-off payment paid for (`Payment.sessionId`), and a late start recorded on
+ * the class behind a line (`TeachingSession.lateStartMinutes`). Display-only —
+ * neither reaches pricing, so the ledger still sums to the statement.
+ *
+ * Before the migration this is a no-op rather than a P2022: the lines simply
+ * read as they did before.
+ */
+async function annotateFromPhase14(tutorId: string, earnings: TutorEarning[]): Promise<void> {
+  if (earnings.length === 0 || !(await phase14Ready())) return;
+
+  const paymentIds = earnings.filter((row) => row.appliesTo === "tuition").map((row) => row.id);
+  const deliverySessionIds = earnings
+    .filter((row) => row.appliesTo === "package")
+    .map((row) => sessionIdFromTxn(row.id))
+    .filter((id): id is string => id !== null);
+
+  try {
+    const [payments, sessions] = await Promise.all([
+      paymentIds.length
+        ? prisma.payment.findMany({
+            where: { id: { in: paymentIds }, tutorId, sessionId: { not: null } },
+            select: {
+              id: true,
+              session: { select: { subject: true, scheduledAt: true, lateStartMinutes: true, tutorId: true } },
+            },
+          })
+        : [],
+      deliverySessionIds.length
+        ? prisma.teachingSession.findMany({
+            where: { id: { in: [...new Set(deliverySessionIds)] }, tutorId, lateStartMinutes: { gt: 0 } },
+            select: { id: true, lateStartMinutes: true },
+          })
+        : [],
+    ]);
+    const paid = new Map(payments.map((row) => [row.id, row.session]));
+    const late = new Map(sessions.map((row) => [row.id, row.lateStartMinutes]));
+
+    for (const earning of earnings) {
+      if (earning.appliesTo === "tuition") {
+        const session = paid.get(earning.id);
+        // A payment linked to somebody else's class says nothing about it.
+        if (!session || session.tutorId !== tutorId) continue;
+        earning.covers = coversLabel({ kind: "payment", session });
+        if (session.lateStartMinutes && session.lateStartMinutes > 0) earning.lateStartMinutes = session.lateStartMinutes;
+      } else {
+        const sessionId = sessionIdFromTxn(earning.id);
+        const minutes = sessionId ? late.get(sessionId) : null;
+        if (minutes) earning.lateStartMinutes = minutes;
+      }
+    }
+  } catch (caught) {
+    if (!isMissingSchema(caught)) throw caught;
+  }
 }
 
 async function payoutsFor(tutorId: string, take = 36): Promise<PayoutSummary[]> {

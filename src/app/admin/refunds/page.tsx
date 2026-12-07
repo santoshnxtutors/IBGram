@@ -67,6 +67,14 @@ function staffName(
   return name || member.user.username;
 }
 
+/** Staff requester, or the student who asked from their payments page. */
+function requesterName(refund: RefundRow): string {
+  if (refund.requestedBy) return staffName(refund.requestedBy);
+  const user = refund.requestedByUser;
+  if (!user) return "—";
+  return [user.firstName, user.lastName].filter(Boolean).join(" ").trim() || user.username;
+}
+
 function columns(myStaffId: string | null, mayApprove: boolean): Array<LedgerColumn<RefundRow>> {
   return [
     {
@@ -139,7 +147,10 @@ function columns(myStaffId: string | null, mayApprove: boolean): Array<LedgerCol
       header: "Asked by / approved by",
       cell: (refund) => (
         <>
-          <p>{staffName(refund.requestedBy)}</p>
+          <p>{requesterName(refund)}</p>
+          {refund.source === "student" && (
+            <p className="text-xs font-semibold text-[var(--ac-warn)]">Requested by the family from their account</p>
+          )}
           <p className="text-xs text-[var(--ac-ink-2)]">
             {refund.approvedBy ? staffName(refund.approvedBy) : "Not approved yet"}
           </p>

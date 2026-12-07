@@ -17,6 +17,7 @@ import {
 } from "@/lib/tutor/availability";
 
 import type { ReportSession } from "./t3-rules";
+import { phase14Ready } from "./phase14";
 
 /**
  * Everything the T3 surfaces READ, scoped to the signed-in tutor.
@@ -147,6 +148,8 @@ export type TimetableClass = {
   hasNote: boolean;
   /** Sentences naming every class this one overlaps. Empty when it is clear. */
   clashes: string[];
+  /** Whose cancellation it was (`TeachingSession.cancelledBy`), once recorded. */
+  cancelledBy?: string | null;
 };
 
 export type Timetable = {
@@ -265,6 +268,25 @@ function shapeClass(row: SessionRow, zone: string, clashes: string[]): Timetable
 }
 
 /**
+ * Who each cancelled class was cancelled by. A second, separate read so that
+ * before the phase 14 column exists the timetable renders exactly as before.
+ */
+async function attachCancelledBy(tutorId: string, classes: TimetableClass[]): Promise<void> {
+  const ids = classes.filter((klass) => klass.status === "cancelled").map((klass) => klass.id);
+  if (ids.length === 0 || !(await phase14Ready())) return;
+  try {
+    const rows = await prisma.teachingSession.findMany({
+      where: { id: { in: ids }, tutorId, cancelledBy: { not: null } },
+      select: { id: true, cancelledBy: true },
+    });
+    const by = new Map(rows.map((row) => [row.id, row.cancelledBy]));
+    for (const klass of classes) if (by.has(klass.id)) klass.cancelledBy = by.get(klass.id) ?? null;
+  } catch (caught) {
+    if (!isNotMigrated(caught)) throw caught;
+  }
+}
+
+/**
  * The tutor's classes between two instants, with every clash named.
  *
  * Conflicts are computed with `findConflicts` over the rows already loaded —
@@ -321,6 +343,8 @@ export async function loadTimetable(
           });
     return shapeClass(row, scope.timezone, clashes);
   });
+
+  await attachCancelledBy(scope.tutorId, classes);
 
   return {
     zone: scope.timezone,

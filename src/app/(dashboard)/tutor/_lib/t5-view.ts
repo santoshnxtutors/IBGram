@@ -239,6 +239,8 @@ export type NotificationRow = {
   priority: string;
   readAt: Date | null;
   createdAt: Date;
+  /** Who caused it ("Priya Menon"), when the writer recorded one. */
+  actorName?: string | null;
 };
 
 export type NotificationGroup = {

@@ -1,5 +1,6 @@
 "use server";
 
+import { columnReady } from "@/lib/admin/schema-ready";
 import { revalidatePath } from "next/cache";
 
 import { prisma } from "@/lib/db";
@@ -177,7 +178,7 @@ export async function rescheduleDemoAction(form: FormData): Promise<DemoActionRe
           },
           select: { id: true, scheduledAt: true, status: true },
         });
-        await tx.demoBooking.update({ where: { id }, data: { status: "rescheduled" } });
+        await tx.demoBooking.update({ where: { id }, data: { status: "rescheduled" }, select: { id: true } });
         if (!lesson) return { classId: null };
 
         // The guard is the `where`: a class moved or cancelled from a
@@ -269,6 +270,8 @@ export async function cancelDemoAction(form: FormData): Promise<DemoActionResult
     }
 
     const now = new Date();
+    // Probed before the transaction: a missing column would abort it whole.
+    const attribute = await columnReady("TeachingSession", "cancelledBy");
     const classesCancelled = await mutateAs(ctx, {
       action: "demo.cancel",
       entityType: "DemoBooking",
@@ -282,6 +285,7 @@ export async function cancelDemoAction(form: FormData): Promise<DemoActionResult
         await tx.demoBooking.update({
           where: { id },
           data: { status: "cancelled", cancelledAt: now, cancelReason: reason },
+          select: { id: true },
         });
         const classes = await tx.teachingSession.updateMany({
           where: { bookingId: id, status: "scheduled" },
@@ -292,6 +296,7 @@ export async function cancelDemoAction(form: FormData): Promise<DemoActionResult
             // No fee: a demo is free, and a null `cancellationFee` is the
             // schema's "none applied".
             cancellationNote: `Demo cancelled by IB Gram: ${reason}`,
+            ...(attribute ? { cancelledBy: "admin" } : {}),
           },
         });
         return classes.count;

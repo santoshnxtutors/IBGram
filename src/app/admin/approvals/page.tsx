@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/db";
+import { isMissingColumnError } from "@/lib/db-errors";
 import { add, formatMoney, round, toMoney } from "@/lib/money/decimal";
+import { lateStartNote, lateStartsFor, type LateStart } from "@/lib/money/late-start";
 
 import { AdminShell } from "../_components/AdminShell";
 import { AdminEmptyState, AdminPageHeader } from "../_components/AdminPrimitives";
@@ -65,6 +67,36 @@ const COLUMNS: Array<LedgerColumn<QueueRow>> = [
   },
 ];
 
+/**
+ * Classes the tutor started late, for the payouts in the queue. No pay is
+ * changed automatically; the approver sees the flag and decides. Empty before
+ * phase14 (the column does not exist yet).
+ */
+async function lateStartSessions(
+  payouts: Array<{ tutorId: string; periodStart: Date; periodEnd: Date }>,
+): Promise<LateStart[]> {
+  if (payouts.length === 0) return [];
+  const from = new Date(Math.min(...payouts.map((p) => p.periodStart.getTime())));
+  const to = new Date(Math.max(...payouts.map((p) => p.periodEnd.getTime())));
+  return prisma.teachingSession
+    .findMany({
+      where: {
+        tutorId: { in: [...new Set(payouts.map((p) => p.tutorId))] },
+        scheduledAt: { gte: from, lte: to },
+        lateStartMinutes: { gt: 0 },
+      },
+      select: { tutorId: true, scheduledAt: true, lateStartMinutes: true },
+      take: 1000,
+    })
+    .then((rows) => rows.map((row) => ({ ...row, lateStartMinutes: row.lateStartMinutes ?? 0 })))
+    .catch(onlyMissingColumn);
+}
+
+function onlyMissingColumn(error: unknown): never[] {
+  if (isMissingColumnError(error)) return [];
+  throw error;
+}
+
 export default async function AdminApprovalsPage() {
   // money.approve, not money.view: this page's whole purpose is taking the
   // decision. Somebody who may only read money has the payouts and payments
@@ -106,10 +138,21 @@ export default async function AdminApprovalsPage() {
           periodStart: true,
           periodEnd: true,
           createdAt: true,
+          tutorId: true,
           tutor: { select: { displayName: true } },
         },
       }),
     ]);
+
+    // Phase14 reads, each on its own so an unmigrated database loses only the flag.
+    const studentAsked = new Set(
+      (
+        await prisma.refund
+          .findMany({ where: { id: { in: refunds.map((r) => r.id) }, source: "student" }, select: { id: true } })
+          .catch(onlyMissingColumn)
+      ).map((r) => r.id),
+    );
+    const lateStarts = await lateStartSessions(payouts);
 
     const day = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
 
@@ -122,7 +165,7 @@ export default async function AdminApprovalsPage() {
         who: refund.payment?.customerName ?? "Unknown payer",
         amount: formatMoney(toMoney(refund.amount), refund.currency),
         detail: refund.reason,
-        asked: refund.requestedBy?.user.username ?? "—",
+        asked: refund.requestedBy?.user.username ?? (studentAsked.has(refund.id) ? "The family (self-serve)" : "—"),
         waitingSince: refund.createdAt,
       })),
       ...payouts.map((payout) => ({
@@ -132,7 +175,9 @@ export default async function AdminApprovalsPage() {
         what: "Payout",
         who: payout.tutor?.displayName ?? "Unknown tutor",
         amount: formatMoney(toMoney(payout.netAmount), payout.currency),
-        detail: `${day.format(payout.periodStart)} → ${day.format(payout.periodEnd)} · ${payout.sessionCount} session(s)`,
+        detail: `${day.format(payout.periodStart)} → ${day.format(payout.periodEnd)} · ${payout.sessionCount} session(s)${lateStartNote(
+          lateStartsFor(payout, lateStarts),
+        )}`,
         asked: "Payout run",
         waitingSince: payout.createdAt,
       })),

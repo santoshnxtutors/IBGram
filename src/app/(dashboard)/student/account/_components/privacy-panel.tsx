@@ -130,23 +130,21 @@ const ORDER: readonly DeletionItem["disposition"][] = ["erased", "anonymised", "
  * with no invoices still needs to read that invoices would be kept, because
  * that is the fact that might change their mind.
  *
- * The 30-day window the plan carries is NOT rendered. `deletionPlan` returns
- * `erasesAt` and `cancellableUntil` as the window §S6 asks for, but
- * `/api/account/delete` calls `prisma.user.delete()` in one transaction — the
- * deletion is immediate and there is nothing to cancel. Printing a date a
- * student could rely on to change their mind would be the worst kind of wrong
- * number on this page, so the window is stated as missing instead.
+ * `scheduled` is true once phase14's deletion window is live: deleting then
+ * waits `plan.windowDays` days and can be cancelled. Before that, there is no
+ * self-service delete on this page, and the window is not promised.
  */
-export function DeletionPlanList({ plan }: { plan: DeletionPlan }) {
+export function DeletionPlanList({ plan, scheduled = false }: { plan: DeletionPlan; scheduled?: boolean }) {
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <Panel className="px-4 py-4">
         <p className="font-semibold" style={{ color: "var(--ac-warn)" }}>
-          Deleting is immediate, and it cannot be undone
+          {scheduled ? `You have ${plan.windowDays} days to change your mind` : "Deleting cannot be undone"}
         </p>
         <p className="mt-1 max-w-[62ch]" style={{ color: "var(--ac-ink-2)" }}>
-          The {plan.windowDays}-day window to change your mind is not built yet. When you confirm below, the
-          erasing happens straight away. Download a copy of your data first if you want one.
+          {scheduled
+            ? `When you confirm below, your account is erased ${plan.windowDays} days later. Until then you can sign in and cancel, and nothing is lost. Download a copy of your data first if you want one.`
+            : "Once an account is erased it is gone. Download a copy of your data first if you want one."}
         </p>
       </Panel>
 

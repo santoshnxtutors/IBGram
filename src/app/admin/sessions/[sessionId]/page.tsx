@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cancelledByLabel } from "@/lib/admin/attribution";
 import { notFound } from "next/navigation";
 
 import { ATTENDANCE_LABELS, isAttendanceStatus } from "@/lib/sessions/attendance";
@@ -247,6 +248,10 @@ export default async function AdminSessionPage({
             {detail.cancelledAt ? <Timestamp value={detail.cancelledAt} /> : "Not cancelled"}
           </Fact>
           <Fact label="Reason on the record">{row.cancellationNote ?? "—"}</Fact>
+          <Fact label="Cancelled by">{cancelledByLabel(row.cancelledBy) ?? "—"}</Fact>
+          <Fact label="Late start">
+            {row.lateStartMinutes ? `Tutor joined ${row.lateStartMinutes} min after the start` : "On time or not recorded"}
+          </Fact>
           {detail.movedFrom ? <MovedRow row={detail.movedFrom} label="Moved from" /> : null}
           {detail.movedTo.map((moved) => (
             <MovedRow key={moved.id} row={moved} label="Moved to" />

@@ -25,6 +25,7 @@ type Where = { roomId?: string; kind: string; room?: { session: { tutorId: strin
 const db = vi.hoisted(() => ({
   studioEvent: { findFirst: vi.fn() },
   studioRoom: { findUnique: vi.fn() },
+  iaEeDocument: { findFirst: vi.fn() },
 }));
 
 vi.mock("@/lib/db", () => ({ prisma: db, default: db }));
@@ -32,7 +33,7 @@ vi.mock("@/lib/studio/seat", () => ({
   participantOf: vi.fn(async () => ({ userId: "u-1", role: "tutor", invisible: false })),
 }));
 
-const { loadIaEeAction } = await import("../iaee-actions");
+const { loadIaEeAction, restoreIaEeRevisionAction } = await import("../iaee-actions");
 
 beforeEach(() => {
   db.studioEvent.findFirst.mockReset().mockImplementation(async ({ where }: { where: Where }) => {
@@ -50,6 +51,8 @@ beforeEach(() => {
     .mockImplementation(async ({ where }: { where: { id: string } }) =>
       ROOMS[where.id] ? { session: ROOMS[where.id] } : null,
     );
+  // Not migrated yet by default: the events alone must still open the essay.
+  db.iaEeDocument.findFirst.mockReset().mockRejectedValue(Object.assign(new Error("missing"), { code: "P2021" }));
 });
 
 describe("loadIaEeAction", () => {
@@ -61,11 +64,45 @@ describe("loadIaEeAction", () => {
   it("prefers this room's own save", async () => {
     const doc = await loadIaEeAction({ roomId: "room-C" });
     expect(doc?.title).toBe("Essay of student two");
-    expect(db.studioRoom.findUnique).not.toHaveBeenCalled();
+    // One event read: this room's own save was found, no carry-over search.
+    expect(db.studioEvent.findFirst).toHaveBeenCalledTimes(1);
   });
 
   it("carries nothing over into a group class", async () => {
     expect(await loadIaEeAction({ roomId: "room-G" })).toBeNull();
     expect(db.studioEvent.findFirst).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the stored document", () => {
+  it("wins when it was edited between lessons, keeping tags on unchanged paragraphs", async () => {
+    db.studioEvent.findFirst.mockResolvedValue({
+      payload: {
+        setId: "ee",
+        title: "Old title",
+        paragraphs: [{ id: "p1", version: 3, versionNonce: 1, text: "Intro", criterion: "A" }],
+        checklist: { A: "drafted" },
+      },
+    });
+    db.iaEeDocument.findFirst.mockResolvedValue({ id: "d1", title: "New title", body: "Intro\n\nAdded at home", updatedAt: new Date() });
+
+    const doc = await loadIaEeAction({ roomId: "room-A" });
+    expect(doc?.title).toBe("New title");
+    expect(doc?.paragraphs.map((p) => [p.id, p.criterion])).toEqual([
+      ["p1", "A"],
+      [expect.stringMatching(/^txt-1-/), null],
+    ]);
+    expect(doc?.checklist).toEqual({ A: "drafted" });
+    // Only the pair's own document is looked up.
+    expect(db.iaEeDocument.findFirst.mock.calls[0]![0].where).toEqual({ tutorId: "tutor-1", studentId: "stu-1" });
+  });
+});
+
+describe("restoreIaEeRevisionAction", () => {
+  it("says why when the input is empty", async () => {
+    expect(await restoreIaEeRevisionAction({ roomId: "room-A", revisionId: "" })).toEqual({
+      ok: false,
+      error: "Choose a draft to restore.",
+    });
   });
 });

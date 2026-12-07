@@ -41,6 +41,7 @@ import {
   type DigestLine,
   type NotificationRow,
 } from "./t5-view";
+import { phase14Ready } from "./phase14";
 
 /* -------------------------------------------------------------------------- */
 /* Degrading, by code                                                         */
@@ -580,6 +581,19 @@ export type StudentRecord = {
  * not-found for both, which is the only answer that does not confirm the
  * student exists.
  */
+/**
+ * Just the scoping half of `loadStudent`: the viewer and the roster entry, or
+ * null for a student who is not this tutor's (indistinguishable from absent).
+ * For surfaces that need ownership and writability but not the whole record.
+ */
+export async function scopedStudent(studentId: string): Promise<{ viewer: TutorViewer; entry: RosterRow } | null> {
+  const roster = await loadRosterInternal();
+  if (!roster) return null;
+  const scoped = studentFor(roster.viewer.tutorId, roster.source, studentId);
+  const entry = scoped ? roster.rows.find((row) => row.id === scoped.id) : undefined;
+  return entry ? { viewer: roster.viewer, entry } : null;
+}
+
 export async function loadStudent(studentId: string): Promise<StudentRecord | null> {
   const roster = await loadRosterInternal();
   if (!roster) return null;
@@ -858,6 +872,22 @@ export async function loadNotifications(): Promise<NotificationLoad | null> {
       flag,
     ),
   ]);
+
+  // `actorName` is phase 14. Read on its own, with its own flag, so a missing
+  // column names nobody rather than emptying the whole bell.
+  if (rows.length > 0 && (await phase14Ready())) {
+    const actors = await soft(
+      () =>
+        prisma.notification.findMany({
+          where: { userId: viewer.userId, id: { in: rows.map((row) => row.id) }, actorName: { not: null } },
+          select: { id: true, actorName: true },
+        }),
+      [],
+      { missing: false },
+    );
+    const byId = new Map(actors.map((row) => [row.id, row.actorName]));
+    for (const row of rows as NotificationRow[]) row.actorName = byId.get(row.id) ?? null;
+  }
 
   return {
     rows,

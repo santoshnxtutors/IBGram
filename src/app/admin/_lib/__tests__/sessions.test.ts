@@ -88,6 +88,9 @@ vi.mock("@/lib/db", () => {
       take?: number;
     }) => {
       if (!fake.migrated) return refuse();
+      // The phase14 side read (cancelledBy, lateStartMinutes) for rows already
+      // fetched. Not a ledger or wall query; nothing to page.
+      if ((args as { select?: { cancelledBy?: unknown } }).select?.cancelledBy) return [];
       /**
        * The live wall is a different query — no `skip`, and narrowed to
        * sessions that have already started. It answers from its own array,
