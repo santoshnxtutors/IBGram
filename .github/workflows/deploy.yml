@@ -129,12 +129,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     if: ${{ !inputs.rollback }}
-    # Sixteen slices in parallel, each its own machine and its own vitest
-    # process. A worker's heap grows across the files it runs (jsdom + React
-    # trees are not fully released between files): the whole suite in one run
-    # dies with exit 134 and no failing test printed, and so did 2 of 8 slices
-    # of 60 files over two workers. ~30 files over four workers is ~8 files per
-    # worker, well inside 3 GB each; the swap below is the net under that.
+    # Sixteen machines, and on each one a FRESH vitest process per test file.
+    # A worker's heap grows across the files it runs (jsdom + React trees are
+    # not fully released between files), and a test that loads one of the SEO
+    # content stores needs several GB on its own: the whole suite in one run
+    # dies with exit 134 and no failing test printed, and so did slices of 60,
+    # 40 and 30 files with shared workers. One process per file costs a few
+    # seconds of startup each and cannot accumulate anything.
     strategy:
       fail-fast: false
       matrix:
@@ -170,10 +171,33 @@ jobs:
             echo "::warning::Could not add swap on $dir; continuing without it."
           fi
 
-      - name: Run the slice
+      - name: Run the slice, one process per file
         env:
-          NODE_OPTIONS: --max-old-space-size=3072
-        run: npx vitest run --shard="${{ matrix.shard }}/16" --maxWorkers=4 --minWorkers=1 --reporter=dot
+          NODE_OPTIONS: --max-old-space-size=6144
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          npx vitest list --filesOnly > /tmp/all-tests.txt
+          total=$(grep -c . /tmp/all-tests.txt)
+          # Every 16th file, starting at this slice's number.
+          sed -n "${SHARD}~16p" /tmp/all-tests.txt > /tmp/slice.txt
+          echo "slice ${SHARD}/16: $(grep -c . /tmp/slice.txt) of ${total} files"
+          failed=()
+          while IFS= read -r file; do
+            [ -n "$file" ] || continue
+            echo "::group::${file}"
+            if ! npx vitest run "${file}" --maxWorkers=1 --minWorkers=1 --reporter=dot; then
+              failed+=("${file}")
+              echo "::error file=${file}::tests failed"
+            fi
+            echo "::endgroup::"
+          done < /tmp/slice.txt
+          if [ "${#failed[@]}" -gt 0 ]; then
+            echo "FAILED (${#failed[@]} file(s)):"
+            for f in "${failed[@]}"; do echo "  $f"; done
+            exit 1
+          fi
+          echo "slice ${SHARD}/16: all files passed"
 
   e2e:
     name: Admin E2E
