@@ -221,3 +221,6 @@ __pycache__/
 .env.example
 /tunnel.py
 /run.py
+
+# Tests for the local-only tunnel helper (tunnel.py is ignored, so its test is too).
+/scripts/__tests__/tunnel-probe.test.ts
