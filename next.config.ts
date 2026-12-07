@@ -38,7 +38,24 @@ const nextConfig: NextConfig = {
   // Keep Prisma OUT of the Turbopack/webpack bundle. When bundled, Turbopack
   // emits a content-hashed module name (e.g. "@prisma/client-2c3a283f...")
   serverExternalPackages: ["@prisma/client", "prisma", ".prisma/client"],
+  /**
+   * No type check inside `next build`. That check uses the root tsconfig.json,
+   * which spans every file in the repo including ~400 MB of generated SEO data,
+   * and it runs out of memory ("Running TypeScript ..." then the runner dies).
+   * CI type-checks the app with the bounded tsconfig.ci.json instead, and
+   * `npm run typecheck` covers the admin console locally.
+   */
+  typescript: { ignoreBuildErrors: true },
   experimental: {
+    /**
+     * Compile in a separate worker process that exits before page data is
+     * collected and pages are pre-rendered. Next does this by default, but
+     * turns it OFF whenever `webpack` below is customised (it is, for dev file
+     * watching only). Without it, the whole compiler stayed in the main
+     * process's memory through static generation: on a 15 GB CI runner the
+     * build compiled in ~5 min and was then killed for memory every time.
+     */
+    webpackBuildWorker: true,
     optimizePackageImports: ["lucide-react", "recharts", "framer-motion"],
     serverComponentsHmrCache: true,
     /**

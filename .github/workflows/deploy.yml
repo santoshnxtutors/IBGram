@@ -105,6 +105,12 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      # The whole app, with the bounded tsconfig.ci.json. `next build` no longer
+      # type-checks (next.config.ts: typescript.ignoreBuildErrors), because that
+      # check uses the root tsconfig and runs out of memory on this repo.
+      - name: Typecheck (whole app)
+        run: node --max-old-space-size=8192 ./node_modules/typescript/bin/tsc -p tsconfig.ci.json
+
       # Phase 0 added guards that lint and typecheck cannot replace: contrast on
       # every token pair, an invisible-text scan over the admin tree, and
       # hydration safety. Both the white-on-white and the hydration bug passed
