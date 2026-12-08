@@ -131,16 +131,21 @@ export function maySend(
   sender: { canPublish: boolean; role: string },
 ): boolean {
   if (!sender.canPublish) return false;
-  /**
-   * Only a student pins a doubt.
-   *
-   * A doubt is "the thing I did not understand", and it becomes the student's
-   * homework. A tutor-pinned doubt would be an assignment wearing the
-   * student's own words, which is a different thing and belongs in the lesson
-   * note where assignments already live.
-   */
-  if (message.kind === "doubt.pin") return sender.role === "student";
+  if (message.kind === "doubt.pin") return mayPinDoubt(sender.role);
   return true;
+}
+
+/**
+ * Who may pin a doubt: the student, or the tutor on the student's behalf.
+ *
+ * A doubt is "the thing I did not understand", and it becomes the student's
+ * homework. A student who says it out loud rather than typing it should not
+ * lose it, so the tutor may pin what they heard; the stored row carries the
+ * pinner's role, so the record never passes the tutor's words off as the
+ * student's. A parent or an observer pins nothing.
+ */
+export function mayPinDoubt(role: string): boolean {
+  return role === "student" || role === "tutor";
 }
 
 export type HandState = ReadonlyMap<string, number>;
@@ -171,4 +176,67 @@ export function applyHand(
 /** Longest-waiting first — the only fair order for a queue of raised hands. */
 export function handQueue(hands: HandState): string[] {
   return [...hands.entries()].sort((a, b) => a[1] - b[1]).map(([identity]) => identity);
+}
+
+/* ------------------------------------------------------- after a reload */
+
+/**
+ * One kept hand or doubt, as `classroomSignalsAction` reads it back.
+ *
+ * `actorUserId` is also the room identity (the token's identity is the user
+ * id). `target` is whose hand a tutor took down; `clientId` is the id the
+ * doubt travelled under, so the copy a live packet drew is not drawn twice.
+ */
+export type SignalRow = {
+  id: string;
+  kind: string;
+  actorUserId: string | null;
+  at: number;
+  text?: string;
+  target?: string;
+  clientId?: string;
+  role?: string;
+};
+
+export type KeptDoubt = { id: string; text: string; identity: string; at: number; role: string | null };
+
+/**
+ * The room's hands and doubts, rebuilt from its record.
+ *
+ * They lived only in each browser, so a reload emptied them while the row
+ * was in `StudioEvent` all along. Folded in time order through `applyHand`,
+ * the same rule the live packets go through, so both arrive at one queue.
+ */
+export function foldSignals(rows: readonly SignalRow[]): { hands: HandState; doubts: KeptDoubt[] } {
+  let hands: HandState = new Map();
+  const doubts: KeptDoubt[] = [];
+  for (const row of [...rows].sort((a, b) => a.at - b.at)) {
+    if (!row.actorUserId) continue;
+    if (row.kind === "hand.raise" || row.kind === "hand.lower") {
+      hands = applyHand(hands, row.actorUserId, { kind: row.kind, at: row.at });
+    } else if (row.kind === "hand.clear" && row.target) {
+      hands = applyHand(hands, row.target, { kind: "hand.lower", at: row.at });
+    } else if (row.kind === "doubt.pin" && row.text) {
+      doubts.push({
+        id: row.clientId ?? row.id,
+        text: row.text,
+        identity: row.actorUserId,
+        at: row.at,
+        role: row.role ?? null,
+      });
+    }
+  }
+  return { hands, doubts };
+}
+
+/**
+ * The record's hands with what arrived live since it was read laid back on
+ * top, in order. A hand raised or lowered while the read was in flight is
+ * then neither lost nor resurrected.
+ */
+export function replayHands(
+  kept: HandState,
+  live: ReadonlyArray<{ identity: string; kind: "hand.raise" | "hand.lower"; at: number }>,
+): HandState {
+  return live.reduce<HandState>((hands, event) => applyHand(hands, event.identity, event), kept);
 }

@@ -1,5 +1,6 @@
 import { add, round, zero } from "@/lib/money/decimal";
 import type { LedgerRow, LedgerTotals } from "@/lib/tutor/earnings-ledger";
+import { daysPastDue } from "@/lib/money/insights";
 import { DEFAULT_TIMEZONE, inZone } from "@/lib/sessions/timezone";
 
 /**
@@ -97,5 +98,54 @@ export function earningsHistory(rows: readonly LedgerRow[], zone: string = DEFAU
     // A row with no subject is its own group and says so, rather than being
     // dropped: the money is real whether or not we recorded what was taught.
     bySubject: rollUp(rows, (row) => ({ key: row.subject ?? "—", label: row.subject ?? "Not recorded" })),
+  };
+}
+
+/** One bill a student was sent: an invoice, with the date it fell due and the date it was paid. */
+export type Billed = { studentId: string | null; studentName: string; dueAt: Date | null; paidAt: Date | null };
+
+export type Reliability = { key: string; label: string; onTime: number; counted: number; percent: number };
+
+/**
+ * The collection-reliability track: of what was billed, how much was paid by
+ * the day it fell due — overall, and per student.
+ *
+ * Counted: every paid bill, and every unpaid one a full day past its due date
+ * (the same rule as the console's ageing, so a bill is never "late" here and
+ * "current" there). Not counted: a bill not yet due, or an unpaid one with no
+ * due date — nothing can be late against no deadline. A bill paid with no due
+ * date was paid as it was raised (checkout), which is on time.
+ */
+export function collectionReliability(
+  bills: readonly Billed[],
+  now: Date,
+): { overall: Reliability | null; byStudent: Reliability[] } {
+  const overall = { key: "all", label: "All students", onTime: 0, counted: 0 };
+  const groups = new Map<string, typeof overall>();
+
+  for (const bill of bills) {
+    const late = bill.dueAt !== null && daysPastDue(bill.dueAt, bill.paidAt ?? now) >= 1;
+    if (!bill.paidAt && !late) continue;
+    const key = bill.studentId ?? "—";
+    const group = groups.get(key) ?? { key, label: bill.studentId ? bill.studentName : "Student not recorded", onTime: 0, counted: 0 };
+    for (const row of [group, overall]) {
+      row.counted += 1;
+      if (!late) row.onTime += 1;
+    }
+    groups.set(key, group);
+  }
+
+  // A whole-number percent of a count, rounded half up in integers: this file
+  // keeps every rounding call out, so nothing near money can drift to a float.
+  const scored = (row: typeof overall): Reliability => ({
+    ...row,
+    percent: Math.floor((row.onTime * 200 + row.counted) / (row.counted * 2)),
+  });
+  return {
+    overall: overall.counted ? scored(overall) : null,
+    // Least reliable first: that is the student worth a word.
+    byStudent: [...groups.values()]
+      .map(scored)
+      .sort((a, b) => a.percent - b.percent || b.counted - a.counted || a.key.localeCompare(b.key)),
   };
 }

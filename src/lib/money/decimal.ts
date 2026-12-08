@@ -109,6 +109,24 @@ export function isNegative(value: Money): boolean {
   return value.isNegative() && !value.isZero();
 }
 
+/**
+ * An amount in the gateway's minor units (paise, fils, yen): the integer
+ * Razorpay's JSON takes. `factor` is `minorUnitFactor(currency)`.
+ *
+ * Rounded to the currency's own scale first, so the product is whole,
+ * `toFixed(0)` is an exact integer string and `Number` on it is lossless below
+ * 2^53. Refuses anything that is not a positive safe integer, so a malformed
+ * figure never reaches the gateway as something it would happily charge.
+ */
+export function toMinorUnits(amount: Money, factor: number): number {
+  const scale = Math.round(Math.log10(factor));
+  const minor = Number(amount.toDecimalPlaces(scale, ROUNDING).times(factor).toFixed(0));
+  if (!Number.isSafeInteger(minor) || minor <= 0) {
+    throw new MoneyError(`Not an amount the gateway can take: ${amount.toString()}`);
+  }
+  return minor;
+}
+
 /** The string a Decimal column wants, never a float. */
 export function toStored(value: Money): string {
   return round(value).toFixed(MONEY_SCALE);

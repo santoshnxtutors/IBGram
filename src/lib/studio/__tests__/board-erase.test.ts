@@ -43,6 +43,19 @@ const el = (id: string, version: number, nonce = 1, rest: Partial<BoardElement> 
 });
 
 describe("parseBoardFrame", () => {
+  it("reads a page's strokes with the page they belong to, and drops a frame naming no usable page", () => {
+    expect(parseBoardFrame({ page: "page-2", elements: [el("a", 1), 7] })).toEqual({
+      kind: "elements",
+      page: "page-2",
+      elements: [el("a", 1)],
+    });
+    // Filing these under whatever page is open is the bug the page id fixes.
+    expect(parseBoardFrame({ elements: [el("a", 1)] })).toBeNull();
+    expect(parseBoardFrame({ page: "", elements: [el("a", 1)] })).toBeNull();
+    expect(parseBoardFrame({ page: "x".repeat(65), elements: [el("a", 1)] })).toBeNull();
+    expect(parseBoardFrame({ page: "page-2", elements: [] })).toBeNull();
+  });
+
   it("reads an element batch, which is also an object", () => {
     /**
      * The ordering trap that made this function worth extracting. An array IS

@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { MIN_REASON_LENGTH } from "../_ui/ReasonDialog";
+
 /** Deletes one tutor application, with a confirm step since it is irreversible. */
 export function DeleteApplicationButton({ id, name }: { id: string; name: string }) {
   const router = useRouter();
@@ -10,13 +12,23 @@ export function DeleteApplicationButton({ id, name }: { id: string; name: string
   const [error, setError] = useState<string | null>(null);
 
   async function handleDelete() {
-    if (!window.confirm(`Delete the application from ${name}? This also removes their uploaded CV and photo, and cannot be undone.`)) {
+    // The server refuses a delete without a reason and keeps it on the audit row.
+    const reason = window.prompt(
+      `Delete the application from ${name}? This also removes their uploaded CV and photo, and cannot be undone.\n\nWhy are you deleting it? (at least ${MIN_REASON_LENGTH} characters, kept on the audit trail)`,
+    );
+    if (reason === null) return;
+    if (reason.trim().length < MIN_REASON_LENGTH) {
+      setError(`Not deleted: write a reason of at least ${MIN_REASON_LENGTH} characters.`);
       return;
     }
     setBusy(true);
     setError(null);
     try {
-      const response = await fetch(`/admin/api/new-tutor-apps/${id}`, { method: "DELETE" });
+      const response = await fetch(`/admin/api/new-tutor-apps/${id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: reason.trim() }),
+      });
       if (!response.ok) {
         const body = (await response.json().catch(() => null)) as { error?: string } | null;
         throw new Error(body?.error ?? "Could not delete this application.");

@@ -44,7 +44,7 @@ const { nextLeadId } = await import("@/app/admin/_lib/lead-actions");
 
 beforeEach(() => {
   vi.clearAllMocks();
-  h.requireCapability.mockResolvedValue({ staffId: "me" });
+  h.requireCapability.mockResolvedValue({ staffId: "me", scopes: [] });
   db.lead.findFirst.mockResolvedValue(null);
 });
 

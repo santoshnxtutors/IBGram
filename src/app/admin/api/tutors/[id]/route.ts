@@ -9,9 +9,13 @@ import { resolveCityForTutor, unknownCityMessage } from "@/lib/cms/resolve-city"
 import { markPrimaryRow, pickPrimaryLocation, placeKey } from "@/lib/tutors/admin-tutor-location-fields";
 import { requireAdminRequest } from "../../../_lib/admin-auth";
 import { isResponse, requireCapabilityForApi } from "../../../_lib/access";
-import { mutateAs } from "../../../_lib/audit";
+import { mutateAs, writeAuditRow } from "../../../_lib/audit";
+import { storedProfileVerdict } from "@/lib/tutor/publish-gate";
 
 export const dynamic = "force-dynamic";
+
+/** Thrown inside the transaction so a refused publish writes nothing at all. */
+class NotPublishableError extends Error {}
 
 function normaliseSlug(value: string): string {
   return value
@@ -287,6 +291,37 @@ export async function PATCH(
             },
           });
 
+          // A status change gets its own row under the tutor's id, whatever
+          // key the URL used: /api/tutor/visibility reads these to tell a
+          // team pause from the tutor's own, and "tutor.update" under a slug
+          // was invisible to it — the editor's Unpublish was one click from
+          // undone by the tutor.
+          if (data.status !== undefined && data.status !== existing.status) {
+            await writeAuditRow(tx, ctx, {
+              action: data.status === "paused" ? "tutor.pause" : data.status === "active" ? "tutor.resume" : "tutor.status",
+              entityType: "Tutor",
+              entityId: existing.id,
+              before: { status: existing.status },
+              after: { status: data.status },
+              metadata: { via: "tutor editor" },
+            });
+          }
+
+          // A profile becomes public only complete enough to be: the same
+          // threshold the tutor's editor shows, checked on the rows about to
+          // commit. Thrown, not returned, so a refusal writes nothing — and
+          // run before every return below, early ones included.
+          const publishGate = async () => {
+            const wasPublic = existing.status === "active" && existing.approved;
+            if (wasPublic || (data.status ?? existing.status) !== "active" || !(data.approved ?? existing.approved)) return;
+            const verdict = await storedProfileVerdict(tx, existing.id);
+            if (!verdict?.canPublish) {
+              throw new NotPublishableError(
+                `Not published: ${verdict?.summary ?? "the profile could not be read."} The tutor fills these in on their profile page.`,
+              );
+            }
+          };
+
           // 2c. Upsert TutorProfile with tags / languages / education / methodology / etc.
           // metadata is a SHARED JSON bucket: qualifications, verbatim teachingModes,
           // countriesCovered and the tutor-visibility placements written elsewhere.
@@ -381,40 +416,41 @@ export async function PATCH(
           // responseTime, availabilityText, languages, tags) can be added here
           // once they're exposed as form inputs.
 
-          // 4. Replace TutorSubject rows
+          // 4. TutorSubject rows: merged, not replaced. The editor shows names
+          // only, so a subject still listed keeps its rows and the LEVEL on
+          // them (onboarding and the tutor's own editor set it, the public
+          // profile shows it). Delete-and-recreate wiped every level on save.
           if (data.ibSubjects || data.igcseSubjects) {
-            await tx.tutorSubject.deleteMany({ where: { tutorId: existing.id } });
-            const subjectRows: Array<{
-              tutorId: string;
-              subjectName: string;
-              subjectSlug: string;
-              curriculum: "IB" | "IGCSE";
-              priority: number;
-            }> = [];
-            (data.ibSubjects ?? []).forEach((name, index) => {
-              const trimmed = name.trim();
-              if (!trimmed) return;
-              subjectRows.push({
-                tutorId: existing.id,
-                subjectName: trimmed,
-                subjectSlug: trimmed.toLowerCase().replace(/\s+/g, "-"),
-                curriculum: "IB",
-                priority: index,
-              });
+            const keyOf = (curriculum: string, name: string) => `${curriculum}|${name.trim().toLowerCase()}`;
+            const wanted = [
+              ...uniqueClean(data.ibSubjects).map((subjectName, priority) => ({ subjectName, curriculum: "IB" as const, priority })),
+              ...uniqueClean(data.igcseSubjects).map((subjectName, priority) => ({ subjectName, curriculum: "IGCSE" as const, priority })),
+            ];
+            const want = new Map(wanted.map((row) => [keyOf(row.curriculum, row.subjectName), row]));
+            const current = await tx.tutorSubject.findMany({
+              where: { tutorId: existing.id },
+              select: { id: true, subjectName: true, curriculum: true, priority: true },
             });
-            (data.igcseSubjects ?? []).forEach((name, index) => {
-              const trimmed = name.trim();
-              if (!trimmed) return;
-              subjectRows.push({
+
+            const stale = current.filter((row) => !want.has(keyOf(row.curriculum, row.subjectName))).map((row) => row.id);
+            if (stale.length > 0) await tx.tutorSubject.deleteMany({ where: { id: { in: stale } } });
+            for (const row of current) {
+              const next = want.get(keyOf(row.curriculum, row.subjectName));
+              if (next && next.priority !== row.priority) {
+                await tx.tutorSubject.update({ where: { id: row.id }, data: { priority: next.priority } });
+              }
+            }
+
+            const have = new Set(current.map((row) => keyOf(row.curriculum, row.subjectName)));
+            const fresh = wanted
+              .filter((row) => !have.has(keyOf(row.curriculum, row.subjectName)))
+              .map((row) => ({
+                ...row,
                 tutorId: existing.id,
-                subjectName: trimmed,
-                subjectSlug: trimmed.toLowerCase().replace(/\s+/g, "-"),
-                curriculum: "IGCSE",
-                priority: index,
-              });
-            });
-            if (subjectRows.length > 0) {
-              await tx.tutorSubject.createMany({ data: subjectRows, skipDuplicates: true });
+                subjectSlug: row.subjectName.toLowerCase().replace(/\s+/g, "-"),
+              }));
+            if (fresh.length > 0) {
+              await tx.tutorSubject.createMany({ data: fresh, skipDuplicates: true });
             }
           }
 
@@ -489,6 +525,7 @@ export async function PATCH(
             const requestedCity = data.primaryCitySlug?.trim() || null;
             const cityInput = requestedCity ?? currentPrimary?.citySlug ?? null;
             if (!cityInput) {
+              await publishGate();
               return {
                 notFound: false as const,
                 id: existing.id,
@@ -503,6 +540,7 @@ export async function PATCH(
             // the transaction rolls back, so nothing partial is written.
             const city = await resolveCityForTutor(tx, cityInput);
             if (!city) {
+              await publishGate();
               return {
                 notFound: false as const,
                 id: existing.id,
@@ -528,6 +566,7 @@ export async function PATCH(
             await tx.tutorLocation.createMany({ data: locationRows });
           }
 
+          await publishGate();
           return { notFound: false as const, id: existing.id, slug: data.slug ?? existing.slug };
         },
       }),
@@ -555,6 +594,7 @@ export async function PATCH(
     );
     return jsonNoStore({ ok: true, id: result.id, slug: result.slug, revalidated });
   } catch (err) {
+    if (err instanceof NotPublishableError) return jsonNoStore({ error: err.message }, { status: 409 });
     const message = err instanceof Error ? err.message : String(err);
     const transient = isTransientDbError(err);
     return jsonNoStore(

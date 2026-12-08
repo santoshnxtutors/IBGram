@@ -4,15 +4,23 @@ import { notFound } from "next/navigation";
 
 import { AdminShell } from "../../_components/AdminShell";
 import { AdminEmptyState, AdminPageHeader } from "../../_components/AdminPrimitives";
-import { can, requireCapability } from "../../_lib/access";
+import { ViewAs } from "../../_components/ViewAs";
+import { prisma } from "@/lib/db";
+
+import { can, getStaffContext, requireCapability } from "../../_lib/access";
 import { accountControlState } from "../../_lib/account-control";
+import { recordActivity } from "../../_lib/audit";
+import { scopeWhere, withScope } from "../../_lib/scope";
 import {
   loadTutor360,
+  type ActivityRow,
   type AuditSection,
   type AssetRow,
   type AvailabilityRow,
+  type ClassesSection,
   type CurriculumRow,
   type EarningsSection,
+  type PayoutsSection,
   type LocationRow,
   type MaskedValue,
   type ProfileSection,
@@ -654,10 +662,35 @@ function VerificationPanel({
 function StudentsPanel({
   students,
   sessions,
+  classes,
 }: {
   students: Section<StudentsSection>;
   sessions: Section<SessionsSection>;
+  classes: Section<ClassesSection>;
 }) {
+  const classColumns: Array<LedgerColumn<ClassesSection["rows"][number]>> = [
+    { key: "subject", header: "Subject", primary: true, cell: (row) => row.subject },
+    {
+      key: "student",
+      header: "Student",
+      cell: (row) => {
+        const name = row.student.value ?? row.student.masked;
+        return row.studentHref ? (
+          <Link href={row.studentHref} style={{ color: "var(--ac-navy-500)" }}>
+            {name}
+          </Link>
+        ) : (
+          name
+        );
+      },
+    },
+    { key: "scheduledAt", header: "Starts", cell: (row) => <Timestamp value={row.scheduledAt} /> },
+    { key: "minutes", header: "Minutes", align: "right", hideOnMobile: true, cell: (row) => row.minutes },
+    { key: "status", header: "Status", cell: (row) => row.status },
+    { key: "tutorMark", header: "Tutor", hideOnMobile: true, cell: (row) => row.tutorMark ?? "—" },
+    { key: "studentMark", header: "Student mark", cell: (row) => row.studentMark ?? "—" },
+  ];
+
   const studentColumns: Array<LedgerColumn<StudentsSection["rows"][number]>> = [
     { key: "name", header: "Student", primary: true, cell: (row) => row.name.value ?? row.name.masked },
     { key: "email", header: "Email", cell: (row) => row.email.value ?? row.email.masked },
@@ -732,11 +765,55 @@ function StudentsPanel({
           )}
         </Guard>
       </Card>
+
+      <Card title="Classes">
+        <Guard section={classes}>
+          {(data) => (
+            <>
+              <p className="mb-2" style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
+                {data.total} class{data.total === 1 ? "" : "es"} on the register
+                {data.byStatus.length > 0 && ` — ${data.byStatus.map((entry) => `${entry.count} ${entry.status}`).join(", ")}`}
+                {data.nextAt ? " · next " : ""}
+                {data.nextAt && <Timestamp value={data.nextAt} />}
+              </p>
+              <Ledger
+                caption="Classes on the register, with the tutor's and the student's attendance"
+                columns={classColumns}
+                rows={data.rows}
+                getRowKey={(row) => row.id}
+                getRowState={(row) =>
+                  row.status === "cancelled" || row.status === "no_show" ? "danger" : row.status === "completed" ? "done" : "active"
+                }
+                empty={{ title: "No classes", detail: "Classes appear here once one is scheduled for this tutor." }}
+              />
+            </>
+          )}
+        </Guard>
+      </Card>
     </div>
   );
 }
 
-function MoneyPanel({ earnings }: { earnings: Section<EarningsSection> }) {
+function MoneyPanel({ earnings, payouts }: { earnings: Section<EarningsSection>; payouts: Section<PayoutsSection> }) {
+  const payoutColumns: Array<LedgerColumn<PayoutsSection["rows"][number]>> = [
+    {
+      key: "period",
+      header: "Period",
+      primary: true,
+      cell: (row) => (
+        <span>
+          <Timestamp value={row.periodStart} /> – <Timestamp value={row.periodEnd} />
+        </span>
+      ),
+    },
+    { key: "sessions", header: "Classes", align: "right", hideOnMobile: true, cell: (row) => row.sessionCount },
+    { key: "gross", header: "Gross", align: "right", hideOnMobile: true, cell: (row) => <Money amount={row.gross} currency={row.currency} /> },
+    { key: "commission", header: "Commission", align: "right", hideOnMobile: true, cell: (row) => <Money amount={row.commission} currency={row.currency} /> },
+    { key: "net", header: "Net", align: "right", cell: (row) => <Money amount={row.net} currency={row.currency} /> },
+    { key: "status", header: "Status", cell: (row) => row.status },
+    { key: "paidAt", header: "Paid", cell: (row) => (row.paidAt ? <Timestamp value={row.paidAt} /> : "—") },
+  ];
+
   const paymentColumns: Array<LedgerColumn<EarningsSection["rows"][number]>> = [
     { key: "orderId", header: "Order", primary: true, cell: (row) => <Ref value={row.orderId} /> },
     { key: "customer", header: "Paid by", cell: (row) => row.customer.value ?? row.customer.masked },
@@ -751,6 +828,7 @@ function MoneyPanel({ earnings }: { earnings: Section<EarningsSection> }) {
   ];
 
   return (
+    <>
     <Card title="Money against this tutor">
       <Guard section={earnings}>
         {(data) =>
@@ -775,8 +853,8 @@ function MoneyPanel({ earnings }: { earnings: Section<EarningsSection> }) {
             {/* Said out loud because the figure above is money IN, and a page
                 headed "earnings" invites reading it as money paid out. */}
             <p className="mb-3" style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
-              These are payments students made for this tutor. Payouts to the tutor are not recorded in
-              the database, so nothing here says what has been paid out.
+              These are payments students made for this tutor. What was paid out to the tutor is in
+              Payouts below.
             </p>
             <Ledger
               caption="Payments naming this tutor"
@@ -791,6 +869,27 @@ function MoneyPanel({ earnings }: { earnings: Section<EarningsSection> }) {
         }
       </Guard>
     </Card>
+    <Card title="Payouts">
+      <Guard section={payouts}>
+        {(data) =>
+          !data.visible ? (
+            <p style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
+              Payout figures need the money capability. Ask an owner if you need them.
+            </p>
+          ) : (
+            <Ledger
+              caption="Payout statements for this tutor, newest period first"
+              columns={payoutColumns}
+              rows={data.rows}
+              getRowKey={(row) => row.id}
+              getRowState={(row) => (row.status === "paid" ? "done" : row.status === "failed" ? "danger" : "idle")}
+              empty={{ title: "No payouts", detail: "No payout statement has been drawn up for this tutor yet." }}
+            />
+          )
+        }
+      </Guard>
+    </Card>
+    </>
   );
 }
 
@@ -884,7 +983,7 @@ function ThreadsPanel({ threads }: { threads: Section<ThreadsSection> }) {
   );
 }
 
-function AuditPanel({ audit }: { audit: Section<AuditSection> }) {
+function AuditPanel({ audit, activity }: { audit: Section<AuditSection>; activity: Section<ActivityRow[]> }) {
   const auditColumns: Array<LedgerColumn<AuditSection["rows"][number]>> = [
     { key: "action", header: "Action", primary: true, cell: (row) => row.action },
     { key: "actor", header: "Who", cell: (row) => row.actor },
@@ -898,7 +997,13 @@ function AuditPanel({ audit }: { audit: Section<AuditSection> }) {
     { key: "createdAt", header: "When", cell: (row) => <Timestamp value={row.createdAt} /> },
   ];
 
+  const activityColumns: Array<LedgerColumn<ActivityRow>> = [
+    { key: "createdAt", header: "When", primary: true, cell: (row) => <Timestamp value={row.createdAt} /> },
+    { key: "path", header: "Page", cell: (row) => row.path },
+  ];
+
   return (
+    <>
     <Card
       title="Audit trail"
       actions={
@@ -928,6 +1033,20 @@ function AuditPanel({ audit }: { audit: Section<AuditSection> }) {
         )}
       </Guard>
     </Card>
+    <Card title="Who looked at this record">
+      <Guard section={activity}>
+        {(rows) => (
+          <Ledger
+            caption="Console page views on this tutor, newest first"
+            columns={activityColumns}
+            rows={rows}
+            getRowKey={(row) => row.id}
+            empty={{ title: "No views logged", detail: "No console page view is logged against this tutor yet." }}
+          />
+        )}
+      </Guard>
+    </Card>
+    </>
   );
 }
 
@@ -969,9 +1088,17 @@ export default async function AdminTutorRecord({
 }) {
   // The page this replaced had no gate at all — any signed-in admin, at any
   // level, could read a tutor's contact details off it.
-  await requireCapability("people.view");
+  const staff = await requireCapability("people.view");
 
   const [{ id }, query] = await Promise.all([params, searchParams]);
+  // A scoped operator's lists, search and inspector hold only their territory;
+  // an id or public slug typed in for another city is "not found" here too.
+  const territory = scopeWhere(staff, "tutors");
+  if (territory && (await prisma.tutor.count({ where: withScope({ OR: [{ id }, { slug: id }] }, territory) })) === 0) {
+    notFound();
+  }
+  // "Who opened this record" for the activity log; never blocks the render.
+  void recordActivity({ path: `/admin/tutors/${id}`, entityType: "Tutor", entityId: id });
 
   let tutor: Tutor360 | null = null;
   let loadError: string | null = null;
@@ -993,10 +1120,11 @@ export default async function AdminTutorRecord({
   }
   if (!tutor) notFound();
 
-  const [mayEdit, mayVerify, control] = await Promise.all([
+  const [mayEdit, mayVerify, control, viewer] = await Promise.all([
     can("tutors.edit"),
     can("tutors.verify"),
     accountControlState({ tutorId: tutor.id, userId: tutor.userId }).catch(() => null),
+    getStaffContext(),
   ]);
 
   const basePath = `/admin/tutors/${tutor.id}`;
@@ -1033,14 +1161,14 @@ export default async function AdminTutorRecord({
       label: "Students & sessions",
       href: buildHref(basePath, query, { tab: "students" }),
       badge: badgeOf(sections.students, (data) => data.rows.length),
-      alert: !sections.students.ok || !sections.sessions.ok,
+      alert: !sections.students.ok || !sections.sessions.ok || !sections.classes.ok,
     },
     {
       key: "money",
       label: "Money",
       href: buildHref(basePath, query, { tab: "money" }),
       badge: badgeOf(sections.earnings, (data) => data.rows.length),
-      alert: !sections.earnings.ok,
+      alert: !sections.earnings.ok || !sections.payouts.ok,
     },
     {
       key: "reviews",
@@ -1090,11 +1218,11 @@ export default async function AdminTutorRecord({
         mayVerify={mayVerify}
       />
     ),
-    students: <StudentsPanel students={sections.students} sessions={sections.sessions} />,
-    money: <MoneyPanel earnings={sections.earnings} />,
+    students: <StudentsPanel students={sections.students} sessions={sections.sessions} classes={sections.classes} />,
+    money: <MoneyPanel earnings={sections.earnings} payouts={sections.payouts} />,
     reviews: <ReviewsPanel reviews={sections.reviews} editHref={editHref} />,
     threads: <ThreadsPanel threads={sections.threads} />,
-    audit: <AuditPanel audit={sections.audit} />,
+    audit: <AuditPanel audit={sections.audit} activity={sections.activity} />,
   };
 
   return (
@@ -1143,6 +1271,9 @@ export default async function AdminTutorRecord({
               >
                 Edit tutor
               </Link>
+            )}
+            {tutor.userId && !tutor.deletedAt && (
+              <ViewAs ctx={viewer} userId={tutor.userId} label={tutor.name} returnTo={`${basePath}/`} />
             )}
           </>
         }

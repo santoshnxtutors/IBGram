@@ -1,8 +1,8 @@
 import type { NextRequest } from "next/server";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { applyRevalidationTargets } from "@/lib/cache/revalidation";
 import { prisma } from "@/lib/db";
 import { PRIVATE_ROOT } from "@/lib/documents/private-root";
 import { ingestLead } from "@/lib/leads/ingest";
@@ -11,19 +11,20 @@ import { tooManyApplications, uploadProblem } from "@/lib/application-intake";
 
 export const dynamic = "force-dynamic";
 
+// Every text field is bounded: this form is anonymous, and nginx lets 26MB through.
 const applicationSchema = z.object({
-  firstName: z.string().min(1).max(120),
-  lastName: z.string().min(1).max(120),
-  email: z.string().email().max(240),
-  phone: z.string().optional().nullable(),
-  currentLocation: z.string().optional().nullable(),
-  currentRole: z.string().optional().nullable(),
-  experienceYears: z.number().int().optional().nullable(),
-  noticePeriod: z.string().optional().nullable(),
-  expectedCompensation: z.string().optional().nullable(),
-  linkedInUrl: z.string().optional().nullable(),
-  portfolioUrl: z.string().optional().nullable(),
-  availability: z.string().optional().nullable(),
+  firstName: z.string({ message: "First name is required" }).min(1, "First name is required").max(120, "First name is too long"),
+  lastName: z.string({ message: "Last name is required" }).min(1, "Last name is required").max(120, "Last name is too long"),
+  email: z.string({ message: "A valid email is required" }).email("A valid email is required").max(240, "Email is too long"),
+  phone: z.string().max(40, "Phone number is too long").optional().nullable(),
+  currentLocation: z.string().max(160, "Location is too long").optional().nullable(),
+  currentRole: z.string().max(200, "Current role is too long").optional().nullable(),
+  experienceYears: z.number({ message: "Years of experience must be a number" }).int("Years of experience must be a whole number").min(0, "Years of experience cannot be negative").max(60, "Years of experience looks too high").optional().nullable(),
+  noticePeriod: z.string().max(120, "Notice period is too long").optional().nullable(),
+  expectedCompensation: z.string().max(120, "Expected compensation is too long").optional().nullable(),
+  linkedInUrl: z.string().max(300, "LinkedIn URL is too long").optional().nullable(),
+  portfolioUrl: z.string().max(300, "Portfolio URL is too long").optional().nullable(),
+  availability: z.string().max(400, "Availability is too long").optional().nullable(),
   consentAccepted: z.boolean().refine(Boolean, "Consent is required"),
 });
 
@@ -74,7 +75,7 @@ async function saveUpload(file: File, folder: "resumes" | "photos") {
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   // Before anything is read: the body is buffered whole and every file lands on disk.
-  if (tooManyApplications(clientIp(request.headers))) {
+  if (await tooManyApplications(clientIp(request.headers))) {
     return Response.json({ error: "Too many applications from this connection. Please try again later." }, { status: 429 });
   }
 
@@ -140,7 +141,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         answersJson: { availability },
       },
     });
-    revalidatePath(`/jobs/${job.slug}/`);
+    applyRevalidationTargets({ tags: [], paths: [`/jobs/${job.slug}/`], reason: "job application received" });
     /**
      * Onto the demand desk.
      *
@@ -159,6 +160,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     return Response.json({ item: { id: item.id } });
   } catch (err) {
-    return Response.json({ error: err instanceof Error ? err.message : "Could not save application" }, { status: 400 });
+    // Never the raw message: a Prisma error names tables and echoes the input.
+    console.error("[jobs/applications] could not save", err);
+    return Response.json({ error: "Could not save your application. Please try again." }, { status: 500 });
   }
 }

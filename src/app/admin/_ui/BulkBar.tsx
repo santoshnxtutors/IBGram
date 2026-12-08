@@ -1,9 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { previewBulkAction, runBulkAction, undoBulkAction } from "../_lib/bulk-actions";
 import type { BulkReportForClient } from "../_lib/bulk-actions";
+import { previewMacroBulkAction, runMacroBulkAction, undoMacroBulkAction } from "../_lib/macro-bulk-actions";
+import { MACRO_RUN_PREFIX } from "../_lib/macro-schema";
+import type { MacroOption } from "./MacroMenu";
 import { ReasonDialog } from "./ReasonDialog";
 import { selectionCount, type Selection } from "./ledger-state";
 
@@ -20,7 +23,15 @@ import { selectionCount, type Selection } from "./ledger-state";
  *
  * Afterwards the bar reports what happened per row and keeps an Undo button
  * for as long as the server says the window is open.
+ *
+ * Macros run from here too, through the same count-then-run confirm — which is
+ * the only way to fire one at "every matching row": the toolbar's MacroMenu
+ * refuses that, because it has no preview count. While a run is going the bar
+ * polls `/admin/api/bulk/progress` and shows how far it has got.
  */
+
+/** How often the bar asks how far a run has got. */
+const PROGRESS_POLL_MS = 1000;
 
 export type BulkBarAction = {
   /** Registry key, e.g. "lead.status". Resolved server-side. */
@@ -38,16 +49,29 @@ export type BulkBarProps = {
   /** The serialised filter string from the URL (`f`), passed through verbatim. */
   filters?: string | null;
   actions: readonly BulkBarAction[];
+  /** This surface's macros (`listMacros`), offered under the actions. */
+  macros?: readonly MacroOption[];
   onSelectAllMatching: () => void;
   onClear: () => void;
   /** Called after a run or an undo changed rows, so the surface can refresh. */
   onChanged?: () => void;
+  /** Acting on the one record open in the inspector: no selection count, no Clear. */
+  record?: boolean;
 };
+
+/** A registry action, or a macro dressed as one so every stage below handles both. */
+type Choice = BulkBarAction & { macro?: MacroOption };
 
 type Stage =
   | { kind: "idle" }
-  | { kind: "confirm"; action: BulkBarAction; affected: number | null; describedFilters: string[] }
-  | { kind: "running"; action: BulkBarAction; rows: number }
+  | { kind: "confirm"; action: Choice; affected: number | null; describedFilters: string[] }
+  | {
+      kind: "running";
+      action: Choice;
+      rows: number;
+      /** The server's clock when the run started; null when it could not be read (no meter then). */
+      since: string | null;
+    }
   | { kind: "report"; report: BulkReportForClient }
   | { kind: "undoing"; report: BulkReportForClient }
   | {
@@ -62,20 +86,85 @@ type Stage =
 const fmt = (value: number) => value.toLocaleString("en-IN");
 const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
 
+function macroChoice(macro: MacroOption): Choice {
+  return { action: `macro:${macro.id}`, label: `Run "${macro.name}"`, value: macro.id, valueLabel: macro.name, macro };
+}
+
+/** The action a run is recorded under, which is what the progress poll matches on. */
+function recordedAction(choice: Choice): string {
+  return choice.macro ? `${MACRO_RUN_PREFIX}${choice.macro.name}` : choice.action;
+}
+
+const isMacroReport = (report: BulkReportForClient) => report.action.startsWith(MACRO_RUN_PREFIX);
+
+/** The server's "now", so the poll never compares against the browser's clock. */
+async function progressAnchor(): Promise<string | null> {
+  try {
+    const response = await fetch("/admin/api/bulk/progress", { cache: "no-store" });
+    if (!response.ok) return null;
+    const body = (await response.json()) as { now?: unknown };
+    return typeof body.now === "string" ? body.now : null;
+  } catch {
+    return null;
+  }
+}
+
+type Progress = { key: string; done: number; failed: number; total: number };
+
 export function BulkBar({
   selection,
   totalMatching,
   filters,
   actions,
+  macros = [],
   onSelectAllMatching,
   onClear,
   onChanged,
+  record = false,
 }: BulkBarProps) {
   const [stage, setStage] = useState<Stage>({ kind: "idle" });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [undoOpen, setUndoOpen] = useState(false);
+  const [progress, setProgress] = useState<Progress | null>(null);
   const menuRef = useRef<HTMLDetailsElement | null>(null);
+
+  // Which run the meter is for; a reading for an earlier run is never shown.
+  const pollKey =
+    stage.kind === "running" && stage.since ? `${recordedAction(stage.action)}\u0000${stage.since}` : null;
+  const shownProgress = progress && progress.key === pollKey ? progress : null;
+
+  useEffect(() => {
+    if (!pollKey) return;
+    const [action, since] = pollKey.split("\u0000");
+    let stopped = false;
+    const poll = async () => {
+      try {
+        const response = await fetch(
+          `/admin/api/bulk/progress?${new URLSearchParams({ action: action ?? "", since: since ?? "" })}`,
+          { cache: "no-store" },
+        );
+        if (!response.ok) return;
+        const body = (await response.json()) as {
+          operation: { totalRows: number; succeeded: number; failed: number } | null;
+        };
+        if (stopped || !body.operation) return;
+        setProgress({
+          key: pollKey,
+          done: body.operation.succeeded,
+          failed: body.operation.failed,
+          total: body.operation.totalRows,
+        });
+      } catch {
+        // The meter stalls; the run itself is unaffected and still reports.
+      }
+    };
+    const timer = window.setInterval(() => void poll(), PROGRESS_POLL_MS);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+    };
+  }, [pollKey]);
 
   const selected = selectionCount(selection, totalMatching);
   const activeReport =
@@ -90,7 +179,7 @@ export function BulkBar({
     if (menuRef.current) menuRef.current.open = false;
   }
 
-  function choose(action: BulkBarAction) {
+  function choose(action: Choice) {
     closeMenu();
     setError(null);
     setStage({ kind: "confirm", action, affected: null, describedFilters: [] });
@@ -120,13 +209,15 @@ export function BulkBar({
     setError(null);
 
     if (affected === null) {
-      const result = await previewBulkAction({
-        action: action.action,
-        value: action.value,
-        selection,
-        filters: filters ?? null,
-        reason,
-      });
+      const result = action.macro
+        ? await previewMacroBulkAction({ macroId: action.macro.id, selection, filters: filters ?? null, reason })
+        : await previewBulkAction({
+            action: action.action,
+            value: action.value,
+            selection,
+            filters: filters ?? null,
+            reason,
+          });
       setBusy(false);
       if (!result.ok) {
         setError(result.error);
@@ -145,14 +236,17 @@ export function BulkBar({
       return;
     }
 
-    setStage({ kind: "running", action, rows: affected });
-    const result = await runBulkAction({
-      action: action.action,
-      value: action.value,
-      selection,
-      filters: filters ?? null,
-      reason,
-    });
+    const since = await progressAnchor();
+    setStage({ kind: "running", action, rows: affected, since });
+    const result = action.macro
+      ? await runMacroBulkAction({ macroId: action.macro.id, selection, filters: filters ?? null, reason })
+      : await runBulkAction({
+          action: action.action,
+          value: action.value,
+          selection,
+          filters: filters ?? null,
+          reason,
+        });
     setBusy(false);
     if (!result.ok) {
       setError(result.error);
@@ -170,7 +264,9 @@ export function BulkBar({
     setError(null);
     setStage({ kind: "undoing", report });
 
-    const result = await undoBulkAction({ operationId: report.operationId, reason });
+    const result = isMacroReport(report)
+      ? await undoMacroBulkAction({ operationId: report.operationId, reason })
+      : await undoBulkAction({ operationId: report.operationId, reason });
     setBusy(false);
     if (!result.ok) {
       setError(result.error);
@@ -194,8 +290,11 @@ export function BulkBar({
     if (stage.affected === null) {
       return `${fmt(selected)} ${plural(selected, "row is", "rows are")} selected. The exact number is counted in the database before anything changes.`;
     }
+    const rows = `${fmt(stage.affected)} ${plural(stage.affected, "row", "rows")}`;
     const lines = [
-      `This will set ${stage.action.label.replace(/^Set /, "").toLowerCase()} to "${stage.action.valueLabel}" on ${fmt(stage.affected)} ${plural(stage.affected, "row", "rows")}.`,
+      stage.action.macro
+        ? `This will run "${stage.action.macro.name}" on ${rows}: ${stage.action.macro.description.join("; ")}.`
+        : `This will set ${stage.action.label.replace(/^Set /, "").toLowerCase()} to "${stage.action.valueLabel}" on ${rows}.`,
       // The exact deadline comes back with the report, computed on the server.
       // Repeating the window length here would be a second copy of
       // UNDO_WINDOW_DAYS that nothing keeps in step.
@@ -208,54 +307,58 @@ export function BulkBar({
   return (
     <>
       <div
-        className="sticky bottom-0 z-30 mt-3 flex flex-col gap-2 rounded-[var(--ac-radius)] border px-3 py-2.5 sm:flex-row sm:items-center sm:gap-3"
+        className={`${record ? "" : "sticky bottom-0 z-30 mt-3 "}flex flex-col gap-2 rounded-[var(--ac-radius)] border px-3 py-2.5 sm:flex-row sm:items-center sm:gap-3`}
         style={{
           background: "var(--ac-surface)",
           borderColor: "var(--ac-line-strong)",
           color: "var(--ac-ink)",
         }}
         role="group"
-        aria-label="Bulk actions"
+        aria-label={record ? "Actions on this record" : "Bulk actions"}
       >
         {stage.kind === "idle" || stage.kind === "confirm" ? (
           <>
-            <p className="font-semibold" style={{ fontSize: "var(--ac-text-sm)", color: "var(--ac-ink)" }}>
-              {fmt(selected)} selected
-            </p>
+            {!record && (
+              <>
+                <p className="font-semibold" style={{ fontSize: "var(--ac-text-sm)", color: "var(--ac-ink)" }}>
+                  {fmt(selected)} selected
+                </p>
 
-            {selection.mode === "ids" && totalMatching > selected && (
-              <button
-                type="button"
-                onClick={onSelectAllMatching}
-                className="rounded-[var(--ac-radius-sm)] border px-2.5 py-1.5 font-semibold"
-                style={{
-                  borderColor: "var(--ac-line-strong)",
-                  background: "var(--ac-azure-50)",
-                  color: "var(--ac-navy-700)",
-                  fontSize: "var(--ac-text-xs)",
-                }}
-              >
-                Select all {fmt(totalMatching)} matching
-              </button>
+                {selection.mode === "ids" && totalMatching > selected && (
+                  <button
+                    type="button"
+                    onClick={onSelectAllMatching}
+                    className="rounded-[var(--ac-radius-sm)] border px-2.5 py-1.5 font-semibold"
+                    style={{
+                      borderColor: "var(--ac-line-strong)",
+                      background: "var(--ac-azure-50)",
+                      color: "var(--ac-navy-700)",
+                      fontSize: "var(--ac-text-xs)",
+                    }}
+                  >
+                    Select all {fmt(totalMatching)} matching
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={onClear}
+                  className="rounded-[var(--ac-radius-sm)] border px-2.5 py-1.5 font-semibold"
+                  style={{
+                    borderColor: "var(--ac-line)",
+                    background: "var(--ac-surface)",
+                    color: "var(--ac-ink-2)",
+                    fontSize: "var(--ac-text-xs)",
+                  }}
+                >
+                  Clear
+                </button>
+              </>
             )}
-
-            <button
-              type="button"
-              onClick={onClear}
-              className="rounded-[var(--ac-radius-sm)] border px-2.5 py-1.5 font-semibold"
-              style={{
-                borderColor: "var(--ac-line)",
-                background: "var(--ac-surface)",
-                color: "var(--ac-ink-2)",
-                fontSize: "var(--ac-text-xs)",
-              }}
-            >
-              Clear
-            </button>
 
             <div className="sm:ml-auto" />
 
-            {actions.length === 0 ? (
+            {actions.length === 0 && macros.length === 0 ? (
               <p style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
                 You cannot change these rows in bulk.
               </p>
@@ -297,6 +400,33 @@ export function BulkBar({
                       {action.label} → <strong>{action.valueLabel}</strong>
                     </button>
                   ))}
+                  {macros.length > 0 && (
+                    <>
+                      <p
+                        className="ac-section border-t px-3 pb-1 pt-2"
+                        style={{ borderColor: actions.length > 0 ? "var(--ac-line)" : "transparent" }}
+                      >
+                        Macros
+                      </p>
+                      {macros.map((macro) => (
+                        <button
+                          key={`macro:${macro.id}`}
+                          type="button"
+                          onClick={() => choose(macroChoice(macro))}
+                          className="block w-full px-3 py-2 text-left"
+                          style={{ fontSize: "var(--ac-text-sm)", color: "var(--ac-ink)" }}
+                        >
+                          Run <strong>{macro.name}</strong>
+                          <span
+                            className="mt-0.5 block"
+                            style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}
+                          >
+                            {macro.description.join(" · ")}
+                          </span>
+                        </button>
+                      ))}
+                    </>
+                  )}
                 </div>
               </details>
             )}
@@ -304,14 +434,26 @@ export function BulkBar({
         ) : null}
 
         {stage.kind === "running" && (
-          <p
-            aria-live="polite"
-            className="font-semibold"
-            style={{ fontSize: "var(--ac-text-sm)", color: "var(--ac-ink-2)" }}
-          >
-            Working through {fmt(stage.rows)} {stage.rows === 1 ? "row" : "rows"}… each one is recorded as it
-            goes, so a failure part-way stops nothing else.
-          </p>
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+            <p
+              aria-live="polite"
+              className="font-semibold"
+              style={{ fontSize: "var(--ac-text-sm)", color: "var(--ac-ink-2)" }}
+            >
+              {shownProgress
+                ? `${fmt(shownProgress.done + shownProgress.failed)} of ${fmt(shownProgress.total)} done${
+                    shownProgress.failed > 0 ? ` — ${fmt(shownProgress.failed)} failed so far` : ""
+                  }. Each row is recorded as it goes, so a failure part-way stops nothing else.`
+                : `Working through ${fmt(stage.rows)} ${stage.rows === 1 ? "row" : "rows"}… each one is recorded as it goes, so a failure part-way stops nothing else.`}
+            </p>
+            <progress
+              aria-label="Rows processed"
+              max={shownProgress?.total ?? stage.rows}
+              value={shownProgress ? shownProgress.done + shownProgress.failed : undefined}
+              className="h-1.5 w-full sm:ml-auto sm:w-48"
+              style={{ accentColor: "var(--ac-navy-500)" }}
+            />
+          </div>
         )}
 
         {stage.kind === "undoing" && (
@@ -472,10 +614,22 @@ function ResultLine({ report }: { report: BulkReportForClient }) {
   const allOk = report.failed === 0;
   return (
     <p aria-live="polite" style={{ fontSize: "var(--ac-text-sm)", color: "var(--ac-ink)" }}>
-      <strong>
-        {fmt(report.succeeded)} of {fmt(report.totalRows)}
-      </strong>{" "}
-      set to &ldquo;{report.valueLabel}&rdquo;
+      {isMacroReport(report) ? (
+        <>
+          &ldquo;{report.valueLabel}&rdquo; ran on{" "}
+          <strong>
+            {fmt(report.succeeded)} of {fmt(report.totalRows)}
+          </strong>{" "}
+          {plural(report.totalRows, "row", "rows")}
+        </>
+      ) : (
+        <>
+          <strong>
+            {fmt(report.succeeded)} of {fmt(report.totalRows)}
+          </strong>{" "}
+          set to &ldquo;{report.valueLabel}&rdquo;
+        </>
+      )}
       {allOk ? "." : ` — ${fmt(report.failed)} failed.`}
     </p>
   );

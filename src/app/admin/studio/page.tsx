@@ -82,6 +82,8 @@ export default async function AdminStudioPage({
   const tutorMissing = wall.rows.filter(
     (row) => row.tutorMissingMinutes !== null && row.tutorMissingMinutes >= 5 && row.present.length > 0,
   );
+  const studentMissing = wall.rows.filter((row) => row.studentMissingMinutes !== null && !row.nobodyCame);
+  const unreadWhispers = wall.rows.reduce((sum, row) => sum + row.unreadWhispers, 0);
 
   return (
     <AdminShell>
@@ -142,6 +144,8 @@ export default async function AdminStudioPage({
               { label: "Somebody present", value: live.length },
               { label: "Nobody joined", value: silent.length },
               { label: "Tutor missing 5m+", value: tutorMissing.length },
+              { label: "Student not joined", value: studentMissing.length },
+              { label: "Unread whispers", value: unreadWhispers },
             ]}
           />
 
@@ -178,6 +182,17 @@ export default async function AdminStudioPage({
                     </span>
                   </div>
 
+                  {/* The tutor asked the team something from inside the class.
+                      Answered by watching invisibly and opening the private
+                      channel, which is what marks it read. */}
+                  {row.unreadWhispers > 0 && (
+                    <p role="status" style={{ margin: "6px 0 0", fontSize: "var(--ac-text-xs)", fontWeight: 600, color: "var(--ac-danger)" }}>
+                      {row.unreadWhispers === 1
+                        ? "1 unread whisper from the tutor — watch invisibly to read and answer it."
+                        : `${row.unreadWhispers} unread whispers from the tutor — watch invisibly to read and answer them.`}
+                    </p>
+                  )}
+
                   <p style={{ margin: "6px 0 0", fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-2)" }}>
                     {row.present.length === 0 ? (
                       <span style={{ color: row.nobodyCame ? "var(--ac-danger)" : "var(--ac-ink-3)" }}>
@@ -189,7 +204,10 @@ export default async function AdminStudioPage({
                       <>
                         In the room:{" "}
                         {row.present
-                          .map((p) => `${p.role}${p.connectionGrade ? ` (${p.connectionGrade})` : ""}`)
+                          .map(
+                            (p) =>
+                              `${p.role} for ${p.minutesIn} min${p.connectionGrade ? ` (${p.connectionGrade} line)` : ""}`,
+                          )
                           .join(", ")}
                       </>
                     )}
@@ -197,6 +215,12 @@ export default async function AdminStudioPage({
                       <span style={{ color: "var(--ac-danger)" }}>
                         {" "}
                         · Tutor has not joined, {row.tutorMissingMinutes} minutes in.
+                      </span>
+                    )}
+                    {row.studentMissingMinutes !== null && !row.nobodyCame && (
+                      <span style={{ color: "var(--ac-danger)" }}>
+                        {" "}
+                        · Student has not joined, {row.studentMissingMinutes} minutes in.
                       </span>
                     )}
                     {/* Counted, never named. The names are in AccessLog, which

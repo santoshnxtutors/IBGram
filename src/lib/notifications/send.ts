@@ -4,7 +4,14 @@ import { prisma } from "@/lib/db";
 import { sendMailWithId } from "@/lib/mail";
 import { escalationRecipients, raiseNotification } from "@/lib/notify";
 
-import { EMAIL_KILL_SWITCH_KEY, GUARD_REFUSAL_STATUS, guard, type GuardRefusal } from "./types";
+import {
+  EMAIL_HOURLY_CAP_KEY,
+  EMAIL_KILL_SWITCH_KEY,
+  GUARD_REFUSAL_STATUS,
+  guard,
+  hourlyCapFromSetting,
+  type GuardRefusal,
+} from "./types";
 
 /**
  * The only way this codebase should send an email from now on.
@@ -48,7 +55,30 @@ export type GuardedEmailInput = {
    * re-read a number we were just given. Defaults to 0 — no throttle.
    */
   throttleMinutes?: number;
+  /**
+   * Values the recipient needs once and the log must never keep (a password).
+   * Cut from the stored copy wherever they appear; see `redactForStorage`.
+   */
+  secrets?: readonly string[];
 };
+
+/** What the stored copy says where a password was. */
+export const REDACTED = "[removed: IB Gram never stores passwords]";
+
+/**
+ * The text `OutboundMessage.body` keeps.
+ *
+ * A credentials email carries a live password, and the log row outlives it in
+ * every backup and in the email centre. Two nets: each value in `secrets` is cut
+ * wherever it appears (an edited template can word it any way), and any
+ * "password: x" line is cut whoever sent it. The recipient still gets the
+ * original; only the record is redacted.
+ */
+export function redactForStorage(text: string, secrets: readonly string[] = []): string {
+  let kept = text;
+  for (const secret of secrets) if (secret) kept = kept.split(secret).join(REDACTED);
+  return kept.replace(/(password[ \t]*:[ \t]*)\S[^\r\n]*/gi, `$1${REDACTED}`);
+}
 
 export type GuardedSendResult =
   | { ok: true; messageId: string; status: "sent" }
@@ -85,6 +115,7 @@ function describe(caught: unknown): string {
 /* -------------------------------------------------------------------------- */
 
 type Counts = {
+  globalHourlyCap: number;
   killSwitchOn: boolean;
   suppressed: boolean;
   sentToThisAddressLastHour: number;
@@ -108,13 +139,26 @@ function killSwitchFromSetting(value: unknown): boolean {
   return (value as Record<string, unknown>).on === true;
 }
 
+/**
+ * The global hourly cap in force: the operator's setting, or `GLOBAL_HOURLY`.
+ * Never throws; an unreadable setting is the default, not an open tap.
+ */
+export async function readHourlyCap(): Promise<number> {
+  try {
+    const row = await prisma.siteSetting.findUnique({ where: { key: EMAIL_HOURLY_CAP_KEY }, select: { value: true } });
+    return hourlyCapFromSetting(row?.value);
+  } catch {
+    return hourlyCapFromSetting(null);
+  }
+}
+
 async function gatherCounts(address: string, ruleId: string | null): Promise<Counts> {
   const now = Date.now();
   const hourAgo = new Date(now - HOUR_MS);
   const dayAgo = new Date(now - DAY_MS);
   const status = { in: [...SENT_STATUSES] };
 
-  const [hour, day, global, suppression, lastRuleSend, killRow] = await Promise.all([
+  const [hour, day, global, suppression, lastRuleSend, killRow, globalHourlyCap] = await Promise.all([
     prisma.outboundMessage.count({
       where: { channel: "email", toRef: address, status, createdAt: { gte: hourAgo } },
     }),
@@ -131,9 +175,11 @@ async function gatherCounts(address: string, ruleId: string | null): Promise<Cou
         })
       : Promise.resolve(null),
     prisma.siteSetting.findUnique({ where: { key: EMAIL_KILL_SWITCH_KEY }, select: { value: true } }),
+    readHourlyCap(),
   ]);
 
   return {
+    globalHourlyCap,
     killSwitchOn: killSwitchFromSetting(killRow?.value),
     suppressed: Boolean(suppression),
     sentToThisAddressLastHour: hour,
@@ -219,8 +265,9 @@ export async function sendGuardedEmail(input: GuardedEmailInput): Promise<Guarde
         channel: "email",
         templateKey: input.templateKey ?? null,
         toRef: address,
-        subject: input.subject,
-        body: input.text,
+        // The subject is stored too, and an edited template can put {{password}} there.
+        subject: redactForStorage(input.subject, input.secrets),
+        body: redactForStorage(input.text, input.secrets),
         status: "queued",
         ruleId: input.ruleId ?? null,
       },
@@ -278,4 +325,109 @@ export async function sendGuardedEmail(input: GuardedEmailInput): Promise<Guarde
     if (messageId) await stamp(messageId, { status: "failed", error: detail });
     return { ok: false, messageId, status: "failed", refusal: null, detail };
   }
+}
+
+/* -------------------------------------------------------------------------- */
+/* The queue the global cap fills                                             */
+/* -------------------------------------------------------------------------- */
+
+/** Rows re-sent per sweep, at most; the cap decides the real number. */
+const DRAIN_BATCH = 100;
+
+/** A held message older than this is not sent: a day-late reminder is wrong. */
+const DRAIN_WINDOW_MS = DAY_MS;
+
+/**
+ * Bodies never re-sent from the log. The stored copy of a credentials email
+ * is not the one the person needs (the password is not something to keep in
+ * a log), so a held one is closed with a message saying to re-issue it.
+ */
+const NOT_RESENT = new Set(["tutor.credentials", "student.credentials"]);
+
+function htmlFromText(text: string): string {
+  const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return escaped
+    .split(/\n{2,}/)
+    .map((paragraph) => `<p>${paragraph.replace(/\n/g, "<br>")}</p>`)
+    .join("\n");
+}
+
+/**
+ * Send what the global cap held, oldest first, while the hour has room.
+ *
+ * A held row is `queued` with the guard's reason in `error`; a row that is
+ * merely in flight is `queued` with no error, and is never touched. Each held
+ * row is claimed (`throttled`, "re-sending") before anything else, so two
+ * sweeps cannot both send it, then re-sent through `sendGuardedEmail`: a new
+ * row, and every ceiling asked again. The old row keeps the history and names
+ * the new one. If the cap refuses again, the new row is the one left queued,
+ * so a message is never queued twice.
+ *
+ * Only the stored plain text exists, so that is what is re-sent, with simple
+ * HTML made from it. A held row older than a day is closed, not sent.
+ */
+export async function drainQueuedEmails(now: Date): Promise<{ resent: number; closed: number; failed: number }> {
+  const out = { resent: 0, closed: 0, failed: 0 };
+  const since = new Date(now.getTime() - DRAIN_WINDOW_MS);
+
+  const stale = await prisma.outboundMessage.updateMany({
+    where: { channel: "email", status: "queued", error: { not: null }, createdAt: { lt: since } },
+    data: { status: "failed", error: "Held by the hourly cap for over a day, so it was not sent: a day-late message is usually wrong." },
+  });
+  out.closed += stale.count;
+
+  const cap = await readHourlyCap();
+  const sentLastHour = await prisma.outboundMessage.count({
+    where: { channel: "email", status: { in: [...SENT_STATUSES] }, createdAt: { gte: new Date(now.getTime() - HOUR_MS) } },
+  });
+  const room = Math.min(DRAIN_BATCH, cap - sentLastHour);
+  if (room <= 0) return out;
+
+  const held = await prisma.outboundMessage.findMany({
+    where: { channel: "email", status: "queued", error: { not: null }, createdAt: { gte: since } },
+    orderBy: { createdAt: "asc" },
+    take: room,
+    select: { id: true, toRef: true, subject: true, body: true, templateKey: true, ruleId: true, createdAt: true },
+  });
+
+  for (const row of held) {
+    try {
+      const claimed = await prisma.outboundMessage.updateMany({
+        where: { id: row.id, status: "queued", error: { not: null } },
+        data: { status: "throttled", error: "Held by the hourly cap; re-sending from the queue." },
+      });
+      if (claimed.count === 0) continue;
+
+      // A stored body with a password cut out would arrive saying so: close it too.
+      if ((row.templateKey && NOT_RESENT.has(row.templateKey)) || row.body.includes(REDACTED)) {
+        await stamp(row.id, {
+          status: "failed",
+          error: "Held by the hourly cap. Credentials are not re-sent from the log; re-issue them from the person's record.",
+        });
+        out.closed += 1;
+        continue;
+      }
+
+      const result = await sendGuardedEmail({
+        // Not stored on the row, so the re-send is treated as ordinary mail:
+        // every ceiling applies, and the kill switch holds it.
+        eventType: "queued.resend",
+        to: row.toRef,
+        subject: row.subject ?? "(no subject)",
+        html: htmlFromText(row.body),
+        text: row.body,
+        templateKey: row.templateKey,
+        ruleId: row.ruleId,
+      });
+      await stamp(row.id, {
+        error: `Held by the hourly cap at ${row.createdAt.toISOString()}; re-sent from the queue as message ${result.messageId ?? "(unrecorded)"} (${result.status}).`,
+      });
+      if (result.ok) out.resent += 1;
+      else out.failed += 1;
+    } catch (caught) {
+      out.failed += 1;
+      console.error(`[notifications] could not re-send held message ${row.id}:`, caught);
+    }
+  }
+  return out;
 }

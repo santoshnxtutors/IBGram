@@ -3,7 +3,7 @@ import { z } from "zod";
 import { jsonNoStore } from "@/lib/cache/revalidation";
 import { requireAdminRequest } from "../../../_lib/admin-auth";
 import { isResponse, requireCapabilityForApi } from "../../../_lib/access";
-import { mutateAs } from "../../../_lib/audit";
+import { mutateAs, requireReason } from "../../../_lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -47,12 +47,17 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
 
   const ctx = await requireCapabilityForApi("leads.manage");
   if (isResponse(ctx)) return ctx;
+  const reason = await requireReason(request);
+  if (isResponse(reason)) return reason;
 
   const { id } = await params;
   await mutateAs(ctx, {
     action: "lead.delete",
     entityType: "ContactLead",
     entityId: id,
+    reason,
+    destructive: true,
+    // The deleted row is what `run` returns, so the audit row keeps the only copy.
     run: (tx) => tx.contactLead.delete({ where: { id } }),
   });
   return jsonNoStore({ ok: true });

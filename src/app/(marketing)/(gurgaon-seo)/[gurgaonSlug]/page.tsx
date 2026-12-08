@@ -62,7 +62,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const countryPage = getCountrySeoPage(gurgaonSlug);
   if (countryPage) return buildCountrySeoMetadata(countryPage);
 
-  const cityPage = getCitySeoPage(gurgaonSlug);
+  const cityPage = await getCitySeoPage(gurgaonSlug);
   if (cityPage) return buildCitySeoMetadata(cityPage);
 
   const jobPage = getTutorJobSeoPage(gurgaonSlug);
@@ -112,7 +112,7 @@ export default async function RootSeoLandingPage({ params }: PageProps) {
 
   // Indian city pages (/mumbai/): the /gurgaon/ layout, with tutors based in that city when there
   // are any and the homepage tutors otherwise.
-  const cityPage = getCitySeoPage(gurgaonSlug);
+  const cityPage = await getCitySeoPage(gurgaonSlug);
   if (cityPage) {
     const [allTutors, homepageTutors, reviews] = await Promise.all([getPublicTutorsFromDb(), getVisibleTutorsForPage("/"), getPublicHomepageReviews()]);
     const localTutors = (allTutors ?? []).filter((tutor) => [tutor.primaryCitySlug, ...tutor.availableCitySlugs].includes(cityPage.slug)).slice(0, 6);

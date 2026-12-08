@@ -22,9 +22,10 @@ export const metadata = { title: "Canned replies | IB Gram Admin" };
  * situation that happened once, and the usage count is the only honest signal
  * of which is which.
  *
- * Phase 7 builds the inbox that consumes these and increments `usageCount`.
- * Until then the counts stay at zero and the page says so, rather than
- * presenting an empty column as though replies were going unused.
+ * The inbox's reply box (/admin/conversations/<id>) inserts these and
+ * increments `usageCount` when the reply is sent. Until the first one is, the
+ * page says so, rather than presenting an empty column as though replies were
+ * going unused.
  */
 
 const BASE_PATH = "/admin/replies";
@@ -178,8 +179,8 @@ export default async function RepliesPage({
                   it is failing to record use, rather than waiting for the
                   surface that does the recording. */}
               <p style={{ fontSize: "var(--ac-text-sm)", color: "var(--ac-ink-2)" }}>
-                Nothing has been used yet. The inbox that inserts a reply — and increments its count —
-                arrives with Phase 7; until then these are managed here and counted nowhere.
+                Nothing has been used yet. A reply is counted each time somebody inserts it from the
+                reply box on a conversation in the inbox and sends it.
               </p>
             </Panel>
           )}

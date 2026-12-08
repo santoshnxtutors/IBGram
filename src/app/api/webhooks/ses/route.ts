@@ -2,6 +2,7 @@ import { createVerify } from "node:crypto";
 
 import { prisma } from "@/lib/db";
 import { recordInbound, settleInbound } from "@/lib/integrations/inbox";
+import { secretOr } from "@/lib/integrations/runtime";
 import { classifySesNotification, suppressionWrite, type SesVerdict,
   isSnsCertificateUrl,
 } from "@/lib/notifications/ses-events";
@@ -240,7 +241,8 @@ async function applyEngagement(verdict: SesVerdict): Promise<boolean> {
 }
 
 export async function POST(request: Request) {
-  const allowedTopics = (process.env.SES_SNS_TOPIC_ARN ?? "")
+  // The integrations hub's SNS topic when its `ses` row names one, else SES_SNS_TOPIC_ARN.
+  const allowedTopics = ((await secretOr("ses", "snsTopicArn", "SES_SNS_TOPIC_ARN")) ?? "")
     .split(",")
     .map((arn) => arn.trim())
     .filter(Boolean);

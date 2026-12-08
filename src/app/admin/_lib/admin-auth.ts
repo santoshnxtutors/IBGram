@@ -129,12 +129,14 @@ export async function handleAdminLogin(request: NextRequest): Promise<Response> 
   const { username, password, remember } = parsed.data;
   const login = (await loginWithBackendAuth(request, username, password)) ?? (await verifyAdminCredentials(username, password));
   if (!login) {
+    // The name as typed, clipped: who was being guessed at is the useful part.
+    logAccess("login", "failed", { username: username.trim().slice(0, 64) }, request, ip);
     return jsonNoStore({ error: "Invalid admin credentials." }, { status: 401 });
   }
 
   if (!isOtpEnabled()) {
     LOGIN_ATTEMPTS.delete(ip);
-    logAccess("login", "ok", login, request, ip);
+    logAccess("login", "ok", whoSignedIn(login), request, ip);
     return sessionResponse({ ...login, remember }, request, ip);
   }
   // The password is right, but no session exists until the emailed code is entered.
@@ -168,14 +170,14 @@ export async function handleAdminOtpVerify(request: NextRequest): Promise<Respon
     if (result === "wrong") {
       return jsonNoStore({ error: "That code is not right. Check the newest email and try again." }, { status: 401 });
     }
-    logAccess("lockout", "failed", challenge, request, ip);
+    logAccess("lockout", "failed", whoSignedIn(challenge), request, ip);
     return restartResponse("Too many incorrect codes. Sign in again to get a new one.", 429);
   }
 
   const response = await sessionResponse(challenge, request, ip, challenge.cid);
   if (response.ok) {
     LOGIN_ATTEMPTS.delete(ip);
-    logAccess("login", "ok", challenge, request, ip);
+    logAccess("login", "ok", whoSignedIn(challenge), request, ip);
   }
   return response;
 }
@@ -204,7 +206,11 @@ export async function handleAdminLogout(request?: NextRequest): Promise<Response
   const response = withNoStoreHeaders(NextResponse.json({ ok: true, redirectTo: "/admin/login" }));
   response.cookies.set(COOKIE_NAME, "", cookieOptions(0));
   // Clearing this browser's cookie does nothing to a copy of it; revoking the row does.
-  const sid = verifySessionToken(request?.cookies.get(COOKIE_NAME)?.value)?.sid;
+  const session = verifySessionToken(request?.cookies.get(COOKIE_NAME)?.value);
+  if (session && request) {
+    logAccess("logout", "ok", { username: session.username, email: session.email, userId: session.userId }, request, clientIp(request.headers));
+  }
+  const sid = session?.sid;
   if (sid) {
     try {
       const { prisma } = await import("@/lib/db");
@@ -329,17 +335,24 @@ function cookieOptions(maxAge: number) {
   return { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict" as const, path: "/admin", maxAge };
 }
 
-/** Sign-ins and lockouts, into the access log. Not awaited: a log write must never hold up or fail a sign-in. */
-function logAccess(kind: "login" | "lockout", outcome: "ok" | "failed", login: VerifiedLogin, request: NextRequest, ip: string) {
+type AccessWho = { username: string; email?: string | null; userId?: string | null };
+
+function whoSignedIn(login: VerifiedLogin): AccessWho {
+  return { username: login.identity.username, email: login.email, userId: login.identity.userId };
+}
+
+/** Sign-ins (and failed ones), lockouts and sign-outs, into the access log. Not awaited: a log write must never hold up or fail a sign-in. */
+function logAccess(kind: "login" | "lockout" | "logout", outcome: "ok" | "failed", who: AccessWho, request: NextRequest, ip: string) {
   void import("./audit")
     .then(({ recordAccess }) =>
       recordAccess({
         kind,
         outcome,
-        email: login.email ?? null,
+        userId: who.userId ?? null,
+        email: who.email ?? null,
         ipAddress: ip,
         userAgent: request.headers.get("user-agent"),
-        meta: { username: login.identity.username, secondFactor: isOtpEnabled() ? "email-code" : "none" },
+        meta: { username: who.username, secondFactor: isOtpEnabled() ? "email-code" : "none" },
       }),
     )
     .catch(() => {});
@@ -505,7 +518,9 @@ async function verifyAdminCredentials(username: string, password: string): Promi
   const validEnvPassword = await verifyPassword(password);
   if (validEnvUsername && validEnvPassword) {
     return {
-      identity: { username: envUsername, role: "owner", permissions: ROLE_PERMISSIONS.owner },
+      // With the User row's id, sessionResponse opens a Session row and the
+      // cookie carries its sid, so this sign-in can be revoked like any other.
+      identity: { username: envUsername, userId: await envOwnerUserId(envUsername), role: "owner", permissions: ROLE_PERMISSIONS.owner },
       email: process.env.ADMIN_EMAIL,
     };
   }
@@ -513,6 +528,21 @@ async function verifyAdminCredentials(username: string, password: string): Promi
   // The legacy JSON admin store is retired: its users never had a StaffMember,
   // so getStaffContext refused them on every page anyway.
   return null;
+}
+
+/**
+ * The env owner's User row, when one exists. None, or a database outage, still
+ * signs them in without a Session row: this is the cutover path, and it must
+ * not lock the owner out before scripts/staff/migrate-admin-users.ts has run.
+ */
+async function envOwnerUserId(username: string): Promise<string | undefined> {
+  try {
+    const { prisma } = await import("@/lib/db");
+    const user = await prisma.user.findFirst({ where: { username, deletedAt: null }, select: { id: true } });
+    return user?.id;
+  } catch {
+    return undefined;
+  }
 }
 
 /** The new path: a User with a StaffMember row and an scrypt password. */

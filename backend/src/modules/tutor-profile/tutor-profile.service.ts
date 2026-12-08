@@ -77,6 +77,14 @@ const profileInput = z
     languages: names(10),
     ibSubjects: names(),
     igcseSubjects: names(),
+    /**
+     * The level beside each subject, keyed "IB:Physics" / "IGCSE:Biology".
+     * A subject missing from the map keeps whatever level it has, so an older
+     * client that never sends this cannot wipe the levels onboarding set.
+     */
+    subjectLevels: z
+      .record(z.string().max(120, "That subject name is too long."), z.string().trim().max(40, "Keep each level under 40 characters."))
+      .default({}),
     ibProgrammes: z.array(z.enum(PROGRAMMES)).default([]),
     experienceYears: z.number().int().min(0).max(60).nullable().default(null),
     hourlyRate: z.unknown().transform((value, ctx) => {
@@ -148,6 +156,125 @@ function metadataOf(value: unknown): Record<string, unknown> {
 
 const stringList = (value: unknown) => (Array.isArray(value) ? value.map(String) : []);
 
+/* -------------------------------------------------------------------------- */
+/* Saving merges: rows the form did not show are never dropped                */
+/* -------------------------------------------------------------------------- */
+
+type StoredSubject = { id: string; subjectName: string; curriculum: string; level: string | null; priority: number };
+type WantedSubject = { subjectName: string; curriculum: "IB" | "IGCSE"; priority: number };
+
+const subjectKey = (curriculum: string, name: string) => `${curriculum}|${name.trim().toLowerCase()}`;
+
+/** The level shown beside a subject: every distinct level on its rows ("HL, SL"). */
+export function shownLevel(rows: ReadonlyArray<{ level: string | null }>): string {
+  return uniq(rows.map((row) => row.level?.trim())).join(", ");
+}
+
+/**
+ * Subjects, merged.
+ *
+ * Saving used to delete every TutorSubject row and recreate them WITHOUT a
+ * level — so one save by the tutor wiped the levels onboarding wrote and the
+ * public profile shows. A subject still listed now keeps its rows untouched
+ * (bar its order) unless the level the tutor submitted differs from the one
+ * they were shown; then that subject alone is rewritten with the new level.
+ */
+export function planSubjects(
+  current: readonly StoredSubject[],
+  wanted: readonly WantedSubject[],
+  levels: Readonly<Record<string, string>>,
+) {
+  const groups = new Map<string, StoredSubject[]>();
+  for (const row of current) {
+    const key = subjectKey(row.curriculum, row.subjectName);
+    groups.set(key, [...(groups.get(key) ?? []), row]);
+  }
+
+  const seen = new Set<string>();
+  const drop: string[] = [];
+  const reorder: Array<{ id: string; priority: number }> = [];
+  const create: Array<WantedSubject & { level: string | null }> = [];
+
+  for (const want of wanted) {
+    const key = subjectKey(want.curriculum, want.subjectName);
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    const rows = groups.get(key) ?? [];
+    const asked = levels[`${want.curriculum}:${want.subjectName}`]?.trim();
+    if (rows.length > 0 && (asked === undefined || asked === shownLevel(rows))) {
+      for (const row of rows) if (row.priority !== want.priority) reorder.push({ id: row.id, priority: want.priority });
+      continue;
+    }
+    drop.push(...rows.map((row) => row.id));
+    create.push({ ...want, level: asked || null });
+  }
+
+  for (const [key, rows] of groups) if (!seen.has(key)) drop.push(...rows.map((row) => row.id));
+  return { drop, reorder, create };
+}
+
+type StoredPlace = {
+  id: string;
+  citySlug: string;
+  areaSlug: string | null;
+  sectorSlug: string | null;
+  societySlug: string | null;
+  isPrimary: boolean;
+};
+type WantedPlace = {
+  citySlug: string;
+  areaSlug?: string | null;
+  sectorSlug?: string | null;
+  societySlug?: string | null;
+  priority: number;
+};
+
+const placeKeyOf = (row: { citySlug: string; areaSlug?: string | null; sectorSlug?: string | null; societySlug?: string | null }) =>
+  [row.citySlug, row.areaSlug ?? "", row.sectorSlug ?? "", row.societySlug ?? ""].join("|");
+
+/**
+ * Locations, merged, within the one city the form shows.
+ *
+ * Only rows in `scope` (the city the form showed, and the one submitted) are
+ * the form's to drop. A place still listed keeps its row — its id, the
+ * operator's primary flag, nearby school, radius — and only the editor's own
+ * fields are updated. Rows in other cities are not touched. If the primary
+ * row was dropped (the tutor moved city), the first place submitted takes it,
+ * so a tutor who had a primary city still has exactly one.
+ */
+export function planLocations<W extends WantedPlace>(
+  current: readonly StoredPlace[],
+  wanted: readonly W[],
+  scope: ReadonlySet<string>,
+) {
+  const inScope = current.filter((row) => scope.has(row.citySlug));
+  const byKey = new Map(inScope.map((row) => [placeKeyOf(row), row]));
+  const used = new Set<string>();
+  const keep: Array<{ id: string; want: W; promote: boolean }> = [];
+  const create: Array<W & { isPrimary: boolean }> = [];
+
+  for (const want of wanted) {
+    const match = byKey.get(placeKeyOf(want));
+    if (match && !used.has(match.id)) {
+      used.add(match.id);
+      keep.push({ id: match.id, want, promote: false });
+    } else {
+      create.push({ ...want, isPrimary: false });
+    }
+  }
+
+  const drop = inScope.filter((row) => !used.has(row.id)).map((row) => row.id);
+  const lostPrimary =
+    current.some((row) => row.isPrimary) && !current.some((row) => row.isPrimary && !drop.includes(row.id));
+  if (lostPrimary && wanted.length > 0) {
+    const first = keep.find((entry) => entry.want === wanted[0]);
+    if (first) first.promote = true;
+    else if (create[0]) create[0].isPrimary = true;
+  }
+  return { drop, keep, create };
+}
+
 function deriveStatus(tutor: { status: string; approved: boolean } | null): TutorProfileView["status"] {
   if (!tutor) return "none";
   if (tutor.status === "archived") return "rejected";
@@ -206,13 +333,29 @@ export async function getMyTutorProfile(userId: string): Promise<TutorProfileVie
       profile: true,
       subjects: { orderBy: { priority: "asc" } },
       curriculums: true,
-      locations: { orderBy: { priority: "asc" }, include: { city: { include: { state: true, country: true } } } },
+      // The primary row first: it is the city the form shows and edits.
+      locations: {
+        orderBy: [{ isPrimary: "desc" }, { priority: "asc" }],
+        include: { city: { include: { state: true, country: true } } },
+      },
     },
   });
   if (!tutor) return { status: "none", profile: null };
 
   const metadata = metadataOf(tutor.profile?.metadata);
   const loc = tutor.locations[0];
+  // One city's places. Rows an operator added in other cities are not shown,
+  // and a save leaves them alone (planLocations).
+  const places = tutor.locations.filter((row) => row.citySlug === loc?.citySlug);
+  const subjectLevels: Record<string, string> = {};
+  for (const subject of tutor.subjects) {
+    const key = `${subject.curriculum}:${subject.subjectName}`;
+    if (key in subjectLevels) continue;
+    const level = shownLevel(
+      tutor.subjects.filter((row) => subjectKey(row.curriculum, row.subjectName) === subjectKey(subject.curriculum, subject.subjectName)),
+    );
+    if (level) subjectLevels[key] = level;
+  }
   const savedModes = stringList(metadata.teachingModes).map((m) => m.toLowerCase());
   const modes = savedModes.length
     ? MODES.filter((m) => savedModes.some((s) => s.includes(m)))
@@ -236,8 +379,10 @@ export async function getMyTutorProfile(userId: string): Promise<TutorProfileVie
       avatarUrl: tutor.avatarUrl,
       tags: tutor.profile?.tags ?? [],
       languages: tutor.profile?.languages ?? [],
-      ibSubjects: tutor.subjects.filter((s) => s.curriculum === "IB").map((s) => s.subjectName),
-      igcseSubjects: tutor.subjects.filter((s) => s.curriculum === "IGCSE").map((s) => s.subjectName),
+      // Unique: one subject taught at two levels is two rows, one name.
+      ibSubjects: uniq(tutor.subjects.filter((s) => s.curriculum === "IB").map((s) => s.subjectName)),
+      igcseSubjects: uniq(tutor.subjects.filter((s) => s.curriculum === "IGCSE").map((s) => s.subjectName)),
+      subjectLevels,
       ibProgrammes: uniq(tutor.curriculums.filter((c) => c.curriculum === "IB").map((c) => c.programme)).filter(
         (p): p is (typeof PROGRAMMES)[number] => (PROGRAMMES as readonly string[]).includes(p),
       ),
@@ -255,9 +400,9 @@ export async function getMyTutorProfile(userId: string): Promise<TutorProfileVie
       countryName: loc?.city.country.name ?? "India",
       state: loc?.city.state.name ?? "",
       city: loc?.cityName ?? (typeof metadata.signupCity === "string" ? metadata.signupCity : ""),
-      areas: uniq(tutor.locations.map((l) => l.areaName)),
-      sectors: uniq(tutor.locations.map((l) => l.sectorName)),
-      societies: uniq(tutor.locations.map((l) => l.societyName)),
+      areas: uniq(places.map((l) => l.areaName)),
+      sectors: uniq(places.map((l) => l.sectorName)),
+      societies: uniq(places.map((l) => l.societyName)),
       travelNotes: loc?.notes ?? "",
       teachingModes: modes,
       countriesCovered: stringList(metadata.countriesCovered),
@@ -360,31 +505,70 @@ export async function upsertMyTutorProfile(userId: string, body: unknown): Promi
         update: profileData,
       });
 
-      await tx.tutorSubject.deleteMany({ where: { tutorId: tutor.id } });
-      await tx.tutorSubject.createMany({
-        data: [
+      // Subjects: merged (planSubjects) — a save no longer wipes their levels.
+      {
+        const wanted = [
           ...ibSubjects.map((subjectName, priority) => ({ subjectName, curriculum: "IB" as const, priority })),
           ...igcseSubjects.map((subjectName, priority) => ({ subjectName, curriculum: "IGCSE" as const, priority })),
-        ]
-          .map((row) => ({ ...row, tutorId: tutor.id, subjectSlug: slugify(row.subjectName) }))
-          .filter((row) => row.subjectSlug),
-        skipDuplicates: true,
-      });
+        ].filter((row) => slugify(row.subjectName));
+        const current = existing
+          ? await tx.tutorSubject.findMany({
+              where: { tutorId: tutor.id },
+              select: { id: true, subjectName: true, curriculum: true, level: true, priority: true },
+            })
+          : [];
+        const plan = planSubjects(current, wanted, input.subjectLevels);
+        if (plan.drop.length) await tx.tutorSubject.deleteMany({ where: { id: { in: plan.drop } } });
+        for (const row of plan.reorder) await tx.tutorSubject.update({ where: { id: row.id }, data: { priority: row.priority } });
+        if (plan.create.length) {
+          await tx.tutorSubject.createMany({
+            data: plan.create.map((row) => ({ ...row, tutorId: tutor.id, subjectSlug: slugify(row.subjectName) })),
+            skipDuplicates: true,
+          });
+        }
+      }
 
-      await tx.tutorCurriculum.deleteMany({ where: { tutorId: tutor.id } });
-      await tx.tutorCurriculum.createMany({
-        data: [
-          ...(ibSubjects.length ? [{ curriculum: "IB" as const, programme: null, isPrimary: true }] : []),
-          ...(igcseSubjects.length ? [{ curriculum: "IGCSE" as const, programme: null, isPrimary: !ibSubjects.length }] : []),
-          ...(ibSubjects.length ? input.ibProgrammes.map((programme) => ({ curriculum: "IB" as const, programme, isPrimary: false })) : []),
-        ].map((row) => ({ ...row, tutorId: tutor.id })),
-      });
+      // Curricula: only the rows this form represents (IB, IGCSE, the three
+      // IB programmes) are its to add or drop, and a kept row keeps its
+      // primary flag. A new row is primary only when nothing kept is.
+      {
+        const shownProgramme = (programme: string | null) =>
+          programme === null || (PROGRAMMES as readonly string[]).includes(programme);
+        const wanted = [
+          ...(ibSubjects.length ? [{ curriculum: "IB" as const, programme: null as string | null }] : []),
+          ...(igcseSubjects.length ? [{ curriculum: "IGCSE" as const, programme: null as string | null }] : []),
+          ...(ibSubjects.length ? input.ibProgrammes.map((programme) => ({ curriculum: "IB" as const, programme: programme as string | null })) : []),
+        ];
+        const keyOf = (row: { curriculum: string; programme: string | null }) => `${row.curriculum}|${row.programme ?? ""}`;
+        const current = existing
+          ? await tx.tutorCurriculum.findMany({
+              where: { tutorId: tutor.id },
+              select: { id: true, curriculum: true, programme: true, isPrimary: true },
+            })
+          : [];
+        const wantedKeys = new Set(wanted.map(keyOf));
+        const drop = current
+          .filter((row) => row.curriculum !== "BOTH" && shownProgramme(row.programme) && !wantedKeys.has(keyOf(row)))
+          .map((row) => row.id);
+        if (drop.length) await tx.tutorCurriculum.deleteMany({ where: { id: { in: drop } } });
 
+        const have = new Set(current.map(keyOf));
+        const primaryKept = current.some((row) => row.isPrimary && !drop.includes(row.id));
+        const primaryCurriculum = ibSubjects.length ? "IB" : "IGCSE";
+        const fresh = wanted
+          .filter((row) => !have.has(keyOf(row)))
+          .map((row) => ({
+            ...row,
+            tutorId: tutor.id,
+            isPrimary: !primaryKept && row.curriculum === primaryCurriculum && row.programme === null,
+          }));
+        if (fresh.length) await tx.tutorCurriculum.createMany({ data: fresh, skipDuplicates: true });
+      }
+
+      // Locations: merged within the city the form shows (planLocations).
       // Same row shape the admin editor writes: one row per area / sector / society.
-      await tx.tutorLocation.deleteMany({ where: { tutorId: tutor.id } });
       {
         const base = {
-          tutorId: tutor.id,
           cityId: city.id,
           cityName: city.name,
           citySlug: city.slug,
@@ -392,15 +576,47 @@ export async function upsertMyTutorProfile(userId: string, body: unknown): Promi
           homeTutoringAvailable: input.teachingModes.includes("home"),
           hybridTutoringAvailable: input.teachingModes.includes("hybrid"),
           notes: input.travelNotes || null,
-          isActive: true,
+        };
+        type Place = typeof base & {
+          priority: number;
+          areaName?: string;
+          areaSlug?: string;
+          sectorName?: string;
+          sectorSlug?: string;
+          societyName?: string;
+          societySlug?: string;
         };
         let priority = 0;
-        const rows = [
+        const rows: Place[] = [
           ...uniq(input.areas).map((areaName) => ({ ...base, areaName, areaSlug: slugify(areaName), priority: priority++ })),
           ...uniq(input.sectors).map((sectorName) => ({ ...base, sectorName, sectorSlug: slugify(sectorName), priority: priority++ })),
           ...uniq(input.societies).map((societyName) => ({ ...base, societyName, societySlug: slugify(societyName), priority: priority++ })),
         ];
-        await tx.tutorLocation.createMany({ data: rows.length ? rows : [{ ...base, priority: 0 }] });
+        const wanted: Place[] = rows.length ? rows : [{ ...base, priority: 0 }];
+
+        const current = existing
+          ? await tx.tutorLocation.findMany({
+              where: { tutorId: tutor.id },
+              orderBy: [{ isPrimary: "desc" }, { priority: "asc" }],
+              select: { id: true, citySlug: true, areaSlug: true, sectorSlug: true, societySlug: true, isPrimary: true },
+            })
+          : [];
+        const scope = new Set([city.slug, ...(current[0] ? [current[0].citySlug] : [])]);
+        const plan = planLocations(current, wanted, scope);
+
+        // Dropped first: the one-primary-per-tutor index must never see two.
+        if (plan.drop.length) await tx.tutorLocation.deleteMany({ where: { id: { in: plan.drop } } });
+        for (const entry of plan.keep) {
+          await tx.tutorLocation.update({
+            where: { id: entry.id },
+            data: { ...entry.want, ...(entry.promote ? { isPrimary: true } : {}) },
+          });
+        }
+        if (plan.create.length) {
+          await tx.tutorLocation.createMany({
+            data: plan.create.map((row) => ({ ...row, tutorId: tutor.id, isActive: true })),
+          });
+        }
       }
     },
     { timeout: 20_000 },

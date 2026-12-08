@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Stars } from "@/components/dashboard/ui";
 import { BadgeCheck, CheckCircle2, Loader2, Star } from "lucide-react";
+import type { ReviewInvite } from "@/lib/reviews/requests";
 
 type Tutor = {
   id: string;
@@ -21,9 +22,21 @@ type Curriculum = "IB" | "IGCSE" | "BOTH";
 const field = "h-12 rounded-xl";
 
 /** Public review form reached from a tutor's shared link or QR code. */
-export function ReviewFormClient({ tutor, rating, count }: { tutor: Tutor; rating: number | null; count: number }) {
+export function ReviewFormClient({
+  tutor,
+  rating,
+  count,
+  invite = null,
+}: {
+  tutor: Tutor;
+  rating: number | null;
+  count: number;
+  /** From a review request's link: prefilled and attributed, no sign-in. */
+  invite?: ReviewInvite | null;
+}) {
+  const invited = invite?.state === "ready" ? invite : null;
   const [stars, setStars] = useState(5);
-  const [authorName, setAuthorName] = useState("");
+  const [authorName, setAuthorName] = useState(invited?.name ?? "");
   const [authorRole, setAuthorRole] = useState("");
   const [location, setLocation] = useState("");
   const [curriculum, setCurriculum] = useState<Curriculum | "">("");
@@ -47,6 +60,7 @@ export function ReviewFormClient({ tutor, rating, count }: { tutor: Tutor; ratin
           curriculum: curriculum || null,
           rating: stars,
           quote,
+          token: invited?.token ?? null,
         }),
       });
       const body = (await res.json().catch(() => null)) as { error?: string } | null;
@@ -125,6 +139,17 @@ export function ReviewFormClient({ tutor, rating, count }: { tutor: Tutor; ratin
               <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
                 A couple of honest sentences helps other IB and IGCSE families enormously. Takes a minute.
               </p>
+              {invited && (
+                <p className="mt-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-800">
+                  You were invited after your {invited.classLabel ? `${invited.classLabel} ` : ""}class, so this review is
+                  linked to it. No sign-in needed.
+                </p>
+              )}
+              {invite?.state === "unusable" && (
+                <p className="mt-2 rounded-xl border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                  {invite.reason}
+                </p>
+              )}
             </div>
 
             <div>

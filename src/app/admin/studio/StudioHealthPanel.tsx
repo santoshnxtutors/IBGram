@@ -1,4 +1,4 @@
-import { ROOM_DISPLAY_CAP, type StudioHealth } from "@/lib/studio/health";
+import { LOSSY_PERCENT, ROOM_DISPLAY_CAP, type StudioHealth } from "@/lib/studio/health";
 
 import { Timestamp } from "../_ui/marks";
 import { MetricRail, Panel } from "../_ui/page-shell";
@@ -60,7 +60,7 @@ function Degraded({ reason }: { reason: string }) {
 }
 
 export function StudioHealthPanel({ health }: { health: StudioHealth }) {
-  const { media, grades } = health;
+  const { media, grades, network } = health;
 
   return (
     <section style={{ marginTop: 20 }}>
@@ -204,6 +204,43 @@ export function StudioHealthPanel({ health }: { health: StudioHealth }) {
       ) : (
         <Panel>
           <Degraded reason={grades.reason} />
+        </Panel>
+      )}
+
+      <h2 className="ac-section" style={{ margin: "20px 0 10px" }}>
+        NETWORK PATH AND LOSS · LAST 7 DAYS
+      </h2>
+
+      {network.ok ? (
+        <>
+          <MetricRail
+            metrics={[
+              {
+                // "—", not 0%, when no browser has said: no data is not a healthy network.
+                label:
+                  network.relayedPercent === null
+                    ? "Through a relay (nothing reported)"
+                    : `Through a relay, of ${num(network.pathReported)}`,
+                value: network.relayedPercent === null ? "—" : `${network.relayedPercent}%`,
+              },
+              {
+                label:
+                  network.averageLossPercent === null
+                    ? "Packet loss (nothing reported)"
+                    : `Average packet loss, of ${num(network.lossReported)}`,
+                value: network.averageLossPercent === null ? "—" : `${network.averageLossPercent}%`,
+              },
+              { label: `Losing ${LOSSY_PERCENT}% or more`, value: num(network.lossy) },
+            ]}
+          />
+          <p style={{ margin: "8px 0 0", fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
+            As each browser measured it when its connection grade changed. A high relay share means UDP is
+            being blocked on the way to the media server; it is not anybody&apos;s fault, and it is platform-wide only.
+          </p>
+        </>
+      ) : (
+        <Panel>
+          <Degraded reason={network.reason} />
         </Panel>
       )}
 

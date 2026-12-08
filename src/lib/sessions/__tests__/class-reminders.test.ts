@@ -88,6 +88,33 @@ describe("sweepClassReminders", () => {
     expect(h.remind.mock.calls[0]![1].userId).toBe("tut");
   });
 
+  it("gives a class its last call ten minutes out, urgent, under its own window", async () => {
+    h.sessions.mockResolvedValue([session("now", "2026-11-11T09:08:00.000Z")]);
+
+    await sweepClassReminders(NOW);
+
+    expect(h.done.mock.calls[0]![0].where.subjectId).toEqual({ in: ["now@10m", "now@1h"] });
+    const calls = h.remind.mock.calls.map(([r, to]) => [r.subjectId, r.heading, r.priority, to.userId]);
+    expect(calls).toEqual([
+      ["now@10m", "Your class starts in 10 minutes", "urgent", "stu"],
+      ["now@10m", "Your class starts in 10 minutes", "urgent", "tut"],
+    ]);
+  });
+
+  it("skips the last call for whoever had the hour's reminder only minutes ago", async () => {
+    h.sessions.mockResolvedValue([session("late-booked", "2026-11-11T09:06:00.000Z")]);
+    h.done.mockResolvedValue([
+      // Booked a quarter of an hour ahead: the hour's reminder went five minutes ago.
+      { userId: "stu", subjectId: "late-booked@1h", createdAt: new Date("2026-11-11T08:55:00.000Z") },
+      // The tutor's went long enough ago that "ten minutes" is news.
+      { userId: "tut", subjectId: "late-booked@1h", createdAt: new Date("2026-11-11T08:06:00.000Z") },
+    ]);
+
+    await sweepClassReminders(NOW);
+
+    expect(h.remind.mock.calls.map(([r, to]) => [r.subjectId, to.userId])).toEqual([["late-booked@10m", "tut"]]);
+  });
+
   it("uses the student's stored zone, gives in-person classes no link, and skips deleted accounts", async () => {
     h.sessions.mockResolvedValue([
       session("s1", "2026-11-11T20:00:00.000Z", {

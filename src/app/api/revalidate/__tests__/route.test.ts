@@ -74,5 +74,18 @@ describe("POST /api/revalidate", () => {
     expect(response.status).toBe(400);
     expect(revalidateTag).not.toHaveBeenCalled();
   });
+
+  it("accepts the jobs and SEO tags the admin routes relay to siblings", async () => {
+    const tags = ["jobs", "seo:redirects", "seo:canonicals", "seo:robots", "seo:sitemap"];
+    const response = await post({ tags }, "test-secret");
+    expect(response.status).toBe(200);
+    for (const tag of tags) expect(revalidateTag).toHaveBeenCalledWith(tag, "max");
+  });
+
+  it("applies a relayed expireNow as an immediate expiry", async () => {
+    const response = await post({ tags: ["cms:tutor-reviews:t-1"], expireNow: true }, "test-secret");
+    expect(response.status).toBe(200);
+    expect(revalidateTag).toHaveBeenCalledWith("cms:tutor-reviews:t-1", { expire: 0 });
+  });
 });
 

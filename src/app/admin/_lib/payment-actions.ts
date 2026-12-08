@@ -7,7 +7,9 @@ import { prisma } from "@/lib/db";
 import { commissionFor } from "@/lib/money/commission";
 import { formatMoney, round, toMoney, toStored, type Money } from "@/lib/money/decimal";
 import { recordPayment, recordRefund, toStoredEntries, type EntryDraft } from "@/lib/money/ledger";
+import { dispatchEvent } from "@/lib/notifications/event";
 import { ORDER_ID_RE, razorpay, syncPayment } from "@/lib/razorpay";
+import { razorpayKeys } from "@/lib/integrations/runtime";
 
 import {
   AccessDeniedError,
@@ -670,6 +672,8 @@ async function settleApproved(refundId: string, reference?: string | null): Prom
           tutorId: true,
           paidAt: true,
           createdAt: true,
+          studentId: true,
+          payerUserId: true,
           refunds: { select: { id: true, amount: true, status: true } },
         },
       },
@@ -731,7 +735,7 @@ async function settleApproved(refundId: string, reference?: string | null): Prom
       gatewayRefundId = refund.gatewayRefundId;
       note = `Razorpay refund ${refund.gatewayRefundId}`;
     } else {
-      const configured = Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET);
+      const configured = (await razorpayKeys()) !== null;
       if (!configured) {
         /**
          * Degrade, do not pretend.
@@ -841,6 +845,24 @@ async function settleApproved(refundId: string, reference?: string | null): Prom
       return { status: "settled", gatewayRefundId, settledAt };
     },
   });
+
+  /**
+   * `payment.refunded`, after the commit. `dispatchEvent` never throws, so a
+   * broken notification rule cannot unsettle a refund. Raised only when the
+   * payment names an account: with no ids a `student` rule would resolve to
+   * every student on the platform.
+   */
+  const refundedFor = [...new Set([payment.studentId, payment.payerUserId])].filter(
+    (id): id is string => Boolean(id),
+  );
+  if (refundedFor.length > 0) {
+    await dispatchEvent({
+      type: "payment.refunded",
+      subjectType: "Payment",
+      subjectId: payment.id,
+      payload: { userIds: refundedFor, orderId: payment.orderId, amount: toStored(amount), currency: refund.currency },
+    });
+  }
 
   revalidatePath(REFUNDS_PATH);
   revalidatePath(PAYMENTS_PATH);

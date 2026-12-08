@@ -43,8 +43,12 @@ const MAX_BACKOFF_MS = 30_000;
 const LIFETIME_MS: readonly [number, number] = [8 * 60_000, 12 * 60_000];
 /** The browser's reconnect delay after a close, 5-30 s, sent as `retry:`. */
 const RETRY_MS: readonly [number, number] = [5_000, 30_000];
-/** What a dashboard user holds. Team and broadcast threads are staff surfaces. */
-const KINDS = ["tutoring", "support"];
+/**
+ * Every kind somebody can hold a stream open on: tutoring and support on the
+ * dashboards, broadcasts their recipients read there, team threads in the
+ * admin team chat. Each route decides who may subscribe to which.
+ */
+const KINDS = ["tutoring", "support", "broadcast", "team"];
 /** ponytail: a busier 10 s than this drops threads from a tick; page by lastMessageAt if it is ever reached. */
 const MOVED_MAX = 2_000;
 const ROWS_MAX = 500;

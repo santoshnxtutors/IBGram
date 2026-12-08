@@ -30,11 +30,10 @@ export function threadHref(inbox: Inbox, threadId: string | null | undefined): s
  * thread instead. The list is the authorisation: the detail request for any
  * other id fails, and the pane would sit in its loading state for good.
  *
- * ponytail: ids are matched as the list reports them, which for a tutoring
- * thread is `Conversation.id` until the §5.4 read flip. After the flip a link
- * built from a conversation id (the My tutors and roster links, and every
- * `?c=` email) opens the newest thread; step 5 has to bring a
- * conversation-to-thread lookup here.
+ * Ids are matched as the list reports them. A tutoring thread is listed under
+ * its `Conversation.id` in both §5.4 read modes (`dashboardId` in
+ * `lib/threads/reads.ts`), so the My tutors and roster links and every `?c=`
+ * email keep opening it after the read flip.
  */
 export function threadToOpen(search: string, ids: readonly string[]): string | null {
   const params = new URLSearchParams(search);

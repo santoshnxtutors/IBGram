@@ -50,6 +50,7 @@ import {
   isWhisperKind,
   mayWhisper,
   normaliseWhisper,
+  unreadWhisperCounts,
   whisperLineFrom,
   whisperPayload,
   withoutWhispers,
@@ -70,6 +71,9 @@ const db = {
   accessLogs: [] as Array<Record<string, unknown>>,
   /** Every `where` the module sent, so the allow-lists can be inspected. */
   queries: [] as Array<Record<string, unknown>>,
+  /** Staff seats in the room right now, as `routeWhisper` counts them. */
+  staffInRoom: 0,
+  workItems: [] as Array<Record<string, unknown>>,
 };
 
 /**
@@ -92,7 +96,7 @@ const forbidden = vi.hoisted(() => ({
 vi.mock("@/lib/db", () => ({
   prisma: {
     studioRoom: {
-      findUnique: vi.fn(async () => ({ id: "room-1" })),
+      findUnique: vi.fn(async () => ({ id: "room-1", sessionId: "session-1", session: { subject: "Maths AA HL" } })),
       findMany: vi.fn(async () => [{ id: "room-1", sessionId: "session-1" }]),
     },
     studioParticipant: {
@@ -101,6 +105,14 @@ vi.mock("@/lib/db", () => ({
         return (
           db.participants.find((p) => p.roomId === roomId && p.userId === userId) ?? null
         );
+      }),
+      count: vi.fn(async () => db.staffInRoom),
+    },
+    workItem: {
+      findFirst: vi.fn(async () => (db.workItems.find((item) => item.status === "open") ?? null)),
+      create: vi.fn(async (args: { data: Record<string, unknown> }) => {
+        db.workItems.push(args.data);
+        return args.data;
       }),
     },
     studioEvent: {
@@ -186,6 +198,8 @@ beforeEach(() => {
   db.created = [];
   db.accessLogs = [];
   db.queries = [];
+  db.staffInRoom = 0;
+  db.workItems = [];
   for (const fn of Object.values(forbidden)) fn.mockClear();
 });
 
@@ -465,5 +479,63 @@ describe("the body itself", () => {
     expect(
       whisperLineFrom({ ...WHISPER_ROW, payload: { body: "x", from: "student" } })?.from,
     ).toBe("unknown");
+  });
+});
+
+describe("a whisper nobody from the team is in the room to read", () => {
+  /**
+   * The panel used to say "Sent to the team" while the row sat in a table
+   * nobody looked at. Now the tutor's request reaches the operations queue,
+   * once per class, and the panel says which of the two happened.
+   */
+  it("raises one help request on the class, however many whispers follow", async () => {
+    signIn("tutor");
+    expect(await sendWhisperAction({ roomId: "room-1", text: "The student's mic is dead" })).toBe("queued");
+    expect(await sendWhisperAction({ roomId: "room-1", text: "Still dead" })).toBe("queued");
+
+    expect(db.workItems).toHaveLength(1);
+    expect(db.workItems[0]).toMatchObject({
+      type: "problem",
+      subjectType: "TeachingSession",
+      subjectId: "session-1",
+      status: "open",
+      priority: 1,
+    });
+    // The words stay in the channel, where a staff read is logged.
+    expect(JSON.stringify(db.workItems[0])).not.toContain("mic is dead");
+  });
+
+  it("raises nothing when somebody from the team is already in the room", async () => {
+    signIn("tutor");
+    db.staffInRoom = 1;
+    expect(await sendWhisperAction({ roomId: "room-1", text: "Can you call the parent?" })).toBe("in-room");
+    expect(db.workItems).toEqual([]);
+  });
+
+  it("raises nothing for the team's own reply, and says a refusal was not sent", async () => {
+    signIn("staff", { invisible: true });
+    expect(await sendWhisperAction({ roomId: "room-1", text: "Calling now" })).toBe("sent");
+    signIn("student");
+    expect(await sendWhisperAction({ roomId: "room-1", text: "hello" })).toBe("not-sent");
+    expect(db.workItems).toEqual([]);
+  });
+});
+
+describe("unread whispers on the Studio wall", () => {
+  const at = (minute: number) => new Date(Date.UTC(2026, 11, 8, 10, minute));
+
+  it("counts the tutor's lines since the team last read or replied, per room", () => {
+    const counts = unreadWhisperCounts(
+      [
+        { roomId: "a", at: at(1), from: "tutor" },
+        { roomId: "a", at: at(5), from: "tutor" },
+        { roomId: "a", at: at(9), from: "tutor" },
+        { roomId: "b", at: at(2), from: "tutor" },
+        { roomId: "b", at: at(3), from: "staff" },
+      ],
+      [{ roomId: "a", at: at(6) }],
+    );
+    // Room a: read at :06, so only :09 waits. Room b: the team replied after it.
+    expect([...counts]).toEqual([["a", 1]]);
   });
 });

@@ -223,6 +223,9 @@ export async function lobbyStateAction({ roomId }: { roomId: string }): Promise<
     const names = new Map(
       people.map((p) => [p.id, [p.firstName, p.lastName].filter(Boolean).join(" ") || "Guest"]),
     );
+    // A parent who asked to sit in (parent-seat.ts) is said to be one, so the
+    // tutor knows who they are letting in.
+    const parents = new Set(seats.filter((seat) => seat.role === "parent").map((seat) => seat.userId));
 
     const checks = await lastPreflights(
       waiting.map((w) => w.userId),
@@ -232,7 +235,7 @@ export async function lobbyStateAction({ roomId }: { roomId: string }): Promise<
     return {
       waiting: waiting.map((w) => ({
         ...w,
-        name: names.get(w.userId) ?? "Guest",
+        name: `${names.get(w.userId) ?? "Guest"}${parents.has(w.userId) ? " (parent)" : ""}`,
         preflight: checks.get(w.userId) ?? null,
       })),
       admitted,

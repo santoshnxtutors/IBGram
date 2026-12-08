@@ -13,6 +13,15 @@ import {
 import { DEFAULT_TIMEZONE, inZone, safeZone } from "@/lib/sessions/timezone";
 
 import { isMissingTableError } from "./access";
+import { getSurface } from "./surfaces";
+import {
+  FILTER_PARAM,
+  type FilterClause,
+  parseFilters,
+  serialiseFilters,
+  toPrismaWhere,
+  validateFilters,
+} from "../_ui/ledger-filters";
 import {
   type AttendanceMark,
   type PersonPick,
@@ -24,10 +33,12 @@ import {
 import {
   DEFAULT_PAGE_SIZE,
   clampPage,
-  offsetFor,
+  finishPage,
   parseMultiSort,
   parsePage,
+  planPage,
   toPrismaOrderBy,
+  type KeysetOrder,
   type MultiSortState,
   type PageState,
   type QueryInput,
@@ -136,6 +147,9 @@ export function sessionOrderBy(sort: MultiSortState): Array<Record<string, SortD
   return [...toPrismaOrderBy(sort), { id: "asc" }];
 }
 
+/** `sessionOrderBy([])` as a keyset order, for cursor paging past KEYSET_THRESHOLD rows. */
+export const SESSION_KEYSET: KeysetOrder = { field: "scheduledAt", direction: "desc", idDirection: "asc" };
+
 /**
  * Prisma's "column does not exist" (P2022) and the raw Postgres 42703 it wraps.
  *
@@ -203,6 +217,20 @@ export function parseSessionFilters(
  */
 function dayBoundary(date: string, endOfDay: boolean): Date {
   return new Date(`${date}T${endOfDay ? "23:59:59.999" : "00:00:00.000"}Z`);
+}
+
+/**
+ * The filter bar's state as saved-view clauses, so "save this view" keeps what
+ * the bar was showing. The day bounds are the same UTC boundaries as below.
+ */
+export function sessionFilterClauses(filters: SessionFilters): FilterClause[] {
+  return [
+    ...(filters.status ? [{ key: "status", op: "is" as const, value: filters.status }] : []),
+    ...(filters.tutorId ? [{ key: "tutorId", op: "is" as const, value: filters.tutorId }] : []),
+    ...(filters.studentId ? [{ key: "studentId", op: "is" as const, value: filters.studentId }] : []),
+    ...(filters.from ? [{ key: "scheduledAt", op: "gte" as const, value: dayBoundary(filters.from, false).toISOString() }] : []),
+    ...(filters.to ? [{ key: "scheduledAt", op: "lte" as const, value: dayBoundary(filters.to, true).toISOString() }] : []),
+  ];
 }
 
 function whereFrom(filters: SessionFilters) {
@@ -501,6 +529,10 @@ async function rowsFrom(raw: RawSession[]): Promise<SessionRow[]> {
 
 export type SessionList = {
   rows: SessionRow[];
+  /** `?f=` clauses (a saved view's filters), validated against the sessions surface. */
+  clauses: FilterClause[];
+  /** The bar and the clauses together, serialised: what "save this view" stores. */
+  viewFilters: string | null;
   /** Every row the filter matches, not the number on screen. */
   total: number;
   /** The order the rows came back in, for the sortable headers. */
@@ -553,8 +585,16 @@ export async function listSessions(
 ): Promise<SessionList> {
   const sort = parseMultiSort(query, SESSION_SORT_KEYS);
   const page = parsePage(query, DEFAULT_PAGE_SIZE);
+  const fields = getSurface("sessions")?.filterFields ?? [];
+  const clauses = validateFilters(
+    parseFilters(query instanceof URLSearchParams ? query.get(FILTER_PARAM) : query[FILTER_PARAM]),
+    fields,
+  );
+  const viewFilters = serialiseFilters([...sessionFilterClauses(filters), ...clauses]);
   const empty: SessionList = {
     rows: [],
+    clauses,
+    viewFilters,
     total: 0,
     sort,
     page,
@@ -565,24 +605,26 @@ export async function listSessions(
   };
 
   try {
-    const where = whereFrom(filters);
+    const where = clauses.length > 0 ? { AND: [whereFrom(filters), toPrismaWhere(clauses, fields)] } : whereFrom(filters);
 
     // Counted BEFORE the rows are fetched, so the page can be clamped before
     // the offset is computed from it: `?page=900` on a nine-page ledger must
     // show page 9, not an empty table captioned "No classes match this filter".
     const total = await prisma.teachingSession.count({ where });
-    const paged = clampPage(page, total);
+    // Past KEYSET_THRESHOLD rows the default order pages by cursor, never OFFSET.
+    const plan = planPage(query, clampPage(page, total), sort.length > 0 ? null : SESSION_KEYSET);
 
-    const [raw, grouped] = await Promise.all([
+    const [found, grouped] = await Promise.all([
       prisma.teachingSession.findMany({
-        where,
-        orderBy: sessionOrderBy(sort),
-        skip: offsetFor(paged),
-        take: paged.pageSize,
+        where: plan.where ? { AND: [where, plan.where] } : where,
+        orderBy: plan.orderBy ?? sessionOrderBy(sort),
+        skip: plan.skip,
+        take: plan.take,
         select: SESSION_SELECT,
       }),
       prisma.teachingSession.groupBy({ by: ["status"], _count: { _all: true } }),
     ]);
+    const { rows: raw, page: paged } = finishPage(plan, found, total, (row) => row.scheduledAt);
 
     /**
      * What is running right now.
@@ -611,6 +653,8 @@ export async function listSessions(
 
     return {
       rows,
+      clauses,
+      viewFilters,
       total,
       sort,
       page: paged,

@@ -48,7 +48,10 @@ import {
 } from "@/lib/chat/shape";
 import { visibleParticipants } from "@/lib/threads/types";
 
-/** The two kinds a dashboard user can hold. `team` and `broadcast` are staff surfaces. */
+/**
+ * The two kinds a dashboard user talks in. `team` is a staff surface, and a
+ * `broadcast` is read-only here, through `broadcastsFor` below.
+ */
 const USER_KINDS = ["tutoring", "support"] as const;
 
 /**
@@ -74,6 +77,7 @@ export async function listThreadsForUser(userId: string) {
     take: LIST_MAX,
     select: {
       id: true,
+      conversationId: true,
       kind: true,
       subject: true,
       status: true,
@@ -115,7 +119,7 @@ export async function listThreadsForUser(userId: string) {
     ),
   ]);
 
-  return visible.map((thread) => {
+  const threads = visible.map((thread) => {
     const { last, unread } = tails.get(thread.id) ?? { last: undefined, unread: 0 };
     const mine = thread.participants.find((p) => p.userId === userId);
     const viewerRole = mine?.role === "tutor" ? ("tutor" as const) : ("student" as const);
@@ -151,7 +155,7 @@ export async function listThreadsForUser(userId: string) {
       others.find((p) => (viewerRole === "tutor" ? p.role === "student" : p.role === "tutor")) ?? others[0];
 
     return {
-      id: thread.id,
+      id: dashboardId(thread),
       viewerRole,
       status: thread.status,
       permanent: thread.permanent,
@@ -168,6 +172,122 @@ export async function listThreadsForUser(userId: string) {
       previewMine: last ? last.senderId === userId : false,
     };
   });
+
+  // Announcements in the same list, newest activity first, as on the `Conversation` path.
+  return [...threads, ...(await broadcastsFor(userId))].sort(byActivity);
+}
+
+/**
+ * The id a dashboard holds for a thread: a mirrored tutoring thread's
+ * CONVERSATION id, anything else its own.
+ *
+ * Step 4 flips reads only; dual-write continues. Every write keeps addressing
+ * a tutoring thread by its conversation — a message, an attachment, a class
+ * card, close and reopen, a read mark — and so do the stream, every `?c=` email
+ * link and the presence keys. Listing `Thread.id` here made each of those a 404
+ * the moment the flag was set, and renamed every open tab's threads under it
+ * on the flip and again on the rollback. One id in both modes: the flag
+ * changes where a row is read from, never what it is called.
+ */
+function dashboardId(thread: { id: string; conversationId: string | null }): string {
+  return thread.conversationId ?? thread.id;
+}
+
+/** The order both read paths give one merged list: newest activity first, no activity last. */
+export function byActivity(a: { lastMessageAt: Date | null }, b: { lastMessageAt: Date | null }): number {
+  return (b.lastMessageAt?.getTime() ?? 0) - (a.lastMessageAt?.getTime() ?? 0);
+}
+
+/**
+ * Who an announcement is from, in the shape of a conversation's other party.
+ *
+ * The subject stands in for a name: the list's "Announcement" tag already says
+ * what it is, and "IB Gram" on every row would say nothing about which one.
+ */
+function announcer(subject: string | null) {
+  return { id: "announcements", name: subject?.trim() || "Announcement", email: "", avatarUrl: null };
+}
+
+/**
+ * The announcements this user received: an operations broadcast, or one from
+ * their tutor. Read on both paths, because broadcasts were never in the old
+ * model either.
+ *
+ * Read-only for the recipient: `kind: "broadcast"` is what the dashboard's
+ * `sendRefusal` turns into "This is an announcement", and posting to the id
+ * finds no conversation. Read state is the recipient's own `lastReadAt`, never
+ * `Message.readAt`: every recipient shares the one message, so marking it read
+ * for one would mark it read for all of them, and the sender's "read by" count
+ * counts seats.
+ */
+export async function broadcastsFor(userId: string) {
+  const rows = await prisma.thread.findMany({
+    where: { kind: "broadcast", participants: { some: { userId, leftAt: null } } },
+    orderBy: [{ lastMessageAt: "desc" }, { createdAt: "desc" }],
+    take: LIST_MAX,
+    select: {
+      id: true,
+      subject: true,
+      status: true,
+      lastMessageAt: true,
+      createdAt: true,
+      participants: { where: { userId }, select: { lastReadAt: true } },
+    },
+  });
+  const tails = await threadTails(
+    "threadId",
+    rows.map((thread) => thread.id),
+    userId,
+  );
+
+  return rows.map((thread) => {
+    const last = tails.get(thread.id)?.last;
+    const readAt = thread.participants[0]?.lastReadAt ?? null;
+    return {
+      id: thread.id,
+      viewerRole: "student" as const,
+      status: thread.status,
+      permanent: false,
+      lastMessageAt: thread.lastMessageAt ?? thread.createdAt,
+      unread: last && last.senderId !== userId && (!readAt || readAt < last.createdAt) ? 1 : 0,
+      other: announcer(thread.subject),
+      preview: previewOf(last) ?? thread.subject,
+      previewMine: last ? last.senderId === userId : false,
+      kind: "broadcast" as const,
+    };
+  });
+}
+
+/**
+ * One announcement, shaped like a conversation, for a recipient.
+ *
+ * Each message reads as read up to the recipient's own `lastReadAt`, so the
+ * "new messages" line and the page's mark-read call follow this person, not
+ * whoever opened it first.
+ */
+export async function getBroadcastForUser(userId: string, id: string, cursor: PageCursor = {}) {
+  const thread = await prisma.thread.findFirst({
+    where: { id, kind: "broadcast", participants: { some: { userId, leftAt: null } } },
+    select: { id: true, subject: true, status: true, participants: { where: { userId }, select: { lastReadAt: true } } },
+  });
+  if (!thread) return null;
+
+  const page = await messagePage({ threadId: id }, userId, cursor);
+  const readUpTo = thread.participants[0]?.lastReadAt ?? null;
+  const messages = page.messages.map((m) =>
+    m.mine ? m : { ...m, readAt: readUpTo && readUpTo >= m.createdAt ? readUpTo : null },
+  );
+
+  return {
+    id: thread.id,
+    viewerRole: "student" as const,
+    status: thread.status,
+    permanent: false,
+    firstUnreadId: messages.find((m) => !m.mine && !m.readAt)?.id ?? null,
+    hasOlder: page.hasOlder,
+    other: { ...announcer(thread.subject), online: false, typing: false },
+    messages,
+  };
 }
 
 /**
@@ -179,12 +299,15 @@ export async function listThreadsForUser(userId: string) {
 export async function getThreadForUser(userId: string, id: string, cursor: PageCursor = {}) {
   const thread = await prisma.thread.findFirst({
     where: {
-      id,
+      // The dashboards hold a mirrored thread by its conversation's id (see
+      // `dashboardId`); its own id opens it too.
+      OR: [{ id }, { conversationId: id }],
       kind: { in: [...USER_KINDS] },
       participants: { some: { userId, leftAt: null } },
     },
     select: {
       id: true,
+      conversationId: true,
       kind: true,
       subject: true,
       status: true,
@@ -197,16 +320,19 @@ export async function getThreadForUser(userId: string, id: string, cursor: PageC
 
   // Not found and not-a-participant are deliberately the same answer. A
   // distinguishable "exists but not yours" tells a prober that a thread id is
-  // real, and the caller renders both as a 404 regardless.
-  if (!thread) return null;
+  // real, and the caller renders both as a 404 regardless. Last chance: an
+  // announcement this user received.
+  if (!thread) return getBroadcastForUser(userId, id, cursor);
 
-  markSeen(userId, id);
+  // Presence is keyed by the id the stream and the other side hold.
+  const key = dashboardId(thread);
+  markSeen(userId, key);
 
-  const page = await messagePage({ threadId: id }, userId, cursor);
+  const page = await messagePage({ threadId: thread.id }, userId, cursor);
 
   if (thread.kind === "support") {
     return {
-      id: thread.id,
+      id: key,
       viewerRole: "student" as const,
       status: thread.status,
       permanent: false,
@@ -239,7 +365,7 @@ export async function getThreadForUser(userId: string, id: string, cursor: PageC
     viewerRole === "student" && other ? (await tutorPhotos([other.userId])).get(other.userId) : null;
 
   return {
-    id: thread.id,
+    id: key,
     viewerRole,
     status: thread.status,
     permanent: thread.permanent,
@@ -250,7 +376,7 @@ export async function getThreadForUser(userId: string, id: string, cursor: PageC
       name: other ? displayName(other.user) : "",
       email: other?.user.email ?? "",
       avatarUrl: photo ?? other?.user.avatarUrl ?? null,
-      ...presenceOf(other?.user.id ?? "", id),
+      ...presenceOf(other?.user.id ?? "", key),
     },
     messages: page.messages,
   };

@@ -10,6 +10,7 @@ import { PersonAvatar } from "@/components/tutors/PersonAvatar";
 import { InlineError, PageTitle, Panel, Skeleton, tutorButton } from "@/components/tutor";
 import { Field, tutorField } from "@/components/tutor/chrome";
 import { Completeness } from "./Completeness";
+import { SubjectLevels } from "./SubjectLevels";
 import { SubjectPicker } from "@/components/tutors/SubjectPicker";
 import { useCurrentUser } from "@/lib/auth/useCurrentUser";
 import { ALL_COUNTRIES, COUNTRIES, DIAL_CODES, getCountryByCode, splitPhone } from "@/lib/countries";
@@ -199,18 +200,25 @@ export default function TutorProfilePage() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const set = <K extends keyof TutorProfileInput>(key: K, value: TutorProfileInput[K]) => setForm((f) => ({ ...f, [key]: value }));
+  const setLevel = (key: string, level: string) =>
+    setForm((f) => ({ ...f, subjectLevels: { ...(f.subjectLevels ?? {}), [key]: level } }));
 
   useEffect(() => {
     if (user && user.accountType !== "tutor") router.replace("/student");
-    // Prefill name and contact email from the account for a brand-new profile.
-    if (user && !view?.profile) {
-      setForm((f) => ({
-        ...f,
-        displayName: f.displayName || [user.firstName, user.lastName].filter(Boolean).join(" "),
-        email: f.email || user.email,
-      }));
-    }
-  }, [user, router, view]);
+  }, [user, router]);
+
+  // Prefill name and contact email from the account for a brand-new profile.
+  // Done during render, once per signed-in account, rather than in an effect:
+  // the form is plain state and a hydrated profile overwrites it anyway.
+  const [prefilledFor, setPrefilledFor] = useState<string | null>(null);
+  if (user && !view?.profile && prefilledFor !== user.id) {
+    setPrefilledFor(user.id);
+    setForm((f) => ({
+      ...f,
+      displayName: f.displayName || [user.firstName, user.lastName].filter(Boolean).join(" "),
+      email: f.email || user.email,
+    }));
+  }
 
   const hydrate = useCallback((v: TutorProfileView) => {
     setView(v);
@@ -286,6 +294,14 @@ export default function TutorProfilePage() {
         slug: form.slug.replace(/-+$/, ""),
         ibSubjects,
         igcseSubjects,
+        // Every subject being saved, with its level ("" for none). The server
+        // keeps a subject's stored rows unless this differs from what it showed.
+        subjectLevels: Object.fromEntries(
+          [...ibSubjects.map((name) => `IB:${name}`), ...igcseSubjects.map((name) => `IGCSE:${name}`)].map((key) => [
+            key,
+            form.subjectLevels?.[key]?.trim() ?? "",
+          ]),
+        ),
         ibProgrammes: curricula.ib ? form.ibProgrammes : [],
         // Only send a photo uploaded here; the server keeps the current one otherwise.
         avatarUrl: form.avatarUrl?.startsWith("/api/media/tutor-photos/") ? form.avatarUrl : null,
@@ -337,6 +353,7 @@ export default function TutorProfilePage() {
         <Completeness
           ibSubjects={form.ibSubjects}
           igcseSubjects={form.igcseSubjects}
+          subjectLevels={form.subjectLevels ?? {}}
           curricula={curricula}
           city={form.city}
           areas={lists.areas}
@@ -489,6 +506,7 @@ export default function TutorProfilePage() {
                   <span className="ac-section block">IB subjects *</span>
                   <SubjectPicker idPrefix="ib" searchPlaceholder="Search IB subjects, e.g. Physics" groups={IB_SUBJECT_GROUPS} value={form.ibSubjects} onChange={(v) => set("ibSubjects", v)} />
                 </div>
+                <SubjectLevels curriculum="IB" subjects={form.ibSubjects} levels={form.subjectLevels ?? {}} onChange={setLevel} />
               </div>
             )}
 
@@ -496,6 +514,7 @@ export default function TutorProfilePage() {
               <div className="space-y-1.5 rounded-[var(--ac-radius)] border border-[var(--ac-line)] p-4">
                 <span className="ac-section block">IGCSE subjects *</span>
                 <SubjectPicker idPrefix="igcse" searchPlaceholder="Search IGCSE subjects, e.g. Chemistry" groups={IGCSE_SUBJECT_GROUPS} value={form.igcseSubjects} onChange={(v) => set("igcseSubjects", v)} />
+                <SubjectLevels curriculum="IGCSE" subjects={form.igcseSubjects} levels={form.subjectLevels ?? {}} onChange={setLevel} />
               </div>
             )}
           </div>

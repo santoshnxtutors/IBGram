@@ -6,11 +6,13 @@ import { ATTENDANCE_LABELS, isAttendanceStatus } from "@/lib/sessions/attendance
 
 import { AdminShell } from "../../_components/AdminShell";
 import { AdminEmptyState, AdminPageHeader } from "../../_components/AdminPrimitives";
-import { can, requireCapability } from "../../_lib/access";
+import { can, getStaffContext, requireCapability } from "../../_lib/access";
 import { SESSION_STATUS_LABELS, loadSession, type SessionRow } from "../../_lib/sessions";
+import { loadClassroomRecord, readClassroomWhispers } from "../../_lib/studio";
 import { Panel, Section } from "../../_ui/page-shell";
 import { Timestamp } from "../../_ui/marks";
 import { AttendanceMarker, SessionRowActions } from "../SessionControls";
+import { ClassroomRecordPanel } from "./ClassroomRecord";
 import { LessonNoteForm } from "./LessonNoteForm";
 
 export const dynamic = "force-dynamic";
@@ -63,18 +65,25 @@ function MovedRow({ row, label }: { row: SessionRow; label: string }) {
 
 export default async function AdminSessionPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ sessionId: string }>;
+  /** Only ever `?whispers=1`: somebody pressed "Read the whispers". */
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await requireCapability("sessions.manage");
   const { sessionId } = await params;
 
-  const [{ detail, error }, mayMarkAttendance, maySeePeople] = await Promise.all([
+  const [{ detail, error }, mayMarkAttendance, maySeePeople, mayWatch, classroom] = await Promise.all([
     loadSession(sessionId),
     can("attendance.manage"),
     // Linking a name to its 360° record is a people permission, not a teaching
     // one. Without it the names still read, they just do not open.
     can("people.view"),
+    // The whispers are the Studio's private channel to the team, so their
+    // text is the Studio's permission, not the calendar's.
+    can("classroom.watch"),
+    loadClassroomRecord(sessionId),
   ]);
 
   if (error) {
@@ -91,6 +100,12 @@ export default async function AdminSessionPage({
   if (!detail) notFound();
 
   const { row, note } = detail;
+
+  const me = mayWatch && (await searchParams).whispers === "1" ? await getStaffContext() : null;
+  const whispers =
+    me && classroom.state === "ok" && classroom.whisperCount > 0
+      ? await readClassroomWhispers(classroom.roomId, me)
+      : undefined;
   const tutorMark = row.marks.find((mark) => mark.role === "tutor");
   const studentMark = row.marks.find((mark) => mark.role === "student");
 
@@ -203,6 +218,14 @@ export default async function AdminSessionPage({
               corrected={row.marks.length > 0}
             />
           </div>
+        </Panel>
+      </Section>
+
+      {/* The Studio's own account of the class — the evidence a dispute about
+          "was my child taught for the hour" is settled against. */}
+      <Section label="Classroom record">
+        <Panel>
+          <ClassroomRecordPanel record={classroom} zone={row.tutorZone} mayReadWhispers={mayWatch} whispers={whispers} />
         </Panel>
       </Section>
 

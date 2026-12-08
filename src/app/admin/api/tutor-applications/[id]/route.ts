@@ -1,6 +1,8 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { jsonNoStore } from "@/lib/cache/revalidation";
+import { prisma } from "@/lib/db";
+import { storedProfileVerdict } from "@/lib/tutor/publish-gate";
 import { requireAdminRequest } from "../../../_lib/admin-auth";
 import { isResponse, requireCapabilityForApi } from "../../../_lib/access";
 import { mutateAs } from "../../../_lib/audit";
@@ -24,6 +26,17 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     parsed.data.action === "approve"
       ? { approved: true, status: "active" as const }
       : { approved: false, status: "archived" as const };
+
+  // Approving publishes, so it passes the same completeness bar as every other path.
+  if (parsed.data.action === "approve") {
+    const verdict = await storedProfileVerdict(prisma, id);
+    if (!verdict?.canPublish) {
+      return jsonNoStore(
+        { error: `Not published: ${verdict?.summary ?? "the profile could not be read."}` },
+        { status: 422 },
+      );
+    }
+  }
 
   const tutor = await mutateAs(ctx, {
     action: parsed.data.action === "approve" ? "tutor.verify" : "tutor.reject",

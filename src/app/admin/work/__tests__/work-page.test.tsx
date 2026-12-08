@@ -34,14 +34,22 @@ const h = vi.hoisted(() => ({
   leadGroupBy: vi.fn(),
   leadCount: vi.fn(),
   staffFindMany: vi.fn(),
+  staffFindUnique: vi.fn(),
   requireCapability: vi.fn(),
+  showContact: vi.fn(),
+  tableReady: vi.fn(),
+  commentFindMany: vi.fn(),
+  leadFindMany: vi.fn(),
+  contactLeadFindMany: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({
   prisma: {
     workItem: { findMany: h.workFindMany, count: h.workCount, groupBy: h.workGroupBy },
-    lead: { groupBy: h.leadGroupBy, count: h.leadCount },
-    staffMember: { findMany: h.staffFindMany },
+    lead: { groupBy: h.leadGroupBy, count: h.leadCount, findMany: h.leadFindMany },
+    staffMember: { findMany: h.staffFindMany, findUnique: h.staffFindUnique },
+    workComment: { findMany: h.commentFindMany },
+    contactLead: { findMany: h.contactLeadFindMany },
   },
 }));
 
@@ -49,8 +57,11 @@ vi.mock("@/app/admin/_components/AdminShell", () => ({
   AdminShell: ({ children }: { children: React.ReactNode }) => <div id="shell">{children}</div>,
 }));
 
+vi.mock("@/lib/admin/schema-ready", () => ({ tableReady: h.tableReady }));
+
 vi.mock("@/app/admin/_lib/access", () => ({
   requireCapability: h.requireCapability,
+  canSeeContactDetails: h.showContact,
   getStaffContext: vi.fn(),
   AccessDeniedError: class extends Error {},
   isMissingTableError: (e: unknown) => (e as { code?: string })?.code === "P2021",
@@ -119,6 +130,12 @@ beforeEach(() => {
   h.leadGroupBy.mockResolvedValue([]);
   h.leadCount.mockResolvedValue(0);
   h.staffFindMany.mockResolvedValue([ASHA, BALA]);
+  h.staffFindUnique.mockResolvedValue({ id: "me", status: "active", onDutyUntil: null, queuePaused: false });
+  h.showContact.mockResolvedValue(false);
+  h.tableReady.mockResolvedValue(true);
+  h.commentFindMany.mockResolvedValue([]);
+  h.leadFindMany.mockResolvedValue([]);
+  h.contactLeadFindMany.mockResolvedValue([]);
 });
 
 describe("my work today renders", () => {
@@ -190,6 +207,84 @@ describe("my work today renders", () => {
     expect(html).toContain("no staff record yet");
     // And it asked the database nothing, because there is no id to ask about.
     expect(h.workFindMany).not.toHaveBeenCalled();
+  });
+
+  it("offers your own duty and pause switches, and says where new leads go", async () => {
+    const html = await render(WorkPage);
+    expect(html).toContain("No duty window set");
+    expect(html).toContain("On duty today");
+    expect(html).toContain("Pause my queue");
+    expect(html).toContain("new leads can be routed to you.");
+    // Read for the signed-in person only.
+    expect(h.staffFindUnique.mock.calls[0]![0].where).toEqual({ id: "me" });
+  });
+
+  it("shows a paused queue as paused, with the switch to resume it", async () => {
+    h.staffFindUnique.mockResolvedValue({
+      id: "me",
+      status: "active",
+      onDutyUntil: new Date(Date.now() + 3 * 60 * 60_000),
+      queuePaused: true,
+    });
+    const html = await render(WorkPage);
+    expect(html).toContain("On duty");
+    expect(html).toContain("Go off duty");
+    expect(html).toContain("Queue paused");
+    expect(html).toContain("Resume my queue");
+    expect(html).toContain("new leads go to someone else.");
+  });
+
+  it("shows no duty switches to a cutover sign-in, which nothing is routed to", async () => {
+    h.requireCapability.mockResolvedValue({ staffId: "env:owner" });
+    const html = await render(WorkPage);
+    expect(html).not.toContain("Pause my queue");
+    expect(h.staffFindUnique).not.toHaveBeenCalled();
+  });
+
+  it("shows the comment thread with its proof link, and the control to add one", async () => {
+    h.commentFindMany.mockResolvedValue([
+      {
+        id: "c-1",
+        workItemId: "w-1",
+        authorLabel: "asha",
+        body: "Left a voicemail",
+        attachmentKey: "work-proof/w-1/1-abc.png",
+        attachmentName: "call-log.png",
+        createdAt: new Date("2026-11-11T09:00:00"),
+      },
+    ]);
+    const html = await render(WorkPage);
+    expect(html).toContain("Comments (1)");
+    expect(h.commentFindMany.mock.calls[0]![0].where).toEqual({ workItemId: { in: ["w-1"] } });
+  });
+
+  it("offers no comment control before the migration", async () => {
+    h.tableReady.mockResolvedValue(false);
+    const html = await render(WorkPage);
+    expect(html).not.toContain("Comment or proof");
+    expect(h.commentFindMany).not.toHaveBeenCalled();
+  });
+
+  it("puts a masked, reveal-gated number on an open call, and never the number itself", async () => {
+    h.workFindMany.mockResolvedValue([workRow({ leadId: "lead-1" })]);
+    h.leadFindMany.mockResolvedValue([{ id: "lead-1", sourceType: "ContactLead", sourceId: "cl-1" }]);
+    h.contactLeadFindMany.mockResolvedValue([{ id: "cl-1", phone: "+91 98765 43210" }]);
+
+    const html = await render(WorkPage);
+    expect(html).toContain("reveal");
+    expect(html).not.toContain("98765 43210");
+    expect(html).not.toContain("tel:");
+  });
+
+  it("gives someone who may read contact details a straight tel: link", async () => {
+    h.showContact.mockResolvedValue(true);
+    h.workFindMany.mockResolvedValue([workRow({ leadId: "lead-1" })]);
+    h.leadFindMany.mockResolvedValue([{ id: "lead-1", sourceType: "ContactLead", sourceId: "cl-1" }]);
+    h.contactLeadFindMany.mockResolvedValue([{ id: "cl-1", phone: "+91 98765 43210" }]);
+
+    const html = await render(WorkPage);
+    expect(html).toContain('href="tel:+919876543210"');
+    expect(html).toContain("Call +91 98765 43210");
   });
 
   it("never selects a secret column", async () => {

@@ -34,7 +34,7 @@ const STATUS_OPTIONS = [
 
 export function RedirectsClient({ items }: { items: Item[] }) {
   const router = useRouter();
-  const { toast, busy, submit, remove } = useCrudForm<Item>("/admin/api/seo/redirects", router);
+  const { toast, busy, submit, remove } = useCrudForm<Item>("/admin/api/seo/redirects", router, { idInQuery: true });
   const [editing, setEditing] = useState<Item | null>(null);
   const [creating, setCreating] = useState(false);
 

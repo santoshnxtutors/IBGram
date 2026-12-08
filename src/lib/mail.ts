@@ -1,29 +1,53 @@
 /**
  * Transactional email via Amazon SES (SMTP).
  *
- * Credentials live in .env (SMTP_HOST/PORT/USER/PASS). Sending is best-effort
- * at the call site: a failed send must never roll back the action that
- * triggered it, so callers get a boolean rather than an exception.
+ * Credentials come from the integrations hub's `ses` row when it holds a host,
+ * user and password, else from .env (SMTP_HOST/PORT/USER/PASS). Sending is
+ * best-effort at the call site: a failed send must never roll back the action
+ * that triggered it, so callers get a boolean rather than an exception.
  */
-import nodemailer from "nodemailer";
+import nodemailer, { type Transporter } from "nodemailer";
 import { CONTACT } from "@/lib/contact";
+import { storedFields } from "@/lib/integrations/runtime";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") || "https://www.ibgram.com";
 
-let transport: nodemailer.Transporter | null = null;
+/**
+ * The transport for one send, every value from one place.
+ *
+ * Built per send rather than cached: without a pool nodemailer opens a fresh
+ * SMTP connection per message anyway, and a cached transport is how a password
+ * rotated in the hub keeps being used until the next restart.
+ */
+async function getTransport(): Promise<Transporter | null> {
+  const row = await storedFields("ses", ["host", "user", "pass"]);
+  const host = row ? row.host : process.env.SMTP_HOST;
+  const user = row ? row.user : process.env.SMTP_USER;
+  const pass = row ? row.pass : process.env.SMTP_PASS;
+  if (!host || !user || !pass) return null;
+  return nodemailer.createTransport({
+    host,
+    port: Number(row ? row.port : process.env.SMTP_PORT) || 587,
+    secure: false, // STARTTLS on 587
+    auth: { user, pass },
+  });
+}
 
-function getTransport(): nodemailer.Transporter | null {
-  const { SMTP_HOST, SMTP_USER, SMTP_PASS } = process.env;
-  if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) return null;
-  if (!transport) {
-    transport = nodemailer.createTransport({
-      host: SMTP_HOST,
-      port: Number(process.env.SMTP_PORT) || 587,
-      secure: false, // STARTTLS on 587
-      auth: { user: SMTP_USER, pass: SMTP_PASS },
-    });
+/**
+ * The contact address set under Settings → Site, or null while that group is
+ * unconfigured — when every email keeps the address it always had.
+ *
+ * Lazy and caught: the settings store pulls in Prisma, and a settings read
+ * that fails must not stop an email that would otherwise send.
+ */
+async function configuredContact(): Promise<string | null> {
+  try {
+    const { readSettings } = await import("@/lib/settings/store");
+    const site = (await readSettings()).site;
+    return site.configured ? site.value.contactEmail.trim() || null : null;
+  } catch {
+    return null;
   }
-  return transport;
 }
 
 /** Wraps body HTML in the IB Gram shell. Inline styles only — Gmail strips <style>. */
@@ -116,19 +140,26 @@ export async function sendMailWithId({
   html,
   text,
 }: MailInput): Promise<{ ok: boolean; messageId: string | null }> {
-  const tx = getTransport();
+  const tx = await getTransport();
   if (!tx) {
     console.warn(`[mail] SMTP not configured; skipped "${subject}" to ${to}`);
     return { ok: false, messageId: null };
   }
   try {
+    /**
+     * Settings → Site's contact email, once somebody has set one: replies go to
+     * it, and every email states it where the built-in address would have been
+     * (the footer of `emailLayout`, and any template that names it).
+     */
+    const contact = await configuredContact();
+    const restate = (body: string) => (contact ? body.replaceAll(CONTACT.email, contact) : body);
     const info = await tx.sendMail({
       from: process.env.MAIL_FROM || `IB Gram <noreply@ibgram.com>`,
-      replyTo: process.env.MAIL_REPLY_TO || CONTACT.email,
+      replyTo: contact || process.env.MAIL_REPLY_TO || CONTACT.email,
       to,
       subject,
-      text,
-      html,
+      text: restate(text),
+      html: restate(html),
     });
 
     const raw = typeof info?.messageId === "string" ? info.messageId : "";

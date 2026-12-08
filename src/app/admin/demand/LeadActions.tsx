@@ -7,6 +7,8 @@ import {
   claimLeadAction,
   closeLeadAction,
   markRespondedAction,
+  setLeadValueAction,
+  setNextActionAction,
   setStageAction,
   type LeadActionResult,
 } from "../_lib/lead-actions";
@@ -34,6 +36,143 @@ const CONTROL: React.CSSProperties = {
   padding: "0 8px",
   cursor: "pointer",
 };
+
+/** A disclosure styled as a control: the row shows the value, the edit is one tap away. */
+const SUMMARY: React.CSSProperties = {
+  ...CONTROL,
+  display: "inline-flex",
+  alignItems: "center",
+  listStyle: "none",
+  userSelect: "none",
+};
+
+const PANEL: React.CSSProperties = {
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "flex-end",
+  gap: "6px",
+  marginTop: "6px",
+  textAlign: "left",
+};
+
+const LABEL: React.CSSProperties = {
+  display: "grid",
+  gap: "2px",
+  fontSize: "var(--ac-text-xs)",
+  fontWeight: 600,
+  color: "var(--ac-ink-2)",
+};
+
+const FIELD: React.CSSProperties = { ...CONTROL, cursor: "text", fontWeight: 400 };
+
+function Outcome({ result }: { result: LeadActionResult | null }) {
+  if (!result) return null;
+  return (
+    <span
+      role="status"
+      style={{ fontSize: "var(--ac-text-xs)", fontWeight: 600, color: result.ok ? "var(--ac-ok)" : "var(--ac-danger)" }}
+    >
+      {result.ok ? result.message : result.error}
+    </span>
+  );
+}
+
+/** What the lead is expected to be worth, in its own currency. Blank clears it. */
+export function LeadValueControl({
+  leadId,
+  value,
+  currency,
+}: {
+  leadId: string;
+  /** The stored Decimal as a string, or null when not yet estimated. */
+  value: string | null;
+  currency: string;
+}) {
+  const [result, setResult] = useState<LeadActionResult | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  return (
+    <details style={{ display: "inline-block" }}>
+      <summary style={SUMMARY}>{value === null ? "Add value" : "Edit value"}</summary>
+      <form
+        style={PANEL}
+        onSubmit={(event) => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          startTransition(async () => setResult(await setLeadValueAction(form)));
+        }}
+      >
+        <input type="hidden" name="id" value={leadId} />
+        <label style={LABEL}>
+          {`Value (${currency})`}
+          <input
+            name="value"
+            inputMode="decimal"
+            defaultValue={value ?? ""}
+            maxLength={16}
+            placeholder="e.g. 45000"
+            style={{ ...FIELD, width: "8rem" }}
+          />
+        </label>
+        <button type="submit" style={CONTROL} disabled={pending}>
+          Save
+        </button>
+        <Outcome result={result} />
+      </form>
+    </details>
+  );
+}
+
+/**
+ * When somebody must next touch the lead.
+ *
+ * A `datetime-local` input carries no zone, so it is read as the operator's own
+ * clock and sent as an ISO instant — converted in the handler, never in render.
+ */
+export function NextActionControl({ leadId, isSet }: { leadId: string; isSet: boolean }) {
+  const [result, setResult] = useState<LeadActionResult | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  function send(at: string) {
+    const form = new FormData();
+    form.append("id", leadId);
+    form.append("at", at);
+    startTransition(async () => setResult(await setNextActionAction(form)));
+  }
+
+  return (
+    <details style={{ display: "inline-block" }}>
+      <summary style={SUMMARY}>{isSet ? "Change" : "Set next action"}</summary>
+      <form
+        style={PANEL}
+        onSubmit={(event) => {
+          event.preventDefault();
+          const local = String(new FormData(event.currentTarget).get("at") ?? "");
+          const when = new Date(local);
+          if (!local || Number.isNaN(when.getTime())) {
+            setResult({ ok: false, error: "Pick a date and time." });
+            return;
+          }
+          send(when.toISOString());
+        }}
+      >
+        <label style={LABEL}>
+          Next action due
+          <input type="datetime-local" name="at" required style={FIELD} />
+        </label>
+        <button type="submit" style={CONTROL} disabled={pending}>
+          Save
+        </button>
+        {isSet && (
+          <button type="button" style={CONTROL} disabled={pending} onClick={() => send("")}>
+            Clear
+          </button>
+        )}
+        <Outcome result={result} />
+      </form>
+    </details>
+  );
+}
 
 export function LeadRowActions({
   leadId,

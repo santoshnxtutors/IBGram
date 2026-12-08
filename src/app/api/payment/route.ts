@@ -8,8 +8,11 @@ import {
 } from "@/lib/booking/checkout-loader";
 import { planById, quotePlan } from "@/lib/booking/plans";
 import { prisma } from "@/lib/db";
+import { toMinorUnits, toMoney, toStored } from "@/lib/money/decimal";
 import { CURRENCIES, DIAL_CODES, ZERO_DECIMAL_CURRENCIES, minorUnitFactor } from "@/lib/payment-options";
+import { sharedLimit } from "@/lib/rate-limit-shared";
 import { razorpay } from "@/lib/razorpay";
+import { razorpayKeys } from "@/lib/integrations/runtime";
 import { CheckoutError, razorpayOrderInput } from "@/lib/student/checkout";
 
 export const dynamic = "force-dynamic";
@@ -93,18 +96,8 @@ const openAmountSchema = z
     path: ["amount"],
   });
 
-// ponytail: in-memory per-IP limit, fine for the single PM2 instance; move to Redis if the app is scaled out.
-const attempts = new Map<string, { count: number; resetAt: number }>();
-function tooManyAttempts(ip: string) {
-  const now = Date.now();
-  const entry = attempts.get(ip);
-  if (!entry || entry.resetAt < now) {
-    if (attempts.size > 5000) attempts.clear();
-    attempts.set(ip, { count: 1, resetAt: now + 10 * 60_000 });
-    return false;
-  }
-  return ++entry.count > 10;
-}
+/** Ten order attempts per 10 minutes per address, one budget across every Next.js process. */
+const tooManyAttempts = sharedLimit("payment", 10, 10 * 60_000);
 
 function bad(error: string, status = 400) {
   return Response.json({ error }, { status });
@@ -123,7 +116,7 @@ export async function POST(request: NextRequest) {
     request.headers.get("x-real-ip") ||
     request.headers.get("x-forwarded-for")?.split(",").pop()?.trim() ||
     "unknown";
-  if (tooManyAttempts(ip)) {
+  if (await tooManyAttempts(ip)) {
     return bad("Too many payment attempts. Please wait a few minutes and try again.", 429);
   }
 
@@ -262,7 +255,7 @@ export async function POST(request: NextRequest) {
 
   // key_id is public by design - it only identifies the account to Razorpay Checkout.
   return Response.json({
-    keyId: process.env.RAZORPAY_KEY_ID,
+    keyId: (await razorpayKeys())?.keyId,
     orderId,
     amount: quote.quote.amountMinor,
     currency: quote.quote.currency,
@@ -282,8 +275,10 @@ async function openAmount(body: unknown, ip: string): Promise<Response> {
   const dial = DIAL_CODES[country];
   const phone = mobile(country, parsed.data.phone);
   if (!phone) return bad("Enter a valid mobile number (10 digits for India)");
+  // Decimal from the typed figure, never float arithmetic: the gateway gets
+  // exact minor units, and the row stores exactly what the gateway charged.
   const factor = minorUnitFactor(currency);
-  const minorAmount = Math.round(parsed.data.amount * factor);
+  const minorAmount = toMinorUnits(toMoney(parsed.data.amount), factor);
 
   // Only live, approved tutors; the name on the invoice comes from the row, never from the browser.
   let tutorName: string | null = null;
@@ -321,7 +316,7 @@ async function openAmount(body: unknown, ip: string): Promise<Response> {
     await prisma.payment.create({
       data: {
         orderId,
-        amount: minorAmount / factor,
+        amount: toStored(toMoney(minorAmount).dividedBy(factor)),
         currency,
         customerName: name,
         customerEmail: email,
@@ -336,5 +331,5 @@ async function openAmount(body: unknown, ip: string): Promise<Response> {
     return bad("Could not save the payment. Please try again.", 500);
   }
 
-  return Response.json({ keyId: process.env.RAZORPAY_KEY_ID, orderId, amount: minorAmount, currency });
+  return Response.json({ keyId: (await razorpayKeys())?.keyId, orderId, amount: minorAmount, currency });
 }

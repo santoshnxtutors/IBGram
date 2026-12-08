@@ -7,7 +7,7 @@ import { jsonNoStore } from "@/lib/cache/revalidation";
 import { TUTOR_APPLICATION_TITLE } from "@/lib/tutor-applications";
 import { requireAdminRequest } from "../../../_lib/admin-auth";
 import { isResponse, requireCapabilityForApi } from "../../../_lib/access";
-import { mutateAs } from "../../../_lib/audit";
+import { mutateAs, requireReason } from "../../../_lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +25,9 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
 
   const ctx = await requireCapabilityForApi("tutors.edit");
   if (isResponse(ctx)) return ctx;
+  // Asked before any file is unlinked: the CV and photo go first.
+  const reason = await requireReason(request);
+  if (isResponse(reason)) return reason;
 
   const { id } = await params;
   const application = await prisma.jobApplication.findFirst({
@@ -68,6 +71,8 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     action: "tutorApplication.delete",
     entityType: "JobApplication",
     entityId: application.id,
+    reason,
+    destructive: true,
     before: application,
     run: (tx) => tx.jobApplication.delete({ where: { id: application.id } }),
   });

@@ -77,6 +77,39 @@ describe("POST /api/payment", () => {
     expect(order.notes).not.toHaveProperty("plan");
   });
 
+  it("charges exact minor units and stores the same figure as a Decimal string, with no float drift", async () => {
+    const { prisma } = await import("@/lib/db");
+    // 1.005 and 4500.10 are the classic float traps: 1.005 * 100 is
+    // 100.49999999999999, and 4500.1 * 100 is 450009.99999999994.
+    for (const [typed, minor, stored] of [
+      ["1.005", 101, "1.01"],
+      ["4500.10", 450010, "4500.10"],
+    ] as const) {
+      vi.mocked(prisma.payment.create).mockClear();
+      h.razorpay.mockClear();
+
+      const response = await post({ ...openAmount, amount: typed });
+
+      expect(response.status).toBe(200);
+      const [, order] = h.razorpay.mock.calls[0] as unknown as [string, { amount: number }];
+      expect(order.amount).toBe(minor);
+      const [args] = vi.mocked(prisma.payment.create).mock.calls[0] as unknown as [{ data: { amount: unknown } }];
+      expect(args.data.amount).toBe(stored);
+    }
+  });
+
+  it("uses a three-decimal currency's own scale", async () => {
+    const { prisma } = await import("@/lib/db");
+    const response = await post({ ...openAmount, currency: "KWD", amount: "10.125" });
+
+    expect(response.status).toBe(200);
+    const [, order] = h.razorpay.mock.calls[0] as unknown as [string, { amount: number }];
+    expect(order.amount).toBe(10125);
+    // The column holds two decimals, as it always has.
+    const [args] = vi.mocked(prisma.payment.create).mock.calls[0] as unknown as [{ data: { amount: unknown } }];
+    expect(args.data.amount).toBe("10.13");
+  });
+
   it("refuses a body that names a plan and an amount", async () => {
     const response = await post({ ...openAmount, tutor: "priya-menon", plan: "starter" });
 

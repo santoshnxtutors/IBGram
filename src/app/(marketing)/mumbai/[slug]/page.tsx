@@ -29,7 +29,7 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const page = getMumbaiSeoPage(slug);
+  const page = await getMumbaiSeoPage(slug);
   return page ? buildMumbaiSeoMetadata(page) : {};
 }
 
@@ -59,7 +59,7 @@ async function tutorSectionFor(slug: string) {
 
 export default async function MumbaiHubChildPage({ params }: PageProps) {
   const { slug } = await params;
-  const page = getMumbaiSeoPage(slug);
+  const page = await getMumbaiSeoPage(slug);
   if (!page) notFound();
 
   return (

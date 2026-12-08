@@ -17,9 +17,9 @@ import {
   type QualityInputBreakdown,
 } from "@/lib/quality/inputs";
 
-import { isMissingTableError } from "./access";
+import { isMissingTableError, type StaffContext } from "./access";
 import { isMissingColumnError } from "./sessions";
-import { AuditRequiredError, mutate } from "./audit";
+import { AuditRequiredError, mutate, mutateAs, type MutateInput } from "./audit";
 import {
   DEFAULT_PAGE_SIZE,
   clampPage,
@@ -149,8 +149,11 @@ function toRow(tutorId: string, result: QualityResult) {
  * Returns the computed result even when it could not be stored, so a caller
  * that wants to show the band right now is not blocked on the migration.
  * Returns null only when there is no such live tutor.
+ *
+ * `as` is for callers with no staff session — the scheduled sweep — which
+ * attribute the write to a system actor instead of being refused.
  */
-export async function recomputeQuality(tutorId: string): Promise<QualityResult | null> {
+export async function recomputeQuality(tutorId: string, as?: StaffContext): Promise<QualityResult | null> {
   const breakdown = await loadQualityInputs(tutorId);
   if (!breakdown) return null;
 
@@ -159,7 +162,7 @@ export async function recomputeQuality(tutorId: string): Promise<QualityResult |
 
   try {
     const before = await prisma.tutorQuality.findUnique({ where: { tutorId } });
-    await mutate({
+    const write: MutateInput<unknown> = {
       action: "tutor.quality.compute",
       entityType: "TutorQuality",
       entityId: tutorId,
@@ -172,7 +175,8 @@ export async function recomputeQuality(tutorId: string): Promise<QualityResult |
           create: row,
           update: row,
         }),
-    });
+    };
+    await (as ? mutateAs(as, write) : mutate(write));
   } catch (error) {
     /**
      * The table or a column is not migrated yet. Letting either escape would
@@ -225,7 +229,7 @@ export type RecomputeSummary = {
  * hundred rows a call that is fine; a full-table nightly sweep wants a queued
  * worker, not a bigger `limit`.
  */
-export async function recomputeAll({ limit = 200 }: { limit?: number } = {}): Promise<RecomputeSummary> {
+export async function recomputeAll({ limit = 200, as }: { limit?: number; as?: StaffContext } = {}): Promise<RecomputeSummary> {
   const take = Math.max(1, Math.min(Math.trunc(Number.isFinite(limit) ? limit : 200), 2000));
 
   let candidates: Array<{ id: string }> = [];
@@ -261,7 +265,7 @@ export async function recomputeAll({ limit = 200 }: { limit?: number } = {}): Pr
   const summary: RecomputeSummary = { processed: 0, bands: {}, failed: [] };
   for (const candidate of candidates) {
     try {
-      const result = await recomputeQuality(candidate.id);
+      const result = await recomputeQuality(candidate.id, as);
       if (!result) continue;
       summary.processed += 1;
       summary.bands[result.band] = (Object.hasOwn(summary.bands, result.band) ? summary.bands[result.band]! : 0) + 1;

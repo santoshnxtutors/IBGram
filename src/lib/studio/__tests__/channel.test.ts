@@ -2,11 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import {
   MAX_DOUBT_LENGTH,
+  type SignalRow,
   applyHand,
   encodeMessage,
+  foldSignals,
   handQueue,
+  mayPinDoubt,
   maySend,
   parseMessage,
+  replayHands,
 } from "../channel";
 
 /**
@@ -139,12 +143,54 @@ describe("maySend", () => {
     }
   });
 
-  it("lets only a student pin a doubt", () => {
-    // A doubt is "the thing I did not understand" and becomes the student's
-    // homework. Tutor-pinned, it would be an assignment in the student's voice.
+  it("lets the student pin a doubt, or the tutor on their behalf, and nobody else", () => {
+    // Changed on purpose (audit item 107): the tutor used to be refused, so a
+    // doubt the student said out loud instead of typing was lost. The stored
+    // row carries the pinner's role, so a tutor-pinned doubt is never passed
+    // off as the student's own words.
     expect(maySend({ kind: "doubt.pin" }, { canPublish: true, role: "student" })).toBe(true);
-    expect(maySend({ kind: "doubt.pin" }, { canPublish: true, role: "tutor" })).toBe(false);
+    expect(maySend({ kind: "doubt.pin" }, { canPublish: true, role: "tutor" })).toBe(true);
     expect(maySend({ kind: "doubt.pin" }, { canPublish: true, role: "parent" })).toBe(false);
+    expect(maySend({ kind: "doubt.pin" }, { canPublish: true, role: "staff" })).toBe(false);
+    expect(mayPinDoubt("observer")).toBe(false);
+  });
+});
+
+describe("after a reload", () => {
+  const row = (fields: Partial<SignalRow> & Pick<SignalRow, "kind" | "at">): SignalRow => ({
+    id: `ev-${fields.at}`,
+    actorUserId: "student-1",
+    ...fields,
+  });
+
+  it("rebuilds the queue from the record, a tutor's 'done' included, in time order", () => {
+    const { hands } = foldSignals([
+      row({ kind: "hand.raise", at: 300, actorUserId: "student-2" }),
+      row({ kind: "hand.raise", at: 100 }),
+      row({ kind: "hand.clear", at: 200, actorUserId: "tutor-1", target: "student-1" }),
+    ]);
+    expect(handQueue(hands)).toEqual(["student-2"]);
+  });
+
+  it("keeps each doubt under the id it travelled with, so a live copy is not drawn twice", () => {
+    const { doubts } = foldSignals([
+      row({ kind: "doubt.pin", at: 100, text: "why is dx there?", clientId: "wire-1", role: "student" }),
+      row({ kind: "doubt.pin", at: 200, text: "she asked about the limits", actorUserId: "tutor-1", role: "tutor" }),
+      row({ kind: "doubt.pin", at: 300, text: "" }),
+    ]);
+    expect(doubts.map((d) => [d.id, d.identity, d.role])).toEqual([
+      ["wire-1", "student-1", "student"],
+      ["ev-200", "tutor-1", "tutor"],
+    ]);
+  });
+
+  it("lays hands that moved while the record was read back on top, neither lost nor resurrected", () => {
+    const kept = foldSignals([row({ kind: "hand.raise", at: 100 })]).hands;
+    const hands = replayHands(kept, [
+      { identity: "student-1", kind: "hand.lower", at: 150 },
+      { identity: "student-2", kind: "hand.raise", at: 160 },
+    ]);
+    expect(handQueue(hands)).toEqual(["student-2"]);
   });
 });
 

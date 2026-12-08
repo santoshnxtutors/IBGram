@@ -12,8 +12,9 @@ import { collectConsoleErrors, gotoAdmin } from "./helpers";
  * the public site appears with an owner and a running clock; next-item
  * advances correctly."
  *
- * It does NOT create a lead by posting to the public contact form. This suite
- * runs against the live production database, and seeding real enquiries to
+ * By default it does NOT create a lead by posting to the public contact form
+ * (the one test that does runs only with E2E_WRITE=1, against a sandbox). This
+ * suite runs against the live production database, and seeding real enquiries to
  * prove a queue works would leave real rows in a real pipeline for somebody to
  * chase. The properties worth asserting survive that constraint:
  *
@@ -102,6 +103,56 @@ test.describe("the demand desk", () => {
 
     await expect(page.getByRole("heading", { name: /Demand desk/i })).toBeVisible();
     expect(errors).toEqual([]);
+  });
+});
+
+/**
+ * The one write in this spec: a public enquiry, end to end.
+ *
+ * Sandbox only (E2E_WRITE=1), for the reason the header gives — the default run
+ * is against the live database. The enquiry carries a unique source page so it
+ * can be found, and is closed as lost at the end so it leaves no open work.
+ */
+const WRITE = process.env.E2E_WRITE === "1";
+
+test.describe("a public enquiry reaches the desk", () => {
+  test("is owned with a running clock within five seconds", async ({ page }) => {
+    test.skip(!WRITE, "Set E2E_WRITE=1 (sandbox database only) to post a real enquiry.");
+
+    const stamp = Date.now();
+    const marker = `/e2e-leads-queue-${stamp}/`;
+    const name = `E2E queue check ${stamp}`;
+
+    const started = Date.now();
+    const response = await page.request.post("/api/contact/", {
+      data: {
+        name,
+        email: `e2e-${stamp}@example.com`,
+        inquiryType: "Automated check",
+        message: "Automated end-to-end check of the demand desk. Safe to close.",
+        sourcePage: marker,
+      },
+    });
+    expect(response.ok(), await response.text()).toBe(true);
+    // The route answers after the lead is written and routed, so this is the
+    // whole intake, not just the HTTP round trip.
+    expect(Date.now() - started).toBeLessThan(5_000);
+
+    // Trailing slash: the canonical URL, so no redirect hop on http://localhost.
+    await gotoAdmin(page, `/admin/demand/?f=${encodeURIComponent(`source:contains:${marker}`)}`);
+    const row = page.getByRole("row", { name: new RegExp(name) });
+    await expect(row).toHaveCount(1);
+
+    // An owner, not the unassigned queue: the catch-all rule did its job.
+    await expect(row.getByText("Unassigned", { exact: true })).toHaveCount(0);
+    // A clock that is running (or already stamped), never the "no policy" dash.
+    await expect(row.getByText(/\d+m left|Breached/)).toBeVisible();
+
+    // Clean up: lost closes it and stops the clock.
+    const stage = row.getByRole("combobox", { name: "Stage" });
+    await stage.selectOption("lost");
+    // Controlled by the server's value, so this holds only once the write landed.
+    await expect(stage).toHaveValue("lost", { timeout: 15_000 });
   });
 });
 

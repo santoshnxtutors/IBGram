@@ -434,6 +434,15 @@ export async function joinStudio(sessionId: string, userId: string, now = new Da
           data: { lateStartMinutes: lateStartMinutes(room.session.scheduledAt, now) },
         })
         .catch(() => undefined);
+      /**
+       * And the class's own start time, the same way: first visible tutor
+       * join only. It stayed null for every Studio class, so the session page
+       * and the operations views had no actual start to show.
+       */
+      await prisma.teachingSession.updateMany({
+        where: { id: sessionId, startedAt: null },
+        data: { startedAt: now },
+      });
     }
 
     /**
@@ -520,9 +529,15 @@ export async function endStudio(roomId: string, actorUserId: string | null, now 
   }
 
   await prisma.$transaction(async (tx) => {
-    await tx.studioRoom.update({
+    const ended = await tx.studioRoom.update({
       where: { id: roomId },
       data: { status: "ended", endedAt: now },
+      select: { sessionId: true },
+    });
+    // The class's end, once: an end that already happened is not moved.
+    await tx.teachingSession.updateMany({
+      where: { id: ended.sessionId, endedAt: null },
+      data: { endedAt: now },
     });
     await tx.studioParticipant.updateMany({
       where: { roomId, leftAt: null },

@@ -25,7 +25,7 @@ import {
 } from "@/lib/student/privacy";
 import { safeZone } from "@/lib/sessions/timezone";
 import type { AvailabilityException } from "@/lib/tutor/availability";
-import { planById, quotePlan } from "./plans";
+import { boughtPlanById, quotePlan } from "./plans";
 import { agreedWeeklySlots, renewalSchedule, type RenewalSchedule } from "./renewal-schedule";
 
 /**
@@ -359,7 +359,7 @@ export async function fulfilPackage(orderId: string): Promise<Fulfilment> {
   const note = (key: string): string => (typeof notes[key] === "string" ? (notes[key] as string) : "");
 
   const renews = note(RENEWS_NOTE);
-  const plan = renews ? null : planById(note(PLAN_NOTE));
+  const plan = renews ? null : boughtPlanById(note(PLAN_NOTE));
   if (!renews && (!plan || plan.free)) {
     return { state: "none", reason: "this payment did not buy a plan", planless: true };
   }

@@ -13,6 +13,8 @@ import { Timestamp } from "../../_ui/marks";
 import { SlaBadge, ThreadRowActions } from "../ConversationControls";
 import { REPORT_QUEUE_PATH, REPORT_SELECT, reportsInThread } from "../message-reports";
 import { ReportItem } from "../ReportItem";
+import { staffReplyRefusal, toPaneMessage } from "../staff-reply";
+import { AdminThread, type CannedLibrary } from "./AdminThread";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Conversation | IB Gram Admin" };
@@ -30,11 +32,10 @@ export const metadata = { title: "Conversation | IB Gram Admin" };
  * appears in the first and must not appear in the second, and the page shows
  * both so that can be checked by looking rather than by trusting a comment.
  *
- * INTEGRATION POINT — the message list here is a plain transcript. The shared
- * thread UI (`src/components/threads/`, another worker) replaces the
- * `<Section label="Messages">` block; it takes the same `detail.messages`
- * shape plus a composer, and `detail.maySend` already says whether this viewer
- * may post.
+ * The transcript is the shared thread UI (`src/components/threads/ThreadView`)
+ * the student and tutor dashboards draw, with operations' reply box under it.
+ * Whether that box is offered comes from `staffReplyRefusal`, the same rule
+ * `replyAsStaffAction` enforces, so the page never offers a send it refuses.
  *
  * The safety section is the report queue for THIS conversation: what was
  * reported, by whom, and what was decided. Reports arrive from the dashboards'
@@ -82,12 +83,35 @@ async function loadSafety(threadId: string, people: string[]) {
   }
 }
 
+/**
+ * The canned replies for the reply box, most used first.
+ *
+ * A missing table (the Phase 6 migration not run) and a failed read each say
+ * so in the box, rather than showing an empty picker as though nobody had
+ * written any.
+ */
+async function loadCanned(): Promise<CannedLibrary> {
+  try {
+    const replies = await prisma.cannedReply.findMany({
+      where: { surface: "threads", enabled: true },
+      orderBy: [{ usageCount: "desc" }, { title: "asc" }],
+      take: 200,
+      select: { id: true, title: true, body: true, tags: true },
+    });
+    return { state: "ready", replies };
+  } catch (caught) {
+    if (isUnmigratedSchemaError(caught)) return { state: "missing" };
+    console.error("[admin] could not load the canned replies:", caught);
+    return { state: "failed" };
+  }
+}
+
 export default async function AdminConversationPage({
   params,
 }: {
   params: Promise<{ threadId: string }>;
 }) {
-  await requireCapability("convos.view");
+  const ctx = await requireCapability("convos.view");
   const { threadId } = await params;
 
   const { detail, error } = await loadThreadForAdmin(threadId);
@@ -107,14 +131,27 @@ export default async function AdminConversationPage({
 
   const { thread, visible, all, messages } = detail;
   const kindLabel = THREAD_KIND_LABELS[thread.kind as keyof typeof THREAD_KIND_LABELS] ?? thread.kind;
+  const refusal = staffReplyRefusal(thread, all, {
+    kind: "staff",
+    userId: ctx.userId,
+    staffId: ctx.staffId,
+    capabilities: ctx.capabilities,
+  });
 
-  const [safety, mayResolve] = await Promise.all([
+  const [safety, mayResolve, canned] = await Promise.all([
     loadSafety(thread.id, all.map((person) => person.userId)),
     can("convos.send"),
+    refusal === null ? loadCanned() : Promise.resolve<CannedLibrary>({ state: "ready", replies: [] }),
   ]);
   const reported = new Set(safety.state === "ready" ? safety.reports.map((report) => report.message.id) : []);
   const open = safety.state === "ready" ? safety.reports.filter((report) => report.status === "open").length : 0;
   const shown = new Set(messages.map((message) => message.id));
+  // A sender with no seat (a broadcast's author has none) is still named on
+  // the bubble. `leftAt` keeps them out of the pane's header.
+  const seated = new Set(all.map((person) => person.userId));
+  const unseated = new Map(
+    messages.filter((message) => !seated.has(message.senderId)).map((message) => [message.senderId, message.senderName]),
+  );
 
   return (
     <AdminShell>
@@ -287,48 +324,44 @@ export default async function AdminConversationPage({
       </Section>
 
       <Section label={`Messages (${thread.messageCount})`}>
-        <Panel padded={false}>
-          {messages.length === 0 ? (
-            <p style={{ padding: "12px", fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
-              Nothing has been said yet.
-            </p>
-          ) : (
-            <ul>
-              {messages.map((message) => (
-                <li
-                  key={message.id}
-                  id={`msg-${message.id}`}
-                  style={{ padding: "8px 12px", borderTop: "1px solid var(--ac-line)" }}
-                >
-                  <p style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "baseline" }}>
-                    <span style={{ fontSize: "var(--ac-text-xs)", fontWeight: 600, color: "var(--ac-ink-2)" }}>
-                      {message.kind === "system" ? "System" : message.senderName}
-                    </span>
-                    <span style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
-                      <Timestamp value={message.createdAt} />
-                    </span>
-                    {reported.has(message.id) && (
-                      <span style={{ fontSize: "var(--ac-text-xs)", fontWeight: 600, color: "var(--ac-danger)" }}>
-                        reported
-                      </span>
-                    )}
-                  </p>
-                  <p
-                    style={{
-                      marginTop: "2px",
-                      fontSize: "var(--ac-text-sm)",
-                      whiteSpace: "pre-wrap",
-                      color: message.deletedAt ? "var(--ac-ink-3)" : "var(--ac-ink)",
-                      fontStyle: message.deletedAt || message.kind === "system" ? "italic" : "normal",
-                    }}
-                  >
-                    {message.deletedAt ? "Unsent." : message.body}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
+        {thread.messageCount > messages.length && (
+          <p style={{ marginBottom: "8px", fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
+            Showing the newest {messages.length} of {thread.messageCount} messages.
+          </p>
+        )}
+        <AdminThread
+          thread={{
+            id: thread.id,
+            kind: thread.kind,
+            subject: thread.subject,
+            status: thread.status,
+            permanent: thread.permanent,
+            participants: [
+              ...all.map((person) => ({
+                userId: person.userId,
+                role: person.role,
+                invisible: person.invisible,
+                leftAt: person.leftAt,
+                name: person.name,
+                avatarUrl: null,
+                isSelf: person.userId === ctx.userId,
+              })),
+              ...[...unseated].map(([userId, name]) => ({
+                userId,
+                role: "staff",
+                invisible: false,
+                leftAt: thread.createdAt,
+                name,
+                avatarUrl: null,
+              })),
+            ],
+            messages: messages.map((message) => toPaneMessage(message, ctx.userId)),
+          }}
+          viewer={{ userId: ctx.userId, staffId: ctx.staffId, capabilities: [...ctx.capabilities] }}
+          refusal={refusal}
+          canned={canned}
+          flaggedIds={[...reported]}
+        />
       </Section>
     </AdminShell>
   );

@@ -124,7 +124,14 @@ export function RequirementRow({
 
           {latest && (
             <p className="flex min-w-0 flex-wrap items-center gap-x-2" style={{ color: "var(--ac-ink-3)" }}>
-              <span className="min-w-0 truncate">{latest.filename}</span>
+              <a
+                href={`/api/tutor/documents/?id=${encodeURIComponent(latest.id)}`}
+                target="_blank"
+                rel="noreferrer"
+                className="min-w-0 truncate underline"
+              >
+                {latest.filename}
+              </a>
               <span aria-hidden>·</span>
               <Timestamp value={latest.createdAt} />
             </p>

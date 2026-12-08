@@ -2,6 +2,7 @@ import "server-only";
 
 import { prisma } from "@/lib/db";
 import { getVisibleGeneratedContentText } from "@/lib/page-generator/content-normalizer";
+import { getRouteKey } from "@/lib/page-generator/slug";
 import type { GeneratedPageType, GeneratedSeoPage } from "@/lib/page-generator/types";
 
 import { isUnmigratedSchemaError, type StaffContext } from "./access";
@@ -307,15 +308,29 @@ async function gate(jobId: string, selfId: string, page: GeneratedSeoPage): Prom
   const inJobVerdict = worstMatch(prose, inJob, SIMILARITY_THRESHOLD, "in-job");
   if (inJobVerdict.blocked) return inJobVerdict;
 
+  const existingVerdict = await existingOpeningVerdict(page);
+  return existingVerdict.blocked ? existingVerdict : inJobVerdict;
+}
+
+/**
+ * This page's opening against the openings of the pages that already exist.
+ *
+ * The second half of the queue's gate, and the whole of it for a single draft
+ * from the wizard (`/admin/api/generator`), which has no run to compare against.
+ */
+export async function existingOpeningVerdict(page: GeneratedSeoPage): Promise<SimilarityVerdict> {
   const opening = [page.h1, page.heroSubtitle, page.introSummary].filter(Boolean).join(" ");
   const existing = await prisma.generatedPage.findMany({
-    where: { fullPath: { not: `/${page.slug}/` } },
+    // Its own saved copy is keyed by the canonical path (generated-page-writer),
+    // e.g. /ib-tutors/gurugram/sectors/sector-56/ — never `/${slug}/` — so a
+    // regenerated page would otherwise match itself and always be held back.
+    where: { fullPath: { notIn: [getRouteKey(page), `/${page.slug}/`] } },
     select: { fullPath: true, h1: true, heroSubtitle: true, introSummary: true },
     orderBy: { updatedAt: "desc" },
     take: CORPUS_CAP,
   });
 
-  const existingVerdict = worstMatch(
+  return worstMatch(
     opening,
     existing.map((row) => ({
       label: row.fullPath,
@@ -324,8 +339,6 @@ async function gate(jobId: string, selfId: string, page: GeneratedSeoPage): Prom
     OPENING_THRESHOLD,
     "existing",
   );
-
-  return existingVerdict.blocked ? existingVerdict : inJobVerdict;
 }
 
 /**

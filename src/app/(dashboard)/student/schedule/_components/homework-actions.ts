@@ -7,6 +7,7 @@ import { getServerUser } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
 import { isMissingSchema } from "@/lib/student/payments";
 import { homeworkFolder, parseFiles, readFiles, type MyHomework } from "@/lib/tutor/homework";
+import { cloudinaryAccount } from "@/lib/integrations/runtime";
 
 /**
  * The student's half of tracked homework (studentplan.md §S2): read it, hand
@@ -113,7 +114,11 @@ export async function handInHomeworkAction(form: FormData): Promise<{ ok: true; 
     });
     if (!homework) return { ok: false, error: "That homework is not on your account." };
 
-    const attached = parseFiles(field("files"), homeworkFolder.handedIn(homework.id, user.id));
+    const attached = parseFiles(
+      field("files"),
+      homeworkFolder.handedIn(homework.id, user.id),
+      (await cloudinaryAccount()).cloudName,
+    );
     if ("error" in attached) return { ok: false, error: attached.error };
     // HomeworkSubmission_content_check refuses this too; a sentence beats its error.
     if (!body && attached.files.length === 0) {

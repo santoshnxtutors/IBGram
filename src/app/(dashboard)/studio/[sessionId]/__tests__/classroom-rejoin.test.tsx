@@ -491,14 +491,17 @@ describe("low-bandwidth mode", () => {
         camera.isDesired = on;
       }),
     };
+    // Their voice, which no rung of the ladder may take (degradation.ts).
+    const microphone = { isDesired: true, track: undefined, setSubscribed: vi.fn() };
     const participant = {
       identity,
       name: identity,
       isSpeaking: false,
       connectionQuality: "excellent",
-      getTrackPublication: (source: Track.Source) => (source === Track.Source.Camera ? camera : undefined),
+      getTrackPublication: (source: Track.Source) =>
+        source === Track.Source.Camera ? camera : source === Track.Source.Microphone ? microphone : undefined,
     };
-    return { participant, camera };
+    return { participant, camera, microphone };
   }
 
   it("withholds camera video when the pre-flight chose it, and says so", async () => {
@@ -514,6 +517,8 @@ describe("low-bandwidth mode", () => {
     // Unsubscribed, so the SFU stops sending it. The pre-flight said "no
     // camera video"; announcing that and downloading it anyway was the bug.
     expect(tutor.camera.setSubscribed).toHaveBeenCalledWith(false);
+    // Video goes; the tutor's voice does not.
+    expect(tutor.microphone.setSubscribed).not.toHaveBeenCalled();
     expect(view.getByRole("button", { name: "Low bandwidth" })).toHaveAttribute("aria-pressed", "true");
     expect(view.queryByRole("button", { name: "Start video" })).toBeNull();
     expect(view.getByText(/no camera video either way/)).toBeInTheDocument();

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 /**
  * The Search Console boards.
@@ -19,17 +19,30 @@ import { expect, test } from "@playwright/test";
  * (Phase 10). Search Console's API also has a finite daily quota, so a CI run
  * that fetched real rows on every push would spend it.
  *
- * So this asserts the half that is true with or without credentials — the
- * boards exist, are gated, render, and **say so when the API is unreachable
- * rather than showing an empty table that reads as "no traffic"**. That last
- * one is the defect worth catching: a zero-row board and a broken credential
- * look identical, and only one of them means your traffic died.
+ * So most of this asserts the half that is true with or without credentials —
+ * the boards exist, are gated, render, and **say so when the API is
+ * unreachable rather than showing an empty table that reads as "no traffic"**.
+ * That last one is the defect worth catching: a zero-row board and a broken
+ * credential look identical, and only one of them means your traffic died.
  *
- * Verifying real rows is a deploy-day check, in afterdeploytask.md.
+ * ## Real rows
+ *
+ * "Real rows for a known date range" runs wherever the server HAS a Search
+ * Console credential (a developer machine with the key, or production): the
+ * 7-day day-by-day board must hold one row per day, in order, inside the window
+ * the page names, and a page row must open that page's own queries. There is
+ * no fake Google here — the API is called from the Next server, where a
+ * browser-side route mock cannot reach, and a fixture mode in the product
+ * would be a second code path the boards do not really use. Where there is no
+ * credential those two tests SKIP and say so; they never pass on an empty
+ * board. CI has none until the owner adds one (afterdeploytask.md §18b).
  */
 
 const BOARDS = [
   "/admin/seo/performance/",
+  // The day-by-day trend and one page's queries: both views of the same board.
+  "/admin/seo/performance/?range=7&dim=date",
+  "/admin/seo/performance/?dim=query&page=https%3A%2F%2Fwww.ibgram.com%2Fuae%2F",
   "/admin/seo/coverage/",
   "/admin/seo/inspect/",
   "/admin/seo/sitemaps/",
@@ -88,5 +101,56 @@ test.describe("the Search Console boards", () => {
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     expect(overflow, `overflows by ${overflow}px at 360px`).toBeLessThanOrEqual(1);
+  });
+});
+
+/**
+ * Skip when, and only when, the server has no Search Console credential.
+ *
+ * Any other failure with a credential in place — a key Google refuses, a
+ * revoked grant, an outage — fails the test: that is the board being broken,
+ * not the environment being unconfigured.
+ */
+async function skipWithoutCredential(page: Page): Promise<void> {
+  const failure = page.locator("[data-gsc-reason]").filter({ hasText: "Search performance could not be loaded" });
+  if ((await failure.count()) === 0) return;
+  const reason = await failure.first().getAttribute("data-gsc-reason");
+  test.skip(
+    reason === "no-credentials",
+    "This server has no Search Console credential, so there are no real rows to check. Production is checked by afterdeploytask.md §18b.",
+  );
+  expect(reason, `Search Console failed with a credential configured: ${await failure.first().innerText()}`).toBeNull();
+}
+
+test.describe("real Search Console rows", () => {
+  test("the 7-day trend has one row per day, in date order, inside one week", async ({ page }) => {
+    await page.goto("/admin/seo/performance/?range=7&dim=date", { waitUntil: "domcontentloaded" });
+    await skipWithoutCredential(page);
+
+    const days = await page
+      .locator("table tbody tr time")
+      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("datetime") ?? ""));
+
+    // A site with traffic has impressions most days; a day with none has no row.
+    expect(days.length, "the daily board is empty with a working credential").toBeGreaterThan(0);
+    expect(days.length).toBeLessThanOrEqual(7);
+    expect(new Set(days).size, "a day appears twice").toBe(days.length);
+    expect(days, "days are not in date order").toEqual([...days].sort());
+    const span = (Date.parse(days[days.length - 1]!) - Date.parse(days[0]!)) / 86_400_000;
+    expect(span, `the rows span ${span} days, more than the window`).toBeLessThanOrEqual(6);
+  });
+
+  test("a page row opens that page's own queries", async ({ page }) => {
+    await page.goto("/admin/seo/performance/?range=28&dim=page", { waitUntil: "domcontentloaded" });
+    await skipWithoutCredential(page);
+
+    const first = page.locator("table tbody tr a.ac-ledger-row-link").first();
+    await expect(first, "a page board with real rows has no row to open").toBeVisible();
+    await first.click();
+
+    await expect(page).toHaveURL(/[?&]dim=query(&|$)/);
+    await expect(page).toHaveURL(/[?&]page=https?%3A%2F%2F/);
+    await expect(page.getByText("the exact URL, host included")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Back to every page" })).toBeVisible();
   });
 });

@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/db";
 import { AdminShell } from "../_components/AdminShell";
 import { AdminCard, AdminEmptyState, AdminMetricCard, AdminPageHeader, adminFilterHref } from "../_components/AdminPrimitives";
-import { requireCapability } from "../_lib/access";
+import { canSeeContactDetails, requireCapability } from "../_lib/access";
+import { maskEmail, maskPhone } from "../_lib/masking";
 import { JobApplicationsClient } from "./JobApplicationsClient";
 
 export const dynamic = "force-dynamic";
@@ -60,6 +61,10 @@ export default async function AdminJobApplicationsPage({ searchParams }: { searc
   // Every row carries an applicant's name, email, phone, resume and photo. That
   // is people's contact data, so reading the queue needs people.view.
   await requireCapability("people.view");
+  // Owners and leads read contact details as they are; everyone else gets the
+  // masked string plus a logged, reason-gated reveal. Masked HERE, so the real
+  // value is never in the page source for someone who did not reveal it.
+  const showContact = await canSeeContactDetails();
   let items: ApplicationWithJob[] = [];
   let dbError: string | null = null;
 
@@ -83,8 +88,8 @@ export default async function AdminJobApplicationsPage({ searchParams }: { searc
     status: item.status,
     firstName: item.firstName,
     lastName: item.lastName,
-    email: item.email,
-    phone: item.phone,
+    email: showContact ? item.email : maskEmail(item.email),
+    phone: item.phone ? (showContact ? item.phone : maskPhone(item.phone)) : null,
     currentLocation: item.currentLocation,
     currentRole: item.currentRole,
     experienceYears: item.experienceYears,
@@ -148,7 +153,7 @@ export default async function AdminJobApplicationsPage({ searchParams }: { searc
         {dbError ? (
           <AdminEmptyState title="Database not reachable" detail={dbError} />
         ) : (
-          <JobApplicationsClient items={visible} />
+          <JobApplicationsClient items={visible} contactVisible={showContact} />
         )}
       </AdminCard>
     </AdminShell>

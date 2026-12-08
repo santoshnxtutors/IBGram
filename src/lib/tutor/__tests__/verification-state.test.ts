@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  INTRO_MIN_LENGTH,
   MISSING_REASON_FALLBACK,
   REQUIREMENTS,
   REVIEWED_REQUIREMENTS,
   type RequirementKey,
   type ReviewRow,
+  type VerificationFacts,
+  documentsApproved,
   resolveVerification,
+  verificationInputFrom,
 } from "../verification-state";
 
 /**
@@ -202,5 +206,77 @@ describe("the flip to verified happens exactly once", () => {
     expect(stateOf(verdict, "degree")).toBe("submitted");
     expect(verdict.shouldMarkVerified).toBe(false);
     expect(verdict.summary).toContain("with our team");
+  });
+});
+
+describe("verificationInputFrom: one builder for the tutor's checklist and the admin's decision", () => {
+  const day = (n: number) => new Date(Date.UTC(2026, 10, n));
+  const facts = (overrides: Partial<VerificationFacts> = {}): VerificationFacts => ({
+    tutor: {
+      avatarUrl: "/avatars/priya.png",
+      bio: "x".repeat(INTRO_MIN_LENGTH),
+      about: null,
+      approved: true,
+      verified: false,
+      profile: { metadata: { qualifications: [{ title: "MSc Physics" }] } },
+    },
+    documents: [
+      { kind: "id-front", status: "approved", decisionNote: null, createdAt: day(1) },
+      { kind: "id-back", status: "approved", decisionNote: null, createdAt: day(1) },
+      { kind: "degree", status: "approved", decisionNote: null, createdAt: day(2) },
+    ],
+    subjectCount: 2,
+    availabilityCount: 5,
+    hasBankAccount: true,
+    ...overrides,
+  });
+
+  it("reads a fully supplied, fully approved tutor as complete, and flips once", () => {
+    const first = resolveVerification(verificationInputFrom(facts()));
+    expect(first.complete).toBe(true);
+    expect(first.shouldMarkVerified).toBe(true);
+
+    const replay = resolveVerification(
+      verificationInputFrom(facts({ tutor: { ...facts().tutor, verified: true } })),
+    );
+    expect(replay.shouldMarkVerified).toBe(false);
+  });
+
+  it("does NOT read one approved document as verified (the bug this replaced)", () => {
+    const input = verificationInputFrom(
+      facts({ documents: [{ kind: "degree", status: "approved", decisionNote: null, createdAt: day(2) }] }),
+    );
+    const verdict = resolveVerification(input);
+    expect(verdict.complete).toBe(false);
+    expect(verdict.outstanding).toEqual(["id-front", "id-back"]);
+    expect(documentsApproved(input)).toBe(false);
+  });
+
+  it("holds qualification details at submitted until the profile is approved", () => {
+    const tutor = { ...facts().tutor, approved: false };
+    const verdict = resolveVerification(verificationInputFrom(facts({ tutor })));
+    expect(stateOf(verdict, "qualifications")).toBe("submitted");
+    expect(verdict.shouldMarkVerified).toBe(false);
+  });
+
+  it("counts a short introduction, no bank account and an address scan as not done", () => {
+    const tutor = { ...facts().tutor, bio: "  Hi.  " };
+    const input = verificationInputFrom(
+      facts({
+        tutor,
+        hasBankAccount: false,
+        documents: [...facts().documents, { kind: "address", status: "approved", decisionNote: null, createdAt: day(3) }],
+      }),
+    );
+    expect(input.reviews.map((r) => r.key)).not.toContain("address");
+    expect(resolveVerification(input).outstanding).toEqual(["intro", "bank-details"]);
+  });
+
+  it("publishes on the newest document of each kind: a pending re-upload holds it back", () => {
+    expect(documentsApproved(verificationInputFrom(facts()))).toBe(true);
+    const reupload = verificationInputFrom(
+      facts({ documents: [...facts().documents, { kind: "id-front", status: "pending", decisionNote: null, createdAt: day(9) }] }),
+    );
+    expect(documentsApproved(reupload)).toBe(false);
   });
 });

@@ -15,6 +15,8 @@ import {
   TextArea,
   useCrudForm,
 } from "../_components/CmsCrudShell";
+import { ReasonDialog } from "../_ui/ReasonDialog";
+import { RevealField } from "../_ui/RevealField";
 
 type ApplicationItem = {
   id: string;
@@ -23,6 +25,7 @@ type ApplicationItem = {
   status: string;
   firstName: string;
   lastName: string;
+  /** The address, or its masked form when the page was told `contactVisible: false`. */
   email: string;
   phone: string | null;
   currentLocation: string | null;
@@ -87,14 +90,64 @@ function externalHref(value: string) {
   return /^https?:\/\//i.test(value) ? value : `https://${value}`;
 }
 
-export function JobApplicationsClient({ items }: { items: ApplicationItem[] }) {
+export function JobApplicationsClient({
+  items,
+  contactVisible,
+}: {
+  items: ApplicationItem[];
+  /** False: `email` and `phone` arrive masked and each gets a reason-gated reveal. */
+  contactVisible: boolean;
+}) {
   const router = useRouter();
-  const { toast, busy, submit, remove } = useCrudForm<ApplicationItem>("/admin/api/job-applications", router);
+  const { toast, busy, submit } = useCrudForm<ApplicationItem>("/admin/api/job-applications", router);
   const [editing, setEditing] = useState<ApplicationItem | null>(null);
+  const [deleting, setDeleting] = useState<ApplicationItem | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  async function confirmDelete(reason: string) {
+    if (!deleting) return;
+    setDeleteBusy(true);
+    setDeleteError(null);
+    try {
+      const res = await fetch(`/admin/api/job-applications/${deleting.id}/`, {
+        method: "DELETE",
+        cache: "no-store",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ reason }),
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        setDeleteError(body?.error ?? `Delete failed (${res.status}). Nothing was removed.`);
+        return;
+      }
+      setDeleting(null);
+      router.refresh();
+    } catch {
+      setDeleteError("The server could not be reached. Nothing was removed.");
+    } finally {
+      setDeleteBusy(false);
+    }
+  }
 
   return (
     <div className="space-y-5">
       <CrudToast toast={toast} />
+
+      <ReasonDialog
+        open={deleting !== null}
+        title={deleting ? `Delete ${deleting.firstName} ${deleting.lastName}'s application` : ""}
+        detail="Removes the application, its notes and its link to the demand desk. This cannot be undone; the reason goes on the audit row."
+        confirmLabel="Delete application"
+        requireTyped="DELETE"
+        error={deleteError}
+        busy={deleteBusy}
+        onCancel={() => {
+          setDeleting(null);
+          setDeleteError(null);
+        }}
+        onConfirm={confirmDelete}
+      />
 
       {editing && (
         <form
@@ -170,15 +223,44 @@ export function JobApplicationsClient({ items }: { items: ApplicationItem[] }) {
                         {item.job ? ` - ${item.job.department}` : ""}
                       </p>
                       <div className="mt-3 flex flex-wrap gap-4 text-xs font-bold text-[var(--ac-ink-2)]">
-                        <a href={`mailto:${item.email}`} className="inline-flex items-center gap-1.5 hover:text-[var(--ac-ok)]">
-                          <Mail className="size-3.5" /> {item.email}
-                        </a>
-                        {item.phone && (
-                          <a href={`tel:${item.phone}`} className="inline-flex items-center gap-1.5 hover:text-[var(--ac-ok)]">
-                            <Phone className="size-3.5" /> {item.phone}
+                        {contactVisible ? (
+                          <a href={`mailto:${item.email}`} className="inline-flex items-center gap-1.5 hover:text-[var(--ac-ok)]">
+                            <Mail className="size-3.5" /> {item.email}
                           </a>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5">
+                            <Mail className="size-3.5" aria-hidden />
+                            <RevealField
+                              masked={item.email}
+                              subjectType="jobApplication"
+                              subjectId={item.id}
+                              field="email"
+                              label={`${name}'s email`}
+                            />
+                          </span>
                         )}
-                        <span>Applied {new Date(item.createdAt).toLocaleDateString()}</span>
+                        {item.phone &&
+                          (contactVisible ? (
+                            <a href={`tel:${item.phone}`} className="inline-flex items-center gap-1.5 hover:text-[var(--ac-ok)]">
+                              <Phone className="size-3.5" /> {item.phone}
+                            </a>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5">
+                              <Phone className="size-3.5" aria-hidden />
+                              <RevealField
+                                masked={item.phone}
+                                subjectType="jobApplication"
+                                subjectId={item.id}
+                                field="phone"
+                                label={`${name}'s phone number`}
+                              />
+                            </span>
+                          ))}
+                        {/* Fixed locale and zone: a bare toLocaleDateString() renders the server's format, then the browser's, and hydration fails. */}
+                        <span>
+                          Applied{" "}
+                          {new Date(item.createdAt).toLocaleDateString("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" })}
+                        </span>
                       </div>
 
                       {/* The same person, on the queue that owns the clock.
@@ -241,7 +323,12 @@ export function JobApplicationsClient({ items }: { items: ApplicationItem[] }) {
                     >
                       <Edit3 className="size-3.5" /> Review
                     </button>
-                    <DeleteIconButton onClick={() => remove(item.id, name)} />
+                    <DeleteIconButton
+                      onClick={() => {
+                        setDeleteError(null);
+                        setDeleting(item);
+                      }}
+                    />
                   </div>
                 </div>
 

@@ -5,22 +5,23 @@ import { resolveMetaDescription } from "@/lib/seo/meta-description";
 import type { JsonLdObject } from "@/lib/seo/schema";
 import { ringNeighbours } from "@/lib/seo/related-links";
 import { CONTACT } from "@/lib/contact";
-import { citySeoPages } from "./cities";
+import { cityIndex, cityLoaders } from "./city-loader";
 import type { CitySeoPage } from "./types";
 import { ALL_INDIA_CITIES } from "./all-cities";
 
 const OG_IMAGE = absoluteUrl("/images/ib-gram-city-og.png");
-const pagesBySlug = new Map(citySeoPages.map((page) => [page.slug, page]));
+const routable = new Set(cityIndex.map((page) => page.slug));
 
-export const citySeoSlugs: string[] = citySeoPages.map((page) => page.slug);
+export const citySeoSlugs: string[] = cityIndex.map((page) => page.slug);
 
-export function getCitySeoPage(slug: string): CitySeoPage | undefined {
-  return pagesBySlug.get(slug);
+/** Async: a city's module is loaded by the first request for it, not with the other 1,206. */
+export async function getCitySeoPage(slug: string): Promise<CitySeoPage | undefined> {
+  return routable.has(slug) ? cityLoaders[slug]() : undefined;
 }
 
 /** Plain links for directories (the /india/ strip, neighbouring cities); never ships page bodies. */
 export function getCityDirectoryLinks(): Array<{ label: string; href: string }> {
-  return citySeoPages.map((page) => ({ label: `IB & IGCSE Tutors in ${page.countryName}`, href: `/${page.slug}/` }));
+  return cityIndex.map((page) => ({ label: `IB & IGCSE Tutors in ${page.countryName}`, href: `/${page.slug}/` }));
 }
 
 /**
@@ -32,7 +33,7 @@ export function getCityDirectoryLinks(): Array<{ label: string; href: string }> 
  * the state's cities fixes that structurally: ordered by state then slug, each city links the next
  * twelve, so every city is a target. Adding a city to cities/ keeps the guarantee with no edit here.
  */
-const citiesInLinkOrder = [...citySeoPages].sort((a, b) => a.state.localeCompare(b.state) || a.slug.localeCompare(b.slug));
+const citiesInLinkOrder = [...cityIndex].sort((a, b) => a.state.localeCompare(b.state) || a.slug.localeCompare(b.slug));
 
 export function getCitySeoRelated(slug: string, limit = 12): Array<{ label: string; href: string }> {
   const index = citiesInLinkOrder.findIndex((page) => page.slug === slug);
@@ -57,7 +58,7 @@ export function getCitySeoCityNames(): Array<{ name: string; href: string | null
   ];
 }
 
-const canonicalOf = (page: CitySeoPage) => absoluteUrl(`/${page.slug}/`);
+const canonicalOf = (page: Pick<CitySeoPage, "slug">) => absoluteUrl(`/${page.slug}/`);
 
 export function buildCitySeoMetadata(page: CitySeoPage): Metadata {
   const canonical = canonicalOf(page);
@@ -91,7 +92,7 @@ export function buildCitySeoMetadata(page: CitySeoPage): Metadata {
 }
 
 export function getCitySeoSitemapEntries(): MetadataRoute.Sitemap {
-  return citySeoPages.map((page) => ({
+  return cityIndex.map((page) => ({
     url: canonicalOf(page),
     lastModified: page.lastUpdated,
     changeFrequency: "weekly" as const,

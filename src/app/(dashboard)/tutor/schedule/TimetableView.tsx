@@ -279,6 +279,11 @@ function ClassBlock({ klass, zone, onChanged }: { klass: TimetableClass; zone: s
             {klass.studentName} · {klass.mode === "online" ? "Online" : "In person"} · {klass.currency} {klass.value}
             {klass.hasNote ? " · note written" : ""}
           </span>
+          {klass.theirTime && (
+            <span className="mt-0.5 block truncate text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-2)" }}>
+              {klass.theirTime}
+            </span>
+          )}
         </span>
         <StatusDot
           tone={STATUS_TONE[klass.status] ?? "idle"}

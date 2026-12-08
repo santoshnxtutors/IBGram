@@ -12,6 +12,10 @@ const db = vi.hoisted(() => ({
   thread: { findMany: vi.fn(), create: vi.fn(), update: vi.fn() },
   message: { create: vi.fn() },
   workItem: { count: vi.fn(), create: vi.fn() },
+  // The shared support router (src/lib/support/routing.ts) reads the routing
+  // rules first; with none live the WorkItem waits unassigned, as it did here.
+  routingRule: { findMany: vi.fn() },
+  auditLog: { create: vi.fn() },
   $transaction: vi.fn(),
 }));
 const h = vi.hoisted(() => ({ getServerUser: vi.fn(), dispatchEvent: vi.fn() }));
@@ -42,6 +46,8 @@ beforeEach(() => {
   h.dispatchEvent.mockResolvedValue({ error: null });
   db.workItem.count.mockResolvedValue(0);
   db.workItem.create.mockResolvedValue({ id: "w-1" });
+  db.routingRule.findMany.mockResolvedValue([]);
+  db.auditLog.create.mockResolvedValue({ id: "a-1" });
   db.$transaction.mockImplementation(async (arg: unknown) =>
     typeof arg === "function" ? arg(db) : Promise.all(arg as Promise<unknown>[]),
   );
@@ -64,6 +70,11 @@ describe("sendToSupport routes to operations", () => {
     expect(h.dispatchEvent).toHaveBeenCalledWith(
       expect.objectContaining({ type: "support.message", subjectType: "Thread", subjectId: "th-new" }),
     );
+    // Still named for templates written against the student-only event.
+    expect(h.dispatchEvent.mock.calls[0]![0].payload).toMatchObject({ studentId: "u-s-1", writerRole: "student" });
+    // Due when the inbox's badge turns "due", so the queue and the badge agree.
+    const due = db.workItem.create.mock.calls[0]![0].data.dueAt as Date;
+    expect(due).toBeInstanceOf(Date);
   });
 
   it("queues a WorkItem for a follow-up message when none is open", async () => {

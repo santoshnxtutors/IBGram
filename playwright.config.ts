@@ -2,10 +2,30 @@ import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 import { config as loadEnv } from 'dotenv';
 
+import { checkTestDatabase, offLimitsDatabaseUrls } from './scripts/test-db/guard';
+
 // Admin E2E signs its own session from ADMIN_SESSION_SECRET, so the local .env
 // must be loaded before the setup project runs.
 loadEnv({ path: path.join(__dirname, '.env') });
 loadEnv({ path: path.join(__dirname, '.env.local'), override: true });
+
+/**
+ * TEST_DATABASE_URL: run the sweep against a disposable database rather than
+ * whatever `.env` points at, which on a developer machine is production — the
+ * reason most specs stop short of writing anything.
+ *
+ * Refused outright if it could be production (scripts/test-db/guard.ts). The
+ * runner's own DATABASE_URL, which a spec that seeds rows reads, is switched to
+ * it, and the `webServer` below starts Next on it. Build the database first:
+ * `npx tsx scripts/test-db/prepare.ts`.
+ */
+const TEST_DATABASE_URL = (() => {
+  if (!process.env.TEST_DATABASE_URL?.trim()) return null;
+  const verdict = checkTestDatabase(process.env.TEST_DATABASE_URL, offLimitsDatabaseUrls(__dirname));
+  if (!verdict.ok) throw new Error(verdict.reason);
+  return verdict.url;
+})();
+if (TEST_DATABASE_URL) process.env.DATABASE_URL = TEST_DATABASE_URL;
 
 const ADMIN_STATE = path.join(__dirname, 'e2e', '.auth', 'admin.json');
 // The tutor session is issued by the Express backend, so unlike the admin one
@@ -161,7 +181,7 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
   ],
-  // No `webServer` block, deliberately.
+  // No `webServer` block by default, deliberately.
   //
   // It probed http://localhost:3000 — the root marketing page, which is slow to
   // compile on this tree — to decide whether a server was already up. When that
@@ -171,4 +191,21 @@ export default defineConfig({
   // Phase 0 sweep and looked like a crash under load.
   //
   // Start the server yourself before running these:  npm run dev
+  //
+  // The one exception is a test-database run, where a server already on the
+  // port is the danger: it was started on whatever `.env` says. So locally
+  // this always starts its own (and stops, saying the port is taken, rather
+  // than reuse one). CI reuses the job's server, which that job started on the
+  // test database. The probe is the login page, not the slow root.
+  ...(TEST_DATABASE_URL
+    ? {
+        webServer: {
+          command: `npm run dev -- -p ${new URL(BASE_URL).port || '3000'}`,
+          url: `${BASE_URL}/admin/login/`,
+          reuseExistingServer: !!process.env.CI,
+          timeout: 600_000,
+          env: { DATABASE_URL: TEST_DATABASE_URL },
+        },
+      }
+    : {}),
 });

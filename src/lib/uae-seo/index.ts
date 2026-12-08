@@ -6,7 +6,7 @@ import { resolveMetaDescription } from "@/lib/seo/meta-description";
 import type { JsonLdObject } from "@/lib/seo/schema";
 import type { CountrySeoPage } from "@/lib/country-seo/types";
 import { uaeSeoPagesMeta } from "./pages-data";
-import { uaeSeoContentBySlug } from "./pages";
+import { getUaeContent, hasUaeContent } from "./pages";
 import { AREAS_BY_CITY, EMIRATES, clusterFor, displayName } from "./facts";
 import type { UaeSeoPage, UaeSeoPageMeta } from "./types";
 
@@ -35,22 +35,24 @@ export const uaeSeoSlugs: string[] = uaeSeoPagesMeta.map((page) => page.slug);
  * Only pages with written content are routable. The plan covers 2,654 URLs but content lands
  * wave by wave, and serving a planned-but-unwritten page would ship a thin page to Google -
  * which is exactly the "Crawled - currently not indexed" outcome this whole set exists to avoid.
+ *
+ * Async because the prose is loaded one shard at a time (see ./pages/index.ts).
  */
-export function getUaeSeoPage(slug: string): UaeSeoPage | undefined {
+export async function getUaeSeoPage(slug: string): Promise<UaeSeoPage | undefined> {
   const meta = metaBySlug.get(slug);
-  const content = uaeSeoContentBySlug[slug];
-  if (!meta || !content) return undefined;
-  return { ...meta, content };
+  if (!meta || !hasUaeContent(slug)) return undefined;
+  const content = await getUaeContent(slug);
+  return content ? { ...meta, content } : undefined;
 }
 
 export const getUaeSeoMeta = (slug: string): UaeSeoPageMeta | undefined => metaBySlug.get(slug);
 
 /** Slugs with content, for generateStaticParams on /uae/[...path]/. */
 export function getUaeStaticParams(): Array<{ path: string[] }> {
-  return uaeSeoPagesMeta.filter((p) => uaeSeoContentBySlug[p.slug]).map((p) => ({ path: p.segments }));
+  return uaeSeoPagesMeta.filter((p) => hasUaeContent(p.slug)).map((p) => ({ path: p.segments }));
 }
 
-export const hasUaeContent = (slug: string) => Boolean(uaeSeoContentBySlug[slug]);
+export { hasUaeContent };
 
 export function uaeSeoCanonical(meta: UaeSeoPageMeta): string {
   return absoluteUrl(meta.path);
@@ -330,7 +332,7 @@ function rotated<T>(items: T[], slug: string): T[] {
 export function getUaeSeoRelated(slug: string, limit = 8): UaeLink[] {
   const meta = metaBySlug.get(slug);
   if (!meta) return [];
-  const written = uaeSeoPagesMeta.filter((p) => p.slug !== slug && uaeSeoContentBySlug[p.slug]);
+  const written = uaeSeoPagesMeta.filter((p) => p.slug !== slug && hasUaeContent(p.slug));
   const keywordHead = meta.primaryKeyword.split(" in ")[0];
 
   // Neighbourhoods in the same corridor. Area pages were orphaning because the "same city"
@@ -375,7 +377,7 @@ export function getUaeSeoRelated(slug: string, limit = 8): UaeLink[] {
   // but cannot promise that each page is some other page's TARGET, so 601 pages stayed
   // unreachable from /uae/ even with the hub fixed. Linking each page to its immediate successor
   // makes the whole set one cycle, so reachability is structural rather than probabilistic.
-  const order = uaeSeoPagesMeta.filter((p) => uaeSeoContentBySlug[p.slug]);
+  const order = uaeSeoPagesMeta.filter((p) => hasUaeContent(p.slug));
   const here = order.findIndex((p) => p.slug === slug);
   if (here !== -1 && order.length > 1) {
     const next = order[(here + 1) % order.length];
@@ -396,7 +398,7 @@ export function getUaeChildLinks(slug: string, limit = 24): UaeLink[] {
   // no crawl entry point. Treat the empty slug as the hub and serve its top-level children.
   const parentPath = slug === "" ? UAE_HUB_PATH : metaBySlug.get(slug)?.path;
   if (!parentPath) return [];
-  const children = uaeSeoPagesMeta.filter((p) => p.parentPath === parentPath && uaeSeoContentBySlug[p.slug]);
+  const children = uaeSeoPagesMeta.filter((p) => p.parentPath === parentPath && hasUaeContent(p.slug));
 
   // Round-robin by kind rather than slicing registry order. Dubai has 101 neighbourhoods and
   // several hundred keyword pages; taking the first 18 in registry order gave 18 keyword pages
@@ -427,7 +429,7 @@ export function getUaeParentLink(slug: string): UaeLink | undefined {
     return { label: "IB & IGCSE tutors in the UAE", href: UAE_HUB_PATH, description: "The UAE hub page" };
   }
   const parent = metaByPath.get(meta.parentPath);
-  if (!parent || !uaeSeoContentBySlug[parent.slug]) return undefined;
+  if (!parent || !hasUaeContent(parent.slug)) return undefined;
   return { label: parent.h1, href: parent.path, description: parent.primaryKeyword };
 }
 
@@ -513,7 +515,7 @@ const PRIORITY: Record<UaeSeoPageMeta["kind"], number> = {
 /** Only written pages. A sitemap entry for a 404 is the fastest way to lose crawl budget. */
 export function getUaeSeoSitemapEntries(): MetadataRoute.Sitemap {
   return uaeSeoPagesMeta
-    .filter((p) => uaeSeoContentBySlug[p.slug])
+    .filter((p) => hasUaeContent(p.slug))
     .map((p) => ({
       url: absoluteUrl(p.path),
       lastModified: dateFor(p.slug, p.lastUpdated),
@@ -524,7 +526,7 @@ export function getUaeSeoSitemapEntries(): MetadataRoute.Sitemap {
 
 /** How many of the planned pages are live, for the deploy gate and progress reporting. */
 export function uaeSeoProgress(): { planned: number; written: number } {
-  return { planned: uaeSeoPagesMeta.length, written: uaeSeoPagesMeta.filter((p) => uaeSeoContentBySlug[p.slug]).length };
+  return { planned: uaeSeoPagesMeta.length, written: uaeSeoPagesMeta.filter((p) => hasUaeContent(p.slug)).length };
 }
 
 export { AREAS_BY_CITY, EMIRATES, clusterFor, displayName };

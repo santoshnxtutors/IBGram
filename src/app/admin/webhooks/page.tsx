@@ -2,6 +2,8 @@ import Link from "next/link";
 
 import { AdminShell } from "../_components/AdminShell";
 import { AdminEmptyState, AdminPageHeader } from "../_components/AdminPrimitives";
+import { PROVIDERS, isIntegrationKey, providerDef, type IntegrationKey } from "@/lib/integrations/providers";
+
 import { requireCapability } from "../_lib/access";
 import {
   DELIVERY_PAGE_SIZE,
@@ -131,6 +133,20 @@ function filterOf(value: string | string[] | undefined): DeliveryFilter {
   return FILTERS.some((entry) => entry.value === raw) ? (raw as DeliveryFilter) : "all";
 }
 
+/** `?source=` scopes the inbox to one provider: its event log. Unknown values mean every provider. */
+function sourceOf(value: string | string[] | undefined): IntegrationKey | null {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return raw && isIntegrationKey(raw) ? raw : null;
+}
+
+function inboxHref(filter: DeliveryFilter, source: IntegrationKey | null): string {
+  const params = new URLSearchParams();
+  if (filter !== "all") params.set("filter", filter);
+  if (source) params.set("source", source);
+  const query = params.toString();
+  return query ? `/admin/webhooks/?${query}` : "/admin/webhooks/";
+}
+
 export default async function WebhooksPage({
   searchParams,
 }: {
@@ -144,7 +160,9 @@ export default async function WebhooksPage({
 
   const query = (await searchParams) ?? {};
   const filter = filterOf(query.filter);
-  const { rows, counts, capped, loadError } = await loadDeliveries(filter);
+  const source = sourceOf(query.source);
+  const sourceName = source ? (providerDef(source)?.name ?? source) : null;
+  const { rows, counts, capped, loadError } = await loadDeliveries(filter, source);
 
   if (loadError) {
     return (
@@ -209,19 +227,55 @@ export default async function WebhooksPage({
         </Panel>
       )}
 
-      <Section label="Deliveries">
+      <Section label={sourceName ? `${sourceName} event log` : "Deliveries"}>
+        {sourceName && (
+          <p style={{ margin: "0 0 8px", fontSize: "var(--ac-text-sm)", color: "var(--ac-ink-2)" }}>
+            Showing {sourceName} only, counts included.{" "}
+            <Link href={inboxHref(filter, null)} style={{ color: "var(--ac-navy-700)", fontWeight: 600 }}>
+              Show every provider
+            </Link>
+          </p>
+        )}
         <Ledger
-          caption="Webhook deliveries"
+          caption={sourceName ? `${sourceName} deliveries` : "Webhook deliveries"}
           columns={COLUMNS}
           rows={rows}
           toolbar={
-            // Plain anchors, not a client filter: each view is a URL you can
-            // paste into an incident thread, and it works with JavaScript off.
+            // Plain anchors and a GET form, not a client filter: each view is a
+            // URL you can paste into an incident thread, and it works with
+            // JavaScript off.
             <div className="flex flex-wrap items-center gap-1.5">
+              <form method="get" action="/admin/webhooks/" className="flex items-center gap-1.5">
+                {filter !== "all" && <input type="hidden" name="filter" value={filter} />}
+                <label htmlFor="webhooks-source" className="text-[length:var(--ac-text-xs)] font-semibold" style={{ color: "var(--ac-ink-2)" }}>
+                  Provider
+                </label>
+                <select
+                  id="webhooks-source"
+                  name="source"
+                  defaultValue={source ?? ""}
+                  className="rounded-[var(--ac-radius-sm)] border px-2 py-1 text-[length:var(--ac-text-xs)]"
+                  style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" }}
+                >
+                  <option value="">Every provider</option>
+                  {PROVIDERS.map((provider) => (
+                    <option key={provider.key} value={provider.key}>
+                      {provider.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="submit"
+                  className="rounded-[var(--ac-radius-sm)] border px-2.5 py-1 text-[length:var(--ac-text-xs)] font-semibold"
+                  style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink-2)" }}
+                >
+                  Show
+                </button>
+              </form>
               {FILTERS.map((entry) => (
                 <Link
                   key={entry.value}
-                  href={entry.value === "all" ? "/admin/webhooks/" : `/admin/webhooks/?filter=${entry.value}`}
+                  href={inboxHref(entry.value, source)}
                   className="rounded-[var(--ac-radius-sm)] border px-2.5 py-1.5 text-[length:var(--ac-text-xs)] font-semibold transition-colors"
                   style={
                     filter === entry.value

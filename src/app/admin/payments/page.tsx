@@ -17,8 +17,23 @@ import {
   type PersonSide,
 } from "../_lib/payments";
 import { PaymentRowActions, RecordPaymentPanel } from "./PaymentsDesk";
+import { activeViewIdFrom } from "../_lib/saved-views";
+import { getSurface } from "../_lib/surfaces";
+import { FilterChips } from "../_ui/FilterChips";
+import { FilterButton } from "../_ui/FilterSheet";
+import {
+  FILTER_PARAM,
+  parseFilters,
+  serialiseFilters,
+  toPrismaWhere,
+  validateFilters,
+  type FilterClause,
+} from "../_ui/ledger-filters";
+import { SurfaceViewTabs } from "../_ui/SurfaceViewTabs";
 
 export const dynamic = "force-dynamic";
+
+const PAYMENT_FIELDS = getSurface("payments")?.filterFields ?? [];
 
 const STATUS_STYLE = {
   paid: "bg-[var(--ac-ok-50)] text-[var(--ac-ok)]",
@@ -226,11 +241,18 @@ function columns(mayRecord: boolean, mayRefund: boolean): Array<LedgerColumn<Row
  * trail, and the two writes — recording money that never touched the gateway,
  * and starting a refund.
  */
-export default async function AdminPaymentsPage({ searchParams }: { searchParams: Promise<{ status?: string | string[] }> }) {
+export default async function AdminPaymentsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   await requireCapability("money.view");
 
-  const { status } = await searchParams;
+  const query = await searchParams;
+  const { status } = query;
   const requested = typeof status === "string" ? status : undefined;
+  // A saved view's (or the filter sheet's) clauses, validated against the payments surface.
+  const clauses = validateFilters(parseFilters(query[FILTER_PARAM]), PAYMENT_FIELDS);
 
   /**
    * Paid is the default, not "everything".
@@ -245,11 +267,26 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
    * carrying its count, and `?status=all` still shows the lot. The default is
    * a starting point, not a restriction.
    */
+  // A view that names a status already answers the question, so the paid-only
+  // default would only hide its rows.
+  const viewNamesStatus = !requested && clauses.some((clause) => clause.key === "status");
   const filter =
-    requested === "all" ? null : (CARDS.find((card) => card.status === requested)?.status ?? "paid");
+    requested === "all" || viewNamesStatus
+      ? null
+      : (CARDS.find((card) => card.status === requested)?.status ?? "paid");
+  // What "Save current view" stores: the card in use becomes a status clause,
+  // so a view saved from Failed (or All) reopens there, not on paid-only.
+  const viewClauses: FilterClause[] = clauses.some((clause) => clause.key === "status")
+    ? clauses
+    : [
+        ...clauses,
+        filter
+          ? { key: "status", op: "is", value: filter }
+          : { key: "status", op: "in", value: CARDS.map((card) => card.status) },
+      ];
 
   const [{ rows: items, error: dbError }, mayRecord, mayRefund] = await Promise.all([
-    listPayments(),
+    listPayments(500, clauses.length > 0 ? toPrismaWhere(clauses, PAYMENT_FIELDS) : undefined),
     can("payments.record"),
     can("leads.refund"),
   ]);
@@ -345,12 +382,30 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
               columns={columns(mayRecord, mayRefund)}
               rows={shown}
               getRowKey={(p) => p.id}
-              empty={{
-                title: filter ? `No ${filter} payments` : "No payments yet",
-                detail: filter
-                  ? "Use Show all above to see every payment."
-                  : "Take a payment on the /payment page, or record an off-platform one above.",
-              }}
+              toolbar={
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <SurfaceViewTabs
+                    surface="payments"
+                    surfacePath="/admin/payments"
+                    allLabel="All payments"
+                    activeViewId={activeViewIdFrom(query)}
+                    filters={serialiseFilters(viewClauses)}
+                    sort={[]}
+                  />
+                  <FilterButton fields={PAYMENT_FIELDS} clauses={clauses} basePath="/admin/payments" query={query} />
+                </div>
+              }
+              banner={<FilterChips clauses={clauses} fields={PAYMENT_FIELDS} basePath="/admin/payments" query={query} />}
+              empty={
+                clauses.length > 0
+                  ? { title: "No payment matches this filter", detail: "Clear a filter above to widen the list." }
+                  : {
+                      title: filter ? `No ${filter} payments` : "No payments yet",
+                      detail: filter
+                        ? "Use Show all above to see every payment."
+                        : "Take a payment on the /payment page, or record an off-platform one above.",
+                    }
+              }
             />
           </>
         )}

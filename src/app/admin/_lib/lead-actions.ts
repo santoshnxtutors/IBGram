@@ -1,13 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 
 import { prisma } from "@/lib/db";
 import { recordFirstResponse } from "@/lib/leads/ingest";
 
-import { AccessDeniedError, isMissingTableError, requireCapability } from "./access";
+import { AccessDeniedError, isMissingTableError, requireCapability, type StaffContext } from "./access";
 import { AuditRequiredError, mutateAs } from "./audit";
 import { OUTCOMES, STAGES } from "./lead-stages";
+import { scopeWhere, withScope } from "./scope";
 import { isPlaceholderStaffId } from "./work";
 
 /**
@@ -261,6 +263,127 @@ export async function closeLeadAction(form: FormData): Promise<LeadActionResult>
 
     revalidatePath(PATH);
     return { ok: true, message: `Closed as ${outcome}.` };
+  } catch (caught) {
+    return { ok: false, error: describe(caught) };
+  }
+}
+
+const leadIdSchema = z
+  .string({ message: "Which lead?" })
+  .trim()
+  .min(1, { message: "Which lead?" })
+  .max(64, { message: "That is not a lead id." });
+
+const valueSchema = z.object({
+  id: leadIdSchema,
+  value: z
+    .string({ message: "Give the value as a number." })
+    .trim()
+    .regex(/^(\d{1,10}(\.\d{1,2})?)?$/, {
+      message: "Give the value as a number with up to 2 decimal places, or leave it blank.",
+    }),
+});
+
+const nextActionSchema = z.object({
+  id: leadIdSchema,
+  at: z
+    .string({ message: "Pick when the next action is due." })
+    .trim()
+    .max(40, { message: "Pick a valid date and time." })
+    .refine((value) => value === "" || !Number.isNaN(Date.parse(value)), {
+      message: "Pick a valid date and time.",
+    }),
+});
+
+/** Within a day back (a slightly late entry) to a year ahead. */
+const NEXT_ACTION_PAST_MS = 24 * 60 * 60_000;
+const NEXT_ACTION_FUTURE_MS = 366 * 24 * 60 * 60_000;
+
+function firstProblem(error: z.ZodError): string {
+  return error.issues[0]?.message ?? "Check the form and try again.";
+}
+
+/**
+ * The lead, read through the operator's territory: an id typed into a crafted
+ * request for a lead outside it is simply not found.
+ */
+function leadInScope(ctx: StaffContext, id: string) {
+  return prisma.lead.findFirst({
+    where: withScope({ id }, scopeWhere(ctx, "demand")),
+    select: { id: true, value: true, currency: true, nextActionAt: true },
+  });
+}
+
+/**
+ * What the lead is expected to be worth, in its own currency. Blank clears it:
+ * unknown is null, never zero, which would read as "worth nothing".
+ */
+export async function setLeadValueAction(form: FormData): Promise<LeadActionResult> {
+  try {
+    const ctx = await requireCapability("leads.manage");
+    const parsed = valueSchema.safeParse({
+      id: form.get("id"),
+      // "45,000" is how people type it.
+      value: String(form.get("value") ?? "").replaceAll(",", ""),
+    });
+    if (!parsed.success) return { ok: false, error: firstProblem(parsed.error) };
+    const { id } = parsed.data;
+    const value = parsed.data.value === "" ? null : parsed.data.value;
+
+    const lead = await leadInScope(ctx, id);
+    if (!lead) return { ok: false, error: "That lead no longer exists." };
+    const from = lead.value === null ? null : lead.value.toString();
+    const unchanged = from === null || value === null ? from === value : Number(from) === Number(value);
+    if (unchanged) return { ok: true, message: "Value unchanged." };
+
+    await mutateAs(ctx, {
+      action: "lead.value",
+      entityType: "Lead",
+      entityId: id,
+      before: { value: from, currency: lead.currency },
+      after: { value, currency: lead.currency },
+      run: (tx) => tx.lead.update({ where: { id }, data: { value } }),
+    });
+
+    revalidatePath(PATH);
+    return { ok: true, message: value === null ? "Value cleared." : "Value saved." };
+  } catch (caught) {
+    return { ok: false, error: describe(caught) };
+  }
+}
+
+/**
+ * When somebody must next touch the lead. `at` is an ISO instant, converted
+ * from the operator's own clock in the browser; blank clears it.
+ */
+export async function setNextActionAction(form: FormData): Promise<LeadActionResult> {
+  try {
+    const ctx = await requireCapability("leads.manage");
+    const parsed = nextActionSchema.safeParse({ id: form.get("id"), at: form.get("at") ?? "" });
+    if (!parsed.success) return { ok: false, error: firstProblem(parsed.error) };
+    const { id } = parsed.data;
+    const at = parsed.data.at === "" ? null : new Date(parsed.data.at);
+
+    if (at) {
+      const now = Date.now();
+      if (at.getTime() < now - NEXT_ACTION_PAST_MS) return { ok: false, error: "Pick a time from today onwards." };
+      if (at.getTime() > now + NEXT_ACTION_FUTURE_MS) return { ok: false, error: "Pick a time within the next year." };
+    }
+
+    const lead = await leadInScope(ctx, id);
+    if (!lead) return { ok: false, error: "That lead no longer exists." };
+
+    await mutateAs(ctx, {
+      action: "lead.next_action",
+      entityType: "Lead",
+      entityId: id,
+      before: { nextActionAt: lead.nextActionAt?.toISOString() ?? null },
+      after: { nextActionAt: at?.toISOString() ?? null },
+      run: (tx) => tx.lead.update({ where: { id }, data: { nextActionAt: at } }),
+    });
+
+    revalidatePath(PATH);
+    return { ok: true, message: at ? "Next action set." : "Next action cleared." };
   } catch (caught) {
     return { ok: false, error: describe(caught) };
   }

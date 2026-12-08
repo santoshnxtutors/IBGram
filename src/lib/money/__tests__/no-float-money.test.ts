@@ -39,6 +39,9 @@ const MONEY_DIRS = [
   "src/app/admin/reconciliation",
   "src/app/admin/finance",
   "src/app/api/money",
+  // The public checkout: the open-amount lane turns a typed figure into the
+  // gateway's minor units and a Payment row.
+  "src/app/api/payment",
 ];
 
 /** Money modules under `_lib`, which also holds plenty of non-money code. */
@@ -69,6 +72,16 @@ const ALLOWED: Array<{ file: string; contains: string; why: string }> = [
     // the call several lines above, so keying on it exempted nothing.
     contains: ".format(Number(amount.toFixed(",
     why: "formatMoney: Intl cannot format a Decimal. The last step before display, after the value has already been rounded exactly.",
+  },
+  {
+    file: "src/lib/money/decimal.ts",
+    contains: "const minor = Number(amount.toDecimalPlaces(scale, ROUNDING)",
+    why: "toMinorUnits: Razorpay's JSON takes minor units as an integer. Rounded to the currency's scale first, so toFixed(0) is an exact integer string, then range-checked with Number.isSafeInteger.",
+  },
+  {
+    file: "src/app/api/payment/route.ts",
+    contains: '.number({ message: "Enter the amount as a number" })',
+    why: "zod's number() is the parser for the typed figure, not a conversion of a Decimal; the value goes through toMoney before any arithmetic and reaches the gateway via toMinorUnits.",
   },
   {
     file: "src/app/admin/_lib/payments.ts",

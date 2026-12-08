@@ -1,8 +1,12 @@
 "use server";
 
 import { prisma } from "@/lib/db";
+import { isMissingColumnError } from "@/lib/db-errors";
 import { SNAPSHOT_INTERVAL_MS } from "@/lib/studio/board";
+import { mayPinDoubt, type SignalRow } from "@/lib/studio/channel";
 import { endStudio, leaveStudio } from "@/lib/studio/join";
+import { networkReportSchema } from "@/lib/studio/network-stats";
+import { isStudioNotMigrated } from "@/lib/studio/provision";
 import { liveRoom, participantOf } from "@/lib/studio/seat";
 import { doorsCloseAt } from "@/lib/studio/tokens";
 
@@ -57,13 +61,21 @@ export async function endStudioAction({ roomId }: { roomId: string }): Promise<v
  * teaching. It exists so that "the class was unwatchable" has evidence
  * attached to it afterwards, instead of being one person's word against
  * another's in a refund conversation.
+ *
+ * `network` is what the browser's own WebRTC stats said at the same moment —
+ * a TURN relay or not, and the share of incoming packets lost
+ * (`network-stats.ts`) — kept on the seat for the platform-wide figures in
+ * `health.ts`. Validated, and written separately so the grade is kept on a
+ * database that does not have those columns yet (phase15/110).
  */
 export async function reportGradeAction({
   roomId,
   grade,
+  network,
 }: {
   roomId: string;
   grade: string;
+  network?: unknown;
 }): Promise<void> {
   // Allow-listed rather than written through: this string reaches a column,
   // and the three words are what every reader of it expects to find.
@@ -72,10 +84,24 @@ export async function reportGradeAction({
   const participant = await participantOf(roomId);
   if (!participant) return;
 
-  await prisma.studioParticipant.updateMany({
-    where: { roomId, userId: participant.userId },
-    data: { connectionGrade: grade },
-  });
+  const where = { roomId, userId: participant.userId };
+  await prisma.studioParticipant.updateMany({ where, data: { connectionGrade: grade } });
+
+  const parsed = networkReportSchema.safeParse(network);
+  if (!parsed.success) return;
+  const { relayed, packetLossPercent } = parsed.data;
+  if (relayed === null && packetLossPercent === null) return;
+  try {
+    await prisma.studioParticipant.updateMany({
+      where,
+      data: {
+        ...(relayed !== null ? { relayed } : {}),
+        ...(packetLossPercent !== null ? { packetLossPercent } : {}),
+      },
+    });
+  } catch (error) {
+    if (!isMissingColumnError(error)) throw error;
+  }
 }
 
 /**
@@ -187,28 +213,37 @@ export async function recordChannelAction({
   roomId,
   kind,
   text,
+  id,
+  target,
 }: {
   roomId: string;
   kind: string;
   text?: string;
+  /** The id the doubt travelled under on the wire, so a reload does not draw it twice. */
+  id?: string;
+  /** `hand.clear` only: whose hand the tutor took down. */
+  target?: string;
 }): Promise<void> {
   // Allow-listed, because this string becomes `StudioEvent.kind` and the
   // timeline is read back by kind. An open column would let a caller write
   // rows that masquerade as a moderation action.
-  const ALLOWED = new Set(["chat", "hand.raise", "hand.lower", "doubt.pin"]);
-  if (!ALLOWED.has(kind)) return;
+  if (!(SIGNAL_KINDS as readonly string[]).includes(kind) && kind !== "chat") return;
 
   const participant = await participantOf(roomId);
   // An observer sends nothing. Their token forbids publishing and the SFU
   // drops it; this is the check at the entry point a UI bug would bypass.
   if (!participant || participant.invisible) return;
 
-  // Only a student pins a doubt — the same rule `maySend` applies on the
-  // wire, restated here because a server action is a public endpoint.
-  if (kind === "doubt.pin" && participant.role !== "student") return;
+  // The student, or the tutor on their behalf — the same rule `maySend`
+  // applies on the wire, restated because a server action is a public endpoint.
+  if (kind === "doubt.pin" && !mayPinDoubt(participant.role)) return;
+  // Only the tutor takes somebody else's hand down (`mayLowerHandOf`).
+  const whose = typeof target === "string" ? target.trim().slice(0, 64) : "";
+  if (kind === "hand.clear" && (participant.role !== "tutor" || !whose)) return;
 
   const body = typeof text === "string" ? text.trim().slice(0, 1_000) : "";
   if ((kind === "chat" || kind === "doubt.pin") && !body) return;
+  const clientId = kind === "doubt.pin" && typeof id === "string" ? id.slice(0, 64) : "";
 
   // The lesson's record ends with the lesson.
   if (!(await liveRoom(roomId))) return;
@@ -218,7 +253,57 @@ export async function recordChannelAction({
       roomId,
       actorUserId: participant.userId,
       kind,
-      payload: body ? { text: body, role: participant.role } : { role: participant.role },
+      payload: {
+        role: participant.role,
+        ...(body ? { text: body } : {}),
+        ...(clientId ? { clientId } : {}),
+        ...(kind === "hand.clear" ? { target: whose } : {}),
+      },
     },
   });
+}
+
+/** The kept kinds a reload rebuilds the hands and doubts from. */
+const SIGNAL_KINDS = ["hand.raise", "hand.lower", "hand.clear", "doubt.pin"] as const;
+
+/** Newest first, so a long class keeps its latest hands rather than its first. */
+const SIGNAL_LIMIT = 500;
+
+/**
+ * The room's hands and doubts so far, for a screen that just (re)loaded.
+ *
+ * Read by anybody seated in the room, the observer included — the same
+ * people the data channel already shows them to. Whispers and snapshots are
+ * not signal kinds and are never read here.
+ */
+export async function classroomSignalsAction({ roomId }: { roomId: string }): Promise<SignalRow[]> {
+  if (typeof roomId !== "string" || !roomId) return [];
+  const participant = await participantOf(roomId);
+  if (!participant) return [];
+
+  try {
+    const rows = await prisma.studioEvent.findMany({
+      where: { roomId, kind: { in: [...SIGNAL_KINDS] } },
+      orderBy: { at: "desc" },
+      take: SIGNAL_LIMIT,
+      select: { id: true, kind: true, actorUserId: true, at: true, payload: true },
+    });
+    return rows.map((row) => {
+      const payload = (row.payload && typeof row.payload === "object" ? row.payload : {}) as Record<string, unknown>;
+      const text = (key: string) => (typeof payload[key] === "string" ? (payload[key] as string) : undefined);
+      return {
+        id: row.id,
+        kind: row.kind,
+        actorUserId: row.actorUserId,
+        at: row.at.getTime(),
+        text: text("text"),
+        target: text("target"),
+        clientId: text("clientId"),
+        role: text("role"),
+      };
+    });
+  } catch (error) {
+    if (isStudioNotMigrated(error)) return [];
+    throw error;
+  }
 }

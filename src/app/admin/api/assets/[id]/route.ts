@@ -7,7 +7,7 @@ import { getAffectedPathsForAsset } from "@/lib/cache/affected-paths";
 import { applyRevalidationTargets, jsonNoStore } from "@/lib/cache/revalidation";
 import { requireAdminRequest } from "../../../_lib/admin-auth";
 import { isResponse, requireCapabilityForApi } from "../../../_lib/access";
-import { mutateAs } from "../../../_lib/audit";
+import { mutateAs, requireReason } from "../../../_lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +41,9 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   if (session instanceof Response) return session;
   const ctx = await requireCapabilityForApi("media.manage");
   if (isResponse(ctx)) return ctx;
+  // Asked before the file is unlinked.
+  const reason = await requireReason(request);
+  if (isResponse(reason)) return reason;
   const { id } = await params;
   const asset = await prisma.asset.findUnique({ where: { id } });
   if (!asset) return jsonNoStore({ error: "Not found" }, { status: 404 });
@@ -57,6 +60,8 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     action: "asset.delete",
     entityType: "Asset",
     entityId: id,
+    reason,
+    destructive: true,
     before: asset,
     run: (tx) => tx.asset.delete({ where: { id } }),
   });

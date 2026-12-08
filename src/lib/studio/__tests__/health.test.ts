@@ -37,6 +37,8 @@ const lk = vi.hoisted(() => ({
 
 const db = vi.hoisted(() => ({
   groupBy: null as null | ((args: unknown) => Promise<unknown>),
+  aggregate: null as null | ((args: unknown) => Promise<unknown>),
+  count: null as null | ((args: unknown) => Promise<unknown>),
   calls: [] as unknown[],
 }));
 
@@ -58,18 +60,29 @@ vi.mock("@/lib/db", () => ({
         if (!db.groupBy) throw new Error("no groupBy fake configured for this test");
         return db.groupBy(args);
       }),
+      aggregate: vi.fn(async (args: unknown) => {
+        if (!db.aggregate) throw new Error("no aggregate fake configured for this test");
+        return db.aggregate(args);
+      }),
+      count: vi.fn(async (args: unknown) => {
+        if (!db.count) throw new Error("no count fake configured for this test");
+        return db.count(args);
+      }),
     },
   },
 }));
 
 import {
   GRADE_WINDOW_HOURS,
+  LOSSY_PERCENT,
   MEDIA_TIMEOUT_MS,
   loadGradeHealth,
   loadMediaHealth,
+  loadNetworkHealth,
   loadStudioHealth,
   readMediaHealth,
   shapeGrades,
+  shapeNetwork,
   type MediaClient,
   type RoomInfo,
 } from "../health";
@@ -120,6 +133,8 @@ beforeEach(() => {
   lk.make = null;
   lk.built.length = 0;
   db.groupBy = null;
+  db.aggregate = null;
+  db.count = null;
   db.calls.length = 0;
 });
 
@@ -553,6 +568,59 @@ describe("loadStudioHealth", () => {
 
     expect(health.media.ok).toBe(false);
     expect(health.grades.ok).toBe(false);
+  });
+});
+
+describe("network health", () => {
+  it("gives the relay share and average loss of the seats that reported, platform-wide", () => {
+    const health = shapeNetwork(
+      [
+        { relayed: true, count: 3 },
+        { relayed: false, count: 9 },
+      ],
+      { reported: 10, average: 1.234, lossy: 2 },
+    );
+    expect(health).toMatchObject({ pathReported: 12, relayed: 3, relayedPercent: 25, lossReported: 10, averageLossPercent: 1.2, lossy: 2 });
+  });
+
+  it("says nothing was reported rather than 0% when no browser has sent a reading", () => {
+    const health = shapeNetwork([], { reported: 0, average: null, lossy: 0 });
+    expect(health.relayedPercent).toBeNull();
+    expect(health.averageLossPercent).toBeNull();
+  });
+
+  it("reads visible seats in the window, and counts lossy lines at the threshold", async () => {
+    const now = new Date("2026-03-01T12:00:00.000Z");
+    const asked: unknown[] = [];
+    db.groupBy = async (args) => {
+      asked.push(args);
+      return [{ relayed: true, _count: { _all: 1 } }, { relayed: false, _count: { _all: 3 } }];
+    };
+    db.aggregate = async () => ({ _avg: { packetLossPercent: 2.5 }, _count: { packetLossPercent: 4 } });
+    db.count = async (args) => {
+      asked.push(args);
+      return 1;
+    };
+
+    const health = await loadNetworkHealth(now);
+
+    expect(health).toMatchObject({ ok: true, relayedPercent: 25, averageLossPercent: 2.5, lossy: 1 });
+    const since = new Date(now.getTime() - GRADE_WINDOW_HOURS * 3_600_000);
+    expect(asked[0]).toMatchObject({ by: ["relayed"], where: { joinedAt: { gte: since }, invisible: false, relayed: { not: null } } });
+    expect(asked[1]).toMatchObject({ where: { invisible: false, packetLossPercent: { gte: LOSSY_PERCENT } } });
+  });
+
+  it("names the migration on a database without the columns, and never throws", async () => {
+    db.groupBy = async () => {
+      throw Object.assign(new Error("column does not exist"), { code: "P2022" });
+    };
+    db.aggregate = async () => ({ _avg: { packetLossPercent: null }, _count: { packetLossPercent: 0 } });
+    db.count = async () => 0;
+
+    const health = await loadNetworkHealth();
+
+    expect(health.ok).toBe(false);
+    if (!health.ok) expect(health.reason).toContain("phase15/110");
   });
 });
 

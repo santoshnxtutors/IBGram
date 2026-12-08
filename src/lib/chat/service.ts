@@ -26,8 +26,7 @@ import {
 } from "@/lib/chat/shape";
 import { markSeen, presenceOf } from "@/lib/chat/presence";
 import { normaliseImageUrl } from "@/lib/media-url";
-import { sendGuardedEmail } from "@/lib/notifications/send";
-import { newMessageEmail } from "@/lib/emails";
+import { sendTemplatedEmail } from "@/lib/email-templates/send";
 import { ensureStudioRoom } from "@/lib/studio/provision";
 import { UploadTooLargeError, writeUpload, type Upload } from "@/lib/uploads";
 import { blockRefusal } from "@/lib/chat/safety";
@@ -40,7 +39,13 @@ import {
   threadsTableReady,
 } from "@/lib/threads/dual-write";
 import { nudge } from "@/lib/threads/hub";
-import { getThreadForUser, listThreadsForUser } from "@/lib/threads/reads";
+import {
+  broadcastsFor,
+  byActivity,
+  getBroadcastForUser,
+  getThreadForUser,
+  listThreadsForUser,
+} from "@/lib/threads/reads";
 
 // Re-exported: `@/lib/razorpay` and the accounts-link route import it from here.
 export { displayName } from "@/lib/chat/shape";
@@ -51,13 +56,23 @@ export const ATTACHMENT_MAX_BYTES = 25 * 1024 * 1024; // 25 MB
 export type MessageKind = "text" | "image" | "file" | "audio" | "meet" | "system";
 
 
-/** Opens the thread if it doesn't exist. `permanent` only ever flips on. */
-export async function openConversation(studentId: string, tutorId: string, permanent = false) {
+/**
+ * Opens the thread if it doesn't exist. `permanent` only ever flips on.
+ *
+ * Pass `inTx` to run inside the caller's transaction, so the admin pairing's
+ * audit row commits or rolls back with the pairing itself.
+ */
+export async function openConversation(
+  studentId: string,
+  tutorId: string,
+  permanent = false,
+  inTx?: Prisma.TransactionClient,
+) {
   // Phase 7 dual-write. Checked before the transaction, and cached for the
   // life of the process, so this costs nothing per call once warm.
   const mirror = await threadsTableReady();
 
-  return prisma.$transaction(async (tx) => {
+  const open = async (tx: Prisma.TransactionClient) => {
     const conversation = await tx.conversation.upsert({
       where: { studentId_tutorId: { studentId, tutorId } },
       create: { studentId, tutorId, permanent, status: "active" },
@@ -72,7 +87,8 @@ export async function openConversation(studentId: string, tutorId: string, perma
     if (mirror) await mirrorConversation(tx, conversation);
 
     return conversation;
-  });
+  };
+  return inTx ? open(inTx) : prisma.$transaction(open);
 }
 
 /** Threads the viewer is part of, newest activity first, with unread counts. */
@@ -154,12 +170,14 @@ export async function listConversations(userId: string) {
    */
   const support = await supportThreadsFor(userId).catch(() => []);
 
+  // Announcements sent to this user, read-only. Like support they were never in
+  // `Conversation`; unlike it, a missing table is checked for rather than caught.
+  const broadcasts = (await threadsTableReady()) ? await broadcastsFor(userId) : [];
+
   // One list, newest activity first — the same ordering the query above uses,
-  // applied across both sources so a support thread cannot be stranded at the
+  // applied across every source so a support thread cannot be stranded at the
   // bottom regardless of how recently operations replied.
-  return [...conversations, ...support].sort(
-    (a, b) => (b.lastMessageAt?.getTime() ?? 0) - (a.lastMessageAt?.getTime() ?? 0),
-  );
+  return [...conversations, ...support, ...broadcasts].sort(byActivity);
 }
 
 /**
@@ -240,7 +258,12 @@ export async function getConversation(userId: string, id: string, cursor: PageCu
    * Tried second, not first: every existing caller passes a conversation id,
    * and that path must not pay an extra query.
    */
-  if (!convo) return getSupportThread(userId, id, cursor);
+  if (!convo) {
+    return (
+      (await getSupportThread(userId, id, cursor)) ??
+      ((await threadsTableReady()) ? await getBroadcastForUser(userId, id, cursor) : null)
+    );
+  }
 
   if (convo.studentId !== userId && convo.tutorId !== userId) return null;
 
@@ -326,7 +349,7 @@ async function getSupportThread(userId: string, id: string, cursor: PageCursor) 
 }
 
 /** The kinds of thread a dashboard user reads. */
-const USER_KINDS = ["tutoring", "support"];
+const USER_KINDS = ["tutoring", "support", "broadcast"];
 
 /**
  * Marks the other side's messages in a thread read, for this viewer.
@@ -346,10 +369,18 @@ export async function markRead(userId: string, id: string): Promise<boolean> {
     !convo && (await threadsTableReady())
       ? await prisma.threadParticipant.findFirst({
           where: { threadId: id, userId, leftAt: null, thread: { kind: { in: USER_KINDS } } },
-          select: { id: true },
+          select: { id: true, thread: { select: { kind: true } } },
         })
       : null;
   if (!convo && !seat) return false;
+
+  if (seat?.thread.kind === "broadcast") {
+    // The recipient's own seat. Every recipient shares the one message, so its
+    // `readAt` would read it for all of them; and the sender's read count is
+    // counted off these seats.
+    await prisma.threadParticipant.update({ where: { id: seat.id }, data: { lastReadAt: new Date() } });
+    return true;
+  }
 
   markSeen(userId, id);
   const { count } = await prisma.message.updateMany({
@@ -418,6 +449,42 @@ async function participantConversation(userId: string, conversationId: string) {
 }
 
 /**
+ * A reply typed into the chat composer on a support thread. No `Conversation`
+ * sits behind one, so the message hangs off the thread and is queued for
+ * operations the same way the support panel's messages are. Text only: chat
+ * files are authorised by conversation.
+ */
+async function postSupportFollowUp(userId: string, threadId: string, body: string) {
+  if (!(await threadsTableReady())) return { error: "NOT_FOUND" as const };
+  const thread = await prisma.thread.findFirst({
+    where: { id: threadId, kind: "support", participants: { some: { userId, leftAt: null } } },
+    select: { status: true },
+  });
+  if (!thread) return { error: "NOT_FOUND" as const };
+  if (thread.status !== "active") return { error: "This conversation is closed." as const };
+
+  const message = await prisma.$transaction(async (tx) => {
+    const created = await tx.message.create({
+      data: { threadId, conversationId: null, senderId: userId, body, kind: "text" },
+      select: MESSAGE_FIELDS,
+    });
+    await tx.thread.update({ where: { id: threadId }, data: { lastMessageAt: created.createdAt } });
+    return created;
+  });
+
+  const writer = await prisma.user.findUnique({ where: { id: userId }, select: { accountType: true } });
+  const { routeSupportMessage } = await import("@/lib/support/routing");
+  await routeSupportMessage({
+    threadId,
+    writer: { id: userId, role: writer?.accountType === "tutor" ? "tutor" : "student" },
+    body,
+  });
+  nudge([threadId], userId);
+
+  return { message: shapeMessage(message, userId) };
+}
+
+/**
  * Posts a message and emails the other party. `attachment` carries media;
  * `meta` carries a Meet card. Returns an error string if not allowed.
  */
@@ -431,7 +498,11 @@ export async function postMessage(
   if (!body && !extra?.attachment && !extra?.meta) return { error: "Message cannot be empty." as const };
 
   const found = await participantConversation(userId, conversationId);
-  if ("error" in found) return found;
+  if ("error" in found) {
+    // Not a Conversation: it may be this person's support thread, which has none.
+    if (found.error !== "NOT_FOUND" || extra?.attachment || extra?.meta) return found;
+    return postSupportFollowUp(userId, conversationId, body);
+  }
   const { convo } = found;
 
   // Only quote a message from this same thread.
@@ -555,17 +626,17 @@ function emailRecipient(input: {
 
   const base = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.ibgram.com").replace(/\/$/, "");
   later(() =>
-    sendGuardedEmail({
+    sendTemplatedEmail({
       eventType: "message.first",
       templateKey: "message.new",
       to: recipient.email,
-      ...newMessageEmail({
+      variables: {
         recipientName: displayName(recipient),
         senderName: displayName(sender),
         senderRole: senderIsTutor ? "tutor" : "student",
         preview: input.preview,
         threadUrl: `${base}${senderIsTutor ? "/student" : "/tutor"}/messages/?c=${conversationId}`,
-      }),
+      },
     }),
   );
 }

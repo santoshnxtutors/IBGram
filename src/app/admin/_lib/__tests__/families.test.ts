@@ -239,7 +239,9 @@ import {
   createFamily,
   currentRoster,
   endMembership,
+  familiesForUser,
   formerMembers,
+  listFamilies,
   loadFamily,
   primaryContactOf,
   recordConsent,
@@ -691,5 +693,29 @@ describe("the audit spine", () => {
     const loaded = await loadFamily(family.id);
     expect(loaded!.payer!.id).toBe(priya.memberId);
     expect(loaded!.current.find((m) => m.id === raj.memberId)!.isPrimary).toBe(false);
+  });
+});
+
+describe("contact details", () => {
+  it("leaves addresses out of the family console's views, which go to a client component", async () => {
+    const family = await createFamily({ name: "Menon household" });
+    seedUser("priya@example.com", "Priya");
+    await addMember({ familyId: family.id, email: "priya@example.com", role: "parent" });
+
+    const loaded = await loadFamily(family.id);
+    const { rows } = await listFamilies();
+
+    expect(loaded!.members[0]!.email).toBeNull();
+    expect(rows[0]!.members[0]!.email).toBeNull();
+    expect(JSON.stringify([loaded, rows])).not.toContain("priya@example.com");
+  });
+
+  it("keeps the address for the student record, which masks it per viewer", async () => {
+    const family = await createFamily({ name: "Menon household" });
+    const userId = seedUser("priya@example.com", "Priya");
+    await addMember({ familyId: family.id, email: "priya@example.com", role: "parent" });
+
+    const [view] = await familiesForUser(userId);
+    expect(view!.members[0]!.email).toBe("priya@example.com");
   });
 });

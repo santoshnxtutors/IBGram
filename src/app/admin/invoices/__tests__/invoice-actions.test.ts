@@ -35,6 +35,8 @@ const mail = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/notifications/send", () => ({ sendGuardedEmail: mail.sendGuardedEmail }));
 vi.mock("@/lib/notifications/templates", () => ({ renderTemplate: mail.renderTemplate }));
+const events = vi.hoisted(() => ({ dispatchEvent: vi.fn() }));
+vi.mock("@/lib/notifications/event", () => ({ dispatchEvent: events.dispatchEvent }));
 
 const h = vi.hoisted(() => ({ mutateAs: vi.fn(), requireConfirmed: vi.fn() }));
 
@@ -278,6 +280,29 @@ describe("issueInvoiceAction emails the payer", () => {
     const result = await issueInvoiceAction(form({ id: "inv-1", reason: REASON }));
     expect(result).toMatchObject({ ok: true });
     expect(mail.sendGuardedEmail).not.toHaveBeenCalled();
+    // Nobody to name, so no event: a `student` rule would reach every student.
+    expect(events.dispatchEvent).not.toHaveBeenCalled();
+  });
+
+  it("raises invoice.issued for the payer and the student once it is issued", async () => {
+    db.invoice.findUnique.mockResolvedValueOnce({
+      id: "inv-1",
+      number: "INV-1",
+      status: "draft",
+      dueAt: null,
+      studentId: "child",
+      payerUserId: "parent",
+    });
+
+    await expect(issueInvoiceAction(form({ id: "inv-1", reason: REASON }))).resolves.toMatchObject({ ok: true });
+
+    expect(events.dispatchEvent).toHaveBeenCalledWith({
+      type: "invoice.issued",
+      subjectType: "Invoice",
+      subjectId: "inv-1",
+      payload: { userIds: ["parent", "child"], number: "INV-1" },
+    });
+    expect(h.mutateAs.mock.invocationCallOrder[0]).toBeLessThan(events.dispatchEvent.mock.invocationCallOrder[0]);
   });
 });
 

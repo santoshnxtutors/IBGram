@@ -21,8 +21,9 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("next/server", () => ({ after: (task: () => unknown) => void h.tasks.push(task) }));
-vi.mock("@/lib/notifications/send", () => ({ sendGuardedEmail: h.send }));
-vi.mock("@/lib/emails", () => ({ newMessageEmail: () => ({ subject: "s", html: "h", text: "t" }) }));
+// The body is the editable `message.new` template, rendered at send time; the
+// helper's own test covers the rendering, this file covers when it is sent.
+vi.mock("@/lib/email-templates/send", () => ({ sendTemplatedEmail: h.send }));
 vi.mock("@/lib/chat/presence", () => ({
   markSeen: vi.fn(),
   presenceOf: () => ({ online: h.online, typing: false }),
@@ -97,7 +98,14 @@ describe("the chat email", () => {
 
     await h.tasks[0]!();
     expect(h.send).toHaveBeenCalledTimes(1);
-    expect(h.send).toHaveBeenCalledWith(expect.objectContaining({ to: "tutor@example.com", eventType: "message.first" }));
+    expect(h.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: "tutor@example.com",
+        eventType: "message.first",
+        templateKey: "message.new",
+        variables: expect.objectContaining({ senderRole: "student", threadUrl: expect.stringContaining("/tutor/messages/?c=c-1") }),
+      }),
+    );
   });
 
   it("goes once per thread per quiet period, however many lines follow", async () => {

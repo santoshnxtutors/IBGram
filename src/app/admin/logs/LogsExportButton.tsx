@@ -18,19 +18,17 @@ import { requestLogExportAction } from "./_actions";
  * client bundle and 500 every page in this route group.
  */
 export function LogsExportButton({
-  surface,
   noun,
-  window,
-  kind,
-  q,
+  request,
+  action = requestLogExportAction,
   rowCount,
   needsApproval,
 }: {
-  surface: string;
   noun: string;
-  window: string;
-  kind: string;
-  q: string;
+  /** The filter on screen, sent with the reason: `{ surface, window, kind, q }` for a registry surface. */
+  request: Record<string, string>;
+  /** A page with its own row shape (the automation runs) passes its own server action. */
+  action?: (input: Record<string, string>) => ReturnType<typeof requestLogExportAction>;
   rowCount: number;
   needsApproval: boolean;
 }) {
@@ -45,7 +43,7 @@ export function LogsExportButton({
 
     let result: Awaited<ReturnType<typeof requestLogExportAction>>;
     try {
-      result = await requestLogExportAction({ surface, window, kind, q, reason });
+      result = await action({ ...request, reason });
     } catch {
       setError("The export failed. Nothing left the building and nothing was logged.");
       setBusy(false);

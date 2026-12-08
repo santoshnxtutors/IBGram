@@ -1,11 +1,12 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
+import { prisma } from "@/lib/db";
 import { CACHE_TAGS } from "@/lib/cache/cache-tags";
 import { getAffectedPathsForReviewSurface } from "@/lib/cache/affected-paths";
 import { applyRevalidationTargets, jsonNoStore } from "@/lib/cache/revalidation";
 import { requireAdminRequest } from "../../../_lib/admin-auth";
-import { isResponse, requireCapabilityForApi } from "../../../_lib/access";
-import { mutateAs } from "../../../_lib/audit";
+import { isResponse, refusePublishWithoutRights, requireCapabilityForApi } from "../../../_lib/access";
+import { mutateAs, requireReason } from "../../../_lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -31,10 +32,14 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   const { id } = await params;
   const parsed = patchSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) return jsonNoStore({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
+  const before = await prisma.successStory.findUnique({ where: { id } });
+  const publishDenied = refusePublishWithoutRights(ctx, parsed.data.status, before?.status);
+  if (publishDenied) return publishDenied;
   const updated = await mutateAs(ctx, {
     action: "successStory.update",
     entityType: "SuccessStory",
     entityId: id,
+    before,
     run: (tx) => tx.successStory.update({ where: { id }, data: parsed.data }),
   });
   const revalidated = applyRevalidationTargets(getAffectedPathsForReviewSurface(CACHE_TAGS.successStories));
@@ -46,11 +51,19 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   if (session instanceof Response) return session;
   const ctx = await requireCapabilityForApi("reviews.moderate");
   if (isResponse(ctx)) return ctx;
+  const reason = await requireReason(request);
+  if (isResponse(reason)) return reason;
   const { id } = await params;
+  const before = await prisma.successStory.findUnique({ where: { id } });
+  const liveDenied = refusePublishWithoutRights(ctx, null, before?.status);
+  if (liveDenied) return liveDenied;
   await mutateAs(ctx, {
     action: "successStory.delete",
     entityType: "SuccessStory",
     entityId: id,
+    reason,
+    destructive: true,
+    before,
     run: (tx) => tx.successStory.delete({ where: { id } }),
   });
   const revalidated = applyRevalidationTargets(getAffectedPathsForReviewSurface(CACHE_TAGS.successStories));

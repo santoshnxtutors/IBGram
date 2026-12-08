@@ -35,6 +35,8 @@ export type IngestInput = {
   currency?: string;
   /** Injectable so the whole path is testable against a fixed clock. */
   now?: Date;
+  /** The automation run whose webhook caused this enquiry, for the hop guard. */
+  parentRunId?: string | null;
 };
 
 export type IngestResult = {
@@ -257,7 +259,7 @@ export async function ingestLead(input: IngestInput): Promise<IngestResult> {
       subject: input.subject ?? null,
       city: input.city ?? null,
       ownerId: decision.ownerId,
-    });
+    }, input.parentRunId ?? null);
 
     return {
       leadId: lead.id,

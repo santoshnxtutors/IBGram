@@ -34,7 +34,12 @@ const db = vi.hoisted(() => ({
   commissionRule: { findMany: vi.fn() },
   payout: { findMany: vi.fn(), findUnique: vi.fn(), upsert: vi.fn(), updateMany: vi.fn() },
   ledgerEntry: { createMany: vi.fn(), findMany: vi.fn() },
-  tutor: { findUnique: vi.fn(async () => ({ userId: "tutor-user-1" })) },
+  tutor: { findUnique: vi.fn(async () => ({ userId: "tutor-user-1" })), findMany: vi.fn(async () => []) },
+  // Approve and mark-paid now refuse a tutor with nowhere to send the money
+  // (payout-payee.ts). The tutor in these specs has an account on file.
+  tutorBankAccount: {
+    findUnique: vi.fn(async () => ({ accountName: "Asha Rao", accountMask: "••••1234", bankName: "HDFC Bank" })),
+  },
 }));
 const notify = vi.hoisted(() => ({ notifyUsers: vi.fn(async () => ({ created: 1, duplicates: 0, error: null })) }));
 vi.mock("@/lib/notify/user", () => notify);

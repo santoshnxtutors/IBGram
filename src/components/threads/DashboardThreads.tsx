@@ -19,6 +19,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 
+import { UNREAD_CHANGED_EVENT } from "@/components/dashboard/Sidebar";
 import { EmptyInvite, tutorButton } from "@/components/tutor";
 import { backoff } from "@/lib/threads/stream";
 import { sendRefusal as refusalFor, type Viewer } from "@/lib/threads/types";
@@ -60,8 +61,8 @@ type ApiSummary = {
   other: ApiParty;
   preview: string | null;
   previewMine: boolean;
-  /** Set on a support thread and absent on a tutoring one, in both read modes. */
-  kind?: "support";
+  /** Set on a support thread or an announcement, absent on a tutoring one, in both read modes. */
+  kind?: "support" | "broadcast";
 };
 
 type ApiDetail = {
@@ -133,6 +134,18 @@ function participantsOf(
   ];
 }
 
+/**
+ * One page of a thread: the newest with no `query`, `?after=<id>` for what came
+ * since, `?before=<id>` for older history. Fetch only; merging it into the
+ * screen is `applyPage`, so the first load can do that from a callback rather
+ * than from an effect body.
+ */
+async function requestPage(id: string, query = ""): Promise<ApiDetail | null> {
+  const res = await fetch(`/api/chat/conversations/${id}/${query}`, { cache: "no-store" }).catch(() => null);
+  if (!res?.ok) return null;
+  return (await res.json()).conversation as ApiDetail;
+}
+
 /** Shared by the student and tutor dashboards; the API decides what the viewer can see. */
 export function DashboardThreads() {
   const [list, setList] = useState<ApiSummary[]>([]);
@@ -196,22 +209,19 @@ export function DashboardThreads() {
         owedRead.current = null;
         void fetch(`/api/chat/conversations/${id}/read/`, { method: "POST" })
           .catch(() => {})
-          .then(refreshList);
+          .then(() => {
+            refreshList();
+            // The shell's badge: a read sends no stream frame for it to hear.
+            window.dispatchEvent(new Event(UNREAD_CHANGED_EVENT));
+          });
       }, 500);
     },
     [refreshList],
   );
 
-  /**
-   * Fetches a page of a thread and merges it into what is on screen: the newest
-   * page with no `query`, `?after=<id>` for what came since, `?before=<id>` for
-   * older history.
-   */
-  const fetchPage = useCallback(
-    async (id: string, query = ""): Promise<ApiDetail | null> => {
-      const res = await fetch(`/api/chat/conversations/${id}/${query}`, { cache: "no-store" }).catch(() => null);
-      if (!res?.ok) return null;
-      const convo: ApiDetail = (await res.json()).conversation;
+  /** Merges a fetched page into what is on screen, and marks the other side's messages read. */
+  const applyPage = useCallback(
+    (id: string, query: string, convo: ApiDetail) => {
       setDetail((cur) =>
         !cur || cur.id !== id
           ? convo
@@ -223,9 +233,18 @@ export function DashboardThreads() {
             },
       );
       if (convo.messages.some((m) => !m.mine && !m.readAt)) markRead(id);
-      return convo;
     },
     [markRead],
+  );
+
+  /** Fetches a page of a thread (see `requestPage`) and merges it into what is on screen. */
+  const fetchPage = useCallback(
+    async (id: string, query = ""): Promise<ApiDetail | null> => {
+      const convo = await requestPage(id, query);
+      if (convo) applyPage(id, query, convo);
+      return convo;
+    },
+    [applyPage],
   );
 
   useEffect(() => {
@@ -244,10 +263,17 @@ export function DashboardThreads() {
   // The first page of a newly opened thread. Only this load draws the "new messages" line.
   useEffect(() => {
     if (!activeId) return;
-    void fetchPage(activeId).then((convo) => {
-      if (convo?.firstUnreadId) setFirstUnreadId((cur) => cur ?? convo.firstUnreadId);
+    let current = true;
+    void requestPage(activeId).then((convo) => {
+      // A late page for a thread the viewer has since left would replace the one now open.
+      if (!current || !convo) return;
+      applyPage(activeId, "", convo);
+      if (convo.firstUnreadId) setFirstUnreadId((cur) => cur ?? convo.firstUnreadId);
     });
-  }, [activeId, fetchPage]);
+    return () => {
+      current = false;
+    };
+  }, [activeId, applyPage]);
 
   /**
    * Live updates for the open thread: the stream first, a poll only while it

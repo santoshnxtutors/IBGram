@@ -85,6 +85,8 @@ const MODELS = [
   // and `section()` turns that into a section error — which looks exactly like
   // a missing migration.
   "tuitionPackage",
+  // Phase 8's class register, read by the sessions section.
+  "teachingSession",
   "conversation",
   "tutorReview",
   "consentRecord",
@@ -397,6 +399,29 @@ describe("loadStudent360 — the record itself", () => {
     expect(record.accountStatus).toBe("suspended");
   });
 
+  it("reads a scheduled deletion in a query of its own", async () => {
+    const at = new Date("2026-12-30T00:00:00.000Z");
+    plan["user.findUnique"] = (callArgs: unknown) =>
+      (callArgs as { select: Record<string, unknown> }).select.deletionScheduledFor
+        ? { deletionScheduledFor: at }
+        : USER;
+    expect((await loadStudent360("sp_1", NOW))!.deletionScheduledFor).toEqual(at);
+  });
+
+  it("reads no scheduled deletion before that column is migrated, and still rethrows any other failure", async () => {
+    const failDeletionRead = (error: Error) => (callArgs: unknown) => {
+      if ((callArgs as { select: Record<string, unknown> }).select.deletionScheduledFor) throw error;
+      return USER;
+    };
+    plan["user.findUnique"] = failDeletionRead(Object.assign(new Error("column does not exist"), { code: "P2022" }));
+    const record = (await loadStudent360("sp_1", NOW))!;
+    expect(record.deletionScheduledFor).toBeNull();
+    expect(record.userId).toBe("user_1");
+
+    plan["user.findUnique"] = failDeletionRead(new Error("connection reset by peer"));
+    await expect(loadStudent360("sp_1", NOW)).rejects.toThrow("connection reset");
+  });
+
   it("names the account from its parts, falling back so the header is never blank", async () => {
     plan["user.findUnique"] = { ...USER, firstName: null, lastName: null };
     expect((await loadStudent360("sp_1", NOW))!.name).toBe("aarav");
@@ -506,6 +531,7 @@ describe("loadStudent360 — what the queries ask for", () => {
       "message.findMany",
       "payment.findMany",
       "studentProfile.findFirst",
+      "teachingSession.findMany",
       "tuitionPackage.findMany",
       "tutorReview.findMany",
       "user.findUnique",
@@ -1131,9 +1157,56 @@ describe("loadStudent360 — sessions", () => {
     // scheduled: book_1 confirmed, msg_1 scheduled.
     expect(sessions.data.scheduled).toBe(2);
     expect(sessions.data.cancelled).toBe(1);
-    // No Session or Package table exists. The flag is in the payload rather
-    // than a comment, because the panel prints the caveat from it.
+    // Changed on purpose (audit item 30): the class register exists now, so
+    // the flag says it was read. It is false only when that table is missing.
+    expect(sessions.data.ledgerTracked).toBe(true);
+  });
+
+  it("lists classes from the register with this student's attendance mark, and drops the booking a class came from", async () => {
+    plan["teachingSession.findMany"] = [
+      {
+        id: "ts_1",
+        bookingId: "book_2",
+        subject: "IB Physics HL",
+        scheduledAt: new Date("2026-11-18T09:00:00.000Z"),
+        durationMinutes: 90,
+        status: "completed",
+        meetLink: "https://meet.google.com/abc",
+        tutor: { id: "tutor_1", displayName: "Priya Menon" },
+        attendance: [{ status: "late" }],
+      },
+    ];
+
+    const sessions = (await loadStudent360("sp_1", NOW))!.sessions;
+    if (!sessions.ok) throw new Error("expected a sessions section");
+
+    const lesson = sessions.data.rows.find((row) => row.id === "ts_1")!;
+    expect(lesson).toMatchObject({
+      source: "class",
+      tutor: "Priya Menon",
+      tutorHref: "/admin/tutors/tutor_1",
+      minutes: 90,
+      status: "completed",
+      attendance: "late",
+      hasLink: true,
+    });
+    expect(sessions.data.rows.some((row) => row.id === "book_2")).toBe(false);
+    // Asked on the login account, with only this student's own mark.
+    expect(args["teachingSession.findMany"]![0]).toMatchObject({
+      where: { studentId: "user_1" },
+      select: { attendance: { where: { userId: "user_1" } } },
+    });
+  });
+
+  it("keeps the demo and meet-card rows when the register is not migrated", async () => {
+    plan["teachingSession.findMany"] = () => {
+      throw new Prisma.PrismaClientKnownRequestError("missing", { code: "P2021", clientVersion: "test" });
+    };
+
+    const sessions = (await loadStudent360("sp_1", NOW))!.sessions;
+    if (!sessions.ok) throw new Error("expected a sessions section");
     expect(sessions.data.ledgerTracked).toBe(false);
+    expect(sessions.data.rows).toHaveLength(6);
   });
 
   it("falls back to the username when a booking's tutor has no name on record", async () => {
@@ -1153,7 +1226,7 @@ describe("loadStudent360 — sessions", () => {
       scheduled: 0,
       cancelled: 0,
       lastAt: null,
-      ledgerTracked: false,
+      ledgerTracked: true,
     });
   });
 
@@ -1858,7 +1931,9 @@ describe("loadStudent360 — a student with nothing attached", () => {
     // page cannot present demo bookings as an attendance ledger by accident.
     // `packagesTracked` is gone from this list: Phase 5 built the table, and a
     // flag asserting its absence had become a false statement in the payload.
-    expect(sessions.data.ledgerTracked).toBe(false);
+    // `ledgerTracked` went the same way (audit item 30): the class register is
+    // read now, so an empty one is an empty register, not a missing table.
+    expect(sessions.data.ledgerTracked).toBe(true);
     expect(reviews.data.matchedByName).toBe(true);
   });
 });

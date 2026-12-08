@@ -29,6 +29,8 @@ const db = vi.hoisted(() => {
       findUnique: vi.fn(async () => ({ email: "family@example.com", firstName: "Asha", lastName: "Verma" })),
     },
     auditLog: { create: vi.fn(async () => ({ id: "audit-1" })) },
+    // No edited rows: these assertions are about the built-in bodies.
+    emailTemplate: { findFirst: vi.fn(async () => null) },
   };
 });
 

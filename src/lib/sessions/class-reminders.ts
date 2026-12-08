@@ -6,7 +6,8 @@ import { prisma } from "@/lib/db";
 import { absoluteLink, sendReminder, type ReminderRecipient } from "./reminders";
 
 /**
- * `class.reminder` for ordinary classes, ~24h and ~1h before the start.
+ * `class.reminder` for ordinary classes, ~24h, ~1h and ~10 minutes before the
+ * start.
  *
  * No stamp columns on TeachingSession, so idempotency is the Notification row:
  * kind `class.reminder`, subjectId `<sessionId>@<window>`, one per recipient.
@@ -19,6 +20,33 @@ import { absoluteLink, sendReminder, type ReminderRecipient } from "./reminders"
 
 export const CLASS_REMINDER_EVENT = "class.reminder";
 const SWEEP_LIMIT = 500;
+
+/**
+ * The last call: "your class starts in ten minutes". Classes only — demos keep
+ * their two stamped windows. The five-minute tick always lands inside it.
+ */
+export const LAST_CALL_MINUTES = 10;
+export type ClassReminderKind = ReminderKind | "10m";
+
+/**
+ * A last call this soon after the hour's reminder would be a second message
+ * minutes after the first (a class booked a quarter of an hour ahead), so it
+ * is skipped for whoever had the hour's one this recently.
+ */
+const LAST_CALL_QUIET_MS = 20 * 60_000;
+
+/** Which window a class is in right now; the nearest wins, as for demos. */
+export function classReminderWindow(scheduledAt: Date, now: Date): ClassReminderKind | null {
+  const minutesAway = (scheduledAt.getTime() - now.getTime()) / 60_000;
+  if (minutesAway > 0 && minutesAway <= LAST_CALL_MINUTES) return "10m";
+  return reminderWindow(scheduledAt, now);
+}
+
+const HEADING: Record<ClassReminderKind, string> = {
+  "24h": "Your class is coming up",
+  "1h": "Your class starts within the hour",
+  "10m": "Your class starts in 10 minutes",
+};
 
 export type ClassReminderResult = { scanned: number; inapp: number; emails: number };
 
@@ -48,21 +76,27 @@ export async function sweepClassReminders(now: Date = new Date()): Promise<Class
   });
 
   const due = sessions
-    .map((session) => ({ session, kind: reminderWindow(session.scheduledAt, now) }))
-    .filter((entry): entry is { session: (typeof sessions)[number]; kind: ReminderKind } => entry.kind !== null);
+    .map((session) => ({ session, kind: classReminderWindow(session.scheduledAt, now) }))
+    .filter((entry): entry is { session: (typeof sessions)[number]; kind: ClassReminderKind } => entry.kind !== null);
   const result: ClassReminderResult = { scanned: sessions.length, inapp: 0, emails: 0 };
   if (due.length === 0) return result;
 
-  const keyOf = (id: string, kind: ReminderKind) => `${id}@${kind}`;
+  const keyOf = (id: string, kind: ClassReminderKind) => `${id}@${kind}`;
   const done = await prisma.notification.findMany({
     where: {
       kind: CLASS_REMINDER_EVENT,
       subjectType: "TeachingSession",
-      subjectId: { in: due.map(({ session, kind }) => keyOf(session.id, kind)) },
+      // A last call also reads the hour's reminder, for the quiet period.
+      subjectId: {
+        in: due.flatMap(({ session, kind }) =>
+          kind === "10m" ? [keyOf(session.id, kind), keyOf(session.id, "1h")] : [keyOf(session.id, kind)],
+        ),
+      },
     },
-    select: { userId: true, subjectId: true },
+    select: { userId: true, subjectId: true, createdAt: true },
   });
   const seen = new Set(done.map((row) => `${row.userId}|${row.subjectId}`));
+  const sentAt = new Map(done.map((row) => [`${row.userId}|${row.subjectId}`, row.createdAt]));
 
   for (const { session, kind } of due) {
     const subjectId = keyOf(session.id, kind);
@@ -81,16 +115,18 @@ export async function sweepClassReminders(now: Date = new Date()): Promise<Class
 
     for (const to of recipients) {
       if (seen.has(`${to.userId}|${subjectId}`)) continue;
+      const hourCall = kind === "10m" ? sentAt.get(`${to.userId}|${keyOf(session.id, "1h")}`) : undefined;
+      if (hourCall && now.getTime() - hourCall.getTime() < LAST_CALL_QUIET_MS) continue;
       const sent = await sendReminder(
         {
           eventType: CLASS_REMINDER_EVENT,
           subjectType: "TeachingSession",
           subjectId,
-          heading: kind === "1h" ? "Your class starts within the hour" : "Your class is coming up",
+          heading: HEADING[kind],
           subject: session.subject,
           at: session.scheduledAt,
           joinUrl,
-          priority: kind === "1h" ? "urgent" : "normal",
+          priority: kind === "24h" ? "normal" : "urgent",
         },
         to,
       );

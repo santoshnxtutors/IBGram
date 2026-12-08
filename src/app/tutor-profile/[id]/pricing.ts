@@ -49,12 +49,8 @@ export type PlanCard = {
    * never for arithmetic and never rendered.
    */
   totalAmount: string;
-  /** Formatted. What one lesson works out at ON THIS PLAN, after any discount. */
+  /** Formatted. What one lesson works out at on this plan. */
   perSession: string;
-  /** Formatted, or null when the plan carries no discount. */
-  saving: string | null;
-  /** The discount's own wording, straight off the quote line. */
-  savingLabel: string | null;
 };
 
 export type TutorPricing = {
@@ -129,21 +125,16 @@ export async function loadTutorPricing(tutorId: string, startsAt: Date): Promise
     currency,
     unavailableReason: null,
     usd: await inDollars(hourlyRate, currency, quotes),
-    plans: quotes.map(({ plan, quote, perSession }) => {
-      const applied = quote.applied[0] ?? null;
-      return {
-        id: plan.id,
-        name: plan.name,
-        summary: plan.summary,
-        sessions: plan.sessions,
-        validDays: plan.validDays,
-        total: formatMoney(quote.total, quote.currency),
-        totalAmount: quote.total,
-        perSession: formatMoney(perSession, quote.currency),
-        saving: applied ? formatMoney(applied.amount, quote.currency) : null,
-        savingLabel: applied ? applied.label : null,
-      };
-    }),
+    plans: quotes.map(({ plan, quote, perSession }) => ({
+      id: plan.id,
+      name: plan.name,
+      summary: plan.summary,
+      sessions: plan.sessions,
+      validDays: plan.validDays,
+      total: formatMoney(quote.total, quote.currency),
+      totalAmount: quote.total,
+      perSession: formatMoney(perSession, quote.currency),
+    })),
   };
 }
 

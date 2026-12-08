@@ -4,10 +4,12 @@ import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/db";
+import { tableReady } from "@/lib/admin/schema-ready";
 import { setKillSwitch } from "@/lib/automation/kill-switch";
 import { runRule } from "@/lib/automation/run";
 import { seedStarterRules } from "@/lib/automation/starter-rules";
 import {
+  isCampaignTrigger,
   isSubjectType,
   parseActions,
   parseConditions,
@@ -278,6 +280,22 @@ export async function updateRuleAction(
     });
     if (!before) return { ok: false, error: "That rule no longer exists." };
 
+    /**
+     * A campaign keeps its saved view through an edit made here. The builder
+     * writes a bare schedule trigger, and without `viewId` the rule stops being
+     * a campaign: gone from the campaigns page, and without send-once, so its
+     * next sweep would re-mail everybody it had already reached.
+     */
+    const kept = before.trigger as { viewId?: unknown; viewName?: unknown } | null;
+    const trigger =
+      isCampaignTrigger(before.trigger) && parsed.value.trigger.kind === "schedule"
+        ? {
+            ...parsed.value.trigger,
+            viewId: kept?.viewId,
+            ...(typeof kept?.viewName === "string" ? { viewName: kept.viewName } : {}),
+          }
+        : parsed.value.trigger;
+
     await mutateAs(ctx, {
       action: "automation_rule.update",
       entityType: "AutomationRule",
@@ -289,7 +307,7 @@ export async function updateRuleAction(
           where: { id },
           data: {
             name: parsed.value.name,
-            trigger: asJson(parsed.value.trigger),
+            trigger: asJson(trigger),
             conditions: asJson(parsed.value.conditions),
             actions: asJson(parsed.value.actions),
             hourlyCeiling: parsed.value.hourlyCeiling,
@@ -301,6 +319,19 @@ export async function updateRuleAction(
           select: { id: true },
         }),
     });
+
+    /**
+     * A condition rule remembers each record's last answer. Changed
+     * conditions are a new question, so the old answers go: the next sweep
+     * records fresh ones rather than firing on every record the edit made
+     * true. Compared through the same parsers, so key order cannot differ.
+     */
+    const sameQuestion =
+      JSON.stringify(parseTrigger(before.trigger)) === JSON.stringify(parsed.value.trigger) &&
+      JSON.stringify(parseConditions(before.conditions)) === JSON.stringify(parsed.value.conditions);
+    if (!sameQuestion && (await tableReady("AutomationConditionState"))) {
+      await prisma.automationConditionState.deleteMany({ where: { ruleId: id } });
+    }
 
     revalidatePath(PATH);
     return {

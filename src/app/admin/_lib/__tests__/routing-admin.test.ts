@@ -39,7 +39,7 @@ vi.mock("../access", () => ({
   isMissingTableError: () => false,
 }));
 
-const { cleanMatch, createRule, previewRouting, setRuleEnabled, upsertPolicy, RoutingAdminError, STRATEGIES } =
+const { cleanMatch, createRule, previewRouting, setRuleEnabled, updateRule, upsertPolicy, RoutingAdminError, STRATEGIES } =
   await import("../routing-admin");
 
 /** Runs the `run` callback so the data handed to Prisma can be asserted. */
@@ -122,6 +122,23 @@ describe("createRule", () => {
     expect(h.requireCapability).toHaveBeenCalledWith("automation.manage");
   });
 
+  it("stores a support rule on the support queue", async () => {
+    await createRule({ name: "Support desk", priority: 10, strategy: "round-robin", surface: "support", match: {} });
+    expect(db.routingRule.create.mock.calls[0]![0].data).toMatchObject({ surface: "support", match: {} });
+  });
+
+  it("refuses a support rule with facets, which would match no support conversation", async () => {
+    await expect(
+      createRule({ name: "Support", priority: 1, strategy: "least-loaded", surface: "support", match: { city: "Pune" } }),
+    ).rejects.toBeInstanceOf(RoutingAdminError);
+    expect(db.routingRule.create).not.toHaveBeenCalled();
+  });
+
+  it("files an unknown queue under new enquiries, never under a surface nothing reads", async () => {
+    await createRule({ name: "A rule", priority: 1, strategy: "least-loaded", surface: "billing", match: {} });
+    expect(db.routingRule.create.mock.calls[0]![0].data.surface).toBe("leads");
+  });
+
   it("writes through the audit spine, never straight to Prisma", async () => {
     await createRule({ name: "A rule", priority: 1, strategy: "least-loaded", match: {} });
     expect(h.mutateAs).toHaveBeenCalledTimes(1);
@@ -184,6 +201,22 @@ describe("createRule", () => {
   });
 });
 
+describe("updateRule", () => {
+  it("refuses facets on a support rule, as create does", async () => {
+    db.routingRule.findUnique.mockResolvedValue({ id: "r1", name: "Support", surface: "support", enabled: true });
+    await expect(
+      updateRule("r1", { name: "Support", priority: 1, strategy: "least-loaded", match: { subject: "Maths" } }),
+    ).rejects.toBeInstanceOf(RoutingAdminError);
+    expect(db.routingRule.update).not.toHaveBeenCalled();
+  });
+
+  it("still saves facets on a leads rule", async () => {
+    db.routingRule.findUnique.mockResolvedValue({ id: "r1", name: "Maths", surface: "leads", enabled: true });
+    await updateRule("r1", { name: "Maths", priority: 1, strategy: "least-loaded", match: { subject: "Maths" } });
+    expect(db.routingRule.update.mock.calls[0]![0].data.match).toEqual({ subject: "Maths" });
+  });
+});
+
 describe("setRuleEnabled", () => {
   it("disables rather than deletes", async () => {
     await setRuleEnabled("r1", false);
@@ -220,6 +253,15 @@ describe("upsertPolicy", () => {
     await expect(
       upsertPolicy({ name: "Policy", stage: "  ", minutes: 10, businessHoursOnly: true }),
     ).rejects.toThrow(/Name the stage/);
+  });
+
+  it("refuses a later stage, which no clock would ever read", async () => {
+    // Ingest stamps only the "new" policy and leaving "new" stops the clock, so
+    // a "contacted" policy would save, show in the table, and do nothing.
+    await expect(
+      upsertPolicy({ name: "Follow-up", stage: "contacted", minutes: 120, businessHoursOnly: true }),
+    ).rejects.toThrow(/Only the first response/);
+    expect(db.slaPolicy.upsert).not.toHaveBeenCalled();
   });
 });
 

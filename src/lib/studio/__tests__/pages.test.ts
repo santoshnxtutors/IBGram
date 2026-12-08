@@ -14,7 +14,9 @@ import {
   pageAfter,
   pageFromTemplate,
   pageNumber,
+  pagesFrame,
   parsePages,
+  parsePagesFrame,
   reconcilePages,
   renderExpression,
   setPageElements,
@@ -362,3 +364,27 @@ describe("renderExpression", () => {
 function page(id: string, seq: number): BoardPage {
   return { id, version: 1, versionNonce: 1, seq, tag: { subject: "", reference: "" }, elements: [] };
 }
+
+describe("the page-topic frame", () => {
+  it("carries the rail and the sender's open page, never strokes", () => {
+    const pages = [{ ...page("page-1", 1), elements: [el("a")] }, page("page-2", 2)];
+    const frame = parsePagesFrame(JSON.parse(pagesFrame(pages, "page-2")));
+
+    expect(frame?.open).toBe("page-2");
+    expect(frame?.pages?.map((p) => p.id)).toEqual(["page-1", "page-2"]);
+    expect(frame?.pages?.every((p) => p.elements.length === 0)).toBe(true);
+  });
+
+  it("reads a turn of the page on its own, and the bare list older clients send", () => {
+    expect(parsePagesFrame(JSON.parse(pagesFrame(null, "page-3")))).toEqual({ pages: null, open: "page-3" });
+    expect(parsePagesFrame(forWire([page("page-1", 1)]))?.pages?.map((p) => p.id)).toEqual(["page-1"]);
+  });
+
+  it("drops a frame with a malformed rail or nothing in it", () => {
+    expect(parsePagesFrame({ pages: [{ id: "x" }], open: "page-1" })).toBeNull();
+    expect(parsePagesFrame({})).toBeNull();
+    expect(parsePagesFrame({ open: "" })).toBeNull();
+    expect(parsePagesFrame({ open: "x".repeat(65) })).toBeNull();
+    expect(parsePagesFrame("page-1")).toBeNull();
+  });
+});

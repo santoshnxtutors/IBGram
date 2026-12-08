@@ -237,10 +237,7 @@ export function TutorDecisionPanel({
  * The price, and the buy.
  *
  * The cards are `quoteAllPlans()` output, already formatted by the loader.
- * Nothing here multiplies, and the per-lesson figure is the one the quote
- * derived from the discounted total, not the tutor's rate — those are
- * different numbers on the 12 and 24 lesson plans, and showing the rate beside
- * a discounted total is the oldest misleading price on the internet.
+ * Nothing here multiplies; the per-lesson figure is the one the quote derived.
  */
 function TutorPlans({
   pricing,
@@ -348,12 +345,7 @@ function TutorPlans({
                         {perSession(plan)} a lesson · use within {plan.validDays} days
                       </span>
                     </span>
-                    <span className="shrink-0 text-right">
-                      <span className="block text-sm font-black tabular-nums text-foreground">{total(plan)}</span>
-                      {plan.saving ? (
-                        <span className="block text-xs font-bold text-primary">Save {plan.saving}</span>
-                      ) : null}
-                    </span>
+                    <span className="shrink-0 text-sm font-black tabular-nums text-foreground">{total(plan)}</span>
                   </button>
                 </li>
               );
@@ -363,7 +355,6 @@ function TutorPlans({
           {chosen && !direct ? (
             <p className="mt-3 text-xs font-medium leading-relaxed text-muted-foreground">
               {chosen.summary}
-              {chosen.savingLabel ? ` ${chosen.savingLabel}.` : ""}
             </p>
           ) : null}
 

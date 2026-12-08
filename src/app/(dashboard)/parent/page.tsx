@@ -18,14 +18,18 @@ import { loginPath } from "@/lib/return-to";
 import { loadParentPortal } from "@/lib/parent/portal";
 import { REFUND_WORDS } from "@/lib/student/payments";
 
+import { sitInAsParentAction } from "../studio/parent-actions";
 import { WhenLocal } from "../student/tutors/_components/viewer-clock";
+import { ParentThreads } from "./_components/ParentThreads";
+import { parentDesk } from "./_lib/parent-threads";
 
 /**
  * The parent portal (phase14 item 11): one linked child at a time, read-only.
  *
  * A parent is any account holding an active parent or guardian place in a
  * household (`FamilyMember`), reached by accepting the link a student sends
- * from their Account page (`ParentInvite`). Nothing here writes: paying for a
+ * from their Account page (`ParentInvite`). A parent can write to the child's
+ * tutors here once the child has shared their messages (`chat`); paying for a
  * child and the full class history stay on the `?child=` student pages, which
  * this page links to.
  */
@@ -123,10 +127,14 @@ export default async function ParentPage({
   const { child, now, money } = portal;
   const name = child.name ?? "Your child";
   const childQuery = `?child=${encodeURIComponent(child.studentId)}`;
+  const desk = await parentDesk(user.id, child);
 
   return (
     <div className="flex min-w-0 flex-col gap-7">
-      <PageTitle title={`Parent view — ${name}`} lede="Read-only: what is coming up, how it went, and what has been paid." />
+      <PageTitle
+        title={`Parent view — ${name}`}
+        lede="What is coming up, how it went and what has been paid, and a line to the tutors when it is shared with you."
+      />
       {switcher(child.studentId)}
 
       <Section
@@ -163,6 +171,16 @@ export default async function ParentPage({
                   <span className="shrink-0 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
                     <WhenLocal at={row.scheduledAt.toISOString()} now={now} />
                   </span>
+                  {/* Opt-in: a seat for this parent, then the classroom door,
+                      where the tutor lets them in (studio/parent-actions.ts). */}
+                  {row.studioSessionId && row.mode !== "in-person" ? (
+                    <form action={sitInAsParentAction} className="shrink-0">
+                      <input type="hidden" name="sessionId" value={row.studioSessionId} />
+                      <button type="submit" aria-label={`Sit in on ${row.subject} — the tutor lets you in`} {...studentButton("ghost")}>
+                        Sit in
+                      </button>
+                    </form>
+                  ) : null}
                 </li>
               ))}
             </ul>
@@ -320,6 +338,27 @@ export default async function ParentPage({
               </p>
             )}
           </Panel>
+        )}
+      </Section>
+
+      <Section label={`Write to ${name}'s tutors`}>
+        {desk.state === "not-shared" ? (
+          <Panel className="px-4 py-4">
+            <p className="max-w-[62ch]" style={{ color: "var(--ac-ink-2)" }}>
+              Messaging the tutors opens when {name} shares their messages with you: the &ldquo;Also let them read my
+              messages with tutors&rdquo; choice on the parent link from their Account page.
+            </p>
+          </Panel>
+        ) : desk.state === "not-migrated" ? (
+          <NotMigrated what="Messages with tutors" />
+        ) : (
+          <ParentThreads
+            side="parent"
+            lines={desk.lines}
+            startable={desk.startable}
+            now={desk.now}
+            empty={`${name} has no class with a tutor yet. Once one is booked, you can write to the tutor here.`}
+          />
         )}
       </Section>
 

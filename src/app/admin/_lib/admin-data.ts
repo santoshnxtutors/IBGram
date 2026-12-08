@@ -11,6 +11,7 @@ import { CITY_CONTENT_PAGE_SLUGS } from "@/lib/seo/internal-links";
 import { getAllGeneratedPages, saveGeneratedPage } from "@/lib/generated-pages/store";
 import { pickPrimaryLocation } from "@/lib/tutors/admin-tutor-location-fields";
 import { writeGeneratedPageToDb } from "@/lib/cms/generated-page-writer";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { gurgaonLocalPlaces } from "@/lib/local-seo/gurgaon";
 import {
@@ -193,7 +194,15 @@ export async function getPageById(id: string): Promise<AdminPageRecord | undefin
   return (await getPages()).find((page) => page.id === id);
 }
 
-export async function savePage(page: AdminPageRecord): Promise<{ page: AdminPageRecord; persisted: boolean; message: string }> {
+/**
+ * Pass `tx` (mutateAs's transaction) so the database write and its audit row
+ * commit together. The database goes first and the JSON file last, so a write
+ * that fails leaves the file untouched too.
+ */
+export async function savePage(
+  page: AdminPageRecord,
+  tx?: Prisma.TransactionClient,
+): Promise<{ page: AdminPageRecord; persisted: boolean; message: string }> {
   if (page.source === "generated") {
     const generated = getAllGeneratedPages().find((item) => item.pageId === page.id);
     if (generated) {
@@ -213,9 +222,9 @@ export async function savePage(page: AdminPageRecord): Promise<{ page: AdminPage
         schema: page.schema,
         lastUpdated: new Date().toISOString().slice(0, 10),
       };
-      // Dual-write: existing JSON store (backward-compat) + Prisma (forward DB-first reads)
+      // Dual-write: Prisma (forward DB-first reads) + existing JSON store (backward-compat)
+      const dbResult = await writeGeneratedPageToDb(merged, tx);
       saveGeneratedPage(merged);
-      const dbResult = await writeGeneratedPageToDb(merged);
       return {
         page,
         persisted: true,
@@ -233,10 +242,10 @@ export async function savePage(page: AdminPageRecord): Promise<{ page: AdminPage
   };
 }
 
-export async function updatePage(id: string, patch: Partial<AdminPageRecord>) {
+export async function updatePage(id: string, patch: Partial<AdminPageRecord>, tx?: Prisma.TransactionClient) {
   const page = await getPageById(id);
   if (!page) return undefined;
-  return savePage({ ...page, ...patch });
+  return savePage({ ...page, ...patch }, tx);
 }
 
 export async function publishPage(id: string) {

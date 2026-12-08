@@ -49,7 +49,14 @@ const tx = {
   studioRoom: {
     update: vi.fn(async (args: { data: Record<string, unknown> }) => {
       db.roomUpdates.push(args.data);
-      return args.data;
+      // `endStudio` reads the session back to stamp the class's end.
+      return { sessionId: "sess-1", ...args.data };
+    }),
+  },
+  teachingSession: {
+    updateMany: vi.fn(async (args: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
+      db.sessionUpdates.push(args);
+      return { count: 1 };
     }),
   },
   studioParticipant: {
@@ -676,6 +683,8 @@ describe("the window holds after people are connected", () => {
     expect(endRoom).toHaveBeenCalledWith("ibgram-room-1");
     expect(db.roomUpdates).toContainEqual(expect.objectContaining({ status: "ended" }));
     expect(db.events).toContainEqual(expect.objectContaining({ kind: "moderation.end", actorUserId: null }));
+    // The class's own end, once: guarded so a second end cannot move it.
+    expect(db.sessionUpdates).toEqual([{ where: { id: "sess-1", endedAt: null }, data: { endedAt: NOW } }]);
   });
 
   it("leaves a class inside its window alone", async () => {
@@ -710,13 +719,16 @@ describe("the name on the tile", () => {
 });
 
 describe("late start is recorded from the tutor's first join", () => {
-  it("stamps the minutes late once, guarded so a rejoin cannot rewrite it", async () => {
+  it("stamps the minutes late and the actual start once, guarded so a rejoin cannot rewrite either", async () => {
+    // The start time is new (audit item 96): it stayed null for every Studio
+    // class. Same compare-and-swap as the minutes late.
     classAt(-7);
     const result = await joinStudio("sess-1", "tutor-1", NOW);
 
     expect(result.ok).toBe(true);
     expect(db.sessionUpdates).toEqual([
       { where: { id: "sess-1", lateStartMinutes: null }, data: { lateStartMinutes: 7 } },
+      { where: { id: "sess-1", startedAt: null }, data: { startedAt: NOW } },
     ]);
   });
 

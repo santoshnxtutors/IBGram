@@ -130,8 +130,9 @@ export const EVENTS: readonly EventDefinition[] = [
   { type: "demo.confirmed", label: "Demo confirmed", group: "Demos", audiences: ["student", "tutor", "parent", "staff"], transactional: true },
   { type: "demo.reminder_24h", label: "Demo reminder (24h)", group: "Demos", audiences: ["student", "tutor", "parent"] },
   { type: "demo.reminder_1h", label: "Demo reminder (1h)", group: "Demos", audiences: ["student", "tutor", "parent"] },
-  { type: "demo.cancelled", label: "Demo cancelled", group: "Demos", audiences: ["student", "tutor", "parent", "staff"] },
-  { type: "demo.no_show", label: "Demo no-show", group: "Demos", audiences: ["student", "tutor", "parent", "staff"] },
+  // Dispatched by cancelDemoAction / markDemoAttendanceAction (admin demo desk).
+  { type: "demo.cancelled", label: "Demo cancelled", group: "Demos", audiences: ["student", "tutor", "parent", "staff"], wired: true },
+  { type: "demo.no_show", label: "Demo no-show", group: "Demos", audiences: ["student", "tutor", "parent", "staff"], wired: true },
   // In-app notices to the tutor when a family answers a proposal (notifyUsers,
   // not dispatchEvent, so not `wired` in the rules-grid sense).
   { type: "proposal.booked", label: "Proposal accepted", group: "Demos", audiences: ["tutor"] },
@@ -142,6 +143,9 @@ export const EVENTS: readonly EventDefinition[] = [
   { type: "message.first", label: "First message", group: "Conversations", audiences: ["student", "tutor", "staff"] },
   { type: "message.unanswered_24h", label: "Unanswered for 24h", group: "Conversations", audiences: ["student", "tutor"] },
   { type: "message.unanswered_48h", label: "Unanswered for 48h", group: "Conversations", audiences: ["student", "tutor", "staff"] },
+  // In-app notice from sendParentMessageAction (parent/_lib/actions.ts) to the
+  // other side of a parent-tutor thread; notifyUsers, so not `wired`.
+  { type: "message.parent", label: "Message between a parent and a tutor", group: "Conversations", audiences: ["tutor", "parent"] },
   // Dispatched by fileReport() in src/lib/chat/safety.ts. Staff only, and
   // urgent: a family reporting or blocking the person teaching their child is
   // something operations must see the same day, not in a weekly digest. Who in
@@ -153,22 +157,27 @@ export const EVENTS: readonly EventDefinition[] = [
 
   // --- classes ------------------------------------------------------------
   { type: "class.reminder", label: "Class reminder", group: "Classes", audiences: ["student", "tutor", "parent"] },
-  { type: "class.cancelled", label: "Class cancelled", group: "Classes", audiences: ["student", "tutor", "parent"] },
-  { type: "class.rescheduled", label: "Class rescheduled", group: "Classes", audiences: ["student", "tutor", "parent"] },
+  // class.cancelled / class.rescheduled / attendance.marked: dispatched by the
+  // admin session actions (session-actions.ts) after their write commits.
+  { type: "class.cancelled", label: "Class cancelled", group: "Classes", audiences: ["student", "tutor", "parent"], wired: true },
+  { type: "class.rescheduled", label: "Class rescheduled", group: "Classes", audiences: ["student", "tutor", "parent"], wired: true },
   { type: "class.completed", label: "Class completed", group: "Classes", audiences: ["student", "tutor", "parent"] },
-  { type: "attendance.marked", label: "Attendance marked", group: "Classes", audiences: ["student", "parent", "staff"] },
+  { type: "attendance.marked", label: "Attendance marked", group: "Classes", audiences: ["student", "parent", "staff"], wired: true },
   { type: "attendance.absent", label: "Absence recorded", group: "Classes", audiences: ["student", "parent", "staff"] },
 
   // --- packages and money -------------------------------------------------
-  { type: "package.low", label: "Package low (2 left)", group: "Money", audiences: ["student", "tutor", "parent", "staff"] },
+  // package.low: emitLowBalance (src/lib/automation/emit.ts), on every consume path.
+  { type: "package.low", label: "Package low (2 left)", group: "Money", audiences: ["student", "tutor", "parent", "staff"], wired: true },
   { type: "package.expired", label: "Package expired", group: "Money", audiences: ["student", "tutor", "parent", "staff"] },
   { type: "package.renewed", label: "Package renewed", group: "Money", audiences: ["student", "tutor", "parent", "staff"] },
   { type: "payment.succeeded", label: "Payment succeeded", group: "Money", audiences: ["student", "parent", "staff"], transactional: true, wired: true },
-  { type: "payment.failed", label: "Payment failed", group: "Money", audiences: ["student", "parent", "staff"], transactional: true },
-  { type: "payment.refunded", label: "Payment refunded", group: "Money", audiences: ["student", "parent", "staff"], transactional: true },
-  { type: "invoice.issued", label: "Invoice issued", group: "Money", audiences: ["student", "parent"], transactional: true },
+  // payment.failed: syncPayment (razorpay.ts); payment.refunded: refund settle;
+  // invoice.issued: issueInvoiceAction; payout.paid: markPayoutPaidAction.
+  { type: "payment.failed", label: "Payment failed", group: "Money", audiences: ["student", "parent", "staff"], transactional: true, wired: true },
+  { type: "payment.refunded", label: "Payment refunded", group: "Money", audiences: ["student", "parent", "staff"], transactional: true, wired: true },
+  { type: "invoice.issued", label: "Invoice issued", group: "Money", audiences: ["student", "parent"], transactional: true, wired: true },
   { type: "payout.initiated", label: "Payout initiated", group: "Money", audiences: ["tutor", "staff"], transactional: true },
-  { type: "payout.paid", label: "Payout paid", group: "Money", audiences: ["tutor", "staff"], transactional: true },
+  { type: "payout.paid", label: "Payout paid", group: "Money", audiences: ["tutor", "staff"], transactional: true, wired: true },
   { type: "payout.failed", label: "Payout failed", group: "Money", audiences: ["tutor", "staff"], transactional: true, urgent: true },
 
   // --- reviews ------------------------------------------------------------
@@ -192,11 +201,14 @@ export const EVENTS: readonly EventDefinition[] = [
   // exactly what the ceilings exist to bound.
   { type: "automation.email", label: "Automation email", group: "Platform", audiences: ["student", "tutor", "parent", "staff"] },
   { type: "integration.failed", label: "Integration failure", group: "Platform", audiences: ["staff"], urgent: true },
-  { type: "webhook.failed", label: "Webhook failure", group: "Platform", audiences: ["staff"], urgent: true },
-  { type: "queue.failed", label: "Queue failure", group: "Platform", audiences: ["staff"], urgent: true },
+  // The four below are raised by `sweepPlatformAlerts` (src/lib/platform/alerts.ts) when it opens an alert.
+  { type: "webhook.failed", label: "Webhook failure", group: "Platform", audiences: ["staff"], urgent: true, wired: true },
+  { type: "queue.failed", label: "Queue failure", group: "Platform", audiences: ["staff"], urgent: true, wired: true },
   { type: "deploy.succeeded", label: "Deploy succeeded", group: "Platform", audiences: ["staff"] },
-  { type: "deploy.failed", label: "Deploy failed", group: "Platform", audiences: ["staff"], urgent: true },
-  { type: "db.connections_high", label: "Postgres connections above 80", group: "Platform", audiences: ["staff"], urgent: true },
+  { type: "deploy.failed", label: "Deploy failed", group: "Platform", audiences: ["staff"], urgent: true, wired: true },
+  { type: "db.connections_high", label: "Postgres connections above 80", group: "Platform", audiences: ["staff"], urgent: true, wired: true },
+  // Every other platform alert: restart loop, 5xx, SES reputation, disk, TLS.
+  { type: "platform.alert", label: "Platform alert", group: "Platform", audiences: ["staff"], urgent: true, wired: true },
 ] as const;
 
 const EVENT_BY_TYPE = new Map(EVENTS.map((e) => [e.type, e]));
@@ -247,6 +259,29 @@ export const GLOBAL_HOURLY = 500;
  */
 export const TRANSACTIONAL_HEADROOM_HOURLY = 500;
 
+/**
+ * The one ceiling an operator may move: `GLOBAL_HOURLY`, stored in
+ * `SiteSetting` as `{ perHour: n }`. Absent or unreadable means the constant.
+ * Set only from System → Notifications by somebody holding
+ * `settings.manage`, with a typed reason on the audit row, and only
+ * inside `GLOBAL_HOURLY_RANGE`: still a reviewed decision with a name on it,
+ * not a deploy variable edited at 2am.
+ */
+export const EMAIL_HOURLY_CAP_KEY = "notifications.email.hourlyCap";
+export const GLOBAL_HOURLY_RANGE = { min: 50, max: 5_000 } as const;
+
+/** The configured global cap from its `SiteSetting` value, or `GLOBAL_HOURLY`. */
+export function hourlyCapFromSetting(value: unknown): number {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return GLOBAL_HOURLY;
+  const perHour = (value as Record<string, unknown>).perHour;
+  return typeof perHour === "number" &&
+    Number.isInteger(perHour) &&
+    perHour >= GLOBAL_HOURLY_RANGE.min &&
+    perHour <= GLOBAL_HOURLY_RANGE.max
+    ? perHour
+    : GLOBAL_HOURLY;
+}
+
 export type GuardDecision =
   | { allow: true; reason: null }
   | { allow: false; reason: GuardRefusal; detail: string };
@@ -289,6 +324,8 @@ export type GuardInput = {
   /** Minutes since this rule last sent to this address, or null if never. */
   minutesSinceRuleLastSent: number | null;
   ruleThrottleMinutes: number;
+  /** The configured global cap (`hourlyCapFromSetting`); `GLOBAL_HOURLY` when absent. */
+  globalHourlyCap?: number;
 };
 
 /**
@@ -368,7 +405,8 @@ export function guard(input: GuardInput): GuardDecision {
     };
   }
 
-  const cap = transactional ? GLOBAL_HOURLY + TRANSACTIONAL_HEADROOM_HOURLY : GLOBAL_HOURLY;
+  const base = input.globalHourlyCap ?? GLOBAL_HOURLY;
+  const cap = transactional ? base + TRANSACTIONAL_HEADROOM_HOURLY : base;
   if (input.sentGloballyLastHour >= cap) {
     return {
       allow: false,

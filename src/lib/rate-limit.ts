@@ -2,8 +2,11 @@
  * A fixed-window counter per key (usually `clientIp(headers)`), one bucket per
  * call site. `tooMany(key)` counts the attempt and says whether it is over.
  *
- * ponytail: in memory, per process. Right for the single PM2 instance; move it
- * to Redis or Postgres if the app is ever scaled out.
+ * In memory, per process: with NEXT_INSTANCES=N each process keeps its own
+ * budget, so N times the attempts get through. Fine for flood guards; public
+ * abuse limits use sharedLimit (src/lib/rate-limit-shared.ts), which counts in
+ * Postgres and falls back to this. Kept free of database imports on purpose:
+ * src/lib/cache/revalidation.ts imports it.
  */
 export function perKeyLimit(limit: number, windowMs: number): (key: string) => boolean {
   const hits = new Map<string, { count: number; resetAt: number }>();

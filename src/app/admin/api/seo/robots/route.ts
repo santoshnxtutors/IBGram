@@ -1,11 +1,10 @@
 import type { NextRequest } from "next/server";
-import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { jsonNoStore } from "@/lib/cache/revalidation";
+import { applyRevalidationTargets, jsonNoStore } from "@/lib/cache/revalidation";
 import { requireAdminRequest } from "../../../_lib/admin-auth";
 import { isResponse, requireCapabilityForApi } from "../../../_lib/access";
-import { mutateAs } from "../../../_lib/audit";
+import { mutateAs, requireReason } from "../../../_lib/audit";
 import { SEO_CACHE_TAGS } from "@/lib/seo/seo-db";
 
 export const dynamic = "force-dynamic";
@@ -51,8 +50,7 @@ export async function POST(request: NextRequest) {
         },
       }),
   });
-  revalidateTag(SEO_CACHE_TAGS.robots, { expire: 0 });
-  revalidatePath("/robots.txt");
+  applyRevalidationTargets({ tags: [SEO_CACHE_TAGS.robots], paths: ["/robots.txt"], reason: "robots rules changed" });
   return jsonNoStore({ rule: row });
 }
 
@@ -72,8 +70,7 @@ export async function PATCH(request: NextRequest) {
     entityId: id,
     run: (tx) => tx.robotsRule.update({ where: { id }, data }),
   });
-  revalidateTag(SEO_CACHE_TAGS.robots, { expire: 0 });
-  revalidatePath("/robots.txt");
+  applyRevalidationTargets({ tags: [SEO_CACHE_TAGS.robots], paths: ["/robots.txt"], reason: "robots rules changed" });
   return jsonNoStore({ rule: row });
 }
 
@@ -84,13 +81,16 @@ export async function DELETE(request: NextRequest) {
   if (isResponse(ctx)) return ctx;
   const id = new URL(request.url).searchParams.get("id");
   if (!id) return jsonNoStore({ error: "id required" }, { status: 400 });
+  const reason = await requireReason(request);
+  if (isResponse(reason)) return reason;
   await mutateAs(ctx, {
     action: "robotsRule.delete",
     entityType: "RobotsRule",
     entityId: id,
+    reason,
+    destructive: true,
     run: (tx) => tx.robotsRule.delete({ where: { id } }),
   });
-  revalidateTag(SEO_CACHE_TAGS.robots, { expire: 0 });
-  revalidatePath("/robots.txt");
+  applyRevalidationTargets({ tags: [SEO_CACHE_TAGS.robots], paths: ["/robots.txt"], reason: "robots rules changed" });
   return jsonNoStore({ ok: true });
 }

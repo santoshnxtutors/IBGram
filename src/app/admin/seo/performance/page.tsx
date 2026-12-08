@@ -1,7 +1,9 @@
+import Link from "next/link";
+
 import { AdminShell } from "../../_components/AdminShell";
 import { AdminPageHeader } from "../../_components/AdminPrimitives";
 import { requireCapability } from "../../_lib/access";
-import { loadPerformance, parseDimension, PERFORMANCE_DIMENSIONS } from "../../_lib/gsc-admin";
+import { loadPerformance, parseDimension, parsePageFilter, PERFORMANCE_DIMENSIONS } from "../../_lib/gsc-admin";
 import { Ledger, type LedgerColumn } from "../../_ui/ledger";
 import { MetricRail } from "../../_ui/page-shell";
 import { RANGE_PRESETS, parseRangeDays } from "@/lib/gsc/ranges";
@@ -10,10 +12,12 @@ import { CapNote, Change, Freshness, GscNotice, GscTabs, SwitchRow, num, pct, po
 
 /**
  * Search performance: clicks, impressions, CTR and position by page, query,
- * country or device, against the equivalent window before it.
+ * country, device or day, against the equivalent window before it. A page
+ * row opens that page's own queries (`?page=`), and the page breakdown
+ * carries the www-versus-bare split.
  *
- * This is `scripts/gsc/queries.mjs` and `scripts/gsc/page-queries.mjs` with
- * the console.log removed. The one deliberate difference is the comparison:
+ * This is `scripts/gsc/queries.mjs`, `page-queries.mjs`, `daily.mjs` and
+ * `www-split.mjs` with the console.log removed. The one deliberate difference is the comparison:
  * the scripts printed a single window, so "CTR fell" was a claim nobody could
  * check. Every row here carries what it was doing in the previous period.
  */
@@ -32,18 +36,31 @@ export default async function GscPerformancePage({
   const query = await searchParams;
   const days = parseRangeDays(query.range);
   const dimension = parseDimension(query.dim);
-  const board = await loadPerformance(days, dimension);
+  const pageFilter = parsePageFilter(query.page);
+  const board = await loadPerformance(days, dimension, pageFilter);
 
-  const href = (next: { range?: number; dim?: string }) =>
-    `/admin/seo/performance?range=${next.range ?? days}&dim=${next.dim ?? dimension}`;
+  // `page: null` clears the filter; leaving it out keeps the current one. The
+  // trailing slash is the canonical form (`trailingSlash: true`), so a click
+  // is not a redirect hop.
+  const href = (next: { range?: number; dim?: string; page?: string | null }) => {
+    const target = next.page === undefined ? pageFilter : next.page;
+    return `/admin/seo/performance/?range=${next.range ?? days}&dim=${next.dim ?? dimension}${
+      target ? `&page=${encodeURIComponent(target)}` : ""
+    }`;
+  };
 
   const columns: Array<LedgerColumn<(typeof board.rows)[number]>> = [
     {
       key: "label",
-      header: dimension === "page" ? "Page" : dimension === "query" ? "Query" : "Name",
+      header: dimension === "page" ? "Page" : dimension === "query" ? "Query" : dimension === "date" ? "Day" : "Name",
       width: "22rem",
       primary: true,
-      cell: (row) => <span className="break-words">{row.label}</span>,
+      cell: (row) =>
+        dimension === "date" ? (
+          <time dateTime={row.key}>{row.label}</time>
+        ) : (
+          <span className="break-words">{row.label}</span>
+        ),
     },
     { key: "clicks", header: "Clicks", width: "6rem", align: "right", cell: (row) => <span className="ac-num">{num(row.clicks)}</span> },
     { key: "clicksDelta", header: "Δ clicks", width: "6rem", align: "right", cell: (row) => <Change value={row.clicksDelta} /> },
@@ -87,6 +104,15 @@ export default async function GscPerformancePage({
           active: option === dimension,
         }))}
       />
+
+      {pageFilter && (
+        <p className="mb-4 text-[length:var(--ac-text-sm)] break-words" style={{ color: "var(--ac-ink-2)" }}>
+          Only <strong style={{ color: "var(--ac-ink)" }}>{pageFilter}</strong> — the exact URL, host included.{" "}
+          <Link href={href({ dim: "page", page: null })} className="underline">
+            Back to every page
+          </Link>
+        </p>
+      )}
 
       {board.failure && <GscNotice failure={board.failure} what="Search performance" />}
       {board.comparisonFailure && (
@@ -133,6 +159,25 @@ export default async function GscPerformancePage({
             </p>
           )}
 
+          {board.hosts && board.hosts.length > 0 && (
+            <p className="mb-4 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+              By host:{" "}
+              {board.hosts
+                .map(
+                  (share) =>
+                    `${share.host} took ${num(share.totals.impressions)} impressions on ${num(share.pages)} URLs at position ${pos(share.totals.position)} (${num(share.previous.impressions)} in the ${days} days before)`,
+                )
+                .join("; ")}
+              . Open a page to see the queries it is shown for.
+            </p>
+          )}
+
+          {dimension === "date" && (
+            <p className="mb-4 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+              Each day&apos;s change is against the day {days} days earlier.
+            </p>
+          )}
+
           <CapNote shown={board.rows.length} total={board.totalRows} what={`${dimension} rows`} atCeiling={board.atCeiling} />
         </>
       )}
@@ -142,14 +187,16 @@ export default async function GscPerformancePage({
           sentence in a second box. */}
       {!board.failure && (
       <Ledger
-        caption={`Search performance by ${dimension}`}
+        caption={`Search performance by ${dimension}${pageFilter ? ` for ${pageFilter}` : ""}`}
         columns={columns}
         rows={board.rows}
         getRowKey={(row) => row.key}
+        getRowHref={dimension === "page" && !pageFilter ? (row) => href({ dim: "query", page: row.key }) : undefined}
         empty={{
           title: "No rows in this window",
-          detail:
-            "Search Console answered, and returned nothing for this breakdown. A 7-day window on a quiet dimension can genuinely be empty — try 90 days before concluding anything.",
+          detail: pageFilter
+            ? "Search Console answered, and has nothing for this URL in this window. www. and bare are separate URLs on this property — check the host before concluding anything."
+            : "Search Console answered, and returned nothing for this breakdown. A 7-day window on a quiet dimension can genuinely be empty — try 90 days before concluding anything.",
         }}
       />
       )}

@@ -13,10 +13,13 @@ import {
   Room,
   RoomEvent,
   Track,
+  VideoQuality,
 } from "livekit-client";
 
 import { reconnectPlan } from "@/lib/student/preflight";
+import { degradeLevel, stepFor, type LineGrade } from "@/lib/studio/degradation";
 import { spotlightStage } from "@/lib/studio/moderation";
+import { sampleNetwork } from "@/lib/studio/network-stats";
 import { reloadIfDeployed, useReloadOnDeploy } from "@/lib/studio/poll";
 import { TOKEN_TTL_SECONDS } from "@/lib/studio/tokens";
 
@@ -251,6 +254,8 @@ export function Classroom({
   const [lowBandwidth, setLowBandwidth] = useState(false);
   /** Set when the room switched it on for a sustained poor line, so the bar can say why. */
   const [autoLowBandwidth, setAutoLowBandwidth] = useState(false);
+  /** This person's own line, as LiveKit grades it: a weak one lowers received video layers first. */
+  const [lineGrade, setLineGrade] = useState<LineGrade>("good");
 
   const [view, setView] = useState<View>("people");
 
@@ -603,8 +608,14 @@ export function Classroom({
       if (grade === lastGrade.current) return;
       lastGrade.current = grade;
       // Reported, never scored against a tutor — it measures their ISP. It
-      // exists so "the class was unwatchable" has evidence afterwards.
-      void reportGradeAction({ roomId, grade });
+      // exists so "the class was unwatchable" has evidence afterwards. This
+      // browser's own WebRTC stats ride along: relayed or not, packets lost.
+      const tracks = [room.localParticipant, ...room.remoteParticipants.values()].flatMap((person) =>
+        [...person.trackPublications.values()].map((publication) => publication.track),
+      );
+      void sampleNetwork(tracks).then((network) =>
+        reportGradeAction({ roomId, grade, ...(network ? { network } : {}) }),
+      );
     };
 
     room
@@ -772,6 +783,7 @@ export function Classroom({
     };
     const onLocalQuality = (quality: ConnectionQuality, participant: Participant) => {
       if (participant !== room.localParticipant) return;
+      setLineGrade(gradeOf(quality));
       if (gradeOf(quality) !== "poor") return clear();
       timer ??= setTimeout(() => {
         timer = null;
@@ -786,20 +798,30 @@ export function Classroom({
   }, [entered, room]);
 
   /**
-   * Low-bandwidth mode, applied to what this person RECEIVES.
-   *
-   * Every remote camera is unsubscribed, so the SFU stops sending it — and
-   * re-checked whenever a track is published or subscribed, because a camera
-   * switched on mid-lesson, or every camera after a rejoin, arrives
-   * auto-subscribed. A shared app is left alone on purpose: it is the past
-   * paper on screen, which is the lesson, not a face.
+   * The low-bandwidth ladder, applied to what this person RECEIVES
+   * (`degradation.ts`): a weak line first takes remote cameras to their lowest
+   * layer, low-bandwidth mode then unsubscribes them so the SFU stops sending
+   * them, and no step ever touches a microphone. Re-checked whenever a track
+   * is published or subscribed, because a camera switched on mid-lesson, or
+   * every camera after a rejoin, arrives auto-subscribed at full quality. A
+   * shared app keeps its full quality: it is the past paper on screen, which
+   * is the lesson, not a face.
    */
   useEffect(() => {
     if (!entered) return;
+    const level = degradeLevel({ lowBandwidth, grade: lineGrade });
     const apply = () => {
       for (const participant of room.remoteParticipants.values()) {
-        const camera = participant.getTrackPublication(Track.Source.Camera);
-        if (camera && camera.isDesired === lowBandwidth) camera.setSubscribed(!lowBandwidth);
+        for (const source of [Track.Source.Camera, Track.Source.Microphone, Track.Source.ScreenShare]) {
+          const publication = participant.getTrackPublication(source);
+          if (!publication) continue;
+          const step = stepFor(
+            { source, subscribed: publication.isDesired, lowLayer: publication.videoQuality === VideoQuality.LOW },
+            level,
+          );
+          if (step?.subscribe !== undefined) publication.setSubscribed(step.subscribe);
+          if (step?.lowLayer !== undefined) publication.setVideoQuality(step.lowLayer ? VideoQuality.LOW : VideoQuality.HIGH);
+        }
       }
     };
     apply();
@@ -807,7 +829,7 @@ export function Classroom({
     return () => {
       room.off(RoomEvent.TrackPublished, apply).off(RoomEvent.TrackSubscribed, apply);
     };
-  }, [entered, room, lowBandwidth]);
+  }, [entered, room, lowBandwidth, lineGrade]);
 
   const toggleShare = useCallback(async () => {
     if (!canPublish) return;
@@ -1321,7 +1343,7 @@ export function Classroom({
               the board is the tutor's working, not a shared scribble pad. */}
           {opened.board && (
             <div className={view === "board" ? "min-h-0 flex-1" : "hidden"}>
-              <Board room={room} roomId={roomId} canDraw={isTutor && canPublish} />
+              <Board room={room} roomId={roomId} canDraw={isTutor && canPublish} canPublish={canPublish} />
             </div>
           )}
 

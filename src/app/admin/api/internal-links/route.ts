@@ -41,18 +41,19 @@ export async function POST(request: NextRequest) {
     linkStatus: "active" as const,
   };
 
-  // ponytail: updatePage uses the global client, so only the audit row is
-  // transactional here. Thread a tx through admin-data if that matters.
+  // The page's rows and the audit row share one transaction.
   const saved = await mutateAs(ctx, {
     action: "internalLink.create",
     entityType: "GeneratedPage",
     entityId: sourcePage.id,
     before: { internalLinks: sourcePage.internalLinks },
     metadata: { linkId: link.linkId, targetUrl: link.targetUrl, anchorText: link.anchorText },
-    run: () =>
-      updatePage(sourcePage.id, {
-        internalLinks: [...sourcePage.internalLinks.filter((item) => item.linkId !== link.linkId), link],
-      }),
+    run: (tx) =>
+      updatePage(
+        sourcePage.id,
+        { internalLinks: [...sourcePage.internalLinks.filter((item) => item.linkId !== link.linkId), link] },
+        tx,
+      ),
   });
   if (!saved) return jsonNoStore({ error: "Source page not found." }, { status: 404 });
   if (!saved.persisted) {

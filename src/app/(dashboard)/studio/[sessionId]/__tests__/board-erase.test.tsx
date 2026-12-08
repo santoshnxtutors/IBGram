@@ -112,12 +112,16 @@ async function deliver(frame: string, from?: { identity: string }) {
   });
 }
 
-/** What left this browser on the board topic, newest last. */
+/**
+ * The strokes that left this browser on the board topic, newest last. Frames
+ * are `{ page, elements }` since strokes carry the page they were drawn on.
+ */
 function published(): BoardElement[][] {
   return publishData.mock.calls
     .filter((call) => (call[1] as { topic?: string })?.topic === "board")
     .map((call) => JSON.parse(new TextDecoder().decode(call[0] as Uint8Array)))
-    .filter((body) => Array.isArray(body));
+    .map((body) => (Array.isArray(body) ? body : body?.elements))
+    .filter((elements) => Array.isArray(elements));
 }
 
 async function mount(canDraw = true) {

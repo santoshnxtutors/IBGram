@@ -249,6 +249,15 @@ export type CommandRecord = {
 
 export type CommandAction = { id: string; label: string; href: string; group: string };
 
+/** A saved view the viewer may open: their own, or one shared with their team. */
+export type CommandView = {
+  id: string;
+  label: string;
+  href: string;
+  /** The table it belongs to, e.g. "Leads & messages". */
+  group: string;
+};
+
 export type CommandSearchResponse = {
   /**
    * Echoed back so the client can tell a response for the query it is showing
@@ -256,9 +265,57 @@ export type CommandSearchResponse = {
    */
   query: string;
   destinations: CommandDestination[];
+  views: CommandView[];
   records: CommandRecord[];
   actions: CommandAction[];
 };
+
+/* -------------------------------------------------------------------------- */
+/* Indexed lookup patterns                                                    */
+/* -------------------------------------------------------------------------- */
+
+/** `%` and `_` are LIKE wildcards and `\` its escape: "100%" must not match everything. */
+export function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, (char) => `\\${char}`);
+}
+
+export type LookupPatterns = {
+  /** For `lower(name) LIKE`. */
+  text: string;
+  /** For `lower(email) LIKE`; null when the viewer may not search by address. */
+  email: string | null;
+  /** For the phone-digits expression; null when not searching by number. */
+  phone: string | null;
+};
+
+/**
+ * LIKE patterns for one record lookup.
+ *
+ * `prefix` is what the btree indexes in
+ * database/migrations/phase15/030-a3-console-search-indexes.sql serve:
+ * `lower(col) LIKE 'q%'` and, for phones, the last ten digits starting with
+ * the national number. `contains` is the old `%q%` scan, kept only as the
+ * fallback the route runs when the prefix found nobody.
+ *
+ * Lowercased here and compared against `lower(col)` there: an index on
+ * `lower(col)` is never used by ILIKE.
+ */
+export function lookupPatterns(
+  query: string,
+  options: { contact: boolean; mode: "prefix" | "contains" },
+): LookupPatterns {
+  const term = escapeLike(query.trim().toLowerCase());
+  const like = options.mode === "prefix" ? `${term}%` : `%${term}%`;
+  const digits = options.contact && looksLikePhone(query) ? normalisePhone(query) : "";
+  let phone: string | null = null;
+  if (digits) {
+    // Ten digits is the national number the index is built on; a longer one
+    // (a foreign country code normalisePhone does not strip) is matched on its
+    // own last ten.
+    phone = options.mode === "prefix" ? `${digits.length > 10 ? digits.slice(-10) : digits}%` : `%${digits}%`;
+  }
+  return { text: like, email: options.contact ? like : null, phone };
+}
 
 /* -------------------------------------------------------------------------- */
 /* Capability gating                                                          */

@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
+import { ConfirmPhrase } from "./forms";
+
 /**
  * False while server-rendering, true on the client — without a state update in
  * an effect, which `react-hooks/set-state-in-effect` rightly refuses and which
@@ -233,29 +235,7 @@ export function ReasonDialog({
           </label>
 
           {requireTyped && (
-            <label className="block">
-              <span
-                className="mb-1 block font-semibold"
-                style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-2)" }}
-              >
-                Type <code style={{ color: accent }}>{requireTyped}</code> to confirm
-              </span>
-              <input
-                value={typed}
-                onChange={(event) => setTyped(event.target.value)}
-                disabled={busy}
-                autoComplete="off"
-                spellCheck={false}
-                aria-invalid={typed.length > 0 && !typedOk}
-                className="w-full rounded-[var(--ac-radius-sm)] border px-3 py-2 font-mono"
-                style={{
-                  borderColor: typedOk && typed ? accent : "var(--ac-line-strong)",
-                  background: "var(--ac-surface)",
-                  color: "var(--ac-ink)",
-                  fontSize: "var(--ac-text-sm)",
-                }}
-              />
-            </label>
+            <ConfirmPhrase phrase={requireTyped} value={typed} onChange={setTyped} disabled={busy} accent={accent} />
           )}
 
           {error && (

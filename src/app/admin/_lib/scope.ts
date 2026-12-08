@@ -111,3 +111,127 @@ export function isUnscoped(scopes: readonly ScopeRow[], now: Date = new Date()):
   void now;
   return scopes.length === 0;
 }
+
+/** The list surfaces a territory scope narrows. */
+export type ScopedSurface = "tutors" | "students" | "demand" | "leads" | "reviews" | "payments" | "demos";
+
+/** Matches no row: scoped, but nothing on this surface is in their territory. */
+export const NO_ROWS: Record<string, unknown> = { id: { in: [] } };
+
+type Where = Record<string, unknown>;
+
+/**
+ * ponytail: one alias pair, the one this business lives in (the proxy already
+ * 301s gurgaon URLs to gurugram). Move to a table if a second city renames.
+ */
+const CITY_ALIASES: Record<string, string[]> = { gurgaon: ["gurugram"], gurugram: ["gurgaon"] };
+
+const unique = (values: string[]) => [...new Set(values)];
+
+/** A city slug as people type it: "new-delhi", "new delhi", and its alias. */
+function cityForms(slugs: readonly string[]): string[] {
+  return unique(
+    slugs.flatMap((slug) => [slug, ...(CITY_ALIASES[slug] ?? [])]).flatMap((slug) => [slug, slug.replace(/-/g, " ")]),
+  );
+}
+
+/** A free-text city column, compared without case. */
+function freeTextCity(column: string, slugs: readonly string[]): Where[] {
+  return cityForms(slugs).map((value) => ({ [column]: { equals: value, mode: "insensitive" } }));
+}
+
+/**
+ * A page path naming the place as a URL segment: /gurgaon/…, /ib-tutor-in-gurgaon/,
+ * /gurgaon-ib-tutors/. The contact form records only the page it was sent from,
+ * so this is the one place a lead carries.
+ */
+function pagePath(column: string, slugs: readonly string[]): Where[] {
+  return unique(slugs.flatMap((slug) => [slug, ...(CITY_ALIASES[slug] ?? [])])).flatMap((slug) =>
+    [`/${slug}/`, `-${slug}/`, `/${slug}-`].map((part) => ({ [column]: { contains: part, mode: "insensitive" } })),
+  );
+}
+
+const anyOf = (clauses: Where[]): Where | null =>
+  clauses.length === 0 ? null : clauses.length === 1 ? clauses[0]! : { OR: clauses };
+
+/**
+ * The rows of `surface` this person may see, as a Prisma `where`, or null for
+ * "no filter" (unscoped: owners and global staff).
+ *
+ * The SQL twin of `isWithinScope`, with the same fail-closed rules: scope rows
+ * that have all ended match nothing, and a scope kind a surface has no column
+ * for adds nothing. A row with no place on it (a lead from /contact-us/, a
+ * student with no city) is outside every territory.
+ *
+ *   - tutors: any of their locations, by city/area slug, state or country.
+ *   - students, demand: the free-text city, by name or slug; demand also by team
+ *     and by the page the enquiry came from.
+ *   - leads: the page the enquiry came from.
+ *   - reviews: the tutor's place. payments, demos: the tutor's or the student's.
+ *
+ * ponytail: a state or country scope reaches the free-text city columns only
+ * once a City lookup maps it to city names; add one when someone is scoped by
+ * state rather than city. Tutors already resolve it through their locations.
+ */
+export function scopeWhere(
+  ctx: { scopes: readonly ScopeRow[] },
+  surface: ScopedSurface,
+  now: Date = new Date(),
+): Where | null {
+  if (isUnscoped(ctx.scopes)) return null;
+
+  const by = scopeFilter(ctx.scopes, now);
+  const slugs = (kind: ScopeKind) => unique((by[kind] ?? []).map((v) => v.trim().toLowerCase()).filter(Boolean));
+  const cities = slugs("city");
+  const areas = slugs("area");
+  const states = slugs("state");
+  const countries = slugs("country");
+  // Team ids are cuids, so case matters.
+  const teams = unique((by.team ?? []).map((v) => v.trim()).filter(Boolean));
+
+  const tutorLocation = anyOf([
+    ...(cities.length ? [{ citySlug: { in: cityForms(cities).filter((v) => !v.includes(" ")) } }] : []),
+    ...(areas.length ? [{ areaSlug: { in: areas } }] : []),
+    ...(states.length ? [{ city: { state: { slug: { in: states } } } }] : []),
+    ...(countries.length
+      ? [
+          {
+            city: {
+              country: {
+                OR: [{ slug: { in: countries } }, { code: { in: unique([...countries, ...countries.map((c) => c.toUpperCase())]) } }],
+              },
+            },
+          },
+        ]
+      : []),
+  ]);
+  const tutor = tutorLocation ? { locations: { some: tutorLocation } } : null;
+  const student = anyOf(freeTextCity("city", cities));
+  const viaPeople = (tutorRelation: string) =>
+    anyOf([
+      ...(tutor ? [{ [tutorRelation]: { is: tutor } }] : []),
+      ...(student ? [{ student: { is: { studentProfile: { is: student } } } }] : []),
+    ]);
+
+  const clause: Record<ScopedSurface, () => Where | null> = {
+    tutors: () => tutor,
+    students: () => student,
+    demand: () =>
+      anyOf([
+        ...freeTextCity("city", cities),
+        ...pagePath("source", [...cities, ...areas]),
+        ...(teams.length ? [{ teamId: { in: teams } }] : []),
+      ]),
+    leads: () => anyOf(pagePath("sourcePage", [...cities, ...areas])),
+    reviews: () => (tutor ? { tutor: { is: tutor } } : null),
+    payments: () => viaPeople("tutorRef"),
+    demos: () => viaPeople("tutor"),
+  };
+  return clause[surface]() ?? NO_ROWS;
+}
+
+/** AND a scope clause onto a `where`; null (unscoped) leaves it untouched. */
+export function withScope<W extends object>(where: W, scope: Where | null): W {
+  if (!scope) return where;
+  return (Object.keys(where).length === 0 ? scope : { AND: [where, scope] }) as W;
+}

@@ -1,14 +1,19 @@
+import { emailTemplateChoices } from "@/lib/automation/actions";
 import { prisma } from "@/lib/db";
 
 import { AdminShell } from "../_components/AdminShell";
 import { AdminEmptyState, AdminPageHeader } from "../_components/AdminPrimitives";
 import { isMissingTableError, requireCapability } from "../_lib/access";
 import {
+  canAssignOn,
   describeMacro,
+  emailFieldFor,
+  macroScopeKindsFor,
   noteFieldFor,
   safeParseMacroActions,
   writableFieldsFor,
 } from "../_lib/macro-schema";
+import { MACRO_SURFACES } from "../_lib/macros";
 import { SURFACES, getSurface } from "../_lib/surfaces";
 import { Ledger, type LedgerColumn } from "../_ui/ledger";
 import { MetricRail, Panel, Section } from "../_ui/page-shell";
@@ -120,6 +125,9 @@ const COLUMNS: Array<LedgerColumn<MacroRow>> = [
  */
 function composerSurfaces(): SurfaceOption[] {
   return Object.values(SURFACES)
+    // Only surfaces a macro can run on: a macro composed anywhere else could
+    // be saved and never fired.
+    .filter((surface) => Object.hasOwn(MACRO_SURFACES, surface.key))
     .map((surface) => {
       const byKey = new Map(surface.filterFields.map((field) => [field.key, field]));
       return {
@@ -127,6 +135,9 @@ function composerSurfaces(): SurfaceOption[] {
         label: surface.label,
         entityType: surface.entityType,
         noteField: noteFieldFor(surface),
+        canEmail: emailFieldFor(surface) !== null,
+        canAssign: canAssignOn(surface),
+        scopeKinds: [...macroScopeKindsFor(surface)],
         fields: writableFieldsFor(surface).map((key) => {
           const field = byKey.get(key);
           return {
@@ -137,8 +148,7 @@ function composerSurfaces(): SurfaceOption[] {
           };
         }),
       };
-    })
-    .filter((surface) => surface.fields.length > 0 || surface.noteField !== null);
+    });
 }
 
 export default async function MacrosPage() {
@@ -148,6 +158,7 @@ export default async function MacrosPage() {
   const ctx = await requireCapability("automation.manage");
 
   let rows: MacroRow[] = [];
+  let templates: Array<{ key: string; label: string }> = [];
   let loadError: string | null = null;
 
   try {
@@ -168,6 +179,7 @@ export default async function MacrosPage() {
       },
     });
 
+    templates = await emailTemplateChoices();
     rows = macros.map((macro) => {
       const surface = getSurface(macro.surface);
       const live = surface ? safeParseMacroActions(macro.actions, surface) : [];
@@ -214,7 +226,7 @@ export default async function MacrosPage() {
       <AdminPageHeader
         eyebrow="Automation"
         title="Macros"
-        description="One click, several field changes. A macro runs through the bulk engine, so every row it touches is recorded against a reason and the whole run can be undone for seven days."
+        description="One click, several changes: fields, a note, a job, taking the lead, an email. A macro runs through the bulk engine, so every row it touches is recorded against a reason, and its field changes can be undone for seven days."
       />
 
       <MetricRail
@@ -269,6 +281,7 @@ export default async function MacrosPage() {
           <MacrosClient
             surfaces={surfaces}
             macros={options}
+            templates={templates}
             canManage={ctx.capabilities.has("macros.manage")}
           />
         </>

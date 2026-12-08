@@ -100,7 +100,7 @@ export function AssignClient({
   const [startsAt, setStartsAt] = useState(today);
   const [note, setNote] = useState("");
   const [result, setResult] = useState<
-    { ok: true; message: string } | { ok: false; error: string; problems: string[] } | null
+    { ok: true; message: string } | { ok: false; error: string; problems: string[]; confirm?: "tutor-full" } | null
   >(null);
 
   const student = students.find((person) => person.id === studentId) ?? null;
@@ -158,6 +158,11 @@ export function AssignClient({
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
+    record(false);
+  }
+
+  /** `confirmFull`: the operator has seen that the tutor marked themselves full. */
+  function record(confirmFull: boolean) {
     setResult(null);
 
     const form = new FormData();
@@ -170,6 +175,7 @@ export function AssignClient({
     form.set("ratePerSession", rateOverride);
     form.set("startsAt", startsAt);
     form.set("assignmentNote", note);
+    if (confirmFull) form.set("confirmFull", "1");
 
     startTransition(async () => {
       const answer = await assignTutorAction(form);
@@ -180,7 +186,7 @@ export function AssignClient({
         setRateOverride("");
         router.refresh();
       } else {
-        setResult({ ok: false, error: answer.error, problems: answer.problems });
+        setResult({ ok: false, error: answer.error, problems: answer.problems, confirm: answer.confirm });
       }
     });
   }
@@ -268,7 +274,6 @@ export function AssignClient({
             {PAID_PLANS.map((plan) => (
               <option style={optionStyle} key={plan.id} value={plan.id}>
                 {plan.name} — {plan.validDays} days
-                {plan.discountPercent > 0 ? ` — ${plan.discountPercent}% off` : ""}
               </option>
             ))}
             <option style={optionStyle} value={CUSTOM}>
@@ -277,7 +282,7 @@ export function AssignClient({
           </select>
           <p className={hint} style={{ color: "var(--ac-ink-3)" }}>
             {custom
-              ? "A custom shape carries no catalogue discount."
+              ? "Your own session count and validity."
               : (PAID_PLANS.find((plan) => plan.id === planId)?.summary ?? "")}
           </p>
         </div>
@@ -455,6 +460,11 @@ export function AssignClient({
             <p className="text-[length:var(--ac-text-sm)] font-semibold" style={{ color: "var(--ac-danger)" }}>
               Refused — {result.error}
             </p>
+            {result.confirm === "tutor-full" && (
+              <button type="button" className={`${primary} mt-2`} style={primaryStyle} disabled={pending} onClick={() => record(true)}>
+                Assign anyway
+              </button>
+            )}
             {result.problems.length > 1 && (
               <ul className="mt-1 list-disc space-y-1 pl-5 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
                 {result.problems.map((line) => (

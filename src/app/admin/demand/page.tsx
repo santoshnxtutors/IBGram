@@ -12,6 +12,7 @@ import {
 import { maskEmail, maskPhone } from "../_lib/masking";
 import { activeViewIdFrom, listViews, parseColumns, viewHref } from "../_lib/saved-views";
 import { getSurface } from "../_lib/surfaces";
+import { scopeWhere, withScope } from "../_lib/scope";
 import { SavedViewTabs, type SavedViewTab } from "../_ui/SavedViewTabs";
 import { ColumnPickerButton } from "../_ui/ColumnPicker";
 import { FilterButton } from "../_ui/FilterSheet";
@@ -40,7 +41,7 @@ import {
 import { Money, StatusDot, Timestamp, type DotTone } from "../_ui/marks";
 import { nextLeadId } from "../_lib/lead-actions";
 import { STAGES } from "../_lib/lead-stages";
-import { LeadRowActions, NextItemBar } from "./LeadActions";
+import { LeadRowActions, LeadValueControl, NextActionControl, NextItemBar } from "./LeadActions";
 import { revealSubject } from "./subject";
 
 export const dynamic = "force-dynamic";
@@ -120,6 +121,7 @@ type Row = {
   slaDueAt: Date | null;
   firstResponseAt: Date | null;
   slaBreachedAt: Date | null;
+  nextActionAt: Date | null;
   closedAt: Date | null;
   createdAt: Date;
   owner: { id: string; user: { username: string; firstName: string | null; lastName: string | null } } | null;
@@ -286,6 +288,20 @@ function buildColumns(
       cell: (row) => ownerLabel(row.owner),
     },
     {
+      key: "nextActionAt",
+      header: "Next action",
+      width: "13rem",
+      cell: (row) => (
+        <span style={{ display: "inline-flex", flexWrap: "wrap", alignItems: "center", gap: "6px" }}>
+          {row.nextActionAt && !row.closedAt && row.nextActionAt <= now ? (
+            <StatusDot tone="danger" label="Overdue" />
+          ) : null}
+          <Timestamp value={row.nextActionAt} />
+          {!row.closedAt && <NextActionControl leadId={row.id} isSet={Boolean(row.nextActionAt)} />}
+        </span>
+      ),
+    },
+    {
       key: "email",
       header: "Email",
       width: "14rem",
@@ -339,7 +355,16 @@ function buildColumns(
       sortable: true,
       cell: (row) => {
         const amount = toNumber(row.value);
-        return amount === null ? "—" : <Money amount={amount} currency={row.currency} />;
+        return (
+          <span style={{ display: "inline-flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: "6px" }}>
+            {amount === null ? "—" : <Money amount={amount} currency={row.currency} />}
+            <LeadValueControl
+              leadId={row.id}
+              value={amount === null ? null : String(row.value)}
+              currency={row.currency}
+            />
+          </span>
+        );
       },
     },
     {
@@ -378,7 +403,10 @@ export default async function AdminDemandPage({
   const now = new Date();
 
   const filters = validateFilters(parseFilters(query[FILTER_PARAM]), FILTER_FIELDS);
-  const where = toPrismaWhere(filters, FILTER_FIELDS);
+  // The viewer's territory (null for owners and global staff) narrows the
+  // queue, every count on the rail, and what "next" hands out.
+  const scope = scopeWhere(viewer, "demand");
+  const where = withScope(toPrismaWhere(filters, FILTER_FIELDS), scope);
   const activeViewId = activeViewIdFrom(query);
   const sort = parseMultiSort(query, SORTABLE_KEYS);
   const group = parseGroup(query, GROUPABLE_KEYS);
@@ -427,6 +455,7 @@ export default async function AdminDemandPage({
           slaDueAt: true,
           firstResponseAt: true,
           slaBreachedAt: true,
+          nextActionAt: true,
           closedAt: true,
           createdAt: true,
           owner: {
@@ -439,17 +468,20 @@ export default async function AdminDemandPage({
         },
       }),
       prisma.lead.count({ where }),
-      prisma.lead.count({ where: { ownerId: null, closedAt: null } }),
-      prisma.lead.count({ where: { slaBreachedAt: { not: null }, closedAt: null } }),
+      prisma.lead.count({ where: withScope({ ownerId: null, closedAt: null }, scope) }),
+      prisma.lead.count({ where: withScope({ slaBreachedAt: { not: null }, closedAt: null }, scope) }),
       prisma.lead.count({
-        where: {
-          closedAt: null,
-          firstResponseAt: null,
-          slaBreachedAt: null,
-          slaDueAt: { not: null, lte: new Date(now.getTime() + DUE_SOON_MINUTES * 60_000) },
-        },
+        where: withScope(
+          {
+            closedAt: null,
+            firstResponseAt: null,
+            slaBreachedAt: null,
+            slaDueAt: { not: null, lte: new Date(now.getTime() + DUE_SOON_MINUTES * 60_000) },
+          },
+          scope,
+        ),
       }),
-      prisma.lead.count({ where: { closedAt: null } }),
+      prisma.lead.count({ where: withScope({ closedAt: null }, scope) }),
       // Skipped entirely when nothing is filtered, where the answer is already
       // `openCount` — a seventh round trip for a number we hold.
       filters.length > 0

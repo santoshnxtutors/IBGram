@@ -7,6 +7,8 @@ vi.mock("../../_lib/admin-auth", () => ({
 }));
 vi.mock("../../_lib/access", () => ({ getStaffContext: () => getStaffContext() }));
 vi.mock("../../_lib/pinned-views", () => ({ pinnedRailViews: async () => [] }));
+vi.mock("../../_lib/rail-counts", () => ({ railCounts: async () => ({}) }));
+vi.mock("../../_lib/notifications", () => ({ myInbox: async () => ({ rows: [], unread: 0, error: null }) }));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
     throw new Error(`REDIRECT ${to}`);

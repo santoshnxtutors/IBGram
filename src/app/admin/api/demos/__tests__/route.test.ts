@@ -16,7 +16,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = {
   tutor: { findFirst: vi.fn() },
-  user: { findUnique: vi.fn(), findFirst: vi.fn() },
+  user: { findUnique: vi.fn(), findFirst: vi.fn(), findUniqueOrThrow: vi.fn() },
   tutorAvailability: { findFirst: vi.fn() },
   teachingSession: { findMany: vi.fn() },
 };
@@ -24,21 +24,30 @@ const db = {
 const h = {
   mutateAs: vi.fn(),
   ensureStudentAccount: vi.fn(),
+  attachDemoSession: vi.fn(),
   announceDemo: vi.fn(),
-  capabilities: new Set<string>(["leads.manage", "students.edit"]),
+  capabilities: new Set<string>(["leads.manage", "access.manage"]),
 };
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 vi.mock("@/lib/db", () => ({ prisma: db, default: db }));
 vi.mock("../../../_lib/admin-auth", () => ({ requireAdminRequest: () => ({ ok: true }) }));
+// The real gate's answers: 404 without the capability, 422 when a
+// reason-gated one (access.manage) comes without a reason.
 vi.mock("../../../_lib/access", () => ({
-  requireCapabilityForApi: async () => ({ userId: "staff-user", staffId: "staff-1", capabilities: h.capabilities }),
+  requireCapabilityForApi: async (capability: string, options: { reason?: string } = {}) => {
+    if (!h.capabilities.has(capability)) return new Response(JSON.stringify({ error: "Not found." }), { status: 404 });
+    if (capability === "access.manage" && (options.reason?.trim().length ?? 0) < 8) {
+      return new Response(JSON.stringify({ error: "Write a reason of at least 8 characters." }), { status: 422 });
+    }
+    return { userId: "staff-user", staffId: "staff-1", capabilities: h.capabilities };
+  },
   isResponse: (value: unknown) => value instanceof Response,
   isMissingTableError: () => false,
 }));
 vi.mock("../../../_lib/audit", () => ({ mutateAs: h.mutateAs }));
 vi.mock("@/lib/students", () => ({ ensureStudentAccount: h.ensureStudentAccount }));
-vi.mock("@/lib/studio/demo-booking", () => ({ attachDemoSession: vi.fn(), announceDemo: h.announceDemo }));
+vi.mock("@/lib/studio/demo-booking", () => ({ attachDemoSession: h.attachDemoSession, announceDemo: h.announceDemo }));
 
 const { POST } = await import("../route");
 
@@ -57,22 +66,33 @@ const NEW_STUDENT = {
   durationMinutes: 60,
   newStudentName: "Aarav Shah",
   newStudentEmail: "aarav@example.com",
+  reason: "Parent asked by phone, no account yet",
+};
+
+const STUDENT = { id: "student-1", email: "aarav@example.com", firstName: "Aarav", lastName: "Shah" };
+
+/** The transaction client `run` is handed: the account is minted through it. */
+const tx = {
+  user: { findUniqueOrThrow: vi.fn(async () => STUDENT) },
+  demoBooking: { create: vi.fn(async () => ({ id: "demo-1" })) },
+  demoRequest: { create: vi.fn(async () => ({})) },
 };
 
 beforeEach(() => {
   vi.clearAllMocks();
   db.tutor.findFirst.mockResolvedValue({ id: "tutor-row-1", userId: "tutor-user-1", displayName: "Priya Menon" });
   db.user.findUnique.mockImplementation(async ({ where }: { where: { id: string } }) =>
-    where.id === "tutor-user-1"
-      ? { email: "priya@example.com" }
-      : { id: "student-1", email: "aarav@example.com", firstName: "Aarav", lastName: "Shah" },
+    where.id === "tutor-user-1" ? { email: "priya@example.com" } : STUDENT,
   );
-  h.capabilities = new Set(["leads.manage", "students.edit"]);
+  db.user.findUniqueOrThrow.mockResolvedValue(STUDENT);
+  h.capabilities = new Set(["leads.manage", "access.manage"]);
   db.user.findFirst.mockResolvedValue(null);
   db.tutorAvailability.findFirst.mockResolvedValue({ timezone: "Asia/Kolkata" });
   db.teachingSession.findMany.mockResolvedValue([]);
   h.ensureStudentAccount.mockResolvedValue({ id: "student-1", credentials: { email: "aarav@example.com", password: "x" } });
-  h.mutateAs.mockResolvedValue({ id: "demo-1", sessionId: "class-1" });
+  // Runs `run` against the transaction client, the way the real mutateAs does.
+  h.mutateAs.mockImplementation(async (_ctx: unknown, input: { run: (client: typeof tx) => Promise<unknown> }) => input.run(tx));
+  h.attachDemoSession.mockResolvedValue("class-1");
   h.announceDemo.mockResolvedValue({ chatOpened: true, studentEmailed: true, tutorEmailed: true });
 });
 
@@ -105,17 +125,54 @@ describe("POST /admin/api/demos", () => {
     expect(h.announceDemo).toHaveBeenCalledWith(expect.objectContaining({ sessionId: "class-1" }));
   });
 
-  it("records the account it created on the audit row", async () => {
-    await post(NEW_STUDENT);
-    expect(h.mutateAs.mock.calls[0]![1].metadata).toMatchObject({ createdStudentAccount: true, createdUserId: "student-1" });
+  it("mints the login inside the audited transaction, and records it with the reason", async () => {
+    const res = await post(NEW_STUDENT);
+
+    expect(res.status).toBe(200);
+    expect((await res.json()).accountCreated).toBe(true);
+    // Through the transaction client, so a failed booking leaves no account.
+    expect(h.ensureStudentAccount).toHaveBeenCalledWith("aarav@example.com", "Aarav Shah", tx);
+    const input = h.mutateAs.mock.calls[0]![1];
+    expect(input.reason).toBe(NEW_STUDENT.reason);
+    // `run`'s result is the audit row's after-state: it names the account,
+    // and never carries the password the student is emailed.
+    const after = await h.mutateAs.mock.results[0]!.value;
+    expect(after).toMatchObject({ id: "demo-1", studentId: "student-1", createdStudentAccount: true });
+    expect(JSON.stringify(after)).not.toContain('"password"');
+    expect(h.announceDemo).toHaveBeenCalledWith(
+      expect.objectContaining({ credentials: { email: "aarav@example.com", password: "x" } }),
+    );
   });
 
-  it("answers 404 to a new-student booking without students.edit, creating nothing", async () => {
-    h.capabilities = new Set(["leads.manage"]);
+  it("creates nothing when the booking's transaction fails", async () => {
+    h.mutateAs.mockRejectedValue(new Error("insert failed"));
+    await expect(post(NEW_STUDENT)).rejects.toThrow("insert failed");
+    expect(h.ensureStudentAccount).not.toHaveBeenCalled();
+    expect(h.announceDemo).not.toHaveBeenCalled();
+  });
+
+  it("answers 404 to a new-student booking without access.manage, creating nothing", async () => {
+    h.capabilities = new Set(["leads.manage", "students.edit"]);
     const res = await post(NEW_STUDENT);
     expect(res.status).toBe(404);
     expect(h.ensureStudentAccount).not.toHaveBeenCalled();
     expect(h.mutateAs).not.toHaveBeenCalled();
+  });
+
+  it("answers 422 to a new-student booking without a reason, creating nothing", async () => {
+    const res = await post({ ...NEW_STUDENT, reason: "x" });
+    expect(res.status).toBe(422);
+    expect(h.ensureStudentAccount).not.toHaveBeenCalled();
+    expect(h.mutateAs).not.toHaveBeenCalled();
+  });
+
+  it("books an existing student on leads.manage alone, with no reason", async () => {
+    h.capabilities = new Set(["leads.manage"]);
+    const { tutorId, subject, scheduledAt, durationMinutes } = NEW_STUDENT;
+    const res = await post({ tutorId, subject, scheduledAt, durationMinutes, studentId: "student-1" });
+    expect(res.status).toBe(200);
+    expect(h.ensureStudentAccount).not.toHaveBeenCalled();
+    expect(h.mutateAs.mock.calls[0]![1].reason).toBeUndefined();
   });
 
   it.each([

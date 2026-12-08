@@ -31,11 +31,13 @@ import {
   WHISPER_KIND,
   WHISPER_PAGE_LIMIT,
   type WhisperLine,
+  type WhisperOutcome,
   mayWhisper,
   normaliseWhisper,
   whisperLineFrom,
   whisperPayload,
 } from "@/lib/studio/whisper";
+import { routeWhisper } from "@/lib/studio/whisper-alert";
 
 import { loadEntitlement } from "../../tutor/_lib/subscription-data";
 import { tutorScope } from "../../tutor/_lib/t3-data";
@@ -86,14 +88,14 @@ export async function sendWhisperAction({
 }: {
   roomId: string;
   text: string;
-}): Promise<void> {
+}): Promise<WhisperOutcome> {
   const body = normaliseWhisper(text);
-  if (!body) return;
+  if (!body) return "not-sent";
 
   const participant = await participantOf(roomId);
   // The family is who this is private FROM, so a student or parent calling
   // this writes nothing — including a student who found the endpoint.
-  if (!participant || !mayWhisper(participant.role)) return;
+  if (!participant || !mayWhisper(participant.role)) return "not-sent";
 
   try {
     await prisma.studioEvent.create({
@@ -108,9 +110,13 @@ export async function sendWhisperAction({
   } catch (error) {
     // A classroom whose database has not had the Studio migration applied must
     // not 500 on a keystroke. Nothing is written and nothing is claimed.
-    if (isStudioNotMigrated(error)) return;
+    if (isStudioNotMigrated(error)) return "not-sent";
     throw error;
   }
+
+  // The team's reply needs no alarm; the tutor's request does, when nobody
+  // from the team is in the room to read it (`whisper-alert.ts`).
+  return participant.role === "tutor" ? routeWhisper(roomId) : "sent";
 }
 
 /**

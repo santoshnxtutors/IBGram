@@ -10,6 +10,7 @@ import {
   LOG_SURFACES,
   isLogSurface,
   loadLogSurface,
+  logCursorToken,
   logFilterHref,
   parseLogFilters,
   type LogRow,
@@ -20,7 +21,7 @@ import { Panel } from "../../_ui/page-shell";
 import { StatusDot, Timestamp, type DotTone, type SpineState } from "../../_ui/marks";
 import { ExportApprovals, type PendingExport } from "../ExportApprovals";
 import { LogsExportButton } from "../LogsExportButton";
-import { LogCapBanner, LogFilterBar, LogsFrame, recordLogView } from "../_chrome";
+import { LogCapBanner, LogFilterBar, LogsFrame, recordLogView, withCursor } from "../_chrome";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Logs | IB Gram Admin" };
@@ -183,7 +184,8 @@ export default async function LogSurfacePage({
           }))
       : [];
 
-  const base = logFilterHref(surface, filters);
+  // The print view prints this page, so it carries the cursor when paging back.
+  const base = withCursor(logFilterHref(surface, filters), filters.before ? logCursorToken(filters.before) : null);
   const printHref = `${base}${base.includes("?") ? "&" : "?"}print=1`;
 
   const table = (
@@ -212,7 +214,9 @@ export default async function LogSurfacePage({
         title={meta.label}
         description={meta.blurb}
         print
-        caption={`${page.rows.length} rows${filters.q ? ` matching "${filters.q}"` : ""}`}
+        caption={`${page.rows.length} rows${filters.q ? ` matching "${filters.q}"` : ""}${
+          filters.before ? ` from before ${filters.before.at.toISOString().slice(0, 19).replace("T", " ")} UTC` : ""
+        }`}
       >
         {table}
       </LogsFrame>
@@ -229,11 +233,8 @@ export default async function LogSurfacePage({
       actions={
         mayExport && !page.notMigrated ? (
           <LogsExportButton
-            surface={surface}
             noun={meta.noun}
-            window={filters.window}
-            kind={filters.kind}
-            q={filters.q}
+            request={{ surface, window: filters.window, kind: filters.kind, q: filters.q }}
             rowCount={matched}
             needsApproval={exportNeedsApproval(matched, false)}
           />

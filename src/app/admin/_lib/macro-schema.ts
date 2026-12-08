@@ -1,3 +1,6 @@
+import { WORK_TYPES, isWorkType, type WorkType } from "@/lib/work/queue";
+
+import type { ScopeKind } from "./scope";
 import type { SurfaceDefinition } from "./surfaces";
 
 /**
@@ -18,11 +21,27 @@ export type MacroAction =
   /** Set a published, filterable field to a literal value. */
   | { type: "setField"; field: string; value: string }
   /** Append a line to the surface's notes column. */
-  | { type: "addNote"; text: string };
+  | { type: "addNote"; text: string }
+  /**
+   * Email the record's own address an automation template. Sent once the
+   * row's change has committed, through the volume guard; undo cannot unsend.
+   */
+  | { type: "email"; templateKey: string }
+  /** Raise a piece of work about the record, owned by whoever runs the macro. */
+  | { type: "createJob"; jobType: WorkType; title: string; dueInMinutes?: number }
+  /** Take the record's lead on the demand desk: whoever runs the macro owns it. */
+  | { type: "assignToMe" };
 
-export const MACRO_ACTION_TYPES = ["setField", "addNote"] as const;
+export const MACRO_ACTION_TYPES = ["setField", "addNote", "email", "createJob", "assignToMe"] as const;
+/** The BulkOperation action a macro run is recorded under: `macro.run:<name>` (see runMacro). */
+export const MACRO_RUN_PREFIX = "macro.run:";
 export const MAX_MACRO_ACTIONS = 10;
 export const MAX_NOTE_LENGTH = 2000;
+export const MAX_JOB_TITLE_LENGTH = 160;
+/** A job is due at most thirty days after the run. */
+export const MAX_JOB_DUE_MINUTES = 30 * 24 * 60;
+/** The shape of an `EmailTemplate.key` / built-in body key. */
+const TEMPLATE_KEY = /^[a-z0-9][a-z0-9._-]{1,63}$/i;
 
 export class MacroError extends Error {
   constructor(message: string) {
@@ -49,6 +68,67 @@ const NOTE_FIELD: Record<string, string> = {
   leads: "adminNotes",
   tutors: "about",
 };
+
+/** The column holding the record's own email address, per surface. */
+const EMAIL_FIELD: Record<string, string> = {
+  leads: "email",
+  tutors: "email",
+};
+
+/**
+ * Surfaces whose record has a demand-desk lead to own. A contact-form enquiry
+ * is worked as the `Lead` it fed; a tutor has no owner at all.
+ */
+const ASSIGNABLE = new Set(["leads"]);
+
+/**
+ * The places a macro may be limited to, per surface: only kinds the surface
+ * can actually be filtered by (`scopeWhere`). Any other kind would match no
+ * row at all, so a macro limited by it could never run on anything.
+ */
+const SCOPE_KINDS_BY_SURFACE: Record<string, readonly ScopeKind[]> = {
+  leads: ["city", "area"],
+  tutors: ["country", "state", "city", "area"],
+};
+
+export function emailFieldFor(surface: SurfaceDefinition): string | null {
+  return Object.hasOwn(EMAIL_FIELD, surface.key) ? EMAIL_FIELD[surface.key]! : null;
+}
+
+export function canAssignOn(surface: SurfaceDefinition): boolean {
+  return ASSIGNABLE.has(surface.key);
+}
+
+export function macroScopeKindsFor(surface: SurfaceDefinition): readonly ScopeKind[] {
+  return Object.hasOwn(SCOPE_KINDS_BY_SURFACE, surface.key) ? SCOPE_KINDS_BY_SURFACE[surface.key]! : [];
+}
+
+/**
+ * A macro's optional territory limit, checked: both halves or neither, a kind
+ * the surface can be filtered by, and a place written as its slug.
+ */
+export function parseMacroScope(
+  surface: SurfaceDefinition,
+  kind: unknown,
+  ref: unknown,
+): { scopeKind: ScopeKind; scopeRef: string } | null {
+  const rawKind = typeof kind === "string" ? kind.trim() : "";
+  const rawRef = typeof ref === "string" ? ref.trim().toLowerCase() : "";
+  if (!rawKind && !rawRef) return null;
+  const allowed = macroScopeKindsFor(surface);
+  const scopeKind = allowed.find((candidate) => candidate === rawKind);
+  if (!scopeKind) {
+    throw new MacroError(
+      allowed.length === 0
+        ? `${surface.label} cannot be limited to a place.`
+        : `Limit it by ${allowed.join(", ")}, or not at all.`,
+    );
+  }
+  if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(rawRef)) {
+    throw new MacroError(`Name the ${scopeKind} as its slug, like "gurgaon" or "dlf-phase-1".`);
+  }
+  return { scopeKind, scopeRef: rawRef };
+}
 
 export function writableFieldsFor(surface: SurfaceDefinition): string[] {
   const allowed = Object.hasOwn(WRITABLE_FIELDS, surface.key) ? WRITABLE_FIELDS[surface.key]! : [];
@@ -93,6 +173,37 @@ export function parseMacroActions(raw: unknown, surface: SurfaceDefinition): Mac
         throw new MacroError(`${position}: a note is limited to ${MAX_NOTE_LENGTH} characters.`);
       }
       return { type: "addNote", text };
+    }
+
+    if (action.type === "email") {
+      if (!emailFieldFor(surface)) throw new MacroError(`${position}: these records have no email address.`);
+      const templateKey = typeof action.templateKey === "string" ? action.templateKey.trim() : "";
+      if (!TEMPLATE_KEY.test(templateKey)) throw new MacroError(`${position}: choose an email template.`);
+      return { type: "email", templateKey };
+    }
+
+    if (action.type === "createJob") {
+      const jobType = typeof action.jobType === "string" ? action.jobType : "";
+      if (!isWorkType(jobType)) throw new MacroError(`${position}: choose what kind of work the job is.`);
+      const title = typeof action.title === "string" ? action.title.trim() : "";
+      if (!title) throw new MacroError(`${position}: a job needs a title.`);
+      if (title.length > MAX_JOB_TITLE_LENGTH) {
+        throw new MacroError(`${position}: a job title is limited to ${MAX_JOB_TITLE_LENGTH} characters.`);
+      }
+      const rawDue = action.dueInMinutes;
+      if (rawDue === undefined || rawDue === null || rawDue === "") return { type: "createJob", jobType, title };
+      const dueInMinutes = Number(rawDue);
+      if (!Number.isInteger(dueInMinutes) || dueInMinutes < 1 || dueInMinutes > MAX_JOB_DUE_MINUTES) {
+        throw new MacroError(`${position}: a job is due between 1 minute and 30 days after the run.`);
+      }
+      return { type: "createJob", jobType, title, dueInMinutes };
+    }
+
+    if (action.type === "assignToMe") {
+      if (!canAssignOn(surface)) {
+        throw new MacroError(`${position}: ${surface.label} have no owner, so a macro cannot assign one.`);
+      }
+      return { type: "assignToMe" };
     }
 
     if (action.type === "setField") {
@@ -176,11 +287,24 @@ export function describeMacro(
   const byKey = new Map(surface.filterFields.map((field) => [field.key, field]));
   return actions.map((action) => {
     if (action.type === "addNote") return `Add a note: "${truncate(action.text, 60)}"`;
+    if (action.type === "email") return `Email "${action.templateKey}" to the record's address`;
+    if (action.type === "assignToMe") return "Assign to whoever runs it";
+    if (action.type === "createJob") {
+      const kind = WORK_TYPES.find((entry) => entry.value === action.jobType)?.label ?? action.jobType;
+      const due = action.dueInMinutes ? `, due in ${describeMinutes(action.dueInMinutes)}` : "";
+      return `Raise a ${kind.toLowerCase()} job: "${truncate(action.title, 60)}"${due}`;
+    }
     const definition = byKey.get(action.field);
     const label = definition?.label ?? action.field;
     const option = definition?.options?.find((candidate) => candidate.value === action.value);
     return `Set ${label} to ${option?.label ?? action.value}`;
   });
+}
+
+function describeMinutes(minutes: number): string {
+  if (minutes % (24 * 60) === 0) return `${minutes / (24 * 60)} day${minutes === 24 * 60 ? "" : "s"}`;
+  if (minutes % 60 === 0) return `${minutes / 60} hour${minutes === 60 ? "" : "s"}`;
+  return `${minutes} minute${minutes === 1 ? "" : "s"}`;
 }
 
 function truncate(text: string, max: number): string {

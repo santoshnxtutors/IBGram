@@ -98,6 +98,9 @@ export function ThreadList({ threads, activeId, onSelect, viewer, actions, class
                     {t.kind === "support" && (
                       <span className={`${TAG} bg-[var(--ac-navy-50)] text-[var(--ac-navy-700)]`}>Support</span>
                     )}
+                    {t.kind === "broadcast" && (
+                      <span className={`${TAG} bg-[var(--ac-navy-50)] text-[var(--ac-navy-700)]`}>Announcement</span>
+                    )}
                     {t.permanent && <span className={`${TAG} bg-[var(--ac-ok-50)] text-[var(--ac-ok)]`}>Booked</span>}
                     {t.status === "closed" && (
                       <span className={`${TAG} bg-[var(--ac-surface-2)] text-[var(--ac-ink-3)]`}>Closed</span>

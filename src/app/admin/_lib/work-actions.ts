@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 
 import { prisma } from "@/lib/db";
 import { runGiveBack } from "@/lib/work/giveback";
@@ -634,13 +635,10 @@ export async function returnDueWorkAction(): Promise<WorkActionResult> {
     refresh("/admin/demand");
     if (result.scanned === 0) return { ok: true, message: "Nothing is due back yet." };
     const returned = result.leadsReturned + result.workReturned;
-    return {
-      ok: true,
-      message:
-        result.kept > 0
-          ? `Returned ${returned}. ${result.kept} stayed put — whoever held them first is no longer active.`
-          : `Returned ${returned}.`,
-    };
+    const keptNote =
+      result.kept > 0 ? ` ${result.kept} stayed put — whoever held them first is no longer active.` : "";
+    const failedNote = result.failed > 0 ? ` ${result.failed} could not be moved; run it again.` : "";
+    return { ok: true, message: `Returned ${returned}.${keptNote}${failedNote}` };
   } catch (caught) {
     return { ok: false, error: describe(caught) };
   }
@@ -657,4 +655,76 @@ const NOTES_LIMIT = 4000;
 function appendNote(existing: string | null, line: string): string {
   const next = existing ? `${existing}\n${line}` : line;
   return next.length <= NOTES_LIMIT ? next : next.slice(next.length - NOTES_LIMIT);
+}
+
+const routingSchema = z.object({
+  mode: z.enum(["on-today", "off", "pause", "resume"], { message: "Choose on duty, off duty, pause or resume." }),
+  until: z.string({ message: "When does your duty end?" }).trim().max(40, { message: "When does your duty end?" }),
+});
+
+/** "On duty today" ends tonight; anything further out is not today. */
+const DUTY_MAX_AHEAD_MS = 36 * 60 * 60_000;
+
+/**
+ * The signed-in person's own routing switches: on duty until tonight, off duty
+ * now, and pause or resume the queue. The router already honours both
+ * (`isAvailable`); until now nothing but offboarding could set them.
+ *
+ * Self only. Whose duty it is comes from the session, never from the form, so
+ * nobody can take a colleague off the rota by editing a request.
+ */
+export async function setMyRoutingAction(form: FormData): Promise<WorkActionResult> {
+  try {
+    const ctx = await requireCapability("leads.manage");
+    const parsed = routingSchema.safeParse({ mode: form.get("mode"), until: form.get("until") ?? "" });
+    if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the form and try again." };
+    const { mode } = parsed.data;
+
+    if (isPlaceholderStaffId(ctx.staffId)) {
+      return { ok: false, error: "That sign-in has no staff record yet, so nothing is routed to it." };
+    }
+    const self = await prisma.staffMember.findUnique({
+      where: { id: ctx.staffId },
+      select: { id: true, status: true, onDutyUntil: true, queuePaused: true },
+    });
+    if (!self) return { ok: false, error: "Your staff record was not found." };
+    if (self.status !== "active") {
+      return { ok: false, error: "Your account is not active, so nothing is routed to you anyway." };
+    }
+
+    const now = new Date();
+    let data: { onDutyUntil: Date } | { queuePaused: boolean };
+    if (mode === "pause" || mode === "resume") {
+      data = { queuePaused: mode === "pause" };
+    } else if (mode === "off") {
+      // A window that has already ended: `isAvailable` skips it from now on.
+      data = { onDutyUntil: now };
+    } else {
+      const until = new Date(parsed.data.until);
+      if (Number.isNaN(until.getTime()) || until <= now || until.getTime() - now.getTime() > DUTY_MAX_AHEAD_MS) {
+        return { ok: false, error: "Your duty has to end later today." };
+      }
+      data = { onDutyUntil: until };
+    }
+
+    await mutateAs(ctx, {
+      action: mode === "pause" ? "staff.queue.pause" : mode === "resume" ? "staff.queue.resume" : "staff.duty",
+      entityType: "StaffMember",
+      entityId: self.id,
+      before: { onDutyUntil: self.onDutyUntil?.toISOString() ?? null, queuePaused: self.queuePaused },
+      after: "onDutyUntil" in data ? { onDutyUntil: data.onDutyUntil.toISOString() } : data,
+      run: (tx) => tx.staffMember.update({ where: { id: self.id }, data, select: { id: true } }),
+    });
+
+    refresh();
+    const message = {
+      "on-today": "On duty until tonight. New leads can be routed to you.",
+      off: "Off duty. New leads go to someone else.",
+      pause: "Queue paused. New leads go to someone else until you resume.",
+      resume: "Queue resumed. New leads can be routed to you.",
+    }[mode];
+    return { ok: true, message };
+  } catch (caught) {
+    return { ok: false, error: describe(caught) };
+  }
 }

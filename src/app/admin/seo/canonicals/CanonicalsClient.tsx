@@ -25,7 +25,7 @@ type Item = {
 
 export function CanonicalsClient({ items }: { items: Item[] }) {
   const router = useRouter();
-  const { toast, busy, submit, remove } = useCrudForm<Item>("/admin/api/seo/canonicals", router);
+  const { toast, busy, submit, remove } = useCrudForm<Item>("/admin/api/seo/canonicals", router, { idInQuery: true });
   const [editing, setEditing] = useState<Item | null>(null);
   const [creating, setCreating] = useState(false);
 

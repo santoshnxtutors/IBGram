@@ -5,6 +5,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { getAffectedPathsForTutor } from "@/lib/cache/affected-paths";
 import { applyRevalidationTargets } from "@/lib/cache/revalidation";
+import { storedProfileVerdict } from "@/lib/tutor/publish-gate";
 import { TUTOR_REACH_CACHE_TAG } from "@/lib/cms/tutor-reach";
 
 import { isMissingTableError, requireCapability, requireConfirmed, type StaffContext } from "./access";
@@ -466,6 +467,11 @@ export async function restoreTutor(input: {
   if (!tutor.deletedAt) {
     throw new AccountControlError(`${tutor.displayName} is not deleted, so there is nothing to restore.`);
   }
+  // The name eraseAccountAs writes. An erase restamps deletedAt, so without
+  // this the redacted shell would look restorable for another 30 days.
+  if (tutor.displayName === "Erased account") {
+    throw new AccountControlError("This tutor was erased under DPDP. There is nothing left to restore.");
+  }
 
   if (daysRemaining(tutor.deletedAt, now) <= 0) {
     throw new AccountControlError(
@@ -559,9 +565,12 @@ export async function listRecoverable(input: { now?: Date } = {}): Promise<Recov
   const now = input.now ?? new Date();
 
   const rows = await prisma.tutor.findMany({
-    where: { deletedAt: { gte: new Date(now.getTime() - RECOVERY_WINDOW_DAYS * DAY_MS) } },
+    // An erased tutor is not recoverable, however recent its restamped deletedAt.
+    where: { deletedAt: { gte: new Date(now.getTime() - RECOVERY_WINDOW_DAYS * DAY_MS) }, displayName: { not: "Erased account" } },
     select: { id: true, slug: true, displayName: true, userId: true, deletedAt: true },
     orderBy: { deletedAt: "asc" },
+    // Rendered on /admin/system/deletions: bounded like the pending list beside it.
+    take: 300,
   });
 
   return rows.flatMap((row) => {
@@ -637,6 +646,15 @@ async function setTutorStatus(
     before: { status: tutor.status },
     after: { status },
     run: async (tx) => {
+      // Resuming is publishing: the same completeness bar as every other path.
+      if (status === "active") {
+        const verdict = await storedProfileVerdict(tx, tutor.id);
+        if (!verdict?.canPublish) {
+          throw new AccountControlError(
+            `${tutor.displayName} cannot be published yet: ${verdict?.summary ?? "the profile could not be read."}`,
+          );
+        }
+      }
       await tx.tutor.update({ where: { id: tutor.id }, data: { status } });
       return { tutorId: tutor.id, status };
     },

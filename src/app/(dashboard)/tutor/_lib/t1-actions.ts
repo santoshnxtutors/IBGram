@@ -23,7 +23,7 @@ import { randomUUID } from "node:crypto";
 
 import { prisma } from "@/lib/db";
 import { getServerUser } from "@/lib/auth/server";
-import { resolveVerification, type RequirementKey, type ReviewRow } from "@/lib/tutor/verification-state";
+import { resolveVerification, verificationInputFrom } from "@/lib/tutor/verification-state";
 
 import {
   bankDetailsProblem,
@@ -35,9 +35,6 @@ import {
 import { buildPayStrip, monthWindow, settledThrough, type StatementRow } from "./pay-strip";
 import { earningsFor, ledgerWindow } from "./t4-data";
 import { loadRules } from "@/lib/money/commission-rules";
-
-/** The three requirements that are satisfied by a document somebody reviews. */
-const DOCUMENT_KINDS: readonly RequirementKey[] = ["id-front", "id-back", "degree"];
 
 /**
  * Is this error "that table or column is not there yet"?
@@ -90,10 +87,11 @@ async function bankRow(tutorId: string) {
  * The verification checklist, as the tutor sees it.
  *
  * `shouldMarkVerified` is computed but NOT acted on here: flipping
- * `Tutor.verified` from a page load would make a read request a write, and the
- * flag is derived from approved documents inside the admin's own decision
- * transaction (`src/app/admin/_lib/verification.ts`). It is returned so the
- * surface can say "everything is in" without claiming the badge early.
+ * `Tutor.verified` from a page load would make a read request a write. The
+ * flip happens once, from this same verdict, inside the admin's decision
+ * transaction or the verification sweep (`src/app/admin/_lib/verification.ts`).
+ * It is returned so the surface can say "everything is in" without claiming
+ * the badge early.
  */
 export async function loadVerification() {
   const tutor = await mine();
@@ -131,49 +129,11 @@ export async function loadVerification() {
     return null;
   });
 
-  const metadata = (tutor.profile?.metadata ?? {}) as { qualifications?: unknown };
-  const hasQualifications = Array.isArray(metadata.qualifications) && metadata.qualifications.length > 0;
-  const intro = (tutor.bio ?? tutor.about ?? "").trim();
-
-  const reviews: ReviewRow[] = documents
-    .filter((row) => DOCUMENT_KINDS.includes(row.kind as RequirementKey))
-    .map((row) => ({
-      key: row.kind as RequirementKey,
-      status: row.status,
-      decisionNote: row.decisionNote,
-      submittedAt: row.createdAt,
-    }));
-
-  /**
-   * Qualification DETAILS are typed, not uploaded, so there is no document row
-   * to carry a decision — but the rules list them as reviewer-checked, because
-   * they are. The human check on them IS the profile review, so that is what
-   * is reported: approved once the profile is live, waiting until then.
-   */
-  if (hasQualifications) {
-    reviews.push({
-      key: "qualifications",
-      status: tutor.approved ? "approved" : "pending",
-      decisionNote: null,
-      submittedAt: new Date(0),
-    });
-  }
-
-  const verdict = resolveVerification({
-    reviews,
-    provided: {
-      "id-front": documents.some((row) => row.kind === "id-front"),
-      "id-back": documents.some((row) => row.kind === "id-back"),
-      degree: documents.some((row) => row.kind === "degree"),
-      qualifications: hasQualifications,
-      subjects: subjectCount > 0,
-      photo: Boolean(tutor.avatarUrl),
-      intro: intro.length >= 120,
-      availability: availabilityCount > 0,
-      "bank-details": bank !== null,
-    },
-    alreadyVerified: tutor.verified,
-  });
+  // The same builder the admin's decision and the verification sweep use, so
+  // the checklist a tutor reads and the flip agree on what "done" means.
+  const verdict = resolveVerification(
+    verificationInputFrom({ tutor, documents, subjectCount, availabilityCount, hasBankAccount: bank !== null }),
+  );
 
   return {
     tutor: { slug: tutor.slug, verified: tutor.verified, approved: tutor.approved },

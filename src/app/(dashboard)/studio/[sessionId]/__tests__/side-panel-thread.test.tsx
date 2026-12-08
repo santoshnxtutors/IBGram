@@ -22,10 +22,10 @@ import { SEND_REFUSAL_MESSAGES } from "@/lib/threads/types";
  *      never kept.
  */
 
-const spies = vi.hoisted(() => ({ record: vi.fn() }));
+const spies = vi.hoisted(() => ({ record: vi.fn(), kept: vi.fn(async (): Promise<unknown[]> => []) }));
 
 vi.mock("next/navigation", () => ({ useParams: () => ({ sessionId: "sess-1" }) }));
-vi.mock("../actions", () => ({ recordChannelAction: spies.record }));
+vi.mock("../actions", () => ({ recordChannelAction: spies.record, classroomSignalsAction: spies.kept }));
 
 import { SidePanel } from "../SidePanel";
 
@@ -109,6 +109,8 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
   fetchMock.mockClear();
   spies.record.mockClear();
+  spies.kept.mockReset();
+  spies.kept.mockResolvedValue([]);
   served = {
     participants: [
       person("u-tutor", "tutor", "Vikram Mehta", { isSelf: true }),
@@ -188,5 +190,43 @@ describe("the class chat panel", () => {
     expect(await screen.findByText(SEND_REFUSAL_MESSAGES["observer-cannot-send"])).toBeTruthy();
     expect(screen.queryByPlaceholderText("Write a message…")).toBeNull();
     expect(publishData).not.toHaveBeenCalled();
+  });
+});
+
+describe("hands and doubts after a reload", () => {
+  it("brings back the doubts and the raised hand the record kept", async () => {
+    /**
+     * They lived only in this browser's state, so a reload emptied the Doubts
+     * tab and dropped the student's hand while every row was in StudioEvent.
+     */
+    spies.kept.mockResolvedValue([
+      { id: "ev-1", kind: "doubt.pin", actorUserId: "u-student", at: 100, text: "Why does the dx stay?", role: "student" },
+      { id: "ev-2", kind: "hand.raise", actorUserId: "u-student", at: 200, role: "student" },
+    ]);
+    const { room } = fakeRoom("u-tutor");
+    render(<SidePanel room={room} roomId="room-1" role="tutor" canPublish nameOf={nameOf} tab="doubts" />);
+
+    expect(await screen.findByText("Why does the dx stay?")).toBeTruthy();
+    expect(screen.getByText(/u-student has a question/)).toBeTruthy();
+    expect(spies.kept).toHaveBeenCalledWith({ roomId: "room-1" });
+  });
+
+  it("lets the tutor pin a doubt for the student, and keeps it under the id it travelled with", async () => {
+    const { room, published } = fakeRoom("u-tutor");
+    render(<SidePanel room={room} roomId="room-1" role="tutor" canPublish nameOf={nameOf} tab="doubts" />);
+    const box = screen.getByLabelText("Pin a doubt");
+
+    fireEvent.change(box, { target: { value: "She asked about the limits" } });
+    fireEvent.click(screen.getByRole("button", { name: "Pin" }));
+
+    await waitFor(() => expect(spies.record).toHaveBeenCalled());
+    const [sent] = published();
+    expect(sent).toMatchObject({ kind: "doubt.pin", text: "She asked about the limits" });
+    expect(spies.record).toHaveBeenCalledWith({
+      roomId: "room-1",
+      kind: "doubt.pin",
+      text: "She asked about the limits",
+      id: sent!.id,
+    });
   });
 });

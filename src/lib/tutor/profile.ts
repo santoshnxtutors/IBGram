@@ -17,6 +17,12 @@ export type TutorProfileInput = {
   languages: string[];
   ibSubjects: string[];
   igcseSubjects: string[];
+  /**
+   * The level taught per subject ("HL", "SL", "Core", "Extended"…), keyed
+   * "IB:Physics" / "IGCSE:Biology". Optional: a subject missing from the map
+   * keeps the level it already has when the profile is saved.
+   */
+  subjectLevels?: Record<string, string>;
   ibProgrammes: IbProgramme[];
   experienceYears: number | null;
   /**

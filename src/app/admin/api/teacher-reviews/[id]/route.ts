@@ -1,10 +1,9 @@
 import type { NextRequest } from "next/server";
-import { revalidateTag } from "next/cache";
 import { z } from "zod";
-import { jsonNoStore } from "@/lib/cache/revalidation";
+import { applyRevalidationTargets, jsonNoStore } from "@/lib/cache/revalidation";
 import { requireAdminRequest } from "../../../_lib/admin-auth";
 import { isResponse, requireCapabilityForApi } from "../../../_lib/access";
-import { mutateAs } from "../../../_lib/audit";
+import { mutateAs, requireReason } from "../../../_lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +34,10 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     entityId: id,
     run: (tx) => tx.tutorReview.update({ where: { id }, data: parsed.data }),
   });
-  revalidateTag(`cms:tutor-reviews:${updated.tutorId}`, { expire: 0 });
+  applyRevalidationTargets(
+    { tags: [`cms:tutor-reviews:${updated.tutorId}`], paths: [], reason: "review edited" },
+    { expireNow: true },
+  );
   return jsonNoStore({ item: updated });
 }
 
@@ -44,13 +46,20 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   if (session instanceof Response) return session;
   const ctx = await requireCapabilityForApi("reviews.moderate");
   if (isResponse(ctx)) return ctx;
+  const reason = await requireReason(request);
+  if (isResponse(reason)) return reason;
   const { id } = await params;
   const deleted = await mutateAs(ctx, {
     action: "tutorReview.delete",
     entityType: "TutorReview",
     entityId: id,
+    reason,
+    destructive: true,
     run: (tx) => tx.tutorReview.delete({ where: { id } }),
   });
-  revalidateTag(`cms:tutor-reviews:${deleted.tutorId}`, { expire: 0 });
+  applyRevalidationTargets(
+    { tags: [`cms:tutor-reviews:${deleted.tutorId}`], paths: [], reason: "review deleted" },
+    { expireNow: true },
+  );
   return jsonNoStore({ ok: true });
 }

@@ -40,9 +40,14 @@ vi.mock("@/lib/db", () => ({
   default: {},
 }));
 
-const { querySurface, countMatching, idsMatching, isQueryableSurface } = await import(
+const { querySurface: queryAs, countMatching, idsMatching, isQueryableSurface } = await import(
   "../surface-query"
 );
+
+/** An owner: no territory, so nothing is added to the filter. */
+const OWNER = { scopes: [] };
+const GURGAON = { scopes: [{ kind: "city", refId: "gurgaon" }] };
+const querySurface = (key: string, query: Record<string, string>) => queryAs(key, query, OWNER);
 
 beforeEach(() => {
   calls.length = 0;
@@ -86,7 +91,8 @@ describe("querySurface", () => {
 
   it("refuses a sort key the surface did not publish and falls back to the default order", async () => {
     await querySurface("leads", { sort: "adminNotes" });
-    expect(lastCall("findMany").args.orderBy).toEqual([{ createdAt: "desc" }]);
+    // `id` last makes the order total, which keyset paging needs.
+    expect(lastCall("findMany").args.orderBy).toEqual([{ createdAt: "desc" }, { id: "desc" }]);
   });
 
   it("honours a published multi-column sort in order", async () => {
@@ -98,6 +104,27 @@ describe("querySurface", () => {
     await querySurface("leads", { page: "3", per: "25" });
     expect(lastCall("findMany").args.skip).toBe(50);
     expect(lastCall("findMany").args.take).toBe(25);
+  });
+
+  it("pages past the keyset threshold by cursor, never OFFSET (gap 153)", async () => {
+    countToReturn = 12_000;
+    const at = new Date("2026-12-08T10:00:00.000Z");
+    rowsToReturn = Array.from({ length: 51 }, (_, index) => ({ id: `lead-${index}`, createdAt: at }));
+    const result = (await querySurface("leads", { f: "status:is:new", after: `${at.getTime()}.lead-x` }))!;
+
+    expect(lastCall("findMany").args).toEqual(
+      expect.objectContaining({
+        where: {
+          AND: [{ AND: [{ status: "new" }] }, { OR: [{ createdAt: { lt: at } }, { createdAt: at, id: { lt: "lead-x" } }] }],
+        },
+        skip: 0,
+        take: 51,
+      }),
+    );
+    // The count is of the filter, not of the rows past the cursor.
+    expect(lastCall("count").args.where).toEqual({ AND: [{ status: "new" }] });
+    expect(result.rows).toHaveLength(50);
+    expect(result.page.keyset).toEqual({ previous: `${at.getTime()}.lead-0`, next: `${at.getTime()}.lead-49` });
   });
 
   it("never issues a blanket select", async () => {
@@ -120,6 +147,34 @@ describe("querySurface", () => {
   it("describes the applied filters in words", async () => {
     const result = (await querySurface("leads", { f: "status:is:new" }))!;
     expect(result.describedFilters).toEqual(["Status is New"]);
+  });
+});
+
+describe("territory scope", () => {
+  it("ANDs a scoped viewer's territory into the rows and the count they are shown", async () => {
+    await queryAs("leads", { f: "status:is:new" }, GURGAON);
+    for (const method of ["findMany", "count"]) {
+      const where = lastCall(method).args.where as { AND: unknown[] };
+      expect(where.AND[0]).toEqual({ AND: [{ status: "new" }] });
+      expect(JSON.stringify(where.AND[1])).toContain("/gurgaon/");
+    }
+  });
+
+  it("scopes select-all and its count the same way, so bulk cannot reach past the table", async () => {
+    await countMatching("leads", null, GURGAON);
+    expect(JSON.stringify(lastCall("count").args.where)).toContain("/gurgaon/");
+    await idsMatching("leads", null, { viewer: GURGAON });
+    expect(JSON.stringify(lastCall("findMany").args.where)).toContain("/gurgaon/");
+  });
+
+  it("leaves the filter untouched for an unscoped viewer", async () => {
+    await queryAs("leads", { f: "status:is:new" }, OWNER);
+    expect(lastCall("count").args.where).toEqual({ AND: [{ status: "new" }] });
+  });
+
+  it("never counts a soft-deleted tutor", async () => {
+    await countMatching("tutors", null, OWNER);
+    expect(lastCall("count").args.where).toEqual({ deletedAt: null });
   });
 });
 

@@ -31,42 +31,59 @@ function normalisePreviewUrl(value: string | null | undefined): string | null {
   return `/${trimmed}`;
 }
 
+/** One load of the library, tagged with the request it answers. */
+type Listing = { key: string; items: Asset[]; error: string | null };
+
 export function MediaPicker({ value, currentUrl, onChange, label = "Image", folder = "general" }: MediaPickerProps) {
   const [open, setOpen] = useState(false);
-  const [items, setItems] = useState<Asset[]>([]);
-  const [selectedAsset, setSelectedAsset] = useState<Asset | null>(null);
-  const [loading, setLoading] = useState(false);
+  // Bumped on every open, so reopening refetches (an upload since the last
+  // open must appear) without a setState in the effect to force it.
+  const [openCount, setOpenCount] = useState(0);
+  const [listing, setListing] = useState<Listing | null>(null);
+  const [picked, setPicked] = useState<Asset | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const fetchAssets = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const url = new URL("/admin/api/assets", window.location.origin);
-      if (search) url.searchParams.set("search", search);
-      url.searchParams.set("mime", "image/");
-      const res = await fetch(url.toString(), { cache: "no-store" });
-      if (!res.ok) throw new Error(`Load failed (${res.status})`);
-      const data = await res.json();
-      setItems(data.items as Asset[]);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load media");
-    } finally {
-      setLoading(false);
-    }
-  }, [search]);
+  // Derived, not stored: the asset shown is the one matching `value`, so a
+  // parent clearing `value` clears the preview with no effect to sync it.
+  const selectedAsset = value && picked?.id === value ? picked : null;
+
+  // The request the open picker wants. Loading is "the answer on screen is not
+  // for this request" — derived, so the effect only sets state from callbacks.
+  const listKey = open ? `${openCount}\u0000${search}` : null;
+  const loading = listKey !== null && listing?.key !== listKey;
+  const items = listing?.key === listKey ? listing.items : [];
+  const error = listing?.key === listKey ? listing.error : null;
 
   useEffect(() => {
-    if (open) void fetchAssets();
-  }, [open, fetchAssets]);
+    if (listKey === null) return;
+    const controller = new AbortController();
+    const url = new URL("/admin/api/assets", window.location.origin);
+    if (search) url.searchParams.set("search", search);
+    url.searchParams.set("mime", "image/");
+    fetch(url.toString(), { cache: "no-store", signal: controller.signal })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`Load failed (${res.status})`);
+        const data = (await res.json()) as { items: Asset[] };
+        setListing({ key: listKey, items: data.items, error: null });
+      })
+      .catch((err: unknown) => {
+        // An abort is this request being replaced by a newer one, not a failure.
+        if (controller.signal.aborted) return;
+        setListing({ key: listKey, items: [], error: err instanceof Error ? err.message : "Failed to load media" });
+      });
+    return () => controller.abort();
+  }, [listKey, search]);
+
+  function openPicker() {
+    setOpenCount((count) => count + 1);
+    setOpen(true);
+  }
 
   useEffect(() => {
-    if (!value) {
-      setSelectedAsset(null);
-      return;
-    }
+    if (!value) return;
     let cancelled = false;
     (async () => {
       try {
@@ -75,7 +92,7 @@ export function MediaPicker({ value, currentUrl, onChange, label = "Image", fold
         const data = await res.json();
         if (cancelled) return;
         const match = (data.items as Asset[]).find((a) => a.id === value);
-        if (match) setSelectedAsset(match);
+        if (match) setPicked(match);
       } catch {
         // ignore — picker remains empty
       }
@@ -89,13 +106,19 @@ export function MediaPicker({ value, currentUrl, onChange, label = "Image", fold
     async (files: FileList | File[]) => {
       const list = Array.from(files);
       if (list.length === 0) return;
-      setLoading(true);
-      setError(null);
+      // The upload route refuses an image with no alt text.
+      const altText = window.prompt(`Alt text for ${list[0].name}: what the image shows, for people who cannot see it.`)?.trim();
+      if (!altText) {
+        setUploadError("Not uploaded: an image needs alt text. Upload it again and describe it.");
+        return;
+      }
+      setUploading(true);
+      setUploadError(null);
       try {
         const fd = new FormData();
         fd.append("file", list[0]);
         fd.append("folder", folder);
-        fd.append("altText", "");
+        fd.append("altText", altText);
         const res = await fetch("/admin/api/assets/upload", { method: "POST", body: fd, cache: "no-store" });
         if (!res.ok) {
           const msg = (await res.json().catch(() => null))?.error ?? `Upload failed (${res.status})`;
@@ -103,13 +126,13 @@ export function MediaPicker({ value, currentUrl, onChange, label = "Image", fold
         }
         const data = await res.json();
         const asset = data.asset as Asset;
-        setSelectedAsset(asset);
+        setPicked(asset);
         onChange(asset.id, asset.url);
         setOpen(false);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Upload failed");
+        setUploadError(err instanceof Error ? err.message : "Upload failed");
       } finally {
-        setLoading(false);
+        setUploading(false);
       }
     },
     [folder, onChange],
@@ -142,7 +165,7 @@ export function MediaPicker({ value, currentUrl, onChange, label = "Image", fold
               <button
                 type="button"
                 onClick={() => {
-                  setSelectedAsset(null);
+                  setPicked(null);
                   onChange(null, null);
                 }}
                 className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-[var(--ac-danger)] hover:text-[var(--ac-danger)]"
@@ -159,7 +182,7 @@ export function MediaPicker({ value, currentUrl, onChange, label = "Image", fold
         )}
         <button
           type="button"
-          onClick={() => setOpen(true)}
+          onClick={openPicker}
           className="inline-flex h-10 items-center gap-2 rounded-md border border-[var(--ac-line)] bg-[var(--ac-surface)] px-3 text-xs font-bold text-[var(--ac-ink)] hover:bg-[var(--ac-azure-50)]"
         >
           <ImageIcon className="size-3.5" /> Choose
@@ -167,9 +190,10 @@ export function MediaPicker({ value, currentUrl, onChange, label = "Image", fold
         <button
           type="button"
           onClick={() => fileRef.current?.click()}
-          className="inline-flex h-10 items-center gap-2 rounded-md bg-[var(--ac-ok-50)] px-3 text-xs font-black text-[var(--ac-ok)] hover:bg-[var(--ac-ok-50)]"
+          disabled={uploading}
+          className="inline-flex h-10 items-center gap-2 rounded-md bg-[var(--ac-ok-50)] px-3 text-xs font-black text-[var(--ac-ok)] hover:bg-[var(--ac-ok-50)] disabled:opacity-60"
         >
-          <Upload className="size-3.5" /> Upload
+          <Upload className="size-3.5" /> {uploading ? "Uploading…" : "Upload"}
         </button>
         <input
           ref={fileRef}
@@ -182,6 +206,11 @@ export function MediaPicker({ value, currentUrl, onChange, label = "Image", fold
           }}
         />
       </div>
+      {uploadError && (
+        <p role="alert" className="mt-2 text-xs font-bold text-[var(--ac-danger)]">
+          {uploadError}
+        </p>
+      )}
 
       {open && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[var(--ac-surface-2)] p-4" onClick={() => setOpen(false)}>
@@ -191,14 +220,20 @@ export function MediaPicker({ value, currentUrl, onChange, label = "Image", fold
           >
             <div className="flex items-center justify-between border-b border-[var(--ac-line)] px-5 py-3">
               <h3 className="text-sm font-black uppercase tracking-[0.18em] text-[var(--ac-ink-2)]">Choose media</h3>
-              <button onClick={() => setOpen(false)} className="rounded-md p-1.5 text-[var(--ac-ink-2)] hover:bg-[var(--ac-azure-50)]">
-                <X className="size-4" />
+              <button
+                type="button"
+                aria-label="Close media picker"
+                onClick={() => setOpen(false)}
+                className="rounded-md p-1.5 text-[var(--ac-ink-2)] hover:bg-[var(--ac-azure-50)]"
+              >
+                <X aria-hidden className="size-4" />
               </button>
             </div>
             <div className="border-b border-[var(--ac-line)] p-4">
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
+                aria-label="Search media"
                 placeholder="Search filename or alt text…"
                 className="h-10 w-full rounded-md border border-[var(--ac-line)] bg-[var(--ac-surface)] px-3 text-sm text-[var(--ac-ink)]"
               />
@@ -220,7 +255,7 @@ export function MediaPicker({ value, currentUrl, onChange, label = "Image", fold
                       <button
                         type="button"
                         onClick={() => {
-                          setSelectedAsset(item);
+                          setPicked(item);
                           onChange(item.id, item.url);
                           setOpen(false);
                         }}

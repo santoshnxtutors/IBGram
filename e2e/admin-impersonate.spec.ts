@@ -169,6 +169,16 @@ test.describe("the banner, when a session is genuinely active", () => {
     await gotoAdmin(page, "/admin/people");
     await expect(page.getByRole("alert").filter({ hasText: /Viewing as/i })).toBeVisible();
 
+    // And on the dashboard the ticket opened, saying what it refuses.
+    const { href } = (await started.json().catch(() => ({}))) as { href?: string };
+    if (href) {
+      await page.goto(href);
+      const onDashboard = page.getByRole("alert").filter({ hasText: /Viewing as/i });
+      await expect(onDashboard).toBeVisible();
+      await expect(onDashboard).toContainText(/read-only: anything that would save is refused/i);
+      await gotoAdmin(page, "/admin/people");
+    }
+
     // Stop clears it.
     await page.getByRole("button", { name: "Stop" }).click();
     await waitForHydration(page);

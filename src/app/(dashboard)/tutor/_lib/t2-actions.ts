@@ -26,6 +26,7 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { Prisma } from "@prisma/client";
 
+import { columnReady } from "@/lib/admin/schema-ready";
 import { prisma } from "@/lib/db";
 import { backendUrl } from "@/lib/backend-proxy";
 import {
@@ -40,7 +41,7 @@ import { coveredByAvailability, exceptionFromRow, type AvailabilityException } f
 import { applyTransition, canSendProposal, draftProblem } from "@/lib/tutor/proposal-state";
 
 import { applicationFrom, demoAnswerProblem, missingSchema, type T2Result } from "./t2-rules";
-import { myProposals, tutorContext, type TutorContext } from "./t2-data";
+import { myProposals, requestInMyFeed, tutorContext, type TutorContext } from "./t2-data";
 
 const WORK_PATHS = ["/tutor/work", "/tutor/requests", "/tutor/proposals", "/tutor/jobs", "/tutor"];
 
@@ -154,11 +155,13 @@ export async function sendProposalAction(form: FormData): Promise<T2Result> {
     const mine = await myProposals(ctx.tutorId);
     if (mine.state === "not-migrated") return notMigrated("Proposals");
 
-    const open = await prisma.$queryRaw<Array<{ id: string }>>`
-      SELECT "id" FROM "StudentRequest" WHERE "id" = ${requestId} AND "status" = 'open'
-    `;
-    if (open.length === 0) {
-      return { ok: false, error: "That request has been closed or matched already." };
+    // The feed's own matcher, on this one request: a paused, unapproved or full
+    // profile, or a subject the tutor does not teach, is refused here too.
+    const feed = await requestInMyFeed(ctx, requestId);
+    if (feed.state === "not-migrated") return notMigrated("Proposals");
+    if (feed.verdict.blockedBy) return { ok: false, error: feed.verdict.emptyReason ?? "You cannot pitch right now." };
+    if (!feed.verdict.requests.some((request) => request.id === requestId)) {
+      return { ok: false, error: "That request has been closed or matched already, or it no longer matches your profile." };
     }
 
     // The one-per-request rule, from the module that owns it. The partial
@@ -404,6 +407,9 @@ export async function withdrawProposalAction(form: FormData): Promise<T2Result> 
  * "Another time" is a chain, not an edited timestamp: a new booking pointing
  * back at the old one through `rescheduledFromId`, both written in one
  * transaction. An edit erases the fact that the class moved.
+ *
+ * Every answer to an ask that was waiting on the tutor stops its response
+ * clock (`stampAnswered`).
  */
 export async function answerDemoAction(form: FormData): Promise<T2Result> {
   const ctx = await tutorContext();
@@ -435,11 +441,15 @@ export async function answerDemoAction(form: FormData): Promise<T2Result> {
     if (booking.meetLink) {
       const sent = await forwardStatus(id, "confirmed");
       if (!sent.ok) return sent;
+      await stampAnswered(id, ctx.userId);
       await refresh();
       return { ok: true, message: "Accepted. The Meet link and the chat are open on your classes page." };
     }
     const accepted = await acceptIntoStudio(ctx, booking);
-    if (accepted.ok) await refresh();
+    if (accepted.ok) {
+      await stampAnswered(id, ctx.userId);
+      await refresh();
+    }
     return accepted;
   }
 
@@ -450,6 +460,7 @@ export async function answerDemoAction(form: FormData): Promise<T2Result> {
 
     const sent = await forwardStatus(id, "cancelled");
     if (!sent.ok) return sent;
+    if (booking.status === "requested") await stampAnswered(id, ctx.userId);
 
     try {
       // Stamped after the cancellation, not before: a reason sitting on a
@@ -503,11 +514,34 @@ export async function answerDemoAction(form: FormData): Promise<T2Result> {
       return describe(error);
     }
 
+    if (booking.status === "requested") await stampAnswered(id, ctx.userId);
     await refresh();
     return { ok: true, message: "New time offered. It is on the family's dashboard for them to confirm." };
   }
 
   return { ok: false, error: "Pick accept, decline or another time." };
+}
+
+/**
+ * The demo response clock (gap 126): when the tutor first answered a family's
+ * ask, read into the reply-speed median by `src/lib/quality/inputs.ts`. Only an
+ * ask that was waiting on them (`requested`) has a clock, and the first answer
+ * is the one kept. Not a moved booking (`rescheduledFromId`): "another time"
+ * writes one as the tutor's own offer, and its age measures the family, not
+ * the tutor. Nothing is stamped before the column exists, and a failed stamp
+ * loses one measurement rather than failing an answer already recorded (house
+ * rule: nothing here throws).
+ */
+async function stampAnswered(bookingId: string, tutorUserId: string): Promise<void> {
+  if (!(await columnReady("DemoBooking", "answeredAt"))) return;
+  try {
+    await prisma.demoBooking.updateMany({
+      where: { id: bookingId, tutorId: tutorUserId, answeredAt: null, rescheduledFromId: null },
+      data: { answeredAt: new Date() },
+    });
+  } catch (error) {
+    console.error("[t2] demo answer time not stamped", bookingId, error);
+  }
 }
 
 /**

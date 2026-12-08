@@ -45,7 +45,7 @@ export const TRIGGER_KINDS: ReadonlyArray<Option<Trigger["kind"]>> = [
   {
     value: "condition",
     label: "A record matches",
-    detail: "Checked when the record is next swept. Use a schedule unless you know you want this.",
+    detail: "Fires once when a record starts to match (checked every few minutes), and again only after it stops matching and matches again.",
   },
 ];
 
@@ -377,7 +377,7 @@ export function describeTrigger(trigger: unknown): string {
     return `${interval.charAt(0).toUpperCase()}${interval.slice(1)}, for each ${subjectLabel(trigger.subject)}`;
   }
   if (trigger.kind === "condition") {
-    return `Whenever a ${subjectLabel(trigger.subject)} matches`;
+    return `When a ${subjectLabel(trigger.subject)} starts to match`;
   }
   return "When … (the trigger is not finished)";
 }
@@ -477,7 +477,7 @@ export const RULE_LIMITS = {
  *   - `schedule`  — swept by `/api/automation/tick`. Works.
  *   - `event`     — works for the events in `WIRED_EVENTS`, which the app
  *                   raises through `emitEvent`. Any other event never fires.
- *   - `condition` — nothing evaluates it at all.
+ *   - `condition` — swept by `sweepConditionRules`, fired on false -> true.
  *
  * A rule that cannot fire is shown as such on its row rather than as Live
  * with a blank "Last run".
@@ -485,7 +485,7 @@ export const RULE_LIMITS = {
 export function canEverFire(trigger: unknown): boolean {
   if (!trigger || typeof trigger !== "object" || Array.isArray(trigger)) return false;
   const t = trigger as { kind?: unknown; event?: unknown };
-  if (t.kind === "schedule") return true;
+  if (t.kind === "schedule" || t.kind === "condition") return true;
   return t.kind === "event" && typeof t.event === "string" && WIRED_EVENTS.includes(t.event);
 }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import {
@@ -42,6 +43,8 @@ export type ClientIntegration = {
   envNames: string[];
   /** Something in the running app reads this row ahead of `envNames`. */
   readAtRuntime: boolean;
+  /** Who still reads `envNames` from `.env` regardless, so they must stay set. Null when nobody does. */
+  envStillNeededBy: string | null;
   exists: boolean;
   status: "live" | "disabled" | "error";
   config: Record<string, string>;
@@ -240,7 +243,12 @@ function ProviderPanel({
             </Note>
           )}
           {integration.envNames.length > 0 &&
-            (integration.readAtRuntime ? (
+            (integration.readAtRuntime && integration.envStillNeededBy ? (
+              <Note tone="warn">
+                The app reads this row ahead of {integration.envNames.join(", ")} in <code>.env</code>, but keep those
+                variables set: {integration.envStillNeededBy}.
+              </Note>
+            ) : integration.readAtRuntime ? (
               <Note tone="muted">
                 Replaces in <code>.env</code>: {integration.envNames.join(", ")}. Once this row is complete and switched
                 on, the app uses it and <code>.env</code> is only the fallback; switched off, the app goes back to{" "}
@@ -390,6 +398,13 @@ function ProviderPanel({
                   </button>
                 </form>
               )}
+
+              <Link
+                href={`/admin/webhooks/?source=${integration.key}`}
+                style={{ ...GHOST, display: "inline-flex", alignItems: "center", textDecoration: "none" }}
+              >
+                Event log
+              </Link>
             </div>
 
             {integration.lastCheckAt && (

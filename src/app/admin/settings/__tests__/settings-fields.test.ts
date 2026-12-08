@@ -104,3 +104,22 @@ describe("select options are the ones the schema accepts", () => {
     }
   });
 });
+
+describe("what the page shows", () => {
+  /**
+   * Every group on the page must be one that exists and has a form; the
+   * `seo` group must not be on it. Nothing reads that group, and the reader it
+   * would need — a site-wide robots/title fallback — is a switch that can
+   * quietly deindex every statically generated page.
+   */
+  it("shows only real groups with forms, and never the unread SEO defaults", async () => {
+    const { SHOWN_GROUPS } = await import("../groups");
+
+    for (const group of SHOWN_GROUPS) {
+      expect(GROUPS).toContain(group);
+      expect(SETTINGS_FIELDS[group]?.length, `${group} has no fields`).toBeGreaterThan(0);
+    }
+    expect(SHOWN_GROUPS).not.toContain("seo");
+    expect(new Set(SHOWN_GROUPS).size).toBe(SHOWN_GROUPS.length);
+  });
+});

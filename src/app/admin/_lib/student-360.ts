@@ -1,6 +1,7 @@
 import "server-only";
 
 import { prisma } from "@/lib/db";
+import { isMissingColumnError } from "@/lib/db-errors";
 import { add, type Money, multiply, toMoney, toStored, zero } from "@/lib/money/decimal";
 
 import { can, canSeeContactDetails, isMissingTableError } from "./access";
@@ -130,18 +131,22 @@ export type DemosSection = {
 export type SessionRow = {
   id: string;
   /**
-   * Where the row came from. There is no Session table in this schema, so a
-   * "session" is one of exactly two real records: a demo booking that was
-   * scheduled or delivered, or a meet card a tutor sent in the thread. Tagged
-   * so a panel can say which, instead of implying a ledger that does not exist.
+   * Where the row came from: a class on the register (`TeachingSession`), a
+   * demo booking that was scheduled or delivered, or a meet card a tutor sent
+   * in the thread. Tagged so the panel can say which — a meet card is what was
+   * arranged, a class is what the register says happened.
    */
-  source: "demo" | "meet";
+  source: "class" | "demo" | "meet";
   tutor: string;
+  /** The tutor's record, when the row names a Tutor (classes only). */
+  tutorHref: string | null;
   subject: string | null;
   startsAt: Date;
   minutes: number | null;
   status: string;
   hasLink: boolean;
+  /** This student's own mark on the register: present | absent | late | excused. Null when unmarked or not a class. */
+  attendance: string | null;
 };
 
 export type SessionsSection = {
@@ -151,16 +156,11 @@ export type SessionsSection = {
   cancelled: number;
   lastAt: Date | null;
   /**
-   * There is still no lesson or attendance table: these rows are demo
-   * bookings. Flagged rather than quietly presenting them as a lesson ledger,
-   * because a panel that looks like attendance but is actually two demos is
-   * worse than one that says so.
-   *
-   * Sessions a student BOUGHT are a different thing and are now real — see the
-   * `packages` section, where `sessionsUsed` counts what has been delivered
-   * against a package. What is missing is a row per lesson, not the count.
+   * True when the class register (`TeachingSession` + `Attendance`) was read.
+   * False only on a database where that migration has not run, in which case
+   * the rows are demo bookings and meet cards alone and the panel says so.
    */
-  ledgerTracked: false;
+  ledgerTracked: boolean;
 };
 
 export type PaymentRow = {
@@ -339,6 +339,11 @@ export type Student360 = {
   profileId: string | null;
   userId: string;
   name: string;
+  /** The two name columns as stored, for the edit form; `name` is the display label. */
+  firstName: string | null;
+  lastName: string | null;
+  /** When a 30-day deletion window ends, or null when none is scheduled. */
+  deletionScheduledFor: Date | null;
   username: string;
   email: MaskedValue;
   accountStatus: string;
@@ -535,6 +540,15 @@ export async function loadStudent360(
   // impossible (the relation is required), so it is treated the same.
   if (!user) return null;
 
+  // Phase14's column, read on its own so a database without it still renders the record.
+  const deletionScheduledFor = await prisma.user
+    .findUnique({ where: { id: userId }, select: { deletionScheduledFor: true } })
+    .then((row) => row?.deletionScheduledFor ?? null)
+    .catch((error: unknown) => {
+      if (isMissingColumnError(error)) return null;
+      throw error;
+    });
+
   const showContact = await canSeeContactDetails();
   // Money is its own capability, enforced on /admin/payments. This record
   // rendered the same amounts behind `people.view` alone.
@@ -674,7 +688,31 @@ export async function loadStudent360(
     }),
 
     section("Sessions", async (): Promise<SessionsSection> => {
-      const [bookings, meets] = await Promise.all([
+      const [classes, bookings, meets] = await Promise.all([
+        // The register: one row per lesson, with this student's attendance
+        // mark. Caught on its own so an unmigrated register leaves the demo
+        // and meet-card rows standing instead of failing the whole panel.
+        prisma.teachingSession
+          .findMany({
+            where: { studentId: userId },
+            orderBy: [{ scheduledAt: "desc" }],
+            take: 60,
+            select: {
+              id: true,
+              bookingId: true,
+              subject: true,
+              scheduledAt: true,
+              durationMinutes: true,
+              status: true,
+              meetLink: true,
+              tutor: { select: { id: true, displayName: true } },
+              attendance: { where: { userId }, select: { status: true }, take: 1 },
+            },
+          })
+          .catch((error: unknown) => {
+            if (isMissingTableError(error)) return null;
+            throw error;
+          }),
         prisma.demoBooking.findMany({
           where: { studentId: userId, status: { in: ["confirmed", "completed", "cancelled"] } },
           orderBy: [{ scheduledAt: "desc" }],
@@ -709,23 +747,43 @@ export async function loadStudent360(
         }),
       ]);
 
+      // A booking that became a class is the class now; listing both would
+      // count one lesson twice.
+      const becameClass = new Set((classes ?? []).map((row) => row.bookingId).filter(Boolean));
       const rows: SessionRow[] = [
-        ...bookings.map((row) => ({
+        ...(classes ?? []).map((row) => ({
           id: row.id,
-          source: "demo" as const,
-          tutor: personLabel(row.tutor),
+          source: "class" as const,
+          tutor: row.tutor.displayName,
+          tutorHref: `/admin/tutors/${row.tutor.id}`,
           subject: row.subject,
           startsAt: row.scheduledAt,
-          minutes: null,
-          status: String(row.status),
+          minutes: row.durationMinutes,
+          status: row.status,
           hasLink: Boolean(row.meetLink),
+          attendance: row.attendance[0]?.status ?? null,
         })),
+        ...bookings
+          .filter((row) => !becameClass.has(row.id))
+          .map((row) => ({
+            id: row.id,
+            source: "demo" as const,
+            tutor: personLabel(row.tutor),
+            tutorHref: null,
+            subject: row.subject,
+            startsAt: row.scheduledAt,
+            minutes: null,
+            status: String(row.status),
+            hasLink: Boolean(row.meetLink),
+            attendance: null,
+          })),
         ...meets.map((row) => {
           const card = meetCard(row.meta);
           return {
             id: row.id,
             source: "meet" as const,
             tutor: personLabel(row.conversation?.tutor ?? null),
+            tutorHref: null,
             subject: null,
             // A malformed card falls back to when it was sent, so the row keeps
             // a position in the timeline instead of sorting to 1970.
@@ -733,6 +791,7 @@ export async function loadStudent360(
             minutes: card.minutes,
             status: card.startsAt && card.startsAt.getTime() > now.getTime() ? "scheduled" : "held",
             hasLink: card.link,
+            attendance: null,
           };
         }),
       ].sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime());
@@ -756,7 +815,7 @@ export async function loadStudent360(
          * caller to render it would have shown tomorrow as the last lesson.
          */
         lastAt: rows.find((row) => row.startsAt <= now)?.startsAt ?? null,
-        ledgerTracked: false,
+        ledgerTracked: classes !== null,
       };
     }),
 
@@ -1166,6 +1225,9 @@ export async function loadStudent360(
     profileId: profileRow?.id ?? null,
     userId,
     name,
+    firstName: user.firstName,
+    lastName: user.lastName,
+    deletionScheduledFor,
     username: user.username,
     email: masked("email", email, showContact),
     accountStatus: String(user.status),

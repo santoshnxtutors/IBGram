@@ -10,13 +10,16 @@
  *
  * One resolver, so adding a variable to `.env` has an effect, and so the
  * answer to "which model is this actually using?" is readable in one place
- * instead of inferred from a `||` chain at a call site.
+ * instead of inferred from a `||` chain at a call site. `aiSettings()` puts the
+ * integrations hub's `llm` row in front of all of it.
  *
  * The fallback is a real, current, inexpensive model. A fallback that names
  * something non-existent turns a missing setting into a confusing API error;
  * one that names something real turns it into a working call the operator can
  * then tune.
  */
+
+import { storedFields } from "@/lib/integrations/runtime";
 
 /** Resolution order, most specific first. */
 const MODEL_VARS = ["OPENAI_MODEL", "AI_MODEL", "OPENAI_MODEL_FAST"] as const;
@@ -71,6 +74,25 @@ export function aiEnabled(): boolean {
  */
 export function aiReplyEnabled(): boolean {
   return (process.env.AI_REPLY_ENABLED ?? "").trim().toLowerCase() === "true";
+}
+
+export type AiSettings = { provider: string; model: string; key: string | null; enabled: boolean };
+
+/**
+ * What an AI call should use: the integrations hub's `llm` row when it holds a
+ * key, else `.env` through the readers above.
+ *
+ * The key and its provider come from one place — a hub key sent with `.env`'s
+ * provider choice is a key for one vendor sent to another. The model is a
+ * choice rather than a credential, so a row that names none keeps the `.env`
+ * resolution order. The synchronous readers above stay `.env`-only, for the
+ * scripts and summaries that run without a database.
+ */
+export async function aiSettings(): Promise<AiSettings> {
+  const row = await storedFields("llm", ["apiKey"]);
+  const provider = row ? (row.provider || "openai").toLowerCase() : aiProvider();
+  const key = row ? row.apiKey : aiKey();
+  return { provider, model: row?.model || aiModel(), key, enabled: key !== null && provider === "openai" };
 }
 
 /** What is configured, with the key reduced to a yes/no. Safe to log. */

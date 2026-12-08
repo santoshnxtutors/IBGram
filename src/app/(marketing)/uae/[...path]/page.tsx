@@ -45,7 +45,7 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { path } = await params;
-  const page = getUaeSeoPage(path.join("/"));
+  const page = await getUaeSeoPage(path.join("/"));
   return page ? buildUaeSeoMetadata(page) : {};
 }
 
@@ -82,7 +82,7 @@ function directoryFor(page: UaeSeoPage): LandingDirectory | undefined {
 export default async function UaeHubChildPage({ params }: PageProps) {
   const { path } = await params;
   const slug = path.join("/");
-  const page = getUaeSeoPage(slug);
+  const page = await getUaeSeoPage(slug);
   if (!page) notFound();
 
   const [reviews, { tutors }, posts] = await Promise.all([

@@ -90,10 +90,10 @@ function text(node: ReactNode): string {
 
 describe("/payment checkout with ?cur=", () => {
   it("puts the tutor's-currency total on the Pay button, and the USD figure only as an approximation", async () => {
-    const page = await tree({ tutor: "priya", plan: "standard", cur: "USD" });
+    const page = await tree({ tutor: "priya", plan: "twelve", cur: "USD" });
     const { quote: sum } = quotePlan(
       { hourlyRate: "2500.00", currency: "INR" },
-      planById("standard")!,
+      planById("twelve")!,
       new Date(),
     );
 

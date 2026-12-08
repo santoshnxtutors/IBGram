@@ -299,7 +299,7 @@ describe("a missing table is an empty state, not a 500", () => {
     expect(list.total).toBe(0);
     // Zeroed, not undefined: the metric rail indexes this by kind and would
     // render "undefined" for all four.
-    expect(list.byKind).toEqual({ tutoring: 0, support: 0, team: 0, broadcast: 0 });
+    expect(list.byKind).toEqual({ tutoring: 0, support: 0, team: 0, broadcast: 0, family: 0 });
   });
 
   it("listBroadcasts", async () => {

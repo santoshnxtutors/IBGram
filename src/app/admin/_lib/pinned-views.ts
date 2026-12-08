@@ -5,7 +5,7 @@ import type { StaffContext } from "./access";
 import { isMissingTableError } from "./access";
 import { DEFAULT_DENSITY, isSavedViewDensity, sanitiseClauses, sanitiseColumns, viewHref } from "./saved-views";
 import { serialiseFilters } from "../_ui/ledger-filters";
-import { countMatching } from "./surface-query";
+import { countMatching, isQueryableSurface } from "./surface-query";
 import { getSurface } from "./surfaces";
 
 export type PinnedRailView = { id: string; label: string; href: string; count: number | null };
@@ -38,7 +38,10 @@ export async function pinnedRailViews(ctx: StaffContext): Promise<PinnedRailView
     return await Promise.all(
       visible.map(async (row) => {
         const filters = sanitiseClauses(row.filters);
-        const count = await countMatching(row.surface, serialiseFilters(filters)).catch(() => null);
+        // A list countMatching cannot query answers 0; no badge beats a false "0".
+        const count = isQueryableSurface(row.surface)
+          ? await countMatching(row.surface, serialiseFilters(filters), ctx).catch(() => null)
+          : null;
         return {
           id: row.id,
           label: row.name,

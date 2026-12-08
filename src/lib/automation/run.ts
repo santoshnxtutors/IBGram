@@ -16,6 +16,7 @@ import "server-only";
 
 import { Prisma } from "@prisma/client";
 
+import { tableReady } from "@/lib/admin/schema-ready";
 import { prisma } from "@/lib/db";
 
 import { runAction } from "./actions";
@@ -25,6 +26,7 @@ import { automationKilled } from "./kill-switch";
 import { exceedsHopLimit, nextHop } from "./loop-guard";
 import {
   parseRule,
+  type Action,
   type ParsedRule,
   type RunContext,
   type RunResult,
@@ -46,9 +48,24 @@ async function record(
   steps: RunStep[],
   error?: string,
 ): Promise<RunResult> {
-  const result: RunResult = { runId: null, status, steps, ...(error ? { error } : {}) };
+  const result: RunResult = { runId: ctx.runId ?? null, status, steps, ...(error ? { error } : {}) };
 
   try {
+    if (ctx.runId) {
+      // Opened before the actions (see `openRun`); this closes it. `error` is
+      // written even when empty, to clear the "did not finish" it opened with.
+      await prisma.automationRun.update({
+        where: { id: ctx.runId },
+        data: {
+          status,
+          steps: steps as unknown as Prisma.InputJsonValue,
+          error: error ?? null,
+          finishedAt: new Date(),
+        },
+      });
+      return result;
+    }
+
     const row = await prisma.automationRun.create({
       data: {
         ruleId: ctx.ruleId,
@@ -85,6 +102,156 @@ async function record(
   return result;
 }
 
+/** What a run row says while its actions are still running. */
+const UNFINISHED = "The run did not finish: the process stopped while its actions were running.";
+
+/**
+ * Open the run row before the first action, so the run has an id while it acts.
+ *
+ * Two things need it. A webhook sends it as `X-Automation-Parent`, and a
+ * receiver that turns the call into a new event passes it on as that event's
+ * parent; `nextHop` can only count a chain whose rows exist, so the row must be
+ * there before the webhook fires, not after it. And a `wait` names the run it
+ * holds actions for.
+ *
+ * It opens as `failed` with no `finishedAt`, which is the truth if the process
+ * dies mid-run: before this, a crash between two actions left no row at all.
+ * `record` overwrites both when the run ends. Live runs only: a dry run takes
+ * no action that could need the id.
+ */
+async function openRun(ctx: RunContext): Promise<string | null> {
+  try {
+    const row = await prisma.automationRun.create({
+      data: {
+        ruleId: ctx.ruleId,
+        subjectType: ctx.subjectType,
+        subjectId: ctx.subjectId,
+        status: "failed",
+        error: UNFINISHED,
+        dryRun: ctx.dryRun,
+        hop: ctx.hop,
+        parentRunId: ctx.parentRunId,
+        startedAt: ctx.now,
+      },
+      select: { id: true },
+    });
+    return row.id;
+  } catch (cause) {
+    // Not fatal: `record` then creates the row at the end, as it always did.
+    console.error(`[automation] rule ${ctx.ruleId}: could not open its run row:`, cause);
+    return null;
+  }
+}
+
+/**
+ * Hold the actions after a `wait` until they are due.
+ *
+ * Snapshotted into `AutomationWait` rather than re-read from the rule later,
+ * so editing the rule cannot change what a started run does next.
+ * `sweepAutomationWaits` resumes the row. Before migration 060 there is no
+ * table to hold them in, and running them at once is the bug this replaced,
+ * so the step fails and says so.
+ */
+async function holdRemaining(rest: Action[], fromIndex: number, resumeAt: Date, ctx: RunContext): Promise<RunStep> {
+  const startedAt = Date.now();
+  if (!(await tableReady("AutomationWait"))) {
+    return {
+      index: 0,
+      action: "wait",
+      status: "failed",
+      error:
+        "A wait needs the AutomationWait table (migration 060-c-automation), which is not applied yet, so the actions after it were not run.",
+      ms: Date.now() - startedAt,
+    };
+  }
+
+  await prisma.automationWait.create({
+    data: {
+      ruleId: ctx.ruleId,
+      runId: ctx.runId ?? null,
+      subjectType: ctx.subjectType,
+      subjectId: ctx.subjectId,
+      actions: rest as unknown as Prisma.InputJsonValue,
+      fromIndex,
+      hop: ctx.hop,
+      parentRunId: ctx.parentRunId,
+      resumeAt,
+    },
+    select: { id: true },
+  });
+
+  return {
+    index: 0,
+    action: "wait",
+    status: "done",
+    detail: `holding ${rest.length} action(s) until ${resumeAt.toISOString()}`,
+    ms: Date.now() - startedAt,
+  };
+}
+
+/**
+ * Run `actions` in order, appending to `steps`. `offset` is the rule position
+ * of the first one, so a resumed run's trace lines up with the rule.
+ *
+ * A failed step stops the sequence. A live `wait` with actions after it stops
+ * it too, having handed those actions to `holdRemaining`.
+ */
+async function runActions(
+  actions: Action[],
+  offset: number,
+  ctx: RunContext,
+  steps: RunStep[],
+): Promise<{ status: RunStatus; error?: string }> {
+  const skipRest = (from: number, detail: string): void => {
+    for (let rest = from; rest < actions.length; rest += 1) {
+      steps.push({ index: offset + rest, action: actions[rest].type, status: "skipped", detail });
+    }
+  };
+
+  for (let at = 0; at < actions.length; at += 1) {
+    const action = actions[at];
+    const index = offset + at;
+
+    if (action.type === "wait" && !ctx.dryRun && at < actions.length - 1) {
+      const resumeAt = new Date(ctx.now.getTime() + action.minutes * 60_000);
+      const held = await holdRemaining(actions.slice(at + 1), index + 1, resumeAt, ctx);
+      steps.push({ ...held, index });
+      if (held.status === "failed") {
+        skipRest(at + 1, "Not reached: an earlier action failed.");
+        return { status: "failed", error: held.error };
+      }
+      skipRest(at + 1, `Held by the wait; runs after ${resumeAt.toISOString()}.`);
+      return { status: "ok" };
+    }
+
+    // There is no `if (ctx.dryRun)` here on purpose. `runAction` gates on it
+    // itself, in the module that knows what each action type would have done;
+    // a second gate here would mean two places to forget one. It is also
+    // documented never to throw — a webhook timeout or a Prisma error comes
+    // back as a `failed` step — so a try/catch would be dead code that hides
+    // which side of the boundary a real bug is on.
+    const step = await runAction(action, ctx);
+
+    // The executor cannot know where it sits in the list, so the position is
+    // stamped here. Without it every step in the trace reads as index 0 and
+    // the order an operator is trying to follow is lost.
+    steps.push({ ...step, index });
+
+    if (step.status !== "failed") continue;
+
+    // Stop the sequence, and name every action that was not reached. A rule's
+    // actions are ordered and usually dependent — "assign, then notify the
+    // assignee" — so carrying on past a failure acts on a half-applied state.
+    // The unreached ones are written as `skipped` rather than omitted, because
+    // a trace that simply ends looks identical to a rule somebody shortened
+    // afterwards.
+    skipRest(at + 1, "Not reached: an earlier action failed.");
+    return { status: "failed", error: step.error ?? `The ${step.action} action failed without saying why.` };
+  }
+
+  return { status: "ok" };
+}
+
 /**
  * Run one rule against one subject.
  *
@@ -109,6 +276,9 @@ async function record(
  */
 export async function runRule(rule: ParsedRule, ctx: RunContext): Promise<RunResult> {
   const steps: RunStep[] = [];
+  // A copy, because the run's own id is written onto it once its row opens,
+  // and the caller's context must not come back carrying it.
+  const run: RunContext = { ...ctx, runId: null };
 
   /**
    * The promise above — "every outcome writes an AutomationRun row" — was not
@@ -129,10 +299,10 @@ export async function runRule(rule: ParsedRule, ctx: RunContext): Promise<RunRes
    * an exception.
    */
   try {
-    return await runRuleInner(rule, ctx, steps);
+    return await runRuleInner(rule, run, steps);
   } catch (caught) {
     const message = caught instanceof Error ? caught.message : String(caught);
-    return record(ctx, "failed", steps, `The run itself failed: ${message}`);
+    return record(run, "failed", steps, `The run itself failed: ${message}`);
   }
 }
 
@@ -194,44 +364,9 @@ async function runRuleInner(
     return record(ctx, "skipped", steps);
   }
 
-  let status: RunStatus = "ok";
-  let error: string | undefined;
+  if (!ctx.dryRun) ctx.runId = await openRun(ctx);
 
-  for (let index = 0; index < rule.actions.length; index += 1) {
-    // There is no `if (ctx.dryRun)` here on purpose. `runAction` gates on it
-    // itself, in the module that knows what each action type would have done;
-    // a second gate here would mean two places to forget one. It is also
-    // documented never to throw — a webhook timeout or a Prisma error comes
-    // back as a `failed` step — so a try/catch would be dead code that hides
-    // which side of the boundary a real bug is on.
-    const step = await runAction(rule.actions[index], ctx);
-
-    // The executor cannot know where it sits in the list, so the position is
-    // stamped here. Without it every step in the trace reads as index 0 and
-    // the order an operator is trying to follow is lost.
-    steps.push({ ...step, index });
-
-    if (step.status !== "failed") continue;
-
-    status = "failed";
-    error = step.error ?? `The ${step.action} action failed without saying why.`;
-
-    // Stop the sequence, and name every action that was not reached. A rule's
-    // actions are ordered and usually dependent — "assign, then notify the
-    // assignee" — so carrying on past a failure acts on a half-applied state.
-    // The unreached ones are written as `skipped` rather than omitted, because
-    // a trace that simply ends looks identical to a rule somebody shortened
-    // afterwards.
-    for (let rest = index + 1; rest < rule.actions.length; rest += 1) {
-      steps.push({
-        index: rest,
-        action: rule.actions[rest].type,
-        status: "skipped",
-        detail: "Not reached: an earlier action failed.",
-      });
-    }
-    break;
-  }
+  const { status, error } = await runActions(rule.actions, 0, ctx, steps);
 
   if (!ctx.dryRun) {
     // `updateMany`, not `update`: a rule deleted while its own run was in
@@ -333,4 +468,70 @@ export async function fireEvent(
   }
 
   return results;
+}
+
+/**
+ * Run the actions a `wait` held, now that they are due.
+ *
+ * A continuation of a run that already matched, so it neither asks the
+ * conditions again nor spends a ceiling slot: the wait delayed those actions,
+ * it did not make a new decision. It keeps the original hop and parent, so a
+ * chain that waits is no shallower for it. It writes its own run row, whose
+ * first step is the wait it resumed from.
+ *
+ * A rule switched off while the run waited does not act: the row records the
+ * drop. A rule switched to dry run since then reports what it would have done.
+ */
+export async function resumeHeld(
+  rule: { id: string; enabled: boolean; dryRun: boolean },
+  held: {
+    runId: string | null;
+    subjectType: SubjectType | null;
+    subjectId: string | null;
+    actions: Action[] | null;
+    fromIndex: number;
+    hop: number;
+    parentRunId: string | null;
+    createdAt: Date;
+  },
+  now: Date,
+): Promise<RunResult> {
+  const run: RunContext = {
+    ruleId: rule.id,
+    subjectType: held.subjectType,
+    subjectId: held.subjectId,
+    subject: {},
+    dryRun: rule.dryRun,
+    hop: held.hop,
+    parentRunId: held.parentRunId,
+    now,
+    runId: null,
+  };
+  const steps: RunStep[] = [
+    {
+      index: Math.max(0, held.fromIndex - 1),
+      action: "wait",
+      status: "done",
+      detail: `resumed ${held.runId ? `run ${held.runId}` : "a run"}, held since ${held.createdAt.toISOString()}`,
+    },
+  ];
+
+  if (!rule.enabled) {
+    return record(run, "skipped", steps, "The rule was switched off while this run waited, so the held actions were dropped.");
+  }
+  if (!held.actions) {
+    return record(run, "failed", steps, "The held actions could not be read, so none of them ran.");
+  }
+
+  try {
+    if (!run.dryRun) run.runId = await openRun(run);
+    const { status, error } = await runActions(held.actions, held.fromIndex, run, steps);
+    if (!run.dryRun && status === "failed") {
+      await prisma.automationRule.updateMany({ where: { id: rule.id }, data: { lastRunAt: now, lastError: error } });
+    }
+    return record(run, status, steps, error);
+  } catch (caught) {
+    const message = caught instanceof Error ? caught.message : String(caught);
+    return record(run, "failed", steps, `The resumed run failed: ${message}`);
+  }
 }

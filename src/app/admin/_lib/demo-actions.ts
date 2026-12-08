@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 
 import { prisma } from "@/lib/db";
 import { createDemoMeeting } from "@/lib/google-calendar";
+import { dispatchEvent } from "@/lib/notifications/event";
 import { findConflicts } from "@/lib/sessions/conflicts";
 import { DEFAULT_TIMEZONE, inZone } from "@/lib/sessions/timezone";
 import { studioPath } from "@/lib/studio/demo-booking";
@@ -302,6 +303,13 @@ export async function cancelDemoAction(form: FormData): Promise<DemoActionResult
         return classes.count;
       },
     });
+    // After the commit; never throws. Both ids bound the audience.
+    await dispatchEvent({
+      type: "demo.cancelled",
+      subjectType: "DemoBooking",
+      subjectId: id,
+      payload: { userIds: [before.studentId, before.tutorId], scheduledAt: before.scheduledAt.toISOString() },
+    });
 
     revalidatePath(PATH);
     return {
@@ -372,6 +380,14 @@ export async function markDemoAttendanceAction(form: FormData): Promise<DemoActi
           },
         }),
     });
+    if (chosen.status === "no_show") {
+      await dispatchEvent({
+        type: "demo.no_show",
+        subjectType: "DemoBooking",
+        subjectId: id,
+        payload: { userIds: [before.studentId, before.tutorId], scheduledAt: before.scheduledAt.toISOString() },
+      });
+    }
 
     revalidatePath(PATH);
     return { ok: true, message: chosen.message };

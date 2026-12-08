@@ -82,6 +82,10 @@ const MODELS = [
   "conversation",
   "message",
   "auditLog",
+  // Item 31: the class register, payout statements and page views.
+  "teachingSession",
+  "payout",
+  "activityLog",
 ] as const;
 
 vi.mock("@/lib/db", () => ({
@@ -152,8 +156,11 @@ const SECTION_KEYS = [
   "quality",
   "students",
   "sessions",
+  "classes",
   "earnings",
+  "payouts",
   "threads",
+  "activity",
   "audit",
 ] as const;
 
@@ -272,8 +279,11 @@ describe("loadTutor360 — sections load independently", () => {
       quality: "tutorQuality.findUnique",
       students: "demoRequest.findMany",
       sessions: "demoBooking.findMany",
+      classes: "teachingSession.findMany",
       earnings: "payment.aggregate",
+      payouts: "payout.findMany",
       threads: "conversation.findMany",
+      activity: "activityLog.findMany",
       audit: "auditLog.findMany",
     };
 
@@ -318,8 +328,11 @@ describe("loadTutor360 — sections load independently", () => {
       "tutorQuality.findUnique",
       "demoRequest.findMany",
       "demoBooking.findMany",
+      "teachingSession.findMany",
       "payment.aggregate",
+      "payout.findMany",
       "conversation.findMany",
+      "activityLog.findMany",
       "auditLog.findMany",
     ]) {
       plan[call] = new Error("everything is down");
@@ -506,9 +519,9 @@ describe("loadTutor360 — section contents", () => {
 
     expect(earnings.data.grossPaid).toBe(9000);
     expect(earnings.data.paidThisMonth).toBe(1500);
-    // Nothing records money leaving IB Gram, and the panel says so rather than
-    // letting a reader take "collected" for "paid out".
-    expect(earnings.data.payoutsTracked).toBe(false);
+    // Item 31: `payoutsTracked: false` claimed nothing recorded money leaving
+    // IB Gram; the Payout ledger does, and has its own section now.
+    expect(earnings.data).not.toHaveProperty("payoutsTracked");
 
     const monthCall = (args["payment.aggregate"] ?? []).find(
       (entry) => (entry as { where: { paidAt?: unknown } }).where.paidAt,
@@ -619,6 +632,80 @@ describe("loadTutor360 — section contents", () => {
     const audit = record.sections.audit;
     if (!audit.ok) return;
     expect(audit.data.rows[0]!.actor).toBe("system");
+  });
+
+  // Item 31: classes from the register, payouts and page views.
+  it("reads classes by Tutor id with both attendance marks, even for a tutor with no login", async () => {
+    plan["tutor.findFirst"] = { ...TUTOR, userId: null };
+    plan["teachingSession.findMany"] = [
+      {
+        id: "cls_1",
+        subject: "Maths AA HL",
+        scheduledAt: new Date("2026-11-08T10:00:00.000Z"),
+        durationMinutes: 60,
+        status: "completed",
+        studentId: "user_9",
+        student: { firstName: "Arjun", lastName: "Shah", username: "arjun" },
+        attendance: [
+          { role: "tutor", status: "present" },
+          { role: "student", status: "late" },
+        ],
+      },
+    ];
+    plan["teachingSession.groupBy"] = [{ status: "completed", _count: { _all: 1 } }];
+
+    const record = (await loadTutor360("tutor_1", NOW))!;
+    const classes = record.sections.classes;
+    expect(classes.ok).toBe(true);
+    if (!classes.ok) return;
+    expect(args["teachingSession.findMany"]![0]).toMatchObject({ where: { tutorId: "tutor_1" } });
+    expect(classes.data.total).toBe(1);
+    expect(classes.data.rows[0]).toMatchObject({
+      minutes: 60,
+      tutorMark: "present",
+      studentMark: "late",
+      studentHref: "/admin/students/user_9",
+    });
+    // Masked for this viewer, like every other student name on the record.
+    expect(classes.data.rows[0]!.student.value).toBeNull();
+  });
+
+  it("lists payout statements as fixed-scale strings, and does not query them without money.view", async () => {
+    plan["payout.findMany"] = [
+      {
+        id: "po_1",
+        periodStart: new Date("2026-10-01T00:00:00.000Z"),
+        periodEnd: new Date("2026-10-31T00:00:00.000Z"),
+        sessionCount: 8,
+        grossAmount: "12000",
+        commission: "2400.5",
+        netAmount: "9599.5",
+        currency: "INR",
+        status: "paid",
+        method: "bank",
+        paidAt: new Date("2026-11-05T00:00:00.000Z"),
+      },
+    ];
+    const record = (await loadTutor360("tutor_1", NOW))!;
+    expect(record.sections.payouts.ok && record.sections.payouts.data).toMatchObject({
+      visible: true,
+      rows: [{ gross: "12000.00", commission: "2400.50", net: "9599.50", status: "paid" }],
+    });
+
+    calls.length = 0;
+    showMoney = false;
+    const blind = (await loadTutor360("tutor_1", NOW))!;
+    expect(blind.sections.payouts.ok && blind.sections.payouts.data).toEqual({ visible: false, rows: [] });
+    expect(calls).not.toContain("payout.findMany");
+  });
+
+  it("reads page views on this record under its id and its slug", async () => {
+    plan["activityLog.findMany"] = [{ id: "a1", path: "/admin/tutors/priya-menon", createdAt: NOW }];
+    const record = (await loadTutor360("tutor_1", NOW))!;
+    expect(record.sections.activity.ok && record.sections.activity.data).toHaveLength(1);
+    expect(args["activityLog.findMany"]![0]).toMatchObject({
+      where: { entityType: "Tutor", entityId: { in: ["tutor_1", "priya-menon"] } },
+    });
   });
 
   it("returns a null quality section for a tutor nobody has scored", async () => {

@@ -40,6 +40,9 @@ import { matchOpenRequests, type OpenRequest } from "@/lib/tutor/request-matchin
 export const REACHABLE_TUTOR = {
   verified: true,
   deletedAt: null,
+  // Listed: the matcher blocks a paused or unapproved profile ("paused").
+  status: "active",
+  approved: true,
   acceptingStudents: true,
   owner: { is: { accountType: "tutor" } },
 } satisfies Prisma.TutorWhereInput;
@@ -242,6 +245,8 @@ export async function audienceOf(request: AskedRequest): Promise<number> {
     select: {
       id: true,
       verified: true,
+      status: true,
+      approved: true,
       acceptingStudents: true,
       subjects: { select: { subjectSlug: true, curriculum: true } },
       curriculums: { select: { curriculum: true } },

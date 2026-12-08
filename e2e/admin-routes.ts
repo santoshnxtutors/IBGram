@@ -6,6 +6,7 @@
  */
 export const ADMIN_ROUTES: string[] = [
   "/admin/dashboard/",
+  "/admin/analytics/",
   "/admin/accounts/",
   "/admin/assets/",
   "/admin/audit-logs/",

@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { expect, test } from "@playwright/test";
 
 import { collectConsoleErrors, gotoAdmin } from "./helpers";
@@ -9,7 +11,9 @@ import { collectConsoleErrors, gotoAdmin } from "./helpers";
  * Named by the Phase 7 plan, which asks this spec for "ops opens a thread with
  * a tutor; the tutor sees it; the reply lands in the inbox."
  *
- * It does NOT do that. This suite runs against the LIVE production database.
+ * By default it does NOT do that: the flow is the last test in this file and
+ * runs only with E2E_WRITE=1, against a sandbox database. The default run is
+ * against the LIVE production database.
  * Opening a support thread here would open a real thread with a real tutor,
  * who would be emailed about it; sending a broadcast would reach every
  * recipient the audience filter resolves and cannot be recalled. A test that
@@ -199,5 +203,82 @@ test.describe("team chat", () => {
     const body = (await page.locator("body").textContent()) ?? "";
     expect(/got it|acknowledg/i.test(body)).toBe(true);
     expect(errors).toEqual([]);
+  });
+});
+
+/**
+ * The flow the Phase 7 plan names: ops opens a support thread with a tutor,
+ * replies, and the tutor finds the reply on their own Messages page.
+ *
+ * Sandbox only (E2E_WRITE=1), for the reason the header gives. It also needs
+ * the sandbox tutor (`scripts/dev-sandbox-tutor.ts`), a saved tutor session
+ * (`npx playwright test --project=tutor-setup`, which needs the Express
+ * backend), and an ADMIN_USERNAME with a User row: a sign-in without one
+ * cannot be a party to a thread, and the opener says so.
+ *
+ * The thread is left open on purpose. The opener reuses a tutor's open
+ * support thread, so each run adds one message to one thread instead of a new
+ * thread per run, and the reply has already stopped its SLA clock.
+ */
+const WRITE = process.env.E2E_WRITE === "1";
+const TUTOR_STATE = path.join(__dirname, ".auth", "tutor.json");
+const TUTOR_EMAIL = process.env.E2E_TUTOR_EMAIL ?? "sandbox.tutor@ibgram.local";
+
+test.describe("ops replies to a tutor and the tutor sees it", () => {
+  test("a support reply reaches the tutor's Messages page", async ({ page, browser }) => {
+    test.skip(!WRITE, "Set E2E_WRITE=1 (sandbox database only) to open a real support thread.");
+    test.skip(
+      !existsSync(TUTOR_STATE),
+      `No saved tutor session at ${TUTOR_STATE}. Run: npx playwright test --project=tutor-setup`,
+    );
+
+    const text = `E2E inbox check ${Date.now()}. Safe to ignore.`;
+
+    // Ops finds the tutor and opens (or rejoins) their support thread.
+    await gotoAdmin(page, `/admin/conversations/?find=${encodeURIComponent(TUTOR_EMAIL)}`);
+    const person = page
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("button", { name: "Open support thread" }) })
+      .filter({ hasText: /\btutor\b/ });
+    await expect(person, `no tutor matches ${TUTOR_EMAIL}; run scripts/dev-sandbox-tutor.ts --write`).toHaveCount(1);
+    await person.getByRole("button", { name: "Open support thread" }).click();
+    await expect(
+      page.getByText(/Support thread opened\.|already have an open support thread/),
+      "the opener refused; ADMIN_USERNAME needs a User row to take part in a thread",
+    ).toBeVisible();
+
+    // Into the thread from the inbox, the way an operator gets there. The
+    // opener's subject picks its thread out of any the tutor opened themselves.
+    await gotoAdmin(page, `/admin/conversations/?kind=support&who=${encodeURIComponent(TUTOR_EMAIL)}`);
+    const row = page
+      .getByRole("row")
+      .filter({ hasText: "Message from IB Gram operations" })
+      .filter({ hasText: /\bactive\b/ });
+    await expect(row).toHaveCount(1);
+    await row.getByRole("link", { name: "Open", exact: true }).click();
+    await page.waitForURL(/\/admin\/conversations\/[^/?#]+\/?$/);
+    const threadId = /\/admin\/conversations\/([^/?#]+)/.exec(page.url())?.[1];
+    expect(threadId, "could not read the thread id from the URL").toBeTruthy();
+
+    await page.getByLabel("Reply as IB Gram operations").fill(text);
+    await page.getByRole("button", { name: "Send reply" }).click();
+    await expect(page.getByText(/^Sent\./)).toBeVisible();
+    // The action revalidates the thread, so ops sees it land too.
+    await expect(page.getByText(text, { exact: true })).toBeVisible();
+
+    // The tutor, in their own session, by the link their notification carries.
+    const tutor = await browser.newContext({ storageState: TUTOR_STATE });
+    try {
+      const tutorPage = await tutor.newPage();
+      await tutorPage.goto(`/tutor/messages/?c=${threadId}`, { waitUntil: "domcontentloaded", timeout: 180_000 });
+      await expect(tutorPage, "the saved tutor session expired; re-run --project=tutor-setup").not.toHaveURL(/\/login/);
+
+      // The list row, with the reply as its preview…
+      await expect(tutorPage.getByRole("button").filter({ hasText: text })).toBeVisible({ timeout: 90_000 });
+      // …and the open thread (a <section>; the list is an <aside>), which `?c=` selected.
+      await expect(tutorPage.locator("section").getByText(text, { exact: true })).toBeVisible();
+    } finally {
+      await tutor.close();
+    }
   });
 });

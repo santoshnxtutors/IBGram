@@ -323,9 +323,12 @@ const db = vi.hoisted(() => {
             }));
           return byActivity(rows);
         },
-        findFirst: async ({ where }: { where: { id: string } }) => {
+        findFirst: async ({ where }: { where: { id?: string; OR?: Array<{ id?: string; conversationId?: string }> } }) => {
+          // The new path asks for the thread by its own id OR its conversation's;
+          // they are one id in this fixture.
+          const wanted = where.OR ? where.OR.map((match) => match.id ?? match.conversationId) : [where.id];
           const t = world().threads.find(
-            (x) => x.id === where.id && x.participants.some((p) => p.userId === viewer() && !p.leftAt),
+            (x) => wanted.includes(x.id) && x.participants.some((p) => p.userId === viewer() && !p.leftAt),
           );
           if (!t) return null;
           return {

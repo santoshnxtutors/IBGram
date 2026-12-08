@@ -1,4 +1,5 @@
 import { recordInbound, settleInbound } from "@/lib/integrations/inbox";
+import { secretOr } from "@/lib/integrations/runtime";
 import { prisma } from "@/lib/db";
 import { toMoney, toStored } from "@/lib/money/decimal";
 import { minorUnitFactor } from "@/lib/payment-options";
@@ -44,10 +45,13 @@ export async function POST(request: Request) {
   /**
    * Razorpay sets a secret per webhook endpoint in its dashboard, so this one
    * may legitimately differ from the student endpoint's. It falls back to the
-   * shared secret, which is what a single-endpoint setup uses.
+   * shared secret, which is what a single-endpoint setup uses. Each is the
+   * integrations hub's value when it holds one, else its `.env` variable.
    */
-  const secret = process.env.RAZORPAY_SUBSCRIPTION_WEBHOOK_SECRET || process.env.RAZORPAY_WEBHOOK_SECRET;
-  const valid = isValidWebhookSignature(raw, request.headers.get("x-razorpay-signature") ?? "", secret);
+  const secret =
+    (await secretOr("razorpay", "subscriptionWebhookSecret", "RAZORPAY_SUBSCRIPTION_WEBHOOK_SECRET")) ??
+    (await secretOr("razorpay", "webhookSecret", "RAZORPAY_WEBHOOK_SECRET"));
+  const valid = isValidWebhookSignature(raw, request.headers.get("x-razorpay-signature") ?? "", secret ?? undefined);
 
   /**
    * Recorded before the verdict is acted on, and recorded even when it fails —

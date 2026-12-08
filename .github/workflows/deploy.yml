@@ -243,7 +243,11 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     env:
-      DATABASE_URL: postgresql://ibgram:ibgram@localhost:5432/ibgram?schema=public
+      # Named *_test: scripts/test-db/guard.ts refuses any other name. Both
+      # variables are the same database on purpose — the app, the seed, the
+      # integration suite and the sweep all use it (prisma creates it).
+      DATABASE_URL: postgresql://ibgram:ibgram@localhost:5432/ibgram_test?schema=public
+      TEST_DATABASE_URL: postgresql://ibgram:ibgram@localhost:5432/ibgram_test?schema=public
       # The E2E setup signs its own admin session with this rather than posting
       # the login form, so no password is needed in CI. A throwaway value per
       # run, NEVER the production secret: a failed run uploads traces that hold
@@ -251,6 +255,20 @@ jobs:
       ADMIN_SESSION_SECRET: ci-e2e-${{ github.run_id }}-${{ github.run_attempt }}
       ADMIN_USERNAME: ci-admin
       ADMIN_PASSWORD_HASH: unused-in-e2e
+      # A viewer StaffMember, created by scripts/test-db/prepare.ts, so
+      # e2e/admin-access.spec.ts runs instead of skipping.
+      E2E_VIEWER_USERNAME: ci-viewer
+      # Throwaway, per run, for the same reasons: the seed's admin, the
+      # backend's sign-in secrets, and the sandbox tutor the tutor sweep signs in as.
+      ADMIN_EMAIL: ci-admin@ibgram.local
+      ADMIN_PASSWORD: ci-e2e-admin-${{ github.run_id }}-${{ github.run_attempt }}
+      SANDBOX_TUTOR_PASSWORD: ci-e2e-tutor-${{ github.run_id }}-${{ github.run_attempt }}
+      # The backend refuses secrets shorter than 24 characters.
+      AUTH_SESSION_SECRET: ci-e2e-session-not-production-${{ github.run_id }}-${{ github.run_attempt }}
+      JWT_ACCESS_SECRET: ci-e2e-access-not-production-${{ github.run_id }}-${{ github.run_attempt }}
+      JWT_REFRESH_SECRET: ci-e2e-refresh-not-production-${{ github.run_id }}-${{ github.run_attempt }}
+      BACKEND_URL: http://127.0.0.1:4000
+      CORS_ORIGIN: http://localhost:3000
       NODE_OPTIONS: --max-old-space-size=6144
     steps:
       - name: Checkout
@@ -271,8 +289,23 @@ jobs:
       - name: Build workspace packages
         run: npm run build -w @ibgram/shared && npm run build -w @ibgram/authentication
 
-      - name: Create the schema
-        run: npx prisma db push --schema database/prisma/schema.prisma --skip-generate
+      # Schema, the deploy seed, and the sandbox tutor (scripts/test-db/prepare.ts).
+      - name: Create and seed the test database
+        run: npx tsx scripts/test-db/prepare.ts
+
+      - name: Run the integration tests
+        run: npx vitest run --config vitest.integration.config.ts
+
+      # The tutor sweep signs in through the real form, which the backend serves.
+      - name: Start the backend
+        run: |
+          npm run build -w @ibgram/backend
+          npm run backend:start &
+          for i in $(seq 1 30); do
+            if curl -s -o /dev/null http://127.0.0.1:4000/api/auth/me; then echo "backend ready"; exit 0; fi
+            sleep 2
+          done
+          echo "the backend did not start"; exit 1
 
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
@@ -294,6 +327,14 @@ jobs:
 
       - name: Run the admin sweep
         run: npx playwright test --project=admin --workers=1
+        env:
+          PLAYWRIGHT_BASE_URL: http://localhost:3000
+
+      # WCAG 2.2 AA on every tutor destination at 360/768/1440 (axe). Runs even
+      # when the admin sweep failed, so one report covers both.
+      - name: Run the tutor accessibility sweep
+        if: ${{ !cancelled() }}
+        run: npx playwright test --project=tutor e2e/tutor-shell.spec.ts --workers=1
         env:
           PLAYWRIGHT_BASE_URL: http://localhost:3000
 
@@ -835,9 +876,11 @@ jobs:
           # unset secret is skipped by emit_export, so the code's own default
           # applies - nothing here needs a value to deploy.
           #
-          # THREADS_READ_SOURCE is deliberately absent: unset keeps message
-          # reads on the old Conversation model, the safe side of the threads
-          # migration. Flipping it is a decision, not a deploy default.
+          # THREADS_READ_SOURCE (bottom of this list) is a repository VARIABLE
+          # with no default: unset keeps message reads on the old Conversation
+          # model, the safe side of the threads migration. Flipping it is a
+          # decision, not a deploy default - see RUNBOOK step 4 in
+          # database/migrations/phase7/RUNBOOK.md for the flip and rollback.
           # ---------------------------------------------------------------
           # Studio classrooms. /admin/integrations (LiveKit row) wins over these.
           LIVEKIT_URL: ${{ secrets.LIVEKIT_URL }}
@@ -890,6 +933,9 @@ jobs:
           # Paths on the VPS. Each has a code default; set only to move it.
           UPLOAD_PRIVATE_DIR: ${{ secrets.UPLOAD_PRIVATE_DIR }}
           SEO_GRAPH_PATH: ${{ secrets.SEO_GRAPH_PATH }}
+          # Threads migration step 4: "thread" reads messages from Thread;
+          # unset or anything else reads Conversation. Not a secret.
+          THREADS_READ_SOURCE: ${{ vars.THREADS_READ_SOURCE }}
         run: |
           set -euo pipefail
           ssh_options="-p ${VPS_SSH_PORT} -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=120 -o TCPKeepAlive=yes"
@@ -947,7 +993,7 @@ jobs:
                 DCC_GOOGLE_AUTH_MODE DCC_GOOGLE_SCOPES DCC_GOOGLE_CREDENTIALS_SECRET \
                 RAZORPAY_SUBSCRIPTION_WEBHOOK_SECRET \
                 STUDENT_REFUND_WINDOW_DAYS STUDENT_REFUND_RETAINED_PERCENT STUDENT_REFUND_NONREFUNDABLE_SESSIONS \
-                UPLOAD_PRIVATE_DIR SEO_GRAPH_PATH; do
+                UPLOAD_PRIVATE_DIR SEO_GRAPH_PATH THREADS_READ_SOURCE; do
                 emit_export "$key"
               done
               cat deploy/remote-deploy.sh
@@ -967,6 +1013,9 @@ jobs:
           with_pass rsync -t --partial -e "ssh ${ssh_options}" artifact/ibgram-build.tar.gz \
             "${VPS_USER}@${VPS_HOST}:${DEPLOY_PATH}/.persist/incoming/${RELEASE_ID}.tgz"
           remote deploy
+          # /admin/seo/health reads a crawl of the live site. Start it against
+          # this release in the background; a failure to start is not a failed deploy.
+          remote seo-graph || echo "::warning::The SEO graph crawl did not start; /admin/seo/health keeps the previous crawl."
 
   smoke-test:
     name: Smoke Test

@@ -467,7 +467,9 @@ export async function dispatchEvent(event: DispatchableEvent): Promise<DispatchR
           if (channels.includes("digest")) result.digest += 1;
 
           const wantsEmail = channels.includes("email");
-          const wantsInapp = channels.includes("inapp");
+          // A staff digest is the week's unread in-app rows (`sweepStaffDigest`),
+          // so a digest-only staff recipient still gets the row it collects.
+          const wantsInapp = channels.includes("inapp") || (channels.includes("digest") && Boolean(recipient.staffId));
           if (!wantsEmail && !wantsInapp) continue;
 
           const rendered = await renderTemplate(

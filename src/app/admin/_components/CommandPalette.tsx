@@ -16,14 +16,14 @@ import {
 } from "../_ui/command-search";
 
 /**
- * ⌘K. Destinations, records and actions in one box.
+ * ⌘K. Destinations, saved views, records and actions in one box.
  *
  * Destinations are ranked locally so the list is on screen the instant the box
- * opens and while a query is in flight; records and actions only exist on the
- * server, because which of them a viewer may see is a capability decision and
- * a client-side filter would be advice rather than a boundary. Once a response
- * for the query being shown arrives it replaces the local list, so what is on
- * screen is capability-filtered too.
+ * opens and while a query is in flight; views, records and actions only exist
+ * on the server, because which of them a viewer may see is a capability (and,
+ * for a shared view, a team) decision and a client-side filter would be advice
+ * rather than a boundary. Once a response for the query being shown arrives it
+ * replaces the local list, so what is on screen is capability-filtered too.
  */
 
 /** Long enough to skip the keystrokes of a word, short enough to feel live. */
@@ -114,6 +114,13 @@ export function CommandPalette() {
         }))
       : localDestinations;
 
+    const views = (fresh?.views ?? []).map((view) => ({
+      key: `view:${view.id}`,
+      label: view.label,
+      meta: view.group,
+      href: view.href,
+    }));
+
     const records = (fresh?.records ?? []).map((record) => ({
       key: `record:${record.kind}:${record.id}`,
       label: record.label,
@@ -131,6 +138,7 @@ export function CommandPalette() {
 
     return [
       { id: "destinations", label: "Destinations", rows: destinations },
+      { id: "views", label: "Saved views", rows: views },
       { id: "records", label: "Records", rows: records },
       { id: "actions", label: "Actions", rows: actions },
     ].filter((group) => group.rows.length > 0);
@@ -365,7 +373,7 @@ export function CommandPalette() {
                     className="shrink-0 border-t px-4 py-2 text-[length:var(--ac-text-xs)]"
                     style={{ borderColor: "var(--ac-line)", color: "var(--ac-warn)" }}
                   >
-                    People and actions are unavailable right now — only pages are listed.
+                    Views, people and actions are unavailable right now — only pages are listed.
                   </p>
                 ) : null}
               </div>

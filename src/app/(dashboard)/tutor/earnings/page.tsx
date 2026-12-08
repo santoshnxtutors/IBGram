@@ -9,6 +9,7 @@ import {
   PageTitle,
   Panel,
   Section,
+  StandingPanel,
   tutorButton,
   type Metric,
 } from "@/components/tutor";
@@ -51,7 +52,7 @@ export default async function TutorEarningsPage() {
     );
   }
 
-  const { ledger, history, from, to, identity } = result;
+  const { ledger, history, reliability, from, to, identity } = result;
   const currency = ledger.currency;
 
   const metrics: Metric[] = [
@@ -156,6 +157,29 @@ export default async function TutorEarningsPage() {
             </Section>
           </div>
         </>
+      )}
+
+      {reliability.overall ? (
+        <StandingPanel
+          label="Paid on time"
+          measures={[reliability.overall, ...reliability.byStudent.slice(0, 8)].map((row) => ({
+            id: row.key,
+            kind: "track" as const,
+            label: row.label,
+            value: row.percent,
+            tone: row.percent >= 90 ? ("ok" as const) : row.percent >= 70 ? ("warn" as const) : ("danger" as const),
+            note: `Paid by the due date on ${row.onTime} of ${row.counted} ${row.counted === 1 ? "bill" : "bills"}`,
+          }))}
+        />
+      ) : (
+        <Section label="Paid on time">
+          <Panel className="px-4 py-3.5">
+            <p style={{ color: "var(--ac-ink-2)" }}>
+              Nothing billed to your students since {longDate(from)} has been paid or fallen due yet, so there is no
+              on-time record to show. Each bill counts here once it is paid, or once its due date has passed.
+            </p>
+          </Panel>
+        </Section>
       )}
 
       <Section label="How the fee is worked out">

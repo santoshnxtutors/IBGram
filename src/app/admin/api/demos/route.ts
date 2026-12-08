@@ -39,6 +39,8 @@ const bodySchema = z
       .email({ message: "Enter a valid email address." })
       .max(240, { message: "Keep the email under 240 characters." })
       .optional(),
+    // Required with a new student: minting a login is reason-gated (access.manage).
+    reason: z.string({ message: "Write a reason." }).trim().max(500, { message: "Keep the reason under 500 characters." }).optional(),
   })
   .refine((v) => v.studentId || (v.newStudentName && v.newStudentEmail), {
     message: "Pick an existing student, or give a name and email for a new one.",
@@ -46,6 +48,8 @@ const bodySchema = z
 
 const fullName = (u: { firstName: string | null; lastName: string | null; email: string }) =>
   [u.firstName, u.lastName].filter(Boolean).join(" ") || u.email;
+
+const STUDENT_FIELDS = { id: true, email: true, firstName: true, lastName: true } as const;
 
 /**
  * Admin-scheduled demo: books it into the Studio, opens the chat, and emails
@@ -70,10 +74,12 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return jsonNoStore({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   const input = parsed.data;
 
-  // Creating a login is students.edit's job, not just leads.manage's, and is
-  // answered with the same 404 the gate gives.
-  if (!input.studentId && !ctx.capabilities.has("students.edit")) {
-    return jsonNoStore({ error: "Not found." }, { status: 404 });
+  // Minting a student login hands out credentials, so a new student needs
+  // access.manage and a typed reason on top of leads.manage: the same 404 the
+  // gate gives without it, a 422 without the reason.
+  if (!input.studentId) {
+    const minter = await requireCapabilityForApi("access.manage", { reason: input.reason });
+    if (isResponse(minter)) return minter;
   }
 
   const when = new Date(input.scheduledAt);
@@ -135,11 +141,14 @@ export async function POST(request: NextRequest) {
   });
   if (closed) return jsonNoStore({ error: closed }, { status: 409 });
 
-  // Resolve the student, creating the account when the admin typed a new one.
-  let credentials: { email: string; password: string } | null = null;
-  let studentId = input.studentId ?? "";
-
-  if (!studentId) {
+  // An existing student is checked here; a new one is created inside the
+  // transaction below.
+  let existing: { id: string; email: string; firstName: string | null; lastName: string | null } | null = null;
+  if (input.studentId) {
+    existing = await prisma.user.findUnique({ where: { id: input.studentId }, select: STUDENT_FIELDS });
+    if (!existing) return jsonNoStore({ error: "Student not found." }, { status: 404 });
+    if (existing.id === tutorUserId) return jsonNoStore({ error: "Tutor and student cannot be the same person." }, { status: 400 });
+  } else {
     // ensureStudentAccount reuses whoever owns the address. Staff and tutors
     // must never be silently booked (and mailed) as "the student".
     const owner = await prisma.user.findFirst({
@@ -152,30 +161,28 @@ export async function POST(request: NextRequest) {
         { status: 409 },
       );
     }
-    const account = await ensureStudentAccount(input.newStudentEmail!, input.newStudentName);
-    studentId = account.id;
-    credentials = account.credentials;
   }
 
-  const student = await prisma.user.findUnique({
-    where: { id: studentId },
-    select: { id: true, email: true, firstName: true, lastName: true },
-  });
-  if (!student) return jsonNoStore({ error: "Student not found." }, { status: 404 });
-  if (student.id === tutorUserId) return jsonNoStore({ error: "Tutor and student cannot be the same person." }, { status: 400 });
+  // Set inside the transaction, read after it commits. Kept out of `run`'s
+  // return value, which mutateAs records as the audit row's after-state: the
+  // password goes to the student by email and nowhere else.
+  let credentials = null as { email: string; password: string } | null;
 
   const booking = await mutateAs(ctx, {
     action: "demo.schedule",
     entityType: "DemoBooking",
-    metadata: {
-      studentId: student.id,
-      tutorId: tutor.id,
-      subject: input.subject,
-      scheduledAt: when,
-      // The credential mint is part of this action and is logged with it.
-      ...(credentials ? { createdStudentAccount: true, createdUserId: student.id } : {}),
-    },
+    entityId: (row: { id: string }) => row.id,
+    reason: existing ? undefined : input.reason,
+    metadata: { tutorId: tutor.id, subject: input.subject, scheduledAt: when },
     run: async (tx) => {
+      // The login is minted in the booking's transaction: a booking that fails
+      // leaves no account behind, and the one it makes is on this audit row.
+      let student = existing;
+      if (!student) {
+        const account = await ensureStudentAccount(input.newStudentEmail!, input.newStudentName, tx);
+        credentials = account.credentials;
+        student = await tx.user.findUniqueOrThrow({ where: { id: account.id }, select: STUDENT_FIELDS });
+      }
       const created = await tx.demoBooking.create({
         data: {
           studentId: student.id,
@@ -211,9 +218,11 @@ export async function POST(request: NextRequest) {
         createdById: ctx.userId.startsWith("env:") ? null : ctx.userId,
         zone,
       });
-      return { id: created.id, sessionId };
+      return { id: created.id, sessionId, studentId: student.id, createdStudentAccount: credentials !== null };
     },
   });
+  const student =
+    existing ?? (await prisma.user.findUniqueOrThrow({ where: { id: booking.studentId }, select: STUDENT_FIELDS }));
 
   // The room, the student <-> tutor thread and both emails, after the commit.
   const sent = await announceDemo({

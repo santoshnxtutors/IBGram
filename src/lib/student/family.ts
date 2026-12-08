@@ -551,6 +551,42 @@ export function acceptInvite(
 }
 
 // ---------------------------------------------------------------------------
+// The parents a child's tutors may talk to
+// ---------------------------------------------------------------------------
+
+/**
+ * Every parent who may message this child's tutors: an active parent or
+ * guardian place, in a household the child is an active student of, whose
+ * grant carries `chat` — the scope the student switches on for messaging.
+ *
+ * The reverse of `childSwitcher` + `parentScope`, through those same rules, so
+ * a tutor's list of parents and the parent's own page cannot disagree. A
+ * revoked grant drops the parent the moment it is recorded.
+ */
+export function chatParents(
+  families: readonly FamilyRow[],
+  childId: string,
+  now: Timestamp,
+): Array<{ userId: string; name: string | null }> {
+  const out = new Map<string, string | null>();
+  for (const family of families ?? []) {
+    if (!family?.id) continue;
+    const members = family.members ?? [];
+    const childIsHere = members.some(
+      (m) => m.userId === childId && normaliseRole(m.role) === "student" && membershipState(m, now) === "active",
+    );
+    if (!childIsHere) continue;
+
+    for (const member of members) {
+      if (!member.userId || member.userId === childId || out.has(member.userId)) continue;
+      const scope = parentScope({ userId: childId, familyId: family.id }, member, member.permissions ?? null, now);
+      if (parentCanSee(scope, "chat")) out.set(member.userId, member.displayName?.trim() || null);
+    }
+  }
+  return [...out].map(([userId, name]) => ({ userId, name }));
+}
+
+// ---------------------------------------------------------------------------
 // Switching between children
 // ---------------------------------------------------------------------------
 

@@ -1,15 +1,18 @@
 "use server";
 
 import { prisma } from "@/lib/db";
+import { storedProfileVerdict } from "@/lib/tutor/publish-gate";
 import {
   AccessDeniedError,
   can,
   getStaffContext,
   isMissingTableError,
   requireConfirmed,
+  type StaffContext,
 } from "./access";
 import { AuditRequiredError } from "./audit";
 import type { Capability } from "./capabilities";
+import { type ScopedSurface, scopeWhere, withScope } from "./scope";
 import { getSurface } from "./surfaces";
 import {
   BulkRefusedError,
@@ -79,6 +82,8 @@ type BulkActionDef = {
    * soft-deleted rows the list never showed.
    */
   scopeWhere?: Record<string, unknown>;
+  /** Which territory rule narrows it for a scoped staff member (`scope.ts`). */
+  territory: ScopedSurface;
 };
 
 const LEAD_STATUSES = [
@@ -161,6 +166,7 @@ const ACTIONS: Record<string, BulkActionDef> = {
     options: LEAD_STATUSES,
     capability: "leads.manage",
     filterFields: LEAD_FILTER_FIELDS,
+    territory: "leads",
   },
   "tutor.status": {
     label: "Set tutor status",
@@ -172,6 +178,7 @@ const ACTIONS: Record<string, BulkActionDef> = {
     capability: "tutors.edit",
     filterFields: TUTOR_FILTER_FIELDS,
     scopeWhere: { deletedAt: null },
+    territory: "tutors",
   },
   "student.status": {
     label: "Set student status",
@@ -182,6 +189,7 @@ const ACTIONS: Record<string, BulkActionDef> = {
     options: STUDENT_STATUSES,
     capability: "students.edit",
     filterFields: STUDENT_FILTER_FIELDS,
+    territory: "students",
   },
   "review.status": {
     label: "Set review status",
@@ -192,6 +200,7 @@ const ACTIONS: Record<string, BulkActionDef> = {
     options: CONTENT_STATUSES,
     capability: "reviews.moderate",
     filterFields: REVIEW_FILTER_FIELDS,
+    territory: "reviews",
   },
 };
 
@@ -235,11 +244,23 @@ function writeDelegate(tx: BulkTx, model: string): WriteDelegate {
   return delegate;
 }
 
-function whereFor(def: BulkActionDef, filterText: string | null | undefined): Record<string, unknown> {
+/** The surface's always-on conditions plus the actor's territory, on top of `where`. */
+function scoped(def: BulkActionDef, where: Record<string, unknown>, actor: StaffContext): Record<string, unknown> {
+  const base = !def.scopeWhere
+    ? where
+    : Object.keys(where).length === 0
+      ? { ...def.scopeWhere }
+      : { AND: [def.scopeWhere, where] };
+  return withScope(base, scopeWhere(actor, def.territory));
+}
+
+function whereFor(
+  def: BulkActionDef,
+  filterText: string | null | undefined,
+  actor: StaffContext,
+): Record<string, unknown> {
   const clauses = validateFilters(parseFilters(filterText ?? null), fieldsFor(def));
-  const compiled = toPrismaWhere(clauses, fieldsFor(def));
-  if (!def.scopeWhere) return compiled;
-  return Object.keys(compiled).length === 0 ? { ...def.scopeWhere } : { AND: [def.scopeWhere, compiled] };
+  return scoped(def, toPrismaWhere(clauses, fieldsFor(def)), actor);
 }
 
 /**
@@ -254,6 +275,7 @@ async function targetsFor(
   def: BulkActionDef,
   selection: Selection,
   filterText: string | null | undefined,
+  actor: StaffContext,
 ): Promise<BulkTarget[]> {
   if (!selection || selection.mode === "none") {
     throw new BulkRefusedError("Nothing is selected, so there is nothing to change.");
@@ -271,12 +293,24 @@ async function targetsFor(
         )}).`,
       );
     }
-    return ids.map((id) => ({ entityType: def.entityType, entityId: id }));
+    // Ticked ids come from the browser. For a scoped actor they are read back
+    // through their territory, so a crafted id outside it is simply not there.
+    const territory = scopeWhere(actor, def.territory);
+    const allowed = territory
+      ? (
+          await readDelegate(def.model).findMany({
+            where: withScope({ id: { in: ids } }, territory),
+            select: { id: true },
+          })
+        ).map((row) => row.id)
+      : ids;
+    if (allowed.length === 0) throw new BulkRefusedError("Nothing is selected, so there is nothing to change.");
+    return allowed.map((id) => ({ entityType: def.entityType, entityId: id }));
   }
 
   const excluded = new Set((selection.excluded ?? []).filter(Boolean));
   const found = await readDelegate(def.model).findMany({
-    where: whereFor(def, filterText),
+    where: whereFor(def, filterText, actor),
     select: { id: true },
     // One over the cap, so "too many" is a refusal rather than a quiet truncation.
     take: MAX_BULK_ROWS + 1,
@@ -305,6 +339,14 @@ function applyFor(def: BulkActionDef, value: string) {
       select: { [def.field]: true },
     });
     if (!before) throw new Error("This record no longer exists.");
+
+    // Going public passes the same completeness bar as every other publish path.
+    if (def.model === "tutor" && value === "active" && (before as { status?: unknown }).status !== "active") {
+      const verdict = await storedProfileVerdict(tx as unknown as Parameters<typeof storedProfileVerdict>[0], target.entityId);
+      if (!verdict?.canPublish) {
+        throw new Error(`Not published: ${verdict?.summary ?? "the profile could not be read."}`);
+      }
+    }
 
     // Only the one field is read and written, so undo restores exactly what
     // this action changed and nothing edited alongside it in the meantime.
@@ -460,7 +502,7 @@ export async function previewBulkAction(input: {
     // Gated before the value is validated and before anything is counted: the
     // refusal must not depend on, or reveal, what was asked for.
     const def = defFor(input.action);
-    await requireConfirmed(def.capability, input.reason ?? "");
+    const actor = await requireConfirmed(def.capability, input.reason ?? "");
     const value = requireValue(def, input.value);
 
     const clauses = validateFilters(parseFilters(input.filters ?? null), fieldsFor(def));
@@ -469,14 +511,7 @@ export async function previewBulkAction(input: {
       selection: input.selection,
       filters: clauses,
       fields: fieldsFor(def),
-      countMatching: (where) =>
-        readDelegate(def.model).count({
-          where: def.scopeWhere
-            ? Object.keys(where).length === 0
-              ? { ...def.scopeWhere }
-              : { AND: [def.scopeWhere, where] }
-            : where,
-        }),
+      countMatching: (where) => readDelegate(def.model).count({ where: scoped(def, where, actor) }),
     });
 
     return {
@@ -506,10 +541,10 @@ export async function runBulkAction(input: {
     // the context is request-cached, so the second check is free — but this one
     // is what stops an unprivileged caller probing the table through the
     // "more than 10,000 rows match" refusal.
-    await requireConfirmed(def.capability, reason);
+    const actor = await requireConfirmed(def.capability, reason);
     const value = requireValue(def, input.value);
 
-    const targets = await targetsFor(def, input.selection, input.filters);
+    const targets = await targetsFor(def, input.selection, input.filters, actor);
     const report = await runBulk({
       surface: def.surface,
       action: input.action,

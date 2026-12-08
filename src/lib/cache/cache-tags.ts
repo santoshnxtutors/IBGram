@@ -10,6 +10,12 @@ export const CACHE_TAGS = {
   testimonials: "cms:testimonials",
   successStories: "cms:success-stories",
   assets: "cms:assets",
+  // Listed so /api/revalidate accepts them when applyRevalidationTargets relays
+  // a change to the sibling instances (values as in @/lib/jobs and seo-db.ts).
+  jobs: "jobs",
+  seoRedirects: "seo:redirects",
+  seoCanonicals: "seo:canonicals",
+  seoRobots: "seo:robots",
 } as const;
 
 export const ALLOWED_REVALIDATION_TAGS = new Set<string>(Object.values(CACHE_TAGS));

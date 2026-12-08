@@ -48,7 +48,7 @@ const LOOKBACK_DAYS = 30;
  * This is the knob to turn if the gateway's cycle changes. It is deliberately
  * a named constant and not a magic 3.
  */
-const SETTLEMENT_LAG_DAYS = 3;
+export const SETTLEMENT_LAG_DAYS = 3;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -76,6 +76,13 @@ export async function runReconciliation(input: {
   /** Rows the source read but skipped as not-a-payment. */
   ignored?: number;
   now?: Date;
+  /**
+   * The earliest payment date the report can answer for, when the caller knows
+   * the report's real coverage (the scheduled pull does: whole months). Without
+   * it the window reaches LOOKBACK_DAYS before the oldest line, which flags a
+   * payment that settled before the report began as never settled.
+   */
+  paidFrom?: Date;
 }): Promise<ReconciliationRun> {
   const errors = input.errors ?? [];
   const ignored = input.ignored ?? 0;
@@ -119,7 +126,7 @@ export async function runReconciliation(input: {
    *   - nothing paid inside the settlement lag, which has not had time to
    *     settle yet.
    */
-  const windowStart = new Date(oldest.getTime() - LOOKBACK_DAYS * DAY_MS);
+  const windowStart = input.paidFrom ?? new Date(oldest.getTime() - LOOKBACK_DAYS * DAY_MS);
   const windowEnd = new Date(newest.getTime() - SETTLEMENT_LAG_DAYS * DAY_MS);
 
   const payments = await prisma.payment.findMany({

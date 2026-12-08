@@ -704,6 +704,21 @@ rollback() {
   activate "$prev" "$active"
 }
 
+# After a deploy: rebuild the crawl /admin/seo/health reads (var/seo-graph.json,
+# which every release links to $D/var) against the release now live. Detached,
+# so the deploy does not wait on ~9,500 requests; the nightly crontab line in
+# afterdeploytask.md §18 keeps it fresh between deploys. Concurrency 4, not the
+# default 8: the app processes have just restarted.
+seo_graph() {
+  local active log="$D/var/seo-graph.log"
+  active="$(active_dir)"
+  [ -n "$active" ] || die "no live release to crawl."
+  mkdir -p "$D/var"
+  (cd "$active" && nohup node scripts/seo/build-seo-graph.mjs --concurrency 4 \
+    --out "${SEO_GRAPH_PATH:-var/seo-graph.json}" >"$log" 2>&1 </dev/null &)
+  say "SEO graph crawl started in the background; it logs to $log."
+}
+
 on_exit() {
   local status=$?
   trap '' HUP INT TERM PIPE
@@ -736,7 +751,8 @@ main() {
     preflight) preflight ;;
     deploy) deploy ;;
     rollback) rollback ;;
-    *) die "usage: remote-deploy.sh preflight|deploy|rollback" ;;
+    seo-graph) seo_graph ;;
+    *) die "usage: remote-deploy.sh preflight|deploy|rollback|seo-graph" ;;
   esac
 }
 

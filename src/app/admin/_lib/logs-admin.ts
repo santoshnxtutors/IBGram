@@ -44,6 +44,8 @@ export type LogRow = {
   /** The User id behind `who`, for the 360° link. Null when nobody is attached. */
   personId: string | null;
   what: string;
+  /** The record a row is about, where a surface gives it its own column (reveals). */
+  record?: string;
   detail: string | null;
   from: string | null;
   tone: LogTone;
@@ -56,7 +58,8 @@ export type LogSurfaceKey =
   | "visits"
   | "staff-work"
   | "exports"
-  | "audit";
+  | "audit"
+  | "reveals";
 
 export type LogKindOption = { value: string; label: string; title?: string };
 
@@ -87,7 +90,17 @@ export const LOG_WINDOWS: Array<{ value: string; days: number | null; label: str
 
 export const DEFAULT_WINDOW = "30";
 
-export type LogFilters = { window: string; days: number | null; q: string; kind: string };
+/** The last row of a page, by its sort key: the next page is everything strictly older. */
+export type LogCursor = { at: Date; id: string };
+
+export type LogFilters = {
+  window: string;
+  days: number | null;
+  q: string;
+  kind: string;
+  /** Rows older than this one. Absent: the newest page. */
+  before?: LogCursor;
+};
 
 export type LogPage = {
   rows: LogRow[];
@@ -96,6 +109,8 @@ export type LogPage = {
   /** Rows in the table ignoring every filter, so an empty window is not read as an empty table. */
   allTime: number | null;
   capped: boolean;
+  /** `before=` for the next older page, when this one came back full. */
+  older?: string | null;
   notMigrated: boolean;
   error: string | null;
 };
@@ -144,6 +159,11 @@ export const LOG_SURFACES: Record<LogSurfaceKey, LogSurfaceMeta> = {
       { value: "denied", label: "Denied", title: "A request refused by the capability gate." },
       { value: "impersonate.start", label: "View-as start" },
       { value: "impersonate.end", label: "View-as end" },
+      {
+        value: "impersonate.request",
+        label: "View-as page",
+        title: "A dashboard page or action served while viewing as someone. Failed = a write that was refused.",
+      },
       {
         value: "thread.read",
         label: "Thread read",
@@ -240,6 +260,21 @@ export const LOG_SURFACES: Record<LogSurfaceKey, LogSurfaceMeta> = {
     emptyDetail: "Every mutation writes its row here. An empty window means nothing was changed in it.",
     noun: "changes",
   },
+  // Rendered by its own page (/admin/logs/reveals/), which adds the daily-cap
+  // rail; registered here for the filters, the cursor and the export path.
+  reveals: {
+    label: "Reveals",
+    blurb:
+      "Every time a masked contact detail was unmasked, by whom and why. Masking without a readable reveal log is theatre.",
+    headers: { who: "Who", what: "Revealed", detail: "Reason", from: "From" },
+    kindLabel: "Field",
+    kinds: [{ value: "", label: "Everything" }],
+    searchLabel: "Field, record or reason",
+    emptyTitle: "Nothing revealed yet",
+    emptyDetail:
+      "Contact details are masked until someone reveals one with a written reason. When they do, it appears here.",
+    noun: "reveals",
+  },
 };
 
 export const LOG_SURFACE_ORDER: LogSurfaceKey[] = [
@@ -281,7 +316,26 @@ export function parseLogFilters(
   const allowed = surface ? LOG_SURFACES[surface].kinds.map((kind) => kind.value) : [wanted];
   const kind = allowed.includes(wanted) ? wanted : "";
 
-  return { window: window.value, days: window.days, q: one("q").slice(0, 120), kind };
+  const before = parseLogCursor(one("before"));
+  return { window: window.value, days: window.days, q: one("q").slice(0, 120), kind, ...(before ? { before } : {}) };
+}
+
+/** `<ISO instant>~<id>`: createdAt and id, so rows sharing a millisecond are neither skipped nor repeated. */
+export function logCursorToken(cursor: LogCursor): string {
+  return `${cursor.at.toISOString()}~${cursor.id}`;
+}
+
+export function parseLogCursor(token: string): LogCursor | undefined {
+  const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z)~([A-Za-z0-9_-]{1,64})$/.exec(token);
+  if (!match) return undefined;
+  const at = new Date(match[1]!);
+  return Number.isNaN(at.getTime()) ? undefined : { at, id: match[2]! };
+}
+
+/** The next page's cursor when this one came back full. */
+function olderToken(rows: ReadonlyArray<{ id: string; createdAt: Date }>, take: number): string | null {
+  const last = rows[rows.length - 1];
+  return rows.length >= take && last ? logCursorToken({ at: last.createdAt, id: last.id }) : null;
 }
 
 /** The href for a surface with one filter changed. Defaults are left out of the URL. */
@@ -307,9 +361,18 @@ function since(days: number | null, now: number = Date.now()): Date | null {
   return days === null ? null : new Date(now - days * 24 * 60 * 60 * 1000);
 }
 
-function windowWhere(days: number | null): Record<string, unknown> {
+/**
+ * The window, and the cursor when paging back: at or before the cursor's
+ * instant, minus the rows at that instant whose id is not below it. `NOT`,
+ * because the loaders already spend `OR` and `AND` on search.
+ */
+function windowWhere(days: number | null, before?: LogCursor): Record<string, unknown> {
   const from = since(days);
-  return from ? { createdAt: { gte: from } } : {};
+  if (!from && !before) return {};
+  return {
+    createdAt: { ...(from ? { gte: from } : {}), ...(before ? { lte: before.at } : {}) },
+    ...(before ? { NOT: { createdAt: before.at, id: { gte: before.id } } } : {}),
+  };
 }
 
 const contains = (q: string) => ({ contains: q, mode: "insensitive" as const });
@@ -433,6 +496,8 @@ export async function loadLogSurface(
         return await loadExports(filters, take);
       case "audit":
         return await loadAudit(filters, take);
+      case "reveals":
+        return await loadReveals(filters, take);
     }
   } catch (error) {
     if (isNotMigrated(error)) return { ...EMPTY, matched: null, allTime: null, notMigrated: true };
@@ -447,7 +512,7 @@ export async function loadLogSurface(
 
 async function loadActivity(filters: LogFilters, take: number): Promise<LogPage> {
   const where: Record<string, unknown> = {
-    ...windowWhere(filters.days),
+    ...windowWhere(filters.days, filters.before),
     ...(filters.kind === "staff" ? { staffId: { not: null } } : {}),
     ...(filters.kind === "anon" ? { staffId: null } : {}),
     ...(filters.q
@@ -456,7 +521,7 @@ async function loadActivity(filters: LogFilters, take: number): Promise<LogPage>
   };
 
   const [rows, matched, allTime] = await Promise.all([
-    prisma.activityLog.findMany({ where, orderBy: { createdAt: "desc" }, take }),
+    prisma.activityLog.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take }),
     prisma.activityLog.count({ where }),
     prisma.activityLog.count(),
   ]);
@@ -490,6 +555,7 @@ async function loadActivity(filters: LogFilters, take: number): Promise<LogPage>
     matched,
     allTime,
     capped: rows.length >= take && matched > rows.length,
+    older: olderToken(rows, take),
     notMigrated: false,
     error: null,
   };
@@ -502,18 +568,19 @@ const FAILED_TONE: Record<string, LogTone> = {
   denied: "warn",
   "impersonate.start": "warn",
   "impersonate.end": "info",
+  "impersonate.request": "warn",
   "thread.read": "info",
 };
 
 async function loadSignIns(filters: LogFilters, take: number): Promise<LogPage> {
   const where: Record<string, unknown> = {
-    ...windowWhere(filters.days),
+    ...windowWhere(filters.days, filters.before),
     ...(filters.kind === "failed" ? { outcome: "failed" } : filters.kind ? { kind: filters.kind } : {}),
     ...(filters.q ? { email: contains(filters.q) } : {}),
   };
 
   const [rows, matched, allTime] = await Promise.all([
-    prisma.accessLog.findMany({ where, orderBy: { createdAt: "desc" }, take }),
+    prisma.accessLog.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take }),
     prisma.accessLog.count({ where }),
     prisma.accessLog.count(),
   ]);
@@ -543,6 +610,7 @@ async function loadSignIns(filters: LogFilters, take: number): Promise<LogPage> 
     matched,
     allTime,
     capped: rows.length >= take && matched > rows.length,
+    older: olderToken(rows, take),
     notMigrated: false,
     error: null,
   };
@@ -550,14 +618,14 @@ async function loadSignIns(filters: LogFilters, take: number): Promise<LogPage> 
 
 async function loadSearches(filters: LogFilters, take: number): Promise<LogPage> {
   const where: Record<string, unknown> = {
-    ...windowWhere(filters.days),
+    ...windowWhere(filters.days, filters.before),
     ...(filters.kind === "zero" ? { resultCount: 0 } : {}),
     ...(filters.kind === "hits" ? { resultCount: { gt: 0 } } : {}),
     ...(filters.q ? { normalised: contains(filters.q.toLowerCase()) } : {}),
   };
 
   const [rows, matched, allTime] = await Promise.all([
-    prisma.searchLog.findMany({ where, orderBy: { createdAt: "desc" }, take }),
+    prisma.searchLog.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take }),
     prisma.searchLog.count({ where }),
     prisma.searchLog.count(),
   ]);
@@ -590,6 +658,7 @@ async function loadSearches(filters: LogFilters, take: number): Promise<LogPage>
     matched,
     allTime,
     capped: rows.length >= take && matched > rows.length,
+    older: olderToken(rows, take),
     notMigrated: false,
     error: null,
   };
@@ -605,7 +674,7 @@ async function loadSearches(filters: LogFilters, take: number): Promise<LogPage>
  */
 async function loadVisits(filters: LogFilters, take: number): Promise<LogPage> {
   const where: Record<string, unknown> = {
-    ...windowWhere(filters.days),
+    ...windowWhere(filters.days, filters.before),
     ...(filters.q ? { path: contains(filters.q) } : {}),
   };
 
@@ -669,7 +738,7 @@ const WORK_TONE: Record<string, LogTone> = {
 
 async function loadStaffWork(filters: LogFilters, take: number): Promise<LogPage> {
   const where: Record<string, unknown> = {
-    ...windowWhere(filters.days),
+    ...windowWhere(filters.days, filters.before),
     ...(filters.kind === "help" ? { needsHelp: true } : filters.kind ? { status: filters.kind } : {}),
     ...(filters.q
       ? { OR: [{ title: contains(filters.q) }, { subjectId: contains(filters.q) }, { type: contains(filters.q) }] }
@@ -679,7 +748,7 @@ async function loadStaffWork(filters: LogFilters, take: number): Promise<LogPage
   const [rows, matched, allTime] = await Promise.all([
     prisma.workItem.findMany({
       where,
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take,
       select: {
         id: true,
@@ -712,6 +781,7 @@ async function loadStaffWork(filters: LogFilters, take: number): Promise<LogPage
     matched,
     allTime,
     capped: rows.length >= take && matched > rows.length,
+    older: olderToken(rows, take),
     notMigrated: false,
     error: null,
   };
@@ -719,14 +789,14 @@ async function loadStaffWork(filters: LogFilters, take: number): Promise<LogPage
 
 async function loadExports(filters: LogFilters, take: number): Promise<LogPage> {
   const where: Record<string, unknown> = {
-    ...windowWhere(filters.days),
+    ...windowWhere(filters.days, filters.before),
     ...(filters.kind === "pii" ? { containsPii: true } : {}),
     ...(filters.kind === "approved" ? { approvedById: { not: null } } : {}),
     ...(filters.q ? { surface: contains(filters.q) } : {}),
   };
 
   const [rows, matched, allTime] = await Promise.all([
-    prisma.exportLog.findMany({ where, orderBy: { createdAt: "desc" }, take }),
+    prisma.exportLog.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take }),
     prisma.exportLog.count({ where }),
     prisma.exportLog.count(),
   ]);
@@ -754,6 +824,7 @@ async function loadExports(filters: LogFilters, take: number): Promise<LogPage> 
     matched,
     allTime,
     capped: rows.length >= take && matched > rows.length,
+    older: olderToken(rows, take),
     notMigrated: false,
     error: null,
   };
@@ -762,7 +833,7 @@ async function loadExports(filters: LogFilters, take: number): Promise<LogPage> 
 async function loadAudit(filters: LogFilters, take: number): Promise<LogPage> {
   const prefixes = AUDIT_GROUPS[filters.kind];
   const where: Record<string, unknown> = {
-    ...windowWhere(filters.days),
+    ...windowWhere(filters.days, filters.before),
     ...(prefixes ? { OR: prefixes.map((prefix) => ({ action: { startsWith: `${prefix}.` } })) } : {}),
     ...(filters.q
       ? {
@@ -782,7 +853,7 @@ async function loadAudit(filters: LogFilters, take: number): Promise<LogPage> {
   const [rows, matched, allTime] = await Promise.all([
     prisma.auditLog.findMany({
       where,
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take,
       // Never a blanket select: the actor's User row carries a passwordHash,
       // and beforeJson/afterJson are a second copy of whatever changed —
@@ -815,6 +886,59 @@ async function loadAudit(filters: LogFilters, take: number): Promise<LogPage> {
     matched,
     allTime,
     capped: rows.length >= take && matched > rows.length,
+    older: olderToken(rows, take),
+    notMigrated: false,
+    error: null,
+  };
+}
+
+async function loadReveals(filters: LogFilters, take: number): Promise<LogPage> {
+  const where: Record<string, unknown> = {
+    ...windowWhere(filters.days, filters.before),
+    ...(filters.q
+      ? {
+          OR: [
+            { field: contains(filters.q) },
+            { subjectType: contains(filters.q) },
+            { subjectId: contains(filters.q) },
+            { reason: contains(filters.q) },
+          ],
+        }
+      : {}),
+  };
+
+  const [rows, matched, allTime] = await Promise.all([
+    prisma.revealLog.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take }),
+    prisma.revealLog.count({ where }),
+    prisma.revealLog.count(),
+  ]);
+
+  const people = await resolvePeople(
+    rows.map((row) => row.staffId),
+    [],
+  );
+
+  return {
+    rows: rows.map((row) => {
+      const person = people.byStaff.get(row.staffId) ?? null;
+      return {
+        id: row.id,
+        at: row.createdAt,
+        who:
+          person?.label ??
+          (row.staffId.startsWith("env:") ? `${personLabel(row.staffId.slice(4))} (env owner)` : row.staffId),
+        personId: person?.userId ?? null,
+        what: `${row.field} on ${row.subjectType}`,
+        record: row.subjectId,
+        detail: row.reason,
+        from: row.ipAddress,
+        tone: "idle" as const,
+      };
+    }),
+    matched,
+    allTime,
+    capped: rows.length >= take && matched > rows.length,
+    older: olderToken(rows, take),
     notMigrated: false,
     error: null,
   };
@@ -877,6 +1001,7 @@ export async function loadLogsOverview(days = 7, now: number = Date.now()): Prom
     "staff-work": work,
     exports,
     audit,
+    reveals,
   };
 
   return {
@@ -1176,7 +1301,7 @@ function csvOf(rows: LogRow[]): string {
     rows.map((row) => ({
       at: row.at ? row.at.toISOString() : "",
       who: row.who,
-      what: row.what,
+      what: row.record ? `${row.what} · ${row.record}` : row.what,
       detail: row.detail ?? "",
       from: row.from ?? "",
     })),

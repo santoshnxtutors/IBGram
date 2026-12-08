@@ -1,90 +1,56 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState } from "react";
-
-import { ReasonDialog } from "../_ui/ReasonDialog";
+import { softDeleteTutorAction } from "../_lib/account-actions";
+import { ReasonActionButton } from "../_ui/ReasonActionButton";
+import { scheduleAccountDeletionAction } from "../system/deletions/actions";
 
 /**
- * Permanently deletes a student or tutor account, behind a typed reason and an
- * explicit confirmation.
+ * Deletes a student or tutor account, recoverably, behind a typed reason.
  *
- * `DELETE /admin/api/accounts/[id]` now holds `access.manage`, which is
- * reason-gated: without a written reason the server answers 422, so the old
- * `window.prompt("type DELETE")` flow could no longer complete at all. The
- * reason is also the thing that makes the audit row useful — this is a hard
- * delete with no backup, so "who removed this account and why" has to be
- * answerable afterwards.
+ * This used to be a hard delete with no backup. Now a tutor with a live
+ * profile goes through the recoverable soft delete (off the public site at
+ * once, restorable for 30 days from Pending deletions or its record), and any
+ * other account gets the same 30-day window a self-service deletion has: it is
+ * signed out and suspended, and erased on the date unless someone cancels.
  */
 export function DeleteAccountButton({
   userId,
   name,
   isTutor,
+  tutorId = null,
 }: {
   userId: string;
   name: string;
+  /** Only changes the wording when there is no tutor profile to delete. */
   isTutor: boolean;
+  /** The live tutor profile, when there is one: it is deleted recoverably instead. */
+  tutorId?: string | null;
 }) {
-  const router = useRouter();
-  const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const what = isTutor
-    ? "account, tutor profile and public tutor page"
-    : "account and student profile";
-
-  async function handleConfirm(reason: string) {
-    setBusy(true);
-    setError(null);
-    try {
-      const response = await fetch(`/admin/api/accounts/${userId}/`, {
-        method: "DELETE",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ reason }),
-      });
-      if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(body?.error ?? "Could not delete this account.");
-      }
-      setOpen(false);
-      setBusy(false);
-      router.refresh();
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not delete this account.");
-      setBusy(false);
-    }
+  if (tutorId) {
+    return (
+      <ReasonActionButton
+        label="Delete tutor…"
+        title={`Delete ${name}`}
+        detail="The profile comes off the public site at once and every session is revoked. You can restore it for 30 days from Pending deletions or the tutor's record; after that it is erased for good."
+        confirmLabel="Delete"
+        requireTyped="DELETE"
+        tone="danger"
+        fields={{ tutorId }}
+        action={(form) => softDeleteTutorAction({ tutorId: String(form.get("tutorId") ?? ""), reason: String(form.get("reason") ?? "") })}
+      />
+    );
   }
 
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => {
-          setError(null);
-          setOpen(true);
-        }}
-        disabled={busy}
-        className="rounded-full border border-[var(--ac-danger)] px-4 py-2 text-xs font-bold text-[var(--ac-danger)] transition-colors hover:bg-[var(--ac-danger-50)] disabled:opacity-50"
-      >
-        {busy ? "Deleting…" : "Delete account"}
-      </button>
-
-      <ReasonDialog
-        open={open}
-        title={`Permanently delete ${name}`}
-        detail={`This removes their ${what}, plus every demo request and booking they have. There is no backup and this cannot be undone.`}
-        confirmLabel="Delete account"
-        requireTyped="DELETE"
-        tone="danger"
-        error={error}
-        busy={busy}
-        onCancel={() => {
-          setOpen(false);
-          setError(null);
-        }}
-        onConfirm={handleConfirm}
-      />
-    </>
+    <ReasonActionButton
+      label="Delete account…"
+      title={`Delete ${name}`}
+      detail={`They are signed out and can no longer sign in. The ${isTutor ? "tutor login" : "account and student profile"} is erased in 30 days unless you cancel it on Pending deletions; payment records are kept.`}
+      confirmLabel="Schedule deletion"
+      requireTyped="DELETE"
+      tone="danger"
+      fields={{ userId }}
+      action={scheduleAccountDeletionAction}
+    />
   );
 }

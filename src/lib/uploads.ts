@@ -8,6 +8,8 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 
+import { cloudinaryAccount } from "@/lib/integrations/runtime";
+import { HEAVY_BYTES, HEAVY_WIDTH } from "@/lib/media/assets";
 import { PARTICIPANT_UPLOAD_ROOTS } from "@/lib/uploads-privacy";
 
 /**
@@ -72,8 +74,8 @@ export async function uploadToCloudinary(
   file: File,
   folder: string,
 ): Promise<{ url: string; publicId: string; width?: number; height?: number }> {
-  const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
-  const uploadPreset = process.env.CLOUDINARY_UPLOAD_PRESET?.trim();
+  // The integrations hub's `cloudinary` row when it names both, else .env.
+  const { cloudName, uploadPreset } = await cloudinaryAccount();
   if (!cloudName || !uploadPreset) throw new Error("Cloudinary is not configured.");
 
   const form = new FormData();
@@ -159,5 +161,44 @@ export async function storeUpload(file: File, folder: string): Promise<StoredUpl
     return { provider: "cloudinary", key: cloud.publicId, url: cloud.url, width: cloud.width, height: cloud.height };
   } catch {
     return saveToDisk(file, folder);
+  }
+}
+
+/** Raster formats sharp re-encodes. Not GIF: it is nearly always animated, and one frame would survive. */
+const OPTIMISABLE = new Set(["image/jpeg", "image/png", "image/webp", "image/avif"]);
+
+/**
+ * An over-budget image (`weightVerdict`'s HEAVY_BYTES / HEAVY_WIDTH), re-encoded
+ * before it is stored: WebP, at most HEAVY_WIDTH wide, turned upright from its
+ * EXIF orientation, and with the EXIF itself — GPS included — dropped. WebP
+ * keeps an alpha channel, so a transparent PNG stays transparent.
+ *
+ * Null means "store the upload as it came": under budget, not a raster format,
+ * animated, unreadable, no smaller after re-encoding, or no sharp on this
+ * server — it arrives as Next's optional dependency, not this app's.
+ */
+export async function optimiseImage(file: File): Promise<{ file: File; width: number; height: number } | null> {
+  if (!OPTIMISABLE.has(file.type)) return null;
+  const sharp = await import("sharp").then((module) => module.default).catch(() => null);
+  if (!sharp) return null;
+
+  try {
+    const input = Buffer.from(await file.arrayBuffer());
+    const meta = await sharp(input).metadata();
+    if ((meta.pages ?? 1) > 1) return null;
+    if (file.size <= HEAVY_BYTES && (meta.width ?? 0) <= HEAVY_WIDTH) return null;
+
+    const { data, info } = await sharp(input)
+      .autoOrient()
+      .resize({ width: HEAVY_WIDTH, withoutEnlargement: true })
+      .webp({ quality: 80 })
+      .toBuffer({ resolveWithObject: true });
+    if (data.length >= file.size) return null;
+
+    const name = `${file.name.replace(/\.[^.]+$/, "") || "image"}.webp`;
+    return { file: new File([new Uint8Array(data)], name, { type: "image/webp" }), width: info.width, height: info.height };
+  } catch {
+    // A file sharp cannot decode is stored untouched, exactly as before.
+    return null;
   }
 }

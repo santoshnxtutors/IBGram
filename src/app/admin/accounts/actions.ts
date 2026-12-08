@@ -49,7 +49,8 @@ import { AuditRequiredError, mutateAs } from "../_lib/audit";
 
 export type AssignmentActionResult =
   | { ok: true; message: string; assignmentId: string; chatOpened: boolean }
-  | { ok: false; error: string; problems: string[] };
+  /** `confirm: "tutor-full"`: resend with `confirmFull=1` once the operator has seen why. */
+  | { ok: false; error: string; problems: string[]; confirm?: "tutor-full" };
 
 const PATH = "/admin/accounts";
 
@@ -120,6 +121,7 @@ export async function assignTutorAction(form: FormData): Promise<AssignmentActio
               approved: true,
               hourlyRate: true,
               currency: true,
+              acceptingStudents: true,
             },
           })
         : null,
@@ -177,6 +179,21 @@ export async function assignTutorAction(form: FormData): Promise<AssignmentActio
       };
     }
 
+    /**
+     * "I'm full" stops the open feed and student self-routing; ops assigning by
+     * hand is the one route left, so it stops here too until the operator says
+     * they know. Not a refusal: a tutor may well agree to one more student.
+     */
+    const tutorFull = tutorRow?.acceptingStudents === false;
+    if (tutorFull && text(form, "confirmFull") !== "1") {
+      return {
+        ok: false,
+        error: `${tutorRow?.displayName ?? "This tutor"} has marked themselves full and is not taking new students. Assign anyway only if they agreed to this one.`,
+        problems: [],
+        confirm: "tutor-full",
+      };
+    }
+
     const { row } = draft;
     const summary = assignmentSummary(draft);
 
@@ -196,6 +213,8 @@ export async function assignTutorAction(form: FormData): Promise<AssignmentActio
         total: draft.quote?.total ?? null,
         validDays: draft.validDays,
         summary,
+        // Recorded only when it was overridden, so the trail shows who chose to.
+        ...(tutorFull ? { tutorMarkedFull: true } : {}),
       },
       run: async (tx) =>
         tx.tuitionPackage.create({

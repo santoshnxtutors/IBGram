@@ -6,7 +6,7 @@ import {
   MIN_CUSTOM_SESSIONS,
   PAID_PLANS,
   PLANS,
-  discountPercentFor,
+  boughtPlanById,
   quoteCustom,
   validDaysFor,
   hasUsableRate,
@@ -67,13 +67,14 @@ describe("the price", () => {
     expect(Number.isInteger(starter.quote.amountMinor)).toBe(true);
   });
 
-  it("discounts the longer plans, and says so on the line", () => {
-    const standard = quotePlan(TUTOR, planById("standard")!, START);
-    expect(standard.quote.subtotal).toBe("30000.00");
-    expect(standard.quote.discount).toBe("1500.00");
-    expect(standard.quote.total).toBe("28500.00");
-    // The label is what the parent reads, so it names the reason.
-    expect(standard.quote.applied[0]?.label).toMatch(/5% off for booking 12 lessons/);
+  it("charges the same per lesson on every plan, with no discount", () => {
+    expect(PAID_PLANS.map((plan) => plan.sessions)).toEqual([4, 8, 12]);
+    for (const quoted of quoteAllPlans(TUTOR, START)) {
+      expect(quoted.quote.discount).toBe("0.00");
+      expect(quoted.quote.applied).toEqual([]);
+      expect(quoted.quote.total).toBe(`${2500 * quoted.plan.sessions}.00`);
+      expect(quoted.perSession).toBe("2500.00");
+    }
   });
 
   it("adds up: per-lesson times sessions never exceeds the total", () => {
@@ -97,14 +98,6 @@ describe("the price", () => {
     }
   });
 
-  it("derives per-lesson from the DISCOUNTED total, not from the rate", () => {
-    // Showing the undiscounted rate beside a discounted total is the oldest
-    // misleading price on the internet.
-    const intensive = quotePlan(TUTOR, planById("intensive")!, START);
-    expect(Number(intensive.perSession)).toBeLessThan(2500);
-    expect(intensive.perSession).toBe("2250.00");
-  });
-
   it("never divides through a float", () => {
     // 2999.97 / 3 is 999.9899999999999 in IEEE 754. This is the shape of
     // input that exposes it.
@@ -125,8 +118,8 @@ describe("validity", () => {
       expect(plan.validDays).toBeGreaterThan(0);
     }
 
-    const standard = quotePlan(TUTOR, planById("standard")!, START);
-    expect(standard.expiresAt.toISOString().slice(0, 10)).toBe("2026-07-30");
+    const twelve = quotePlan(TUTOR, planById("twelve")!, START);
+    expect(twelve.expiresAt.toISOString().slice(0, 10)).toBe("2026-07-30");
   });
 
   it("keeps the demo short, so it cannot sit on a calendar for a term", () => {
@@ -154,22 +147,14 @@ describe("the catalogue", () => {
     expect(quoteAllPlans(TUTOR, START)).toHaveLength(PAID_PLANS.length);
   });
 
-  it("gets cheaper per lesson as the commitment grows", () => {
-    // If it does not, the discount ladder is decoration and the longer plans
-    // are just a bigger bill.
-    const per = quoteAllPlans(TUTOR, START).map((quoted) => Number(quoted.perSession));
-    for (let at = 1; at < per.length; at += 1) {
-      expect(per[at]!).toBeLessThanOrEqual(per[at - 1]!);
-    }
-  });
-
-  it("keeps the discount ladder shallow enough to be honest", () => {
-    // A 30% "intensive" discount reads as a markup on the smaller plans —
-    // and it is one.
-    for (const plan of PLANS) {
-      expect(plan.discountPercent).toBeLessThanOrEqual(15);
-      expect(plan.discountPercent).toBeGreaterThanOrEqual(0);
-    }
+  it("no longer sells the old plans, but still fulfils an order that bought one", () => {
+    // An order carries the plan id, so an id must keep the size it was paid for.
+    expect(planById("standard")).toBeNull();
+    expect(planById("intensive")).toBeNull();
+    expect(boughtPlanById("standard")?.sessions).toBe(12);
+    expect(boughtPlanById("intensive")?.sessions).toBe(24);
+    expect(boughtPlanById("eight")?.sessions).toBe(8);
+    expect(boughtPlanById("enterprise")).toBeNull();
   });
 
   it("returns null for an unknown plan rather than a default", () => {
@@ -202,22 +187,8 @@ describe("a custom number of lessons", () => {
     }
   });
 
-  it("earns the discount tier its size qualifies for", () => {
-    // 15 lessons is past the 12 threshold, so it gets the 12-lesson rate —
-    // not nothing for failing to be exactly 12.
-    expect(discountPercentFor(1)).toBe(0);
-    expect(discountPercentFor(11)).toBe(0);
-    expect(discountPercentFor(12)).toBe(5);
-    expect(discountPercentFor(15)).toBe(5);
-    expect(discountPercentFor(24)).toBe(10);
-    expect(discountPercentFor(40)).toBe(10);
-  });
-
-  it("derives the ladder from the catalogue, so one policy exists", () => {
-    // If a plan's discount changes, the custom tier must move with it.
-    for (const plan of PAID_PLANS) {
-      expect(discountPercentFor(plan.sessions)).toBe(plan.discountPercent);
-    }
+  it("gives no discount however many lessons are chosen", () => {
+    expect(quoteCustom(TUTOR, 40, START).quote.total).toBe("100000.00");
   });
 
   it("refuses a count outside the bounds rather than clamping it", () => {

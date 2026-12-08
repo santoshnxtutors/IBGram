@@ -112,6 +112,8 @@ export function RoutingForms({
   // `strategy` is held in state only so the "named" person field can appear
   // when it is relevant; everything else is submitted straight from the form.
   const [strategy, setStrategy] = useState(strategies[0]?.value ?? "least-loaded");
+  // Held for the same reason: a support conversation has no facets to match.
+  const [surface, setSurface] = useState("leads");
 
   return (
     <>
@@ -125,6 +127,19 @@ export function RoutingForms({
           }}
         >
           <div style={{ display: "grid", gap: "12px", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))" }}>
+            <div>
+              <label style={LABEL} htmlFor="rule-surface">Queue</label>
+              <select
+                id="rule-surface"
+                name="surface"
+                style={FIELD}
+                value={surface}
+                onChange={(e) => setSurface(e.target.value)}
+              >
+                <option value="leads">New enquiries</option>
+                <option value="support">Support conversations</option>
+              </select>
+            </div>
             <div>
               <label style={LABEL} htmlFor="rule-name">Name</label>
               <input id="rule-name" name="name" required style={FIELD} placeholder="Gurgaon physics" />
@@ -170,15 +185,24 @@ export function RoutingForms({
             )}
           </div>
 
-          <p style={{ ...LABEL, marginTop: "14px", marginBottom: "6px" }}>Matches</p>
-          <div style={{ display: "grid", gap: "12px", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
-            <input name="subject" style={FIELD} placeholder="Subject" aria-label="Subject" />
-            <input name="curriculum" style={FIELD} placeholder="Curriculum" aria-label="Curriculum" />
-            <input name="city" style={FIELD} placeholder="City" aria-label="City" />
-            <input name="language" style={FIELD} placeholder="Language" aria-label="Language" />
-            <input name="valueMin" type="number" style={FIELD} placeholder="Value from" aria-label="Value from" />
-            <input name="valueMax" type="number" style={FIELD} placeholder="Value under" aria-label="Value under" />
-          </div>
+          {surface === "support" ? (
+            <p style={{ marginTop: "14px", fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
+              A support conversation has no subject, city or value to match, so a support rule takes every new
+              one, and only people who can reply in the inbox are given one. The first live support rule decides.
+            </p>
+          ) : (
+            <>
+              <p style={{ ...LABEL, marginTop: "14px", marginBottom: "6px" }}>Matches</p>
+              <div style={{ display: "grid", gap: "12px", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
+                <input name="subject" style={FIELD} placeholder="Subject" aria-label="Subject" />
+                <input name="curriculum" style={FIELD} placeholder="Curriculum" aria-label="Curriculum" />
+                <input name="city" style={FIELD} placeholder="City" aria-label="City" />
+                <input name="language" style={FIELD} placeholder="Language" aria-label="Language" />
+                <input name="valueMin" type="number" style={FIELD} placeholder="Value from" aria-label="Value from" />
+                <input name="valueMax" type="number" style={FIELD} placeholder="Value under" aria-label="Value under" />
+              </div>
+            </>
+          )}
 
           <label style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "14px", fontSize: "var(--ac-text-sm)", color: "var(--ac-ink-2)" }}>
             <input type="checkbox" name="enabled" defaultChecked /> Live straight away
@@ -229,7 +253,7 @@ export function RoutingForms({
 
       <Card
         title="Set an SLA"
-        hint="One policy per stage. Saving a stage that already has a policy replaces it."
+        hint="The clock runs from arrival to the first response. Saving replaces the current policy; later stages are tracked with a next action on the demand desk."
       >
         <form
           action={(formData) => {
@@ -242,8 +266,9 @@ export function RoutingForms({
               <input id="policy-name" name="name" required style={FIELD} placeholder="New enquiry" />
             </div>
             <div>
+              {/* The only stage with a clock: ingest stamps it, and leaving "new" stops it. */}
               <label style={LABEL} htmlFor="policy-stage">Stage</label>
-              <input id="policy-stage" name="stage" required style={FIELD} defaultValue="new" />
+              <input id="policy-stage" name="stage" readOnly value="new" style={FIELD} />
             </div>
             <div>
               <label style={LABEL} htmlFor="policy-minutes">Minutes</label>

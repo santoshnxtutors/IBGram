@@ -33,6 +33,8 @@ export type GiveBackResult = {
    * no longer active. See the comment on `returnTo`.
    */
   kept: number;
+  /** Rows whose write failed; they keep their stamp, so the next pass retries them. */
+  failed: number;
 };
 
 /**
@@ -83,71 +85,85 @@ export async function runGiveBack(now: Date = new Date()): Promise<GiveBackResul
   let leadsReturned = 0;
   let workReturned = 0;
   let kept = 0;
+  let failed = 0;
 
+  // Each row in its own try: this runs from the five-minute tick, and one
+  // row's failed write must not leave every row after it with its colleague.
+  // The failed row keeps its stamp, so the next pass simply tries it again.
   for (const lead of leads) {
-    const target = returnTo(lead.handedFrom);
-    const moved = await prisma.lead.updateMany({
-      // The whole precondition, not just "a stamp is present": a row re-covered
-      // between the read and this write still carries a stamp, and `not: null`
-      // would cancel that new arrangement and send the row to the target read a
-      // moment ago. Clearing the stamp still makes a second pass match nothing.
-      where: { id: lead.id, giveBackAt: due },
-      data: {
-        ...(target ? { ownerId: target } : {}),
-        handedFromId: null,
-        giveBackAt: null,
-      },
-    });
-    // Another pass already took this one.
-    if (moved.count === 0) continue;
+    try {
+      const target = returnTo(lead.handedFrom);
+      const moved = await prisma.lead.updateMany({
+        // The whole precondition, not just "a stamp is present": a row re-covered
+        // between the read and this write still carries a stamp, and `not: null`
+        // would cancel that new arrangement and send the row to the target read a
+        // moment ago. Clearing the stamp still makes a second pass match nothing.
+        where: { id: lead.id, giveBackAt: due },
+        data: {
+          ...(target ? { ownerId: target } : {}),
+          handedFromId: null,
+          giveBackAt: null,
+        },
+      });
+      // Another pass already took this one.
+      if (moved.count === 0) continue;
 
-    if (target) leadsReturned += 1;
-    else kept += 1;
+      if (target) leadsReturned += 1;
+      else kept += 1;
 
-    await writeAudit({
-      action: target ? "lead.giveback" : "lead.giveback.kept",
-      entityType: "Lead",
-      entityId: lead.id,
-      metadata: {
-        from: lead.ownerId,
-        to: target,
-        originalOwnerId: lead.handedFromId,
-        originalOwnerStatus: lead.handedFrom?.status ?? null,
-        returnedAt: now.toISOString(),
-      },
-    });
+      await writeAudit({
+        action: target ? "lead.giveback" : "lead.giveback.kept",
+        entityType: "Lead",
+        entityId: lead.id,
+        metadata: {
+          from: lead.ownerId,
+          to: target,
+          originalOwnerId: lead.handedFromId,
+          originalOwnerStatus: lead.handedFrom?.status ?? null,
+          returnedAt: now.toISOString(),
+        },
+      });
+    } catch (error) {
+      failed += 1;
+      console.error(`[work] could not give back lead ${lead.id}:`, error);
+    }
   }
 
   for (const item of work) {
-    const target = returnTo(item.handedFrom);
-    const moved = await prisma.workItem.updateMany({
-      where: { id: item.id, giveBackAt: due },
-      data: {
-        ...(target ? { assigneeId: target } : {}),
-        handedFromId: null,
-        giveBackAt: null,
-      },
-    });
-    if (moved.count === 0) continue;
+    try {
+      const target = returnTo(item.handedFrom);
+      const moved = await prisma.workItem.updateMany({
+        where: { id: item.id, giveBackAt: due },
+        data: {
+          ...(target ? { assigneeId: target } : {}),
+          handedFromId: null,
+          giveBackAt: null,
+        },
+      });
+      if (moved.count === 0) continue;
 
-    if (target) workReturned += 1;
-    else kept += 1;
+      if (target) workReturned += 1;
+      else kept += 1;
 
-    await writeAudit({
-      action: target ? "work.giveback" : "work.giveback.kept",
-      entityType: "WorkItem",
-      entityId: item.id,
-      metadata: {
-        from: item.assigneeId,
-        to: target,
-        originalAssigneeId: item.handedFromId,
-        originalAssigneeStatus: item.handedFrom?.status ?? null,
-        returnedAt: now.toISOString(),
-      },
-    });
+      await writeAudit({
+        action: target ? "work.giveback" : "work.giveback.kept",
+        entityType: "WorkItem",
+        entityId: item.id,
+        metadata: {
+          from: item.assigneeId,
+          to: target,
+          originalAssigneeId: item.handedFromId,
+          originalAssigneeStatus: item.handedFrom?.status ?? null,
+          returnedAt: now.toISOString(),
+        },
+      });
+    } catch (error) {
+      failed += 1;
+      console.error(`[work] could not give back work item ${item.id}:`, error);
+    }
   }
 
-  return { scanned: leads.length + work.length, leadsReturned, workReturned, kept };
+  return { scanned: leads.length + work.length, leadsReturned, workReturned, kept, failed };
 }
 
 /** A failed audit insert must not abandon the rest of the sweep mid-queue. */

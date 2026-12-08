@@ -6,7 +6,7 @@ import { SITE_URL } from "@/lib/seo/slug-utils";
 import { serialiseFilters } from "../_ui/ledger-filters";
 import { computeNextRun, dueReports, markReportRun } from "./reports";
 import { DEFAULT_DENSITY, isSavedViewDensity, sanitiseColumns, sanitiseClauses, viewHref } from "./saved-views";
-import { countMatching } from "./surface-query";
+import { countMatching, isQueryableSurface } from "./surface-query";
 
 /**
  * Mail every scheduled report that is due.
@@ -40,9 +40,19 @@ export async function sendDueReports(now: Date = new Date()): Promise<{ due: num
         select: { id: true, surface: true, filters: true, columns: true, sort: true, density: true },
       });
       if (!view) throw new Error("The saved view behind this report no longer exists.");
+      // countMatching answers 0 for a list it cannot query; mailing "0 rows" would be false.
+      if (!isQueryableSurface(view.surface)) {
+        throw new Error("A scheduled report cannot count the list this view is on, so nothing was sent.");
+      }
 
       const clauses = sanitiseClauses(view.filters);
-      const count = await countMatching(view.surface, serialiseFilters(clauses));
+      // Counted inside the report owner's territory, the same rows the link
+      // shows them: a Gurgaon operator's report must not mail a national total.
+      const scopes = await prisma.staffScope.findMany({
+        where: { staffId: report.staffId },
+        select: { kind: true, refId: true, startedAt: true, endedAt: true },
+      });
+      const count = await countMatching(view.surface, serialiseFilters(clauses), { scopes });
       const link = `${SITE_URL}${viewHref(`/admin/${view.surface}`, {
         id: view.id,
         filters: clauses,

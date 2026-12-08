@@ -180,6 +180,8 @@ model User {
   @@index([status])
   @@index([deletedAt])
   @@index([deletionScheduledFor])
+  // ⌘K search: lower()/phone expression indexes Prisma cannot express, in
+  // database/migrations/phase15/030-a3-console-search-indexes.sql.
 }
 
 enum DemoBookingStatus {
@@ -240,6 +242,8 @@ model StudentProfile {
   user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([status])
+  // ⌘K search: phone expression index Prisma cannot express, in
+  // database/migrations/phase15/030-a3-console-search-indexes.sql.
 }
 
 /// Every "Book a Demo" a student sends from /student/tutors, for any published
@@ -296,6 +300,10 @@ model DemoBooking {
   guardianEmail     String?
   guardianConsentAt DateTime?
 
+  /// When the tutor first answered this ask (accept, decline or another time):
+  /// the demo response clock in the reply-speed median. phase15/130.
+  answeredAt DateTime?
+
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
   rescheduledFrom DemoBooking?  @relation("DemoReschedule", fields: [rescheduledFromId], references: [id], onDelete: SetNull)
@@ -309,6 +317,7 @@ model DemoBooking {
   @@index([tutorId])
   @@index([status])
   @@index([scheduledAt])
+  @@index([tutorId, answeredAt])
 }
 
 model Role {
@@ -365,7 +374,7 @@ model Session {
   updatedAt DateTime  @updatedAt
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([tokenHash])
+  // No @@index([tokenHash]): @unique already indexes it (phase15/156).
   @@index([userId])
   @@index([expiresAt])
 }
@@ -385,7 +394,7 @@ model RefreshToken {
   updatedAt DateTime  @updatedAt
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([tokenHash])
+  // No @@index([tokenHash]): @unique already indexes it (phase15/156).
   @@index([userId])
   @@index([sessionId])
   @@index([expiresAt])
@@ -496,7 +505,8 @@ model GeneratedPage {
   @@index([slug])
   @@index([pageType])
   @@index([curriculum])
-  @@index([status])
+  // The page lists filter by status and type and sort by updatedAt; status alone uses the leading column (phase15/150).
+  @@index([status, pageType, updatedAt])
   @@index([indexFlag])
   @@index([cityId])
   @@index([areaId])
@@ -909,6 +919,8 @@ model Tutor {
 
   @@index([status])
   @@index([deletedAt])
+  // ⌘K search: lower()/phone expression indexes Prisma cannot express, in
+  // database/migrations/phase15/030-a3-console-search-indexes.sql.
 }
 
 /// Per-tutor subject/board landing pages ("Tutor Reach"). Each row is one
@@ -1399,6 +1411,7 @@ model Asset {
   @@unique([provider, key])
   @@index([folderId])
   @@index([createdById])
+  @@index([createdAt, id])
 }
 
 model CsvImport {
@@ -1467,7 +1480,10 @@ model AuditLog {
   actor      User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([actorId])
-  @@index([entityType])
+  // One record's history, newest first (360 pages, inspector); also serves entityType alone (phase15/150).
+  @@index([entityType, entityId, createdAt])
+  // entityId IN (...) without a type: the student 360 audit trail.
+  @@index([entityId])
   @@index([requestId])
   @@index([createdAt])
 }
@@ -1747,6 +1763,8 @@ model ContactLead {
   @@index([status])
   @@index([createdAt])
   @@index([email])
+  // ⌘K search: lower()/phone expression indexes Prisma cannot express, in
+  // database/migrations/phase15/030-a3-console-search-indexes.sql.
 }
 
 enum PaymentStatus {
@@ -1841,8 +1859,8 @@ model Conversation {
   /// The Phase 7 mirror of this conversation. Null until the backfill runs.
   thread        Thread?   @relation("ThreadSource")
 
+  // studentId lookups use the unique index's leading column (phase15/156).
   @@unique([studentId, tutorId])
-  @@index([studentId])
   @@index([tutorId])
   @@index([lastMessageAt])
 }
@@ -2070,6 +2088,7 @@ model StaffMember {
   slaEscalations SlaPolicy[]    @relation("SlaEscalateTo")
   assignedWork   WorkItem[]     @relation("WorkItemAssignee")
   handedOverWork WorkItem[]     @relation("WorkItemHandedFrom")
+  workComments   WorkComment[]  @relation("WorkCommentAuthor")
   handedLeads    Lead[]         @relation("LeadHandedFrom")
   notifications  Notification[] @relation("StaffNotifications")
 
@@ -2169,6 +2188,8 @@ model ActivityLog {
 
   @@index([staffId, createdAt])
   @@index([createdAt])
+  // The 360 pages' "who looked at this record" panels (phase15/150).
+  @@index([entityId, createdAt])
 }
 
 /// Sign-in, sign-out, lockout, impersonation. Separate from AuditLog because
@@ -2778,8 +2799,8 @@ model FxRate {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  // The unique index serves lookups too; the identical @@index was dropped (phase15/156).
   @@unique([currency, asOf])
-  @@index([currency, asOf])
 }
 
 /// When -> if -> then.
@@ -2827,6 +2848,10 @@ model AutomationRule {
 
   createdBy StaffMember?    @relation("AutomationRuleCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   runs      AutomationRun[]
+  /// Phase 15: actions held by a `wait` step, and the last state a
+  /// condition-trigger rule saw per record.
+  waits           AutomationWait[]
+  conditionStates AutomationConditionState[]
 
   @@index([enabled])
 }
@@ -2865,6 +2890,54 @@ model AutomationRun {
   @@index([ruleId, startedAt])
   @@index([status, startedAt])
   @@index([subjectType, subjectId])
+}
+
+/// The actions after a `wait` step, held until `resumeAt`.
+///
+/// A run that reaches `wait N` stops there; the rest of its actions are
+/// snapshotted here and `sweepAutomationWaits` runs them once they are due.
+/// Snapshotted rather than re-read from the rule, so editing a rule cannot
+/// change what an already-started run does next. The row is deleted as it is
+/// claimed, so two overlapping sweeps cannot both resume it.
+model AutomationWait {
+  id     String @id @default(cuid())
+  ruleId String
+  /// The run that reached the wait; its row is updated with the held steps.
+  runId  String?
+
+  subjectType String?
+  subjectId   String?
+
+  /// Action[] -- the held actions, in order.
+  actions   Json
+  /// Index in the rule's action list of the first held action.
+  fromIndex Int
+
+  hop         Int     @default(0)
+  parentRunId String?
+
+  resumeAt  DateTime
+  createdAt DateTime @default(now())
+
+  rule AutomationRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+
+  @@index([resumeAt])
+  @@index([ruleId])
+}
+
+/// What a `{ kind: "condition" }` rule last saw for one record.
+///
+/// A condition rule fires on the false -> true edge only, so it has to
+/// remember the previous answer. One row per rule and record it has evaluated.
+model AutomationConditionState {
+  ruleId    String
+  subjectId String
+  matched   Boolean
+  changedAt DateTime @default(now())
+
+  rule AutomationRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+
+  @@id([ruleId, subjectId])
 }
 
 /// A reusable reply, for the inbox.
@@ -2929,12 +3002,38 @@ model WorkItem {
   assignee   StaffMember? @relation("WorkItemAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
   handedFrom StaffMember? @relation("WorkItemHandedFrom", fields: [handedFromId], references: [id], onDelete: SetNull)
   lead       Lead?        @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  comments   WorkComment[]
 
   @@index([assigneeId, status, dueAt])
   @@index([status, dueAt])
   @@index([leadId])
   @@index([needsHelp, status])
   @@index([giveBackAt])
+}
+
+/// One line of discussion on a work item, optionally with one proof file.
+///
+/// The file lives in storage/private (work-proof/<workItemId>/…) and is read
+/// only through /admin/api/documents/<key>; this row holds the key, never the
+/// bytes. `authorLabel` is a snapshot, so the cutover owner's `env:` sign-in —
+/// which has no StaffMember row — still signs what it wrote.
+model WorkComment {
+  id             String   @id @default(cuid())
+  workItemId     String
+  authorId       String?
+  authorLabel    String
+  body           String   @default("")
+  attachmentKey  String?
+  attachmentName String?
+  attachmentType String?
+  attachmentSize Int?
+  createdAt      DateTime @default(now())
+
+  workItem WorkItem     @relation(fields: [workItemId], references: [id], onDelete: Cascade)
+  author   StaffMember? @relation("WorkCommentAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([workItemId, createdAt])
+  @@index([authorId])
 }
 
 /// What people searched for on the public site and we could not serve.
@@ -3499,6 +3598,8 @@ model EventLog {
   @@index([type, createdAt])
   @@index([subjectType, subjectId])
   @@index([createdAt])
+  // A student's own homework ticks on the schedule page (phase15/150).
+  @@index([actorId, type, createdAt])
 }
 
 /// Who hears about an event, and how.
@@ -4117,6 +4218,12 @@ model StudioParticipant {
   /// their teaching. It exists so "the class was unwatchable" has evidence.
   connectionGrade String?
 
+  /// The client's last WebRTC stats reading (phase15/110). Null = not measured.
+  /// `relayed`: the selected candidate pair goes through TURN.
+  relayed           Boolean?
+  /// Inbound packets lost as a share of those expected, 0-100.
+  packetLossPercent Float?
+
   room StudioRoom @relation(fields: [roomId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   user User       @relation("StudioParticipantUser", fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
@@ -4234,6 +4341,58 @@ model IntegrationEvent {
   @@index([status, createdAt(sort: Desc)])
   @@index([source, createdAt(sort: Desc)])
   @@index([integrationId, createdAt(sort: Desc)])
+}
+
+/// A platform condition worth telling an owner about, raised by
+/// `sweepPlatformAlerts` (src/lib/platform/alerts.ts) on the tick.
+///
+/// One row per occurrence: created when a check first fails, `lastSeenAt`
+/// bumped while it keeps failing, `resolvedAt` stamped when it passes again.
+/// `openKey` is `${kind}:${key}` while open and null once resolved, so the
+/// unique index allows exactly one open row per condition and any number of
+/// resolved ones — the dedupe is the database's, not a read-then-write.
+model PlatformAlert {
+  id         String    @id @default(cuid())
+  /// "pg_connections" | "pm2_restart_loop" | "http_5xx" | "ses_reputation"
+  /// | "disk_full" | "tls_expiry" | "deploy_failed" | "webhook_failed"
+  /// | "email_queue_stuck"
+  kind       String
+  /// What the condition is about within its kind: a process, a domain, a mount.
+  key        String    @default("")
+  /// "warn" | "critical"
+  severity   String    @default("warn")
+  message    String
+  meta       Json      @default("{}")
+  openKey    String?   @unique
+  lastSeenAt DateTime  @default(now())
+  resolvedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([resolvedAt, createdAt])
+  @@index([kind, createdAt])
+}
+
+/// One scheduled job the tick runs, and what happened the last time it ran.
+///
+/// Written by `recordJobRun` (src/lib/platform/jobs.ts) once per run, keyed by
+/// the job's name in that file's registry, so there is nothing to seed.
+/// `paused` is set from the platform console by an owner; the reason is on the
+/// audit row.
+model PlatformJob {
+  key            String    @id
+  paused         Boolean   @default(false)
+  pausedAt       DateTime?
+  pausedById     String?
+  lastStartedAt  DateTime?
+  lastFinishedAt DateTime?
+  lastDurationMs Int?
+  /// "ok" | "failed"
+  lastStatus     String?
+  lastError      String?
+  lastSummary    String?
+  runCount       Int       @default(0)
+  failCount      Int       @default(0)
+  updatedAt      DateTime  @updatedAt
 }
 
 /// Teacher T3: a plan the tutor wrote once and teaches from repeatedly.
@@ -4954,6 +5113,22 @@ model MigrationLog {
   applied_at DateTime @default(now()) @db.Timestamptz(6)
 
   @@map("_migration_log")
+}
+
+/// One fixed-window rate-limit counter shared by every Next.js process
+/// (src/lib/rate-limit.ts sharedLimit). Created UNLOGGED by
+/// database/migrations/phase15/151-h2-performance-rate-limit-table.sql: a
+/// crash only resets the windows. Never read through the Prisma client; the
+/// model is here so `prisma db push` keeps the table.
+model RateLimitHit {
+  /// "<bucket>:<key>", e.g. "contact:203.0.113.7".
+  key     String   @id
+  /// Attempts in the current window.
+  count   Int
+  /// When the current window ends (database clock).
+  resetAt DateTime @db.Timestamptz(3)
+
+  @@index([resetAt])
 }
 
 // ---------------------------------------------------------------------------

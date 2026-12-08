@@ -1,4 +1,5 @@
 import "server-only";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { CACHE_TAGS } from "@/lib/cache/cache-tags";
 import { applyRevalidationTargets } from "@/lib/cache/revalidation";
@@ -49,8 +50,17 @@ function normalisePath(path: string): string {
  * Silently swallows DB errors and logs to stderr — the legacy JSON store is
  * still the source of truth during phase 2/3 migration, and a DB outage must
  * not break the admin save flow.
+ *
+ * Given `tx` (the admin's audited save), it writes through the caller's
+ * transaction and rethrows instead: a failed statement has already aborted
+ * that transaction, so the page, its children and the audit row roll back
+ * together. The caller revalidates after its commit.
  */
-export async function writeGeneratedPageToDb(page: GeneratedSeoPage): Promise<{ ok: boolean; id?: string; error?: string }> {
+export async function writeGeneratedPageToDb(
+  page: GeneratedSeoPage,
+  tx?: Prisma.TransactionClient,
+): Promise<{ ok: boolean; id?: string; error?: string }> {
+  const db: Prisma.TransactionClient = tx ?? prisma;
   try {
     if (!VALID_PAGE_TYPES.has(page.pageType)) {
       return { ok: false, error: `Unsupported page type: ${page.pageType}` };
@@ -60,7 +70,7 @@ export async function writeGeneratedPageToDb(page: GeneratedSeoPage): Promise<{ 
     const status = mapStatusToPrisma(page.status);
     const indexFlag = page.indexFlag === "index" ? "index" : "noindex";
 
-    const row = await prisma.generatedPage.upsert({
+    const row = await db.generatedPage.upsert({
       where: { fullPath },
       create: {
         pageType: page.pageType,
@@ -125,9 +135,9 @@ export async function writeGeneratedPageToDb(page: GeneratedSeoPage): Promise<{ 
     });
 
     // Replace child collections
-    await prisma.pageBlock.deleteMany({ where: { pageId: row.id } });
+    await db.pageBlock.deleteMany({ where: { pageId: row.id } });
     if (page.contentBlocks.length > 0) {
-      await prisma.pageBlock.createMany({
+      await db.pageBlock.createMany({
         data: page.contentBlocks.map((block, index) => ({
           pageId: row.id,
           blockType: block.type,
@@ -139,9 +149,9 @@ export async function writeGeneratedPageToDb(page: GeneratedSeoPage): Promise<{ 
       });
     }
 
-    await prisma.pageFaq.deleteMany({ where: { pageId: row.id } });
+    await db.pageFaq.deleteMany({ where: { pageId: row.id } });
     if (page.faqs.length > 0) {
-      await prisma.pageFaq.createMany({
+      await db.pageFaq.createMany({
         data: page.faqs.map((faq, index) => ({
           pageId: row.id,
           question: faq.question,
@@ -151,7 +161,7 @@ export async function writeGeneratedPageToDb(page: GeneratedSeoPage): Promise<{ 
       });
     }
 
-    await prisma.pageMetadata.upsert({
+    await db.pageMetadata.upsert({
       where: { pageId: row.id },
       create: {
         pageId: row.id,
@@ -177,8 +187,8 @@ export async function writeGeneratedPageToDb(page: GeneratedSeoPage): Promise<{ 
     });
 
     if (page.schema && Object.keys(page.schema).length > 0) {
-      await prisma.pageSchema.deleteMany({ where: { pageId: row.id } });
-      await prisma.pageSchema.create({
+      await db.pageSchema.deleteMany({ where: { pageId: row.id } });
+      await db.pageSchema.create({
         data: {
           pageId: row.id,
           schemaType: "Page",
@@ -188,9 +198,9 @@ export async function writeGeneratedPageToDb(page: GeneratedSeoPage): Promise<{ 
       });
     }
 
-    await prisma.pageInternalLink.deleteMany({ where: { sourcePageId: row.id } });
+    await db.pageInternalLink.deleteMany({ where: { sourcePageId: row.id } });
     if (page.internalLinks.length > 0) {
-      await prisma.pageInternalLink.createMany({
+      await db.pageInternalLink.createMany({
         data: page.internalLinks.map((link) => ({
           sourcePageId: row.id,
           targetUrl: link.targetUrl,
@@ -200,7 +210,7 @@ export async function writeGeneratedPageToDb(page: GeneratedSeoPage): Promise<{ 
       });
     }
 
-    await prisma.pagePublishLog.create({
+    await db.pagePublishLog.create({
       data: {
         pageId: row.id,
         action: status === "published" ? "publish" : "edit",
@@ -210,14 +220,18 @@ export async function writeGeneratedPageToDb(page: GeneratedSeoPage): Promise<{ 
     });
 
     // Stale-while-revalidate, not expire: these tags sit on thousands of SEO pages.
-    applyRevalidationTargets({
-      paths: [],
-      tags: [CACHE_TAGS.generatedPages, CACHE_TAGS.sitemap],
-      reason: "generated page saved",
-    });
+    // Not before a caller's commit: a re-render then would cache the old row.
+    if (!tx) {
+      applyRevalidationTargets({
+        paths: [],
+        tags: [CACHE_TAGS.generatedPages, CACHE_TAGS.sitemap],
+        reason: "generated page saved",
+      });
+    }
 
     return { ok: true, id: row.id };
   } catch (err) {
+    if (tx) throw err;
     console.error("[writeGeneratedPageToDb] Failed:", err);
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }

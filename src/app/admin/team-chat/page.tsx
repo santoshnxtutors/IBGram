@@ -6,6 +6,7 @@ import { MetricRail, Section } from "../_ui/page-shell";
 import {
   StaffAnnouncements,
   StaffBroadcastComposer,
+  TeamChatLive,
   TeamThreadList,
   TeamThreadStarters,
 } from "./TeamChatPanels";
@@ -25,9 +26,8 @@ export const metadata = { title: "Team chat | IB Gram Admin" };
  * composer is gated separately on `broadcast.send`, so a manager can use team
  * chat and cannot announce to the whole company.
  *
- * INTEGRATION POINT — presence and typing. Nothing here subscribes to
- * `/api/threads/stream`; see the note in `TeamChatPanels.tsx` for the four
- * fields this surface needs from it.
+ * Each thread opens at `/admin/team-chat/<id>/`, with a composer, presence and
+ * typing; this list refreshes itself from `/admin/team-chat/stream/`.
  */
 
 export default async function AdminTeamChatPage() {
@@ -59,6 +59,7 @@ export default async function AdminTeamChatPage() {
         <AdminEmptyState title="Team chat is not available" detail={data.error} />
       ) : (
         <>
+          <TeamChatLive />
           <TeamThreadStarters staff={data.staff} />
 
           <Section label="Your threads">

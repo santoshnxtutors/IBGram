@@ -61,12 +61,20 @@ const room = {
   localParticipant: { publishData },
 };
 
-/** Element ids in each board frame that left this browser, in order. */
-function frames(): string[][] {
+/**
+ * The elements of each board frame that left this browser, in order. Frames
+ * are `{ page, elements }` since strokes carry the page they were drawn on.
+ */
+function sentElements(): BoardElement[][] {
   return publishData.mock.calls
     .map((call) => JSON.parse(new TextDecoder().decode((call as unknown as [Uint8Array])[0])))
-    .filter((body): body is BoardElement[] => Array.isArray(body))
-    .map((elements) => elements.map((element) => element.id));
+    .map((body) => (Array.isArray(body) ? body : body?.elements))
+    .filter((elements): elements is BoardElement[] => Array.isArray(elements));
+}
+
+/** Element ids in each board frame that left this browser, in order. */
+function frames(): string[][] {
+  return sentElements().map((elements) => elements.map((element) => element.id));
 }
 
 function stroke(id: string, version: number, extra: Record<string, unknown> = {}): BoardElement {
@@ -106,9 +114,7 @@ describe("while somebody draws", () => {
 
     // ~100 ms of drawing: the leading frame and a trailing one per 50 ms window.
     expect(frames().length).toBeLessThanOrEqual(4);
-    const last = JSON.parse(
-      new TextDecoder().decode((publishData.mock.calls.at(-1) as unknown as [Uint8Array])[0]),
-    ) as BoardElement[];
+    const last = sentElements().at(-1)!;
     expect(last.at(-1)?.version).toBe(31);
   });
 

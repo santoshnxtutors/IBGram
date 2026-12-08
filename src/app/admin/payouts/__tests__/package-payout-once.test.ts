@@ -23,6 +23,8 @@ const db = vi.hoisted(() => ({
   commissionRule: { findMany: vi.fn() },
   payout: { findMany: vi.fn(), upsert: vi.fn() },
   ledgerEntry: { findMany: vi.fn() },
+  // The run reports statements held below a tutor's payout minimum.
+  tutor: { findMany: vi.fn(async () => []) },
 }));
 
 vi.mock("@/lib/db", () => ({ prisma: db }));

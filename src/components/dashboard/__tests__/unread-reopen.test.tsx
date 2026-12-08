@@ -49,7 +49,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.spyOn(Math, "random").mockReturnValue(1);
   vi.stubGlobal("EventSource", FakeEventSource);
-  vi.stubGlobal("fetch", () => Promise.resolve({ ok: true, json: () => Promise.resolve({ conversations: [] }) }));
+  vi.stubGlobal("fetch", () => Promise.resolve({ ok: true, json: () => Promise.resolve({ unread: 0 }) }));
 });
 
 afterEach(() => {

@@ -83,7 +83,25 @@ describe("relaying to sibling Next instances", () => {
       expect(call.headers["x-revalidation-secret"]).toBe("s3cret");
       expect(call.headers[FANOUT_HEADER]).toBe("1");
       expect(call.body).toMatchObject({ paths: ["/tutors/"], tags: ["cms:tutors"] });
+      expect(call.body).not.toHaveProperty("expireNow");
     }
+  });
+
+  it("expires a narrow tag at once when asked, here and on every sibling", async () => {
+    vi.stubEnv("NEXT_INSTANCE_PORTS", "3005,3006");
+    vi.stubEnv("PORT", "3005");
+    vi.stubEnv("REVALIDATION_SECRET", "s3cret");
+    const { applyRevalidationTargets } = await import("../revalidation");
+
+    applyRevalidationTargets(
+      { reason: "review hidden", paths: [], tags: ["cms:tutor-reviews:t-1"] },
+      { expireNow: true },
+    );
+
+    expect(revalidateTag).toHaveBeenCalledWith("cms:tutor-reviews:t-1", { expire: 0 });
+    expect(revalidateTag).not.toHaveBeenCalledWith("cms:tutor-reviews:t-1", "max");
+    expect(posted()).toHaveLength(1);
+    expect(posted()[0].body).toMatchObject({ tags: ["cms:tutor-reviews:t-1"], expireNow: true });
   });
 
   it("never relays a relayed revalidation, and stays quiet with one instance or no secret", async () => {

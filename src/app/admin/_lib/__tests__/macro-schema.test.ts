@@ -9,6 +9,7 @@ import {
   macroToData,
   noteFieldFor,
   parseMacroActions,
+  parseMacroScope,
   safeParseMacroActions,
   writableFieldsFor,
 } from "../macro-schema";
@@ -188,5 +189,82 @@ describe("describeMacro", () => {
     const [line] = describeMacro([{ type: "addNote", text: "x".repeat(200) }], leads);
     expect(line!.length).toBeLessThan(90);
     expect(line).toContain("…");
+  });
+});
+
+describe("email, job and assign-to-me actions", () => {
+  it("accepts each where the surface supports it", () => {
+    expect(
+      parseMacroActions(
+        [
+          { type: "email", templateKey: " lead.followup " },
+          { type: "createJob", jobType: "call", title: "  Call back  ", dueInMinutes: "60" },
+          { type: "assignToMe" },
+        ],
+        leads,
+      ),
+    ).toEqual([
+      { type: "email", templateKey: "lead.followup" },
+      { type: "createJob", jobType: "call", title: "Call back", dueInMinutes: 60 },
+      { type: "assignToMe" },
+    ]);
+    // No due time is a job with no deadline, not a refusal.
+    expect(parseMacroActions([{ type: "createJob", jobType: "followup", title: "Chase", dueInMinutes: "" }], tutors)).toEqual([
+      { type: "createJob", jobType: "followup", title: "Chase" },
+    ]);
+  });
+
+  it("refuses a job of an unknown kind, with no title, or due outside 1 minute to 30 days", () => {
+    expect(() => parseMacroActions([{ type: "createJob", jobType: "lunch", title: "x" }], leads)).toThrow(/kind of work/);
+    expect(() => parseMacroActions([{ type: "createJob", jobType: "call", title: "  " }], leads)).toThrow(/needs a title/);
+    for (const due of [0, -5, 1.5, 30 * 24 * 60 + 1, "soon"]) {
+      expect(() => parseMacroActions([{ type: "createJob", jobType: "call", title: "x", dueInMinutes: due }], leads)).toThrow(
+        /between 1 minute and 30 days/,
+      );
+    }
+  });
+
+  it("refuses assign-to-me where the record has no owner, and an email with no template", () => {
+    expect(() => parseMacroActions([{ type: "assignToMe" }], tutors)).toThrow(/no owner/);
+    expect(() => parseMacroActions([{ type: "email", templateKey: "" }], leads)).toThrow(/choose an email template/);
+    expect(() => parseMacroActions([{ type: "email", templateKey: "x" }], getSurface("people")!)).toThrow(/no email address/);
+  });
+
+  it("writes no field for them, and describes each in words", () => {
+    const actions = parseMacroActions(
+      [
+        { type: "email", templateKey: "lead.followup" },
+        { type: "createJob", jobType: "call", title: "Call back", dueInMinutes: 120 },
+        { type: "assignToMe" },
+      ],
+      leads,
+    );
+    expect(macroToData(actions, leads, null, "[9 Nov]")).toEqual({});
+    expect(describeMacro(actions, leads)).toEqual([
+      `Email "lead.followup" to the record's address`,
+      'Raise a call job: "Call back", due in 2 hours',
+      "Assign to whoever runs it",
+    ]);
+  });
+});
+
+describe("parseMacroScope", () => {
+  it("is no limit when both halves are blank", () => {
+    expect(parseMacroScope(leads, "", "")).toBeNull();
+    expect(parseMacroScope(leads, null, undefined)).toBeNull();
+  });
+
+  it("takes a kind the surface can be filtered by, and the place as a slug", () => {
+    expect(parseMacroScope(leads, "city", " Gurgaon ")).toEqual({ scopeKind: "city", scopeRef: "gurgaon" });
+    expect(parseMacroScope(tutors, "state", "haryana")).toEqual({ scopeKind: "state", scopeRef: "haryana" });
+  });
+
+  it("refuses a kind that would match no row, half a scope, and a place that is not a slug", () => {
+    // Leads carry only the page they came from, so a state limit would match nothing.
+    expect(() => parseMacroScope(leads, "state", "haryana")).toThrow(MacroError);
+    expect(() => parseMacroScope(leads, "team", "abc")).toThrow(/city, area/);
+    expect(() => parseMacroScope(leads, "city", "")).toThrow(/slug/);
+    expect(() => parseMacroScope(leads, "", "gurgaon")).toThrow(MacroError);
+    expect(() => parseMacroScope(leads, "city", "new delhi")).toThrow(/slug/);
   });
 });

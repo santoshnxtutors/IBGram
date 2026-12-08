@@ -1,9 +1,14 @@
 import "server-only";
 
+import type { Prisma } from "@prisma/client";
+
 import { prisma } from "@/lib/db";
-import { can, isMissingTableError } from "./access";
+import { isMissingColumnError } from "@/lib/db-errors";
+import { formatMoney as formatAmount } from "@/lib/money/decimal";
+import { can, getStaffContext, isMissingTableError } from "./access";
 import type { Capability } from "./capabilities";
 import { maskEmail, maskName, maskPhone, maskRecord, maskRef, type PiiField } from "./masking";
+import { scopeWhere, withScope, type ScopedSurface } from "./scope";
 import { getSurface } from "./surfaces";
 import { formatMoney } from "../_ui/marks";
 
@@ -228,17 +233,151 @@ async function loadAuditTrail(
 const SURFACE_PATH: Record<string, string> = {
   leads: "/admin/leads",
   tutors: "/admin/tutors",
+  students: "/admin/students",
   people: "/admin/people",
 };
+
+/** What the viewer may see beyond the record: each its own capability. */
+type Access = { threads: boolean; money: boolean };
+
+/** Threads, payments or packages per group: a peek, not a ledger. */
+const RELATED_LIMIT = 5;
+
+/**
+ * A related read that may not exist on this environment yet.
+ *
+ * Threads, packages and payments arrived in later migrations than the records
+ * that point at them, so a missing table or column drops that group, never the
+ * panel. Matched by code only; anything else still throws.
+ */
+async function optional<T>(read: () => Promise<T[]>): Promise<T[]> {
+  try {
+    return await read();
+  } catch (error) {
+    if (isMissingTableError(error) || isMissingColumnError(error)) return [];
+    throw error;
+  }
+}
+
+/** A stored amount for display. A bad currency code reads as the code rather than throwing. */
+function amount(value: Prisma.Decimal, currency: string): string {
+  try {
+    return formatAmount(value, currency || "INR");
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    return `${currency} ${value.toFixed(2)}`;
+  }
+}
+
+async function threadGroups(where: Prisma.ThreadWhereInput): Promise<InspectorRelatedGroup[]> {
+  const rows = await optional(() =>
+    prisma.thread.findMany({
+      where,
+      orderBy: [{ lastMessageAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
+      take: RELATED_LIMIT,
+      select: { id: true, kind: true, subject: true, status: true, lastMessageAt: true, createdAt: true },
+    }),
+  );
+  if (rows.length === 0) return [];
+  return [
+    {
+      label: `Recent conversations (${rows.length})`,
+      items: rows.map((thread) => ({
+        id: thread.id,
+        // A subject is typed by a person, so it is treated like a message body.
+        title: thread.subject?.trim() ? maskLoose(clip(thread.subject, 80)) : `${thread.kind} thread`,
+        detail: `${thread.status} · last message ${stamp(thread.lastMessageAt ?? thread.createdAt)}`,
+        href: `/admin/conversations/${encodeURIComponent(thread.id)}`,
+      })),
+    },
+  ];
+}
+
+async function moneyGroups(
+  payments: Prisma.PaymentWhereInput,
+  packages: Prisma.TuitionPackageWhereInput | null,
+): Promise<InspectorRelatedGroup[]> {
+  const [paid, held] = await Promise.all([
+    optional(() =>
+      prisma.payment.findMany({
+        where: payments,
+        orderBy: { createdAt: "desc" },
+        take: RELATED_LIMIT,
+        select: { id: true, orderId: true, status: true, amount: true, currency: true, paidAt: true, createdAt: true },
+      }),
+    ),
+    packages
+      ? optional(() =>
+          prisma.tuitionPackage.findMany({
+            where: packages,
+            orderBy: { createdAt: "desc" },
+            take: RELATED_LIMIT,
+            select: {
+              id: true,
+              subject: true,
+              sessionsTotal: true,
+              sessionsUsed: true,
+              status: true,
+              ratePerSession: true,
+              currency: true,
+            },
+          }),
+        )
+      : [],
+  ]);
+
+  const groups: InspectorRelatedGroup[] = [];
+  if (paid.length > 0) {
+    groups.push({
+      label: `Recent payments (${paid.length})`,
+      items: paid.map((payment) => ({
+        id: payment.id,
+        title: `${amount(payment.amount, payment.currency)} · ${payment.status}`,
+        detail: `${payment.orderId} · ${stamp(payment.paidAt ?? payment.createdAt)}`,
+        href: `/admin/payments/${encodeURIComponent(payment.orderId)}`,
+      })),
+    });
+  }
+  if (held.length > 0) {
+    groups.push({
+      label: `Packages (${held.length})`,
+      items: held.map((pack) => ({
+        id: pack.id,
+        title: `${text(pack.subject) === "—" ? "Package" : pack.subject} · ${pack.sessionsUsed} of ${pack.sessionsTotal} sessions used`,
+        detail: `${pack.status} · ${amount(pack.ratePerSession, pack.currency)} a session`,
+      })),
+    });
+  }
+  return groups;
+}
+
+/** The threads and money groups a loader adds, each only with its capability. */
+async function threadsAndMoney(
+  may: Access,
+  threads: Prisma.ThreadWhereInput,
+  payments: Prisma.PaymentWhereInput,
+  packages: Prisma.TuitionPackageWhereInput | null,
+): Promise<InspectorRelatedGroup[]> {
+  const [talk, money] = await Promise.all([
+    may.threads ? threadGroups(threads) : [],
+    may.money ? moneyGroups(payments, packages) : [],
+  ]);
+  return [...talk, ...money];
+}
 
 function inspectHref(surface: string, id: string): string | undefined {
   const base = Object.hasOwn(SURFACE_PATH, surface) ? SURFACE_PATH[surface] : undefined;
   return base ? `${base}?inspect=${encodeURIComponent(id)}` : undefined;
 }
 
-async function loadLead(id: string): Promise<InspectorBody | null> {
-  const row = await prisma.contactLead.findUnique({
-    where: { id },
+/** A territory filter from `scopeWhere`, or null for an unscoped viewer. */
+type Territory = Record<string, unknown> | null;
+
+async function loadLead(id: string, territory: Territory, may: Access): Promise<InspectorBody | null> {
+  // findFirst, not findUnique: the territory is a relation/OR filter, which a
+  // unique lookup cannot carry. Outside the viewer's patch reads as "not found".
+  const row = await prisma.contactLead.findFirst({
+    where: withScope({ id }, territory),
     select: {
       id: true,
       name: true,
@@ -256,12 +395,23 @@ async function loadLead(id: string): Promise<InspectorBody | null> {
   });
   if (!row) return null;
 
-  const siblings = await prisma.contactLead.findMany({
-    where: { email: row.email, id: { not: row.id } },
-    orderBy: { createdAt: "desc" },
-    take: 5,
-    select: { id: true, name: true, status: true, createdAt: true },
-  });
+  const sameAddress = { equals: row.email, mode: "insensitive" as const };
+  const [siblings, extra] = await Promise.all([
+    prisma.contactLead.findMany({
+      where: withScope({ email: row.email, id: { not: row.id } }, territory),
+      orderBy: { createdAt: "desc" },
+      take: 5,
+      select: { id: true, name: true, status: true, createdAt: true },
+    }),
+    // A lead is not an account, so its threads and payments are the ones made
+    // under the same address — by the account that signed up with it, if any.
+    threadsAndMoney(
+      may,
+      { participants: { some: { user: { email: sameAddress } } } },
+      { customerEmail: sameAddress },
+      null,
+    ),
+  ]);
 
   return {
     title: maskName(row.name),
@@ -291,8 +441,8 @@ async function loadLead(id: string): Promise<InspectorBody | null> {
       { label: "Received", value: stamp(row.createdAt) },
       { label: "Last updated", value: stamp(row.updatedAt) },
     ],
-    related:
-      siblings.length === 0
+    related: [
+      ...(siblings.length === 0
         ? []
         : [
             {
@@ -304,16 +454,19 @@ async function loadLead(id: string): Promise<InspectorBody | null> {
                 href: inspectHref("leads", sibling.id),
               })),
             },
-          ],
+          ]),
+      ...extra,
+    ],
   };
 }
 
-async function loadTutor(id: string): Promise<InspectorBody | null> {
-  const row = await prisma.tutor.findUnique({
-    where: { id },
+async function loadTutor(id: string, territory: Territory, may: Access): Promise<InspectorBody | null> {
+  const row = await prisma.tutor.findFirst({
+    where: withScope({ id }, territory),
     select: {
       id: true,
       slug: true,
+      userId: true,
       displayName: true,
       headline: true,
       email: true,
@@ -394,6 +547,19 @@ async function loadTutor(id: string): Promise<InspectorBody | null> {
       })),
     });
   }
+  related.push(
+    ...(await threadsAndMoney(
+      may,
+      {
+        OR: [
+          { contextType: "Tutor", contextId: row.id },
+          ...(row.userId ? [{ participants: { some: { userId: row.userId } } }] : []),
+        ],
+      },
+      { tutorId: row.id },
+      { tutorId: row.id },
+    )),
+  );
 
   return {
     title: row.displayName,
@@ -422,6 +588,84 @@ async function loadTutor(id: string): Promise<InspectorBody | null> {
       { label: "Joined", value: stamp(row.createdAt) },
       { label: "Last updated", value: stamp(row.updatedAt) },
       ...(row.deletedAt ? [{ label: "Deleted", value: stamp(row.deletedAt) }] : []),
+    ],
+    related,
+  };
+}
+
+async function loadStudent(id: string, territory: Territory, may: Access): Promise<InspectorBody | null> {
+  const row = await prisma.studentProfile.findFirst({
+    where: withScope({ id }, territory),
+    select: {
+      id: true,
+      userId: true,
+      phone: true,
+      parentName: true,
+      curriculum: true,
+      grade: true,
+      school: true,
+      subjects: true,
+      city: true,
+      learningModes: true,
+      status: true,
+      createdAt: true,
+      updatedAt: true,
+      // Never the whole User: it carries a passwordHash.
+      user: {
+        select: {
+          id: true,
+          email: true,
+          username: true,
+          firstName: true,
+          lastName: true,
+          lastLoginAt: true,
+          deletedAt: true,
+        },
+      },
+    },
+  });
+  if (!row) return null;
+
+  const name = [row.user.firstName, row.user.lastName].filter(Boolean).join(" ").trim() || row.user.username;
+  // Payments name the student as the beneficiary or as the payer (a parent
+  // paying is a payment too); packages only ever as the beneficiary.
+  const related = await threadsAndMoney(
+    may,
+    { participants: { some: { userId: row.userId } } },
+    { OR: [{ studentId: row.userId }, { payerUserId: row.userId }] },
+    { studentId: row.userId },
+  );
+
+  return {
+    title: maskName(name),
+    subtitle: [row.curriculum, row.grade].filter(Boolean).join(" · ") || "Student",
+    fields: [
+      { label: "Name", value: maskName(name), pii: "name" },
+      {
+        label: "Email",
+        value: maskEmail(row.user.email),
+        pii: "email",
+        // The address lives on User, so the reveal is against the user record.
+        ...(row.user.email ? { reveal: { subjectType: "user", subjectId: row.user.id, field: "email" as const } } : {}),
+      },
+      {
+        label: "Phone",
+        value: maskPhone(row.phone),
+        pii: "phone",
+        ...(row.phone ? { reveal: { subjectType: "student", subjectId: row.id, field: "phone" as const } } : {}),
+      },
+      { label: "Parent", value: row.parentName ? maskName(row.parentName) : "—", pii: "name" },
+      { label: "Status", value: row.status },
+      { label: "Curriculum", value: text(row.curriculum) },
+      { label: "Grade", value: text(row.grade) },
+      { label: "School", value: text(row.school) },
+      { label: "City", value: text(row.city) },
+      { label: "Subjects", value: row.subjects.length > 0 ? row.subjects.join(", ") : "—" },
+      { label: "Learning modes", value: row.learningModes.length > 0 ? row.learningModes.join(", ") : "—" },
+      { label: "Signed up", value: stamp(row.createdAt) },
+      { label: "Last sign-in", value: stamp(row.user.lastLoginAt) },
+      { label: "Last updated", value: stamp(row.updatedAt) },
+      ...(row.user.deletedAt ? [{ label: "Account deleted", value: stamp(row.user.deletedAt) }] : []),
     ],
     related,
   };
@@ -527,11 +771,15 @@ async function loadStaff(id: string): Promise<InspectorBody | null> {
  * the caller the prototype object as though it were a loader — the same trap
  * `surfaces.ts` and the reveal allow-list already document.
  */
-const LOADERS: Record<string, (id: string) => Promise<InspectorBody | null>> = {
+const LOADERS: Record<string, (id: string, territory: Territory, may: Access) => Promise<InspectorBody | null>> = {
   leads: loadLead,
   tutors: loadTutor,
+  students: loadStudent,
   people: loadStaff,
 };
+
+/** Surfaces whose rows sit in a territory. Staff records (people) do not. */
+const TERRITORY_OF: Record<string, ScopedSurface> = { leads: "leads", tutors: "tutors", students: "students" };
 
 export function isInspectableSurface(surface: string): boolean {
   return Object.hasOwn(LOADERS, surface) && getSurface(surface) !== null;
@@ -565,11 +813,20 @@ export async function loadInspectorRecord({
   // table, never from the request.
   if (!(await can(definition.viewCapability as Capability))) return null;
 
+  // A Gurgaon operator inspecting a Mumbai lead id gets the same null as a
+  // missing row: the territory is part of the read, not a check after it.
+  const ctx = await getStaffContext();
+  if (!ctx) return null;
+  const territory = Object.hasOwn(TERRITORY_OF, surface) ? scopeWhere(ctx, TERRITORY_OF[surface]!) : null;
+
   const load = LOADERS[surface]!;
+  // Conversations and money are their own capabilities: seeing a tutor does
+  // not imply reading their chats or their payments.
+  const [threads, money] = await Promise.all([can("convos.view"), can("money.view")]);
 
   let body: InspectorBody | null;
   try {
-    body = await load(recordId);
+    body = await load(recordId, territory, { threads, money });
   } catch (error) {
     // Pre-migration: the staff tables may not exist yet, and an inspector that
     // 500s would take the whole page down with it.

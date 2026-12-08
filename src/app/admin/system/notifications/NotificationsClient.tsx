@@ -6,6 +6,9 @@ import {
   AUDIENCE_LABELS,
   CHANNELS,
   CHANNEL_LABELS,
+  GLOBAL_HOURLY,
+  GLOBAL_HOURLY_RANGE,
+  TRANSACTIONAL_HEADROOM_HOURLY,
   eventDefinition,
   type Channel,
 } from "@/lib/notifications/types";
@@ -28,6 +31,7 @@ import {
   type MatrixRule,
 } from "../../_lib/notification-matrix";
 import { BUILT_IN_TEMPLATES } from "../../_lib/email-template-catalogue";
+import { setEmailHourlyCapAction } from "./cap-actions";
 
 /**
  * The coverage matrix, and the one switch that stops email.
@@ -207,6 +211,107 @@ export function EmailKillSwitchPanel({
           {pending ? "Working…" : on ? "Resume email" : "Halt non-transactional email"}
         </button>
       </form>
+      <Notice result={result} />
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* The platform's hourly cap                                                  */
+/* -------------------------------------------------------------------------- */
+
+const formatCount = (n: number) => n.toLocaleString("en-IN");
+
+/**
+ * The one ceiling an operator may move, inside a fixed range, with a reason.
+ *
+ * Says what happens past it, because "cap" reads like "drop": mail past it is
+ * queued and sent oldest first as the hour frees up, and only mail held for
+ * over a day is closed unsent.
+ */
+export function EmailHourlyCapPanel({
+  perHour,
+  reason,
+  since,
+}: {
+  perHour: number;
+  reason: string | null;
+  since: string | null;
+}) {
+  const [value, setValue] = useState(String(perHour));
+  const [text, setText] = useState("");
+  const [result, setResult] = useState<NotificationRuleResult | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const next = Number(value);
+  const inRange = Number.isInteger(next) && next >= GLOBAL_HOURLY_RANGE.min && next <= GLOBAL_HOURLY_RANGE.max;
+  const ready = inRange && next !== perHour && text.trim().length >= REASON_MIN;
+
+  return (
+    <div style={CARD}>
+      <p style={{ fontSize: "var(--ac-text-base)", fontWeight: 700, color: "var(--ac-ink)" }}>
+        Platform cap: {formatCount(perHour)} emails an hour
+      </p>
+      <p style={{ fontSize: "var(--ac-text-sm)", color: "var(--ac-ink-2)", marginTop: "2px" }}>
+        {reason
+          ? `Set${since ? ` ${since}` : ""}. Reason given: "${reason}".`
+          : `The default, ${formatCount(GLOBAL_HOURLY)}.`}{" "}
+        Mail past the cap is queued, not dropped, and sent oldest first as the hour frees up; anything held for
+        over a day is closed instead of sent late. Transactional mail has {formatCount(TRANSACTIONAL_HEADROOM_HOURLY)}{" "}
+        more on top, so a busy hour never holds a receipt or a password reset.
+      </p>
+
+      <form
+        action={() => {
+          startTransition(async () => {
+            const saved = await setEmailHourlyCapAction(next, text);
+            setResult(saved);
+            if (saved.ok) setText("");
+          });
+        }}
+        style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "flex-end", marginTop: "12px" }}
+      >
+        <div style={{ flex: "0 1 180px", minWidth: "140px" }}>
+          <label style={LABEL} htmlFor="email-hourly-cap">
+            Emails an hour ({formatCount(GLOBAL_HOURLY_RANGE.min)}–{formatCount(GLOBAL_HOURLY_RANGE.max)})
+          </label>
+          <input
+            id="email-hourly-cap"
+            type="number"
+            inputMode="numeric"
+            min={GLOBAL_HOURLY_RANGE.min}
+            max={GLOBAL_HOURLY_RANGE.max}
+            step={1}
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+            style={FIELD}
+          />
+        </div>
+        <div style={{ flex: "1 1 280px", minWidth: "200px" }}>
+          <label style={LABEL} htmlFor="email-cap-reason">
+            Why ({REASON_MIN} characters or more — it goes on the audit row)
+          </label>
+          <input
+            id="email-cap-reason"
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            style={FIELD}
+            placeholder="Term-start reminders need more room this week"
+          />
+        </div>
+        <button
+          type="submit"
+          disabled={pending || !ready}
+          style={{ ...BUTTON, opacity: pending || !ready ? 0.5 : 1 }}
+        >
+          {pending ? "Working…" : "Set the cap"}
+        </button>
+      </form>
+      {!inRange && value.trim() !== "" && (
+        <p style={{ marginTop: "8px", fontSize: "var(--ac-text-xs)", color: "var(--ac-danger)" }}>
+          A whole number from {formatCount(GLOBAL_HOURLY_RANGE.min)} to {formatCount(GLOBAL_HOURLY_RANGE.max)}.
+        </p>
+      )}
       <Notice result={result} />
     </div>
   );
@@ -533,6 +638,12 @@ export function NotificationMatrix({
               <p style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-warn)", marginTop: "6px" }}>
                 No channels: the rule matches and does nothing. That is how the matrix shows a deliberate blank —
                 use Remove if the cell should read &quot;not set&quot; instead.
+              </p>
+            )}
+            {draft.channels.includes("digest") && draft.audience === "staff" && !editingEvent.urgent && (
+              <p style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)", marginTop: "6px" }}>
+                Digest for staff: each person gets the notice in their inbox, and on Monday one email listing
+                last week&apos;s notices they have not read.
               </p>
             )}
             {draft.channels.includes("digest") && editingEvent.urgent && (

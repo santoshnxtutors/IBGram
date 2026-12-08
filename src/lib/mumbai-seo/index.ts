@@ -4,7 +4,7 @@ import { resolvePageTitle } from "@/lib/seo/page-title";
 import { resolveMetaDescription } from "@/lib/seo/meta-description";
 import type { JsonLdObject } from "@/lib/seo/schema";
 import { mumbaiSeoPagesMeta } from "./pages-data";
-import { mumbaiSeoContentBySlug } from "./pages";
+import { getMumbaiContent, hasMumbaiContent } from "./pages";
 import { SCHOOLS_BY_ZONE } from "./schools";
 import type { MumbaiSeoPage, MumbaiSeoPageMeta, MumbaiZoneSlug } from "./types";
 
@@ -25,21 +25,23 @@ export const mumbaiSeoSlugs: string[] = mumbaiSeoPagesMeta.map((page) => page.sl
  * Only pages that have written content are routable. The sitemap lists all 2,219 URLs, but
  * content lands wave by wave — serving a planned-but-unwritten page would ship a thin page
  * to Google, which is exactly the "Crawled - currently not indexed" outcome to avoid.
+ *
+ * Async because the prose is loaded one shard at a time (see ./pages/index.ts).
  */
-export function getMumbaiSeoPage(slug: string): MumbaiSeoPage | undefined {
+export async function getMumbaiSeoPage(slug: string): Promise<MumbaiSeoPage | undefined> {
   const meta = metaBySlug.get(slug);
-  const content = mumbaiSeoContentBySlug[slug];
-  if (!meta || !content) return undefined;
-  return { ...meta, content };
+  if (!meta || !hasMumbaiContent(slug)) return undefined;
+  const content = await getMumbaiContent(slug);
+  return content ? { ...meta, content } : undefined;
 }
 
 /** Slugs with content, for generateStaticParams on /mumbai/[slug]/. */
 export function getMumbaiStaticParams(): Array<{ slug: string }> {
-  return mumbaiSeoPagesMeta.filter((p) => p.slug && mumbaiSeoContentBySlug[p.slug]).map((p) => ({ slug: p.slug }));
+  return mumbaiSeoPagesMeta.filter((p) => p.slug && hasMumbaiContent(p.slug)).map((p) => ({ slug: p.slug }));
 }
 
 /** True when the hub itself has content written. */
-export const hasMumbaiHub = () => Boolean(mumbaiSeoContentBySlug[""]);
+export const hasMumbaiHub = () => hasMumbaiContent("");
 
 /** Schools to show on a page: its locality's list, else its zone's. */
 export function schoolsForPage(meta: MumbaiSeoPageMeta): readonly string[] {
@@ -50,7 +52,7 @@ export function mumbaiSeoCanonical(meta: MumbaiSeoPageMeta): string {
   return absoluteUrl(meta.path);
 }
 
-export function buildMumbaiSeoMetadata(meta: MumbaiSeoPageMeta): Metadata {
+export function buildMumbaiSeoMetadata(meta: MumbaiSeoPage): Metadata {
   const canonical = mumbaiSeoCanonical(meta);
   return {
     title: resolvePageTitle(meta.title),
@@ -58,7 +60,7 @@ export function buildMumbaiSeoMetadata(meta: MumbaiSeoPageMeta): Metadata {
     // The schema graph already publishes primary + localKeywords; the HTML meta
     // carried only the primary, so the 8-14 long-tail phrases each page was
     // written around were invisible to anything reading the head.
-    keywords: [...new Set([meta.primaryKeyword, ...(mumbaiSeoContentBySlug[meta.slug]?.localKeywords ?? [])])],
+    keywords: [...new Set([meta.primaryKeyword, ...(meta.content.localKeywords ?? [])])],
     alternates: { canonical },
     robots: {
       index: true,
@@ -102,7 +104,7 @@ export function buildMumbaiSeoMetadata(meta: MumbaiSeoPageMeta): Metadata {
 export function getMumbaiSeoRelated(slug: string, limit = 6): Array<{ label: string; href: string }> {
   const meta = metaBySlug.get(slug);
   if (!meta) return [];
-  const written = (m: MumbaiSeoPageMeta) => Boolean(mumbaiSeoContentBySlug[m.slug]);
+  const written = (m: MumbaiSeoPageMeta) => hasMumbaiContent(m.slug);
   const pool = mumbaiSeoPagesMeta.filter((m) => m.slug !== slug && written(m));
 
   const sameLocality = meta.localitySlug ? pool.filter((m) => m.localitySlug === meta.localitySlug) : [];
@@ -138,7 +140,7 @@ export function getMumbaiSeoRelated(slug: string, limit = 6): Array<{ label: str
 export function getMumbaiChildLinks(slug: string): Array<{ name: string; links: Array<{ label: string; href: string }> }> {
   const meta = metaBySlug.get(slug);
   if (!meta) return [];
-  const written = (m: MumbaiSeoPageMeta) => Boolean(mumbaiSeoContentBySlug[m.slug]);
+  const written = (m: MumbaiSeoPageMeta) => hasMumbaiContent(m.slug);
 
   if (meta.kind === "zone") {
     const inZone = mumbaiSeoPagesMeta.filter((m) => m.zone === meta.zone && m.slug !== slug && written(m));
@@ -194,7 +196,7 @@ export function getMumbaiChildLinks(slug: string): Array<{ name: string; links: 
  */
 export function cityWideSeedFor(zoneSlug: string): Array<{ name: string; links: Array<{ label: string; href: string }> }> {
   const zones = mumbaiSeoPagesMeta
-    .filter((m) => m.kind === "zone" && mumbaiSeoContentBySlug[m.slug])
+    .filter((m) => m.kind === "zone" && hasMumbaiContent(m.slug))
     .map((m) => m.slug)
     .sort();
   const idx = zones.indexOf(zoneSlug);
@@ -207,7 +209,7 @@ export function cityWideSeedFor(zoneSlug: string): Array<{ name: string; links: 
     ["brand", "About IB Gram in Mumbai"],
   ] as const) {
     const all = mumbaiSeoPagesMeta
-      .filter((m) => m.kind === kind && mumbaiSeoContentBySlug[m.slug])
+      .filter((m) => m.kind === kind && hasMumbaiContent(m.slug))
       .sort((a, b) => a.slug.localeCompare(b.slug));
     const slice = all.filter((_, i) => i % zones.length === idx);
     if (slice.length) groups.push({ name, links: slice.map((m) => ({ label: m.h1, href: m.path })) });
@@ -227,7 +229,7 @@ export function getMumbaiSeoDirectory(): Array<{ name: string; links: Array<{ la
     thane: "Thane",
   };
   for (const meta of mumbaiSeoPagesMeta) {
-    if (!meta.slug || !mumbaiSeoContentBySlug[meta.slug]) continue;
+    if (!meta.slug || !hasMumbaiContent(meta.slug)) continue;
     const name = meta.zone ? zoneName[meta.zone] : "Across Mumbai";
     groups.set(name, [...(groups.get(name) ?? []), { label: meta.h1, href: meta.path }]);
   }
@@ -239,7 +241,7 @@ export function getMumbaiSeoDirectory(): Array<{ name: string; links: Array<{ la
 /** Sitemap entries for the written pages only. */
 export function getMumbaiSeoSitemapEntries(): MetadataRoute.Sitemap {
   return mumbaiSeoPagesMeta
-    .filter((m) => mumbaiSeoContentBySlug[m.slug])
+    .filter((m) => hasMumbaiContent(m.slug))
     .map((m) => ({
       url: absoluteUrl(m.path),
       lastModified: m.lastUpdated ?? MUMBAI_SEO_LAST_UPDATED,

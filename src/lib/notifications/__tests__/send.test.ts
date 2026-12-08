@@ -324,6 +324,21 @@ describe("dispatchEvent", () => {
     expect(mail.sendMailWithId).not.toHaveBeenCalled();
   });
 
+  it("gives a digest-only staff recipient the in-app row the staff digest collects, and no email", async () => {
+    db.notificationRule.findMany.mockResolvedValue([rule({ audience: "staff", audienceRef: "", channels: ["digest"] })]);
+    db.staffMember.findMany.mockResolvedValue([{ id: "s1", user: RECIPIENT }]);
+    db.notification.createMany.mockResolvedValue({ count: 1 });
+
+    const result = await dispatchEvent(event);
+
+    expect(result.error).toBeNull();
+    expect(result.digest).toBe(1);
+    expect(mail.sendMailWithId).not.toHaveBeenCalled();
+    expect(db.notification.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ staffId: "s1", kind: "user.credentials" })],
+    });
+  });
+
   it("returns an error instead of throwing when a rule is unusable", async () => {
     db.notificationRule.findMany.mockResolvedValue([rule({ audience: "role", audienceRef: "wizard" })]);
 

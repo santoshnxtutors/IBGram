@@ -7,15 +7,17 @@
  * finish — "band 2, because attendance is 31% and nothing is verified" — rather
  * than a number they have to take on faith.
  *
- * Read-only: nothing here recomputes. A GET that wrote would rewrite the table
- * on every page view, and the rows would change under the person paging through
- * them. The recompute runs from the verification desk and the backfill in
- * `_lib/quality.ts`; this page shows when each row was last computed so a stale
- * one is visible rather than assumed fresh.
+ * Rendering never recomputes. A GET that wrote would rewrite the table on every
+ * page view, and the rows would change under the person paging through them.
+ * Scores are written by a verification decision (that tutor, after the
+ * commit), by the 5-minute sweep in `@/lib/quality/sweep` (never-scored first,
+ * then anything older than a day), and by the "Recompute all" button below,
+ * which marks every score due and runs a first batch. Each row shows when it
+ * was last computed, so a stale one is visible rather than assumed fresh.
  */
 import { AdminShell } from "../_components/AdminShell";
 import { AdminEmptyState, AdminPageHeader } from "../_components/AdminPrimitives";
-import { requireCapability } from "../_lib/access";
+import { can, requireCapability } from "../_lib/access";
 import { parseColumns } from "../_lib/saved-views";
 import {
   COMPLETENESS_CHECKS,
@@ -28,6 +30,9 @@ import { Panel, MetricRail } from "../_ui/page-shell";
 import { Ledger, type LedgerColumn } from "../_ui/ledger";
 import { applyColumnPreference, buildHref } from "../_ui/ledger-state";
 import { BandStrip, StatusDot, Timestamp, TrackMeter } from "../_ui/marks";
+import { ReasonActionButton } from "../_ui/ReasonActionButton";
+import { countDueTutors, readRecomputeBefore } from "@/lib/quality/sweep";
+import { recomputeAllQualityAction } from "./actions";
 import {
   QUALITY_COMPONENTS,
   QUALITY_WEIGHTS,
@@ -254,6 +259,20 @@ export default async function AdminTutorQualityPage({
     loadError = error instanceof Error ? error.message : "Could not load the quality board.";
   }
 
+  // What the sweep still has to do, and when "Recompute all" was last pressed.
+  // Read only when the board itself loaded: on an unmigrated database both
+  // would fail the same way, and the empty state already says why.
+  const mayRecompute = await can("tutors.edit");
+  let due: number | null = null;
+  let recomputeBefore: Date | null = null;
+  if (board && !board.unavailable) {
+    try {
+      [due, recomputeBefore] = await Promise.all([countDueTutors(new Date()), readRecomputeBefore()]);
+    } catch (error) {
+      console.error("[quality] could not read the sweep backlog", error);
+    }
+  }
+
   const rows = board?.rows ?? [];
   const total = board?.total ?? 0;
   const distribution = board?.distribution ?? {};
@@ -334,10 +353,47 @@ export default async function AdminTutorQualityPage({
           empty={{
             title: board?.neverComputed ? "No tutor has been scored yet" : "No tutors to score",
             detail: board?.neverComputed
-              ? `${board.neverComputed} live tutors have no quality score. A score is computed when a verification decision is made, or by the backfill.`
+              ? `${board.neverComputed} live tutors have no quality score yet. The sweep scores them a batch at a time every few minutes, never-scored tutors first; a verification decision scores that tutor at once.`
               : "Scores appear here as tutors are added and measured.",
           }}
         />
+      )}
+
+      {board && !board.unavailable && (
+        <Panel className="mt-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 max-w-prose">
+              <h2 className="ac-section">Keeping scores current</h2>
+              <p className="mt-2 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+                A sweep recomputes a batch every few minutes: tutors never scored first, then any score older than a day.{" "}
+                {due === null
+                  ? "The backlog could not be read just now."
+                  : due === 0
+                    ? "Nothing is waiting."
+                    : `${due} ${due === 1 ? "tutor is" : "tutors are"} waiting for it.`}
+              </p>
+              <p className="mt-1 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+                {recomputeBefore ? (
+                  <>
+                    Last &ldquo;Recompute all&rdquo;: <Timestamp value={recomputeBefore} />
+                  </>
+                ) : (
+                  "“Recompute all” has not been used."
+                )}
+              </p>
+            </div>
+            {mayRecompute && (
+              <ReasonActionButton
+                label="Recompute all"
+                title="Recompute every tutor's quality score"
+                detail="Every stored score becomes due. The first 25 are recomputed now and the sweep does the rest over the next few hours. Each recompute writes its own audit row."
+                confirmLabel="Recompute all"
+                fields={{}}
+                action={recomputeAllQualityAction}
+              />
+            )}
+          </div>
+        </Panel>
       )}
 
       <Panel className="mt-6">

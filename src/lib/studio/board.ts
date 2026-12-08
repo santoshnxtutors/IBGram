@@ -135,31 +135,40 @@ export function boardSignature(elements: readonly BoardElement[]): string {
 export function packFrames(
   elements: readonly BoardElement[],
   maxBytes: number,
+  /**
+   * The page these strokes belong to. Given, every frame is
+   * `{"page":…,"elements":[…]}`, so a receiver files them under that page
+   * instead of whichever one it happens to have open.
+   */
+  page?: string,
 ): { frames: string[]; oversized: BoardElement[] } {
   const encoder = new TextEncoder();
+  const head = page === undefined ? "[" : `{"page":${JSON.stringify(page)},"elements":[`;
+  const tail = page === undefined ? "]" : "]}";
+  const overhead = encoder.encode(head + tail).byteLength;
   const frames: string[] = [];
   const oversized: BoardElement[] = [];
   let parts: string[] = [];
-  // "[" and "]", plus one comma per element after the first.
-  let bytes = 2;
+  // The wrapper, plus one comma per element after the first.
+  let bytes = overhead;
 
   for (const element of elements) {
     const part = JSON.stringify(element);
     const size = encoder.encode(part).byteLength;
-    if (size + 2 > maxBytes) {
+    if (size + overhead > maxBytes) {
       oversized.push(element);
       continue;
     }
     const added = size + (parts.length > 0 ? 1 : 0);
     if (bytes + added > maxBytes) {
-      frames.push(`[${parts.join(",")}]`);
+      frames.push(`${head}${parts.join(",")}${tail}`);
       parts = [];
-      bytes = 2;
+      bytes = overhead;
     }
     bytes += size + (parts.length > 0 ? 1 : 0);
     parts.push(part);
   }
-  if (parts.length > 0) frames.push(`[${parts.join(",")}]`);
+  if (parts.length > 0) frames.push(`${head}${parts.join(",")}${tail}`);
   return { frames, oversized };
 }
 
@@ -253,7 +262,11 @@ export const MAX_NOTICE_LENGTH = 300;
 export type BoardFrame =
   /** Somebody arrived with nothing and wants the scene. */
   | { kind: "catch-up" }
-  | { kind: "elements"; elements: BoardElement[] }
+  /**
+   * `page` is the page the strokes were drawn on. Absent from a bare array,
+   * the shape before the board had pages: the receiver's open page.
+   */
+  | { kind: "elements"; elements: BoardElement[]; page?: string }
   /** Clear the board for everybody, with the sentence that says why. */
   | { kind: "erase"; notice: string | null }
   /** The sentence on its own — a mute, which must not touch the strokes. */
@@ -361,6 +374,15 @@ export function parseBoardFrame(raw: unknown): BoardFrame | null {
 
   if (!raw || typeof raw !== "object") return null;
   const frame = raw as Record<string, unknown>;
+
+  // A page's strokes. A frame naming no usable page is dropped rather than
+  // guessed: filed under the open page, it is the page-2-on-page-1 bug.
+  if (Array.isArray(frame.elements)) {
+    const page = frame.page;
+    if (typeof page !== "string" || page.length === 0 || page.length > 64) return null;
+    const elements = frame.elements.filter(isElement);
+    return elements.length > 0 ? { kind: "elements", elements, page } : null;
+  }
 
   if (frame.catchUp === true) return { kind: "catch-up" };
 

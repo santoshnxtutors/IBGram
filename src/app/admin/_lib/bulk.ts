@@ -55,6 +55,13 @@ export const MAX_BULK_ROWS = 10_000;
 /** Matches `requireConfirmed` in access.ts and `MIN_REASON_LENGTH` in ReasonDialog. */
 const MIN_REASON_LENGTH = 8;
 
+/**
+ * How often a run writes its running totals to the BulkOperation row, which is
+ * what `/admin/api/bulk/progress` reads while the bar shows a progress meter.
+ * One extra UPDATE per this many rows: 400 for a run at the cap.
+ */
+export const PROGRESS_EVERY = 25;
+
 export type BulkTarget = { entityType: string; entityId: string };
 
 /** The transaction handle Prisma hands a callback. Same derivation as audit.ts. */
@@ -266,7 +273,20 @@ export async function runBulk(input: {
   });
 
   const rows: BulkRowResult[] = [];
+  let succeededSoFar = 0;
   for (const target of targets) {
+    if (rows.length > 0 && rows.length % PROGRESS_EVERY === 0) {
+      try {
+        // Status stays "running"; only the closing update below finishes it.
+        await prisma.bulkOperation.update({
+          where: { id: operation.id },
+          data: { succeeded: succeededSoFar, failed: rows.length - succeededSoFar },
+        });
+      } catch {
+        // A progress meter that stalls is cosmetic; stopping the batch over it
+        // would not be. Every row is still recorded and reported.
+      }
+    }
     try {
       await prisma.$transaction(async (tx) => {
         const { before, after } = await input.apply(tx, target);
@@ -284,6 +304,7 @@ export async function runBulk(input: {
         });
       });
       rows.push({ ...target, status: "ok" });
+      succeededSoFar += 1;
     } catch (error) {
       const message = messageOf(error);
       rows.push({ ...target, status: "failed", error: message });

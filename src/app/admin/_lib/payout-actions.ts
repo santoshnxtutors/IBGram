@@ -13,11 +13,24 @@ import {
   type PayoutStatement,
 } from "@/lib/money/payout";
 
+import { BankKeyError, decryptAccountNumber, readKey } from "@/app/(dashboard)/tutor/_lib/bank-details";
+
 import { AccessDeniedError, isMissingTableError, requireCapability, requireConfirmed } from "./access";
-import { AuditRequiredError, mutateAs } from "./audit";
+import { AuditRequiredError, RevealCapError, mutateAs, recordReveal, revealsRemaining } from "./audit";
 import { loadRules } from "./commission-admin";
+import {
+  approvalBlockers,
+  destinationProblem,
+  heldAfterRun,
+  isPayoutMethod,
+  loadPayee,
+  loadPayeeSecret,
+  maskUpi,
+  METHOD_LABEL,
+} from "./payout-payee";
 import { isPlaceholderStaffId } from "./work";
 import { notifyUsers } from "@/lib/notify/user";
+import { dispatchEvent } from "@/lib/notifications/event";
 
 /**
  * Paying tutors.
@@ -51,9 +64,6 @@ import { notifyUsers } from "@/lib/notify/user";
 export type PayoutActionResult = { ok: true; message: string } | { ok: false; error: string };
 
 const PATHS = ["/admin/payouts", "/admin/approvals"] as const;
-
-/** bank | upi | manual — matched to the schema comment. */
-const METHODS = new Set(["bank", "upi", "manual"]);
 
 /**
  * Next signals control flow by throwing an Error carrying a `digest`, and
@@ -211,9 +221,20 @@ async function packageEarningsIn(
    * `buildPayout` re-resolves at the same `earnedAt`, so the payout discharges
    * exactly what was credited.
    */
+  // Asked about named tutors (one statement's re-derivation), read only their
+  // packages' entries: `LedgerEntry` has no tutor column, and reading every
+  // tutor's deliveries to answer for one is a platform-wide scan per click.
+  let scope: string[] | undefined;
+  if (tutorIds) {
+    const own = await prisma.tuitionPackage.findMany({ where: { tutorId: { in: tutorIds } }, select: { id: true } });
+    if (own.length === 0) return out;
+    scope = own.map((pkg) => pkg.id);
+  }
+
   const deliveries = await prisma.ledgerEntry.findMany({
     where: {
       refType: "TuitionPackage",
+      ...(scope ? { refId: { in: scope } } : {}),
       account: "deferred_revenue",
       debit: { gt: 0 },
       entryDate: { gte: periodStart, lt: periodEnd },
@@ -373,8 +394,24 @@ export type StatementView =
       sessionCount: number;
       /** Empty means the statement adds up and matches its payments. */
       problems: string[];
+      /** Where it is paid. Masked: the reveal is a separate, logged action. */
+      payee: PayeeView;
     }
   | { ok: false; error: string };
+
+export type PayeeView = {
+  /** What the tutor chose, in words. */
+  method: string;
+  /** "Asha Rao · HDFC Bank · ••••1234", or null when none is on file. */
+  bank: string | null;
+  upi: string | null;
+  /** The tutor's hold-until figure, formatted, or null. */
+  minimum: string | null;
+  /** Why approval refuses besides the arithmetic: no destination, or held. */
+  blockers: string[];
+  /** Is there anything on file the reveal could show? */
+  revealable: boolean;
+};
 
 const DAY = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
 
@@ -410,9 +447,21 @@ export async function payoutStatement(payoutId: string): Promise<StatementView> 
 
     const derived = await deriveFor(payout);
     const problems = [...verifyPayout(derived), ...driftProblems(payout, derived)];
+    const { payee, blockers } = await approvalBlockers(payout);
 
     return {
       ok: true,
+      payee: {
+        method: METHOD_LABEL[payee.method],
+        bank: payee.bank
+          ? [payee.bank.accountName, payee.bank.bankName, payee.bank.accountMask].filter(Boolean).join(" · ")
+          : null,
+        upi: payee.upiId ? maskUpi(payee.upiId) : null,
+        minimum: payee.minimum && !payee.minimum.isZero() ? formatMoney(payee.minimum, payee.currency) : null,
+        // A paid statement has nothing left to approve or send.
+        blockers: payout.status === "draft" || payout.status === "approved" ? blockers : [],
+        revealable: Boolean(payee.bank || payee.upiId),
+      },
       payoutId: payout.id,
       status: payout.status,
       period: `${DAY.format(payout.periodStart)} — ${DAY.format(payout.periodEnd)} (end exclusive)`,
@@ -625,9 +674,14 @@ export async function runPayoutsAction(form: FormData): Promise<PayoutActionResu
 
     refresh();
 
+    // Drafted like everyone else's — the earnings are on the statement — but
+    // approval refuses them until the tutor's unpaid total reaches their minimum.
+    const held = await heldAfterRun(statements.map((statement) => statement.tutorId));
+
     const notes = [
       `${created} drafted`,
       refreshed > 0 ? `${refreshed} refreshed` : "",
+      held > 0 ? `${held} held below the tutor's own payout minimum (carried forward until it is reached)` : "",
       lockedCount > 0 ? `${lockedCount} left alone (already approved or paid)` : "",
       skipped.length > 0 ? `${skipped.length} skipped: ${skipped.join("; ")}` : "",
     ].filter(Boolean);
@@ -701,6 +755,12 @@ export async function approvePayoutAction(form: FormData): Promise<PayoutActionR
       };
     }
 
+    // Somewhere to send it, and not below the tutor's own minimum.
+    const { blockers } = await approvalBlockers(payout);
+    if (blockers.length > 0) {
+      return { ok: false, error: `This statement cannot be approved yet: ${blockers.join(" ")}` };
+    }
+
     const now = new Date();
     await mutateAs(ctx, {
       action: "payout.approve",
@@ -752,7 +812,8 @@ export async function markPayoutPaidAction(form: FormData): Promise<PayoutAction
     const id = String(form.get("id") ?? "");
     const reason = String(form.get("reason") ?? "");
     const reference = String(form.get("reference") ?? "").trim();
-    const method = String(form.get("method") ?? "bank").trim();
+    // Empty means "as the tutor asked", resolved from their preference below.
+    const chosen = String(form.get("method") ?? "").trim();
     if (!id) return { ok: false, error: "Which statement?" };
     if (reference.length < 4) {
       return {
@@ -760,7 +821,7 @@ export async function markPayoutPaidAction(form: FormData): Promise<PayoutAction
         error: "Enter the bank or UPI reference for the transfer — without it this payout cannot be reconciled.",
       };
     }
-    if (!METHODS.has(method)) return { ok: false, error: "Choose bank, UPI or manual." };
+    if (chosen && !isPayoutMethod(chosen)) return { ok: false, error: "Choose bank, UPI or manual." };
 
     const ctx = await requireConfirmed("payouts.manage", reason);
 
@@ -782,6 +843,13 @@ export async function markPayoutPaidAction(form: FormData): Promise<PayoutAction
       // nothing records nothing. Caught here so the operator gets a sentence.
       return { ok: false, error: "There is nothing to pay on this statement." };
     }
+
+    // Paid where the tutor said, unless staff declare otherwise — and never to
+    // a destination that is not on file.
+    const payee = await loadPayee(payout.tutorId);
+    const method = isPayoutMethod(chosen) ? chosen : payee.method;
+    const destination = destinationProblem(method, payee);
+    if (destination) return { ok: false, error: destination };
 
     const now = new Date();
     await mutateAs(ctx, {
@@ -837,10 +905,96 @@ export async function markPayoutPaidAction(form: FormData): Promise<PayoutAction
       },
       [tutor?.userId],
     );
+    // The notification matrix's `payout.paid` rules. Never throws; not raised
+    // without the tutor's account, which is what bounds a `tutor` audience.
+    if (tutor?.userId) {
+      await dispatchEvent({
+        type: "payout.paid",
+        subjectType: "Payout",
+        subjectId: id,
+        payload: { userIds: [tutor.userId], amount: toStored(net), currency: payout.currency, reference },
+      });
+    }
 
     refresh();
     return { ok: true, message: `Marked paid — ${formatMoney(net, payout.currency)}, reference ${reference}.` };
   } catch (caught) {
+    return { ok: false, error: describe(caught) };
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Reveal where to send it                                                    */
+/* -------------------------------------------------------------------------- */
+
+export type PayeeRevealResult =
+  | {
+      ok: true;
+      accountName: string | null;
+      accountNumber: string | null;
+      ifsc: string | null;
+      bankName: string | null;
+      upiId: string | null;
+      remaining: number;
+    }
+  | { ok: false; error: string };
+
+/**
+ * The full account number, IFSC and UPI id behind one statement, for the
+ * person about to make the transfer.
+ *
+ * `payouts.manage` with a written reason, capped per person per day, and
+ * logged BEFORE anything is decrypted — so a reveal that is logged but not
+ * shown is possible, and one shown but not logged is not. The statement id is
+ * the only input: the tutor is whoever that statement pays, never an id from
+ * the browser.
+ */
+export async function revealPayeeAction(form: FormData): Promise<PayeeRevealResult> {
+  const id = String(form.get("id") ?? "");
+  const reason = String(form.get("reason") ?? "").trim();
+  if (!id) return { ok: false, error: "Which statement?" };
+
+  try {
+    await requireConfirmed("payouts.manage", reason);
+
+    const payout = await prisma.payout.findUnique({ where: { id }, select: { tutorId: true } });
+    if (!payout) return { ok: false, error: "That statement no longer exists." };
+
+    const { bank, upiId } = await loadPayeeSecret(payout.tutorId);
+    if (!bank && !upiId) {
+      return { ok: false, error: "The tutor has no bank account or UPI id on file, so there is nothing to reveal." };
+    }
+
+    await recordReveal({ subjectType: "tutor", subjectId: payout.tutorId, field: "payoutDestination", reason });
+
+    let accountNumber: string | null = null;
+    if (bank) {
+      try {
+        accountNumber = decryptAccountNumber(bank.secret, readKey(process.env.BANK_DETAILS_KEY));
+      } catch (caught) {
+        // No key, a malformed key, or a ciphertext that fails GCM's check —
+        // pure crypto, nothing else can throw here. Never a guessed number.
+        const why =
+          caught instanceof BankKeyError
+            ? caught.message.replace(/\.$/, "")
+            : "the stored number does not decrypt with this server's BANK_DETAILS_KEY";
+        return { ok: false, error: `The account number cannot be shown: ${why}. The reveal was logged; nothing was shown.` };
+      }
+    }
+
+    return {
+      ok: true,
+      accountName: bank?.accountName ?? null,
+      accountNumber,
+      ifsc: bank?.ifsc ?? null,
+      bankName: bank?.bankName ?? null,
+      upiId,
+      remaining: await revealsRemaining(),
+    };
+  } catch (caught) {
+    if (caught instanceof RevealCapError) {
+      return { ok: false, error: `${caught.message} The cap resets 24 hours after each reveal.` };
+    }
     return { ok: false, error: describe(caught) };
   }
 }

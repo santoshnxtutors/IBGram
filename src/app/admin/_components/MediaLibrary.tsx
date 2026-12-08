@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Trash2, Upload, RefreshCw, Search, FileText, Check, AlertTriangle } from "lucide-react";
 
+import { MIN_REASON_LENGTH } from "../_ui/ReasonDialog";
+
 type Asset = {
   id: string;
   filename: string;
@@ -67,10 +69,18 @@ export function MediaLibrary({ initial }: { initial: ApiResponse | null }) {
       setError(null);
       let uploaded = 0;
       for (const file of list) {
+        // The upload route refuses an image with no alt text.
+        const altText = file.type.startsWith("image/")
+          ? (window.prompt(`Alt text for ${file.name}: what the image shows, for people who cannot see it.`)?.trim() ?? "")
+          : "";
+        if (file.type.startsWith("image/") && !altText) {
+          setError(`${file.name} was not uploaded: an image needs alt text.`);
+          continue;
+        }
         const fd = new FormData();
         fd.append("file", file);
         fd.append("folder", folder);
-        fd.append("altText", "");
+        fd.append("altText", altText);
         try {
           const res = await fetch("/admin/api/assets/upload", { method: "POST", body: fd, cache: "no-store" });
           if (!res.ok) {
@@ -112,13 +122,26 @@ export function MediaLibrary({ initial }: { initial: ApiResponse | null }) {
 
   const onDelete = useCallback(
     async (id: string, filename: string) => {
-      if (!window.confirm(`Delete ${filename}? This cannot be undone.`)) return;
-      const res = await fetch(`/admin/api/assets/${id}`, { method: "DELETE", cache: "no-store" });
+      // The server refuses a delete without a reason and keeps it on the audit row.
+      const reason = window.prompt(
+        `Delete ${filename}? This cannot be undone.\n\nWhy are you deleting it? (at least ${MIN_REASON_LENGTH} characters, kept on the audit trail)`,
+      );
+      if (reason === null) return;
+      if (reason.trim().length < MIN_REASON_LENGTH) {
+        setError(`Not deleted: write a reason of at least ${MIN_REASON_LENGTH} characters.`);
+        return;
+      }
+      const res = await fetch(`/admin/api/assets/${id}`, {
+        method: "DELETE",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: reason.trim() }),
+      });
       if (res.ok) {
         showToast("Deleted");
         await fetchAssets();
       } else {
-        setError("Failed to delete");
+        setError((await res.json().catch(() => null))?.error ?? "Failed to delete");
       }
     },
     [fetchAssets, showToast],

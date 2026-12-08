@@ -256,10 +256,11 @@ export async function createBooking(
           include: { student: { select: PARTY_SELECT }, tutor: { select: PARTY_SELECT } },
         })
       : null;
-    await tx.demoRequest.create({
+    const request = await tx.demoRequest.create({
       data: { studentId, tutorId: input.tutorId, subject, preferredAt: when, notes, demoBookingId: booking?.id ?? null },
+      select: { id: true },
     });
-    return { booking, shaped: booking ? shapeBooking(booking, studentId) : null };
+    return { booking, requestId: request.id, shaped: booking ? shapeBooking(booking, studentId) : null };
   });
 
   // Notify outside the transaction: a mail outage must not roll back the booking.
@@ -297,8 +298,12 @@ export async function createBooking(
   // `consent` rides along so the booking form can ask for the date of birth
   // when we still do not have one. Null when there is nothing to ask: a silent
   // field would have the student wondering why a later booking is refused.
+  // `requestId` is the DemoRequest the demand desk works this ask from: the
+  // site hands it to the Next app's lead intake (`ingestLead`, the one every
+  // public form goes through), which only that app can run.
   return {
     booking: result.shaped,
+    requestId: result.requestId,
     consent: consent.ok ? null : { code: consent.code, message: consent.message },
   };
 }
@@ -353,17 +358,77 @@ export async function getBookingForUser(userId: string, id: string) {
 }
 
 /**
+ * Has the Phase 7 `Thread` table been created? The rule
+ * `src/lib/threads/dual-write.ts` uses, restated because this process cannot
+ * import the Next app: only a positive answer is cached, so a transient failure
+ * skips the mirror for one call rather than for the life of the process.
+ * `current_schema()`, never 'public': the search_path here is `ibgram_app`.
+ */
+let threadsReady = false;
+async function threadsTableReady(): Promise<boolean> {
+  if (threadsReady) return true;
+  try {
+    const rows = await prisma.$queryRaw<Array<{ ok: boolean }>>`
+      SELECT EXISTS (
+        SELECT 1 FROM information_schema.tables
+         WHERE table_schema = current_schema() AND table_name = 'Thread'
+      ) AS ok
+    `;
+    threadsReady = rows[0]?.ok === true;
+    return threadsReady;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Opens the student <-> tutor thread for a confirmed demo. `permanent` stays off
  * here: paying for the tutor is what makes the thread survive a cancellation.
  * Best-effort — a chat failure must not block the booking update or its emails.
+ *
+ * §5.4 step 3 dual-write, exactly as `openConversation` in
+ * `src/lib/chat/service.ts` does it: the `Thread` and its two participants are
+ * upserted in the SAME transaction as the conversation, so there is no window
+ * in which one exists without the other. Skipped entirely until the table is
+ * there. A mirror failure rolls the conversation back with it and is logged:
+ * a half-written pair is the drift the nightly verifier fails on.
  */
 async function openConversation(studentId: string, tutorId: string) {
   if (studentId === tutorId) return;
   try {
-    await prisma.conversation.upsert({
-      where: { studentId_tutorId: { studentId, tutorId } },
-      create: { studentId, tutorId, status: "active" },
-      update: { status: "active" },
+    const mirror = await threadsTableReady();
+    await prisma.$transaction(async (tx) => {
+      const conversation = await tx.conversation.upsert({
+        where: { studentId_tutorId: { studentId, tutorId } },
+        create: { studentId, tutorId, status: "active" },
+        update: { status: "active" },
+      });
+      if (!mirror) return;
+
+      const thread = await tx.thread.upsert({
+        where: { conversationId: conversation.id },
+        create: {
+          kind: "tutoring",
+          status: conversation.status,
+          permanent: conversation.permanent,
+          lastMessageAt: conversation.lastMessageAt,
+          conversationId: conversation.id,
+          // As old as the conversation it mirrors, as the backfill writes it.
+          createdAt: conversation.createdAt,
+        },
+        update: { status: conversation.status, permanent: conversation.permanent },
+        select: { id: true },
+      });
+      for (const [userId, role] of [
+        [conversation.studentId, "student"],
+        [conversation.tutorId, "tutor"],
+      ] as const) {
+        await tx.threadParticipant.upsert({
+          where: { threadId_userId: { threadId: thread.id, userId } },
+          create: { threadId: thread.id, userId, role, joinedAt: conversation.createdAt },
+          update: { role },
+        });
+      }
     });
   } catch (error) {
     console.error("[bookings] could not open the chat:", error);

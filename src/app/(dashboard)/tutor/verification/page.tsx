@@ -136,7 +136,7 @@ export default async function TutorVerificationPage() {
                 style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface)", color: "var(--ac-ink-2)" }}
               >
                 <li>Families are trusting you with a child&rsquo;s exam year. The badge is how they know we checked.</li>
-                <li>Your documents are never public. They are served only to our reviewers, and every view is logged.</li>
+                <li>Your documents are never public. They are served only to you and our reviewers, and every view is logged.</li>
                 <li>Bank details are encrypted when you save them and are never shown again, to anyone.</li>
               </ul>
             </Section>

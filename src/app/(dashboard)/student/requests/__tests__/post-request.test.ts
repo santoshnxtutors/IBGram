@@ -38,7 +38,14 @@ const db = {
 };
 
 /** What `REACHABLE_TUTOR` asks for: a tutor whose feed exists and is not empty by rule. */
-const REACHABLE = { verified: true, deletedAt: null, acceptingStudents: true, owner: { is: { accountType: "tutor" } } };
+const REACHABLE = {
+  verified: true,
+  deletedAt: null,
+  status: "active",
+  approved: true,
+  acceptingStudents: true,
+  owner: { is: { accountType: "tutor" } },
+};
 
 const ONLINE_AND_HOME = {
   citySlug: "gurugram",
@@ -52,6 +59,8 @@ function tutor(over: Record<string, unknown> = {}) {
   return {
     id: "t-1",
     verified: true,
+    status: "active",
+    approved: true,
     acceptingStudents: true,
     subjects: [{ subjectSlug: "english-(second-language)", curriculum: "IGCSE" }],
     curriculums: [],

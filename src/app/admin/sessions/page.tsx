@@ -1,7 +1,10 @@
+import Link from "next/link";
+
 import { AdminShell } from "../_components/AdminShell";
 import { cancelledByLabel } from "@/lib/admin/attribution";
 import { AdminPageHeader } from "../_components/AdminPrimitives";
 import { can, requireCapability } from "../_lib/access";
+import { studioPresenceForSessions } from "../_lib/studio";
 import {
   SESSION_STATUSES,
   SESSION_STATUS_LABELS,
@@ -13,6 +16,11 @@ import {
   type SessionRow,
 } from "../_lib/sessions";
 import { Ledger, type LedgerColumn } from "../_ui/ledger";
+import { activeViewIdFrom } from "../_lib/saved-views";
+import { getSurface } from "../_lib/surfaces";
+import { FilterChips } from "../_ui/FilterChips";
+import { FilterButton } from "../_ui/FilterSheet";
+import { SurfaceViewTabs } from "../_ui/SurfaceViewTabs";
 import { MetricRail } from "../_ui/page-shell";
 import { StatusDot, type DotTone } from "../_ui/marks";
 import { PackageScheduler, SessionCreateForm, SessionFilterBar, SessionRowActions } from "./SessionControls";
@@ -217,6 +225,10 @@ export default async function AdminSessionsPage({
     can("classroom.watch"),
   ]);
 
+  // What each "running" class's Studio room actually holds — the list itself
+  // is inferred from status and the clock, not from who is there.
+  const rooms = await studioPresenceForSessions(mayWatch ? list.liveNow.map((row) => row.id) : []);
+
   const byStatus = (status: string) => list.byStatus[status] ?? 0;
   const allCount = Object.values(list.byStatus).reduce((sum, count) => sum + count, 0);
   const defaultZone = list.rows[0]?.tutorZone ?? "Asia/Kolkata";
@@ -247,7 +259,7 @@ export default async function AdminSessionsPage({
 
       {/* The live wall, gated on classroom.watch: "which classes are running
           right now" is a different permission from managing the calendar,
-          because it shows joinable meeting links. */}
+          because it shows who is in each room and joinable meeting links. */}
       {mayWatch && list.liveNow.length > 0 ? (
         <div
           style={{
@@ -267,12 +279,28 @@ export default async function AdminSessionsPage({
               ? `Running now (first ${list.liveNow.length}, and more)`
               : `Running now (${list.liveNow.length})`}
           </p>
+          <p style={{ marginTop: "2px", fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-2)" }}>
+            Scheduled to be running. Who is really in each room, for how long, and Watch invisibly are on the{" "}
+            <Link href="/admin/studio/" style={{ color: "var(--ac-navy-500)", fontWeight: 600 }}>
+              Studio wall
+            </Link>
+            .
+          </p>
           <ul style={{ marginTop: "6px", display: "flex", flexDirection: "column", gap: "4px" }}>
-            {list.liveNow.map((row) => (
+            {list.liveNow.map((row) => {
+              const room = rooms.get(row.id);
+              return (
               <li key={row.id} style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-2)" }}>
                 {row.subject} · {row.tutorName} → {row.studentName} · started {row.tutorLocal.time}{" "}
                 {row.tutorZone}
-                {row.meetLink ? (
+                {/* A Studio class shows its room, never a meeting link: joining
+                    one visibly is what the wall's Watch invisibly is for. */}
+                {room ? (
+                  <span style={{ color: room.present.length ? "var(--ac-ink-2)" : "var(--ac-danger)" }}>
+                    {" · "}
+                    {room.present.length ? `In the room: ${room.present.join(", ")}` : "Nobody in the Studio room"}
+                  </span>
+                ) : row.meetLink ? (
                   <a
                     href={row.meetLink}
                     rel="noreferrer noopener"
@@ -283,7 +311,8 @@ export default async function AdminSessionsPage({
                   </a>
                 ) : null}
               </li>
-            ))}
+              );
+            })}
           </ul>
         </div>
       ) : null}
@@ -313,11 +342,37 @@ export default async function AdminSessionsPage({
         // migration genuinely has not run yet.
         error={list.error}
         toolbar={
-          <SessionFilterBar
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <SurfaceViewTabs
+                surface="sessions"
+                surfacePath={BASE_PATH}
+                allLabel="All classes"
+                activeViewId={activeViewIdFrom(query)}
+                filters={list.viewFilters}
+                sort={list.sort}
+              />
+              <FilterButton
+                fields={getSurface("sessions")?.filterFields ?? []}
+                clauses={list.clauses}
+                basePath={BASE_PATH}
+                query={query}
+              />
+            </div>
+            <SessionFilterBar
+              basePath={BASE_PATH}
+              filters={filters}
+              tutors={tutors}
+              students={students}
+            />
+          </div>
+        }
+        banner={
+          <FilterChips
+            clauses={list.clauses}
+            fields={getSurface("sessions")?.filterFields ?? []}
             basePath={BASE_PATH}
-            filters={filters}
-            tutors={tutors}
-            students={students}
+            query={query}
           />
         }
         empty={{

@@ -30,6 +30,73 @@ import {
   type AttendanceStatus,
 } from "@/lib/sessions/attendance";
 import type { CancellationQuote } from "@/lib/sessions/cancellation";
+import { inZone, isValidTimeZone } from "@/lib/sessions/timezone";
+
+/* -------------------------------------------------------------------------- */
+/* 0 — the student's clock                                                    */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * The class in the student's own zone, as a line under the tutor's (§8):
+ * `"Their time 11:00–12:00 · London"`, with the day named when it differs.
+ *
+ * Null when the student has told us no zone (`StudentProfile.contactTimezone`
+ * is the only student zone the schema has) or when theirs reads the same as
+ * the tutor's at that instant. Offsets are asked per instant, never cached per
+ * zone, so a class either side of a clock change moves by the hour it should.
+ */
+export function theirTime(
+  startsAt: Date,
+  endsAt: Date,
+  tutorZone: string,
+  studentZone: string | null | undefined,
+): string | null {
+  if (!studentZone || !isValidTimeZone(studentZone)) return null;
+  const mine = inZone(startsAt, tutorZone);
+  const start = inZone(startsAt, studentZone);
+  if (start.offsetMinutes === mine.offsetMinutes) return null;
+
+  const end = inZone(endsAt, studentZone);
+  const place = studentZone.split("/").at(-1)?.replace(/_/g, " ") ?? studentZone;
+  const day = start.date === mine.date ? "" : start.date > mine.date ? ", next day" : ", previous day";
+  return `Their time ${start.time}–${end.time} · ${place}${day}`;
+}
+
+/* -------------------------------------------------------------------------- */
+/* 0b — what needs the tutor (§4.6)                                           */
+/* -------------------------------------------------------------------------- */
+
+/** Each count as its own page reads it; null when that page could not be read. */
+export type NeedsYouCounts = {
+  registers: number | null;
+  notes: number | null;
+  homework: number | null;
+  demos: number | null;
+  verification: number | null;
+};
+
+export type NeedsYouItem = { key: keyof NeedsYouCounts; label: string; count: number; href: string };
+
+const NEEDS_YOU: Array<{ key: keyof NeedsYouCounts; one: string; many: string; href: string }> = [
+  { key: "demos", one: "family waiting for a demo answer", many: "families waiting for a demo answer", href: "/tutor/work" },
+  { key: "registers", one: "class to mark attendance for", many: "classes to mark attendance for", href: "/tutor/attendance" },
+  { key: "notes", one: "lesson note to write", many: "lesson notes to write", href: "/tutor/notes" },
+  { key: "homework", one: "piece of homework to mark", many: "pieces of homework to mark", href: "/tutor/homework" },
+  { key: "verification", one: "verification item needs you", many: "verification items need you", href: "/tutor/verification" },
+];
+
+/**
+ * The work waiting on the tutor, most time-sensitive first: a family waiting
+ * on an answer, then the register that moves money, then the write-ups. Only
+ * what is actually waiting is listed; an unreadable count is left out rather
+ * than shown as a confident zero.
+ */
+export function needsYou(counts: NeedsYouCounts): NeedsYouItem[] {
+  return NEEDS_YOU.flatMap(({ key, one, many, href }) => {
+    const count = counts[key];
+    return count && count > 0 ? [{ key, count, href, label: count === 1 ? one : many }] : [];
+  });
+}
 
 /* -------------------------------------------------------------------------- */
 /* 1 — isolation                                                              */

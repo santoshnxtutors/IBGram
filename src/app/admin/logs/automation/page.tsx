@@ -3,13 +3,17 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { MAX_HOPS, type RunStatus } from "@/lib/automation/types";
 
-import { AdminShell } from "../../_components/AdminShell";
-import { AdminEmptyState, AdminPageHeader } from "../../_components/AdminPrimitives";
-import { isMissingTableError, requireCapability } from "../../_lib/access";
+import { AdminEmptyState } from "../../_components/AdminPrimitives";
+import { can, isMissingTableError, requireCapability } from "../../_lib/access";
+import { EXPORT_APPROVAL_THRESHOLD } from "../../_lib/audit";
+import { logCursorToken, parseLogCursor } from "../../_lib/logs-admin";
 import { Ledger, type LedgerColumn } from "../../_ui/ledger";
 import { Ref, StatusDot, Timestamp, type DotTone, type SpineState } from "../../_ui/marks";
 import { MetricRail, Panel } from "../../_ui/page-shell";
-import { DoorStrip } from "../_chrome";
+import { LogsExportButton } from "../LogsExportButton";
+import { LogsFrame, withCursor } from "../_chrome";
+import { exportAutomationRunsAction } from "./actions";
+import { RUN_STATUSES, isRunStatus, runFilter } from "./runs";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Automation runs | IB Gram Admin" };
@@ -33,8 +37,6 @@ export const metadata = { title: "Automation runs | IB Gram Admin" };
 /* -------------------------------------------------------------------------- */
 /* What the statuses mean                                                     */
 /* -------------------------------------------------------------------------- */
-
-const RUN_STATUSES: RunStatus[] = ["ok", "skipped", "failed", "ceiling", "looped", "killed"];
 
 /**
  * Six words that are not guessable from the word alone, so the page says them.
@@ -69,22 +71,6 @@ const STATUS_SPINE: Record<RunStatus, SpineState> = {
   looped: "attention",
   killed: "attention",
 };
-
-/**
- * Everything but `skipped` — the default view.
- *
- * Same reasoning as the payments desk defaulting to `paid`: an unfiltered list
- * buries the runs that did something under the ones that evaluated and
- * declined. Every enabled rule is offered every matching event, so `skipped`
- * is the bulk of this table by a wide margin, and scanning past it by eye is
- * how a failed run goes unnoticed. Nothing is hidden — `skipped` has its own
- * chip and `?status=all` still shows the lot.
- */
-const ACTED: RunStatus[] = ["ok", "failed", "ceiling", "looped", "killed"];
-
-function isRunStatus(value: unknown): value is RunStatus {
-  return typeof value === "string" && (RUN_STATUSES as string[]).includes(value);
-}
 
 /* -------------------------------------------------------------------------- */
 /* Rows                                                                       */
@@ -374,6 +360,9 @@ function since24h(now: number = Date.now()): Date {
   return new Date(now - 24 * 60 * 60 * 1000);
 }
 
+/** Rows a page shows; Older pages back from the last one. */
+const RUN_PAGE = 200;
+
 function filterHref(status: string, dry: string): string {
   const params = new URLSearchParams();
   // The defaults are left out of the URL so the bare path is the default view
@@ -419,7 +408,12 @@ function Chip({
 export default async function AutomationRunsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string | string[]; dry?: string | string[] }>;
+  searchParams: Promise<{
+    status?: string | string[];
+    dry?: string | string[];
+    before?: string | string[];
+    print?: string | string[];
+  }>;
 }) {
   // logs.view, not automation.manage: reading what happened is a lower bar than
   // changing what happens, and the person asked to explain a misfire is often
@@ -428,22 +422,18 @@ export default async function AutomationRunsPage({
   await requireCapability("logs.view");
 
   const params = await searchParams;
-  const requestedStatus = typeof params.status === "string" ? params.status : undefined;
-  const requestedDry = typeof params.dry === "string" ? params.dry : undefined;
-
-  const statusKey = requestedStatus === "all" || isRunStatus(requestedStatus) ? requestedStatus : "acted";
-  const statuses = statusKey === "all" ? null : isRunStatus(statusKey) ? [statusKey] : ACTED;
-  const dryKey = requestedDry === "yes" || requestedDry === "no" ? requestedDry : "all";
-
-  const where = {
-    ...(statuses ? { status: { in: statuses } } : {}),
-    ...(dryKey === "all" ? {} : { dryRun: dryKey === "yes" }),
-  };
+  const before = typeof params.before === "string" ? parseLogCursor(params.before) : undefined;
+  const print = params.print === "1";
+  // The same filter twice: this page (cursor applied) and the whole match (the export's question).
+  const { statusKey, dryKey, where } = runFilter(params.status, params.dry, before);
+  const matchWhere = runFilter(params.status, params.dry).where;
 
   const dayAgo = since24h();
+  const mayExport = await can("data.export");
 
   let rows: Row[] = [];
   let shownOf = 0;
+  let matching = 0;
   let byStatus: Array<{ status: string; _count: { _all: number } }> = [];
   let rulesFired = 0;
   let dryRuns = 0;
@@ -459,11 +449,11 @@ export default async function AutomationRunsPage({
      * filter happened to exclude them is a worse answer than no metric at all.
      * Every label says "24h" for the same reason.
      */
-    const [runRows, total, statusRows, ruleRows, dryCount] = await Promise.all([
+    const [runRows, total, matchCount, statusRows, ruleRows, dryCount] = await Promise.all([
       prisma.automationRun.findMany({
         where,
-        orderBy: { startedAt: "desc" },
-        take: 200,
+        orderBy: [{ startedAt: "desc" }, { id: "desc" }],
+        take: RUN_PAGE,
         select: {
           id: true,
           status: true,
@@ -481,6 +471,7 @@ export default async function AutomationRunsPage({
         },
       }),
       prisma.automationRun.count(),
+      prisma.automationRun.count({ where: matchWhere }),
       prisma.automationRun.groupBy({
         by: ["status"],
         where: { startedAt: { gte: dayAgo } },
@@ -498,6 +489,7 @@ export default async function AutomationRunsPage({
 
     rows = runRows as Row[];
     shownOf = total;
+    matching = matchCount;
     byStatus = statusRows;
     rulesFired = ruleRows.length;
     dryRuns = dryCount;
@@ -513,16 +505,33 @@ export default async function AutomationRunsPage({
     byStatus.find((entry) => entry.status === status)?._count._all ?? 0;
   const runs24h = byStatus.reduce((sum, entry) => sum + entry._count._all, 0);
 
-  return (
-    <AdminShell>
-      <AdminPageHeader
-        eyebrow="Logs"
-        title="Automation runs"
-        description="Every run of every rule, with the step trace that explains it. A run is recorded whether it acted, declined, failed or was suppressed — that distinction only exists here."
-      />
+  const last = rows[rows.length - 1];
+  const older = rows.length >= RUN_PAGE && last ? logCursorToken({ at: last.startedAt, id: last.id }) : null;
+  const here = withCursor(filterHref(statusKey, dryKey), before ? logCursorToken(before) : null);
+  const exportable = Math.min(matching, EXPORT_APPROVAL_THRESHOLD);
 
-      {/* One console, not ten dead ends. */}
-      <DoorStrip active="/admin/logs/automation/" />
+  return (
+    // Print drops the console chrome, the chips and the buttons; the counts,
+    // the rows and their traces stay, the same render as the screen.
+    <LogsFrame
+      active="/admin/logs/automation/"
+      title="Automation runs"
+      description="Every run of every rule, with the step trace that explains it. A run is recorded whether it acted, declined, failed or was suppressed — that distinction only exists here."
+      print={print}
+      printHref={`${here}${here.includes("?") ? "&" : "?"}print=1`}
+      caption={`${rows.length} runs · outcome: ${statusKey} · mode: ${dryKey}${before ? " · an older page" : ""}`}
+      actions={
+        mayExport && !loadError && exportable > 0 ? (
+          <LogsExportButton
+            noun={matching > exportable ? "newest matching runs" : "matching runs"}
+            request={{ status: statusKey, dry: dryKey }}
+            action={exportAutomationRunsAction}
+            rowCount={exportable}
+            needsApproval={false}
+          />
+        ) : null
+      }
+    >
 
       <MetricRail
         metrics={[
@@ -559,7 +568,7 @@ export default async function AutomationRunsPage({
             getRowKey={(row) => row.id}
             getRowState={(row) => (isRunStatus(row.status) ? STATUS_SPINE[row.status] : "idle")}
             toolbar={
-              <>
+              print ? undefined : <>
                 <span className="ac-section">Outcome</span>
                 <Chip
                   href={filterHref("acted", dryKey)}
@@ -599,10 +608,32 @@ export default async function AutomationRunsPage({
                 className="px-3 py-2 text-[length:var(--ac-text-xs)]"
                 style={{ color: "var(--ac-ink-3)", borderBottom: "1px solid var(--ac-line)" }}
               >
-                {rows.length === 200
-                  ? `Newest 200 runs matching this filter, of ${shownOf} recorded in total.`
-                  : `${rows.length} run${rows.length === 1 ? "" : "s"} match this filter, of ${shownOf} recorded in total.`}
+                {before
+                  ? `${rows.length} older run${rows.length === 1 ? "" : "s"} matching this filter, of ${matching} matching and ${shownOf} recorded in total.`
+                  : rows.length === RUN_PAGE
+                    ? `Newest ${RUN_PAGE} runs matching this filter, of ${matching} matching and ${shownOf} recorded in total.`
+                    : `${rows.length} run${rows.length === 1 ? "" : "s"} match this filter, of ${shownOf} recorded in total.`}
                 {statusKey === "acted" && " Skipped runs are excluded by default — use the Skipped chip to read them."}
+                {!print && before && (
+                  <>
+                    {" "}
+                    <Link href={filterHref(statusKey, dryKey)} className="font-semibold underline" style={{ color: "var(--ac-navy-500)" }}>
+                      Newest
+                    </Link>
+                  </>
+                )}
+                {!print && older && (
+                  <>
+                    {" "}
+                    <Link
+                      href={withCursor(filterHref(statusKey, dryKey), older)}
+                      className="font-semibold underline"
+                      style={{ color: "var(--ac-navy-500)" }}
+                    >
+                      Older runs
+                    </Link>
+                  </>
+                )}
               </p>
             }
             empty={{
@@ -615,6 +646,6 @@ export default async function AutomationRunsPage({
           />
         </>
       )}
-    </AdminShell>
+    </LogsFrame>
   );
 }

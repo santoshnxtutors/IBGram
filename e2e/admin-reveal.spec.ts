@@ -41,8 +41,10 @@ test.describe("the reveal log", () => {
     const count = await rows.count();
     // Header row only => the empty state must carry the explanation.
     if (count <= 1) {
-      await expect(page.getByText(/Nothing revealed yet/i)).toBeVisible();
-      await expect(page.getByText(/masked until someone reveals one/i)).toBeVisible();
+      // The log opens on the console's 30-day window: an empty window over a
+      // non-empty log is explained as such, not as "nothing revealed".
+      await expect(page.getByText(/Nothing revealed yet|Nothing in this window/i)).toBeVisible();
+      await expect(page.getByText(/masked until someone reveals one|outside the window/i)).toBeVisible();
     }
   });
 

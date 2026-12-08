@@ -15,12 +15,15 @@ import {
   type MultiSortState,
   type PageState,
   type QueryInput,
+  NEWEST_FIRST,
+  finishPage,
   groupedOrderBy,
-  offsetFor,
+  planPage,
   parseGroup,
   parseMultiSort,
   parsePage,
 } from "../_ui/ledger-state";
+import { type ScopeRow, type ScopedSurface, scopeWhere, withScope } from "./scope";
 import { type SurfaceDefinition, getSurface } from "./surfaces";
 
 /**
@@ -45,6 +48,8 @@ import { type SurfaceDefinition, getSurface } from "./surfaces";
 const QUERYABLE = {
   leads: {
     model: "contactLead",
+    scope: "leads" as ScopedSurface,
+    baseWhere: {},
     defaultOrderBy: [{ createdAt: "desc" as const }],
     /** Columns loaded for the table. Never a blanket select. */
     select: {
@@ -60,6 +65,10 @@ const QUERYABLE = {
   },
   tutors: {
     model: "tutor",
+    scope: "tutors" as ScopedSurface,
+    // Soft-deleted tutors are archived, not gone: the table, bulk and export
+    // all leave them out, so the count behind "select all N" must too.
+    baseWhere: { deletedAt: null },
     defaultOrderBy: [{ createdAt: "desc" as const }],
     select: {
       id: true,
@@ -83,6 +92,24 @@ type QueryableKey = keyof typeof QUERYABLE;
 function queryableFor(surface: SurfaceDefinition) {
   if (!Object.hasOwn(QUERYABLE, surface.key)) return null;
   return QUERYABLE[surface.key as QueryableKey];
+}
+
+/** Whose territory the rows are read for. Omitted only by callers with no viewer (scheduled reports). */
+export type SurfaceViewer = { scopes: readonly ScopeRow[] };
+
+/**
+ * The validated URL filter, the surface's always-on conditions, and the
+ * viewer's territory, in one `where`, so no entry point can skip one of them.
+ */
+function whereOf(
+  queryable: NonNullable<ReturnType<typeof queryableFor>>,
+  filters: FilterClause[],
+  surface: SurfaceDefinition,
+  viewer: SurfaceViewer | undefined,
+): Record<string, unknown> {
+  // `toPrismaWhere` returns only an `AND` key, so the spread cannot clobber it.
+  const where = { ...queryable.baseWhere, ...toPrismaWhere(filters, surface.filterFields) };
+  return viewer ? withScope(where, scopeWhere(viewer, queryable.scope)) : where;
 }
 
 export function isQueryableSurface(key: string): boolean {
@@ -115,6 +142,7 @@ export type SurfaceQueryResult<Row> = {
 export async function querySurface<Row = Record<string, unknown>>(
   surfaceKey: string,
   query: QueryInput,
+  viewer: SurfaceViewer,
 ): Promise<SurfaceQueryResult<Row> | null> {
   const surface = getSurface(surfaceKey);
   if (!surface) return null;
@@ -128,7 +156,7 @@ export async function querySurface<Row = Record<string, unknown>>(
     parseFilters(readParam(query, FILTER_PARAM)),
     surface.filterFields,
   );
-  const where = toPrismaWhere(filters, surface.filterFields);
+  const where = whereOf(queryable, filters, surface, viewer);
   const sort = parseMultiSort(query, surface.sortableKeys);
   // Against groupableKeys, not sortableKeys: the surface decides what is worth
   // banding by, and every groupable key is a sortable one (asserted in tests).
@@ -141,17 +169,21 @@ export async function querySurface<Row = Record<string, unknown>>(
   const grouped = groupedOrderBy(group, sort);
   const orderBy = grouped.length > 0 ? grouped : queryable.defaultOrderBy;
   const delegate = (prisma as unknown as Record<string, DelegateShape>)[queryable.model]!;
+  // Past KEYSET_THRESHOLD rows the default order pages by cursor, never OFFSET.
+  const plan = planPage(query, page, grouped.length > 0 ? null : NEWEST_FIRST);
 
-  const [rows, total] = await Promise.all([
+  const [found, total] = await Promise.all([
     delegate.findMany({
-      where,
-      orderBy,
+      where: plan.where ? { AND: [where, plan.where] } : where,
+      orderBy: plan.orderBy ?? orderBy,
       select: queryable.select,
-      skip: offsetFor(page),
-      take: page.pageSize,
-    }) as Promise<Row[]>,
+      skip: plan.skip,
+      take: plan.take,
+    }) as Promise<Array<{ id: string; createdAt: Date }>>,
     delegate.count({ where }),
   ]);
+  const shown = finishPage(plan, found, total, (row) => row.createdAt);
+  const rows = shown.rows as unknown as Row[];
 
   return {
     surface,
@@ -166,7 +198,7 @@ export async function querySurface<Row = Record<string, unknown>>(
     containsPii: filtersTouchPii(filters, surface.filterFields),
     sort,
     group,
-    page,
+    page: shown.page,
   };
 }
 
@@ -177,14 +209,18 @@ export async function querySurface<Row = Record<string, unknown>>(
  * from the filter server-side rather than trusting a number the browser sent,
  * which could have been edited to make a 4,812-row action look like 12.
  */
-export async function countMatching(surfaceKey: string, filterParam: string | null): Promise<number> {
+export async function countMatching(
+  surfaceKey: string,
+  filterParam: string | null,
+  viewer?: SurfaceViewer,
+): Promise<number> {
   const surface = getSurface(surfaceKey);
   if (!surface) return 0;
   const queryable = queryableFor(surface);
   if (!queryable) return 0;
 
   const filters = validateFilters(parseFilters(filterParam), surface.filterFields);
-  const where = toPrismaWhere(filters, surface.filterFields);
+  const where = whereOf(queryable, filters, surface, viewer);
   const delegate = (prisma as unknown as Record<string, DelegateShape>)[queryable.model]!;
   return delegate.count({ where });
 }
@@ -199,7 +235,7 @@ export async function countMatching(surfaceKey: string, filterParam: string | nu
 export async function idsMatching(
   surfaceKey: string,
   filterParam: string | null,
-  options: { limit?: number; excluded?: readonly string[] } = {},
+  options: { limit?: number; excluded?: readonly string[]; viewer?: SurfaceViewer } = {},
 ): Promise<{ ids: string[]; truncated: boolean }> {
   const limit = options.limit ?? 10_000;
   const surface = getSurface(surfaceKey);
@@ -208,7 +244,7 @@ export async function idsMatching(
   if (!queryable) return { ids: [], truncated: false };
 
   const filters = validateFilters(parseFilters(filterParam), surface.filterFields);
-  const where = toPrismaWhere(filters, surface.filterFields);
+  const where = whereOf(queryable, filters, surface, options.viewer);
   const delegate = (prisma as unknown as Record<string, DelegateShape>)[queryable.model]!;
 
   // limit + 1 so "there was more" is distinguishable from "exactly limit".

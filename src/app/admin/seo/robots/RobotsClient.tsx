@@ -25,7 +25,7 @@ const DIRECTIVE_OPTIONS = [
 
 export function RobotsClient({ items }: { items: Item[] }) {
   const router = useRouter();
-  const { toast, busy, submit, remove } = useCrudForm<Item>("/admin/api/seo/robots", router);
+  const { toast, busy, submit, remove } = useCrudForm<Item>("/admin/api/seo/robots", router, { idInQuery: true });
   const [creating, setCreating] = useState(false);
 
   return (

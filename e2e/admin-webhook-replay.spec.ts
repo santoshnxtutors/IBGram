@@ -141,3 +141,18 @@ test.describe("the webhook inbox", () => {
     );
   });
 });
+
+test.describe("one provider's event log", () => {
+  test("?source= scopes the inbox to that provider and keeps the way back", async ({ page }) => {
+    // Read-only, like the rest of this file: it opens the page and reads it.
+    const response = await page.goto(`${INBOX}?source=razorpay`, { waitUntil: "domcontentloaded" });
+    expect(response?.status(), `${INBOX}?source=razorpay returned ${response?.status()}`).toBeLessThan(400);
+
+    // Before the inbox migration the page is one sentence; the scope shows only on the table.
+    if (await page.getByText("The webhook inbox is not set up on this environment yet").isVisible()) return;
+
+    await expect(page.getByText("Showing Razorpay only, counts included.")).toBeVisible();
+    await expect(page.getByLabel("Provider")).toHaveValue("razorpay");
+    await expect(page.getByRole("link", { name: "Show every provider" })).toBeAttached();
+  });
+});

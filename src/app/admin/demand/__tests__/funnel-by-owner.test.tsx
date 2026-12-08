@@ -41,7 +41,7 @@ vi.mock("@/app/admin/_components/AdminShell", () => ({
 }));
 
 vi.mock("@/app/admin/_lib/access", () => ({
-  requireCapability: vi.fn(async () => ({ staffId: "viewer-1" })),
+  requireCapability: vi.fn(async () => ({ staffId: "viewer-1", scopes: [] })),
   isMissingTableError: (e: unknown) => (e as { code?: string })?.code === "P2021",
 }));
 

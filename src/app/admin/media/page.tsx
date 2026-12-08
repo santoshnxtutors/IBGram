@@ -217,7 +217,15 @@ export default async function MediaLibraryPage({
   // control changes the query rather than only the pager.
   const { page, pageSize } = parsePage(params, MEDIA_PAGE_SIZE);
 
-  const library = await loadMediaLibrary({ view, folder, search, page, pageSize });
+  const library = await loadMediaLibrary({
+    view,
+    folder,
+    search,
+    page,
+    pageSize,
+    after: single("after"),
+    before: single("before"),
+  });
   const basePath = "/admin/media";
   const columns = columnsFor(view);
 
@@ -307,9 +315,10 @@ export default async function MediaLibraryPage({
             <Panel className="mb-4">
               <p style={{ color: "var(--ac-ink-2)", fontSize: "var(--ac-text-sm)" }}>
                 Images over {formatBytes(HEAVY_BYTES)} or wider than{" "}
-                {HEAVY_WIDTH.toLocaleString("en-IN")} pixels. Nothing here is re-encoded
-                automatically — rewriting an upload in place is lossy and irreversible, and other
-                pages already point at it. Replace the ones on pages that matter, and re-upload.
+                {HEAVY_WIDTH.toLocaleString("en-IN")} pixels. New uploads over that are stored as a
+                smaller WebP as they arrive. The files already here are not rewritten in place —
+                that is lossy and irreversible, and other pages already point at them. Upload the
+                ones on pages that matter again, and point those pages at the new file.
               </p>
             </Panel>
           )}
@@ -375,7 +384,7 @@ export default async function MediaLibraryPage({
               basePath={basePath}
               query={params}
               total={library.total}
-              pageState={{ page: library.page, pageSize: library.pageSize }}
+              pageState={library.pageState}
               empty={EMPTY_STATES[view] ?? EMPTY_STATES.all}
             />
           </Section>

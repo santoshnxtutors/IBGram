@@ -130,16 +130,68 @@ async function googleAccessToken(serviceAccountJson: string, scope: string): Pro
 }
 
 /**
+ * A Google access token from an OAuth client and its refresh token — the shape
+ * of DCC_GOOGLE_CREDENTIALS_JSON. The refresh grant is the real test: a revoked
+ * token, a deleted client or a consent screen left in testing (whose tokens
+ * expire after seven days) all fail here.
+ */
+async function googleRefreshedToken(credentialsJson: string): Promise<string> {
+  let creds: { client_id?: unknown; client_secret?: unknown; refresh_token?: unknown };
+  try {
+    creds = JSON.parse(credentialsJson) as typeof creds;
+  } catch {
+    throw new Error("The credentials JSON could not be parsed. Paste the whole value, braces included.");
+  }
+  const text = (value: unknown) => (typeof value === "string" ? value : "");
+  const clientId = text(creds.client_id);
+  const clientSecret = text(creds.client_secret);
+  const refreshToken = text(creds.refresh_token);
+  if (!clientId || !clientSecret || !refreshToken) {
+    throw new Error(
+      "That JSON needs client_id, client_secret and refresh_token — the shape of DCC_GOOGLE_CREDENTIALS_JSON. A service-account key file cannot invite attendees to a Meet, so it is not accepted here.",
+    );
+  }
+
+  const { status, body } = await call("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "refresh_token",
+      client_id: clientId,
+      client_secret: clientSecret,
+      refresh_token: refreshToken,
+    }).toString(),
+  });
+
+  const token = (() => {
+    try {
+      return (JSON.parse(body) as { access_token?: unknown }).access_token;
+    } catch {
+      return undefined;
+    }
+  })();
+
+  if (status !== 200 || typeof token !== "string") {
+    throw new Error(
+      `Google refused the refresh token (HTTP ${status}). It has been revoked, the OAuth client was deleted, or the consent screen is still in testing and the token expired.`,
+    );
+  }
+  return token;
+}
+
+/**
  * AWS SigV4 for a bodyless GET/HEAD.
  *
  * Thirty lines of node:crypto, and it is the only way to prove an S3 key pair
  * works — S3 has no unauthenticated endpoint that distinguishes a valid key
  * from an invalid one.
  */
-function sigV4Headers(input: {
+export function sigV4Headers(input: {
   method: string;
   host: string;
   path: string;
+  /** Canonical query string: keys sorted, RFC 3986 encoded. Send the URL with exactly this string. */
+  query?: string;
   region: string;
   service: string;
   accessKeyId: string;
@@ -155,7 +207,7 @@ function sigV4Headers(input: {
   const canonicalRequest = [
     input.method,
     input.path,
-    "",
+    input.query ?? "",
     canonicalHeaders,
     signedHeaders,
     emptyHash,
@@ -293,20 +345,22 @@ const PROBES: Record<IntegrationKey, Probe> = {
   },
 
   async "google-calendar"(config, secrets) {
-    const token = await googleAccessToken(
-      secrets.serviceAccountJson ?? "",
-      "https://www.googleapis.com/auth/calendar",
-    );
-    const calendar = config.calendarId ?? "primary";
+    // The credential the demo scheduler signs with: an OAuth client and its
+    // refresh token (src/lib/google-calendar.ts), not a service account, which
+    // cannot invite attendees — so a green test here means a Meet link can be made.
+    const token = await googleRefreshedToken(secrets.credentialsJson ?? "");
+    const calendar = config.calendarId?.trim() || "primary";
     const { status, body } = await call(
       `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendar)}`,
       { headers: { authorization: `Bearer ${token}` } },
     );
-    if (status === 200) return { ok: true, message: `The calendar ${calendar} is readable by this service account.` };
+    if (status === 200) {
+      return { ok: true, message: `Google accepted the refresh token, and the calendar ${calendar} is readable by that account.` };
+    }
     if (status === 404) {
       return {
         ok: false,
-        message: `No calendar ${calendar} is visible to this service account. A service account has no "primary" calendar of its own — share a real calendar with its client_email and put that calendar's id here.`,
+        message: `The refresh token works, but the account behind it cannot see a calendar called ${calendar}. Use "primary", or the id of a calendar that account owns or has been shared.`,
       };
     }
     return { ok: false, message: `Google Calendar answered HTTP ${status}. ${describe(body)}` };

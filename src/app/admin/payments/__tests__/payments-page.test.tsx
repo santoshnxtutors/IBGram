@@ -65,6 +65,11 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
+// An async server component; renderToString cannot await one. Covered in _ui/__tests__/surface-view-tabs.
+vi.mock("@/app/admin/_ui/SurfaceViewTabs", () => ({
+  SurfaceViewTabs: ({ filters }: { filters: string | null }) => <div id="viewtabs" data-filters={filters ?? ""} />,
+}));
+
 const Page = (await import("../page")).default;
 const { Prisma } = await import("@prisma/client");
 
@@ -267,5 +272,30 @@ describe("the payments ledger renders", () => {
     const html = await render({ status: "failed" });
     expect(html).toContain("order_FAILED");
     expect(html).not.toContain("order_PAID");
+  });
+
+  it("applies a saved view's filter in the query, past the paid-only default", async () => {
+    h.paymentFindMany.mockResolvedValue([payment({ id: "p2", orderId: "order_FAILED", status: "failed" })]);
+    const html = await render({ f: "status:is:failed", view: "view-1" });
+
+    expect(h.paymentFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { AND: [{ status: "failed" }] } }),
+    );
+    expect(html).toContain("order_FAILED");
+    expect(html).toContain('id="viewtabs"');
+  });
+
+  it("saves the status card in use with the view, so it reopens on that card", async () => {
+    expect(await render({ status: "failed" })).toContain('data-filters="status:is:failed"');
+    expect(await render({ status: "all", f: "currency:is:USD" })).toContain(
+      'data-filters="currency:is:USD~status:in:paid|pending|failed"',
+    );
+    // A view that already names a status is saved as it stands.
+    expect(await render({ f: "status:is:pending" })).toContain('data-filters="status:is:pending"');
+  });
+
+  it("ignores a filter on a column the payments surface never published", async () => {
+    await render({ f: "customerPhone:contains:98" });
+    expect(h.paymentFindMany).toHaveBeenCalledWith(expect.objectContaining({ where: undefined }));
   });
 });

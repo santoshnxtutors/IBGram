@@ -36,6 +36,7 @@ import {
   isIntegrationKey,
   missingRequired,
   providerDef,
+  type IntegrationKey,
   type ProviderDef,
 } from "@/lib/integrations/providers";
 import {
@@ -548,7 +549,14 @@ export const DELIVERY_PAGE_SIZE = 100;
 
 export type DeliveryFilter = "all" | "failed" | "rejected" | "in" | "out";
 
-export async function loadDeliveries(filter: DeliveryFilter = "all"): Promise<{
+/**
+ * The inbox, optionally one provider's event log: `source` scopes the rows AND
+ * the counts, so "Failure queue: 3" on Razorpay's log means Razorpay's three.
+ */
+export async function loadDeliveries(
+  filter: DeliveryFilter = "all",
+  source: IntegrationKey | null = null,
+): Promise<{
   rows: DeliveryRow[];
   counts: { total: number; failed: number; rejected: number; inbound: number; replayed: number };
   capped: boolean;
@@ -556,8 +564,10 @@ export async function loadDeliveries(filter: DeliveryFilter = "all"): Promise<{
 }> {
   await requireCapability("integrations.manage");
 
-  const where: Prisma.IntegrationEventWhereInput =
-    filter === "failed"
+  const scope: Prisma.IntegrationEventWhereInput = source ? { source } : {};
+  const where: Prisma.IntegrationEventWhereInput = {
+    ...scope,
+    ...(filter === "failed"
       ? { status: "failed" }
       : filter === "rejected"
         ? { status: "rejected" }
@@ -565,7 +575,8 @@ export async function loadDeliveries(filter: DeliveryFilter = "all"): Promise<{
           ? { direction: "in" }
           : filter === "out"
             ? { direction: "out" }
-            : {};
+            : {}),
+  };
 
   try {
     const [rows, total, failed, rejected, inbound, replayed] = await Promise.all([
@@ -589,10 +600,10 @@ export async function loadDeliveries(filter: DeliveryFilter = "all"): Promise<{
         },
       }),
       prisma.integrationEvent.count({ where }),
-      prisma.integrationEvent.count({ where: { status: "failed" } }),
-      prisma.integrationEvent.count({ where: { status: "rejected" } }),
-      prisma.integrationEvent.count({ where: { direction: "in" } }),
-      prisma.integrationEvent.count({ where: { replayCount: { gt: 0 } } }),
+      prisma.integrationEvent.count({ where: { ...scope, status: "failed" } }),
+      prisma.integrationEvent.count({ where: { ...scope, status: "rejected" } }),
+      prisma.integrationEvent.count({ where: { ...scope, direction: "in" } }),
+      prisma.integrationEvent.count({ where: { ...scope, replayCount: { gt: 0 } } }),
     ]);
 
     return {

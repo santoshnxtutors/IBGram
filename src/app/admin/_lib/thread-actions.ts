@@ -3,14 +3,15 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
+import { tableReady } from "@/lib/admin/schema-ready";
 import { prisma } from "@/lib/db";
 import {
   DISPATCH_RECIPIENT_CAP,
   dispatchEvent,
   type DispatchResult,
 } from "@/lib/notifications/event";
-import { SEND_REFUSAL_MESSAGES, sendRefusal } from "@/lib/threads/types";
 
+import { isSeated, staffReplyRefusal } from "../conversations/staff-reply";
 import { AccessDeniedError, isMissingTableError, requireCapability, requireConfirmed } from "./access";
 import { AuditRequiredError, mutateAs } from "./audit";
 import {
@@ -84,6 +85,12 @@ const replyBodySchema = z
   .trim()
   .min(1, "Write a message before sending.")
   .max(4000, "Keep a message under 4,000 characters.");
+
+/** The canned reply the text started from, when it did. Blank means typed from scratch. */
+const cannedIdSchema = z
+  .string({ message: "Pick the canned reply again." })
+  .trim()
+  .max(64, "Pick the canned reply again.");
 
 const broadcastSchema = z.object({
   subject: z
@@ -261,6 +268,14 @@ export async function joinThreadAction(form: FormData): Promise<ThreadActionResu
  * when the thread was first answered. `updateMany` with
  * `firstStaffReplyAt: null` in the WHERE makes the second write match no rows,
  * which is the house rule for idempotency and the reason it is a rule.
+ *
+ * ## Who may reply where
+ *
+ * A support thread is addressed to operations, so replying seats the sender
+ * (visibly, as `staff`) in the same transaction. A tutoring thread belongs to
+ * a tutor and a family: operations joins it first, with the visible system
+ * line `joinThreadAction` posts, and only then speaks. A team thread belongs to
+ * the staff in it. A broadcast is one-way and has its own page.
  */
 export async function replyAsStaffAction(form: FormData): Promise<ThreadActionResult> {
   try {
@@ -273,6 +288,9 @@ export async function replyAsStaffAction(form: FormData): Promise<ThreadActionRe
     const bodyParsed = replyBodySchema.safeParse(form.get("body"));
     if (!bodyParsed.success) return { ok: false, error: firstIssue(bodyParsed.error) };
     const body = bodyParsed.data;
+
+    const cannedParsed = cannedIdSchema.safeParse(form.get("cannedReplyId") ?? "");
+    if (!cannedParsed.success) return { ok: false, error: firstIssue(cannedParsed.error) };
 
     if (isPlaceholderUserId(ctx.userId)) {
       return {
@@ -294,23 +312,50 @@ export async function replyAsStaffAction(form: FormData): Promise<ThreadActionRe
     });
     if (!thread) return { ok: false, error: "That conversation no longer exists." };
 
-    // The contract decides, not this file. It is the same function the student
-    // and tutor dashboards use, so a refusal here means the same thing there.
-    const refusal = sendRefusal(thread, thread.participants, {
+    // The contract's `sendRefusal` underneath, plus the inbox's own rules per
+    // kind — shared with the page, so the composer it shows is never refused.
+    const refusal = staffReplyRefusal(thread, thread.participants, {
       kind: "staff",
       userId: ctx.userId,
       staffId: ctx.staffId,
       capabilities: new Set(["convos.view", "convos.send"]),
     });
-    if (refusal) return { ok: false, error: SEND_REFUSAL_MESSAGES[refusal] };
+    if (refusal) return { ok: false, error: refusal };
+
+    const support = thread.kind === "support";
+    const seated = isSeated(thread.participants, ctx.userId);
+
+    // Counted only where the table exists: an increment against a missing
+    // table would abort the transaction and lose the reply with it.
+    const cannedReplyId =
+      cannedParsed.data && (await tableReady("CannedReply")) ? cannedParsed.data : null;
+    // The support follow-up `routeSupportMessage` queued is what this reply
+    // answers. Left open it goes overdue on its assignee's queue, and the next
+    // message from the family finds it open and queues nothing new.
+    const closeFollowUp = support && (await tableReady("WorkItem"));
 
     const outcome = await mutateAs(ctx, {
       action: "thread.reply",
       entityType: "Thread",
       entityId: threadId,
-      metadata: { threadKind: thread.kind, characters: body.length },
+      metadata: { threadKind: thread.kind, characters: body.length, cannedReplyId },
       run: async (tx) => {
         const now = new Date();
+
+        if (support && !seated) {
+          // The same two idempotent writes as `joinThreadAction`: promote an
+          // observer or a leaver, otherwise add the seat once.
+          const promoted = await tx.threadParticipant.updateMany({
+            where: { threadId, userId: ctx.userId, OR: [{ invisible: true }, { leftAt: { not: null } }] },
+            data: { invisible: false, role: "staff", leftAt: null, joinedAt: now },
+          });
+          if (promoted.count === 0) {
+            await tx.threadParticipant.createMany({
+              data: [{ threadId, userId: ctx.userId, role: "staff", invisible: false }],
+              skipDuplicates: true,
+            });
+          }
+        }
 
         await tx.message.create({
           data: {
@@ -383,6 +428,10 @@ export async function replyAsStaffAction(form: FormData): Promise<ThreadActionRe
         );
 
         if (toNotify.length > 0) {
+          // The id each dashboard's list knows this thread by, in both read
+          // modes: the mirrored conversation's, else its own (`dashboardId` in
+          // src/lib/threads/reads.ts).
+          const listId = thread.conversationId ?? threadId;
           await tx.notification.createMany({
             data: toNotify.map((p) => ({
               userId: p.userId,
@@ -392,12 +441,34 @@ export async function replyAsStaffAction(form: FormData): Promise<ThreadActionRe
               kind: "support.replied",
               title: "IB Gram operations replied",
               body: body.slice(0, 200),
-              href: `/student/messages/?c=${threadId}`,
+              // Each person's own Messages page: a tutor sent to the student
+              // dashboard lands on a page that refuses them. A parent shares
+              // the student shell, whose list holds their support threads;
+              // `/parent/` shows only their child's tutoring chats.
+              href: p.role === "tutor" ? `/tutor/messages/?c=${listId}` : `/student/messages/?c=${listId}`,
               priority: "normal",
               subjectType: "Thread",
               subjectId: threadId,
             })),
             skipDuplicates: true,
+          });
+        }
+
+        // `updateMany`, so a reply deleted from the library a moment ago counts
+        // nothing rather than rolling the message back.
+        if (cannedReplyId) {
+          await tx.cannedReply.updateMany({
+            where: { id: cannedReplyId, surface: "threads" },
+            data: { usageCount: { increment: 1 }, lastUsedAt: now },
+          });
+        }
+
+        // Status, outcome and `completedAt` in one statement, as the work
+        // queue's own "Done" writes them.
+        if (closeFollowUp) {
+          await tx.workItem.updateMany({
+            where: { type: "followup", subjectType: "Thread", subjectId: threadId, status: "open" },
+            data: { status: "done", outcome: "done", completedAt: now },
           });
         }
 
@@ -700,7 +771,7 @@ function describeDispatch(dispatch: DispatchResult): string {
     return `In-app delivery is done. The email leg reported: ${dispatch.error}`;
   }
   if (dispatch.rules === 0) {
-    return "Delivered in-app. No enabled notification rule matches broadcast.sent, so no email went out — add one on /admin/system/notifications.";
+    return "Posted to each recipient's messages. No enabled notification rule matches broadcast.sent, so nobody was notified or emailed — add one on /admin/system/notifications.";
   }
   const parts = [`${dispatch.emails} emailed`, `${dispatch.inapp} notified in-app`];
   // "Waiting for the digest" would be false: the weekly digest summarises a

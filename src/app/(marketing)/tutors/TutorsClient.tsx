@@ -397,11 +397,14 @@ export default function TutorsClient({
               >
                 <button
                   onClick={() => setSelectedId(null)}
-                  className="absolute right-6 top-6 z-20 flex size-10 items-center justify-center rounded-full border border-border bg-background/50 backdrop-blur-md transition-colors hover:bg-muted"
+                  aria-label="Close tutor details"
+                  className="absolute right-4 top-4 z-20 flex size-10 items-center justify-center rounded-full border border-border bg-background/50 backdrop-blur-md transition-colors hover:bg-muted md:right-6 md:top-6"
                 >
                   <X className="size-5" />
                 </button>
-                <div className="relative flex h-64 min-h-[320px] w-full items-center justify-center border-b border-border/50 bg-muted/20 md:h-auto md:w-[42%] md:min-h-[560px] md:border-b-0 md:border-r">
+                {/* Shorter photo on phones so the name, price and both buttons
+                    sit higher instead of below the fold. */}
+                <div className="relative flex h-56 w-full shrink-0 items-center justify-center border-b border-border/50 bg-muted/20 sm:h-72 md:h-auto md:w-[42%] md:min-h-[560px] md:border-b-0 md:border-r">
                   <motion.div layoutId={`avatar-${tutor.id}`} className="absolute inset-0 flex items-center justify-center bg-muted">
                     {tutor.image ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -411,18 +414,18 @@ export default function TutorsClient({
                     )}
                   </motion.div>
                 </div>
-                <div className="flex min-w-0 flex-1 flex-col p-8 md:p-10">
+                <div className="flex min-w-0 flex-1 flex-col p-6 sm:p-8 md:p-10">
                   <motion.h3
                     layoutId={`name-${tutor.id}`}
-                    className="mb-1 flex items-center gap-2 text-3xl font-black tracking-tight text-foreground"
+                    className="mb-1 flex items-center gap-2 text-2xl font-black tracking-tight text-foreground sm:text-3xl"
                   >
-                    {tutor.name} <ShieldCheck className="size-6 text-primary" />
+                    {tutor.name} <ShieldCheck className="size-6 shrink-0 text-primary" />
                   </motion.h3>
-                  <motion.p layoutId={`subject-${tutor.id}`} className="mb-8 text-xl font-bold text-primary">
+                  <motion.p layoutId={`subject-${tutor.id}`} className="mb-5 text-lg font-bold text-primary sm:text-xl md:mb-8">
                     {tutor.subject} ({tutor.grade})
                   </motion.p>
 
-                  <motion.div layoutId={`stats-${tutor.id}`} className="mb-8 flex items-center gap-6">
+                  <motion.div layoutId={`stats-${tutor.id}`} className="mb-5 flex items-center gap-6 md:mb-8">
                     {/**
                       * The rating cell appears ONLY when there is a rating.
                       *
@@ -470,13 +473,17 @@ export default function TutorsClient({
                     </div>
                   </motion.div>
 
-                  <div className="flex min-w-0 flex-1 flex-col gap-6">
-                    <div className="min-w-0 flex-1">
-                      <h4 className="mb-3 flex items-center gap-2 text-xs font-black uppercase tracking-[0.2em] text-muted-foreground">
-                        Professional Biography
-                      </h4>
-                      <p className="text-base leading-relaxed text-card-foreground line-clamp-6 md:line-clamp-none">{tutor.bio}</p>
-                    </div>
+                  <div className="flex min-w-0 flex-1 flex-col gap-5 md:gap-6">
+                    {/* No bio, no heading: an empty "Professional Biography"
+                        block just pushed the buttons down. */}
+                    {tutor.bio?.trim() ? (
+                      <div className="min-w-0 flex-1">
+                        <h4 className="mb-3 flex items-center gap-2 text-xs font-black uppercase tracking-[0.2em] text-muted-foreground">
+                          Professional Biography
+                        </h4>
+                        <p className="text-base leading-relaxed text-card-foreground line-clamp-4 sm:line-clamp-6 md:line-clamp-none">{tutor.bio}</p>
+                      </div>
+                    ) : null}
                     {/**
                       * The demo button grows; the link does not.
                       *
@@ -488,10 +495,14 @@ export default function TutorsClient({
                       *
                       * `shrink-0` + `whitespace-nowrap` means the link always
                       * takes exactly the space its words need and the primary
-                      * action absorbs the rest. `flex-wrap` keeps it honest
-                      * at 360px, where they stack instead of crushing.
+                      * action absorbs the rest.
+                      *
+                      * On phones the two are equal full-width buttons, one
+                      * above the other: the row cannot fit both at 360px, and
+                      * a full-width button over a left-aligned link looked
+                      * unfinished.
                       */}
-                    <div className="mt-auto flex flex-wrap items-center gap-4 pt-4">
+                    <div className="mt-auto grid grid-cols-1 gap-3 sm:flex sm:flex-wrap sm:items-center sm:gap-4 sm:pt-4">
                       {/**
                         * "Book a free demo", not "Message".
                         *
@@ -507,7 +518,7 @@ export default function TutorsClient({
                         */}
                       <Button
                         onClick={() => bookDemo(tutor)}
-                        className="h-14 min-w-[12rem] flex-1 rounded-2xl text-lg font-black"
+                        className="h-12 w-full rounded-2xl text-base font-black sm:h-14 sm:w-auto sm:min-w-[12rem] sm:flex-1 sm:text-lg"
                       >
                         Book a free demo
                       </Button>
@@ -516,9 +527,9 @@ export default function TutorsClient({
                           rememberReturnTo("tutor-profile", currentPath);
                           router.push(`/tutor-profile/${tutor.slug ?? tutor.id}`);
                         }}
-                        className="group flex min-h-14 shrink-0 items-center gap-1 whitespace-nowrap px-2 text-lg font-bold text-primary transition-colors hover:text-primary/80"
+                        className="group flex h-12 w-full items-center justify-center gap-1 whitespace-nowrap rounded-2xl border border-primary/30 px-4 text-base font-bold text-primary transition-colors hover:bg-primary/5 sm:h-auto sm:min-h-14 sm:w-auto sm:shrink-0 sm:justify-start sm:rounded-none sm:border-0 sm:px-2 sm:text-lg sm:hover:bg-transparent sm:hover:text-primary/80"
                       >
-                        Full Profile <ArrowRight className="ml-2 size-5 transition-transform group-hover:translate-x-1" />
+                        Full Profile <ArrowRight className="ml-1 size-4 transition-transform group-hover:translate-x-1 sm:ml-2 sm:size-5" />
                       </button>
                     </div>
                   </div>

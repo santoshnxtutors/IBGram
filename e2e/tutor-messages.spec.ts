@@ -19,7 +19,13 @@ test.describe("tutor messages", () => {
     await expect(page.getByText(/in-app|email|digest/i).first()).toBeVisible({ timeout: 30_000 });
   });
 
-  // Tutor <-> parent threads (TT-4) are not built yet: parents have no
-  // signed-in surface. Un-skip once they are.
-  test.skip("a parent thread appears in the list", async () => {});
+  // Tutor <-> parent threads (TT-4). Read-only: the seeded tutor may or may not
+  // have a parent who shared messages, so either a thread, a starter, or the
+  // sentence saying who appears here.
+  test("the parents tab lists parent threads or says who appears there", async ({ page }) => {
+    await page.getByRole("tab", { name: /Parents/i }).click();
+    await expect(
+      page.getByText(/No parent can be messaged yet|Start a conversation|Waiting for your reply|· about /).first(),
+    ).toBeVisible({ timeout: 30_000 });
+  });
 });

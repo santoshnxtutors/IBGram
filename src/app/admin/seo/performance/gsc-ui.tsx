@@ -89,6 +89,9 @@ export function GscNotice({
   return (
     <div
       role="alert"
+      // Read by e2e/admin-search-console.spec.ts: "no credential on this
+      // server" is a reason to skip the real-rows check; anything else is not.
+      data-gsc-reason={failure.reason}
       className="mb-4 rounded-[var(--ac-radius)] border p-3"
       style={{
         borderColor: danger ? "var(--ac-danger)" : "var(--ac-warn)",

@@ -33,6 +33,7 @@ const DOORS: Array<{ href: string; label: string }> = [
   { href: "/admin/logs/exports/", label: "Exports" },
   { href: "/admin/logs/audit/", label: "Audit" },
   { href: "/admin/logs/automation/", label: "Automation runs" },
+  { href: "/admin/logs/app/", label: "App logs" },
 ];
 
 export function Chip({
@@ -270,32 +271,60 @@ export function LogCapBanner({
   const windowLabel = LOG_WINDOWS.find((entry) => entry.value === filters.window)?.label ?? filters.window;
   const shown = page.rows.length;
 
-  const sentence = page.capped
-    ? `The newest ${groupDigits(shown)} ${meta.noun} of ${
-        page.matched === null ? "more than that" : groupDigits(page.matched)
-      } matching — narrow the window or the filter to see the rest.`
-    : // "1 row" rather than a singular built by chopping an "s" off the noun,
-      // which turns "searches" into "searche".
-      shown === 1
-      ? "1 row matches this filter."
-      : `${groupDigits(shown)} ${meta.noun} match this filter.`;
+  const sentence = filters.before
+    ? // Paging back: `matched` counts what lies before the cursor, not the whole filter.
+      `${groupDigits(shown)} ${shown === 1 ? "row" : meta.noun} from before the last page${
+        page.matched === null ? "" : `, of ${groupDigits(page.matched)} that far back`
+      }.`
+    : page.capped
+      ? `The newest ${groupDigits(shown)} ${meta.noun} of ${
+          page.matched === null ? "more than that" : groupDigits(page.matched)
+        } matching — page back with Older, or narrow the window or the filter.`
+      : // "1 row" rather than a singular built by chopping an "s" off the noun,
+        // which turns "searches" into "searche".
+        shown === 1
+        ? "1 row matches this filter."
+        : `${groupDigits(shown)} ${meta.noun} match this filter.`;
 
   // Visits counts pages while `allTime` counts views, so the two are not in the
   // same unit and subtracting one from the other would print a fiction.
   const outside =
-    surface !== "visits" && page.allTime !== null && page.matched !== null && page.allTime > page.matched
+    !filters.before &&
+    surface !== "visits" &&
+    page.allTime !== null &&
+    page.matched !== null &&
+    page.allTime > page.matched
       ? ` ${groupDigits(page.allTime - page.matched)} more are outside it.`
       : "";
 
+  const base = logFilterHref(surface, filters);
+
   return (
     <p
-      className="px-3 py-2 text-[length:var(--ac-text-xs)]"
+      className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-[length:var(--ac-text-xs)]"
       style={{ color: "var(--ac-ink-3)", borderBottom: "1px solid var(--ac-line)" }}
     >
-      {windowLabel} · {sentence}
-      {outside}
+      <span>
+        {windowLabel} · {sentence}
+        {outside}
+      </span>
+      {filters.before && (
+        <Link href={base} className="font-semibold underline" style={{ color: "var(--ac-navy-500)" }}>
+          Newest
+        </Link>
+      )}
+      {page.older && (
+        <Link href={withCursor(base, page.older)} className="font-semibold underline" style={{ color: "var(--ac-navy-500)" }}>
+          Older {meta.noun}
+        </Link>
+      )}
     </p>
   );
+}
+
+/** A log URL paging back from `token` (a `logCursorToken`). */
+export function withCursor(href: string, token: string | null | undefined): string {
+  return token ? `${href}${href.includes("?") ? "&" : "?"}before=${encodeURIComponent(token)}` : href;
 }
 
 /**

@@ -1,17 +1,25 @@
-import { currentImpersonationView } from "../_lib/impersonation";
+import { getStaffContext } from "../_lib/access";
+import { currentImpersonationView, dashboardPathFor, viewAsSession } from "../_lib/impersonation";
 
 /**
  * The undismissable banner shown while viewing as another user.
  *
- * Full width, danger red, and rendered above everything else in the shell.
- * There is deliberately no close button: the only way to remove it is to stop
- * impersonating, so there is no state in which you are seeing someone else's
- * data and the page looks normal.
+ * Full width, danger red, and rendered above everything else: in the console
+ * shell and in the dashboard layout. There is deliberately no close button —
+ * the only way to remove it is Stop, so there is no state in which you are
+ * seeing someone else's dashboard and the page looks normal.
+ *
+ * On the dashboard it reads the same honoured session `getServerUser()` used
+ * (cached per request), so it shows exactly when the page was served as
+ * someone else. In the console it shows the ticket this browser holds, if it
+ * is the signed-in person's own.
  */
-export async function ImpersonationBanner() {
-  const ticket = await currentImpersonationView();
+export async function ImpersonationBanner({ surface = "console" }: { surface?: "console" | "dashboard" }) {
+  const ticket = surface === "dashboard" ? ((await viewAsSession())?.ticket ?? null) : await ownTicket();
   if (!ticket) return null;
-  const { minutesLeft } = ticket;
+
+  const dashboard = `${dashboardPathFor(ticket.targetKind)}/`;
+  const link = { color: "#ffffff", textDecoration: "underline" } as const;
 
   return (
     <div
@@ -21,18 +29,31 @@ export async function ImpersonationBanner() {
     >
       <span>
         Viewing as <strong>{ticket.targetLabel}</strong>
-        {ticket.canWrite ? (
-          <span> — changes you make WILL be saved to their account</span>
+        {surface === "dashboard" ? (
+          ticket.canWrite ? (
+            <span> — changes you make here WILL be saved to their account</span>
+          ) : (
+            <span> — read-only: anything that would save is refused</span>
+          )
+        ) : ticket.canWrite ? (
+          <span> — changes you make on their dashboard WILL be saved to their account</span>
         ) : (
-          <span> — read-only, nothing you do here is saved</span>
+          <span> — their dashboard is read-only for you; console changes still save, marked as made while viewing</span>
         )}
-        . Signed in as {ticket.actorUsername}.
+        . Every page is logged against {ticket.actorUsername}.
       </span>
-      <span className="flex items-center gap-3">
-        <span style={{ opacity: 0.85 }}>
-          {minutesLeft > 0 ? `${minutesLeft} min left` : "expiring"}
-        </span>
-        <form action="/admin/api/impersonation/stop" method="post">
+      <span className="flex flex-wrap items-center gap-3">
+        <span style={{ opacity: 0.85 }}>{ticket.minutesLeft > 0 ? `${ticket.minutesLeft} min left` : "expiring"}</span>
+        {surface === "dashboard" ? (
+          <a href={ticket.returnTo} style={link}>
+            Back to the console
+          </a>
+        ) : (
+          <a href={dashboard} style={link}>
+            Open their dashboard
+          </a>
+        )}
+        <form action="/admin/api/impersonation/stop/" method="post">
           <button
             type="submit"
             className="rounded-[var(--ac-radius-sm)] px-3 py-1 text-[length:var(--ac-text-xs)] font-bold"
@@ -44,4 +65,10 @@ export async function ImpersonationBanner() {
       </span>
     </div>
   );
+}
+
+/** The console's view: this browser's ticket, when it belongs to whoever is signed in. */
+async function ownTicket() {
+  const [ticket, ctx] = await Promise.all([currentImpersonationView(), getStaffContext()]);
+  return ticket && ctx?.userId === ticket.actorUserId ? ticket : null;
 }

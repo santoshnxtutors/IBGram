@@ -60,8 +60,13 @@ export async function decideVerificationAction(form: FormData): Promise<Decision
     const verb = Object.hasOwn(DONE, decision) ? DONE[decision] : "Recorded";
     const badge = outcome.tutorVerified
       ? `${outcome.tutorName} now shows as verified.`
-      : `${outcome.tutorName} does not show as verified.`;
-    return { ok: true, message: `${verb}. ${badge}` };
+      : `${outcome.tutorName} is not verified yet${outcome.outstanding.length > 0 ? ` (still to do: ${outcome.outstanding.join(", ")})` : ""}.`;
+    const listing = outcome.published
+      ? " Profile published."
+      : outcome.notPublished
+        ? ` Not published: ${outcome.notPublished} The tutor fills these in on their profile page.`
+        : "";
+    return { ok: true, message: `${verb}.${listing} ${badge}` };
   } catch (error) {
     if (isNextControlFlow(error)) throw error;
     if (error instanceof VerificationError) return { ok: false, error: error.message };

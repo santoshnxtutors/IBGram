@@ -13,6 +13,7 @@ import {
   type Capability,
   type StaffLevelName,
   LEGACY_ROLE_TO_LEVEL,
+  MIN_REASON_LENGTH,
   effectiveCapabilities,
   outranks,
   requiresReason,
@@ -46,7 +47,11 @@ export type StaffContext = {
   impersonating: { userId: string; label: string } | null;
   ip: string | null;
   userAgent: string | null;
+  /** The request's x-request-id (or one minted for it), stamped on audit rows. */
+  requestId?: string | null;
 };
+
+export { MIN_REASON_LENGTH };
 
 export class AccessDeniedError extends Error {
   constructor(
@@ -79,17 +84,54 @@ async function currentImpersonationTarget(): Promise<{ userId: string; label: st
   }
 }
 
-async function requestMeta(): Promise<{ ip: string | null; userAgent: string | null }> {
+/** A forwarded request id is kept only when it looks like one. */
+const REQUEST_ID = /^[\w.:-]{1,128}$/;
+
+async function requestMeta(): Promise<{ ip: string | null; userAgent: string | null; requestId: string | null }> {
   try {
     const h = await headers();
     // Not the first X-Forwarded-For entry: the client writes that one, and this
     // is the address stamped on every audit and reveal row.
     const ip = clientIp(h);
-    return { ip: ip === "unknown" ? null : ip, userAgent: h.get("user-agent") };
+    // The proxy's id when it sent one, so an audit row joins up with the
+    // access log line; otherwise one minted here. getStaffContext is cached per
+    // request, so every row a request writes carries the same id.
+    const forwarded = h.get("x-request-id")?.trim() ?? "";
+    const requestId = REQUEST_ID.test(forwarded) ? forwarded : crypto.randomUUID();
+    return { ip: ip === "unknown" ? null : ip, userAgent: h.get("user-agent"), requestId };
   } catch {
     // headers() throws outside a request scope (e.g. in a unit test).
-    return { ip: null, userAgent: null };
+    return { ip: null, userAgent: null, requestId: null };
   }
+}
+
+/**
+ * An AccessLog "denied" row for a signed-in staff member who was refused.
+ *
+ * Fire-and-forget through a dynamic import: audit.ts imports this module, and a
+ * refusal must stay a 404 even when logging fails. Signed-out requests are not
+ * logged: the proxy sends them to sign in, and a row per anonymous probe would
+ * let anyone grow the table.
+ */
+function logDenied(ctx: StaffContext, capability: Capability, why: "missing-capability" | "out-of-scope"): void {
+  void import("./audit")
+    .then(({ recordAccess }) =>
+      recordAccess({
+        kind: "denied",
+        outcome: "failed",
+        userId: ctx.userId.startsWith("env:") ? null : ctx.userId,
+        email: ctx.email,
+        ipAddress: ctx.ip,
+        userAgent: ctx.userAgent,
+        meta: { capability, why, username: ctx.username },
+      }),
+    )
+    .catch(() => {});
+}
+
+/** Presence for People "Last seen". Throttled in `touchLastSeen`; never awaited. */
+function markSeen(staffId: string): void {
+  void import("./staff").then(({ touchLastSeen }) => touchLastSeen(staffId)).catch(() => {});
 }
 
 /**
@@ -203,6 +245,13 @@ export const getStaffContext = cache(async (): Promise<StaffContext | null> => {
   // CI's e2e cookie said it for "ci-admin".
   if (!user || !staff) {
     if (session.role !== "owner" || session.username !== process.env.ADMIN_USERNAME) return null;
+    // With a User row behind the env owner, sign-in now opens a Session row and
+    // the cookie carries its sid (admin-auth.ts), which the check above holds to
+    // that row, so logout and "sign out everywhere" end it.
+    // ponytail: a cookie with no sid is still admitted. Older sign-ins carry
+    // none (they expire within 14 days), and so does the one the e2e harness
+    // signs for itself (e2e/admin-auth.setup.ts). Refusing them goes with this
+    // whole branch once scripts/staff/migrate-admin-users.ts --write has run.
     return {
       staffId: `env:${session.username}`,
       userId: user?.id ?? `env:${session.username}`,
@@ -218,6 +267,7 @@ export const getStaffContext = cache(async (): Promise<StaffContext | null> => {
 
   if (staff.status !== "active") return null;
 
+  markSeen(staff.id);
   return {
     staffId: staff.id,
     userId: user.id,
@@ -271,8 +321,14 @@ export async function requireCapability(
 ): Promise<StaffContext> {
   const ctx = await getStaffContext();
   if (!ctx) notFound();
-  if (!ctx.capabilities.has(capability)) notFound();
-  if (options.target !== undefined && !isWithinScope(ctx.scopes, options.target)) notFound();
+  if (!ctx.capabilities.has(capability)) {
+    logDenied(ctx, capability, "missing-capability");
+    notFound();
+  }
+  if (options.target !== undefined && !isWithinScope(ctx.scopes, options.target)) {
+    logDenied(ctx, capability, "out-of-scope");
+    notFound();
+  }
 
   return ctx;
 }
@@ -307,11 +363,18 @@ export async function requireCapabilityForApi(
     });
 
   if (!ctx) return deny();
-  if (!ctx.capabilities.has(capability)) return deny();
-  if (options.target !== undefined && !isWithinScope(ctx.scopes, options.target)) return deny();
+  if (!ctx.capabilities.has(capability)) {
+    logDenied(ctx, capability, "missing-capability");
+    return deny();
+  }
+  if (options.target !== undefined && !isWithinScope(ctx.scopes, options.target)) {
+    logDenied(ctx, capability, "out-of-scope");
+    return deny();
+  }
 
-  if (!options.reading && requiresReason(capability) && !options.reason?.trim()) {
-    return new Response(JSON.stringify({ error: "A reason is required for this action." }), {
+  // The same bar as requireConfirmed: "x" is not a reason.
+  if (!options.reading && requiresReason(capability) && (options.reason?.trim().length ?? 0) < MIN_REASON_LENGTH) {
+    return new Response(JSON.stringify({ error: `Write a reason of at least ${MIN_REASON_LENGTH} characters.` }), {
       status: 422,
       headers: { "content-type": "application/json", "cache-control": "no-store" },
     });
@@ -331,11 +394,13 @@ export async function requireConfirmed(
   reason: string,
   target?: ScopeRef | null,
 ): Promise<StaffContext> {
-  const trimmed = reason?.trim() ?? "";
-  if (trimmed.length < 8) {
+  // Capability first: someone without it gets the 404, not a "write a reason"
+  // message that confirms the action exists.
+  const ctx = await requireCapability(capability, { target });
+  if ((reason?.trim() ?? "").length < MIN_REASON_LENGTH) {
     throw new AccessDeniedError(capability, "no-reason");
   }
-  return requireCapability(capability, { target, reason: trimmed });
+  return ctx;
 }
 
 /**
@@ -388,7 +453,10 @@ export function isUnmigratedSchemaError(error: unknown): boolean {
  * `content.publish` instead would stop them editing a draft at all.
  *
  * Hence a second check, after the body is parsed: edit freely, and transition
- * to published only with the capability for it.
+ * to published only with the capability for it. A row that is ALREADY live is
+ * the same thing from the other side: editing or deleting it changes the public
+ * site just as publishing does, so pass `existingStatus` and that needs the
+ * capability too.
  *
  * 403 rather than the usual 404 here, deliberately. The 404 convention exists
  * so nobody learns a route exists; this caller already holds `content.edit` and
@@ -398,13 +466,16 @@ export function isUnmigratedSchemaError(error: unknown): boolean {
 export function refusePublishWithoutRights(
   ctx: StaffContext,
   status: string | null | undefined,
+  existingStatus?: string | null,
 ): Response | null {
-  if (status !== "published") return null;
+  const live = existingStatus === "published";
+  if (status !== "published" && !live) return null;
   if (ctx.capabilities.has("content.publish")) return null;
   return new Response(
     JSON.stringify({
-      error:
-        'Publishing needs the "Publish content" capability. Save this as a draft, or ask a lead to publish it.',
+      error: live
+        ? 'This is live on the site, so changing or deleting it needs the "Publish content" capability. Ask a lead to make the change.'
+        : 'Publishing needs the "Publish content" capability. Save this as a draft, or ask a lead to publish it.',
     }),
     { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } },
   );

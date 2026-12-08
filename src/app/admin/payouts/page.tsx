@@ -9,6 +9,7 @@ import { Ledger, type LedgerColumn } from "../_ui/ledger";
 import { MetricRail, Panel, Section } from "../_ui/page-shell";
 import { Ref, StatusDot, Timestamp, type DotTone } from "../_ui/marks";
 import { PayoutRowActions, PayoutRunForm } from "./PayoutsClient";
+import { PayeeDetails } from "./PayeeDetails";
 import { defaultPeriod } from "./period";
 
 export const dynamic = "force-dynamic";
@@ -288,6 +289,8 @@ export default async function AdminPayoutsPage({
                       ))}
                     </ul>
                   )}
+
+                  <PayeeDetails payoutId={statement.payoutId} payee={statement.payee} />
 
                   <Ledger
                     className="mt-3"

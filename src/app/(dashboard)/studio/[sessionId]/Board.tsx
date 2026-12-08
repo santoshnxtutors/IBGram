@@ -39,7 +39,7 @@ import {
   validateEmbeddable,
   versionsOf,
 } from "@/lib/studio/board";
-import type { BoardPage } from "@/lib/studio/pages";
+import { type BoardPage, FIRST_PAGE_ID } from "@/lib/studio/pages";
 
 import { snapshotBoardAction } from "./actions";
 import { BoardPages } from "./BoardPages";
@@ -92,13 +92,19 @@ type Props = {
   roomId: string;
   /** An observer may read the board but never write to it. */
   canDraw: boolean;
+  /**
+   * May this seat send anything at all? A view-only student can: they answer a
+   * reloading tutor's catch-up with the board they are holding. An invisible
+   * observer cannot, and their token would refuse it anyway.
+   */
+  canPublish?: boolean;
 };
 
 /** Said to the drawer when something they drew cannot travel live. */
 const TOO_BIG =
   "Part of what you drew is too large to send live, so the class cannot see it. Redraw it in shorter strokes.";
 
-export function Board({ room, roomId, canDraw }: Props) {
+export function Board({ room, roomId, canDraw, canPublish = false }: Props) {
   const [api, setApi] = useState<BoardApi | null>(null);
 
   /**
@@ -136,6 +142,18 @@ export function Board({ room, roomId, canDraw }: Props) {
   const snapshotTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   /** `boardSignature` of the board as last saved. "" is an empty board, never saved. */
   const saved = useRef("");
+
+  /**
+   * The page on the canvas, and every other page's strokes.
+   *
+   * Every frame names its page, so a stroke drawn on page 2 lands on page 2
+   * here whatever this screen has open — it used to land on top of page 1.
+   * The open page's strokes are the canvas; the rest wait here, with what was
+   * already sent or received for each, so opening a page re-sends nothing.
+   */
+  const openId = useRef(FIRST_PAGE_ID);
+  const store = useRef(new Map<string, readonly BoardElement[]>());
+  const sentByPage = useRef(new Map<string, Map<string, number>>());
 
   const encoder = useRef(new TextEncoder());
   const decoder = useRef(new TextDecoder());
@@ -195,7 +213,12 @@ export function Board({ room, roomId, canDraw }: Props) {
          * `setElements` is not called here either: `updateScene` fires
          * `onChange`, which lifts the cleared scene for the page rail and
          * publishes the diff. One path, not two that can disagree.
+         *
+         * Every page is cleared, not only the open one: the others are
+         * tombstoned where they wait, so opening one later cannot bring the
+         * erased strokes back.
          */
+        for (const [page, kept] of store.current) store.current.set(page, erased(kept));
         api.updateScene({ elements: erased(api.getSceneElements()) });
         return;
       }
@@ -210,14 +233,22 @@ export function Board({ room, roomId, canDraw }: Props) {
        * the first stroke saw a blank canvas and stayed blank for the lesson,
        * and neither person was told their boards differed.
        *
-       * Answered by anyone who can draw and actually has something. A viewer
-       * with an empty scene stays quiet rather than replying with nothing,
-       * which would look like an answer.
+       * Answered by anyone who may send and actually has something — the
+       * view-only student included. Only drawers used to answer, so a tutor
+       * who reloaded came back to a blank board while the student was still
+       * looking at all of it. A peer with an empty board stays quiet rather
+       * than replying with nothing, which would look like an answer.
+       *
+       * Every page goes, each tagged with its own id, and only to whoever
+       * asked: the rest of the room already has it.
        */
       if (frame.kind === "catch-up") {
-        if (!canDraw) return;
-        const scene = api.getSceneElements();
-        if (scene.length === 0) return;
+        const asker = participant?.identity;
+        if (!asker || !(canDraw || canPublish)) return;
+        const pages: Array<[string, readonly BoardElement[]]> = [
+          [openId.current, api.getSceneElements()],
+          ...[...store.current].map(([page, kept]): [string, readonly BoardElement[]] => [page, forSnapshot(kept)]),
+        ];
 
         /**
          * Packed into frames, because a real diagram is far larger than one.
@@ -232,16 +263,29 @@ export function Board({ room, roomId, canDraw }: Props) {
          * peer's new edits, and advancing it would stop their next real diff
          * going out.
          */
-        for (const packet of packFrames(scene, MAX_MESSAGE_BYTES).frames) {
-          void room.localParticipant.publishData(encoder.current.encode(packet), {
-            reliable: true,
-            topic: BOARD_TOPIC,
-          });
+        for (const [page, scene] of pages) {
+          for (const packet of packFrames(scene, MAX_MESSAGE_BYTES, page).frames) {
+            void room.localParticipant.publishData(encoder.current.encode(packet), {
+              reliable: true,
+              topic: BOARD_TOPIC,
+              destinationIdentities: [asker],
+            });
+          }
         }
         return;
       }
 
       const incoming = frame.elements;
+
+      // Another page's strokes wait with that page, never drawn over this one.
+      const page = frame.page ?? openId.current;
+      if (page !== openId.current) {
+        store.current.set(page, reconcile(store.current.get(page) ?? [], incoming));
+        const known = sentByPage.current.get(page) ?? new Map<string, number>();
+        for (const element of incoming) known.set(element.id, element.version);
+        sentByPage.current.set(page, known);
+        return;
+      }
 
       /**
        * `applying` stops the echo.
@@ -264,30 +308,7 @@ export function Board({ room, roomId, canDraw }: Props) {
     return () => {
       room.off(RoomEvent.DataReceived, onData);
     };
-  }, [room, api, canDraw]);
-
-  /**
-   * Ask the room for whatever is already drawn.
-   *
-   * Fires once, as soon as Excalidraw hands back its API — which is exactly
-   * the moment this peer becomes able to show anything, and therefore the
-   * moment it needs the scene. Before this, the board was diff-only: a peer
-   * who mounted late had no way to learn what already existed, and never
-   * would, because the sender's `sent` map had already recorded those
-   * elements as published.
-   *
-   * Deliberately NOT gated on `canDraw`. A read-only observer needs to see the
-   * lesson just as much as a student does — more, since they cannot ask.
-   */
-  const asked = useRef(false);
-  useEffect(() => {
-    if (!api || asked.current) return;
-    asked.current = true;
-    void room.localParticipant.publishData(
-      encoder.current.encode(JSON.stringify({ catchUp: true })),
-      { reliable: true, topic: BOARD_TOPIC },
-    );
-  }, [api, room]);
+  }, [room, api, canDraw, canPublish]);
 
   /* ------------------------------------------------------------------- send */
 
@@ -299,7 +320,7 @@ export function Board({ room, roomId, canDraw }: Props) {
 
     const diff = changedSince(latest.current, sent.current);
     if (diff.length === 0) return;
-    const { frames, oversized } = packFrames(diff, MAX_MESSAGE_BYTES);
+    const { frames, oversized } = packFrames(diff, MAX_MESSAGE_BYTES, openId.current);
     for (const frame of frames) {
       /**
        * Reliable, not lossy.
@@ -320,6 +341,39 @@ export function Board({ room, roomId, canDraw }: Props) {
     sent.current = versionsOf(latest.current);
     if (oversized.length > 0) setNotice(TOO_BIG);
   }, [room]);
+
+  /**
+   * Ask the room for whatever is already drawn.
+   *
+   * Fires once, as soon as Excalidraw hands back its API — which is exactly
+   * the moment this peer becomes able to show anything, and therefore the
+   * moment it needs the scene. Before this, the board was diff-only: a peer
+   * who mounted late had no way to learn what already existed, and never
+   * would, because the sender's `sent` map had already recorded those
+   * elements as published.
+   *
+   * Deliberately NOT gated on `canDraw`. A read-only observer needs to see the
+   * lesson just as much as a student does — more, since they cannot ask.
+   */
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!api || asked.current) return;
+    asked.current = true;
+    // A page opened before the canvas existed (a template dropped in while it
+    // loaded) goes on now, and out to the room if this seat draws.
+    const early = store.current.get(openId.current);
+    if (early && early.length > 0) {
+      store.current.delete(openId.current);
+      applying.current = true;
+      api.updateScene({ elements: early });
+      applying.current = false;
+      if (canDraw) publish();
+    }
+    void room.localParticipant.publishData(
+      encoder.current.encode(JSON.stringify({ catchUp: true })),
+      { reliable: true, topic: BOARD_TOPIC },
+    );
+  }, [api, room, canDraw, publish]);
 
   /**
    * Save the board, if it changed since the last save.
@@ -345,9 +399,10 @@ export function Board({ room, roomId, canDraw }: Props) {
       // rail stores what is on the board when a page is switched, and a page
       // switched straight after the other person drew must keep their strokes.
       setElements(elements);
+      // Everybody's, tombstones included: it is what a page keeps when left.
+      latest.current = elements;
 
       if (!canDraw) return;
-      latest.current = elements;
       if (applying.current) return;
 
       /**
@@ -391,26 +446,41 @@ export function Board({ room, roomId, canDraw }: Props) {
   }, [publish, saveSnapshot]);
 
   /**
-   * Open a page: put its strokes on the canvas.
+   * Open a page: keep the one being left, put this one's strokes on the canvas.
    *
-   * `applying` is raised for the same reason a remote update raises it —
-   * `updateScene` fires `onChange`, which would broadcast the whole restored
-   * page as though the tutor had just drawn it, and the peer would merge it
-   * into THEIR open page. Switching pages would quietly copy one page onto
-   * another on the other person's screen.
+   * What is shown is the rail's copy merged with everything that arrived for
+   * the page while it was closed. `applying` keeps the switch itself from
+   * reading as an edit; then only strokes this page holds that never went out
+   * — a template just dropped in — are sent, tagged with the page, so the
+   * class sees the template without being sent the page again.
    */
   const openPage = useCallback(
     (page: BoardPage) => {
-      if (!api) return;
+      const leaving = openId.current;
+      if (page.id === leaving) return;
       // The last stroke on the page being left goes out first, to that page.
       if (publishTimer.current) publish();
+      store.current.set(leaving, latest.current);
+      sentByPage.current.set(leaving, sent.current);
+
+      openId.current = page.id;
+      const shown = reconcile(page.elements, store.current.get(page.id) ?? []);
+      store.current.delete(page.id);
+      sent.current = sentByPage.current.get(page.id) ?? new Map();
+      sentByPage.current.delete(page.id);
+      latest.current = shown;
+      if (!api) {
+        // No canvas yet: it goes on when the canvas arrives (the effect above).
+        store.current.set(page.id, shown);
+        return;
+      }
       applying.current = true;
-      api.updateScene({ elements: page.elements });
-      sent.current = versionsOf(page.elements);
+      api.updateScene({ elements: shown });
       applying.current = false;
-      setElements(page.elements);
+      setElements(shown);
+      if (canDraw) publish();
     },
-    [api, publish],
+    [api, canDraw, publish],
   );
 
   return (
@@ -448,6 +518,7 @@ export function Board({ room, roomId, canDraw }: Props) {
         room={room}
         roomId={roomId}
         canEdit={canDraw}
+        canPublish={canDraw || canPublish}
         elements={elements}
         onOpenPage={openPage}
       />

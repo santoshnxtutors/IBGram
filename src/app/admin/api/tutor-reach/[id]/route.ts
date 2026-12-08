@@ -1,12 +1,11 @@
 import type { NextRequest } from "next/server";
-import { revalidateTag } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { jsonNoStore } from "@/lib/cache/revalidation";
+import { applyRevalidationTargets, jsonNoStore } from "@/lib/cache/revalidation";
 import { TUTOR_REACH_CACHE_TAG, countWords } from "@/lib/cms/tutor-reach";
 import { requireAdminRequest } from "../../../_lib/admin-auth";
 import { isResponse, requireCapabilityForApi } from "../../../_lib/access";
-import { mutateAs } from "../../../_lib/audit";
+import { mutateAs, requireReason } from "../../../_lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -89,7 +88,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         },
       }),
   });
-  revalidateTag(TUTOR_REACH_CACHE_TAG, { expire: 0 });
+  applyRevalidationTargets({ tags: [TUTOR_REACH_CACHE_TAG], paths: [], reason: "tutor reach page changed" });
   return jsonNoStore({ item: updated });
 }
 
@@ -100,13 +99,17 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   const ctx = await requireCapabilityForApi("tutors.edit");
   if (isResponse(ctx)) return ctx;
 
+  const reason = await requireReason(request);
+  if (isResponse(reason)) return reason;
   const { id } = await params;
   await mutateAs(ctx, {
     action: "tutorReachPage.delete",
     entityType: "TutorReachPage",
     entityId: id,
+    reason,
+    destructive: true,
     run: (tx) => tx.tutorReachPage.delete({ where: { id } }),
   });
-  revalidateTag(TUTOR_REACH_CACHE_TAG, { expire: 0 });
+  applyRevalidationTargets({ tags: [TUTOR_REACH_CACHE_TAG], paths: [], reason: "tutor reach page changed" });
   return jsonNoStore({ ok: true });
 }

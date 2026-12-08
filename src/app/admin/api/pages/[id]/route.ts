@@ -33,14 +33,13 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     return jsonNoStore({ error: "Invalid page payload.", issues: parsed.error.flatten().fieldErrors }, { status: 400 });
   }
   const before = await getPageById(decodeURIComponent(id));
-  // ponytail: updatePage uses the global client, so only the audit row is
-  // transactional here. Thread a tx through admin-data if that matters.
+  // The page's rows and the audit row share one transaction.
   const saved = await mutateAs(ctx, {
     action: "page.publish",
     entityType: "GeneratedPage",
     entityId: decodeURIComponent(id),
     before,
-    run: () => updatePage(decodeURIComponent(id), body),
+    run: (tx) => updatePage(decodeURIComponent(id), body, tx),
   });
   if (!saved) return jsonNoStore({ error: "Page not found." }, { status: 404 });
   const revalidated = applyRevalidationTargets(getAffectedPathsForPage(before, saved.page));

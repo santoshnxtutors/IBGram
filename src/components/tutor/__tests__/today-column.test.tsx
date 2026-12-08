@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 
+import { theirTime } from "@/app/(dashboard)/tutor/_lib/t3-rules";
+
 import { TodayColumn, classAction, JOIN_WINDOW_MS, type TodayClass } from "../today-column";
 
 const MINUTE = 60_000;
@@ -122,8 +124,26 @@ describe("TodayColumn", () => {
 
     expect(screen.getByText("No classes today")).toBeInTheDocument();
     // The point of the state: it tells a tutor with a free day how to fill it.
-    expect(screen.getByRole("link", { name: /open requests/i })).toHaveAttribute("href", "/tutor/schedule");
+    // The requests feed, not the timetable it used to point at (gap 122).
+    expect(screen.getByRole("link", { name: /open requests/i })).toHaveAttribute("href", "/tutor/requests");
     expect(screen.getByRole("link", { name: /profile/i })).toHaveAttribute("href", "/tutor/profile");
+  });
+
+  it("puts one class on the tutor's clock and the student's at once", () => {
+    // 10:00 UTC on 30 March 2026: 15:30 in Kolkata, 11:00 in London (BST began
+    // the day before). The student's line is worded server-side by `theirTime`.
+    const at = "2026-03-30T10:00:00.000Z";
+    const line = theirTime(new Date(at), new Date(Date.parse(at) + 60 * MINUTE), "Asia/Kolkata", "Europe/London");
+    render(
+      <TodayColumn
+        now={Date.parse(at) - 3 * 60 * MINUTE}
+        zone="Asia/Kolkata"
+        classes={[klass({ startsAt: at, theirTime: line })]}
+      />,
+    );
+
+    expect(screen.getByText("15:30")).toBeInTheDocument();
+    expect(screen.getByText("Their time 11:00–12:00 · London")).toBeInTheDocument();
   });
 
   it("shows a skeleton of the real rows while loading, not a spinner", () => {

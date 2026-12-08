@@ -108,10 +108,7 @@ const db = vi.hoisted(() => {
 });
 
 vi.mock("@/lib/db", () => ({ prisma: db.client, default: db.client }));
-vi.mock("@/lib/notifications/send", () => ({ sendGuardedEmail: vi.fn(async () => ({ ok: true })) }));
-vi.mock("@/lib/emails", () => ({
-  newMessageEmail: () => ({ subject: "s", html: "h", text: "t" }),
-}));
+vi.mock("@/lib/email-templates/send", () => ({ sendTemplatedEmail: vi.fn(async () => ({ ok: true })) }));
 vi.mock("@/lib/chat/presence", () => ({
   markSeen: vi.fn(async () => undefined),
   presenceOf: vi.fn(async () => new Map()),
@@ -178,6 +175,21 @@ describe("with the migration applied", () => {
       "conversation.update",
       "thread.updateMany",
     ]);
+  });
+
+  it("openConversation joins a caller's transaction instead of opening its own", async () => {
+    // The admin's pairing route runs it inside the audit transaction, so the
+    // conversation, its thread and the audit row commit or roll back together.
+    await openConversation("u-student", "u-tutor", true, db.txClient as unknown as Parameters<typeof openConversation>[3]);
+
+    expect(state.transactions).toBe(0);
+    expect(state.txCalls.map((c: Call) => c.path)).toEqual([
+      "conversation.upsert",
+      "thread.upsert",
+      "threadParticipant.upsert",
+      "threadParticipant.upsert",
+    ]);
+    expect(state.directCalls.map((c: Call) => c.path)).toEqual([]);
   });
 });
 

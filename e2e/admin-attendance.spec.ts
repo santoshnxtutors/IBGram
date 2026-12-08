@@ -1,5 +1,9 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import path from "node:path";
 
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { PrismaClient } from "@prisma/client";
+
+import { checkTestDatabase, offLimitsDatabaseUrls } from "../scripts/test-db/guard";
 import { collectConsoleErrors, gotoAdmin } from "./helpers";
 
 /**
@@ -43,12 +47,24 @@ import { collectConsoleErrors, gotoAdmin } from "./helpers";
  *  - and, as the receipt for the claim above, that **running this spec changes
  *    nothing**: the queue's counters are identical afterwards.
  *
- * What is therefore NOT verified here, and is left to
- * `src/lib/sessions/__tests__/attendance.test.ts` and the ledger integration
- * tests: that a submitted mark really does move the three numbers. Those run
- * against pure functions and a test database, which is where that assertion
- * belongs.
+ * ## Except against a test database
+ *
+ * The last block does submit, and only when `TEST_DATABASE_URL` names a
+ * disposable database (`scripts/test-db/guard.ts`, checked again in the block
+ * before it writes; `playwright.config.ts` then starts its own server on that
+ * database). It seeds a family, a ten-session package and two past classes,
+ * marks them at 360px, and reads the three consequences back from the
+ * database: `sessionsUsed`, the ledger group with the tutor's share, and the
+ * parent's Notification. Without that variable it skips, and everything above
+ * still holds for the live database.
+ *
+ *   TEST_DATABASE_URL=postgresql://…/ibgram_test npx playwright test --project=admin e2e/admin-attendance.spec.ts
  */
+
+// In declaration order, in one worker, despite `fullyParallel`: the seeded
+// block at the end moves the queue's counters, and the "changes none of them"
+// receipt would read that as its own doing if the two overlapped.
+test.describe.configure({ mode: "default" });
 
 const QUEUE = "/admin/attendance";
 
@@ -330,5 +346,221 @@ test.describe("a missing Phase 8 migration", () => {
     const alert = page.getByRole("alert").filter({ hasText: /could not load/i }).first();
     await expect(alert).toContainText(/Phase 8 migration/i);
     expect(errors, `console: ${errors.join(" | ")}`).toEqual([]);
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+/* Submitting, against a test database only                                   */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Verified again here rather than trusted from the config, because this block
+ * writes. Null (no TEST_DATABASE_URL, or one that could be production) skips.
+ */
+function testDatabaseUrl(): string | null {
+  const verdict = checkTestDatabase(process.env.TEST_DATABASE_URL, offLimitsDatabaseUrls(path.join(__dirname, "..")));
+  return verdict.ok ? verdict.url : null;
+}
+
+const DAY_MS = 86_400_000;
+const RATE = 1000;
+
+type Seed = {
+  studentId: string;
+  parentId: string;
+  familyId: string;
+  tutorId: string;
+  packageId: string;
+  present: string;
+  absent: string;
+};
+
+/** A student with a parent on file, a 10-session package, and two past classes against it. */
+async function seedPackageClasses(db: PrismaClient): Promise<Seed> {
+  const tag = `${Date.now()}`;
+  const person = async (role: string) =>
+    (
+      await db.user.create({
+        data: {
+          email: `e2e-attendance-${role}-${tag}@example.test`,
+          username: `e2e-attendance-${role}-${tag}`,
+          passwordHash: "e2e-no-login",
+          firstName: "E2E",
+          lastName: role,
+        },
+        select: { id: true },
+      })
+    ).id;
+  const studentId = await person("student");
+  const parentId = await person("parent");
+  const family = await db.family.create({
+    data: {
+      name: `E2E attendance ${tag}`,
+      members: {
+        create: [
+          { userId: studentId, role: "student" },
+          { userId: parentId, role: "parent", isPrimary: true },
+        ],
+      },
+    },
+    select: { id: true },
+  });
+  const tutor = await db.tutor.create({
+    data: { slug: `e2e-attendance-${tag}`, displayName: "E2E Attendance Tutor" },
+    select: { id: true },
+  });
+  const pkg = await db.tuitionPackage.create({
+    data: {
+      studentId,
+      tutorId: tutor.id,
+      subject: "Physics",
+      sessionsTotal: 10,
+      sessionsUsed: 0,
+      ratePerSession: RATE.toFixed(2),
+      currency: "INR",
+      status: "active",
+    },
+    select: { id: true },
+  });
+  const lesson = async (daysAgo: number) =>
+    (
+      await db.teachingSession.create({
+        data: {
+          packageId: pkg.id,
+          tutorId: tutor.id,
+          studentId,
+          subject: "E2E Physics",
+          scheduledAt: new Date(Date.now() - daysAgo * DAY_MS),
+          durationMinutes: 60,
+          status: "scheduled",
+        },
+        select: { id: true },
+      })
+    ).id;
+
+  return {
+    studentId,
+    parentId,
+    familyId: family.id,
+    tutorId: tutor.id,
+    packageId: pkg.id,
+    present: await lesson(2),
+    absent: await lesson(1),
+  };
+}
+
+/** Best effort, in dependency order: a disposable database, so a failed step is not a failed test. */
+async function removeSeed(db: PrismaClient, seed: Seed): Promise<void> {
+  const sessions = [seed.present, seed.absent];
+  const steps = [
+    () => db.ledgerEntry.deleteMany({ where: { refType: "TuitionPackage", refId: seed.packageId } }),
+    () => db.notification.deleteMany({ where: { subjectType: "TeachingSession", subjectId: { in: sessions } } }),
+    () => db.teachingSession.deleteMany({ where: { id: { in: sessions } } }),
+    () => db.tuitionPackage.deleteMany({ where: { id: seed.packageId } }),
+    () => db.family.deleteMany({ where: { id: seed.familyId } }),
+    () => db.tutor.deleteMany({ where: { id: seed.tutorId } }),
+    () => db.user.deleteMany({ where: { id: { in: [seed.studentId, seed.parentId] } } }),
+  ];
+  for (const step of steps) await step().catch(() => undefined);
+}
+
+/** Mark one class from its own page, at whatever viewport the test set. */
+async function markClass(page: Page, sessionId: string, student: "present" | "absent"): Promise<string> {
+  await gotoAdmin(page, `/admin/sessions/${sessionId}/`);
+  const marker = markerForm(page).first();
+  await marker.locator('select[name="tutorStatus"]').selectOption("present");
+  await marker.locator('select[name="studentStatus"]').selectOption(student);
+  await marker.locator('input[name="reason"]').fill("E2E: marking a seeded test-database class.");
+  const submit = marker.getByRole("button", { name: "Mark", exact: true });
+  await submit.scrollIntoViewIfNeeded();
+  await submit.click();
+  const result = marker.getByRole("status");
+  await expect(result).toContainText(/session consumed/i, { timeout: 60_000 });
+  return result.innerText();
+}
+
+/** The ledger group a delivered class posts: deferred revenue out, commission and the tutor's share in. */
+async function deliveredGroup(db: PrismaClient, sessionId: string) {
+  const rows = await db.ledgerEntry.findMany({
+    where: { txnId: { startsWith: `sess_${sessionId}_d_` } },
+    select: { account: true, debit: true, credit: true },
+  });
+  const total = (side: "debit" | "credit") => rows.reduce((sum, row) => sum + Number(row[side]), 0);
+  const tutorShare = rows
+    .filter((row) => row.account === "tutor_payable")
+    .reduce((sum, row) => sum + Number(row.credit), 0);
+  return { rows: rows.length, debit: total("debit"), credit: total("credit"), tutorShare };
+}
+
+test.describe("marking a seeded package class at 360px moves all three consequences", () => {
+  // One seed, one worker, in order: the second mark counts on the first. The
+  // suite is fullyParallel, which would otherwise seed once per worker.
+  test.describe.configure({ mode: "serial" });
+  test.use({ viewport: PHONE });
+
+  const url = testDatabaseUrl();
+  test.skip(!url, "Writes rows: runs only with TEST_DATABASE_URL set to a disposable database (see the top of this file).");
+
+  let db: PrismaClient;
+  let seed: Seed;
+
+  test.beforeAll(async () => {
+    db = new PrismaClient({ datasourceUrl: url! });
+    seed = await seedPackageClasses(db);
+  });
+
+  test.afterAll(async () => {
+    if (seed) await removeSeed(db, seed);
+    await db?.$disconnect();
+  });
+
+  test("present: a session used and the tutor paid, and no parent notice for an ordinary class", async ({ page }) => {
+    const said = await markClass(page, seed.present, "present");
+    expect(said).toMatch(/Class delivered/);
+
+    const pkg = await db.tuitionPackage.findUniqueOrThrow({
+      where: { id: seed.packageId },
+      select: { sessionsUsed: true, sessionsTotal: true },
+    });
+    expect(pkg.sessionsUsed, "remaining sessions did not go down").toBe(1);
+    expect(pkg.sessionsTotal - pkg.sessionsUsed).toBe(9);
+
+    const group = await deliveredGroup(db, seed.present);
+    expect(group.rows, "no ledger group for the delivered class").toBeGreaterThan(0);
+    expect(group.debit).toBeCloseTo(RATE, 2);
+    expect(group.credit, "the ledger group does not balance").toBeCloseTo(group.debit, 2);
+    expect(group.tutorShare, "the tutor earned nothing for a delivered class").toBeGreaterThan(0);
+
+    // `resolveAttendance`: a delivered class is not news to a family.
+    const told = await db.notification.count({
+      where: { kind: "session.attendance", subjectType: "TeachingSession", subjectId: seed.present },
+    });
+    expect(told).toBe(0);
+
+    const marks = await db.attendance.findMany({ where: { sessionId: seed.present }, select: { role: true, status: true } });
+    expect(marks).toEqual([{ role: "student", status: "present" }]);
+  });
+
+  test("student absent: the session still used, the tutor still paid, and the parent told", async ({ page }) => {
+    const said = await markClass(page, seed.absent, "absent");
+    expect(said).toMatch(/family notified/);
+
+    const pkg = await db.tuitionPackage.findUniqueOrThrow({ where: { id: seed.packageId }, select: { sessionsUsed: true } });
+    expect(pkg.sessionsUsed).toBe(2);
+
+    const group = await deliveredGroup(db, seed.absent);
+    expect(group.debit).toBeCloseTo(RATE, 2);
+    expect(group.credit).toBeCloseTo(group.debit, 2);
+    expect(group.tutorShare).toBeGreaterThan(0);
+
+    // The parent on file, not the student: the family has one.
+    const notices = await db.notification.findMany({
+      where: { kind: "session.attendance", subjectType: "TeachingSession", subjectId: seed.absent },
+      select: { userId: true, title: true, body: true },
+    });
+    expect(notices).toHaveLength(1);
+    expect(notices[0]!.userId).toBe(seed.parentId);
+    expect(notices[0]!.title).toMatch(/Absent/);
+    expect(notices[0]!.body).toMatch(/did not join/);
   });
 });

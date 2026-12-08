@@ -1,15 +1,20 @@
 import Link from "next/link";
 
+import { prisma } from "@/lib/db";
+import { isAvailable } from "@/lib/leads/routing";
 import { canUndo, outcomeLabel, priorityLabel, workSpine } from "@/lib/work/queue";
 
 import { AdminShell } from "../_components/AdminShell";
 import { AdminEmptyState, AdminPageHeader } from "../_components/AdminPrimitives";
-import { requireCapability } from "../_lib/access";
-import { activeStaff, myWorkToday, personLabel, type WorkRow } from "../_lib/work";
+import { canSeeContactDetails, requireCapability } from "../_lib/access";
+import { maskPhone } from "../_lib/masking";
+import { activeStaff, isPlaceholderStaffId, myWorkToday, personLabel, type WorkRow } from "../_lib/work";
 import { Ledger, type LedgerColumn } from "../_ui/ledger";
 import { MetricRail } from "../_ui/page-shell";
 import { StatusDot, Timestamp, type DotTone } from "../_ui/marks";
-import { AddWorkForm, BulkCheckbox, BulkOutcomeForm, WorkRowActions } from "./WorkControls";
+import { RevealField } from "../_ui/RevealField";
+import { dialable, loadCallTargets, loadComments, type CallTarget, type WorkCommentRow } from "./row-extras";
+import { AddWorkForm, BulkCheckbox, BulkOutcomeForm, DutyControls, WorkRowActions } from "./WorkControls";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "My work today | IB Gram Admin" };
@@ -52,6 +57,63 @@ function statusTone(value: string): DotTone {
 }
 
 /**
+ * One tap to ring an open call. Straight to the dialler for people who may read
+ * contact details; for everyone else the number stays masked behind the same
+ * reason-gated, logged reveal as the demand desk, and becomes the link after.
+ */
+function CallLink({ target, showContact }: { target: CallTarget; showContact: boolean }) {
+  if (showContact) {
+    return (
+      <a
+        href={`tel:${dialable(target.phone)}`}
+        style={{ fontSize: "var(--ac-text-sm)", fontWeight: 600, color: "var(--ac-navy-500)" }}
+      >
+        Call {target.phone}
+      </a>
+    );
+  }
+  return (
+    <RevealField
+      masked={maskPhone(target.phone)}
+      subjectType={target.subjectType}
+      subjectId={target.subjectId}
+      field="phone"
+      label="phone number"
+      call
+    />
+  );
+}
+
+/** Oldest first, so the thread reads top to bottom. */
+function CommentList({ comments }: { comments: WorkCommentRow[] }) {
+  if (comments.length === 0) {
+    return <span style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>No comments yet.</span>;
+  }
+  return (
+    <ul style={{ display: "grid", gap: "6px", margin: 0, padding: 0, listStyle: "none" }}>
+      {comments.map((comment) => (
+        <li key={comment.id} style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-2)" }}>
+          <span style={{ fontWeight: 600, color: "var(--ac-ink)" }}>{comment.authorLabel}</span>{" "}
+          <Timestamp value={comment.createdAt} />
+          {comment.body && <span style={{ display: "block", whiteSpace: "pre-wrap" }}>{comment.body}</span>}
+          {comment.attachmentKey && (
+            // Through the documents route, which holds a capability and logs the read.
+            <a
+              href={`/admin/api/documents/${comment.attachmentKey}`}
+              target="_blank"
+              rel="noreferrer"
+              style={{ fontWeight: 600, color: "var(--ac-navy-500)" }}
+            >
+              Proof: {comment.attachmentName ?? "file"}
+            </a>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
  * Every column declares a width, or none may.
  *
  * The Ledger only switches to `table-layout: fixed` when all of them are
@@ -61,6 +123,12 @@ function statusTone(value: string): DotTone {
 function buildColumns(
   now: Date,
   assignees: Array<{ id: string; label: string }>,
+  extras: {
+    /** Null before the WorkComment migration: no comment control at all. */
+    comments: Map<string, WorkCommentRow[]> | null;
+    calls: Map<string, CallTarget>;
+    showContact: boolean;
+  },
 ): Array<LedgerColumn<WorkRow>> {
   return [
     {
@@ -69,7 +137,22 @@ function buildColumns(
       width: "2.5rem",
       cell: (row) => <BulkCheckbox id={row.id} label={row.title} />,
     },
-    { key: "title", header: "What", width: "20rem", primary: true, cell: (row) => row.title },
+    {
+      key: "title",
+      header: "What",
+      width: "20rem",
+      primary: true,
+      cell: (row) => {
+        const call = extras.calls.get(row.id);
+        if (!call) return row.title;
+        return (
+          <span style={{ display: "grid", gap: "4px" }}>
+            <span>{row.title}</span>
+            <CallLink target={call} showContact={extras.showContact} />
+          </span>
+        );
+      },
+    },
     { key: "type", header: "Kind", width: "8rem", cell: (row) => typeLabel(row.type) },
     {
       key: "priority",
@@ -112,7 +195,7 @@ function buildColumns(
             {row.giveBackAt && (
               <>
                 {" "}
-                <span style={{ color: "var(--ac-orange-500)", fontSize: "var(--ac-text-xs)" }}>
+                <span style={{ color: "var(--ac-warn)", fontSize: "var(--ac-text-xs)" }}>
                   back <Timestamp value={row.giveBackAt} />
                 </span>
               </>
@@ -133,6 +216,8 @@ function buildColumns(
           undoable={canUndo(row, now)}
           notes={row.notes}
           assignees={assignees.filter((person) => person.id !== row.assignee?.id)}
+          comments={extras.comments ? <CommentList comments={extras.comments.get(row.id) ?? []} /> : null}
+          commentCount={extras.comments?.get(row.id)?.length ?? 0}
         />
       ),
     },
@@ -145,12 +230,37 @@ export default async function AdminWorkPage() {
   // calls `new Date()` renders differently on the server and in the browser.
   const now = new Date();
 
-  const [{ rows, counts, error }, assignees] = await Promise.all([
+  const [{ rows, counts, error }, assignees, self] = await Promise.all([
     myWorkToday(viewer.staffId, now),
     activeStaff(),
+    // The cutover owner's `env:` sign-in has no StaffMember row, so no queue
+    // is routed to it and there is nothing to switch.
+    isPlaceholderStaffId(viewer.staffId)
+      ? null
+      : prisma.staffMember
+          .findUnique({
+            where: { id: viewer.staffId },
+            select: { id: true, status: true, onDutyUntil: true, queuePaused: true },
+          })
+          .catch(() => null),
+  ]);
+  const onDuty = Boolean(self?.onDutyUntil && self.onDutyUntil > now);
+
+  // Both optional extras: a failure here costs the comment thread or the call
+  // link, never the day list itself.
+  const [comments, calls, showContact] = await Promise.all([
+    loadComments(rows.map((row) => row.id)).catch((error: unknown) => {
+      console.error("[work] could not load comments:", error);
+      return null;
+    }),
+    loadCallTargets(rows).catch((error: unknown) => {
+      console.error("[work] could not resolve call numbers:", error);
+      return new Map<string, CallTarget>();
+    }),
+    canSeeContactDetails(),
   ]);
 
-  const columns = buildColumns(now, assignees);
+  const columns = buildColumns(now, assignees, { comments, calls, showContact });
 
   return (
     <AdminShell>
@@ -177,6 +287,28 @@ export default async function AdminWorkPage() {
           { label: "Done today", value: counts.doneToday },
         ]}
       />
+
+      {self && (
+        <DutyControls onDuty={onDuty} paused={self.queuePaused}>
+          {onDuty ? (
+            <>
+              <StatusDot tone="ok" label="On duty" /> until <Timestamp value={self.onDutyUntil} />
+            </>
+          ) : (
+            <StatusDot tone="idle" label={self.onDutyUntil ? "Off duty" : "No duty window set"} />
+          )}
+          {self.queuePaused && (
+            <>
+              {" · "}
+              <StatusDot tone="warn" label="Queue paused" />
+            </>
+          )}
+          {/* The router's own rule, so this line cannot disagree with where leads go. */}
+          {isAvailable({ ...self, teamIds: [], skills: [] }, now)
+            ? " — new leads can be routed to you."
+            : " — new leads go to someone else."}
+        </DutyControls>
+      )}
 
       <AddWorkForm assignees={assignees} />
 

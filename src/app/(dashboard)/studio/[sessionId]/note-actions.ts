@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { isAttendanceStatus, type AttendanceStatus } from "@/lib/sessions/attendance";
 import { proposeRoomAttendance, type PresenceRecord } from "@/lib/studio/attendance";
 import { doubtsForSession } from "@/lib/studio/doubts";
+import { presenceByRoom } from "@/lib/studio/presence-store";
 import { isStudioNotMigrated } from "@/lib/studio/provision";
 import { attendanceEvidence, buildRecap } from "@/lib/studio/recap";
 import { participantOf } from "@/lib/studio/seat";
@@ -68,6 +69,7 @@ async function tutorRoom(roomId: string) {
       select: {
         id: true,
         sessionId: true,
+        endedAt: true,
         session: {
           select: {
             subject: true,
@@ -357,19 +359,28 @@ export async function loadAttendanceProposalAction({ roomId }: { roomId: string 
   });
   const marked = new Map(marks.map((mark) => [mark.userId, mark.status]));
 
-  const records: PresenceRecord[] = participants.map((person) => ({
-    userId: person.userId,
-    role: person.role,
-    joinedAt: person.joinedAt,
-    leftAt: person.leftAt,
-    rejoinCount: person.rejoinCount,
-    // No column measures total connected time, so this stays undefined and
-    // `attendance.ts` marks a fragmented timeline uncertain rather than
-    // computing coverage from the wrong number.
-    connectedSeconds: null,
-  }));
-
   const now = new Date();
+  const ended = found.room.endedAt;
+  const connected = (
+    await presenceByRoom([{ id: found.room.id, until: ended && ended < now ? ended : now }])
+  ).get(found.room.id);
+
+  const records: PresenceRecord[] = participants.map((person) => {
+    const seat = connected?.get(person.userId);
+    return {
+      userId: person.userId,
+      role: person.role,
+      joinedAt: person.joinedAt,
+      leftAt: person.leftAt,
+      rejoinCount: person.rejoinCount,
+      // The media server's own sum across reconnects (the LiveKit webhook).
+      // A seat it never reported stays null, and `attendance.ts` marks a
+      // fragmented timeline uncertain rather than computing coverage from
+      // join to leave.
+      connectedSeconds: seat?.measured ? seat.connectedSeconds : null,
+    };
+  });
+
   const proposals = proposeRoomAttendance(
     records,
     {

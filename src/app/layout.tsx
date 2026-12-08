@@ -146,8 +146,23 @@ export default function RootLayout({
             window.dataLayer = window.dataLayer || [];
             window.gtag = window.gtag || function gtag(){dataLayer.push(arguments);}
             gtag('js', new Date());
-            gtag('config', 'G-G9S40JW4JJ');
-            gtag('config', 'AW-18496960940');
+            (function () {
+              // A reset or console sign-in token, a review invitation (?t=), or an invoice's
+              // order id in a URL is a live credential: GA and Ads get those URLs with it taken out.
+              function scrub(href) {
+                try {
+                  var u = new URL(href), hit = /[#&]token=/.test(u.hash);
+                  if (hit) u.hash = '';
+                  ['token', 't', 'order_id'].forEach(function (k) { if (u.searchParams.has(k)) { u.searchParams.delete(k); hit = true; } });
+                  return hit ? u.href : null;
+                } catch (e) { return null; }
+              }
+              var cfg = {}, loc = scrub(location.href), ref = document.referrer && scrub(document.referrer);
+              if (loc) cfg.page_location = loc;
+              if (ref) cfg.page_referrer = ref;
+              gtag('config', 'G-G9S40JW4JJ', cfg);
+              gtag('config', 'AW-18496960940', cfg);
+            })();
           `}
         </Script>
         <link rel="icon" href="/icon.png" type="image/png" sizes="96x96" />

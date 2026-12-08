@@ -46,6 +46,7 @@ function readRule(form: FormData) {
     name: String(form.get("name") ?? ""),
     priority: Number(form.get("priority") ?? 100),
     strategy: String(form.get("strategy") ?? ""),
+    surface: String(form.get("surface") ?? "leads"),
     match: {
       subject: form.get("subject"),
       curriculum: form.get("curriculum"),

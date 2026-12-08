@@ -19,7 +19,9 @@ import {
 import { siteOrigin, toSitePath } from "@/lib/gsc/credentials";
 import {
   DEFAULT_RANGE_DAYS,
+  dayCount,
   describeRange,
+  isoDay,
   previousWindow,
   recentWindow,
   type DateRange,
@@ -175,7 +177,8 @@ export async function loadQuota(): Promise<QuotaView> {
 /* Performance                                                                */
 /* -------------------------------------------------------------------------- */
 
-export const PERFORMANCE_DIMENSIONS = ["page", "query", "country", "device"] as const;
+/** `date` is `scripts/gsc/daily.mjs`: one row per day, in date order. */
+export const PERFORMANCE_DIMENSIONS = ["page", "query", "country", "device", "date"] as const;
 export type PerformanceDimension = (typeof PERFORMANCE_DIMENSIONS)[number];
 
 export function parseDimension(raw: string | string[] | undefined): PerformanceDimension {
@@ -184,6 +187,20 @@ export function parseDimension(raw: string | string[] | undefined): PerformanceD
     ? (value as PerformanceDimension)
     : "page";
 }
+
+/**
+ * `?page=` — narrow the board to one URL, which is `scripts/gsc/page-queries.mjs`:
+ * the queries a page is shown for say why its CTR is what it is. The exact
+ * URL Search Console reported, host included, because this is a domain
+ * property and `www.` and bare are separate rows.
+ */
+export function parsePageFilter(raw: string | string[] | undefined): string | null {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  return value ? normaliseUrl(value) : null;
+}
+
+/** One host's share of the page rows — `scripts/gsc/www-split.mjs`. */
+export type HostShare = { host: string; pages: number; totals: Totals; previous: Totals };
 
 export type PerformanceRow = {
   key: string;
@@ -203,9 +220,17 @@ export type PerformanceBoard = {
   previous: DateRange;
   rangeLabel: string;
   dimension: PerformanceDimension;
+  /** The `?page=` URL every row is narrowed to, or null for the whole property. */
+  page: string | null;
   totals: Totals;
   previousTotals: Totals;
   rows: PerformanceRow[];
+  /**
+   * Only for the page dimension: impressions per host. The property serves
+   * `www.` and bare, and a split that drifts is a canonical problem no
+   * per-page row shows.
+   */
+  hosts: HostShare[] | null;
   /** True when the API had more rows than are shown. Boards must SAY so. */
   capped: boolean;
   /**
@@ -263,6 +288,13 @@ const COUNTRY_NAMES =
 
 function labelFor(dimension: PerformanceDimension, key: string): string {
   if (dimension === "page") return toSitePath(key);
+  if (dimension === "date") {
+    // The weekday, because a Sunday dip is not news and a Tuesday one is.
+    const day = new Date(`${key}T00:00:00Z`);
+    return Number.isNaN(day.getTime())
+      ? key
+      : day.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  }
   if (dimension === "device") return key.charAt(0) + key.slice(1).toLowerCase();
   if (dimension === "country") {
     // The API uses three-letter ISO codes; Intl wants two.
@@ -292,17 +324,52 @@ const ISO3_TO_ISO2: Record<string, string> = {
   EGY: "EG", MAR: "MA", BRA: "BR", MEX: "MX", ARG: "AR", RUS: "RU", UKR: "UA",
 };
 
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return url;
+  }
+}
+
+function hostSplit(current: readonly SearchRow[], previous: readonly SearchRow[]): HostShare[] {
+  const group = (rows: readonly SearchRow[]) => {
+    const byHost = new Map<string, SearchRow[]>();
+    for (const row of rows) {
+      const host = hostOf(row.keys[0] ?? "");
+      const list = byHost.get(host);
+      if (list) list.push(row);
+      else byHost.set(host, [row]);
+    }
+    return byHost;
+  };
+  const now = group(current);
+  const then = group(previous);
+  return [...new Set([...now.keys(), ...then.keys()])]
+    .map((host) => ({
+      host,
+      pages: now.get(host)?.length ?? 0,
+      totals: aggregate(now.get(host) ?? []),
+      previous: aggregate(then.get(host) ?? []),
+    }))
+    .sort((a, b) => b.totals.impressions - a.totals.impressions);
+}
+
 export async function loadPerformance(
   days: RangeDays = DEFAULT_RANGE_DAYS,
   dimension: PerformanceDimension = "page",
+  page: string | null = null,
 ): Promise<PerformanceBoard> {
   const range = recentWindow(days);
   const previous = previousWindow(range);
   const empty: Totals = { clicks: 0, impressions: 0, ctr: 0, position: 0 };
+  const filter = page
+    ? { dimensionFilterGroups: [{ filters: [{ dimension: "page", operator: "equals", expression: page }] }] }
+    : {};
 
   const [current, before] = await Promise.all([
-    searchAnalytics({ ...range, dimensions: [dimension] }, { maxRows: ROW_CEILING }),
-    searchAnalytics({ ...previous, dimensions: [dimension] }, { maxRows: ROW_CEILING }),
+    searchAnalytics({ ...range, dimensions: [dimension], ...filter }, { maxRows: ROW_CEILING }),
+    searchAnalytics({ ...previous, dimensions: [dimension], ...filter }, { maxRows: ROW_CEILING }),
   ]);
 
   const base = {
@@ -310,10 +377,12 @@ export async function loadPerformance(
     previous,
     rangeLabel: describeRange(range),
     dimension,
+    page,
     capped: false,
     atCeiling: false,
     totalRows: 0,
     brand: null,
+    hosts: null,
   };
 
   if (!current.ok) {
@@ -332,7 +401,18 @@ export async function loadPerformance(
   // The comparison failing is survivable — show this period's numbers and no
   // deltas, rather than throwing away a working board over a missing one.
   const previousRows: SearchRow[] = before.ok ? before.data : [];
-  const movement = new Map(positionMovement(current.data, previousRows, { minImpressions: 0 }).map((m) => [m.key, m]));
+  // A day has no namesake in the window before it, so each is compared with
+  // the day at the same offset — `days` earlier, the same weekday on the 7-
+  // and 28-day windows. Matching on the raw key would mark every day "new".
+  const length = dayCount(range);
+  const comparable =
+    dimension === "date"
+      ? previousRows.map((row) => {
+          const day = Date.parse(`${row.keys[0]}T00:00:00Z`);
+          return Number.isNaN(day) ? row : { ...row, keys: [isoDay(new Date(day + length * 86_400_000))] };
+        })
+      : previousRows;
+  const movement = new Map(positionMovement(current.data, comparable, { minImpressions: 0 }).map((m) => [m.key, m]));
 
   const rows: PerformanceRow[] = current.data
     .filter((row) => row.keys[0])
@@ -351,10 +431,12 @@ export async function loadPerformance(
         positionDelta: move?.delta ?? null,
       };
     })
-    .sort((a, b) => b.impressions - a.impressions);
+    // A trend reads in date order; everything else, biggest first.
+    .sort((a, b) => (dimension === "date" ? a.key.localeCompare(b.key) : b.impressions - a.impressions));
 
   return {
     ...base,
+    hosts: dimension === "page" && !page ? hostSplit(current.data, previousRows) : null,
     totals: aggregate(current.data),
     previousTotals: before.ok ? aggregate(previousRows) : empty,
     rows: rows.slice(0, ROWS_SHOWN),

@@ -601,12 +601,14 @@ export default async function AdminDemoBookingsPage({
         : "Could not load booked classes.";
   }
 
-  const [showContact, mayManage] = await Promise.all([
+  const [showContact, mayManage, mayCreateStudent] = await Promise.all([
     canSeeContactDetails(),
     // A non-throwing check, because it decides whether two CONTROLS render: the
     // per-row status dropdown and the scheduler below. Both post to routes that
     // require `leads.manage`, which this page does not.
     can("leads.manage"),
+    // The scheduler's "new student" option mints a login: access.manage.
+    can("access.manage"),
   ]);
   const columns = buildColumns(showContact, mayManage);
   const bookingColumns = buildBookingColumns(now, mayManage);
@@ -737,6 +739,7 @@ export default async function AdminDemoBookingsPage({
       */}
       {mayManage && (
       <ScheduleDemoForm
+        canCreateStudent={mayCreateStudent}
         tutors={tutorOptions.map((t) => ({ id: t.id, displayName: t.displayName, hasLogin: Boolean(t.userId) }))}
         students={studentOptions.map((u) => ({
           id: u.id,

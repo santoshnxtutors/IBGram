@@ -197,6 +197,17 @@ describe("the viewer's own channel", () => {
     expect(rung[0]!.data).toBeNull();
   });
 
+  it("watches broadcasts too, so a new announcement rings its recipients", async () => {
+    const { frames } = await subscribe(VIEWER);
+    h.movedThreads.mockResolvedValue([moved("b-1", [VIEWER, "viewer-2"])]);
+    h.rows.mockResolvedValue([row("m-b", "b-1", "staff-1")]);
+
+    await wait(TICK_MS);
+
+    expect(h.movedThreads.mock.calls[0]![0].where.kind.in).toEqual(expect.arrayContaining(["broadcast", "team"]));
+    expect(frames.filter((frame) => frame.event === "message")).toHaveLength(1);
+  });
+
   it("does not ring for the viewer's own message, or a thread they are not in", async () => {
     const { frames } = await subscribe(VIEWER);
     h.movedThreads.mockResolvedValue([moved("t-1", [VIEWER, OTHER]), moved("t-2", ["someone", "else"])]);
@@ -235,6 +246,19 @@ describe("an open thread", () => {
 
     expect(frames.filter((frame) => frame.event === "activity")).toHaveLength(1);
     expect(frames.filter((frame) => frame.event === "message")).toEqual([]);
+  });
+
+  it("opens on a broadcast its recipient holds a seat in, with nobody's presence", async () => {
+    // A broadcast is read-only on the dashboard, but it still arrives live.
+    h.conversation.mockResolvedValue(null);
+    h.seat.mockResolvedValue({ thread: { kind: "broadcast", participants: [] } });
+
+    const { response, frames } = await subscribe(VIEWER, "?c=b-1");
+    await wait(0);
+
+    expect(response.status).toBe(200);
+    expect(h.seat.mock.calls[0]![0].where.thread.kind.in).toContain("broadcast");
+    expect(frames.map((frame) => frame.event)).toEqual(["ready"]);
   });
 
   it("is refused, before any stream opens, to somebody not in it", async () => {

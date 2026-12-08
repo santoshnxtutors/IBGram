@@ -1,7 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+
+import { backoff } from "@/lib/threads/stream";
 
 import {
   acknowledgeBroadcastAction,
@@ -17,29 +20,11 @@ import { Timestamp } from "../_ui/marks";
 /**
  * The team-chat panels.
  *
- * ──────────────────────────────────────────────────────────────────────────
- * INTEGRATION POINT — presence and typing, over SSE at `/api/threads/stream`
- * (owned by another worker; deliberately not built here).
- *
- * What this surface needs from that stream, and nothing more:
- *
- *   1. `presence`  — `{ userId, online: boolean, lastSeenAt }`, pushed on
- *      change. Rendered as a dot beside a name in `TeamThreadStarters` and
- *      `TeamThreadList`. A missing stream must leave the dot absent, not
- *      render everybody as offline.
- *   2. `typing`    — `{ threadId, userId, until }` with a server-side expiry,
- *      so a dropped connection cannot leave "Anil is typing…" on screen
- *      forever.
- *   3. `message`   — `{ threadId, messageId, at }`, enough to mark a row
- *      unread and bump it to the top without a refetch.
- *   4. `ack`       — `{ threadId, userId, at }`, so the announcement
- *      acknowledgement list updates live. The count rendered here is the
- *      server's, so an SSE drop degrades to "accurate on refresh" rather than
- *      to "wrong".
- *
- * The fallback is the existing 60s poll; nothing here assumes a live
- * connection.
- * ──────────────────────────────────────────────────────────────────────────
+ * Live updates come from `/admin/team-chat/stream/`: `TeamChatLive` holds the
+ * viewer's own channel open and refreshes the list when one of their threads
+ * moves, and each thread page (`TeamThread`) streams its own lines, presence
+ * and typing. Every count rendered here is the server's, so a dropped stream
+ * degrades to "accurate on the next refresh", never to "wrong".
  */
 
 const BUTTON: React.CSSProperties = {
@@ -87,6 +72,79 @@ function Outcome({ result }: { result: ThreadActionResult | null }) {
       {result.ok ? result.message : result.error}
     </span>
   );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Live list                                                                  */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Refreshes the page when one of the viewer's threads, or an announcement to
+ * them, moves.
+ *
+ * The viewer's own channel says only THAT a line landed somewhere; the server
+ * render says where, with the unread marks. A refused stream is reopened after
+ * 30 s doubling to 5 minutes, and while it is down the page refreshes once a
+ * minute. Renders nothing.
+ */
+export function TeamChatLive() {
+  const router = useRouter();
+
+  useEffect(() => {
+    let stopped = false;
+    let opened = false;
+    let refused = 0;
+    let source: EventSource | null = null;
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    let reopenTimer: ReturnType<typeof setTimeout> | undefined;
+    let pollTimer: ReturnType<typeof setInterval> | undefined;
+
+    // A burst of lines is one refresh.
+    const refreshSoon = () => {
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => router.refresh(), 1_000);
+    };
+
+    const connect = () => {
+      if (stopped) return;
+      let stream: EventSource;
+      try {
+        stream = new EventSource("/admin/team-chat/stream/");
+      } catch {
+        return;
+      }
+      source = stream;
+      stream.addEventListener("ready", () => {
+        refused = 0;
+        clearInterval(pollTimer);
+        pollTimer = undefined;
+        // A reconnect: something may have landed in the gap.
+        if (opened) refreshSoon();
+        opened = true;
+      });
+      stream.addEventListener("message", refreshSoon);
+      stream.addEventListener("error", () => {
+        pollTimer ??= setInterval(() => {
+          if (!document.hidden) router.refresh();
+        }, 60_000);
+        if (stream.readyState === EventSource.CLOSED && !stopped) {
+          clearTimeout(reopenTimer);
+          reopenTimer = setTimeout(connect, backoff(refused++, 30_000, 300_000));
+        }
+      });
+    };
+
+    connect();
+    return () => {
+      stopped = true;
+      clearTimeout(refreshTimer);
+      clearTimeout(reopenTimer);
+      clearInterval(pollTimer);
+      source?.close();
+    };
+  }, [router]);
+
+  return null;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -277,10 +335,8 @@ export function TeamThreadList({ threads }: { threads: TeamThreadRow[] }) {
           <span style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
             <Timestamp value={thread.lastMessageAt ?? thread.createdAt} />
           </span>
-          {/* The transcript and composer are the shared thread UI's job; this
-              links into the one surface that renders a thread today. */}
           <Link
-            href={`/admin/conversations/${thread.id}`}
+            href={`/admin/team-chat/${thread.id}/`}
             style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-navy-500)" }}
           >
             Open

@@ -1,5 +1,6 @@
 import { fulfilPackage } from "@/lib/booking/checkout-loader";
 import { recordInbound, settleInbound } from "@/lib/integrations/inbox";
+import { secretOr } from "@/lib/integrations/runtime";
 import { ORDER_ID_RE, isValidWebhookSignature, syncPayment } from "@/lib/razorpay";
 
 export const dynamic = "force-dynamic";
@@ -7,7 +8,9 @@ export const dynamic = "force-dynamic";
 // Razorpay calls this (dashboard webhook) when a payment changes, so the DB updates even if the customer closes the tab.
 export async function POST(request: Request) {
   const raw = await request.text();
-  const valid = isValidWebhookSignature(raw, request.headers.get("x-razorpay-signature") ?? "", process.env.RAZORPAY_WEBHOOK_SECRET);
+  // The hub's webhook secret when it holds one, else RAZORPAY_WEBHOOK_SECRET.
+  const secret = await secretOr("razorpay", "webhookSecret", "RAZORPAY_WEBHOOK_SECRET");
+  const valid = isValidWebhookSignature(raw, request.headers.get("x-razorpay-signature") ?? "", secret ?? undefined);
 
   /**
    * Recorded BEFORE the verdict is acted on, and recorded even when it fails.

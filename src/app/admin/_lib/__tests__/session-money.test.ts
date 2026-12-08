@@ -449,6 +449,18 @@ describe("a demo class is free to cancel", () => {
     });
     expect(ledgerRows()).toEqual([]);
   });
+
+  it("tells the family a cancelled class was cancelled, and a no-show nothing of the kind", async () => {
+    // `dispatchEvent` reads the event's rules first; which events asked is what was raised.
+    const raised = () =>
+      callsTo("notificationRule.findMany").map((args) => (args as { where: { eventType: string } }).where.eventType);
+
+    await cancelSessionAction(cancelForm({ cancelledBy: "no-show", fee: "0.00" }));
+    expect(raised()).not.toContain("class.cancelled");
+
+    await cancelSessionAction(cancelForm({ fee: "0.00" }));
+    expect(raised()).toContain("class.cancelled");
+  });
 });
 
 describe("marking attendance", () => {

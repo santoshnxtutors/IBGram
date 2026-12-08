@@ -117,3 +117,18 @@ describe("a student at the door", () => {
     expect((await lobbyStateAction({ roomId: "room-1" })).closed).toBe(true);
   });
 });
+
+describe("a parent sitting in", () => {
+  it("knocks like a student, and the tutor's queue says they are the parent", async () => {
+    // Seated from the parent portal's "Sit in" (parent-seat.ts).
+    db.seats.push({ userId: "parent-1", role: "parent", invisible: false, removed: false });
+    db.me = "parent-1";
+    expect(await knockLobbyAction({ roomId: "room-1" })).toBe(true);
+
+    db.me = "tutor-1";
+    const tutor = await lobbyStateAction({ roomId: "room-1" });
+    expect(tutor.waiting).toEqual([
+      expect.objectContaining({ userId: "parent-1", name: expect.stringMatching(/\(parent\)$/) }),
+    ]);
+  });
+});

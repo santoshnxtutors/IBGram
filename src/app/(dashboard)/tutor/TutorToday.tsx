@@ -10,6 +10,7 @@ import {
   MetricRail,
   NotMigrated,
   PageTitle,
+  Panel,
   PayStrip,
   Section,
   SplitColumns,
@@ -26,6 +27,8 @@ import { fetchTutorOverview, type TutorOverview } from "@/lib/tutor/overview";
 import type { loadPayStrip } from "./_lib/t1-actions";
 import type { loadStandingPanel } from "./_lib/t5-actions";
 import type { loadTodayClasses } from "./_lib/t3-actions";
+import type { SupplyItem, TodayWork } from "./_lib/t3-today";
+import type { NeedsYouItem } from "./_lib/t3-rules";
 
 /**
  * The client half of `/tutor`: the clock, and the two reads that still come
@@ -41,7 +44,10 @@ export function TutorToday({
   pay,
   standingLive,
   classes,
+  work,
 }: {
+  /** Open requests for an empty day, and what is waiting on the tutor. Null when it could not be read. */
+  work: TodayWork | null;
   /** T1's strip, net of commission. Null is "we cannot tell you", never a zero. */
   pay: PayLoad;
   /**
@@ -98,6 +104,7 @@ export function TutorToday({
         startsAt: klass.startsAt,
         endsAt: klass.endsAt,
         studentName: klass.studentName,
+        theirTime: klass.theirTime,
         subject: klass.subject,
         mode: klass.mode === "in-person" ? "home" : "online",
         cancelled: klass.cancelled,
@@ -281,23 +288,112 @@ export function TutorToday({
 
       <SplitColumns
         work={
-          <Section
-            label={new Date(now).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}
-            action={
-              <Link href="/tutor/schedule" className="font-semibold underline underline-offset-2" style={{ color: "var(--ac-navy-500)" }}>
-                All classes
-              </Link>
-            }
-          >
-            {classes.pending ? (
-              <NotMigrated what="Your classes" />
-            ) : (
-              <TodayColumn classes={today} now={now} />
-            )}
-          </Section>
+          <div className="flex min-w-0 flex-col gap-7">
+            <Section
+              label={new Date(now).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}
+              action={
+                <Link href="/tutor/schedule" className="font-semibold underline underline-offset-2" style={{ color: "var(--ac-navy-500)" }}>
+                  All classes
+                </Link>
+              }
+            >
+              {classes.pending ? (
+                <NotMigrated what="Your classes" />
+              ) : (
+                <TodayColumn
+                  classes={today}
+                  now={now}
+                  zone={classes.zone}
+                  supply={
+                    work?.blocked ? (
+                      <EmptyInvite
+                        title="No classes today"
+                        action={
+                          <Link href="/tutor/requests" {...tutorButton("primary")}>
+                            See why
+                          </Link>
+                        }
+                      >
+                        {work.blocked}
+                      </EmptyInvite>
+                    ) : work && work.supply.length > 0 ? (
+                      <WorkSupply items={work.supply} />
+                    ) : undefined
+                  }
+                />
+              )}
+            </Section>
+            <Section label="Needs you">
+              <NeedsYou items={work?.needsYou ?? null} />
+            </Section>
+          </div>
         }
         status={<StandingPanel measures={standingShown} loading={!standingLive && !overview} />}
       />
     </div>
+  );
+}
+
+/** An empty day as the work supply (§4.3): the first few requests this tutor may pitch for. */
+function WorkSupply({ items }: { items: SupplyItem[] }) {
+  return (
+    <Panel>
+      <p className="border-b px-4 py-3 font-semibold" style={{ borderColor: "var(--ac-line)", color: "var(--ac-ink)" }}>
+        No classes today. Families are asking in your subjects:
+      </p>
+      <ul>
+        {items.map((item) => (
+          <li key={item.id} className="border-b px-4 py-3" style={{ borderColor: "var(--ac-line)" }}>
+            <span className="block min-w-0 truncate font-semibold" style={{ color: "var(--ac-ink)" }}>
+              {item.title}
+            </span>
+            <span className="block min-w-0 truncate text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+              {[item.detail, `asked ${item.askedAgo}`].filter(Boolean).join(" · ")}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className="px-4 py-3">
+        <Link href="/tutor/requests" {...tutorButton("primary")}>
+          See open requests
+        </Link>
+      </div>
+    </Panel>
+  );
+}
+
+/** What is waiting on the tutor, each line a link to the page that clears it (§4.6). */
+function NeedsYou({ items }: { items: NeedsYouItem[] | null }) {
+  if (!items) {
+    return (
+      <p style={{ color: "var(--ac-ink-2)" }}>
+        We could not check this just now. Registers, notes and homework are each on their own page.
+      </p>
+    );
+  }
+  if (items.length === 0) {
+    return (
+      <p style={{ color: "var(--ac-ink-2)" }}>
+        Nothing is waiting on you: registers marked, notes written, and no family waiting for an answer.
+      </p>
+    );
+  }
+  return (
+    <Panel>
+      <ul>
+        {items.map((item) => (
+          <li key={item.key} className="border-b last:border-b-0" style={{ borderColor: "var(--ac-line)" }}>
+            <Link href={item.href} className="flex min-h-11 items-center gap-3 px-4 py-2.5">
+              <span className="ac-num w-8 shrink-0 text-right font-semibold tabular-nums" style={{ color: "var(--ac-ink)" }}>
+                {item.count}
+              </span>
+              <span className="min-w-0 flex-1" style={{ color: "var(--ac-ink-2)" }}>
+                {item.label}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }

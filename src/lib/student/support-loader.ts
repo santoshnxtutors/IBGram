@@ -1,5 +1,6 @@
 import "server-only";
 
+import { isViewingAs } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
 import { EVENTS, isChannel, type Channel } from "@/lib/notifications/types";
 import { isMissingSchema } from "@/lib/student/payments";
@@ -320,7 +321,8 @@ async function readTranscript(threadId: string, userId: string) {
     }),
   ]);
 
-  if (arrived > 0) {
+  // Not while staff view the dashboard as this student: the replies stay unread until they read them.
+  if (arrived > 0 && !(await isViewingAs())) {
     await prisma.message.updateMany({
       where: { threadId, readAt: null, NOT: { senderId: userId } },
       data: { readAt: new Date() },

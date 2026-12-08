@@ -346,4 +346,27 @@ describe("sweepBreaches", () => {
     const result = await sweepBreaches(NOW);
     expect(result).toMatchObject({ scanned: 0, breached: 0, escalated: 0 });
   });
+
+  it("stamps the rest of the queue when one lead's write fails", async () => {
+    // It runs from the five-minute tick: one bad row must not leave every lead
+    // after it unstamped, and the bad one stays unstamped to be retried.
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    db.lead.findMany.mockResolvedValue([
+      { ...overdue, id: "lead-bad" },
+      { ...overdue, id: "lead-good" },
+    ]);
+    db.lead.updateMany
+      .mockRejectedValueOnce(new Error("deadlock detected"))
+      .mockResolvedValueOnce({ count: 1 });
+
+    const result = await sweepBreaches(NOW);
+
+    expect(result).toMatchObject({ breached: 1, failed: 1, leadIds: ["lead-good"] });
+    expect(db.lead.updateMany).toHaveBeenCalledTimes(2);
+  });
+
+  it("never selects more than one bounded pass", async () => {
+    await sweepBreaches(NOW);
+    expect(db.lead.findMany.mock.calls[0]![0].take).toBe(500);
+  });
 });

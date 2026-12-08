@@ -3,7 +3,7 @@ import { deleteUserAccount } from "@/lib/account/delete-account";
 import { jsonNoStore } from "@/lib/cache/revalidation";
 import { requireAdminRequest } from "../../../_lib/admin-auth";
 import { isResponse, requireCapabilityForApi } from "../../../_lib/access";
-import { mutateAs } from "../../../_lib/audit";
+import { writeAuditRow } from "../../../_lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -20,19 +20,27 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   if (isResponse(ctx)) return ctx;
 
   const { id } = await params;
-  const result = await deleteUserAccount(id, { deletedBy: "admin" });
+  // The attributed audit row is written inside deleteUserAccount's own
+  // transaction (it cleans up photos after commit, so it owns the
+  // transaction): the delete and the row that explains it land together or
+  // not at all. Only the account's kind is kept — no personal details.
+  const result = await deleteUserAccount(
+    id,
+    { deletedBy: "admin" },
+    {
+      writeAudit: (tx, facts) =>
+        writeAuditRow(tx, ctx, {
+          action: "account.delete",
+          entityType: "User",
+          entityId: id,
+          reason,
+          destructive: true,
+          before: facts,
+          after: null,
+        }),
+    },
+  );
   if (!result.ok) return jsonNoStore({ error: result.error }, { status: result.status });
-
-  // `deleteUserAccount` opens its own transaction, so the audit row is written
-  // after it rather than inside it — nesting would take a second connection
-  // from a pool that defaults to one.
-  await mutateAs(ctx, {
-    action: "account.delete",
-    entityType: "User",
-    entityId: id,
-    reason,
-    run: async () => result,
-  });
 
   return jsonNoStore({ ok: true });
 }

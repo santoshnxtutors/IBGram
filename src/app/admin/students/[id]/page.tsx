@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AdminShell } from "../../_components/AdminShell";
+import { DeleteAccountButton } from "../../_components/DeleteAccountButton";
+import { ViewAs } from "../../_components/ViewAs";
 import {
   AdminDataTable,
   AdminEmptyState,
@@ -11,7 +13,10 @@ import {
 import { prisma } from "@/lib/db";
 
 import { getStaffContext, requireCapability } from "../../_lib/access";
+import { accountControlState } from "../../_lib/account-control";
+import { recordActivity } from "../../_lib/audit";
 import { consentLabel, roleLabel } from "../../_lib/families";
+import { scopeWhere, withScope } from "../../_lib/scope";
 import {
   type Section,
   type Student360,
@@ -19,9 +24,13 @@ import {
   loadStudent360,
 } from "../../_lib/student-360";
 import type { MaskedValue } from "../../_lib/tutor-360";
+import { AccountControls } from "../../_ui/AccountControls";
 import { MetricRail, Panel, Section as Block } from "../../_ui/page-shell";
 import { Money, Ref, StatusDot, Timestamp } from "../../_ui/marks";
+import { ReasonActionButton } from "../../_ui/ReasonActionButton";
 import { RevealField } from "../../_ui/RevealField";
+import { pauseStudentAction, resumeStudentAction, sendStudentPasswordResetAction } from "./actions";
+import { EditStudentProfileForm } from "./EditStudentProfileForm";
 import { MergeStudentForm } from "./MergeStudentForm";
 
 export const dynamic = "force-dynamic";
@@ -36,11 +45,10 @@ export const metadata = { title: "Student record | IB Gram Admin" };
  * blank 500 page, which is how a record becomes unreachable at the exact moment
  * somebody needs to look at it.
  *
- * Three of these panels say out loud that the schema has no table behind them.
- * That is not an unfinished feature: there is no Session, Package or
- * student-to-review model in this database, and a panel that implied one by
- * presenting demo bookings as attendance would be worse than one that names the
- * gap.
+ * A panel says out loud what its rows are and are not: classes come from the
+ * register with this student's attendance mark, demo bookings and meet cards
+ * are labelled as what was arranged, and reviews are matched on a free-text
+ * name because a review stores no account id.
  *
  * Cells are built through the small helpers below rather than written as inline
  * JSX inside the row arrays. `AdminDataTable` renders each entry as a single
@@ -193,8 +201,19 @@ export default async function AdminStudentRecordPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requireCapability("people.view");
+  const staff = await requireCapability("people.view");
   const { id } = await params;
+  // A scoped operator's lists, search and inspector hold only their territory;
+  // a student id typed in for another city is "not found" here too.
+  const territory = scopeWhere(staff, "students");
+  if (
+    territory &&
+    (await prisma.studentProfile.count({ where: withScope({ OR: [{ id }, { userId: id }] }, territory) })) === 0
+  ) {
+    notFound();
+  }
+  // "Who opened this record" for the activity log; never blocks the render.
+  void recordActivity({ path: `/admin/students/${id}`, entityType: "User", entityId: id });
 
   let student: Student360 | null = null;
   let loadError: string | null = null;
@@ -227,6 +246,13 @@ export default async function AdminStudentRecordPage({
   const record = student;
   const ctx = await getStaffContext();
   const mayMerge = Boolean(ctx && ctx.capabilities.has("students.edit") && (ctx.level === "owner" || ctx.level === "lead"));
+  const mayEdit = Boolean(ctx?.capabilities.has("students.edit"));
+  const mayManageAccess = Boolean(ctx?.capabilities.has("access.manage"));
+  // Sign-out and erase, the same strip the tutor record carries. A failed read
+  // drops the strip, never the record (the tutor page does the same).
+  const control = await accountControlState({ userId: record.userId }).catch(() => null);
+  const live = !record.deletedAt;
+  const scheduled = record.deletionScheduledFor;
   // Merge history; empty until the phase14 table exists.
   const merges = mayMerge
     ? await prisma.studentMerge
@@ -247,6 +273,11 @@ export default async function AdminStudentRecordPage({
         description={
           [profile?.curriculum, profile?.grade, profile?.city].filter(Boolean).join(" · ") ||
           `@${record.username}`
+        }
+        actions={
+          record.deletedAt ? undefined : (
+            <ViewAs ctx={ctx} userId={record.userId} label={record.name} returnTo={`/admin/students/${id}/`} />
+          )
         }
       />
 
@@ -347,6 +378,79 @@ export default async function AdminStudentRecordPage({
       </Block>
 
       {/* ------------------------------------------------------------------ */}
+      <Block label="Account">
+        {scheduled && (
+          <Caveat>
+            Scheduled for deletion: erased {ts(scheduled)} unless it is cancelled on{" "}
+            <Link href="/admin/system/deletions" style={LINK_STYLE}>
+              Pending deletions
+            </Link>
+            .
+          </Caveat>
+        )}
+        {live && (mayEdit || mayManageAccess) && (
+          <Panel className="mb-3 space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {mayEdit && record.accountStatus === "active" && (
+                <ReasonActionButton
+                  label="Pause account…"
+                  title={`Pause ${record.name}`}
+                  detail="They are signed out everywhere and cannot sign in until you resume the account. Nothing on the record changes."
+                  confirmLabel="Pause"
+                  fields={{ userId: record.userId }}
+                  action={pauseStudentAction}
+                />
+              )}
+              {mayEdit && record.accountStatus === "suspended" && !scheduled && (
+                <ReasonActionButton
+                  label="Resume account…"
+                  title={`Resume ${record.name}`}
+                  detail="They can sign in again with their password."
+                  confirmLabel="Resume"
+                  fields={{ userId: record.userId }}
+                  action={resumeStudentAction}
+                />
+              )}
+              {mayEdit && record.accountStatus === "active" && (
+                <ReasonActionButton
+                  label="Send password reset…"
+                  title={`Email ${record.name} a password reset link`}
+                  detail="The sign-in service emails a link to the address on the account. It works once, for 60 minutes, and replaces any earlier link. You never see the link."
+                  confirmLabel="Send the link"
+                  fields={{ userId: record.userId }}
+                  action={sendStudentPasswordResetAction}
+                />
+              )}
+              {mayManageAccess && !scheduled && <DeleteAccountButton userId={record.userId} name={record.name} isTutor={false} />}
+            </div>
+            {mayEdit && (
+              <EditStudentProfileForm
+                student={{
+                  userId: record.userId,
+                  firstName: record.firstName ?? "",
+                  lastName: record.lastName ?? "",
+                  profile:
+                    profile?.present
+                      ? {
+                          phone: profile.phone.value,
+                          phoneMasked: profile.phone.masked,
+                          curriculum: profile.curriculum ?? "IB",
+                          grade: profile.grade ?? "",
+                          school: profile.school ?? "",
+                          city: profile.city ?? "",
+                          goals: profile.goals ?? "",
+                        }
+                      : null,
+                }}
+              />
+            )}
+          </Panel>
+        )}
+        {/* canEdit only gates the tutor-profile buttons, which need a tutorId; here it decides the "read-only" note. */}
+        {control && <AccountControls {...control} personLabel={record.name} canEdit={mayEdit} />}
+      </Block>
+
+      {/* ------------------------------------------------------------------ */}
       <Block label="Family and parents">
         <Body section={record.families}>
           {(data) =>
@@ -416,19 +520,20 @@ export default async function AdminStudentRecordPage({
           {(data) => (
             <>
               <Caveat>
-                There is no session or attendance table in this database. Every row below is a real
-                record — a demo booking, or a meet card a tutor sent in the thread — so this is what was
-                arranged, not a register of what was taught.
+                {data.ledgerTracked
+                  ? "Classes come from the class register, with this student's own attendance mark. Demo bookings and meet cards a tutor sent in the thread are listed too, as what was arranged."
+                  : "The class register is not migrated on this database yet, so these rows are demo bookings and meet cards only: what was arranged, not a register of what was taught."}
               </Caveat>
               <AdminDataTable
-                columns={["Starts", "Tutor", "Subject", "Minutes", "Status", "From", "Link"]}
+                columns={["Starts", "Tutor", "Subject", "Minutes", "Status", "Attendance", "From", "Link"]}
                 rows={data.rows.map((row) => [
                   ts(row.startsAt),
-                  row.tutor,
+                  row.tutorHref ? linkTo(row.tutorHref, row.tutor) : row.tutor,
                   row.subject ?? "—",
                   row.minutes ?? "—",
                   dot(row.status),
-                  row.source === "demo" ? "Demo booking" : "Meet card",
+                  row.attendance ?? "—",
+                  row.source === "class" ? "Class" : row.source === "demo" ? "Demo booking" : "Meet card",
                   row.hasLink ? "Yes" : "—",
                 ])}
                 empty="Nothing has been scheduled with this student."

@@ -159,7 +159,8 @@ describe("admin API capability gates", () => {
     const leaks: string[] = [];
     for (const file of FILES) {
       const src = readFileSync(file, "utf8");
-      if (!/z\.enum\(\[[^\]]*"published"[^\]]*\]\)/.test(src)) continue;
+      // No closing paren after the list: `z.enum([...], { message })` counts too.
+      if (!/z\.enum\(\[[^\]]*"published"[^\]]*\]/.test(src)) continue;
 
       for (const verb of ["POST", "PUT", "PATCH"]) {
         const handler = src.match(new RegExp(`export async function ${verb}\\b[\\s\\S]*?\\n}`, "m"));

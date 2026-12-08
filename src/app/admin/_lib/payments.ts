@@ -247,11 +247,13 @@ const BOUGHT_INCLUDE = {
   session: { select: { id: true, subject: true, scheduledAt: true } },
 } as const;
 
-export async function listPayments(take = 500) {
+// `where`: a validated saved-view filter from the payments surface (toPrismaWhere).
+export async function listPayments(take = 500, where?: Record<string, unknown>) {
   try {
     const rows = await orLegacy(
       () =>
         prisma.payment.findMany({
+          where,
           orderBy: [{ createdAt: "desc" }],
           take,
           include: { ...PAYMENT_INCLUDE, ...BOUGHT_INCLUDE },
@@ -260,6 +262,7 @@ export async function listPayments(take = 500) {
       async () =>
         (
           await prisma.payment.findMany({
+            where,
             orderBy: [{ createdAt: "desc" }],
             take,
             omit: { sessionId: true },

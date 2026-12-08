@@ -30,22 +30,11 @@ export type ViewOption = {
 type Campaign = { id: string; name: string; enabled: boolean; dryRun: boolean };
 
 /**
- * The templates the picker offers.
- *
- * `EMAIL_TEMPLATES` in `src/lib/automation/actions.ts` is the real allow-list
- * and is not exported, so this is a menu, not a validator — the executor still
- * refuses an unknown key and names the ones it knows. Keeping the check in one
- * place is deliberate: two validators drift, and the one that drifts quietly is
- * always the one in the UI.
+ * A body the picker offers: one the executor carries in code, or an enabled
+ * row from the email centre. Built by the page, so the menu is whatever the
+ * executor can actually send; the executor still refuses an unknown key.
  */
-const TEMPLATES: Array<{ key: string; label: string }> = [
-  { key: "tutor.verification_nudge", label: "Tutor — finish verification" },
-  { key: "tutor.profile-reminder", label: "Tutor — complete your profile (1st)" },
-  { key: "tutor.profile-reminder.2", label: "Tutor — complete your profile (2nd)" },
-  { key: "package.low_balance", label: "Student — package running low" },
-  { key: "review.request", label: "Student — how was your class?" },
-  { key: "demo.reminder", label: "Student — demo coming up" },
-];
+export type TemplateOption = { key: string; label: string };
 
 const INTERVALS: Array<{ minutes: number; label: string }> = [
   { minutes: 60, label: "Hourly" },
@@ -122,7 +111,15 @@ function Notice({ result }: { result: ReplyActionResult | null }) {
   );
 }
 
-export function CampaignsClient({ views, campaigns }: { views: ViewOption[]; campaigns: Campaign[] }) {
+export function CampaignsClient({
+  views,
+  templates,
+  campaigns,
+}: {
+  views: ViewOption[];
+  templates: TemplateOption[];
+  campaigns: Campaign[];
+}) {
   const [createResult, setCreateResult] = useState<ReplyActionResult | null>(null);
   const [stateResult, setStateResult] = useState<ReplyActionResult | null>(null);
   const [pending, startTransition] = useTransition();
@@ -188,7 +185,7 @@ export function CampaignsClient({ views, campaigns }: { views: ViewOption[]; cam
                 <label style={LABEL} htmlFor="campaign-template">Message</label>
                 <select id="campaign-template" name="templateKey" required style={FIELD} defaultValue="">
                   <option value="">Choose…</option>
-                  {TEMPLATES.map((template) => (
+                  {templates.map((template) => (
                     <option key={template.key} value={template.key}>{template.label}</option>
                   ))}
                 </select>
@@ -296,9 +293,9 @@ export function CampaignsClient({ views, campaigns }: { views: ViewOption[]; cam
             </div>
 
             {goingLive && (
-              <p style={{ fontSize: "var(--ac-text-sm)", color: "var(--ac-warn)", fontWeight: 600, marginTop: "10px" }}>
-                From the next tick this campaign emails everybody its conditions match, every time they match. Check the
-                run log first.
+              <p style={{ fontSize: "var(--ac-text-sm)", color: "var(--ac-danger)", fontWeight: 600, marginTop: "10px" }}>
+                From the next tick this campaign emails everybody its conditions match who has not had it yet, once
+                each. Check the run log first: an email cannot be unsent.
               </p>
             )}
 

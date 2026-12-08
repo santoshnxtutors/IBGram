@@ -501,4 +501,12 @@ describe("rulePatchProblem", () => {
   it("allows an empty channel set, which is how the matrix stores a deliberate blank", () => {
     expect(rulePatchProblem({ ...base, channels: [] })).toBeNull();
   });
+
+  it("allows digest-only for staff, whose digest carries events, and refuses it for anyone else", () => {
+    // Staff digest rows are emailed by sweepStaffDigest; a family's digest
+    // summarises their week and would carry nothing about this event.
+    expect(rulePatchProblem({ ...base, eventType: "demo.cancelled", audience: "staff", channels: ["digest"] })).toBeNull();
+    expect(rulePatchProblem({ ...base, channels: ["digest"] })).toMatch(/notify nobody/i);
+    expect(rulePatchProblem({ ...base, channels: ["digest", "email"] })).toBeNull();
+  });
 });

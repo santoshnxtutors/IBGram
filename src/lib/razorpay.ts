@@ -3,14 +3,15 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/db";
 import { openConversation, displayName } from "@/lib/chat/service";
 import { ensureStudentAccount } from "@/lib/students";
-import { sendGuardedEmail } from "@/lib/notifications/send";
+import { sendTemplatedEmail } from "@/lib/email-templates/send";
 import { dispatchEvent } from "@/lib/notifications/event";
-import { chatUnlockedEmail, paymentReceiptEmail, studentCredentialsEmail } from "@/lib/emails";
 import { formatDateTime, formatMoney, formatPaymentMethod } from "@/lib/payment-options";
 import { toMoney, toStored } from "@/lib/money/decimal";
 import { postPaymentToLedger } from "@/lib/money/post-payment";
+import { razorpayKeys } from "@/lib/integrations/runtime";
 
-// Server-only Razorpay PG client. Env names match .env and .github/workflows/deploy.yml.
+// Server-only Razorpay PG client. Env names match .env and .github/workflows/deploy.yml; the
+// integrations hub's `razorpay` row is read ahead of them (src/lib/integrations/runtime.ts).
 // Payment.orderId is Razorpay's own order id (order_XXXXXXXXXXXXXX), so status can always be re-read from Razorpay.
 
 type OrderStatus = "created" | "attempted" | "paid";
@@ -26,9 +27,10 @@ type RazorpayPayment = {
 export const ORDER_ID_RE = /^[\w-]{3,45}$/;
 
 export async function razorpay<T>(path: string, body?: unknown): Promise<T> {
-  const keyId = process.env.RAZORPAY_KEY_ID;
-  const keySecret = process.env.RAZORPAY_KEY_SECRET;
-  if (!keyId || !keySecret) throw new Error("Payments are not configured yet.");
+  // The integrations hub's pair when it holds one, else .env — both halves from one place.
+  const keys = await razorpayKeys();
+  if (!keys) throw new Error("Payments are not configured yet.");
+  const { keyId, keySecret } = keys;
 
   const res = await fetch(`https://api.razorpay.com/v1${path}`, {
     method: body ? "POST" : "GET",
@@ -108,6 +110,16 @@ export async function syncPayment(orderId: string) {
   // after the write, and never able to fail the sync.
   if (payment?.status === "failed" && existing.status !== "failed" && count > 0) {
     await emitEvent("payment.failed", "Payment", payment.id, { ...payment });
+    // The notification matrix's rules; never raised without an account to name.
+    const failedFor = paymentRecipients(payment);
+    if (failedFor.length > 0) {
+      await dispatchEvent({
+        type: "payment.failed",
+        subjectType: "Payment",
+        subjectId: payment.id,
+        payload: { userIds: failedFor, orderId: payment.orderId, amount: String(payment.amount), currency: payment.currency },
+      });
+    }
   }
 
   // The receipt and the chat unlock fire exactly once: `count` is 1 only on the sync that actually
@@ -256,20 +268,20 @@ async function sendPaymentReceipt(payment: {
   try {
     // `payment.succeeded` is transactional: a receipt must reach the customer
     // even while the kill switch is on, or the next call is a billing dispute.
-    await sendGuardedEmail({
+    await sendTemplatedEmail({
       eventType: "payment.succeeded",
       templateKey: "payment.receipt",
       to: payment.customerEmail,
-      ...paymentReceiptEmail({
+      variables: {
         customerName: payment.customerName,
         orderId: payment.orderId,
         amount: formatMoney(Number(payment.amount), payment.currency),
         paidOn: formatDateTime(payment.paidAt ?? payment.createdAt),
-        tutorName: payment.tutorName,
-        description: payment.note,
-        method: formatPaymentMethod(payment.paymentMethod),
-        transactionId: payment.gatewayPaymentId,
-      }),
+        tutorName: payment.tutorName ?? "",
+        description: payment.note ?? "",
+        method: formatPaymentMethod(payment.paymentMethod) ?? "",
+        transactionId: payment.gatewayPaymentId ?? "",
+      },
     });
   } catch (error) {
     console.error("[payment] could not email the invoice:", error);
@@ -354,11 +366,11 @@ async function unlockTutorChat(
       // Sent on its own as `user.credentials`, which the kill switch does not
       // swallow: without it the payer holds an account they cannot open.
       if (created?.credentials) {
-        await sendGuardedEmail({
+        await sendTemplatedEmail({
           eventType: "user.credentials",
           templateKey: "student.credentials",
           to: created.credentials.email,
-          ...studentCredentialsEmail({ name: payment.customerName, ...created.credentials }),
+          variables: { name: payment.customerName, ...created.credentials },
         });
       }
       return;
@@ -401,33 +413,41 @@ async function unlockTutorChat(
     const amount = `${payment.currency} ${toStored(toMoney(payment.amount))}`;
     // `access.granted` is not transactional — the chat-unlocked notice is a
     // nudge, and the receipt above is what the payment actually owes them.
-    // The exception is the copy that carries a brand-new account's password:
-    // that one is `user.credentials`, because the kill switch swallowing the
-    // only copy of somebody's login would lock them out of what they just paid
-    // for.
+    // A brand-new account's password goes in its own `student.credentials`
+    // email as `user.credentials`, because the kill switch swallowing the only
+    // copy of somebody's login would lock them out of what they just paid for.
+    // Separate, not folded in: the editable `chat.unlocked` template has no
+    // login fields.
     await Promise.all([
-      sendGuardedEmail({
-        eventType: account.credentials ? "user.credentials" : "access.granted",
+      account.credentials
+        ? sendTemplatedEmail({
+            eventType: "user.credentials",
+            templateKey: "student.credentials",
+            to: student.email,
+            variables: { name: displayName(student), ...account.credentials },
+          })
+        : null,
+      sendTemplatedEmail({
+        eventType: "access.granted",
         templateKey: "chat.unlocked",
         to: student.email,
-        ...chatUnlockedEmail({
+        variables: {
           recipientName: displayName(student),
           otherPartyName: displayName(tutorUser),
           viewerRole: "student",
           amount,
-          credentials: account.credentials,
-        }),
+        },
       }),
-      sendGuardedEmail({
+      sendTemplatedEmail({
         eventType: "access.granted",
         templateKey: "chat.unlocked",
         to: tutorUser.email,
-        ...chatUnlockedEmail({
+        variables: {
           recipientName: displayName(tutorUser),
           otherPartyName: displayName(student),
           viewerRole: "tutor",
           amount,
-        }),
+        },
       }),
     ]);
   } catch (error) {

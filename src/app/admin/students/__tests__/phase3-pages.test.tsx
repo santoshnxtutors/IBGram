@@ -38,6 +38,19 @@ const h = vi.hoisted(() => ({
   can: vi.fn(),
   showContact: vi.fn(),
   loadStudent360: vi.fn(),
+  staffContext: vi.fn(async (): Promise<unknown> => null),
+  accountState: vi.fn(async () => ({
+    tutorId: null,
+    userId: "u-1",
+    personLabel: "this account",
+    status: null,
+    deletedAt: null,
+    daysRemaining: null,
+    lapsedOn: null,
+    activeSessions: 2,
+    canEdit: false,
+    canManageAccess: false,
+  })),
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -47,18 +60,33 @@ vi.mock("@/app/admin/_components/AdminShell", () => ({
   AdminShell: ({ children }: { children: React.ReactNode }) => <div id="shell">{children}</div>,
 }));
 vi.mock("@/app/admin/_lib/access", () => ({
-  requireCapability: vi.fn(async () => ({})),
+  requireCapability: vi.fn(async () => ({ scopes: [] })),
   // The merge panel is for owners and leads; a null context hides it.
-  getStaffContext: vi.fn(async () => null),
+  getStaffContext: h.staffContext,
   can: h.can,
   canSeeContactDetails: h.showContact,
   isMissingTableError: (e: unknown) => (e as { code?: string })?.code === "P2021",
 }));
 vi.mock("@/app/admin/_lib/bulk-actions", () => ({ bulkActionsForSurface: vi.fn(async () => []) }));
+// The account strip's state is account-control's to test; the record only places it.
+vi.mock("@/app/admin/_lib/account-control", () => ({ accountControlState: h.accountState }));
+vi.mock("@/app/admin/_lib/account-actions", () => ({
+  eraseAccountAction: vi.fn(),
+  forceSignOutAction: vi.fn(),
+  pauseAccountAction: vi.fn(),
+  restoreTutorAction: vi.fn(),
+  resumeAccountAction: vi.fn(),
+  softDeleteTutorAction: vi.fn(),
+}));
 // renderToString cannot render an async server component, so the saved-view
 // strip (which queries) is stubbed. Its behaviour is not this page's.
 vi.mock("@/app/admin/students/StudentsViewTabs", () => ({
   StudentsViewTabs: () => <div id="viewtabs" />,
+}));
+vi.mock("@/app/admin/_ui/SurfaceViewTabs", () => ({
+  SurfaceViewTabs: ({ filters }: { filters: string | null }) => (
+    <div id="surface-viewtabs" data-filters={filters ?? ""} />
+  ),
 }));
 vi.mock("@/app/admin/_lib/student-360", async () => {
   const real = await vi.importActual<typeof import("@/app/admin/_lib/student-360")>(
@@ -154,6 +182,7 @@ beforeEach(() => {
   h.listFamilies.mockResolvedValue({ rows: [], total: 0 });
   h.loadFamily.mockResolvedValue(null);
   h.listConsents.mockResolvedValue([]);
+  h.staffContext.mockResolvedValue(null);
 });
 
 describe("students ledger", () => {
@@ -163,7 +192,8 @@ describe("students ledger", () => {
     expect(html).toContain("Arjun Menon");
     expect(html).toContain("IB DP Year 1");
     expect(html).toContain("Physics, Maths");
-    expect(html).toContain("/admin/students/sp-1");
+    // A row opens the inspector; the panel links on to the 360 record.
+    expect(html).toContain("/admin/students?inspect=sp-1");
     // The real contact details must not be in the page source.
     expect(html).not.toContain("arjun@gmail.com");
     expect(html).not.toContain("919876543210");
@@ -247,7 +277,8 @@ describe("students ledger", () => {
 
   it("falls back to a default order with no sort", async () => {
     await renderStudents();
-    expect(h.findMany.mock.calls[0]![0].orderBy).toEqual([{ createdAt: "desc" }]);
+    // `id` last makes the default order total, which keyset paging needs.
+    expect(h.findMany.mock.calls[0]![0].orderBy).toEqual([{ createdAt: "desc" }, { id: "desc" }]);
   });
 
   it("forces the group key to the front of orderBy and bands the rows", async () => {
@@ -266,7 +297,8 @@ describe("students ledger", () => {
 
   it("refuses a group key that is not groupable", async () => {
     await renderStudents({ group: "goals" });
-    expect(h.findMany.mock.calls[0]![0].orderBy).toEqual([{ createdAt: "desc" }]);
+    // `id` last makes the default order total, which keyset paging needs.
+    expect(h.findMany.mock.calls[0]![0].orderBy).toEqual([{ createdAt: "desc" }, { id: "desc" }]);
   });
 
   it("clamps a wild page number instead of overflowing the offset", async () => {
@@ -364,6 +396,14 @@ describe("families ledger", () => {
     expect(html).toContain("Record a consent");
   });
 
+  it("keeps the filter and view across a name search", async () => {
+    h.listFamilies.mockResolvedValue({ rows: [family], total: 1 });
+    const html = await renderFamilies({ f: "name:contains:Menon", view: "view-1" });
+    // A GET form submits only its own fields, so the filter rides along hidden.
+    expect(html).toMatch(/<input type="hidden" name="f" value="[^"]*Menon[^"]*"/);
+    expect(html).toContain('<input type="hidden" name="view" value="view-1"/>');
+  });
+
   it("does not query one family when none is open", async () => {
     await renderFamilies();
     expect(h.loadFamily).not.toHaveBeenCalled();
@@ -397,6 +437,24 @@ describe("families ledger", () => {
     expect(html).toContain("No family matches that name");
   });
 
+  it("applies a saved view's filter and shows its tabs", async () => {
+    h.listFamilies.mockResolvedValue({ rows: [], total: 0 });
+    const html = await renderFamilies({ f: "primaryContactId:empty~passwordHash:contains:x", view: "v1" });
+    expect(h.listFamilies).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { AND: [{ OR: [{ primaryContactId: "" }, { primaryContactId: null }] }] },
+      }),
+    );
+    expect(html).toContain('id="surface-viewtabs"');
+    expect(html).toContain("No family matches this filter");
+  });
+
+  it("saves the name search with the view as the surface's name clause", async () => {
+    h.listFamilies.mockResolvedValue({ rows: [], total: 0 });
+    const html = await renderFamilies({ q: "menon", f: "primaryContactId:notEmpty" });
+    expect(html).toContain('data-filters="primaryContactId:notEmpty~name:contains:menon"');
+  });
+
   it("rethrows Next's control-flow error rather than swallowing it", async () => {
     h.listFamilies.mockRejectedValue(
       Object.assign(new Error("gate"), { digest: "NEXT_HTTP_ERROR_FALLBACK;404" }),
@@ -423,6 +481,9 @@ function record(overrides: Record<string, unknown> = {}) {
     name: "Arjun Menon",
     username: "arjun",
     email: { masked: "a[dot4]@gmail.com", value: null },
+    firstName: "Arjun",
+    lastName: "Menon",
+    deletionScheduledFor: null,
     accountStatus: "active",
     accountType: "student",
     lastLoginAt: new Date("2026-10-01"),
@@ -587,7 +648,10 @@ describe("student 360 page", () => {
     expect(html).not.toContain("arjun@gmail.com");
     expect(html).not.toContain("98765 43210");
     // The three honesty caveats.
-    expect(html).toContain("no session or attendance table");
+    // Item 30: the "no session or attendance table" caveat was false once the
+    // class register existed. A record read without the register says that.
+    expect(html).toContain("class register is not migrated");
+    expect(html).not.toContain("no session or attendance table");
     expect(html).toContain("Matched on the account link");
     expect(html).toContain("free-text author name");
     // Object.hasOwn held: a "__proto__" consent kind renders as itself.
@@ -699,6 +763,77 @@ describe("student 360 page", () => {
     const html = await render(record({ deletedAt: new Date("2026-11-01") }));
     expect(html).toContain("This account was deleted");
     expect(html).toContain('role="alert"');
+  });
+
+  // Item 28: the student record carries its own account controls.
+  const editor = { level: "support", capabilities: new Set(["students.edit", "access.manage"]) };
+
+  it("offers pause, reset, delete, the edit form and the sign-out strip to someone who may use them", async () => {
+    h.staffContext.mockResolvedValue(editor);
+    h.accountState.mockResolvedValueOnce({ ...(await h.accountState()), canManageAccess: true });
+    const html = await render(record());
+
+    for (const control of ["Pause account…", "Send password reset…", "Delete account…", "Edit profile", "Force sign-out", "Erase (DPDP)"]) {
+      expect(html, `missing control: ${control}`).toContain(control);
+    }
+    expect(html).not.toContain("Resume account…");
+    expect(html).toContain('value="Arjun"');
+    expect(html).toContain("2 live sessions");
+    // The phone is masked for this viewer: named in the label, never pre-filled.
+    expect(html).toContain("leave blank to keep");
+    expect(html).not.toContain("98765 43210");
+  });
+
+  it("offers resume rather than pause on a paused account", async () => {
+    h.staffContext.mockResolvedValue(editor);
+    const html = await render(record({ accountStatus: "suspended" }));
+    expect(html).toContain("Resume account…");
+    expect(html).not.toContain("Pause account…");
+    expect(html).not.toContain("Send password reset…");
+  });
+
+  it("names a scheduled deletion and leaves cancelling it to Pending deletions", async () => {
+    h.staffContext.mockResolvedValue(editor);
+    const html = await render(record({ accountStatus: "suspended", deletionScheduledFor: new Date("2027-01-07T00:00:00Z") }));
+    expect(html).toContain("Scheduled for deletion");
+    expect(html).toContain('href="/admin/system/deletions"');
+    expect(html).not.toContain("Resume account…");
+    expect(html).not.toContain("Delete account…");
+  });
+
+  it("shows no account controls to a viewer without the rights, or on a deleted account", async () => {
+    const readOnly = await render(record());
+    expect(readOnly).not.toContain("Pause account…");
+    expect(readOnly).not.toContain("Edit profile");
+    expect(readOnly).toContain("You can see this record but not change it.");
+
+    h.staffContext.mockResolvedValue(editor);
+    const deleted = await render(record({ deletedAt: new Date("2026-11-01") }));
+    expect(deleted).not.toContain("Pause account…");
+    expect(deleted).not.toContain("Edit profile");
+  });
+
+  // Item 30: classes from the register, with the student's own attendance mark.
+  it("renders register classes with attendance and a link to the tutor", async () => {
+    const html = await render(
+      record({
+        sessions: ok({
+          rows: [
+            { id: "c1", source: "class" as const, tutor: "Ajay V", tutorHref: "/admin/tutors/t9", subject: "Physics", startsAt: new Date("2026-11-02"), minutes: 60, status: "completed", hasLink: true, attendance: "late" },
+          ],
+          delivered: 1,
+          scheduled: 0,
+          cancelled: 0,
+          lastAt: new Date("2026-11-02"),
+          ledgerTracked: true,
+        }),
+      }),
+    );
+    expect(html).toContain("Classes come from the class register");
+    expect(html).toContain("Attendance");
+    expect(html).toContain(">late<");
+    expect(html).toContain(">Class<");
+    expect(html).toContain('href="/admin/tutors/t9"');
   });
 
   it("shows real contact details to an owner, with no mask left behind", async () => {

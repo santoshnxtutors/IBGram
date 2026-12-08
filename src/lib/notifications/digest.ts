@@ -1,15 +1,21 @@
 import "server-only";
 
 import { prisma } from "@/lib/db";
+import { automationEmail } from "@/lib/emails";
 import { DEFAULT_TIMEZONE, fromZone, safeZone } from "@/lib/sessions/timezone";
 import { loadStudentWeek, STUDENT_DIGEST_KEY, studentDigestEmail, studentDigestLines } from "@/lib/student/digest";
 import { isMissingSchema } from "@/lib/student/payments";
 import { startOfLocalWeek } from "@/lib/student/timezone";
-import { loadTutorWeek, TUTOR_DIGEST_KEY, tutorDigestEmail, tutorDigestLines } from "@/lib/tutor/digest";
+import {
+  loadRescheduleBacklog,
+  loadTutorWeek,
+  TUTOR_DIGEST_KEY,
+  tutorDigestEmail,
+  tutorDigestLines,
+} from "@/lib/tutor/digest";
 
-import { SENT_STATUSES, sendGuardedEmail } from "./send";
+import { readHourlyCap, SENT_STATUSES, sendGuardedEmail } from "./send";
 import { loadTemplate, renderTemplate, type TemplateBody, type TemplateVariables } from "./templates";
-import { GLOBAL_HOURLY } from "./types";
 
 /**
  * The weekly digest: one email a week to every student and tutor who chose
@@ -43,14 +49,15 @@ const WEEK_MS = 7 * 24 * 60 * 60_000;
 const HOUR_MS = 60 * 60_000;
 
 /**
- * The digest stops at half the global hourly cap.
+ * The digest stops at half the global hourly cap (the configured one; see
+ * `readHourlyCap`).
  *
  * That cap applies to transactional mail too, and crossing it queues every
  * email after it — receipts and password resets included. A Monday batch must
  * never be the thing that spends it, so it leaves the second half to everything
  * else and carries on next tick.
  */
-const DIGEST_HOURLY_HEADROOM = GLOBAL_HOURLY / 2;
+const digestHeadroom = async (): Promise<number> => Math.floor((await readHourlyCap()) / 2);
 
 /**
  * One pass at a time, held in a `SiteSetting` row.
@@ -162,6 +169,11 @@ async function dueRecipients(window: DigestWindow): Promise<Recipient[]> {
   const done = new Set(tried.map((row) => `${row.templateKey}|${row.toRef}`));
   const fresh = (key: string, email: string) => !done.has(`${key}|${email.trim().toLowerCase()}`);
 
+  // Every tutor's reschedule backlog, read once for the whole pass rather
+  // than once per tutor (it is the platform's week of asks either way).
+  let backlog: Promise<Map<string, number>> | null = null;
+  const backlogFor = (w: DigestWindow) => (backlog ??= loadRescheduleBacklog(w));
+
   const students = studentRows
     .filter((row) => fresh(STUDENT_DIGEST_KEY, row.email))
     .map(
@@ -184,7 +196,7 @@ async function dueRecipients(window: DigestWindow): Promise<Recipient[]> {
         kind: "tutor",
         email: row.email,
         name: fullName(row) || tutor.displayName,
-        lines: async (w) => tutorDigestLines(await loadTutorWeek(tutor.id, w)),
+        lines: async (w) => tutorDigestLines(await loadTutorWeek(tutor.id, w, await backlogFor(w))),
       },
     ];
   });
@@ -193,16 +205,16 @@ async function dueRecipients(window: DigestWindow): Promise<Recipient[]> {
 }
 
 /** True when this pass may send; false when another holds the lease. */
-async function claimLease(): Promise<boolean> {
+async function claimLease(key: string = LEASE_KEY): Promise<boolean> {
   const value = { at: new Date().toISOString() };
   const moved = await prisma.siteSetting.updateMany({
-    where: { key: LEASE_KEY, updatedAt: { lte: new Date(Date.now() - LEASE_MS) } },
+    where: { key, updatedAt: { lte: new Date(Date.now() - LEASE_MS) } },
     data: { value },
   });
   if (moved.count > 0) return true;
 
   try {
-    await prisma.siteSetting.create({ data: { key: LEASE_KEY, value } });
+    await prisma.siteSetting.create({ data: { key, value } });
     return true;
   } catch (caught) {
     // The row exists and is fresh: another pass has it.
@@ -240,7 +252,7 @@ export async function sendWeeklyDigests(input: { now: Date; deadline: number }):
       return pass;
     }
 
-    const [sentLastHour, studentRow, tutorRow] = await Promise.all([
+    const [sentLastHour, studentRow, tutorRow, headroom] = await Promise.all([
       prisma.outboundMessage.count({
         where: {
           channel: "email",
@@ -250,6 +262,7 @@ export async function sendWeeklyDigests(input: { now: Date; deadline: number }):
       }),
       loadTemplate(STUDENT_DIGEST_KEY),
       loadTemplate(TUTOR_DIGEST_KEY),
+      digestHeadroom(),
     ]);
 
     const weekOf = new Intl.DateTimeFormat("en-GB", {
@@ -264,9 +277,9 @@ export async function sendWeeklyDigests(input: { now: Date; deadline: number }):
         pass.notes.push(`Out of time with ${due.length - index} digest(s) to go; the next tick carries on.`);
         break;
       }
-      if (sentLastHour + pass.sent >= DIGEST_HOURLY_HEADROOM) {
+      if (sentLastHour + pass.sent >= headroom) {
         pass.notes.push(
-          `Paused with ${due.length - index} digest(s) to go: ${sentLastHour + pass.sent} emails went out in the last hour, and digests stop at ${DIGEST_HOURLY_HEADROOM} to leave the rest of the cap for transactional mail.`,
+          `Paused with ${due.length - index} digest(s) to go: ${sentLastHour + pass.sent} emails went out in the last hour, and digests stop at ${headroom} to leave the rest of the cap for transactional mail.`,
         );
         break;
       }
@@ -315,5 +328,137 @@ export async function sendWeeklyDigests(input: { now: Date; deadline: number }):
     console.error("[digest] the weekly digest pass failed:", caught);
   }
 
+  return pass;
+}
+
+/* -------------------------------------------------------------------------- */
+/* The staff digest                                                           */
+/* -------------------------------------------------------------------------- */
+
+/** The staff digest's `OutboundMessage.templateKey`: how a week's attempt is recognised. */
+export const STAFF_DIGEST_KEY = "staff.digest";
+const STAFF_LEASE_KEY = "notifications.staff_digest.lease";
+const STAFF_INBOX = "/admin/inbox";
+/** Lines one email lists before "and N more". */
+const STAFF_DIGEST_LINES = 25;
+/** Unread rows read for one pass, across everybody. */
+const STAFF_DIGEST_ROWS = 2_000;
+
+export type StaffDigestPass = { due: number; sent: number; refused: number; failed: number };
+
+/**
+ * The weekly email of what staff chose to hear about in a digest.
+ *
+ * A staff rule whose channels include "digest" writes its recipients an
+ * in-app row (`dispatchEvent`); urgent events break the digest at send time
+ * and arrive at once. On the first sweep of the week, each active staff
+ * member covered by a live digest rule gets one email listing last week's
+ * UNREAD rows of the event kinds those rules cover, linking to the inbox.
+ * Read rows are not repeated: the person has seen them.
+ *
+ * Once per person per week, keyed on the `OutboundMessage` row like the user
+ * digest; nobody with nothing unread is emailed. Never throws.
+ */
+export async function sweepStaffDigest(now: Date): Promise<StaffDigestPass> {
+  const pass: StaffDigestPass = { due: 0, sent: 0, refused: 0, failed: 0 };
+  try {
+    const window = digestWindow(now);
+
+    const rules = await prisma.notificationRule.findMany({
+      where: { enabled: true, dryRun: false, audience: { in: ["staff", "role"] }, channels: { has: "digest" } },
+      select: { eventType: true, audience: true, audienceRef: true },
+    });
+    if (rules.length === 0) return pass;
+
+    const [staff, tried] = await Promise.all([
+      prisma.staffMember.findMany({
+        where: { status: "active" },
+        select: { id: true, level: true, user: { select: { email: true, firstName: true, lastName: true } } },
+      }),
+      prisma.outboundMessage.findMany({
+        where: { templateKey: STAFF_DIGEST_KEY, createdAt: { gte: window.weekStart }, status: { not: "throttled" } },
+        select: { toRef: true },
+      }),
+    ]);
+    const done = new Set(tried.map((row) => row.toRef));
+
+    // Each person's digest kinds: every "staff" rule, plus the "role" rules
+    // for their level.
+    const kindsFor = new Map<string, Set<string>>();
+    for (const member of staff) {
+      const email = member.user.email.trim().toLowerCase();
+      if (!email || done.has(email)) continue;
+      const kinds = new Set(
+        rules
+          .filter((rule) => rule.audience === "staff" || rule.audienceRef.trim() === member.level)
+          .map((rule) => rule.eventType),
+      );
+      if (kinds.size > 0) kindsFor.set(member.id, kinds);
+    }
+    if (kindsFor.size === 0) return pass;
+
+    const unread = await prisma.notification.findMany({
+      where: {
+        staffId: { in: [...kindsFor.keys()] },
+        readAt: null,
+        createdAt: { gte: window.lastWeekStart, lt: window.weekStart },
+        kind: { in: [...new Set(rules.map((rule) => rule.eventType))] },
+      },
+      orderBy: { createdAt: "asc" },
+      take: STAFF_DIGEST_ROWS,
+      select: { staffId: true, kind: true, title: true },
+    });
+
+    const lines = new Map<string, string[]>();
+    for (const row of unread) {
+      if (!row.staffId || !kindsFor.get(row.staffId)?.has(row.kind)) continue;
+      lines.set(row.staffId, [...(lines.get(row.staffId) ?? []), row.title]);
+    }
+    pass.due = lines.size;
+    if (lines.size === 0) return pass;
+    if (!(await claimLease(STAFF_LEASE_KEY))) return pass;
+
+    const weekOf = new Intl.DateTimeFormat("en-GB", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: DEFAULT_TIMEZONE,
+    }).format(window.lastWeekStart);
+
+    for (const member of staff) {
+      const titles = lines.get(member.id);
+      if (!titles) continue;
+      try {
+        const shown = titles.slice(0, STAFF_DIGEST_LINES);
+        const body = automationEmail({
+          heading: `Unread from the week of ${weekOf}: ${titles.length}`,
+          greetingName: fullName(member.user),
+          paragraphs: [
+            `${titles.length} ${titles.length === 1 ? "notice you chose to get as a digest is" : "notices you chose to get as a digest are"} still unread:`,
+            ...shown.map((title) => `• ${title}`),
+            ...(titles.length > shown.length ? [`…and ${titles.length - shown.length} more in the inbox.`] : []),
+            "Urgent notices are never held for this email; they reach you as they happen.",
+          ],
+          cta: { href: `${SITE_URL}${STAFF_INBOX}`, label: "Open the inbox" },
+        });
+        const result = await sendGuardedEmail({
+          eventType: DIGEST_EVENT,
+          templateKey: STAFF_DIGEST_KEY,
+          to: member.user.email,
+          subject: body.subject,
+          html: body.html,
+          text: body.text,
+        });
+        if (result.ok) pass.sent += 1;
+        else pass.refused += 1;
+      } catch (caught) {
+        pass.failed += 1;
+        console.error(`[notifications] staff digest for ${member.id} failed: ${describe(caught)}`);
+      }
+    }
+  } catch (caught) {
+    pass.failed += 1;
+    console.error(`[notifications] the staff digest pass failed: ${describe(caught)}`);
+  }
   return pass;
 }

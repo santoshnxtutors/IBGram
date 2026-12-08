@@ -143,7 +143,7 @@ export function WhatsAppFloatingWidget() {
           <button
             type="button"
             onClick={() => setIsOpen(true)}
-            className="absolute right-[calc(100%+0.75rem)] hidden md:block top-1/2 -translate-y-1/2 whitespace-nowrap rounded-xl border border-border bg-[#13254A] px-3.5 py-2 text-sm font-bold text-white shadow-xl transition-colors hover:border-[#25D366]/60"
+            className="absolute right-[calc(100%+0.5rem)] top-1/2 -translate-y-1/2 whitespace-nowrap rounded-lg border border-border bg-[#13254A] px-3 py-1.5 text-xs font-bold text-white shadow-xl transition-colors hover:border-[#25D366]/60 sm:right-[calc(100%+0.75rem)] sm:rounded-xl sm:px-3.5 sm:py-2 sm:text-sm"
           >
             Send Query on WhatsApp
           </button>

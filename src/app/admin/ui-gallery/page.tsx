@@ -17,6 +17,9 @@ import {
 } from "../_components/AdminPrimitives";
 import { MetricRail, Panel, Section, WorkColumn } from "../_ui/page-shell";
 import { BandStrip, Delta, Money, PersonChip, Ref, Sparkline, StatusDot, Timestamp, TrackMeter } from "../_ui/marks";
+import { AuditTrail } from "../_ui/AuditTrail";
+import { NotificationTray } from "../_ui/NotificationTray";
+import { FormsGallery } from "./FormsGallery";
 
 export const metadata: Metadata = {
   title: "UI gallery | IB Gram Admin",
@@ -238,6 +241,58 @@ export default function AdminUiGalleryPage() {
             <AdminSeoScoreCard score={82} warnings={["Title is 4 characters over the limit"]} />
           </AdminCard>
           <AdminEmptyState title="No tutors match these filters" detail="Clear the city filter to widen the search." />
+        </div>
+      </Section>
+
+      <Section label="Forms">
+        <FormsGallery />
+      </Section>
+
+      <Section label="Change history and notifications">
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Panel>
+            <AuditTrail
+              truncated
+              entries={[
+                {
+                  id: "sample-1",
+                  action: "tutor.status",
+                  actor: "priya.ops",
+                  at: "2026-11-07T10:00:00.000Z",
+                  atLabel: "7 Nov 2026, 3:30 pm IST",
+                  reason: "Documents verified on the call",
+                  diff: [{ field: "status", before: "review", after: "published" }],
+                },
+                {
+                  id: "sample-2",
+                  action: "tutor.rate",
+                  actor: "arjun.lead",
+                  at: "2026-11-01T09:00:00.000Z",
+                  atLabel: "1 Nov 2026, 2:30 pm IST",
+                  reason: null,
+                  diff: [{ field: "hourlyRate", before: "1800", after: "2000" }],
+                },
+              ]}
+            />
+          </Panel>
+          <Panel>
+            <p className="mb-2 text-[length:var(--ac-text-xs)] text-[var(--ac-ink-3)]">
+              Shown read, so nothing here can mark your own notices. The live tray is the bell in the top bar.
+            </p>
+            <NotificationTray
+              unread={0}
+              notices={[
+                {
+                  id: "sample-1",
+                  title: "Refund awaiting approval",
+                  href: null,
+                  unread: false,
+                  urgent: false,
+                  time: <Timestamp value="2026-11-07T10:00:00Z" />,
+                },
+              ]}
+            />
+          </Panel>
         </div>
       </Section>
     </AdminShell>

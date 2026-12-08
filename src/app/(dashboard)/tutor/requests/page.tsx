@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { EmptyInvite, formatRelative, NotMigrated, tutorButton } from "@/components/tutor";
+import type { MatchBlock } from "@/lib/tutor/request-matching";
 
 import { NoTutorYet, WorkFrame } from "../_lib/t2-chrome";
 import { requestFeed, tutorContext, workCounts } from "../_lib/t2-data";
@@ -9,6 +10,14 @@ import { RequestList, type RequestCard } from "./RequestFeed";
 
 export const metadata: Metadata = { title: "Requests in my subjects" };
 export const dynamic = "force-dynamic";
+
+/** What each wholesale block is called, and the one place that lifts it. */
+const BLOCKED: Record<NonNullable<MatchBlock>, { title: string; href: string; cta: string }> = {
+  unverified: { title: "Verification comes first", href: "/tutor/profile", cta: "Open my profile" },
+  paused: { title: "Your profile is not live", href: "/tutor/settings", cta: "Check my visibility" },
+  "off-duty": { title: "You are marked full", href: "/tutor/work", cta: "Start taking students" },
+  "no-subjects": { title: "Tell us what you teach", href: "/tutor/profile", cta: "Open my profile" },
+};
 
 /**
  * Requests in my subjects (teacherplan.md §T2) — the live feed.
@@ -51,21 +60,13 @@ export default async function TutorRequestsPage() {
   }
 
   if (feed.verdict.blockedBy) {
+    const block = BLOCKED[feed.verdict.blockedBy];
     return frame(
       <EmptyInvite
-        title={
-          feed.verdict.blockedBy === "unverified"
-            ? "Verification comes first"
-            : feed.verdict.blockedBy === "off-duty"
-              ? "You are marked full"
-              : "Tell us what you teach"
-        }
+        title={block.title}
         action={
-          <Link
-            href={feed.verdict.blockedBy === "off-duty" ? "/tutor/work" : "/tutor/profile"}
-            {...tutorButton("primary")}
-          >
-            {feed.verdict.blockedBy === "off-duty" ? "Start taking students" : "Open my profile"}
+          <Link href={block.href} {...tutorButton("primary")}>
+            {block.cta}
           </Link>
         }
       >

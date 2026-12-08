@@ -1,9 +1,10 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
+import { AUTOMATION_PARENT_HEADER, parentRunIdFrom } from "@/lib/automation/types";
 import { clientIp } from "@/lib/client-ip";
 import { prisma } from "@/lib/db";
 import { ingestLead } from "@/lib/leads/ingest";
-import { perKeyLimit } from "@/lib/rate-limit";
+import { sharedLimit } from "@/lib/rate-limit-shared";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
  * posting varied text would bury real families on the staff desks. A family
  * sends one or two; five an hour per address is generous.
  */
-const tooManyEnquiries = perKeyLimit(5, 60 * 60_000);
+const tooManyEnquiries = sharedLimit("contact", 5, 60 * 60_000);
 
 const contactSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(160),
@@ -54,7 +55,7 @@ export async function POST(request: NextRequest) {
 
   // Not the first X-Forwarded-For entry: the client writes that one.
   const ip = clientIp(request.headers);
-  if (tooManyEnquiries(ip)) {
+  if (await tooManyEnquiries(ip)) {
     return Response.json(
       { error: "Too many messages from this connection. Please try again in an hour, or email us directly." },
       { status: 429 },
@@ -96,6 +97,10 @@ export async function POST(request: NextRequest) {
       sourceId: created.id,
       source: parsed.data.sourcePage || null,
       subject: parsed.data.inquiryType || null,
+      // Set when an automation webhook posted this form, so a rule that keeps
+      // re-creating leads is stopped by the hop guard. Format-checked; a forged
+      // id can only make this enquiry's own rules stop sooner.
+      parentRunId: parentRunIdFrom(request.headers.get(AUTOMATION_PARENT_HEADER)),
     });
 
     return Response.json({ ok: true });

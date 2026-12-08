@@ -1,8 +1,7 @@
 import type { NextRequest } from "next/server";
-import { revalidateTag } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { jsonNoStore } from "@/lib/cache/revalidation";
+import { applyRevalidationTargets, jsonNoStore } from "@/lib/cache/revalidation";
 import { requireAdminRequest } from "../../_lib/admin-auth";
 import { isResponse, requireCapabilityForApi } from "../../_lib/access";
 import { mutateAs } from "../../_lib/audit";
@@ -57,6 +56,6 @@ export async function POST(request: NextRequest) {
     metadata: { tutorId: tutor.id, authorName: rest.authorName, status: rest.status },
     run: (tx) => tx.tutorReview.create({ data: { ...rest, tutorId: tutor.id } }),
   });
-  revalidateTag(`cms:tutor-reviews:${tutor.id}`, { expire: 0 });
+  applyRevalidationTargets({ tags: [`cms:tutor-reviews:${tutor.id}`], paths: [], reason: "review added" }, { expireNow: true });
   return jsonNoStore({ item: created });
 }

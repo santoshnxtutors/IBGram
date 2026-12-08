@@ -30,6 +30,7 @@ vi.mock("../access", () => ({
     staffId: "staff-op",
     level: state.contact ? "lead" : "operator",
     capabilities: new Set(["people.view", "leads.view", "leads.manage"]),
+    scopes: [],
   }),
 }));
 vi.mock("../audit", () => ({
@@ -52,6 +53,8 @@ vi.mock("@/lib/db", () => ({
           ? [{ id: "t-2", displayName: "Old Catalog", slug: "old", email: "old.tutor@yahoo.com", status: "active", approved: true }]
           : [{ id: "t-1", displayName: "New Tutor", phone: "+91 99887 76655", email: "new.tutor@gmail.com", owner: null }],
     },
+    teamMember: { findMany: async () => [] },
+    savedView: { findMany: async () => [] },
     $queryRaw: async (strings: TemplateStringsArray, ...values: unknown[]) => {
       state.sql.push(Prisma.sql(strings, ...(values as Prisma.Sql[])).sql);
       return [];
@@ -98,7 +101,7 @@ describe("contact details below lead", () => {
 
     expect(state.sql.length).toBeGreaterThan(0);
     for (const sql of state.sql) {
-      expect(sql).not.toMatch(/email" ILIKE/);
+      expect(sql).not.toMatch(/email"\) LIKE/);
       expect(sql).not.toContain("regexp_replace");
     }
   });
@@ -107,7 +110,7 @@ describe("contact details below lead", () => {
     state.contact = true;
     await search(req("http://localhost/admin/api/search/?q=98765432"));
 
-    expect(state.sql.some((sql) => /email" ILIKE/.test(sql))).toBe(true);
+    expect(state.sql.some((sql) => /email"\) LIKE/.test(sql))).toBe(true);
     expect(state.sql.some((sql) => sql.includes("regexp_replace"))).toBe(true);
   });
 });

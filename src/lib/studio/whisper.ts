@@ -193,6 +193,42 @@ export function isWhisperKind(kind: string): boolean {
 }
 
 /**
+ * What became of a whisper, for the sentence the panel says after Send.
+ *
+ *   - `in-room`: somebody from the team is in the class and can read it now;
+ *   - `queued`: nobody was, so it is a help request in the operations queue;
+ *   - `sent`: kept, with nothing further to say (the team's own reply);
+ *   - `not-sent`: nothing was written.
+ */
+export type WhisperOutcome = "in-room" | "queued" | "sent" | "not-sent";
+
+/**
+ * The tutor's whispers nobody from the team has read yet, per room.
+ *
+ * Read means a staff read of the channel (its `AccessLog` row) or a staff
+ * reply, whichever is later: either way somebody from the team has seen
+ * everything sent before it. Only tutor lines count — the team's own replies
+ * are not waiting for the team.
+ */
+export function unreadWhisperCounts(
+  whispers: ReadonlyArray<{ roomId: string; at: Date; from: string }>,
+  reads: ReadonlyArray<{ roomId: string; at: Date }>,
+): Map<string, number> {
+  const lastRead = new Map<string, number>();
+  const saw = (roomId: string, at: Date) =>
+    lastRead.set(roomId, Math.max(lastRead.get(roomId) ?? 0, at.getTime()));
+  for (const read of reads) saw(read.roomId, read.at);
+  for (const line of whispers) if (line.from === "staff") saw(line.roomId, line.at);
+
+  const counts = new Map<string, number>();
+  for (const line of whispers) {
+    if (line.from !== "tutor" || line.at.getTime() <= (lastRead.get(line.roomId) ?? 0)) continue;
+    counts.set(line.roomId, (counts.get(line.roomId) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/**
  * Is this event kind one a student may be shown?
  *
  * Delegated to `channel.ts`'s own closed list rather than restated here, so

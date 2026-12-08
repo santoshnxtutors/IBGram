@@ -67,6 +67,13 @@ export type ProviderDef = {
    * which does not exist tells an operator a live secret is safe to delete.
    */
   readAtRuntime?: true;
+  /**
+   * Who still reads `envNames` straight from `.env` even when this row is live,
+   * as a phrase ("the backend's mailer, …"). Present means the app prefers the
+   * row but those variables must stay set: the page says so instead of telling
+   * an operator to delete them.
+   */
+  envStillNeededBy?: string;
 };
 
 export const PROVIDERS: readonly ProviderDef[] = [
@@ -83,10 +90,21 @@ export const PROVIDERS: readonly ProviderDef[] = [
         label: "Webhook secret",
         help: "Set on the webhook itself, under Settings → Webhooks. Without it every delivery is rejected.",
       },
+      {
+        key: "subscriptionWebhookSecret",
+        label: "Teacher Pro webhook secret",
+        help: "Only if /api/webhooks/razorpay-subscription is its own webhook with its own secret. Blank means it shares the one above.",
+      },
     ],
-    envNames: ["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET"],
+    envNames: [
+      "RAZORPAY_KEY_ID",
+      "RAZORPAY_KEY_SECRET",
+      "RAZORPAY_WEBHOOK_SECRET",
+      "RAZORPAY_SUBSCRIPTION_WEBHOOK_SECRET",
+    ],
     probeDescription: "Lists one payment from the live API with these credentials.",
     inboundSource: "razorpay",
+    readAtRuntime: true,
   },
   {
     key: "ses",
@@ -108,6 +126,9 @@ export const PROVIDERS: readonly ProviderDef[] = [
     envNames: ["SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASS", "SES_SNS_TOPIC_ARN"],
     probeDescription: "Opens an SMTP session and authenticates, without sending anything.",
     inboundSource: "ses",
+    readAtRuntime: true,
+    envStillNeededBy:
+      "the scheduled-report sender (scripts/reports/run-due.mjs) still reads SMTP_* itself; the backend's mailer (sign-up, password and booking emails) reads this row too",
   },
   {
     key: "livekit",
@@ -194,14 +215,25 @@ export const PROVIDERS: readonly ProviderDef[] = [
   },
   {
     key: "google-calendar",
-    name: "Google Calendar & Meet",
-    blurb: "Creates the Meet link on every demo booking. Down means a booking with no link.",
+    name: "Google Calendar",
+    blurb:
+      "The fallback for a demo with no Studio classroom: puts it on the calendar with a Meet link. Down means that demo is booked with no link, and the admin is told to send one by hand.",
     configFields: [
       { key: "calendarId", label: "Calendar id", placeholder: "primary", required: true },
     ],
-    secretFields: [{ key: "serviceAccountJson", label: "Service account JSON", required: true }],
+    secretFields: [
+      {
+        key: "credentialsJson",
+        label: "OAuth credentials JSON",
+        required: true,
+        help: 'The DCC_GOOGLE_CREDENTIALS_JSON value: {"client_id", "client_secret", "refresh_token"} for the Google account that owns the calendar. A service-account key cannot invite attendees, so it is not accepted.',
+      },
+    ],
     envNames: ["DCC_GOOGLE_CREDENTIALS_JSON", "DCC_GOOGLE_CALENDAR_ID", "DCC_GOOGLE_ENABLED"],
-    probeDescription: "Reads the calendar the bookings are written to.",
+    probeDescription: "Exchanges the refresh token for an access token and reads the calendar the demos are written to.",
+    readAtRuntime: true,
+    envStillNeededBy:
+      "the backend's booking flow (backend/src/lib/google-calendar.ts), which makes the Meet link when a tutor accepts a demo, still reads DCC_GOOGLE_* itself",
   },
   {
     key: "s3",
@@ -224,7 +256,11 @@ export const PROVIDERS: readonly ProviderDef[] = [
     blurb: "Serves and transforms every image on the marketing site.",
     configFields: [
       { key: "cloudName", label: "Cloud name", required: true },
-      { key: "uploadPreset", label: "Unsigned upload preset" },
+      {
+        key: "uploadPreset",
+        label: "Unsigned upload preset",
+        help: "Uploads need it. Until it is set here, uploads keep using the cloud and preset in .env.",
+      },
     ],
     secretFields: [
       { key: "apiKey", label: "API key", required: true },
@@ -232,6 +268,7 @@ export const PROVIDERS: readonly ProviderDef[] = [
     ],
     envNames: ["CLOUDINARY_CLOUD_NAME", "CLOUDINARY_UPLOAD_PRESET"],
     probeDescription: "Reads the account's usage figures with the API key pair.",
+    readAtRuntime: true,
   },
   {
     key: "turnstile",
@@ -258,8 +295,10 @@ export const PROVIDERS: readonly ProviderDef[] = [
       { key: "model", label: "Model", placeholder: "gpt-4o-mini" },
     ],
     secretFields: [{ key: "apiKey", label: "API key", required: true }],
-    envNames: ["OPENAI_API_KEY", "OPENAI_MODEL", "GENAI_PROVIDER", "AI_REPLY_ENABLED"],
+    // AI_REPLY_ENABLED is not here: it is a feature switch, not a credential, and no field replaces it.
+    envNames: ["OPENAI_API_KEY", "OPENAI_MODEL", "GENAI_PROVIDER"],
     probeDescription: "Lists the models the key can reach. No tokens are spent.",
+    readAtRuntime: true,
   },
   {
     key: "sentry",

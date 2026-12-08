@@ -1,15 +1,37 @@
 "use client";
 
 import type { FormEvent } from "react";
-import { useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
+/**
+ * The reset token: from the link's fragment (`#token=`), or its query (`?token=`)
+ * for links mailed before the fragment. Empty on the server, which has neither.
+ */
+export function tokenFromLocation(location: Pick<Location, "hash" | "search"> | undefined): string {
+  if (!location) return "";
+  return new URLSearchParams(location.hash.slice(1)).get("token") ?? new URLSearchParams(location.search).get("token") ?? "";
+}
+
+const noSubscription = () => () => {};
+
 export function ResetPasswordForm() {
-  const token = useSearchParams().get("token") ?? "";
+  // Read once, on the client. The server renders nothing rather than a "link not
+  // valid" it cannot judge, so hydration matches and the form appears after it.
+  const [token] = useState(() => tokenFromLocation(typeof window === "undefined" ? undefined : window.location));
+  const hydrated = useSyncExternalStore(noSubscription, () => true, () => false);
+
+  useEffect(() => {
+    // The token lives in state now. Off the address bar, the history entry, and
+    // whatever analytics or an extension reads from the URL later: a live reset
+    // token there is a takeover for anyone who reads it within the hour.
+    const { pathname, search, hash } = window.location;
+    if (search || hash) window.history.replaceState(null, "", pathname);
+  }, []);
+
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [done, setDone] = useState(false);
@@ -41,6 +63,8 @@ export function ResetPasswordForm() {
       setBusy(false);
     }
   };
+
+  if (!hydrated) return null;
 
   if (!token) {
     return (

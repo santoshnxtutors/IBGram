@@ -3,8 +3,7 @@ import { z } from "zod";
 import { hashPassword, validatePasswordPolicy } from "@ibgram/authentication";
 import { prisma } from "@/lib/db";
 import { jsonNoStore } from "@/lib/cache/revalidation";
-import { sendGuardedEmail } from "@/lib/notifications/send";
-import { tutorCredentialsEmail, studentCredentialsEmail } from "@/lib/emails";
+import { sendTemplatedEmail } from "@/lib/email-templates/send";
 import { openConversation } from "@/lib/chat/service";
 import { requireAdminRequest } from "../../_lib/admin-auth";
 import { isResponse, requireCapabilityForApi } from "../../_lib/access";
@@ -15,21 +14,21 @@ export const dynamic = "force-dynamic";
 const schema = z.object({
   role: z.enum(["student", "tutor"], { message: "Choose student or tutor." }),
   firstName: z.string({ message: "First name is required." }).trim().min(1, "First name is required.").max(80, "First name is too long."),
-  lastName: z.string().trim().max(80, "Last name is too long.").optional().default(""),
+  lastName: z.string({ message: "Last name must be text." }).trim().max(80, "Last name is too long.").optional().default(""),
   email: z.string({ message: "Email is required." }).trim().toLowerCase().email("Enter a valid email address.").max(240, "Email is too long."),
   password: z.string({ message: "Password is required." }).min(10, "Password must be at least 10 characters.").max(200, "Password is too long."),
-  phone: z.string().trim().max(40, "Phone number is too long.").optional().default(""),
-  sendEmail: z.boolean().optional().default(true),
+  phone: z.string({ message: "Phone number must be text." }).trim().max(40, "Phone number is too long.").optional().default(""),
+  sendEmail: z.boolean({ message: "Choose whether to email the login details." }).optional().default(true),
   // Student extras — a StudentProfile is only created when a phone number is given.
-  city: z.string().trim().max(120, "City is too long.").optional().default(""),
-  curriculum: z.string().trim().max(40, "Curriculum is too long.").optional().default("IB"),
-  grade: z.string().trim().max(60, "Grade is too long.").optional().default(""),
-  school: z.string().trim().max(160, "School is too long.").optional().default(""),
-  subjects: z.string().trim().max(400, "Subjects list is too long.").optional().default(""),
+  city: z.string({ message: "City must be text." }).trim().max(120, "City is too long.").optional().default(""),
+  curriculum: z.string({ message: "Curriculum must be text." }).trim().max(40, "Curriculum is too long.").optional().default("IB"),
+  grade: z.string({ message: "Grade must be text." }).trim().max(60, "Grade is too long.").optional().default(""),
+  school: z.string({ message: "School must be text." }).trim().max(160, "School is too long.").optional().default(""),
+  subjects: z.string({ message: "Subjects must be text." }).trim().max(400, "Subjects list is too long.").optional().default(""),
   // Tutor extras.
-  headline: z.string().trim().max(200, "Headline is too long.").optional().default(""),
+  headline: z.string({ message: "Headline must be text." }).trim().max(200, "Headline is too long.").optional().default(""),
   /** Open a permanent chat with this counterpart straight away. */
-  pairWithUserId: z.string().trim().max(40).optional().default(""),
+  pairWithUserId: z.string({ message: "Choose the account to pair with." }).trim().max(40, "That account id is too long.").optional().default(""),
 });
 
 /** email -> a free username, the same way the public signup does it. */
@@ -89,7 +88,7 @@ export async function POST(request: NextRequest) {
     action: "account.create",
     entityType: "User",
     reason,
-    metadata: { role: input.role, email: input.email },
+    metadata: { role: input.role, email: input.email, pairWithUserId: input.pairWithUserId || null },
     run: async (tx) => {
       const created = await tx.user.create({
         data: {
@@ -157,18 +156,14 @@ export async function POST(request: NextRequest) {
 
   let emailed = false;
   if (input.sendEmail) {
-    const isTutor = input.role === "tutor";
-    const payload = isTutor
-      ? tutorCredentialsEmail({ name: fullName, email: input.email, password: input.password })
-      : studentCredentialsEmail({ name: fullName, email: input.email, password: input.password });
     // `user.credentials` is transactional — somebody who never receives the
     // password we just set for them cannot use the site at all.
     emailed = (
-      await sendGuardedEmail({
+      await sendTemplatedEmail({
         eventType: "user.credentials",
-        templateKey: isTutor ? "tutor.credentials" : "student.credentials",
+        templateKey: input.role === "tutor" ? "tutor.credentials" : "student.credentials",
         to: input.email,
-        ...payload,
+        variables: { name: fullName, email: input.email, password: input.password },
       })
     ).ok;
   }

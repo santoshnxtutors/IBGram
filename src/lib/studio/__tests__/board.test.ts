@@ -248,6 +248,21 @@ describe("packing a diff into frames", () => {
     expect(oversized.map((e) => e.id)).toEqual(["huge"]);
     expect(frames.map((frame) => (JSON.parse(frame) as BoardElement[]).map((e) => e.id))).toEqual([["a", "b"]]);
   });
+
+  it("names the page on every frame when given one, and still keeps each frame under the limit", () => {
+    // Without the page, a viewer on page 1 drew page 2's strokes over it.
+    const strokes = Array.from({ length: 30 }, (_, i) => el(`s-${i}`, 1, 1, { points: "x".repeat(900) }));
+    const { frames } = packFrames(strokes, 14_000, "page-2");
+
+    expect(frames.length).toBeGreaterThan(1);
+    for (const frame of frames) {
+      expect(new TextEncoder().encode(frame).byteLength).toBeLessThanOrEqual(14_000);
+      expect(JSON.parse(frame).page).toBe("page-2");
+    }
+    expect(frames.flatMap((frame) => (JSON.parse(frame).elements as BoardElement[]).map((e) => e.id))).toEqual(
+      strokes.map((s) => s.id),
+    );
+  });
 });
 
 describe("the board's signature", () => {

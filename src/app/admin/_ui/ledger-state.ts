@@ -17,6 +17,14 @@ export type PageState = {
   /** 1-based. */
   page: number;
   pageSize: number;
+  /**
+   * Set when the ledger pages by cursor (see `KEYSET_THRESHOLD`): the encoded
+   * cursors for the pages either side, null at an end. The pager then shows
+   * first / previous / next instead of page numbers.
+   */
+  keyset?: { previous: string | null; next: string | null };
+  /** An operator-sorted ledger past `KEYSET_THRESHOLD` rows: only that many page by number. */
+  capped?: boolean;
 };
 
 export const DEFAULT_PAGE_SIZE = 50;
@@ -118,6 +126,10 @@ export function buildHref(
     }
   }
 
+  // A cursor is a page: every change that resets `page` (a new filter, sort,
+  // grouping, page size) must drop it too, or the new view opens mid-list.
+  if (Object.hasOwn(changes, "page")) for (const key of CURSOR_PARAMS) next.delete(key);
+
   for (const [key, value] of Object.entries(changes)) {
     if (value === null || value === undefined || value === "") next.delete(key);
     else next.set(key, String(value));
@@ -191,6 +203,135 @@ export function rangeLabel(total: number, { page, pageSize }: PageState): string
   const last = Math.min(total, first + pageSize - 1);
   if (first > total) return `No rows on page ${page}`;
   return `${first.toLocaleString("en-IN")}–${last.toLocaleString("en-IN")} of ${total.toLocaleString("en-IN")}`;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Keyset paging                                                              */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Past this many rows a ledger stops paging by OFFSET (plan §9).
+ *
+ * `OFFSET n` reads n rows and throws them away, so page 2,000 of a big table
+ * is a 100,000-row scan on every click. Below this OFFSET is cheap and keeps
+ * page numbers. Above it the default order pages by cursor — the sort column
+ * and `id` of the last row seen — and an operator-chosen sort pages through
+ * the first KEYSET_THRESHOLD rows only: a cursor over an arbitrary, nullable,
+ * multi-key sort is a different query per column.
+ */
+export const KEYSET_THRESHOLD = 5_000;
+
+/** `?after=` reads the rows past a row, `?before=` the rows ahead of it. */
+export const CURSOR_PARAMS = ["after", "before"] as const;
+
+/** A ledger's default order: one timestamp column, then `id` to make it total. */
+export type KeysetOrder = { field: string; direction: SortDirection; idDirection: SortDirection };
+
+/** The default order of most ledgers: newest row first. */
+export const NEWEST_FIRST: KeysetOrder = { field: "createdAt", direction: "desc", idDirection: "desc" };
+
+export type Cursor = { at: Date; id: string; direction: (typeof CURSOR_PARAMS)[number] };
+
+/** Epoch milliseconds (the columns are timestamp(3), so nothing is lost) and the row id. */
+export function encodeCursor(at: Date, id: string): string {
+  return `${at.getTime()}.${id}`;
+}
+
+export function parseCursor(query: QueryInput): Cursor | null {
+  for (const direction of CURSOR_PARAMS) {
+    const match = /^(\d{1,15})\.([A-Za-z0-9_-]{1,64})$/.exec(readParam(query, direction) ?? "");
+    if (match) return { at: new Date(Number(match[1])), id: match[2]!, direction };
+  }
+  return null;
+}
+
+/** What to ask the database for, from `planPage`; hand it back to `finishPage`. */
+export type PagePlan = {
+  page: PageState;
+  cursor: Cursor | null;
+  /** The rows come back in the keyset order, so cursor links can be offered. */
+  keyed: boolean;
+  /** AND this into the ledger's `where`; null when paging by offset. */
+  where: Record<string, unknown> | null;
+  /** Use instead of the ledger's own orderBy; null when an operator sort applies. */
+  orderBy: Array<Record<string, SortDirection>> | null;
+  skip: number;
+  take: number;
+};
+
+const flip = (direction: SortDirection): SortDirection => (direction === "asc" ? "desc" : "asc");
+
+/**
+ * One page's query. `order` is the ledger's default order, or null when the
+ * operator sorted or grouped — those page by OFFSET, capped at the threshold.
+ */
+export function planPage(query: QueryInput, page: PageState, order: KeysetOrder | null): PagePlan {
+  const cursor = order ? parseCursor(query) : null;
+  if (order && cursor) {
+    // `before` reads backwards from the cursor and finishPage turns it round.
+    const towards = (direction: SortDirection) => (cursor.direction === "after" ? direction : flip(direction));
+    // Past the cursor in a descending column means smaller values.
+    const past = (direction: SortDirection) => (towards(direction) === "desc" ? "lt" : "gt");
+    return {
+      page: { page: 1, pageSize: page.pageSize },
+      cursor,
+      keyed: true,
+      where: {
+        OR: [
+          { [order.field]: { [past(order.direction)]: cursor.at } },
+          { [order.field]: cursor.at, id: { [past(order.idDirection)]: cursor.id } },
+        ],
+      },
+      orderBy: [{ [order.field]: towards(order.direction) }, { id: towards(order.idDirection) }],
+      skip: 0,
+      // One extra row answers "is there another page this way" without a count.
+      take: page.pageSize + 1,
+    };
+  }
+  const capped = { ...page, page: Math.min(page.page, Math.ceil(KEYSET_THRESHOLD / page.pageSize)) };
+  return {
+    page: capped,
+    cursor: null,
+    keyed: order !== null,
+    where: null,
+    orderBy: order ? [{ [order.field]: order.direction }, { id: order.idDirection }] : null,
+    skip: offsetFor(capped),
+    take: page.pageSize,
+  };
+}
+
+/** The rows to show and the pager state, from what `planPage` asked for. */
+export function finishPage<Row extends { id: string }>(
+  plan: PagePlan,
+  rows: readonly Row[],
+  total: number,
+  at: (row: Row) => Date,
+): { rows: Row[]; page: PageState } {
+  const { page, cursor } = plan;
+  const shown = rows.slice(0, page.pageSize);
+  if (cursor?.direction === "before") shown.reverse();
+  const link = (row: Row | undefined, exists: boolean) => (row && exists ? encodeCursor(at(row), row.id) : null);
+
+  if (cursor) {
+    // The extra row says whether the direction of travel goes on; the way
+    // back always exists, since the cursor came from a row over there.
+    const more = rows.length > page.pageSize;
+    const forward = cursor.direction === "after";
+    return {
+      rows: shown,
+      page: { ...page, keyset: { previous: link(shown[0], forward || more), next: link(shown.at(-1), !forward || more) } },
+    };
+  }
+  if (plan.keyed && total > KEYSET_THRESHOLD) {
+    return {
+      rows: shown,
+      page: {
+        ...page,
+        keyset: { previous: link(shown[0], page.page > 1), next: link(shown.at(-1), plan.skip + shown.length < total) },
+      },
+    };
+  }
+  return { rows: shown, page: total > KEYSET_THRESHOLD ? { ...page, capped: true } : page };
 }
 
 /* -------------------------------------------------------------------------- */

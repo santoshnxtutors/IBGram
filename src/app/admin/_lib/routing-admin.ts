@@ -37,6 +37,8 @@ export type RuleInput = {
   name: string;
   priority: number;
   strategy: string;
+  /** "leads" (new enquiries, the default) or "support" (support conversations). Set on create only. */
+  surface?: string;
   match: Record<string, unknown>;
   targetTeamId?: string | null;
   targetStaffId?: string | null;
@@ -101,16 +103,24 @@ function validate(input: RuleInput): { name: string; priority: number; strategy:
 export async function createRule(input: RuleInput) {
   const ctx = await requireCapability("automation.manage");
   const clean = validate(input);
+  const surface = input.surface === "support" ? "support" : "leads";
+  // A support conversation has no subject, city or value, so a faceted
+  // support rule would match nothing, silently. `src/lib/support/routing.ts`.
+  if (surface === "support" && Object.keys(clean.match).length > 0) {
+    throw new RoutingAdminError(
+      "A support conversation has no subject, curriculum, city, language or value to match. Leave those blank.",
+    );
+  }
 
   return mutateAs(ctx, {
     action: "routing_rule.create",
     entityType: "RoutingRule",
-    metadata: { name: clean.name, strategy: clean.strategy },
+    metadata: { name: clean.name, strategy: clean.strategy, surface },
     run: (tx) =>
       tx.routingRule.create({
         data: {
           name: clean.name,
-          surface: "leads",
+          surface,
           priority: clean.priority,
           match: clean.match,
           strategy: clean.strategy,
@@ -128,6 +138,11 @@ export async function updateRule(id: string, input: RuleInput) {
 
   const before = await prisma.routingRule.findUnique({ where: { id } });
   if (!before) throw new RoutingAdminError("That rule no longer exists.");
+  if (before.surface === "support" && Object.keys(clean.match).length > 0) {
+    throw new RoutingAdminError(
+      "A support conversation has no subject, curriculum, city, language or value to match. Leave those blank.",
+    );
+  }
 
   return mutateAs(ctx, {
     action: "routing_rule.update",
@@ -188,6 +203,8 @@ export async function upsertPolicy(input: PolicyInput) {
   if (name.length < 2) throw new RoutingAdminError("Give the policy a name.");
   const stage = input.stage?.trim() ?? "";
   if (!stage) throw new RoutingAdminError("Name the stage this policy clocks.");
+  // Only the first-response clock exists: ingest stamps the "new" policy and leaving "new" stops it.
+  if (stage !== "new") throw new RoutingAdminError('Only the first response (stage "new") is clocked; use a next action for later stages.');
 
   const minutes = Number(input.minutes);
   if (!Number.isFinite(minutes) || minutes <= 0 || minutes > 60 * 24 * 30) {

@@ -58,7 +58,14 @@ export async function createMacroAction(form: FormData): Promise<MacroActionResu
       throw new MacroError("The macro's actions could not be read.");
     }
 
-    const macro = await createMacro({ surfaceKey, name, actions, reason });
+    const macro = await createMacro({
+      surfaceKey,
+      name,
+      actions,
+      reason,
+      scopeKind: form.get("scopeKind"),
+      scopeRef: form.get("scopeRef"),
+    });
     revalidatePath(`/admin/${surfaceKey}`);
     return `Saved "${macro.name}".`;
   });
@@ -111,9 +118,13 @@ export async function runMacroAction(form: FormData): Promise<MacroActionResult>
     revalidatePath(`/admin/${surface}`);
 
     const failedNote = result.failed > 0 ? `, ${result.failed} failed` : "";
+    const emailNote =
+      result.emailed + result.notEmailed > 0
+        ? ` ${result.emailed} email(s) sent${result.notEmailed > 0 ? `, ${result.notEmailed} not sent (no address, or refused: see the email log)` : ""}.`
+        : "";
     return {
       ok: true as const,
-      message: `"${result.macroName}" ran on ${result.succeeded} of ${result.total} rows${failedNote}.`,
+      message: `"${result.macroName}" ran on ${result.succeeded} of ${result.total} rows${failedNote}.${emailNote}`,
       operationId: result.operationId,
       undoableUntil: result.undoableUntil.toISOString(),
     };

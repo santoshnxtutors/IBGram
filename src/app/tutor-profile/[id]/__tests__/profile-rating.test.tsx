@@ -29,8 +29,6 @@ const pricing: TutorPricing = {
       total: "INR 10,000.00",
       totalAmount: "10000.00",
       perSession: "INR 2,500.00",
-      saving: null,
-      savingLabel: null,
     },
   ],
   hourlyRate: "INR 2,500.00",

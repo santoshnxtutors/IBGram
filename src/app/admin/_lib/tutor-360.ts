@@ -1,6 +1,7 @@
 import "server-only";
 
 import { prisma } from "@/lib/db";
+import { toMoney, toStored } from "@/lib/money/decimal";
 import {
   parseTutorCountries,
   parseTutorModes,
@@ -297,14 +298,55 @@ export type EarningsSection = {
   byStatus: Array<{ status: string; count: number; amount: number }>;
   rows: PaymentRow[];
   lastPaidAt: Date | null;
-  /**
-   * There is no payout ledger in the schema — nothing records money leaving
-   * IB Gram for a tutor, and the tutor's own earnings page says as much
-   * ("Payouts and the fee split are covered in the tutor policy"). Flagged
-   * rather than silently summed so a panel can say which direction this money
-   * moved instead of implying it was paid out.
-   */
-  payoutsTracked: false;
+};
+
+/** A class on the register (`TeachingSession`), with both marks from `Attendance`. */
+export type ClassRow = {
+  id: string;
+  subject: string;
+  scheduledAt: Date;
+  minutes: number;
+  status: string;
+  student: MaskedValue;
+  studentHref: string | null;
+  /** present | absent | late | excused, or null when not marked. */
+  tutorMark: string | null;
+  studentMark: string | null;
+};
+
+export type ClassesSection = {
+  rows: ClassRow[];
+  total: number;
+  byStatus: Array<{ status: string; count: number }>;
+  nextAt: Date | null;
+};
+
+/** One payout statement. Amounts are fixed-scale strings from Decimal columns, never floats. */
+export type PayoutRow = {
+  id: string;
+  periodStart: Date;
+  periodEnd: Date;
+  sessionCount: number;
+  gross: string;
+  commission: string;
+  net: string;
+  currency: string;
+  status: string;
+  method: string;
+  paidAt: Date | null;
+};
+
+export type PayoutsSection = {
+  /** False without `money.view`: the query does not run, the same rule as earnings. */
+  visible: boolean;
+  rows: PayoutRow[];
+};
+
+/** A console page view on this record, from `ActivityLog`. */
+export type ActivityRow = {
+  id: string;
+  path: string;
+  createdAt: Date;
 };
 
 export type ThreadRow = {
@@ -379,8 +421,11 @@ export type Tutor360 = {
     quality: Section<QualitySection>;
     students: Section<StudentsSection>;
     sessions: Section<SessionsSection>;
+    classes: Section<ClassesSection>;
     earnings: Section<EarningsSection>;
+    payouts: Section<PayoutsSection>;
     threads: Section<ThreadsSection>;
+    activity: Section<ActivityRow[]>;
     audit: Section<AuditSection>;
   };
 };
@@ -547,8 +592,11 @@ export async function loadTutor360(
     quality,
     students,
     sessions,
+    classes,
     earnings,
+    payouts,
     threads,
+    activity,
     audit,
   ] = await Promise.all([
     section("The profile detail", () => loadProfile(row.id)),
@@ -563,8 +611,11 @@ export async function loadTutor360(
     section("The quality score", () => loadQuality(row.id)),
     section("Students", () => loadStudents(row.id, showContact)),
     section("Sessions", () => loadSessions(userId, showContact, now)),
+    section("The class register", () => loadClasses(row.id, showContact, now)),
     section("Earnings", () => loadEarnings(row.id, row.currency, showContact, now, showMoney)),
+    section("Payouts", () => loadPayouts(row.id, showMoney)),
     section("Threads", () => loadThreads(userId, showContact)),
+    section("Activity", () => loadActivity([row.id, row.slug])),
     section("The audit trail", () => loadAudit(row.id)),
   ]);
 
@@ -607,8 +658,11 @@ export async function loadTutor360(
       quality,
       students,
       sessions,
+      classes,
       earnings,
+      payouts,
       threads,
+      activity,
       audit,
     },
   };
@@ -1036,7 +1090,6 @@ async function loadEarnings(
       byStatus: [],
       rows: [],
       lastPaidAt: null,
-      payoutsTracked: false,
     };
   }
 
@@ -1096,8 +1149,103 @@ async function loadEarnings(
       createdAt: entry.createdAt,
     })),
     lastPaidAt: paid._max.paidAt ?? null,
-    payoutsTracked: false,
   };
+}
+
+/**
+ * Classes from the register, by Tutor id — so a tutor with no login still has
+ * them, unlike demo bookings, which join two Users.
+ */
+async function loadClasses(tutorId: string, showContact: boolean, now: Date): Promise<ClassesSection> {
+  const [rows, grouped, next] = await Promise.all([
+    prisma.teachingSession.findMany({
+      where: { tutorId },
+      orderBy: { scheduledAt: "desc" },
+      take: ROW_LIMIT,
+      select: {
+        id: true,
+        subject: true,
+        scheduledAt: true,
+        durationMinutes: true,
+        status: true,
+        studentId: true,
+        student: { select: { firstName: true, lastName: true, username: true } },
+        attendance: { select: { role: true, status: true } },
+      },
+    }),
+    prisma.teachingSession.groupBy({ by: ["status"], where: { tutorId }, _count: { _all: true } }),
+    prisma.teachingSession.findFirst({
+      where: { tutorId, status: "scheduled", scheduledAt: { gte: now } },
+      orderBy: { scheduledAt: "asc" },
+      select: { scheduledAt: true },
+    }),
+  ]);
+
+  return {
+    rows: rows.map((entry) => ({
+      id: entry.id,
+      subject: entry.subject,
+      scheduledAt: entry.scheduledAt,
+      minutes: entry.durationMinutes,
+      status: entry.status,
+      student: entry.student ? masked("name", personLabel(entry.student), showContact) : { masked: "—", value: null },
+      studentHref: entry.studentId ? `/admin/students/${entry.studentId}` : null,
+      tutorMark: entry.attendance.find((mark) => mark.role === "tutor")?.status ?? null,
+      studentMark: entry.attendance.find((mark) => mark.role === "student")?.status ?? null,
+    })),
+    total: grouped.reduce((sum, entry) => sum + entry._count._all, 0),
+    byStatus: grouped.map((entry) => ({ status: entry.status, count: entry._count._all })),
+    nextAt: next?.scheduledAt ?? null,
+  };
+}
+
+/** Payout statements, newest period first. Behind `money.view`, like earnings. */
+async function loadPayouts(tutorId: string, showMoney: boolean): Promise<PayoutsSection> {
+  if (!showMoney) return { visible: false, rows: [] };
+  const rows = await prisma.payout.findMany({
+    where: { tutorId },
+    orderBy: { periodEnd: "desc" },
+    take: RECENT_LIMIT,
+    select: {
+      id: true,
+      periodStart: true,
+      periodEnd: true,
+      sessionCount: true,
+      grossAmount: true,
+      commission: true,
+      netAmount: true,
+      currency: true,
+      status: true,
+      method: true,
+      paidAt: true,
+    },
+  });
+  return {
+    visible: true,
+    rows: rows.map((entry) => ({
+      id: entry.id,
+      periodStart: entry.periodStart,
+      periodEnd: entry.periodEnd,
+      sessionCount: entry.sessionCount,
+      gross: toStored(toMoney(entry.grossAmount)),
+      commission: toStored(toMoney(entry.commission)),
+      net: toStored(toMoney(entry.netAmount)),
+      currency: entry.currency,
+      status: entry.status,
+      method: entry.method,
+      paidAt: entry.paidAt,
+    })),
+  };
+}
+
+/** Console page views on this record. The page logs the id it was opened by, which may be the slug. */
+async function loadActivity(ids: string[]): Promise<ActivityRow[]> {
+  return prisma.activityLog.findMany({
+    where: { entityType: "Tutor", entityId: { in: ids } },
+    orderBy: { createdAt: "desc" },
+    take: 30,
+    select: { id: true, path: true, createdAt: true },
+  });
 }
 
 async function loadThreads(userId: string | null, showContact: boolean): Promise<ThreadsSection> {

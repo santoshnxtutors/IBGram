@@ -1,5 +1,6 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import {
   Check,
   CheckCheck,
@@ -15,6 +16,21 @@ import {
 import { clock, prettyBytes, quoteText, type ThreadMessage } from "./types";
 
 const URL_RE = /(https?:\/\/[^\s<]+|www\.[^\s<]+)/gi;
+
+const noSubscription = () => () => {};
+
+/**
+ * False while React hydrates server HTML, true from then on.
+ *
+ * A clock time or a day break is in the reader's own time zone, which the
+ * server cannot know: rendered there it comes out in the server's zone, the
+ * hydrating browser disagrees, and the page fails to hydrate. The dashboards
+ * fetch their messages after mount and never meet this; the admin inbox draws
+ * its transcript on the server, so times wait for the browser.
+ */
+export function useHydrated(): boolean {
+  return useSyncExternalStore(noSubscription, () => true, () => false);
+}
 
 /**
  * Message text with links made clickable. Split by a single-capture regex puts
@@ -51,10 +67,10 @@ export type MessageBubbleProps = {
   /**
    * Who sent it, drawn above the body on an incoming message.
    *
-   * Only passed when the thread has more than two visible people in it: in a
-   * one-to-one chat the name is already in the header and repeating it on
-   * every bubble is noise, but in a support or team thread "who said this" is
-   * the whole question.
+   * Passed when the thread has more than two visible people in it, to staff,
+   * and for an operations line in a tutoring chat: in a one-to-one chat the
+   * name is already in the header and repeating it on every bubble is noise,
+   * but in a support or team thread "who said this" is the whole question.
    */
   authorName?: string;
   onOpenImage: (url: string) => void;
@@ -95,6 +111,7 @@ export function MessageBubble({
   onJumpTo,
 }: MessageBubbleProps) {
   const mine = m.mine;
+  const hydrated = useHydrated();
 
   if (m.kind === "system" && !m.deletedAt) {
     return (
@@ -237,7 +254,7 @@ export function MessageBubble({
                   : "IB Gram classroom"
                 : "Google Meet class"}
             </p>
-            {m.meta.startsAt && (
+            {m.meta.startsAt && hydrated && (
               <p className={`mt-0.5 text-xs ${meta}`}>
                 {new Date(m.meta.startsAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
                 {m.meta.minutes ? ` · ${m.meta.minutes} min` : ""}
@@ -269,7 +286,7 @@ export function MessageBubble({
         )}
 
         <p className={`mt-0.5 flex items-center justify-end gap-1 px-1 text-[length:var(--ac-text-micro)] ${meta}`}>
-          {m.failed ? "Not sent" : clock(m.createdAt)}
+          {m.failed ? "Not sent" : hydrated ? clock(m.createdAt) : null}
           {mine && !m.failed && (m.pending ? <Check className="size-3 opacity-50" /> : m.readAt ? <CheckCheck className="size-3" /> : <Check className="size-3" />)}
         </p>
       </div>

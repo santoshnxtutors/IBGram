@@ -18,6 +18,7 @@ import { findConflicts, type SessionWindow } from "@/lib/sessions/conflicts";
 import { holidayKey, holidayProblem, startOfLocalDay, type Holiday } from "@/lib/sessions/holidays";
 import { fromZone, inZone, safeZone } from "@/lib/sessions/timezone";
 import { homeworkFolder, parseFiles, readFiles, type HomeworkFile } from "@/lib/tutor/homework";
+import { cloudinaryAccount } from "@/lib/integrations/runtime";
 import { loadRules } from "@/lib/money/commission-rules";
 import { emitLowBalance } from "@/lib/automation/emit";
 import { cancelledByFromAttendance } from "@/lib/admin/attribution";
@@ -383,6 +384,8 @@ export async function loadTodayClasses(): Promise<{
     startsAt: string;
     endsAt: string;
     studentName: string;
+    /** The class on the student's clock, when theirs differs (§8). */
+    theirTime: string | null;
     subject: string;
     mode: string;
     cancelled: boolean;
@@ -440,6 +443,7 @@ export async function loadTodayClasses(): Promise<{
         startsAt: klass.startsAt,
         endsAt: klass.endsAt,
         studentName: klass.studentName,
+        theirTime: klass.theirTime ?? null,
         subject: klass.subject,
         mode: klass.mode,
         cancelled: klass.status === "cancelled" || klass.status === "rescheduled",
@@ -1175,7 +1179,7 @@ export async function saveLessonNoteAction(form: FormData): Promise<Result> {
     }
 
     // Checked against THIS class's folder, now that the class is known to be the tutor's.
-    const attached = parseFiles(input.homeworkFiles, homeworkFolder.set(session.id));
+    const attached = parseFiles(input.homeworkFiles, homeworkFolder.set(session.id), (await cloudinaryAccount()).cloudName);
     if ("error" in attached) return { ok: false, error: attached.error };
     const files = attached.files;
     if (!homework && (dueAt || files.length > 0)) {

@@ -6,7 +6,10 @@ import { can, canSeeContactDetails, isMissingTableError, requireCapability } fro
 import { bulkActionsForSurface } from "../_lib/bulk-actions";
 import { maskEmail, maskPhone } from "../_lib/masking";
 import { parseColumns } from "../_lib/saved-views";
+import { scopeWhere, withScope } from "../_lib/scope";
 import { getSurface } from "../_lib/surfaces";
+import { loadInspectorRecord } from "../_lib/inspector";
+import { Inspector, InspectorLink } from "../_ui/Inspector";
 import { Ledger, type LedgerColumn } from "../_ui/ledger";
 import { ColumnPickerButton } from "../_ui/ColumnPicker";
 import { FilterButton } from "../_ui/FilterSheet";
@@ -24,12 +27,15 @@ import {
   validateFilters,
 } from "../_ui/ledger-filters";
 import {
+  NEWEST_FIRST,
   applyColumnPreference,
+  buildHref,
+  finishPage,
   groupedOrderBy,
-  offsetFor,
   parseGroup,
   parseMultiSort,
   parsePage,
+  planPage,
 } from "../_ui/ledger-state";
 import { StatusDot, Timestamp } from "../_ui/marks";
 import { StudentsBulkBar } from "./StudentsBulkBar";
@@ -206,15 +212,17 @@ export default async function AdminStudentsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireCapability("people.view");
+  const viewer = await requireCapability("people.view");
   const query = await searchParams;
+  // The viewer's territory: null for owners and global staff.
+  const scope = scopeWhere(viewer, "students");
 
   // Validated, not merely parsed: `parseFilters` only checks the SHAPE.
   // Dropping clauses whose key this page never published is what stops a
   // crafted URL filtering on a column that is not on screen.
   const rawFilter = query[FILTER_PARAM];
   const filters = validateFilters(parseFilters(rawFilter), FILTER_FIELDS);
-  const where = toPrismaWhere(filters, FILTER_FIELDS);
+  const where = withScope(toPrismaWhere(filters, FILTER_FIELDS), scope);
   const sort = parseMultiSort(query, SORTABLE_KEYS);
   const group = parseGroup(query, GROUPABLE_KEYS);
   const page = parsePage(query);
@@ -223,6 +231,9 @@ export default async function AdminStudentsPage({
   // front of orderBy; without it the bands fragment into one row each.
   const grouped = groupedOrderBy(group, sort);
   const orderBy = grouped.length > 0 ? grouped : [{ createdAt: "desc" as const }];
+  // Past KEYSET_THRESHOLD rows the default order pages by cursor, never OFFSET.
+  const plan = planPage(query, page, grouped.length > 0 ? null : NEWEST_FIRST);
+  let pageState = plan.page;
 
   let rows: StudentRow[] = [];
   let total = 0;
@@ -232,10 +243,10 @@ export default async function AdminStudentsPage({
   try {
     const [found, matching, statusCounts] = await Promise.all([
       prisma.studentProfile.findMany({
-        where,
-        orderBy,
-        skip: offsetFor(page),
-        take: page.pageSize,
+        where: plan.where ? { AND: [where, plan.where] } : where,
+        orderBy: plan.orderBy ?? orderBy,
+        skip: plan.skip,
+        take: plan.take,
         // Never a blanket select: the User row carries a passwordHash.
         select: {
           id: true,
@@ -265,9 +276,11 @@ export default async function AdminStudentsPage({
       // A separate count, not `rows.length`: with a page size of 50 the latter
       // is 50 however many match, and every "N matching" downstream is wrong.
       prisma.studentProfile.count({ where }),
-      prisma.studentProfile.groupBy({ by: ["status"], _count: { _all: true } }),
+      prisma.studentProfile.groupBy({ by: ["status"], where: withScope({}, scope), _count: { _all: true } }),
     ]);
-    rows = found as StudentRow[];
+    const shown = finishPage(plan, found, matching, (row) => row.createdAt);
+    rows = shown.rows as StudentRow[];
+    pageState = shown.page;
     total = matching;
     counts = statusCounts.map((entry) => ({ status: entry.status, count: entry._count._all }));
   } catch (error) {
@@ -278,13 +291,17 @@ export default async function AdminStudentsPage({
         : "Could not load students.";
   }
 
-  const [mayEdit, showContact, bulkActions] = await Promise.all([
+  // `?inspect=<id>` opens the side panel; the 360° record is one click on from it.
+  const inspectId = typeof query.inspect === "string" ? query.inspect : null;
+
+  const [mayEdit, showContact, bulkActions, inspected] = await Promise.all([
     can("students.edit"),
     canSeeContactDetails(),
     // Resolved from the shared registry rather than hardcoded here: until
     // `student.status` is registered this comes back empty, and an empty menu
     // is the honest state — a button that the server would then refuse is not.
     bulkActionsForSurface(SURFACE).catch(() => []),
+    inspectId ? loadInspectorRecord({ surface: SURFACE, id: inspectId }).catch(() => null) : Promise.resolve(null),
   ]);
 
   const byStatus = (status: string) => counts.find((entry) => entry.status === status)?.count ?? 0;
@@ -330,9 +347,10 @@ export default async function AdminStudentsPage({
             rows={rows}
             getRowKey={(row) => row.id}
             getRowLabel={(row) => displayName(row)}
-            // The whole record, not an inspector panel: a student's 360° spans
-            // ten tables and does not fit in a side sheet.
-            getRowHref={(row) => `${BASE_PATH}/${row.id}`}
+            // The inspector panel first: the record, threads and money at a
+            // glance. A student's full 360° spans ten tables, so the panel
+            // links on to it rather than trying to hold it.
+            getRowHref={(row) => buildHref(BASE_PATH, query, { inspect: row.id })}
             getRowState={(row) =>
               row.user?.deletedAt ? "danger" : row.status === "new" ? "attention" : "idle"
             }
@@ -348,7 +366,7 @@ export default async function AdminStudentsPage({
             basePath={BASE_PATH}
             query={query}
             total={total}
-            pageState={page}
+            pageState={pageState}
             toolbar={
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <StudentsViewTabs
@@ -405,6 +423,17 @@ export default async function AdminStudentsPage({
             }}
           />
         </LedgerSelectionProvider>
+      )}
+
+      {inspectId && (
+        <Inspector
+          record={inspected}
+          basePath={BASE_PATH}
+          query={query}
+          actions={
+            inspected ? <InspectorLink href={`${BASE_PATH}/${inspected.id}`}>Open the full record</InspectorLink> : undefined
+          }
+        />
       )}
     </AdminShell>
   );

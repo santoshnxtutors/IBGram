@@ -31,8 +31,10 @@ const missingProps = { breadcrumb: 0, mainEntity: 0, publisher: 0, isPartOf: 0, 
 let pages = 0;
 const websiteIds = new Set<string>();
 
+// The page getter is async: prose loads one shard at a time.
+void (async () => {
 for (const slug of sample) {
-  const page = getUaeSeoPage(slug);
+  const page = await getUaeSeoPage(slug);
   if (!page) continue;
   pages++;
   const graph = (buildUaeSeoSchema(page) as { "@graph": Node[] })["@graph"];
@@ -74,3 +76,4 @@ console.log("node type -> occurrences / with NO inbound @id reference");
 for (const [type, t] of [...tally].sort()) console.log(`  ${type.padEnd(28)} ${t.total} / ${t.unref}`);
 console.log("WebPage props ABSENT on n sampled pages:", missingProps);
 console.log("WebSite @ids seen:", [...websiteIds]);
+})();

@@ -80,9 +80,10 @@ export function createBooking(input: {
   subject: string;
   scheduledAt: string;
   notes?: string;
-}): Promise<{ booking: Booking | null }> {
+}): Promise<{ booking: Booking | null; requestId?: string }> {
   // booking is null when the tutor has no login account: the request went to the admin team instead.
-  return api<{ booking: Booking | null }>("bookings/", { method: "POST", body: JSON.stringify(input) });
+  // requestId is the DemoRequest row, which the demand desk works the ask from.
+  return api<{ booking: Booking | null; requestId?: string }>("bookings/", { method: "POST", body: JSON.stringify(input) });
 }
 
 export function updateBooking(id: string, status: Booking["status"]): Promise<{ booking: Booking }> {

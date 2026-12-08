@@ -81,6 +81,51 @@ describe("the LiveKit connection test", () => {
   });
 });
 
+describe("the Google Calendar connection test", () => {
+  const CREDS = JSON.stringify({ client_id: "cid", client_secret: "csecret-must-not-leak", refresh_token: "rtoken" });
+
+  it("tests the credential the scheduler uses: a refresh grant, then a read of the calendar", async () => {
+    const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async (url) =>
+      url.startsWith("https://oauth2.googleapis.com/token")
+        ? new Response(JSON.stringify({ access_token: "ya29.token" }), { status: 200 })
+        : new Response("{}", { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await probeIntegration("google-calendar", { calendarId: "primary" }, { credentialsJson: CREDS });
+
+    expect(result.ok, result.message).toBe(true);
+    const grant = new URLSearchParams(String(fetchMock.mock.calls[0][1]?.body));
+    expect(grant.get("grant_type")).toBe("refresh_token");
+    expect(grant.get("refresh_token")).toBe("rtoken");
+    expect(fetchMock.mock.calls[1][0]).toBe("https://www.googleapis.com/calendar/v3/calendars/primary");
+  });
+
+  it("refuses a service-account key without calling Google, and names the shape it needs", async () => {
+    const fetchMock = stubFetch(200, "{}");
+
+    const result = await probeIntegration(
+      "google-calendar",
+      { calendarId: "primary" },
+      { credentialsJson: JSON.stringify({ client_email: "x@y.iam.gserviceaccount.com", private_key: "k" }) },
+    );
+
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain("client_id, client_secret and refresh_token");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("says the token was refused, without repeating any of it", async () => {
+    stubFetch(400, JSON.stringify({ error: "invalid_grant" }));
+
+    const result = await probeIntegration("google-calendar", { calendarId: "primary" }, { credentialsJson: CREDS });
+
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain("refused the refresh token (HTTP 400)");
+    expect(result.message).not.toContain("csecret-must-not-leak");
+  });
+});
+
 describe("the TURN connection test", () => {
   it("reaches the TURN check rather than 'no connection test is defined'", async () => {
     // The check itself is covered in turn.test.ts against a fake relay. This is

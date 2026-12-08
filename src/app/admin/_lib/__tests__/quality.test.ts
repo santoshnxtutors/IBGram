@@ -79,6 +79,7 @@ const db = {
   reviews: [] as Array<{ tutorId: string; status: string; rating: number }>,
   demoRequests: [] as Array<{ tutorId: string; status: string }>,
   demoBookings: [] as Array<{ tutorId: string; status: string; scheduledAt: Date }>,
+  demoAnswers: [] as Array<{ tutorId: string; createdAt: Date; answeredAt: Date }>,
   messages: [] as Array<{
     conversationId: string;
     tutorId: string;
@@ -269,6 +270,8 @@ vi.mock("@/lib/db", () => {
           ),
         );
       },
+      findMany: async (args: { where: { tutorId: string } }) =>
+        db.demoAnswers.filter((row) => row.tutorId === args.where.tutorId),
     },
 
     message: {
@@ -517,6 +520,7 @@ beforeEach(() => {
   db.reviews.length = 0;
   db.demoRequests.length = 0;
   db.demoBookings.length = 0;
+  db.demoAnswers.length = 0;
   db.messages.length = 0;
   db.quality.length = 0;
   db.taught.length = 0;
@@ -934,6 +938,20 @@ describe("the response median", () => {
     // 60 from the first unanswered message, not 40 from the last: the parent
     // started waiting an hour ago.
     expect(await median()).toBe(60);
+  });
+
+  it("counts answering a demo ask as a reply in the same median", async () => {
+    seedTutor();
+    seedExchange(30);
+    const asked = new Date(Date.UTC(2026, 0, 2, 9, 0, 0));
+    db.demoAnswers.push({ tutorId: "user-1", createdAt: asked, answeredAt: new Date(asked.getTime() + 90 * 60_000) });
+    // Another tutor's answer is not this tutor's speed.
+    db.demoAnswers.push({ tutorId: "user-2", createdAt: asked, answeredAt: new Date(asked.getTime() + 600 * 60_000) });
+    expect(await median()).toBe(60);
+
+    // A tutor who has only ever answered demos is measured, not unmeasured.
+    db.messages.length = 0;
+    expect(await median()).toBe(90);
   });
 
   it("keeps a separate clock per conversation", async () => {

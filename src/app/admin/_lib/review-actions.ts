@@ -2,12 +2,16 @@
 
 import { randomBytes } from "node:crypto";
 
+import type { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
-import { revalidateTag } from "next/cache";
 import { z } from "zod";
 
+import { applyRevalidationTargets } from "@/lib/cache/revalidation";
 import { prisma } from "@/lib/db";
 import { notifyUsers } from "@/lib/notify/user";
+import { describeSkips } from "@/lib/reviews/asks";
+import { AFTER_CLASS_CAMPAIGN, CAMPAIGN_SCAN, draftReviewCampaign } from "@/lib/reviews/requests";
+import { DEFAULT_TIMEZONE, fromZone } from "@/lib/sessions/timezone";
 import {
   MIN_REJECTION_REASON,
   canRequestReview,
@@ -18,6 +22,7 @@ import {
 
 import { AccessDeniedError, isMissingTableError, requireConfirmed } from "./access";
 import { AuditRequiredError, mutateAs } from "./audit";
+import { scopeWhere } from "./scope";
 import { isMissingColumnError } from "./sessions";
 
 /**
@@ -255,7 +260,10 @@ async function decide(
    * is exactly the window in which somebody checks whether the rejection
    * worked and concludes it did not.
    */
-  revalidateTag(`cms:tutor-reviews:${row.tutorId}`, { expire: 0 });
+  applyRevalidationTargets(
+    { tags: [`cms:tutor-reviews:${row.tutorId}`], paths: [], reason: "review moderated" },
+    { expireNow: true },
+  );
   revalidatePath(REVIEWS);
   revalidatePath(TEACHER_REVIEWS);
 
@@ -437,8 +445,106 @@ export async function requestReviewAction(form: FormData): Promise<ReviewActionR
     return {
       ok: true,
       message:
-        `Request queued (${created.id}). Nothing has been emailed yet — delivery goes through the guarded ` +
-        `mail path, which is a separate job. The family has not been contacted by this click.`,
+        `Request queued (${created.id}). Nothing has been emailed yet: the review-request run delivers it ` +
+        `through the guarded mail path and the student's notifications. This click has not contacted the family.`,
+    };
+  } catch (caught) {
+    return { ok: false, error: describe(caught) };
+  }
+}
+
+const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const DAY_MS = 86_400_000;
+/** One campaign covers at most this many days of classes. */
+const CAMPAIGN_DAYS = 92;
+
+const campaignSchema = z.object({
+  campaign: z
+    .string({ message: "Name the campaign." })
+    .trim()
+    .min(3, { message: "Name the campaign in at least 3 characters, e.g. dec-2026-dp-cohort." })
+    .max(60, { message: "Keep the campaign name under 60 characters." })
+    .regex(/^[a-z0-9][a-z0-9-]*$/, { message: "Use lower-case letters, digits and hyphens, e.g. dec-2026-dp-cohort." })
+    .refine((value) => value !== AFTER_CLASS_CAMPAIGN, {
+      message: `"${AFTER_CLASS_CAMPAIGN}" is the label of the automatic after-class asks. Pick another name.`,
+    }),
+  from: z.string({ message: "Pick the first day." }).regex(DAY_PATTERN, { message: "Pick the first day." }),
+  to: z.string({ message: "Pick the last day." }).regex(DAY_PATTERN, { message: "Pick the last day." }),
+  reason: z
+    .string({ message: "A reason is required." })
+    .trim()
+    .min(8, { message: "Give a reason of at least 8 characters. It goes on the audit row." }),
+});
+
+/**
+ * A review-request campaign: ask every family whose class was completed in a
+ * date range (India days), under the same rules as a single ask.
+ *
+ * Writes pending rows under one campaign label with one audit row; the
+ * review-request run (`sweepReviewRequests`) delivers them a batch at a time
+ * through the guarded mail path, so a large campaign cannot flood anybody.
+ */
+export async function runReviewCampaignAction(form: FormData): Promise<ReviewActionResult> {
+  const parsed = campaignSchema.safeParse({
+    campaign: form.get("campaign") ?? "",
+    from: form.get("from") ?? "",
+    to: form.get("to") ?? "",
+    reason: form.get("reason") ?? "",
+  });
+  if (!parsed.success) return { ok: false, error: firstProblem(parsed.error) };
+  const input = parsed.data;
+
+  try {
+    const ctx = await requireConfirmed("reviews.moderate", input.reason);
+
+    const from = fromZone({ date: input.from, time: "00:00" }, DEFAULT_TIMEZONE);
+    const lastDay = fromZone({ date: input.to, time: "00:00" }, DEFAULT_TIMEZONE);
+    if (!from || !lastDay) return { ok: false, error: "Those are not real days. Pick them again." };
+    const to = new Date(lastDay.getTime() + DAY_MS);
+    const now = new Date();
+    if (to <= from) return { ok: false, error: "The last day is before the first day." };
+    if (to.getTime() - from.getTime() > CAMPAIGN_DAYS * DAY_MS) {
+      return { ok: false, error: `Keep one campaign to ${CAMPAIGN_DAYS} days of classes or fewer.` };
+    }
+    if (from > now) return { ok: false, error: "That range has not happened yet. A campaign asks about finished classes." };
+
+    // A territory-scoped operator asks only the families of tutors in their territory.
+    const scope = scopeWhere(ctx, "reviews") as Prisma.TeachingSessionWhereInput | null;
+    const draft = await draftReviewCampaign({ campaign: input.campaign, from, to, requestedById: ctx.userId, now, scope });
+    const capped =
+      draft.scanned >= CAMPAIGN_SCAN
+        ? ` Only the newest ${CAMPAIGN_SCAN} classes in that range were read; run a narrower range for the rest.`
+        : "";
+    if (draft.data.length === 0) {
+      return {
+        ok: false,
+        error: `Nobody to ask: ${draft.scanned} completed classes in that range, ${describeSkips(draft.skipped)}.${capped}`,
+      };
+    }
+
+    await mutateAs(ctx, {
+      action: "review.campaign",
+      entityType: "ReviewRequest",
+      entityId: input.campaign,
+      reason: input.reason,
+      metadata: {
+        campaign: input.campaign,
+        from: input.from,
+        to: input.to,
+        queued: draft.data.length,
+        scanned: draft.scanned,
+        skipped: draft.skipped,
+      },
+      run: async (tx) => tx.reviewRequest.createMany({ data: draft.data }),
+    });
+
+    revalidatePath(REVIEWS);
+    return {
+      ok: true,
+      message:
+        `Queued ${draft.data.length} review invitations as "${input.campaign}" from ${draft.scanned} completed classes ` +
+        `(${describeSkips(draft.skipped)}). Nothing has been emailed by this click: the review-request run sends ` +
+        `them a batch at a time through the guarded mail path, with an in-app notice.${capped}`,
     };
   } catch (caught) {
     return { ok: false, error: describe(caught) };

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Panel } from "../_ui/page-shell";
+import { MIN_REASON_LENGTH } from "../_ui/ReasonDialog";
 import { SearchSelect } from "@/components/ui/search-select";
 
 export type TutorOption = { id: string; displayName: string; hasLogin: boolean };
@@ -11,13 +12,27 @@ export type TutorOption = { id: string; displayName: string; hasLogin: boolean }
  *  page, which is a lower bar than `pii.reveal`. */
 export type StudentOption = { id: string; name: string; email: string };
 
-/** Admin-side scheduling: pairs a tutor with an existing or brand-new student. */
-export function ScheduleDemoForm({ tutors, students }: { tutors: TutorOption[]; students: StudentOption[] }) {
+/**
+ * Admin-side scheduling: pairs a tutor with an existing or brand-new student.
+ * A new student means minting a login, which needs `access.manage` and a
+ * reason (POST /admin/api/demos refuses it otherwise), so without
+ * `canCreateStudent` the form offers existing students only.
+ */
+export function ScheduleDemoForm({
+  tutors,
+  students,
+  canCreateStudent,
+}: {
+  tutors: TutorOption[];
+  students: StudentOption[];
+  canCreateStudent: boolean;
+}) {
   const [mode, setMode] = useState<"existing" | "new">("existing");
   const [tutorId, setTutorId] = useState("");
   const [studentId, setStudentId] = useState("");
   const [newStudentName, setNewStudentName] = useState("");
   const [newStudentEmail, setNewStudentEmail] = useState("");
+  const [reason, setReason] = useState("");
   const [subject, setSubject] = useState("");
   const [scheduledAt, setScheduledAt] = useState("");
   const [durationMinutes, setDurationMinutes] = useState(45);
@@ -38,7 +53,7 @@ export function ScheduleDemoForm({ tutors, students }: { tutors: TutorOption[]; 
           subject,
           scheduledAt: new Date(scheduledAt).toISOString(),
           durationMinutes,
-          ...(mode === "existing" ? { studentId } : { newStudentName, newStudentEmail }),
+          ...(mode === "existing" ? { studentId } : { newStudentName, newStudentEmail, reason }),
         }),
       });
       const body = await res.json();
@@ -56,6 +71,7 @@ export function ScheduleDemoForm({ tutors, students }: { tutors: TutorOption[]; 
       setScheduledAt("");
       setNewStudentName("");
       setNewStudentEmail("");
+      setReason("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not schedule the demo.");
     } finally {
@@ -71,7 +87,11 @@ export function ScheduleDemoForm({ tutors, students }: { tutors: TutorOption[]; 
   const label = "ac-section mb-1 block";
   const bookable = tutors.filter((t) => t.hasLogin);
   const noLogin = tutors.length - bookable.length;
-  const ready = tutorId && subject && scheduledAt && (mode === "existing" ? studentId : newStudentName && newStudentEmail);
+  const ready =
+    tutorId &&
+    subject &&
+    scheduledAt &&
+    (mode === "existing" ? studentId : newStudentName && newStudentEmail && reason.trim().length >= MIN_REASON_LENGTH);
 
   return (
     // z-30 stays: the tutor/student menus overlay the fields below them.
@@ -105,14 +125,16 @@ export function ScheduleDemoForm({ tutors, students }: { tutors: TutorOption[]; 
 
         <div>
           <label className={label}>Student</label>
-          <div className="mb-2 flex gap-3 text-[length:var(--ac-text-xs)] text-[var(--ac-ink-2)]">
-            <label className="flex items-center gap-1.5">
-              <input type="radio" checked={mode === "existing"} onChange={() => setMode("existing")} /> Existing
-            </label>
-            <label className="flex items-center gap-1.5">
-              <input type="radio" checked={mode === "new"} onChange={() => setMode("new")} /> New
-            </label>
-          </div>
+          {canCreateStudent && (
+            <div className="mb-2 flex gap-3 text-[length:var(--ac-text-xs)] text-[var(--ac-ink-2)]">
+              <label className="flex items-center gap-1.5">
+                <input type="radio" checked={mode === "existing"} onChange={() => setMode("existing")} /> Existing
+              </label>
+              <label className="flex items-center gap-1.5">
+                <input type="radio" checked={mode === "new"} onChange={() => setMode("new")} /> New
+              </label>
+            </div>
+          )}
           {mode === "existing" ? (
             <SearchSelect
               name="studentId"
@@ -127,8 +149,21 @@ export function ScheduleDemoForm({ tutors, students }: { tutors: TutorOption[]; 
             />
           ) : (
             <div className="grid gap-2 sm:grid-cols-2">
-              <input value={newStudentName} onChange={(e) => setNewStudentName(e.target.value)} placeholder="Full name" className={input} />
-              <input type="email" value={newStudentEmail} onChange={(e) => setNewStudentEmail(e.target.value)} placeholder="student@email.com" className={input} />
+              <input aria-label="New student's full name" value={newStudentName} onChange={(e) => setNewStudentName(e.target.value)} placeholder="Full name" className={input} />
+              <input aria-label="New student's email" type="email" value={newStudentEmail} onChange={(e) => setNewStudentEmail(e.target.value)} placeholder="student@email.com" className={input} />
+              <div className="sm:col-span-2">
+                <label htmlFor="schedule-demo-reason" className={label}>
+                  Why create a login? (at least {MIN_REASON_LENGTH} characters, kept on the audit trail)
+                </label>
+                <input
+                  id="schedule-demo-reason"
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  placeholder="Parent asked by phone; no account yet"
+                  maxLength={500}
+                  className={input}
+                />
+              </div>
             </div>
           )}
         </div>

@@ -186,6 +186,54 @@ async function recordLoginAttempt(input: {
   });
 }
 
+/**
+ * Wrong passwords one account may take, from any number of IPs, before the password
+ * route refuses it for `ACCOUNT_LOCK_MS`. Counted on what was typed, so an address
+ * with no account locks exactly like one with an account and the refusal says
+ * nothing about which it is.
+ */
+const ACCOUNT_FAILURE_LIMIT = 10;
+const ACCOUNT_LOCK_MS = 15 * 60_000;
+
+/**
+ * Whether a sign-in is refused before its password is checked.
+ *
+ * Per account: `ACCOUNT_FAILURE_LIMIT` wrong passwords in `ACCOUNT_LOCK_MS`, from
+ * `LoginAttempt`, so every backend worker sees one count. A password reset since
+ * then proves the inbox, so only the failures after it count.
+ *
+ * Per IP: `AUTH_RATE_LIMIT_MAX` in the limiter's window, the rule express-rate-limit
+ * already applies, but held in the database so it spans workers and restarts. An
+ * unknown IP is never counted: an empty filter would count everybody's failures.
+ */
+async function signInLocked(identifier: string, userId: string | null, ip: string | undefined): Promise<boolean> {
+  const env = getEnv();
+  const now = Date.now();
+  const since = new Date(now - ACCOUNT_LOCK_MS);
+  const account: Prisma.LoginAttemptWhereInput = { OR: [{ email: identifier }, ...(userId ? [{ userId }] : [])] };
+  const wrong = (where: Prisma.LoginAttemptWhereInput, after: Date) =>
+    prisma.loginAttempt.count({ where: { ...where, reason: "invalid_credentials", createdAt: { gt: after } } });
+
+  const [byAccount, byIp] = await Promise.all([
+    wrong(account, since),
+    ip ? wrong({ ipAddress: ip }, new Date(now - env.AUTH_RATE_LIMIT_WINDOW_MS)) : Promise.resolve(0),
+  ]);
+  if (byIp >= env.AUTH_RATE_LIMIT_MAX) return true;
+  if (byAccount < ACCOUNT_FAILURE_LIMIT) return false;
+  if (!userId) return true;
+
+  const reset = await prisma.auditLog.findFirst({
+    where: { actorId: userId, action: "password.reset", createdAt: { gt: since } },
+    orderBy: { createdAt: "desc" },
+    select: { createdAt: true },
+  });
+  return !reset || (await wrong(account, reset.createdAt)) >= ACCOUNT_FAILURE_LIMIT;
+}
+
+/** Checked when no account matches, so an unknown address costs the same argon2 time as a wrong password. */
+let decoyHash: Promise<string> | undefined;
+const decoy = () => (decoyHash ??= hashPassword(`Decoy-${createOpaqueToken(16)}aA1!`));
+
 export async function login(input: { usernameOrEmail: string; password: string }, req: Request, res: Response): Promise<AuthResult> {
   const usernameOrEmail = input.usernameOrEmail.trim();
   const normalized = usernameOrEmail.toLowerCase();
@@ -198,7 +246,15 @@ export async function login(input: { usernameOrEmail: string; password: string }
     },
   });
 
-  const passwordOk = user ? await verifyPassword(input.password, user.passwordHash) : false;
+  if (await signInLocked(normalized, user?.id ?? null, getClientIp(req))) {
+    // Recorded for the record, but never counted: refusals do not extend the lock.
+    await recordLoginAttempt({ userId: user?.id, usernameOrEmail, success: false, reason: "locked", req });
+    throw new AppError(429, "TOO_MANY_ATTEMPTS", "Too many failed sign-in attempts. Wait 15 minutes and try again, or reset your password.");
+  }
+
+  const passwordOk = user
+    ? await verifyPassword(input.password, user.passwordHash)
+    : await verifyPassword(input.password, await decoy()).then(() => false);
   if (!user || !passwordOk) {
     await recordLoginAttempt({ userId: user?.id, usernameOrEmail, success: false, reason: "invalid_credentials", req });
     await writeAuditLog({
@@ -468,6 +524,8 @@ export async function handleGoogleCallback(req: Request, res: Response): Promise
         },
         select: { id: true, accountType: true },
       });
+      // The one account whose password nobody knows: what hasKnownPassword() looks for.
+      await writeAuditLog({ actorId: user.id, action: "google.register.success", entityType: "User", entityId: user.id, metadata: { role: parsedState.role }, req });
     } else {
       // A password signup never proves the address; Google just did. If nothing proved it in
       // between (an earlier Google sign-in, an emailed reset), the registrant may have squatted
@@ -574,15 +632,47 @@ export async function logout(req: Request, res: Response): Promise<void> {
   clearSessionCookie(res);
 }
 
+/** The events that decide whether the account holder knows the current password. */
+const PASSWORD_EVENTS = [
+  "register.success",
+  "password.change",
+  "password.set",
+  "password.reset",
+  // A staff member choosing a password from their emailed sign-in link (admin/people/set-password).
+  "staff.password.set",
+  "google.register.success",
+  "password.revoked",
+];
+/** Of those, the ones that leave a random password nobody was told. */
+const RANDOM_PASSWORD_EVENTS = new Set(["google.register.success", "password.revoked"]);
 /**
- * Google sign-ups get a random password nobody knows. The user knows their password
- * only if they registered with email or have set/changed it since.
+ * Staff replacing an existing login's password and emailing it (admin
+ * tutors/[id]/login PATCH). The row's actor is the staff member, so it is found
+ * by its target: without it a Google-made tutor given a password stayed "unknown".
+ */
+const STAFF_ISSUED_PASSWORD_EVENTS = ["tutor.login.reset"];
+
+/**
+ * Whether the user knows their password, so replacing it needs the current one.
+ *
+ * Only Google sign-in (and the squatter check that retires a password) leaves a
+ * random password. Every other account chose one, or was issued one by staff and
+ * emailed it. Those used to count as unknown here, having no register/change/set
+ * row, so /set-password let a bare session cookie replace a staff-issued password.
+ * The latest password event decides; an account with none was given its password.
  */
 export async function hasKnownPassword(userId: string): Promise<boolean> {
-  const known = await prisma.auditLog.count({
-    where: { actorId: userId, action: { in: ["register.success", "password.change", "password.set"] } },
+  const latest = await prisma.auditLog.findFirst({
+    where: {
+      OR: [
+        { actorId: userId, action: { in: PASSWORD_EVENTS } },
+        { entityType: "User", entityId: userId, action: { in: STAFF_ISSUED_PASSWORD_EVENTS } },
+      ],
+    },
+    orderBy: { createdAt: "desc" },
+    select: { action: true },
   });
-  return known > 0;
+  return !latest || !RANDOM_PASSWORD_EVENTS.has(latest.action);
 }
 
 /** First password for a Google-only account (no current password to check). */
@@ -598,7 +688,14 @@ export async function setInitialPassword(userId: string, newPassword: string, re
   const policy = validatePasswordPolicy(newPassword);
   if (!policy.valid) throw new AppError(400, "WEAK_PASSWORD", policy.errors.join(" "), { warnings: policy.warnings });
 
-  await prisma.user.update({ where: { id: userId }, data: { passwordHash: await hashPassword(newPassword) } });
+  const passwordHash = await hashPassword(newPassword);
+  const now = new Date();
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: userId }, data: { passwordHash } }),
+    // A stolen session must not become a password nobody else holds: every other session ends.
+    prisma.session.updateMany({ where: { userId, revokedAt: null, id: { not: req.auth?.sessionId } }, data: { revokedAt: now } }),
+    prisma.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: now } }),
+  ]);
   await writeAuditLog({ actorId: userId, action: "password.set", entityType: "User", entityId: userId, req });
 }
 
@@ -677,7 +774,9 @@ export async function requestPasswordReset(usernameOrEmail: string, req: Request
     to: user.email,
     ...passwordResetEmail({
       name: user.firstName,
-      link: `${base}/reset-password?token=${encodeURIComponent(token)}`,
+      // In the fragment, not the query: a fragment never reaches nginx's access log or a
+      // Referer. The page wipes it from the address bar on arrival (ResetPasswordForm).
+      link: `${base}/reset-password/#token=${encodeURIComponent(token)}`,
       expiresInMinutes: PASSWORD_RESET_TTL_MINUTES,
     }),
   });

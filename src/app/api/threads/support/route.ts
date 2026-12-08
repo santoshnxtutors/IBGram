@@ -3,16 +3,18 @@ import { z } from "zod";
 
 import { getServerUser } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
+import { routeSupportMessage } from "@/lib/support/routing";
 
 export const dynamic = "force-dynamic";
 
 /**
  * "Message operations" — the user side of §5.4's support threads.
  *
- * All this does is make the thread exist with `kind: "support"` and the user
- * as a participant. Routing rules, the SLA clock and the staff reply are
- * separate chunks of Phase 7; they all find the thread by those two facts, so
- * getting them right here is the whole job.
+ * Makes the thread exist with `kind: "support"`, the user as a participant and
+ * their words as its first message, then hands it to operations the same way
+ * the student Messages page does: a WorkItem routed by the `support` rules,
+ * and the `support.message` event. The SLA clock and the staff reply find the
+ * thread by those facts.
  */
 
 /**
@@ -117,6 +119,10 @@ export async function POST(request: NextRequest) {
 
       return created;
     });
+
+    // After the commit, and it never throws: the thread exists whatever the
+    // queue does, and a failure there is logged rather than shown to the user.
+    await routeSupportMessage({ threadId: thread.id, writer: { id: user.id, role }, body: parsed.data.subject });
 
     return Response.json({ threadId: thread.id });
   } catch (caught) {

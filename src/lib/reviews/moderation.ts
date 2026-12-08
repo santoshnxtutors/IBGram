@@ -736,9 +736,9 @@ export function canRequestReview(input: RequestEligibilityInput): RequestEligibi
 /**
  * Has an invitation stopped working?
  *
- * Expiry is evaluated rather than stored as a status, because nothing sweeps
- * the table on a schedule and a row that says "sent" three years later is not
- * a row anybody should trust. `expiresAt` null means no expiry was set, which
+ * Expiry is evaluated here as well as stored: `sweepReviewRequests` marks stale
+ * rows "expired", but only every few minutes, and a row that still says "sent"
+ * after its `expiresAt` must not be trusted. `expiresAt` null means no expiry was set, which
  * is treated as live — the policy decision belongs to whoever creates the
  * request, not to whoever reads it.
  */

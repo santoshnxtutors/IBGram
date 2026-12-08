@@ -69,3 +69,39 @@ test.describe("the platform console", () => {
     expect(overflow, `overflows by ${overflow}px at 360px`).toBeLessThanOrEqual(1);
   });
 });
+
+/**
+ * The app log viewer (/admin/logs/app/) reads pm2's files from the app's own
+ * disk. Locally there is no pm2, so the honest page is the sentence that says
+ * so; on the box it is the tail. Either way the filters are a GET form, so a
+ * search must land in the URL.
+ */
+test.describe("the app log viewer", () => {
+  test("tails the log or says why it cannot, and the search filters the view", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+
+    const response = await page.goto("/admin/logs/app/", { waitUntil: "domcontentloaded" });
+    expect(response?.status(), `returned ${response?.status()}`).toBeLessThan(400);
+    await expect(page.getByRole("heading", { name: "App logs" })).toBeVisible();
+
+    const body = (await page.locator("body").innerText()).toLowerCase();
+    expect(body.includes("cannot be read here") || body.includes("entries read")).toBe(true);
+
+    const form = page.locator('form[aria-label="Filter the log"]');
+    await form.locator('input[name="q"]').fill("error");
+    await form.getByRole("button", { name: "Apply" }).click();
+    await expect(page).toHaveURL(/[?&]q=error/);
+    expect(errors, `threw: ${errors.join(" | ")}`).toEqual([]);
+  });
+
+  test("fits a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto("/admin/logs/app/", { waitUntil: "domcontentloaded" });
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow, `overflows by ${overflow}px at 360px`).toBeLessThanOrEqual(1);
+  });
+});

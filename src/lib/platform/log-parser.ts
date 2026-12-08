@@ -270,7 +270,18 @@ export type Pm2Entry = {
   message: string;
   /** Continuation lines. A stack trace belongs to the entry that threw it. */
   stack: string[];
+  /**
+   * Where the entry's first line starts: a byte offset into the file when the
+   * lines came from `parsePm2Lines`, a line index when they came from text.
+   * The app log viewer's permalinks are built on it.
+   */
+  offset: number;
+  /** The stamp exactly as pm2 wrote it, in the server's own clock. */
+  stamp: string | null;
 };
+
+/** One line of a log file and where it starts. */
+export type Pm2Line = { offset: number; text: string };
 
 /** `0|ibgram-n | ` - pm2's combined-stream prefix. Absent in the per-app files. */
 const PM2_PREFIX_RE = /^\s*(\d+)\|([^|]{1,40}?)\s*\|\s?/;
@@ -297,10 +308,20 @@ function levelOf(message: string, fallback: Pm2Level): Pm2Level {
  */
 export function parsePm2Log(text: string, defaultLevel: Pm2Level = "info"): Pm2Entry[] {
   if (typeof text !== "string" || !text) return [];
+  return parsePm2Lines(
+    text.split(/\r?\n/).map((line, index) => ({ offset: index, text: line })),
+    defaultLevel,
+  );
+}
+
+/** The same, over lines that already know where they start in the file. */
+export function parsePm2Lines(lines: readonly Pm2Line[], defaultLevel: Pm2Level = "info"): Pm2Entry[] {
+  if (!Array.isArray(lines)) return [];
   const entries: Pm2Entry[] = [];
 
-  for (const raw of text.split(/\r?\n/)) {
-    if (!raw.trim()) continue;
+  for (const line of lines) {
+    const raw = line?.text;
+    if (typeof raw !== "string" || !raw.trim()) continue;
 
     const prefix = PM2_PREFIX_RE.exec(raw);
     const process = prefix ? prefix[2]!.trim() || null : null;
@@ -325,6 +346,8 @@ export function parsePm2Log(text: string, defaultLevel: Pm2Level = "info"): Pm2E
       process,
       message: message.replace(/\s+$/, ""),
       stack: [],
+      offset: line.offset,
+      stamp: stamp ? stamp[1]! : null,
     });
   }
 

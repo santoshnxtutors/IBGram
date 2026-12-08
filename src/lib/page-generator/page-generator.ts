@@ -7,7 +7,7 @@ import { scoreGeneratedPage } from "./quality-score";
 import { resolveGeneratedPageStatus, resolveIndexFlag } from "./page-status";
 import { GENERATED_PAGE_JSON_SCHEMA, buildSeoGeneratorSystemPrompt, buildSeoGeneratorUserPrompt } from "./prompts";
 import type { GeneratedContentBlock, GeneratedSeoPage, GeneratedSeoResult, SeoGeneratorInput } from "./types";
-import { aiEnabled, aiKey, aiModel } from "@/lib/ai/config";
+import { aiSettings, type AiSettings } from "@/lib/ai/config";
 import { validateGeneratedSeoResult } from "./validators";
 
 export async function generateSeoPage(input: SeoGeneratorInput): Promise<GeneratedSeoResult> {
@@ -17,11 +17,12 @@ export async function generateSeoPage(input: SeoGeneratorInput): Promise<Generat
   const absoluteCanonical = canonicalUrl(path);
   const pageId = pageIdFromInput(input, slug);
 
-  // `aiEnabled()`, not a bare key check: a key configured for a provider this
+  // `enabled`, not a bare key check: a key configured for a provider this
   // build cannot talk to is not a usable key, and falling through to the
   // deterministic draft is better than a request that cannot succeed.
-  const generated = aiEnabled()
-    ? await generateWithOpenAI(input, absoluteCanonical, pageId)
+  const ai = await aiSettings();
+  const generated = ai.enabled
+    ? await generateWithOpenAI(input, absoluteCanonical, pageId, ai)
     : buildFallbackGeneratedPage(input, absoluteCanonical, pageId, slug);
 
   const normalized = normalizeGeneratedPageContent({
@@ -50,12 +51,17 @@ export async function generateSeoPage(input: SeoGeneratorInput): Promise<Generat
   return validateGeneratedSeoResult({ page });
 }
 
-async function generateWithOpenAI(input: SeoGeneratorInput, canonical: string, pageId: string): Promise<GeneratedSeoResult> {
+async function generateWithOpenAI(
+  input: SeoGeneratorInput,
+  canonical: string,
+  pageId: string,
+  ai: AiSettings,
+): Promise<GeneratedSeoResult> {
   const response = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${aiKey() ?? ""}`,
+      Authorization: `Bearer ${ai.key ?? ""}`,
     },
     body: JSON.stringify({
       /**
@@ -67,7 +73,7 @@ async function generateWithOpenAI(input: SeoGeneratorInput, canonical: string, p
        * been rejected for an invalid model — an error about the model, not
        * about the configuration that picked it.
        */
-      model: aiModel(),
+      model: ai.model,
       input: [
         { role: "system", content: buildSeoGeneratorSystemPrompt() },
         { role: "user", content: buildSeoGeneratorUserPrompt(input, canonical, pageId) },

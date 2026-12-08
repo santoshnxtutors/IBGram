@@ -58,7 +58,8 @@ authRoutes.post("/logout", requireAuth(), logoutController);
 authRoutes.get("/me", requireAuth(), meController);
 authRoutes.get("/google", authRateLimit({ failuresOnly: true }), googleStartController);
 authRoutes.get("/google/callback", googleCallbackController);
-authRoutes.post("/change-password", requireAuth(), validate({ body: changePasswordValidator }), changePasswordController);
+// Failures only, like sign-in: each wrong current password is a guess a stolen session gets for free otherwise.
+authRoutes.post("/change-password", authRateLimit({ failuresOnly: true }), requireAuth(), validate({ body: changePasswordValidator }), changePasswordController);
 authRoutes.post("/set-password", authRateLimit(), requireAuth(), setPasswordController);
 authRoutes.post("/request-password-reset", authRateLimit(), validate({ body: requestPasswordResetValidator }), requestPasswordResetController);
 authRoutes.post("/reset-password", authRateLimit(), validate({ body: resetPasswordValidator }), resetPasswordController);

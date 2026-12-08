@@ -41,6 +41,16 @@ describe("the Content-Security-Policy", () => {
     expect(directive(policy, "script-src")).toContain("https://challenges.cloudflare.com");
     expect(directive(policy, "frame-src").some((source) => source === "https:" || source === "https://challenges.cloudflare.com")).toBe(true);
   });
+
+  it.each(["production", "development"])("refuses inline event-handler attributes, and keeps what Next and Excalidraw run on (%s)", async (env) => {
+    vi.stubEnv("NODE_ENV", env);
+    const policy = await csp();
+
+    // `<img onerror=...>`, the usual HTML-injection payload, no longer runs.
+    expect(directive(policy, "script-src-attr")).toEqual(["'none'"]);
+    // Next's bootstrap is inline; Excalidraw's font subsetting calls Function().
+    expect(directive(policy, "script-src")).toEqual(expect.arrayContaining(["'unsafe-inline'", "'unsafe-eval'"]));
+  });
 });
 
 describe("cache safety behind a CDN that ignores Vary", () => {

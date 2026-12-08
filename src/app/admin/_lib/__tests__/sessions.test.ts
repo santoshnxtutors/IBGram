@@ -27,6 +27,8 @@ const fake = vi.hoisted(() => ({
   asked: [] as Array<{ orderBy: unknown; skip: unknown; take: unknown }>,
   /** What the live-wall query asked for, so the n+1 probe is asserted not assumed. */
   askedLive: [] as Array<{ take: unknown }>,
+  /** The ledger count's `where`, for the saved-view filter assertions. */
+  countWhere: undefined as unknown,
 }));
 
 vi.mock("@/lib/db", () => {
@@ -72,7 +74,10 @@ vi.mock("@/lib/db", () => {
     // row matches. What matters here is that the COUNT and the ROWS come from
     // the same set — a total read from somewhere else is how a pager starts
     // lying.
-    count: async () => (fake.migrated ? fake.sessions.length : refuse()),
+    count: async (args?: { where?: unknown }) => {
+      fake.countWhere = args?.where;
+      return fake.migrated ? fake.sessions.length : refuse();
+    },
     groupBy: async () => {
       if (!fake.migrated) return refuse();
       const counts = new Map<string, number>();
@@ -163,7 +168,8 @@ import {
   sessionValueOf,
   weekStartIn,
 } from "../sessions";
-import { DEFAULT_PAGE_SIZE, parseMultiSort } from "../../_ui/ledger-state";
+import { DEFAULT_PAGE_SIZE, KEYSET_THRESHOLD, parseMultiSort } from "../../_ui/ledger-state";
+import { parseFilters } from "../../_ui/ledger-filters";
 
 /**
  * The pieces of the teaching surfaces that are not already covered by
@@ -628,6 +634,42 @@ describe("listSessions pages, instead of truncating at 200", () => {
     const list = await listSessions(parseSessionFilters({}), { per: "25" });
     expect(list.rows).toHaveLength(25);
     expect(list.byStatus).toEqual({ completed: 206, scheduled: 206 });
+  });
+
+  it("applies a saved view's filters on top of the bar, and saves the bar as clauses (gap 18)", async () => {
+    const query = { status: "completed", from: "2026-12-01", f: "subject:contains:phys~ipAddress:is:1.2.3.4" };
+    const list = await listSessions(parseSessionFilters(query), query);
+
+    // The unpublished key is dropped; the published one is ANDed onto the bar.
+    expect(list.clauses).toEqual([{ key: "subject", op: "contains", value: "phys" }]);
+    expect(fake.countWhere).toEqual({
+      AND: [
+        { status: "completed", scheduledAt: { gte: new Date("2026-12-01T00:00:00.000Z") } },
+        { AND: [{ subject: { contains: "phys", mode: "insensitive" } }] },
+      ],
+    });
+    // What "save this view" stores reads back as the same filter.
+    expect(parseFilters(list.viewFilters)).toEqual([
+      { key: "status", op: "is", value: "completed" },
+      { key: "scheduledAt", op: "gte", value: "2026-12-01T00:00:00.000Z" },
+      { key: "subject", op: "contains", value: "phys" },
+    ]);
+  });
+
+  it("pages past the keyset threshold by cursor, never OFFSET (gap 153)", async () => {
+    fake.sessions = Array.from({ length: KEYSET_THRESHOLD + 1 }, (_, index) => storedSession(index + 1));
+    const first = await listSessions(parseSessionFilters({}), {});
+    expect(first.page.keyset).toEqual({ previous: null, next: expect.any(String) });
+
+    fake.asked = [];
+    // A stale `?page=` beside a cursor is ignored: the cursor is the page.
+    const next = await listSessions(parseSessionFilters({}), { after: first.page.keyset!.next!, page: "90" });
+    expect(fake.asked).toEqual([
+      { orderBy: [{ scheduledAt: "desc" }, { id: "asc" }], skip: 0, take: DEFAULT_PAGE_SIZE + 1 },
+    ]);
+    expect(next.page).toEqual(
+      expect.objectContaining({ page: 1, keyset: expect.objectContaining({ previous: expect.any(String) }) }),
+    );
   });
 });
 

@@ -425,7 +425,7 @@ export function byWaitingLongestFirst(a: ThreadRow, b: ThreadRow): number {
   return b.waitingMinutes - a.waitingMinutes;
 }
 
-const ZERO_BY_KIND: Record<ThreadKind, number> = { tutoring: 0, support: 0, team: 0, broadcast: 0 };
+const ZERO_BY_KIND: Record<ThreadKind, number> = { tutoring: 0, support: 0, team: 0, broadcast: 0, family: 0 };
 
 export async function listThreads(
   filters: ThreadFilters,
@@ -507,6 +507,9 @@ export type ThreadMessage = {
   id: string;
   kind: string;
   body: string;
+  senderId: string;
+  /** Set on a photo, file or voice note; the file itself is served to the people in the thread only. */
+  attachmentName: string | null;
   senderName: string;
   deletedAt: Date | null;
   createdAt: Date;
@@ -580,6 +583,8 @@ export async function loadThreadForAdmin(
             id: true,
             kind: true,
             body: true,
+            senderId: true,
+            attachmentName: true,
             deletedAt: true,
             createdAt: true,
             sender: { select: { firstName: true, lastName: true, username: true } },
@@ -655,6 +660,8 @@ export async function loadThreadForAdmin(
             id: message.id,
             kind: message.kind,
             body: message.body,
+            senderId: message.senderId,
+            attachmentName: message.attachmentName,
             senderName: personName(message.sender),
             deletedAt: message.deletedAt,
             createdAt: message.createdAt,

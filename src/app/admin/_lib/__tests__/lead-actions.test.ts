@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -43,6 +43,8 @@ const {
   closeLeadAction,
   markRespondedAction,
   nextLeadId,
+  setLeadValueAction,
+  setNextActionAction,
   setStageAction,
 } = await import("../lead-actions");
 // Its own module now: a `"use server"` file may only export async functions,
@@ -264,5 +266,122 @@ describe("nextLeadId", () => {
   it("returns null when there is nothing to do", async () => {
     db.lead.findFirst.mockResolvedValue(null);
     await expect(nextLeadId()).resolves.toBeNull();
+  });
+});
+
+describe("setLeadValueAction", () => {
+  beforeEach(() => {
+    h.requireCapability.mockResolvedValue({ staffId: "me", scopes: [] });
+    db.lead.findFirst.mockResolvedValue({ id: "lead-1", value: null, currency: "INR", nextActionAt: null });
+  });
+
+  it("saves the estimate, as typed with thousands separators, and audits the change", async () => {
+    await expect(setLeadValueAction(form({ id: "lead-1", value: "45,000.50" }))).resolves.toEqual({
+      ok: true,
+      message: "Value saved.",
+    });
+    expect(db.lead.update).toHaveBeenCalledWith({ where: { id: "lead-1" }, data: { value: "45000.50" } });
+    expect(h.mutateAs.mock.calls[0]![1]).toMatchObject({
+      action: "lead.value",
+      before: { value: null, currency: "INR" },
+      after: { value: "45000.50", currency: "INR" },
+    });
+  });
+
+  it("clears the value with a blank, so unknown stays null rather than zero", async () => {
+    db.lead.findFirst.mockResolvedValue({ id: "lead-1", value: { toString: () => "1200" }, currency: "INR" });
+    await expect(setLeadValueAction(form({ id: "lead-1", value: "" }))).resolves.toMatchObject({ ok: true });
+    expect(db.lead.update).toHaveBeenCalledWith({ where: { id: "lead-1" }, data: { value: null } });
+  });
+
+  it("refuses what is not an amount, without writing", async () => {
+    for (const value of ["-5", "12.345", "abc", "1".repeat(11)]) {
+      await expect(setLeadValueAction(form({ id: "lead-1", value }))).resolves.toMatchObject({ ok: false });
+    }
+    expect(db.lead.update).not.toHaveBeenCalled();
+  });
+
+  it("does not write or audit when the value has not changed", async () => {
+    db.lead.findFirst.mockResolvedValue({ id: "lead-1", value: { toString: () => "1200" }, currency: "INR" });
+    await expect(setLeadValueAction(form({ id: "lead-1", value: "1200.00" }))).resolves.toEqual({
+      ok: true,
+      message: "Value unchanged.",
+    });
+    expect(h.mutateAs).not.toHaveBeenCalled();
+  });
+
+  it("reads the lead through the operator's territory, so an id outside it is not found", async () => {
+    h.requireCapability.mockResolvedValue({
+      staffId: "me",
+      scopes: [{ kind: "city", refId: "gurgaon", startedAt: null, endedAt: null }],
+    });
+    db.lead.findFirst.mockResolvedValue(null);
+
+    await expect(setLeadValueAction(form({ id: "mumbai-lead", value: "100" }))).resolves.toEqual({
+      ok: false,
+      error: "That lead no longer exists.",
+    });
+    const where = db.lead.findFirst.mock.calls[0]![0].where;
+    expect(where.AND[0]).toEqual({ id: "mumbai-lead" });
+    expect(where.AND).toHaveLength(2);
+    expect(db.lead.update).not.toHaveBeenCalled();
+  });
+
+  it("needs leads.manage", async () => {
+    await setLeadValueAction(form({ id: "lead-1", value: "1" }));
+    expect(h.requireCapability).toHaveBeenCalledWith("leads.manage");
+  });
+});
+
+describe("setNextActionAction", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-08T10:00:00.000Z"));
+    h.requireCapability.mockResolvedValue({ staffId: "me", scopes: [] });
+    db.lead.findFirst.mockResolvedValue({ id: "lead-1", value: null, currency: "INR", nextActionAt: null });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("stores the instant the browser sent, and audits before and after", async () => {
+    await expect(setNextActionAction(form({ id: "lead-1", at: "2026-12-09T04:30:00.000Z" }))).resolves.toEqual({
+      ok: true,
+      message: "Next action set.",
+    });
+    expect(db.lead.update).toHaveBeenCalledWith({
+      where: { id: "lead-1" },
+      data: { nextActionAt: new Date("2026-12-09T04:30:00.000Z") },
+    });
+    expect(h.mutateAs.mock.calls[0]![1]).toMatchObject({
+      action: "lead.next_action",
+      before: { nextActionAt: null },
+      after: { nextActionAt: "2026-12-09T04:30:00.000Z" },
+    });
+  });
+
+  it("clears it with a blank", async () => {
+    db.lead.findFirst.mockResolvedValue({ id: "lead-1", nextActionAt: new Date("2026-12-09T04:30:00.000Z") });
+    await expect(setNextActionAction(form({ id: "lead-1", at: "" }))).resolves.toMatchObject({
+      ok: true,
+      message: "Next action cleared.",
+    });
+    expect(db.lead.update).toHaveBeenCalledWith({ where: { id: "lead-1" }, data: { nextActionAt: null } });
+  });
+
+  it("refuses a garbled date, a date long past and one more than a year out", async () => {
+    for (const at of ["tomorrow-ish", "2026-12-01T10:00:00.000Z", "2028-01-01T00:00:00.000Z"]) {
+      await expect(setNextActionAction(form({ id: "lead-1", at }))).resolves.toMatchObject({ ok: false });
+    }
+    expect(db.lead.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses a lead outside the operator's territory", async () => {
+    db.lead.findFirst.mockResolvedValue(null);
+    await expect(setNextActionAction(form({ id: "elsewhere", at: "2026-12-09T04:30:00.000Z" }))).resolves.toEqual({
+      ok: false,
+      error: "That lead no longer exists.",
+    });
+    expect(db.lead.update).not.toHaveBeenCalled();
   });
 });

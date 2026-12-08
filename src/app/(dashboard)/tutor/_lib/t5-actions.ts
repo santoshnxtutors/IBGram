@@ -27,9 +27,10 @@
 
 import { randomBytes } from "node:crypto";
 
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
+import { applyRevalidationTargets } from "@/lib/cache/revalidation";
 import { blockersAmong } from "@/lib/chat/safety";
 import { prisma } from "@/lib/db";
 import { dispatchEvent } from "@/lib/notifications/event";
@@ -425,7 +426,10 @@ export async function replyToMyReview(form: FormData): Promise<T5Result> {
       data: plan.patch,
     });
 
-    revalidateTag(`cms:tutor-reviews:${viewer.tutorId}`, { expire: 0 });
+    applyRevalidationTargets(
+      { tags: [`cms:tutor-reviews:${viewer.tutorId}`], paths: [], reason: "tutor moderated a review" },
+      { expireNow: true },
+    );
     revalidatePath("/tutor/reviews");
     return {
       ok: true,

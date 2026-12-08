@@ -15,6 +15,8 @@ const bodySchema = z
     tag: z.string().optional(),
     tags: z.array(z.string()).max(50).optional(),
     reason: z.string().max(300).optional(),
+    /** Expire the tags at once instead of stale-while-revalidate (applyRevalidationTargets' expireNow). */
+    expireNow: z.boolean({ message: "expireNow must be true or false." }).optional(),
   })
   .refine((value) => value.path || value.paths?.length || value.tag || value.tags?.length, {
     message: "At least one path or tag is required.",
@@ -83,7 +85,10 @@ export async function POST(request: NextRequest) {
       reason: parsed.data.reason ?? "manual revalidation",
     };
     // A sibling instance relaying its own revalidation: apply it here, never relay it back.
-    const applied = applyRevalidationTargets(targets, { fanOut: !request.headers.has(FANOUT_HEADER) });
+    const applied = applyRevalidationTargets(targets, {
+      fanOut: !request.headers.has(FANOUT_HEADER),
+      expireNow: parsed.data.expireNow === true,
+    });
     console.info("[revalidate]", applied.reason, { paths: applied.paths, tags: applied.tags });
     return jsonNoStore({ ok: true, revalidated: applied });
   } catch (error) {

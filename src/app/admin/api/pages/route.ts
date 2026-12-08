@@ -28,16 +28,16 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const page = validateGeneratedSeoPage(body.page);
-    // ponytail: saveGeneratedPage/writeGeneratedPageToDb use the global client, so
-    // only the audit row is transactional here. Pass a tx through them if that matters.
+    // The page's rows and the audit row share one transaction. The JSON file
+    // is written last, so a database failure leaves it untouched as well.
     const { saved, dbResult } = await mutateAs(ctx, {
       action: "page.publish",
       entityType: "GeneratedPage",
       entityId: page.pageId,
       metadata: { canonicalUrl: page.canonicalUrl, status: page.status, indexFlag: page.indexFlag },
-      run: async () => {
-        const savedPage = saveGeneratedPage(page);
-        return { saved: savedPage, dbResult: await writeGeneratedPageToDb(savedPage) };
+      run: async (tx) => {
+        const written = await writeGeneratedPageToDb(page, tx);
+        return { saved: saveGeneratedPage(page), dbResult: written };
       },
     });
     const revalidated = applyRevalidationTargets(

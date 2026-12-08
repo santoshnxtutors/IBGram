@@ -8,10 +8,20 @@ import {
   type AttendanceProposal,
   type PresenceRecord,
 } from "@/lib/studio/attendance";
+import { presenceByRoom } from "@/lib/studio/presence-store";
 import { providerStatus, type ProviderStatus } from "@/lib/studio/provider";
+import {
+  WHISPER_KIND,
+  WHISPER_PAGE_LIMIT,
+  unreadWhisperCounts,
+  whisperLineFrom,
+  type WhisperLine,
+} from "@/lib/studio/whisper";
 
 import { isMissingTableError } from "./access";
+import { recordAccess } from "./audit";
 import { isMissingColumnError } from "./sessions";
+import { isPlaceholderUserId } from "./threads";
 
 /**
  * The admin wall — what is live right now.
@@ -37,13 +47,24 @@ export type WallRow = {
   openedAt: Date | null;
   startedAt: Date | null;
   /** Visible participants only — an invisible observer is never on the wall. */
-  present: Array<{ userId: string; role: string; joinedAt: Date | null; connectionGrade: string | null }>;
+  present: Array<{
+    userId: string;
+    role: string;
+    joinedAt: Date | null;
+    connectionGrade: string | null;
+    /** Whole minutes since they joined, as of the read. */
+    minutesIn: number;
+  }>;
   /** How many observers are watching. A count, never names, on the wall itself. */
   observerCount: number;
   /** Nobody has joined and the class should have started. */
   nobodyCame: boolean;
   /** Minutes past the start with no tutor present. Null when not applicable. */
   tutorMissingMinutes: number | null;
+  /** Minutes past the start with the class's student never in the room. Null when not applicable. */
+  studentMissingMinutes: number | null;
+  /** The tutor's whispers nobody from the team has read yet. */
+  unreadWhispers: number;
   attendance: AttendanceProposal[];
 };
 
@@ -64,9 +85,60 @@ const EMPTY: StudioWall = {
   unavailable: true,
 };
 
+/** Ceilings on the two whisper reads; a wall's worth of classes sends a handful. */
+const WHISPER_SCAN_LIMIT = 1_000;
+const WHISPER_READ_SCAN_LIMIT = 2_000;
+
+/**
+ * Unread tutor whispers per room, for the rooms on the wall.
+ *
+ * Read means a staff read of the channel (the `AccessLog` row
+ * `readWhispersAction` writes) or a staff reply after the line. Reads are
+ * only fetched back to the oldest tutor line, so a quiet wall costs one query.
+ */
+async function unreadWhispers(roomIds: string[]): Promise<Map<string, number>> {
+  if (roomIds.length === 0) return new Map();
+  const rows = await prisma.studioEvent.findMany({
+    where: { roomId: { in: roomIds }, kind: WHISPER_KIND },
+    orderBy: { at: "desc" },
+    take: WHISPER_SCAN_LIMIT,
+    select: { id: true, kind: true, roomId: true, at: true, payload: true },
+  });
+  const whispers = rows.flatMap((row) => {
+    const line = whisperLineFrom(row);
+    return line ? [{ roomId: row.roomId, at: line.at, from: line.from }] : [];
+  });
+  const asked = whispers.filter((line) => line.from === "tutor");
+  if (asked.length === 0) return new Map();
+
+  const oldest = new Date(Math.min(...asked.map((line) => line.at.getTime())));
+  const logged = await prisma.accessLog.findMany({
+    where: {
+      kind: "thread.read",
+      createdAt: { gte: oldest },
+      meta: { path: ["surface"], equals: "studio.whisper" },
+    },
+    orderBy: { createdAt: "desc" },
+    take: WHISPER_READ_SCAN_LIMIT,
+    select: { createdAt: true, meta: true },
+  });
+  const onWall = new Set(roomIds);
+  const reads = logged.flatMap((row) => {
+    const meta = row.meta && typeof row.meta === "object" && !Array.isArray(row.meta) ? row.meta : {};
+    const roomId = (meta as Record<string, unknown>).roomId;
+    return typeof roomId === "string" && onWall.has(roomId) ? [{ roomId, at: row.createdAt }] : [];
+  });
+  return unreadWhisperCounts(whispers, reads);
+}
+
 function displayName(u: { firstName: string | null; lastName: string | null; email: string } | null): string | null {
   if (!u) return null;
   return [u.firstName, u.lastName].filter(Boolean).join(" ") || u.email;
+}
+
+/** Measured seconds, or null — never a zero for a seat the server never reported. */
+function measuredSeconds(seat: { connectedSeconds: number; measured: boolean } | undefined): number | null {
+  return seat?.measured ? seat.connectedSeconds : null;
 }
 
 /**
@@ -98,6 +170,7 @@ export async function loadStudioWall(now: Date = new Date()): Promise<StudioWall
           status: true,
           openedAt: true,
           startedAt: true,
+          endedAt: true,
           sessionId: true,
           session: {
             select: {
@@ -124,6 +197,21 @@ export async function loadStudioWall(now: Date = new Date()): Promise<StudioWall
       prisma.studioRoom.count({ where }),
     ]);
 
+    /**
+     * Connected time by the media server's own account (the LiveKit webhook),
+     * up to the class's end or now. Seats it never reported stay unmeasured,
+     * so a proposal says so instead of guessing from join to leave.
+     */
+    const [presence, unread] = await Promise.all([
+      presenceByRoom(
+        rooms.map((room) => ({
+          id: room.id,
+          until: room.endedAt && room.endedAt < now ? room.endedAt : now,
+        })),
+      ),
+      unreadWhispers(rooms.map((room) => room.id)),
+    ]);
+
     const rows: WallRow[] = rooms.map((room) => {
       /**
        * Observers are counted, never listed.
@@ -142,7 +230,7 @@ export async function loadStudioWall(now: Date = new Date()): Promise<StudioWall
         joinedAt: p.joinedAt,
         leftAt: p.leftAt,
         rejoinCount: p.rejoinCount,
-        connectedSeconds: null,
+        connectedSeconds: measuredSeconds(presence.get(room.id)?.get(p.userId)),
       }));
 
       const session = {
@@ -154,6 +242,10 @@ export async function loadStudioWall(now: Date = new Date()): Promise<StudioWall
       const started = now.getTime() - session.scheduledAt.getTime();
       const tutorMissingMinutes =
         !tutorHere && started > 0 ? Math.floor(started / 60_000) : null;
+      // Never joined at all, after the start — the other half of "who is missing".
+      const studentCame = visible.some((p) => p.role === "student" && p.joinedAt);
+      const studentMissingMinutes =
+        room.session.student && !studentCame && started > 0 ? Math.floor(started / 60_000) : null;
 
       return {
         roomId: room.id,
@@ -173,10 +265,13 @@ export async function loadStudioWall(now: Date = new Date()): Promise<StudioWall
             role: p.role,
             joinedAt: p.joinedAt,
             connectionGrade: p.connectionGrade,
+            minutesIn: p.joinedAt ? Math.max(0, Math.floor((now.getTime() - p.joinedAt.getTime()) / 60_000)) : 0,
           })),
         observerCount,
         nobodyCame: classDidNotHappen(records) && started > 0,
         tutorMissingMinutes,
+        studentMissingMinutes,
+        unreadWhispers: unread.get(room.id) ?? 0,
         attendance: proposeRoomAttendance(records, session, now, {
           invisibleUserIds: room.participants.filter((p) => p.invisible).map((p) => p.userId),
         }),
@@ -202,4 +297,218 @@ export async function loadStudioWall(now: Date = new Date()): Promise<StudioWall
     if (isMissingTableError(error) || isMissingColumnError(error)) return EMPTY;
     throw error;
   }
+}
+
+export type SessionRoomPresence = {
+  roomId: string;
+  /** Roles of the visible seats in the room now — the wall's own "present". */
+  present: string[];
+};
+
+/**
+ * Who is in the Studio room of each class, by class id.
+ *
+ * For the Sessions page's "Running now" list, which infers running from a
+ * status and a clock: beside each row, what the room itself says. A class
+ * with no entry has no Studio room — nobody has opened it, or it is taught
+ * on an outside meeting link.
+ */
+export async function studioPresenceForSessions(
+  sessionIds: readonly string[],
+): Promise<Map<string, SessionRoomPresence>> {
+  if (sessionIds.length === 0) return new Map();
+  try {
+    const rooms = await prisma.studioRoom.findMany({
+      where: { sessionId: { in: [...sessionIds] } },
+      select: {
+        id: true,
+        sessionId: true,
+        participants: {
+          where: { invisible: false, joinedAt: { not: null }, leftAt: null },
+          select: { role: true },
+        },
+      },
+    });
+    return new Map(
+      rooms.map((room) => [room.sessionId, { roomId: room.id, present: room.participants.map((p) => p.role) }]),
+    );
+  } catch (error) {
+    // Same pre-migration degrade as the wall: no rooms, rather than a 500.
+    if (isMissingTableError(error) || isMissingColumnError(error)) return new Map();
+    throw error;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* The classroom record — one class, for a dispute                            */
+/* -------------------------------------------------------------------------- */
+
+/** A ceiling on the timeline. An hour's lesson is a few hundred rows at most. */
+export const RECORD_EVENT_LIMIT = 500;
+
+export type RecordSeat = {
+  userId: string;
+  name: string;
+  role: string;
+  joinedAt: Date | null;
+  leftAt: Date | null;
+  rejoinCount: number;
+  /** Minutes connected by the media server's account; null = not measured. */
+  connectedMinutes: number | null;
+};
+
+/** One row of the room's event stream: what, who, when — never its payload. */
+export type RecordEvent = { id: string; kind: string; actor: string; at: Date };
+
+export type ClassroomRecord =
+  | { state: "none" }
+  | { state: "unavailable" }
+  | {
+      state: "ok";
+      roomId: string;
+      status: string;
+      openedAt: Date | null;
+      endedAt: Date | null;
+      seats: RecordSeat[];
+      /** Invisible observers, counted. Their names are in the access log. */
+      observerCount: number;
+      events: RecordEvent[];
+      eventTotal: number;
+      whisperCount: number;
+    };
+
+function personName(
+  user: { firstName: string | null; lastName: string | null; username: string | null } | null,
+  role: string,
+): string {
+  const full = [user?.firstName, user?.lastName].filter(Boolean).join(" ").trim();
+  return full || user?.username || role;
+}
+
+/**
+ * What the Studio recorded of one class: every seat with its join, leave,
+ * reconnects and connected time, and the room's event stream as kind, actor
+ * and time.
+ *
+ * The answer to "was my child actually taught for the hour?" Payloads are
+ * never selected — a board snapshot is the lesson's content, a chat line is
+ * the family's words — so nothing here can render one. Whispers are counted;
+ * their text is `readClassroomWhispers`'s, which logs the read first.
+ */
+export async function loadClassroomRecord(sessionId: string, now: Date = new Date()): Promise<ClassroomRecord> {
+  try {
+    const room = await prisma.studioRoom.findUnique({
+      where: { sessionId },
+      select: {
+        id: true,
+        status: true,
+        openedAt: true,
+        endedAt: true,
+        participants: {
+          orderBy: { joinedAt: "asc" },
+          select: {
+            userId: true,
+            role: true,
+            invisible: true,
+            joinedAt: true,
+            leftAt: true,
+            rejoinCount: true,
+            user: { select: { firstName: true, lastName: true, username: true } },
+          },
+        },
+      },
+    });
+    if (!room) return { state: "none" };
+
+    const until = room.endedAt && room.endedAt < now ? room.endedAt : now;
+    const [rows, eventTotal, whisperCount, presence] = await Promise.all([
+      prisma.studioEvent.findMany({
+        where: { roomId: room.id },
+        orderBy: { at: "asc" },
+        take: RECORD_EVENT_LIMIT,
+        select: { id: true, kind: true, actorUserId: true, at: true },
+      }),
+      prisma.studioEvent.count({ where: { roomId: room.id } }),
+      prisma.studioEvent.count({ where: { roomId: room.id, kind: WHISPER_KIND } }),
+      presenceByRoom([{ id: room.id, until }]),
+    ]);
+
+    const connected = presence.get(room.id);
+    const visible = room.participants.filter((p) => !p.invisible);
+    const actors = new Map(
+      room.participants.map((p) => [
+        p.userId,
+        // An observer acted unseen; the record says the team did, and the
+        // access log says who.
+        p.invisible ? "Team observer" : `${personName(p.user, p.role)} (${p.role})`,
+      ]),
+    );
+
+    return {
+      state: "ok",
+      roomId: room.id,
+      status: room.status,
+      openedAt: room.openedAt,
+      endedAt: room.endedAt,
+      seats: visible.map((p) => {
+        const seat = connected?.get(p.userId);
+        return {
+          userId: p.userId,
+          name: personName(p.user, p.role),
+          role: p.role,
+          joinedAt: p.joinedAt,
+          leftAt: p.leftAt,
+          rejoinCount: p.rejoinCount,
+          connectedMinutes: seat?.measured ? Math.round(seat.connectedSeconds / 60) : null,
+        };
+      }),
+      observerCount: room.participants.length - visible.length,
+      events: rows.map((row) => ({
+        id: row.id,
+        kind: row.kind,
+        actor: row.actorUserId ? (actors.get(row.actorUserId) ?? "Somebody without a seat") : "The system",
+        at: row.at,
+      })),
+      eventTotal,
+      whisperCount,
+    };
+  } catch (error) {
+    if (isMissingTableError(error) || isMissingColumnError(error)) return { state: "unavailable" };
+    throw error;
+  }
+}
+
+/**
+ * The whispers' text, for a staff member who asked to read it.
+ *
+ * The `AccessLog` row is written first and the text is returned only if it
+ * was: a read this page cannot account for is a read it does not make. Filed
+ * under the same surface as a read from inside the class, so it also marks
+ * the wall's unread count as read.
+ */
+export async function readClassroomWhispers(
+  roomId: string,
+  reader: { userId: string; staffId: string; username: string },
+): Promise<WhisperLine[] | null> {
+  const logged = await recordAccess({
+    kind: "thread.read",
+    outcome: "ok",
+    userId: isPlaceholderUserId(reader.userId) ? null : reader.userId,
+    meta: {
+      surface: "studio.whisper",
+      roomId,
+      via: "admin.session",
+      staffId: reader.staffId,
+      actorUsername: reader.username,
+    },
+  });
+  if (!logged) return null;
+
+  const rows = await prisma.studioEvent.findMany({
+    where: { roomId, kind: WHISPER_KIND },
+    orderBy: { at: "asc" },
+    take: WHISPER_PAGE_LIMIT,
+    select: { id: true, kind: true, payload: true, at: true },
+  });
+  return rows.map((row) => whisperLineFrom(row)).filter((line): line is WhisperLine => line !== null);
 }

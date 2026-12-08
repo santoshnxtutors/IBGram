@@ -66,6 +66,8 @@ describe("missingSchema", () => {
 const ROWS: TutorRows = {
   tutorId: "tut_1",
   verified: true,
+  status: "active",
+  approved: true,
   acceptingStudents: true,
   subjects: [
     { subjectSlug: "physics-hl", curriculum: "IB" },
@@ -157,6 +159,19 @@ describe("the feed the surface renders", () => {
     const verdict = matchOpenRequests(matchableTutor({ ...ROWS, verified: false }), [REQUEST]);
     expect(verdict.requests).toEqual([]);
     expect(verdict.blockedBy).toBe("unverified");
+  });
+
+  it("shows nothing to a paused, draft or unapproved profile, through the adapter", () => {
+    for (const rows of [
+      { ...ROWS, status: "paused" },
+      { ...ROWS, status: "draft" },
+      { ...ROWS, approved: false },
+    ]) {
+      const verdict = matchOpenRequests(matchableTutor(rows), [REQUEST]);
+      expect(verdict.requests).toEqual([]);
+      expect(verdict.blockedBy).toBe("paused");
+    }
+    expect(matchableTutor(ROWS).listed).toBe(true);
   });
 
   it("shows nothing once the tutor marks themselves full", () => {

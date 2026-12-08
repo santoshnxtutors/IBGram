@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { MAX_WHISPER_LENGTH, type WhisperLine, mayWhisper } from "@/lib/studio/whisper";
+import { MAX_WHISPER_LENGTH, type WhisperLine, type WhisperOutcome, mayWhisper } from "@/lib/studio/whisper";
 
 import { readWhispersAction, sendWhisperAction } from "./ops-actions";
 
@@ -33,6 +33,15 @@ type Props = {
   roomId: string;
   /** The role from the join grant, which came from a `StudioParticipant` row. */
   role: string;
+};
+
+const OUTCOME_NOTE: Record<WhisperOutcome, string> = {
+  "in-room":
+    "Sent. Somebody from the team is in this class and can read it now. Nobody else in this class can see it.",
+  queued:
+    "Sent. Nobody from the team is in this class right now, so it is a help request in the operations queue. Nobody else in this class can see it.",
+  sent: "Sent. Nobody else in this class can see it.",
+  "not-sent": "Not sent. Your seat in this class could not send it — reload the page and try again.",
 };
 
 export function Whisper({ roomId, role }: Props) {
@@ -81,11 +90,18 @@ export function Whisper({ roomId, role }: Props) {
     if (!body || busy) return;
     setBusy(true);
     setNote("");
-    await sendWhisperAction({ roomId, text: body });
-    setDraft("");
-    await refresh();
-    setBusy(false);
-    setNote("Sent to the team. Nobody else in this class can see it.");
+    try {
+      const outcome = await sendWhisperAction({ roomId, text: body });
+      if (outcome !== "not-sent") setDraft("");
+      await refresh();
+      // Says what actually happened to it. "Sent to the team" used to be said
+      // whether or not anybody from the team would ever see it.
+      setNote(OUTCOME_NOTE[outcome]);
+    } catch {
+      setNote("That may not have gone through. Press Check for a reply to see whether it is there, or send it again.");
+    } finally {
+      setBusy(false);
+    }
   }, [draft, busy, roomId, refresh]);
 
   if (!allowed) return null;

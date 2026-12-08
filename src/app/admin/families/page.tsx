@@ -22,11 +22,25 @@ import { Timestamp } from "../_ui/marks";
 import { ReasonActionButton } from "../_ui/ReasonActionButton";
 import { revokeParentInviteAction } from "./actions";
 import { FamilyDetail, NewFamilyButton } from "./FamiliesClient";
+import { activeViewIdFrom } from "../_lib/saved-views";
+import { getSurface } from "../_lib/surfaces";
+import { FilterChips } from "../_ui/FilterChips";
+import { FilterButton } from "../_ui/FilterSheet";
+import {
+  FILTER_PARAM,
+  parseFilters,
+  serialiseFilters,
+  toPrismaWhere,
+  validateFilters,
+  type FilterClause,
+} from "../_ui/ledger-filters";
+import { SurfaceViewTabs } from "../_ui/SurfaceViewTabs";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Families | IB Gram Admin" };
 
 const BASE_PATH = "/admin/families";
+const FAMILY_FIELDS = getSurface("families")?.filterFields ?? [];
 
 /**
  * The role and consent vocabularies, labelled here and passed down.
@@ -161,6 +175,13 @@ export default async function AdminFamiliesPage({
   const search = typeof query.q === "string" ? query.q.trim() : "";
   const openId = typeof query.family === "string" ? query.family.trim() : "";
   const page = parsePage(query);
+  // A saved view's (or the filter sheet's) clauses, validated against the families surface.
+  const clauses = validateFilters(parseFilters(query[FILTER_PARAM]), FAMILY_FIELDS);
+  // "Save current view" keeps the name search too, as the surface's own name clause.
+  const viewClauses: FilterClause[] =
+    search && !clauses.some((clause) => clause.key === "name")
+      ? [...clauses, { key: "name", op: "contains", value: search }]
+      : clauses;
 
   let rows: FamilyView[] = [];
   let total = 0;
@@ -174,6 +195,7 @@ export default async function AdminFamiliesPage({
       search: search || null,
       skip: offsetFor(page),
       take: page.pageSize,
+      where: clauses.length > 0 ? toPrismaWhere(clauses, FAMILY_FIELDS) : undefined,
     });
     rows = result.rows;
     total = result.total;
@@ -240,9 +262,24 @@ export default async function AdminFamiliesPage({
           total={total}
           pageState={page}
           toolbar={
-            /* A plain GET form: search is URL state, so the result is a
-               pasteable link and it works with JavaScript disabled. */
+            <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <SurfaceViewTabs
+                surface="families"
+                surfacePath={BASE_PATH}
+                allLabel="All families"
+                activeViewId={activeViewIdFrom(query)}
+                filters={serialiseFilters(viewClauses)}
+                sort={[]}
+              />
+              <FilterButton fields={FAMILY_FIELDS} clauses={clauses} basePath={BASE_PATH} query={query} />
+            </div>
+            {/* A plain GET form: search is URL state, so the result is a
+               pasteable link and it works with JavaScript disabled. */}
             <form method="get" action={BASE_PATH} className="flex flex-wrap items-center gap-2">
+              {/* A GET form sends only its own fields: carry the filter and view across a search. */}
+              {clauses.length > 0 && <input type="hidden" name={FILTER_PARAM} value={serialiseFilters(clauses)} />}
+              {typeof query.view === "string" && query.view && <input type="hidden" name="view" value={query.view} />}
               <label className="sr-only" htmlFor="family-search">
                 Search families by name
               </label>
@@ -271,7 +308,7 @@ export default async function AdminFamiliesPage({
               </button>
               {search && (
                 <Link
-                  href={BASE_PATH}
+                  href={buildHref(BASE_PATH, query, { q: null, family: null, page: null })}
                   className="text-[length:var(--ac-text-xs)] font-semibold"
                   style={{ color: "var(--ac-navy-500)" }}
                 >
@@ -279,12 +316,16 @@ export default async function AdminFamiliesPage({
                 </Link>
               )}
             </form>
+            </div>
           }
+          banner={<FilterChips clauses={clauses} fields={FAMILY_FIELDS} basePath={BASE_PATH} query={query} />}
           empty={{
-            title: search ? "No family matches that name" : "No families yet",
+            title: search ? "No family matches that name" : clauses.length > 0 ? "No family matches this filter" : "No families yet",
             detail: search
               ? "Clear the search to see every household."
-              : "Create one to link a parent to their children, so one login can see and pay for both.",
+              : clauses.length > 0
+                ? "Clear a filter above to see every household."
+                : "Create one to link a parent to their children, so one login can see and pay for both.",
           }}
         />
       )}

@@ -25,6 +25,7 @@ const db = vi.hoisted(() => {
         approved: true,
         hourlyRate: "1000",
         currency: "INR",
+        acceptingStudents: true as boolean,
       })),
     },
     $transaction: vi.fn(async (run: (client: typeof tx) => Promise<unknown>) => run(tx)),
@@ -69,5 +70,48 @@ describe("assignTutorAction", () => {
     expect(db.tx.auditLog.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ action: "package.assign", entityType: "TuitionPackage", entityId: "pkg-1" }),
     });
+  });
+});
+
+describe("assigning a tutor who has said they are full", () => {
+  function fullForm(): FormData {
+    const form = new FormData();
+    form.set("studentId", "student-1");
+    form.set("tutorId", "tutor-1");
+    form.set("subject", "Maths");
+    form.set("sessions", "10");
+    form.set("validDays", "60");
+    form.set("assignmentNote", "Parent asked for weekly maths support");
+    return form;
+  }
+
+  beforeEach(() => {
+    db.tutor.findFirst.mockResolvedValueOnce({
+      id: "tutor-1",
+      userId: null,
+      displayName: "Dr Mehta",
+      status: "active",
+      approved: true,
+      hourlyRate: "1000",
+      currency: "INR",
+      acceptingStudents: false,
+    });
+  });
+
+  it("stops and asks, recording nothing, when the operator has not confirmed", async () => {
+    const result = await assignTutorAction(fullForm());
+
+    expect(result).toMatchObject({ ok: false, confirm: "tutor-full" });
+    expect((result as { error: string }).error).toContain("Dr Mehta has marked themselves full");
+    expect(db.tx.tuitionPackage.create).not.toHaveBeenCalled();
+  });
+
+  it("records it once confirmed, and the audit row says the tutor was full", async () => {
+    const form = fullForm();
+    form.set("confirmFull", "1");
+
+    await expect(assignTutorAction(form)).resolves.toMatchObject({ ok: true, assignmentId: "pkg-1" });
+    const audit = db.tx.auditLog.create.mock.calls[0]![0] as { data: { metadata: Record<string, unknown> } };
+    expect(audit.data.metadata).toMatchObject({ tutorMarkedFull: true });
   });
 });

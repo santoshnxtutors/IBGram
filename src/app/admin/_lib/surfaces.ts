@@ -1,4 +1,5 @@
 import type { FilterField } from "../_ui/ledger-filters";
+import { SESSION_STATUSES, SESSION_STATUS_LABELS } from "./sessions-shared";
 
 /**
  * What each table surface publishes: the fields it can be filtered by, the
@@ -332,6 +333,88 @@ export const SURFACES: Record<string, SurfaceDefinition> = {
       { key: "status", header: "Status" },
       { key: "lastSeenAt", header: "Last seen" },
     ],
+  },
+
+  /**
+   * The sessions ledger's saved views. `listSessions` ANDs these clauses onto
+   * the filter bar's own; the bar's state is saved as these same clauses.
+   * Sort keys are `SESSION_SORT_KEYS`; nothing groups or exports yet.
+   */
+  sessions: {
+    key: "sessions",
+    label: "Sessions",
+    entityType: "TeachingSession",
+    viewCapability: "sessions.manage",
+    filterFields: [
+      {
+        key: "status",
+        label: "Status",
+        type: "enum",
+        options: SESSION_STATUSES.map((status) => ({ value: status, label: SESSION_STATUS_LABELS[status] })),
+      },
+      { key: "subject", label: "Subject", type: "text" },
+      { key: "mode", label: "Mode", type: "enum", options: [
+        { value: "online", label: "Online" },
+        { value: "in-person", label: "In person" },
+      ] },
+      { key: "tutorId", label: "Tutor", type: "text", operators: ["is"] },
+      { key: "studentId", label: "Student", type: "text", operators: ["is"], nullable: true },
+      { key: "scheduledAt", label: "Scheduled", type: "date" },
+      { key: "durationMinutes", label: "Minutes", type: "number" },
+    ],
+    sortableKeys: ["scheduledAt", "subject", "status", "durationMinutes"],
+    groupableKeys: [],
+    exportColumns: [],
+  },
+
+  /**
+   * The payments ledger's saved views, compiled into `listPayments`' where.
+   * Status is here too, so "Failed this week" is a view; the page's paid-only
+   * default steps aside when a view names a status itself.
+   */
+  payments: {
+    key: "payments",
+    label: "Payments",
+    entityType: "Payment",
+    viewCapability: "money.view",
+    filterFields: [
+      { key: "status", label: "Status", type: "enum", options: [
+        { value: "paid", label: "Paid" },
+        { value: "pending", label: "Pending" },
+        { value: "failed", label: "Failed" },
+      ] },
+      { key: "currency", label: "Currency", type: "text", operators: ["is", "not"] },
+      { key: "amount", label: "Amount", type: "number" },
+      { key: "paymentMethod", label: "Method", type: "text", nullable: true },
+      { key: "customerName", label: "Paid by", type: "text", pii: true },
+      { key: "customerEmail", label: "Payer email", type: "text", pii: true },
+      { key: "tutorName", label: "Tutor", type: "text", nullable: true },
+      { key: "paidAt", label: "Paid on", type: "date", nullable: true },
+      { key: "createdAt", label: "Created", type: "date" },
+    ],
+    sortableKeys: [],
+    groupableKeys: [],
+    exportColumns: [],
+  },
+
+  /**
+   * The families ledger's saved views. `primaryContactId` is kept in step with
+   * the member flags in the same transaction, so "no payer" is a column test.
+   */
+  families: {
+    key: "families",
+    label: "Families",
+    entityType: "Family",
+    viewCapability: "people.view",
+    filterFields: [
+      { key: "name", label: "Family name", type: "text" },
+      { key: "primaryContactId", label: "Payer", type: "text", nullable: true, operators: ["empty", "notEmpty"] },
+      { key: "createdAt", label: "Created", type: "date" },
+      { key: "updatedAt", label: "Last changed", type: "date" },
+    ],
+    sortableKeys: [],
+    groupableKeys: [],
+    exportColumns: [],
   },
 };
 

@@ -13,9 +13,10 @@ vi.mock("server-only", () => ({}));
  *      anything at all into the column the public site reads.
  *   2. A decided row is never re-decided. Two reviewers on the same queue would
  *      otherwise overwrite each other with no trace of the first decision.
- *   3. `Tutor.verified` is derived, both ways. Approving raises it; rejecting
- *      the last approved document lowers it, so a public "verified" badge
- *      cannot outlive the evidence for it.
+ *   3. `Tutor.verified` is derived, both ways. It rises exactly once, when all
+ *      nine requirements are complete — never because one document was
+ *      approved — and rejecting the last approved document lowers it, so a
+ *      public "verified" badge cannot outlive the evidence for it.
  *   4. The row, the flag and the audit row commit together. A verified tutor
  *      with no record of who verified them is the failure this whole phase is
  *      about.
@@ -33,11 +34,48 @@ const db = {
   verifications: [] as Row[],
   documentViews: [] as Row[],
   auditLogs: [] as Row[],
+  /** Tutor ids with a TutorBankAccount row. */
+  banks: [] as string[],
 };
 
 /** Transaction nesting at the moment a write happened. */
 let txDepth = 0;
 const writes: Array<{ table: string; op: string; depth: number }> = [];
+/** `SELECT … FOR NO KEY UPDATE` row locks, with the nesting they were taken at. */
+const locks: Array<{ depth: number }> = [];
+
+/** A tutor row as the facts select returns it: counts, owner, newest documents first. */
+function hydrateTutor(tutor: Row): Row {
+  return {
+    ...tutor,
+    owner: tutor.ownerEmail ? { email: tutor.ownerEmail } : null,
+    profile: tutor.profile ?? null,
+    _count: { subjects: Number(tutor.subjectCount ?? 0), availability: Number(tutor.availabilityCount ?? 0) },
+    verifications: db.verifications
+      .filter((row) => row.tutorId === tutor.id && ["id-front", "id-back", "degree"].includes(String(row.kind)))
+      .sort((a, b) => (b.createdAt as Date).getTime() - (a.createdAt as Date).getTime())
+      .map((row) => ({ kind: row.kind, status: row.status, decisionNote: row.decisionNote, createdAt: row.createdAt })),
+  };
+}
+
+/** The two tutor filters the module uses: by id list, and the sweep's candidate query. */
+function tutorMatches(where: Record<string, unknown>, tutor: Row): boolean {
+  if (typeof where.id === "string") return tutor.id === where.id && tutorMatches({ ...where, id: undefined }, tutor);
+  const id = where.id as { in?: string[]; gt?: string } | undefined;
+  if (id?.in && !id.in.includes(tutor.id)) return false;
+  if (id?.gt && !(tutor.id > id.gt)) return false;
+  if ("verified" in where && tutor.verified !== where.verified) return false;
+  if ("deletedAt" in where && (tutor.deletedAt ?? null) !== null) return false;
+  if ("status" in where && typeof where.status === "string" && tutor.status !== where.status) return false;
+  if (Array.isArray(where.AND)) {
+    return (where.AND as Array<{ verifications: { some: { kind: string; status: string } } }>).every(({ verifications }) =>
+      db.verifications.some(
+        (row) => row.tutorId === tutor.id && row.kind === verifications.some.kind && row.status === verifications.some.status,
+      ),
+    );
+  }
+  return true;
+}
 /** Set to make the Phase 3 tables read as unmigrated. */
 let verificationTableMissing = false;
 let sequence = 0;
@@ -79,7 +117,7 @@ function hydrate(row: Row): Row {
   const tutor = db.tutors.find((candidate) => candidate.id === row.tutorId);
   return {
     ...row,
-    tutor: tutor ? { ...tutor } : null,
+    tutor: tutor ? { ...tutor, owner: tutor.ownerEmail ? { email: tutor.ownerEmail } : null } : null,
     _count: { views: db.documentViews.filter((view) => view.verificationId === row.id).length },
   };
 }
@@ -143,6 +181,26 @@ vi.mock("@/lib/db", () => {
         Object.assign(row, args.data);
         return { ...row };
       },
+      updateMany: async (args: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
+        writes.push({ table: "Tutor", op: "updateMany", depth: txDepth });
+        const targets = db.tutors.filter((tutor) => tutorMatches(args.where, tutor));
+        for (const tutor of targets) Object.assign(tutor, args.data);
+        return { count: targets.length };
+      },
+      findMany: async (args: { where: Record<string, unknown> }) =>
+        db.tutors
+          .filter((tutor) => tutorMatches(args.where, tutor))
+          .sort((a, b) => a.id.localeCompare(b.id))
+          .map(hydrateTutor),
+    },
+    tutorBankAccount: {
+      findMany: async (args: { where: { tutorId: { in: string[] } } }) =>
+        db.banks.filter((tutorId) => args.where.tutorId.in.includes(tutorId)).map((tutorId) => ({ tutorId })),
+    },
+    // Two callers: `tableReady` reads `ok` from the first row, the row lock reads nothing.
+    $queryRaw: async () => {
+      if (txDepth > 0) locks.push({ depth: txDepth });
+      return [{ ok: true }];
     },
     tutorVerification: verification,
     auditLog: {
@@ -218,6 +276,24 @@ vi.mock("@/lib/cache/revalidation", () => ({
 const notify = vi.hoisted(() => ({ notifyUsers: vi.fn(async () => ({ created: 1, duplicates: 0, error: null })) }));
 vi.mock("@/lib/notify/user", () => notify);
 
+const mail = vi.hoisted(() => ({
+  sendGuardedEmail: vi.fn<(input: { eventType: string; to: string; subject: string; text: string }) => Promise<unknown>>(
+    async () => ({ ok: true, messageId: "out-1", status: "sent" }),
+  ),
+}));
+vi.mock("@/lib/notifications/send", () => mail);
+vi.mock("@/lib/mail", () => ({ emailLayout: (heading: string, body: string) => `<h1>${heading}</h1>${body}` }));
+
+const quality = vi.hoisted(() => ({ recomputeQuality: vi.fn<(tutorId: string) => Promise<null>>(async () => null) }));
+vi.mock("../quality", () => quality);
+
+/** The completeness threshold every publish path shares; complete unless a test says otherwise. */
+const READY = { canPublish: true, summary: "Your profile is 100% complete and ready for families to see." };
+const gate = vi.hoisted(() => ({
+  storedProfileVerdict: vi.fn<(db: unknown, tutorId: string) => Promise<{ canPublish: boolean; summary: string } | null>>(),
+}));
+vi.mock("@/lib/tutor/publish-gate", () => gate);
+
 import { AccessDeniedError } from "../access";
 import {
   DECISIONS,
@@ -238,6 +314,7 @@ import {
   parseStrengthTags,
   previewKind,
   statusLabel,
+  sweepVerificationFlips,
 } from "../verification";
 
 /* -------------------------------------------------------------------------- */
@@ -251,13 +328,45 @@ function seedTutor(overrides: Partial<Row> = {}): Row {
     id: "tutor-1",
     slug: "priya-shah",
     displayName: "Priya Shah",
+    status: "draft",
+    approved: false,
     verified: false,
     deletedAt: null,
+    email: null,
     ...overrides,
   };
   db.tutors.push(tutor);
   return tutor;
 }
+
+/**
+ * A tutor who has done everything a tutor can do: photo, a real introduction,
+ * qualification details, subjects, availability and bank details. What is
+ * left is the reviewer's part.
+ */
+function seedReadyTutor(overrides: Partial<Row> = {}): Row {
+  db.banks.push(String(overrides.id ?? "tutor-1"));
+  return seedTutor({
+    userId: "tutor-user-1",
+    ownerEmail: "priya@example.com",
+    avatarUrl: "/avatars/priya.png",
+    bio: "I have taught IB Physics HL for nine years, and most of my students now come to me through word of mouth from earlier ones.",
+    profile: { metadata: { qualifications: [{ title: "MSc Physics, University of Delhi" }] } },
+    subjectCount: 2,
+    availabilityCount: 4,
+    ...overrides,
+  });
+}
+
+/** ID front and back approved, the degree waiting: the next approval completes the documents. */
+function seedDocumentsAllButDegree(tutorId = "tutor-1"): Row {
+  seedVerification({ tutorId, kind: "id-front", status: "approved" });
+  seedVerification({ tutorId, kind: "id-back", status: "approved" });
+  return seedVerification({ tutorId, kind: "degree" });
+}
+
+const notified = (kind: string) =>
+  notify.notifyUsers.mock.calls.filter((call) => (call as unknown as [{ kind: string }])[0].kind === kind);
 
 function seedVerification(overrides: Partial<Row> = {}): Row {
   sequence += 1;
@@ -286,10 +395,17 @@ beforeEach(() => {
   db.verifications.length = 0;
   db.documentViews.length = 0;
   db.auditLogs.length = 0;
+  db.banks.length = 0;
   writes.length = 0;
+  locks.length = 0;
   verificationTableMissing = false;
   sequence = 0;
   applied.mockClear();
+  notify.notifyUsers.mockClear();
+  mail.sendGuardedEmail.mockClear();
+  quality.recomputeQuality.mockClear();
+  gate.storedProfileVerdict.mockReset();
+  gate.storedProfileVerdict.mockResolvedValue(READY);
 });
 
 /* -------------------------------------------------------------------------- */
@@ -397,7 +513,10 @@ describe("strength tags and the degree check", () => {
 /* -------------------------------------------------------------------------- */
 
 describe("approve", () => {
-  it("records the decision and flips the tutor's verified flag", async () => {
+  // Changed on purpose (T1 / audit item 114): this used to assert that ONE
+  // approved document flips `verified`. That was the bug — one approved degree
+  // opened the request feed and the public badge with no ID ever checked.
+  it("records the decision, and one approved document does NOT verify the tutor", async () => {
     seedTutor();
     const row = seedVerification();
 
@@ -420,25 +539,131 @@ describe("approve", () => {
     // not a canned string.
     expect(stored.decisionNote).toBe(REASON);
 
-    expect(db.tutors[0]!.verified).toBe(true);
+    expect(db.tutors[0]!.verified).toBe(false);
+    expect(db.tutors[0]!.approved).toBe(false);
     expect(outcome).toMatchObject({
       verificationId: row.id,
       tutorId: "tutor-1",
       status: "approved",
-      tutorVerified: true,
+      tutorVerified: false,
+      published: false,
     });
+    // The reviewer is told what is still missing instead of guessing.
+    expect(outcome.outstanding).toContain("Photo ID, back");
+    expect(outcome.outstanding).toContain("Degree certificate");
   });
 
-  it("writes the row, the flag and the audit row in one transaction", async () => {
-    seedTutor();
-    const row = seedVerification();
+  it("verifies on the approval that completes all nine, publishes the draft, and says so", async () => {
+    seedReadyTutor();
+    const degree = seedDocumentsAllButDegree();
 
-    await decide({ verificationId: row.id, decision: "approved", reason: REASON });
+    const outcome = await decide({ verificationId: degree.id, decision: "approved", reason: REASON });
 
-    expect(writes.map((write) => write.table)).toEqual(["TutorVerification", "Tutor", "AuditLog"]);
+    expect(outcome).toMatchObject({ tutorVerified: true, published: true, outstanding: [] });
+    expect(db.tutors[0]).toMatchObject({ verified: true, approved: true, status: "active" });
+    expect(notified("tutor.verified")).toHaveLength(1);
+    expect(mail.sendGuardedEmail).toHaveBeenCalledTimes(1);
+    const email = mail.sendGuardedEmail.mock.calls[0]![0];
+    expect(email).toMatchObject({ eventType: "document.verified", to: "priya@example.com", subject: "Degree certificate approved" });
+    expect(email.text).toContain("now live on IB Gram");
+    expect(email.text).toContain("completes your verification");
+  });
+
+  it("writes the row, the publish, the flag and the audit row in one transaction, under the tutor's row lock", async () => {
+    seedReadyTutor();
+    const degree = seedDocumentsAllButDegree();
+
+    await decide({ verificationId: degree.id, decision: "approved", reason: REASON });
+
+    expect(writes.map((write) => write.table)).toEqual(["TutorVerification", "Tutor", "Tutor", "AuditLog"]);
     // Depth 1 on every one of them: a committed approval with no record of who
     // approved it is the exact failure this phase exists to remove.
     expect(writes.every((write) => write.depth === 1)).toBe(true);
+    // Taken inside the transaction, so two reviewers finishing the set at the
+    // same moment cannot both read the other's row as still pending.
+    expect(locks).toEqual([{ depth: 1 }]);
+  });
+
+  it("flips exactly once: a later approval for a verified tutor writes no flag and sends no second welcome", async () => {
+    seedReadyTutor();
+    const degree = seedDocumentsAllButDegree();
+    await decide({ verificationId: degree.id, decision: "approved", reason: REASON });
+    writes.length = 0;
+
+    const second = seedVerification({ kind: "degree" });
+    const outcome = await decide({ verificationId: second.id, decision: "approved", reason: REASON });
+
+    expect(outcome.tutorVerified).toBe(true);
+    expect(writes.map((write) => write.table)).toEqual(["TutorVerification", "AuditLog"]);
+    expect(notified("tutor.verified")).toHaveLength(1);
+  });
+
+  it("publishes but does not verify while the tutor's own part is unfinished", async () => {
+    seedReadyTutor();
+    db.banks.length = 0;
+    const degree = seedDocumentsAllButDegree();
+
+    const outcome = await decide({ verificationId: degree.id, decision: "approved", reason: REASON });
+
+    expect(outcome).toMatchObject({ published: true, tutorVerified: false, outstanding: ["Bank details"] });
+    expect(db.tutors[0]).toMatchObject({ approved: true, status: "active", verified: false });
+    expect(notified("tutor.verified")).toHaveLength(0);
+    expect(mail.sendGuardedEmail.mock.calls[0]![0].text).toContain("Still to do before you are verified: Bank details.");
+  });
+
+  it("approves a paused tutor's profile but leaves it paused, and never touches an archived one", async () => {
+    seedReadyTutor({ status: "paused" });
+    const degree = seedDocumentsAllButDegree();
+    const paused = await decide({ verificationId: degree.id, decision: "approved", reason: REASON });
+    expect(paused.published).toBe(false);
+    expect(db.tutors[0]).toMatchObject({ status: "paused", approved: true });
+
+    db.tutors.length = 0;
+    db.verifications.length = 0;
+    seedReadyTutor({ status: "archived" });
+    const archivedDegree = seedDocumentsAllButDegree();
+    const archived = await decide({ verificationId: archivedDegree.id, decision: "approved", reason: REASON });
+    expect(archived.published).toBe(false);
+    expect(db.tutors[0]).toMatchObject({ status: "archived", approved: false, verified: false });
+  });
+
+  it("does not publish a profile with no subjects to list", async () => {
+    seedReadyTutor({ subjectCount: 0 });
+    const degree = seedDocumentsAllButDegree();
+
+    const outcome = await decide({ verificationId: degree.id, decision: "approved", reason: REASON });
+
+    expect(outcome.published).toBe(false);
+    expect(db.tutors[0]).toMatchObject({ status: "draft", approved: false });
+  });
+
+  it("does not publish a profile below the completeness threshold, and says why", async () => {
+    seedReadyTutor();
+    const degree = seedDocumentsAllButDegree();
+    const short = "62% complete. You cannot publish until you add your rate.";
+    gate.storedProfileVerdict.mockResolvedValue({ canPublish: false, summary: short });
+
+    const outcome = await decide({ verificationId: degree.id, decision: "approved", reason: REASON });
+
+    // The same threshold the console's Publish and the tutor's "Go live again" enforce.
+    expect(gate.storedProfileVerdict).toHaveBeenCalledWith(expect.anything(), "tutor-1");
+    expect(outcome).toMatchObject({ published: false, notPublished: short, tutorVerified: false });
+    expect(db.tutors[0]).toMatchObject({ status: "draft", approved: false, verified: false });
+    expect(db.verifications.find((row) => row.id === degree.id)!.status).toBe("approved");
+  });
+
+  it("refreshes the quality band after the commit, and a failure there does not undo the decision", async () => {
+    seedTutor();
+    const row = seedVerification();
+    quality.recomputeQuality.mockRejectedValueOnce(new Error("quality inputs unavailable"));
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    await expect(decide({ verificationId: row.id, decision: "approved", reason: REASON })).resolves.toMatchObject({
+      status: "approved",
+    });
+    expect(quality.recomputeQuality).toHaveBeenCalledWith("tutor-1");
+    expect(db.verifications[0]!.status).toBe("approved");
+    logged.mockRestore();
   });
 
   it("puts the reason, the tags and the degree check on the audit row", async () => {
@@ -462,9 +687,23 @@ describe("approve", () => {
     expect(metadata.strengthTags).toEqual(["institution-named", "award-date-visible"]);
     expect(metadata.degreeCheck).toBe("register-verified");
     expect(metadata.actorUsername).toBe("asha");
-    // The diff is what a reviewer reads six months later.
-    expect(entry.beforeJson).toMatchObject({ status: "pending", tutorVerified: false });
-    expect(entry.afterJson).toMatchObject({ status: "approved", tutorVerified: true });
+    // The diff is what a reviewer reads six months later. One degree on its
+    // own moves only the document (changed on purpose, item 114): the badge
+    // is not in the diff because it did not move.
+    expect(entry.beforeJson).toMatchObject({ status: "pending" });
+    expect(entry.afterJson).toMatchObject({ status: "approved" });
+    expect(entry.afterJson).not.toHaveProperty("tutorVerified");
+  });
+
+  it("records the badge, the approval and the status on the audit row when the decision moves them", async () => {
+    seedReadyTutor();
+    const degree = seedDocumentsAllButDegree();
+
+    await decide({ verificationId: degree.id, decision: "approved", reason: REASON });
+
+    const entry = db.auditLogs[0]!;
+    expect(entry.beforeJson).toMatchObject({ tutorVerified: false, tutorApproved: false, tutorStatus: "draft" });
+    expect(entry.afterJson).toMatchObject({ tutorVerified: true, tutorApproved: true, tutorStatus: "active" });
   });
 
   it("leaves the verified flag alone when another document already carried it", async () => {
@@ -481,12 +720,15 @@ describe("approve", () => {
     expect(applied).not.toHaveBeenCalled();
   });
 
-  it("purges the public pages only when the badge actually moved", async () => {
-    seedTutor();
-    const row = seedVerification();
+  it("purges the public pages only when the badge or the listing actually moved", async () => {
+    seedTutor({ id: "tutor-2", slug: "lone-degree" });
+    const lone = seedVerification({ tutorId: "tutor-2", kind: "degree" });
+    await decide({ verificationId: lone.id, decision: "approved", reason: REASON });
+    expect(applied).not.toHaveBeenCalled();
 
-    await decide({ verificationId: row.id, decision: "approved", reason: REASON });
-
+    seedReadyTutor();
+    const degree = seedDocumentsAllButDegree();
+    await decide({ verificationId: degree.id, decision: "approved", reason: REASON });
     expect(applied).toHaveBeenCalledTimes(1);
   });
 });
@@ -558,6 +800,111 @@ describe("the tutor is told", () => {
       expect.objectContaining({ kind: "document.rejected", body: note, subjectId: row.id }),
       ["tutor-user-1"],
     );
+  });
+
+  it("emails the reviewer's note to the login's address, falling back to the profile's", async () => {
+    seedTutor({ userId: "tutor-user-1", ownerEmail: "login@example.com", email: "profile@example.com" });
+    const row = seedVerification({ kind: "id-back" });
+    const note = "The back of the card is cut off — re-upload with all four corners visible.";
+
+    await decide({ verificationId: row.id, decision: "more-needed", reason: note });
+
+    const sent = mail.sendGuardedEmail.mock.calls[0]![0];
+    expect(sent).toMatchObject({
+      eventType: "document.rejected",
+      to: "login@example.com",
+      subject: "Photo ID, back: more information needed",
+    });
+    expect(sent.text).toContain(`Their note: ${note}`);
+
+    db.tutors[0]!.ownerEmail = undefined;
+    const again = seedVerification({ kind: "id-back" });
+    await decide({ verificationId: again.id, decision: "rejected", reason: note });
+    expect(mail.sendGuardedEmail.mock.calls[1]![0]).toMatchObject({ to: "profile@example.com", subject: "Photo ID, back was not accepted" });
+  });
+
+  it("sends no email when the tutor has no address at all, and the decision still stands", async () => {
+    seedTutor();
+    const row = seedVerification();
+
+    await decide({ verificationId: row.id, decision: "rejected", reason: "The photo on the card is not legible." });
+
+    expect(mail.sendGuardedEmail).not.toHaveBeenCalled();
+    expect(db.verifications[0]!.status).toBe("rejected");
+  });
+});
+
+describe("the verification sweep: completions that happen outside a decision", () => {
+  /** Documents all approved earlier; the tutor finished their own part since. */
+  function seedApprovedDocuments(tutorId = "tutor-1") {
+    for (const kind of ["id-front", "id-back", "degree"]) seedVerification({ tutorId, kind, status: "approved" });
+  }
+
+  it("flips a tutor who finished their checklist after the documents were approved, exactly once", async () => {
+    seedReadyTutor({ approved: true, status: "active" });
+    seedApprovedDocuments();
+
+    const first = await sweepVerificationFlips(new Date(2026, 11, 8));
+    expect(first).toMatchObject({ checked: 1, verified: ["tutor-1"], failed: [] });
+    expect(db.tutors[0]!.verified).toBe(true);
+
+    const entry = db.auditLogs[0]!;
+    // Not "tutor.verified", which /api/tutor/visibility counts as a staff status change.
+    expect(entry).toMatchObject({ action: "tutor.verification.completed", entityType: "Tutor", entityId: "tutor-1", actorId: null });
+    expect(entry.metadata).toMatchObject({ actorUsername: "verification-sweep", source: "verification-sweep" });
+    expect(notified("tutor.verified")).toHaveLength(1);
+    expect(mail.sendGuardedEmail.mock.calls[0]![0]).toMatchObject({ subject: "You are verified on IB Gram", to: "priya@example.com" });
+    expect(applied).toHaveBeenCalledTimes(1);
+
+    const second = await sweepVerificationFlips(new Date(2026, 11, 8, 0, 5));
+    expect(second).toEqual({ checked: 0, verified: [], failed: [] });
+    expect(db.auditLogs).toHaveLength(1);
+    expect(mail.sendGuardedEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves an unfinished tutor alone and writes no audit row for nothing", async () => {
+    seedReadyTutor({ approved: true, status: "active", availabilityCount: 0 });
+    seedApprovedDocuments();
+
+    const result = await sweepVerificationFlips(new Date(2026, 11, 8));
+
+    expect(result).toEqual({ checked: 1, verified: [], failed: [] });
+    expect(db.tutors[0]!.verified).toBe(false);
+    expect(db.auditLogs).toEqual([]);
+    expect(writes).toEqual([]);
+  });
+
+  it("never publishes: an unpublished tutor stays unpublished and so stays unverified", async () => {
+    // Qualification details count once the profile is approved, so a tutor
+    // somebody unpublished is not complete, and the sweep does not change that.
+    seedReadyTutor({ approved: false, status: "draft" });
+    seedApprovedDocuments();
+
+    const result = await sweepVerificationFlips(new Date(2026, 11, 8));
+
+    expect(result.verified).toEqual([]);
+    expect(db.tutors[0]).toMatchObject({ status: "draft", approved: false, verified: false });
+  });
+
+  it("does not look at a tutor whose newest document is waiting on a reviewer", async () => {
+    seedReadyTutor({ approved: true, status: "active" });
+    seedApprovedDocuments();
+    seedVerification({ kind: "degree" });
+
+    const result = await sweepVerificationFlips(new Date(2026, 11, 8));
+
+    expect(result.verified).toEqual([]);
+    expect(db.tutors[0]!.verified).toBe(false);
+  });
+
+  it("reports an unmigrated verification table as nothing to do", async () => {
+    // The candidate query names the verification relation, so an unmigrated
+    // table fails it with P2021.
+    const { prisma } = await import("@/lib/db");
+    const spy = vi.spyOn(prisma.tutor, "findMany").mockRejectedValueOnce(missingTable());
+
+    await expect(sweepVerificationFlips(new Date(2026, 11, 8))).resolves.toEqual({ checked: 0, verified: [], failed: [] });
+    spy.mockRestore();
   });
 });
 

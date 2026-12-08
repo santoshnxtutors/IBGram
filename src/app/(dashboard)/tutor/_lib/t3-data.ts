@@ -16,7 +16,7 @@ import {
   type GridSlot,
 } from "@/lib/tutor/availability";
 
-import type { ReportSession } from "./t3-rules";
+import { theirTime, type ReportSession } from "./t3-rules";
 import { phase14Ready } from "./phase14";
 
 /**
@@ -127,6 +127,8 @@ export type TimetableClass = {
   clock: string;
   studentId: string | null;
   studentName: string;
+  /** The same class on the student's clock (`theirTime`), or null when it reads the same or is unknown. */
+  theirTime?: string | null;
   meetLink: string | null;
   /**
    * The IB Gram classroom for this class, or null when there cannot be one.
@@ -172,7 +174,9 @@ const SESSION_SELECT = {
   meetLink: true,
   packageId: true,
   bookingId: true,
-  student: { select: { firstName: true, lastName: true, username: true } },
+  student: {
+    select: { firstName: true, lastName: true, username: true, studentProfile: { select: { contactTimezone: true } } },
+  },
   tutor: { select: { hourlyRate: true, currency: true } },
   package: { select: { ratePerSession: true, currency: true } },
   attendance: { select: { role: true, status: true } },
@@ -191,7 +195,13 @@ type SessionRow = {
   packageId: string | null;
   /** Set when the class is a demo — see `valueOf`. */
   bookingId: string | null;
-  student: { firstName: string | null; lastName: string | null; username: string } | null;
+  student: {
+    firstName: string | null;
+    lastName: string | null;
+    username: string;
+    /** Absent where a caller's own select leaves it out (the note desk). */
+    studentProfile?: { contactTimezone: string | null } | null;
+  } | null;
   tutor: { hourlyRate: unknown; currency: string } | null;
   package: { ratePerSession: unknown; currency: string } | null;
   attendance: Array<{ role: string; status: string }>;
@@ -235,11 +245,9 @@ function markOf(row: SessionRow, role: "tutor" | "student"): AttendanceStatus | 
 }
 
 function shapeClass(row: SessionRow, zone: string, clashes: string[]): TimetableClass {
+  const ends = endOf({ id: row.id, scheduledAt: row.scheduledAt, durationMinutes: row.durationMinutes });
   const start = inZone(row.scheduledAt, zone);
-  const end = inZone(
-    endOf({ id: row.id, scheduledAt: row.scheduledAt, durationMinutes: row.durationMinutes }),
-    zone,
-  );
+  const end = inZone(ends, zone);
   const { value, currency } = valueOf(row);
 
   return {
@@ -254,6 +262,7 @@ function shapeClass(row: SessionRow, zone: string, clashes: string[]): Timetable
     clock: `${start.time}–${end.time}`,
     studentId: row.studentId,
     studentName: studentNameOf(row.student),
+    theirTime: theirTime(row.scheduledAt, ends, zone, row.student?.studentProfile?.contactTimezone),
     meetLink: row.meetLink,
     studioHref:
       row.status === "cancelled" || row.status === "rescheduled" ? null : `/studio/${row.id}/`,

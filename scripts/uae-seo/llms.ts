@@ -17,13 +17,22 @@
  *
  * Mirrors scripts/mumbai-seo/llms.ts.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { AREAS_BY_CITY, EMIRATES, EMIRATE_SLUGS, displayName } from "../../src/lib/uae-seo/facts";
 import { uaeSeoPagesMeta } from "../../src/lib/uae-seo/pages-data";
-import { uaeSeoContentBySlug } from "../../src/lib/uae-seo/pages";
+import type { UaeSeoContent } from "../../src/lib/uae-seo/types";
 
 const ROOT = join(import.meta.dirname, "..", "..");
+// The server loads shards one at a time; this script wants all of them, in shard order.
+const PAGES = join(ROOT, "src/lib/uae-seo/pages");
+const uaeSeoContentBySlug: Record<string, UaeSeoContent> = Object.assign(
+  {},
+  ...readdirSync(PAGES)
+    .filter((f) => /^shard-\d{3}\.json$/.test(f))
+    .sort()
+    .map((f) => JSON.parse(readFileSync(join(PAGES, f), "utf8")) as Record<string, UaeSeoContent>),
+);
 const START = "<!-- BEGIN GENERATED: uae -->";
 const END = "<!-- END GENERATED: uae -->";
 

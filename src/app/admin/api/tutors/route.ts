@@ -3,8 +3,7 @@ import { z } from "zod";
 import { hashPassword, validatePasswordPolicy } from "@ibgram/authentication";
 import { normaliseCountryCodes } from "@/lib/countries";
 import { prisma } from "@/lib/db";
-import { tutorCredentialsEmail } from "@/lib/emails";
-import { sendGuardedEmail } from "@/lib/notifications/send";
+import { sendTemplatedEmail } from "@/lib/email-templates/send";
 import { uniqueUsername } from "@/lib/users";
 import { getAffectedPathsForTutor } from "@/lib/cache/affected-paths";
 import { applyRevalidationTargets, jsonNoStore } from "@/lib/cache/revalidation";
@@ -220,11 +219,11 @@ export async function POST(request: NextRequest) {
     );
     // After the commit, and reported rather than thrown: the tutor and the
     // login exist either way, and the editor's login panel can reset and resend.
-    const { ok: emailed } = await sendGuardedEmail({
+    const { ok: emailed } = await sendTemplatedEmail({
       eventType: "user.credentials",
       templateKey: "tutor.credentials",
       to: loginEmail,
-      ...tutorCredentialsEmail({ name: tutor.displayName, email: loginEmail, password: loginPassword }),
+      variables: { name: tutor.displayName, email: loginEmail, password: loginPassword },
     }).catch(() => ({ ok: false }));
     return jsonNoStore(
       { ok: true, id: tutor.id, slug: tutor.slug, tutor, revalidated, login: { email: loginEmail, emailed } },

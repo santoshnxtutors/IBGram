@@ -11,6 +11,7 @@ import { getServerUser } from "@/lib/auth/server";
 import { PER_SESSION_NOTE, RENEWS_NOTE } from "@/lib/booking/checkout-loader";
 import { prisma } from "@/lib/db";
 import { razorpay } from "@/lib/razorpay";
+import { razorpayKeys } from "@/lib/integrations/runtime";
 import {
   CheckoutError,
   packageQuote,
@@ -217,7 +218,8 @@ export async function startPackageRenewal(packageId: string): Promise<ActionResu
     return { ok: false, error: GENERIC };
   }
 
-  const keyId = process.env.RAZORPAY_KEY_ID;
+  // The same pair `razorpay()` creates the order with: Checkout refuses a key id from another account.
+  const keyId = (await razorpayKeys())?.keyId;
   if (!keyId) return { ok: false, error: "Card payments are not switched on yet. Message the team and they will invoice you." };
 
   let terms;

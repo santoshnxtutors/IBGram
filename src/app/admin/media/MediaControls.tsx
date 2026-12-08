@@ -4,7 +4,7 @@ import { useCallback, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Check, Trash2, Upload } from "lucide-react";
 
-import type { MediaActionResult } from "@/lib/media/assets";
+import { HEAVY_BYTES, HEAVY_WIDTH, formatBytes, type MediaActionResult } from "@/lib/media/assets";
 
 import { ReasonDialog } from "../_ui/ReasonDialog";
 import { deleteOrphanAssetAction, saveAltTextAction } from "./actions";
@@ -13,16 +13,21 @@ import { deleteOrphanAssetAction, saveAltTextAction } from "./actions";
  * The three things on this page a server component cannot do.
  *
  * It value-imports only from `./actions` (a `"use server"` module, which is an
- * RPC boundary and safe) and type-imports from `@/lib/media/assets`, which
+ * RPC boundary and safe) and from `@/lib/media/assets`, which is pure and
  * carries no `import "server-only"`. A value import from a server-only module
  * here would 500 every page in the group.
  */
 
 /* ------------------------------------------------------------------ upload */
 
-type UploadState = { busy: boolean; done: number; total: number; errors: string[] };
+type UploadState = { busy: boolean; done: number; total: number; errors: string[]; notes: string[] };
 
-const IDLE: UploadState = { busy: false, done: 0, total: 0, errors: [] };
+const IDLE: UploadState = { busy: false, done: 0, total: 0, errors: [], notes: [] };
+
+/** A chosen file waiting for its alt text. */
+type Staged = { file: File; alt: string };
+
+const isImage = (file: File) => file.type.startsWith("image/");
 
 /**
  * Bulk upload.
@@ -32,6 +37,9 @@ const IDLE: UploadState = { busy: false, done: 0, total: 0, errors: [] };
  * and the size ceiling, and already writes its own audit row. Sequential also
  * means one rejected file reports itself by name and the other nineteen still
  * land, which a single all-or-nothing request cannot do.
+ *
+ * Chosen images wait in a list until each has alt text — the route refuses an
+ * image without — and a file the route re-encoded says so by name.
  */
 export function MediaUploader({ folder }: { folder: string }) {
   const router = useRouter();
@@ -39,20 +47,23 @@ export function MediaUploader({ folder }: { folder: string }) {
   const [state, setState] = useState<UploadState>(IDLE);
   const [dragging, setDragging] = useState(false);
   const [target, setTarget] = useState(folder);
+  const [staged, setStaged] = useState<Staged[]>([]);
 
   const upload = useCallback(
-    async (files: FileList | File[]) => {
-      const list = Array.from(files);
+    async (list: Staged[]) => {
       if (list.length === 0) return;
 
-      setState({ busy: true, done: 0, total: list.length, errors: [] });
+      setStaged([]);
+      setState({ busy: true, done: 0, total: list.length, errors: [], notes: [] });
       const errors: string[] = [];
+      const notes: string[] = [];
       let done = 0;
 
-      for (const file of list) {
+      for (const { file, alt } of list) {
         const body = new FormData();
         body.append("file", file);
         body.append("folder", target.trim() || "general");
+        body.append("altText", alt.trim());
         try {
           const response = await fetch("/admin/api/assets/upload", {
             method: "POST",
@@ -60,22 +71,37 @@ export function MediaUploader({ folder }: { folder: string }) {
             cache: "no-store",
             credentials: "same-origin",
           });
-          if (!response.ok) {
-            const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-            throw new Error(payload?.error ?? `Upload failed (${response.status}).`);
-          }
+          const payload = (await response.json().catch(() => null)) as {
+            error?: string;
+            asset?: { sizeBytes?: number };
+            optimisedFrom?: { bytes: number } | null;
+          } | null;
+          if (!response.ok) throw new Error(payload?.error ?? `Upload failed (${response.status}).`);
           done += 1;
+          if (payload?.optimisedFrom && typeof payload.asset?.sizeBytes === "number") {
+            notes.push(
+              `${file.name} was over budget, so it was stored as WebP: ${formatBytes(payload.optimisedFrom.bytes)} → ${formatBytes(payload.asset.sizeBytes)}.`,
+            );
+          }
         } catch (error) {
           errors.push(`${file.name}: ${error instanceof Error ? error.message : "upload failed"}`);
         }
-        setState((previous) => ({ ...previous, done, errors: [...errors] }));
+        setState((previous) => ({ ...previous, done, errors: [...errors], notes: [...notes] }));
       }
 
-      setState({ busy: false, done, total: list.length, errors });
+      setState({ busy: false, done, total: list.length, errors, notes });
       if (done > 0) router.refresh();
     },
     [router, target],
   );
+
+  // Nothing to describe (PDFs only) goes straight up, as before.
+  const choose = (files: FileList) => {
+    const list = Array.from(files, (file) => ({ file, alt: "" }));
+    if (list.some(({ file }) => isImage(file))) setStaged(list);
+    else void upload(list);
+  };
+  const ready = staged.every(({ file, alt }) => !isImage(file) || alt.trim().length > 0);
 
   return (
     <div
@@ -87,7 +113,7 @@ export function MediaUploader({ folder }: { folder: string }) {
       onDrop={(event) => {
         event.preventDefault();
         setDragging(false);
-        if (event.dataTransfer.files.length > 0) void upload(event.dataTransfer.files);
+        if (event.dataTransfer.files.length > 0) choose(event.dataTransfer.files);
       }}
       className="rounded-[var(--ac-radius)] border border-dashed p-4"
       style={{
@@ -102,7 +128,7 @@ export function MediaUploader({ folder }: { folder: string }) {
         className="hidden"
         accept="image/jpeg,image/png,image/webp,image/gif,image/avif,application/pdf"
         onChange={(event) => {
-          if (event.target.files && event.target.files.length > 0) void upload(event.target.files);
+          if (event.target.files && event.target.files.length > 0) choose(event.target.files);
           event.target.value = "";
         }}
       />
@@ -116,8 +142,10 @@ export function MediaUploader({ folder }: { folder: string }) {
             <Upload aria-hidden style={{ width: 16, height: 16 }} /> Drop files here, or choose them
           </p>
           <p className="mt-1" style={{ color: "var(--ac-ink-2)", fontSize: "var(--ac-text-xs)" }}>
-            JPEG, PNG, WebP, GIF, AVIF or PDF. Add alt text to each image afterwards — an image
-            published without it is unreadable to a screen reader and invisible to image search.
+            JPEG, PNG, WebP, GIF, AVIF or PDF. Each image asks for alt text before it uploads —
+            one published without it is unreadable to a screen reader and invisible to image
+            search. Images over {formatBytes(HEAVY_BYTES)} or {HEAVY_WIDTH} pixels wide are stored
+            as a smaller WebP.
           </p>
         </div>
 
@@ -149,6 +177,72 @@ export function MediaUploader({ folder }: { folder: string }) {
         </button>
       </div>
 
+      {staged.length > 0 && (
+        <form
+          className="mt-3 space-y-2 border-t pt-3"
+          style={{ borderColor: "var(--ac-line)" }}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (ready) void upload(staged);
+          }}
+        >
+          <p style={{ color: "var(--ac-ink)", fontWeight: 600, fontSize: "var(--ac-text-sm)" }}>
+            Describe each image: what it shows, and why it is on the page.
+          </p>
+          <ul className="space-y-2">
+            {staged.map(({ file, alt }, index) => (
+              <li key={`${index}-${file.name}`}>
+                {isImage(file) ? (
+                  <label className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
+                    <span className="min-w-0 truncate sm:w-48" style={{ color: "var(--ac-ink-2)", fontSize: "var(--ac-text-xs)" }}>
+                      Alt text for {file.name}
+                    </span>
+                    <input
+                      required
+                      maxLength={500}
+                      value={alt}
+                      onChange={(event) => {
+                        const next = event.target.value;
+                        setStaged((previous) => previous.map((entry, at) => (at === index ? { ...entry, alt: next } : entry)));
+                      }}
+                      className="h-9 min-w-0 flex-1 rounded-[var(--ac-radius-sm)] border px-2"
+                      style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)", fontSize: "var(--ac-text-sm)" }}
+                    />
+                  </label>
+                ) : (
+                  <p style={{ color: "var(--ac-ink-3)", fontSize: "var(--ac-text-xs)" }}>
+                    {file.name} — not an image, so no alt text.
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="submit"
+              disabled={!ready || state.busy}
+              className="h-9 rounded-[var(--ac-radius-sm)] px-3 font-semibold disabled:opacity-50"
+              style={{ background: "var(--ac-navy-500)", color: "var(--ac-surface)", fontSize: "var(--ac-text-sm)" }}
+            >
+              Upload {staged.length} {staged.length === 1 ? "file" : "files"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setStaged([])}
+              className="h-9 rounded-[var(--ac-radius-sm)] border px-3 font-semibold"
+              style={{ borderColor: "var(--ac-line-strong)", color: "var(--ac-navy-700)", background: "var(--ac-surface)", fontSize: "var(--ac-text-sm)" }}
+            >
+              Cancel
+            </button>
+            {!ready && (
+              <span style={{ color: "var(--ac-ink-2)", fontSize: "var(--ac-text-xs)" }}>
+                Every image needs alt text before anything uploads.
+              </span>
+            )}
+          </div>
+        </form>
+      )}
+
       {state.total > 0 && (
         <p className="mt-3 ac-num" style={{ color: "var(--ac-ink-2)", fontSize: "var(--ac-text-xs)" }} aria-live="polite">
           {state.busy ? `Uploading ${state.done + 1} of ${state.total}…` : `Uploaded ${state.done} of ${state.total}.`}
@@ -162,6 +256,14 @@ export function MediaUploader({ folder }: { folder: string }) {
               <AlertTriangle aria-hidden style={{ width: 12, height: 12, marginTop: 2, flexShrink: 0 }} />
               <span>{error}</span>
             </li>
+          ))}
+        </ul>
+      )}
+
+      {state.notes.length > 0 && (
+        <ul className="mt-2 space-y-1" style={{ color: "var(--ac-ink-2)", fontSize: "var(--ac-text-xs)" }}>
+          {state.notes.map((note) => (
+            <li key={note}>{note}</li>
           ))}
         </ul>
       )}

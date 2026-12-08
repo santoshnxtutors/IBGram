@@ -67,7 +67,7 @@ function configFor(kind: DialogKind, props: AccountControlsProps): DialogConfig 
     case "delete":
       return {
         title: `Delete ${who}`,
-        detail: `The profile comes off the public site immediately and every session is revoked. The whole record — profile, subjects, curriculums, locations, availability, assets, reviews, reach pages and documents — is written to the audit trail, and you have 30 days to restore it. The slug is freed for reuse in the meantime.`,
+        detail: `The profile comes off the public site immediately and every session is revoked. The whole record — profile, subjects, curriculums, locations, availability, assets, reviews, reach pages and documents — is written to the audit trail, and you have 30 days to restore it, here or on Pending deletions. After that it is erased for good. The slug is freed for reuse in the meantime.`,
         confirmLabel: "Delete",
         requireTyped: "DELETE",
         tone: "danger",
@@ -193,7 +193,7 @@ export function AccountControls(props: AccountControlsProps) {
           }}
         >
           {lapsed
-            ? `Deleted. The 30-day recovery window lapsed on ${props.lapsedOn}, so restore is closed — the full record is still on the audit trail under "tutor.soft-delete".`
+            ? `Deleted. The 30-day recovery window lapsed on ${props.lapsedOn}, so restore is closed. A delete made from this strip is then erased under DPDP by the scheduler, snapshot included.`
             : `Deleted and hidden from the public site. ${props.daysRemaining} day${
                 props.daysRemaining === 1 ? "" : "s"
               } left to restore, until ${props.lapsedOn}.`}

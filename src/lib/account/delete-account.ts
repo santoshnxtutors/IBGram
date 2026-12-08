@@ -1,6 +1,7 @@
 import "server-only";
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { getAffectedPathsForTutor } from "@/lib/cache/affected-paths";
 import { applyRevalidationTargets } from "@/lib/cache/revalidation";
@@ -17,6 +18,17 @@ import { applyRevalidationTargets } from "@/lib/cache/revalidation";
 export async function deleteUserAccount(
   userId: string,
   audit: { deletedBy: "self" | "admin"; reason?: string; feedback?: string },
+  options: {
+    /**
+     * Writes the audit row in place of the built-in, unattributed one, inside
+     * the deletion's own transaction: the console's row names who did it and
+     * why, and must commit or roll back with the delete.
+     */
+    writeAudit?: (
+      tx: Prisma.TransactionClient,
+      facts: { accountType: string | null; hadTutorProfile: boolean },
+    ) => Promise<unknown>;
+  } = {},
 ): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
@@ -37,15 +49,20 @@ export async function deleteUserAccount(
   }
 
   const tutor = await prisma.tutor.findUnique({ where: { userId }, select: { id: true, slug: true, avatarUrl: true } });
+  // A tutor is deleted from its record, recoverably for 30 days. Deleting it
+  // here would take the profile, its pages and documents with no way back.
+  if (tutor) {
+    return { ok: false, status: 409, error: "This account has a tutor profile. Delete the tutor from its record instead: that can be restored for 30 days." };
+  }
 
   await prisma.$transaction(async (tx) => {
-    await tx.auditLog.create({
-      data: {
-        action: "account.deleted",
-        entityType: "User",
-        metadata: { accountType: user.accountType, hadTutorProfile: Boolean(tutor), ...audit },
-      },
-    });
+    const facts = { accountType: user.accountType, hadTutorProfile: Boolean(tutor) };
+    if (options.writeAudit) await options.writeAudit(tx, facts);
+    else {
+      await tx.auditLog.create({
+        data: { action: "account.deleted", entityType: "User", metadata: { ...facts, ...audit } },
+      });
+    }
     if (tutor) await tx.tutor.delete({ where: { id: tutor.id } });
 
     /**

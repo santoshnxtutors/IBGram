@@ -221,6 +221,78 @@ describe("loadPerformance", () => {
   });
 });
 
+/**
+ * The three terminal scripts the board replaces: `page-queries.mjs` (one
+ * page's queries), `daily.mjs` (the day-by-day trend) and `www-split.mjs`.
+ */
+describe("loadPerformance — drilldown, daily trend and host split", () => {
+  it("narrows BOTH windows to the one URL, or the deltas compare a page with the whole site", async () => {
+    searchAnalytics.mockResolvedValue(ok([row("ib tutor dubai", 40, 2, 6)]));
+
+    const board = await loadPerformance(28, "query", "https://www.ibgram.com/uae/");
+
+    expect(searchAnalytics).toHaveBeenCalledTimes(2);
+    for (const [query] of searchAnalytics.mock.calls) {
+      expect(query).toMatchObject({
+        dimensions: ["query"],
+        dimensionFilterGroups: [
+          { filters: [{ dimension: "page", operator: "equals", expression: "https://www.ibgram.com/uae/" }] },
+        ],
+      });
+    }
+    expect(board.page).toBe("https://www.ibgram.com/uae/");
+    expect(board.rows[0]?.key).toBe("ib tutor dubai");
+  });
+
+  it("sends no filter without a page", async () => {
+    searchAnalytics.mockResolvedValue(ok([]));
+
+    await loadPerformance(28, "query");
+
+    expect(searchAnalytics.mock.calls[0]?.[0]).not.toHaveProperty("dimensionFilterGroups");
+  });
+
+  it("orders days by date and compares each with the day a window earlier, not with nothing", async () => {
+    searchAnalytics
+      .mockResolvedValueOnce(ok([row("2026-11-08", 100, 5, 6), row("2026-11-07", 300, 9, 5)]))
+      // Seven days earlier on a 7-day window: the same weekday, the same slot.
+      .mockResolvedValueOnce(ok([row("2026-11-01", 80, 2, 8), row("2026-10-31", 300, 9, 5)]));
+
+    const board = await loadPerformance(7, "date");
+
+    expect(board.rows.map((r) => r.key)).toEqual(["2026-11-07", "2026-11-08"]);
+    expect(board.rows[1]).toMatchObject({ clicksDelta: 3, impressionsDelta: 20, positionDelta: 2 });
+    expect(board.rows[1]?.label).toContain("8 Nov 2026");
+    expect(board.hosts).toBeNull();
+  });
+
+  it("splits the page rows by host, with the window before for direction", async () => {
+    searchAnalytics
+      .mockResolvedValueOnce(
+        ok([
+          row("https://www.ibgram.com/uae/", 300, 6, 5),
+          row("https://www.ibgram.com/mumbai/", 100, 1, 9),
+          row("https://ibgram.com/uae/", 50, 0, 20),
+        ]),
+      )
+      .mockResolvedValueOnce(ok([row("https://ibgram.com/uae/", 400, 2, 18)]));
+
+    const board = await loadPerformance(28, "page");
+
+    expect(board.hosts).toEqual([
+      expect.objectContaining({ host: "www.ibgram.com", pages: 2, totals: expect.objectContaining({ impressions: 400 }) }),
+      expect.objectContaining({
+        host: "ibgram.com",
+        pages: 1,
+        totals: expect.objectContaining({ impressions: 50 }),
+        previous: expect.objectContaining({ impressions: 400 }),
+      }),
+    ]);
+    // www's weighted position: (300*5 + 100*9) / 400.
+    expect(board.hosts?.[0]?.totals.position).toBe(6);
+  });
+});
+
 describe("loadSitemaps", () => {
   it("hands the failure through rather than reporting an empty property", async () => {
     listSitemaps.mockResolvedValue(failed("unauthorised"));

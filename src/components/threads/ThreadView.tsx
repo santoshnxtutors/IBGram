@@ -8,7 +8,7 @@ import type { SendRefusal, Viewer } from "@/lib/threads/types";
 
 import { Composer, ComposerDisabled } from "./Composer";
 import { ReportDialog } from "./DashboardDialogs";
-import { MessageBubble } from "./MessageBubble";
+import { MessageBubble, useHydrated } from "./MessageBubble";
 import {
   dayLabel,
   otherParticipants,
@@ -44,6 +44,13 @@ export type ThreadViewProps = {
   /** A thread is selected but its detail has not arrived yet. */
   loading?: boolean;
   className?: string;
+  /**
+   * Replaces the bottom bar outright. The admin inbox passes its own text-only
+   * staff reply (with canned replies), or its own reason there is none.
+   */
+  composer?: ReactNode;
+  /** Messages somebody has reported, marked under the bubble for the safety team. */
+  flaggedIds?: readonly string[];
 };
 
 const PANE = "relative min-h-0 flex-col overflow-hidden rounded-[var(--ac-radius)] border border-[var(--ac-line)] bg-[var(--ac-surface)]";
@@ -83,6 +90,8 @@ export function ThreadView({
   headerActions,
   loading = false,
   className = "",
+  composer,
+  flaggedIds,
 }: ThreadViewProps) {
   const [replyTo, setReplyTo] = useState<ThreadMessage | null>(null);
   const [reporting, setReporting] = useState<ThreadMessage | null>(null);
@@ -118,6 +127,8 @@ export function ThreadView({
    * are written in one place, the scroll handler, so they cannot diverge.
    */
   const [atBottom, setAtBottom] = useState(true);
+  /** Day breaks are the reader's own calendar days; see `useHydrated`. */
+  const hydrated = useHydrated();
   const seenAt = messages.findIndex((m) => m.id === seenLastId);
   const newBelow = atBottom || seenAt < 0 ? 0 : messages.length - 1 - seenAt;
   const newest = messages[messages.length - 1]?.id ?? null;
@@ -179,9 +190,20 @@ export function ThreadView({
   const others = otherParticipants(thread.participants, viewer);
   const title = threadTitle(thread, viewer);
   const face = others[0];
-  /** More than one other person: say who each bubble is from. */
-  const named = others.length > 1;
+  /**
+   * More than one other person: say who each bubble is from. Staff always see
+   * it — they read other people's conversations, where "them" means nobody.
+   */
+  const named = others.length > 1 || viewer.kind === "staff";
   const byId = new Map(thread.participants.map((p) => [p.userId, p]));
+  /**
+   * A line in a tutoring chat from somebody who is neither party is
+   * operations, speaking after the visible join. The dashboards list only the
+   * two parties, so unnamed it would read as the other party's own words.
+   */
+  const authorOf = (m: ThreadMessage) =>
+    (named ? byId.get(m.senderId)?.name : undefined) ??
+    (thread.kind === "tutoring" && !byId.has(m.senderId) ? "IB Gram operations" : undefined);
   /**
    * Reporting needs somebody to report TO. In a support thread the other side
    * already is operations, and a report there would put a complaint about the
@@ -295,7 +317,7 @@ export function ThreadView({
             <div className="min-w-0">
               <p className="font-semibold text-[var(--ac-ink)]">{title}</p>
               <p className="mx-auto mt-1 max-w-xs text-sm text-[var(--ac-ink-2)]">
-                {canSend
+                {canSend && viewer.kind !== "staff"
                   ? `Say hello — photos, files and voice notes work here, and every message also reaches ${
                       face ? face.name.split(" ")[0] : "them"
                     } by email.`
@@ -306,9 +328,15 @@ export function ThreadView({
         )}
         {messages.map((m, i) => {
           const prev = messages[i - 1];
-          const newDay = !prev || dayLabel(prev.createdAt) !== dayLabel(m.createdAt);
+          const newDay = hydrated && (!prev || dayLabel(prev.createdAt) !== dayLabel(m.createdAt));
+          // By sender, not by side: to staff every line is "not mine", and a
+          // tutor's reply grouped under the student's would lose its name.
           const grouped =
-            !newDay && prev?.mine === m.mine && !m.replyTo && +new Date(m.createdAt) - +new Date(prev.createdAt) < 5 * 60_000;
+            !newDay &&
+            prev?.senderId === m.senderId &&
+            prev.kind !== "system" &&
+            !m.replyTo &&
+            +new Date(m.createdAt) - +new Date(prev.createdAt) < 5 * 60_000;
           return (
             <div key={m.id}>
               {newDay && (
@@ -330,7 +358,7 @@ export function ThreadView({
               <MessageBubble
                 message={m}
                 grouped={grouped}
-                authorName={named ? byId.get(m.senderId)?.name : undefined}
+                authorName={authorOf(m)}
                 onOpenImage={setLightbox}
                 onReply={actions && canSend ? setReplyTo : undefined}
                 onDelete={actions?.deleteMessage}
@@ -338,6 +366,15 @@ export function ThreadView({
                 onReport={reportable ? setReporting : undefined}
                 onJumpTo={jumpTo}
               />
+              {flaggedIds?.includes(m.id) && (
+                <p
+                  className={`px-1 text-[length:var(--ac-text-micro)] font-semibold text-[var(--ac-danger)] ${
+                    m.mine ? "text-right" : ""
+                  }`}
+                >
+                  Reported
+                </p>
+              )}
             </div>
           );
         })}
@@ -354,7 +391,9 @@ export function ThreadView({
         </button>
       )}
 
-      {actions && canSend ? (
+      {composer !== undefined ? (
+        composer
+      ) : actions && canSend ? (
         <Composer
           error={error}
           replyTo={replyTo}

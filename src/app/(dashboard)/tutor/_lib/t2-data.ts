@@ -29,6 +29,7 @@ import "server-only";
  */
 
 import { cache } from "react";
+import { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/db";
 import { getServerUser } from "@/lib/auth/server";
@@ -94,6 +95,8 @@ export const tutorContext = cache(async (): Promise<TutorContext | null> => {
       id: true,
       displayName: true,
       verified: true,
+      status: true,
+      approved: true,
       phone: true,
       headline: true,
       experienceYears: true,
@@ -141,6 +144,8 @@ export const tutorContext = cache(async (): Promise<TutorContext | null> => {
     matchable: matchableTutor({
       tutorId: tutor.id,
       verified: tutor.verified,
+      status: tutor.status,
+      approved: tutor.approved,
       acceptingStudents: duty,
       subjects: tutor.subjects,
       curriculums: tutor.curriculums,
@@ -222,6 +227,46 @@ export const URGENCIES: ReadonlySet<string> = new Set<RequestUrgency>(["immediat
  * one. Nothing reads it: masking drops the whole object.
  */
 export const requestFeed = cache(async (ctx: TutorContext): Promise<RequestFeed> => {
+  const open = await readOpenRequests(null);
+  if (!Array.isArray(open)) return open;
+
+  const verdict = matchOpenRequests(ctx.matchable, open);
+
+  // Only this tutor's own proposals, and only for the requests on screen, so
+  // the composer is disabled with the real reason rather than failing on send.
+  const mine = await myProposals(ctx.tutorId, verdict.requests.map((r) => r.id));
+  if (mine.state === "not-migrated") return mine;
+
+  const entries: FeedEntry[] = verdict.requests.map((request) => {
+    const allowed = canSendProposal({
+      tutorId: ctx.tutorId,
+      requestId: request.id,
+      existing: mine.proposals,
+    });
+    return { request, blockedReason: allowed.ok ? null : allowed.reason };
+  });
+
+  return { state: "ready", verdict, entries };
+});
+
+/**
+ * Is this one request open AND in this tutor's feed right now?
+ *
+ * The send path's check, through the same matcher as the feed. "Open" alone let
+ * a tutor whose profile is paused or unapproved, who marked themselves full, or
+ * who does not teach the subject pitch to any request whose id they held.
+ */
+export async function requestInMyFeed(
+  ctx: TutorContext,
+  requestId: string,
+): Promise<NotMigrated | { state: "ready"; verdict: MatchVerdict }> {
+  const open = await readOpenRequests(requestId);
+  if (!Array.isArray(open)) return open;
+  return { state: "ready", verdict: matchOpenRequests(ctx.matchable, open) };
+}
+
+/** Open requests with their contact details, newest first; `only` narrows to one id. */
+async function readOpenRequests(only: string | null): Promise<OpenRequest[] | NotMigrated> {
   let rows: RequestRow[];
   try {
     rows = await prisma.$queryRaw<RequestRow[]>`
@@ -231,7 +276,7 @@ export const requestFeed = cache(async (ctx: TutorContext): Promise<RequestFeed>
              u."email" AS "studentEmail"
       FROM "StudentRequest" r
       JOIN "User" u ON u."id" = r."studentId"
-      WHERE r."status" = 'open'
+      WHERE r."status" = 'open' ${only === null ? Prisma.empty : Prisma.sql`AND r."id" = ${only}`}
       ORDER BY r."createdAt" DESC
       LIMIT 200
     `;
@@ -241,7 +286,7 @@ export const requestFeed = cache(async (ctx: TutorContext): Promise<RequestFeed>
     throw error;
   }
 
-  const open: OpenRequest[] = rows
+  return rows
     // A row with an unknown mode or urgency is dropped rather than coerced: a
     // coerced "online" would show a tutor a request they cannot teach, and the
     // CHECK constraints mean this can only happen on a hand-edited row.
@@ -264,25 +309,7 @@ export const requestFeed = cache(async (ctx: TutorContext): Promise<RequestFeed>
         phone: "",
       },
     }));
-
-  const verdict = matchOpenRequests(ctx.matchable, open);
-
-  // Only this tutor's own proposals, and only for the requests on screen, so
-  // the composer is disabled with the real reason rather than failing on send.
-  const mine = await myProposals(ctx.tutorId, verdict.requests.map((r) => r.id));
-  if (mine.state === "not-migrated") return mine;
-
-  const entries: FeedEntry[] = verdict.requests.map((request) => {
-    const allowed = canSendProposal({
-      tutorId: ctx.tutorId,
-      requestId: request.id,
-      existing: mine.proposals,
-    });
-    return { request, blockedReason: allowed.ok ? null : allowed.reason };
-  });
-
-  return { state: "ready", verdict, entries };
-});
+}
 
 /* ────────────────────────────────────────────────────────────────────────────
  * Proposals sent

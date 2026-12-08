@@ -1,6 +1,39 @@
-import { expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
 
 import { ADMIN_ROUTES, VIEWPORTS } from "./admin-routes";
+
+/**
+ * Conformance failures only, not best-practice advice — at WCAG 2.2 AA, the
+ * level docs/adminplan.md commits the console to ("verified in CI, not by eye").
+ */
+const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+/**
+ * axe, once the design tokens are applied.
+ *
+ * In dev the stylesheet is injected AFTER `domcontentloaded`, and until it
+ * lands every `var(--ac-…)` colour is invalid, so text renders black on white
+ * and axe passes contrast it should fail. `--ac-navy-500` is on `:root` in
+ * src/app/admin/_ui/tokens.css; a value there proves the sheet is live.
+ * (e2e/tutor-shell.spec.ts found this the hard way: its warmer second run
+ * stopped reporting a real violation.)
+ */
+async function axeViolations(page: Page): Promise<string[]> {
+  await page.waitForLoadState("load");
+  await page.waitForFunction(
+    () => getComputedStyle(document.documentElement).getPropertyValue("--ac-navy-500").trim() !== "",
+    null,
+    { timeout: 90_000 },
+  );
+  const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  // The rule, the impact and a selector: enough to fix it from the report
+  // without reopening the browser.
+  return violations.map(
+    (violation) =>
+      `${violation.id} (${violation.impact}) x${violation.nodes.length} e.g. ${JSON.stringify(violation.nodes[0]?.target)} ${(violation.nodes[0]?.html ?? "").slice(0, 120)}`,
+  );
+}
 
 /**
  * The gate Phase 0 was supposed to ship: every admin route renders, carries its
@@ -39,6 +72,29 @@ test.describe("admin renders", () => {
       expect(consoleErrors, `${route} logged: ${consoleErrors.join(" | ")}`).toEqual([]);
     });
   }
+});
+
+test.describe("axe", () => {
+  for (const route of ADMIN_ROUTES) {
+    test(`${route} has no WCAG 2.2 AA violations`, async ({ page }) => {
+      await page.goto(route, { waitUntil: "domcontentloaded" });
+      await expect(page, `${route} redirected away`).not.toHaveURL(/\/admin\/login/);
+
+      const found = await axeViolations(page);
+      expect(found, `${route} has axe violations: ${found.join(" | ")}`).toEqual([]);
+    });
+  }
+
+  // The routes above run at the desktop default, where the phone shell — the
+  // bottom bar and the sheet it opens — is hidden by media query, so axe never
+  // sees it. The shell is the same on every route; one page covers it.
+  test("the phone shell has no WCAG 2.2 AA violations", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto("/admin/dashboard/", { waitUntil: "domcontentloaded" });
+
+    const found = await axeViolations(page);
+    expect(found, `the 360px shell has axe violations: ${found.join(" | ")}`).toEqual([]);
+  });
 });
 
 test.describe("no horizontal scroll", () => {

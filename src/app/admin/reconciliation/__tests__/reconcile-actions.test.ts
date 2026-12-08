@@ -254,6 +254,25 @@ describe("importSettlementAction", () => {
     expect(window.gte.toISOString()).toBe("2026-10-10T00:00:00.000Z");
   });
 
+  it("starts the window at paidFrom when the caller knows the report's real coverage", async () => {
+    // The scheduled pull covers whole months; a payment that settled before
+    // they began is not in them and must not be reported as never settled.
+    const { runReconciliation } = await import("../run-reconciliation");
+    const paidFrom = new Date("2026-11-03T18:30:00.000Z");
+    await runReconciliation({
+      lines: [
+        { settlementRef: "setl_1", gatewayPaymentId: "pay_A1", orderId: null, amount: "12000.00", settledAt: new Date("2026-11-09T00:00:00Z") },
+      ],
+      ctx: h.ctx as never,
+      paidFrom,
+    });
+
+    const where = db.payment.findMany.mock.calls[0]![0].where as {
+      OR: Array<{ paidAt?: { gte: Date; lte: Date } }>;
+    };
+    expect(where.OR.find((clause) => clause.paidAt)!.paidAt!.gte).toEqual(paidFrom);
+  });
+
   it("refuses an empty paste", async () => {
     await expect(importSettlementAction(form({ report: "   " }))).resolves.toMatchObject({ ok: false });
     expect(db.payment.findMany).not.toHaveBeenCalled();

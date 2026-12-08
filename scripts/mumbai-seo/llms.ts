@@ -57,7 +57,7 @@ type Content = {
 const metas: Meta[] = JSON.parse(readFileSync(join(ROOT, "src/lib/mumbai-seo/pages-data.json"), "utf8"));
 const content: Record<string, Content> = {};
 const pagesDir = join(ROOT, "src/lib/mumbai-seo/pages");
-for (const f of readdirSync(pagesDir).filter((x) => x.endsWith(".json"))) {
+for (const f of readdirSync(pagesDir).filter((x) => /^shard-\d{3}\.json$/.test(x)).sort()) {
   Object.assign(content, JSON.parse(readFileSync(join(pagesDir, f), "utf8")));
 }
 

@@ -21,6 +21,7 @@ import "server-only";
  *      not the thing the tutor is being told about.
  */
 
+import { isViewingAs } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
 import {
   applyTransition,
@@ -255,7 +256,8 @@ async function stampViewed(proposals: TutorPitch[], now: Date): Promise<void> {
     })
     .map((pitch) => pitch.id);
 
-  if (ids.length === 0) return;
+  // Staff viewing the dashboard as this family have not opened anything themselves.
+  if (ids.length === 0 || (await isViewingAs())) return;
 
   try {
     await prisma.tutorProposal.updateMany({

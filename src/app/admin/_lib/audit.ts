@@ -2,6 +2,7 @@ import "server-only";
 
 import { prisma } from "@/lib/db";
 import { getStaffContext, type StaffContext } from "./access";
+import { MIN_REASON_LENGTH } from "./capabilities";
 
 /**
  * The audit spine.
@@ -27,6 +28,11 @@ export type MutateInput<T> = {
   entityId?: string | ((result: T) => string | null);
   /** Required for destructive or privileged actions; recorded verbatim. */
   reason?: string;
+  /**
+   * A delete or other change that cannot be put back. Refused without a reason
+   * of at least MIN_REASON_LENGTH characters, before anything runs.
+   */
+  destructive?: boolean;
   /** State before the change, for the diff shown in the audit trail. */
   before?: unknown;
   /** Explicit after-state. Omit to use whatever `run` returns. */
@@ -121,38 +127,76 @@ export async function mutate<T>(input: MutateInput<T>): Promise<T> {
  * is not looked up twice.
  */
 export async function mutateAs<T>(ctx: StaffContext, input: MutateInput<T>): Promise<T> {
-  const reason = input.reason?.trim() || null;
+  refuseUnexplained(input);
 
   return prisma.$transaction(async (tx) => {
     const result = await input.run(tx);
-
-    const after = input.after !== undefined ? input.after : result;
-    const diff = diffOf(input.before, after);
-
-    await tx.auditLog.create({
-      data: {
-        // `env:` ids belong to the cutover owner who has no User row yet;
-        // storing one would violate the foreign key.
-        actorId: ctx.userId.startsWith("env:") ? null : ctx.userId,
-        action: input.action,
-        entityType: input.entityType,
-        entityId: (typeof input.entityId === "function" ? input.entityId(result) : input.entityId) ?? null,
-        beforeJson: (diff ? toJson(diff.before) : toJson(input.before)) as never,
-        afterJson: (diff ? toJson(diff.after) : toJson(after)) as never,
-        metadata: toJson({
-          ...(input.metadata ?? {}),
-          reason,
-          actorUsername: ctx.username,
-          actorLevel: ctx.level,
-          ...(ctx.impersonating ? { impersonatedUserId: ctx.impersonating.userId } : {}),
-        }) as never,
-        ipAddress: ctx.ip,
-        userAgent: ctx.userAgent,
-      },
+    await writeAuditRow(tx, ctx, {
+      ...input,
+      entityId: typeof input.entityId === "function" ? input.entityId(result) : input.entityId,
+      after: input.after !== undefined ? input.after : result,
     });
-
     return result;
   }, input.transaction);
+}
+
+type AuditTx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
+type AuditRowInput = Omit<MutateInput<unknown>, "run" | "transaction" | "entityId"> & { entityId?: string | null };
+
+function refuseUnexplained(input: { action: string; reason?: string; destructive?: boolean }): void {
+  if (input.destructive && (input.reason?.trim().length ?? 0) < MIN_REASON_LENGTH) {
+    throw new AuditRequiredError(
+      `Refusing to run "${input.action}": it cannot be undone, so it needs a reason of at least ${MIN_REASON_LENGTH} characters.`,
+    );
+  }
+}
+
+/**
+ * The row `mutateAs` writes, for a caller that has to own its transaction
+ * (account deletion cleans up files after commit). Pass the transaction the
+ * change runs in, so the row commits or rolls back with it. Same rule: a
+ * destructive action without a reason throws.
+ */
+export async function writeAuditRow(tx: AuditTx, ctx: StaffContext, input: AuditRowInput): Promise<void> {
+  refuseUnexplained(input);
+  const diff = diffOf(input.before, input.after);
+  await tx.auditLog.create({
+    data: {
+      // `env:` ids belong to the cutover owner who has no User row yet;
+      // storing one would violate the foreign key.
+      actorId: ctx.userId.startsWith("env:") ? null : ctx.userId,
+      action: input.action,
+      entityType: input.entityType,
+      entityId: input.entityId ?? null,
+      beforeJson: (diff ? toJson(diff.before) : toJson(input.before)) as never,
+      afterJson: (diff ? toJson(diff.after) : toJson(input.after)) as never,
+      metadata: toJson({
+        ...(input.metadata ?? {}),
+        reason: input.reason?.trim() || null,
+        actorUsername: ctx.username,
+        actorLevel: ctx.level,
+        ...(ctx.impersonating ? { impersonatedUserId: ctx.impersonating.userId } : {}),
+      }) as never,
+      ipAddress: ctx.ip,
+      userAgent: ctx.userAgent,
+      requestId: ctx.requestId ?? null,
+    },
+  });
+}
+
+/**
+ * The typed reason a DELETE carries in its JSON body, or the 422 to answer
+ * without one. Call it after the capability gate, so someone who may not
+ * delete gets the 404 rather than a prompt that confirms the route exists.
+ */
+export async function requireReason(request: Request): Promise<string | Response> {
+  const body = (await request.json().catch(() => null)) as { reason?: unknown } | null;
+  const reason = typeof body?.reason === "string" ? body.reason.trim() : "";
+  if (reason.length >= MIN_REASON_LENGTH) return reason;
+  return Response.json(
+    { error: `Write a reason of at least ${MIN_REASON_LENGTH} characters. A delete cannot be undone, so the reason goes on the audit trail.` },
+    { status: 422, headers: { "cache-control": "no-store" } },
+  );
 }
 
 /** A page view inside /admin. Never blocks the response. */
@@ -197,6 +241,8 @@ export async function recordAccess(input: {
     | "lockout"
     | "impersonate.start"
     | "impersonate.end"
+    /** One dashboard request served while viewing as someone; "failed" = a write refused. */
+    | "impersonate.request"
     | "denied"
     /** A staff member read a conversation they are not a visible party to. */
     | "thread.read";

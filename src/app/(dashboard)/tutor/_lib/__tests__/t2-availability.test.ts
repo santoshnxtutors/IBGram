@@ -48,12 +48,17 @@ const db = {
 const h = {
   tutorContext: vi.fn(),
   myProposals: vi.fn(),
+  requestInMyFeed: vi.fn(),
 };
 
 vi.mock("@/lib/db", () => ({ prisma: db, default: db }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/headers", () => ({ cookies: vi.fn(async () => ({ toString: () => "" })) }));
-vi.mock("../t2-data", () => ({ tutorContext: h.tutorContext, myProposals: h.myProposals }));
+vi.mock("../t2-data", () => ({
+  tutorContext: h.tutorContext,
+  myProposals: h.myProposals,
+  requestInMyFeed: h.requestInMyFeed,
+}));
 
 const { sendProposalAction } = await import("../t2-actions");
 
@@ -114,9 +119,39 @@ beforeEach(() => {
   db.tutorAvailability.findMany.mockResolvedValue(GRID);
   db.teachingHoliday.findMany.mockResolvedValue([]);
   db.tutorAvailabilityException.findMany.mockResolvedValue([]);
-  // The open-request check, then the INSERT.
-  db.$queryRaw.mockResolvedValue([{ id: "req-1" }]);
+  // The request is open and in this tutor's feed; then the INSERT.
+  h.requestInMyFeed.mockResolvedValue({
+    state: "ready",
+    verdict: { requests: [{ id: "req-1" }], blockedBy: null, emptyReason: null },
+  });
   db.$executeRaw.mockResolvedValue(1);
+});
+
+describe("sendProposalAction, against the feed's own gate", () => {
+  it("refuses a paused profile with the feed's reason, and writes nothing", async () => {
+    h.requestInMyFeed.mockResolvedValue({
+      state: "ready",
+      verdict: { requests: [], blockedBy: "paused", emptyReason: "Your profile is paused." },
+    });
+
+    const result = await sendProposalAction(form([TUE_16_00, NEXT_TUE_16_00]));
+
+    expect(result).toEqual({ ok: false, error: "Your profile is paused." });
+    expect(db.$executeRaw).not.toHaveBeenCalled();
+  });
+
+  it("refuses an open request the matcher does not give this tutor", async () => {
+    h.requestInMyFeed.mockResolvedValue({
+      state: "ready",
+      verdict: { requests: [], blockedBy: null, emptyReason: "No open requests match." },
+    });
+
+    const result = await sendProposalAction(form([TUE_16_00, NEXT_TUE_16_00]));
+
+    expect(result.ok).toBe(false);
+    expect(h.requestInMyFeed).toHaveBeenCalledWith(expect.objectContaining({ tutorId: TUTOR_ID }), "req-1");
+    expect(db.$executeRaw).not.toHaveBeenCalled();
+  });
 });
 
 describe("sendProposalAction, against the tutor's closures", () => {

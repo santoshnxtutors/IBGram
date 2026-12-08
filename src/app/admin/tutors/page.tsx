@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import Link from "next/link";
 
+import { tableReady } from "@/lib/admin/schema-ready";
 import { prisma } from "@/lib/db";
 
 import { AdminShell } from "../_components/AdminShell";
@@ -11,6 +12,7 @@ import { loadInspectorRecord } from "../_lib/inspector";
 import { listMacros } from "../_lib/macros";
 import { maskEmail, maskPhone } from "../_lib/masking";
 import { querySurface } from "../_lib/surface-query";
+import { scopeWhere, withScope } from "../_lib/scope";
 import { ExportButton } from "../_ui/ExportButton";
 import { FilterButton } from "../_ui/FilterSheet";
 import { FilterChips } from "../_ui/FilterChips";
@@ -21,8 +23,8 @@ import { MetricRail } from "../_ui/page-shell";
 import { Ledger, type LedgerColumn } from "../_ui/ledger";
 import { LedgerSelectionProvider } from "../_ui/LedgerSelection";
 import { toPrismaWhere } from "../_ui/ledger-filters";
-import { buildHref, offsetFor, toPrismaOrderBy } from "../_ui/ledger-state";
-import { Money, StatusDot, Timestamp, type DotTone, type SpineState } from "../_ui/marks";
+import { NEWEST_FIRST, buildHref, finishPage, parsePage, planPage, toPrismaOrderBy } from "../_ui/ledger-state";
+import { BandStrip, Money, StatusDot, Timestamp, type DotTone, type SpineState } from "../_ui/marks";
 import { TutorsBulkBar } from "./TutorsBulkBar";
 import { TutorsViewTabs } from "./TutorsViewTabs";
 
@@ -52,6 +54,8 @@ type TutorRow = {
    */
   hourlyRate: string | null;
   currency: string;
+  /** The quality band, 1–7; null when never scored or TutorQuality is not migrated. */
+  band: number | null;
 };
 
 /**
@@ -199,6 +203,11 @@ function buildColumns(showContact: boolean): Array<LedgerColumn<TutorRow>> {
       ),
     },
     {
+      key: "band",
+      header: "Quality",
+      cell: (row) => (row.band == null ? "—" : <BandStrip band={row.band} label={`${row.displayName}'s quality`} />),
+    },
+    {
       key: "rating",
       header: "Rating",
       sortable: true,
@@ -266,8 +275,10 @@ export default async function AdminTutorsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireCapability("people.view");
+  const viewer = await requireCapability("people.view");
   const query = await searchParams;
+  // The viewer's territory: null for owners and global staff.
+  const scope = scopeWhere(viewer, "tutors");
 
   let result: Awaited<ReturnType<typeof querySurface<TutorRow>>> = null;
   let rows: TutorRow[] = [];
@@ -278,16 +289,16 @@ export default async function AdminTutorsPage({
   let loadError: string | null = null;
 
   try {
-    result = await querySurface<TutorRow>(SURFACE, query);
+    result = await querySurface<TutorRow>(SURFACE, query, viewer);
 
     if (result) {
       // `toPrismaWhere` compiles only fields the surface published and always
       // returns an object keyed by `AND`, so adding `deletedAt` cannot collide
       // with a clause the URL asked for.
-      const where = {
-        ...toPrismaWhere(result.filters, result.surface.filterFields),
-        ...SOFT_DELETE,
-      } as Prisma.TutorWhereInput;
+      const where = withScope(
+        { ...toPrismaWhere(result.filters, result.surface.filterFields), ...SOFT_DELETE },
+        scope,
+      ) as Prisma.TutorWhereInput;
       // `parseMultiSort` has already dropped any key the surface did not
       // publish in `sortableKeys`, so every key left here is a real column.
       const orderBy =
@@ -295,22 +306,37 @@ export default async function AdminTutorsPage({
           ? (toPrismaOrderBy(result.sort) as Prisma.TutorOrderByWithRelationInput[])
           : [{ createdAt: "desc" as const }];
 
+      // The same page plan querySurface used, so the pager's cursors are this query's rows.
+      const plan = planPage(query, parsePage(query), result.sort.length > 0 ? null : NEWEST_FIRST);
       const [scopedRows, scopedTotal] = await Promise.all([
         prisma.tutor.findMany({
-          where,
-          orderBy,
+          where: plan.where ? { AND: [where, plan.where] } : where,
+          orderBy: plan.orderBy ?? orderBy,
           select: TUTOR_SELECT,
-          skip: offsetFor(result.page),
-          take: result.page.pageSize,
+          skip: plan.skip,
+          take: plan.take,
         }),
         prisma.tutor.count({ where }),
       ]);
+      const shown = finishPage(plan, scopedRows, scopedTotal, (row) => row.createdAt);
+      result.page = shown.page;
+      // Bands in their own query, only once the table exists: selected through
+      // the relation, an unmigrated TutorQuality would fail the whole list.
+      const bands =
+        shown.rows.length > 0 && (await tableReady("TutorQuality"))
+          ? await prisma.tutorQuality.findMany({
+              where: { tutorId: { in: shown.rows.map((row) => row.id) } },
+              select: { tutorId: true, band: true },
+            })
+          : [];
+      const bandOf = new Map(bands.map((entry) => [entry.tutorId, entry.band]));
       // `Decimal` -> string at the loader, once. The rest of the page only
       // ever formats it.
-      rows = scopedRows.map((row) => ({
+      rows = shown.rows.map((row) => ({
         ...row,
         hourlyRate: row.hourlyRate == null ? null : row.hourlyRate.toString(),
         currency: row.currency || "INR",
+        band: bandOf.get(row.id) ?? null,
       }));
       total = scopedTotal;
     }
@@ -319,7 +345,7 @@ export default async function AdminTutorsPage({
     // and two groupBy calls would be two round trips for facts one already has.
     const grouped = await prisma.tutor.groupBy({
       by: ["status", "verified"],
-      where: SOFT_DELETE,
+      where: withScope(SOFT_DELETE, scope),
       _count: { _all: true },
     });
     counts = grouped.map((entry) => ({
@@ -331,8 +357,8 @@ export default async function AdminTutorsPage({
     // The two queues nothing counted: tutors who cannot sign in, and tutors
     // who cannot be sold. Both are work, so both belong on the rail.
     [noLogin, noRate] = await Promise.all([
-      prisma.tutor.count({ where: { ...SOFT_DELETE, userId: null } }),
-      prisma.tutor.count({ where: { ...SOFT_DELETE, hourlyRate: null } }),
+      prisma.tutor.count({ where: withScope({ ...SOFT_DELETE, userId: null }, scope) }),
+      prisma.tutor.count({ where: withScope({ ...SOFT_DELETE, hourlyRate: null }, scope) }),
     ]);
   } catch (error) {
     loadError = error instanceof Error ? error.message : "Could not load tutors.";
@@ -465,7 +491,7 @@ export default async function AdminTutorsPage({
                   query={query}
                 />
                 {mayEdit && (
-                  <TutorsBulkBar filters={result?.filterParam ?? null} totalMatching={total} />
+                  <TutorsBulkBar filters={result?.filterParam ?? null} totalMatching={total} macros={macros} />
                 )}
               </>
             }

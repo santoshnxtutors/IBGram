@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/db";
 import {
+  EMAIL_HOURLY_CAP_KEY,
   EMAIL_KILL_SWITCH_KEY,
-  GLOBAL_HOURLY,
+  hourlyCapFromSetting,
   PER_RECIPIENT_DAILY,
   PER_RECIPIENT_HOURLY,
 } from "@/lib/notifications/types";
@@ -11,7 +12,7 @@ import { AdminEmptyState, AdminPageHeader } from "../../_components/AdminPrimiti
 import { isMissingTableError, requireCapability } from "../../_lib/access";
 import { matrixSummary, type MatrixRule } from "../../_lib/notification-matrix";
 import { MetricRail, Panel } from "../../_ui/page-shell";
-import { EmailKillSwitchPanel, NotificationMatrix } from "./NotificationsClient";
+import { EmailHourlyCapPanel, EmailKillSwitchPanel, NotificationMatrix } from "./NotificationsClient";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Notifications | IB Gram Admin" };
@@ -31,6 +32,20 @@ export const metadata = { title: "Notifications | IB Gram Admin" };
  * configure a notification that can never be delivered — indistinguishable,
  * afterwards, from one that simply was not set up.
  */
+
+const formatWhen = (at: Date) =>
+  new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(at);
+
+/** The cap setting's reason and time, beside the number `hourlyCapFromSetting` reads. */
+function readCapNote(value: unknown): { reason: string | null; at: Date | null } {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return { reason: null, at: null };
+  const record = value as Record<string, unknown>;
+  const at = typeof record.at === "string" ? new Date(record.at) : null;
+  return {
+    reason: typeof record.reason === "string" && record.reason ? record.reason : null,
+    at: at && !Number.isNaN(at.getTime()) ? at : null,
+  };
+}
 
 /** The automation page's narrowing, applied to the email switch. */
 function readKillSwitch(value: unknown): { on: boolean; reason: string | null; at: Date | null } {
@@ -52,10 +67,11 @@ export default async function NotificationsPage() {
   let rules: MatrixRule[] = [];
   let templateKeys: string[] = [];
   let killSwitch = { on: false, reason: null as string | null, at: null as Date | null };
+  let cap = { perHour: hourlyCapFromSetting(null), reason: null as string | null, at: null as Date | null };
   let loadError: string | null = null;
 
   try {
-    const [ruleRows, templateRows, setting] = await Promise.all([
+    const [ruleRows, templateRows, setting, capSetting] = await Promise.all([
       prisma.notificationRule.findMany({
         orderBy: [{ eventType: "asc" }, { audience: "asc" }],
         select: {
@@ -72,11 +88,13 @@ export default async function NotificationsPage() {
       }),
       prisma.emailTemplate.findMany({ orderBy: { key: "asc" }, select: { key: true } }),
       prisma.siteSetting.findUnique({ where: { key: EMAIL_KILL_SWITCH_KEY }, select: { value: true } }),
+      prisma.siteSetting.findUnique({ where: { key: EMAIL_HOURLY_CAP_KEY }, select: { value: true } }),
     ]);
 
     rules = ruleRows as MatrixRule[];
     templateKeys = templateRows.map((row) => row.key);
     killSwitch = readKillSwitch(setting?.value);
+    cap = { perHour: hourlyCapFromSetting(capSetting?.value), ...readCapNote(capSetting?.value) };
   } catch (error) {
     loadError = isMissingTableError(error)
       ? "Notification rules are not set up on this environment yet — the Phase 7 migration has not been run. Nothing is broken: every email still comes from the code path that sent it before."
@@ -113,25 +131,24 @@ export default async function NotificationsPage() {
           <EmailKillSwitchPanel
             on={killSwitch.on}
             reason={killSwitch.reason}
-            since={
-              killSwitch.at
-                ? new Intl.DateTimeFormat("en-IN", {
-                    dateStyle: "medium",
-                    timeStyle: "short",
-                    timeZone: "Asia/Kolkata",
-                  }).format(killSwitch.at)
-                : null
-            }
+            since={killSwitch.at ? formatWhen(killSwitch.at) : null}
+          />
+
+          <EmailHourlyCapPanel
+            perHour={cap.perHour}
+            reason={cap.reason}
+            since={cap.at ? formatWhen(cap.at) : null}
           />
 
           <Panel className="mb-6">
             <p className="ac-section mb-1">The ceilings that apply on top of every rule</p>
             <p className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
               No address gets more than {PER_RECIPIENT_HOURLY} emails an hour or {PER_RECIPIENT_DAILY} a day, and
-              the platform sends at most {GLOBAL_HOURLY} an hour in total — crossing that queues rather than
-              drops. Transactional mail (receipts, password resets, credentials) is exempt from all of it,
-              because being throttled out of a receipt is a billing dispute. None of these can be raised from
-              this page: they are constants in the code so that changing one is a commit somebody reviews.
+              the platform sends at most {cap.perHour.toLocaleString("en-IN")} an hour in total — crossing that
+              queues rather than drops. Transactional mail (receipts, password resets, credentials) is exempt from
+              the per-address ceilings, because being throttled out of a receipt is a billing dispute. The
+              per-address ceilings are constants in the code, so changing one is a commit somebody reviews; the
+              platform cap is the one that can be moved, above, inside a fixed range and with a reason.
             </p>
           </Panel>
 

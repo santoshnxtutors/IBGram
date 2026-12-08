@@ -10,7 +10,9 @@ import {
   setMacroEnabledAction,
   type MacroActionResult,
 } from "../_lib/macro-actions";
-import { MAX_MACRO_ACTIONS, MAX_NOTE_LENGTH } from "../_lib/macro-schema";
+import { WORK_TYPES } from "@/lib/work/queue";
+
+import { MAX_JOB_DUE_MINUTES, MAX_JOB_TITLE_LENGTH, MAX_MACRO_ACTIONS, MAX_NOTE_LENGTH } from "../_lib/macro-schema";
 
 /**
  * Composing a macro, and the two things you do to one afterwards.
@@ -36,6 +38,12 @@ export type SurfaceOption = {
   entityType: string;
   /** The column `addNote` appends to, or null when the surface has none. */
   noteField: string | null;
+  /** The record has its own email address, so a macro may email it. */
+  canEmail: boolean;
+  /** The record has a demand-desk lead, so "assign to me" means something. */
+  canAssign: boolean;
+  /** Place kinds a macro on this surface may be limited to; empty for none. */
+  scopeKinds: string[];
   fields: Array<{
     key: string;
     label: string;
@@ -56,7 +64,26 @@ export type MacroOption = {
 /** A draft row. Mirrors `MacroAction`, with the blanks a half-built row has. */
 type Draft =
   | { type: "setField"; field: string; value: string }
-  | { type: "addNote"; text: string };
+  | { type: "addNote"; text: string }
+  | { type: "email"; templateKey: string }
+  | { type: "createJob"; jobType: string; title: string; dueInMinutes: string }
+  | { type: "assignToMe" };
+
+/** Blank where the server would refuse it. Whether a value is allowed is the server's call. */
+function isIncomplete(draft: Draft): boolean {
+  switch (draft.type) {
+    case "setField":
+      return !draft.field || !draft.value.trim();
+    case "addNote":
+      return !draft.text.trim();
+    case "email":
+      return !draft.templateKey;
+    case "createJob":
+      return !draft.title.trim();
+    case "assignToMe":
+      return false;
+  }
+}
 
 const FIELD: React.CSSProperties = {
   height: "36px",
@@ -153,10 +180,13 @@ function Notice({ result }: { result: MacroActionResult | null }) {
 export function MacrosClient({
   surfaces,
   macros,
+  templates,
   canManage,
 }: {
   surfaces: SurfaceOption[];
   macros: MacroOption[];
+  /** Bodies an email action may send: coded ones and enabled template rows. */
+  templates: Array<{ key: string; label: string }>;
   canManage: boolean;
 }) {
   const router = useRouter();
@@ -167,6 +197,7 @@ export function MacrosClient({
 
   const [surfaceKey, setSurfaceKey] = useState(surfaces[0]?.key ?? "");
   const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [scopeKind, setScopeKind] = useState("");
   const [testMacroId, setTestMacroId] = useState(macros[0]?.id ?? "");
   // Bumped after a save to remount the composer, which is how the uncontrolled
   // name and reason inputs are cleared. A saved macro left sitting in the form
@@ -198,9 +229,8 @@ export function MacrosClient({
    * member is the validator's call, and duplicating that list in the browser
    * is how the two of them start disagreeing.
    */
-  const incomplete = drafts.some((draft) =>
-    draft.type === "setField" ? !draft.field || !draft.value.trim() : !draft.text.trim(),
-  );
+  const incomplete = drafts.some(isIncomplete);
+  const full = drafts.length >= MAX_MACRO_ACTIONS;
 
   if (!surface) {
     return (
@@ -217,7 +247,7 @@ export function MacrosClient({
     <>
       <Card
         title="Compose a macro"
-        hint={`Up to ${MAX_MACRO_ACTIONS} actions, applied to every selected row in one transaction. Only the fields below may be set — a macro moves a lead's status, it does not rewrite the email address it arrived with.`}
+        hint={`Up to ${MAX_MACRO_ACTIONS} actions, applied to every selected row in one transaction. Only the fields below may be set — a macro moves a lead's status, it does not rewrite the email address it arrived with. Undo puts fields and notes back; a job raised, a lead taken and an email sent stay done.`}
       >
         {!canManage && (
           <p style={{ fontSize: "var(--ac-text-sm)", color: "var(--ac-warn)", marginBottom: "10px", fontWeight: 600 }}>
@@ -238,6 +268,7 @@ export function MacrosClient({
               settle(setSaveResult)(result);
               if (result.ok) {
                 setDrafts([]);
+                setScopeKind("");
                 setComposerKey((current) => current + 1);
               }
             });
@@ -258,6 +289,7 @@ export function MacrosClient({
                   // carrying the rows across would produce a macro that looks
                   // right and is refused on save.
                   setDrafts([]);
+                  setScopeKind("");
                 }}
               >
                 {surfaces.map((entry) => (
@@ -277,6 +309,38 @@ export function MacrosClient({
                 placeholder="Contacted and noted"
               />
             </div>
+            {surface.scopeKinds.length > 0 && (
+              <>
+                <div>
+                  <label style={LABEL} htmlFor="macro-scope-kind">Limit to</label>
+                  <select
+                    id="macro-scope-kind"
+                    name="scopeKind"
+                    style={FIELD}
+                    value={scopeKind}
+                    onChange={(event) => setScopeKind(event.target.value)}
+                  >
+                    <option value="">Everywhere</option>
+                    {surface.scopeKinds.map((kind) => (
+                      <option key={kind} value={kind}>{`One ${kind}`}</option>
+                    ))}
+                  </select>
+                </div>
+                {scopeKind && (
+                  <div>
+                    <label style={LABEL} htmlFor="macro-scope-ref">{`Which ${scopeKind} (its slug)`}</label>
+                    <input
+                      id="macro-scope-ref"
+                      name="scopeRef"
+                      required
+                      maxLength={80}
+                      style={FIELD}
+                      placeholder="gurgaon"
+                    />
+                  </div>
+                )}
+              </>
+            )}
           </div>
 
           <p style={{ ...LABEL, marginTop: "14px", marginBottom: "6px" }}>Actions</p>
@@ -297,7 +361,74 @@ export function MacrosClient({
                 marginBottom: "8px",
               }}
             >
-              {draft.type === "addNote" ? (
+              {draft.type === "email" ? (
+                <div style={{ gridColumn: "1 / 3" }}>
+                  <label style={LABEL} htmlFor={`draft-email-${index}`}>Email the record&apos;s own address</label>
+                  <select
+                    id={`draft-email-${index}`}
+                    style={FIELD}
+                    value={draft.templateKey}
+                    onChange={(event) => updateDraft(index, { type: "email", templateKey: event.target.value })}
+                  >
+                    <option value="">Choose a message…</option>
+                    {templates.map((template) => (
+                      <option key={template.key} value={template.key}>{template.label}</option>
+                    ))}
+                  </select>
+                </div>
+              ) : draft.type === "createJob" ? (
+                <div
+                  style={{
+                    gridColumn: "1 / 3",
+                    display: "grid",
+                    gap: "8px",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))",
+                  }}
+                >
+                  <div>
+                    <label style={LABEL} htmlFor={`draft-job-type-${index}`}>Raise a job</label>
+                    <select
+                      id={`draft-job-type-${index}`}
+                      style={FIELD}
+                      value={draft.jobType}
+                      onChange={(event) => updateDraft(index, { ...draft, jobType: event.target.value })}
+                    >
+                      {WORK_TYPES.map((entry) => (
+                        <option key={entry.value} value={entry.value}>{entry.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label style={LABEL} htmlFor={`draft-job-title-${index}`}>Title</label>
+                    <input
+                      id={`draft-job-title-${index}`}
+                      style={FIELD}
+                      value={draft.title}
+                      maxLength={MAX_JOB_TITLE_LENGTH}
+                      onChange={(event) => updateDraft(index, { ...draft, title: event.target.value })}
+                      placeholder="Call back about timings"
+                    />
+                  </div>
+                  <div>
+                    <label style={LABEL} htmlFor={`draft-job-due-${index}`}>Due in (minutes, optional)</label>
+                    <input
+                      id={`draft-job-due-${index}`}
+                      style={FIELD}
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={MAX_JOB_DUE_MINUTES}
+                      value={draft.dueInMinutes}
+                      onChange={(event) => updateDraft(index, { ...draft, dueInMinutes: event.target.value })}
+                      placeholder="60"
+                    />
+                  </div>
+                </div>
+              ) : draft.type === "assignToMe" ? (
+                <p style={{ gridColumn: "1 / 3", fontSize: "var(--ac-text-sm)", color: "var(--ac-ink)" }}>
+                  Assign to whoever runs it — they take the enquiry&apos;s lead on the demand desk.
+                </p>
+              ) : draft.type === "addNote" ? (
                 <div style={{ gridColumn: "1 / 3" }}>
                   <label style={LABEL} htmlFor={`draft-note-${index}`}>Add a note</label>
                   <textarea
@@ -354,7 +485,7 @@ export function MacrosClient({
             <button
               type="button"
               style={GHOST}
-              disabled={drafts.length >= MAX_MACRO_ACTIONS || surface.fields.length === 0}
+              disabled={full || surface.fields.length === 0}
               onClick={() => setDrafts((current) => [...current, { type: "setField", field: "", value: "" }])}
             >
               Add a field change
@@ -363,10 +494,40 @@ export function MacrosClient({
               <button
                 type="button"
                 style={GHOST}
-                disabled={drafts.length >= MAX_MACRO_ACTIONS}
+                disabled={full}
                 onClick={() => setDrafts((current) => [...current, { type: "addNote", text: "" }])}
               >
                 Add a note
+              </button>
+            )}
+            <button
+              type="button"
+              style={GHOST}
+              disabled={full}
+              onClick={() =>
+                setDrafts((current) => [...current, { type: "createJob", jobType: "followup", title: "", dueInMinutes: "" }])
+              }
+            >
+              Add a job
+            </button>
+            {surface.canAssign && (
+              <button
+                type="button"
+                style={GHOST}
+                disabled={full || drafts.some((draft) => draft.type === "assignToMe")}
+                onClick={() => setDrafts((current) => [...current, { type: "assignToMe" }])}
+              >
+                Assign to me
+              </button>
+            )}
+            {surface.canEmail && templates.length > 0 && (
+              <button
+                type="button"
+                style={GHOST}
+                disabled={full}
+                onClick={() => setDrafts((current) => [...current, { type: "email", templateKey: "" }])}
+              >
+                Add an email
               </button>
             )}
           </div>
@@ -400,7 +561,7 @@ export function MacrosClient({
       {macros.length > 0 && (
         <Card
           title="Test it on one record"
-          hint="This is a real run, not a rehearsal — the macro engine has no dry run. It writes to the one row you name, inside the bulk engine, so it is recorded and undoable for seven days."
+          hint="This is a real run, not a rehearsal — the macro engine has no dry run. It writes to the one row you name, inside the bulk engine, so it is recorded and its field changes are undoable for seven days. A job is really raised and an email really sent."
         >
           <form
             action={(formData) => {

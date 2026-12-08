@@ -74,7 +74,45 @@ export function tutorDigestLines(week: TutorWeek): string[] {
   }).map((line) => line.text);
 }
 
-export async function loadTutorWeek(tutorId: string, window: DigestWindow): Promise<TutorWeek> {
+/**
+ * Every tutor's "asked to move, still at the old time" count for the week, in
+ * two queries for the whole pass.
+ *
+ * The reschedule asks are `EventLog` rows that carry no tutor, so reading them
+ * per tutor read the whole platform's week once for every tutor. Loaded once
+ * here and handed to `loadTutorWeek`, the digest pass costs the same two
+ * queries whether it covers five tutors or five hundred.
+ */
+export async function loadRescheduleBacklog(window: DigestWindow): Promise<Map<string, number>> {
+  const asked = await prisma.eventLog.findMany({
+    where: {
+      type: "session.reschedule_requested",
+      subjectType: "TeachingSession",
+      createdAt: { gte: window.lastWeekStart, lt: window.weekStart },
+    },
+    select: { subjectId: true },
+  });
+  const ids = [...new Set(asked.flatMap((row) => (row.subjectId ? [row.subjectId] : [])))];
+  if (ids.length === 0) return new Map();
+
+  const grouped = await prisma.teachingSession.groupBy({
+    by: ["tutorId"],
+    where: { id: { in: ids }, status: "scheduled", scheduledAt: { gte: window.now } },
+    _count: { _all: true },
+  });
+  return new Map(grouped.map((row) => [row.tutorId, row._count._all]));
+}
+
+/**
+ * One tutor's week. `backlog` is `loadRescheduleBacklog`'s map, which a pass
+ * over many tutors loads once; without it the asks are read for this tutor
+ * alone, as before.
+ */
+export async function loadTutorWeek(
+  tutorId: string,
+  window: DigestWindow,
+  backlog?: ReadonlyMap<string, number>,
+): Promise<TutorWeek> {
   const lastWeek = { gte: window.lastWeekStart, lt: window.weekStart };
 
   const [sessions, payouts, newRequests, unmarked, asked] = await Promise.all([
@@ -90,15 +128,18 @@ export async function loadTutorWeek(tutorId: string, window: DigestWindow): Prom
     prisma.homeworkSubmission.count({ where: { reviewedAt: null, homework: { tutorId } } }),
     // Written by `requestRescheduleAction` in the student schedule. The event
     // carries no tutor, so it is narrowed to this tutor's classes below.
-    prisma.eventLog.findMany({
-      where: { type: "session.reschedule_requested", subjectType: "TeachingSession", createdAt: lastWeek },
-      select: { subjectId: true },
-    }),
+    backlog
+      ? Promise.resolve([])
+      : prisma.eventLog.findMany({
+          where: { type: "session.reschedule_requested", subjectType: "TeachingSession", createdAt: lastWeek },
+          select: { subjectId: true },
+        }),
   ]);
 
   const askedIds = asked.flatMap((row) => (row.subjectId ? [row.subjectId] : []));
-  const stillToMove =
-    askedIds.length === 0
+  const stillToMove = backlog
+    ? (backlog.get(tutorId) ?? 0)
+    : askedIds.length === 0
       ? 0
       : await prisma.teachingSession.count({
           where: { id: { in: askedIds }, tutorId, status: "scheduled", scheduledAt: { gte: window.now } },

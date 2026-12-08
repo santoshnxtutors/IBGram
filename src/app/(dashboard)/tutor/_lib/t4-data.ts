@@ -13,7 +13,7 @@ import {
   type TutorEarning,
 } from "@/lib/tutor/earnings-ledger";
 import { coversLabel } from "@/lib/tutor/class-facts";
-import { earningsHistory } from "./t4-history";
+import { collectionReliability, earningsHistory, type Billed } from "./t4-history";
 import { phase14Ready } from "./phase14";
 
 /**
@@ -96,6 +96,8 @@ export type EarningsView = {
   ledger: EarningsLedger;
   payouts: PayoutSummary[];
   history: ReturnType<typeof earningsHistory>;
+  /** How often what this tutor's students were billed was paid by its due date. */
+  reliability: ReturnType<typeof collectionReliability>;
   /** The window the ledger covers, so the page can say so rather than imply "everything". */
   from: Date;
   to: Date;
@@ -237,7 +239,7 @@ export async function earningsFor(
 ): Promise<EarningSources> {
   const citySlug = await cityFor(tutorId);
 
-  const [payments, deliveries] = await Promise.all([
+  const [payments, packages] = await Promise.all([
     prisma.payment.findMany({
       // Not a payment that bought a package: its lessons are the deliveries
       // below, and counting both showed (and paid) every lesson twice.
@@ -245,29 +247,31 @@ export async function earningsFor(
       orderBy: [{ paidAt: "asc" }, { id: "asc" }],
       select: { id: true, amount: true, currency: true, customerName: true, studentId: true, paidAt: true, createdAt: true, note: true },
     }),
-    prisma.ledgerEntry.findMany({
-      where: {
-        refType: "TuitionPackage",
-        account: "deferred_revenue",
-        debit: { gt: 0 },
-        entryDate: { gte: from, lt: to },
-      },
-      orderBy: [{ entryDate: "asc" }, { id: "asc" }],
-      select: { refId: true, debit: true, entryDate: true, txnId: true, currency: true },
+    // This tutor's packages FIRST. `LedgerEntry` has no tutor column, so the
+    // deliveries used to be read for every tutor on the platform in the window
+    // — on every /tutor render — and filtered down here afterwards. Keyed by
+    // the tutor's own package ids instead, the read is this tutor's rows only
+    // and rides the (refType, refId) index.
+    prisma.tuitionPackage.findMany({
+      where: { tutorId },
+      select: { id: true, subject: true, studentId: true, currency: true },
     }),
   ]);
+  const byPackage = new Map(packages.map((row) => [row.id, row]));
 
-  // Only this tutor's packages. The ledger query cannot be scoped by tutor —
-  // `LedgerEntry` has no tutor column — so the scoping happens here, on the
-  // package's own `tutorId`, and a delivery whose package is not this tutor's
-  // simply has nowhere to attach.
-  const packages = deliveries.length
-    ? await prisma.tuitionPackage.findMany({
-        where: { id: { in: [...new Set(deliveries.map((row) => row.refId))] }, tutorId },
-        select: { id: true, subject: true, studentId: true, currency: true },
+  const deliveries = packages.length
+    ? await prisma.ledgerEntry.findMany({
+        where: {
+          refType: "TuitionPackage",
+          refId: { in: packages.map((row) => row.id) },
+          account: "deferred_revenue",
+          debit: { gt: 0 },
+          entryDate: { gte: from, lt: to },
+        },
+        orderBy: [{ entryDate: "asc" }, { id: "asc" }],
+        select: { refId: true, debit: true, entryDate: true, txnId: true, currency: true },
       })
     : [];
-  const byPackage = new Map(packages.map((row) => [row.id, row]));
 
   const sessionIds = deliveries
     .map((row) => sessionIdFromTxn(row.txnId))
@@ -286,7 +290,10 @@ export async function earningsFor(
   const studentIds = new Set<string>();
   for (const row of payments) if (row.studentId) studentIds.add(row.studentId);
   for (const row of sessions) if (row.studentId) studentIds.add(row.studentId);
-  for (const row of packages) if (row.studentId) studentIds.add(row.studentId);
+  for (const row of deliveries) {
+    const studentId = byPackage.get(row.refId)?.studentId;
+    if (studentId) studentIds.add(studentId);
+  }
 
   const students = studentIds.size
     ? await prisma.user.findMany({
@@ -357,8 +364,12 @@ export async function earningsFor(
 
   await annotateFromPhase14(tutorId, earnings);
 
+  const firstDelivery = deliveries[0];
   const currency =
-    payments[0]?.currency ?? packages[0]?.currency ?? deliveries[0]?.currency ?? fallbackCurrency;
+    payments[0]?.currency ??
+    (firstDelivery && byPackage.get(firstDelivery.refId)?.currency) ??
+    firstDelivery?.currency ??
+    fallbackCurrency;
 
   return { earnings, currency };
 }
@@ -468,10 +479,11 @@ export async function loadEarnings(now = new Date()): Promise<Loaded<EarningsVie
   const { from, to } = ledgerWindow(now);
 
   try {
-    const [{ earnings, currency }, payouts, rules] = await Promise.all([
+    const [{ earnings, currency }, payouts, rules, billed] = await Promise.all([
       earningsFor(identity.tutorId, from, to, identity.currency),
       payoutsFor(identity.tutorId),
       loadRules(),
+      billedFor(identity.tutorId, from),
     ]);
 
     // The state of a row is the state of the statement covering it, so it is
@@ -492,6 +504,7 @@ export async function loadEarnings(now = new Date()): Promise<Loaded<EarningsVie
       ledger,
       payouts,
       history: earningsHistory(ledger.rows),
+      reliability: collectionReliability(billed, now),
       from,
       to,
     };
@@ -499,6 +512,35 @@ export async function loadEarnings(now = new Date()): Promise<Loaded<EarningsVie
     if (isMissingSchema(caught)) return { problem: "not-migrated", what: "Earnings" };
     throw caught;
   }
+}
+
+/**
+ * What this tutor's students were billed in the window, for the reliability
+ * track. Invoices, not payments: a payment carries no due date and an invoice
+ * does, and checkout writes a paid invoice for every package, so up-front
+ * payments are in here too. Drafts and voids were never owed. Bounded: the
+ * ledger window, and the newest 500.
+ */
+export async function billedFor(tutorId: string, from: Date): Promise<Billed[]> {
+  const rows = await prisma.invoice.findMany({
+    where: { tutorId, status: { in: ["issued", "paid"] }, issuedAt: { gte: from } },
+    orderBy: [{ issuedAt: "desc" }, { id: "desc" }],
+    take: 500,
+    select: {
+      studentId: true,
+      dueAt: true,
+      paidAt: true,
+      student: { select: { firstName: true, lastName: true, email: true } },
+    },
+  });
+  return rows.map((row) => ({
+    studentId: row.studentId,
+    studentName: row.student
+      ? [row.student.firstName, row.student.lastName].filter(Boolean).join(" ").trim() || row.student.email
+      : "Student not recorded",
+    dueAt: row.dueAt,
+    paidAt: row.paidAt,
+  }));
 }
 
 /**

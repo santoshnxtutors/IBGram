@@ -36,6 +36,9 @@ vi.mock("../admin-auth", () => ({
   getAdminSession: vi.fn(async () => ({
     username: "asha",
     email: "asha@ibgram.com",
+    // A User row exists, so the env owner's cookie must carry a live Session
+    // row's sid like everyone else's (access.ts refuses one without).
+    sid: "sid-1",
     role: "owner",
     permissions: [],
     issuedAt: 1,
@@ -45,6 +48,9 @@ vi.mock("../admin-auth", () => ({
 
 vi.mock("@/lib/db", () => ({
   prisma: {
+    session: {
+      findUnique: vi.fn(async () => ({ userId: "user-1", revokedAt: null, expiresAt: new Date(9_999_999_999_999) })),
+    },
     user: {
       findFirst: vi.fn(async () => ({
         id: "user-1",

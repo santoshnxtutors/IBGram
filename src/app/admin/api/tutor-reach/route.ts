@@ -1,8 +1,7 @@
 import type { NextRequest } from "next/server";
-import { revalidateTag } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { jsonNoStore } from "@/lib/cache/revalidation";
+import { applyRevalidationTargets, jsonNoStore } from "@/lib/cache/revalidation";
 import { TUTOR_REACH_CACHE_TAG, countWords } from "@/lib/cms/tutor-reach";
 import { requireAdminRequest } from "../../_lib/admin-auth";
 import { isResponse, requireCapabilityForApi } from "../../_lib/access";
@@ -97,6 +96,6 @@ export async function POST(request: NextRequest) {
         },
       }),
   });
-  revalidateTag(TUTOR_REACH_CACHE_TAG, { expire: 0 });
+  applyRevalidationTargets({ tags: [TUTOR_REACH_CACHE_TAG], paths: [], reason: "tutor reach page created" });
   return jsonNoStore({ item: created });
 }

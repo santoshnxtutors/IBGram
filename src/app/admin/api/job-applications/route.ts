@@ -2,7 +2,8 @@ import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { jsonNoStore } from "@/lib/cache/revalidation";
 import { requireAdminRequest } from "../../_lib/admin-auth";
-import { isResponse, requireCapabilityForApi } from "../../_lib/access";
+import { canSeeContactDetails, isResponse, requireCapabilityForApi } from "../../_lib/access";
+import { maskEmail, maskPhone } from "../../_lib/masking";
 
 export const dynamic = "force-dynamic";
 
@@ -13,11 +14,25 @@ export async function GET(request: NextRequest) {
   const ctx = await requireCapabilityForApi("leads.view");
   if (isResponse(ctx)) return ctx;
 
-  const items = await prisma.jobApplication.findMany({
-    orderBy: [{ createdAt: "desc" }],
-    take: 300,
-    include: { job: { select: { slug: true, title: true, department: true } } },
-  });
+  const [items, showContact] = await Promise.all([
+    prisma.jobApplication.findMany({
+      orderBy: [{ createdAt: "desc" }],
+      take: 300,
+      include: { job: { select: { slug: true, title: true, department: true } } },
+    }),
+    canSeeContactDetails(),
+  ]);
 
-  return jsonNoStore({ items });
+  // The same rule as the page: owners and leads read contact details; anyone
+  // else holding leads.view gets them masked, and reveals one through
+  // revealFieldAction (reason, cap, RevealLog).
+  return jsonNoStore({
+    items: showContact
+      ? items
+      : items.map((item) => ({
+          ...item,
+          email: maskEmail(item.email),
+          phone: item.phone ? maskPhone(item.phone) : null,
+        })),
+  });
 }

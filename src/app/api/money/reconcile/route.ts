@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 
 import { razorpay } from "@/lib/razorpay";
+import { razorpayKeys } from "@/lib/integrations/runtime";
 import {
   resolvePeriod,
   settlementLineFromRecon,
@@ -89,7 +90,7 @@ export async function POST(request: NextRequest) {
     return Response.json({ error: "Not found" }, { status: 404 });
   }
 
-  if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
+  if (!(await razorpayKeys())) {
     /**
      * Degraded, not failed, and above all not invented.
      *

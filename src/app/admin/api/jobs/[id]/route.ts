@@ -1,12 +1,11 @@
 import type { NextRequest } from "next/server";
-import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { jsonNoStore } from "@/lib/cache/revalidation";
+import { applyRevalidationTargets, jsonNoStore } from "@/lib/cache/revalidation";
 import { JOBS_CACHE_TAG, splitListText } from "@/lib/jobs";
 import { requireAdminRequest } from "../../../_lib/admin-auth";
 import { isResponse, requireCapabilityForApi } from "../../../_lib/access";
-import { mutateAs } from "../../../_lib/audit";
+import { mutateAs, requireReason } from "../../../_lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -39,15 +38,13 @@ function normalizeDate(value: string | null | undefined) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+/** Through applyRevalidationTargets, so every Next.js instance drops its copy, not only this one. */
 function revalidateJobsSurfaces(slugs: Array<string | null | undefined> = []) {
-  revalidateTag(JOBS_CACHE_TAG, { expire: 0 });
-  revalidatePath("/jobs/");
-  for (const slug of slugs) {
-    if (slug) {
-      revalidatePath(`/jobs/${slug}/`);
-      revalidatePath(`/jobs/${slug}/apply/`);
-    }
-  }
+  applyRevalidationTargets({
+    tags: [JOBS_CACHE_TAG],
+    paths: ["/jobs/", ...slugs.flatMap((slug) => (slug ? [`/jobs/${slug}/`, `/jobs/${slug}/apply/`] : []))],
+    reason: "jobs changed",
+  });
 }
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -96,6 +93,8 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
 
   const ctx = await requireCapabilityForApi("leads.manage");
   if (isResponse(ctx)) return ctx;
+  const reason = await requireReason(request);
+  if (isResponse(reason)) return reason;
 
   const { id } = await params;
   const existing = await prisma.job.findUnique({ where: { id }, select: { slug: true } });
@@ -105,6 +104,8 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     action: "job.delete",
     entityType: "Job",
     entityId: id,
+    reason,
+    destructive: true,
     before: existing,
     run: (tx) => tx.job.delete({ where: { id } }),
   });

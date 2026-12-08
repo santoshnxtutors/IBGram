@@ -51,16 +51,20 @@ const state: RevalidationState = (globalThis.__ibgramRevalidation ??= {
  * so the next visitor gets the cached copy while the page re-renders behind it.
  * Paths are the few pages an edit is about, and stay immediate so the editor
  * sees the change on the next load.
+ *
+ * `expireNow` keeps `{ expire: 0 }` for a narrow tag whose old copy must not be
+ * served even once, such as one tutor's reviews after a review is hidden. It
+ * travels with the relay, so every instance drops its copy the same way.
  */
 export function applyRevalidationTargets(
   targets: RevalidationTargets,
-  { fanOut = true }: { fanOut?: boolean } = {},
+  { fanOut = true, expireNow = false }: { fanOut?: boolean; expireNow?: boolean } = {},
 ): RevalidationTargets {
   const paths = [...new Set(targets.paths)].filter(Boolean);
   const tags = [...new Set(targets.tags)].filter(Boolean);
 
   for (const tag of tags) {
-    revalidateTag(tag, "max");
+    revalidateTag(tag, expireNow ? { expire: 0 } : "max");
   }
 
   for (const path of paths) {
@@ -73,7 +77,7 @@ export function applyRevalidationTargets(
   if (fanOut) {
     const self = ownPort();
     for (const port of instancePorts()) {
-      if (port !== self) void postRevalidation(port, applied, true);
+      if (port !== self) void postRevalidation(port, applied, true, expireNow);
     }
   }
   return applied;
@@ -132,7 +136,12 @@ function instancePorts(): string[] {
     .filter((port) => /^\d+$/.test(port));
 }
 
-async function postRevalidation(port: string, targets: RevalidationTargets, relayed: boolean): Promise<void> {
+async function postRevalidation(
+  port: string,
+  targets: RevalidationTargets,
+  relayed: boolean,
+  expireNow = false,
+): Promise<void> {
   const secret = process.env.REVALIDATION_SECRET?.trim();
   if (!secret || (!targets.paths.length && !targets.tags.length)) return;
   try {
@@ -143,7 +152,12 @@ async function postRevalidation(port: string, targets: RevalidationTargets, rela
         "x-revalidation-secret": secret,
         ...(relayed ? { [FANOUT_HEADER]: "1" } : {}),
       },
-      body: JSON.stringify({ paths: targets.paths, tags: targets.tags, reason: targets.reason }),
+      body: JSON.stringify({
+        paths: targets.paths,
+        tags: targets.tags,
+        reason: targets.reason,
+        ...(expireNow ? { expireNow: true } : {}),
+      }),
       signal: AbortSignal.timeout(2_000),
     });
   } catch {

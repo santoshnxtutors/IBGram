@@ -6,8 +6,7 @@ import { jsonNoStore } from "@/lib/cache/revalidation";
 import { requireAdminRequest } from "../../../../_lib/admin-auth";
 import { isResponse, requireCapabilityForApi } from "../../../../_lib/access";
 import { mutateAs } from "../../../../_lib/audit";
-import { sendGuardedEmail } from "@/lib/notifications/send";
-import { tutorCredentialsEmail } from "@/lib/emails";
+import { sendTemplatedEmail } from "@/lib/email-templates/send";
 
 export const dynamic = "force-dynamic";
 
@@ -85,11 +84,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   // `user.credentials` is transactional: the ceilings and the kill switch do
   // not apply, but the suppression list and the `OutboundMessage` trail do.
-  const { ok: emailed } = await sendGuardedEmail({
+  const { ok: emailed } = await sendTemplatedEmail({
     eventType: "user.credentials",
     templateKey: "tutor.credentials",
     to: email,
-    ...tutorCredentialsEmail({ name: tutor.displayName, email, password: parsed.data.password }),
+    variables: { name: tutor.displayName, email, password: parsed.data.password },
   });
 
   return jsonNoStore({ ok: true, userId: user.id, email, emailed });

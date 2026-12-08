@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
 
 import { PRIORITIES, WORK_OUTCOMES, WORK_TYPES } from "@/lib/work/queue";
@@ -12,6 +13,7 @@ import {
   moveAllWorkAction,
   needHelpAction,
   returnDueWorkAction,
+  setMyRoutingAction,
   setNotesAction,
   setOutcomeAction,
   undoOutcomeAction,
@@ -110,6 +112,8 @@ export function WorkRowActions({
   undoable,
   notes,
   assignees,
+  comments = null,
+  commentCount = 0,
 }: {
   id: string;
   status: string;
@@ -117,11 +121,54 @@ export function WorkRowActions({
   undoable: boolean;
   notes: string | null;
   assignees: Array<{ id: string; label: string }>;
+  /**
+   * The item's comments, drawn on the server (times in the console's zone), or
+   * null when there is nowhere to keep them yet — then no control is offered.
+   */
+  comments?: ReactNode | null;
+  commentCount?: number;
 }) {
-  const { result, pending, run } = useAction();
-  const [panel, setPanel] = useState<"none" | "notes" | "help">("none");
+  const { result, setResult, pending, startTransition, run } = useAction();
+  const router = useRouter();
+  const [panel, setPanel] = useState<"none" | "notes" | "help" | "comments">("none");
   const [draft, setDraft] = useState(notes ?? "");
   const [question, setQuestion] = useState("");
+  const [comment, setComment] = useState("");
+  const [proof, setProof] = useState<File | null>(null);
+  // Bumped to remount the file input, which is the only way to empty one.
+  const [proofInput, setProofInput] = useState(0);
+
+  /**
+   * Posted to a route, not a server action: proof is usually a phone photo and
+   * a server action refuses a body over 1 MB. No `<form>` either — the bulk
+   * form already wraps this row, and forms cannot nest.
+   */
+  function postComment() {
+    const data = new FormData();
+    data.append("workItemId", id);
+    data.append("body", comment);
+    if (proof) data.append("file", proof);
+    startTransition(async () => {
+      let answer: WorkActionResult;
+      try {
+        const response = await fetch("/admin/api/work/comments/", { method: "POST", body: data });
+        const json = (await response.json().catch(() => null)) as { ok?: boolean; message?: string; error?: string } | null;
+        answer =
+          response.ok && json?.ok
+            ? { ok: true, message: json.message ?? "Saved." }
+            : { ok: false, error: json?.error ?? "The comment could not be saved." };
+      } catch {
+        answer = { ok: false, error: "The comment could not be sent. Check the connection and try again." };
+      }
+      setResult(answer);
+      if (answer.ok) {
+        setComment("");
+        setProof(null);
+        setProofInput((key) => key + 1);
+        router.refresh();
+      }
+    });
+  }
 
   const closed = status !== "open";
 
@@ -143,7 +190,7 @@ export function WorkRowActions({
       {closed && undoable && (
         <button
           type="button"
-          style={{ ...CONTROL, borderColor: "var(--ac-orange-500)", color: "var(--ac-orange-500)" }}
+          style={{ ...CONTROL, borderColor: "var(--ac-orange-500)", color: "var(--ac-warn)" }}
           disabled={pending}
           onClick={() => run(undoOutcomeAction, { id })}
           title="Two minutes from when it was recorded, then it is final"
@@ -195,6 +242,53 @@ export function WorkRowActions({
           <button type="button" style={CONTROL} disabled={pending} onClick={() => run(setNotesAction, { id, notes: draft })}>
             Save
           </button>
+        </span>
+      )}
+
+      {comments !== null && (
+        <button
+          type="button"
+          style={CONTROL}
+          disabled={pending}
+          aria-expanded={panel === "comments"}
+          onClick={() => setPanel(panel === "comments" ? "none" : "comments")}
+        >
+          {commentCount > 0 ? `Comments (${commentCount})` : "Comment or proof"}
+        </button>
+      )}
+
+      {panel === "comments" && comments !== null && (
+        <span style={{ display: "grid", gap: "6px", width: "100%", maxWidth: "28rem" }}>
+          {comments}
+          <textarea
+            aria-label="Comment"
+            rows={2}
+            value={comment}
+            maxLength={2000}
+            placeholder="What happened? Proof is optional."
+            onChange={(event) => setComment(event.target.value)}
+            style={{ ...FIELD, height: "auto", minWidth: "14rem" }}
+          />
+          <label style={{ display: "grid", gap: "2px", fontSize: "var(--ac-text-xs)", fontWeight: 600, color: "var(--ac-ink-2)" }}>
+            Proof (photo or PDF, up to 10 MB)
+            <input
+              key={proofInput}
+              type="file"
+              accept="image/jpeg,image/png,image/webp,application/pdf"
+              onChange={(event) => setProof(event.target.files?.[0] ?? null)}
+              style={{ fontSize: "var(--ac-text-xs)" }}
+            />
+          </label>
+          <span>
+            <button
+              type="button"
+              style={CONTROL}
+              disabled={pending || (!comment.trim() && !proof)}
+              onClick={postComment}
+            >
+              {pending ? "Posting…" : "Post"}
+            </button>
+          </span>
         </span>
       )}
 
@@ -510,11 +604,76 @@ export function CoverControls({
         >
           Return everything past its date
         </button>
-        <span style={{ fontSize: "var(--ac-text-sm)", color: dueBack > 0 ? "var(--ac-orange-500)" : "var(--ac-ink-3)" }}>
+        <span style={{ fontSize: "var(--ac-text-sm)", color: dueBack > 0 ? "var(--ac-warn)" : "var(--ac-ink-3)" }}>
           {dueBack > 0 ? `${dueBack} past their return date` : "Nothing is overdue for return"}
         </span>
         <Result result={result} />
       </div>
+    </div>
+  );
+}
+
+/** Read in a click handler, never during render. */
+const endOfToday = (): string => new Date(new Date().setHours(23, 59, 0, 0)).toISOString();
+
+/**
+ * Your own routing switches: whether new leads may be routed to you.
+ *
+ * `status` is drawn on the server (times in the console's zone); this only
+ * holds the buttons. "On duty today" ends at 23:59 on the operator's own clock,
+ * worked out in the click handler rather than during render.
+ */
+export function DutyControls({
+  onDuty,
+  paused,
+  children,
+}: {
+  /** A duty window is set and still open. */
+  onDuty: boolean;
+  paused: boolean;
+  /** The current state, in words. */
+  children: ReactNode;
+}) {
+  const { result, pending, run } = useAction();
+
+  return (
+    <div
+      style={{
+        display: "flex",
+        flexWrap: "wrap",
+        alignItems: "center",
+        gap: "8px",
+        marginBottom: "16px",
+        padding: "10px 12px",
+        borderRadius: "var(--ac-radius)",
+        border: "1px solid var(--ac-line)",
+        background: "var(--ac-surface)",
+      }}
+    >
+      <span style={{ fontSize: "var(--ac-text-sm)", color: "var(--ac-ink-2)" }}>{children}</span>
+      {onDuty ? (
+        <button type="button" style={{ ...CONTROL, height: "30px" }} disabled={pending} onClick={() => run(setMyRoutingAction, { mode: "off" })}>
+          Go off duty
+        </button>
+      ) : (
+        <button
+          type="button"
+          style={{ ...CONTROL, height: "30px" }}
+          disabled={pending}
+          onClick={() => run(setMyRoutingAction, { mode: "on-today", until: endOfToday() })}
+        >
+          On duty today
+        </button>
+      )}
+      <button
+        type="button"
+        style={{ ...CONTROL, height: "30px" }}
+        disabled={pending}
+        onClick={() => run(setMyRoutingAction, { mode: paused ? "resume" : "pause" })}
+      >
+        {paused ? "Resume my queue" : "Pause my queue"}
+      </button>
+      <Result result={result} />
     </div>
   );
 }

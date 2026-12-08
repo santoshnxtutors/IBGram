@@ -17,16 +17,24 @@ import { AdminEmptyState } from "../_components/AdminPrimitives";
 import {
   CONNECTION_ALERT_AT,
   DOCUMENTED_MAX_CONNECTIONS,
+  LONG_TXN_SECONDS,
   SES_BOUNCE_LIMIT,
   SES_COMPLAINT_LIMIT,
   type AppLog,
+  type AwsUsage,
   type Certificate,
   type Degraded,
   type DeployRun,
   type Disk,
   type EmailHealth,
   type Maybe,
+  type PlatformAlertRow,
+  type PlatformJobRow,
+  type QueueSnapshot,
+  type DeadTupleRow,
+  type PostgresDetail,
   type PostgresStats,
+  type SlowQuery,
   type ProcessRow,
   type ScheduledJob,
   type WebTraffic,
@@ -34,6 +42,9 @@ import {
 import { Ledger, type LedgerColumn } from "../_ui/ledger";
 import { Panel, Section } from "../_ui/page-shell";
 import { StatusDot, Timestamp, TrackMeter, type DotTone } from "../_ui/marks";
+import { ALERT_LABELS, ALERT_THRESHOLDS, type AlertKind } from "@/lib/platform/alert-rules";
+import Link from "next/link";
+import { JobControls } from "./JobControls";
 
 type Tone = "info" | "ok" | "warn" | "danger";
 
@@ -496,7 +507,7 @@ export function EmailPanel({ email }: { email: EmailHealth }) {
           value={email.dailyQuota == null ? "not reported" : email.dailyQuota.toLocaleString()}
           detail={
             email.dailyQuota == null
-              ? "This app has no AWS SDK, so the live quota cannot be fetched. Set SES_DAILY_QUOTA to the figure in the SES console and it appears here."
+              ? "SES's live quota is under AWS usage below once an AWS key is stored. Set SES_DAILY_QUOTA to the SES console's figure to show it here too."
               : `${email.sent} of ${email.dailyQuota.toLocaleString()} used in the last ${email.windowHours}h.`
           }
         />
@@ -515,6 +526,82 @@ export function EmailPanel({ email }: { email: EmailHealth }) {
         Counted from this app&rsquo;s own send log over the last {email.windowHours} hours, not from the SES API. The
         rate&rsquo;s denominator is deliveries plus bounces plus complaints — what SES saw — so a throttled message does
         not flatter it.
+      </CapNote>
+    </Panel>
+  );
+}
+
+/* -------------------------------------------------------------------- AWS */
+
+function usd(cents: number): string {
+  return `$${Math.floor(cents / 100).toLocaleString("en-US")}.${String(cents % 100).padStart(2, "0")}`;
+}
+
+export function AwsPanel({ aws }: { aws: AwsUsage }) {
+  const { ses, s3 } = aws;
+  return (
+    <Panel>
+      <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
+        {ses ? (
+          <>
+            <Reading
+              label={`SES quota (${aws.sesRegion})`}
+              value={
+                ses.max24HourSend < 0
+                  ? "no daily cap"
+                  : `${ses.sentLast24Hours.toLocaleString()} of ${ses.max24HourSend.toLocaleString()}`
+              }
+              meter={
+                ses.max24HourSend > 0
+                  ? {
+                      value: ses.sentLast24Hours,
+                      max: ses.max24HourSend,
+                      tone: band((ses.sentLast24Hours / ses.max24HourSend) * 100, 70, 90),
+                    }
+                  : undefined
+              }
+              detail="Sent in the last 24 hours, as SES counts it."
+            />
+            <Reading
+              label="SES send rate"
+              value={`${ses.maxSendRate.toLocaleString()} a second`}
+              detail="Past this SES throttles the sender."
+            />
+            <Reading
+              label="SES account"
+              value={!ses.sendingEnabled ? "sending paused" : ses.productionAccess ? "production" : "sandbox"}
+              detail={
+                ses.productionAccess
+                  ? `Enforcement: ${ses.enforcementStatus ?? "not reported"}.`
+                  : "Sandbox: only verified addresses receive mail."
+              }
+            />
+          </>
+        ) : (
+          <Reading label="SES quota" value="not available" detail={aws.sesProblem} />
+        )}
+        {s3 ? (
+          <Reading
+            label={`S3 ${s3.bucket}`}
+            value={formatBytes(s3.bytes)}
+            detail={
+              <>
+                {s3.capped ? "At least " : ""}
+                {s3.objects.toLocaleString()} object{s3.objects === 1 ? "" : "s"}.{" "}
+                {s3.costCents === null
+                  ? `No storage price is known for ${s3.region}: set PLATFORM_S3_USD_PER_GB_MONTH.`
+                  : `About ${usd(s3.costCents)} a month at $${s3.usdPerGbMonth}/GB, storage only.`}
+              </>
+            }
+          />
+        ) : (
+          <Reading label="S3 bucket" value="not available" detail={aws.s3Problem} />
+        )}
+      </div>
+      <CapNote>
+        Read from AWS on each visit with the Amazon S3 integration&rsquo;s key: SES GetAccount, and up to five
+        ListObjectsV2 pages of 1,000 keys, so a bigger bucket reads &ldquo;at least&rdquo;. The cost is storage at the
+        list price; requests and transfer are not in it.
       </CapNote>
     </Panel>
   );
@@ -668,9 +755,364 @@ export function ScheduleTable({ jobs, total, cap }: { jobs: ScheduledJob[]; tota
         {total > cap
           ? `Showing the first ${cap} of ${total} scheduled jobs, active first. The rest are not on this page.`
           : `All ${total} scheduled job${total === 1 ? "" : "s"}, active first.`}{" "}
-        Read-only here: pausing or running a job is done where the job is defined.
+        A report is paused, edited or sent early on{" "}
+        <Link href="/admin/system/reports" className="underline" style={{ color: "var(--ac-navy-500)" }}>
+          Scheduled reports
+        </Link>
+        .
       </CapNote>
     </>
+  );
+}
+
+/* ------------------------------------------------- postgres: the deep end */
+
+const slowColumns: Array<LedgerColumn<SlowQuery>> = [
+  {
+    key: "query",
+    header: "Statement",
+    primary: true,
+    cell: (row) => (
+      <code className="ac-num block max-w-[36rem] break-words text-[length:var(--ac-text-xs)]" title={row.query}>
+        {row.query || "(no text)"}
+      </code>
+    ),
+  },
+  { key: "calls", header: "Calls", align: "right", cell: (row) => <span className="ac-num">{row.calls}</span> },
+  { key: "total", header: "Total", align: "right", cell: (row) => <span className="ac-num">{formatDuration(row.totalMs)}</span> },
+  { key: "mean", header: "Mean", align: "right", cell: (row) => <span className="ac-num">{row.meanMs} ms</span> },
+  { key: "rows", header: "Rows", align: "right", hideOnMobile: true, cell: (row) => <span className="ac-num">{row.rows}</span> },
+];
+
+const deadColumns: Array<LedgerColumn<DeadTupleRow>> = [
+  { key: "table", header: "Table", primary: true, cell: (row) => <span className="ac-num">{row.table}</span> },
+  { key: "dead", header: "Dead rows", align: "right", cell: (row) => <span className="ac-num">{row.dead}</span> },
+  { key: "live", header: "Live rows", align: "right", hideOnMobile: true, cell: (row) => <span className="ac-num">{row.live}</span> },
+  {
+    key: "share",
+    header: "Dead share",
+    align: "right",
+    cell: (row) =>
+      row.deadPercent == null ? (
+        "—"
+      ) : (
+        <StatusDot tone={row.deadPercent >= 20 ? "warn" : "ok"} label={`${row.deadPercent}%`} />
+      ),
+  },
+  { key: "vacuum", header: "Last vacuum", cell: (row) => <Timestamp value={row.lastAutovacuum} /> },
+];
+
+export function PostgresDetailPanel({ detail }: { detail: PostgresDetail }) {
+  const { statements } = detail;
+  return (
+    <div className="mt-3 grid gap-3">
+      {statements.ok ? (
+        <>
+          <Ledger
+            caption="Slowest statements by total time"
+            columns={slowColumns}
+            rows={statements.rows}
+            getRowKey={(row, index) => `${index}-${row.query.slice(0, 40)}`}
+            empty={{ title: "No statements recorded yet", detail: "pg_stat_statements is on but has counted nothing since its last reset." }}
+          />
+          <CapNote>
+            The top {statements.rows.length} of pg_stat_statements (schema {statements.schema}) for this database, by total
+            execution time since the statistics were last reset. Literal values are placeholders there, and anything that
+            still looks like a secret is redacted.
+          </CapNote>
+        </>
+      ) : (
+        <Panel>
+          <p className="text-[length:var(--ac-text-sm)] font-semibold" style={{ color: "var(--ac-ink)" }}>
+            Slowest statements need pg_stat_statements
+          </p>
+          <p className="mt-1 text-[length:var(--ac-text-xs)] leading-5" style={{ color: "var(--ac-ink-2)" }}>
+            {statements.reason} To turn it on:
+          </p>
+          <ol className="mt-1 list-decimal pl-5 text-[length:var(--ac-text-xs)] leading-5" style={{ color: "var(--ac-ink-2)" }}>
+            {statements.howTo.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+        </Panel>
+      )}
+
+      <Ledger
+        caption="Dead rows by table, worst first"
+        columns={deadColumns}
+        rows={detail.deadTuples}
+        getRowKey={(row) => row.table}
+        getRowState={(row) => (row.deadPercent != null && row.deadPercent >= 20 ? "attention" : "idle")}
+        empty={{ title: "No tables in this schema", detail: "pg_stat_user_tables lists nothing for the current schema." }}
+      />
+
+      <Panel>
+        <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+          <Reading
+            label="Lock requests waiting"
+            value={detail.waitingLocks}
+            detail={detail.waitingLocks > 0 ? "Something is queued behind a lock right now." : "Nothing is waiting on a lock."}
+          />
+          <Reading
+            label="Blocked backends"
+            value={detail.blocked.length}
+            detail={
+              detail.blocked.length
+                ? detail.blocked
+                    .map((row) => `pid ${row.pid} waits on ${row.blockedBy.join(", ")}${row.seconds != null ? ` (${formatDuration(row.seconds * 1000)})` : ""}`)
+                    .join("; ")
+                : "No backend is blocked by another."
+            }
+          />
+        </div>
+        {detail.longTransactions.length > 0 && (
+          <ul className="mt-3 grid gap-1 text-[length:var(--ac-text-xs)] leading-5" style={{ color: "var(--ac-ink-2)" }}>
+            {detail.longTransactions.map((txn) => (
+              <li key={txn.pid}>
+                <span className="ac-num font-semibold" style={{ color: "var(--ac-ink)" }}>
+                  pid {txn.pid}
+                </span>{" "}
+                open {formatDuration(txn.seconds * 1000)}, {txn.state ?? "state unknown"}
+                {txn.application ? ` — ${txn.application}` : ""}
+              </li>
+            ))}
+          </ul>
+        )}
+        <CapNote>
+          {detail.longTransactions.length
+            ? `Transactions open longer than ${LONG_TXN_SECONDS} seconds, oldest first (at most five).`
+            : `No transaction has been open longer than ${LONG_TXN_SECONDS} seconds.`}{" "}
+          No statement text is shown for other sessions: it can carry values. End one by hand with{" "}
+          <code>scripts/db-conns.cjs --kill</code>.
+        </CapNote>
+      </Panel>
+    </div>
+  );
+}
+
+/* ----------------------------------------------------------------- alerts */
+
+function alertLabel(row: PlatformAlertRow): string {
+  const label = ALERT_LABELS[row.kind as AlertKind] ?? row.kind;
+  return row.key ? `${label} · ${row.key}` : label;
+}
+
+const alertColumns: Array<LedgerColumn<PlatformAlertRow>> = [
+  {
+    key: "severity",
+    header: "Severity",
+    primary: true,
+    cell: (row) => <StatusDot tone={row.severity === "critical" ? "danger" : "warn"} label={row.severity} />,
+  },
+  {
+    key: "what",
+    header: "Alert",
+    cell: (row) => (
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="font-semibold">{alertLabel(row)}</span>
+        <span className="break-words" style={{ color: "var(--ac-ink-2)" }}>
+          {row.message}
+        </span>
+      </span>
+    ),
+  },
+  { key: "since", header: "Since", cell: (row) => <Timestamp value={row.createdAt} /> },
+  { key: "seen", header: "Last seen", hideOnMobile: true, cell: (row) => <Timestamp value={row.lastSeenAt} /> },
+];
+
+const resolvedColumns: Array<LedgerColumn<PlatformAlertRow>> = [
+  { key: "what", header: "Alert", primary: true, cell: (row) => alertLabel(row) },
+  { key: "since", header: "Opened", cell: (row) => <Timestamp value={row.createdAt} /> },
+  { key: "resolved", header: "Resolved", cell: (row) => <Timestamp value={row.resolvedAt} /> },
+];
+
+export function AlertsPanel({ open, recent, cap }: { open: PlatformAlertRow[]; recent: PlatformAlertRow[]; cap: number }) {
+  const T = ALERT_THRESHOLDS;
+  return (
+    <>
+      <Ledger
+        caption="Open platform alerts"
+        columns={alertColumns}
+        rows={open}
+        getRowKey={(row) => row.id}
+        getRowState={(row) => (row.severity === "critical" ? "danger" : "attention")}
+        empty={{
+          title: "No open alerts",
+          detail: "Every check the tick ran last passed, or could not be read — a check that cannot be read is listed below rather than counted as healthy.",
+        }}
+      />
+      {recent.length > 0 && (
+        <div className="mt-3">
+          <Ledger
+            caption="Recently resolved"
+            columns={resolvedColumns}
+            rows={recent}
+            getRowKey={(row) => row.id}
+            getRowState={() => "done"}
+            empty={{ title: "Nothing resolved yet", detail: "Resolved alerts appear here." }}
+          />
+        </div>
+      )}
+      <CapNote>
+        Checked on every tick (every five minutes): Postgres connections above {T.pgConnections}, a pm2 restart loop,
+        5xx above {T.fiveXxPercent}% of the nginx tail, SES bounces from {T.bounceWarnPercent}% or complaints from{" "}
+        {T.complaintWarnPercent}%, disk above {T.diskPercent}%, a certificate within {T.tlsDays} days of expiry, a failed
+        deploy, a failed signed webhook in 24 hours, and {T.emailStuckCount}+ emails stuck queued for{" "}
+        {T.emailStuckMinutes} minutes. A new alert notifies every active owner in-app and fires its event for the
+        notification rules; it resolves itself when its check passes. Showing up to {cap} open.
+      </CapNote>
+    </>
+  );
+}
+
+/* -------------------------------------------------------------- tick jobs */
+
+const jobColumns: Array<LedgerColumn<PlatformJobRow>> = [
+  {
+    key: "job",
+    header: "Job",
+    primary: true,
+    cell: (job) => (
+      <span className="flex min-w-0 flex-col gap-0.5">
+        {job.href ? (
+          <Link href={job.href} className="font-semibold underline" style={{ color: "var(--ac-navy-500)" }}>
+            {job.label}
+          </Link>
+        ) : (
+          <span className="font-semibold">{job.label}</span>
+        )}
+        <span className="break-words text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+          {job.detail}
+        </span>
+      </span>
+    ),
+  },
+  {
+    key: "last",
+    header: "Last run",
+    cell: (job) =>
+      job.lastStartedAt ? (
+        <span className="flex flex-col gap-0.5">
+          <Timestamp value={job.lastStartedAt} />
+          <span className="ac-num text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+            took {formatDuration(job.lastDurationMs)} · {job.runCount} runs, {job.failCount} failed
+          </span>
+        </span>
+      ) : (
+        <span style={{ color: "var(--ac-ink-3)" }}>not recorded yet</span>
+      ),
+  },
+  {
+    key: "outcome",
+    header: "Outcome",
+    hideOnMobile: true,
+    cell: (job) =>
+      job.lastStatus ? (
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <StatusDot tone={job.lastStatus === "ok" ? "ok" : "danger"} label={job.lastStatus} />
+          {(job.lastError ?? job.lastSummary) && (
+            <span
+              className="block max-w-[22rem] truncate text-[length:var(--ac-text-xs)]"
+              style={{ color: job.lastError ? "var(--ac-danger)" : "var(--ac-ink-3)" }}
+              title={job.lastError ?? job.lastSummary ?? undefined}
+            >
+              {job.lastError ?? job.lastSummary}
+            </span>
+          )}
+        </span>
+      ) : (
+        "—"
+      ),
+  },
+  {
+    key: "next",
+    header: "Next run",
+    cell: (job) =>
+      job.paused ? (
+        <StatusDot tone="warn" label="paused" />
+      ) : (
+        <Timestamp value={job.nextRunAt} />
+      ),
+  },
+  {
+    key: "controls",
+    header: "Control",
+    cell: (job) => (
+      <JobControls jobKey={job.key} label={job.label} pausable={job.pausable} runnable={job.runnable} paused={job.paused} />
+    ),
+  },
+];
+
+export function JobsTable({ jobs, recorded, tickMinutes }: { jobs: PlatformJobRow[]; recorded: boolean; tickMinutes: number }) {
+  return (
+    <>
+      <Ledger
+        caption="Jobs the tick runs"
+        columns={jobColumns}
+        rows={jobs}
+        getRowKey={(job) => job.key}
+        getRowState={(job) => (job.paused ? "attention" : job.lastStatus === "failed" ? "danger" : job.lastStatus ? "done" : "idle")}
+        empty={{ title: "No jobs", detail: "The job registry is empty." }}
+      />
+      <CapNote>
+        pm2&apos;s <code>ibgram-tick</code> cron runs these every {tickMinutes} minutes, so the next run is the next{" "}
+        {tickMinutes}-minute mark.{" "}
+        {recorded
+          ? "A job shows its last run once the tick has recorded one."
+          : "Runs are not recorded yet: migration 091 (PlatformJob) has not been applied to this database, so pausing is unavailable too."}{" "}
+        Pause is offered only where skipping a pass harms nobody; run-now only where a job is claim-guarded and idempotent.
+      </CapNote>
+    </>
+  );
+}
+
+export function QueueSummary({ queues }: { queues: QueueSnapshot }) {
+  const { automation, generation, generationWaiting } = queues;
+  return (
+    <Panel>
+      <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+        <Reading
+          label="Newest automation run"
+          value={automation ? automation.status : "none yet"}
+          detail={
+            automation ? (
+              <>
+                {automation.rule} · <Timestamp value={automation.startedAt} />
+                {automation.finishedAt
+                  ? ` · took ${formatDuration(automation.finishedAt.getTime() - automation.startedAt.getTime())}`
+                  : " · still running"}{" "}
+                ·{" "}
+                <Link href="/admin/logs/automation/" className="underline" style={{ color: "var(--ac-navy-500)" }}>
+                  every run
+                </Link>
+              </>
+            ) : (
+              "No automation rule has run."
+            )
+          }
+        />
+        <Reading
+          label="Page generation queue"
+          value={`${generationWaiting} waiting or running`}
+          detail={
+            generation ? (
+              <>
+                Newest: {generation.jobType}, {generation.status} · <Timestamp value={generation.createdAt} />
+                {generation.startedAt && generation.completedAt
+                  ? ` · took ${formatDuration(generation.completedAt.getTime() - generation.startedAt.getTime())}`
+                  : ""}{" "}
+                ·{" "}
+                <Link href="/admin/generator-jobs" className="underline" style={{ color: "var(--ac-navy-500)" }}>
+                  generator runs
+                </Link>
+              </>
+            ) : (
+              "No generation job has been queued."
+            )
+          }
+        />
+      </div>
+    </Panel>
   );
 }
 

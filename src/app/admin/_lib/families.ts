@@ -213,6 +213,7 @@ export type FamilyMemberView = {
   joinedAt: Date;
   leftAt: Date | null;
   label: string;
+  /** Null from the family console's readers, which never send an address; see `toView`. */
   email: string | null;
   accountStatus: string | null;
 };
@@ -251,7 +252,13 @@ export function personLabel(user: {
   return name || user.username?.trim() || user.email?.trim() || "Unnamed";
 }
 
-function toView(family: RawFamily, now: Date): FamilyView {
+/**
+ * `withEmail` only for `familiesForUser`, whose caller (the student record)
+ * masks per viewer. The family console renders no address, and its views go
+ * to a client component, so they carry none: a `people.view` viewer must not
+ * find every member's email in the page source.
+ */
+function toView(family: RawFamily, now: Date, withEmail = false): FamilyView {
   const members: FamilyMemberView[] = family.members.map((member) => ({
     id: member.id,
     userId: member.userId,
@@ -260,7 +267,7 @@ function toView(family: RawFamily, now: Date): FamilyView {
     joinedAt: member.joinedAt,
     leftAt: member.leftAt,
     label: personLabel(member.user),
-    email: member.user?.email ?? null,
+    email: withEmail ? (member.user?.email ?? null) : null,
     accountStatus: member.user?.status ?? null,
   }));
 
@@ -289,13 +296,15 @@ function toView(family: RawFamily, now: Date): FamilyView {
  * away from being called from somewhere that did not.
  */
 export async function listFamilies(
-  options: { search?: string | null; skip?: number; take?: number } = {},
+  // `where`: a validated saved-view filter from the families surface (toPrismaWhere).
+  options: { search?: string | null; skip?: number; take?: number; where?: Record<string, unknown> } = {},
   now: Date = new Date(),
 ): Promise<{ rows: FamilyView[]; total: number }> {
   await requireCapability("people.view");
 
   const search = options.search?.trim();
-  const where = search ? { name: { contains: search, mode: "insensitive" as const } } : {};
+  const named = search ? { name: { contains: search, mode: "insensitive" as const } } : {};
+  const where = options.where ? { AND: [named, options.where] } : named;
 
   const [families, total] = await Promise.all([
     prisma.family.findMany({
@@ -383,7 +392,7 @@ export async function familiesForUser(userId: string, now: Date = new Date()): P
     take: 20,
     select: FAMILY_SELECT,
   });
-  return (families as RawFamily[]).map((family) => toView(family, now));
+  return (families as RawFamily[]).map((family) => toView(family, now, true));
 }
 
 /* -------------------------------------------------------------------------- */

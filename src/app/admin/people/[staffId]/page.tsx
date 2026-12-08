@@ -6,6 +6,7 @@ import { AdminPageHeader } from "../../_components/AdminPrimitives";
 import { MetricRail } from "../../_ui/page-shell";
 import { PersonChip, StatusDot, Timestamp } from "../../_ui/marks";
 import { getStaffContext, requireCapability, can } from "../../_lib/access";
+import { recordActivity } from "../../_lib/audit";
 import {
   CAPABILITIES,
   CAPABILITY_LABELS,
@@ -15,7 +16,7 @@ import {
   type Capability,
 } from "../../_lib/capabilities";
 import { SCOPE_KINDS, isUnscoped } from "../../_lib/scope";
-import { getStaff } from "../../_lib/staff";
+import { getStaff, listStaff } from "../../_lib/staff";
 import {
   addScopeAction,
   endScopeAction,
@@ -26,6 +27,8 @@ import {
   setLevelAction,
 } from "../../_lib/staff-actions";
 import { AccessControls } from "./AccessControls";
+import { ProfileControls } from "./ProfileControls";
+import { sendSignInLinkAction, setPausedAction, updateProfileAction } from "./profile-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +48,8 @@ export default async function PersonAccessPage({
 }) {
   await requireCapability("people.view");
   const { staffId } = await params;
+  // "Who opened this record" for the activity log; never blocks the render.
+  void recordActivity({ path: `/admin/people/${staffId}`, entityType: "StaffMember", entityId: staffId });
 
   const person = await getStaff(staffId).catch(() => null);
   if (!person) notFound();
@@ -54,9 +59,13 @@ export default async function PersonAccessPage({
   // You cannot act on a peer or a senior; the server actions enforce it too.
   const mayActOnThisPerson = Boolean(actor && outranks(actor.level, person.level));
   const editable = mayManage && mayActOnThisPerson;
+  const [mayEditProfile, everyone] = await Promise.all([can("people.edit"), listStaff({ includeOffboarded: true })]);
 
   const fromLevel = levelCapabilities(person.level);
-  const name = [person.firstName, person.lastName].filter(Boolean).join(" ") || person.username;
+  const labelOf = (s: { firstName: string | null; lastName: string | null; username: string }) =>
+    [s.firstName, s.lastName].filter(Boolean).join(" ") || s.username;
+  const name = labelOf(person);
+  const manager = everyone.find((s) => s.staffId === person.reportsToId);
   const day = (value: Date | null) => (value ? value.toISOString().slice(0, 10) : null);
 
   return (
@@ -91,7 +100,20 @@ export default async function PersonAccessPage({
       />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="order-2 lg:order-1">
+        <div className="order-2 space-y-4 lg:order-1">
+          {mayEditProfile && mayActOnThisPerson && (
+            <ProfileControls
+              staffId={person.staffId}
+              personLabel={name}
+              jobTitle={person.jobTitle}
+              reportsToId={person.reportsToId}
+              photoUrl={person.photoUrl}
+              managerOptions={everyone
+                .filter((s) => s.staffId !== person.staffId && s.status !== "offboarded")
+                .map((s) => ({ value: s.staffId, label: `${labelOf(s)}${s.jobTitle ? ` · ${s.jobTitle}` : ""}` }))}
+              save={updateProfileAction}
+            />
+          )}
           {editable ? (
             <AccessControls
               staffId={person.staffId}
@@ -129,6 +151,8 @@ export default async function PersonAccessPage({
                 endScope: endScopeAction,
                 revokeSessions: revokeSessionsAction,
                 offboard: offboardAction,
+                setPaused: setPausedAction,
+                sendSignInLink: sendSignInLinkAction,
               }}
             />
           ) : (
@@ -147,9 +171,10 @@ export default async function PersonAccessPage({
 
         <aside className="order-1 space-y-4 lg:order-2">
           <Card title="Identity">
-            <PersonChip name={name} detail={person.email} />
+            <PersonChip name={name} detail={person.email} photoUrl={person.photoUrl} />
             <Row label="Username" value={person.username} />
             <Row label="Job title" value={person.jobTitle ?? "—"} />
+            <Row label="Manager" value={manager ? labelOf(manager) : "—"} />
             <Row label="Level" value={<StatusDot tone={LEVEL_TONE[person.level]} label={person.level} />} />
             <Row
               label="Status"

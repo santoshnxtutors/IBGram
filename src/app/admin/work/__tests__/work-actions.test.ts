@@ -27,7 +27,7 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 const db = vi.hoisted(() => ({
   workItem: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
   lead: { updateMany: vi.fn() },
-  staffMember: { findUnique: vi.fn() },
+  staffMember: { findUnique: vi.fn(), update: vi.fn() },
 }));
 
 const h = vi.hoisted(() => ({
@@ -54,6 +54,7 @@ const {
   moveAllWorkAction,
   needHelpAction,
   returnDueWorkAction,
+  setMyRoutingAction,
   setNotesAction,
   setOutcomeAction,
   undoOutcomeAction,
@@ -612,6 +613,14 @@ describe("returnDueWorkAction", () => {
     );
   });
 
+  it("says how many rows it could not move, so nobody assumes the queue came back whole", async () => {
+    h.runGiveBack.mockResolvedValue({ scanned: 3, leadsReturned: 2, workReturned: 0, kept: 0, failed: 1 });
+    await expect(returnDueWorkAction()).resolves.toEqual({
+      ok: true,
+      message: "Returned 2. 1 could not be moved; run it again.",
+    });
+  });
+
   it("is safe to press twice: a second run finds nothing and says so", async () => {
     h.runGiveBack.mockResolvedValue({ scanned: 0, leadsReturned: 0, workReturned: 0, kept: 0 });
     await expect(returnDueWorkAction()).resolves.toMatchObject({
@@ -623,5 +632,71 @@ describe("returnDueWorkAction", () => {
   it("returns an error rather than throwing when the sweep fails", async () => {
     h.runGiveBack.mockRejectedValue(new Error("deadlock detected"));
     await expect(returnDueWorkAction()).resolves.toMatchObject({ ok: false, error: "deadlock detected" });
+  });
+});
+
+describe("setMyRoutingAction", () => {
+  const NOW = new Date("2026-12-08T10:00:00.000Z");
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    db.staffMember.findUnique.mockResolvedValue({ id: "me", status: "active", onDutyUntil: null, queuePaused: false });
+    db.staffMember.update.mockResolvedValue({ id: "me" });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("puts you on duty until the time your browser sent, and only you", async () => {
+    const result = await setMyRoutingAction(
+      form({ mode: "on-today", until: "2026-12-08T18:29:00.000Z", staffId: "someone-else" }),
+    );
+    expect(result).toMatchObject({ ok: true });
+    expect(db.staffMember.findUnique.mock.calls[0]![0].where).toEqual({ id: "me" });
+    expect(db.staffMember.update).toHaveBeenCalledWith({
+      where: { id: "me" },
+      data: { onDutyUntil: new Date("2026-12-08T18:29:00.000Z") },
+      select: { id: true },
+    });
+    expect(auditCall()).toMatchObject({ action: "staff.duty", entityType: "StaffMember", entityId: "me" });
+  });
+
+  it("goes off duty by ending the window now, which the router reads as unavailable", async () => {
+    await expect(setMyRoutingAction(form({ mode: "off" }))).resolves.toMatchObject({ ok: true });
+    expect(db.staffMember.update.mock.calls[0]![0].data).toEqual({ onDutyUntil: NOW });
+  });
+
+  it("pauses and resumes the queue, each its own audit event", async () => {
+    await setMyRoutingAction(form({ mode: "pause" }));
+    await setMyRoutingAction(form({ mode: "resume" }));
+    expect(db.staffMember.update.mock.calls[0]![0].data).toEqual({ queuePaused: true });
+    expect(db.staffMember.update.mock.calls[1]![0].data).toEqual({ queuePaused: false });
+    expect(auditCall(0).action).toBe("staff.queue.pause");
+    expect(auditCall(1).action).toBe("staff.queue.resume");
+  });
+
+  it("refuses a duty end in the past, a garbled one, or one days away", async () => {
+    for (const until of ["2026-12-08T09:00:00.000Z", "tonight", "2026-12-11T10:00:00.000Z", ""]) {
+      await expect(setMyRoutingAction(form({ mode: "on-today", until }))).resolves.toMatchObject({ ok: false });
+    }
+    expect(db.staffMember.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses a mode it does not know", async () => {
+    await expect(setMyRoutingAction(form({ mode: "holiday" }))).resolves.toMatchObject({ ok: false });
+    expect(db.staffMember.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("refuses a cutover sign-in and an inactive account in words", async () => {
+    h.requireCapability.mockResolvedValueOnce({ staffId: "env:owner" });
+    await expect(setMyRoutingAction(form({ mode: "pause" }))).resolves.toMatchObject({
+      ok: false,
+      error: expect.stringContaining("no staff record"),
+    });
+
+    db.staffMember.findUnique.mockResolvedValue({ id: "me", status: "paused", onDutyUntil: null, queuePaused: false });
+    await expect(setMyRoutingAction(form({ mode: "pause" }))).resolves.toMatchObject({ ok: false });
+    expect(db.staffMember.update).not.toHaveBeenCalled();
   });
 });

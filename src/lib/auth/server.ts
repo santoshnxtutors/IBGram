@@ -3,6 +3,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { headers } from "next/headers";
 import { cache } from "react";
+import { IMPERSONATION_COOKIE } from "@/app/admin/_lib/impersonation-ticket";
 import { backendUrl, SESSION_COOKIE } from "@/lib/backend-proxy";
 import { clientIp } from "@/lib/client-ip";
 import { prisma } from "@/lib/db";
@@ -50,7 +51,15 @@ const sessions = new Map<string, { at: number; user: Promise<CurrentUser | null>
  * nested layout and the page each ask.
  */
 export const getServerUser = cache(async (): Promise<CurrentUser | null> => {
-  const token = sessionCookie((await headers()).get("cookie"));
+  const cookieHeader = (await headers()).get("cookie");
+  // View-as (admin/_lib/impersonation.ts): honoured first, and loaded only when its cookie is
+  // here. It throws for a write the session may not make, so this is the one write guard.
+  if (cookieHeader?.includes(`${IMPERSONATION_COOKIE}=`)) {
+    const viewing = await (await import("@/app/admin/_lib/impersonation")).viewAsSession();
+    if (viewing) return viewing.user;
+  }
+
+  const token = sessionCookie(cookieHeader);
   if (!token) return null;
 
   const user = await lookUpSession(token);
@@ -64,6 +73,22 @@ export const getServerUser = cache(async (): Promise<CurrentUser | null> => {
   if (user) await noteSignIn(user).catch(() => {});
   return user;
 });
+
+/**
+ * Whether this request is served under a view-as ticket. A read receipt or a "first opened" stamp
+ * records the person's own attention, so a render that writes one skips it while staff are the
+ * ones looking (read-only or not). False outside a request (a script, a test).
+ */
+export async function isViewingAs(): Promise<boolean> {
+  let cookieHeader: string | null;
+  try {
+    cookieHeader = (await headers()).get("cookie");
+  } catch {
+    return false;
+  }
+  if (!cookieHeader?.includes(`${IMPERSONATION_COOKIE}=`)) return false;
+  return Boolean(await (await import("@/app/admin/_lib/impersonation")).viewAsSession());
+}
 
 const SESSION_COOKIE_VALUE = new RegExp(`(?:^|;)\\s*${SESSION_COOKIE}=([^;]*)`);
 

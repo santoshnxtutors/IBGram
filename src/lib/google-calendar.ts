@@ -1,31 +1,43 @@
 /**
- * Google Calendar + Meet for admin-scheduled demos.
+ * Google Calendar + Meet for admin-scheduled demos that have no Studio classroom.
  *
  * Mirrors backend/src/lib/google-calendar.ts — the two run in separate bundles
- * so the module is duplicated rather than shared. Same DCC_GOOGLE_* credentials.
+ * so the module is duplicated rather than shared. Same DCC_GOOGLE_* credentials,
+ * read here from the integrations hub's `google-calendar` row first.
  * Returns null on failure so a Meet outage never blocks scheduling.
  */
 import { google } from "googleapis";
 
+import { storedFields } from "@/lib/integrations/runtime";
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function calendarClient() {
-  if (process.env.DCC_GOOGLE_ENABLED !== "true") return null;
-  const raw = process.env.DCC_GOOGLE_CREDENTIALS_JSON;
+/**
+ * The client and the calendar it writes to, both from one place: the hub's row
+ * when it holds the credentials (a live row is the switch, so DCC_GOOGLE_ENABLED
+ * is not consulted), else `.env`.
+ */
+async function calendarClient() {
+  const row = await storedFields("google-calendar", ["credentialsJson"]);
+  if (!row && process.env.DCC_GOOGLE_ENABLED !== "true") return null;
+  const raw = row ? row.credentialsJson : process.env.DCC_GOOGLE_CREDENTIALS_JSON;
   if (!raw) return null;
 
   let creds: { client_id?: string; client_secret?: string; refresh_token?: string };
   try {
     creds = JSON.parse(raw);
   } catch {
-    console.error("[calendar] DCC_GOOGLE_CREDENTIALS_JSON is not valid JSON");
+    console.error(`[calendar] the ${row ? "integrations hub's credentials" : "DCC_GOOGLE_CREDENTIALS_JSON"} are not valid JSON`);
     return null;
   }
   if (!creds.client_id || !creds.client_secret || !creds.refresh_token) return null;
 
   const auth = new google.auth.OAuth2(creds.client_id, creds.client_secret);
   auth.setCredentials({ refresh_token: creds.refresh_token });
-  return google.calendar({ version: "v3", auth });
+  return {
+    calendar: google.calendar({ version: "v3", auth }),
+    calendarId: (row ? row.calendarId : process.env.DCC_GOOGLE_CALENDAR_ID) || "primary",
+  };
 }
 
 type EventLike = {
@@ -45,10 +57,10 @@ export async function createDemoMeeting(input: {
   durationMinutes: number;
   attendees: string[];
 }): Promise<{ meetLink: string | null; eventId: string } | null> {
-  const calendar = calendarClient();
-  if (!calendar) return null;
+  const client = await calendarClient();
+  if (!client) return null;
 
-  const calendarId = process.env.DCC_GOOGLE_CALENDAR_ID || "primary";
+  const { calendar, calendarId } = client;
   const attempts = Number(process.env.DCC_GOOGLE_CONFERENCE_POLL_ATTEMPTS) || 4;
   const delayMs = (Number(process.env.DCC_GOOGLE_CONFERENCE_POLL_DELAY_SECONDS) || 1.5) * 1000;
   const end = new Date(input.startsAt.getTime() + input.durationMinutes * 60_000);

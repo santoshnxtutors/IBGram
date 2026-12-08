@@ -57,8 +57,14 @@ export default async function IntegrationsPage() {
   // For the rest a row is a tested copy, and "remove the variable" would take
   // the feature down — payments, for Razorpay.
   const readsRow = (key: string) => Boolean(providerDef(key)?.readAtRuntime);
-  const stillInEnv = rows.filter((row) => !row.exists && row.envNames.length > 0 && readsRow(row.key));
+  // Read from here first, but something else still takes the variables from
+  // .env — so "remove the variable" would break that something.
+  const envStillNeededBy = (key: string) => providerDef(key)?.envStillNeededBy ?? null;
+  const stillInEnv = rows.filter(
+    (row) => !row.exists && row.envNames.length > 0 && readsRow(row.key) && !envStillNeededBy(row.key),
+  );
   const envOnly = rows.filter((row) => row.envNames.length > 0 && !readsRow(row.key));
+  const keepEnv = rows.filter((row) => row.envNames.length > 0 && readsRow(row.key) && envStillNeededBy(row.key));
 
   const forClient: ClientIntegration[] = rows.map((row) => ({
     key: row.key,
@@ -67,6 +73,7 @@ export default async function IntegrationsPage() {
     probeDescription: row.probeDescription,
     envNames: row.envNames,
     readAtRuntime: readsRow(row.key),
+    envStillNeededBy: envStillNeededBy(row.key),
     exists: row.exists,
     status: row.status,
     config: row.config,
@@ -140,6 +147,15 @@ export default async function IntegrationsPage() {
             Nothing in the app reads {envOnly.map((row) => row.name).join(", ")} from this page yet; they still run on{" "}
             <code>.env</code>. A row here for one of them is a stored, tested copy, so keep those environment
             variables.
+          </p>
+        </Panel>
+      )}
+
+      {keepEnv.length > 0 && (
+        <Panel>
+          <p style={{ color: "var(--ac-ink-2)", margin: 0 }}>
+            The app reads {keepEnv.map((row) => row.name).join(" and ")} from this page first, so a rotation here
+            takes effect at once — but keep their <code>.env</code> variables set: {keepEnv.map((row) => envStillNeededBy(row.key)).join("; and ")}.
           </p>
         </Panel>
       )}

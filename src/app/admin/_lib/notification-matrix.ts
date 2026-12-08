@@ -229,24 +229,25 @@ export function rulePatchProblem(input: {
     return "Channels are any of in-app, email and weekly digest.";
   }
   /**
-   * A digest-only rule is refused, because the digest does not carry events.
+   * Digest-only is a staff choice, and only a staff one.
    *
-   * The weekly digest exists (src/lib/notifications/digest.ts, run from the
-   * automation tick) but it summarises a PERSON'S WEEK — classes, earnings,
-   * what still needs them. It is not a queue that individual events are added
-   * to. `dispatchEvent` counts a digest recipient for a rule and then
-   * `continue`s: no `Notification` row, no `OutboundMessage` row, nothing the
-   * Monday email ever reads. So on a rule, "digest" alone notifies nobody about
-   * this event.
+   * For staff the digest carries events: `dispatchEvent` writes a digest-only
+   * staff recipient an in-app row, and `sweepStaffDigest` emails each person
+   * the week's unread ones on Monday. That is the plan's default for staff
+   * (§5.3), and urgent events still break it at send time.
    *
-   * That makes it the worst option on the form — and it is the one the editor
-   * preselects for a staff audience. Paired with in-app or email the rule still
-   * delivers through those; alone it is a switch wired to nothing.
+   * The student, tutor and parent digest summarises a PERSON'S WEEK — classes,
+   * earnings, what still needs them — and is not a queue events are added to,
+   * so for them "digest" alone notifies nobody about this event.
    */
-  if (input.channels.length > 0 && input.channels.every((channel) => channel === "digest")) {
+  if (
+    input.audience !== "staff" &&
+    input.channels.length > 0 &&
+    input.channels.every((channel) => channel === "digest")
+  ) {
     return (
-      "The weekly digest summarises a person's week and does not carry individual events, " +
-      "so a digest-only rule would notify nobody. Add in-app or email as well."
+      "For students, tutors and parents the weekly digest summarises their week and does not carry " +
+      "individual events, so a digest-only rule would notify nobody. Add in-app or email as well."
     );
   }
   if (!Number.isInteger(input.throttleMinutes) || input.throttleMinutes < 0 || input.throttleMinutes > 10_080) {

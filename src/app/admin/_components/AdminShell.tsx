@@ -1,15 +1,22 @@
 import { redirect } from "next/navigation";
 
+import { Timestamp } from "@/components/marks";
 import { requireAdminSession } from "../_lib/admin-auth";
 import { getStaffContext } from "../_lib/access";
+import { myInbox } from "../_lib/notifications";
 import { pinnedRailViews } from "../_lib/pinned-views";
+import { railCounts } from "../_lib/rail-counts";
 import { NAV_CAPABILITIES } from "../_ui/nav";
+import { NotificationTray, type TrayNotice } from "../_ui/NotificationTray";
 import { AdminBreadcrumbs, AdminRail } from "./AdminNav";
 import { CommandPalette } from "./CommandPalette";
 import { ImpersonationBanner } from "./ImpersonationBanner";
 import { DensityToggle } from "./DensityToggle";
 import { LogoutButton } from "./LogoutButton";
 import { MobileAdminNav } from "./MobileAdminNav";
+
+/** The newest few in the bell's tray; the inbox holds the rest. */
+const TRAY_SIZE = 6;
 
 export async function AdminShell({ children }: { children: React.ReactNode }) {
   const session = await requireAdminSession();
@@ -20,7 +27,23 @@ export async function AdminShell({ children }: { children: React.ReactNode }) {
   const ctx = await getStaffContext();
   if (!ctx) redirect("/admin/login");
   const held = NAV_CAPABILITIES.filter((capability) => (ctx.capabilities as ReadonlySet<string>).has(capability));
-  const pinned = await pinnedRailViews(ctx);
+  // The bell follows the inbox's own gate, so it never opens onto a refusal.
+  const bell = held.includes("convos.view");
+  const [pinned, counted, inbox] = await Promise.all([
+    pinnedRailViews(ctx),
+    railCounts(ctx),
+    bell ? myInbox(TRAY_SIZE) : null,
+  ]);
+  const counts = inbox && inbox.unread > 0 ? { ...counted, "/admin/inbox": { count: inbox.unread, label: "unread" } } : counted;
+  const notices: TrayNotice[] = (inbox?.rows ?? []).map((row) => ({
+    id: row.id,
+    title: row.title,
+    // Internal paths only (not `//host`): the tray renders it as a link.
+    href: row.href && /^\/(?!\/)/.test(row.href) ? row.href : null,
+    unread: row.readAt === null,
+    urgent: row.priority === "urgent",
+    time: <Timestamp value={row.createdAt} />,
+  }));
 
   return (
     <div className="min-h-screen" style={{ background: "var(--ac-canvas)", color: "var(--ac-ink)" }}>
@@ -32,7 +55,7 @@ export async function AdminShell({ children }: { children: React.ReactNode }) {
           className="fixed inset-y-0 left-0 z-30 hidden w-[var(--ac-rail-w)] flex-col border-r lg:flex"
           style={{ background: "var(--ac-surface-2)", borderColor: "var(--ac-line)" }}
         >
-          <AdminRail held={held} pinned={pinned} />
+          <AdminRail held={held} pinned={pinned} counts={counts} collapsible />
         </aside>
 
         <div className="min-w-0 flex-1 lg:pl-[var(--ac-rail-w)]">
@@ -41,7 +64,7 @@ export async function AdminShell({ children }: { children: React.ReactNode }) {
             style={{ background: "var(--ac-surface)", borderColor: "var(--ac-line)" }}
           >
             <MobileAdminNav>
-              <AdminRail held={held} pinned={pinned} />
+              <AdminRail held={held} pinned={pinned} counts={counts} />
             </MobileAdminNav>
 
             <div className="min-w-0 flex-1">
@@ -52,6 +75,7 @@ export async function AdminShell({ children }: { children: React.ReactNode }) {
               <CommandPalette />
               <DensityToggle />
               <EnvBadge />
+              {inbox && <NotificationTray unread={inbox.unread} notices={notices} error={inbox.error} />}
               <SessionChip name={session.username} role={session.role} />
               <LogoutButton />
             </div>

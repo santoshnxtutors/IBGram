@@ -2,13 +2,83 @@ import { randomUUID } from "node:crypto";
 import { mkdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 
+import { z } from "zod";
+
+import { readDocument, sanitiseFilenameForHeader } from "@/app/admin/_lib/documents";
 import { prisma } from "@/lib/db";
 import { getServerUser } from "@/lib/auth/server";
 import { jsonNoStore } from "@/lib/cache/revalidation";
+import { clientIp } from "@/lib/client-ip";
 import { isMissingTableError } from "@/lib/db-errors";
 import { PRIVATE_ROOT } from "@/lib/documents/private-root";
 
 export const dynamic = "force-dynamic";
+
+const viewQuery = z.object({
+  id: z
+    .string({ message: "Choose a document to open." })
+    .trim()
+    .min(1, "Choose a document to open.")
+    .max(64, "That document link is not valid."),
+});
+
+const notFound = () => jsonNoStore({ error: "Not found." }, { status: 404 });
+
+/**
+ * A tutor opens a document they sent: `GET /api/tutor/documents/?id=<id>`.
+ *
+ * Owner-scoped in the query itself (the id AND the caller's tutor id), so
+ * somebody else's id answers exactly like a missing one. Every open is written
+ * to ActivityLog before a byte is served, and a view that cannot be logged is
+ * not served — the same fail-closed rule as /admin/api/documents.
+ */
+export async function GET(request: Request) {
+  const user = await getServerUser();
+  if (!user) {
+    return jsonNoStore({ error: "Your session has ended. Sign in again, then open the document." }, { status: 401 });
+  }
+  if (user.accountType !== "tutor") return notFound();
+
+  const parsed = viewQuery.safeParse({ id: new URL(request.url).searchParams.get("id") ?? "" });
+  if (!parsed.success) return notFound();
+
+  const tutor = await prisma.tutor.findFirst({ where: { userId: user.id, deletedAt: null }, select: { id: true } });
+  if (!tutor) return notFound();
+
+  const row = await prisma.tutorVerification
+    .findFirst({ where: { id: parsed.data.id, tutorId: tutor.id }, select: { storageKey: true, filename: true } })
+    .catch((error: unknown) => (isMissingTableError(error) ? null : Promise.reject(error)));
+  if (!row) return notFound();
+
+  const document = await readDocument(row.storageKey);
+  if (!document) return notFound();
+
+  try {
+    await prisma.activityLog.create({
+      data: {
+        userId: user.id,
+        path: "/api/tutor/documents",
+        entityType: "PrivateDocument",
+        entityId: row.storageKey,
+        ipAddress: clientIp(request.headers),
+        userAgent: request.headers.get("user-agent")?.slice(0, 500) ?? null,
+      },
+    });
+  } catch {
+    return notFound();
+  }
+
+  return new Response(new Uint8Array(document.body.buffer as ArrayBuffer, document.body.byteOffset, document.body.byteLength), {
+    status: 200,
+    headers: {
+      "content-type": document.mimeType,
+      "content-disposition": `inline; filename="${sanitiseFilenameForHeader(row.filename, document.filename)}"`,
+      "content-length": String(document.sizeBytes),
+      "cache-control": "private, no-store",
+      "x-content-type-options": "nosniff",
+    },
+  });
+}
 
 /**
  * A tutor sends one verification document: ID front, ID back or degree.

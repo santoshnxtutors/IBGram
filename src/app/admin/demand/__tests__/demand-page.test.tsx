@@ -58,7 +58,8 @@ vi.mock("@/app/admin/_components/AdminShell", () => ({
 }));
 vi.mock("@/app/admin/_lib/access", () => ({
   // The desk reads `staffId` to decide whether a row is already yours.
-  requireCapability: vi.fn(async () => ({ staffId: "viewer-1" })),
+  // `scopes: []` is an unscoped viewer: the desk narrows by territory now.
+  requireCapability: vi.fn(async () => ({ staffId: "viewer-1", scopes: [] })),
   // Saved views belong to a StaffMember; the tab strip hides "save" without
   // one. Must be present even though the page tolerates it failing — vitest
   // throws on reading an export a mock does not declare, which no `.catch` sees.
@@ -168,6 +169,19 @@ describe("the demand desk renders", () => {
   it("names the intake table in words, not as a model name", async () => {
     const html = await render();
     expect(html).toContain("Contact form");
+  });
+
+  it("shows the next action, flags it overdue, and offers both edits on an open lead", async () => {
+    h.findMany.mockResolvedValue([
+      lead({ value: { toString: () => "45000" }, nextActionAt: new Date("2026-01-01T00:00:00Z") }),
+    ]);
+    const html = await render();
+    expect(html).toContain("Next action");
+    expect(html).toContain("Overdue");
+    expect(html).toContain("Edit value");
+    expect(html).toContain('value="45000"');
+    expect(html).toContain("Next action due");
+    expect(h.findMany.mock.calls[0]![0].select).toMatchObject({ nextActionAt: true, value: true });
   });
 
   it("shows an unassigned lead as unassigned rather than blank", async () => {

@@ -13,7 +13,7 @@
  */
 
 /** Every kind of thread. */
-export const THREAD_KINDS = ["tutoring", "support", "team", "broadcast"] as const;
+export const THREAD_KINDS = ["tutoring", "support", "team", "broadcast", "family"] as const;
 export type ThreadKind = (typeof THREAD_KINDS)[number];
 
 export const THREAD_KIND_LABELS: Record<ThreadKind, string> = {
@@ -21,6 +21,9 @@ export const THREAD_KIND_LABELS: Record<ThreadKind, string> = {
   support: "Support",
   team: "Team",
   broadcast: "Broadcast",
+  // A parent and their child's tutor (src/app/(dashboard)/parent/_lib/parent-threads.ts).
+  // Not `tutoring`: that kind mirrors `Conversation` one-to-one for the verifier.
+  family: "Parent and tutor",
 };
 
 /** Every role a participant can hold. */

@@ -3,8 +3,10 @@ import { AdminEmptyState, AdminPageHeader } from "../_components/AdminPrimitives
 import { requireCapability } from "../_lib/access";
 import { loadReviewQueue } from "../_lib/reviews";
 import { FRAUD_SIGNAL_LABELS, isStaffEntered } from "@/lib/reviews/moderation";
-import { MetricRail, Panel } from "../_ui/page-shell";
+import { AFTER_CLASS_CAMPAIGN, loadReviewCampaigns, type CampaignRow } from "@/lib/reviews/requests";
+import { MetricRail, Panel, Section } from "../_ui/page-shell";
 import { Timestamp } from "../_ui/marks";
+import { CampaignForm } from "./CampaignForm";
 import { ReviewDecision, type ReviewCard } from "./ReviewControls";
 
 /**
@@ -37,7 +39,7 @@ export default async function AdminReviewsPage() {
   // `content.edit` is held by operators who are not meant to make that call.
   await requireCapability("reviews.moderate");
 
-  const queue = await loadReviewQueue();
+  const [queue, campaigns] = await Promise.all([loadReviewQueue(), loadReviewCampaigns()]);
 
   const cards: ReviewCard[] = queue.rows.map((row) => ({
     id: row.id,
@@ -171,6 +173,71 @@ export default async function AdminReviewsPage() {
           )}
         </>
       )}
+
+      <Section label="Review-request campaigns" className="mt-8">
+        <Panel>
+          {campaigns === null ? (
+            <AdminEmptyState
+              title="The review-request table has not been migrated"
+              detail="Campaigns and the after-class asks need the ReviewRequest table from the Phase 8 reviews migration."
+            />
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+              <CampaignForm />
+              <CampaignTable rows={campaigns} />
+            </div>
+          )}
+        </Panel>
+      </Section>
     </AdminShell>
+  );
+}
+
+const CELL: React.CSSProperties = { padding: "6px 8px", textAlign: "left", borderTop: "1px solid var(--ac-line)" };
+
+/** Every campaign's outcome, the automatic after-class asks included. */
+function CampaignTable({ rows }: { rows: CampaignRow[] }) {
+  if (rows.length === 0) {
+    return (
+      <p style={{ margin: 0, fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
+        No review requests yet. After-class asks appear here as &ldquo;{AFTER_CLASS_CAMPAIGN}&rdquo; once classes are
+        marked completed.
+      </p>
+    );
+  }
+  return (
+    <div style={{ overflowX: "auto" }}>
+      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "var(--ac-text-xs)", color: "var(--ac-ink)" }}>
+        <thead>
+          <tr style={{ color: "var(--ac-ink-2)" }}>
+            <th style={CELL}>Campaign</th>
+            <th style={CELL}>Asked</th>
+            <th style={CELL}>Waiting</th>
+            <th style={CELL}>Reviewed</th>
+            <th style={CELL}>Cancelled</th>
+            <th style={CELL}>Response</th>
+            <th style={CELL}>Last queued</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.campaign}>
+              <td style={CELL}>
+                {row.campaign}
+                {row.campaign === AFTER_CLASS_CAMPAIGN ? " (automatic)" : ""}
+              </td>
+              <td style={CELL}>{row.total}</td>
+              <td style={CELL}>{row.outstanding}</td>
+              <td style={CELL}>{row.submitted}</td>
+              <td style={CELL}>{row.cancelled}</td>
+              <td style={CELL}>{row.responseRate === null ? "—" : `${row.responseRate}%`}</td>
+              <td style={CELL}>
+                <Timestamp value={row.lastQueuedAt} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

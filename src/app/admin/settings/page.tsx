@@ -7,6 +7,7 @@ import { AdminShell } from "../_components/AdminShell";
 import { AdminPageHeader } from "../_components/AdminPrimitives";
 import { requireCapability } from "../_lib/access";
 import { MetricRail, Panel } from "../_ui/page-shell";
+import { SHOWN_GROUPS } from "./groups";
 import { SettingsForms, type Draft, type GroupSnapshot } from "./SettingsClient";
 
 export const dynamic = "force-dynamic";
@@ -64,9 +65,9 @@ export default async function SettingsPage() {
     ]),
   );
 
-  const configured = (Object.keys(SETTINGS_KEYS) as SettingsGroup[]).filter(
-    (group) => snapshot[group].configured,
-  ).length;
+  // Of the groups this page shows: a stored-but-hidden group (seo, see
+  // ./groups) is not something anybody here can configure.
+  const configured = SHOWN_GROUPS.filter((group) => snapshot[group].configured).length;
   const policy = snapshot.cancellation.value;
 
   return (
@@ -79,7 +80,7 @@ export default async function SettingsPage() {
 
       <MetricRail
         metrics={[
-          { label: "Groups configured", value: `${configured} of ${Object.keys(SETTINGS_KEYS).length}` },
+          { label: "Groups configured", value: `${configured} of ${SHOWN_GROUPS.length}` },
           { label: "Free cancellation", value: `${policy.freeHours}h` },
           { label: "Late fee", value: `${policy.lateFeePercent}%` },
           { label: "No-show fee", value: `${policy.noShowFeePercent}%` },
@@ -102,7 +103,7 @@ export default async function SettingsPage() {
       <Panel className="mb-6">
         <p className="ac-section mb-1">Settings that live somewhere else, on purpose</p>
         <p className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
-          Three things you might expect on this page are edited elsewhere, because each already has a surface
+          Four things you might expect on this page are edited elsewhere, because each already has a surface
           that says more than a single field could — and a second place to set the same number is how two
           places come to disagree about what a tutor is paid.
         </p>
@@ -127,6 +128,11 @@ export default async function SettingsPage() {
             </Link>{" "}
             — already a settings row, written exactly the way these are, and belongs next to the rules it
             halts.
+          </li>
+          <li className="mt-1">
+            SEO titles, descriptions and robots — each page declares its own, in its page record or its
+            code. There is deliberately no site-wide default here: one wrong value under every page&apos;s
+            metadata (robots: noindex) would quietly take thousands of pages out of search.
           </li>
         </ul>
       </Panel>

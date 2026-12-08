@@ -70,7 +70,7 @@ describe("returning leads", () => {
   it("hands the lead back and clears the cover stamp in one write", async () => {
     const result = await runGiveBack(NOW);
 
-    expect(result).toEqual({ scanned: 1, leadsReturned: 1, workReturned: 0, kept: 0 });
+    expect(result).toEqual({ scanned: 1, leadsReturned: 1, workReturned: 0, kept: 0, failed: 0 });
     expect(db.lead.updateMany).toHaveBeenCalledWith({
       where: { id: "lead-1", giveBackAt: { not: null, lte: NOW } },
       data: { ownerId: "asha", handedFromId: null, giveBackAt: null },
@@ -98,7 +98,7 @@ describe("returning leads", () => {
 
     const result = await runGiveBack(NOW);
 
-    expect(result).toEqual({ scanned: 1, leadsReturned: 0, workReturned: 0, kept: 1 });
+    expect(result).toEqual({ scanned: 1, leadsReturned: 0, workReturned: 0, kept: 1, failed: 0 });
     // No ownerId key at all: the row stays where it is, and only the cover
     // stamp is cleared so the sweep stops reconsidering it.
     expect(db.lead.updateMany.mock.calls[0]![0].data).toEqual({
@@ -114,7 +114,7 @@ describe("returning leads", () => {
 
     const result = await runGiveBack(NOW);
 
-    expect(result).toEqual({ scanned: 1, leadsReturned: 0, workReturned: 0, kept: 0 });
+    expect(result).toEqual({ scanned: 1, leadsReturned: 0, workReturned: 0, kept: 0, failed: 0 });
     expect(db.auditLog.create).not.toHaveBeenCalled();
   });
 
@@ -139,7 +139,7 @@ describe("returning work items", () => {
 
     const result = await runGiveBack(NOW);
 
-    expect(result).toEqual({ scanned: 1, leadsReturned: 0, workReturned: 1, kept: 0 });
+    expect(result).toEqual({ scanned: 1, leadsReturned: 0, workReturned: 1, kept: 0, failed: 0 });
     expect(db.workItem.updateMany).toHaveBeenCalledWith({
       where: { id: "w-1", giveBackAt: { not: null, lte: NOW } },
       data: { assigneeId: "asha", handedFromId: null, giveBackAt: null },
@@ -158,7 +158,29 @@ describe("returning work items", () => {
 
     const result = await runGiveBack(NOW);
 
-    expect(result).toEqual({ scanned: 3, leadsReturned: 1, workReturned: 2, kept: 0 });
+    expect(result).toEqual({ scanned: 3, leadsReturned: 1, workReturned: 2, kept: 0, failed: 0 });
+  });
+});
+
+describe("one bad row", () => {
+  it("returns the rest when one row's write fails, and leaves that row to the next pass", async () => {
+    // It runs from the five-minute tick: an exception on one row must not leave
+    // every row after it with the covering colleague.
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    db.lead.findMany.mockResolvedValue([
+      { id: "lead-bad", ownerId: "cover", handedFromId: "asha", handedFrom: ACTIVE },
+      { id: "lead-good", ownerId: "cover", handedFromId: "asha", handedFrom: ACTIVE },
+    ]);
+    db.workItem.findMany.mockResolvedValue([
+      { id: "w-1", assigneeId: "cover", handedFromId: "asha", handedFrom: ACTIVE },
+    ]);
+    db.lead.updateMany.mockRejectedValueOnce(new Error("deadlock detected")).mockResolvedValueOnce({ count: 1 });
+
+    const result = await runGiveBack(NOW);
+
+    expect(result).toEqual({ scanned: 3, leadsReturned: 1, workReturned: 1, kept: 0, failed: 1 });
+    expect(db.lead.updateMany).toHaveBeenCalledTimes(2);
+    expect(db.workItem.updateMany).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -174,7 +196,7 @@ describe("running it twice", () => {
     expect(first.leadsReturned).toBe(1);
     // The second call's findMany falls through to the default empty result,
     // which is exactly what the cleared `giveBackAt` produces in Postgres.
-    expect(second).toEqual({ scanned: 0, leadsReturned: 0, workReturned: 0, kept: 0 });
+    expect(second).toEqual({ scanned: 0, leadsReturned: 0, workReturned: 0, kept: 0, failed: 0 });
   });
 
   it("cleans up a stamp left behind with nobody to return to", async () => {

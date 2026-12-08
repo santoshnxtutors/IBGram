@@ -27,6 +27,10 @@ const state = vi.hoisted(() => ({
   calls: [] as Array<{ path: string; args: Record<string, unknown> }>,
   /** What `thread.updateMany` should report as matched. */
   updateManyCount: 1,
+  /** What promoting an existing participant row should report as matched. */
+  promotedCount: 0,
+  /** Whether the CannedReply table exists on this pretend environment. */
+  cannedReady: true,
 }));
 
 const db = vi.hoisted(() => {
@@ -51,6 +55,16 @@ const db = vi.hoisted(() => {
     // its own catch and returned `{ ok: false }` — the mock was incomplete,
     // not the code.
     notification: { createMany: record("notification.createMany", { count: 1 }) },
+    threadParticipant: {
+      updateMany: async (args: Record<string, unknown>) => {
+        state.calls.push({ path: "threadParticipant.updateMany", args });
+        return { count: state.promotedCount };
+      },
+      createMany: record("threadParticipant.createMany", { count: 1 }),
+    },
+    conversation: { updateMany: record("conversation.updateMany", { count: 1 }) },
+    cannedReply: { updateMany: record("cannedReply.updateMany", { count: 1 }) },
+    workItem: { updateMany: record("workItem.updateMany", { count: 1 }) },
   };
   client.$transaction = async (fn: unknown) =>
     typeof fn === "function" ? await (fn as (tx: unknown) => Promise<unknown>)(client) : undefined;
@@ -93,6 +107,7 @@ vi.mock("@/lib/notifications/event", () => ({
   DISPATCH_RECIPIENT_CAP: 200,
   dispatchEvent: vi.fn(async () => ({ rules: 0, recipients: 0, error: null })),
 }));
+vi.mock("@/lib/admin/schema-ready", () => ({ tableReady: vi.fn(async () => state.cannedReady) }));
 
 const { replyAsStaffAction } = await import("../thread-actions");
 
@@ -114,6 +129,8 @@ const SUPPORT_THREAD = {
 beforeEach(() => {
   state.calls.length = 0;
   state.updateManyCount = 1;
+  state.promotedCount = 0;
+  state.cannedReady = true;
   state.thread = { ...SUPPORT_THREAD };
 });
 
@@ -181,6 +198,31 @@ describe("replyAsStaffAction", () => {
   it("carries the conversationId on a tutoring thread, so the dashboards still see it", async () => {
     // During dual-write the dashboards still read `Conversation`. A reply with
     // a null conversationId would be invisible to the tutor it was sent to.
+    //
+    // The sender is seated: operations now joins a tutoring thread (visibly,
+    // with its system line) before speaking in it. This fixture used to post
+    // as a non-participant, which the inbox no longer allows.
+    state.thread = {
+      ...SUPPORT_THREAD,
+      kind: "tutoring",
+      conversationId: "c-1",
+      participants: [
+        { userId: "u-student", role: "student", invisible: false, leftAt: null },
+        { userId: "u-tutor", role: "tutor", invisible: false, leftAt: null },
+        { userId: "u-staff", role: "staff", invisible: false, leftAt: null },
+      ],
+    };
+
+    const result = await replyAsStaffAction(form({ threadId: "t-1", body: "Hello." }));
+
+    expect(result.ok).toBe(true);
+    const created = callOf("message.create")!;
+    expect((created.args.data as { conversationId: unknown }).conversationId).toBe("c-1");
+  });
+
+  it("refuses a tutoring thread the sender has not joined, and writes nothing", async () => {
+    // Posting into a family's conversation without the visible join would put
+    // a stranger's words in it with no line saying who they are.
     state.thread = {
       ...SUPPORT_THREAD,
       kind: "tutoring",
@@ -191,10 +233,179 @@ describe("replyAsStaffAction", () => {
       ],
     };
 
+    const result = await replyAsStaffAction(form({ threadId: "t-1", body: "Hello." }));
+
+    expect(result).toEqual({
+      ok: false,
+      error: "Join this conversation before replying. Both people in it are told when operations joins.",
+    });
+    expect(state.calls).toHaveLength(0);
+  });
+
+  it("refuses an invisible observer in a tutoring thread", async () => {
+    state.thread = {
+      ...SUPPORT_THREAD,
+      kind: "tutoring",
+      participants: [
+        { userId: "u-student", role: "student", invisible: false, leftAt: null },
+        { userId: "u-staff", role: "observer", invisible: true, leftAt: null },
+      ],
+    };
+
+    const result = await replyAsStaffAction(form({ threadId: "t-1", body: "Hello." }));
+
+    expect(result).toEqual({ ok: false, error: "You are observing this conversation and cannot post in it." });
+    expect(state.calls).toHaveLength(0);
+  });
+
+  it("refuses a broadcast and a team thread the sender is not in", async () => {
+    state.thread = { ...SUPPORT_THREAD, kind: "broadcast" };
+    const broadcast = await replyAsStaffAction(form({ threadId: "t-1", body: "Hello." }));
+    expect(broadcast).toEqual({
+      ok: false,
+      error: "An announcement is one-way. Send a new broadcast instead of replying to it.",
+    });
+
+    state.thread = {
+      ...SUPPORT_THREAD,
+      kind: "team",
+      participants: [{ userId: "u-other", role: "staff", invisible: false, leftAt: null }],
+    };
+    const team = await replyAsStaffAction(form({ threadId: "t-1", body: "Hello." }));
+    expect(team).toEqual({ ok: false, error: "Only the people in a team conversation can post in it." });
+    expect(state.calls).toHaveLength(0);
+  });
+
+  it("seats the sender visibly in a support thread, before the message", async () => {
     await replyAsStaffAction(form({ threadId: "t-1", body: "Hello." }));
 
-    const created = callOf("message.create")!;
-    expect((created.args.data as { conversationId: unknown }).conversationId).toBe("c-1");
+    const seat = callOf("threadParticipant.createMany")!;
+    expect(seat.args).toEqual({
+      data: [{ threadId: "t-1", userId: "u-staff", role: "staff", invisible: false }],
+      skipDuplicates: true,
+    });
+    const paths = state.calls.map((c) => c.path);
+    expect(paths.indexOf("threadParticipant.createMany")).toBeLessThan(paths.indexOf("message.create"));
+  });
+
+  it("promotes an observer in a support thread rather than adding a second row", async () => {
+    state.thread = {
+      ...SUPPORT_THREAD,
+      participants: [
+        { userId: "u-student", role: "student", invisible: false, leftAt: null },
+        { userId: "u-staff", role: "observer", invisible: true, leftAt: null },
+      ],
+    };
+    state.promotedCount = 1;
+
+    const result = await replyAsStaffAction(form({ threadId: "t-1", body: "Hello." }));
+
+    expect(result.ok).toBe(true);
+    const promote = callOf("threadParticipant.updateMany")!;
+    expect(promote.args.data).toMatchObject({ invisible: false, role: "staff", leftAt: null });
+    expect(callOf("threadParticipant.createMany")).toBeUndefined();
+  });
+
+  it("does not touch the seat of somebody already visibly in the thread", async () => {
+    state.thread = {
+      ...SUPPORT_THREAD,
+      participants: [
+        { userId: "u-student", role: "student", invisible: false, leftAt: null },
+        { userId: "u-staff", role: "staff", invisible: false, leftAt: null },
+      ],
+    };
+
+    await replyAsStaffAction(form({ threadId: "t-1", body: "Hello." }));
+
+    expect(callOf("threadParticipant.updateMany")).toBeUndefined();
+    expect(callOf("threadParticipant.createMany")).toBeUndefined();
+  });
+
+  it("links each person to their own dashboard, by the id its list uses", async () => {
+    state.thread = {
+      ...SUPPORT_THREAD,
+      kind: "tutoring",
+      conversationId: "c-1",
+      participants: [
+        { userId: "u-student", role: "student", invisible: false, leftAt: null },
+        { userId: "u-tutor", role: "tutor", invisible: false, leftAt: null },
+        { userId: "u-staff", role: "staff", invisible: false, leftAt: null },
+      ],
+    };
+
+    await replyAsStaffAction(form({ threadId: "t-1", body: "Hello." }));
+
+    const rows = (callOf("notification.createMany")!.args as { data: Array<Record<string, unknown>> }).data;
+    expect(Object.fromEntries(rows.map((r) => [r.userId, r.href]))).toEqual({
+      "u-student": "/student/messages/?c=c-1",
+      "u-tutor": "/tutor/messages/?c=c-1",
+    });
+  });
+
+  it("sends a parent to the student shell's Messages page, which lists their support threads", async () => {
+    // `/parent/` shows only a child's tutoring chats, so a link there was a
+    // notification for a reply the parent could not find.
+    state.thread = {
+      ...SUPPORT_THREAD,
+      participants: [{ userId: "u-parent", role: "parent", invisible: false, leftAt: null }],
+    };
+
+    await replyAsStaffAction(form({ threadId: "t-1", body: "Hello." }));
+
+    const rows = (callOf("notification.createMany")!.args as { data: Array<Record<string, unknown>> }).data;
+    expect(rows.map((r) => r.href)).toEqual(["/student/messages/?c=t-1"]);
+  });
+
+  it("closes the support follow-up the reply answers, in the same transaction", async () => {
+    // Left open, routing's WorkItem went overdue on the assignee's queue after
+    // the family had their answer, and the next message queued nothing new.
+    await replyAsStaffAction(form({ threadId: "t-1", body: "Fixed — try the link again." }));
+
+    const closed = callOf("workItem.updateMany")!;
+    expect(closed.args.where).toEqual({ type: "followup", subjectType: "Thread", subjectId: "t-1", status: "open" });
+    expect(closed.args.data).toMatchObject({ status: "done", outcome: "done" });
+    expect((closed.args.data as { completedAt: unknown }).completedAt).toBeInstanceOf(Date);
+  });
+
+  it("leaves work alone in a tutoring thread, and where the WorkItem table is missing", async () => {
+    state.thread = {
+      ...SUPPORT_THREAD,
+      kind: "tutoring",
+      conversationId: "c-1",
+      participants: [
+        { userId: "u-student", role: "student", invisible: false, leftAt: null },
+        { userId: "u-staff", role: "staff", invisible: false, leftAt: null },
+      ],
+    };
+    await replyAsStaffAction(form({ threadId: "t-1", body: "Hello." }));
+    expect(callOf("workItem.updateMany")).toBeUndefined();
+
+    state.calls.length = 0;
+    state.thread = { ...SUPPORT_THREAD };
+    state.cannedReady = false; // every table reads as missing on this pretend environment
+    const result = await replyAsStaffAction(form({ threadId: "t-1", body: "Hello." }));
+    expect(result.ok).toBe(true);
+    expect(callOf("workItem.updateMany")).toBeUndefined();
+  });
+
+  it("counts the canned reply the text started from, in the same transaction", async () => {
+    await replyAsStaffAction(form({ threadId: "t-1", body: "Thanks — we are on it.", cannedReplyId: "cr-1" }));
+
+    const counted = callOf("cannedReply.updateMany")!;
+    expect(counted.args.where).toEqual({ id: "cr-1", surface: "threads" });
+    expect((counted.args.data as { usageCount: unknown }).usageCount).toEqual({ increment: 1 });
+    expect((counted.args.data as { lastUsedAt: unknown }).lastUsedAt).toBeInstanceOf(Date);
+  });
+
+  it("counts nothing for a reply typed from scratch, or where the table is missing", async () => {
+    await replyAsStaffAction(form({ threadId: "t-1", body: "Typed by hand." }));
+    expect(callOf("cannedReply.updateMany")).toBeUndefined();
+
+    state.calls.length = 0;
+    state.cannedReady = false;
+    const result = await replyAsStaffAction(form({ threadId: "t-1", body: "Hello.", cannedReplyId: "cr-1" }));
+    expect(result.ok).toBe(true);
+    expect(callOf("cannedReply.updateMany")).toBeUndefined();
   });
 
   it("notifies the waiting participant, in the same transaction as the message", async () => {

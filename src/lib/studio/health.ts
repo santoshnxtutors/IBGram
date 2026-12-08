@@ -32,20 +32,18 @@ import "server-only";
  * a later "worst tutors by connection" list could be built from without
  * writing a new query — the absence is the safeguard.
  *
- * ## What is not here: relay share and packet loss
+ * ## Relay share and packet loss come from the browsers
  *
  * §5.6's wording asks for them. LiveKit's server API does not carry either:
  * `Room` exposes participant and publisher counts, and `ParticipantInfo`
  * exposes `state`, `region`, `isPublisher` and tracks — no ICE candidate type,
- * no loss counters. Both are client-side WebRTC statistics.
- *
- * Rather than invent them, this reports the two signals that *are* readable
- * and that move for the same reasons: `settling`, the count of participants
- * connected to the SFU but not yet carrying media (a stalled ICE negotiation,
- * which is exactly what a blocked UDP path looks like from here), and the
- * recorded `connectionGrade` distribution, which is what a lossy link
- * actually produced for a family. A fabricated 0% relay share would be worse
- * than an honest omission.
+ * no loss counters. Both are client-side WebRTC statistics, so each browser
+ * reads its own `getStats()` and sends them with its grade
+ * (`network-stats.ts`, `StudioParticipant.relayed` / `packetLossPercent`).
+ * `loadNetworkHealth` folds them platform-wide, and says "not reported"
+ * rather than 0% when no browser has sent any — a fabricated 0% relay share
+ * would be worse than an honest omission. `settling` stays the server's own
+ * signal for a stalled ICE negotiation.
  *
  * ## Nothing here writes, and nothing here throws
  *
@@ -306,6 +304,56 @@ export function shapeGrades(rows: GradeRow[], windowHours = GRADE_WINDOW_HOURS):
   };
 }
 
+/* --------------------------------------------------------- network health */
+
+/** A line losing one packet in twenty stutters on video and clips speech. */
+export const LOSSY_PERCENT = 5;
+
+export type NetworkHealth = {
+  windowHours: number;
+  /** Seats whose browser said which path its media took. */
+  pathReported: number;
+  relayed: number;
+  /** Of `pathReported`. Null when no browser reported a path — never 0. */
+  relayedPercent: number | null;
+  /** Seats whose browser reported its packet loss. */
+  lossReported: number;
+  /** Mean loss across those seats, to one decimal. Null when none reported. */
+  averageLossPercent: number | null;
+  /** Seats that lost `LOSSY_PERCENT` or more. */
+  lossy: number;
+};
+
+/** Platform-wide only, like the grades: nobody is named in a network figure either. */
+export function shapeNetwork(
+  paths: Array<{ relayed: boolean | null; count: number }>,
+  loss: { reported: number; average: number | null; lossy: number },
+  windowHours = GRADE_WINDOW_HOURS,
+): Loaded<NetworkHealth> {
+  const safe = (value: number) => (Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0);
+  let relayed = 0;
+  let direct = 0;
+  for (const row of paths) {
+    if (row.relayed === true) relayed += safe(row.count);
+    else if (row.relayed === false) direct += safe(row.count);
+  }
+  const pathReported = relayed + direct;
+  const lossReported = safe(loss.reported);
+  return {
+    ok: true,
+    windowHours,
+    pathReported,
+    relayed,
+    relayedPercent: pathReported === 0 ? null : Math.round((relayed / pathReported) * 100),
+    lossReported,
+    averageLossPercent:
+      lossReported === 0 || loss.average === null || !Number.isFinite(loss.average)
+        ? null
+        : Math.round(loss.average * 10) / 10,
+    lossy: safe(loss.lossy),
+  };
+}
+
 /* ------------------------------------------------------------- the loaders */
 
 /**
@@ -409,10 +457,46 @@ export async function loadGradeHealth(now: Date = new Date()): Promise<Maybe<Gra
   }
 }
 
+export async function loadNetworkHealth(now: Date = new Date()): Promise<Maybe<NetworkHealth>> {
+  const since = new Date(now.getTime() - GRADE_WINDOW_HOURS * 60 * 60 * 1000);
+  const where = { joinedAt: { gte: since }, invisible: false };
+
+  try {
+    const [paths, loss, lossy] = await Promise.all([
+      prisma.studioParticipant.groupBy({
+        by: ["relayed"],
+        where: { ...where, relayed: { not: null } },
+        _count: { _all: true },
+      }),
+      prisma.studioParticipant.aggregate({
+        where: { ...where, packetLossPercent: { not: null } },
+        _avg: { packetLossPercent: true },
+        _count: { packetLossPercent: true },
+      }),
+      prisma.studioParticipant.count({ where: { ...where, packetLossPercent: { gte: LOSSY_PERCENT } } }),
+    ]);
+
+    return shapeNetwork(
+      paths.map((row) => ({ relayed: row.relayed, count: row._count._all })),
+      { reported: loss._count.packetLossPercent, average: loss._avg.packetLossPercent, lossy },
+    );
+  } catch (error) {
+    if (isStudioNotMigrated(error)) {
+      return {
+        ok: false,
+        reason:
+          "The network columns are not on this database yet, so relay share and packet loss cannot be shown. Apply database/migrations/phase15/110-f-studio-network-stats.sql.",
+      };
+    }
+    return { ok: false, reason: `Recorded network health could not be read: ${reasonFrom(error)}` };
+  }
+}
+
 export type StudioHealth = {
   generatedAt: Date;
   media: Maybe<MediaHealth>;
   grades: Maybe<GradeHealth>;
+  network: Maybe<NetworkHealth>;
 };
 
 /**
@@ -422,6 +506,10 @@ export type StudioHealth = {
  * instead of rejecting — which is the property the tests pin.
  */
 export async function loadStudioHealth(now: Date = new Date()): Promise<StudioHealth> {
-  const [media, grades] = await Promise.all([loadMediaHealth(), loadGradeHealth(now)]);
-  return { generatedAt: now, media, grades };
+  const [media, grades, network] = await Promise.all([
+    loadMediaHealth(),
+    loadGradeHealth(now),
+    loadNetworkHealth(now),
+  ]);
+  return { generatedAt: now, media, grades, network };
 }

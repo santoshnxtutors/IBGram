@@ -3,13 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type Room, RoomEvent } from "livekit-client";
 
-import {
-  CHANNEL_TOPIC,
-  type HandState,
-  applyHand,
-  handQueue,
-  parseMessage,
-} from "@/lib/studio/channel";
+import { CHANNEL_TOPIC, type HandState, handQueue, parseMessage } from "@/lib/studio/channel";
 import {
   MODERATION_TOPIC,
   type ModerationMessage,
@@ -22,7 +16,9 @@ import {
   parseModeration,
 } from "@/lib/studio/moderation";
 
+import { recordChannelAction } from "./actions";
 import { muteParticipantAction, spotlightAction } from "./poll-actions";
+import { useKeptSignals } from "./useKeptSignals";
 
 /**
  * The hand-raise queue, the spotlight and the moderator mute.
@@ -99,6 +95,9 @@ export function HandQueue({
   const actor = { identity: me, role, canModerate };
 
   const [hands, setHands] = useState<HandState>(new Map());
+  // The queue as the room's record has it, so opening this rail mid-lesson
+  // (it mounts only when shown) or reloading does not empty it.
+  const moveHand = useKeptSignals(roomId, setHands);
 
   const nameOf = useCallback(
     (identity: string) =>
@@ -138,7 +137,7 @@ export function HandQueue({
         const message = parseMessage(body);
         if (!message) return;
         if (message.kind !== "hand.raise" && message.kind !== "hand.lower") return;
-        setHands((current) => applyHand(current, identity, message));
+        moveHand({ identity, kind: message.kind, at: message.at });
         return;
       }
 
@@ -147,16 +146,14 @@ export function HandQueue({
       // Only the tutor lowers somebody else's hand: the role signed into the
       // sender's token, not anything the packet says.
       if (!fromTutor(participant)) return;
-      setHands((current) =>
-        applyHand(current, moderation.target, { kind: "hand.lower", at: Date.now() }),
-      );
+      moveHand({ identity: moderation.target, kind: "hand.lower", at: Date.now() });
     };
 
     room.on(RoomEvent.DataReceived, onData);
     return () => {
       room.off(RoomEvent.DataReceived, onData);
     };
-  }, [room]);
+  }, [room, moveHand]);
 
   /* ------------------------------------------------------------------ verbs */
 
@@ -168,9 +165,11 @@ export function HandQueue({
         new TextEncoder().encode(encodeModeration(message)),
         { reliable: true, topic: MODERATION_TOPIC },
       );
-      setHands((current) => applyHand(current, identity, { kind: "hand.lower", at: Date.now() }));
+      moveHand({ identity, kind: "hand.lower", at: Date.now() });
+      // Kept, so the hand stays down for anybody who reloads after this.
+      void recordChannelAction({ roomId, kind: "hand.clear", target: identity });
     },
-    [room, me, role, canModerate],
+    [room, roomId, me, role, canModerate, moveHand],
   );
 
   const mute = useCallback(

@@ -281,6 +281,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Audit logs", href: "/admin/audit-logs", capability: "logs.view", keywords: "history changes who did what" },
       { label: "Reveal log", href: "/admin/logs/reveals", capability: "logs.view", keywords: "pii unmask contact details who looked" },
       { label: "Automation runs", href: "/admin/logs/automation", capability: "logs.view", keywords: "rule fired trace steps dry run skipped ceiling looped killed why did this happen" },
+      { label: "App logs", href: "/admin/logs/app", capability: "logs.view", keywords: "pm2 stdout stderr error out stream tail follow live regex search server log permalink download" },
       // `/admin/email-log`, not `/admin/email`: no href may be a prefix of
       // another or two rail items highlight at once, and `/admin/email` would
       // swallow `/admin/email-templates`.

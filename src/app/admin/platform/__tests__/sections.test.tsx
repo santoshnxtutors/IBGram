@@ -6,24 +6,38 @@ import { describe, expect, it, vi } from "vitest";
 // sections.tsx imports its thresholds from that module, and the point of the
 // file is that the numbers on screen are the documented ones.
 vi.mock("@/lib/db", () => ({ prisma: {}, default: {} }));
+// JobControls (inside JobsTable) asks for the router to refresh after a change.
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 import { summariseAccessLog } from "@/lib/platform/log-parser";
 
 import {
+  AlertsPanel,
+  AwsPanel,
   CertificatePanel,
   Degradable,
   DeployTable,
   DiskPanel,
   EmailPanel,
+  JobsTable,
   LogPanel,
+  PostgresDetailPanel,
   PostgresPanel,
   ProcessList,
+  QueueSummary,
   ScheduleTable,
   TrafficPanel,
   formatBytes,
   formatDuration,
 } from "../sections";
-import type { Maybe, PostgresStats, ProcessRow } from "../../_lib/platform-admin";
+import {
+  PG_STAT_STATEMENTS_HOW_TO,
+  type Maybe,
+  type PlatformJobRow,
+  type PostgresDetail,
+  type PostgresStats,
+  type ProcessRow,
+} from "../../_lib/platform-admin";
 
 const text = (node: React.ReactElement) =>
   renderToStaticMarkup(node)
@@ -199,7 +213,8 @@ describe("EmailPanel", () => {
       />,
     );
     expect(markup).toContain("not reported");
-    expect(markup).toContain("no AWS SDK");
+    // The live figure is read from SES now, in the AWS usage section.
+    expect(markup).toContain("under AWS usage below");
     expect(markup).toContain("SES reviews above 5%");
     expect(markup).toContain("SES reviews above 0.1%");
   });
@@ -261,5 +276,189 @@ describe("formatters", () => {
     expect(formatDuration(null)).toBe("—");
     expect(formatDuration(-1)).toBe("—");
     expect(formatDuration(90_000)).toBe("1m 30s");
+  });
+});
+
+describe("AlertsPanel", () => {
+  const at = new Date("2026-12-08T10:00:00Z");
+  it("lists open alerts with what and where, and states every threshold it checks", () => {
+    const markup = text(
+      <AlertsPanel
+        open={[
+          {
+            id: "a1",
+            kind: "tls_expiry",
+            key: "ibgram.com",
+            severity: "critical",
+            message: "The certificate for ibgram.com expires in 2 days (alert at 14).",
+            createdAt: at,
+            lastSeenAt: at,
+            resolvedAt: null,
+          },
+        ]}
+        recent={[]}
+        cap={50}
+      />,
+    );
+    expect(markup).toContain("TLS certificate · ibgram.com");
+    expect(markup).toContain("expires in 2 days");
+    expect(markup).toContain("Postgres connections above 80");
+    expect(markup).toContain("disk above 85%");
+  });
+
+  it("does not read an empty list as all-clear without saying what that means", () => {
+    expect(text(<AlertsPanel open={[]} recent={[]} cap={50} />)).toContain("could not be read");
+  });
+});
+
+describe("PostgresDetailPanel", () => {
+  const detail: PostgresDetail = {
+    statements: { ok: false, reason: "The pg_stat_statements extension is not installed in this database.", howTo: PG_STAT_STATEMENTS_HOW_TO },
+    deadTuples: [{ table: "Notification", live: 800, dead: 200, deadPercent: 20, lastAutovacuum: null }],
+    waitingLocks: 1,
+    blocked: [{ pid: 4242, blockedBy: [17], seconds: 12 }],
+    longTransactions: [{ pid: 17, state: "idle in transaction", seconds: 95, application: "prisma" }],
+  };
+
+  it("shows how to enable pg_stat_statements instead of failing", () => {
+    const markup = text(<PostgresDetailPanel detail={detail} />);
+    expect(markup).toContain("Slowest statements need pg_stat_statements");
+    expect(markup).toContain("shared_preload_libraries");
+    expect(markup).toContain("CREATE EXTENSION IF NOT EXISTS pg_stat_statements");
+  });
+
+  it("names dead rows, waiting locks, the blocker and the long transaction", () => {
+    const markup = text(<PostgresDetailPanel detail={detail} />);
+    expect(markup).toContain("Notification");
+    expect(markup).toContain("20%");
+    expect(markup).toContain("pid 4242 waits on 17");
+    expect(markup).toContain("pid 17");
+    expect(markup).toContain("idle in transaction");
+  });
+
+  it("lists the slowest statements when the extension is on", () => {
+    const markup = text(
+      <PostgresDetailPanel
+        detail={{
+          ...detail,
+          statements: { ok: true, schema: "public", rows: [{ query: "SELECT 1", calls: 9, totalMs: 1500, meanMs: 166.67, rows: 9 }] },
+        }}
+      />,
+    );
+    expect(markup).toContain("SELECT 1");
+    expect(markup).toContain("166.67 ms");
+    expect(markup).toContain("schema public");
+  });
+});
+
+describe("JobsTable and QueueSummary", () => {
+  const job: PlatformJobRow = {
+    key: "demo-reminders",
+    label: "Demo reminders",
+    detail: "Sends the reminders.",
+    href: "/admin/demo-bookings",
+    pausable: true,
+    runnable: true,
+    paused: false,
+    pausedAt: null,
+    lastStartedAt: new Date("2026-12-08T10:00:00Z"),
+    lastDurationMs: 1200,
+    lastStatus: "failed",
+    lastError: "SES throttled",
+    lastSummary: null,
+    runCount: 40,
+    failCount: 1,
+    nextRunAt: new Date("2026-12-08T10:05:00Z"),
+  };
+
+  it("shows last run, outcome and the controls the registry allows", () => {
+    const markup = text(<JobsTable jobs={[job]} recorded tickMinutes={5} />);
+    expect(markup).toContain("Demo reminders");
+    expect(markup).toContain("40 runs, 1 failed");
+    expect(markup).toContain("SES throttled");
+    expect(markup).toContain("Pause");
+    expect(markup).toContain("Run now");
+  });
+
+  it("says paused instead of a next run, offers resume, and marks clock-only jobs", () => {
+    const markup = text(
+      <JobsTable
+        jobs={[
+          { ...job, paused: true, nextRunAt: null },
+          { ...job, key: "account-deletions", label: "Account erasure", pausable: false, runnable: false },
+        ]}
+        recorded
+        tickMinutes={5}
+      />,
+    );
+    expect(markup).toContain("paused");
+    expect(markup).toContain("Resume");
+    expect(markup).toContain("Clock only");
+  });
+
+  it("explains an unrecorded registry before migration 091", () => {
+    expect(text(<JobsTable jobs={[{ ...job, lastStartedAt: null, lastStatus: null }]} recorded={false} tickMinutes={5} />)).toContain(
+      "migration 091",
+    );
+  });
+
+  it("summarises the newest automation run and the generator queue", () => {
+    const markup = text(
+      <QueueSummary
+        queues={{
+          automation: { id: "r1", rule: "Nudge idle leads", status: "ok", startedAt: new Date("2026-12-08T10:00:00Z"), finishedAt: new Date("2026-12-08T10:00:02Z") },
+          generation: null,
+          generationWaiting: 3,
+        }}
+      />,
+    );
+    expect(markup).toContain("Nudge idle leads");
+    expect(markup).toContain("3 waiting or running");
+    expect(markup).toContain("No generation job has been queued");
+  });
+});
+
+describe("AwsPanel", () => {
+  it("shows SES's live quota and the bucket's size, floor and storage cost", () => {
+    const markup = text(
+      <AwsPanel
+        aws={{
+          ses: {
+            max24HourSend: 50000,
+            maxSendRate: 14,
+            sentLast24Hours: 1200,
+            productionAccess: false,
+            sendingEnabled: true,
+            enforcementStatus: null,
+          },
+          sesRegion: "ap-south-1",
+          sesProblem: null,
+          s3: {
+            bucket: "ibgram-uploads",
+            region: "ap-south-1",
+            objects: 5000,
+            bytes: 2048,
+            capped: true,
+            costCents: 1005,
+            usdPerGbMonth: "0.025",
+          },
+          s3Problem: null,
+        }}
+      />,
+    );
+    expect(markup).toContain("1,200 of 50,000");
+    expect(markup).toContain("sandbox");
+    expect(markup).toContain("At least 5,000 objects");
+    expect(markup).toContain("About $10.05 a month at $0.025/GB");
+  });
+
+  it("says why each half is missing", () => {
+    const markup = text(
+      <AwsPanel
+        aws={{ ses: null, sesRegion: "ap-south-1", sesProblem: "needs ses:GetAccount", s3: null, s3Problem: "needs s3:ListBucket" }}
+      />,
+    );
+    expect(markup).toContain("needs ses:GetAccount");
+    expect(markup).toContain("needs s3:ListBucket");
   });
 });

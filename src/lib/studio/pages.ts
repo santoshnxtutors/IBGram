@@ -303,6 +303,38 @@ export function forWire(pages: readonly BoardPage[]): BoardPage[] {
 }
 
 /**
+ * Page 1's id. Constant, not random: both browsers build page 1 before either
+ * has heard from the other, and two random ids would merge into two pages.
+ */
+export const FIRST_PAGE_ID = "page-1";
+
+/**
+ * A frame on the page topic: the rail's metadata, the page the sender has
+ * open, or both. Whether `open` is followed is the receiver's call, made from
+ * the SFU's record of who sent it (only the tutor leads), never from the body.
+ */
+export type PagesFrame = { pages: BoardPage[] | null; open: string | null };
+
+export function pagesFrame(pages: readonly BoardPage[] | null, open: string | null): string {
+  return JSON.stringify({ ...(pages ? { pages: forWire(pages) } : {}), ...(open ? { open } : {}) });
+}
+
+/** Read a page-topic frame, or null. A bare array is the shape before `open` existed. */
+export function parsePagesFrame(raw: unknown): PagesFrame | null {
+  if (Array.isArray(raw)) {
+    const pages = parsePages(raw);
+    return pages ? { pages, open: null } : null;
+  }
+  if (!raw || typeof raw !== "object") return null;
+  const frame = raw as Record<string, unknown>;
+  const pages = frame.pages === undefined ? null : parsePages(frame.pages);
+  if (frame.pages !== undefined && !pages) return null;
+  const open =
+    typeof frame.open === "string" && frame.open.length > 0 && frame.open.length <= 64 ? frame.open : null;
+  return pages || open ? { pages, open } : null;
+}
+
+/**
  * Validate an incoming page list, or drop the whole frame.
  *
  * Returns `null` for anything malformed — a bad packet is dropped, never

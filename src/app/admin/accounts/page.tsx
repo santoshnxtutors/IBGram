@@ -13,7 +13,7 @@ import {
 import { maskEmail } from "../_lib/masking";
 import { MetricRail } from "../_ui/page-shell";
 import { Ledger, type LedgerColumn } from "../_ui/ledger";
-import { offsetFor, parseMultiSort, parsePage, toPrismaOrderBy } from "../_ui/ledger-state";
+import { NEWEST_FIRST, finishPage, parseMultiSort, parsePage, planPage, toPrismaOrderBy } from "../_ui/ledger-state";
 import { Ref, StatusDot, Timestamp, TrackMeter, type DotTone } from "../_ui/marks";
 import { RevealField } from "../_ui/RevealField";
 import { AccountsClient, type Person } from "./AccountsClient";
@@ -206,6 +206,9 @@ export default async function AdminAccountsPage({
   const sort = parseMultiSort(query, SORTABLE_KEYS);
   const page = parsePage(query);
   const orderBy = sort.length > 0 ? toPrismaOrderBy(sort) : [{ createdAt: "desc" as const }];
+  // Past KEYSET_THRESHOLD rows the default order pages by cursor, never OFFSET.
+  const plan = planPage(query, page, sort.length > 0 ? null : NEWEST_FIRST);
+  let pageState = plan.page;
 
   let rows: Row[] = [];
   let total = 0;
@@ -218,10 +221,10 @@ export default async function AdminAccountsPage({
   try {
     const [found, matching, grouped, dormant, chats, everyone] = await Promise.all([
       prisma.user.findMany({
-        where,
-        orderBy,
-        skip: offsetFor(page),
-        take: page.pageSize,
+        where: plan.where ? { AND: [where, plan.where] } : where,
+        orderBy: plan.orderBy ?? orderBy,
+        skip: plan.skip,
+        take: plan.take,
         // Never a blanket select: a User row carries a passwordHash.
         select: {
           id: true,
@@ -257,7 +260,9 @@ export default async function AdminAccountsPage({
         select: { id: true, email: true, firstName: true, lastName: true, accountType: true },
       }),
     ]);
-    rows = found;
+    const shown = finishPage(plan, found, matching, (row) => row.createdAt);
+    rows = shown.rows;
+    pageState = shown.page;
     total = matching;
     counts = grouped.map((entry) => ({
       accountType: entry.accountType ?? "",
@@ -483,7 +488,7 @@ export default async function AdminAccountsPage({
         basePath={BASE_PATH}
         query={query}
         total={total}
-        pageState={page}
+        pageState={pageState}
         error={loadError}
         empty={{
           title: type ? `No ${type} accounts match this filter` : "No accounts yet",

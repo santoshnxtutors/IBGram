@@ -84,6 +84,16 @@ the deployed code does not know about them, so any message sent in the gap
 landed with `threadId: null` and is real drift to repair. Then daily; a single
 red day resets the count to zero.
 
+**Daily is automatic.** `sweepThreadVerify` (`src/lib/threads/verify-sweep.ts`)
+runs the same queries on the server once a night, on the first automation tick
+after 02:00 IST, and writes one audit row per night:
+`/admin/logs/audit/?q=threads.verify` lists `threads.verify.clean`,
+`threads.verify.drift` or `threads.verify.failed` against `ThreadMigration ·
+<IST date>`. Leads and owners are notified of drift (urgent), of a night that
+could not run, and of the seventh clean night in a row. A night with no row
+(the box was down) breaks the streak, the same as drift. The script is still
+the way to see every drifting row on demand.
+
 Two things that used to make the gate unreachable, both now fixed, both worth
 knowing because they would look like real drift:
 
@@ -101,17 +111,28 @@ operation. Drift becomes irrelevant rather than needing repair.
 
 ## Step 4 — flip reads to `Thread`, keep dual-write
 
-```bash
-# in .env on the server
-THREADS_READ_SOURCE=thread
-```
+One config value: the GitHub repository **variable** `THREADS_READ_SOURCE`
+(Settings → Secrets and variables → Actions → Variables; not a secret).
 
-**Do not set this until step 3 has been clean for seven consecutive days.**
+1. Set `THREADS_READ_SOURCE` to `thread`.
+2. Run the deploy workflow (Actions → "Deploy IB Gram to CloudPanel VPS" →
+   Run workflow, `rollback` unticked). The deploy step forwards it to every process; nothing else reads
+   it.
+
+Not `.env` on the server: production's environment is rebuilt from the deploy
+step on every release, so a hand edit there is ignored, then wiped.
+
+**Do not set this until step 3 has been clean for seven consecutive days** —
+seven `threads.verify.clean` rows in a row; the seventh notifies leads and
+owners.
 
 **What it does.** `listConversations` and `getConversation` delegate to
 `src/lib/threads/reads.ts`, which reads `Thread` and `ThreadParticipant`.
 Writes are unchanged — dual-write continues, so `Conversation` stays complete
-and current.
+and current. A tutoring thread keeps its conversation's id on the dashboards in
+both modes, because every write, the stream and every `?c=` link still use it
+(pinned by `src/lib/threads/__tests__/read-flip-ids.test.ts`), so open tabs and
+links survive the flip and the rollback.
 
 **The flag is not sufficient on its own, by design.** `threadsAreAuthoritative()`
 also checks the table exists, because the combination of "flag set" and
@@ -129,10 +150,21 @@ environments, so this is one copy away from happening. Pinned by
 - After engaging: unread counts and error rate unchanged for seven days. Open a
   thread as a student and as a tutor; check the badge matches what it was.
 
-**Rollback** — remove `THREADS_READ_SOURCE`, or set it to anything else. One
-config value, no data operation, effective on the next request. The old code
-path was never edited, which is why this works; an unset or misspelled value
-reads from `Conversation`, which is the safe direction.
+**Rollback** — delete the `THREADS_READ_SOURCE` variable (or set it to anything
+else) and run the deploy workflow again. One config value, no data operation.
+The old code path was never edited, which is why this works; an unset or
+misspelled value reads from `Conversation`, which is the safe direction.
+
+If it cannot wait for a build, on the VPS, one app at a time so the rest keep
+serving (`pm2 ls` lists every `ibgram-nextjs-N`):
+
+```bash
+THREADS_READ_SOURCE=conversation pm2 restart ibgram-nextjs --update-env
+THREADS_READ_SOURCE=conversation pm2 restart ibgram-nextjs-2 --update-env
+```
+
+Then delete the repository variable anyway, or the next deploy flips reads
+back to `Thread`.
 
 ---
 

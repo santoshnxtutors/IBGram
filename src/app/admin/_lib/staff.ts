@@ -36,6 +36,7 @@ export type StaffSummary = {
   jobTitle: string | null;
   status: string;
   reportsToId: string | null;
+  photoUrl: string | null;
   lastSeenAt: Date | null;
   grants: Array<{ capability: string; reason: string; expiresAt: Date | null; grantedBy: string }>;
   scopes: Array<{ id: string; kind: string; refId: string; startedAt: Date; endedAt: Date | null }>;
@@ -50,6 +51,7 @@ function toSummary(row: {
   jobTitle: string | null;
   status: string;
   reportsToId: string | null;
+  photoUrl: string | null;
   lastSeenAt: Date | null;
   user: { username: string; email: string; firstName: string | null; lastName: string | null };
   grants: Array<{ capability: string; reason: string; expiresAt: Date | null; grantedBy: string }>;
@@ -68,6 +70,7 @@ function toSummary(row: {
     jobTitle: row.jobTitle,
     status: row.status,
     reportsToId: row.reportsToId,
+    photoUrl: row.photoUrl,
     lastSeenAt: row.lastSeenAt,
     grants: row.grants,
     scopes: row.scopes,
@@ -88,9 +91,13 @@ const STAFF_INCLUDE = {
   },
 } as const;
 
-export async function listStaff(options: { includeOffboarded?: boolean } = {}): Promise<StaffSummary[]> {
+export async function listStaff(
+  // `where`: a validated saved-view filter from the people surface (toPrismaWhere).
+  options: { includeOffboarded?: boolean; where?: Record<string, unknown> } = {},
+): Promise<StaffSummary[]> {
+  const base = options.includeOffboarded ? {} : { status: { not: "offboarded" as const } };
   const rows = await prisma.staffMember.findMany({
-    where: options.includeOffboarded ? {} : { status: { not: "offboarded" } },
+    where: options.where ? { AND: [base, options.where] } : base,
     include: STAFF_INCLUDE,
     orderBy: [{ level: "asc" }, { createdAt: "asc" }],
   });
@@ -392,9 +399,15 @@ export async function revokeSessions(input: {
   return result.count;
 }
 
+/** When this process last touched each staff member, so most requests skip the query. */
+const lastTouched = new Map<string, number>();
+
 /** Touch lastSeenAt at most once a minute, so it is not a write per request. */
 export async function touchLastSeen(staffId: string): Promise<void> {
   if (staffId.startsWith("env:")) return;
+  const now = Date.now();
+  if (now - (lastTouched.get(staffId) ?? 0) < 60_000) return;
+  lastTouched.set(staffId, now);
   try {
     await prisma.staffMember.updateMany({
       where: {

@@ -44,16 +44,21 @@ vi.mock("../_lib/t3-actions", () => ({
     studentCount: 2,
   })),
 }));
+vi.mock("../_lib/t3-today", () => ({
+  loadTodayWork: h.held("work", () => ({ supply: [], blocked: null, needsYou: [{ key: "notes", label: "lesson note to write", count: 1, href: "/tutor/notes" }] })),
+}));
 
 const { default: TutorTodayPage } = await import("../page");
 
-it("runs the three loaders together, and a failed one renders as unknown", async () => {
+it("runs the loaders together, and a failed one renders as unknown", async () => {
   const element = await TutorTodayPage();
 
-  expect([...h.started].sort()).toEqual(["classes", "pay", "standing"]);
+  // Four now: the work supply and needs-you list (t3-today) joined the three.
+  expect([...h.started].sort()).toEqual(["classes", "pay", "standing", "work"]);
   expect(element.props).toMatchObject({
     pay: null,
     standingLive: [{ id: "quality", band: 5 }],
     classes: { weekCount: 4, studentCount: 2 },
+    work: { needsYou: [{ key: "notes", count: 1 }] },
   });
 }, 5_000);

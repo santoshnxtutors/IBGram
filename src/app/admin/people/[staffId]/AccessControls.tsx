@@ -43,6 +43,8 @@ export type AccessControlsProps = {
     endScope: (form: FormData) => Promise<ActionResult>;
     revokeSessions: (form: FormData) => Promise<ActionResult>;
     offboard: (form: FormData) => Promise<ActionResult>;
+    setPaused: (form: FormData) => Promise<ActionResult>;
+    sendSignInLink: (form: FormData) => Promise<ActionResult>;
   };
 };
 
@@ -330,8 +332,67 @@ export function AccessControls(props: AccessControlsProps) {
         )}
       </Block>
 
-      <Block title="Sessions and offboarding" detail="Use these when someone leaves, or when a device is lost.">
+      <Block
+        title="Sign-in, pausing and offboarding"
+        detail="Send a link to set a new password, pause someone while they are away, or end access when they leave or lose a device."
+      >
         <div className="flex flex-wrap gap-2">
+          {props.status === "active" && (
+            <button
+              type="button"
+              onClick={() =>
+                ask({
+                  title: `Email ${props.personLabel} a sign-in link`,
+                  detail:
+                    "They get a link to set a new console password. It works once, for 24 hours, and their current password keeps working until they use it. Setting a password signs them out everywhere.",
+                  confirmLabel: "Send link",
+                  tone: "normal",
+                  run: (reason) => props.actions.sendSignInLink(field({ reason })),
+                })
+              }
+              className={primaryButton}
+            >
+              Email a sign-in link
+            </button>
+          )}
+
+          {props.status === "active" && (
+            <button
+              type="button"
+              onClick={() =>
+                ask({
+                  title: `Pause ${props.personLabel}`,
+                  detail:
+                    "They are signed out everywhere and cannot sign in or be routed new work until someone resumes them. Their level, grants and scopes are kept.",
+                  confirmLabel: "Pause",
+                  tone: "danger",
+                  run: (reason) => props.actions.setPaused(field({ paused: "true", reason })),
+                })
+              }
+              className={dangerButton}
+            >
+              Pause
+            </button>
+          )}
+
+          {props.status === "paused" && (
+            <button
+              type="button"
+              onClick={() =>
+                ask({
+                  title: `Resume ${props.personLabel}`,
+                  detail: "They can sign in again with their password, and routing includes them again.",
+                  confirmLabel: "Resume",
+                  tone: "normal",
+                  run: (reason) => props.actions.setPaused(field({ paused: "false", reason })),
+                })
+              }
+              className={primaryButton}
+            >
+              Resume
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() =>

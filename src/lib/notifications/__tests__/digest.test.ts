@@ -21,23 +21,28 @@ const db = vi.hoisted(() => ({
   outboundMessage: { findMany: vi.fn(), count: vi.fn() },
   siteSetting: { updateMany: vi.fn(), create: vi.fn() },
   emailTemplate: { findFirst: vi.fn() },
-  teachingSession: { findMany: vi.fn(), count: vi.fn() },
+  teachingSession: { findMany: vi.fn(), count: vi.fn(), groupBy: vi.fn() },
   attendance: { findMany: vi.fn() },
   homeworkSubmission: { findMany: vi.fn(), count: vi.fn() },
   homework: { findMany: vi.fn() },
   payout: { findMany: vi.fn() },
   demoRequest: { count: vi.fn() },
   eventLog: { findMany: vi.fn() },
+  notificationRule: { findMany: vi.fn() },
+  staffMember: { findMany: vi.fn() },
+  notification: { findMany: vi.fn() },
 }));
 vi.mock("@/lib/db", () => ({ prisma: db, default: db }));
 
-const send = vi.hoisted(() => ({ sendGuardedEmail: vi.fn() }));
+const send = vi.hoisted(() => ({ sendGuardedEmail: vi.fn(), readHourlyCap: vi.fn() }));
 vi.mock("../send", () => ({
   SENT_STATUSES: ["sent", "bounced", "complained"],
   sendGuardedEmail: send.sendGuardedEmail,
+  // The digest's headroom is half the cap in force, which an operator may set.
+  readHourlyCap: send.readHourlyCap,
 }));
 
-const { sendWeeklyDigests } = await import("../digest");
+const { sendWeeklyDigests, sweepStaffDigest, STAFF_DIGEST_KEY } = await import("../digest");
 
 /** Monday 30 November 2026, 9:00 AM in India. */
 const NOW = new Date("2026-11-30T03:30:00.000Z");
@@ -84,7 +89,12 @@ beforeEach(() => {
   db.payout.findMany.mockResolvedValue([]);
   db.demoRequest.count.mockResolvedValue(0);
   db.eventLog.findMany.mockResolvedValue([]);
+  db.teachingSession.groupBy.mockResolvedValue([]);
+  db.notificationRule.findMany.mockResolvedValue([]);
+  db.staffMember.findMany.mockResolvedValue([]);
+  db.notification.findMany.mockResolvedValue([]);
   send.sendGuardedEmail.mockResolvedValue({ ok: true, messageId: "m1", status: "sent" });
+  send.readHourlyCap.mockResolvedValue(500);
 });
 
 describe("who it reaches", () => {
@@ -276,5 +286,144 @@ describe("what it sends", () => {
     expect(mail!.html).toContain("Maths &amp; &lt;Physics&gt;");
     expect(mail!.html).not.toContain("<Physics>");
     expect(mail!.text).toContain("Maths & <Physics>");
+  });
+});
+
+describe("the configured cap", () => {
+  it("leaves half of the cap an operator set, not half of the default", async () => {
+    // 250 sent this hour stops a digest under the default 500, but not under
+    // a cap raised to 1,000: the headroom follows the cap in force.
+    send.readHourlyCap.mockResolvedValue(1000);
+    db.outboundMessage.count.mockResolvedValue(250);
+
+    const pass = await sendWeeklyDigests(later());
+
+    expect(pass.sent).toBe(1);
+  });
+});
+
+describe("the tutors' reschedule backlog", () => {
+  const tutor = (userId: string, email: string, tutorId: string) => ({
+    id: userId,
+    email,
+    firstName: "Meera",
+    lastName: "Rao",
+    tutorProfile: { id: tutorId, displayName: "Dr Meera Rao" },
+  });
+
+  it("reads the platform's week of asks once for the whole pass, not once per tutor", async () => {
+    state.students = [];
+    state.tutors = [tutor("u-t1", "meera@example.com", "t1"), tutor("u-t2", "ravi@example.com", "t2")];
+    db.eventLog.findMany.mockResolvedValue([{ subjectId: "c1" }, { subjectId: "c2" }, { subjectId: "c1" }]);
+    db.teachingSession.groupBy.mockResolvedValue([{ tutorId: "t2", _count: { _all: 2 } }]);
+
+    await sendWeeklyDigests(later());
+
+    expect(db.eventLog.findMany).toHaveBeenCalledTimes(1);
+    expect(db.teachingSession.groupBy).toHaveBeenCalledTimes(1);
+    expect(db.teachingSession.groupBy.mock.calls[0]![0].where.id).toEqual({ in: ["c1", "c2"] });
+
+    const byAddress = new Map(sent().map((mail) => [mail.to, mail.text]));
+    expect(byAddress.get("ravi@example.com")).toContain("2 classes students asked to move are still at their old time");
+    expect(byAddress.get("meera@example.com")).not.toContain("asked to move");
+  });
+});
+
+describe("the staff digest", () => {
+  const member = (id: string, email: string, level = "agent") => ({
+    id,
+    level,
+    user: { email, firstName: "Kavya", lastName: "Iyer" },
+  });
+
+  beforeEach(() => {
+    db.notificationRule.findMany.mockResolvedValue([{ eventType: "lead.created", audience: "staff", audienceRef: "" }]);
+    db.staffMember.findMany.mockResolvedValue([member("st1", "kavya@example.com")]);
+    db.notification.findMany.mockResolvedValue([
+      { staffId: "st1", kind: "lead.created", title: "New lead: Riya, IB DP Maths" },
+      { staffId: "st1", kind: "lead.created", title: "New lead: Kabir, IGCSE Physics" },
+    ]);
+  });
+
+  it("emails each covered staff member last week's unread notices, linking to the inbox", async () => {
+    const pass = await sweepStaffDigest(NOW);
+
+    expect(pass).toEqual({ due: 1, sent: 1, refused: 0, failed: 0 });
+    const [mail] = sent();
+    expect(mail).toMatchObject({ to: "kavya@example.com", templateKey: STAFF_DIGEST_KEY, eventType: "digest.weekly" });
+    expect(mail!.text).toContain("New lead: Riya, IB DP Maths");
+    expect(mail!.text).toContain("New lead: Kabir, IGCSE Physics");
+    expect(mail!.text).toContain("/admin/inbox");
+
+    // Only live digest rules count, and only last week's unread rows of their kinds.
+    expect(db.notificationRule.findMany.mock.calls[0]![0].where).toMatchObject({
+      enabled: true,
+      dryRun: false,
+      channels: { has: "digest" },
+    });
+    const where = db.notification.findMany.mock.calls[0]![0].where;
+    expect(where).toMatchObject({ staffId: { in: ["st1"] }, readAt: null, kind: { in: ["lead.created"] } });
+    expect(where.createdAt.lt).toEqual(WEEK_START);
+  });
+
+  it("does nothing at all when no staff rule uses the digest", async () => {
+    db.notificationRule.findMany.mockResolvedValue([]);
+
+    expect(await sweepStaffDigest(NOW)).toEqual({ due: 0, sent: 0, refused: 0, failed: 0 });
+    expect(db.staffMember.findMany).not.toHaveBeenCalled();
+    expect(send.sendGuardedEmail).not.toHaveBeenCalled();
+  });
+
+  it("sends once a week: whoever was already tried this week is skipped", async () => {
+    db.outboundMessage.findMany.mockResolvedValue([{ toRef: "kavya@example.com" }]);
+
+    const pass = await sweepStaffDigest(NOW);
+
+    expect(pass.sent).toBe(0);
+    expect(db.notification.findMany).not.toHaveBeenCalled();
+    const where = db.outboundMessage.findMany.mock.calls[0]![0].where;
+    expect(where).toMatchObject({ templateKey: STAFF_DIGEST_KEY, createdAt: { gte: WEEK_START } });
+  });
+
+  it("gives a role rule's notices only to staff at that level", async () => {
+    db.notificationRule.findMany.mockResolvedValue([{ eventType: "payment.failed", audience: "role", audienceRef: "finance" }]);
+    db.staffMember.findMany.mockResolvedValue([
+      member("st1", "kavya@example.com", "agent"),
+      member("st2", "dev@example.com", "finance"),
+    ]);
+    db.notification.findMany.mockResolvedValue([
+      { staffId: "st1", kind: "payment.failed", title: "Payment failed: INV-1" },
+      { staffId: "st2", kind: "payment.failed", title: "Payment failed: INV-1" },
+    ]);
+
+    await sweepStaffDigest(NOW);
+
+    expect(sent().map((mail) => mail.to)).toEqual(["dev@example.com"]);
+  });
+
+  it("emails nobody whose notices were all read, and takes no lease", async () => {
+    db.notification.findMany.mockResolvedValue([]);
+
+    expect(await sweepStaffDigest(NOW)).toMatchObject({ due: 0, sent: 0 });
+    expect(db.siteSetting.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("leaves the list to a pass that already holds the lease", async () => {
+    db.siteSetting.updateMany.mockResolvedValue({ count: 0 });
+    db.siteSetting.create.mockRejectedValue(Object.assign(new Error("Unique constraint failed"), { code: "P2002" }));
+
+    await sweepStaffDigest(NOW);
+
+    expect(send.sendGuardedEmail).not.toHaveBeenCalled();
+  });
+
+  it("never throws when its tables cannot be read", async () => {
+    db.notificationRule.findMany.mockRejectedValue(new Error("connection reset"));
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const pass = await sweepStaffDigest(NOW);
+    quiet.mockRestore();
+
+    expect(pass.failed).toBe(1);
   });
 });

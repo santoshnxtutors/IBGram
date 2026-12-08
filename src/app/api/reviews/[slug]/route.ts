@@ -3,12 +3,13 @@ import { prisma } from "@/lib/db";
 import { getServerUser } from "@/lib/auth/server";
 import { jsonNoStore } from "@/lib/cache/revalidation";
 import { clientIp } from "@/lib/client-ip";
-import { perKeyLimit } from "@/lib/rate-limit";
+import { sharedLimit } from "@/lib/rate-limit-shared";
+import { submitInvitedReview } from "@/lib/reviews/requests";
 
 export const dynamic = "force-dynamic";
 
 /** Anonymous and moderated: five reviews an hour per address keeps a script from flooding the queue. */
-const tooManyReviews = perKeyLimit(5, 60 * 60_000);
+const tooManyReviews = sharedLimit("reviews", 5, 60 * 60_000);
 
 const submission = z.object({
   authorName: z.string().trim().min(2, "Please write your name.").max(120, "That name is too long."),
@@ -17,6 +18,14 @@ const submission = z.object({
   curriculum: z.enum(["IB", "IGCSE", "BOTH"]).optional().nullable(),
   rating: z.coerce.number().int("Pick a rating.").min(1, "Pick a rating.").max(5, "Ratings go from 1 to 5 stars."),
   quote: z.string().trim().min(20, "Please write at least a couple of sentences.").max(2000, "Please keep the review under 2000 characters."),
+  /** The invitation token from `?t=`, when the review came from a review request. */
+  token: z
+    .string({ message: "That review link is not valid." })
+    .trim()
+    .min(20, "That review link is not valid.")
+    .max(128, "That review link is not valid.")
+    .optional()
+    .nullable(),
 });
 
 async function findTutor(slug: string) {
@@ -65,11 +74,33 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   });
   if (duplicate) return jsonNoStore({ ok: true, duplicate: true });
 
-  if (tooManyReviews(clientIp(request.headers))) {
+  if (await tooManyReviews(clientIp(request.headers))) {
     return jsonNoStore(
       { error: "Too many reviews from this connection. Please try again in an hour." },
       { status: 429 },
     );
+  }
+
+  /**
+   * Through its invitation: attributed to the invited student and anchored to
+   * the class, and the link is spent. A bad link is refused in words rather
+   * than quietly filed as anonymous, because the family believes it is verified.
+   */
+  if (input.token) {
+    const filed = await submitInvitedReview({
+      token: input.token,
+      tutorId: tutor.id,
+      now: new Date(),
+      review: {
+        authorName: input.authorName,
+        authorRole: input.authorRole || null,
+        location: input.location || null,
+        curriculum: input.curriculum ?? null,
+        rating: input.rating,
+        quote: input.quote,
+      },
+    });
+    return filed.ok ? jsonNoStore({ ok: true }) : jsonNoStore({ error: filed.error }, { status: filed.status });
   }
 
   /**

@@ -3,8 +3,7 @@ import { z } from "zod";
 import { hashPassword, validatePasswordPolicy } from "@ibgram/authentication";
 import { prisma } from "@/lib/db";
 import { jsonNoStore } from "@/lib/cache/revalidation";
-import { sendGuardedEmail } from "@/lib/notifications/send";
-import { tutorCredentialsEmail } from "@/lib/emails";
+import { sendTemplatedEmail } from "@/lib/email-templates/send";
 import { requireAdminRequest } from "../../../../_lib/admin-auth";
 import { isResponse, requireCapabilityForApi } from "../../../../_lib/access";
 import { forceSignOut } from "../../../../_lib/account-control";
@@ -152,11 +151,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   // `user.credentials` is transactional — somebody who never receives the
   // password we just set for them cannot sign in at all — so the ceilings and
   // the kill switch do not hold it back, but the suppression list does.
-  const { ok: emailed } = await sendGuardedEmail({
+  const { ok: emailed } = await sendTemplatedEmail({
     eventType: "user.credentials",
     templateKey: "tutor.credentials",
     to: input.email,
-    ...tutorCredentialsEmail({ name: tutor.displayName, email: input.email, password: input.password }),
+    variables: { name: tutor.displayName, email: input.email, password: input.password },
   });
 
   return jsonNoStore(
@@ -217,11 +216,11 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     signedOut = null;
   }
 
-  const { ok: emailed } = await sendGuardedEmail({
+  const { ok: emailed } = await sendTemplatedEmail({
     eventType: "user.credentials",
     templateKey: "tutor.credentials",
     to: email,
-    ...tutorCredentialsEmail({ name: tutor.displayName, email, password: input.password }),
+    variables: { name: tutor.displayName, email, password: input.password },
   });
 
   return jsonNoStore({ ok: true, userId, email, emailed, signedOut });

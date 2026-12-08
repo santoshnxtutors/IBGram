@@ -3,6 +3,8 @@
 import { useState, useTransition } from "react";
 
 import { saveSettingsAction, type SettingsResult } from "../_lib/settings-admin";
+// Type-only reach into `@/lib/settings/types`, so nothing of it is bundled.
+import { SHOWN_GROUPS } from "./groups";
 
 /**
  * The editing half of /admin/settings.
@@ -550,19 +552,11 @@ const COPY: Record<string, { title: string; lede: string; money?: boolean; footn
     title: "Site",
     lede: "The identity the platform states about itself.",
     footnote:
-      "Recorded only — no page reads this yet. Changing these values does not change the site, its domain or its emails.",
-  },
-  seo: {
-    title: "SEO defaults",
-    lede: "What a page falls back to when it declares nothing of its own.",
-    footnote:
-      "Recorded only — no page reads this yet. Page titles, descriptions and robots directives still come from each page's own metadata.",
+      "The contact email is live: emails the web app sends — notifications, staff replies, reminders, invites — use it as their reply-to address and in place of support@ibgram.com in their text. The sign-up, password and booking emails come from the backend and do not read it yet. The name, domain, phone and hours are recorded only: the public pages state their own.",
   },
 };
 
-/** Money and operational switches first; the descriptive groups after. */
-const ORDER = ["cancellation", "businessHours", "maintenance", "retention", "site", "seo"] as const;
-
+/** The groups and their order come from `./groups` (SHOWN_GROUPS). */
 export function SettingsForms({
   groups,
   readOnly,
@@ -572,7 +566,7 @@ export function SettingsForms({
 }) {
   return (
     <>
-      {ORDER.map((group) => {
+      {SHOWN_GROUPS.map((group) => {
         const snapshot = groups[group];
         const copy = COPY[group];
         if (!snapshot || !copy) return null;

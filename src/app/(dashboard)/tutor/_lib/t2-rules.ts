@@ -83,6 +83,9 @@ export function missingSchema(error: unknown): SchemaGap {
 export type TutorRows = {
   tutorId: string;
   verified: boolean;
+  /** `Tutor.status` and `Tutor.approved`: listed means "active" and approved. */
+  status: string;
+  approved: boolean;
   /**
    * `Tutor.acceptingStudents`. Null when the T1/T2 migration has not run, which
    * is NOT the same as false: a tutor whose duty column does not exist yet is
@@ -130,6 +133,7 @@ export function matchableTutor(rows: TutorRows): MatchableTutor {
   return {
     tutorId: rows.tutorId,
     verified: rows.verified,
+    listed: rows.status === "active" && rows.approved,
     // See the field comment: unknown means on duty.
     acceptingStudents: rows.acceptingStudents ?? true,
     subjectSlugs: [...new Set(rows.subjects.map((s) => s.subjectSlug).filter(Boolean))],

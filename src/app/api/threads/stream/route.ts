@@ -48,7 +48,8 @@ import { counterpartOf } from "@/lib/threads/stream";
 
 export const dynamic = "force-dynamic";
 
-const KINDS = ["tutoring", "support"];
+/** What a dashboard user holds. A broadcast is read-only there, but still arrives live. */
+const KINDS = ["tutoring", "support", "broadcast"];
 
 /**
  * Is the viewer in this thread, and who is on the other side of it?

@@ -17,10 +17,9 @@
  * ## Why plans rather than a session spinner
  *
  * A spinner makes the parent do arithmetic and makes every purchase a
- * different shape. Four named plans make the choice a comparison — which is
- * what a parent is actually doing — and they give the discount somewhere
- * honest to live: a longer commitment is cheaper per lesson, and the saving
- * is shown as a line on the quote rather than baked into a number.
+ * different shape. Three named plans make the choice a comparison — which is
+ * what a parent is actually doing. There is no package discount: a lesson
+ * costs the tutor's rate on every plan.
  *
  * ## Validity is part of the price
  *
@@ -39,11 +38,10 @@
 import {
   CheckoutError,
   packageQuote,
-  type Discount,
   type PackageQuote,
 } from "@/lib/student/checkout";
 
-export type PlanId = "demo" | "starter" | "standard" | "intensive";
+export type PlanId = "demo" | "starter" | "eight" | "twelve" | "standard" | "intensive";
 
 export type Plan = {
   id: PlanId;
@@ -53,8 +51,6 @@ export type Plan = {
   sessions: number;
   /** How long the sessions stay usable. Becomes `TuitionPackage.expiresAt`. */
   validDays: number;
-  /** 0 for none. Applied as a percentage so it scales with the tutor's rate. */
-  discountPercent: number;
   /** A free trial is not a purchase and must not reach a payment gateway. */
   free: boolean;
 };
@@ -62,14 +58,9 @@ export type Plan = {
 /**
  * The catalogue.
  *
- * Deliberately four and deliberately fixed. A per-tutor catalogue would mean
- * every tutor's page is a different shape, nothing is comparable, and the
- * discount ladder becomes a negotiation. The tutor sets their RATE; the
+ * Deliberately fixed. A per-tutor catalogue would mean every tutor's page is a
+ * different shape and nothing is comparable. The tutor sets their RATE; the
  * platform sets the shapes.
- *
- * The discount ladder is shallow on purpose — 5% and 10%. A 30% "intensive"
- * discount reads as a markup on the smaller plans, and it is: the per-lesson
- * price a parent should anchor on is the one they pay for four.
  */
 export const PLANS: readonly Plan[] = [
   {
@@ -80,7 +71,6 @@ export const PLANS: readonly Plan[] = [
     // Short on purpose: a demo that can be taken in three months is not a
     // demo, it is an unclaimed obligation sitting on a tutor's calendar.
     validDays: 14,
-    discountPercent: 0,
     free: true,
   },
   {
@@ -89,31 +79,44 @@ export const PLANS: readonly Plan[] = [
     summary: "A month of weekly lessons. The usual way to begin.",
     sessions: 4,
     validDays: 45,
-    discountPercent: 0,
     free: false,
   },
   {
-    id: "standard",
+    id: "eight",
+    name: "8 lessons",
+    summary: "Two months of weekly lessons, or one month at twice a week.",
+    sessions: 8,
+    validDays: 90,
+    free: false,
+  },
+  {
+    id: "twelve",
     name: "12 lessons",
     summary: "A term of weekly lessons, or six weeks at twice a week.",
     sessions: 12,
     validDays: 120,
-    discountPercent: 5,
-    free: false,
-  },
-  {
-    id: "intensive",
-    name: "24 lessons",
-    summary: "A full exam run — mocks through to the paper.",
-    sessions: 24,
-    validDays: 240,
-    discountPercent: 10,
     free: false,
   },
 ] as const;
 
+/**
+ * Plans no longer sold, kept only so an order paid for one is still fulfilled
+ * with the lessons it bought. New ids were given to the new plans for the same
+ * reason: an order carries the id, so an id can never change its size.
+ */
+const RETIRED_PLANS: readonly Plan[] = [
+  { id: "standard", name: "12 lessons", summary: "No longer sold.", sessions: 12, validDays: 120, free: false },
+  { id: "intensive", name: "24 lessons", summary: "No longer sold.", sessions: 24, validDays: 240, free: false },
+];
+
+/** A plan on sale now. */
 export function planById(id: string): Plan | null {
   return PLANS.find((plan) => plan.id === id) ?? null;
+}
+
+/** The plan an existing order named, on sale or not. For fulfilment only. */
+export function boughtPlanById(id: string): Plan | null {
+  return planById(id) ?? RETIRED_PLANS.find((plan) => plan.id === id) ?? null;
 }
 
 /** The paid plans. The demo is sold by nobody and must not appear in checkout. */
@@ -170,32 +173,13 @@ export function quotePlan(tutor: TutorRate, plan: Plan, startsAt: Date): PlanQuo
     throw new CheckoutError("A package needs a real start date to expire from.");
   }
 
-  const discounts: Discount[] =
-    plan.discountPercent > 0
-      ? [
-          {
-            kind: "percent",
-            value: plan.discountPercent,
-            // The label is shown on the quote line, so it says what it is for.
-            label: `${plan.discountPercent}% off for booking ${plan.sessions} lessons`,
-          },
-        ]
-      : [];
-
   const quote = packageQuote({
     sessions: plan.sessions,
     ratePerSession: tutor.hourlyRate as string | number,
     currency: tutor.currency,
-    discounts,
   });
 
-  /**
-   * Per-lesson is derived from the TOTAL, not from the rate.
-   *
-   * Showing the undiscounted rate as "per lesson" beside a discounted total
-   * is the oldest misleading price on the internet. This is what a lesson
-   * actually costs on this plan.
-   */
+  // From the total, so the figure is what a lesson actually costs on this plan.
   const perSession = divideExact(quote.total, plan.sessions);
 
   return {
@@ -243,33 +227,10 @@ export const MIN_CUSTOM_SESSIONS = 1;
 export const MAX_CUSTOM_SESSIONS = 60;
 
 /**
- * The discount a given number of lessons earns.
- *
- * Derived from the catalogue rather than invented beside it, which is the
- * whole point: somebody who picks 12 lessons from the custom field and
- * somebody who presses the "12 lessons" card must be charged the same. Two
- * ladders would mean the cheaper one is a bug report, and it would be a fair
- * one.
- *
- * Tiered on the thresholds the named plans already set — 12 and 24 — so the
- * catalogue remains the single source of the pricing policy.
- */
-export function discountPercentFor(sessions: number): number {
-  const tiers = [...PAID_PLANS]
-    .sort((a, b) => b.sessions - a.sessions)
-    .map((plan) => ({ at: plan.sessions, percent: plan.discountPercent }));
-
-  for (const tier of tiers) {
-    if (sessions >= tier.at) return tier.percent;
-  }
-  return 0;
-}
-
-/**
  * How long a custom block stays usable.
  *
  * Scaled from the catalogue's own ratio — roughly ten days per lesson, which
- * is what 4/45, 12/120 and 24/240 all come to — and floored at the smallest
+ * is what 4/45, 8/90 and 12/120 come to — and floored at the smallest
  * plan's window so a one-lesson purchase is not given four days to be used.
  *
  * Stated to the buyer before they pay, exactly like a named plan. An expiry
@@ -281,7 +242,7 @@ export function validDaysFor(sessions: number): number {
 }
 
 /**
- * Quote any number of lessons, with the catalogue's own pricing policy.
+ * Quote any number of lessons, at the same per-lesson price as the plans.
  *
  * Refuses rather than clamps. A session count outside the bounds is a bug in
  * whatever built the form or somebody editing a URL, and silently charging
@@ -298,14 +259,12 @@ export function quoteCustom(tutor: TutorRate, sessions: number, startsAt: Date):
     );
   }
 
-  const percent = discountPercentFor(sessions);
   const plan: Plan = {
     id: "starter",
     name: sessions === 1 ? "1 lesson" : `${sessions} lessons`,
     summary: "The number of lessons you chose.",
     sessions,
     validDays: validDaysFor(sessions),
-    discountPercent: percent,
     free: false,
   };
 

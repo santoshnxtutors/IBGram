@@ -2,6 +2,7 @@ import { TutorToday, type TodayLoad } from "./TutorToday";
 import { loadPayStrip } from "./_lib/t1-actions";
 import { loadStandingPanel } from "./_lib/t5-actions";
 import { loadTodayClasses } from "./_lib/t3-actions";
+import { loadTodayWork } from "./_lib/t3-today";
 
 /**
  * Today (teacherplan.md §4.3–§4.5): metric rail → pay strip → today's column →
@@ -46,14 +47,16 @@ const NO_CLASSES: TodayLoad = {
 export default async function TutorTodayPage() {
   // A failed panel must not take the tutor's home page down. Each renders its
   // own "we cannot tell you" state for null.
-  const [pay, standingLive, classes] = await Promise.all([
+  const [pay, standingLive, classes, work] = await Promise.all([
     loadPayStrip().then(
       (result) => result.strip,
       () => null,
     ),
     loadStandingPanel().catch(() => null),
     loadTodayClasses().catch(() => NO_CLASSES),
+    // The open requests an empty day turns into, and what is waiting on the tutor.
+    loadTodayWork().catch(() => null),
   ]);
 
-  return <TutorToday pay={pay} standingLive={standingLive} classes={classes} />;
+  return <TutorToday pay={pay} standingLive={standingLive} classes={classes} work={work} />;
 }

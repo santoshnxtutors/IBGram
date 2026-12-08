@@ -3,12 +3,21 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/db";
+import { isMissingTableError } from "@/lib/db-errors";
 import { automationEmail, tutorProfileReminderEmail } from "@/lib/emails";
 import { pickOwner, type RoutingCandidate } from "@/lib/leads/routing";
 import { sendGuardedEmail } from "@/lib/notifications/send";
+import { builtInTemplate, loadTemplate, renderTemplate, type TemplateBody } from "@/lib/notifications/templates";
 import { raiseNotification } from "@/lib/notify";
 
-import type { Action, RunContext, RunStep, SubjectType } from "./types";
+import {
+  AUTOMATION_PARENT_HEADER,
+  SEND_ONCE,
+  type Action,
+  type RunContext,
+  type RunStep,
+  type SubjectType,
+} from "./types";
 
 /**
  * One action, executed.
@@ -187,6 +196,76 @@ const EMAIL_TEMPLATES: Record<string, (input: { name: string }) => { subject: st
     }),
 };
 
+/** What the campaign picker calls each built-in body. */
+const TEMPLATE_LABELS: Record<string, string> = {
+  "tutor.verification_nudge": "Tutor — finish verification",
+  "tutor.profile-reminder": "Tutor — complete your profile (1st)",
+  "tutor.profile-reminder.2": "Tutor — complete your profile (2nd)",
+  "package.low_balance": "Student — package running low",
+  "review.request": "Student — how was your class?",
+  "demo.reminder": "Student — demo coming up",
+};
+
+/** The bodies the executor carries in code, for a picker to offer. */
+export function automationTemplateOptions(): Array<{ key: string; label: string }> {
+  return Object.keys(EMAIL_TEMPLATES).map((key) => ({ key, label: TEMPLATE_LABELS[key] ?? key }));
+}
+
+/**
+ * Every body an automation email can send, for a menu (campaigns, macros):
+ * the coded ones, plus enabled template rows that are not transactional
+ * built-ins (a credentials or receipt body is not campaign copy). An edited
+ * row for a coded key is what actually goes out, so its label says so.
+ */
+export async function emailTemplateChoices(): Promise<Array<{ key: string; label: string }>> {
+  const rows = await prisma.emailTemplate
+    .findMany({ where: { enabled: true }, select: { key: true, subject: true }, orderBy: { key: "asc" } })
+    .catch((error: unknown) => {
+      if (isMissingTableError(error)) return [];
+      throw error;
+    });
+  const coded = automationTemplateOptions();
+  const codedKeys = new Set(coded.map((option) => option.key));
+  const edited = new Set(rows.map((row) => row.key));
+  return [
+    ...coded.map((option) => ({
+      key: option.key,
+      label: edited.has(option.key) ? `${option.label} (edited in Email templates)` : option.label,
+    })),
+    ...rows
+      .filter((row) => !codedKeys.has(row.key) && !builtInTemplate(row.key))
+      .map((row) => ({ key: row.key, label: `Email template — ${row.subject}` })),
+  ];
+}
+
+/**
+ * The body for one automation email.
+ *
+ * An enabled `EmailTemplate` row for the key wins, so wording an operator
+ * edited in the email centre is what goes out; the code body is the floor
+ * when there is no row or it renders empty. A key with neither is null, and
+ * the step fails naming what it knows rather than improvising a body.
+ */
+export async function automationBody(key: string, name: string, email: string): Promise<TemplateBody | null> {
+  const row = await loadTemplate(key);
+  if (row) {
+    const rendered = await renderTemplate(key, { name, recipientName: name, email }, row);
+    if (rendered) return { subject: rendered.subject, html: rendered.html, text: rendered.text };
+  }
+  const builtIn = EMAIL_TEMPLATES[key];
+  return builtIn ? builtIn({ name }) : null;
+}
+
+/**
+ * Outbound statuses that mean "this rule already spent its attempt on that
+ * address": delivered, or held in the global queue. A throttled or failed send
+ * is not in the list, so it is tried again, and neither is `suppressed`: the
+ * email kill switch writes that status too, and a campaign that ran while email
+ * was halted must still reach those people once it is lifted. The suppression
+ * list itself is asked directly, in the email action.
+ */
+const TRIED_STATUSES = ["sent", "bounced", "complained", "queued"];
+
 /* -------------------------------------------------------------------------- */
 /* Step construction                                                          */
 /* -------------------------------------------------------------------------- */
@@ -231,7 +310,13 @@ function describe(action: Action, ctx: RunContext): string {
     case "notify":
       return `would notify ${action.staffId ? `staff ${action.staffId}` : `the current owner of ${subject}`}: "${action.title}"${action.priority === "urgent" ? " (urgent)" : ""}`;
     case "email":
-      return `would email template "${action.templateKey}" to ${action.to === "staff" ? `staff ${action.staffId ?? "(none given)"}` : subject}`;
+      return `would email template "${action.templateKey}" to ${action.to === "staff" ? `staff ${action.staffId ?? "(none given)"}` : subject}${
+        action.throttleMinutes === SEND_ONCE
+          ? ", unless this rule has emailed that address before"
+          : action.throttleMinutes
+            ? `, unless this rule emailed that address in the last ${action.throttleMinutes} min`
+            : ""
+      }`;
     case "set-field":
       return `would set ${subject}.${action.field} = ${JSON.stringify(action.value) ?? "undefined"}`;
     case "create-job":
@@ -885,16 +970,56 @@ export async function runAction(action: Action, ctx: RunContext): Promise<RunSte
       }
 
       case "email": {
-        const template = EMAIL_TEMPLATES[action.templateKey];
-        if (!template) {
-          const known = Object.keys(EMAIL_TEMPLATES).join(", ") || "(none registered)";
-          return failed(action, `No email template "${action.templateKey}". Known keys: ${known}.`, startedAt);
-        }
-
         const recipient = await resolveRecipient(action, ctx);
         if ("error" in recipient) return failed(action, recipient.error, startedAt);
+        const address = recipient.email.trim().toLowerCase();
 
-        const body = template({ name: recipient.name });
+        /**
+         * The per-rule gap, checked here before anything is written.
+         *
+         * The guard in `sendGuardedEmail` enforces the same gap, but it
+         * writes an outbound row first and refuses after, so a daily campaign
+         * would add a `throttled` row and a failed step for every person it
+         * has already reached, every day, for ever. Asked here, an address
+         * this rule already spent its attempt on is a quiet skip. The guard
+         * stays as the backstop.
+         */
+        const throttle = action.throttleMinutes ?? 0;
+        if (throttle > 0) {
+          const last = await prisma.outboundMessage.findFirst({
+            where: { ruleId: ctx.ruleId, channel: "email", toRef: address, status: { in: TRIED_STATUSES } },
+            orderBy: { createdAt: "desc" },
+            select: { createdAt: true },
+          });
+          if (last && (ctx.now.getTime() - last.createdAt.getTime()) / 60_000 < throttle) {
+            return step(
+              action,
+              "skipped",
+              throttle === SEND_ONCE
+                ? `this rule already emailed ${address} on ${last.createdAt.toISOString()}; it sends to each address once`
+                : `this rule emailed ${address} less than ${throttle} min ago`,
+              startedAt,
+            );
+          }
+          // On the suppression list: the guard would refuse it and log a row
+          // every sweep. A quiet skip, and one that ends if it is lifted.
+          const suppressed = await prisma.emailSuppression.findFirst({
+            where: { address, releasedAt: null },
+            select: { id: true },
+          });
+          if (suppressed) return step(action, "skipped", `${address} is on the suppression list`, startedAt);
+        }
+
+        const body = await automationBody(action.templateKey, recipient.name, address);
+        if (!body) {
+          const known = Object.keys(EMAIL_TEMPLATES).join(", ") || "(none registered)";
+          return failed(
+            action,
+            `No email template "${action.templateKey}": no enabled template row and no built-in body. Built-in keys: ${known}.`,
+            startedAt,
+          );
+        }
+
         // `automation.email` is deliberately not transactional: a rule firing
         // across a whole table is exactly what the ceilings exist to bound.
         // `ruleId` goes with it so the email centre can say which rule sent it.
@@ -903,8 +1028,16 @@ export async function runAction(action: Action, ctx: RunContext): Promise<RunSte
           templateKey: action.templateKey,
           ruleId: ctx.ruleId,
           to: recipient.email,
-          ...body,
+          subject: body.subject,
+          html: body.html,
+          text: body.text,
+          throttleMinutes: throttle,
         });
+        if (!sent.ok && sent.refusal === "rule-throttle") {
+          // The backstop caught what the read above missed: a send landed in
+          // between. Not a failure; the address has had this email.
+          return step(action, "skipped", `the volume guard held it: ${sent.detail}`, startedAt);
+        }
         if (!sent.ok) {
           // `ok: false` covers an SMTP outage, an unconfigured transport and a
           // guard refusal alike. Either way nothing was delivered, so the step
@@ -1009,7 +1142,13 @@ export async function runAction(action: Action, ctx: RunContext): Promise<RunSte
 
         const response = await fetch(action.url, {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          headers: {
+            "content-type": "application/json",
+            // A webhook pointed back at this site (the contact form, say) makes
+            // a new event. The receiver forwards this id as that event's parent,
+            // so the hop guard can see the chain and stop it at hop 3.
+            ...(ctx.runId ? { [AUTOMATION_PARENT_HEADER]: ctx.runId } : {}),
+          },
           // The rule's payload first, so the identity fields below cannot be
           // overwritten by it: a receiver that trusts `ruleId` must get ours.
           body: JSON.stringify({
@@ -1039,16 +1178,12 @@ export async function runAction(action: Action, ctx: RunContext): Promise<RunSte
       }
 
       case "wait": {
-        // Recorded, never slept. A scheduler tick that blocks inside an action
-        // is a stuck queue: everything behind it waits too, and a build or a
-        // deploy that restarts the process loses the whole run. The runner
-        // reads this action and schedules the remainder.
-        return step(
-          action,
-          "skipped",
-          `wait ${action.minutes} min — recorded for the runner to schedule, nothing slept here`,
-          startedAt,
-        );
+        // Never slept here. A tick that blocks inside an action is a stuck
+        // queue, and a restart would lose the run. `runRule` intercepts a live
+        // wait before it reaches this function and holds the remaining actions
+        // in `AutomationWait`; this only answers a caller that runs one action
+        // on its own, where there is nothing after it to hold.
+        return step(action, "skipped", `wait ${action.minutes} min — no later actions to hold`, startedAt);
       }
     }
   } catch (caught) {

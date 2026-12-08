@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
+import { openReviewInvite } from "@/lib/reviews/requests";
 import { ReviewFormClient } from "./ReviewFormClient";
 
 // A utility page a tutor shares by link/QR — never a search result.
@@ -11,8 +12,15 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-export default async function LeaveReviewPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function LeaveReviewPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ t?: string | string[] }>;
+}) {
   const { slug } = await params;
+  const { t } = await searchParams;
 
   const tutor = await prisma.tutor
     .findFirst({
@@ -26,11 +34,15 @@ export default async function LeaveReviewPage({ params }: { params: Promise<{ sl
     .aggregate({ where: { tutorId: tutor.id, status: "published" }, _avg: { rating: true }, _count: { _all: true } })
     .catch(() => null);
 
+  // A review request's signed link (src/lib/reviews/requests.ts): the form opens attributed, no sign-in.
+  const invite = typeof t === "string" && t ? await openReviewInvite(t, tutor.id, new Date()) : null;
+
   return (
     <ReviewFormClient
       tutor={tutor}
       rating={agg?._count._all ? Number((agg._avg.rating ?? 0).toFixed(1)) : null}
       count={agg?._count._all ?? 0}
+      invite={invite}
     />
   );
 }

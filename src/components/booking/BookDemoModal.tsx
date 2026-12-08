@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { CONTACT } from "@/lib/contact";
 import { CalendarCheck, Loader2, Send, X } from "lucide-react";
 import { createBooking } from "@/lib/bookings/api";
+import { recordDemoRequestLead } from "@/lib/leads/demo-actions";
 
 type BookDemoModalProps = {
   open: boolean;
@@ -56,7 +57,23 @@ const initialState = {
   notes: "",
 };
 
-export function BookDemoModal({ open, onClose, tutorId, tutorName, defaultSubject, defaultBoard }: BookDemoModalProps) {
+/**
+ * The form lives in `BookDemoDialog`, which mounts on open and unmounts on
+ * close. Its state therefore starts fresh every time: no "sent" screen left
+ * over from the last tutor, and the subject and board defaults of the tutor
+ * the modal was opened for rather than the first one it ever saw.
+ */
+export function BookDemoModal(props: BookDemoModalProps) {
+  if (!props.open) return null;
+  return <BookDemoDialog {...props} />;
+}
+
+/** The page the request came from, for the demand desk's source breakdown. */
+function sourcePage(): string {
+  return window.location.pathname.slice(0, 300);
+}
+
+function BookDemoDialog({ onClose, tutorId, tutorName, defaultSubject, defaultBoard }: BookDemoModalProps) {
   const [form, setForm] = useState({
     ...initialState,
     subject: defaultSubject ?? "",
@@ -67,8 +84,6 @@ export function BookDemoModal({ open, onClose, tutorId, tutorName, defaultSubjec
   const [sent, setSent] = useState(false);
 
   useEffect(() => {
-    if (!open) return;
-    setSent(false);
     const original = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
@@ -79,9 +94,7 @@ export function BookDemoModal({ open, onClose, tutorId, tutorName, defaultSubjec
       document.body.style.overflow = original;
       window.removeEventListener("keydown", onKey);
     };
-  }, [open, onClose]);
-
-  if (!open) return null;
+  }, [onClose]);
 
   const update = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -121,23 +134,48 @@ export function BookDemoModal({ open, onClose, tutorId, tutorName, defaultSubjec
     }
     lines.push("", "(Sent via IB Gram website)");
 
-    // No tutorId (generic enquiry surfaces): keep the WhatsApp hand-off.
+    // No tutorId (generic enquiry surfaces): keep the WhatsApp hand-off, and
+    // put the same enquiry on the demand desk through the contact intake every
+    // other public form uses. Sent first and with `keepalive`, so it survives
+    // the tab switching away; not awaited, because the WhatsApp window has to
+    // open inside the click or Safari blocks it. A refused post loses nothing:
+    // the same words are already on their way to the team on WhatsApp.
     if (!tutorId) {
+      void fetch("/api/contact/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        keepalive: true,
+        // Clipped to the intake's limits (name 160, message 5000): over them it
+        // refuses the whole enquiry, and nobody would ever see that 400.
+        body: JSON.stringify({
+          name: form.name.trim().slice(0, 160),
+          phone: form.phone.trim(),
+          email: form.email.trim(),
+          inquiryType: "Free trial class",
+          message: lines.slice(2, -2).join("\n").slice(0, 5000),
+          sourcePage: sourcePage(),
+        }),
+      }).catch(() => undefined);
       const text = encodeURIComponent(lines.join("\n"));
       window.open(`https://wa.me/${CONTACT.whatsappDigits}?text=${text}`, "_blank", "noopener,noreferrer");
       setSubmitting(false);
-      setForm({ ...initialState });
       onClose();
       return;
     }
 
     try {
-      await createBooking({
+      const result = await createBooking({
         tutorId,
         subject: form.subject.trim(),
         scheduledAt: toScheduledAt(form.preferredDate, form.preferredTime),
         notes: lines.slice(2).join("\n"),
       });
+      // Owned on the demand desk before the family sees "sent". The request
+      // already exists either way, so a failure here must not read as a failed
+      // booking (they would book again): the demo-lead sweep picks it up.
+      if (result.requestId) {
+        await recordDemoRequestLead({ requestId: result.requestId, sourcePage: sourcePage() }).catch(() => undefined);
+      }
       setSent(true);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not send your request. Please try again.");
@@ -208,6 +246,7 @@ export function BookDemoModal({ open, onClose, tutorId, tutorName, defaultSubjec
             <input
               required
               type="tel"
+              maxLength={40}
               value={form.phone}
               onChange={(e) => update("phone", e.target.value)}
               placeholder="+91 ..."
@@ -356,11 +395,11 @@ export function BookDemoModal({ open, onClose, tutorId, tutorName, defaultSubjec
             >
               {submitting ? (
                 <>
-                  <Loader2 className="size-4 animate-spin" /> Opening…
+                  <Loader2 className="size-4 animate-spin" /> {tutorId ? "Sending…" : "Opening…"}
                 </>
               ) : (
                 <>
-                  <Send className="size-4" /> Send on WhatsApp
+                  <Send className="size-4" /> {tutorId ? "Send request" : "Send on WhatsApp"}
                 </>
               )}
             </Button>

@@ -3,16 +3,18 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { type Room, RoomEvent } from "livekit-client";
 
-import { type BoardElement, MAX_MESSAGE_BYTES } from "@/lib/studio/board";
+import { BOARD_TOPIC, type BoardElement, MAX_MESSAGE_BYTES, parseBoardFrame } from "@/lib/studio/board";
+import { fromTutor } from "@/lib/studio/moderation";
 import {
   type BoardPage,
+  FIRST_PAGE_ID,
   type Template,
   addPage,
-  forWire,
   isTagged,
   pageAfter,
   pageFromTemplate,
-  parsePages,
+  pagesFrame,
+  parsePagesFrame,
   reconcilePages,
   setPageElements,
   sortTemplates,
@@ -61,14 +63,17 @@ import {
  *
  * Both browsers construct page 1 locally before either has heard from the
  * other. With a random id they would construct two different page 1s and
- * merge into a two-page board. A constant id makes the two constructions
- * identical, so the merge is a no-op.
+ * merge into a two-page board. A constant id (`FIRST_PAGE_ID`) makes the two
+ * constructions identical, so the merge is a no-op.
+ *
+ * ## The class follows the tutor's page
+ *
+ * The tutor's page changes go out as `open`, and every other screen turns to
+ * it, so "look at page 3" never needs saying. Whether to follow is decided
+ * from the role signed into the sender's token, never from the packet.
  */
 
 const TOPIC = "pages";
-
-/** See the note above: this must NOT be random. */
-const FIRST_PAGE_ID = "page-1";
 
 /** A fresh tie-break value. Only ever called from an event handler — never in
  * render or initial state, where it would mismatch on hydration. */
@@ -79,6 +84,8 @@ type Props = {
   roomId: string;
   /** An observer may read the rail but never change it. */
   canEdit: boolean;
+  /** May this seat answer a catch-up with the rail it holds? See `Board.tsx`. */
+  canPublish?: boolean;
   /**
    * The open page's live strokes, from the board.
    *
@@ -90,7 +97,7 @@ type Props = {
   onOpenPage: (page: BoardPage) => void;
 };
 
-export function BoardPages({ room, roomId, canEdit, elements, onOpenPage }: Props) {
+export function BoardPages({ room, roomId, canEdit, canPublish = canEdit, elements, onOpenPage }: Props) {
   const [pages, setPages] = useState<BoardPage[]>(() =>
     addPage([], { id: FIRST_PAGE_ID, versionNonce: 0 }),
   );
@@ -109,11 +116,56 @@ export function BoardPages({ room, roomId, canEdit, elements, onOpenPage }: Prop
   const ordered = visiblePages(pages);
   const open = ordered.find((page) => page.id === currentId) ?? ordered[0];
 
+  /* ------------------------------------------------------------------- send */
+
+  /**
+   * One page-topic frame, to the room or to one person.
+   *
+   * Metadata for fifty pages is a few kilobytes, so the size check is a guard
+   * rather than a path anybody reaches — but an unsent frame is better than a
+   * fragmented one on the channel the lesson's signalling shares.
+   */
+  const send = useCallback(
+    (frame: string, to?: string) => {
+      const body = new TextEncoder().encode(frame);
+      if (body.byteLength > MAX_MESSAGE_BYTES) return;
+      void room.localParticipant.publishData(body, {
+        reliable: true,
+        topic: TOPIC,
+        ...(to ? { destinationIdentities: [to] } : {}),
+      });
+    },
+    [room],
+  );
+
+  /** The tutor's change to the rail, and the page they are now on. */
+  const publish = useCallback(
+    (next: readonly BoardPage[] | null, open: string | null) => {
+      if (!canEdit) return;
+      send(pagesFrame(next, open));
+    },
+    [canEdit, send],
+  );
+
   /* ---------------------------------------------------------------- receive */
 
+  /** What a catch-up answer reads. Written after commit, read only in the handler below. */
+  const rail = useRef({ pages, currentId });
   useEffect(() => {
-    const onData = (payload: Uint8Array, _p: unknown, _k: unknown, topic?: string) => {
-      if (topic !== TOPIC) return;
+    rail.current = { pages, currentId };
+  }, [pages, currentId]);
+
+  useEffect(() => {
+    const onData = (
+      payload: Uint8Array,
+      participant: { identity?: string; attributes?: Readonly<Record<string, string>> } | undefined,
+      _k: unknown,
+      topic?: string,
+    ) => {
+      if (topic !== TOPIC && topic !== BOARD_TOPIC) return;
+      // A catch-up request is a few bytes; a board frame worth of strokes is
+      // left to `Board.tsx` without being parsed a second time here.
+      if (topic === BOARD_TOPIC && payload.byteLength > 64) return;
       let raw: unknown;
       try {
         raw = JSON.parse(new TextDecoder().decode(payload));
@@ -122,31 +174,39 @@ export function BoardPages({ room, roomId, canEdit, elements, onOpenPage }: Prop
         // take the rail down for the rest of the lesson.
         return;
       }
-      const incoming = parsePages(raw);
-      if (!incoming) return;
-      setPages((current) => reconcilePages(current, incoming));
+
+      if (topic === BOARD_TOPIC) {
+        // Somebody arrived with nothing. The rail goes to them alongside the
+        // strokes `Board.tsx` sends, and the open page with it if this is the
+        // tutor, so they land where the lesson is.
+        const asker = participant?.identity;
+        if (!asker || !canPublish || parseBoardFrame(raw)?.kind !== "catch-up") return;
+        send(pagesFrame(rail.current.pages, canEdit ? rail.current.currentId : null), asker);
+        return;
+      }
+
+      const frame = parsePagesFrame(raw);
+      if (!frame) return;
+      const incoming = frame.pages;
+      if (incoming) setPages((current) => reconcilePages(current, incoming));
+      // The class follows the tutor's page. The tutor follows nobody.
+      if (frame.open && !canEdit && fromTutor(participant)) setCurrentId(frame.open);
     };
 
     room.on(RoomEvent.DataReceived, onData);
     return () => {
       room.off(RoomEvent.DataReceived, onData);
     };
-  }, [room]);
+  }, [room, canEdit, canPublish, send]);
 
-  /* ------------------------------------------------------------------- send */
-
-  const publish = useCallback(
-    (next: readonly BoardPage[]) => {
-      if (!canEdit) return;
-      const body = new TextEncoder().encode(JSON.stringify(forWire(next)));
-      // Metadata for fifty pages is a few kilobytes, so this is a guard rather
-      // than a path anybody reaches — but an unsent frame is better than a
-      // fragmented one on the channel the lesson's signalling shares.
-      if (body.byteLength > MAX_MESSAGE_BYTES) return;
-      void room.localParticipant.publishData(body, { reliable: true, topic: TOPIC });
-    },
-    [room, canEdit],
-  );
+  /**
+   * A tutor who arrives, or reloads mid-lesson, starts on page 1, and the
+   * class turns there with them. Without this a reloaded tutor drew on page 1
+   * while the class stayed on the page they had been on, and saw none of it.
+   */
+  useEffect(() => {
+    if (canEdit) send(pagesFrame(null, FIRST_PAGE_ID));
+  }, [canEdit, send]);
 
   /* ------------------------------------------------ tell the board what to show */
 
@@ -207,8 +267,10 @@ export function BoardPages({ room, roomId, canEdit, elements, onOpenPage }: Prop
     (id: string) => {
       setPages(keeping());
       setCurrentId(id);
+      // The tutor's turn of the page is the class's (a no-op for anybody else).
+      publish(null, id);
     },
-    [keeping],
+    [keeping, publish],
   );
 
   const add = useCallback(() => {
@@ -223,7 +285,7 @@ export function BoardPages({ room, roomId, canEdit, elements, onOpenPage }: Prop
     setError(null);
     setPages(next);
     setCurrentId(id);
-    publish(next);
+    publish(next, id);
     const seq = next.find((page) => page.id === id)?.seq ?? next.length;
     void addPageAction({ roomId, pageId: id, seq });
   }, [canEdit, keeping, publish, roomId]);
@@ -234,7 +296,7 @@ export function BoardPages({ room, roomId, canEdit, elements, onOpenPage }: Prop
     // ceilings are the same ones the merge and the server action apply.
     const next = tagPage(keeping(), open.id, { subject, reference }, nonce());
     setPages(next);
-    publish(next);
+    publish(next, null);
     setError(null);
     setNotice(`Page ${ordered.findIndex((page) => page.id === open.id) + 1} tagged.`);
     void tagPageAction({ roomId, pageId: open.id, subject, reference });
@@ -288,7 +350,7 @@ export function BoardPages({ room, roomId, canEdit, elements, onOpenPage }: Prop
       setError(null);
       setPages(next);
       setCurrentId(id);
-      publish(next);
+      publish(next, id);
       const seq = next.find((page) => page.id === id)?.seq ?? next.length;
       void addPageAction({ roomId, pageId: id, seq });
     },

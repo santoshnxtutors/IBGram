@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { getStaffContext, requireConfirmed } from "./access";
 import { EXPORT_APPROVAL_THRESHOLD, exportNeedsApproval, mutateAs, recordExport } from "./audit";
 import { containsPii as columnNamesSuggestPii, maskField, maskRecord, type PiiField } from "./masking";
+import { NO_ROWS, type ScopedSurface, scopeWhere, withScope } from "./scope";
 import {
   type FilterClause,
   type FilterField,
@@ -85,6 +86,8 @@ type ExportSurface = {
    * must not hand one out either.
    */
   baseWhere?: Record<string, unknown>;
+  /** Which territory rule narrows it for a scoped staff member (`scope.ts`). */
+  territory: ScopedSurface;
 };
 
 const LEAD_STATUS = ["new", "reviewing", "contacted", "closed", "spam"] as const;
@@ -99,6 +102,7 @@ export const EXPORT_SURFACES: Record<string, ExportSurface> = {
   leads: {
     label: "Leads",
     model: "contactLead",
+    territory: "leads",
     orderBy: { createdAt: "desc" },
     fields: [
       { key: "status", label: "Status", type: "enum", options: asOptions(LEAD_STATUS) },
@@ -125,6 +129,7 @@ export const EXPORT_SURFACES: Record<string, ExportSurface> = {
   tutors: {
     label: "Tutors",
     model: "tutor",
+    territory: "tutors",
     orderBy: { createdAt: "desc" },
     baseWhere: { deletedAt: null },
     fields: [
@@ -159,6 +164,7 @@ export const EXPORT_SURFACES: Record<string, ExportSurface> = {
   payments: {
     label: "Payments",
     model: "payment",
+    territory: "payments",
     orderBy: { createdAt: "desc" },
     fields: [
       { key: "status", label: "Status", type: "enum", options: asOptions(PAYMENT_STATUS) },
@@ -192,6 +198,7 @@ export const EXPORT_SURFACES: Record<string, ExportSurface> = {
   demos: {
     label: "Demo requests",
     model: "demoRequest",
+    territory: "demos",
     orderBy: { preferredAt: "desc" },
     fields: [
       { key: "status", label: "Status", type: "enum", options: asOptions(DEMO_STATUS) },
@@ -455,10 +462,16 @@ function clausesOf(filters: readonly FilterClause[] | string | null | undefined)
  * The one place a `where` is built, so the surface's own always-on conditions
  * cannot be forgotten by a second caller. `toPrismaWhere` only ever returns an
  * `AND` key, so the spread can never clobber a `baseWhere` field.
+ *
+ * The exporter's territory is read here too, from the request's staff context,
+ * so every count, file and approval request covers only rows they may see. No
+ * context at all exports nothing.
  */
-function whereFor(surface: ExportSurface, clauses: readonly FilterClause[]): Record<string, unknown> {
+async function whereFor(surface: ExportSurface, clauses: readonly FilterClause[]): Promise<Record<string, unknown>> {
   const compiled = toPrismaWhere(clauses, surface.fields);
-  return surface.baseWhere ? { ...surface.baseWhere, ...compiled } : compiled;
+  const base = surface.baseWhere ? { ...surface.baseWhere, ...compiled } : compiled;
+  const ctx = await getStaffContext();
+  return withScope(base, ctx ? scopeWhere(ctx, surface.territory) : NO_ROWS);
 }
 
 /** How many rows this export would contain. The caller's claim is never used. */
@@ -469,7 +482,7 @@ export async function countExportRows(
   const resolved = surfaceOf(surface);
   if (!resolved) return 0;
   const clauses = validateFilters(clausesOf(filters), resolved.fields);
-  return delegateFor(resolved).count({ where: whereFor(resolved, clauses) });
+  return delegateFor(resolved).count({ where: await whereFor(resolved, clauses) });
 }
 
 export async function fetchExportRows(input: {
@@ -486,7 +499,7 @@ export async function fetchExportRows(input: {
   const take = Math.max(0, Math.min(input.limit ?? MAX_EXPORT_ROWS, MAX_EXPORT_ROWS));
 
   const rows = await delegateFor(resolved).findMany({
-    where: whereFor(resolved, clauses),
+    where: await whereFor(resolved, clauses),
     // Built from the allow-list, so a crafted column name selects nothing.
     select: Object.fromEntries(columns.map((column) => [column.key, true])),
     orderBy: resolved.orderBy,

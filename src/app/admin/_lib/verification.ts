@@ -1,11 +1,26 @@
 import "server-only";
 
+import type { Prisma } from "@prisma/client";
+
 import { prisma } from "@/lib/db";
+import { tableReady } from "@/lib/admin/schema-ready";
 import { getAffectedPathsForTutor } from "@/lib/cache/affected-paths";
 import { applyRevalidationTargets } from "@/lib/cache/revalidation";
+import { emailLayout } from "@/lib/mail";
+import { sendGuardedEmail } from "@/lib/notifications/send";
+import { storedProfileVerdict } from "@/lib/tutor/publish-gate";
+import {
+  DOCUMENT_REQUIREMENTS,
+  REQUIREMENT_LABELS,
+  documentsApproved,
+  resolveVerification,
+  verificationInputFrom,
+  type VerificationFacts,
+} from "@/lib/tutor/verification-state";
 
-import { isMissingTableError, requireConfirmed } from "./access";
-import { mutate } from "./audit";
+import { isMissingTableError, requireConfirmed, type StaffContext } from "./access";
+import { mutate, mutateAs } from "./audit";
+import { recomputeQuality } from "./quality";
 import { notifyUsers } from "@/lib/notify/user";
 
 /**
@@ -28,9 +43,17 @@ import { notifyUsers } from "@/lib/notify/user";
  *   2. **A decided row is never re-decided silently.** Two reviewers on the
  *      same queue would otherwise overwrite each other's decision with no trace
  *      that the first one happened.
- *   3. **`Tutor.verified` falls back down.** Rejecting the last approved
- *      document clears the flag, so a public "verified" badge cannot outlive
- *      the evidence for it.
+ *   3. **`Tutor.verified` rises exactly once, and falls back down.** It is
+ *      raised only when all nine requirements in `verification-state.ts` are
+ *      complete — the same verdict the tutor's own checklist shows — never
+ *      because one document was approved. Rejecting the last approved
+ *      document clears it, so a public "verified" badge cannot outlive the
+ *      evidence for it.
+ *   4. **An approval that completes the documents publishes the profile.**
+ *      Newest ID front, ID back and degree all approved, at least one subject
+ *      listed, and the profile past the completeness threshold every other
+ *      publish path enforces: a draft goes live. Paused and archived tutors
+ *      are never put back on the site by a document decision.
  */
 
 /* -------------------------------------------------------------------------- */
@@ -535,6 +558,12 @@ export type DecisionOutcome = {
   status: Decision;
   /** Where `Tutor.verified` ended up after the decision. */
   tutorVerified: boolean;
+  /** True when this decision put the profile on the public site. */
+  published: boolean;
+  /** Why completed documents did not put the profile live: the completeness threshold's own sentence. */
+  notPublished: string | null;
+  /** Requirements still short of verified, as labels in display order. Empty once complete. */
+  outstanding: string[];
 };
 
 function purgeTutorPages(tutor: { id: string; slug: string }): void {
@@ -544,6 +573,205 @@ function purgeTutorPages(tutor: { id: string; slug: string }): void {
     // Pages expire on their own; the row is already correct.
   }
 }
+
+/* -------------------------------------------------------------------------- */
+/* What the nine requirements are read from                                   */
+/* -------------------------------------------------------------------------- */
+
+type Db = Prisma.TransactionClient;
+
+const FACTS_SELECT = {
+  id: true,
+  slug: true,
+  displayName: true,
+  userId: true,
+  email: true,
+  status: true,
+  approved: true,
+  verified: true,
+  deletedAt: true,
+  avatarUrl: true,
+  bio: true,
+  about: true,
+  owner: { select: { email: true } },
+  profile: { select: { metadata: true } },
+  _count: { select: { subjects: true, availability: true } },
+  verifications: {
+    where: { kind: { in: [...DOCUMENT_REQUIREMENTS] } },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+    select: { kind: true, status: true, decisionNote: true, createdAt: true },
+  },
+} satisfies Prisma.TutorSelect;
+
+type FactsRow = Prisma.TutorGetPayload<{ select: typeof FACTS_SELECT }>;
+type Loaded = { tutor: FactsRow; facts: VerificationFacts };
+
+/**
+ * Everything `verificationInputFrom` needs, for a batch of tutors.
+ *
+ * Takes the transaction client inside a decision, so the row just decided is
+ * read back as decided. `bankReady` is probed by the caller BEFORE any
+ * transaction opens: a statement against a missing table aborts the whole
+ * Postgres transaction, so it could not be caught here.
+ */
+async function loadVerificationFacts(db: Db, tutorIds: readonly string[], bankReady: boolean): Promise<Map<string, Loaded>> {
+  const ids = [...tutorIds];
+  const tutors = await db.tutor.findMany({ where: { id: { in: ids } }, select: FACTS_SELECT });
+  const banked = new Set(
+    bankReady
+      ? (await db.tutorBankAccount.findMany({ where: { tutorId: { in: ids } }, select: { tutorId: true } })).map((row) => row.tutorId)
+      : [],
+  );
+  return new Map(
+    tutors.map((tutor): [string, Loaded] => [
+      tutor.id,
+      {
+        tutor,
+        facts: {
+          tutor,
+          documents: tutor.verifications,
+          subjectCount: tutor._count.subjects,
+          availabilityCount: tutor._count.availability,
+          hasBankAccount: banked.has(tutor.id),
+        },
+      },
+    ]),
+  );
+}
+
+/**
+ * Decisions on one tutor's documents queue behind each other.
+ *
+ * Without this, two reviewers approving the ID front and the degree at the
+ * same moment each see the other's row still pending, neither sees the set
+ * complete, and the tutor is never published or verified. NO KEY UPDATE, so a
+ * tutor uploading a file meanwhile (a foreign-key insert) is not held up.
+ */
+async function lockTutor(db: Db, tutorId: string): Promise<void> {
+  await db.$queryRaw`SELECT 1 FROM "Tutor" WHERE "id" = ${tutorId} FOR NO KEY UPDATE`;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Telling the tutor                                                          */
+/* -------------------------------------------------------------------------- */
+
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") || "https://www.ibgram.com";
+const CHECKLIST_URL = `${SITE_URL}/tutor/verification/`;
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+type TutorMail = {
+  eventType: "document.verified" | "document.rejected";
+  templateKey: string;
+  subject: string;
+  paragraphs: string[];
+};
+
+/** The login's address first: that is the inbox the tutor signs in with. */
+function tutorAddress(tutor: { email: string | null; owner: { email: string } | null }): string | null {
+  return tutor.owner?.email?.trim() || tutor.email?.trim() || null;
+}
+
+/**
+ * One email, through the guarded sender (kill switch, suppression list,
+ * volume ceilings). `sendGuardedEmail` never throws, so a mail failure lands
+ * on the outbound log and never on a decision that has already committed.
+ */
+async function emailTutor(to: string | null, mail: TutorMail): Promise<void> {
+  if (!to) return;
+  const paragraph = (text: string) =>
+    `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#374151;">${escapeHtml(text)}</p>`;
+  await sendGuardedEmail({
+    eventType: mail.eventType,
+    to,
+    subject: mail.subject,
+    templateKey: mail.templateKey,
+    html: emailLayout(
+      escapeHtml(mail.subject),
+      mail.paragraphs.map(paragraph).join("") +
+        `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;"><a href="${CHECKLIST_URL}" style="color:#0f766e;font-weight:600;">Open your verification checklist</a></p>`,
+    ),
+    text: [...mail.paragraphs, `Your checklist: ${CHECKLIST_URL}`].join("\n\n"),
+  });
+}
+
+const greeting = (name: string) => `Hello ${name.trim().split(/\s+/)[0] || "there"},`;
+
+/** The requirement's own name where the kind is one, so the email and the checklist agree. */
+function documentName(kind: string): string {
+  return Object.hasOwn(REQUIREMENT_LABELS, kind) ? REQUIREMENT_LABELS[kind as keyof typeof REQUIREMENT_LABELS] : kindLabel(kind);
+}
+
+export function decisionEmail(args: {
+  tutorName: string;
+  kind: string;
+  decision: Decision;
+  reason: string;
+  published: boolean;
+  becameVerified: boolean;
+  outstanding: readonly string[];
+}): TutorMail {
+  const name = documentName(args.kind);
+  if (args.decision === "approved") {
+    // The reviewer's reason on an approval is a staff note, not tutor copy.
+    return {
+      eventType: "document.verified",
+      templateKey: "tutor.verification.approved",
+      subject: `${name} approved`,
+      paragraphs: [
+        greeting(args.tutorName),
+        `We have checked and approved this document: ${name}.`,
+        ...(args.published ? ["Your profile is now live on IB Gram, so families can find you."] : []),
+        args.becameVerified
+          ? "That completes your verification. You now show as verified, and matching student requests appear in your dashboard."
+          : args.outstanding.length > 0
+            ? `Still to do before you are verified: ${args.outstanding.join(", ")}.`
+            : "",
+      ].filter(Boolean),
+    };
+  }
+  return {
+    eventType: "document.rejected",
+    templateKey: `tutor.verification.${args.decision}`,
+    subject: args.decision === "rejected" ? `${name} was not accepted` : `${name}: more information needed`,
+    paragraphs: [
+      greeting(args.tutorName),
+      args.decision === "rejected"
+        ? `Our reviewer could not accept this document: ${name}.`
+        : `Our reviewer needs a little more before they can accept this document: ${name}.`,
+      `Their note: ${args.reason}`,
+      "Upload a replacement from your verification checklist and it goes straight back to the reviewer.",
+    ],
+  };
+}
+
+/** The in-app half of "you are verified". De-duplicated per tutor by `notifyUsers`. */
+async function notifyVerified(tutor: { id: string; userId: string | null }): Promise<void> {
+  await notifyUsers(
+    {
+      kind: "tutor.verified",
+      title: "You are verified",
+      body: "Every item on your checklist is complete. Matching student requests now appear in your dashboard.",
+      href: "/tutor/verification",
+      priority: "normal",
+      subjectType: "Tutor",
+      subjectId: tutor.id,
+    },
+    [tutor.userId],
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* The decision                                                               */
+/* -------------------------------------------------------------------------- */
 
 /**
  * Approve, reject, or ask for more — one row at a time.
@@ -581,7 +809,20 @@ export async function decide(input: DecisionInput, now: Date = new Date()): Prom
         filename: true,
         decisionNote: true,
         decidedAt: true,
-        tutor: { select: { id: true, slug: true, displayName: true, verified: true, deletedAt: true, userId: true } },
+        tutor: {
+          select: {
+            id: true,
+            slug: true,
+            displayName: true,
+            verified: true,
+            approved: true,
+            status: true,
+            deletedAt: true,
+            userId: true,
+            email: true,
+            owner: { select: { email: true } },
+          },
+        },
       },
     });
   } catch (error) {
@@ -610,6 +851,14 @@ export async function decide(input: DecisionInput, now: Date = new Date()): Prom
     );
   }
 
+  const tutorId = row.tutorId;
+  const bankReady = await tableReady("TutorBankAccount");
+  // Set inside the transaction, read after the commit.
+  let published = false;
+  let notPublished: string | null = null;
+  let becameVerified = false;
+  let outstanding: readonly string[] = [];
+
   const outcome = await mutate({
     action: `tutor.verification.${decision}`,
     entityType: "TutorVerification",
@@ -619,9 +868,11 @@ export async function decide(input: DecisionInput, now: Date = new Date()): Prom
       status: row.status,
       decisionNote: row.decisionNote,
       tutorVerified: row.tutor.verified,
+      tutorApproved: row.tutor.approved,
+      tutorStatus: row.tutor.status,
     },
     metadata: {
-      tutorId: row.tutorId,
+      tutorId,
       tutorName: row.tutor.displayName,
       kind: row.kind,
       filename: row.filename,
@@ -629,6 +880,7 @@ export async function decide(input: DecisionInput, now: Date = new Date()): Prom
       degreeCheck,
     },
     run: async (tx) => {
+      await lockTutor(tx, tutorId);
       await tx.tutorVerification.update({
         where: { id: row.id },
         data: {
@@ -645,32 +897,80 @@ export async function decide(input: DecisionInput, now: Date = new Date()): Prom
         },
       });
 
-      // Derived, never set by hand, and recomputed on every decision — so
-      // rejecting the last approved document clears the badge instead of
-      // leaving a public "verified" that nothing supports any more.
-      const approved = await tx.tutorVerification.count({
-        where: { tutorId: row.tutorId, status: "approved" },
-      });
-      const tutorVerified = approved > 0;
-      if (tutorVerified !== row.tutor.verified) {
-        await tx.tutor.update({ where: { id: row.tutorId }, data: { verified: tutorVerified } });
+      const loaded = (await loadVerificationFacts(tx, [tutorId], bankReady)).get(tutorId);
+      if (!loaded || loaded.tutor.deletedAt) {
+        throw new VerificationError(`${row.tutor.displayName} was deleted while you were deciding. Nothing was changed.`);
+      }
+      const { tutor } = loaded;
+      let facts = loaded.facts;
+      let tutorApproved = tutor.approved;
+      let tutorStatus = tutor.status;
+
+      // Publish: only on an approval, only once the newest ID front, ID back
+      // and degree are all approved, and only with a subject to list — a live
+      // profile with none matches no search. The status the row was read with
+      // is part of the WHERE, so a pause landing meanwhile is not overwritten.
+      if (
+        decision === "approved" &&
+        tutor.status !== "archived" &&
+        (!tutor.approved || tutor.status === "draft") &&
+        facts.subjectCount > 0 &&
+        documentsApproved(verificationInputFrom(facts))
+      ) {
+        const nextStatus = tutor.status === "draft" ? "active" : tutor.status;
+        // Going public passes the same completeness threshold as every other
+        // publish path (the console's Publish, the tutor's "Go live again"); a
+        // paused tutor is not going public, exactly as in the tutor PATCH route.
+        const gate = nextStatus === "active" ? await storedProfileVerdict(tx, tutorId) : null;
+        if (nextStatus === "active" && !gate?.canPublish) {
+          notPublished = gate?.summary ?? "the profile could not be read.";
+        } else {
+          const wrote = await tx.tutor.updateMany({
+            where: { id: tutorId, status: tutor.status, deletedAt: null },
+            data: { approved: true, status: nextStatus },
+          });
+          if (wrote.count === 1) {
+            published = nextStatus === "active";
+            tutorApproved = true;
+            tutorStatus = nextStatus;
+            // Qualification details are reviewed AS the profile review, so they
+            // count from this moment — which is what can complete the nine.
+            facts = { ...facts, tutor: { ...facts.tutor, approved: true } };
+          }
+        }
       }
 
-      return {
-        status: decision,
-        decisionNote: reason,
-        tutorVerified,
-      };
+      // Verified: all nine, exactly once. The WHERE makes the write itself the
+      // guard, so two decisions completing the set together flip it once.
+      const verdict = resolveVerification(verificationInputFrom(facts));
+      outstanding = verdict.outstanding.map((key) => REQUIREMENT_LABELS[key]);
+      let tutorVerified = tutor.verified;
+      if (verdict.shouldMarkVerified) {
+        const flipped = await tx.tutor.updateMany({ where: { id: tutorId, verified: false }, data: { verified: true } });
+        becameVerified = flipped.count === 1;
+        tutorVerified = true;
+      } else if (decision !== "approved" && tutor.verified) {
+        // Falls back down: a badge no approved document supports any more is
+        // cleared rather than left on the public profile.
+        const approved = await tx.tutorVerification.count({ where: { tutorId, status: "approved" } });
+        if (approved === 0) {
+          await tx.tutor.update({ where: { id: tutorId }, data: { verified: false } });
+          tutorVerified = false;
+        }
+      }
+
+      return { status: decision, decisionNote: reason, tutorVerified, tutorApproved, tutorStatus };
     },
   });
 
-  if (outcome.tutorVerified !== row.tutor.verified) {
-    // The badge is rendered on cached public pages.
+  if (outcome.tutorVerified !== row.tutor.verified || published) {
+    // The badge and the listing are both rendered on cached public pages.
     purgeTutorPages({ id: row.tutor.id, slug: row.tutor.slug });
   }
 
   // After the commit and never allowed to fail it: the tutor hears the outcome,
-  // with the reviewer's reason when there is something to fix.
+  // in the app and by email, with the reviewer's reason when there is
+  // something to fix.
   await notifyUsers(
     {
       kind: decision === "approved" ? "document.verified" : "document.rejected",
@@ -688,12 +988,171 @@ export async function decide(input: DecisionInput, now: Date = new Date()): Prom
     },
     [row.tutor.userId],
   );
+  if (becameVerified) await notifyVerified({ id: tutorId, userId: row.tutor.userId });
+  await emailTutor(
+    tutorAddress(row.tutor),
+    decisionEmail({
+      tutorName: row.tutor.displayName,
+      kind: row.kind,
+      decision,
+      reason,
+      published,
+      becameVerified,
+      outstanding,
+    }),
+  );
+
+  // The quality band reads verification, so it is refreshed here — after the
+  // commit, and a failure is logged rather than undoing a real decision.
+  try {
+    await recomputeQuality(tutorId);
+  } catch (error) {
+    console.error("[verification] quality recompute after a decision failed", error);
+  }
 
   return {
     verificationId: row.id,
-    tutorId: row.tutorId,
+    tutorId,
     tutorName: row.tutor.displayName,
     status: decision,
     tutorVerified: outcome.tutorVerified,
+    published,
+    notPublished,
+    outstanding: [...outstanding],
   };
+}
+
+/* -------------------------------------------------------------------------- */
+/* The sweep: completions that happen outside a decision                      */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * The system actor the sweep writes its audit rows as. `env:` ids store a
+ * null actor, which is what a cron is.
+ */
+export const VERIFICATION_SWEEPER: StaffContext = {
+  staffId: "env:verification-sweep",
+  userId: "env:verification-sweep",
+  username: "verification-sweep",
+  email: null,
+  level: "viewer",
+  capabilities: new Set(),
+  scopes: [],
+  impersonating: null,
+  ip: null,
+  userAgent: null,
+};
+
+/** Tutors looked at per tick. Three queries for the batch, then one transaction per flip. */
+export const VERIFICATION_SWEEP_BATCH = 50;
+
+/**
+ * Where the last batch stopped, so a tick does not re-read the same 50
+ * incomplete tutors forever.
+ *
+ * ponytail: per process and lost on restart, which only means a restart
+ * starts again from the first id. Move it to SiteSetting if ticks ever run on
+ * more than one process at once.
+ */
+let sweepCursor: string | null = null;
+
+class NothingToFlip extends Error {}
+
+export type VerificationSweepResult = {
+  checked: number;
+  verified: string[];
+  failed: Array<{ tutorId: string; error: string }>;
+};
+
+/**
+ * Flip `Tutor.verified` for tutors who finished their checklist OUTSIDE a
+ * decision — the usual case: documents approved first, bank details or
+ * availability added afterwards. Nothing else would ever notice.
+ *
+ * Bounded (one batch per call), idempotent (the flip is a conditional write
+ * re-checked under the row lock), never publishes (an admin who unpublished a
+ * tutor must not see a cron put them back), and one bad row is reported in
+ * `failed` without stopping the rest. Safe every 5 minutes.
+ */
+export async function sweepVerificationFlips(now: Date = new Date()): Promise<VerificationSweepResult> {
+  const result: VerificationSweepResult = { checked: 0, verified: [], failed: [] };
+
+  let candidates: Array<{ id: string }>;
+  try {
+    candidates = await prisma.tutor.findMany({
+      where: {
+        verified: false,
+        deletedAt: null,
+        status: { not: "archived" },
+        ...(sweepCursor ? { id: { gt: sweepCursor } } : {}),
+        // A cheap pre-filter: every document kind approved at least once. The
+        // verdict itself (newest row wins, all nine) is decided below.
+        AND: DOCUMENT_REQUIREMENTS.map((kind) => ({ verifications: { some: { kind, status: "approved" } } })),
+      },
+      select: { id: true },
+      orderBy: { id: "asc" },
+      take: VERIFICATION_SWEEP_BATCH,
+    });
+  } catch (error) {
+    if (isMissingTableError(error)) return result;
+    throw error;
+  }
+  sweepCursor = candidates.length === VERIFICATION_SWEEP_BATCH ? candidates[candidates.length - 1]!.id : null;
+  if (candidates.length === 0) return result;
+
+  const bankReady = await tableReady("TutorBankAccount");
+  const loaded = await loadVerificationFacts(
+    prisma,
+    candidates.map((candidate) => candidate.id),
+    bankReady,
+  );
+
+  for (const [tutorId, entry] of loaded) {
+    result.checked += 1;
+    if (!resolveVerification(verificationInputFrom(entry.facts)).shouldMarkVerified) continue;
+    try {
+      await mutateAs(VERIFICATION_SWEEPER, {
+        // Not "tutor.verified": /api/tutor/visibility reads that name on a Tutor
+        // row as a staff status change, and this flip never touches status — a
+        // self-hidden tutor would be locked out of unhiding their own profile.
+        action: "tutor.verification.completed",
+        entityType: "Tutor",
+        entityId: tutorId,
+        reason: "Every verification requirement is complete.",
+        before: { verified: false },
+        metadata: { source: "verification-sweep", tutorName: entry.tutor.displayName, at: now.toISOString() },
+        run: async (tx) => {
+          await lockTutor(tx, tutorId);
+          // Re-read under the lock: what was complete a moment ago may not be.
+          const fresh = (await loadVerificationFacts(tx, [tutorId], bankReady)).get(tutorId);
+          if (!fresh || fresh.tutor.deletedAt || !resolveVerification(verificationInputFrom(fresh.facts)).shouldMarkVerified) {
+            throw new NothingToFlip();
+          }
+          const flipped = await tx.tutor.updateMany({ where: { id: tutorId, verified: false, deletedAt: null }, data: { verified: true } });
+          // Thrown, not returned: the transaction then writes no audit row for a change that did not happen.
+          if (flipped.count !== 1) throw new NothingToFlip();
+          return { verified: true };
+        },
+      });
+    } catch (error) {
+      if (error instanceof NothingToFlip) continue;
+      result.failed.push({ tutorId, error: error instanceof Error ? error.message : String(error) });
+      continue;
+    }
+
+    result.verified.push(tutorId);
+    purgeTutorPages({ id: tutorId, slug: entry.tutor.slug });
+    await notifyVerified({ id: tutorId, userId: entry.tutor.userId });
+    await emailTutor(tutorAddress(entry.tutor), {
+      eventType: "document.verified",
+      templateKey: "tutor.verified",
+      subject: "You are verified on IB Gram",
+      paragraphs: [
+        greeting(entry.tutor.displayName),
+        "Every item on your verification checklist is now complete, so your profile shows as verified.",
+        "Matching student requests now appear in your dashboard.",
+      ],
+    });
+  }
+  return result;
 }

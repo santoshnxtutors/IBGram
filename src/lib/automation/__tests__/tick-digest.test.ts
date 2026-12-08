@@ -34,6 +34,17 @@ const sweeps = vi.hoisted(() => ({ demos: vi.fn(), classes: vi.fn() }));
 vi.mock("@/lib/demos/sweep", () => ({ sweepDemoReminders: sweeps.demos }));
 vi.mock("@/lib/sessions/class-reminders", () => ({ sweepClassReminders: sweeps.classes }));
 
+// The recorder is transparent here, and the registry's own jobs are spies.
+const registry = vi.hoisted(() => ({ run: vi.fn(async (_key: string) => 0) }));
+vi.mock("@/lib/platform/jobs", () => ({
+  recordJobRun: (_key: string, run: () => Promise<unknown>) => run(),
+  jobDefinition: (key: string) => ({ run: () => registry.run(key) }),
+}));
+vi.mock("@/lib/studio/join", () => ({ endOverdueStudioRooms: vi.fn(async () => 0) }));
+vi.mock("@/lib/studio/absent-tutor", () => ({ escalateAbsentTutors: vi.fn(async () => 0) }));
+vi.mock("@/app/admin/system/deletions/sweep", () => ({ sweepLapsedTutorDeletions: vi.fn(async () => ({})) }));
+vi.mock("@/app/admin/_lib/retention", () => ({ sweepRetention: vi.fn(async () => ({})) }));
+
 const { tick } = await import("../tick");
 
 const RULE = {
@@ -122,5 +133,23 @@ describe("tick — demo and class reminders", () => {
     expect(sweeps.demos).not.toHaveBeenCalled();
     expect(sweeps.classes).not.toHaveBeenCalled();
     expect(result.reminders).toBeNull();
+  });
+});
+
+describe("tick — the other clocked jobs", () => {
+  const ran = () => registry.run.mock.calls.map((call) => call[0]);
+
+  it("runs both the deadline jobs and the automation jobs", async () => {
+    await tick();
+    expect(ran()).toEqual(expect.arrayContaining(["platform-alerts", "student-alone", "lead-sla", "review-requests"]));
+  });
+
+  it("with the kill switch on, keeps deadline jobs and stops the ones that send or change", async () => {
+    db.state.killSwitch = { on: true, reason: "incident", at: new Date().toISOString() };
+    await tick();
+    expect(ran()).toContain("platform-alerts");
+    expect(ran()).not.toContain("lead-sla");
+    expect(ran()).not.toContain("review-requests");
+    expect(ran()).not.toContain("queued-email");
   });
 });

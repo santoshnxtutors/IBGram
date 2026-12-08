@@ -20,6 +20,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../report-action", () => ({ reportMessageAction: vi.fn() }));
 
 const { DashboardThreads } = await import("../DashboardThreads");
+const { UNREAD_CHANGED_EVENT } = await import("@/components/dashboard/Sidebar");
 
 type Listener = (event: Event) => void;
 
@@ -182,5 +183,19 @@ describe("reading", () => {
     await wait(1_000);
 
     expect(readPosts()).toHaveLength(1);
+  });
+
+  it("tells the shell's unread badge once the read is recorded", async () => {
+    // A read sends no stream frame, and the badge skips its poll while the
+    // stream is live, so without this it kept counting what was just read.
+    const heard = vi.fn();
+    window.addEventListener(UNREAD_CHANGED_EVENT, heard);
+    try {
+      act(() => threadStream().emit("message", line("m-3", 3, false, false)));
+      await wait(1_000);
+      expect(heard).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener(UNREAD_CHANGED_EVENT, heard);
+    }
   });
 });

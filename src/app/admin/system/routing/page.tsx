@@ -29,6 +29,8 @@ export const metadata = { title: "Routing & SLA | IB Gram Admin" };
 type RuleRow = {
   id: string;
   name: string;
+  /** "leads" or "support": which queue the rule hands out. */
+  surface: string;
   priority: number;
   strategy: string;
   match: unknown;
@@ -94,6 +96,12 @@ function targetLabel(rule: RuleRow): string {
 const RULE_COLUMNS: Array<LedgerColumn<RuleRow>> = [
   { key: "priority", header: "Order", width: "6rem", align: "right", cell: (row) => row.priority },
   { key: "name", header: "Rule", width: "16rem", primary: true, cell: (row) => row.name },
+  {
+    key: "surface",
+    header: "Queue",
+    width: "11rem",
+    cell: (row) => (row.surface === "support" ? "Support conversations" : "New enquiries"),
+  },
   { key: "match", header: "Matches", width: "18rem", cell: (row) => describeMatch(row.match) },
   { key: "strategy", header: "Sends to", width: "11rem", cell: (row) => strategyLabel(row.strategy) },
   { key: "target", header: "Pool", width: "13rem", cell: (row) => targetLabel(row) },
@@ -113,7 +121,14 @@ const RULE_COLUMNS: Array<LedgerColumn<RuleRow>> = [
 ];
 
 const POLICY_COLUMNS: Array<LedgerColumn<PolicyRow>> = [
-  { key: "stage", header: "Stage", width: "10rem", primary: true, cell: (row) => row.stage },
+  {
+    key: "stage",
+    header: "Stage",
+    width: "10rem",
+    primary: true,
+    // Saved before the console was limited to "new": nothing clocks it, so say so.
+    cell: (row) => (row.stage === "new" ? row.stage : `${row.stage} (not timed)`),
+  },
   { key: "name", header: "Policy", width: "18rem", cell: (row) => row.name },
   {
     key: "minutes",
@@ -157,11 +172,14 @@ export default async function RoutingPage() {
   try {
     const [ruleRows, policyRows, staffRows, teamRows] = await Promise.all([
       prisma.routingRule.findMany({
-        where: { surface: "leads" },
-        orderBy: [{ priority: "asc" }, { id: "asc" }],
+        // Support conversations are routed by their own rules, tried in their
+        // own order (src/lib/support/routing.ts); both are managed here.
+        where: { surface: { in: ["leads", "support"] } },
+        orderBy: [{ surface: "asc" }, { priority: "asc" }, { id: "asc" }],
         select: {
           id: true,
           name: true,
+          surface: true,
           priority: true,
           strategy: true,
           match: true,
@@ -214,9 +232,11 @@ export default async function RoutingPage() {
   const live = rules.filter((r) => r.enabled).length;
   const hasCatchAll = rules.some(
     (r) =>
+      r.surface === "leads" &&
       r.enabled &&
       (!r.match || typeof r.match !== "object" || Object.keys(r.match as object).length === 0),
   );
+  const supportLive = rules.some((r) => r.surface === "support" && r.enabled);
   const { startHour, endHour, workingDays } = DEFAULT_BUSINESS_HOURS;
   const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -225,7 +245,7 @@ export default async function RoutingPage() {
       <AdminPageHeader
         eyebrow="System"
         title="Routing & SLA"
-        description="Where a new enquiry goes, and how long it may wait. Rules are tried in order and the first match wins — so the order below is the order the router uses."
+        description="Where a new enquiry or support conversation goes, and how long an enquiry may wait. Each queue's rules are tried in order and the first match wins — so the order below is the order the router uses."
       />
 
       <MetricRail
@@ -233,6 +253,7 @@ export default async function RoutingPage() {
           { label: "Rules", value: rules.length },
           { label: "Live", value: live },
           { label: "Catch-all", value: hasCatchAll ? "yes" : "MISSING" },
+          { label: "Support routing", value: supportLive ? "on" : "off" },
           { label: "SLA policies", value: policies.filter((p) => p.enabled).length },
           {
             label: "Business hours",

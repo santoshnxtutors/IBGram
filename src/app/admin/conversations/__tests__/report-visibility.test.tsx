@@ -27,6 +27,7 @@ const h = vi.hoisted(() => ({
   findMany: vi.fn(),
   count: vi.fn(),
   blocks: vi.fn(),
+  canned: vi.fn(),
   loadThread: vi.fn(),
   can: vi.fn(),
   recordAccess: vi.fn(),
@@ -36,13 +37,18 @@ vi.mock("@/lib/db", () => ({
   prisma: {
     messageReport: { findMany: h.findMany, count: h.count },
     userBlock: { findMany: h.blocks },
+    cannedReply: { findMany: h.canned },
   },
 }));
 vi.mock("@/app/admin/_components/AdminShell", () => ({
   AdminShell: ({ children }: { children: React.ReactNode }) => <div id="shell">{children}</div>,
 }));
 vi.mock("@/app/admin/_lib/access", () => ({
-  requireCapability: vi.fn(async () => ({ staffId: "s-ops", userId: "u-ops" })),
+  requireCapability: vi.fn(async () => ({
+    staffId: "s-ops",
+    userId: "u-ops",
+    capabilities: new Set(["convos.view", "convos.send"]),
+  })),
   getStaffContext: vi.fn(async () => ({ staffId: "s-ops", userId: "u-ops", username: "ops", capabilities: [] })),
   can: h.can,
   isUnmigratedSchemaError: (e: unknown) => (e as { code?: string })?.code === "P2021",
@@ -64,6 +70,7 @@ vi.mock("@/app/admin/_lib/thread-actions", () => ({
   joinThreadAction: vi.fn(),
   observeThreadAction: vi.fn(),
   openSupportThreadAction: vi.fn(),
+  replyAsStaffAction: vi.fn(),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -145,6 +152,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.can.mockResolvedValue(true);
   h.blocks.mockResolvedValue([]);
+  h.canned.mockResolvedValue([]);
   queue([]);
   h.loadThread.mockResolvedValue({
     error: null,
@@ -171,6 +179,8 @@ beforeEach(() => {
           id: "m-new",
           kind: "text",
           body: "See you on Thursday.",
+          senderId: "u-ravi",
+          attachmentName: null,
           senderName: "Ravi Iyer",
           deletedAt: null,
           createdAt: new Date("2026-11-21T10:00:00Z"),
@@ -198,6 +208,79 @@ describe("a conversation's page", () => {
     expect(html).toContain("sent before this chat was copied into the inbox, so it is not in the transcript below");
     expect(html).toContain("Close report");
     expect(html).toContain('href="/admin/conversations/reports"');
+  });
+
+  it("draws the transcript with the shared thread UI, naming who said what and marking a reported line", async () => {
+    h.findMany.mockResolvedValue([report("r-new", { id: "m-new", threadId: "t-1" })]);
+
+    const html = clean(renderToString(await ThreadPage({ params: Promise.resolve({ threadId: "t-1" }) })));
+
+    expect(html).toContain('id="msg-m-new"');
+    expect(html).toContain("See you on Thursday.");
+    // Staff read other people's threads, where an unnamed bubble means nobody.
+    // The author line inside the bubble, not the participant list above it.
+    expect(html).toMatch(/font-semibold text-\[var\(--ac-navy-500\)\]">Ravi Iyer</);
+    expect(html).toMatch(/text-\[var\(--ac-danger\)\][^"]*">Reported</);
+  });
+
+  it("names a sender with no seat, as a broadcast's author has none, without adding them to the thread", async () => {
+    const detail = (await h.loadThread()).detail;
+    h.loadThread.mockResolvedValue({
+      error: null,
+      detail: {
+        ...detail,
+        thread: { ...detail.thread, kind: "broadcast", subject: "Holiday timetable" },
+        messages: [
+          { ...detail.messages[0], id: "m-b", senderId: "u-priya", senderName: "Priya Nair", body: "Classes pause on the 25th." },
+        ],
+      },
+    });
+
+    const html = clean(renderToString(await ThreadPage({ params: Promise.resolve({ threadId: "t-1" }) })));
+
+    expect(html).toMatch(/font-semibold text-\[var\(--ac-navy-500\)\]">Priya Nair</);
+    // Once: on the bubble, and not in the pane's header or the "who is in it" list.
+    expect(html.match(/Priya Nair/g)).toHaveLength(1);
+  });
+
+  it("asks operations to join a tutoring thread before replying, instead of offering a box that would be refused", async () => {
+    const html = clean(renderToString(await ThreadPage({ params: Promise.resolve({ threadId: "t-1" }) })));
+
+    expect(html).toContain("Join this conversation before replying. Both people in it are told when operations joins.");
+    expect(html).not.toContain("Send reply");
+    expect(h.canned).not.toHaveBeenCalled();
+  });
+
+  it("offers the reply box with the canned replies, filtered by tag, on a support thread", async () => {
+    const detail = (await h.loadThread()).detail;
+    h.loadThread.mockResolvedValue({
+      error: null,
+      detail: { ...detail, thread: { ...detail.thread, kind: "support", subject: "Class link broken" } },
+    });
+    h.canned.mockResolvedValue([
+      { id: "cr-1", title: "Link resent", body: "We have sent a fresh class link.", tags: ["classes"] },
+      { id: "cr-2", title: "Refund started", body: "Your refund is on its way.", tags: ["money"] },
+    ]);
+
+    const html = clean(renderToString(await ThreadPage({ params: Promise.resolve({ threadId: "t-1" }) })));
+
+    expect(html).toContain("Reply as IB Gram operations");
+    expect(html).toContain("Send reply");
+    expect(html).toContain("Link resent");
+    expect(html).toContain("All tags");
+    expect(html).toContain(">classes</option>");
+    expect(h.canned.mock.calls[0]![0].where).toEqual({ surface: "threads", enabled: true });
+  });
+
+  it("says the canned replies are not set up, rather than showing an empty picker", async () => {
+    const detail = (await h.loadThread()).detail;
+    h.loadThread.mockResolvedValue({ error: null, detail: { ...detail, thread: { ...detail.thread, kind: "support" } } });
+    h.canned.mockRejectedValue(Object.assign(new Error("relation does not exist"), { code: "P2021" }));
+
+    const html = clean(renderToString(await ThreadPage({ params: Promise.resolve({ threadId: "t-1" }) })));
+
+    expect(html).toContain("Canned replies are not set up on this environment yet.");
+    expect(html).toContain("Send reply");
   });
 });
 

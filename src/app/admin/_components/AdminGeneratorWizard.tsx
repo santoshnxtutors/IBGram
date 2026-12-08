@@ -11,7 +11,7 @@ const csv = (value: string) => value.split(",").map((item) => item.trim()).filte
 export function AdminGeneratorWizard() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
-  const [result, setResult] = useState<GeneratedSeoResult | null>(null);
+  const [result, setResult] = useState<(GeneratedSeoResult & { similarity?: { blocked: boolean } }) | null>(null);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -42,11 +42,17 @@ export function AdminGeneratorWizard() {
     const json = await response.json();
     setLoading(false);
     if (!response.ok) {
-      setMessage(json.error || "Generation failed.");
+      // The route names the field (`issues`); say which box is wrong, not just "invalid".
+      const issue = json.issues ? Object.values(json.issues as Record<string, string[]>).flat()[0] : undefined;
+      setMessage(issue || json.error || "Generation failed.");
       return;
     }
     setResult(json);
-    setMessage("Generated structured SEO draft.");
+    setMessage(
+      json.similarity?.blocked
+        ? "Generated, but held back by the similarity gate (see Warnings). Change the inputs and generate again before saving."
+        : "Generated structured SEO draft.",
+    );
   }
 
   async function saveDraft() {
@@ -90,7 +96,7 @@ export function AdminGeneratorWizard() {
           <Action label="FAQs only" icon={<Sparkles className="size-4" />} />
           <Action label="Internal links" icon={<RefreshCw className="size-4" />} />
           <Action label="Humanize content" icon={<Sparkles className="size-4" />} />
-          <button type="button" onClick={saveDraft} disabled={!result || loading} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)] px-3 text-sm font-black text-[var(--ac-ink)] hover:bg-[var(--ac-azure-50)] disabled:opacity-50">
+          <button type="button" onClick={saveDraft} disabled={!result || loading || result.similarity?.blocked === true} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)] px-3 text-sm font-black text-[var(--ac-ink)] hover:bg-[var(--ac-azure-50)] disabled:opacity-50">
             <Save className="size-4 text-[var(--ac-ok)]" />
             Save draft
           </button>

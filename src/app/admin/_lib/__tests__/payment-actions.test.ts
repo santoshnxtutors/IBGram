@@ -41,6 +41,7 @@ const h = vi.hoisted(() => ({
   requireCapability: vi.fn(),
   requireConfirmed: vi.fn(),
   razorpay: vi.fn(),
+  dispatchEvent: vi.fn(),
 }));
 
 class FakeAccessDenied extends Error {
@@ -59,6 +60,7 @@ vi.mock("../access", () => ({
 }));
 vi.mock("../work", () => ({ isPlaceholderStaffId: (id: string) => id.startsWith("env:") }));
 vi.mock("@/lib/razorpay", () => ({ razorpay: h.razorpay }));
+vi.mock("@/lib/notifications/event", () => ({ dispatchEvent: h.dispatchEvent }));
 
 const {
   approveRefundAction,
@@ -668,6 +670,27 @@ describe("settleRefundAction", () => {
     );
     expect(remembered).toBeDefined();
     expect((remembered![0] as { data: { gatewayRefundId: string } }).data.gatewayRefundId).toBe("rfnd_TEST001");
+  });
+
+  it("raises payment.refunded for the payment's own accounts after the commit", async () => {
+    Object.assign(refundState.payment as object, { studentId: "stu-1", payerUserId: "parent-1" });
+    await expect(settleRefundAction({ refundId: "ref-1" })).resolves.toMatchObject({ ok: true });
+
+    expect(h.dispatchEvent).toHaveBeenCalledOnce();
+    expect(h.dispatchEvent.mock.calls[0][0]).toMatchObject({
+      type: "payment.refunded",
+      subjectType: "Payment",
+      subjectId: "pay-1",
+      payload: { userIds: ["stu-1", "parent-1"], amount: "4500.00", currency: "INR" },
+    });
+    // After the settle committed, never before it.
+    expect(h.mutateAs.mock.invocationCallOrder[0]).toBeLessThan(h.dispatchEvent.mock.invocationCallOrder[0]);
+  });
+
+  it("raises nothing when the payment names no account", async () => {
+    // With no ids, a `student` rule would resolve to every student.
+    await expect(settleRefundAction({ refundId: "ref-1" })).resolves.toMatchObject({ ok: true });
+    expect(h.dispatchEvent).not.toHaveBeenCalled();
   });
 
   it("does not ask the gateway again when it already issued this refund", async () => {

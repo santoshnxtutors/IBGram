@@ -27,17 +27,31 @@ const REOPEN_MAX_MS = 300_000;
  * the moment it is focused, which `visibilitychange` covers, and this database
  * has exhausted its 100 connections once already on work nobody was waiting
  * for.
+ *
+ * It is also skipped while the stream is live: OPEN, and a `ready` frame has
+ * come through it. OPEN alone is not proof — a proxy that passes the headers
+ * and buffers the body leaves the stream OPEN with nothing arriving, which is
+ * the case this backstop exists for — but a frame that arrived is.
  */
 const UNREAD_BACKSTOP_MS = 60_000;
+
+/**
+ * Fired on `window` once a thread has been marked read on this page.
+ *
+ * Reading sends nothing down the stream — its frames are new messages only —
+ * so while the stream is live (and the backstop therefore skipped) the badge
+ * would keep counting what the reader has just read until the next frame.
+ */
+export const UNREAD_CHANGED_EVENT = "ibgram_unread_changed";
 
 /**
  * Total unread messages, for the Messages badge in both shells.
  *
  * Live over SSE (studentplan.md §S4: "real-time over SSE, replacing the
  * 60-second poll"), with one slow fetch underneath it rather than in front.
- * The number itself still comes from `/api/chat/conversations/`, which is the
- * only place that knows how to count unread per thread for this viewer; the
- * stream only says *when* to ask.
+ * The number itself comes from `/api/chat/unread/`, which counts the threads
+ * `/api/chat/conversations/` lists without drawing them; the stream only says
+ * *when* to ask.
  *
  * The subscription carries no `c` param, so it is the viewer's own channel
  * rather than one open thread. `components/threads/DashboardThreads.tsx` owns
@@ -56,13 +70,11 @@ export function useUnreadCount() {
   useEffect(() => {
     let active = true;
     const load = () =>
-      fetch("/api/chat/conversations/", { cache: "no-store" })
+      fetch("/api/chat/unread/", { cache: "no-store" })
         .then((res) => (res.ok ? res.json() : null))
         .then((body) => {
-          if (!active || !body?.conversations) return;
-          setUnread(
-            (body.conversations as Array<{ unread?: number }>).reduce((sum, c) => sum + (c.unread ?? 0), 0),
-          );
+          if (!active || typeof body?.unread !== "number") return;
+          setUnread(body.unread);
         })
         .catch(() => {});
 
@@ -80,6 +92,8 @@ export function useUnreadCount() {
     // opened after a refusal — is a reconnect, and anything that arrived during
     // the gap is only visible in a fresh count.
     let opened = false;
+    // A frame has come through the current stream since it last failed.
+    let streaming = false;
 
     const connect = () => {
       let live: EventSource;
@@ -96,13 +110,17 @@ export function useUnreadCount() {
         if (opened) refresh();
         opened = true;
         refused = 0;
+        streaming = true;
       });
 
       live.addEventListener("message", refresh);
 
       // Sent by servers from before the shared poller, when a query failed:
       // this one stays shut and the backstop carries the count.
-      live.addEventListener("fallback", () => live.close());
+      live.addEventListener("fallback", () => {
+        streaming = false;
+        live.close();
+      });
 
       // `reconnect` is deliberately NOT handled. The route sends it and then
       // closes cleanly every 8-12 minutes, and a clean close is precisely what
@@ -110,6 +128,9 @@ export function useUnreadCount() {
       // sent. Closing here would end live updates for the rest of the session.
 
       live.addEventListener("error", () => {
+        // Down, for however long: the backstop carries the count until the
+        // next `ready` proves frames are arriving again.
+        streaming = false;
         // A drop (still CONNECTING) is retried by EventSource itself. A refusal
         // — a 401 after logout, a 503 while the server is busy — is final for
         // this object, so a new one is opened later, on a jittered backoff so
@@ -121,14 +142,19 @@ export function useUnreadCount() {
     };
     connect();
 
-    const timer = setInterval(refresh, UNREAD_BACKSTOP_MS);
+    const timer = setInterval(() => {
+      if (streaming && source?.readyState === EventSource.OPEN) return;
+      refresh();
+    }, UNREAD_BACKSTOP_MS);
     document.addEventListener("visibilitychange", refresh);
+    window.addEventListener(UNREAD_CHANGED_EVENT, refresh);
 
     return () => {
       active = false;
       clearInterval(timer);
       clearTimeout(reopen);
       document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener(UNREAD_CHANGED_EVENT, refresh);
       source?.close();
     };
   }, []);

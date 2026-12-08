@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/db";
 import { PRIVATE_UPLOAD_ROOTS } from "@/lib/uploads-privacy";
@@ -17,6 +17,7 @@ import {
   type WeightVerdict,
 } from "@/lib/media/assets";
 
+import { NEWEST_FIRST, finishPage, planPage, type PageState } from "../_ui/ledger-state";
 import { isUnmigratedSchemaError } from "./access";
 
 /**
@@ -140,8 +141,8 @@ export type MediaRow = {
 export type MediaLibrary = {
   rows: MediaRow[];
   total: number;
-  page: number;
-  pageSize: number;
+  /** For the Ledger pager: page numbers up to KEYSET_THRESHOLD rows, cursor links past it. */
+  pageState: PageState;
   /** Rows the SQL filter let through and `isListableAsset` then refused. */
   privateHidden: number;
   folders: Array<{ name: string; count: number }>;
@@ -158,6 +159,9 @@ export type MediaQuery = {
   page?: number;
   /** From `parsePage`, so the Ledger's rows-per-page control actually works. */
   pageSize?: number;
+  /** `?after=` / `?before=` from the URL — the Ledger's cursor links past KEYSET_THRESHOLD rows. */
+  after?: string | null;
+  before?: string | null;
 };
 
 /**
@@ -271,6 +275,50 @@ async function textHaystack(): Promise<string | null> {
   return rows.map((row) => row.body ?? "").join("\n");
 }
 
+/**
+ * Files per folder, counted in Postgres: one row per folder comes back, not
+ * one per asset. This used to read every key in the table on each render.
+ *
+ * `folderOfKey` in SQL — backslashes to slashes, repeated slashes collapsed, the
+ * leading slash and Cloudinary's own `ibgram/` prefix dropped, then the first
+ * segment if a second follows it, else `unfiled` — and `NOT_PRIVATE` with the
+ * same roots and the same key-prefix / url-substring tests. No backslash
+ * appears in the SQL: `chr(92)` and `[[:space:]]` keep the template literal
+ * from eating escapes.
+ *
+ * Like the other totals these follow the SQL privacy clause, not
+ * `isListableAsset`; a private root that slips past it as a folder name is
+ * still dropped, so no chip ever names one.
+ */
+async function folderCounts(): Promise<Array<{ name: string; count: number }>> {
+  const privateRoots = PRIVATE_UPLOAD_ROOTS.flatMap((root) => [
+    Prisma.sql`"key" LIKE ${`${root}/%`}`,
+    Prisma.sql`"url" LIKE ${`%/${root}/%`}`,
+  ]);
+  const rows = await prisma.$queryRaw<Array<{ name: string; count: number }>>`
+    SELECT name, COUNT(*)::int AS count
+    FROM (
+      SELECT CASE WHEN v ~ '^[^/]+/[^/]' THEN split_part(v, '/', 1) ELSE ${UNFILED}::text END AS name
+      FROM (
+        SELECT regexp_replace(
+                 regexp_replace(
+                   regexp_replace(
+                     replace(regexp_replace("key", '^[[:space:]]+|[[:space:]]+$', '', 'g'), chr(92), '/'),
+                     '/+', '/', 'g'),
+                   '^/', ''),
+                 '^ibgram(/|$)', '') AS v
+        FROM "Asset"
+        WHERE NOT (${Prisma.join(privateRoots, " OR ")})
+      ) normalised
+    ) foldered
+    GROUP BY name
+  `;
+  return rows
+    .filter((row) => !PRIVATE_UPLOAD_ROOTS.includes(row.name))
+    .map((row) => ({ name: row.name, count: Number(row.count) }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
 export async function loadMediaLibrary(query: MediaQuery): Promise<MediaLibrary> {
   const page = Math.max(1, Math.trunc(query.page ?? 1));
   // Clamped at 200, matching the Ledger's largest size. An unclamped `per`
@@ -281,12 +329,18 @@ export async function loadMediaLibrary(query: MediaQuery): Promise<MediaLibrary>
       ? query.view
       : "all";
   const folder = query.folder?.trim() || null;
+  // Page numbers (OFFSET) up to KEYSET_THRESHOLD rows; past it, (createdAt, id)
+  // cursors, so the last page costs what the first does.
+  const plan = planPage(
+    { after: query.after ?? undefined, before: query.before ?? undefined },
+    { page, pageSize },
+    NEWEST_FIRST,
+  );
 
   const empty: MediaLibrary = {
     rows: [],
     total: 0,
-    page,
-    pageSize,
+    pageState: plan.page,
     privateHidden: 0,
     folders: [],
     counts: { all: 0, altMissing: 0, orphans: 0, heavy: 0 },
@@ -297,14 +351,13 @@ export async function loadMediaLibrary(query: MediaQuery): Promise<MediaLibrary>
   try {
     const where = whereFor({ ...query, view, folder });
 
-    const [raw, total, allCount, altMissingCount, orphanCount, heavyCount, keyRows, haystack] =
+    const [found, total, allCount, altMissingCount, orphanCount, heavyCount, folders, haystack] =
       await Promise.all([
         prisma.asset.findMany({
-          where,
-          orderBy: { createdAt: "desc" },
-          take: pageSize,
-          // Clamped so `?page=99999999999` cannot overflow Prisma's i32 skip.
-          skip: Math.min(1_000_000, (page - 1) * pageSize),
+          where: plan.where ? { AND: [where, plan.where] } : where,
+          orderBy: plan.orderBy ?? { createdAt: "desc" },
+          take: plan.take,
+          skip: plan.skip,
           include: { _count: { select: USAGE_SELECT } },
         }),
         prisma.asset.count({ where }),
@@ -312,13 +365,13 @@ export async function loadMediaLibrary(query: MediaQuery): Promise<MediaLibrary>
         prisma.asset.count({ where: { AND: [NOT_PRIVATE, MISSING_ALT] } }),
         prisma.asset.count({ where: { AND: [NOT_PRIVATE, NO_FOREIGN_KEYS] } }),
         prisma.asset.count({ where: { AND: [NOT_PRIVATE, HEAVY] } }),
-        // Folder counts need every key, but only the key: one short column
-        // across the whole table is cheaper than a group-by on an expression
-        // Prisma cannot express anyway.
-        prisma.asset.findMany({ where: NOT_PRIVATE, select: { key: true, url: true } }),
+        folderCounts(),
         textHaystack(),
       ]);
 
+    // Cursors come from the rows the database returned, before the privacy
+    // and `unfiled` filters below, so a dropped row never breaks the chain.
+    const { rows: raw, page: pageState } = finishPage(plan, found, total, (asset) => asset.createdAt);
     const listable = raw.filter((asset) => isListableAsset(asset));
     const privateHidden = raw.length - listable.length;
 
@@ -352,22 +405,12 @@ export async function loadMediaLibrary(query: MediaQuery): Promise<MediaLibrary>
       // `unfiled` has no key prefix to match in SQL, so it is applied here.
       .filter((row) => (folder === UNFILED ? row.folder === UNFILED : true));
 
-    const folderCounts = new Map<string, number>();
-    for (const row of keyRows) {
-      if (!isListableAsset(row)) continue;
-      const name = folderOfKey(row.key);
-      folderCounts.set(name, (folderCounts.get(name) ?? 0) + 1);
-    }
-
     return {
       rows,
       total,
-      page,
-      pageSize,
+      pageState,
       privateHidden,
-      folders: [...folderCounts.entries()]
-        .map(([name, count]) => ({ name, count }))
-        .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
+      folders,
       counts: { all: allCount, altMissing: altMissingCount, orphans: orphanCount, heavy: heavyCount },
       textSweepComplete: haystack !== null,
       error: null,

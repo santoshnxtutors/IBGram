@@ -312,6 +312,11 @@ vi.mock("next/navigation", () => ({
 
 // Cache purging is not what these specs are about, and the real helpers walk
 // the whole city/area dataset to build their path list.
+const publishGate = vi.hoisted(() => ({ canPublish: true }));
+vi.mock("@/lib/tutor/publish-gate", () => ({
+  storedProfileVerdict: async () => ({ canPublish: publishGate.canPublish, summary: "Add a subject." }),
+}));
+
 vi.mock("@/lib/cache/affected-paths", () => ({
   getAffectedPathsForTutor: () => ({ paths: [], tags: [] }),
 }));
@@ -763,6 +768,17 @@ describe("restoreTutor", () => {
       restoreTutor({ tutorId: "tutor-priya", reason: "Nothing to restore here — ticket 4424." }),
     ).rejects.toThrow(/not deleted/i);
   });
+
+  // An erase restamps deletedAt, so an erased shell sits "inside" a fresh window.
+  it("refuses to restore a tutor that was erased, however recent the erase", async () => {
+    await softDeleteTutor({ tutorId: "tutor-priya", reason: REASON });
+    await eraseAccount({ userId: "user-priya", reason: "DPDP erasure request — ticket 4425." });
+
+    await expect(
+      restoreTutor({ tutorId: "tutor-priya", reason: "Trying to bring it back — ticket 4426." }),
+    ).rejects.toThrow(/erased under DPDP/);
+    expect(auditFor("tutor.restore")).toHaveLength(0);
+  });
 });
 
 /* -------------------------------------------------------------------------- */
@@ -789,6 +805,13 @@ describe("listRecoverable", () => {
     expect(rows[0]).toMatchObject({ slug: "priya-sharma", daysRemaining: 28 });
     expect(rows[0]!.parkedSlug).not.toBe("priya-sharma");
   });
+
+  it("leaves out a tutor that has been erased", async () => {
+    await softDeleteTutor({ tutorId: "tutor-priya", reason: REASON });
+    await eraseAccount({ userId: "user-priya", reason: "DPDP erasure request — ticket 4427." });
+
+    expect(await listRecoverable()).toEqual([]);
+  });
 });
 
 /* -------------------------------------------------------------------------- */
@@ -805,6 +828,15 @@ describe("pause and resume", () => {
 
     expect(auditFor("tutor.pause")).toHaveLength(1);
     expect(auditFor("tutor.resume")).toHaveLength(1);
+  });
+
+  it("will not resume a profile that is not complete enough to publish", async () => {
+    await pauseAccount({ tutorId: "tutor-priya" });
+    publishGate.canPublish = false;
+    await expect(resumeAccount({ tutorId: "tutor-priya" })).rejects.toThrow(/Add a subject/);
+    publishGate.canPublish = true;
+    expect(tutorRow().status).toBe("paused");
+    expect(auditFor("tutor.resume")).toHaveLength(0);
   });
 
   it("refuses to change visibility on a deleted record", async () => {

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 
-import { useUnreadCount } from "../Sidebar";
+import { UNREAD_CHANGED_EVENT, useUnreadCount } from "../Sidebar";
 
 /**
  * The unread badge's delivery path.
@@ -67,8 +67,8 @@ class FakeEventSource {
 
 const BACKSTOP_MS = 60_000;
 
-/** The rows `/api/chat/conversations/` answers with; reassign to move the count. */
-let rows: Array<{ unread?: number }> = [];
+/** What `/api/chat/unread/` answers with; reassign to move the count. */
+let total = 0;
 let fetches = 0;
 
 const stream = () => {
@@ -78,14 +78,17 @@ const stream = () => {
 };
 
 beforeEach(() => {
-  rows = [];
+  total = 0;
   fetches = 0;
   FakeEventSource.opened = [];
   vi.stubGlobal("EventSource", FakeEventSource);
   vi.stubGlobal("fetch", (url: string) => {
-    expect(url).toBe("/api/chat/conversations/");
+    // The count endpoint, not the whole thread list: the badge draws one
+    // number, and the list it used to fetch joined both parties of every
+    // conversation and looked up photos to be thrown away.
+    expect(url).toBe("/api/chat/unread/");
     fetches += 1;
-    return Promise.resolve({ ok: true, json: () => Promise.resolve({ conversations: rows }) });
+    return Promise.resolve({ ok: true, json: () => Promise.resolve({ unread: total }) });
   });
 });
 
@@ -104,28 +107,99 @@ describe("useUnreadCount", () => {
     expect(stream().url).not.toContain("c=");
   });
 
-  it("totals the unread across every thread, not just the busiest one", async () => {
-    rows = [{ unread: 3 }, { unread: 1 }, {}, { unread: 0 }];
+  it("shows the total the server counted across every thread", async () => {
+    // The adding-up moved to `/api/chat/unread/` (its route test pins the sum
+    // across conversations, support threads and announcements); this pins that
+    // the badge shows that number as it is.
+    total = 4;
     const { result } = renderHook(() => useUnreadCount());
-    // The missing `unread` on the third row is the shape the API returns for a
-    // thread that has never been read from; it must count as nothing rather
-    // than make the whole sum NaN.
     await waitFor(() => expect(result.current).toBe(4));
   });
 
+  it("keeps the last count when an answer is not one, rather than showing NaN", async () => {
+    total = 2;
+    const { result } = renderHook(() => useUnreadCount());
+    await waitFor(() => expect(result.current).toBe(2));
+
+    vi.stubGlobal("fetch", () => Promise.resolve({ ok: true, json: () => Promise.resolve({ error: "busy" }) }));
+    act(() => stream().emit("message", { id: "m1" }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(result.current).toBe(2);
+  });
+
   it("moves the count on a stream frame, with no refresh and no poll elapsing", async () => {
-    rows = [{ unread: 1 }];
+    total = 1;
     const { result } = renderHook(() => useUnreadCount());
     await waitFor(() => expect(result.current).toBe(1));
 
-    rows = [{ unread: 1 }, { unread: 2 }];
+    total = 3;
     act(() => stream().emit("message", { id: "m1" }));
 
     await waitFor(() => expect(result.current).toBe(3));
   });
 
+  it("does not poll while the stream is live, and polls again once it drops", async () => {
+    vi.useFakeTimers();
+    total = 1;
+    renderHook(() => useUnreadCount());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(fetches).toBe(1);
+
+    // Live: OPEN, and a frame has come through. Frames move the badge; a poll
+    // beside them is a database read per tab per minute for nothing.
+    act(() => stream().emit("ready"));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(BACKSTOP_MS * 3);
+    });
+    expect(fetches).toBe(1);
+
+    // Dropped (EventSource is retrying): the backstop is the badge again.
+    stream().readyState = FakeEventSource.CONNECTING;
+    act(() => stream().emit("error"));
+    total = 5;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(BACKSTOP_MS);
+    });
+    expect(fetches).toBe(2);
+  });
+
+  it("recounts when this page marks a thread read, though the stream is live and sends no frame for it", async () => {
+    // With the backstop skipped while live, the badge otherwise kept counting
+    // what the reader had just read until the next message or reconnect.
+    total = 3;
+    const { result, unmount } = renderHook(() => useUnreadCount());
+    await waitFor(() => expect(result.current).toBe(3));
+    act(() => stream().emit("ready"));
+
+    total = 0;
+    act(() => {
+      window.dispatchEvent(new Event(UNREAD_CHANGED_EVENT));
+    });
+    await waitFor(() => expect(result.current).toBe(0));
+
+    const before = fetches;
+    unmount();
+    window.dispatchEvent(new Event(UNREAD_CHANGED_EVENT));
+    expect(fetches).toBe(before);
+  });
+
+  it("keeps polling a stream that is OPEN but has never delivered a frame", async () => {
+    // A proxy that passes the headers and buffers the body: OPEN, and silent.
+    // That is the case the backstop exists for, so OPEN alone does not stop it.
+    vi.useFakeTimers();
+    renderHook(() => useUnreadCount());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(BACKSTOP_MS);
+    });
+    expect(fetches).toBe(2);
+  });
+
   it("treats the first ready as the connection and every later one as a reconnect", async () => {
-    rows = [{ unread: 2 }];
+    total = 2;
     const { result } = renderHook(() => useUnreadCount());
     await waitFor(() => expect(result.current).toBe(2));
     expect(fetches).toBe(1);
@@ -138,19 +212,21 @@ describe("useUnreadCount", () => {
     // The route closes the stream every ten minutes by design; the `ready` on
     // the way back up is the one frame that has to be acted on, because
     // anything delivered during the gap is only visible in a fresh count.
-    rows = [{ unread: 9 }];
+    total = 9;
     act(() => stream().emit("ready"));
     await waitFor(() => expect(result.current).toBe(9));
   });
 
   it("keeps the slow fetch running after the server gives up on the stream", async () => {
     vi.useFakeTimers();
-    rows = [{ unread: 1 }];
+    total = 1;
     const { result } = renderHook(() => useUnreadCount());
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
     expect(result.current).toBe(1);
+    // Live first, so this also shows the fallback ends the "live" skip.
+    act(() => stream().emit("ready"));
 
     // `fallback` is the route's "a query failed" frame. The stream must stay
     // shut — reopening against a database that is refusing connections turns a
@@ -158,7 +234,7 @@ describe("useUnreadCount", () => {
     act(() => stream().emit("fallback", { reason: "relation does not exist" }));
     expect(stream().readyState).toBe(FakeEventSource.CLOSED);
 
-    rows = [{ unread: 4 }];
+    total = 4;
     await act(async () => {
       await vi.advanceTimersByTimeAsync(BACKSTOP_MS);
     });
@@ -177,7 +253,7 @@ describe("useUnreadCount", () => {
   });
 
   it("stops polling and closes the stream when the shell unmounts", async () => {
-    rows = [{ unread: 1 }];
+    total = 1;
     const { unmount } = renderHook(() => useUnreadCount());
     await waitFor(() => expect(fetches).toBe(1));
 

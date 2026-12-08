@@ -1,7 +1,8 @@
 "use client";
 
 import type { FormEvent } from "react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { TurnstileWidget } from "./TurnstileWidget";
 import { motion, AnimatePresence } from "framer-motion";
 import { GraduationCap, BookOpen, ArrowRight, Mail } from "lucide-react";
@@ -16,7 +17,42 @@ interface AuthFlowProps {
   initialRole?: "student" | "tutor";
 }
 
+const OAUTH_FAILURE: Record<string, string> = {
+  // The state cookie did not come back: a stale tab, a browser blocking
+  // cookies, or the sign-in was started more than ten minutes ago.
+  state: "That sign-in link has expired. Start again from this page.",
+  // Google sent us back without a code — usually the person cancelled.
+  code: "Google sign-in was cancelled before it finished.",
+  email:
+    "Google did not give us a verified email address for that account. Sign in with your email and password instead.",
+  google_auth_not_configured: "Google sign-in is not switched on. Use your email and password.",
+  // Token exchange, the profile fetch, or a database write. Retrying is
+  // exactly what does not help here, so it does not say to.
+  server:
+    "Google signed you in, but we could not finish on our side. This is our fault, not yours — please use your email and password, or try again shortly.",
+};
+
+/**
+ * The backend redirects a failed Google sign-in to
+ * `/login?error=oauth_failed&reason=<step>`, and until now this read only
+ * the `error` and said "please try again" to all of them.
+ *
+ * That sentence is wrong for most of the reasons and actively misleading
+ * for one: when the database is unreachable, Google worked perfectly and
+ * retrying cannot help — the person retries, fails, retries, and concludes
+ * their Google account is broken. `reason` is already on the URL and
+ * already in the backend log; this just stops throwing it away.
+ *
+ * An unrecognised reason keeps the old wording, so a new failure step added
+ * server-side degrades to the generic message rather than to a blank.
+ */
+export function oauthFailureMessage(params: { get(name: string): string | null }): string {
+  if (params.get("error") !== "oauth_failed") return "";
+  return OAUTH_FAILURE[params.get("reason") ?? ""] ?? "Google sign-in did not complete. Please try again.";
+}
+
 export function AuthFlow({ initialAuthType, initialRole }: AuthFlowProps) {
+  const searchParams = useSearchParams();
   // Login directly goes to form. Signup goes to role selection first, unless a role was preselected.
   const [authType, setAuthType] = useState<"login" | "signup">(initialAuthType);
   const [step, setStep] = useState<"role" | "form">(initialAuthType === "login" || initialRole ? "form" : "role");
@@ -29,45 +65,10 @@ export function AuthFlow({ initialAuthType, initialRole }: AuthFlowProps) {
   // is set by the Turnstile widget when a site key is configured, and stays empty otherwise.
   const [honeypot, setHoneypot] = useState("");
   const [captchaToken, setCaptchaToken] = useState("");
-  const [error, setError] = useState("");
+  // Seeded from the URL once, during render (server and client agree on it); an
+  // effect that set it after mount was a second render for nothing.
+  const [error, setError] = useState(() => oauthFailureMessage(searchParams));
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  /**
-   * The backend redirects a failed Google sign-in to
-   * `/login?error=oauth_failed&reason=<step>`, and until now this read only
-   * the `error` and said "please try again" to all of them.
-   *
-   * That sentence is wrong for most of the reasons and actively misleading
-   * for one: when the database is unreachable, Google worked perfectly and
-   * retrying cannot help — the person retries, fails, retries, and concludes
-   * their Google account is broken. `reason` is already on the URL and
-   * already in the backend log; this just stops throwing it away.
-   *
-   * An unrecognised reason keeps the old wording, so a new failure step added
-   * server-side degrades to the generic message rather than to a blank.
-   */
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("error") !== "oauth_failed") return;
-
-    const reason = params.get("reason") ?? "";
-    const said: Record<string, string> = {
-      // The state cookie did not come back: a stale tab, a browser blocking
-      // cookies, or the sign-in was started more than ten minutes ago.
-      state: "That sign-in link has expired. Start again from this page.",
-      // Google sent us back without a code — usually the person cancelled.
-      code: "Google sign-in was cancelled before it finished.",
-      email:
-        "Google did not give us a verified email address for that account. Sign in with your email and password instead.",
-      google_auth_not_configured: "Google sign-in is not switched on. Use your email and password.",
-      // Token exchange, the profile fetch, or a database write. Retrying is
-      // exactly what does not help here, so it does not say to.
-      server:
-        "Google signed you in, but we could not finish on our side. This is our fault, not yours — please use your email and password, or try again shortly.",
-    };
-
-    setError(said[reason] ?? "Google sign-in did not complete. Please try again.");
-  }, []);
 
   const handleRoleSelect = (selectedRole: "student" | "tutor") => {
     setRole(selectedRole);

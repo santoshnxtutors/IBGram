@@ -41,6 +41,14 @@ export type MatchableTutor = {
   /** `Tutor.verified`. False means this function returns nothing, always. */
   verified: boolean;
   /**
+   * `Tutor.status === "active" && Tutor.approved` — the public listing gate.
+   *
+   * A paused or unapproved profile is hidden from every student, so a proposal
+   * from it would land on a family who cannot open the profile it points at.
+   * False means this function returns nothing, like `verified`.
+   */
+  listed: boolean;
+  /**
    * Duty: "I am taking new students" / "I am full".
    *
    * Separate from verification and separate from profile visibility, because
@@ -124,7 +132,7 @@ export type UnmaskedRequest = RequestFacts & {
 };
 
 /** Why the feed is empty. The surface renders this sentence instead of a blank box. */
-export type MatchBlock = "unverified" | "off-duty" | "no-subjects" | null;
+export type MatchBlock = "unverified" | "paused" | "off-duty" | "no-subjects" | null;
 
 export type MatchVerdict = {
   /** Masked, always. Acceptance happens one request at a time, elsewhere. */
@@ -217,6 +225,15 @@ export function matchOpenRequests(
       blockedBy: "unverified",
       emptyReason:
         "Student requests appear here once your verification is complete. Finish your checklist to start receiving them.",
+    };
+  }
+
+  if (!tutor.listed) {
+    return {
+      requests: [],
+      blockedBy: "paused",
+      emptyReason:
+        "Your profile is paused or still waiting for approval, so families cannot see it and new requests are going to other tutors. Make your profile live again to see them.",
     };
   }
 

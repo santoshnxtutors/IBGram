@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { prisma } from "@/lib/db";
 import { formatMoney, toMoney, toStored, type Money } from "@/lib/money/decimal";
+import { dispatchEvent } from "@/lib/notifications/event";
 import { sendGuardedEmail } from "@/lib/notifications/send";
 import { renderTemplate } from "@/lib/notifications/templates";
 import { isInvoiceKind, isIssuable, isVoidable } from "@/lib/packages/invoice";
@@ -203,7 +204,7 @@ export async function issueInvoiceAction(form: FormData): Promise<InvoiceActionR
 
     const before = await prisma.invoice.findUnique({
       where: { id },
-      select: { id: true, number: true, status: true, dueAt: true },
+      select: { id: true, number: true, status: true, dueAt: true, studentId: true, payerUserId: true },
     });
     if (!before) return { ok: false, error: "That invoice no longer exists." };
     if (!isIssuable(before.status)) {
@@ -236,6 +237,19 @@ export async function issueInvoiceAction(form: FormData): Promise<InvoiceActionR
     // After the commit, and never able to un-issue it: a failed send is
     // reported to the operator and sits in the email log for a retry.
     const sent = await emailIssuedInvoice(id);
+
+    // For the notification matrix (an in-app line, a staff copy). Never
+    // throws; not raised without an account to name, because a `student`
+    // rule with no ids resolves to every student.
+    const issuedTo = [...new Set([before.payerUserId, before.studentId])].filter((who): who is string => Boolean(who));
+    if (issuedTo.length > 0) {
+      await dispatchEvent({
+        type: "invoice.issued",
+        subjectType: "Invoice",
+        subjectId: id,
+        payload: { userIds: issuedTo, number: before.number },
+      });
+    }
 
     revalidatePath(PATH);
     return {

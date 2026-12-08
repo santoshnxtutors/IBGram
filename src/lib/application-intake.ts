@@ -6,6 +6,8 @@
  * The job form used to have no size or type check at all.
  */
 
+import { sharedLimit } from "@/lib/rate-limit-shared";
+
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
 const ALLOWED_TYPES = {
@@ -26,17 +28,5 @@ export function uploadProblem(file: File, kind: keyof typeof ALLOWED_TYPES): str
   return null;
 }
 
-// ponytail: in-memory per-IP limit shared by both forms, fine for the single PM2 instance; move to Redis if the app is scaled out.
-const attempts = new Map<string, { count: number; resetAt: number }>();
-
-/** Five submissions an hour per address, across both forms. A real applicant sends one. */
-export function tooManyApplications(ip: string): boolean {
-  const now = Date.now();
-  const entry = attempts.get(ip);
-  if (!entry || entry.resetAt < now) {
-    if (attempts.size > 5000) attempts.clear();
-    attempts.set(ip, { count: 1, resetAt: now + 60 * 60_000 });
-    return false;
-  }
-  return ++entry.count > 5;
-}
+/** Five submissions an hour per address, across both forms and every Next.js process. A real applicant sends one. */
+export const tooManyApplications = sharedLimit("application", 5, 60 * 60_000);

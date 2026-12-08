@@ -9,6 +9,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 
+import { isValidTimeZone } from "@/lib/sessions/timezone";
 import { cn } from "@/lib/utils";
 import { tutorButton } from "./chrome";
 import { Countdown, Spine, type SpineState } from "./marks";
@@ -23,6 +24,8 @@ export type TodayClass = {
   /** Used only when `endsAt` is absent. */
   durationMins?: number | null;
   studentName: string;
+  /** The class on the student's clock, already worded (`theirTime` in t3-rules); absent when it reads the same. */
+  theirTime?: string | null;
   subject: string;
   mode?: "online" | "home" | "hybrid" | null;
   /** Set for a group class; renders as "Group · 4". */
@@ -110,10 +113,16 @@ const LABEL: Record<ClassAction, string> = {
   cancelled: "Cancelled",
 };
 
-const hhmm = (value: string | number | Date): string => {
+/** In the tutor's own zone when the page knows it; otherwise the device's, as before. */
+const hhmm = (value: string | number | Date, zone?: string | null): string => {
   const ms = time(value);
   if (!Number.isFinite(ms)) return "--:--";
-  return new Intl.DateTimeFormat("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(ms));
+  return new Intl.DateTimeFormat("en-IN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    ...(zone && isValidTimeZone(zone) ? { timeZone: zone } : {}),
+  }).format(new Date(ms));
 };
 
 const minutes = (klass: TodayClass): number | null => {
@@ -128,7 +137,18 @@ const minutes = (klass: TodayClass): number | null => {
  * same control in the same place — a tutor doing this twenty times a week
  * should never have to look for it.
  */
-export function ClassRow({ klass, now, action }: { klass: TodayClass; now: number; action?: ClassAction }) {
+export function ClassRow({
+  klass,
+  now,
+  action,
+  zone,
+}: {
+  klass: TodayClass;
+  now: number;
+  action?: ClassAction;
+  /** The tutor's zone (`tutorScope`), so the row and "their time" are both stated, not guessed. */
+  zone?: string | null;
+}) {
   const state = action ?? classAction(klass, now);
   const mins = minutes(klass);
   const who = klass.groupSize && klass.groupSize > 1 ? `Group · ${klass.groupSize}` : klass.studentName;
@@ -140,7 +160,7 @@ export function ClassRow({ klass, now, action }: { klass: TodayClass; now: numbe
         className="ac-num w-12 shrink-0 font-semibold tabular-nums"
         style={{ color: state === "cancelled" ? "var(--ac-ink-3)" : "var(--ac-ink)" }}
       >
-        {hhmm(klass.startsAt)}
+        {hhmm(klass.startsAt, zone)}
       </span>
 
       <span className="min-w-0 flex-1 basis-[55%] sm:basis-auto">
@@ -150,6 +170,11 @@ export function ClassRow({ klass, now, action }: { klass: TodayClass; now: numbe
         <span className="block truncate text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
           {[klass.subject, mins ? `${mins}m` : null, klass.mode].filter(Boolean).join(" · ")}
         </span>
+        {klass.theirTime && (
+          <span className="block truncate text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-2)" }}>
+            {klass.theirTime}
+          </span>
+        )}
       </span>
 
       <span className="ml-auto flex shrink-0 items-center gap-3">
@@ -193,6 +218,7 @@ export function ClassRow({ klass, now, action }: { klass: TodayClass; now: numbe
 export function TodayColumn({
   classes,
   now,
+  zone,
   loading,
   /** Replaces the default work-supply copy when today is empty. */
   supply,
@@ -200,6 +226,8 @@ export function TodayColumn({
 }: {
   classes: TodayClass[];
   now: number;
+  /** The tutor's zone; see `ClassRow`. */
+  zone?: string | null;
   loading?: boolean;
   supply?: ReactNode;
   className?: string;
@@ -216,7 +244,7 @@ export function TodayColumn({
             title="No classes today"
             action={
               <>
-                <Link href="/tutor/schedule" {...tutorButton("primary")}>
+                <Link href="/tutor/requests" {...tutorButton("primary")}>
                   See open requests
                 </Link>
                 <Link href="/tutor/profile" {...tutorButton("ghost")}>
@@ -225,8 +253,8 @@ export function TodayColumn({
               </>
             }
           >
-            A free day is a good day to pick up work. Open requests in your subjects are on your classes page, and a
-            complete profile is the single biggest reason a student picks one tutor over another.
+            A free day is a good day to pick up work. Families asking for a tutor in your subjects are on your requests
+            page, and a complete profile is the single biggest reason a student picks one tutor over another.
           </EmptyInvite>
         )}
       </div>
@@ -246,7 +274,7 @@ export function TodayColumn({
     <ul className={cn("flex flex-col", className)}>
       {ordered.map((klass, index) => (
         <li key={klass.id} className={cn(index > 0 && "border-t")} style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}>
-          <ClassRow klass={klass} now={now} />
+          <ClassRow klass={klass} now={now} zone={zone} />
         </li>
       ))}
     </ul>

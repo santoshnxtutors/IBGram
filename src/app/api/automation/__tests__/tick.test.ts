@@ -142,6 +142,15 @@ const engine = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/automation/run", () => ({ runRule: engine.runRule }));
 
+// The other clocked jobs have their own suites; here only the rule sweep is
+// under test, so the recorder is transparent and the registry is empty.
+vi.mock("@/lib/platform/jobs", () => ({
+  recordJobRun: (_key: string, run: () => Promise<unknown>) => run(),
+  jobDefinition: () => null,
+}));
+vi.mock("@/app/admin/system/deletions/sweep", () => ({ sweepLapsedTutorDeletions: vi.fn(async () => ({})) }));
+vi.mock("@/app/admin/_lib/retention", () => ({ sweepRetention: vi.fn(async () => ({})) }));
+
 const { POST } = await import("../tick/route");
 
 const SECRET = "tick-secret-correct-horse";

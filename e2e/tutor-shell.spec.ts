@@ -20,7 +20,7 @@ import { TUTOR_NAV, VIEWPORTS } from "./tutor-routes";
  */
 
 /** The tags that are actual conformance failures, not best-practice advice. */
-const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
+const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 /** `trailingSlash: true` means every rendered href carries one; compare without. */
 const strip = (pathname: string) => (pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname);

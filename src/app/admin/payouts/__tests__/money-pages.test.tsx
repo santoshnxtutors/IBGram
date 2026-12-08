@@ -37,6 +37,9 @@ const db = vi.hoisted(() => ({
   ledgerEntry: { findMany: vi.fn(), createMany: vi.fn() },
   // The approvals queue's late-start flag (phase14).
   teachingSession: { findMany: vi.fn(async () => []) },
+  // The statement's payee panel (payout-payee.ts): where the money goes.
+  tutor: { findUnique: vi.fn(async () => null) },
+  tutorBankAccount: { findUnique: vi.fn(async () => null) },
 }));
 
 vi.mock("@/lib/db", () => ({ prisma: db }));

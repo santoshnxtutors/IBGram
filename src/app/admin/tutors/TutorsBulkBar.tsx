@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 
 import { BulkBar, type BulkBarAction } from "../_ui/BulkBar";
 import { useLedgerSelection } from "../_ui/LedgerSelection";
+import type { MacroOption } from "../_ui/MacroMenu";
 
 /**
  * Bridges the Ledger's selection context to the generic bulk bar.
@@ -33,9 +34,12 @@ const ACTIONS: BulkBarAction[] = [
 export function TutorsBulkBar({
   filters,
   totalMatching,
+  macros,
 }: {
   filters: string | null;
   totalMatching: number;
+  /** The tutors macros, offered in the bar so they can run on "all matching". */
+  macros?: readonly MacroOption[];
 }) {
   const router = useRouter();
   const selection = useLedgerSelection();
@@ -47,6 +51,7 @@ export function TutorsBulkBar({
       totalMatching={totalMatching}
       filters={filters}
       actions={ACTIONS}
+      macros={macros}
       onSelectAllMatching={selection.selectAllMatching}
       onClear={selection.clear}
       onChanged={() => {

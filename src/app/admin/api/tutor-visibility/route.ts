@@ -1,9 +1,9 @@
 import type { NextRequest } from "next/server";
-import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { jsonNoStore } from "@/lib/cache/revalidation";
+import { CACHE_TAGS } from "@/lib/cache/cache-tags";
+import { applyRevalidationTargets, jsonNoStore } from "@/lib/cache/revalidation";
 import {
   normalizeTutorVisibilityPath,
   parseTutorVisibilityPlacements,
@@ -132,9 +132,11 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    revalidateTag(TUTOR_VISIBILITY_CACHE_TAG, { expire: 0 });
-    revalidateTag("cms:tutors", { expire: 0 });
-    revalidatePath(pagePath);
+    applyRevalidationTargets({
+      tags: [TUTOR_VISIBILITY_CACHE_TAG, CACHE_TAGS.tutors],
+      paths: [pagePath],
+      reason: "tutor visibility changed",
+    });
 
     return jsonNoStore({ ok: true, pagePath, saved: assignments.length });
   } catch (error) {

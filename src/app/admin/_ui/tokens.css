@@ -106,6 +106,14 @@
   --ac-cell-x: 10px;
 }
 
+/* The rail as a 56px icon strip (AdminNav, `ibgram.admin.rail`). Desktop only:
+   below 1024px the rail is a sheet, which keeps its full width. */
+@media (min-width: 1024px) {
+  :root[data-ac-rail="compact"] {
+    --ac-rail-w: 56px;
+  }
+}
+
 :root[data-ac-density="comfortable"] {
   --ac-row-h: 46px;
   --ac-cell-y: 12px;

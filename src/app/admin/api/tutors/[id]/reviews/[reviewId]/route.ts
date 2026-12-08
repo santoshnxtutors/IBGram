@@ -1,10 +1,9 @@
 import type { NextRequest } from "next/server";
-import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
-import { jsonNoStore } from "@/lib/cache/revalidation";
+import { applyRevalidationTargets, jsonNoStore } from "@/lib/cache/revalidation";
 import { requireAdminRequest } from "../../../../../_lib/admin-auth";
 import { isResponse, requireCapabilityForApi } from "../../../../../_lib/access";
-import { mutateAs } from "../../../../../_lib/audit";
+import { mutateAs, requireReason } from "../../../../../_lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -37,8 +36,10 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     metadata: { fields: Object.keys(parsed.data) },
     run: (tx) => tx.tutorReview.update({ where: { id: reviewId }, data: parsed.data }),
   });
-  revalidateTag(`cms:tutor-reviews:${updated.tutorId}`, { expire: 0 });
-  revalidatePath(`/tutor-profile/${updated.tutorId}/`);
+  applyRevalidationTargets(
+    { tags: [`cms:tutor-reviews:${updated.tutorId}`], paths: [`/tutor-profile/${updated.tutorId}/`], reason: "review edited" },
+    { expireNow: true },
+  );
   return jsonNoStore({ item: updated });
 }
 
@@ -48,14 +49,21 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   const ctx = await requireCapabilityForApi("reviews.moderate");
   if (isResponse(ctx)) return ctx;
 
+  const reason = await requireReason(request);
+  if (isResponse(reason)) return reason;
+
   const { reviewId } = await params;
   const deleted = await mutateAs(ctx, {
     action: "review.delete",
     entityType: "TutorReview",
     entityId: reviewId,
+    reason,
+    destructive: true,
     run: (tx) => tx.tutorReview.delete({ where: { id: reviewId } }),
   });
-  revalidateTag(`cms:tutor-reviews:${deleted.tutorId}`, { expire: 0 });
-  revalidatePath(`/tutor-profile/${deleted.tutorId}/`);
+  applyRevalidationTargets(
+    { tags: [`cms:tutor-reviews:${deleted.tutorId}`], paths: [`/tutor-profile/${deleted.tutorId}/`], reason: "review deleted" },
+    { expireNow: true },
+  );
   return jsonNoStore({ ok: true });
 }

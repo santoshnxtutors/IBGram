@@ -86,9 +86,11 @@ function verificationStateFrom(counts: Record<string, number>): VerificationStat
 function medianResponseMinutes(
   messages: Array<{ conversationId: string | null; senderId: string; createdAt: Date }>,
   tutorUserId: string,
+  /** Demo asks answered, in minutes (`DemoBooking.answeredAt`): replies too. */
+  demoGaps: readonly number[] = [],
 ): number | null {
   const waitingSince = new Map<string, Date>();
-  const gaps: number[] = [];
+  const gaps: number[] = [...demoGaps];
 
   for (const message of messages) {
     /**
@@ -302,6 +304,29 @@ export async function loadQualityInputs(
     return value ? "operations" : null;
   };
 
+  /**
+   * The demo response clock (phase15/130): how long the tutor took to answer a
+   * family's demo ask is a reply like a chat reply, so it joins the same
+   * median. Read separately so that before the column exists reply speed is
+   * measured from chat alone, exactly as before.
+   */
+  const demoAnswers = tutor.userId
+    ? await prisma.demoBooking
+        .findMany({
+          where: { tutorId: tutor.userId, answeredAt: { not: null } },
+          select: { createdAt: true, answeredAt: true },
+          orderBy: { answeredAt: "desc" },
+          take: RESPONSE_SAMPLE_SIZE,
+        })
+        .catch((error: unknown) => {
+          if (isMissingColumnError(error)) return [];
+          throw error;
+        })
+    : [];
+  const demoGaps = demoAnswers.flatMap((row) =>
+    row.answeredAt ? [(row.answeredAt.getTime() - row.createdAt.getTime()) / 60_000] : [],
+  );
+
   const documentState = verificationCounts ? verificationStateFrom(countsByStatus(verificationCounts)) : null;
   // No documents on file: the legacy boolean is the only verification fact this
   // database holds. False is not "rejected" — nobody looked — so it stays
@@ -324,7 +349,7 @@ export async function loadQualityInputs(
     verification,
     completeness: { n: checks.filter(([, met]) => met).length, of: COMPLETENESS_CHECKS },
     medianResponseMinutes: tutor.userId
-      ? medianResponseMinutes([...messages].reverse(), tutor.userId)
+      ? medianResponseMinutes([...messages].reverse(), tutor.userId, demoGaps)
       : null,
     conversion: { n: requestDelivered, of: requestOutcomes },
     attendance: { n: attended, of: cameDue },

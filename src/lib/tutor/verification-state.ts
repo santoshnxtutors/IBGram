@@ -291,3 +291,100 @@ function summarise(args: {
 }
 
 const capitalise = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
+
+/* -------------------------------------------------------------------------- */
+/* From stored rows to the input above                                        */
+/* -------------------------------------------------------------------------- */
+
+/** The three requirements satisfied by an uploaded file a reviewer rules on. */
+export const DOCUMENT_REQUIREMENTS: readonly RequirementKey[] = ["id-front", "id-back", "degree"];
+
+/** Shorter than this and the introduction is a placeholder, not an introduction. */
+export const INTRO_MIN_LENGTH = 120;
+
+/**
+ * What the nine requirements are read from, however the caller loaded it.
+ *
+ * The tutor's own checklist and the admin's decision both build their input
+ * through `verificationInputFrom`, so "is this tutor done?" has one answer.
+ * Before this, the admin side counted ANY approved document as verified while
+ * the tutor's page asked for all nine — one approved degree opened the request
+ * feed with no ID ever checked.
+ */
+export type VerificationFacts = {
+  tutor: {
+    avatarUrl: string | null;
+    bio: string | null;
+    about: string | null;
+    /** `Tutor.approved`: the profile review, which is the check on qualification details. */
+    approved: boolean;
+    verified: boolean;
+    profile?: { metadata: unknown } | null;
+  };
+  /** `TutorVerification` rows, any kind and any order; only the three document kinds count. */
+  documents: ReadonlyArray<{ kind: string; status: string; decisionNote: string | null; createdAt: Date }>;
+  subjectCount: number;
+  availabilityCount: number;
+  hasBankAccount: boolean;
+};
+
+export function verificationInputFrom(facts: VerificationFacts): VerificationInput {
+  const { tutor, documents } = facts;
+  const metadata = (tutor.profile?.metadata ?? {}) as { qualifications?: unknown };
+  const hasQualifications = Array.isArray(metadata.qualifications) && metadata.qualifications.length > 0;
+  const intro = (tutor.bio ?? tutor.about ?? "").trim();
+
+  const reviews: ReviewRow[] = documents
+    .filter((row) => DOCUMENT_REQUIREMENTS.includes(row.kind as RequirementKey))
+    .map((row) => ({
+      key: row.kind as RequirementKey,
+      status: row.status,
+      decisionNote: row.decisionNote,
+      submittedAt: row.createdAt,
+    }));
+
+  /**
+   * Qualification DETAILS are typed, not uploaded, so there is no document row
+   * to carry a decision — but the rules list them as reviewer-checked, because
+   * they are. The human check on them IS the profile review, so that is what
+   * is reported: approved once the profile is approved, waiting until then.
+   */
+  if (hasQualifications) {
+    reviews.push({
+      key: "qualifications",
+      status: tutor.approved ? "approved" : "pending",
+      decisionNote: null,
+      submittedAt: new Date(0),
+    });
+  }
+
+  const hasDocument = (kind: RequirementKey) => documents.some((row) => row.kind === kind);
+  return {
+    reviews,
+    provided: {
+      "id-front": hasDocument("id-front"),
+      "id-back": hasDocument("id-back"),
+      degree: hasDocument("degree"),
+      qualifications: hasQualifications,
+      subjects: facts.subjectCount > 0,
+      photo: Boolean(tutor.avatarUrl),
+      intro: intro.length >= INTRO_MIN_LENGTH,
+      availability: facts.availabilityCount > 0,
+      "bank-details": facts.hasBankAccount,
+    },
+    alreadyVerified: tutor.verified,
+  };
+}
+
+/**
+ * Is the NEWEST id-front, id-back and degree row each approved?
+ *
+ * The reviewer-checked evidence, complete. This is what publishes a profile:
+ * a reviewer has seen who the tutor is and what they hold. Newest wins, as
+ * everywhere else here, so a pending re-upload holds publication back.
+ */
+export function documentsApproved(input: VerificationInput): boolean {
+  return DOCUMENT_REQUIREMENTS.every(
+    (key) => latestReview(input.reviews, key)?.status.trim().toLowerCase() === "approved",
+  );
+}

@@ -351,6 +351,59 @@ test.describe("one lesson, two people", () => {
     }
   });
 
+  test("the tutor confirms attendance from the room, and the server keeps it", async ({ page, browser }) => {
+    /**
+     * The end of the lesson, from inside it: the Teach rail's "Mark attendance"
+     * reads who the room saw, and one tap records a mark. Asserted on the
+     * button's own word — "· recorded", which comes back from the server's
+     * `marked` — and again after a reload, because a mark only the page
+     * remembered would leave the family's package and the tutor's earnings
+     * untouched while the screen said otherwise.
+     *
+     * "Present" is pressed rather than whatever is suggested: a student who
+     * joined a minute ago has too little connected time for the room to
+     * suggest anything but a guess, and this checks the confirmation, not the
+     * proposal (`room-attendance.test.ts` pins that).
+     */
+    requireStates();
+    const sessionId = await findOpenClass(page);
+    await goIn(page);
+
+    const context = await browser.newContext({ storageState: STUDENT_STATE });
+    try {
+      const studentPage = await context.newPage();
+      await studentPage.goto(`/studio/${sessionId}/`, { waitUntil: "domcontentloaded", timeout: CONNECT_MS });
+      if (await studentPage.getByText(/waiting to come in/i).isVisible().catch(() => false)) {
+        await page.getByRole("tab", { name: "Hands" }).click();
+        await page.getByRole("button", { name: /admit|let in/i }).first().click();
+      }
+      await goIn(studentPage).catch(() => {});
+
+      const openMarking = async () => {
+        await page.locator("body").click({ position: { x: 5, y: 5 } });
+        await page.keyboard.press("n");
+        const marking = page.getByRole("region", { name: "Mark attendance" });
+        await expect(marking).toBeVisible({ timeout: 30_000 });
+        return marking;
+      };
+
+      const present = (await openMarking()).getByRole("button", { name: /^Present/ }).first();
+      await expect(present).toBeVisible({ timeout: 30_000 });
+      await present.click();
+      await expect(present).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 });
+      await expect(present).toContainText("recorded");
+
+      // Kept by the server, not the page.
+      await page.reload({ waitUntil: "domcontentloaded", timeout: CONNECT_MS });
+      await goIn(page).catch(() => {});
+      await expect((await openMarking()).getByRole("button", { name: /^Present · recorded/ }).first()).toBeVisible({
+        timeout: 30_000,
+      });
+    } finally {
+      await context.close();
+    }
+  });
+
   test("the whole room fits 360px for both people at once", async ({ page, browser }) => {
     requireStates();
     await page.setViewportSize({ width: 360, height: 740 });

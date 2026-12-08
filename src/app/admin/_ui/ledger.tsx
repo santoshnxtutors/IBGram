@@ -17,11 +17,13 @@ import { LedgerKeyboard } from "./LedgerKeyboard";
 import { HeaderCheckbox, RowCheckbox, SelectAllMatchingBar } from "./LedgerSelection";
 import { LedgerSortHeader } from "./LedgerSortHeader";
 import {
+  KEYSET_THRESHOLD,
   PAGE_SIZES,
   type MultiSortState,
   type PageState,
   type QueryInput,
   type SortState,
+  buildHref,
   pageCount,
   pageHref,
   pageSizeHref,
@@ -334,6 +336,7 @@ export function Ledger<Row>({
           query={query!}
           pageState={pageState!}
           total={total!}
+          shown={safeRows.length}
         />
       )}
     </div>
@@ -354,48 +357,84 @@ function LedgerPager({
   query,
   pageState,
   total,
+  shown,
 }: {
   basePath: string;
   query: QueryInput;
   pageState: PageState;
   total: number;
+  /** Rows on this page, for the label when paging by cursor. */
+  shown: number;
 }) {
-  const pages = pageCount(total, pageState.pageSize);
+  const { keyset } = pageState;
+  // A sorted ledger past the threshold pages by number through that many rows only.
+  const reachable = pageState.capped ? Math.min(total, KEYSET_THRESHOLD) : total;
+  const pages = pageCount(reachable, pageState.pageSize);
   const window = pageWindow(pageState.page, pages);
   const atStart = pageState.page <= 1;
   const atEnd = pageState.page >= pages;
+  const cursorHref = (param: "after" | "before", value: string) =>
+    buildHref(basePath, query, { page: null, [param]: value });
 
   return (
     <nav className="ac-ledger-pager" aria-label="Pagination">
-      <p className="ac-num">{rangeLabel(total, pageState)}</p>
+      <p className="ac-num">
+        {keyset
+          ? `${shown.toLocaleString("en-IN")} of ${total.toLocaleString("en-IN")}`
+          : rangeLabel(total, pageState)}
+        {pageState.capped &&
+          ` — a sorted list pages through its first ${KEYSET_THRESHOLD.toLocaleString("en-IN")} rows; clear the sort to reach the rest.`}
+      </p>
 
-      <div className="ac-ledger-pages">
-        <PagerLink href={pageHref(basePath, query, pageState.page - 1)} disabled={atStart} label="Previous page">
-          <ChevronLeft aria-hidden className="size-3.5" />
-        </PagerLink>
+      {keyset ? (
+        <div className="ac-ledger-pages">
+          <PagerLink href={buildHref(basePath, query, { page: null })} disabled={!keyset.previous} label="First page">
+            First
+          </PagerLink>
+          <PagerLink
+            href={keyset.previous ? cursorHref("before", keyset.previous) : ""}
+            disabled={!keyset.previous}
+            label="Previous page"
+          >
+            <ChevronLeft aria-hidden className="size-3.5" />
+          </PagerLink>
+          <PagerLink
+            href={keyset.next ? cursorHref("after", keyset.next) : ""}
+            disabled={!keyset.next}
+            label="Next page"
+          >
+            <ChevronRight aria-hidden className="size-3.5" />
+          </PagerLink>
+        </div>
+      ) : (
+        <div className="ac-ledger-pages">
+          <PagerLink href={pageHref(basePath, query, pageState.page - 1)} disabled={atStart} label="Previous page">
+            <ChevronLeft aria-hidden className="size-3.5" />
+          </PagerLink>
 
-        {window.map((page, index) =>
-          page === null ? (
-            <span key={`gap-${index}`} className="ac-ledger-gap" aria-hidden>
-              …
-            </span>
-          ) : (
-            <Link
-              key={page}
-              href={pageHref(basePath, query, page)}
-              className="ac-ledger-page ac-num"
-              data-current={page === pageState.page ? "1" : undefined}
-              aria-current={page === pageState.page ? "page" : undefined}
-            >
-              {page}
-            </Link>
-          ),
-        )}
+          {window.map((page, index) =>
+            page === null ? (
+              <span key={`gap-${index}`} className="ac-ledger-gap" aria-hidden>
+                …
+              </span>
+            ) : (
+              <Link
+                key={page}
+                href={pageHref(basePath, query, page)}
+                className="ac-ledger-page ac-num"
+                data-current={page === pageState.page ? "1" : undefined}
+                aria-current={page === pageState.page ? "page" : undefined}
+              >
+                {page}
+              </Link>
+            ),
+          )}
 
-        <PagerLink href={pageHref(basePath, query, pageState.page + 1)} disabled={atEnd} label="Next page">
-          <ChevronRight aria-hidden className="size-3.5" />
-        </PagerLink>
-      </div>
+          <PagerLink href={pageHref(basePath, query, pageState.page + 1)} disabled={atEnd} label="Next page">
+            <ChevronRight aria-hidden className="size-3.5" />
+          </PagerLink>
+        </div>
+      )}
 
       <div className="ac-ledger-sizes">
         <span className="ac-section">Rows</span>

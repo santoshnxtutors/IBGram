@@ -79,6 +79,12 @@ export const CAPABILITIES = [
   "integrations.manage",
   "settings.manage",
   "impersonate",
+  /**
+   * The second grant view-as needs before it may change anything. Without it a
+   * session is read-only, whoever started it; with it, writing is still opt-in
+   * per session ("Act as", typed confirmation).
+   */
+  "impersonate.write",
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];
@@ -227,12 +233,16 @@ export const REASON_REQUIRED: ReadonlySet<Capability> = new Set<Capability>([
   "payouts.manage",
   "leads.refund",
   "impersonate",
+  "impersonate.write",
   "data.export",
 ]);
 
 export function requiresReason(capability: Capability): boolean {
   return REASON_REQUIRED.has(capability);
 }
+
+/** The shortest reason a reason-gated or destructive action accepts: a sentence, not "x". */
+export const MIN_REASON_LENGTH = 8;
 
 /** Human labels for the access-review screen. */
 export const CAPABILITY_LABELS: Record<Capability, string> = {
@@ -274,4 +284,5 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   "integrations.manage": "Manage integrations",
   "settings.manage": "Change settings",
   impersonate: "View as another user",
+  "impersonate.write": "Make changes while viewing as another user",
 };

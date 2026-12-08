@@ -1,8 +1,13 @@
 // Was money-approval.spec.ts (the name docs/adminplan.md uses). Prefixed admin- so the
 // signed-in `admin` project runs it: unprefixed, it fell to `public` and
 // every test timed out on the login redirect. See admin-webhook-replay.spec.ts.
-import { expect, test } from "@playwright/test";
+import { createHmac } from "node:crypto";
+import path from "node:path";
 
+import { expect, test, type BrowserContext } from "@playwright/test";
+import { PrismaClient } from "@prisma/client";
+
+import { checkTestDatabase, offLimitsDatabaseUrls } from "../scripts/test-db/guard";
 import { collectConsoleErrors, gotoAdmin } from "./helpers";
 
 /**
@@ -23,6 +28,21 @@ import { collectConsoleErrors, gotoAdmin } from "./helpers";
  * reason, that a requester cannot approve their own refund, that approving an
  * unverifiable payout is impossible — is covered by unit tests, which can
  * call those actions with crafted input and assert the refusal.
+ *
+ * ## Except against a test database
+ *
+ * The last block does submit, and only when `TEST_DATABASE_URL` names a
+ * disposable database (`scripts/test-db/guard.ts`, checked again in the block
+ * before it writes; `playwright.config.ts` then starts its own server on that
+ * database). It seeds a paid off-platform payment with a refund requested by
+ * one staff member, signs in as a second, and proves the plan's line end to
+ * end: with no reason, or one too short, the confirm stays shut and the
+ * database is untouched; with one, the refund is approved by that person and
+ * the audit row carries the reason. Off-platform so that no gateway is ever
+ * called: the settlement stops at "send it by hand". Without the variable it
+ * skips, and everything above still holds for the live database.
+ *
+ *   TEST_DATABASE_URL=postgresql://…/ibgram_test npx playwright test --project=admin e2e/admin-money-approval.spec.ts
  */
 
 test.describe("the money screens render", () => {
@@ -155,5 +175,201 @@ test.describe("reconciliation reports its mismatches rather than hiding them", (
       .count();
     expect(hasOutcome).toBeGreaterThan(0);
     expect(errors).toEqual([]);
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+/* Deciding one, against a test database only                                 */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Verified again here rather than trusted from the config, because this block
+ * writes. Null (no TEST_DATABASE_URL, or one that could be production) skips.
+ */
+function testDatabaseUrl(): string | null {
+  const verdict = checkTestDatabase(process.env.TEST_DATABASE_URL, offLimitsDatabaseUrls(path.join(__dirname, "..")));
+  return verdict.ok ? verdict.url : null;
+}
+
+/**
+ * A session for a seeded staff member, signed the way admin-auth.setup.ts signs
+ * the owner's. The approver must be a real StaffMember: the environment owner
+ * has no staff row, and `approveRefundAction` refuses an approval it cannot
+ * attribute to one.
+ */
+async function signInAs(context: BrowserContext, baseURL: string | undefined, username: string): Promise<void> {
+  const issuedAt = Date.now();
+  const payload = Buffer.from(
+    JSON.stringify({ username, role: "owner", mfa: true, issuedAt, expiresAt: issuedAt + 60 * 60_000 }),
+    "utf8",
+  ).toString("base64url");
+  const signature = createHmac("sha256", process.env.ADMIN_SESSION_SECRET!).update(payload).digest("base64url");
+  const url = new URL(baseURL ?? "http://localhost:3000");
+  await context.addCookies([
+    {
+      name: "ibgram_admin_session",
+      value: `${payload}.${signature}`,
+      domain: url.hostname,
+      path: "/admin",
+      httpOnly: true,
+      secure: url.protocol === "https:",
+      sameSite: "Strict",
+    },
+  ]);
+}
+
+type RefundSeed = {
+  userIds: string[];
+  approver: { userId: string; staffId: string; username: string };
+  paymentId: string;
+  refundId: string;
+  orderId: string;
+};
+
+/**
+ * A paid OFF-PLATFORM payment, and a refund on it requested by somebody other
+ * than the approver. With no Razorpay payment id, `settleApproved` stops at
+ * "send it by hand" instead of calling the gateway, so approving it moves no
+ * money even where `.env` holds live Razorpay keys.
+ */
+async function seedRequestedRefund(db: PrismaClient): Promise<RefundSeed> {
+  const tag = `${Date.now()}`;
+  const staff = async (role: string, level: "lead" | "owner") => {
+    const user = await db.user.create({
+      data: {
+        email: `e2e-refund-${role}-${tag}@example.test`,
+        username: `e2e-refund-${role}-${tag}`,
+        passwordHash: "e2e-no-login",
+        firstName: "E2E",
+        lastName: role,
+        status: "active",
+      },
+      select: { id: true, username: true },
+    });
+    const member = await db.staffMember.create({
+      data: { userId: user.id, level, status: "active" },
+      select: { id: true },
+    });
+    return { userId: user.id, staffId: member.id, username: user.username };
+  };
+  const requester = await staff("requester", "lead");
+  const approver = await staff("approver", "owner");
+
+  const orderId = `e2e_refund_${tag}`;
+  const payment = await db.payment.create({
+    data: {
+      orderId,
+      status: "paid",
+      amount: "5000.00",
+      currency: "INR",
+      customerName: "E2E Refund Family",
+      customerEmail: `e2e-refund-payer-${tag}@example.test`,
+      customerPhone: "0000000000",
+      paymentMethod: "bank_transfer",
+      paidAt: new Date(),
+    },
+    select: { id: true },
+  });
+  const refund = await db.refund.create({
+    data: {
+      paymentId: payment.id,
+      amount: "1500.00",
+      currency: "INR",
+      reason: "E2E: the family cancelled before the first class.",
+      requestedById: requester.staffId,
+      status: "requested",
+    },
+    select: { id: true },
+  });
+
+  return { userIds: [requester.userId, approver.userId], approver, paymentId: payment.id, refundId: refund.id, orderId };
+}
+
+/** Best effort: a disposable database, so a failed step is not a failed test. The payment takes its refund with it. */
+async function removeRefundSeed(db: PrismaClient, seed: RefundSeed): Promise<void> {
+  const steps = [
+    () => db.payment.deleteMany({ where: { id: seed.paymentId } }),
+    () => db.user.deleteMany({ where: { id: { in: seed.userIds } } }),
+  ];
+  for (const step of steps) await step().catch(() => undefined);
+}
+
+test.describe("a seeded refund: refused without a reason, approved and logged with one", () => {
+  test.describe.configure({ mode: "serial" });
+  // Signed in as the seeded approver below, not as the shared owner session.
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  const url = testDatabaseUrl();
+  test.skip(
+    !url || !process.env.ADMIN_SESSION_SECRET,
+    "Writes rows: runs only with TEST_DATABASE_URL set to a disposable database (see the top of this file).",
+  );
+
+  let db: PrismaClient;
+  let seed: RefundSeed;
+
+  test.beforeAll(async () => {
+    db = new PrismaClient({ datasourceUrl: url! });
+    seed = await seedRequestedRefund(db);
+  });
+
+  test.afterAll(async () => {
+    if (seed) await removeRefundSeed(db, seed);
+    await db?.$disconnect();
+  });
+
+  test("nothing is written until a reason is typed; then the approval and its reason are on the record", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await signInAs(context, baseURL, seed.approver.username);
+    await gotoAdmin(page, "/admin/refunds/");
+
+    const row = page.getByRole("row").filter({ hasText: seed.orderId });
+    await row.getByRole("button", { name: "Approve", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    const confirm = dialog.getByRole("button", { name: /Approve refund/i });
+    const reasonBox = dialog.getByRole("textbox").first();
+
+    // No reason, then one too short to be a reason: refused, and refused means
+    // nothing reached the database.
+    await expect(confirm).toBeDisabled();
+    await reasonBox.fill("ok");
+    await expect(confirm).toBeDisabled();
+    expect(await db.refund.findUniqueOrThrow({ where: { id: seed.refundId }, select: { status: true } })).toEqual({
+      status: "requested",
+    });
+    expect(await db.auditLog.count({ where: { action: "refund.approve", entityId: seed.refundId } })).toBe(0);
+
+    const reason = "E2E: the family cancelled before the first class was held.";
+    await reasonBox.fill(reason);
+    await confirm.click();
+
+    // Approved; the settlement stops where an off-platform refund must, at a person.
+    await expect(row.getByRole("status")).toContainText(/Approved, but not settled yet/, { timeout: 60_000 });
+    await expect(dialog).toBeHidden();
+
+    const refund = await db.refund.findUniqueOrThrow({
+      where: { id: seed.refundId },
+      select: { status: true, approvedById: true, approvedAt: true, gatewayRefundId: true, settledAt: true, failureReason: true },
+    });
+    expect(refund).toMatchObject({
+      status: "approved",
+      approvedById: seed.approver.staffId,
+      gatewayRefundId: null,
+      settledAt: null,
+    });
+    expect(refund.approvedAt).not.toBeNull();
+    expect(refund.failureReason).toMatch(/never went through Razorpay/);
+
+    // The decision is logged once, against the approver, with the words they typed.
+    const logged = await db.auditLog.findMany({
+      where: { action: "refund.approve", entityType: "Refund", entityId: seed.refundId },
+      select: { actorId: true, metadata: true },
+    });
+    expect(logged).toHaveLength(1);
+    expect(logged[0]!.actorId).toBe(seed.approver.userId);
+    expect(logged[0]!.metadata).toMatchObject({ reason, actorUsername: seed.approver.username });
   });
 });

@@ -46,6 +46,7 @@ const request = (overrides: Partial<OpenRequest> = {}): OpenRequest => ({
 const tutor = (overrides: Partial<MatchableTutor> = {}): MatchableTutor => ({
   tutorId: "tut_1",
   verified: true,
+  listed: true,
   acceptingStudents: true,
   subjectSlugs: ["mathematics", "physics"],
   curricula: ["IB"],
@@ -68,6 +69,21 @@ describe("an unverified tutor sees nothing", () => {
 
     expect(matchOpenRequests(tutor({ verified: false }), perfect).requests).toHaveLength(0);
     expect(matchOpenRequests(tutor(), perfect).requests).toHaveLength(2);
+  });
+});
+
+describe("a paused or unapproved profile sees nothing", () => {
+  it("returns an empty feed with its own reason, ahead of duty", () => {
+    // Off duty as well, so the order is proven: "paused" is the real reason.
+    const verdict = matchOpenRequests(tutor({ listed: false, acceptingStudents: false }), [request()]);
+
+    expect(verdict.requests).toEqual([]);
+    expect(verdict.blockedBy).toBe("paused");
+    expect(verdict.emptyReason).toContain("paused");
+  });
+
+  it("still reports verification first", () => {
+    expect(matchOpenRequests(tutor({ verified: false, listed: false }), [request()]).blockedBy).toBe("unverified");
   });
 });
 

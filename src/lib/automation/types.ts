@@ -110,7 +110,17 @@ export type ConditionNode =
 export type Action =
   | { type: "assign"; strategy: "round-robin" | "least-loaded" | "named"; staffId?: string }
   | { type: "notify"; staffId?: string; title: string; body?: string; priority?: "normal" | "urgent" }
-  | { type: "email"; to: "subject" | "staff"; templateKey: string; staffId?: string }
+  | {
+      type: "email";
+      to: "subject" | "staff";
+      templateKey: string;
+      staffId?: string;
+      /**
+       * Minimum minutes between two sends of THIS rule to the same address.
+       * Absent or 0 means no gap. A campaign gets `SEND_ONCE` from `parseRule`.
+       */
+      throttleMinutes?: number;
+    }
   | { type: "set-field"; field: string; value: unknown }
   | { type: "create-job"; jobType: string; title: string; dueInMinutes?: number; assigneeId?: string }
   | { type: "webhook"; url: string; payload?: Record<string, unknown> }
@@ -171,6 +181,15 @@ export type RunContext = {
   parentRunId: string | null;
   /** Evaluated once per run so every step sees the same clock. */
   now: Date;
+  /**
+   * This run's own `AutomationRun.id`, once the row exists.
+   *
+   * Set by `runRule` before the actions start, so an action that causes a new
+   * event (a webhook pointed back at this site) can name its parent and the
+   * hop guard can count the chain. Null in a dry run and before the row is
+   * written.
+   */
+  runId?: string | null;
 };
 
 export type RunResult = {
@@ -328,11 +347,14 @@ export function parseActions(value: unknown): Action[] | null {
       case "email": {
         if (typeof entry.templateKey !== "string" || !entry.templateKey) return null;
         const to = entry.to === "staff" ? "staff" : "subject";
+        const throttle = entry.throttleMinutes === undefined ? 0 : Number(entry.throttleMinutes);
+        if (!Number.isFinite(throttle) || throttle < 0) return null;
         out.push({
           type: "email",
           to,
           templateKey: entry.templateKey,
           staffId: typeof entry.staffId === "string" ? entry.staffId : undefined,
+          ...(throttle > 0 ? { throttleMinutes: Math.floor(throttle) } : {}),
         });
         break;
       }
@@ -394,8 +416,23 @@ export function parseRule(row: {
 }): ParsedRule | null {
   const trigger = parseTrigger(row.trigger);
   const conditions = parseConditions(row.conditions);
-  const actions = parseActions(row.actions);
-  if (!trigger || conditions === null || actions === null) return null;
+  const parsed = parseActions(row.actions);
+  if (!trigger || conditions === null || parsed === null) return null;
+
+  /**
+   * A campaign emails each address once, ever.
+   *
+   * A campaign is a schedule rule built from a saved view, and every sweep
+   * re-matches the same people: without this, an hourly campaign re-mailed its
+   * whole audience every hour, bounded only by the 15-a-day per-recipient
+   * ceiling. Applied here, where every caller narrows a rule, so campaigns
+   * created before the email action carried a throttle are covered too.
+   */
+  const actions = isCampaignTrigger(row.trigger)
+    ? parsed.map((action) =>
+        action.type === "email" && !action.throttleMinutes ? { ...action, throttleMinutes: SEND_ONCE } : action,
+      )
+    : parsed;
 
   return {
     id: row.id,
@@ -407,6 +444,22 @@ export function parseRule(row: {
     dryRun: row.dryRun,
     hourlyCeiling: row.hourlyCeiling,
   };
+}
+
+/**
+ * A throttle no gap can satisfy: the rule emails an address at most once.
+ * Never stored (Json has no Infinity); `parseRule` applies it on read.
+ */
+export const SEND_ONCE = Number.MAX_SAFE_INTEGER;
+
+/**
+ * Was this rule built as a scheduled campaign?
+ *
+ * `createCampaignAction` stores the saved view's id inside the schedule
+ * trigger. `parseTrigger` drops it, so this reads the raw column.
+ */
+export function isCampaignTrigger(trigger: unknown): boolean {
+  return isRecord(trigger) && trigger.kind === "schedule" && typeof trigger.viewId === "string" && trigger.viewId !== "";
 }
 
 /* -------------------------------------------------------------------------- */
@@ -424,6 +477,29 @@ export const MAX_HOPS = 3;
 
 /** The `SiteSetting` key holding the global kill switch. */
 export const KILL_SWITCH_KEY = "automation.killSwitch";
+
+/**
+ * The header a `webhook` action sends with its run id.
+ *
+ * When the webhook lands back on this site (an operator pointing it at the
+ * contact form is the realistic case), the receiving route forwards the id as
+ * the new event's `parentRunId`. Without it every re-entry started at hop 0
+ * and the 3-hop guard could never see the loop.
+ */
+export const AUTOMATION_PARENT_HEADER = "x-automation-parent";
+
+/**
+ * A forwarded parent id, or null.
+ *
+ * The header arrives on a public endpoint, so anybody can send it. The worst
+ * a forged value does is make that one submission's rules start deeper in a
+ * chain, which only ever stops automation early; the shape check keeps junk
+ * out of the column.
+ */
+export function parentRunIdFrom(value: string | null | undefined): string | null {
+  const trimmed = value?.trim() ?? "";
+  return /^[A-Za-z0-9_-]{8,64}$/.test(trimmed) ? trimmed : null;
+}
 
 /**
  * The events something in the app actually raises (via `emitEvent` in

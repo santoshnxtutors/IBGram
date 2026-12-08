@@ -35,6 +35,7 @@ import { parseRule, type ParsedRule, type SubjectType, type Trigger } from "@/li
 import { prisma } from "@/lib/db";
 import { sweepDemoReminders, type ReminderSweepResult } from "@/lib/demos/sweep";
 import { sendWeeklyDigests, type DigestPass } from "@/lib/notifications/digest";
+import { jobDefinition, recordJobRun } from "@/lib/platform/jobs";
 import { sweepClassReminders, type ClassReminderResult } from "@/lib/sessions/class-reminders";
 import { escalateAbsentTutors } from "@/lib/studio/absent-tutor";
 import { endOverdueStudioRooms } from "@/lib/studio/join";
@@ -56,6 +57,44 @@ import { endOverdueStudioRooms } from "@/lib/studio/join";
 const MAX_RULES_PER_TICK = 20;
 const MAX_SUBJECTS_PER_RULE = 200;
 const MAX_TICK_MS = 25_000;
+
+/**
+ * Clocked work that is not a rule. Each is bounded and idempotent on its own;
+ * the functions live in `PLATFORM_JOBS`, so "run now" and the tick call the
+ * same code.
+ *
+ * The first list enforces deadlines, safeguarding or monitoring, and runs even
+ * with the kill switch on. The second sends, assigns or changes records, so the
+ * switch stops it.
+ */
+const ALWAYS_JOBS = ["student-alone", "platform-alerts", "rate-limit-cleanup", "thread-verify", "reconciliation"];
+const AUTOMATION_JOBS = [
+  "lead-sla",
+  "demo-leads",
+  "work-giveback",
+  "verification-flips",
+  "quality-scores",
+  "automation-waits",
+  "condition-rules",
+  "queued-email",
+  "staff-digest",
+  "review-requests",
+];
+
+/** One job, recorded; its failure is logged and never stops the tick. */
+function job<T>(key: string, run: () => Promise<T>): Promise<T | null> {
+  return recordJobRun(key, run).catch((error: unknown) => {
+    console.error(`[tick] ${key} failed:`, error);
+    return null;
+  });
+}
+
+async function runJobs(keys: readonly string[], now: Date): Promise<void> {
+  for (const key of keys) {
+    const run = jobDefinition(key)?.run;
+    if (run) await job(key, () => run(now));
+  }
+}
 
 /** What one rule's sweep did, as the response reports it. */
 type RuleSummary = {
@@ -92,13 +131,16 @@ export async function tick() {
    * private room, not an automation, and the switch must not turn it off. Its
    * failure is logged and never stops the rules.
    */
-  await endOverdueStudioRooms().catch((error: unknown) => {
-    console.error("[studio] closing overdue classrooms failed:", error);
-  });
+  await job("studio-rooms", () => endOverdueStudioRooms());
   // Same footing: a class with no tutor five minutes in is an ops alarm.
-  await escalateAbsentTutors().catch((error: unknown) => {
-    console.error("[studio] escalating absent tutors failed:", error);
-  });
+  await job("absent-tutors", () => escalateAbsentTutors());
+  await runJobs(ALWAYS_JOBS, new Date());
+  // Deadlines too: lapsed tutor deletions are erased, and old log rows go in
+  // their nightly window (the sweep itself checks the hour).
+  await job("tutor-purge", async () =>
+    (await import("@/app/admin/system/deletions/sweep")).sweepLapsedTutorDeletions(new Date()),
+  );
+  await job("retention", async () => (await import("@/app/admin/_lib/retention")).sweepRetention(new Date()));
 
   /**
    * The kill switch is read once, before anything else, and before any rule is
@@ -143,14 +185,8 @@ export async function tick() {
    * reminds once. A failure is logged and never stops the rules.
    */
   const reminders: Reminders = {
-    demos: await sweepDemoReminders(now).catch((error: unknown) => {
-      console.error("[reminders] demo reminder sweep failed:", error);
-      return null;
-    }),
-    classes: await sweepClassReminders(now).catch((error: unknown) => {
-      console.error("[reminders] class reminder sweep failed:", error);
-      return null;
-    }),
+    demos: await job("demo-reminders", () => sweepDemoReminders(now)),
+    classes: await job("class-reminders", () => sweepClassReminders(now)),
   };
 
   const rows = await prisma.automationRule.findMany({
@@ -456,7 +492,10 @@ export async function tick() {
   // whoever it does not reach is still due on the next one. A switch thrown
   // mid-tick halts this too — it is bulk email, the first thing an incident
   // wants stopped.
-  const digest = killedMidTick ? null : await sendWeeklyDigests({ now, deadline });
+  const digest = killedMidTick ? null : await job("weekly-digest", () => sendWeeklyDigests({ now, deadline }));
+
+  // After the rules, so a slow job cannot eat the rule sweep's time budget.
+  if (!killedMidTick) await runJobs(AUTOMATION_JOBS, now);
 
   return { ok: true, killed: killedMidTick, at: now.toISOString(), due: due.length, rules, dropped, digest, reminders };
 }

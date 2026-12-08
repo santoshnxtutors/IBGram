@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
-import { Bell, CheckCheck, LifeBuoy, MessageSquare } from "lucide-react";
+import { Bell, CheckCheck, LifeBuoy, MessageSquare, Users } from "lucide-react";
 
 import { DashboardThreads } from "@/components/threads/DashboardThreads";
 import { EmptyInvite, InlineError, Panel, Section, Spine, StatusDot, Timestamp, tutorButton } from "@/components/tutor";
@@ -21,9 +21,9 @@ type EventRow = { type: string; label: string; group: string; wired: boolean };
  * should not have to guess which page holds the answer.
  *
  * The chat half is `DashboardThreads` — the component the student dashboard
- * and the admin inbox already use. No second chat is built here; student
- * threads, parent threads and the operations thread are all rows in that one
- * list, which is why a parent participant needs nothing new on this page.
+ * and the admin inbox already use — for student threads and the operations
+ * thread. Parents are their own tab: a parent thread has no `Conversation`
+ * behind it, so it is not a row in that list (`parent/_lib/parent-threads.ts`).
  */
 export function MessagesTabs({
   rows,
@@ -32,6 +32,9 @@ export function MessagesTabs({
   events,
   groupLabels,
   supportWindow,
+  parents,
+  parentsWaiting,
+  initialTab = "threads",
 }: {
   rows: NotificationRow[];
   unread: number;
@@ -39,8 +42,11 @@ export function MessagesTabs({
   events: EventRow[];
   groupLabels: Record<string, string>;
   supportWindow: string;
+  parents: ReactNode;
+  parentsWaiting: number;
+  initialTab?: "threads" | "parents" | "alerts";
 }) {
-  const [tab, setTab] = useState<"threads" | "alerts">("threads");
+  const [tab, setTab] = useState<"threads" | "parents" | "alerts">(initialTab);
 
   return (
     <div className="flex flex-col gap-5">
@@ -53,6 +59,7 @@ export function MessagesTabs({
         {(
           [
             { key: "threads" as const, label: "Conversations", icon: MessageSquare, badge: 0 },
+            { key: "parents" as const, label: "Parents", icon: Users, badge: parentsWaiting },
             { key: "alerts" as const, label: "Notifications", icon: Bell, badge: unread },
           ]
         ).map((item) => (
@@ -94,6 +101,8 @@ export function MessagesTabs({
           </p>
           <DashboardThreads />
         </>
+      ) : tab === "parents" ? (
+        parents
       ) : (
         <NotificationCentre
           rows={rows}

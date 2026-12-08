@@ -61,11 +61,14 @@ const h = vi.hoisted(() => ({
   ),
 
   createRun: vi.fn(async () => ({ id: "run_1" })),
+  updateRun: vi.fn(async () => ({ id: "run_1" })),
   updateRule: vi.fn(async () => ({ count: 1 })),
 }));
 
 /**
- * Only the two calls the runner is allowed to make.
+ * Only the calls the runner is allowed to make. A live run opens its row
+ * before the first action and closes it with an update, so its id exists while
+ * it acts (a webhook forwards it as the parent of any event it causes).
  *
  * Deliberately not a complete Prisma fake: if the runner ever reaches for
  * another model the test fails with a TypeError rather than passing quietly,
@@ -73,7 +76,7 @@ const h = vi.hoisted(() => ({
  */
 vi.mock("@/lib/db", () => ({
   prisma: {
-    automationRun: { create: h.createRun },
+    automationRun: { create: h.createRun, update: h.updateRun },
     automationRule: { updateMany: h.updateRule },
   },
 }));
@@ -121,10 +124,14 @@ function ctx(overrides: Partial<RunContext> = {}): RunContext {
   };
 }
 
-/** The single `automationRun.create` the runner is expected to have made. */
+/**
+ * The run row as stored: the single `automationRun.create`, with the update
+ * that closed it applied on top (live runs open early; dry runs write once).
+ */
 function runRow(): Record<string, unknown> {
   expect(h.createRun).toHaveBeenCalledTimes(1);
-  return h.createRun.mock.calls[0][0].data;
+  const closed = h.updateRun.mock.calls.at(-1)?.[0].data ?? {};
+  return { ...h.createRun.mock.calls[0][0].data, ...closed };
 }
 
 function storedSteps(): RunStep[] {

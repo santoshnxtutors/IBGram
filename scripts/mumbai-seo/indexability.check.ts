@@ -24,19 +24,19 @@ import { PrismaClient } from "@prisma/client";
 
 const slugOf = (url: string) => url.replace(/\/+$/, "").split("/").pop() ?? "";
 
-function auditSet(
+async function auditSet(
   label: string,
   params: Array<Record<string, string>>,
   key: string,
   entries: Array<{ url: string }>,
-  metaFor: (slug: string) => { index: boolean; follow: boolean } | null,
-) {
+  metaFor: (slug: string) => Promise<{ index: boolean; follow: boolean } | null>,
+): Promise<number> {
   const routes = new Set(params.map((p) => p[key]));
   const orphanSitemap = entries.map((e) => slugOf(e.url)).filter((s) => !routes.has(s));
 
   const notIndexable: string[] = [];
   for (const slug of routes) {
-    const r = metaFor(slug);
+    const r = await metaFor(slug);
     if (!r) notIndexable.push(`${slug} (no metadata)`);
     else if (!r.index || !r.follow) notIndexable.push(`${slug} (index=${r.index} follow=${r.follow})`);
   }
@@ -72,26 +72,26 @@ function robotsBlocks(path: string, rules: Array<{ directive: string; path: stri
 (async () => {
   let problems = 0;
 
-  problems += auditSet(
+  problems += await auditSet(
     "Mumbai /mumbai/<slug>/",
     getMumbaiStaticParams() as Array<Record<string, string>>,
     "slug",
     getMumbaiSeoSitemapEntries(),
-    (slug) => {
-      const page = getMumbaiSeoPage(slug);
+    async (slug) => {
+      const page = await getMumbaiSeoPage(slug);
       if (!page) return null;
       const r = buildMumbaiSeoMetadata(page).robots as { index?: boolean; follow?: boolean } | undefined;
       return { index: r?.index === true, follow: r?.follow === true };
     },
   );
 
-  problems += auditSet(
+  problems += await auditSet(
     "India cities /<citySlug>/",
     citySeoSlugs.map((slug) => ({ slug })),
     "slug",
     getCitySeoSitemapEntries(),
-    (slug) => {
-      const page = getCitySeoPage(slug);
+    async (slug) => {
+      const page = await getCitySeoPage(slug);
       if (!page) return null;
       const r = buildCitySeoMetadata(page).robots as { index?: boolean; follow?: boolean } | undefined;
       return { index: r?.index === true, follow: r?.follow === true };

@@ -79,8 +79,30 @@ async function buildFakePrisma() {
     createdAt: Date;
     updatedAt: Date;
   }> = [];
-  const loginAttempts: unknown[] = [];
+  const loginAttempts: Array<{ userId: string | null; email: string; reason?: string; ipAddress?: string; createdAt: Date }> = [];
   const auditLogs: Array<Record<string, unknown>> = [];
+  type AttemptWhere = { reason?: string; createdAt?: { gt: Date }; ipAddress?: string; OR?: Array<{ email?: string; userId?: string }> };
+  const attemptMatches = (attempt: (typeof loginAttempts)[number], where: AttemptWhere) =>
+    (where.reason === undefined || attempt.reason === where.reason) &&
+    (!where.createdAt || attempt.createdAt > where.createdAt.gt) &&
+    (where.ipAddress === undefined || attempt.ipAddress === where.ipAddress) &&
+    (!where.OR || where.OR.some((or) => (or.email !== undefined && attempt.email === or.email) || (or.userId !== undefined && attempt.userId === or.userId)));
+  type AuditWhere = {
+    actorId?: string;
+    entityType?: string;
+    entityId?: string;
+    action?: string | { in: string[] };
+    createdAt?: { gt: Date };
+    OR?: AuditWhere[];
+  };
+  const auditMatches = (log: Record<string, unknown>, where: AuditWhere): boolean =>
+    (where.actorId === undefined || log.actorId === where.actorId) &&
+    (where.entityType === undefined || log.entityType === where.entityType) &&
+    (where.entityId === undefined || log.entityId === where.entityId) &&
+    (where.action === undefined ||
+      (typeof where.action === "string" ? log.action === where.action : where.action.in.includes(log.action as string))) &&
+    (!where.createdAt || (log.createdAt as Date) > where.createdAt.gt) &&
+    (!where.OR || where.OR.some((branch) => auditMatches(log, branch)));
   const resetTokens: Array<{ userId: string; usedAt: Date | null; createdAt: Date }> = [];
 
   const superAdminRole = {
@@ -215,27 +237,26 @@ async function buildFakePrisma() {
     studentProfile: { count: vi.fn(async () => 1) },
     $transaction: vi.fn(async (operations: Array<Promise<unknown>>) => Promise.all(operations)),
     loginAttempt: {
-      create: vi.fn(async ({ data }: { data: unknown }) => {
-        loginAttempts.push(data);
-        return data;
+      create: vi.fn(async ({ data }: { data: Omit<(typeof loginAttempts)[number], "createdAt"> }) => {
+        const attempt = { ...data, createdAt: new Date() };
+        loginAttempts.push(attempt);
+        return attempt;
       }),
+      count: vi.fn(async ({ where }: { where: AttemptWhere }) => loginAttempts.filter((attempt) => attemptMatches(attempt, where)).length),
     },
     auditLog: {
       create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
-        auditLogs.push(data);
-        return { id: `audit_${auditLogs.length}`, ...data };
+        const log = { createdAt: new Date(), ...data };
+        auditLogs.push(log);
+        return { id: `audit_${auditLogs.length}`, ...log };
       }),
-      count: vi.fn(async ({ where }: { where: { actorId: string; action: string | { in: string[] } } }) =>
-        auditLogs.filter(
-          (log) =>
-            log.actorId === where.actorId &&
-            (typeof where.action === "string" ? log.action === where.action : where.action.in.includes(log.action as string)),
-        ).length,
-      ),
+      count: vi.fn(async ({ where }: { where: AuditWhere }) => auditLogs.filter((log) => auditMatches(log, where)).length),
+      // Newest first, as `orderBy: { createdAt: "desc" }` asks: the last one written.
+      findFirst: vi.fn(async ({ where }: { where: AuditWhere }) => auditLogs.filter((log) => auditMatches(log, where)).at(-1) ?? null),
     },
   };
 
-  return { fakePrisma, sessions, auditLogs, resetTokens };
+  return { fakePrisma, sessions, auditLogs, resetTokens, loginAttempts };
 }
 
 async function createMockedApp() {
@@ -388,6 +409,18 @@ describe("auth endpoints", () => {
     await current.get("/api/auth/me").expect(200);
   });
 
+  it("limits wrong current passwords on change-password, so a stolen session cannot guess its way in", async () => {
+    const { app } = await createMockedApp(); // AUTH_RATE_LIMIT_MAX is 2
+    const agent = request.agent(app);
+    await agent.post("/api/auth/login").send({ usernameOrEmail: "admin", password: "ValidPass123!" }).expect(200);
+    const change = (currentPassword: string) => agent.post("/api/auth/change-password").send({ currentPassword, newPassword: "N3w-Passw0rd!" });
+
+    await change("guess-number-one").expect(400);
+    await change("guess-number-two").expect(400);
+    // Even the right one is refused once the budget is spent.
+    await change("ValidPass123!").expect(429);
+  });
+
   it("answers a reset request without waiting on SMTP, and mails an account once per cooldown", async () => {
     const { app, sendMail, resetTokens } = await createMockedApp();
     sendMail.mockReturnValue(new Promise<boolean>(() => {})); // an SMTP server that never answers
@@ -475,6 +508,128 @@ describe("auth endpoints", () => {
 
     expect(response.status).toBe(400);
     expect(response.headers["set-cookie"]).toBeUndefined();
+  });
+
+  it("locks an account after ten wrong passwords from any number of IPs, and answers an address with no account the same way", async () => {
+    const { app } = await createMockedApp(); // AUTH_RATE_LIMIT_MAX is 2 per IP, so every try comes from its own IP
+    const attempt = (usernameOrEmail: string, password: string, ip: string) =>
+      request(app).post("/api/auth/login").set("X-Forwarded-For", ip).send({ usernameOrEmail, password });
+
+    for (let i = 0; i < 10; i += 1) {
+      await attempt("admin@ibgram.local", "wrong-password", `198.51.100.${i}`).expect(401);
+      await attempt("ghost@example.com", "wrong-password", `203.0.113.${i}`).expect(401);
+    }
+
+    // The right password, from an address that never failed: still refused, and no session.
+    const owner = await attempt("admin@ibgram.local", "ValidPass123!", "192.0.2.1").expect(429);
+    const ghost = await attempt("ghost@example.com", "ValidPass123!", "192.0.2.2").expect(429);
+    expect(owner.body.error.code).toBe("TOO_MANY_ATTEMPTS");
+    expect(owner.body.error).toEqual(ghost.body.error);
+    expect(owner.headers["set-cookie"]).toBeUndefined();
+
+    // Nobody else's account is touched.
+    await attempt("student", "ValidPass123!", "192.0.2.3").expect(200);
+  });
+
+  it("lifts the account lock once the password has been reset", async () => {
+    const { app, auditLogs } = await createMockedApp();
+    const signIn = (password: string, ip: string) =>
+      request(app).post("/api/auth/login").set("X-Forwarded-For", ip).send({ usernameOrEmail: "admin", password });
+
+    for (let i = 0; i < 10; i += 1) await signIn("wrong-password", `198.51.100.${i}`).expect(401);
+    await signIn("ValidPass123!", "192.0.2.1").expect(429);
+
+    // What resetPassword() writes when the emailed link is used.
+    auditLogs.push({ actorId: "user_admin", action: "password.reset", createdAt: new Date(Date.now() + 1) });
+    await signIn("ValidPass123!", "192.0.2.2").expect(200);
+  });
+
+  it("counts failed sign-ins per IP in the database, so the limit holds across workers", async () => {
+    const { app, loginAttempts } = await createMockedApp();
+    // Two failures another worker saw from this IP (AUTH_RATE_LIMIT_MAX is 2).
+    for (const email of ["a@example.com", "b@example.com"]) {
+      loginAttempts.push({ userId: null, email, reason: "invalid_credentials", ipAddress: "198.51.100.7", createdAt: new Date() });
+    }
+
+    const refused = await request(app).post("/api/auth/login").set("X-Forwarded-For", "198.51.100.7").send({ usernameOrEmail: "admin", password: "ValidPass123!" });
+    expect(refused.status).toBe(429);
+    await request(app).post("/api/auth/login").set("X-Forwarded-For", "198.51.100.8").send({ usernameOrEmail: "admin", password: "ValidPass123!" }).expect(200);
+  });
+
+  it("refuses /set-password to an account that was given its password, and lets a Google sign-up set one once, ending its other sessions", async () => {
+    const { app } = await createMockedApp();
+    const setPassword = (agent: ReturnType<typeof request.agent>, newPassword: string, ip: string) =>
+      agent.post("/api/auth/set-password").set("X-Forwarded-For", ip).send({ newPassword });
+
+    // Made by staff, so no register row: the emailed password is known, and a session alone must not replace it.
+    const staffMade = request.agent(app);
+    await staffMade.post("/api/auth/login").send({ usernameOrEmail: "student", password: "ValidPass123!" }).expect(200);
+    expect((await staffMade.get("/api/auth/me").expect(200)).body.data.user.passwordSet).toBe(true);
+    const refused = await setPassword(staffMade, "Taken0ver-Pass!", "198.51.100.1").expect(400);
+    expect(refused.body.error.code).toBe("PASSWORD_ALREADY_SET");
+
+    const googleSignIn = async () => {
+      vi.spyOn(globalThis, "fetch")
+        .mockResolvedValueOnce(Response.json({ access_token: "google-access-token" }))
+        .mockResolvedValueOnce(Response.json({ email: "gee@example.com", email_verified: true, given_name: "Gee" }));
+      const state = Buffer.from(JSON.stringify({ state: "nonce", role: "student" })).toString("base64url");
+      const agent = request.agent(app);
+      await agent.get(`/api/auth/google/callback?state=${state}&code=google-code`).set("Cookie", [`ibgram_google_state=${state}`]).expect(302);
+      return agent;
+    };
+    const phone = await googleSignIn();
+    const laptop = await googleSignIn();
+    expect((await laptop.get("/api/auth/me").expect(200)).body.data.user.passwordSet).toBe(false);
+
+    await setPassword(laptop, "Chosen-Pass123!", "198.51.100.2").expect(200);
+    await phone.get("/api/auth/me").expect(401);
+    expect((await laptop.get("/api/auth/me").expect(200)).body.data.user.passwordSet).toBe(true);
+    await setPassword(laptop, "Another-Pass123!", "198.51.100.3").expect(400);
+  });
+
+  it("treats a password chosen from a staff sign-in link as known, even on a Google-made account", async () => {
+    const { app, auditLogs } = await createMockedApp();
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({ access_token: "google-access-token" }))
+      .mockResolvedValueOnce(Response.json({ email: "gee@example.com", email_verified: true, given_name: "Gee" }));
+    const state = Buffer.from(JSON.stringify({ state: "nonce", role: "student" })).toString("base64url");
+    const agent = request.agent(app);
+    await agent.get(`/api/auth/google/callback?state=${state}&code=google-code`).set("Cookie", [`ibgram_google_state=${state}`]).expect(302);
+    const me = (await agent.get("/api/auth/me").expect(200)).body.data.user as { id: string; passwordSet: boolean };
+    expect(me.passwordSet).toBe(false);
+
+    // What admin/people/set-password writes when the emailed link is used.
+    auditLogs.push({ actorId: me.id, action: "staff.password.set", createdAt: new Date(Date.now() + 1) });
+    expect((await agent.get("/api/auth/me").expect(200)).body.data.user.passwordSet).toBe(true);
+    const refused = await agent.post("/api/auth/set-password").set("X-Forwarded-For", "198.51.100.9").send({ newPassword: "Taken0ver-Pass!" }).expect(400);
+    expect(refused.body.error.code).toBe("PASSWORD_ALREADY_SET");
+  });
+
+  it("treats a password staff reset and emailed as known, even on a Google-made account", async () => {
+    const { app, auditLogs } = await createMockedApp();
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({ access_token: "google-access-token" }))
+      .mockResolvedValueOnce(Response.json({ email: "gee@example.com", email_verified: true, given_name: "Gee" }));
+    const state = Buffer.from(JSON.stringify({ state: "nonce", role: "student" })).toString("base64url");
+    const agent = request.agent(app);
+    await agent.get(`/api/auth/google/callback?state=${state}&code=google-code`).set("Cookie", [`ibgram_google_state=${state}`]).expect(302);
+    const me = (await agent.get("/api/auth/me").expect(200)).body.data.user as { id: string; passwordSet: boolean };
+    expect(me.passwordSet).toBe(false);
+
+    // What admin tutors/[id]/login PATCH writes: the staff member is the actor, the tutor the entity.
+    auditLogs.push({ actorId: "user_admin", action: "tutor.login.reset", entityType: "User", entityId: me.id, createdAt: new Date(Date.now() + 1) });
+    expect((await agent.get("/api/auth/me").expect(200)).body.data.user.passwordSet).toBe(true);
+    const refused = await agent.post("/api/auth/set-password").set("X-Forwarded-For", "198.51.100.10").send({ newPassword: "Taken0ver-Pass!" }).expect(400);
+    expect(refused.body.error.code).toBe("PASSWORD_ALREADY_SET");
+  });
+
+  it("mails the reset token in the link's fragment, never its query", async () => {
+    const { app, sendMail } = await createMockedApp();
+    await request(app).post("/api/auth/request-password-reset").send({ usernameOrEmail: "admin" }).expect(202);
+
+    const [message] = sendMail.mock.calls[0] as unknown as [{ text: string; html: string }];
+    expect(message.text).toMatch(/\/reset-password\/#token=[\w-]+/);
+    expect(`${message.text}${message.html}`).not.toContain("?token=");
   });
 });
 

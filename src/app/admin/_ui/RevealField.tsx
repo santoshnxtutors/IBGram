@@ -20,12 +20,15 @@ export function RevealField({
   subjectId,
   field,
   label,
+  call = false,
 }: {
   masked: string;
   subjectType: string;
   subjectId: string;
   field: "phone" | "email";
   label?: string;
+  /** Phone only: once revealed, the number is a `tel:` link, one tap to ring. */
+  call?: boolean;
 }) {
   const [revealed, setRevealed] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -63,7 +66,16 @@ export function RevealField({
   if (revealed !== null) {
     return (
       <span className="inline-flex flex-wrap items-baseline gap-1.5">
-        <span style={{ fontSize: "var(--ac-text-sm)", color: "var(--ac-ink)" }}>{revealed}</span>
+        {call && field === "phone" && /\d/.test(revealed) ? (
+          <a
+            href={`tel:${revealed.replace(/[^\d+]/g, "")}`}
+            style={{ fontSize: "var(--ac-text-sm)", fontWeight: 600, color: "var(--ac-navy-500)" }}
+          >
+            Call {revealed}
+          </a>
+        ) : (
+          <span style={{ fontSize: "var(--ac-text-sm)", color: "var(--ac-ink)" }}>{revealed}</span>
+        )}
         <button
           type="button"
           onClick={() => setRevealed(null)}

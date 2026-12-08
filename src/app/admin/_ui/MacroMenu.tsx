@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Zap } from "lucide-react";
 
 import { runMacroAction, type MacroActionResult } from "../_lib/macro-actions";
+import { undoMacroBulkAction } from "../_lib/macro-bulk-actions";
 import { useLedgerSelection } from "./LedgerSelection";
 import { ReasonDialog } from "./ReasonDialog";
 
@@ -20,6 +21,9 @@ import { ReasonDialog } from "./ReasonDialog";
  * rows resolved server-side — rather than at a list the operator can see — is
  * the one case where the seven-day undo is cold comfort. Those rows go through
  * the bulk bar, which shows a preview count first.
+ *
+ * A finished run keeps an Undo next to its result, for the same seven days
+ * the bulk bar offers.
  */
 
 export type MacroOption = {
@@ -45,6 +49,8 @@ export function MacroMenu({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [lastRun, setLastRun] = useState<{ operationId: string; name: string } | null>(null);
+  const [undoOpen, setUndoOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   // Close on an outside click or Escape. Registered only while open, so the
@@ -107,9 +113,31 @@ export function MacroMenu({
       setError(result.error);
       return;
     }
+    setLastRun(result.operationId ? { operationId: result.operationId, name: pending.name } : null);
     setPending(null);
     setNotice(result.message ?? "Done.");
     selection?.clear();
+    router.refresh();
+  }
+
+  async function confirmUndo(reason: string) {
+    if (!lastRun) return;
+    setBusy(true);
+    setError(null);
+    const result = await undoMacroBulkAction({ operationId: lastRun.operationId, reason });
+    setBusy(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    setUndoOpen(false);
+    // A partial undo stays undoable: the rows that did not go back are still recorded.
+    if (result.complete) setLastRun(null);
+    setNotice(
+      result.complete
+        ? `Put ${result.restored} row${result.restored === 1 ? "" : "s"} back.`
+        : `Put ${result.restored} back; ${result.failed} could not be restored, so this stays undoable.`,
+    );
     router.refresh();
   }
 
@@ -186,13 +214,27 @@ export function MacroMenu({
       )}
 
       {notice && (
-        <p
-          role="status"
-          className="absolute right-0 top-full z-20 mt-1 whitespace-nowrap rounded-[var(--ac-radius-sm)] px-2 py-1 font-semibold"
-          style={{ background: "var(--ac-ok-50)", color: "var(--ac-ok)", fontSize: "var(--ac-text-xs)" }}
+        <div
+          className="absolute right-0 top-full z-20 mt-1 flex items-center gap-2 whitespace-nowrap rounded-[var(--ac-radius-sm)] px-2 py-1"
+          style={{ background: "var(--ac-ok-50)", fontSize: "var(--ac-text-xs)" }}
         >
-          {notice}
-        </p>
+          <p role="status" className="font-semibold" style={{ color: "var(--ac-ok)" }}>
+            {notice}
+          </p>
+          {lastRun && (
+            <button
+              type="button"
+              onClick={() => {
+                setError(null);
+                setUndoOpen(true);
+              }}
+              className="rounded-[var(--ac-radius-sm)] border px-2 py-0.5 font-bold"
+              style={{ borderColor: "var(--ac-danger)", background: "var(--ac-surface)", color: "var(--ac-danger)" }}
+            >
+              Undo
+            </button>
+          )}
+        </div>
       )}
 
       <ReasonDialog
@@ -212,6 +254,21 @@ export function MacroMenu({
           setError(null);
         }}
         onConfirm={confirmRun}
+      />
+
+      <ReasonDialog
+        open={undoOpen}
+        title={lastRun ? `Undo "${lastRun.name}"` : "Undo"}
+        detail="Every row this macro changed goes back to the values it had before, and anything edited since on those fields is overwritten."
+        confirmLabel="Undo it"
+        tone="danger"
+        error={error}
+        busy={busy}
+        onCancel={() => {
+          setUndoOpen(false);
+          setError(null);
+        }}
+        onConfirm={confirmUndo}
       />
     </div>
   );

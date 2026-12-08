@@ -87,12 +87,12 @@ describe("assignmentDraft", () => {
     expect(draft.row.ratePerSession).toBe("2500.00");
   });
 
-  it("writes the DISCOUNTED per-session rate, so the row multiplies back to the total", () => {
-    const draft = assignmentDraft(input({ planId: "standard" }));
+  it("charges a plan at the tutor's rate, so the row multiplies back to the total", () => {
+    const draft = assignmentDraft(input({ planId: "twelve" }));
 
-    // 12 x 2500 less 5% = 28500.00, so a lesson is 2375.00, not 2500.00.
-    expect(draft.quote?.total).toBe("28500.00");
-    expect(draft.row.ratePerSession).toBe("2375.00");
+    // 12 x 2500, no package discount.
+    expect(draft.quote?.total).toBe("30000.00");
+    expect(draft.row.ratePerSession).toBe("2500.00");
     expect(Number(draft.row.ratePerSession) * draft.row.sessionsTotal).toBeLessThanOrEqual(
       Number(draft.quote!.total),
     );

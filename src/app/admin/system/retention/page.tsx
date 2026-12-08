@@ -56,9 +56,9 @@ const COLUMNS: Array<LedgerColumn<RetentionRow>> = [
 ];
 
 /**
- * Owner-only. A dry run by default: counts of what the retention policy would
- * remove. Nothing is deleted automatically, ever; each category is removed only
- * by an explicit owner action with a reason.
+ * Owner-only. Counts of what the retention policy would remove. The nightly
+ * `sweepRetention` deletes them in bounded chunks from the tick; this page can
+ * also clear one category at once, by an explicit owner action with a reason.
  */
 export default async function RetentionPage() {
   const ctx = await requireCapability("platform.view");
@@ -72,7 +72,7 @@ export default async function RetentionPage() {
       <AdminPageHeader
         eyebrow="System"
         title="Data retention"
-        description="What the retention policy would remove today. This is a dry run: nothing is deleted unless you choose a category, give a reason and confirm. Audit trails, payments, ledgers and messages are never in scope."
+        description="What the retention policy would remove today. A nightly sweep on the tick deletes these in small chunks; a category can also be cleared now with a reason. Audit trails, payments, ledgers and messages are never in scope."
       />
       <MetricRail
         metrics={[

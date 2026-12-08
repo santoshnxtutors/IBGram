@@ -27,6 +27,8 @@ import {
 type Props = {
   ibSubjects: readonly string[];
   igcseSubjects: readonly string[];
+  /** The level typed beside each subject, keyed "IB:Physics" / "IGCSE:Biology". */
+  subjectLevels: Readonly<Record<string, string>>;
   curricula: { ib: boolean; igcse: boolean };
   city: string;
   areas: string;
@@ -47,12 +49,22 @@ type Props = {
 
 const countList = (value: string) => value.split(",").filter((part) => part.trim()).length;
 
-/** IB subjects carry their level in the name ("Mathematics AA HL"). */
-const levelOf = (name: string) => /\b(HL|SL)\b/.exec(name)?.[0] ?? null;
+/**
+ * The level typed beside the subject, or one carried in an older name
+ * ("Mathematics AA HL"). The picker's names carry none, so without the level
+ * field no subject could ever count as done — and no profile could publish.
+ */
+const levelOf = (levels: Props["subjectLevels"], key: string, name: string) =>
+  levels[key]?.trim() || (/\b(HL|SL)\b/.exec(name)?.[0] ?? null);
 
 export function toSnapshot(props: Props): ProfileSnapshot {
+  const bio = props.bio.trim();
+  const about = props.about.trim();
   return {
-    subjects: [...props.ibSubjects, ...props.igcseSubjects].map((name) => ({ name, level: levelOf(name) })),
+    subjects: [
+      ...props.ibSubjects.map((name) => ({ name, level: levelOf(props.subjectLevels, `IB:${name}`, name) })),
+      ...props.igcseSubjects.map((name) => ({ name, level: levelOf(props.subjectLevels, `IGCSE:${name}`, name) })),
+    ],
     curricula: [props.curricula.ib ? "IB" : "", props.curricula.igcse ? "IGCSE" : ""].filter(Boolean),
     locationCount:
       (props.city.trim() ? 1 : 0) + countList(props.areas) + countList(props.sectors) + countList(props.societies),
@@ -62,7 +74,9 @@ export function toSnapshot(props: Props): ProfileSnapshot {
     hourlyRate: props.rate.trim() || null,
     experienceYears: props.experience.trim() === "" ? null : Number(props.experience),
     education: props.education.trim() || null,
-    intro: (props.bio.trim() || props.about.trim()) || null,
+    // The longer of the two, as the server's publish check reads it: a short
+    // bio must not hide a full "about" from the track.
+    intro: (about.length > bio.length ? about : bio) || null,
     assetCount: props.avatarUrl ? 1 : 0,
   };
 }

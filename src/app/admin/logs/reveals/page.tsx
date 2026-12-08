@@ -1,36 +1,46 @@
+import Link from "next/link";
+
 import { prisma } from "@/lib/db";
 
-import { AdminShell } from "../../_components/AdminShell";
-import { AdminPageHeader } from "../../_components/AdminPrimitives";
+import { AdminEmptyState } from "../../_components/AdminPrimitives";
 import { Ledger, type LedgerColumn } from "../../_ui/ledger";
 import { MetricRail } from "../../_ui/page-shell";
 import { Timestamp } from "../../_ui/marks";
-import { requireCapability } from "../../_lib/access";
-import { REVEAL_DAILY_CAP } from "../../_lib/audit";
-import { DoorStrip } from "../_chrome";
+import { can, requireCapability } from "../../_lib/access";
+import { REVEAL_DAILY_CAP, exportNeedsApproval } from "../../_lib/audit";
+import {
+  LOG_SURFACES,
+  isNotMigrated,
+  loadLogSurface,
+  logCursorToken,
+  logFilterHref,
+  parseLogFilters,
+  type LogRow,
+} from "../../_lib/logs-admin";
+import { LogsExportButton } from "../LogsExportButton";
+import { LogCapBanner, LogFilterBar, LogsFrame, recordLogView, withCursor } from "../_chrome";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Reveal log | IB Gram Admin" };
 
-type Row = {
-  id: string;
-  staffId: string;
-  staffName: string;
-  subjectType: string;
-  subjectId: string;
-  field: string;
-  reason: string;
-  ipAddress: string | null;
-  createdAt: Date;
-};
-
-const COLUMNS: Array<LedgerColumn<Row>> = [
-  { key: "when", header: "When", primary: true, cell: (row) => <Timestamp value={row.createdAt} /> },
-  { key: "who", header: "Who", cell: (row) => row.staffName },
-  { key: "what", header: "Revealed", cell: (row) => `${row.field} on ${row.subjectType}` },
-  { key: "subject", header: "Record", cell: (row) => row.subjectId },
-  { key: "reason", header: "Reason", cell: (row) => row.reason },
-  { key: "ip", header: "From", cell: (row) => row.ipAddress ?? "—" },
+const COLUMNS: Array<LedgerColumn<LogRow>> = [
+  { key: "when", header: "When", primary: true, cell: (row) => <Timestamp value={row.at} /> },
+  {
+    key: "who",
+    header: "Who",
+    cell: (row) =>
+      row.personId ? (
+        <Link href={`/admin/logs/person/${row.personId}/`} className="underline" style={{ color: "var(--ac-navy-500)" }}>
+          {row.who}
+        </Link>
+      ) : (
+        row.who
+      ),
+  },
+  { key: "what", header: "Revealed", cell: (row) => <span className="break-words">{row.what}</span> },
+  { key: "subject", header: "Record", cell: (row) => <span className="break-words">{row.record ?? "—"}</span> },
+  { key: "reason", header: "Reason", cell: (row) => <span className="break-words">{row.detail}</span> },
+  { key: "ip", header: "From", hideOnMobile: true, cell: (row) => row.from ?? "—" },
 ];
 
 /**
@@ -40,89 +50,107 @@ const COLUMNS: Array<LedgerColumn<Row>> = [
  * reveal log is theatre, because the data is still one click away and nobody
  * can tell afterwards who took it.
  */
-export default async function RevealLogPage() {
+export default async function RevealLogPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   // logs.view, not pii.reveal: reading the log and revealing are separate
   // powers, and an auditor should be able to do the first without the second.
   await requireCapability("logs.view");
 
-  let rows: Row[] = [];
-  let loadError: string | null = null;
+  const query = await searchParams;
+  const filters = parseLogFilters(query, "reveals");
+  const print = query.print === "1";
+  // The search term is part of what was looked at, as on every other surface.
+  const trail = filters.q ? `/admin/logs/reveals/?q=${encodeURIComponent(filters.q)}` : "/admin/logs/reveals/";
 
-  try {
-    const reveals = await prisma.revealLog.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 500,
-    });
+  const [page, mayExport, daily] = await Promise.all([
+    loadLogSurface("reveals", filters),
+    can("data.export"),
+    loadDailyUse(),
+    recordLogView(trail),
+  ]);
 
-    // RevealLog.staffId carries no foreign key (it also holds `env:` ids during
-    // the cutover), so names are resolved in a second query rather than a join.
-    const realIds = [...new Set(reveals.map((r) => r.staffId).filter((id) => !id.startsWith("env:")))];
-    const staff = realIds.length
-      ? await prisma.staffMember.findMany({
-          where: { id: { in: realIds } },
-          select: {
-            id: true,
-            user: { select: { username: true, firstName: true, lastName: true } },
-          },
-        })
-      : [];
-    const nameById = new Map(
-      staff.map((member) => [
-        member.id,
-        [member.user.firstName, member.user.lastName].filter(Boolean).join(" ") || member.user.username,
-      ]),
+  const meta = LOG_SURFACES.reveals;
+  const matched = page.matched ?? page.rows.length;
+  const base = withCursor(logFilterHref("reveals", filters), filters.before ? logCursorToken(filters.before) : null);
+
+  const table = (
+    <Ledger
+      caption="Reveals, newest first"
+      columns={COLUMNS}
+      rows={page.rows}
+      getRowKey={(row) => row.id}
+      error={page.error}
+      banner={<LogCapBanner surface="reveals" filters={filters} page={page} />}
+      empty={{
+        title: page.allTime === 0 ? meta.emptyTitle : "Nothing in this window",
+        detail:
+          page.allTime === 0
+            ? meta.emptyDetail
+            : "This log has rows outside the window or the filter you picked. Widen the window, or clear the filter.",
+      }}
+    />
+  );
+
+  if (print) {
+    return (
+      <LogsFrame
+        active="/admin/logs/reveals/"
+        title="Reveal log"
+        description={meta.blurb}
+        print
+        caption={`${page.rows.length} reveals${filters.q ? ` matching "${filters.q}"` : ""}`}
+      >
+        {table}
+      </LogsFrame>
     );
-
-    rows = reveals.map((reveal) => ({
-      ...reveal,
-      staffName: reveal.staffId.startsWith("env:")
-        ? `${actorLabel(reveal.staffId.slice(4))} (env owner)`
-        : actorLabel(nameById.get(reveal.staffId) ?? reveal.staffId),
-    }));
-  } catch (error) {
-    loadError = error instanceof Error ? error.message : "Could not load the reveal log.";
   }
 
-  const { last24h, busiest } = summarise(rows);
-
   return (
-    <AdminShell>
-      <AdminPageHeader
-        eyebrow="Logs"
-        title="Reveal log"
-        description={`Every time a masked contact detail was unmasked, by whom and why. Each person may reveal ${REVEAL_DAILY_CAP} times in a rolling 24 hours.`}
-      />
-
-      {/* One console, not ten dead ends: this surface predates the others and
-          would otherwise be reachable only from the rail. */}
-      <DoorStrip active="/admin/logs/reveals/" />
-
-      <MetricRail
-        metrics={[
-          { label: "Last 24h", value: last24h.length },
-          { label: "Shown here", value: rows.length },
-          { label: "People", value: new Set(rows.map((row) => row.staffId)).size },
-          { label: "Busiest today", value: busiest ? `${busiest.name} (${busiest.count})` : "—" },
-          {
-            label: "Near the cap",
-            value: busiest && busiest.count >= REVEAL_DAILY_CAP * 0.8 ? "yes" : "no",
-          },
-        ]}
-      />
-
-      <Ledger
-        caption="Reveals, newest first"
-        columns={COLUMNS}
-        rows={rows}
-        getRowKey={(row) => row.id}
-        error={loadError}
-        empty={{
-          title: "Nothing revealed yet",
-          detail:
-            "Contact details are masked until someone reveals one with a written reason. When they do, it appears here.",
-        }}
-      />
-    </AdminShell>
+    <LogsFrame
+      active="/admin/logs/reveals/"
+      title="Reveal log"
+      description={`Every time a masked contact detail was unmasked, by whom and why. Each person may reveal ${REVEAL_DAILY_CAP} times in a rolling 24 hours.`}
+      print={false}
+      printHref={`${base}${base.includes("?") ? "&" : "?"}print=1`}
+      actions={
+        mayExport && !page.notMigrated ? (
+          <LogsExportButton
+            noun={meta.noun}
+            request={{ surface: "reveals", window: filters.window, kind: filters.kind, q: filters.q }}
+            rowCount={matched}
+            needsApproval={exportNeedsApproval(matched, false)}
+          />
+        ) : null
+      }
+    >
+      {page.notMigrated ? (
+        <AdminEmptyState
+          title="This log is not on this environment yet"
+          detail="The migration that creates its table has not been run here. The console is fine; there is simply nothing to read until it has."
+        />
+      ) : (
+        <>
+          {daily && (
+            <MetricRail
+              metrics={[
+                { label: "Last 24h", value: daily.total },
+                { label: "People, 24h", value: daily.people },
+                { label: "Busiest, 24h", value: daily.busiest ? `${daily.busiest.name} (${daily.busiest.count})` : "—" },
+                {
+                  label: "Near the cap",
+                  value: daily.busiest && daily.busiest.count >= REVEAL_DAILY_CAP * 0.8 ? "yes" : "no",
+                },
+              ]}
+            />
+          )}
+          <LogFilterBar surface="reveals" filters={filters} />
+          {table}
+        </>
+      )}
+    </LogsFrame>
   );
 }
 
@@ -144,31 +172,52 @@ function actorLabel(name: string): string {
 }
 
 /**
- * The 24-hour window and who used it most.
+ * The 24-hour window and who used it most, counted in the database rather than
+ * off the visible page, so the rail does not change with the filter or the cap.
  *
  * Outside the component, with `now` as a parameter, because reading the clock
- * during render is impure — the same rule that moved the Ledger's timestamp
- * helper and the people page's expiry count out of their components.
+ * during render is impure. null before the table exists; the page says so.
  */
-function summarise(
-  rows: Row[],
-  now: number = Date.now(),
-): { last24h: Row[]; busiest: { name: string; count: number } | null } {
-  const dayAgo = now - 24 * 60 * 60 * 1000;
-  const last24h = rows.filter((row) => row.createdAt.getTime() >= dayAgo);
-  return { last24h, busiest: mostActive(last24h) };
-}
+async function loadDailyUse(now: number = Date.now()): Promise<{
+  total: number;
+  people: number;
+  busiest: { name: string; count: number } | null;
+} | null> {
+  let groups: Array<{ staffId: string; _count: { _all: number } }>;
+  try {
+    groups = await prisma.revealLog.groupBy({
+      by: ["staffId"],
+      where: { createdAt: { gte: new Date(now - 24 * 60 * 60 * 1000) } },
+      _count: { _all: true },
+      orderBy: { staffId: "asc" },
+    });
+  } catch (error) {
+    if (isNotMigrated(error)) return null;
+    throw error;
+  }
 
-function mostActive(rows: Row[]): { name: string; count: number } | null {
-  const counts = new Map<string, { name: string; count: number }>();
-  for (const row of rows) {
-    const entry = counts.get(row.staffId) ?? { name: row.staffName, count: 0 };
-    entry.count += 1;
-    counts.set(row.staffId, entry);
+  let top: (typeof groups)[number] | null = null;
+  for (const group of groups) if (!top || group._count._all > top._count._all) top = group;
+
+  let name: string | null = null;
+  if (top) {
+    // RevealLog.staffId carries no foreign key (it also holds `env:` ids during
+    // the cutover), so the name is resolved separately rather than joined.
+    if (top.staffId.startsWith("env:")) {
+      name = `${actorLabel(top.staffId.slice(4))} (env owner)`;
+    } else {
+      const member = await prisma.staffMember.findUnique({
+        where: { id: top.staffId },
+        select: { user: { select: { username: true, firstName: true, lastName: true } } },
+      });
+      const full = member ? [member.user.firstName, member.user.lastName].filter(Boolean).join(" ") : "";
+      name = actorLabel(full || member?.user.username || top.staffId);
+    }
   }
-  let top: { name: string; count: number } | null = null;
-  for (const entry of counts.values()) {
-    if (!top || entry.count > top.count) top = entry;
-  }
-  return top;
+
+  return {
+    total: groups.reduce((sum, group) => sum + group._count._all, 0),
+    people: groups.length,
+    busiest: top && name ? { name, count: top._count._all } : null,
+  };
 }

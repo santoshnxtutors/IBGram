@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { PageTitle, Panel } from "@/components/tutor";
 import { DashboardFrame } from "@/components/dashboard/DashboardFrame";
+import { ImpersonationBanner } from "@/app/admin/_components/ImpersonationBanner";
 import { getServerUser } from "@/lib/auth/server";
 import { loginPath, PATHNAME_HEADER } from "@/lib/return-to";
 import { maintenanceState } from "@/lib/settings/store";
@@ -72,6 +73,7 @@ export default async function DashboardLayout({
 
   return (
     <DashboardFrame name={name}>
+      <ImpersonationBanner surface="dashboard" />
       {maintenance.on ? (
         <MaintenanceGate
           notice={

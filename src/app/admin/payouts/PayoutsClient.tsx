@@ -135,6 +135,8 @@ export function PayoutRowActions({
   const router = useRouter();
   const [open, setOpen] = useState<Decision | null>(null);
   const [reference, setReference] = useState("");
+  // Empty: pay the way the tutor asked (their payout preference).
+  const [method, setMethod] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<PayoutActionResult | null>(null);
@@ -149,7 +151,7 @@ export function PayoutRowActions({
     data.set("reason", reason);
     if (open === "pay") {
       data.set("reference", reference);
-      data.set("method", "bank");
+      data.set("method", method);
     }
 
     let outcome: PayoutActionResult;
@@ -199,6 +201,17 @@ export function PayoutRowActions({
             aria-label={`Bank reference for ${who}`}
             style={FIELD}
           />
+          <select
+            value={method}
+            onChange={(event) => setMethod(event.target.value)}
+            aria-label={`How ${who} was paid`}
+            style={FIELD}
+          >
+            <option value="">As the tutor asked</option>
+            <option value="bank">Bank transfer</option>
+            <option value="upi">UPI</option>
+            <option value="manual">Manual</option>
+          </select>
           <button
             type="button"
             style={BUTTON}

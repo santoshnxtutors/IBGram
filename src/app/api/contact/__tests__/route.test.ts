@@ -43,4 +43,22 @@ describe("POST /api/contact/", () => {
     // Another address is untouched.
     expect((await send("7.7.7.7")).status).toBe(200);
   });
+
+  it("forwards a well-formed X-Automation-Parent to ingest, and drops a malformed one", async () => {
+    const { ingestLead } = await import("@/lib/leads/ingest");
+    const post = (parent: string) =>
+      POST(
+        new Request("http://localhost/api/contact/", {
+          method: "POST",
+          headers: { "x-real-ip": "6.6.6.6", "x-automation-parent": parent },
+          body: JSON.stringify({ name: "Asha", email: "asha@example.com", message: "Need an IB maths tutor." }),
+        }) as unknown as NextRequest,
+      );
+
+    await post("clrun0000000000000001");
+    expect(vi.mocked(ingestLead).mock.calls.at(-1)![0]).toMatchObject({ parentRunId: "clrun0000000000000001" });
+
+    await post("x'; drop table --");
+    expect(vi.mocked(ingestLead).mock.calls.at(-1)![0]).toMatchObject({ parentRunId: null });
+  });
 });

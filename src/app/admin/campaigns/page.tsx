@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { prisma } from "@/lib/db";
+import { emailTemplateChoices } from "@/lib/automation/actions";
 import { parseRule, type ConditionNode, type ParsedRule } from "@/lib/automation/types";
 
 import { AdminShell } from "../_components/AdminShell";
@@ -10,7 +11,7 @@ import { listViews } from "../_lib/saved-views";
 import { Ledger, type LedgerColumn } from "../_ui/ledger";
 import { StatusDot, Timestamp } from "../_ui/marks";
 import { MetricRail, Panel, Section } from "../_ui/page-shell";
-import { CampaignsClient, type ViewOption } from "./CampaignsClient";
+import { CampaignsClient, type TemplateOption, type ViewOption } from "./CampaignsClient";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Scheduled campaigns | IB Gram Admin" };
@@ -55,9 +56,9 @@ type CampaignRow = {
   autoDisabledReason: string | null;
   lastRunAt: Date | null;
   lastError: string | null;
-  /** Distinct people this campaign has emailed for real, from the run log. */
+  /** Distinct addresses this campaign has emailed for real, from the email log. */
   recipients: number;
-  /** How many of them it has emailed more than once. */
+  /** How many of them it has emailed more than once (only before send-once). */
   repeats: number;
 };
 
@@ -160,6 +161,7 @@ export default async function CampaignsPage() {
 
   let rows: CampaignRow[] = [];
   let views: ViewOption[] = [];
+  let templates: TemplateOption[] = [];
   let unreadable = 0;
   let loadError: string | null = null;
 
@@ -201,30 +203,34 @@ export default async function CampaignsPage() {
     }
 
     /**
-     * Who has already been emailed, out of the run log.
+     * Who has already been emailed, out of the email log.
      *
-     * This is the record the per-recipient story rests on, so it counts only
-     * runs that actually sent: `dryRun: false` and `status: "ok"`. A rehearsal
-     * row and a failed row both carry a `subjectId` and neither put an email in
-     * anybody's inbox.
+     * The outbound rows, not the run log: a run is `ok` when its email step was
+     * skipped because that address already had this campaign, so counting runs
+     * would call every re-sweep a second send. Only attempts that went out
+     * count; a rehearsal sends nothing and writes no row.
      */
     const ids = campaigns.map((entry) => entry.row.id);
     const sent =
       ids.length === 0
         ? []
-        : await prisma.automationRun.groupBy({
-            by: ["ruleId", "subjectId"],
-            where: { ruleId: { in: ids }, dryRun: false, status: "ok", subjectId: { not: null } },
+        : await prisma.outboundMessage.groupBy({
+            by: ["ruleId", "toRef"],
+            where: { ruleId: { in: ids }, channel: "email", status: { in: ["sent", "bounced", "complained"] } },
             _count: { _all: true },
           });
 
     const reach = new Map<string, { recipients: number; repeats: number }>();
     for (const group of sent) {
+      if (!group.ruleId) continue;
       const tally = reach.get(group.ruleId) ?? { recipients: 0, repeats: 0 };
       tally.recipients += 1;
       if (group._count._all > 1) tally.repeats += 1;
       reach.set(group.ruleId, tally);
     }
+
+    // What the Message menu offers: coded bodies plus enabled template rows.
+    templates = await emailTemplateChoices();
 
     rows = campaigns.map(({ row, rule }) => {
       const email = rule.actions.find((action) => action.type === "email");
@@ -321,23 +327,21 @@ export default async function CampaignsPage() {
                 disables it on the way past. It bounds the blast; it does not look at who is in it.
               </li>
               <li>
-                <strong>The run log</strong> records one row per recipient per run, which is the record of who has
-                already been sent to. The <em>Emailed</em> and <em>Twice</em> columns below are counted from it, so a
-                campaign that has doubled up says so.
+                <strong>Each address gets a campaign once.</strong> Before every send the engine checks the
+                email log for this campaign and that address; somebody already sent to, or held in the
+                send queue, is skipped and the run trace says so. The mail sender checks the same thing
+                again as a backstop. To reach the same people again, create a new campaign.
               </li>
               <li>
-                <strong>Nothing stops a repeat, and this page cannot give you one.</strong> The engine
-                does not refuse a second email to the same person. What would prevent it is a condition
-                bounded by the send interval — &ldquo;not nudged in the last 24 hours&rdquo; — and a saved
-                view cannot express that: its date filters take absolute dates only, so there is no
-                filter here that becomes <code>older-than-minutes</code> on the rule.
-                {" "}
-                The practical consequence, stated plainly because it is easy to walk into: a daily
-                campaign over &ldquo;tutors where verified is false&rdquo; emails every unverified tutor{" "}
-                <em>every day, indefinitely</em>. The hourly ceiling does not save you — one tick sends
-                at most 200 recipients and never reaches it. Either keep the campaign in
-                rehearsal, run it once and pause it, or build the rule by hand with a time-bounded
-                condition.
+                <strong>The email log</strong> is what the <em>Emailed</em> and <em>Twice</em> columns below
+                count. <em>Twice</em> can only be non-zero for sends made before the once-per-address rule
+                existed.
+              </li>
+              <li>
+                <strong>One sweep looks at the newest 200 records</strong> of the audience&rsquo;s table, the
+                same as every schedule rule. A view that matches people older than that never reaches them,
+                and the run log records the truncation when it happens. Narrow the view, or split it, if
+                the audience is bigger.
               </li>
             </ul>
             <p style={{ fontSize: "var(--ac-text-sm)", color: "var(--ac-ink-2)", marginTop: "8px" }}>
@@ -425,6 +429,7 @@ export default async function CampaignsPage() {
 
           <CampaignsClient
             views={views}
+            templates={templates}
             campaigns={rows.map((row) => ({
               id: row.id,
               name: row.rule.name,

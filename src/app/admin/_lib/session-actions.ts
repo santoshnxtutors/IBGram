@@ -1,6 +1,7 @@
 "use server";
 
-import { emitLowBalance } from "@/lib/automation/emit";
+import { classAudience, emitLowBalance } from "@/lib/automation/emit";
+import { dispatchEvent } from "@/lib/notifications/event";
 import { cancelledByFromAdminReason, cancelledByFromAttendance } from "@/lib/admin/attribution";
 import { columnReady } from "@/lib/admin/schema-ready";
 import { syncDemoFromSession } from "@/lib/studio/demo-booking";
@@ -702,6 +703,16 @@ export async function rescheduleSessionAction(form: FormData): Promise<SessionAc
         });
       },
     });
+    // After the commit; never throws, and nothing is raised without named ids.
+    const movedFor = await classAudience(before);
+    if (movedFor.length > 0) {
+      await dispatchEvent({
+        type: "class.rescheduled",
+        subjectType: "TeachingSession",
+        subjectId: before.id,
+        payload: { userIds: movedFor, subject: before.subject, scheduledAt: at.toISOString() },
+      });
+    }
 
     revalidatePath(SESSIONS);
     revalidatePath(TIMETABLE);
@@ -1028,6 +1039,17 @@ export async function cancelSessionAction(form: FormData): Promise<SessionAction
         burned.usedBefore,
         burned.usedBefore + 1,
       );
+    }
+    // A no-show is not a cancellation: "Class cancelled" would tell the family
+    // something untrue.
+    const cancelledFor = nextStatus === "cancelled" ? await classAudience(found.session) : [];
+    if (cancelledFor.length > 0) {
+      await dispatchEvent({
+        type: "class.cancelled",
+        subjectType: "TeachingSession",
+        subjectId: input.sessionId,
+        payload: { userIds: cancelledFor, subject: found.session.subject, status: nextStatus },
+      });
     }
 
     revalidatePath(SESSIONS);
@@ -1442,6 +1464,15 @@ export async function markAttendanceAction(form: FormData): Promise<SessionActio
         session.package.sessionsUsed,
         session.package.sessionsUsed + consumeDelta,
       );
+    }
+    const markedFor = await classAudience({ studentId: session.studentId, tutorId: session.tutorId });
+    if (markedFor.length > 0) {
+      await dispatchEvent({
+        type: "attendance.marked",
+        subjectType: "TeachingSession",
+        subjectId: session.id,
+        payload: { userIds: markedFor, subject: session.subject, studentStatus, tutorStatus },
+      });
     }
 
     revalidatePath(ATTENDANCE);

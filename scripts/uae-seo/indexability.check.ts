@@ -22,7 +22,7 @@ import { uaeSeoPagesMeta } from "../../src/lib/uae-seo/pages-data";
 
 const pathOf = (url: string) => url.replace(/^https?:\/\/[^/]+/, "");
 
-function main(): void {
+async function main(): Promise<void> {
   const { planned, written } = uaeSeoProgress();
   const routes = getUaeStaticParams().map((p) => p.path.join("/"));
   const entries = getUaeSeoSitemapEntries();
@@ -39,7 +39,7 @@ function main(): void {
   // 2. Metadata says index,follow and the canonical is self-referencing.
   let noFaqSchema = 0;
   for (const slug of routes) {
-    const page = getUaeSeoPage(slug);
+    const page = await getUaeSeoPage(slug);
     if (!page) {
       problems.push(`${slug}: route exists but getUaeSeoPage returned nothing`);
       continue;
@@ -87,4 +87,4 @@ function main(): void {
   if (problems.length > 0) process.exitCode = 1;
 }
 
-main();
+void main();

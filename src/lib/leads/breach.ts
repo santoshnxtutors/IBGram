@@ -24,6 +24,8 @@ export type SweepResult = {
   escalated: number;
   /** Lead ids stamped by this run, for the caller to log or notify on. */
   leadIds: string[];
+  /** Leads whose stamp could not be written; the next run tries them again. */
+  failed: number;
 };
 
 /**
@@ -89,79 +91,107 @@ export async function sweepBreaches(now: Date = new Date()): Promise<SweepResult
   const due = newlyBreached(candidates, now);
 
   let escalated = 0;
+  let failed = 0;
   const leadIds: string[] = [];
 
   for (const lead of due) {
-    const policy: SlaPolicyInput | null = lead.slaPolicy
-      ? {
-          id: lead.slaPolicy.id,
-          stage: lead.slaPolicy.stage,
-          minutes: lead.slaPolicy.minutes,
-          businessHoursOnly: lead.slaPolicy.businessHoursOnly,
-          escalateToId: lead.slaPolicy.escalateToId,
-          enabled: lead.slaPolicy.enabled,
-        }
-      : null;
-
-    const teamLeadId = lead.owner?.memberships.map((m) => m.team.leadId).find(Boolean) ?? null;
-    const target = escalationTarget(policy, { ownerTeamLeadId: teamLeadId });
-
-    // Conditional on the stamp still being absent, so two sweeps racing each
-    // other cannot both claim the same lead. `updateMany` with the guard in
-    // the WHERE is the cheap way to make this atomic without a transaction.
-    const stamped = await prisma.lead.updateMany({
-      where: { id: lead.id, slaBreachedAt: null },
-      data: { slaBreachedAt: now, escalatedAt: target ? now : null },
-    });
-    if (stamped.count === 0) continue;
-
-    leadIds.push(lead.id);
-    if (target) escalated += 1;
-
-    /**
-     * The other half of the escalation: the notice itself.
-     *
-     * Placed after the guarded stamp, so a sweep that lost the race announces
-     * nothing, and before the audit row, so the trail records who was actually
-     * told rather than who we intended to tell.
-     *
-     * `raiseNotification` returns its failure instead of throwing, on purpose:
-     * the breach is already stamped at this point, and letting a notification
-     * failure escape would abandon every remaining lead in this pass — the
-     * sweep would stop stamping because the inbox was unavailable.
-     */
-    const recipients = await escalationRecipients(target);
-    const raised = await raiseNotification(
-      breachNotification({ leadId: lead.id, dueAt: lead.slaDueAt }),
-      recipients,
-    );
-
-    await prisma.auditLog
-      .create({
-        data: {
-          actorId: null,
-          action: "lead.sla_breached",
-          entityType: "Lead",
-          entityId: lead.id,
-          metadata: {
-            ownerId: lead.ownerId,
-            dueAt: lead.slaDueAt?.toISOString() ?? null,
-            breachedAt: now.toISOString(),
-            escalatedTo: target,
-            // Null target means nobody specific owns the escalation, which the
-            // Problems queue shows to every lead rather than dropping.
-            escalationScope: target ? "named" : "all-leads",
-            // Who was told, and whether telling them worked. Without this the
-            // only record of a failed escalation is a notification that is
-            // simply absent, which reads identically to one nobody opened.
-            notifiedStaffIds: recipients,
-            notificationsCreated: raised.created,
-            notificationError: raised.error,
-          },
-        },
-      })
-      .catch(() => undefined);
+    // One lead's failed write must not abandon the rest of the pass: this runs
+    // from the five-minute tick, and an exception here would leave every lead
+    // after it unstamped until the bad row cleared. It stays unstamped itself,
+    // so the next pass simply tries it again.
+    try {
+      const outcome = await stampBreach(lead, now);
+      if (outcome === "lost-race") continue;
+      leadIds.push(lead.id);
+      if (outcome === "escalated") escalated += 1;
+    } catch (error) {
+      failed += 1;
+      console.error(`[leads] could not stamp the breach on lead ${lead.id}:`, error);
+    }
   }
 
-  return { scanned: candidates.length, breached: leadIds.length, escalated, leadIds };
+  return { scanned: candidates.length, breached: leadIds.length, escalated, leadIds, failed };
+}
+
+type BreachCandidate = {
+  id: string;
+  ownerId: string | null;
+  slaDueAt: Date | null;
+  slaPolicy: SlaPolicyInput | null;
+  owner: { memberships: Array<{ team: { leadId: string | null } }> } | null;
+};
+
+/** Stamp, announce and record one breach. */
+async function stampBreach(
+  lead: BreachCandidate,
+  now: Date,
+): Promise<"escalated" | "stamped" | "lost-race"> {
+  const policy: SlaPolicyInput | null = lead.slaPolicy
+    ? {
+        id: lead.slaPolicy.id,
+        stage: lead.slaPolicy.stage,
+        minutes: lead.slaPolicy.minutes,
+        businessHoursOnly: lead.slaPolicy.businessHoursOnly,
+        escalateToId: lead.slaPolicy.escalateToId,
+        enabled: lead.slaPolicy.enabled,
+      }
+    : null;
+
+  const teamLeadId = lead.owner?.memberships.map((m) => m.team.leadId).find(Boolean) ?? null;
+  const target = escalationTarget(policy, { ownerTeamLeadId: teamLeadId });
+
+  // Conditional on the stamp still being absent, so two sweeps racing each
+  // other cannot both claim the same lead. `updateMany` with the guard in
+  // the WHERE is the cheap way to make this atomic without a transaction.
+  const stamped = await prisma.lead.updateMany({
+    where: { id: lead.id, slaBreachedAt: null },
+    data: { slaBreachedAt: now, escalatedAt: target ? now : null },
+  });
+  if (stamped.count === 0) return "lost-race";
+
+  /**
+   * The other half of the escalation: the notice itself.
+   *
+   * Placed after the guarded stamp, so a sweep that lost the race announces
+   * nothing, and before the audit row, so the trail records who was actually
+   * told rather than who we intended to tell.
+   *
+   * `raiseNotification` returns its failure instead of throwing, on purpose:
+   * the breach is already stamped at this point, and letting a notification
+   * failure escape would abandon every remaining lead in this pass — the
+   * sweep would stop stamping because the inbox was unavailable.
+   */
+  const recipients = await escalationRecipients(target);
+  const raised = await raiseNotification(
+    breachNotification({ leadId: lead.id, dueAt: lead.slaDueAt }),
+    recipients,
+  );
+
+  await prisma.auditLog
+    .create({
+      data: {
+        actorId: null,
+        action: "lead.sla_breached",
+        entityType: "Lead",
+        entityId: lead.id,
+        metadata: {
+          ownerId: lead.ownerId,
+          dueAt: lead.slaDueAt?.toISOString() ?? null,
+          breachedAt: now.toISOString(),
+          escalatedTo: target,
+          // Null target means nobody specific owns the escalation, which the
+          // Problems queue shows to every lead rather than dropping.
+          escalationScope: target ? "named" : "all-leads",
+          // Who was told, and whether telling them worked. Without this the
+          // only record of a failed escalation is a notification that is
+          // simply absent, which reads identically to one nobody opened.
+          notifiedStaffIds: recipients,
+          notificationsCreated: raised.created,
+          notificationError: raised.error,
+        },
+      },
+    })
+    .catch(() => undefined);
+
+  return target ? "escalated" : "stamped";
 }

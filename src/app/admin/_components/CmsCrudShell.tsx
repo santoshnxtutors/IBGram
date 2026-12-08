@@ -4,6 +4,8 @@ import { startTransition, useCallback, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Check, AlertTriangle, Save, X, Trash2 } from "lucide-react";
 
+import { MIN_REASON_LENGTH } from "../_ui/ReasonDialog";
+
 type ToastState = { tone: "ok" | "err"; message: string } | null;
 
 export function CrudToast({ toast }: { toast: ToastState }) {
@@ -23,6 +25,8 @@ export function CrudToast({ toast }: { toast: ToastState }) {
 export function useCrudForm<TItem>(
   endpoint: string,
   router: ReturnType<typeof useRouter>,
+  /** The SEO rule routes take `?id=` on the collection rather than `/[id]`. */
+  { idInQuery = false }: { idInQuery?: boolean } = {},
 ) {
   const [toast, setToast] = useState<ToastState>(null);
   const [busy, setBusy] = useState(false);
@@ -76,11 +80,25 @@ export function useCrudForm<TItem>(
 
   const remove = useCallback(
     async (id: string, label: string) => {
-      if (!window.confirm(`Delete "${label}"? This cannot be undone.`)) return;
+      // The server refuses a delete without a reason and writes it on the audit
+      // row; asked here so the cancel path is the same one click as before.
+      const reason = window.prompt(
+        `Delete "${label}"? This cannot be undone.\n\nWhy are you deleting it? (at least ${MIN_REASON_LENGTH} characters, kept on the audit trail)`,
+      );
+      if (reason === null) return;
+      if (reason.trim().length < MIN_REASON_LENGTH) {
+        showToast(`Not deleted: write a reason of at least ${MIN_REASON_LENGTH} characters.`, "err");
+        return;
+      }
       setBusy(true);
       try {
-        const res = await fetch(`${endpoint}/${id}`, { method: "DELETE", cache: "no-store" });
-        if (!res.ok) throw new Error(`Delete failed (${res.status})`);
+        const res = await fetch(idInQuery ? `${endpoint}?id=${encodeURIComponent(id)}` : `${endpoint}/${id}`, {
+          method: "DELETE",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reason: reason.trim() }),
+        });
+        if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? `Delete failed (${res.status})`);
         showToast("Deleted");
         startTransition(() => router.refresh());
       } catch (err) {
@@ -89,7 +107,7 @@ export function useCrudForm<TItem>(
         setBusy(false);
       }
     },
-    [endpoint, router, showToast],
+    [endpoint, idInQuery, router, showToast],
   );
 
   return { toast, busy, submit, remove } as const;

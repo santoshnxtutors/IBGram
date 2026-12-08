@@ -208,9 +208,27 @@ const nextConfig: NextConfig = {
     // Cloudflare Turnstile (signup): its script loads from challenges.cloudflare.com. Without it in
     // script-src the widget never renders, no token is sent, and once TURNSTILE_SECRET_KEY is set the
     // backend rejects every signup. Its iframe and calls are already covered by https: below.
+    //
+    // script-src-attr 'none' (Dec 2026): no inline event-handler ATTRIBUTES (`<img onerror=...>`),
+    // the usual payload of an HTML injection. Inline <script> elements still run, under
+    // script-src. Checked before adding: React attaches handlers with addEventListener, and
+    // neither our built chunks nor Razorpay's checkout.js, gtag.js, Turnstile's api.js or
+    // Jitsi's external_api.js set an on* attribute. Browsers without script-src-attr fall
+    // back to script-src, i.e. today's behaviour.
+    //
+    // Deliberately NOT tightened, because each would break something live:
+    //   'unsafe-eval'   Excalidraw's font subsetting (harfbuzz/woff2, Emscripten embind) builds
+    //                   functions with Function() when the board exports or copies an image,
+    //                   and JSXGraph feature-detects ES6 the same way.
+    //   'unsafe-inline' Next's own bootstrap and RSC payload are inline scripts. Nonces would
+    //                   force every page to render per request, including the ~9,500
+    //                   prerendered SEO pages, and proxy.ts deliberately matches only a few paths.
+    //   connect-src https: wss:  LiveKit's host and region endpoints, Razorpay, and GA/Ads
+    //                   collection hosts (country Google domains included) are open-ended sets;
+    //                   a fixed list silently drops classes or payments when one changes.
     const csp = isProd
-      ? "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline' https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com https://meet.jit.si https://checkout.razorpay.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://www.google.com https://www.google.co.in https://googleads.g.doubleclick.net https://www.googleadservices.com https://*.googleusercontent.com https://images.unsplash.com https://randomuser.me https://api.qrserver.com https://res.cloudinary.com https://www.googletagmanager.com https://www.google-analytics.com; font-src 'self'; connect-src 'self' https: wss:; frame-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self' https://*.razorpay.com; frame-ancestors 'none'; upgrade-insecure-requests;"
-      : "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline' https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com https://meet.jit.si https://checkout.razorpay.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://www.google.com https://www.google.co.in https://googleads.g.doubleclick.net https://www.googleadservices.com https://www.ibgram.com https://*.googleusercontent.com https://images.unsplash.com https://randomuser.me https://api.qrserver.com https://www.googletagmanager.com https://www.google-analytics.com; font-src 'self'; connect-src 'self' http: https: ws: wss:; frame-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self' https://*.razorpay.com; frame-ancestors 'none';";
+      ? "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline' https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com https://meet.jit.si https://checkout.razorpay.com https://challenges.cloudflare.com; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://www.google.com https://www.google.co.in https://googleads.g.doubleclick.net https://www.googleadservices.com https://*.googleusercontent.com https://images.unsplash.com https://randomuser.me https://api.qrserver.com https://res.cloudinary.com https://www.googletagmanager.com https://www.google-analytics.com; font-src 'self'; connect-src 'self' https: wss:; frame-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self' https://*.razorpay.com; frame-ancestors 'none'; upgrade-insecure-requests;"
+      : "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline' https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com https://meet.jit.si https://checkout.razorpay.com https://challenges.cloudflare.com; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://www.google.com https://www.google.co.in https://googleads.g.doubleclick.net https://www.googleadservices.com https://www.ibgram.com https://*.googleusercontent.com https://images.unsplash.com https://randomuser.me https://api.qrserver.com https://www.googletagmanager.com https://www.google-analytics.com; font-src 'self'; connect-src 'self' http: https: ws: wss:; frame-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self' https://*.razorpay.com; frame-ancestors 'none';";
 
     const baseHeaders = [
       { key: "Content-Security-Policy", value: csp },

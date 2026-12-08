@@ -76,19 +76,28 @@ export function BookingsPanel({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      const { bookings: rows } = await fetchMyBookings();
-      setBookings(rows.filter((b) => b.viewerRole === role && !isClass(b)));
-      setFailed(false);
-    } catch {
-      // Said, not hidden: an empty list here would tell a tutor that nobody
-      // has asked for a demo, when the truth is that the list did not load.
-      setFailed(true);
-    } finally {
-      setLoading(false);
-    }
-  }, [role]);
+  /**
+   * State is written from the promise's continuations, never from the body:
+   * `react-hooks/set-state-in-effect` is flow-insensitive and reads a direct
+   * call (even after an `await`) as a render loop when the effect runs this.
+   */
+  const load = useCallback(
+    () =>
+      fetchMyBookings().then(
+        ({ bookings: rows }) => {
+          setBookings(rows.filter((b) => b.viewerRole === role && !isClass(b)));
+          setFailed(false);
+          setLoading(false);
+        },
+        () => {
+          // Said, not hidden: an empty list here would tell a tutor that nobody
+          // has asked for a demo, when the truth is that the list did not load.
+          setFailed(true);
+          setLoading(false);
+        },
+      ),
+    [role],
+  );
 
   useEffect(() => {
     load();

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Save } from "lucide-react";
 
@@ -40,6 +40,15 @@ function normalizePath(value: string) {
   return clean.endsWith("/") ? clean : `${clean}/`;
 }
 
+/** The (up to) three tutors a page has saved, in their stored order. */
+function slotsFor(placements: SlotPlacement[], path: string) {
+  return placements
+    .filter((placement) => placement.pagePath === path)
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .slice(0, 3)
+    .map((placement) => placement.tutorId);
+}
+
 const FIELD_CLASS = "h-9 w-full min-w-0 rounded-[var(--ac-radius-sm)] border px-2";
 const FIELD_STYLE = {
   borderColor: "var(--ac-line-strong)",
@@ -70,26 +79,25 @@ export function TutorVisibilityClient({
   const router = useRouter();
   const [pagePath, setPagePath] = useState(pageOptions[0]?.path ?? "/");
   const [customPath, setCustomPath] = useState("");
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const activePagePath = normalizePath(customPath || pagePath);
+  const activePageLabel = pageOptions.find((option) => option.path === activePagePath)?.label || activePagePath;
+
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => slotsFor(placements, activePagePath));
   // One piece of state, not two: the text and whether it failed are the same
   // fact, and keeping them apart let a stale "Saved" sit next to a red tone.
   const [message, setMessage] = useState<{ text: string; failed: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const activePagePath = normalizePath(customPath || pagePath);
-  const activePageLabel = pageOptions.find((option) => option.path === activePagePath)?.label || activePagePath;
-
   // Switching page resets the three slots to whatever that page has saved.
   // `placements` gets a new identity on every server render, so a save followed
-  // by router.refresh() re-primes the slots from the stored order.
-  useEffect(() => {
-    const ids = placements
-      .filter((placement) => placement.pagePath === activePagePath)
-      .sort((a, b) => a.sortOrder - b.sortOrder)
-      .slice(0, 3)
-      .map((placement) => placement.tutorId);
-    setSelectedIds(ids);
-  }, [activePagePath, placements]);
+  // by router.refresh() re-primes the slots from the stored order. Adjusted
+  // during render (React's pattern for state derived from a changed input), not
+  // in an effect, so the stale slots never paint for a frame.
+  const [primedFor, setPrimedFor] = useState({ path: activePagePath, placements });
+  if (primedFor.path !== activePagePath || primedFor.placements !== placements) {
+    setPrimedFor({ path: activePagePath, placements });
+    setSelectedIds(slotsFor(placements, activePagePath));
+  }
 
   const updateSlot = (index: number, tutorId: string) => {
     setSelectedIds((prev) => {

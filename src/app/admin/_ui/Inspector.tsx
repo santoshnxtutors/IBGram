@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 
 import type { InspectorField, InspectorRecord } from "../_lib/inspector";
 import { maskField } from "../_lib/masking";
+import { AuditTrail } from "./AuditTrail";
 import { RevealField } from "./RevealField";
 import { buildHref, type QueryInput } from "./ledger-state";
 import { lockBodyScroll } from "./scroll-lock";
@@ -223,7 +224,7 @@ export function Inspector({ record, basePath, query, actions }: InspectorProps) 
               </Block>
 
               <Block label="Change history">
-                <AuditTrail record={record} />
+                <AuditTrail entries={record.audit} restricted={record.auditRestricted} truncated={record.auditTruncated} />
               </Block>
 
               {record.related.map((group) => (
@@ -275,6 +276,24 @@ export function Inspector({ record, basePath, query, actions }: InspectorProps) 
   );
 }
 
+/** A link styled as an inspector action, e.g. to the record's full page. */
+export function InspectorLink({ href, children }: { href: string; children: string }) {
+  return (
+    <Link
+      href={href}
+      className="inline-flex items-center rounded-[var(--ac-radius-sm)] border px-3 py-1.5 font-semibold"
+      style={{
+        borderColor: "var(--ac-line-strong)",
+        background: "var(--ac-surface)",
+        color: "var(--ac-ink-2)",
+        fontSize: "var(--ac-text-xs)",
+      }}
+    >
+      {children}
+    </Link>
+  );
+}
+
 function Block({ label, children }: { label: string; children: ReactNode }) {
   return (
     <section className="border-t px-4 py-3 first:border-t-0" style={{ borderColor: "var(--ac-line)" }}>
@@ -313,83 +332,5 @@ function FieldRow({ field }: { field: InspectorField }) {
         )}
       </dd>
     </div>
-  );
-}
-
-function AuditTrail({ record }: { record: InspectorRecord }) {
-  if (record.audit.length === 0) {
-    return (
-      <p style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
-        {record.auditRestricted
-          ? "Change history needs the audit log capability."
-          : "No recorded changes yet."}
-      </p>
-    );
-  }
-
-  return (
-    <>
-      <ol className="space-y-2.5">
-        {record.audit.map((entry) => (
-          <li
-            key={entry.id}
-            className="border-t pt-2.5 first:border-t-0 first:pt-0"
-            style={{ borderColor: "var(--ac-line)" }}
-          >
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-              <span
-                className="ac-data font-semibold"
-                style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink)" }}
-              >
-                {entry.action}
-              </span>
-              <time dateTime={entry.at} style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
-                {entry.atLabel}
-              </time>
-            </div>
-
-            <p style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-2)" }}>by {entry.actor}</p>
-
-            {entry.reason && (
-              <p
-                className="mt-1 rounded-[var(--ac-radius-sm)] px-2 py-1"
-                style={{
-                  fontSize: "var(--ac-text-xs)",
-                  color: "var(--ac-ink-2)",
-                  background: "var(--ac-surface-2)",
-                }}
-              >
-                {entry.reason}
-              </p>
-            )}
-
-            {entry.diff.length > 0 && (
-              <ul className="mt-1 space-y-0.5">
-                {entry.diff.map((change) => (
-                  <li key={change.field} className="min-w-0 break-words">
-                    <span className="ac-data" style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
-                      {change.field}
-                    </span>{" "}
-                    <span style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
-                      {change.before}
-                    </span>{" "}
-                    <span aria-hidden style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
-                      →
-                    </span>{" "}
-                    <span style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink)" }}>{change.after}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </li>
-        ))}
-      </ol>
-
-      {record.auditTruncated && (
-        <p className="mt-2" style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
-          Showing the {record.audit.length} most recent changes.
-        </p>
-      )}
-    </>
   );
 }

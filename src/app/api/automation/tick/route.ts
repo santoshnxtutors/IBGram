@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { eraseDueDeletions } from "@/app/admin/_lib/account-deletion";
 import { sendDueReports } from "@/app/admin/_lib/report-sender";
 import { tick } from "@/lib/automation/tick";
+import { recordJobRun } from "@/lib/platform/jobs";
 
 export const dynamic = "force-dynamic";
 
@@ -49,7 +50,7 @@ export async function POST(request: NextRequest) {
     // allowed to fail the rule sweep.
     let reports: Awaited<ReturnType<typeof sendDueReports>> | { error: string };
     try {
-      reports = await sendDueReports();
+      reports = (await recordJobRun("scheduled-reports", () => sendDueReports())) ?? { error: "Paused" };
     } catch (error) {
       reports = { error: error instanceof Error ? error.message : "Reports failed" };
     }
@@ -57,7 +58,7 @@ export async function POST(request: NextRequest) {
     // reports: reported, never allowed to fail the rule sweep.
     let deletions: Awaited<ReturnType<typeof eraseDueDeletions>> | { error: string };
     try {
-      deletions = await eraseDueDeletions();
+      deletions = (await recordJobRun("account-deletions", () => eraseDueDeletions())) ?? { error: "Paused" };
     } catch (error) {
       deletions = { error: error instanceof Error ? error.message : "Deletion sweep failed" };
     }

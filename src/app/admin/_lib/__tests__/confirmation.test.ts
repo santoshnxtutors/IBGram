@@ -47,13 +47,37 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
+/**
+ * The gate resolves the caller before it reads the reason (so a caller without
+ * the capability gets the 404, not a "write a reason" that confirms the action
+ * exists). A spy on getStaffContext does not reach that internal call, so the
+ * session and the staff row behind it are what these specs set.
+ */
+const signedIn = vi.hoisted(() => ({ level: null as "owner" | "viewer" | null }));
+vi.mock("../admin-auth", () => ({
+  getAdminSession: vi.fn(async () =>
+    signedIn.level
+      ? { username: "asha", role: signedIn.level, permissions: [], issuedAt: 1, expiresAt: 9_999_999_999_999 }
+      : null,
+  ),
+}));
+
+const { prisma } = await import("@/lib/db");
+function signInAs(level: "owner" | "viewer") {
+  signedIn.level = level;
+  vi.mocked(prisma.user.findFirst).mockResolvedValue({
+    id: "user-1",
+    username: "asha",
+    email: "asha@ibgram.com",
+    staffMember: { id: "staff-1", level, status: "active", grants: [], scopes: [] },
+  } as never);
+}
+
 const { AccessDeniedError, requireConfirmed, refusePublishWithoutRights, isMissingTableError } =
   await import("../access");
 const { mutateAs, diffOf } = await import("../audit");
 const { effectiveCapabilities } = await import("../capabilities");
-const accessModule = await import("../access");
-
-type StaffContext = Awaited<ReturnType<typeof accessModule.getStaffContext>>;
+type StaffContext = Awaited<ReturnType<typeof import("../access").getStaffContext>>;
 
 function contextFor(level: "owner" | "manager", overrides: Partial<NonNullable<StaffContext>> = {}) {
   return {
@@ -73,20 +97,36 @@ function contextFor(level: "owner" | "manager", overrides: Partial<NonNullable<S
 
 beforeEach(() => {
   auditRows.length = 0;
-  vi.spyOn(accessModule, "getStaffContext");
+  signedIn.level = null;
+  vi.mocked(prisma.user.findFirst).mockResolvedValue(null);
 });
 
 describe("requireConfirmed", () => {
   it("refuses a privileged action with no reason", async () => {
-    vi.spyOn(accessModule, "getStaffContext").mockResolvedValue(contextFor("owner"));
+    signInAs("owner");
     await expect(requireConfirmed("access.manage", "")).rejects.toBeInstanceOf(AccessDeniedError);
   });
 
   it("refuses a reason too short to mean anything", async () => {
-    vi.spyOn(accessModule, "getStaffContext").mockResolvedValue(contextFor("owner"));
+    signInAs("owner");
     // "fixing" is 6 characters: the kind of placeholder that defeats the point.
     await expect(requireConfirmed("access.manage", "fixing")).rejects.toBeInstanceOf(AccessDeniedError);
     await expect(requireConfirmed("access.manage", "       ")).rejects.toBeInstanceOf(AccessDeniedError);
+  });
+
+  it("answers 404 to a caller without the capability before it asks for a reason", async () => {
+    // A viewer who leaves the reason out learns nothing: the same not-found a
+    // missing route gives, not a prompt that says the action is real.
+    signInAs("viewer");
+    await expect(requireConfirmed("access.manage", "")).rejects.toThrow("NEXT_NOT_FOUND");
+    signedIn.level = null;
+    await expect(requireConfirmed("access.manage", "")).rejects.toThrow("NEXT_NOT_FOUND");
+  });
+
+  it("returns the caller once the capability and a real reason are both there", async () => {
+    signInAs("owner");
+    const ctx = await requireConfirmed("access.manage", "Granting Priya the payouts desk, ticket 88.");
+    expect(ctx.staffId).toBe("staff-1");
   });
 });
 

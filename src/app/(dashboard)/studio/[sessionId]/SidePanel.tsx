@@ -10,19 +10,22 @@ import {
   CHANNEL_TOPIC,
   type ChannelMessage,
   type HandState,
+  type KeptDoubt,
   MAX_DOUBT_LENGTH,
-  applyHand,
   encodeMessage,
   handQueue,
+  mayPinDoubt,
   maySend,
   type OutgoingMessage,
   parseMessage,
 } from "@/lib/studio/channel";
 import type { ClassroomThread } from "@/lib/studio/classroom-chat";
+import { MODERATION_TOPIC, fromTutor, parseModeration } from "@/lib/studio/moderation";
 import { coalesce } from "@/lib/studio/poll";
 import { sendRefusal, type Viewer } from "@/lib/threads/types";
 
 import { recordChannelAction } from "./actions";
+import { useKeptSignals } from "./useKeptSignals";
 
 /**
  * Chat, raised hands and pinned doubts.
@@ -199,43 +202,49 @@ export function SidePanel({ room, roomId, role, canPublish, nameOf, tab }: Props
 
   /* ---------------------------------------------------------------- the chat */
 
+  /** One read of the thread: the whole of it once, then only what changed since the last read. */
+  const readOnce = useCallback(async () => {
+    const mine = ++latestRead.current;
+    const query = new URLSearchParams();
+    if (onScreen.current && document.visibilityState === "visible") query.set("read", "1");
+    if (cursor.current) query.set("since", cursor.current);
+    const search = query.toString();
+    try {
+      const res = await fetch(search ? `${endpoint}?${search}` : endpoint, { cache: "no-store" });
+      const body = await res.json().catch(() => null);
+      // Before the stale check: whoever sent those lines should see them read
+      // even when a newer read here is the one that gets drawn.
+      if (body?.marked > 0) ping();
+      if (mine !== latestRead.current) return;
+      if (!res.ok || !body?.thread) {
+        setLoadError(body?.error ?? "The class chat could not be loaded.");
+        return;
+      }
+      const loaded = body.thread as ClassroomThread;
+      lines.current = cursor.current ? mergeLines(lines.current, loaded.messages) : loaded.messages;
+      cursor.current = typeof body.cursor === "string" ? body.cursor : null;
+      const arrived = new Set(lines.current.map((message) => message.id));
+      setThread({ ...loaded, messages: lines.current });
+      setLoadError(null);
+      setBubbles((current) => current.filter((bubble) => !bubble.serverId || !arrived.has(bubble.serverId)));
+    } catch {
+      if (mine === latestRead.current) setLoadError("The class chat could not be loaded. Check your connection.");
+    }
+  }, [endpoint, ping]);
+
   /**
-   * Read the thread: the whole of it once, then only what changed since the
-   * last read. One read at a time — every line rings every browser, and a
-   * burst of rings folds into a single read after the one in flight.
+   * One read at a time — every line rings every browser, and a burst of rings
+   * folds into a single read after the one in flight.
+   *
+   * The coalescer is built on first use, inside the callback, not during
+   * render: built in a `useMemo` it was handed a function that reads refs
+   * while React was rendering, which is the `react-hooks/refs` failure.
    */
-  const read = useMemo(
-    () =>
-      coalesce(async () => {
-        const mine = ++latestRead.current;
-        const query = new URLSearchParams();
-        if (onScreen.current && document.visibilityState === "visible") query.set("read", "1");
-        if (cursor.current) query.set("since", cursor.current);
-        const search = query.toString();
-        try {
-          const res = await fetch(search ? `${endpoint}?${search}` : endpoint, { cache: "no-store" });
-          const body = await res.json().catch(() => null);
-          // Before the stale check: whoever sent those lines should see them read
-          // even when a newer read here is the one that gets drawn.
-          if (body?.marked > 0) ping();
-          if (mine !== latestRead.current) return;
-          if (!res.ok || !body?.thread) {
-            setLoadError(body?.error ?? "The class chat could not be loaded.");
-            return;
-          }
-          const loaded = body.thread as ClassroomThread;
-          lines.current = cursor.current ? mergeLines(lines.current, loaded.messages) : loaded.messages;
-          cursor.current = typeof body.cursor === "string" ? body.cursor : null;
-          const arrived = new Set(lines.current.map((message) => message.id));
-          setThread({ ...loaded, messages: lines.current });
-          setLoadError(null);
-          setBubbles((current) => current.filter((bubble) => !bubble.serverId || !arrived.has(bubble.serverId)));
-        } catch {
-          if (mine === latestRead.current) setLoadError("The class chat could not be loaded. Check your connection.");
-        }
-      }),
-    [endpoint, ping],
-  );
+  const reader = useRef<{ of: () => Promise<void>; run: () => Promise<void> } | null>(null);
+  const read = useCallback(() => {
+    if (reader.current?.of !== readOnce) reader.current = { of: readOnce, run: coalesce(readOnce) };
+    return reader.current.run();
+  }, [readOnce]);
 
   // On mount, and again on a move into or out of a breakout: pings sent in the
   // other room never reached this one.
@@ -375,14 +384,36 @@ export function SidePanel({ room, roomId, role, canPublish, nameOf, tab }: Props
 
   /* ------------------------------------------------------- hands and doubts */
 
+  /**
+   * The doubts a reload took away, back from the record. One already drawn
+   * from a live packet is not drawn twice: it is kept under the id it
+   * travelled with.
+   */
+  const restoreDoubts = useCallback(
+    (kept: KeptDoubt[]) => {
+      const restored: Doubt[] = kept.map((doubt) => ({
+        kind: "doubt.pin",
+        id: doubt.id,
+        at: doubt.at,
+        text: doubt.text,
+        identity: doubt.identity,
+        mine: doubt.identity === me,
+      }));
+      const known = new Set(restored.map((doubt) => doubt.id));
+      setDoubts((drawn) => [...restored, ...drawn.filter((doubt) => !known.has(doubt.id))]);
+    },
+    [me],
+  );
+  const moveHand = useKeptSignals(roomId, setHands, restoreDoubts);
+
   useEffect(() => {
     const onData = (
       payload: Uint8Array,
-      participant?: { identity?: string },
+      participant?: { identity?: string; attributes?: Readonly<Record<string, string>> },
       _kind?: unknown,
       topic?: string,
     ) => {
-      if (topic !== CHANNEL_TOPIC) return;
+      if (topic !== CHANNEL_TOPIC && topic !== MODERATION_TOPIC) return;
 
       /**
        * The sender is LiveKit's participant record, never anything inside the
@@ -393,12 +424,23 @@ export function SidePanel({ room, roomId, role, canPublish, nameOf, tab }: Props
       const identity = participant?.identity;
       if (!identity) return;
 
-      let parsed: ChannelMessage | null;
+      let body: unknown;
       try {
-        parsed = parseMessage(JSON.parse(new TextDecoder().decode(payload)));
+        body = JSON.parse(new TextDecoder().decode(payload));
       } catch {
         return;
       }
+
+      // The tutor took somebody's hand down. Without this the student's own
+      // button still said "Lower hand" after the tutor had answered them.
+      if (topic === MODERATION_TOPIC) {
+        const moderation = parseModeration(body);
+        if (moderation?.kind !== "hand.clear" || !fromTutor(participant)) return;
+        moveHand({ identity: moderation.target, kind: "hand.lower", at: Date.now() });
+        return;
+      }
+
+      const parsed: ChannelMessage | null = parseMessage(body);
       if (!parsed) return;
 
       if (parsed.kind === "chat") {
@@ -406,19 +448,20 @@ export function SidePanel({ room, roomId, role, canPublish, nameOf, tab }: Props
         return;
       }
       if (parsed.kind === "hand.raise" || parsed.kind === "hand.lower") {
-        const hand = parsed;
-        setHands((current) => applyHand(current, identity, hand));
+        moveHand({ identity, kind: parsed.kind, at: parsed.at });
         return;
       }
       const doubt = parsed;
-      setDoubts((current) => [...current, { ...doubt, identity, mine: false }]);
+      setDoubts((current) =>
+        current.some((line) => line.id === doubt.id) ? current : [...current, { ...doubt, identity, mine: false }],
+      );
     };
 
     room.on(RoomEvent.DataReceived, onData);
     return () => {
       room.off(RoomEvent.DataReceived, onData);
     };
-  }, [room, read]);
+  }, [room, read, moveHand]);
 
   useEffect(() => {
     const el = doubtsRef.current;
@@ -434,15 +477,16 @@ export function SidePanel({ room, roomId, role, canPublish, nameOf, tab }: Props
         const doubt: Doubt = { ...message, at, identity: me, mine: true };
         setDoubts((current) => [...current, doubt]);
       } else {
-        setHands((current) => applyHand(current, me, { kind: message.kind, at }));
+        moveHand({ identity: me, kind: message.kind, at });
       }
       void recordChannelAction({
         roomId,
         kind: message.kind,
         text: message.kind === "doubt.pin" ? message.text : undefined,
+        id: message.kind === "doubt.pin" ? message.id : undefined,
       });
     },
-    [publish, me, roomId],
+    [publish, me, roomId, moveHand],
   );
 
   const pinDoubt = () => {
@@ -560,7 +604,7 @@ export function SidePanel({ room, roomId, role, canPublish, nameOf, tab }: Props
                     pinDoubt();
                   }
                 }}
-                placeholder="What did not make sense?"
+                placeholder={role === "tutor" ? "What did the student ask?" : "What did not make sense?"}
                 aria-label="Pin a doubt"
                 className="min-h-11 min-w-0 flex-1 rounded-[var(--ac-radius-sm)] border px-3 text-[length:var(--ac-text-sm)]"
                 style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" }}
@@ -568,7 +612,7 @@ export function SidePanel({ room, roomId, role, canPublish, nameOf, tab }: Props
               <button
                 type="button"
                 onClick={pinDoubt}
-                disabled={!doubtDraft.trim() || role !== "student"}
+                disabled={!doubtDraft.trim() || !mayPinDoubt(role)}
                 className="shrink-0 rounded-[var(--ac-radius-sm)] px-4 text-[length:var(--ac-text-sm)] font-semibold disabled:opacity-40"
                 style={{ background: "var(--ac-navy-500)", color: "#fff", minHeight: 44 }}
               >
@@ -578,8 +622,9 @@ export function SidePanel({ room, roomId, role, canPublish, nameOf, tab }: Props
 
             {role !== "student" && (
               <p className="mt-2 text-[length:var(--ac-text-xs)] leading-5" style={{ color: "var(--ac-ink-3)" }}>
-                Only the student pins a doubt — it becomes their homework, in their own words.
-                Set work in the lesson note instead.
+                {mayPinDoubt(role)
+                  ? "Pin what the student asked out loud. It goes on their homework with the board attached, and the record keeps that you pinned it. Set other work in the lesson note."
+                  : "Only the student, or the tutor for them, pins a doubt — it becomes the student's homework."}
               </p>
             )}
           </div>

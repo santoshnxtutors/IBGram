@@ -5,6 +5,7 @@ import { AdminEmptyState, AdminPageHeader } from "../_components/AdminPrimitives
 import { requireCapability, can, canSeeContactDetails } from "../_lib/access";
 import { listMacros } from "../_lib/macros";
 import { querySurface } from "../_lib/surface-query";
+import { scopeWhere, withScope } from "../_lib/scope";
 import { exportNeedsApproval } from "../_lib/audit";
 import { Ledger, type LedgerColumn } from "../_ui/ledger";
 import { applyColumnPreference } from "../_ui/ledger-state";
@@ -23,7 +24,7 @@ import { FilterButton } from "../_ui/FilterSheet";
 import { FilterChips } from "../_ui/FilterChips";
 import { GroupMenu } from "../_ui/GroupMenu";
 import { ColumnPickerButton } from "../_ui/ColumnPicker";
-import { LeadsBulkBar } from "./LeadsBulkBar";
+import { LeadRecordActions, LeadsBulkBar } from "./LeadsBulkBar";
 import { LeadsViewTabs } from "./LeadsViewTabs";
 
 export const dynamic = "force-dynamic";
@@ -151,7 +152,7 @@ export default async function AdminLeadsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireCapability("leads.view");
+  const viewer = await requireCapability("leads.view");
   const query = await searchParams;
 
   let result: Awaited<ReturnType<typeof querySurface<LeadRow>>> = null;
@@ -159,9 +160,11 @@ export default async function AdminLeadsPage({
   let loadError: string | null = null;
 
   try {
-    result = await querySurface<LeadRow>(SURFACE, query);
+    // The viewer's territory narrows the rows and the rail alike.
+    result = await querySurface<LeadRow>(SURFACE, query, viewer);
     const grouped = await prisma.contactLead.groupBy({
       by: ["status"],
+      where: withScope({}, scopeWhere(viewer, "leads")),
       _count: { _all: true },
     });
     counts = grouped.map((entry) => ({ status: entry.status, _count: entry._count._all }));
@@ -310,6 +313,7 @@ export default async function AdminLeadsPage({
                   <LeadsBulkBar
                     filters={result?.filterParam ?? null}
                     totalMatching={total}
+                    macros={macros}
                     describedFilters={result?.describedFilters ?? []}
                   />
                 )}
@@ -326,7 +330,14 @@ export default async function AdminLeadsPage({
         </LedgerSelectionProvider>
       )}
 
-      {inspectId && <Inspector record={inspected} basePath={BASE_PATH} query={query} />}
+      {inspectId && (
+        <Inspector
+          record={inspected}
+          basePath={BASE_PATH}
+          query={query}
+          actions={inspected && mayManage ? <LeadRecordActions id={inspected.id} macros={macros} /> : undefined}
+        />
+      )}
     </AdminShell>
   );
 }

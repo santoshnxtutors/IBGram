@@ -82,6 +82,12 @@ describe("createBooking: a tutor who blocked the student", () => {
     expect(h.sendMail).toHaveBeenCalledWith(expect.objectContaining({ to: "priya@example.com" }));
   });
 
+  it("returns the DemoRequest id, so the site can put the ask on the demand desk", async () => {
+    // The Next app's lead intake keys the Lead on (DemoRequest, id); without
+    // the id the modal has nothing to hand it.
+    await expect(createBooking(STUDENT, INPUT)).resolves.toMatchObject({ requestId: "ask-1" });
+  });
+
   it("asks whether the TUTOR blocked the student, not the other way round", async () => {
     await createBooking(STUDENT, INPUT);
 

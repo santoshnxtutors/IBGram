@@ -7,6 +7,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { minorUnitFactor } from "@/lib/payment-options";
 import { razorpay } from "@/lib/razorpay";
+import { razorpayKeys } from "@/lib/integrations/runtime";
 import { isBillingInterval, PRICE } from "@/lib/tutor/subscription";
 
 import { isNotMigrated, tutorScope } from "./t3-data";
@@ -143,7 +144,7 @@ export async function startCheckoutAction(interval: string) {
     ok: true as const,
     orderId,
     // Public by design — it only identifies the account to Razorpay Checkout.
-    keyId: process.env.RAZORPAY_KEY_ID ?? "",
+    keyId: (await razorpayKeys())?.keyId ?? "",
     /** Minor units, which is what Checkout expects. */
     amount: minorAmount,
     currency,

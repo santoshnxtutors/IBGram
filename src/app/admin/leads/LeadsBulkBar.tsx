@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 
 import { BulkBar, type BulkBarAction } from "../_ui/BulkBar";
 import { useLedgerSelection } from "../_ui/LedgerSelection";
+import type { MacroOption } from "../_ui/MacroMenu";
 
 /**
  * Bridges the Ledger's selection context to the generic bulk bar.
@@ -31,11 +32,14 @@ const ACTIONS: BulkBarAction[] = [
 export function LeadsBulkBar({
   filters,
   totalMatching,
+  macros,
 }: {
   filters: string | null;
   totalMatching: number;
   /** Shown in the confirmation so the operator sees what "all matching" means. */
   describedFilters?: string[];
+  /** The leads macros, offered in the bar so they can run on "all matching". */
+  macros?: readonly MacroOption[];
 }) {
   const router = useRouter();
   const selection = useLedgerSelection();
@@ -47,6 +51,7 @@ export function LeadsBulkBar({
       totalMatching={totalMatching}
       filters={filters}
       actions={ACTIONS}
+      macros={macros}
       onSelectAllMatching={selection.selectAllMatching}
       onClear={selection.clear}
       onChanged={() => {
@@ -56,6 +61,23 @@ export function LeadsBulkBar({
         selection.clear();
         router.refresh();
       }}
+    />
+  );
+}
+
+/** The same actions, audited and undoable, on the one lead open in the inspector. */
+export function LeadRecordActions({ id, macros }: { id: string; macros?: readonly MacroOption[] }) {
+  const router = useRouter();
+  return (
+    <BulkBar
+      record
+      selection={{ mode: "ids", ids: [id] }}
+      totalMatching={1}
+      actions={ACTIONS}
+      macros={macros}
+      onSelectAllMatching={() => {}}
+      onClear={() => router.refresh()}
+      onChanged={() => router.refresh()}
     />
   );
 }

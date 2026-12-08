@@ -24,28 +24,29 @@ export const dynamic = "force-dynamic";
  * mode, city) go into answersJson, which the admin view already renders.
  */
 
+// The form is anonymous: every rule says what is wrong, and every list is bounded.
 const tutorSchema = z.object({
-  firstName: z.string().min(1, "First name is required").max(120),
-  lastName: z.string().min(1, "Last name is required").max(120),
-  email: z.string().email("A valid email is required").max(240),
-  phone: z.string().min(6, "Mobile number is required").max(40),
-  currentLocation: z.string().min(1, "City is required").max(160),
-  country: z.string().min(1, "Country is required").max(120),
-  state: z.string().min(1, "State or province is required").max(160),
-  addressLine: z.string().max(400).optional().nullable(),
-  postalCode: z.string().max(24).optional().nullable(),
-  feesRange: z.string().max(120).optional().nullable(),
-  experienceYears: z.number().int().min(0).max(60).nullable(),
-  linkedInUrl: z.string().max(300).optional().nullable(),
-  portfolioUrl: z.string().max(300).optional().nullable(),
+  firstName: z.string({ message: "First name is required" }).min(1, "First name is required").max(120, "First name is too long"),
+  lastName: z.string({ message: "Last name is required" }).min(1, "Last name is required").max(120, "Last name is too long"),
+  email: z.string({ message: "A valid email is required" }).email("A valid email is required").max(240, "Email is too long"),
+  phone: z.string({ message: "Mobile number is required" }).min(6, "Mobile number is required").max(40, "Mobile number is too long"),
+  currentLocation: z.string({ message: "City is required" }).min(1, "City is required").max(160, "City is too long"),
+  country: z.string({ message: "Country is required" }).min(1, "Country is required").max(120, "Country is too long"),
+  state: z.string({ message: "State or province is required" }).min(1, "State or province is required").max(160, "State or province is too long"),
+  addressLine: z.string().max(400, "Address is too long").optional().nullable(),
+  postalCode: z.string().max(24, "Postal code is too long").optional().nullable(),
+  feesRange: z.string().max(120, "Fees range is too long").optional().nullable(),
+  experienceYears: z.number({ message: "Years of experience must be a number" }).int("Years of experience must be a whole number").min(0, "Years of experience cannot be negative").max(60, "Years of experience looks too high").nullable(),
+  linkedInUrl: z.string().max(300, "LinkedIn URL is too long").optional().nullable(),
+  portfolioUrl: z.string().max(300, "Portfolio URL is too long").optional().nullable(),
   consentAccepted: z.boolean().refine(Boolean, "Please accept the consent statement"),
-  curricula: z.array(z.string()).min(1, "Select at least one curriculum"),
-  subjects: z.string().min(1, "List at least one subject").max(600),
-  highestQualification: z.string().min(1, "Highest qualification is required").max(240),
-  university: z.string().max(240).optional().nullable(),
-  teachingModes: z.array(z.string()).min(1, "Select at least one teaching mode"),
-  availability: z.string().max(400).optional().nullable(),
-  about: z.string().max(2000).optional().nullable(),
+  curricula: z.array(z.string().max(60, "That curriculum name is too long")).min(1, "Select at least one curriculum").max(20, "Select at most 20 curricula"),
+  subjects: z.string({ message: "List at least one subject" }).min(1, "List at least one subject").max(600, "Subjects list is too long"),
+  highestQualification: z.string({ message: "Highest qualification is required" }).min(1, "Highest qualification is required").max(240, "Highest qualification is too long"),
+  university: z.string().max(240, "University is too long").optional().nullable(),
+  teachingModes: z.array(z.string().max(60, "That teaching mode is too long")).min(1, "Select at least one teaching mode").max(10, "Select at most 10 teaching modes"),
+  availability: z.string().max(400, "Availability is too long").optional().nullable(),
+  about: z.string().max(2000, "About you is too long").optional().nullable(),
 });
 
 function stringValue(formData: FormData, key: string) {
@@ -80,7 +81,7 @@ async function saveUpload(file: File, folder: "resumes" | "photos") {
 
 export async function POST(request: NextRequest) {
   // Before the body is read: it is buffered whole and every file lands on disk.
-  if (tooManyApplications(clientIp(request.headers))) {
+  if (await tooManyApplications(clientIp(request.headers))) {
     return Response.json({ error: "Too many applications from this connection. Please try again later." }, { status: 429 });
   }
 
@@ -206,9 +207,8 @@ export async function POST(request: NextRequest) {
 
     return Response.json({ item: { id: item.id } });
   } catch (err) {
-    return Response.json(
-      { error: err instanceof Error ? err.message : "Could not save application" },
-      { status: 400 },
-    );
+    // Never the raw message: a Prisma error names tables and echoes the input.
+    console.error("[tutor-applications] could not save", err);
+    return Response.json({ error: "Could not save your application. Please try again." }, { status: 500 });
   }
 }

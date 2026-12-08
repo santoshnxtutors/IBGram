@@ -662,7 +662,7 @@ function SignupDetails({ row, showContact }: { row: Signup; showContact: boolean
           </p>
         )}
         <span className="ml-auto">
-          <DeleteAccountButton userId={row.id} name={displayName(row)} isTutor />
+          <DeleteAccountButton userId={row.id} name={displayName(row)} isTutor tutorId={tutor?.id ?? null} />
         </span>
       </div>
 

@@ -2,14 +2,32 @@ import "server-only";
 
 import { z } from "zod";
 
+import { tableReady } from "@/lib/admin/schema-ready";
 import { prisma } from "@/lib/db";
+import { loadIntegration } from "@/lib/integrations/store";
 import { AGENT_SECRET_HEADER, type AgentReadOp } from "@/lib/platform/agent-auth";
+import { readS3Usage, readSesAccount, sesRegionOf, type S3Usage, type SesAccount } from "@/lib/platform/aws";
 import {
+  filterByLevel,
+  filterByTime,
+  redactEntry,
+  redactLogText,
+  regexRefusal,
+  searchableText,
+  textMatches,
+  type AppLogEntry,
+  type AppLogQuery,
+} from "@/lib/platform/app-log";
+import { pm2Apps, pm2LogFile, readAround, readTail, TAIL_BYTE_CAP, type LogRead } from "@/lib/platform/log-file";
+import {
+  parsePm2Lines,
   parsePm2Log,
   summariseAccessLog,
   type AccessSummary,
   type Pm2Entry,
 } from "@/lib/platform/log-parser";
+import { nextTickAt, PLATFORM_JOBS, TICK_MINUTES } from "@/lib/platform/jobs";
+import { regexMatchIndexes } from "@/lib/platform/regex-worker";
 
 /**
  * What the platform console reads, and how it degrades when it cannot.
@@ -202,7 +220,12 @@ async function errorLog(op: AgentReadOp, params: Record<string, string>): Promis
   const answer = await tail(op, { ...params, lines: String(APP_TAIL_LINES) });
   if (!answer.ok) return answer;
 
-  const entries = parsePm2Log(answer.lines.join("\n"), "error");
+  // Redacted like the app log viewer: nginx quotes the request line, reset tokens and all.
+  const entries = parsePm2Log(answer.lines.join("\n"), "error").map((entry) => ({
+    ...entry,
+    message: redactLogText(entry.message),
+    stack: entry.stack.map(redactLogText),
+  }));
   return {
     ok: true,
     file: answer.file,
@@ -220,6 +243,105 @@ export function loadAppErrors(app: string): Promise<Maybe<AppLog>> {
 
 export function loadNginxErrors(): Promise<Maybe<AppLog>> {
   return errorLog("nginx-error", {});
+}
+
+/* --------------------------------------------------------- app log viewer */
+
+export type AppLogView = {
+  file: string;
+  size: number;
+  /** Older bytes exist before the window that was read. */
+  truncated: boolean;
+  byteCap: number;
+  /** Entries in the window, before any filter. */
+  scanned: number;
+  /** Entries left once the filters ran. */
+  matched: number;
+  /** Newest first, at most the cap. */
+  entries: AppLogEntry[];
+  /** A permalink that points past the end of the file: pm2 rotated or flushed it. */
+  missingAt: boolean;
+  /** A search that was refused or stopped. Nothing is shown rather than everything. */
+  searchError: string | null;
+};
+
+/** An fs failure as a sentence, matched by its code. */
+export function describeLogFailure(error: unknown, file: string): string {
+  const code = errorCode(error);
+  if (code === "ENOENT") {
+    return `There is no log file at ${file}. On a development machine pm2 is not running, so there is nothing to read; on the server, check the app name and PLATFORM_PM2_LOG_DIR.`;
+  }
+  if (code === "EACCES" || code === "EPERM") {
+    return `The app is not allowed to read ${file}. It has to run as the user that owns pm2's log directory, or PLATFORM_PM2_LOG_DIR has to point at a directory it can read.`;
+  }
+  return `${file} could not be read (${code ?? "unknown error"}: ${error instanceof Error ? error.message : String(error)}).`;
+}
+
+/**
+ * One pm2 log, read from disk, redacted, then filtered.
+ *
+ * Redaction comes before the search on purpose — see `app-log.ts`. A permalink
+ * (`query.at`) shows the window around one entry exactly as it is, filters
+ * ignored, because the point of a permalink is the context.
+ */
+export async function loadAppLogView(query: AppLogQuery, cap: number = query.tail): Promise<Maybe<{ view: AppLogView }>> {
+  const file = pm2LogFile(query.app, query.stream);
+  if (!file) {
+    return degraded(
+      `"${query.app}" is not one of the pm2 apps this console reads. The list is PLATFORM_PM2_APPS: ${pm2Apps().join(", ")}.`,
+    );
+  }
+
+  let read: LogRead | null;
+  try {
+    read = query.at != null ? await readAround(file, query.at) : await readTail(file);
+  } catch (error) {
+    return degraded(describeLogFailure(error, file));
+  }
+
+  const base = { file, byteCap: TAIL_BYTE_CAP, searchError: null };
+  if (!read) {
+    return {
+      ok: true,
+      view: { ...base, size: 0, truncated: false, scanned: 0, matched: 0, entries: [], missingAt: true },
+    };
+  }
+
+  const parsed = parsePm2Lines(read.lines, query.stream === "error" ? "error" : "info").map(redactEntry);
+  const shape = { ...base, size: read.size, truncated: read.start > 0, scanned: parsed.length, missingAt: false };
+
+  if (query.at != null) {
+    // Centred on the linked entry, not the newest `cap` of the window: 48 KB
+    // after it is more than `cap` short lines, and that slice would leave the
+    // entry itself out. The entry holding byte `at` is the last one starting at or before it.
+    const at = query.at;
+    const next = parsed.findIndex((entry) => entry.offset > at);
+    const index = next === -1 ? parsed.length - 1 : Math.max(0, next - 1);
+    const from = Math.max(0, Math.min(index - Math.floor(cap / 4), parsed.length - cap));
+    return { ok: true, view: { ...shape, matched: parsed.length, entries: parsed.slice(from, from + cap).reverse() } };
+  }
+
+  let kept = filterByTime(filterByLevel(parsed, query.level), query.from, query.to);
+  let searchError: string | null = null;
+
+  if (query.q && query.mode === "regex") {
+    const refusal = regexRefusal(query.q);
+    const run = refusal ? null : await regexMatchIndexes(query.q, kept.map(searchableText));
+    if (run?.ok) {
+      const hits = new Set(run.hits);
+      kept = kept.filter((_, index) => hits.has(index));
+    } else {
+      searchError = refusal ?? (run && !run.ok ? run.reason : "The search did not run.");
+      kept = [];
+    }
+  } else if (query.q) {
+    kept = textMatches(kept, query.q);
+  }
+
+  return {
+    ok: true,
+    view: { ...shape, searchError, matched: kept.length, entries: kept.slice(-cap).reverse() },
+  };
 }
 
 /* ------------------------------------------------------------- disk & TLS */
@@ -378,6 +500,183 @@ export async function loadPostgres(): Promise<Maybe<{ stats: PostgresStats }>> {
   }
 }
 
+/* ------------------------------------------------- postgres: the deep end */
+
+export type SlowQuery = { query: string; calls: number; totalMs: number; meanMs: number; rows: number };
+export type DeadTupleRow = { table: string; live: number; dead: number; deadPercent: number | null; lastAutovacuum: Date | null };
+export type BlockedBackend = { pid: number; blockedBy: number[]; seconds: number | null };
+export type LongTransaction = { pid: number; state: string | null; seconds: number; application: string | null };
+
+export type StatementsReading =
+  | { ok: true; schema: string; rows: SlowQuery[] }
+  | { ok: false; reason: string; howTo: string[] };
+
+export type PostgresDetail = {
+  statements: StatementsReading;
+  deadTuples: DeadTupleRow[];
+  waitingLocks: number;
+  blocked: BlockedBackend[];
+  longTransactions: LongTransaction[];
+};
+
+export const SLOW_QUERY_CAP = 10;
+export const DEAD_TUPLE_CAP = 10;
+/** A transaction open longer than this is listed. Prisma's own interactive transactions time out at 5 s. */
+export const LONG_TXN_SECONDS = 30;
+const QUERY_TEXT_CAP = 300;
+
+/** How to switch it on, in the order it has to happen. Shown instead of a failure. */
+export const PG_STAT_STATEMENTS_HOW_TO = [
+  "As a superuser, add pg_stat_statements to shared_preload_libraries in postgresql.conf (ALTER SYSTEM SET shared_preload_libraries = 'pg_stat_statements' keeps the change out of hand-edited files).",
+  "Restart Postgres — the library only loads at start-up. Plan it: every app connection drops.",
+  "In this database, run CREATE EXTENSION IF NOT EXISTS pg_stat_statements; then reload this page.",
+];
+
+type DetailRow = {
+  statementsSchema: string | null;
+  waitingLocks: number | null;
+  deadTuples: Array<{ table: string; live: number; dead: number; lastAutovacuum: string | null }> | null;
+  blocked: Array<{ pid: number; blockedBy: number[] | null; seconds: number | null }> | null;
+  longTransactions: Array<{ pid: number; state: string | null; seconds: number; application: string | null }> | null;
+};
+
+type StatementRow = { query: string | null; calls: number | null; totalMs: number | null; meanMs: number | null; rows: number | null };
+
+/**
+ * The top of pg_stat_statements by total time, in the schema the extension
+ * was installed into. Missing extension and missing preload are both answered
+ * with how to enable it, not with an error.
+ */
+async function readStatements(schema: string | null): Promise<StatementsReading> {
+  if (!schema) {
+    return { ok: false, reason: "The pg_stat_statements extension is not installed in this database.", howTo: PG_STAT_STATEMENTS_HOW_TO };
+  }
+  // The schema name comes from pg_namespace, not from a request, and is still
+  // checked before it is spliced in: an identifier cannot be a bind parameter.
+  if (!/^[a-z_][a-z0-9_]{0,62}$/.test(schema)) {
+    return { ok: false, reason: `pg_stat_statements is installed in a schema this page will not name ("${schema}").`, howTo: PG_STAT_STATEMENTS_HOW_TO };
+  }
+
+  const sql = (total: string, mean: string) => `
+    SELECT query,
+           calls::float8   AS "calls",
+           ${total}::float8 AS "totalMs",
+           ${mean}::float8  AS "meanMs",
+           rows::float8    AS "rows"
+      FROM "${schema}".pg_stat_statements
+     WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
+     ORDER BY ${total} DESC
+     LIMIT ${SLOW_QUERY_CAP}`;
+
+  let rows: StatementRow[];
+  try {
+    rows = await prisma.$queryRawUnsafe<StatementRow[]>(sql("total_exec_time", "mean_exec_time"));
+  } catch (error) {
+    const code = errorCode(error);
+    if (code === "42703") {
+      // Postgres 12 and older name the columns total_time / mean_time.
+      try {
+        rows = await prisma.$queryRawUnsafe<StatementRow[]>(sql("total_time", "mean_time"));
+      } catch (retry) {
+        return { ok: false, reason: describeDatabaseFailure(retry, "pg_stat_statements could not be read"), howTo: PG_STAT_STATEMENTS_HOW_TO };
+      }
+    } else if (code === "55000") {
+      return {
+        ok: false,
+        reason: "The extension is installed but the library is not preloaded, so it has nothing to report.",
+        howTo: PG_STAT_STATEMENTS_HOW_TO,
+      };
+    } else {
+      return { ok: false, reason: describeDatabaseFailure(error, "pg_stat_statements could not be read"), howTo: PG_STAT_STATEMENTS_HOW_TO };
+    }
+  }
+
+  return {
+    ok: true,
+    schema,
+    rows: rows.map((row) => {
+      // Constants are already $1 placeholders in pg_stat_statements; redaction
+      // is the second belt for a literal that was never parameterised.
+      const text = redactLogText((row.query ?? "").replace(/\s+/g, " ").trim());
+      return {
+        query: text.length > QUERY_TEXT_CAP ? `${text.slice(0, QUERY_TEXT_CAP)}…` : text,
+        calls: row.calls ?? 0,
+        totalMs: Math.round(row.totalMs ?? 0),
+        meanMs: Math.round((row.meanMs ?? 0) * 100) / 100,
+        rows: row.rows ?? 0,
+      };
+    }),
+  };
+}
+
+/**
+ * Slowest statements, dead tuples, waiting locks, blocked backends and long
+ * transactions — two round trips, every one a SELECT on a statistics view.
+ * No query text from pg_stat_activity: other sessions' SQL can carry values.
+ */
+export async function loadPostgresDetail(): Promise<Maybe<{ detail: PostgresDetail }>> {
+  try {
+    const rows = await prisma.$queryRaw<DetailRow[]>`
+      SELECT
+        (SELECT n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace
+          WHERE e.extname = 'pg_stat_statements')                                            AS "statementsSchema",
+        (SELECT count(*)::int FROM pg_locks WHERE NOT granted)                                AS "waitingLocks",
+        (SELECT coalesce(json_agg(t), '[]'::json) FROM (
+           SELECT relname AS "table", n_live_tup::float8 AS "live", n_dead_tup::float8 AS "dead",
+                  greatest(last_autovacuum, last_vacuum) AS "lastAutovacuum"
+             FROM pg_stat_user_tables
+            WHERE schemaname = current_schema()
+            ORDER BY n_dead_tup DESC
+            LIMIT ${DEAD_TUPLE_CAP}) t)                                                       AS "deadTuples",
+        (SELECT coalesce(json_agg(b), '[]'::json) FROM (
+           SELECT pid, pg_blocking_pids(pid) AS "blockedBy",
+                  extract(epoch FROM now() - query_start)::int AS "seconds"
+             FROM pg_stat_activity
+            WHERE datname = current_database() AND cardinality(pg_blocking_pids(pid)) > 0
+            LIMIT 10) b)                                                                      AS "blocked",
+        (SELECT coalesce(json_agg(l), '[]'::json) FROM (
+           SELECT pid, state, extract(epoch FROM now() - xact_start)::int AS "seconds",
+                  nullif(application_name, '') AS "application"
+             FROM pg_stat_activity
+            WHERE datname = current_database() AND xact_start IS NOT NULL AND pid <> pg_backend_pid()
+              AND extract(epoch FROM now() - xact_start) > ${LONG_TXN_SECONDS}
+            ORDER BY xact_start
+            LIMIT 5) l)                                                                       AS "longTransactions"
+    `;
+    const row = rows[0];
+    if (!row) return degraded("Postgres returned no statistics.");
+
+    const statements = await readStatements(row.statementsSchema);
+
+    return {
+      ok: true,
+      detail: {
+        statements,
+        waitingLocks: row.waitingLocks ?? 0,
+        deadTuples: (row.deadTuples ?? []).map((table) => {
+          const total = table.live + table.dead;
+          const vacuumed = table.lastAutovacuum ? new Date(table.lastAutovacuum) : null;
+          return {
+            table: table.table,
+            live: table.live,
+            dead: table.dead,
+            deadPercent: total > 0 ? Math.round((table.dead / total) * 1000) / 10 : null,
+            lastAutovacuum: vacuumed && !Number.isNaN(vacuumed.getTime()) ? vacuumed : null,
+          };
+        }),
+        blocked: (row.blocked ?? []).map((backend) => ({
+          pid: backend.pid,
+          blockedBy: backend.blockedBy ?? [],
+          seconds: backend.seconds,
+        })),
+        longTransactions: row.longTransactions ?? [],
+      },
+    };
+  } catch (error) {
+    return degraded(describeDatabaseFailure(error, "Postgres detail could not be read"));
+  }
+}
+
 /* ------------------------------------------------------------------ email */
 
 /** SES suspends a sender above these. Shown next to the live numbers. */
@@ -445,6 +744,58 @@ export async function loadEmailHealth(now: Date = new Date()): Promise<Maybe<{ e
   }
 }
 
+/* -------------------------------------------------------------------- AWS */
+
+export type AwsUsage = {
+  ses: SesAccount | null;
+  sesRegion: string | null;
+  sesProblem: string | null;
+  s3: S3Usage | null;
+  s3Problem: string | null;
+};
+
+export const NO_AWS_KEY =
+  "No AWS key pair is stored and switched on. Save the Amazon S3 integration with an IAM key that has ses:GetAccount and s3:ListBucket, switch it on, and SES's live quota and the bucket's size appear here.";
+
+/**
+ * SES's own quota and the upload bucket's size, from AWS itself. The key is
+ * the Amazon S3 integration's: SMTP credentials cannot sign an API call. Each
+ * half fails on its own, so a key without ses:GetAccount still shows S3.
+ */
+export async function loadAwsUsage(): Promise<Maybe<{ aws: AwsUsage }>> {
+  let s3: Awaited<ReturnType<typeof loadIntegration>>;
+  let ses: Awaited<ReturnType<typeof loadIntegration>>;
+  try {
+    [s3, ses] = await Promise.all([loadIntegration("s3"), loadIntegration("ses")]);
+  } catch (error) {
+    return degraded(describeDatabaseFailure(error, "The stored AWS key could not be read"));
+  }
+  const key = {
+    accessKeyId: s3?.secrets.accessKeyId?.trim() ?? "",
+    secretAccessKey: s3?.secrets.secretAccessKey?.trim() ?? "",
+  };
+  if (!s3 || !key.accessKeyId || !key.secretAccessKey) return degraded(NO_AWS_KEY);
+
+  const sesRegion = sesRegionOf(ses?.config.host ?? process.env.SMTP_HOST) ?? s3.config.region ?? null;
+  const [sesResult, s3Result] = await Promise.allSettled([
+    sesRegion ? readSesAccount(key, sesRegion) : Promise.reject(new Error("No SES region: set the SES integration's SMTP host.")),
+    readS3Usage(key, s3.config.bucket ?? "", s3.config.region ?? "", process.env.PLATFORM_S3_USD_PER_GB_MONTH),
+  ]);
+  const problem = (result: PromiseSettledResult<unknown>) =>
+    result.status === "fulfilled" ? null : result.reason instanceof Error ? result.reason.message : String(result.reason);
+
+  return {
+    ok: true,
+    aws: {
+      ses: sesResult.status === "fulfilled" ? sesResult.value : null,
+      sesRegion,
+      sesProblem: problem(sesResult),
+      s3: s3Result.status === "fulfilled" ? s3Result.value : null,
+      s3Problem: problem(s3Result),
+    },
+  };
+}
+
 /* -------------------------------------------------------- scheduled work */
 
 export type ScheduledJob = {
@@ -480,6 +831,153 @@ export async function loadScheduledWork(): Promise<Maybe<{ jobs: ScheduledJob[];
     return { ok: true, jobs: rows, total, cap: SCHEDULED_CAP };
   } catch (error) {
     return degraded(describeDatabaseFailure(error, "Scheduled work could not be read"));
+  }
+}
+
+/* ------------------------------------------------------- tick jobs & queues */
+
+export type PlatformJobRow = {
+  key: string;
+  label: string;
+  detail: string;
+  href: string | null;
+  pausable: boolean;
+  runnable: boolean;
+  paused: boolean;
+  pausedAt: Date | null;
+  lastStartedAt: Date | null;
+  lastDurationMs: number | null;
+  lastStatus: string | null;
+  lastError: string | null;
+  lastSummary: string | null;
+  runCount: number;
+  failCount: number;
+  /** The next tick, or null while paused. */
+  nextRunAt: Date | null;
+};
+
+/**
+ * Every job the tick runs, with its last recorded run. Before migration 091
+ * the registry is still listed — the jobs run either way — with `recorded`
+ * false so the page can say why no run is shown.
+ */
+export async function loadPlatformJobs(
+  now: Date = new Date(),
+): Promise<Maybe<{ jobs: PlatformJobRow[]; recorded: boolean; tickMinutes: number }>> {
+  const recorded = await tableReady("PlatformJob");
+  let rows: Array<{
+    key: string;
+    paused: boolean;
+    pausedAt: Date | null;
+    lastStartedAt: Date | null;
+    lastDurationMs: number | null;
+    lastStatus: string | null;
+    lastError: string | null;
+    lastSummary: string | null;
+    runCount: number;
+    failCount: number;
+  }> = [];
+
+  if (recorded) {
+    try {
+      rows = await prisma.platformJob.findMany({
+        where: { key: { in: PLATFORM_JOBS.map((job) => job.key) } },
+        select: {
+          key: true,
+          paused: true,
+          pausedAt: true,
+          lastStartedAt: true,
+          lastDurationMs: true,
+          lastStatus: true,
+          lastError: true,
+          lastSummary: true,
+          runCount: true,
+          failCount: true,
+        },
+      });
+    } catch (error) {
+      return degraded(describeDatabaseFailure(error, "Job runs could not be read"));
+    }
+  }
+
+  const byKey = new Map(rows.map((row) => [row.key, row]));
+  const next = nextTickAt(now);
+
+  return {
+    ok: true,
+    recorded,
+    tickMinutes: TICK_MINUTES,
+    jobs: PLATFORM_JOBS.map((job) => {
+      const row = byKey.get(job.key);
+      const paused = job.pausable && (row?.paused ?? false);
+      return {
+        key: job.key,
+        label: job.label,
+        detail: job.detail,
+        href: job.href,
+        pausable: job.pausable,
+        runnable: job.run != null,
+        paused,
+        pausedAt: paused ? (row?.pausedAt ?? null) : null,
+        lastStartedAt: row?.lastStartedAt ?? null,
+        lastDurationMs: row?.lastDurationMs ?? null,
+        lastStatus: row?.lastStatus ?? null,
+        lastError: row?.lastError ?? null,
+        lastSummary: row?.lastSummary ?? null,
+        runCount: row?.runCount ?? 0,
+        failCount: row?.failCount ?? 0,
+        nextRunAt: paused ? null : next,
+      };
+    }),
+  };
+}
+
+export type QueueSnapshot = {
+  automation: { id: string; rule: string; status: string; startedAt: Date; finishedAt: Date | null } | null;
+  generation: {
+    id: string;
+    jobType: string;
+    status: string;
+    createdAt: Date;
+    startedAt: Date | null;
+    completedAt: Date | null;
+  } | null;
+  /** Generator jobs not yet finished: the queue's depth. */
+  generationWaiting: number;
+};
+
+/** The newest automation run and page-generation job, and how deep the generator queue is. */
+export async function loadQueues(): Promise<Maybe<{ queues: QueueSnapshot }>> {
+  try {
+    const [automation, generation, generationWaiting] = await Promise.all([
+      prisma.automationRun.findFirst({
+        orderBy: { startedAt: "desc" },
+        select: { id: true, status: true, startedAt: true, finishedAt: true, rule: { select: { name: true } } },
+      }),
+      prisma.pageGenerationJob.findFirst({
+        orderBy: { createdAt: "desc" },
+        select: { id: true, jobType: true, status: true, createdAt: true, startedAt: true, completedAt: true },
+      }),
+      prisma.pageGenerationJob.count({ where: { status: { in: ["pending", "running"] } } }),
+    ]);
+    return {
+      ok: true,
+      queues: {
+        automation: automation
+          ? {
+              id: automation.id,
+              rule: automation.rule.name,
+              status: automation.status,
+              startedAt: automation.startedAt,
+              finishedAt: automation.finishedAt,
+            }
+          : null,
+        generation,
+        generationWaiting,
+      },
+    };
+  } catch (error) {
+    return degraded(describeDatabaseFailure(error, "Queues could not be read"));
   }
 }
 
@@ -590,6 +1088,63 @@ export async function loadDeploys(): Promise<Maybe<{ runs: DeployRun[]; repo: st
   }
 }
 
+/* ----------------------------------------------------------------- alerts */
+
+export type PlatformAlertRow = {
+  id: string;
+  kind: string;
+  key: string;
+  severity: string;
+  message: string;
+  createdAt: Date;
+  lastSeenAt: Date;
+  resolvedAt: Date | null;
+};
+
+export const ALERT_LIST_CAP = 50;
+export const RESOLVED_ALERT_CAP = 10;
+
+const alertSelect = {
+  id: true,
+  kind: true,
+  key: true,
+  severity: true,
+  message: true,
+  createdAt: true,
+  lastSeenAt: true,
+  resolvedAt: true,
+} as const;
+
+/** Open alerts, newest first, and the last few that resolved. Gated on migration 090. */
+export async function loadPlatformAlerts(): Promise<
+  Maybe<{ open: PlatformAlertRow[]; recent: PlatformAlertRow[]; cap: number }>
+> {
+  if (!(await tableReady("PlatformAlert"))) {
+    return degraded(
+      "Alerts need migration 090 (database/migrations/phase15/090-e1-observability-platform-alerts.sql), which has not been applied to this database yet.",
+    );
+  }
+  try {
+    const [open, recent] = await Promise.all([
+      prisma.platformAlert.findMany({
+        where: { resolvedAt: null },
+        orderBy: { createdAt: "desc" },
+        take: ALERT_LIST_CAP,
+        select: alertSelect,
+      }),
+      prisma.platformAlert.findMany({
+        where: { resolvedAt: { not: null } },
+        orderBy: { resolvedAt: "desc" },
+        take: RESOLVED_ALERT_CAP,
+        select: alertSelect,
+      }),
+    ]);
+    return { ok: true, open, recent, cap: ALERT_LIST_CAP };
+  } catch (error) {
+    return degraded(describeDatabaseFailure(error, "Alerts could not be read"));
+  }
+}
+
 /* ----------------------------------------------------------------- shared */
 
 /**
@@ -610,11 +1165,17 @@ export function describeDatabaseFailure(error: unknown, prefix: string): string 
   return `${prefix}: ${error instanceof Error ? error.message : String(error)}`;
 }
 
-/** Walks `cause`, because Prisma wraps the driver error that carries the SQLSTATE. */
+/**
+ * Walks `cause`, because Prisma wraps the driver error that carries the
+ * SQLSTATE. A failed raw query arrives as P2010 with Postgres's own code in
+ * `meta.code`, and that is the one every caller here branches on.
+ */
 function errorCode(error: unknown): string | null {
   let current: unknown = error;
   for (let depth = 0; depth < 5 && current && typeof current === "object"; depth += 1) {
     const code = (current as { code?: unknown }).code;
+    const sqlState = (current as { meta?: { code?: unknown } }).meta?.code;
+    if (code === "P2010" && typeof sqlState === "string") return sqlState;
     if (typeof code === "string") return code;
     const next = (current as { cause?: unknown }).cause;
     if (next === current) break;
@@ -631,14 +1192,19 @@ export type PlatformSnapshot = {
   agentConfigured: boolean;
   processes: Awaited<ReturnType<typeof loadProcesses>>;
   postgres: Awaited<ReturnType<typeof loadPostgres>>;
+  postgresDetail: Awaited<ReturnType<typeof loadPostgresDetail>>;
   traffic: Awaited<ReturnType<typeof loadWebTraffic>>;
   nginxErrors: Awaited<ReturnType<typeof loadNginxErrors>>;
   appErrors: Awaited<ReturnType<typeof loadAppErrors>>;
   disk: Awaited<ReturnType<typeof loadDisk>>;
   certificates: Awaited<ReturnType<typeof loadCertificates>>;
   email: Awaited<ReturnType<typeof loadEmailHealth>>;
+  aws: Awaited<ReturnType<typeof loadAwsUsage>>;
   scheduled: Awaited<ReturnType<typeof loadScheduledWork>>;
+  jobs: Awaited<ReturnType<typeof loadPlatformJobs>>;
+  queues: Awaited<ReturnType<typeof loadQueues>>;
   deploys: Awaited<ReturnType<typeof loadDeploys>>;
+  alerts: Awaited<ReturnType<typeof loadPlatformAlerts>>;
 };
 
 /** The app whose error stream the console shows. */
@@ -655,35 +1221,58 @@ export function primaryApp(): string {
  */
 export async function loadPlatformSnapshot(now: Date = new Date()): Promise<PlatformSnapshot> {
   const app = primaryApp();
-  const [processes, postgres, traffic, nginxErrors, appErrors, disk, certificates, email, scheduled, deploys] =
-    await Promise.all([
-      loadProcesses(),
-      loadPostgres(),
-      loadWebTraffic(),
-      loadNginxErrors(),
-      loadAppErrors(app),
-      loadDisk(),
-      loadCertificates(now),
-      loadEmailHealth(now),
-      loadScheduledWork(),
-      loadDeploys(),
-    ]);
-
-  return {
-    generatedAt: now,
-    apps: (process.env.PLATFORM_PM2_APPS?.split(",") ?? ["ibgram-nextjs", "ibgram-backend"])
-      .map((name) => name.trim())
-      .filter(Boolean),
-    agentConfigured: agentConfig() != null,
+  const [
     processes,
     postgres,
+    postgresDetail,
     traffic,
     nginxErrors,
     appErrors,
     disk,
     certificates,
     email,
+    aws,
     scheduled,
+    jobs,
+    queues,
     deploys,
+    alerts,
+  ] = await Promise.all([
+      loadProcesses(),
+      loadPostgres(),
+      loadPostgresDetail(),
+      loadWebTraffic(),
+      loadNginxErrors(),
+      loadAppErrors(app),
+      loadDisk(),
+      loadCertificates(now),
+      loadEmailHealth(now),
+      loadAwsUsage(),
+      loadScheduledWork(),
+      loadPlatformJobs(now),
+      loadQueues(),
+      loadDeploys(),
+      loadPlatformAlerts(),
+    ]);
+
+  return {
+    generatedAt: now,
+    apps: pm2Apps(),
+    agentConfigured: agentConfig() != null,
+    processes,
+    postgres,
+    postgresDetail,
+    traffic,
+    nginxErrors,
+    appErrors,
+    disk,
+    certificates,
+    email,
+    aws,
+    scheduled,
+    jobs,
+    queues,
+    deploys,
+    alerts,
   };
 }

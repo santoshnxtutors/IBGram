@@ -41,8 +41,7 @@ vi.mock("@/lib/db", () => {
   };
   return { prisma, default: prisma };
 });
-vi.mock("@/lib/notifications/send", () => ({ sendGuardedEmail: vi.fn() }));
-vi.mock("@/lib/emails", () => ({ newMessageEmail: vi.fn() }));
+vi.mock("@/lib/email-templates/send", () => ({ sendTemplatedEmail: vi.fn() }));
 vi.mock("@/lib/chat/presence", () => ({ markSeen: vi.fn(), presenceOf: vi.fn() }));
 vi.mock("@/lib/media-url", () => ({ normaliseImageUrl: (u: string | null) => u }));
 vi.mock("@/lib/google-calendar", () => ({ createDemoMeeting: vi.fn() }));

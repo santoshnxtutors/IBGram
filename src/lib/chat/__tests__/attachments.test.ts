@@ -25,8 +25,7 @@ vi.mock("@/lib/threads/dual-write", () => ({
 }));
 vi.mock("@/lib/threads/reads", () => ({ getThreadForUser: vi.fn(), listThreadsForUser: vi.fn() }));
 vi.mock("@/lib/studio/provision", () => ({ ensureStudioRoom: vi.fn() }));
-vi.mock("@/lib/notifications/send", () => ({ sendGuardedEmail: vi.fn() }));
-vi.mock("@/lib/emails", () => ({ newMessageEmail: vi.fn() }));
+vi.mock("@/lib/email-templates/send", () => ({ sendTemplatedEmail: vi.fn() }));
 vi.mock("@/lib/chat/presence", () => ({ markSeen: vi.fn(), presenceOf: vi.fn() }));
 vi.mock("@/lib/media-url", () => ({ normaliseImageUrl: (u: string | null) => u }));
 vi.mock("@/lib/uploads", () => ({ writeUpload: h.writeUpload, UploadTooLargeError: class extends Error {} }));
