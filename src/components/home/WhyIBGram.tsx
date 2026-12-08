@@ -68,7 +68,7 @@ export function WhyIBGram() {
       <AnimatePresence>
         {isOpen && (
           <div
-            className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 overflow-hidden overscroll-contain"
+            className="fixed inset-0 z-[120] flex items-center justify-center p-4 sm:p-6 overflow-hidden overscroll-contain"
             onWheel={(e) => e.stopPropagation()}
             onTouchMove={(e) => e.stopPropagation()}
           >

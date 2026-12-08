@@ -17,6 +17,9 @@ import {
   type Metric,
 } from "@/components/student";
 import { getServerUser } from "@/lib/auth/server";
+import { fulfilPackage } from "@/lib/booking/checkout-loader";
+import { prisma } from "@/lib/db";
+import { ORDER_ID_RE, syncPayment } from "@/lib/razorpay";
 import { CheckoutError, packageQuote } from "@/lib/student/checkout";
 import {
   canOpen,
@@ -155,8 +158,9 @@ export default async function StudentPaymentsPage({
   const user = await getServerUser();
   if (!user) redirect("/login");
 
+  const params = await searchParams;
   const children = await loadChildren(user.id);
-  const { child, refused } = childView(user.id, (await searchParams).child, children, VIEW_SCOPES.money);
+  const { child, refused } = childView(user.id, params.child, children, VIEW_SCOPES.money);
 
   if (refused) {
     /**
@@ -192,6 +196,10 @@ export default async function StudentPaymentsPage({
   const childName = child ? (child.name ?? "your child") : null;
   // The children this viewer may pay for, for the way in below.
   const payable = children.filter((row) => canOpen(row, VIEW_SCOPES.money));
+
+  // Back from Razorpay Checkout (`?paid=<order>`): settle the order here, in
+  // the dashboard, before reading the packages so the new one is on screen.
+  const paid = await settleReturn(typeof params.paid === "string" ? params.paid : null, user.id);
 
   const [money, terms] = await Promise.all([
     loadStudentMoney(studentId),
@@ -235,6 +243,20 @@ export default async function StudentPaymentsPage({
 
   return (
     <div className="flex flex-col gap-7">
+      {paid && (
+        <Panel className="px-4 py-4">
+          <p role="status" className="font-semibold" style={{ color: "var(--ac-ink)" }}>
+            {paid === "paid" ? "Payment received — thank you" : paid === "pending" ? "Payment is being confirmed" : "The payment did not go through"}
+          </p>
+          <p className="mt-1 max-w-[58ch]" style={{ color: "var(--ac-ink-2)" }}>
+            {paid === "paid"
+              ? "Your sessions are added below and the invoice is in your history."
+              : paid === "pending"
+                ? "Your bank has not confirmed it yet. Refresh in a minute; nothing is charged twice."
+                : "Nothing was charged. Press Renew to try again."}
+          </p>
+        </Panel>
+      )}
       {/* Whose money is on screen, before anything else on it. Renders nothing
           when the viewer is looking at their own. */}
       <ParentBand
@@ -337,7 +359,7 @@ export default async function StudentPaymentsPage({
                       With{" "}
                       {row.tutorSlug ? (
                         <Link
-                          href={`/tutor/${row.tutorSlug}/`}
+                          href={`/tutor-profile/${row.tutorSlug}/`}
                           className="font-semibold underline underline-offset-2"
                           style={{ color: "var(--ac-navy-500)" }}
                         >
@@ -571,4 +593,22 @@ export default async function StudentPaymentsPage({
       )}
     </div>
   );
+}
+
+/**
+ * Resolve the order the student just paid for, only if it is theirs (as the
+ * student or as the payer). Someone else's order id in the URL reads as
+ * nothing at all.
+ */
+async function settleReturn(orderId: string | null, viewerId: string): Promise<"paid" | "pending" | "failed" | null> {
+  if (!orderId || !ORDER_ID_RE.test(orderId)) return null;
+  const payment = await syncPayment(orderId).catch(() =>
+    prisma.payment.findUnique({ where: { orderId } }).catch(() => null),
+  );
+  if (!payment || (payment.studentId !== viewerId && payment.payerUserId !== viewerId)) return null;
+  if (payment.status === "paid") {
+    await fulfilPackage(orderId).catch(() => null);
+    return "paid";
+  }
+  return payment.status === "failed" ? "failed" : "pending";
 }

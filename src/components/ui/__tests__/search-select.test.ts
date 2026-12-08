@@ -26,7 +26,16 @@ describe("where the menu opens", () => {
     const at = placeMenu(trigger(800), VIEW);
     expect(at.top).toBeUndefined();
     expect(at.bottom).toBe(900 - 800 + 8);
-    expect(at.maxHeight).toBeGreaterThan(400);
+    expect(at.maxHeight).toBe(360);
+  });
+
+  it("never grows taller than the cap, and stays below a sticky header", () => {
+    // The checkout bug: a flipped menu filled the space above it and ran
+    // under the site header, hiding its search box.
+    const at = placeMenu(trigger(700), { ...VIEW, topInset: 500 });
+    expect(at.bottom).toBeDefined();
+    expect(at.maxHeight).toBeLessThanOrEqual(700 - 8 - 12 - 500);
+    expect(placeMenu(trigger(800), VIEW).maxHeight).toBeLessThanOrEqual(360);
   });
 
   it("does not flip for the sake of a few pixels", () => {

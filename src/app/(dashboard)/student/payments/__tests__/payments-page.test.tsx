@@ -21,7 +21,12 @@ const h = vi.hoisted(() => ({
   loadChildren: vi.fn(),
   loadStudentMoney: vi.fn(),
   loadStudentPackageTerms: vi.fn(),
+  syncPayment: vi.fn(),
+  fulfilPackage: vi.fn(),
 }));
+
+vi.mock("@/lib/razorpay", () => ({ ORDER_ID_RE: /^[\w-]{3,45}$/, syncPayment: h.syncPayment }));
+vi.mock("@/lib/booking/checkout-loader", () => ({ fulfilPackage: h.fulfilPackage }));
 
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
@@ -197,11 +202,28 @@ describe("the student's own view", () => {
     h.loadChildren.mockResolvedValue([]);
   });
 
+  it("settles the student's own order on return from checkout and says so", async () => {
+    h.syncPayment.mockResolvedValue({ status: "paid", studentId: "stu_1", payerUserId: "stu_1" });
+    h.fulfilPackage.mockResolvedValue({ state: "none", reason: "test" });
+    const element = await Page({ searchParams: Promise.resolve({ paid: "order_ABC123" }) });
+    const html = renderToStaticMarkup(element);
+    expect(html).toContain("Payment received");
+    expect(h.fulfilPackage).toHaveBeenCalledWith("order_ABC123");
+  });
+
+  it("says nothing about somebody else's order id in the URL", async () => {
+    h.syncPayment.mockResolvedValue({ status: "paid", studentId: "stu_other", payerUserId: "par_other" });
+    const element = await Page({ searchParams: Promise.resolve({ paid: "order_ABC123" }) });
+    const html = renderToStaticMarkup(element);
+    expect(html).not.toContain("Payment received");
+    expect(h.fulfilPackage).not.toHaveBeenCalled();
+  });
+
   it("says which tutor each package is with, and links to their page", async () => {
     const html = await markup();
 
     expect(html).toContain("With ");
-    expect(html).toContain('href="/tutor/priya-r/"');
+    expect(html).toContain('href="/tutor-profile/priya-r/"');
     expect(html).toContain("Priya R");
   });
 

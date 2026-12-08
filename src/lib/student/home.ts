@@ -28,6 +28,7 @@
  * `/student/payments` is the one page that converts it.
  */
 
+import { threadHref } from "@/components/threads/deep-link";
 import type { Booking, DemoRequest } from "@/lib/bookings/api";
 import type { StudentProfileView } from "@/lib/student/profile";
 import { sessionsRemaining, type PackageLike } from "@/lib/student/week";
@@ -132,7 +133,7 @@ export function profileCompleteness(fields: ProfileField[]): number {
  * server-safe: the digest mailer renders these as lines of an email, the page
  * renders them as rows with a button, and both read the same list.
  */
-type NeedsYouItem = {
+export type NeedsYouItem = {
   id: string;
   kind: "confirm-demo" | "reply" | "rate" | "profile" | "pay";
   title: string;
@@ -142,6 +143,8 @@ type NeedsYouItem = {
   /** The button's words. An imperative verb, never "View". */
   action: string;
   tone?: "attention" | "danger";
+  /** What an inline control acts on: the class id for `rate`, the field for `profile`. */
+  ref?: string;
 };
 
 /**
@@ -227,6 +230,10 @@ export function needsYou(input: {
    * disappear" rule below, broken by the one row that could never resolve.
    */
   classes?: readonly RateableClass[] | null;
+  /** The thread holding the unread message, so the reply row opens it rather than the newest. */
+  unreadThreadId?: string | null;
+  /** The oldest issued invoice, so the invoice row opens it rather than the payments list. */
+  invoiceId?: string | null;
   now: number;
 }): NeedsYouItem[] {
   const items: NeedsYouItem[] = [];
@@ -298,7 +305,9 @@ export function needsYou(input: {
           ? "An invoice is waiting to be paid"
           : `${outstanding} invoices are waiting to be paid`,
       detail: "An unpaid invoice holds up your next class",
-      href: "/student/payments",
+      href: input.invoiceId
+        ? `/student/payments/invoices/${encodeURIComponent(input.invoiceId)}/`
+        : "/student/payments",
       action: "Pay now",
     });
   }
@@ -334,8 +343,8 @@ export function needsYou(input: {
           ? "You have an unanswered message"
           : `You have ${input.unread} unanswered messages`,
       detail: "Your tutor is waiting on a reply",
-      href: "/student/messages",
-      action: "Open messages",
+      href: threadHref("/student/messages", input.unreadThreadId),
+      action: "Reply",
     });
   }
 
@@ -361,6 +370,7 @@ export function needsYou(input: {
       detail: row.subject,
       href: `/student/schedule?rate=${encodeURIComponent(row.id)}`,
       action: "Rate",
+      ref: row.id,
     });
   }
 
@@ -378,8 +388,10 @@ export function needsYou(input: {
       kind: "profile",
       title: `Add your ${blank.label.toLowerCase()}`,
       detail: "A complete profile gets you matched faster",
-      href: "/student/account",
+      // The form lives on /student/profile, and every field there has this id.
+      href: `/student/profile#${blank.field}`,
       action: "Add it",
+      ref: blank.field,
     });
   }
 

@@ -147,6 +147,9 @@ export const EVENTS: readonly EventDefinition[] = [
   // something operations must see the same day, not in a weekly digest. Who in
   // staff hears it is a NotificationRule row, so the rota lives in data.
   { type: "message.reported", label: "Message reported", group: "Conversations", audiences: ["staff"], urgent: true, wired: true },
+  // Dispatched by sendToSupport() in student/messages/actions.ts on every
+  // student message to the support thread; the rule's throttle bounds email.
+  { type: "support.message", label: "Support message from a student", group: "Conversations", audiences: ["staff"], wired: true },
 
   // --- classes ------------------------------------------------------------
   { type: "class.reminder", label: "Class reminder", group: "Classes", audiences: ["student", "tutor", "parent"] },

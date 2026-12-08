@@ -1,5 +1,6 @@
 import "server-only";
 
+import { prisma } from "@/lib/db";
 import { CheckoutError, packageQuote } from "@/lib/student/checkout";
 import { PAY_NUDGE_SESSIONS } from "@/lib/student/home";
 import { loadStudentPackageTerms } from "@/lib/student/payments";
@@ -26,7 +27,15 @@ export type HomeRenewal = {
   quote: { total: string; currency: string; sessions: number };
 };
 
-export type HomeInline = { proposals: TutorPitch[]; renewal: HomeRenewal | null; now: number };
+export type HomeInline = {
+  proposals: TutorPitch[];
+  renewal: HomeRenewal | null;
+  now: number;
+  /** Finished class id -> its tutor's slug, which the review endpoint is keyed on. */
+  rateSlugs?: Record<string, string>;
+  /** The oldest issued invoice, for a direct link from the invoice row. */
+  invoiceId?: string | null;
+};
 
 /** The package a top-up should renew: the live one with the fewest sessions left, at or under the nudge. */
 export function renewalTarget(
@@ -63,12 +72,28 @@ export function renewalTarget(
 
 export async function loadHomeInline(studentId: string): Promise<HomeInline> {
   const now = Date.now();
-  const [inbox, terms] = await Promise.all([
+  const [inbox, terms, finished, invoice] = await Promise.all([
     loadProposalInbox(studentId, new Date(now)).catch(() => ({ state: "not-migrated" as const })),
     loadStudentPackageTerms(studentId).catch(() => null),
+    // ponytail: newest 50 finished classes; a rate row older than that falls back to the schedule link.
+    prisma.teachingSession
+      .findMany({
+        where: { studentId, status: "completed" },
+        orderBy: { scheduledAt: "desc" },
+        take: 50,
+        select: { id: true, tutor: { select: { slug: true } } },
+      })
+      .catch(() => []),
+    prisma.invoice
+      .findFirst({ where: { studentId, status: "issued" }, orderBy: { issuedAt: "asc" }, select: { id: true } })
+      .catch(() => null),
   ]);
+  const rateSlugs: Record<string, string> = {};
+  for (const row of finished) if (row.tutor?.slug) rateSlugs[row.id] = row.tutor.slug;
   return {
     now,
+    rateSlugs,
+    invoiceId: invoice?.id ?? null,
     proposals: inbox.state === "ready" ? liveProposals(inbox.proposals, now) : [],
     renewal: terms?.migrated ? renewalTarget(terms.packages) : null,
   };

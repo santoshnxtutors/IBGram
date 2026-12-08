@@ -63,6 +63,16 @@ beforeEach(() => {
 });
 
 describe("requestPackageRefund", () => {
+  it("refuses a second request once a refund on the payment is approved", async () => {
+    db.refund.findFirst.mockImplementation(async ({ where }: { where: { status: { in: string[] } } }) =>
+      where.status.in.includes("requested") ? null : { id: "ref_settled" },
+    );
+    const result = await ask();
+    expect(result.ok).toBe(false);
+    expect(db.refund.create).not.toHaveBeenCalled();
+    expect(db.message.create).not.toHaveBeenCalled();
+  });
+
   it("refuses without a reason, before anything is written", async () => {
     const result = await ask("   ");
     expect(result.ok).toBe(false);
@@ -90,7 +100,10 @@ describe("requestPackageRefund", () => {
   });
 
   it("keeps one open request per payment", async () => {
-    db.refund.findFirst.mockResolvedValue({ id: "ref_open" });
+    // Open = still "requested"; the up-front check for an approved refund finds none.
+    db.refund.findFirst.mockImplementation(async ({ where }: { where: { status: { in: string[] } } }) =>
+      where.status.in.includes("requested") ? { id: "ref_open" } : null,
+    );
     const result = await ask();
     expect(result).toEqual({ ok: true, alreadyOpen: true });
     expect(db.refund.create).not.toHaveBeenCalled();

@@ -297,7 +297,7 @@ export async function startPackageRenewal(packageId: string): Promise<ActionResu
   if (!phone) {
     return {
       ok: false,
-      error: "Add your mobile number in Account first — the payment receipt and the bank both need it.",
+      error: "Add your mobile number on your Profile page (/student/profile) first — the payment receipt and the bank both need it.",
     };
   }
 
@@ -481,6 +481,24 @@ export async function requestPackageRefund(input: {
     .join("\n\n");
 
   try {
+    // A refund already approved or paid out on this payment closes the door:
+    // nothing reduces the package's unused count when one settles, so a second
+    // request would quote the same sessions again.
+    if (pkg.paymentId) {
+      const decided = await prisma.refund
+        .findFirst({
+          where: { paymentId: pkg.paymentId, status: { in: ["approved", "processing", "settled"] } },
+          select: { id: true },
+        })
+        .catch(() => null);
+      if (decided) {
+        return {
+          ok: false,
+          error: "A refund on this package has already been approved. Message the IBGram team if something is still owed.",
+        };
+      }
+    }
+
     const existing = await prisma.thread.findFirst({
       where: {
         kind: "support",
@@ -564,7 +582,7 @@ async function raiseStudentRefund(input: {
   if (!(await columnReady("Refund", "requestedByUserId"))) return "not-migrated";
 
   const open = await prisma.refund.findFirst({
-    where: { paymentId: input.paymentId, status: "requested" },
+    where: { paymentId: input.paymentId, status: { in: ["requested", "approved", "processing", "settled"] } },
     select: { id: true },
   });
   if (open) return "already-open";

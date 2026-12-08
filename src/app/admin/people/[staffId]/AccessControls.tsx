@@ -54,7 +54,14 @@ export function AccessControls(props: AccessControlsProps) {
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
   const [level, setLevel] = useState(props.level);
-  const [capability, setCapability] = useState(props.capabilityOptions[0]?.value ?? "");
+  // Only what can actually be granted: not already part of their level, not
+  // already a named grant. Listing all 38 with most disabled made the select
+  // unusable (an owner holds every one, so nothing could be picked).
+  const granted = new Set(props.grants.map((grant) => grant.capability));
+  const grantable = props.capabilityOptions.filter((option) => !option.fromLevel && !granted.has(option.value));
+  const [picked, setCapability] = useState(grantable[0]?.value ?? "");
+  // After a grant the list shrinks; fall back to the first one still on offer.
+  const capability = grantable.some((option) => option.value === picked) ? picked : (grantable[0]?.value ?? "");
   const [expiresAt, setExpiresAt] = useState("");
   const [scopeKind, setScopeKind] = useState(props.scopeKinds[0] ?? "city");
   const [scopeRef, setScopeRef] = useState("");
@@ -142,25 +149,33 @@ export function AccessControls(props: AccessControlsProps) {
         title="Extra capabilities"
         detail="One capability at a time, each with a reason and an optional expiry. An expiry is better than a promise to remove it later."
       >
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="min-w-[200px] flex-1">
+        {grantable.length === 0 ? (
+          <p style={{ fontSize: "var(--ac-text-sm)", color: "var(--ac-ink-2)" }}>
+            Nothing to grant: their level already includes every capability.
+          </p>
+        ) : (
+        <div className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+          <label className="min-w-0">
             <span className={labelClass}>Capability</span>
-            <select value={capability} onChange={(e) => setCapability(e.target.value)} className={inputClass}>
-              {props.capabilityOptions.map((option) => (
-                <option key={option.value} value={option.value} disabled={option.fromLevel}>
+            <select
+              value={capability}
+              onChange={(e) => setCapability(e.target.value)}
+              className={`${inputClass} w-full`}
+            >
+              {grantable.map((option) => (
+                <option key={option.value} value={option.value}>
                   {option.label}
-                  {option.fromLevel ? " — already from their level" : ""}
                 </option>
               ))}
             </select>
           </label>
-          <label>
+          <label className="min-w-0">
             <span className={labelClass}>Expires</span>
             <input
               type="date"
               value={expiresAt}
               onChange={(e) => setExpiresAt(e.target.value)}
-              className={inputClass}
+              className={`${inputClass} w-full`}
             />
           </label>
           <button
@@ -182,6 +197,7 @@ export function AccessControls(props: AccessControlsProps) {
             Grant
           </button>
         </div>
+        )}
 
         {props.grants.length > 0 && (
           <ul className="mt-3 space-y-2">
@@ -232,10 +248,10 @@ export function AccessControls(props: AccessControlsProps) {
         title="Where they may act"
         detail="With no scope they act everywhere. Add one and they are limited to it — and to nothing at all once every scope has ended."
       >
-        <div className="flex flex-wrap items-end gap-2">
-          <label>
+        <div className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
+          <label className="min-w-0">
             <span className={labelClass}>Kind</span>
-            <select value={scopeKind} onChange={(e) => setScopeKind(e.target.value)} className={inputClass}>
+            <select value={scopeKind} onChange={(e) => setScopeKind(e.target.value)} className={`${inputClass} w-full`}>
               {props.scopeKinds.map((kind) => (
                 <option key={kind} value={kind}>
                   {kind}
@@ -243,13 +259,13 @@ export function AccessControls(props: AccessControlsProps) {
               ))}
             </select>
           </label>
-          <label className="min-w-[180px] flex-1">
+          <label className="min-w-0">
             <span className={labelClass}>Which one</span>
             <input
               value={scopeRef}
               onChange={(e) => setScopeRef(e.target.value)}
               placeholder="gurgaon"
-              className={inputClass}
+              className={`${inputClass} w-full`}
             />
           </label>
           <button

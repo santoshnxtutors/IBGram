@@ -1,6 +1,6 @@
 "use client";
 
-import { type ComponentType, Fragment, useMemo } from "react";
+import { type ComponentType, Fragment, useLayoutEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -49,6 +49,30 @@ export function AdminRail({
   const openGroup = useMemo(() => activeGroupId(pathname), [pathname]);
   // Only what this person can open; the shell resolves `held` on the server.
   const groups = useMemo(() => visibleNavGroups(new Set(held)), [held]);
+  const nav = useRef<HTMLElement>(null);
+
+  /**
+   * Keep the rail where it was across navigations, and make sure the page you
+   * are on is visible. Without this the rail re-rendered at scrollTop 0 on
+   * every click, so picking "Payouts" threw you back to "Home" at the top.
+   * Restores the last position first; only if the active item is then out of
+   * view is it brought to near the top.
+   */
+  useLayoutEffect(() => {
+    const el = nav.current;
+    if (!el) return;
+    const saved = Number(sessionStorage.getItem("admin-rail-scroll"));
+    if (Number.isFinite(saved) && saved > 0) el.scrollTop = saved;
+    const active = el.querySelector<HTMLElement>('[aria-current="page"]');
+    if (active) {
+      const top = active.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop;
+      const visible = top >= el.scrollTop && top + active.offsetHeight <= el.scrollTop + el.clientHeight;
+      if (!visible) el.scrollTop = Math.max(0, top - 48);
+    }
+    const remember = () => sessionStorage.setItem("admin-rail-scroll", String(el.scrollTop));
+    el.addEventListener("scroll", remember, { passive: true });
+    return () => el.removeEventListener("scroll", remember);
+  }, [pathname]);
 
   return (
     <>
@@ -74,7 +98,7 @@ export function AdminRail({
         </Link>
       </div>
 
-      <nav aria-label="Admin sections" className="ac-scroll min-h-0 flex-1 overflow-y-auto px-3 pb-4">
+      <nav ref={nav} aria-label="Admin sections" className="ac-scroll min-h-0 flex-1 overflow-y-auto px-3 pb-4">
         {pinned.length > 0 && (
           <div className="mb-3">
             <p className="ac-section flex items-center gap-2 px-2 py-1" style={{ fontWeight: 800, color: "var(--ac-ink)" }}>

@@ -151,7 +151,7 @@ export function BookDemoModal({ open, onClose, tutorId, tutorName, defaultSubjec
       role="dialog"
       aria-modal="true"
       aria-labelledby="book-demo-title"
-      className="fixed inset-0 z-[100] flex items-end md:items-center justify-center bg-black/60 p-0 md:p-6"
+      className="fixed inset-0 z-[120] flex items-end md:items-center justify-center bg-black/60 p-0 md:p-6"
       onClick={onClose}
     >
       <div

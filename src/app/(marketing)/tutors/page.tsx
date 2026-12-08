@@ -9,6 +9,7 @@ import { absoluteUrl } from "@/lib/seo/slug-utils";
 import { getPublicTutorsFromDb } from "@/lib/cms/public-tutors";
 import { getTutorReachDirectory } from "@/lib/cms/tutor-reach";
 import TutorsClient, { type DirectoryTutor } from "./TutorsClient";
+import { convertPrice } from "@/lib/booking/currency-rates";
 
 const CANONICAL = absoluteUrl("/tutors/");
 
@@ -168,6 +169,9 @@ function jsonLdFaq() {
 export default async function TutorsPage() {
   const [dbTutors, reachPages] = await Promise.all([getPublicTutorsFromDb(), getTutorReachDirectory()]);
   const tutorsForClient = dbTutors ?? [];
+  // US dollars per rupee, from the stored rate, for the quick view's "See in $".
+  const usdPer1000 = await convertPrice({ amount: "1000.00", from: "INR", to: "USD" });
+  const usdPerInr = usdPer1000 ? Number(usdPer1000.amount) / 1000 : null;
 
   return (
     <div className="min-h-screen bg-background">
@@ -197,7 +201,7 @@ export default async function TutorsPage() {
         </header>
       </section>
 
-      <TutorsClient tutors={tutorsForClient.map(toDirectoryTutor)} />
+      <TutorsClient tutors={tutorsForClient.map(toDirectoryTutor)} usdPerInr={usdPerInr} />
 
       <section className="container mx-auto mt-16 space-y-10 px-4 md:px-6">
         <article>

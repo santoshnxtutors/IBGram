@@ -58,7 +58,22 @@ export type DirectoryTutor = Pick<
   | "countriesCovered"
 >;
 
-export default function TutorsClient({ tutors }: { tutors?: DirectoryTutor[] } = {}) {
+/**
+ * "₹1600/hr" → "≈ $19/hr" for display. Display only (labelled ≈): the exact
+ * dollar price is worked out at checkout from the same stored rate.
+ */
+export function rateInUsd(rate: string, usdPerInr: number | null | undefined): string | null {
+  if (!usdPerInr || !rate.trim().startsWith("₹")) return null;
+  const match = rate.replace(/,/g, "").match(/₹\s*(\d+(?:\.\d+)?)(.*)$/);
+  if (!match) return null;
+  const dollars = Math.round(Number(match[1]) * usdPerInr);
+  return Number.isFinite(dollars) && dollars > 0 ? `≈ $${dollars}${match[2] ?? ""}` : null;
+}
+
+export default function TutorsClient({
+  tutors,
+  usdPerInr = null,
+}: { tutors?: DirectoryTutor[]; usdPerInr?: number | null } = {}) {
   const router = useRouter();
   const pathname = usePathname();
   const currentPath = pathname;
@@ -67,6 +82,7 @@ export default function TutorsClient({ tutors }: { tutors?: DirectoryTutor[] } =
   const sourceTutors: DirectoryTutor[] = tutors ?? [];
   const [selectedId, setSelectedId] = useState<AnyTutorId | null>(null);
   const [queryText, setQueryText] = useState("");
+  const [inUsd, setInUsd] = useState(false);
   const [filteredTutors, setFilteredTutors] = useState<DirectoryTutor[]>(sourceTutors);
   const [compareIds, setCompareIds] = useState<AnyTutorId[]>([]);
   const [visibleTutorCount, setVisibleTutorCount] = useState(INITIAL_VISIBLE_TUTORS);
@@ -365,7 +381,7 @@ export default function TutorsClient({ tutors }: { tutors?: DirectoryTutor[] } =
 
       <AnimatePresence>
         {selectedId && (
-          <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 md:p-8">
+          <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 md:p-8">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -437,8 +453,20 @@ export default function TutorsClient({ tutors }: { tutors?: DirectoryTutor[] } =
                     </div>
                     <div className="h-8 w-px bg-border" />
                     <div className="text-center">
-                      <div className="text-2xl font-black">{tutor.rate}</div>
+                      <div className="text-2xl font-black">
+                        {(inUsd && rateInUsd(tutor.rate, usdPerInr)) || tutor.rate}
+                      </div>
                       <div className="text-[11px] font-extrabold uppercase tracking-tighter text-muted-foreground">Rate</div>
+                      {rateInUsd(tutor.rate, usdPerInr) ? (
+                        <button
+                          type="button"
+                          onClick={() => setInUsd((value) => !value)}
+                          aria-pressed={inUsd}
+                          className="mt-1 text-xs font-bold text-primary underline-offset-2 hover:underline"
+                        >
+                          {inUsd ? "See in ₹" : "See in $"}
+                        </button>
+                      ) : null}
                     </div>
                   </motion.div>
 

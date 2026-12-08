@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { ArrowRight, Check, CheckCircle, Clock, Globe, Home, MapPin, Monitor, Sparkles, Star } from "lucide-react";
+import { ArrowRight, Check, CheckCircle, Clock, Globe, Home, MapPin, Monitor, Star } from "lucide-react";
 import { ALL_COUNTRIES, countryFlagSrc, coversAllCountries, getCountryByCode } from "@/lib/countries";
 import Image from "next/image";
 export type TutorCardProfile = {
@@ -236,7 +236,6 @@ export function TutorCard({
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-primary">
-                <Sparkles className="size-4" />
                 <span className="font-semibold">New tutor</span>
               </span>
             )}

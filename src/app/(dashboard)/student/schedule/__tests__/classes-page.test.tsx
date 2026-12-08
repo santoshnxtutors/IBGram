@@ -46,6 +46,7 @@ vi.mock("@/lib/student/payments", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/student/payments")>()),
   loadChildren: h.loadChildren,
 }));
+vi.mock("@/lib/student/home-loader", () => ({ loadAttainment: async () => null }));
 vi.mock("@/lib/student/classes-loader", () => ({ loadStudentClasses: h.loadStudentClasses, monthWindow: () => null }));
 // The student's own board is interactive and tested on its own. Here it only
 // has to be told apart from the parent's view.

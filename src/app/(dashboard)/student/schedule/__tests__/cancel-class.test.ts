@@ -85,7 +85,10 @@ describe("cancelling a class with no package", () => {
   it("fails the whole cancel when the booking cannot be closed, so the retry can finish it", async () => {
     db.syncDemoFromSession.mockRejectedValue(new Error("Timed out fetching a new connection from the connection pool."));
 
-    await expect(cancelClassAction(cancelForm())).rejects.toThrow(/connection pool/);
+    expect(await cancelClassAction(cancelForm())).toEqual({
+      ok: false,
+      error: "We could not cancel this class just now. Nothing has changed — please try again.",
+    });
     // The class was written only inside the transaction that failed, so it is
     // rolled back and still scheduled when the student tries again.
     expect(db.tx.teachingSession.updateMany).toHaveBeenCalledTimes(1);

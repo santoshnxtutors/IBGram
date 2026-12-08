@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { NotMigrated, PageTitle, Panel, ParentBand, Section, studentButton } from "@/components/student";
+import { AttainmentBand, NotMigrated, PageTitle, Panel, ParentBand, Section, studentButton } from "@/components/student";
 import { getServerUser } from "@/lib/auth/server";
 import { activeCancellationPolicy } from "@/lib/settings/store";
 import { loadStudentClasses, monthWindow } from "@/lib/student/classes-loader";
+import { loadAttainment } from "@/lib/student/home-loader";
 import { canOpen, childView, loadChildren, VIEW_SCOPES } from "@/lib/student/payments";
 
 import { ChildClasses } from "./_components/ChildClasses";
@@ -119,7 +120,10 @@ export default async function StudentClassesPage({
 
   // Whose classes are on screen: the child the family rules just allowed, or
   // the viewer. Every query in the loader is keyed to this one id.
-  const data = await loadStudentClasses(child?.studentId ?? user.id, month);
+  const [data, attainment] = await Promise.all([
+    loadStudentClasses(child?.studentId ?? user.id, month),
+    loadAttainment(child?.studentId ?? user.id),
+  ]);
 
   if (child) {
     const childName = child.name ?? "your child";
@@ -224,6 +228,22 @@ export default async function StudentClassesPage({
         rateId={typeof rate === "string" && rate ? rate : null}
         month={month}
       />
+
+      {attainment && attainment.length > 0 && (
+        <Section label="Where you are, per subject">
+          <Panel className="px-4 py-2">
+            {attainment.map((band) => (
+              <AttainmentBand
+                key={band.subject}
+                subject={band.subject}
+                band={band.band}
+                topicsCovered={band.topicsCovered}
+                topicsTotal={band.topicsTotal}
+              />
+            ))}
+          </Panel>
+        </Section>
+      )}
 
       <Section label="Resources">
         {!data.migrated ? (

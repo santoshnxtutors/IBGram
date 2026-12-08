@@ -481,3 +481,46 @@ function normaliseSubject(value: string): string {
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 }
+
+/**
+ * The attainment bands alone, for the Classes page.
+ *
+ * Same queries and the same `attainmentBands()` judgement as Home, so the two
+ * pages can never show a student two different bands. Null when a table is
+ * absent, exactly like `StudentHome.attainment`.
+ */
+export async function loadAttainment(studentId: string): Promise<AttainmentBand[] | null> {
+  const notes = await optional(() =>
+    prisma.lessonNote.findMany({
+      where: { session: { studentId } },
+      orderBy: { createdAt: "desc" },
+      take: NOTE_TAKE,
+      select: { topicsCovered: true, studentRating: true, session: { select: { subject: true } } },
+    }),
+  );
+  if (notes === null) return null;
+
+  const subjectSlugs = [
+    ...new Set(notes.map((note) => normaliseSubject(note.session?.subject ?? "")).filter((slug) => slug.length > 0)),
+  ];
+  const topics =
+    subjectSlugs.length === 0
+      ? []
+      : await optional(() =>
+          prisma.syllabusTopic.findMany({
+            where: { subjectSlug: { in: subjectSlugs }, active: true },
+            orderBy: { position: "asc" },
+            select: { subjectName: true, topic: true },
+          }),
+        );
+  if (topics === null) return null;
+
+  return attainmentBands(
+    notes.map((note) => ({
+      subject: note.session?.subject ?? null,
+      topicsCovered: note.topicsCovered,
+      studentRating: note.studentRating,
+    })),
+    topics.map((row) => ({ subject: row.subjectName, topic: row.topic })),
+  );
+}

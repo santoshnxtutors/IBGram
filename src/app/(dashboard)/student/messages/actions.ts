@@ -19,6 +19,7 @@ import { z } from "zod";
 
 import { getServerUser } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
+import { dispatchEvent } from "@/lib/notifications/event";
 import { CHANNELS } from "@/lib/notifications/types";
 import { isMissingSchema } from "@/lib/student/payments";
 import {
@@ -138,6 +139,7 @@ export async function sendToSupport(input: { body: string }): Promise<S4Result> 
         prisma.thread.update({ where: { id: existing.id }, data: { lastMessageAt: now } }),
       ]);
 
+      await routeToOps(existing.id, user.id, body);
       revalidatePath("/student/messages");
       return { ok: true, message: "Sent. It is in the conversation below, on the record." };
     }
@@ -149,7 +151,7 @@ export async function sendToSupport(input: { body: string }): Promise<S4Result> 
      * and no problem statement, and nobody could tell it had happened.
      */
     const draft = supportThreadDraft(user.id);
-    await prisma.$transaction(async (tx) => {
+    const threadId = await prisma.$transaction(async (tx) => {
       const thread = await tx.thread.create({
         data: {
           kind: draft.kind,
@@ -175,8 +177,10 @@ export async function sendToSupport(input: { body: string }): Promise<S4Result> 
           createdAt: now,
         },
       });
+      return thread.id;
     });
 
+    await routeToOps(threadId, user.id, body);
     revalidatePath("/student/messages");
     return {
       ok: true,
@@ -186,6 +190,48 @@ export async function sendToSupport(input: { body: string }): Promise<S4Result> 
     if (isMissingSchema(caught)) return { ok: false, error: NOT_MIGRATED };
     throw caught;
   }
+}
+
+/**
+ * Tell operations a student wrote to support.
+ *
+ * One open `WorkItem` per thread, so a burst of messages is one queue row, not
+ * ten; the next message after ops closes it opens a fresh one. The event fires
+ * on every message — who hears it, and how often by email, is a
+ * `NotificationRule` row with its own throttle. Runs after the message is
+ * committed and never fails the send: `dispatchEvent` cannot throw, and a
+ * WorkItem failure is logged, not raised.
+ */
+async function routeToOps(threadId: string, studentId: string, body: string): Promise<void> {
+  try {
+    const open = await prisma.workItem.count({
+      where: { type: "followup", subjectType: "Thread", subjectId: threadId, status: "open" },
+    });
+    if (open === 0) {
+      await prisma.workItem.create({
+        data: {
+          type: "followup",
+          title: "Student wrote to IBGram support",
+          notes: body.slice(0, 500),
+          subjectType: "Thread",
+          subjectId: threadId,
+          priority: 2,
+          status: "open",
+        },
+      });
+    }
+  } catch (caught) {
+    // The message is already committed; throwing here would tell the student
+    // it failed and invite a duplicate resend.
+    if (!isMissingSchema(caught)) console.error(`[support] could not queue thread ${threadId}:`, caught);
+  }
+
+  await dispatchEvent({
+    type: "support.message",
+    subjectType: "Thread",
+    subjectId: threadId,
+    payload: { threadId, studentId, body, href: `/admin/conversations/${threadId}/` },
+  });
 }
 
 /**

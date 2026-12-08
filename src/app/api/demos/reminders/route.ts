@@ -8,9 +8,11 @@ export const dynamic = "force-dynamic";
  * The demo reminder sweep, as an endpoint a scheduler can call.
  *
  * Same shape as `/api/leads/sweep`: a reminder is a stamped fact, so something
- * has to do the stamping. Point a cron at this every ten minutes and a demo
- * crossing its 24-hour or 1-hour mark gets `reminder24SentAt` / `reminder1SentAt`,
- * a notification for the desk and an audit row attributed to the sweep.
+ * has to do the stamping. The automation tick (`src/lib/automation/tick.ts`)
+ * already runs this sweep every five minutes; this endpoint is the manual
+ * trigger. A demo crossing its 24-hour or 1-hour mark gets
+ * `reminder24SentAt` / `reminder1SentAt`, a notification for the desk, a
+ * reminder to the student and tutor, and an audit row attributed to the sweep.
  *
  * Safe to call at any frequency. `dueReminders` only returns bookings with no
  * stamp and the update is guarded on that column being null in its WHERE, so

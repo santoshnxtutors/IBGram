@@ -261,15 +261,31 @@ function TutorPlans({
   const [selected, setSelected] = useState(packages[1]?.id ?? packages[0]?.id ?? "");
   const direct = mode === "direct";
   const chosen = packages.find((plan) => plan.id === selected) ?? packages[0] ?? null;
+  // "See in $": swaps every figure for the server-converted USD one, and the
+  // checkout link carries `cur=USD` so the price paid is the price shown.
+  const [inUsd, setInUsd] = useState(false);
+  const usd = inUsd ? pricing.usd : null;
+  const total = (plan: (typeof packages)[number]) => usd?.plans[plan.id]?.total ?? plan.total;
+  const perSession = (plan: (typeof packages)[number]) => usd?.plans[plan.id]?.perSession ?? plan.perSession;
 
   return (
     <div className="rounded-2xl border border-border bg-background p-4 shadow-sm sm:p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-black text-foreground">What it costs</h2>
         {pricing.hourlyRate ? (
-          <p className="text-sm font-semibold text-muted-foreground">{pricing.hourlyRate} a lesson</p>
+          <p className="text-sm font-semibold text-muted-foreground">{usd?.hourlyRate ?? pricing.hourlyRate} a lesson</p>
         ) : null}
       </div>
+      {pricing.usd ? (
+        <button
+          type="button"
+          onClick={() => setInUsd((value) => !value)}
+          aria-pressed={inUsd}
+          className="mt-1 text-xs font-bold text-primary underline-offset-2 hover:underline"
+        >
+          {inUsd ? `See in ${pricing.currency ?? "INR"}` : "See in $ (USD)"}
+        </button>
+      ) : null}
 
       {pricing.bookable ? (
         <>
@@ -329,11 +345,11 @@ function TutorPlans({
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-bold text-foreground">{plan.name}</span>
                       <span className="block text-xs font-medium text-muted-foreground">
-                        {plan.perSession} a lesson · use within {plan.validDays} days
+                        {perSession(plan)} a lesson · use within {plan.validDays} days
                       </span>
                     </span>
                     <span className="shrink-0 text-right">
-                      <span className="block text-sm font-black tabular-nums text-foreground">{plan.total}</span>
+                      <span className="block text-sm font-black tabular-nums text-foreground">{total(plan)}</span>
                       {plan.saving ? (
                         <span className="block text-xs font-bold text-primary">Save {plan.saving}</span>
                       ) : null}
@@ -353,14 +369,14 @@ function TutorPlans({
 
           <div className="mt-4 flex flex-col gap-2.5">
             <Link
-              href={`${checkoutBase}&plan=${direct ? "open" : encodeURIComponent(chosen?.id ?? "")}`}
+              href={`${checkoutBase}&plan=${direct ? "open" : encodeURIComponent(chosen?.id ?? "")}${usd && !direct ? "&cur=USD" : ""}`}
               prefetch={false}
               className={buttonVariants({
                 size: "lg",
                 className: "h-12 w-full rounded-xl text-base font-black",
               })}
             >
-              {direct ? `Pay ${firstName} now` : `Book ${firstName} — ${chosen?.total}`}
+              {direct ? `Pay ${firstName} now` : `Book ${firstName} — ${chosen ? total(chosen) : ""}`}
             </Link>
             <Button
               type="button"

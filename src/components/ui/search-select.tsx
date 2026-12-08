@@ -20,6 +20,12 @@ const EDGE = 12;
 const MIN_WIDTH = 288;
 /** Below this there is no point opening downwards — flip instead. */
 const COMFORTABLE = 240;
+/**
+ * Tallest the menu ever gets. Without a cap a flipped menu filled the whole
+ * space above the trigger, ran under the sticky site header and hid its own
+ * search box. Ten options plus the search field is plenty; the list scrolls.
+ */
+const MAX_HEIGHT = 360;
 
 /**
  * Where to draw the menu, given the trigger and the viewport.
@@ -29,10 +35,11 @@ const COMFORTABLE = 240;
  */
 export function placeMenu(
   trigger: { top: number; bottom: number; left: number; width: number },
-  viewport: { width: number; height: number },
+  /** `topInset`: the bottom edge of a sticky header the menu must not slide under. */
+  viewport: { width: number; height: number; topInset?: number },
 ): MenuBox {
   const below = viewport.height - trigger.bottom - GAP - EDGE;
-  const above = trigger.top - GAP - EDGE;
+  const above = trigger.top - GAP - EDGE - (viewport.topInset ?? 0);
 
   // Grow past a narrow trigger for long labels, but never past the viewport.
   const width = Math.min(Math.max(trigger.width, MIN_WIDTH), viewport.width - EDGE * 2);
@@ -43,8 +50,17 @@ export function placeMenu(
   // AND there is more room the other way. Flipping for a few pixels is worse
   // than a slightly short list — the menu jumps about as the page scrolls.
   return below >= COMFORTABLE || below >= above
-    ? { left, width, top: trigger.bottom + GAP, maxHeight: Math.max(120, below) }
-    : { left, width, bottom: viewport.height - trigger.top + GAP, maxHeight: Math.max(120, above) };
+    ? { left, width, top: trigger.bottom + GAP, maxHeight: Math.min(MAX_HEIGHT, Math.max(120, below)) }
+    : { left, width, bottom: viewport.height - trigger.top + GAP, maxHeight: Math.min(MAX_HEIGHT, Math.max(120, above)) };
+}
+
+/** Bottom edge of the site's sticky/fixed header, or 0 when there is none on screen. */
+function stickyHeaderBottom(): number {
+  const header = document.querySelector("header");
+  if (!header) return 0;
+  const position = getComputedStyle(header).position;
+  if (position !== "sticky" && position !== "fixed") return 0;
+  return Math.max(0, header.getBoundingClientRect().bottom);
 }
 
 /**
@@ -135,7 +151,7 @@ export function SearchSelect({
       if (!trigger || !el) return;
 
       const r = trigger.getBoundingClientRect();
-      const at = placeMenu(r, { width: window.innerWidth, height: window.innerHeight });
+      const at = placeMenu(r, { width: window.innerWidth, height: window.innerHeight, topInset: stickyHeaderBottom() });
 
       el.style.left = `${at.left}px`;
       el.style.width = `${at.width}px`;

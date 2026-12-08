@@ -145,7 +145,8 @@ export async function cancelClassAction(form: FormData): Promise<Result> {
     if (isMissingSchema(error)) {
       return { ok: false, error: "Classes are not switched on for this account yet." };
     }
-    throw error;
+    console.error("[student/schedule]", error);
+    return { ok: false, error: "We could not cancel this class just now. Nothing has changed — please try again." };
   }
 }
 
@@ -673,7 +674,8 @@ export async function rescheduleClassAction(form: FormData): Promise<Result> {
     if (error instanceof StaleClass) {
       return { ok: false, error: "This class changed while you were looking at it. Reload and try again." };
     }
-    throw error;
+    console.error("[student/schedule]", error);
+    return { ok: false, error: "We could not move this class just now. Nothing has changed — please try again." };
   }
 
   await event(viewer, "session.rescheduled", "TeachingSession", found.id, {
@@ -796,7 +798,7 @@ export async function setHomeworkDoneAction(form: FormData): Promise<Result> {
      */
     const note = await prisma.lessonNote.findFirst({
       where: { id: noteId, sharedWithParent: true, session: { studentId: viewer } },
-      select: { id: true, session: { select: { id: true, subject: true } } },
+      select: { id: true, session: { select: { id: true, subject: true, tutor: { select: { userId: true } } } } },
     });
     if (!note) return { ok: false, error: "That homework is not on your account." };
 
@@ -811,6 +813,23 @@ export async function setHomeworkDoneAction(form: FormData): Promise<Result> {
       },
     });
 
+    // No starter rule matches `homework.done`, so the tutor is told directly.
+    // Deduped per note by notifyUsers; never fails the student's tick.
+    if (done) {
+      await notifyUsers(
+        {
+          kind: "homework.done",
+          title: `${note.session.subject} — homework marked done`,
+          body: "Your student marked this lesson's homework as done.",
+          href: "/tutor/schedule",
+          priority: "normal",
+          subjectType: "LessonNote",
+          subjectId: note.id,
+        },
+        [note.session.tutor?.userId],
+      ).catch(() => null);
+    }
+
     revalidatePath("/student/schedule");
     return {
       ok: true,
@@ -820,7 +839,8 @@ export async function setHomeworkDoneAction(form: FormData): Promise<Result> {
     if (isMissingSchema(error)) {
       return { ok: false, error: "Homework is not switched on for this account yet." };
     }
-    throw error;
+    console.error("[student/schedule]", error);
+    return { ok: false, error: "We could not update your homework just now. Please try again." };
   }
 }
 

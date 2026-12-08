@@ -11,6 +11,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   activeFacetCount,
+  bandFor,
   compareHref,
   matchesQuery,
   parseFilters,
@@ -154,5 +155,23 @@ describe("activeFacetCount", () => {
     // `tz` and `shortlist` are not filters.
     expect(activeFacetCount({ tz: "UTC", shortlist: "t1" })).toBe(0);
     expect(activeFacetCount({ subject: "maths", mode: "online", min: "900", q: "priya" })).toBe(4);
+  });
+});
+
+describe("bandFor", () => {
+  const bands = [
+    { subject: "Maths AA HL ", band: 5, topicsCovered: 3, topicsTotal: 10, notes: 2 },
+    { subject: "Physics", band: 0, topicsCovered: 0, topicsTotal: 0, notes: 0 },
+  ];
+
+  it("matches on lowercased, trimmed subject", () => {
+    expect(bandFor(bands, " maths aa hl")?.band).toBe(5);
+  });
+
+  it("returns null for no match, no subject, no bands, or a zero band", () => {
+    expect(bandFor(bands, "Chemistry")).toBeNull();
+    expect(bandFor(bands, null)).toBeNull();
+    expect(bandFor(null, "Maths AA HL")).toBeNull();
+    expect(bandFor(bands, "physics")).toBeNull();
   });
 });

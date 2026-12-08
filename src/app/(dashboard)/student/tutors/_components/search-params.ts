@@ -19,6 +19,7 @@
 
 import type { AvailabilityWindow, FilterableTutor, TeachingMode, TutorFilters } from "@/lib/student/tutor-filters";
 import { buildTutorComparePath } from "@/lib/tutor-compare-url";
+import type { AttainmentBand } from "@/lib/student/week";
 
 /** What Next hands a page. A repeated key arrives as an array. */
 export type RawParams = Record<string, string | string[] | undefined>;
@@ -221,4 +222,19 @@ export const SHORTLIST_CAP = 3;
 export function compareHref(shortlist: readonly string[]): string | null {
   const ids = shortlist.filter(Boolean).slice(0, 2);
   return ids.length < 2 ? null : buildTutorComparePath(ids);
+}
+
+/**
+ * The attainment band for one of "My tutors", matched on the class subject
+ * (lowercased, trimmed). Null when there is none, or the band is not a real
+ * 1-7 score — the row then shows nothing rather than a "0".
+ */
+export function bandFor(
+  bands: readonly AttainmentBand[] | null,
+  subject: string | null,
+): AttainmentBand | null {
+  const key = subject?.trim().toLowerCase();
+  if (!key || !bands) return null;
+  const hit = bands.find((entry) => entry.subject.trim().toLowerCase() === key);
+  return hit && hit.band >= 1 ? hit : null;
 }

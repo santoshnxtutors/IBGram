@@ -33,7 +33,9 @@ import { automationKilled } from "@/lib/automation/kill-switch";
 import { runRule } from "@/lib/automation/run";
 import { parseRule, type ParsedRule, type SubjectType, type Trigger } from "@/lib/automation/types";
 import { prisma } from "@/lib/db";
+import { sweepDemoReminders, type ReminderSweepResult } from "@/lib/demos/sweep";
 import { sendWeeklyDigests, type DigestPass } from "@/lib/notifications/digest";
+import { sweepClassReminders, type ClassReminderResult } from "@/lib/sessions/class-reminders";
 import { escalateAbsentTutors } from "@/lib/studio/absent-tutor";
 import { endOverdueStudioRooms } from "@/lib/studio/join";
 
@@ -121,8 +123,9 @@ export async function tick() {
       // does not have to special-case the halted shape.
       due: 0,
       rules: [] as RuleSummary[],
-      dropped: ["The global automation kill switch is on; no rules were loaded or run, and no digests were sent."],
+      dropped: ["The global automation kill switch is on; no rules were loaded or run, and no digests were sent, and no reminders."],
       digest: null as DigestPass | null,
+      reminders: null as Reminders | null,
     };
   }
 
@@ -132,6 +135,23 @@ export async function tick() {
   const now = new Date();
   const deadline = now.getTime() + MAX_TICK_MS;
   const dropped: string[] = [];
+
+  /**
+   * Demo and class reminders, before the rules so a slow rule sweep cannot
+   * starve them of the deadline. Each is idempotent on its own (a stamp column
+   * for demos, a Notification dedup key for classes), so a five-minute tick
+   * reminds once. A failure is logged and never stops the rules.
+   */
+  const reminders: Reminders = {
+    demos: await sweepDemoReminders(now).catch((error: unknown) => {
+      console.error("[reminders] demo reminder sweep failed:", error);
+      return null;
+    }),
+    classes: await sweepClassReminders(now).catch((error: unknown) => {
+      console.error("[reminders] class reminder sweep failed:", error);
+      return null;
+    }),
+  };
 
   const rows = await prisma.automationRule.findMany({
     where: { enabled: true },
@@ -438,8 +458,10 @@ export async function tick() {
   // wants stopped.
   const digest = killedMidTick ? null : await sendWeeklyDigests({ now, deadline });
 
-  return { ok: true, killed: killedMidTick, at: now.toISOString(), due: due.length, rules, dropped, digest };
+  return { ok: true, killed: killedMidTick, at: now.toISOString(), due: due.length, rules, dropped, digest, reminders };
 }
+
+type Reminders = { demos: ReminderSweepResult | null; classes: ClassReminderResult | null };
 
 /* -------------------------------------------------------------------------- */
 /* Subject access                                                             */

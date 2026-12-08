@@ -2,6 +2,8 @@ import "server-only";
 
 import { prisma } from "@/lib/db";
 
+import { absoluteLink, sendReminder, type ReminderRecipient } from "@/lib/sessions/reminders";
+
 import { dueReminders, REMINDER_LABEL, REMINDER_WINDOWS, reminderStamps, type ReminderKind } from "./reminders";
 
 /**
@@ -11,13 +13,11 @@ import { dueReminders, REMINDER_LABEL, REMINDER_WINDOWS, reminderStamps, type Re
  * breaches: a stamped fact, a guarded update, an audit row attributed to the
  * sweep rather than to a person, and therefore safe to call at any frequency.
  *
- * What this does NOT do is send an email. This project's SES has a volume
- * guard and a sandbox history, and the notifications stream is building the
- * staff inbox; a sweep that quietly started mailing every student in the table
- * on its first run is the kind of thing that gets a sending domain suspended.
- * So a due reminder stamps its column and raises a `Notification` for the desk,
- * which is a reminder a human can act on today and the hook a mailer can be
- * attached to later without changing this rule.
+ * A due reminder stamps its column, raises a `Notification` for the desk, and
+ * reminds the student and the tutor themselves (`sendReminder`): an in-app
+ * notice, plus an email through the guarded sender when their preference for
+ * `demo.reminder_24h` / `demo.reminder_1h` allows it. Those go only after the
+ * stamp is won, so the stamp stays the one idempotency guarantee.
  */
 
 export type ReminderSweepResult = {
@@ -26,6 +26,8 @@ export type ReminderSweepResult = {
   sent: Array<{ id: string; kind: ReminderKind }>;
   /** Notification rows raised. Zero is normal on a desk with no leads staffed. */
   notified: number;
+  /** Reminder emails the guard let through to students and tutors. */
+  emailed: number;
 };
 
 /**
@@ -53,10 +55,10 @@ export async function sweepDemoReminders(now: Date = new Date()): Promise<Remind
     },
     orderBy: { scheduledAt: "asc" },
     take: SWEEP_LIMIT,
-    // Never a blanket select on User: the row carries a passwordHash. Names
-    // only — a notification that quoted an email address would put contact
-    // details in front of every viewer, unmasked and unlogged, which is the
-    // one thing the reveal log exists to prevent.
+    // Never a blanket select on User: the row carries a passwordHash. The
+    // email is selected only to address the reminder itself; the staff
+    // notification below quotes names only — an address in it would put
+    // contact details in front of every viewer, unmasked and unlogged.
     select: {
       id: true,
       subject: true,
@@ -64,8 +66,18 @@ export async function sweepDemoReminders(now: Date = new Date()): Promise<Remind
       status: true,
       reminder24SentAt: true,
       reminder1SentAt: true,
-      student: { select: { firstName: true, lastName: true } },
-      tutor: { select: { firstName: true, lastName: true } },
+      meetLink: true,
+      student: {
+        select: {
+          id: true,
+          email: true,
+          firstName: true,
+          lastName: true,
+          deletedAt: true,
+          studentProfile: { select: { contactTimezone: true } },
+        },
+      },
+      tutor: { select: { id: true, email: true, firstName: true, lastName: true, deletedAt: true } },
     },
   });
 
@@ -73,7 +85,7 @@ export async function sweepDemoReminders(now: Date = new Date()): Promise<Remind
   // alone: the query and the rule must not be able to disagree about what
   // "due" means, and the predicate is the one under test.
   const due = dueReminders(candidates, now);
-  if (due.length === 0) return { scanned: candidates.length, sent: [], notified: 0 };
+  if (due.length === 0) return { scanned: candidates.length, sent: [], notified: 0, emailed: 0 };
 
   // Active staff only, and never a viewer: a viewer cannot reschedule, cancel
   // or chase a demo, so a reminder in their inbox is noise they cannot clear.
@@ -89,6 +101,7 @@ export async function sweepDemoReminders(now: Date = new Date()): Promise<Remind
 
   const sent: Array<{ id: string; kind: ReminderKind }> = [];
   let notified = 0;
+  let emailed = 0;
 
   for (const { booking, kind } of due) {
     const stamps = reminderStamps(kind);
@@ -139,6 +152,40 @@ export async function sweepDemoReminders(now: Date = new Date()): Promise<Remind
       notified += created.count;
     }
 
+    // The people in the class. Never thrown: the stamp is already won.
+    const people: ReminderRecipient[] = [];
+    const student = booking.student;
+    if (student && !student.deletedAt) {
+      people.push({
+        userId: student.id,
+        email: student.email,
+        name: personName(student, ""),
+        zone: student.studentProfile?.contactTimezone ?? null,
+        href: "/student/schedule/",
+      });
+    }
+    const tutor = booking.tutor;
+    // No tutor zone is stored on the account, so the tutor's copy is in UTC.
+    if (tutor && !tutor.deletedAt) {
+      people.push({ userId: tutor.id, email: tutor.email, name: personName(tutor, ""), zone: null, href: "/tutor/schedule/" });
+    }
+    for (const to of people) {
+      const out = await sendReminder(
+        {
+          eventType: kind === "1h" ? "demo.reminder_1h" : "demo.reminder_24h",
+          subjectType: "DemoBooking",
+          subjectId: `${booking.id}@${kind}`,
+          heading: kind === "1h" ? "Your demo starts within the hour" : "Your demo is coming up",
+          subject: booking.subject,
+          at: booking.scheduledAt,
+          joinUrl: absoluteLink(booking.meetLink),
+          priority: kind === "1h" ? "urgent" : "normal",
+        },
+        to,
+      ).catch(() => ({ inapp: 0, emailed: false }));
+      if (out.emailed) emailed += 1;
+    }
+
     // `actorId: null` — attributed to the sweep, never to whoever happened to
     // be signed in. Written outside `mutateAs` for the same reason: there is no
     // staff context here to attribute it to.
@@ -157,16 +204,14 @@ export async function sweepDemoReminders(now: Date = new Date()): Promise<Remind
             // column that was already stamped is left at its original time.
             stamped: Object.keys(data),
             notifiedStaff: recipients.length,
-            // Stated plainly in the record, because somebody reading this row
-            // in six months will otherwise assume a message went out.
-            delivery: "notification-only; no email is sent by this sweep",
+            remindedPeople: people.length,
           },
         },
       })
       .catch(() => undefined);
   }
 
-  return { scanned: candidates.length, sent, notified };
+  return { scanned: candidates.length, sent, notified, emailed };
 }
 
 function personName(

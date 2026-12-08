@@ -220,7 +220,7 @@ export default async function StudentAccountPage({
           <DeletionPlanList plan={account.deletion} scheduled={extras.migrated} />
           <DeletionForm
             migrated={extras.migrated}
-            scheduledLabel={extras.deletionScheduledFor ? deletionDateLabel(extras.deletionScheduledFor) : null}
+            scheduledLabel={extras.deletionScheduledFor ? deletionDateLabel(extras.deletionScheduledFor, extras.timeZone) : null}
           />
         </div>
       </Section>

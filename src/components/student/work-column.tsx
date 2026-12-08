@@ -53,6 +53,8 @@ export type WorkItem = {
    * failed.
    */
   tone?: SpineState;
+  /** An inline form opened by `action`, shown under the row so it resolves here. */
+  panel?: ReactNode;
 };
 
 function Row({ item }: { item: WorkItem }) {
@@ -72,6 +74,7 @@ function Row({ item }: { item: WorkItem }) {
           </div>
           {item.action && <div className="shrink-0">{item.action}</div>}
         </div>
+        {item.panel && <div className="mt-3 min-w-0">{item.panel}</div>}
       </Spine>
     </li>
   );

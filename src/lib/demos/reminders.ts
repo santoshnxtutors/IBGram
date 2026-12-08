@@ -95,6 +95,20 @@ export function reminderStamps(kind: ReminderKind): Array<"reminder24SentAt" | "
   return kind === "1h" ? ["reminder1SentAt", "reminder24SentAt"] : ["reminder24SentAt"];
 }
 
+/**
+ * Which window an instant is in right now, ignoring stamps: the nearer one
+ * wins, and anything already started or more than 24h out is in neither.
+ * For rows with no stamp columns (TeachingSession), where idempotency comes
+ * from the Notification dedup key instead.
+ */
+export function reminderWindow(scheduledAt: Date, now: Date): ReminderKind | null {
+  const minutesAway = (scheduledAt.getTime() - now.getTime()) / 60_000;
+  if (minutesAway <= 0) return null;
+  if (minutesAway <= REMINDER_WINDOWS["1h"]) return "1h";
+  if (minutesAway <= REMINDER_WINDOWS["24h"]) return "24h";
+  return null;
+}
+
 /** How a reminder reads in a notification title. */
 export const REMINDER_LABEL: Record<ReminderKind, string> = {
   "24h": "tomorrow",

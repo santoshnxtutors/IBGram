@@ -31,7 +31,7 @@
  * intention."
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 
 import {
@@ -80,6 +80,7 @@ import {
 } from "@/lib/student/week";
 
 import { RenewButton } from "../payments/_components/package-actions";
+import { INLINE_PROFILE_FIELDS, ProfileInline, RateInline } from "./needs-you-inline";
 import { ProposalInbox } from "../tutors/_components/proposal-inbox";
 import { WeekStrip } from "./week-strip";
 
@@ -93,9 +94,11 @@ type Loaded = {
   unread: number;
   /** The chat thread with each tutor, by the tutor's user id. */
   threads: Map<string, string>;
+  /** The newest thread with something unread, so the reply row opens it. */
+  unreadThreadId: string | null;
 };
 
-const NOTHING: Loaded = { bookings: [], requests: [], profile: null, unread: 0, threads: new Map() };
+const NOTHING: Loaded = { bookings: [], requests: [], profile: null, unread: 0, threads: new Map(), unreadThreadId: null };
 
 const ms = (value: string | number | Date): number => {
   if (typeof value === "number") return value;
@@ -140,7 +143,11 @@ async function loadHome(): Promise<{ data: Loaded; failed: number }> {
         // recent one.
         const threads = new Map<string, string>();
         for (const row of rows) if (row.other?.id && !threads.has(row.other.id)) threads.set(row.other.id, row.id);
-        return { unread: rows.reduce((sum, row) => sum + (row.unread ?? 0), 0), threads };
+        return {
+          unread: rows.reduce((sum, row) => sum + (row.unread ?? 0), 0),
+          threads,
+          unreadThreadId: rows.find((row) => (row.unread ?? 0) > 0)?.id ?? null,
+        };
       }),
   ]);
 
@@ -159,6 +166,7 @@ async function loadHome(): Promise<{ data: Loaded; failed: number }> {
       profile: profile.status === "fulfilled" ? profile.value : null,
       unread: chat.status === "fulfilled" ? chat.value.unread : 0,
       threads: chat.status === "fulfilled" ? chat.value.threads : NOTHING.threads,
+      unreadThreadId: chat.status === "fulfilled" ? chat.value.unreadThreadId : null,
     },
   };
 }
@@ -179,6 +187,13 @@ export function StudentHomeClient({
   const [now, setNow] = useState(home.now);
   const [zone, setZone] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
+  /** The one row whose inline form is open, and the rows resolved here since load. */
+  const [open, setOpen] = useState<string | null>(null);
+  const [resolved, setResolved] = useState<ReadonlySet<string>>(() => new Set());
+  const resolve = (id: string) => {
+    setResolved((done) => new Set(done).add(id));
+    setOpen(null);
+  };
 
   // The `.then()` callback shape is required, not stylistic: the lint rule
   // that forbids setting state in an effect is flow-insensitive and only
@@ -247,8 +262,9 @@ export function StudentHomeClient({
         // The rate row is built from these, each carrying whether it has been
         // reviewed. Without them the row could never appear at all.
         classes: home.classes,
-      }),
-    [data, home.packages, home.outstandingInvoices, home.classes, now],
+        invoiceId: inline?.invoiceId,
+      }).filter((item) => !resolved.has(item.id)),
+    [data, home.packages, home.outstandingInvoices, home.classes, inline?.invoiceId, resolved, now],
   );
 
   /**
@@ -451,22 +467,66 @@ export function StudentHomeClient({
           },
         ]
       : []),
-    ...work.map((item) => ({
-      id: item.id,
-      title: item.title,
-      detail: item.detail,
-      tone: item.tone === "danger" ? ("danger" as const) : ("attention" as const),
-      action:
-        item.id === "pay-sessions" && renewal ? (
-          <a href="#home-renew" {...studentButton("primary")}>
-            Renew here
-          </a>
-        ) : (
-          <Link href={item.href} {...studentButton(item.kind === "confirm-demo" ? "primary" : "ghost")}>
-            {item.action}
-          </Link>
+    ...work.map((item) => {
+      const base = {
+        id: item.id,
+        title: item.title,
+        detail: item.detail,
+        tone: item.tone === "danger" ? ("danger" as const) : ("attention" as const),
+      };
+      const expander = (panel: ReactNode) => ({
+        ...base,
+        action: (
+          <button
+            type="button"
+            aria-expanded={open === item.id}
+            onClick={() => setOpen((current) => (current === item.id ? null : item.id))}
+            {...studentButton(open === item.id ? "ghost" : "primary")}
+          >
+            {open === item.id ? "Close" : item.action}
+          </button>
         ),
-    })),
+        panel: open === item.id ? panel : undefined,
+      });
+
+      const slug = item.kind === "rate" && item.ref ? inline?.rateSlugs?.[item.ref] : undefined;
+      if (slug) {
+        const tutorName = (home.classes ?? []).find((row) => row.id === item.ref)?.tutorName ?? "your tutor";
+        return expander(
+          <RateInline slug={slug} tutorName={tutorName} authorName={firstName ?? ""} onDone={() => resolve(item.id)} />,
+        );
+      }
+
+      const field = INLINE_PROFILE_FIELDS.find((name) => name === item.ref);
+      const profile = data.profile?.profile;
+      if (item.kind === "profile" && field && profile) {
+        return expander(
+          <ProfileInline
+            profile={profile}
+            field={field}
+            onDone={() => {
+              resolve(item.id);
+              // Re-read the profile so the next blank field, if any, takes this row's place.
+              setRetry((count) => count + 1);
+            }}
+          />,
+        );
+      }
+
+      return {
+        ...base,
+        action:
+          item.id === "pay-sessions" && renewal ? (
+            <a href="#home-renew" {...studentButton("primary")}>
+              Renew here
+            </a>
+          ) : (
+            <Link href={item.href} {...studentButton(item.kind === "confirm-demo" ? "primary" : "ghost")}>
+              {item.action}
+            </Link>
+          ),
+      };
+    }),
   ];
 
   /**

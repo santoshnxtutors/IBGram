@@ -204,7 +204,7 @@ export default async function ParentPage({
               {portal.notes.map((row) => (
                 <li key={row.id} className="min-w-0 py-3">
                   <p className="min-w-0 font-semibold" style={{ color: "var(--ac-ink)" }}>
-                    {row.subject} · {day(row.scheduledAt)}
+                    {row.subject} · <WhenLocal at={row.scheduledAt.toISOString()} now={now} />
                   </p>
                   {row.topicsCovered && (
                     <p className="mt-0.5 min-w-0 break-words" style={{ color: "var(--ac-ink-2)" }}>

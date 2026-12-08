@@ -30,6 +30,10 @@ const PASS = { due: 3, sent: 3, refused: 0, failed: 0, notes: [] };
 const digest = vi.hoisted(() => ({ sendWeeklyDigests: vi.fn() }));
 vi.mock("@/lib/notifications/digest", () => ({ sendWeeklyDigests: digest.sendWeeklyDigests }));
 
+const sweeps = vi.hoisted(() => ({ demos: vi.fn(), classes: vi.fn() }));
+vi.mock("@/lib/demos/sweep", () => ({ sweepDemoReminders: sweeps.demos }));
+vi.mock("@/lib/sessions/class-reminders", () => ({ sweepClassReminders: sweeps.classes }));
+
 const { tick } = await import("../tick");
 
 const RULE = {
@@ -54,6 +58,8 @@ beforeEach(() => {
   );
   engine.runRule.mockResolvedValue({ runId: "run-1", status: "ok", steps: [] });
   digest.sendWeeklyDigests.mockResolvedValue(PASS);
+  sweeps.demos.mockResolvedValue({ scanned: 1, sent: [], notified: 0, emailed: 0 });
+  sweeps.classes.mockResolvedValue({ scanned: 2, inapp: 0, emails: 0 });
 });
 
 describe("tick — the weekly digest", () => {
@@ -88,5 +94,33 @@ describe("tick — the weekly digest", () => {
     expect(result.killed).toBe(true);
     expect(digest.sendWeeklyDigests).not.toHaveBeenCalled();
     expect(result.digest).toBeNull();
+  });
+});
+
+describe("tick — demo and class reminders", () => {
+  it("runs both sweeps on the tick's clock and reports them", async () => {
+    const result = await tick();
+
+    expect(sweeps.demos.mock.calls[0]![0].toISOString()).toBe(result.at);
+    expect(sweeps.classes.mock.calls[0]![0].toISOString()).toBe(result.at);
+    expect(result.reminders).toEqual({
+      demos: { scanned: 1, sent: [], notified: 0, emailed: 0 },
+      classes: { scanned: 2, inapp: 0, emails: 0 },
+    });
+  });
+
+  it("keeps the tick going when a sweep throws", async () => {
+    sweeps.demos.mockRejectedValue(new Error("boom"));
+    const result = await tick();
+    expect(result.reminders?.demos).toBeNull();
+    expect(digest.sendWeeklyDigests).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends none when the kill switch is on", async () => {
+    db.state.killSwitch = { on: true, reason: "incident", at: new Date().toISOString() };
+    const result = await tick();
+    expect(sweeps.demos).not.toHaveBeenCalled();
+    expect(sweeps.classes).not.toHaveBeenCalled();
+    expect(result.reminders).toBeNull();
   });
 });

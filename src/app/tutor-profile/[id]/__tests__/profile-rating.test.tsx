@@ -36,6 +36,7 @@ const pricing: TutorPricing = {
   hourlyRate: "INR 2,500.00",
   currency: "INR",
   unavailableReason: null,
+  usd: null,
 };
 
 const h = vi.hoisted(() => ({ dbDown: false }));

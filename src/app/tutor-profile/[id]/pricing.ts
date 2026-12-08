@@ -5,6 +5,7 @@ import { isMissingSchema } from "@/lib/student/payments";
 import { CheckoutError } from "@/lib/student/checkout";
 import { quoteAllPlans } from "@/lib/booking/plans";
 import { formatMoney } from "@/lib/money/decimal";
+import { convertPrice } from "@/lib/booking/currency-rates";
 
 /**
  * What this tutor costs, for the public profile.
@@ -75,7 +76,7 @@ const NOT_PRICED =
   "This tutor has not set a lesson rate yet, so they cannot be booked and paid for online. A free demo is still available, and we will confirm pricing with you after it.";
 
 function unbookable(reason: string): TutorPricing {
-  return { bookable: false, plans: [], hourlyRate: null, currency: null, unavailableReason: reason };
+  return { bookable: false, plans: [], hourlyRate: null, currency: null, unavailableReason: reason, usd: null };
 }
 
 export async function loadTutorPricing(tutorId: string, startsAt: Date): Promise<TutorPricing> {
@@ -120,6 +121,7 @@ export async function loadTutorPricing(tutorId: string, startsAt: Date): Promise
     hourlyRate: formatMoney(hourlyRate, currency),
     currency,
     unavailableReason: null,
+    usd: await inDollars(hourlyRate, currency, quotes),
     plans: quotes.map(({ plan, quote, perSession }) => {
       const applied = quote.applied[0] ?? null;
       return {
@@ -136,4 +138,28 @@ export async function loadTutorPricing(tutorId: string, startsAt: Date): Promise
       };
     }),
   };
+}
+
+/** Every figure on the panel in USD, or null if any one cannot be converted. */
+async function inDollars(
+  hourlyRate: string,
+  currency: string,
+  quotes: ReturnType<typeof quoteAllPlans>,
+): Promise<TutorPricing["usd"]> {
+  if (currency === "USD") return null;
+  const usd = (amount: string) => convertPrice({ amount, from: currency, to: "USD" });
+  const [rate, ...rest] = await Promise.all([
+    usd(hourlyRate),
+    ...quotes.flatMap(({ quote, perSession }) => [usd(quote.total), usd(perSession)]),
+  ]);
+  if (!rate || rest.some((value) => !value)) return null;
+
+  const plans: Record<string, { total: string; perSession: string }> = {};
+  quotes.forEach(({ plan }, index) => {
+    plans[plan.id] = {
+      total: formatMoney(rest[index * 2]!.amount, "USD"),
+      perSession: formatMoney(rest[index * 2 + 1]!.amount, "USD"),
+    };
+  });
+  return { hourlyRate: formatMoney(rate.amount, "USD"), plans };
 }

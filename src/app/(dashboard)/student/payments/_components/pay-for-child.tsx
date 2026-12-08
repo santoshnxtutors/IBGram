@@ -84,7 +84,7 @@ export function PayForChild({
 
     // Success, failure and dismissal all land on the page that re-reads the
     // real status from Razorpay; the checkout callback is never trusted alone.
-    const back = `/payment/?order_id=${result.orderId}`;
+    const back = `/student/payments/?paid=${encodeURIComponent(result.orderId)}`;
     const checkout = new Razorpay({
       key: result.keyId,
       order_id: result.orderId,

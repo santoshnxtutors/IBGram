@@ -11,9 +11,8 @@ vi.mock("server-only", () => ({}));
  * this is asserted against a fake that actually applies the guard in the WHERE
  * rather than against a mock that returns whatever it was told to.
  *
- * Also asserted: the audit row is attributed to the sweep (`actorId: null`) and
- * says plainly that nothing was emailed. Somebody reading that row in six
- * months would otherwise assume a message went out.
+ * Also asserted: the audit row is attributed to the sweep (`actorId: null`),
+ * and the student and tutor are reminded only once the stamp is won.
  */
 
 type Row = {
@@ -23,12 +22,20 @@ type Row = {
   status: string;
   reminder24SentAt: Date | null;
   reminder1SentAt: Date | null;
-  student: { firstName: string | null; lastName: string | null };
-  tutor: { firstName: string | null; lastName: string | null };
+  meetLink: string | null;
+  student: Person & { studentProfile: { contactTimezone: string | null } | null };
+  tutor: Person;
 };
 
+type Person = { id: string; email: string; firstName: string | null; lastName: string | null; deletedAt: Date | null };
+
 const store = vi.hoisted(() => ({ rows: [] as unknown[] }));
-const h = vi.hoisted(() => ({ notify: vi.fn(), audit: vi.fn(), staff: vi.fn() }));
+const h = vi.hoisted(() => ({ notify: vi.fn(), audit: vi.fn(), staff: vi.fn(), remind: vi.fn() }));
+
+vi.mock("@/lib/sessions/reminders", () => ({
+  sendReminder: h.remind,
+  absoluteLink: (link: string | null) => (link ? `https://site${link}` : null),
+}));
 
 /**
  * A fake that behaves like Postgres for the two things this depends on: the
@@ -77,8 +84,16 @@ function row(overrides: Partial<Row> & { id: string; scheduledAt: Date }): Row {
     status: "confirmed",
     reminder24SentAt: null,
     reminder1SentAt: null,
-    student: { firstName: "Priya", lastName: null },
-    tutor: { firstName: "Rahul", lastName: "K" },
+    meetLink: "/studio/s-1/",
+    student: {
+      id: "u-student",
+      email: "priya@example.com",
+      firstName: "Priya",
+      lastName: null,
+      deletedAt: null,
+      studentProfile: { contactTimezone: "Asia/Dubai" },
+    },
+    tutor: { id: "u-tutor", email: "rahul@example.com", firstName: "Rahul", lastName: "K", deletedAt: null },
     ...overrides,
   };
 }
@@ -89,6 +104,7 @@ beforeEach(() => {
   h.staff.mockResolvedValue([{ id: "staff-1" }, { id: "staff-2" }]);
   h.notify.mockImplementation(async ({ data }: { data: unknown[] }) => ({ count: data.length }));
   h.audit.mockResolvedValue({ id: "audit-1" });
+  h.remind.mockResolvedValue({ inapp: 1, emailed: true });
 });
 
 describe("sweepDemoReminders", () => {
@@ -170,7 +186,7 @@ describe("sweepDemoReminders", () => {
         kind: "1h",
         stamped: ["reminder1SentAt", "reminder24SentAt"],
         notifiedStaff: 2,
-        delivery: "notification-only; no email is sent by this sweep",
+        remindedPeople: 2,
       },
     });
   });
@@ -206,14 +222,14 @@ describe("sweepDemoReminders", () => {
 
   it("scans nothing and writes nothing when the diary is empty", async () => {
     const result = await sweepDemoReminders(NOW);
-    expect(result).toEqual({ scanned: 0, sent: [], notified: 0 });
+    expect(result).toEqual({ scanned: 0, sent: [], notified: 0, emailed: 0 });
     expect(h.staff).not.toHaveBeenCalled();
   });
 
   it("ignores a class outside the 24-hour horizon", async () => {
     store.rows = [row({ id: "far", scheduledAt: new Date("2026-11-20T08:30:00.000Z") })];
     const result = await sweepDemoReminders(NOW);
-    expect(result).toEqual({ scanned: 0, sent: [], notified: 0 });
+    expect(result).toEqual({ scanned: 0, sent: [], notified: 0, emailed: 0 });
   });
 
   it("does not let a failed notification lose the stamp", async () => {
@@ -224,5 +240,36 @@ describe("sweepDemoReminders", () => {
     expect(result.sent).toEqual([{ id: "b1", kind: "24h" }]);
     expect(result.notified).toBe(0);
     expect(h.audit).toHaveBeenCalledTimes(1);
+  });
+
+  it("reminds the student (in their zone) and the tutor (UTC) with the join link, once", async () => {
+    store.rows = [row({ id: "b1", scheduledAt: new Date("2026-11-11T09:30:00.000Z") })];
+
+    const first = await sweepDemoReminders(NOW);
+    await sweepDemoReminders(new Date(NOW.getTime() + 60_000));
+
+    expect(first.emailed).toBe(2);
+    // The second pass lost the stamp, so nobody is reminded twice.
+    expect(h.remind).toHaveBeenCalledTimes(2);
+    const [reminder, student] = h.remind.mock.calls[0]!;
+    expect(reminder).toMatchObject({
+      eventType: "demo.reminder_1h",
+      subjectType: "DemoBooking",
+      subjectId: "b1@1h",
+      joinUrl: "https://site/studio/s-1/",
+      priority: "urgent",
+    });
+    expect(student).toMatchObject({ userId: "u-student", email: "priya@example.com", zone: "Asia/Dubai" });
+    expect(h.remind.mock.calls[1]![1]).toMatchObject({ userId: "u-tutor", zone: null, href: "/tutor/schedule/" });
+  });
+
+  it("uses the 24h event and key a day out, and skips a deleted account", async () => {
+    const base = row({ id: "b2", scheduledAt: new Date("2026-11-12T08:30:00.000Z") });
+    store.rows = [{ ...base, tutor: { ...base.tutor, deletedAt: NOW } }];
+
+    await sweepDemoReminders(NOW);
+
+    expect(h.remind).toHaveBeenCalledTimes(1);
+    expect(h.remind.mock.calls[0]![0]).toMatchObject({ eventType: "demo.reminder_24h", subjectId: "b2@24h" });
   });
 });

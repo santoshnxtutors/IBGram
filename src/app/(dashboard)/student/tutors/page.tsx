@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import {
+  AttainmentBand,
   EmptyInvite,
   MetricRail,
   NotMigrated,
@@ -20,25 +21,32 @@ import { getServerUser } from "@/lib/auth/server";
 import { filterTutors, shortlistCompare, type FilterableTutor } from "@/lib/student/tutor-filters";
 import { effectiveState, isTerminal } from "@/lib/student/proposals";
 import { liveProposals, loadProposalInbox } from "@/lib/student/proposal-inbox";
+import { loadAttainment } from "@/lib/student/home-loader";
 import { loadStudentTutors, type MyTutor, type StudentTutors } from "@/lib/student/tutors-loader";
+import type { AttainmentBand as Band } from "@/lib/student/week";
 
 import { BookButton, type BookTarget } from "./_components/book-demo";
 import { ProposalInbox } from "./_components/proposal-inbox";
 import { MyTutorActions, ProposalList } from "./_components/proposal-actions";
 import { SearchLogger } from "./_components/search-logger";
 import {
+  CURRICULA,
+  DAYS,
+  MODES,
   SHORTLIST_CAP,
   activeFacetCount,
+  bandFor,
   compareHref,
   matchesQuery,
   parseFilters,
   parseQuery,
   parseShortlist,
   toggleShortlistHref,
+  value,
   values,
   type RawParams,
 } from "./_components/search-params";
-import { WhenLocal } from "./_components/viewer-clock";
+import { WhenLocal, ZoneField } from "./_components/viewer-clock";
 
 /**
  * Tutors (studentplan.md §5, Phase S3).
@@ -94,6 +102,41 @@ function options(
     .sort((a, b) => a.label.localeCompare(b.label));
 }
 
+const FIELD_CLASS =
+  "mt-1.5 min-h-11 w-full min-w-0 rounded-[var(--ac-radius-sm)] border px-3 outline-none focus:border-[var(--ac-azure-500)]";
+const FIELD_STYLE = { borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" };
+
+/** One single-choice facet of the GET form. */
+function Facet({
+  id,
+  label,
+  any,
+  picked,
+  options: list,
+}: {
+  id: string;
+  label: string;
+  any: string;
+  picked: string | undefined;
+  options: ReadonlyArray<{ value: string; label: string }>;
+}) {
+  return (
+    <div className="min-w-0">
+      <label htmlFor={id} className="ac-section">
+        {label}
+      </label>
+      <select id={id} name={id} defaultValue={picked ?? ""} className={FIELD_CLASS} style={FIELD_STYLE}>
+        <option value="">{any}</option>
+        {list.map((entry) => (
+          <option key={entry.value} value={entry.value}>
+            {entry.label}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 /**
  * A tutor this student already works with.
  *
@@ -104,10 +147,12 @@ function options(
  */
 function MyTutorRow({
   tutor,
+  band,
   target,
   now,
 }: {
   tutor: MyTutor;
+  band: Band | null;
   target?: BookTarget;
   now: number;
 }) {
@@ -136,6 +181,15 @@ function MyTutorRow({
               }
             />
           </div>
+          {band && (
+            <AttainmentBand
+              subject="Current band"
+              band={band.band}
+              topicsCovered={band.topicsCovered}
+              topicsTotal={band.topicsTotal}
+              className="py-1.5"
+            />
+          )}
           {tutor.lastMessage && (
             <p
               className="mt-1.5 min-w-0 truncate text-[length:var(--ac-text-sm)]"
@@ -301,7 +355,7 @@ export default async function StudentTutorsPage({
   if (!user) redirect("/login");
 
   const raw = await searchParams;
-  const data = await loadStudentTutors(user.id);
+  const [data, bands] = await Promise.all([loadStudentTutors(user.id), loadAttainment(user.id)]);
 
   // One clock for the whole page, read once — by the loader, with the data.
   // Every "is this slot still ahead" and every eyebrow below reads this same
@@ -322,6 +376,15 @@ export default async function StudentTutorsPage({
 
   const query = parseQuery(raw);
   const subjectOptions = options(data.directory, (tutor) => tutor.subjectSlugs, data.labels.subjects);
+  const gradeOptions = options(data.directory, (tutor) => tutor.grades);
+  const cityOptions = options(data.directory, (tutor) => tutor.citySlugs, data.labels.cities);
+  const areaOptions = options(data.directory, (tutor) => tutor.areaSlugs, data.labels.areas);
+  const languageOptions = options(data.directory, (tutor) => tutor.languages);
+  const pickedDays = values(raw, "day");
+  // Open "More filters" when one of its facets is set, so a reload shows why the list is narrow.
+  const moreOpen = ["curriculum", "grade", "mode", "city", "area", "language", "min", "max", "day", "from", "to"].some(
+    (key) => values(raw, key).length > 0,
+  );
   const filters = parseFilters(raw);
   const result = filterTutors(data.directory, filters, now);
   // The typed box intersects with the facets rather than replacing them.
@@ -379,7 +442,7 @@ export default async function StudentTutorsPage({
                 <ul className="divide-y" style={{ borderColor: "var(--ac-line)" }}>
                   {data.mine.map((tutor) => (
                     <li key={tutor.tutorId}>
-                      <MyTutorRow tutor={tutor} target={targets[tutor.tutorId]} now={now} />
+                      <MyTutorRow tutor={tutor} band={bandFor(bands, tutor.subject)} target={targets[tutor.tutorId]} now={now} />
                     </li>
                   ))}
                 </ul>
@@ -549,29 +612,75 @@ export default async function StudentTutorsPage({
                   />
                 </div>
 
-                <div className="min-w-0">
-                  <label htmlFor="subject" className="ac-section">
-                    SUBJECT
-                  </label>
-                  <select
-                    id="subject"
-                    name="subject"
-                    defaultValue={values(raw, "subject")[0] ?? ""}
-                    className="mt-1.5 min-h-11 w-full min-w-0 rounded-[var(--ac-radius-sm)] border px-3"
-                    style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" }}
-                  >
-                    <option value="">All subjects</option>
-                    {subjectOptions.map((entry) => (
-                      <option key={entry.value} value={entry.value}>
-                        {entry.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <Facet id="subject" label="SUBJECT" any="All subjects" picked={values(raw, "subject")[0]} options={subjectOptions} />
 
                 <button type="submit" {...studentButton("primary")}>
                   Show tutors
                 </button>
+
+                {/* Without the viewer's zone `parseFilters` drops the availability facet. */}
+                <ZoneField />
+
+                <details className="min-w-0 md:col-span-3" open={moreOpen}>
+                  <summary className="ac-section cursor-pointer py-1">MORE FILTERS</summary>
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2 md:grid-cols-3">
+                    <Facet
+                      id="curriculum"
+                      label="CURRICULUM"
+                      any="Any curriculum"
+                      picked={values(raw, "curriculum")[0]}
+                      options={CURRICULA.map((entry) => ({ value: entry, label: entry === "BOTH" ? "IB and IGCSE" : entry }))}
+                    />
+                    <Facet id="grade" label="GRADE / LEVEL" any="Any level" picked={values(raw, "grade")[0]} options={gradeOptions} />
+                    <Facet
+                      id="mode"
+                      label="MODE"
+                      any="Any mode"
+                      picked={values(raw, "mode")[0]}
+                      options={MODES.map((mode) => ({ value: mode, label: MODE_LABEL[mode] ?? mode }))}
+                    />
+                    <Facet id="city" label="CITY" any="Any city" picked={values(raw, "city")[0]} options={cityOptions} />
+                    <Facet id="area" label="AREA" any="Any area" picked={values(raw, "area")[0]} options={areaOptions} />
+                    <Facet id="language" label="LANGUAGE" any="Any language" picked={values(raw, "language")[0]} options={languageOptions} />
+
+                    <div className="min-w-0">
+                      <label htmlFor="min" className="ac-section">
+                        MIN RATE / HOUR
+                      </label>
+                      <input id="min" name="min" type="text" inputMode="numeric" defaultValue={value(raw, "min") ?? ""} placeholder="e.g. 1,000" className={FIELD_CLASS} style={FIELD_STYLE} />
+                    </div>
+                    <div className="min-w-0">
+                      <label htmlFor="max" className="ac-section">
+                        MAX RATE / HOUR
+                      </label>
+                      <input id="max" name="max" type="text" inputMode="numeric" defaultValue={value(raw, "max") ?? ""} placeholder="e.g. 3,000" className={FIELD_CLASS} style={FIELD_STYLE} />
+                    </div>
+
+                    <fieldset className="min-w-0 sm:col-span-2 md:col-span-3">
+                      <legend className="ac-section">FREE ON (YOUR TIME)</legend>
+                      <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-2">
+                        {DAYS.map((day) => (
+                          <label key={day.value} className="inline-flex min-h-11 items-center gap-2" style={{ color: "var(--ac-ink)" }}>
+                            <input type="checkbox" name="day" value={day.value} defaultChecked={pickedDays.includes(String(day.value))} className="size-4" />
+                            {day.label}
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
+                    <div className="min-w-0">
+                      <label htmlFor="from" className="ac-section">
+                        FROM
+                      </label>
+                      <input id="from" name="from" type="time" defaultValue={value(raw, "from") ?? ""} className={FIELD_CLASS} style={FIELD_STYLE} />
+                    </div>
+                    <div className="min-w-0">
+                      <label htmlFor="to" className="ac-section">
+                        TO
+                      </label>
+                      <input id="to" name="to" type="time" defaultValue={value(raw, "to") ?? ""} className={FIELD_CLASS} style={FIELD_STYLE} />
+                    </div>
+                  </div>
+                </details>
               </form>
             </Panel>
 

@@ -138,7 +138,8 @@ export function RenewButton({
       return;
     }
 
-    const back = `/payment/?order_id=${result.orderId}`;
+    // Back to this page, not the marketing checkout: the student stays in the dashboard.
+    const back = `/student/payments/?paid=${encodeURIComponent(result.orderId)}`;
     const checkout = new Razorpay({
       key: result.keyId,
       order_id: result.orderId,
