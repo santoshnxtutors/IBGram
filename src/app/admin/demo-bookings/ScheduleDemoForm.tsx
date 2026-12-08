@@ -175,17 +175,17 @@ export function ScheduleDemoForm({
 
         <div>
           <label className={label}>Subject</label>
-          <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="IB Maths AA HL" className={input} />
+          <input aria-label="Subject" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="IB Maths AA HL" className={input} />
         </div>
 
         <div className="grid grid-cols-[1fr_auto] gap-2">
           <div>
             <label className={label}>Date &amp; time</label>
-            <input type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} className={input} />
+            <input aria-label="Date & time" type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} className={input} />
           </div>
           <div>
             <label className={label}>Mins</label>
-            <input
+            <input aria-label="Mins"
               type="number"
               min={15}
               max={180}

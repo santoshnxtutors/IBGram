@@ -677,7 +677,7 @@ export function RuleBuilder({
         </p>
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "12px" }}>
-          <select
+          <select aria-label="Rule to edit"
             style={{ ...FIELD, width: "auto", minWidth: "220px" }}
             value={draft.id}
             onChange={(event) => {
@@ -1074,7 +1074,7 @@ export function RuleBuilder({
                 <>
                   <div>
                     <label style={LABEL}>How</label>
-                    <select
+                    <select aria-label="How"
                       style={FIELD}
                       value={action.strategy}
                       onChange={(event) =>
@@ -1091,7 +1091,7 @@ export function RuleBuilder({
                   {action.strategy === "named" && (
                     <div>
                       <label style={LABEL}>Who</label>
-                      <select
+                      <select aria-label="Who"
                         style={FIELD}
                         value={action.staffId}
                         onChange={(event) => setAction({ staffId: event.target.value })}
@@ -1112,7 +1112,7 @@ export function RuleBuilder({
                 <>
                   <div>
                     <label style={LABEL}>Title</label>
-                    <input
+                    <input aria-label="Title"
                       style={FIELD}
                       value={action.title}
                       onChange={(event) => setAction({ title: event.target.value })}
@@ -1121,7 +1121,7 @@ export function RuleBuilder({
                   </div>
                   <div>
                     <label style={LABEL}>Urgency</label>
-                    <select
+                    <select aria-label="Urgency"
                       style={FIELD}
                       value={action.priority}
                       onChange={(event) =>
@@ -1134,7 +1134,7 @@ export function RuleBuilder({
                   </div>
                   <div>
                     <label style={LABEL}>Who (blank: the record&apos;s owner)</label>
-                    <select
+                    <select aria-label="Who (blank: the record's owner)"
                       style={FIELD}
                       value={action.staffId}
                       onChange={(event) => setAction({ staffId: event.target.value })}
@@ -1149,7 +1149,7 @@ export function RuleBuilder({
                   </div>
                   <div style={{ gridColumn: "1 / -1" }}>
                     <label style={LABEL}>Body</label>
-                    <input
+                    <input aria-label="Body"
                       style={FIELD}
                       value={action.body}
                       onChange={(event) => setAction({ body: event.target.value })}
@@ -1163,7 +1163,7 @@ export function RuleBuilder({
                 <>
                   <div>
                     <label style={LABEL}>To</label>
-                    <select
+                    <select aria-label="To"
                       style={FIELD}
                       value={action.to}
                       onChange={(event) => setAction({ to: event.target.value as ActionDraft["to"] })}
@@ -1174,7 +1174,7 @@ export function RuleBuilder({
                   </div>
                   <div>
                     <label style={LABEL}>Template key</label>
-                    <input
+                    <input aria-label="Template key"
                       style={FIELD}
                       value={action.templateKey}
                       onChange={(event) => setAction({ templateKey: event.target.value })}
@@ -1187,7 +1187,7 @@ export function RuleBuilder({
                   {action.to === "staff" && (
                     <div>
                       <label style={LABEL}>Who</label>
-                      <select
+                      <select aria-label="Who"
                         style={FIELD}
                         value={action.staffId}
                         onChange={(event) => setAction({ staffId: event.target.value })}
@@ -1208,7 +1208,7 @@ export function RuleBuilder({
                 <>
                   <div>
                     <label style={LABEL}>Field</label>
-                    <input
+                    <input aria-label="Field"
                       style={FIELD}
                       list={`fields-${draft.subject}`}
                       value={action.field}
@@ -1218,7 +1218,7 @@ export function RuleBuilder({
                   </div>
                   <div>
                     <label style={LABEL}>New value</label>
-                    <input
+                    <input aria-label="New value"
                       style={FIELD}
                       value={action.value}
                       onChange={(event) => setAction({ value: event.target.value })}
@@ -1232,7 +1232,7 @@ export function RuleBuilder({
                 <>
                   <div>
                     <label style={LABEL}>Job type</label>
-                    <input
+                    <input aria-label="Job type"
                       style={FIELD}
                       value={action.jobType}
                       onChange={(event) => setAction({ jobType: event.target.value })}
@@ -1241,7 +1241,7 @@ export function RuleBuilder({
                   </div>
                   <div>
                     <label style={LABEL}>Title</label>
-                    <input
+                    <input aria-label="Title"
                       style={FIELD}
                       value={action.title}
                       onChange={(event) => setAction({ title: event.target.value })}
@@ -1250,7 +1250,7 @@ export function RuleBuilder({
                   </div>
                   <div>
                     <label style={LABEL}>Due in (minutes)</label>
-                    <input
+                    <input aria-label="Due in (minutes)"
                       style={FIELD}
                       type="number"
                       min={0}
@@ -1261,7 +1261,7 @@ export function RuleBuilder({
                   </div>
                   <div>
                     <label style={LABEL}>Assign to</label>
-                    <select
+                    <select aria-label="Assign to"
                       style={FIELD}
                       value={action.staffId}
                       onChange={(event) => setAction({ staffId: event.target.value })}
@@ -1280,7 +1280,7 @@ export function RuleBuilder({
               {action.type === "webhook" && (
                 <div style={{ gridColumn: "1 / -1" }}>
                   <label style={LABEL}>URL (https only)</label>
-                  <input
+                  <input aria-label="URL (https only)"
                     style={FIELD}
                     value={action.url}
                     onChange={(event) => setAction({ url: event.target.value })}
@@ -1292,7 +1292,7 @@ export function RuleBuilder({
               {action.type === "wait" && (
                 <div>
                   <label style={LABEL}>Minutes</label>
-                  <input
+                  <input aria-label="Minutes"
                     style={FIELD}
                     type="number"
                     min={0}
