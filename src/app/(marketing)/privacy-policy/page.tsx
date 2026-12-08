@@ -8,7 +8,7 @@ const pageUrl = absoluteUrl("/privacy-policy/");
 const ogImage = absoluteUrl("/images/ib-gram-city-og.png");
 
 const EFFECTIVE_DATE = "1 January 2026";
-const LAST_UPDATED = "1 January 2026";
+const LAST_UPDATED = "8 December 2026";
 
 export const metadata: Metadata = {
   title: "Privacy Policy — How IB Gram Handles Your Data | IB Gram",
@@ -85,6 +85,7 @@ const sections: LegalSection[] = [
         "To reply to your enquiry, arrange a first session and follow up on how it went.",
         "To run accounts, subscriptions and billing where you have signed up for a paid plan.",
         "To verify tutor profiles and act on complaints or safety concerns.",
+        "To keep lessons safe and good: our staff can open a conversation between a student and a tutor when they are checking quality or looking into a complaint. Every time somebody does, it is recorded, and a student can see that record in their data download.",
         "To keep the website secure, diagnose faults and improve the pages people actually use.",
         "To send service messages about your enquiry or account. We send marketing email only if you have opted in, and every such email carries an unsubscribe link.",
       ],
@@ -198,7 +199,7 @@ export default function PrivacyPolicyPage() {
           "How IB Gram collects, uses, stores and protects the personal data of parents, students and tutors.",
         inLanguage: "en",
         datePublished: "2026-01-01",
-        dateModified: "2026-01-01",
+        dateModified: "2026-12-08",
         isPartOf: { "@id": "https://www.ibgram.com/#website" },
         publisher: { "@id": "https://www.ibgram.com/#organization" },
         about: { "@type": "Thing", name: "Data protection and privacy" },
