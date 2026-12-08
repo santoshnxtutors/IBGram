@@ -61,7 +61,14 @@ export function AdminRail({
   useLayoutEffect(() => {
     const el = nav.current;
     if (!el) return;
-    const saved = Number(sessionStorage.getItem("admin-rail-scroll"));
+    // Storage throws in a private window with site data blocked; the rail then
+    // just starts at the top.
+    let saved = 0;
+    try {
+      saved = Number(sessionStorage.getItem("admin-rail-scroll"));
+    } catch {
+      saved = 0;
+    }
     if (Number.isFinite(saved) && saved > 0) el.scrollTop = saved;
     const active = el.querySelector<HTMLElement>('[aria-current="page"]');
     if (active) {
@@ -69,7 +76,13 @@ export function AdminRail({
       const visible = top >= el.scrollTop && top + active.offsetHeight <= el.scrollTop + el.clientHeight;
       if (!visible) el.scrollTop = Math.max(0, top - 48);
     }
-    const remember = () => sessionStorage.setItem("admin-rail-scroll", String(el.scrollTop));
+    const remember = () => {
+      try {
+        sessionStorage.setItem("admin-rail-scroll", String(el.scrollTop));
+      } catch {
+        // Not remembered; nothing else depends on it.
+      }
+    };
     el.addEventListener("scroll", remember, { passive: true });
     return () => el.removeEventListener("scroll", remember);
   }, [pathname]);

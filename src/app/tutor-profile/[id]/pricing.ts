@@ -70,6 +70,13 @@ export type TutorPricing = {
    * the tutor is bookable.
    */
   unavailableReason: string | null;
+  /**
+   * The same prices in US dollars, for the "See in $" switch. Converted on the
+   * server from the stored rate (the conversion checkout uses with `cur=USD`),
+   * so the dollar figure shown is the one charged. Null when the tutor already
+   * charges in USD or no rate is stored.
+   */
+  usd: { hourlyRate: string; plans: Record<string, { total: string; perSession: string }> } | null;
 };
 
 const NOT_PRICED =
