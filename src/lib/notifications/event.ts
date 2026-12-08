@@ -212,6 +212,26 @@ function namedUserIds(payload: unknown): string[] {
   return [...new Set(out)];
 }
 
+/**
+ * People the caller has already told directly (`emailedUserIds`,
+ * `notifiedUserIds`): a rule skips that channel for them, never anyone else.
+ */
+function alreadyTold(payload: unknown, key: "emailedUserIds" | "notifiedUserIds"): Set<unknown> {
+  const value = plainObject(payload)[key];
+  return new Set(Array.isArray(value) ? value : []);
+}
+
+/** A broadcast has no single link: each audience reads it on its own messages page. */
+function broadcastHref(event: DispatchableEvent, audience: string): string | null {
+  if (event.type !== "broadcast.sent" || !event.subjectId) return null;
+  const id = event.subjectId;
+  if (audience === "tutor") return `/tutor/messages/?c=${id}`;
+  // A parent shares the student shell; `/parent/` does not list broadcasts.
+  if (audience === "student" || audience === "parent") return `/student/messages/?c=${id}`;
+  if (audience === "staff" || audience === "role") return `/admin/broadcasts/${id}`;
+  return null;
+}
+
 /** Payload entries a template may substitute. Nested values are skipped. */
 function payloadVariables(payload: unknown): TemplateVariables {
   const out: TemplateVariables = {};
@@ -409,6 +429,8 @@ export async function dispatchEvent(event: DispatchableEvent): Promise<DispatchR
     const label = definition?.label ?? event.type;
     const named = namedUserIds(event.payload);
     const basePayload = payloadVariables(event.payload);
+    const emailed = alreadyTold(event.payload, "emailedUserIds");
+    const notified = alreadyTold(event.payload, "notifiedUserIds");
 
     const rules: RuleRow[] = await prisma.notificationRule.findMany({
       where: { eventType: event.type, enabled: true },
@@ -466,10 +488,12 @@ export async function dispatchEvent(event: DispatchableEvent): Promise<DispatchR
           if (channels.length === 0) continue;
           if (channels.includes("digest")) result.digest += 1;
 
-          const wantsEmail = channels.includes("email");
+          const wantsEmail = channels.includes("email") && !emailed.has(recipient.userId);
           // A staff digest is the week's unread in-app rows (`sweepStaffDigest`),
           // so a digest-only staff recipient still gets the row it collects.
-          const wantsInapp = channels.includes("inapp") || (channels.includes("digest") && Boolean(recipient.staffId));
+          const wantsInapp =
+            !notified.has(recipient.userId) &&
+            (channels.includes("inapp") || (channels.includes("digest") && Boolean(recipient.staffId)));
           if (!wantsEmail && !wantsInapp) continue;
 
           const rendered = await renderTemplate(
@@ -522,7 +546,7 @@ export async function dispatchEvent(event: DispatchableEvent): Promise<DispatchR
               kind: event.type,
               title,
               body: firstString(event.payload, ["body", "message", "detail"]),
-              href: firstString(event.payload, ["href", "url"]),
+              href: firstString(event.payload, ["href", "url"]) ?? broadcastHref(event, rule.audience),
               priority,
               subjectType: event.subjectType ?? null,
               subjectId: event.subjectId ?? null,

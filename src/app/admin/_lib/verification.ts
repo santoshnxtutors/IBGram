@@ -562,6 +562,8 @@ export type DecisionOutcome = {
   published: boolean;
   /** Why completed documents did not put the profile live: the completeness threshold's own sentence. */
   notPublished: string | null;
+  /** True when an approval left a draft alone because someone took it down on purpose. */
+  heldInDraft: boolean;
   /** Requirements still short of verified, as labels in display order. Empty once complete. */
   outstanding: string[];
 };
@@ -856,6 +858,7 @@ export async function decide(input: DecisionInput, now: Date = new Date()): Prom
   // Set inside the transaction, read after the commit.
   let published = false;
   let notPublished: string | null = null;
+  let heldInDraft = false;
   let becameVerified = false;
   let outstanding: readonly string[] = [];
 
@@ -906,6 +909,20 @@ export async function decide(input: DecisionInput, now: Date = new Date()): Prom
       let tutorApproved = tutor.approved;
       let tutorStatus = tutor.status;
 
+      // A draft the team took down stays down: no approval of a document may put
+      // it back. Still approved means someone moved a live profile to draft.
+      // Tutor Signups' Unpublish clears `approved` too, which reads like a
+      // never-published signup; the editor's `tutor.status` audit row is what
+      // tells them apart (a new signup has none).
+      heldInDraft =
+        decision === "approved" &&
+        tutor.status === "draft" &&
+        (tutor.approved ||
+          (await tx.auditLog.findFirst({
+            where: { entityType: "Tutor", entityId: tutorId, action: "tutor.status" },
+            select: { id: true },
+          })) !== null);
+
       // Publish: only on an approval, only once the newest ID front, ID back
       // and degree are all approved, and only with a subject to list — a live
       // profile with none matches no search. The status the row was read with
@@ -913,7 +930,8 @@ export async function decide(input: DecisionInput, now: Date = new Date()): Prom
       if (
         decision === "approved" &&
         tutor.status !== "archived" &&
-        (!tutor.approved || tutor.status === "draft") &&
+        !tutor.approved &&
+        !heldInDraft &&
         facts.subjectCount > 0 &&
         documentsApproved(verificationInputFrom(facts))
       ) {
@@ -1018,6 +1036,7 @@ export async function decide(input: DecisionInput, now: Date = new Date()): Prom
     tutorVerified: outcome.tutorVerified,
     published,
     notPublished,
+    heldInDraft,
     outstanding: [...outstanding],
   };
 }

@@ -1,4 +1,5 @@
 import { AccountSettings } from "@/components/dashboard/AccountSettings";
+import { NotWhileViewing } from "@/components/dashboard/ViewingAs";
 import { PageTitle, Section } from "@/components/tutor";
 import { deletionNotice } from "@/lib/tutor/account-deletion";
 import { loadBankDetails } from "../_lib/t1-actions";
@@ -33,7 +34,9 @@ export default async function TutorSettingsPage() {
       />
 
       <Section label="Your visibility">
-        <Visibility />
+        <NotWhileViewing what="Profile visibility">
+          <Visibility />
+        </NotWhileViewing>
       </Section>
 
       <Section label="Bank details">
@@ -41,7 +44,9 @@ export default async function TutorSettingsPage() {
       </Section>
 
       <Section label="Account">
-        <AccountSettings showDelete={false} />
+        <NotWhileViewing what="Password settings">
+          <AccountSettings showDelete={false} />
+        </NotWhileViewing>
       </Section>
 
       <Section label="Delete account">

@@ -71,7 +71,7 @@ export default async function AppLogsPage({
     loadAppLogView(query),
     can("data.export"),
     // The search term is part of what was read, so it is recorded with the view.
-    recordLogView(trail, { type: "pm2-log", id: `${query.app}:${query.stream}` }),
+    recordLogView(trail, { type: "pm2-log", id: `${query.app}:${query.stream}` }, query.follow && query.at == null),
   ]);
 
   const permalink = query.at != null;

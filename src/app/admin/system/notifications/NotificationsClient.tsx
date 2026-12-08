@@ -616,6 +616,11 @@ export function NotificationMatrix({
             <code className="ac-data">{draft.eventType}</code> · this rule covers the whole audience. A rule for
             one staff level or one person carries a reference and is not a grid cell.
           </p>
+          {editingEvent.directSend && (
+            <p style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-warn)", marginTop: "6px" }}>
+              {editingEvent.directSend}
+            </p>
+          )}
 
           <fieldset style={{ marginTop: "12px", border: "none", padding: 0 }}>
             <legend style={LABEL}>Channels</legend>

@@ -236,7 +236,8 @@ describe("sendSignInLinkAction", () => {
       data: { userId: string; tokenHash: string; expiresAt: Date };
     };
     const mail = h.sendMailRaw.mock.calls[0]![0] as unknown as { to: string; text: string; html: string };
-    const token = /set-password\/\?token=([A-Za-z0-9_-]+)/.exec(mail.text)![1]!;
+    // In the fragment, so no server ever logs it.
+    const token = /set-password\/#token=([A-Za-z0-9_-]+)/.exec(mail.text)![1]!;
 
     expect(mail.to).toBe("s-asha@ibgram.com");
     expect(created.data.userId).toBe("u-s-asha");

@@ -34,7 +34,7 @@ const tx = vi.hoisted(
 vi.mock("../admin-auth", () => ({ requireAdminRequest: () => ({ username: "manager" }) }));
 vi.mock("../access", () => ({
   isResponse: (value: unknown) => value instanceof Response,
-  requireCapabilityForApi: async () => ({ staffId: "staff-m", level: "manager", capabilities: new Set(["tutors.edit"]) }),
+  requireCapabilityForApi: async () => ({ staffId: "staff-m", level: "manager", capabilities: new Set(["tutors.edit"]), scopes: [] }),
 }));
 vi.mock("../audit", () => ({
   mutateAs: async (_ctx: unknown, input: { run: (client: unknown) => Promise<unknown> }) => input.run(tx),

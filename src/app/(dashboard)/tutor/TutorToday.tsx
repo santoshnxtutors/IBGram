@@ -22,6 +22,7 @@ import {
   type TodayClass,
 } from "@/components/tutor";
 import { useCurrentUser } from "@/lib/auth/useCurrentUser";
+import { NotShownNotice, useViewingAs } from "@/components/dashboard/ViewingAs";
 import { fetchMyBookings, type Booking } from "@/lib/bookings/api";
 import { fetchTutorOverview, type TutorOverview } from "@/lib/tutor/overview";
 import type { loadPayStrip } from "./_lib/t1-actions";
@@ -59,6 +60,8 @@ export function TutorToday({
 }) {
   const router = useRouter();
   const { user } = useCurrentUser();
+  // Under view-as the two browser loads below would be the staff member's own.
+  const viewing = useViewingAs();
 
   const [overview, setOverview] = useState<TutorOverview | null>(null);
   const [bookings, setBookings] = useState<Booking[] | null>(null);
@@ -77,6 +80,7 @@ export function TutorToday({
   }, [user, router]);
 
   useEffect(() => {
+    if (viewing) return;
     let live = true;
     fetchMyBookings()
       .then(({ bookings: rows }) => {
@@ -91,7 +95,7 @@ export function TutorToday({
     return () => {
       live = false;
     };
-  }, []);
+  }, [viewing]);
 
   const tutor = overview?.tutor ?? null;
   const reviews = overview?.reviews;
@@ -153,7 +157,11 @@ export function TutorToday({
       id: "rating",
       label: "Rating",
       value: reviews?.rating ? reviews.rating.toFixed(1) : "—",
-      hint: reviews?.count ? `${reviews.count} review${reviews.count === 1 ? "" : "s"}` : "no reviews yet",
+      hint: viewing
+        ? "not shown"
+        : reviews?.count
+          ? `${reviews.count} review${reviews.count === 1 ? "" : "s"}`
+          : "no reviews yet",
       href: "/tutor/reviews",
     },
     {
@@ -257,6 +265,8 @@ export function TutorToday({
         }
       />
 
+      {viewing && <NotShownNotice what="Demo requests, ratings and the public profile link" />}
+
       {!tutor && overview && (
         <EmptyInvite
           title="Create your tutor profile"
@@ -328,7 +338,13 @@ export function TutorToday({
             </Section>
           </div>
         }
-        status={<StandingPanel measures={standingShown} loading={!standingLive && !overview} />}
+        status={
+          viewing && !standingLive ? (
+            <NotShownNotice what="Standing" />
+          ) : (
+            <StandingPanel measures={standingShown} loading={!standingLive && !overview} />
+          )
+        }
       />
     </div>
   );

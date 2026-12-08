@@ -254,7 +254,7 @@ describe("issueInvoiceAction", () => {
 describe("issueInvoiceAction emails the payer", () => {
   it("sends the issued invoice to the recorded payer, through the guarded (logged) sender", async () => {
     db.invoice.findUnique
-      .mockResolvedValueOnce({ id: "inv-1", number: "INV-1", status: "draft", dueAt: null })
+      .mockResolvedValueOnce({ id: "inv-1", number: "INV-1", status: "draft", dueAt: null, studentId: "child", payerUserId: "parent" })
       .mockResolvedValueOnce({
         number: "INV-1",
         amount: "1000.00",
@@ -274,6 +274,8 @@ describe("issueInvoiceAction emails the payer", () => {
     expect(mail.sendGuardedEmail).toHaveBeenCalledWith(
       expect.objectContaining({ eventType: "invoice.issued", templateKey: "invoice.issued", to: "Parent@Example.com" }),
     );
+    // So an email rule on the same event does not send the payer a second copy.
+    expect(events.dispatchEvent.mock.calls[0]![0].payload).toMatchObject({ emailedUserIds: ["parent"] });
   });
 
   it("still issues, and says so, when there is nobody to email", async () => {
@@ -300,7 +302,7 @@ describe("issueInvoiceAction emails the payer", () => {
       type: "invoice.issued",
       subjectType: "Invoice",
       subjectId: "inv-1",
-      payload: { userIds: ["parent", "child"], number: "INV-1" },
+      payload: { userIds: ["parent", "child"], emailedUserIds: [], number: "INV-1" },
     });
     expect(h.mutateAs.mock.invocationCallOrder[0]).toBeLessThan(events.dispatchEvent.mock.invocationCallOrder[0]);
   });

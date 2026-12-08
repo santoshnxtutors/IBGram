@@ -625,11 +625,14 @@ const endOfToday = (): string => new Date(new Date().setHours(23, 59, 0, 0)).toI
  */
 export function DutyControls({
   onDuty,
+  hasWindow,
   paused,
   children,
 }: {
   /** A duty window is set and still open. */
   onDuty: boolean;
+  /** A duty window is set at all, open or ended. */
+  hasWindow: boolean;
   paused: boolean;
   /** The current state, in words. */
   children: ReactNode;
@@ -663,6 +666,11 @@ export function DutyControls({
           onClick={() => run(setMyRoutingAction, { mode: "on-today", until: endOfToday() })}
         >
           On duty today
+        </button>
+      )}
+      {hasWindow && (
+        <button type="button" style={{ ...CONTROL, height: "30px" }} disabled={pending} onClick={() => run(setMyRoutingAction, { mode: "always" })}>
+          Always available
         </button>
       )}
       <button

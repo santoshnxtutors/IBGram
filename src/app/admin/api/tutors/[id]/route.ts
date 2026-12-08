@@ -10,6 +10,7 @@ import { markPrimaryRow, pickPrimaryLocation, placeKey } from "@/lib/tutors/admi
 import { requireAdminRequest } from "../../../_lib/admin-auth";
 import { isResponse, requireCapabilityForApi } from "../../../_lib/access";
 import { mutateAs, writeAuditRow } from "../../../_lib/audit";
+import { refuseOutOfScope } from "../../../_lib/record-scope";
 import { storedProfileVerdict } from "@/lib/tutor/publish-gate";
 
 export const dynamic = "force-dynamic";
@@ -219,6 +220,8 @@ export async function PATCH(
   if (isResponse(ctx)) return ctx;
 
   const { id } = await params;
+  const hidden = await refuseOutOfScope(ctx, "tutor", id);
+  if (hidden) return hidden;
   const parsed = patchSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
     return jsonNoStore(
@@ -620,6 +623,8 @@ export async function DELETE(
   if (isResponse(ctx)) return ctx;
 
   const { id } = await params;
+  const hidden = await refuseOutOfScope(ctx, "tutor", id);
+  if (hidden) return hidden;
   try {
     const result = await withRetry(() =>
       mutateAs(ctx, {

@@ -136,16 +136,11 @@ describe("setStaffPasswordAction", () => {
   });
 });
 
+// What the client does with the link's token is in set-password-form.test.tsx.
 describe("the set-password page", () => {
-  it("carries the link's token into the form, and reads nothing on render", async () => {
-    const html = renderToString(await SetPasswordPage({ searchParams: Promise.resolve({ token: TOKEN }) }));
-    expect(html).toContain(`name="token" value="${TOKEN}"`);
-    expect(html).toContain('name="password"');
-  });
-
-  it("says the link is incomplete when it carries no token", async () => {
-    const html = renderToString(await SetPasswordPage({ searchParams: Promise.resolve({}) }));
-    expect(html).toContain("This link is incomplete");
+  it("puts no form and no token into the server's HTML", () => {
+    const html = renderToString(SetPasswordPage());
+    expect(html).not.toContain('name="token"');
     expect(html).not.toContain('name="password"');
   });
 });

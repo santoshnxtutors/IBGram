@@ -22,6 +22,7 @@ import {
 
 import { AccessDeniedError, isMissingTableError, requireConfirmed } from "./access";
 import { AuditRequiredError, mutateAs } from "./audit";
+import { inTerritory } from "./record-scope";
 import { scopeWhere } from "./scope";
 import { isMissingColumnError } from "./sessions";
 
@@ -186,6 +187,7 @@ async function decide(
   reason: string,
   decision: ModerationDecision,
 ): Promise<ReviewActionResult> {
+  if (!(await inTerritory(ctx, "tutorReview", reviewId))) return { ok: false, error: "That review no longer exists." };
   const row = await prisma.tutorReview.findUnique({
     where: { id: reviewId },
     select: {
@@ -332,7 +334,9 @@ export async function requestReviewAction(form: FormData): Promise<ReviewActionR
       where: { id: input.sessionId },
       select: { id: true, tutorId: true, status: true, studentId: true },
     });
-    if (!session) return { ok: false, error: "That class no longer exists." };
+    if (!session || !(await inTerritory(ctx, "tutor", session.tutorId))) {
+      return { ok: false, error: "That class no longer exists." };
+    }
     if (!session.studentId) {
       return { ok: false, error: "That class has no student attached, so there is nobody to ask." };
     }

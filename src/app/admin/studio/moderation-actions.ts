@@ -296,10 +296,14 @@ export async function moderateStudioAction(input: {
       });
 
       if (check.action === "end") {
-        await tx.studioRoom.update({
+        const endedAt = new Date();
+        const { sessionId } = await tx.studioRoom.update({
           where: { id: room.id },
-          data: { status: "ended", endedAt: new Date() },
+          data: { status: "ended", endedAt },
+          select: { sessionId: true },
         });
+        // The class's end, once, as `endStudio` stamps it.
+        await tx.teachingSession.updateMany({ where: { id: sessionId, endedAt: null }, data: { endedAt } });
       }
 
       if (check.action === "remove" && check.targetUserId) {

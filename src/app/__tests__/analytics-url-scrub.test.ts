@@ -32,9 +32,11 @@ describe("the analytics config in the root layout", () => {
       { page_location: "https://www.ibgram.com/reset-password/" },
       { page_location: "https://www.ibgram.com/reset-password/" },
     ]);
-    expect(configs("https://www.ibgram.com/admin/people/set-password/?token=abc&from=mail")[0]).toEqual({
-      page_location: "https://www.ibgram.com/admin/people/set-password/?from=mail",
-    });
+  });
+
+  it("reports nothing at all from the staff console", () => {
+    expect(configs("https://www.ibgram.com/admin/people/set-password/?token=abc")).toEqual([]);
+    expect(configs("https://www.ibgram.com/admin/leads/?f=ipAddress:contains:10.")).toEqual([]);
   });
 
   it("reports a review invitation without its token", () => {

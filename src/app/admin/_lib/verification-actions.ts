@@ -65,7 +65,9 @@ export async function decideVerificationAction(form: FormData): Promise<Decision
       ? " Profile published."
       : outcome.notPublished
         ? ` Not published: ${outcome.notPublished} The tutor fills these in on their profile page.`
-        : "";
+        : outcome.heldInDraft
+          ? " Not published: the team moved this profile to draft. Publish it from the tutor's record if it should be live."
+          : "";
     return { ok: true, message: `${verb}.${listing} ${badge}` };
   } catch (error) {
     if (isNextControlFlow(error)) throw error;

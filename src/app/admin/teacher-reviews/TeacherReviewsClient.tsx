@@ -105,6 +105,7 @@ export function TeacherReviewsClient({ items, tutors }: { items: Item[]; tutors:
               />
             </div>
             <select
+              aria-label="Filter by tutor"
               value={tutorFilter}
               onChange={(e) => setTutorFilter(e.target.value)}
               className="h-10 rounded-md border border-[var(--ac-line)] bg-[var(--ac-surface)] px-3 text-sm text-[var(--ac-ink)] focus:border-[var(--ac-green-600)] focus:outline-none sm:w-56"

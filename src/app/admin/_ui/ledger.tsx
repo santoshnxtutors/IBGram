@@ -466,7 +466,7 @@ function PagerLink({
 }) {
   if (disabled) {
     return (
-      <span className="ac-ledger-page" data-disabled="1" aria-disabled="true" aria-label={label}>
+      <span className="ac-ledger-page" data-disabled="1" role="button" aria-disabled="true" aria-label={label}>
         {children}
       </span>
     );

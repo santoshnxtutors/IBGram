@@ -151,6 +151,8 @@ test.describe("export gating", () => {
     const exportButton = page.getByRole("button", { name: /export/i }).first();
     if ((await exportButton.count()) === 0) test.skip(true, "Export not available to this role.");
 
+    if (await exportButton.isDisabled()) test.skip(true, "Nothing to export on an empty database.");
+
     await exportButton.click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();

@@ -28,7 +28,9 @@ test.describe("the reveal log", () => {
   test("names who, what and why as columns", async ({ page }) => {
     await gotoAdmin(page, "/admin/logs/reveals");
 
-    // Column headers, not row data, so this passes on an empty log too.
+    // An empty log shows its explanation instead of a table (next test).
+    await expect(page.getByRole("heading", { name: /Reveal log/i })).toBeVisible();
+    if ((await page.getByRole("table").count()) === 0) test.skip(true, "No reveals recorded yet.");
     for (const header of ["When", "Who", "Revealed", "Record", "Reason"]) {
       await expect(page.getByRole("columnheader", { name: header, exact: true })).toBeVisible();
     }

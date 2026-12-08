@@ -51,7 +51,7 @@ const { AccessDeniedError } = await import("@/app/admin/_lib/access");
 const { grantProAction, revokeProAction } = await import("../actions");
 
 const REASON = "Onboarding promise — three months comped, ticket 412";
-const STAFF = { staffId: "staff-priya", userId: "user-priya", username: "priya", level: "lead" };
+const STAFF = { staffId: "staff-priya", userId: "user-priya", username: "priya", level: "lead", scopes: [] };
 
 function form(entries: Record<string, string>) {
   const data = new FormData();

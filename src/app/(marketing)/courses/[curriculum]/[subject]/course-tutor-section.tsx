@@ -1,8 +1,8 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, ShieldCheck, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArrowRight, X } from "lucide-react";
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -11,7 +11,7 @@ import { TutorCard } from "@/components/tutors/TutorCard";
 import type { Tutor } from "@/lib/tutor-data";
 import { rememberReturnTo } from "@/lib/return-to";
 import { buildTutorComparePath } from "@/lib/tutor-compare-url";
-import { openTutorMessage } from "@/lib/tutor-message";
+import { TutorQuickView } from "@/components/tutors/TutorQuickView";
 import { formatCourseSubject } from "./course-tutor-data";
 
 type AnyTutorId = string | number;
@@ -49,31 +49,6 @@ export function CourseTutorSection({ curriculum, subjectSlug, tutors }: CourseTu
       router.push(buildTutorComparePath(compareIds));
     }
   };
-
-  useEffect(() => {
-    if (selectedId !== null) {
-      document.body.style.overflow = "hidden";
-      document.body.style.position = "fixed";
-      document.body.style.width = "100%";
-      document.body.style.top = `-${window.scrollY}px`;
-    } else {
-      const scrollY = document.body.style.top;
-      document.body.style.overflow = "unset";
-      document.body.style.position = "";
-      document.body.style.width = "";
-      document.body.style.top = "";
-      if (scrollY) {
-        window.scrollTo(0, parseInt(scrollY || "0", 10) * -1);
-      }
-    }
-
-    return () => {
-      document.body.style.overflow = "unset";
-      document.body.style.position = "";
-      document.body.style.width = "";
-      document.body.style.top = "";
-    };
-  }, [selectedId]);
 
   if (courseTutors.length === 0) return null;
 
@@ -174,133 +149,7 @@ export function CourseTutorSection({ curriculum, subjectSlug, tutors }: CourseTu
         )}
       </AnimatePresence>
 
-      <AnimatePresence>
-        {activeTutor && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 md:p-8">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setSelectedId(null)}
-              className="absolute inset-0 bg-background/80 backdrop-blur-xl"
-            />
-
-            <motion.div
-              key="expanded"
-              layoutId={`card-${curriculum}-${subjectSlug}-${activeTutor.id}`}
-              className="glassmorphism-heavy relative flex max-h-[85vh] w-full max-w-3xl flex-col overflow-y-auto rounded-[2.5rem] border border-border bg-card shadow-3xl md:flex-row"
-            >
-              <button
-                onClick={() => setSelectedId(null)}
-                className="absolute right-6 top-6 z-20 flex size-10 items-center justify-center rounded-full border border-border bg-background/50 backdrop-blur-md transition-colors hover:bg-muted"
-                type="button"
-              >
-                <X className="size-5" />
-              </button>
-
-              <div className="relative flex h-64 min-h-[300px] w-full items-center justify-center bg-muted/20 md:h-auto md:w-1/2">
-                <motion.div
-                  layoutId={`avatar-${curriculum}-${subjectSlug}-${activeTutor.id}`}
-                  className="absolute inset-0 flex items-center justify-center bg-muted"
-                >
-                  {activeTutor.image ? (
-                    <Image
-                      src={activeTutor.image}
-                      alt={activeTutor.name}
-                      fill
-                      sizes="(max-width: 768px) 100vw, 50vw"
-                      className="object-cover object-top"
-                    />
-                  ) : (
-                    <span className="text-6xl font-bold text-muted-foreground">{activeTutor.name.charAt(0)}</span>
-                  )}
-                </motion.div>
-              </div>
-
-              <div className="z-10 flex-1 rounded-[2.5rem] bg-card p-8 md:p-10">
-                <div className="mb-8">
-                  <motion.h3
-                    layoutId={`name-${curriculum}-${subjectSlug}-${activeTutor.id}`}
-                    className="mb-1 flex items-center gap-2 text-3xl font-black tracking-tight text-foreground"
-                  >
-                    {activeTutor.name} <ShieldCheck className="size-6 text-primary" />
-                  </motion.h3>
-                  <motion.p
-                    layoutId={`subject-${curriculum}-${subjectSlug}-${activeTutor.id}`}
-                    className="text-xl font-bold text-primary"
-                  >
-                    {activeTutor.subject} ({activeTutor.grade})
-                  </motion.p>
-                </div>
-
-                <motion.div
-                  layoutId={`stats-${curriculum}-${subjectSlug}-${activeTutor.id}`}
-                  className="mb-8 flex items-center gap-6"
-                >
-                  <div className="text-center">
-                    <div className="text-2xl font-black">{activeTutor.rating}</div>
-                    <div className="text-[11px] font-extrabold uppercase tracking-tighter text-muted-foreground">Rating</div>
-                  </div>
-                  <div className="h-8 w-px bg-border" />
-                  <div className="text-center">
-                    <div className="text-2xl font-black">{activeTutor.reviews}</div>
-                    <div className="text-[11px] font-extrabold uppercase tracking-tighter text-muted-foreground">Reviews</div>
-                  </div>
-                  <div className="h-8 w-px bg-border" />
-                  <div className="text-center">
-                    <div className="text-2xl font-black">{activeTutor.rate}</div>
-                    <div className="text-[11px] font-extrabold uppercase tracking-tighter text-muted-foreground">Price</div>
-                  </div>
-                </motion.div>
-
-                <div className="space-y-6">
-                  <div>
-                    <h4 className="mb-3 flex items-center gap-2 text-xs font-black uppercase tracking-[0.2em] text-muted-foreground">
-                      About Me
-                    </h4>
-                    <p className="text-base leading-relaxed text-card-foreground line-clamp-6">{activeTutor.bio}</p>
-                  </div>
-
-                  <div className="flex flex-wrap gap-2">
-                    {activeTutor.tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className={`rounded-xl border border-current/20 px-4 py-1.5 text-[11px] font-black uppercase tracking-widest ${activeTutor.accent}`}
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-
-                  <div className="flex items-center gap-6 pt-4">
-                    <Button
-                      variant="outline"
-                      onClick={() => openTutorMessage(activeTutor)}
-                      className="h-14 flex-1 rounded-2xl border-2 border-border text-lg font-black hover:bg-muted"
-                    >
-                      Message
-                    </Button>
-                    <button
-                      onClick={() => {
-                        document.body.style.overflow = "unset";
-                        document.body.style.position = "";
-                        document.body.style.width = "";
-                        document.body.style.top = "";
-                        rememberReturnTo("tutor-profile", currentPath);
-                        router.push(`/tutor-profile/${activeTutor.id}`);
-                      }}
-                      className="group flex flex-1 items-center justify-end text-lg font-bold text-primary transition-colors hover:text-primary/80"
-                      type="button"
-                    >
-                      Full Profile <ArrowRight className="ml-2 size-5 transition-transform group-hover:translate-x-1" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      <TutorQuickView tutor={activeTutor} onClose={() => setSelectedId(null)} />
     </section>
   );
 }

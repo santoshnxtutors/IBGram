@@ -4,6 +4,8 @@ import { renderTemplate, type TemplateVariables } from "@/lib/notifications/temp
 export type TemplatedEmailInput = Omit<GuardedEmailInput, "subject" | "html" | "text" | "templateKey"> & {
   templateKey: string;
   variables: TemplateVariables;
+  /** HTML the email is useless without (a new password). An edited row that drops it is not used. */
+  mustShow?: string;
 };
 
 /**
@@ -18,8 +20,12 @@ export type TemplatedEmailInput = Omit<GuardedEmailInput, "subject" | "html" | "
  * no body to send, and comes back as a failed send that says so.
  */
 export async function sendTemplatedEmail(input: TemplatedEmailInput): Promise<GuardedSendResult> {
-  const { variables, ...guarded } = input;
-  const body = await renderTemplate(input.templateKey, variables);
+  const { variables, mustShow, ...guarded } = input;
+  let body = await renderTemplate(input.templateKey, variables);
+  if (mustShow && body?.source === "row" && !body.html.includes(mustShow)) {
+    console.error(`[notifications] the template row "${input.templateKey}" leaves out the password; using the built-in`);
+    body = await renderTemplate(input.templateKey, variables, null);
+  }
   if (!body) {
     return {
       ok: false,

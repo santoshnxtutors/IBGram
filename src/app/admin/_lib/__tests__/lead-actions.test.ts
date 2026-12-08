@@ -60,7 +60,7 @@ function form(entries: Record<string, string>) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  h.requireCapability.mockResolvedValue({ staffId: "me" });
+  h.requireCapability.mockResolvedValue({ staffId: "me", scopes: [] });
   h.mutateAs.mockImplementation(async (_ctx: unknown, input: { run: (tx: unknown) => Promise<unknown> }) =>
     input.run(db),
   );

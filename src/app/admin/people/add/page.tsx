@@ -70,7 +70,7 @@ export default async function AddPersonPage() {
 
       <p className="mt-4" style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
         Capabilities are named in full on the{" "}
-        <Link href="/admin/system/roles" style={{ color: "var(--ac-navy-500)" }}>
+        <Link href="/admin/system/roles" style={{ color: "var(--ac-navy-500)", textDecoration: "underline" }}>
           roles matrix
         </Link>
         . There are {Object.keys(CAPABILITY_LABELS).length} in total.

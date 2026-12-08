@@ -667,6 +667,11 @@ describe("setMyRoutingAction", () => {
     expect(db.staffMember.update.mock.calls[0]![0].data).toEqual({ onDutyUntil: NOW });
   });
 
+  it("returns to always available by clearing the window", async () => {
+    await expect(setMyRoutingAction(form({ mode: "always" }))).resolves.toMatchObject({ ok: true });
+    expect(db.staffMember.update.mock.calls[0]![0].data).toEqual({ onDutyUntil: null });
+  });
+
   it("pauses and resumes the queue, each its own audit event", async () => {
     await setMyRoutingAction(form({ mode: "pause" }));
     await setMyRoutingAction(form({ mode: "resume" }));

@@ -4,6 +4,7 @@ import { jsonNoStore } from "@/lib/cache/revalidation";
 import { requireAdminRequest } from "../../../_lib/admin-auth";
 import { isResponse, requireCapabilityForApi } from "../../../_lib/access";
 import { mutateAs, requireReason } from "../../../_lib/audit";
+import { refuseOutOfScope } from "../../../_lib/record-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (isResponse(ctx)) return ctx;
 
   const { id } = await params;
+  const hidden = await refuseOutOfScope(ctx, "lead", id);
+  if (hidden) return hidden;
   const parsed = patchSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) return jsonNoStore({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
 
@@ -51,6 +54,8 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   if (isResponse(reason)) return reason;
 
   const { id } = await params;
+  const hidden = await refuseOutOfScope(ctx, "lead", id);
+  if (hidden) return hidden;
   await mutateAs(ctx, {
     action: "lead.delete",
     entityType: "ContactLead",

@@ -9,6 +9,7 @@ import { recordFirstResponse } from "@/lib/leads/ingest";
 import { AccessDeniedError, isMissingTableError, requireCapability, type StaffContext } from "./access";
 import { AuditRequiredError, mutateAs } from "./audit";
 import { OUTCOMES, STAGES } from "./lead-stages";
+import { inTerritory } from "./record-scope";
 import { scopeWhere, withScope } from "./scope";
 import { isPlaceholderStaffId } from "./work";
 
@@ -61,6 +62,7 @@ export async function claimLeadAction(form: FormData): Promise<LeadActionResult>
     const ctx = await requireCapability("leads.manage");
     const id = String(form.get("id") ?? "");
     if (!id) return { ok: false, error: "Which lead?" };
+    if (!(await inTerritory(ctx, "demandLead", id))) return { ok: false, error: "That lead no longer exists." };
 
     /**
      * The cutover owner signs in with a synthetic `env:<username>` staff id
@@ -105,6 +107,7 @@ export async function assignLeadAction(form: FormData): Promise<LeadActionResult
     const id = String(form.get("id") ?? "");
     const ownerId = String(form.get("ownerId") ?? "");
     if (!id) return { ok: false, error: "Which lead?" };
+    if (!(await inTerritory(ctx, "demandLead", id))) return { ok: false, error: "That lead no longer exists." };
 
     const before = await prisma.lead.findUnique({
       where: { id },
@@ -155,6 +158,7 @@ export async function setStageAction(form: FormData): Promise<LeadActionResult> 
     const id = String(form.get("id") ?? "");
     const stage = String(form.get("stage") ?? "");
     if (!id) return { ok: false, error: "Which lead?" };
+    if (!(await inTerritory(ctx, "demandLead", id))) return { ok: false, error: "That lead no longer exists." };
     if (!STAGE_VALUES.has(stage as (typeof STAGES)[number]["value"])) {
       return { ok: false, error: "That is not a stage." };
     }
@@ -208,6 +212,7 @@ export async function markRespondedAction(form: FormData): Promise<LeadActionRes
     const ctx = await requireCapability("leads.manage");
     const id = String(form.get("id") ?? "");
     if (!id) return { ok: false, error: "Which lead?" };
+    if (!(await inTerritory(ctx, "demandLead", id))) return { ok: false, error: "That lead no longer exists." };
 
     const stopped = await recordFirstResponse(id);
     if (!stopped) return { ok: true, message: "Already answered — the clock was already stopped." };
@@ -233,6 +238,7 @@ export async function closeLeadAction(form: FormData): Promise<LeadActionResult>
     const id = String(form.get("id") ?? "");
     const outcome = String(form.get("outcome") ?? "");
     if (!id) return { ok: false, error: "Which lead?" };
+    if (!(await inTerritory(ctx, "demandLead", id))) return { ok: false, error: "That lead no longer exists." };
     if (!OUTCOME_VALUES.has(outcome)) return { ok: false, error: "Choose an outcome." };
 
     const before = await prisma.lead.findUnique({

@@ -86,7 +86,7 @@ vi.mock("@/lib/admin/schema-ready", () => ({
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 vi.mock("@/app/admin/_lib/access", () => ({
   AccessDeniedError: class AccessDeniedError extends Error {},
-  requireConfirmed: async () => ({ staffId: "staff-1", userId: "user-1", username: "asha", level: "owner" }),
+  requireConfirmed: async () => ({ staffId: "staff-1", userId: "user-1", username: "asha", level: "owner", scopes: [] }),
 }));
 vi.mock("@/app/admin/_lib/audit", () => ({
   mutateAs: async (_ctx: unknown, input: { run: (client: unknown) => Promise<unknown> }) => input.run(tx),

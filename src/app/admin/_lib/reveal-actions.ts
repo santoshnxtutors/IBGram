@@ -1,9 +1,11 @@
 "use server";
 
 import { prisma } from "@/lib/db";
-import { requireConfirmed, AccessDeniedError } from "./access";
+import { requireConfirmed, AccessDeniedError, type StaffContext } from "./access";
 import { AuditRequiredError, RevealCapError, recordReveal, revealsRemaining } from "./audit";
 import type { PiiField } from "./masking";
+import { inTerritory } from "./record-scope";
+import { scopeWhere, withScope } from "./scope";
 
 /**
  * Reveal one masked field, on one record, for a written reason.
@@ -59,6 +61,23 @@ const REVEALABLE = {
 
 type SubjectType = keyof typeof REVEALABLE;
 
+/** `jobApplication` is absent: its list carries no territory. */
+const TERRITORY: Partial<Record<SubjectType, { record: "tutor" | "student" | "account" | "lead"; sourceType?: string }>> = {
+  tutor: { record: "tutor", sourceType: "Tutor" },
+  student: { record: "student" },
+  user: { record: "account" },
+  lead: { record: "lead", sourceType: "ContactLead" },
+};
+
+/** The record's own list, or the demand desk row that points at it. */
+async function mayReveal(ctx: StaffContext, subjectType: SubjectType, id: string): Promise<boolean> {
+  const rule = TERRITORY[subjectType];
+  if (!rule || (await inTerritory(ctx, rule.record, id))) return true;
+  if (!rule.sourceType) return false;
+  const where = withScope({ sourceType: rule.sourceType, sourceId: id }, scopeWhere(ctx, "demand"));
+  return (await prisma.lead.count({ where })) > 0;
+}
+
 export async function revealFieldAction(form: FormData): Promise<RevealResult> {
   const subjectType = String(form.get("subjectType") ?? "");
   const subjectId = String(form.get("subjectId") ?? "");
@@ -83,7 +102,11 @@ export async function revealFieldAction(form: FormData): Promise<RevealResult> {
   if (!subjectId) return { ok: false, error: "Which record?" };
 
   try {
-    await requireConfirmed("pii.reveal", reason);
+    const ctx = await requireConfirmed("pii.reveal", reason);
+    // Before the log: a refusal must not spend one of the day's reveals.
+    if (!(await mayReveal(ctx, subjectType as SubjectType, subjectId))) {
+      return { ok: false, error: "That record no longer exists." };
+    }
 
     // Logged first, deliberately: if the write fails, nothing is revealed.
     await recordReveal({ subjectType, subjectId, field, reason });

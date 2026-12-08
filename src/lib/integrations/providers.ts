@@ -232,8 +232,6 @@ export const PROVIDERS: readonly ProviderDef[] = [
     envNames: ["DCC_GOOGLE_CREDENTIALS_JSON", "DCC_GOOGLE_CALENDAR_ID", "DCC_GOOGLE_ENABLED"],
     probeDescription: "Exchanges the refresh token for an access token and reads the calendar the demos are written to.",
     readAtRuntime: true,
-    envStillNeededBy:
-      "the backend's booking flow (backend/src/lib/google-calendar.ts), which makes the Meet link when a tutor accepts a demo, still reads DCC_GOOGLE_* itself",
   },
   {
     key: "s3",

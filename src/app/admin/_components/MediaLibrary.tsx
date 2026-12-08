@@ -88,6 +88,8 @@ export function MediaLibrary({ initial }: { initial: ApiResponse | null }) {
             throw new Error(msg);
           }
           uploaded++;
+          const note = (await res.json().catch(() => null))?.note;
+          if (note) setError(note);
         } catch (err) {
           setError(err instanceof Error ? err.message : "Upload failed");
         }

@@ -388,6 +388,8 @@ export default async function AdminPaymentsPage({
                     surface="payments"
                     surfacePath="/admin/payments"
                     allLabel="All payments"
+                    // The bare path means "paid only".
+                    allHref="/admin/payments/?status=all"
                     activeViewId={activeViewIdFrom(query)}
                     filters={serialiseFilters(viewClauses)}
                     sort={[]}

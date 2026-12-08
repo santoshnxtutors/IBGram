@@ -115,6 +115,26 @@ describe("SurfaceViewTabs", () => {
     expect(screen.getByRole("button", { name: /Save current view/ })).toBeTruthy();
   });
 
+  // Payments: the bare path shows paid only, so "All" has to say otherwise.
+  it("points the unfiltered tab at allHref when one is given", async () => {
+    mocks.listViews.mockResolvedValue([]);
+
+    render(
+      await SurfaceViewTabs({
+        surface: "payments",
+        surfacePath: "/admin/payments",
+        allLabel: "All payments",
+        allHref: "/admin/payments/?status=all",
+        activeViewId: null,
+        filters: null,
+        sort: [],
+      }),
+    );
+
+    // The test's next/link may drop the slash before the query.
+    expect(screen.getByRole("tab", { name: "All payments" }).getAttribute("href")).toMatch(/\/admin\/payments\/?\?status=all$/);
+  });
+
   it("degrades to the unfiltered tab when views cannot load", async () => {
     mocks.listViews.mockRejectedValue(new Error("relation does not exist"));
 

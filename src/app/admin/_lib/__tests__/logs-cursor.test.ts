@@ -92,6 +92,10 @@ describe("paging back", () => {
 
     const short = await loadLogSurface("audit", FILTERS, 20);
     expect(short.older).toBeNull();
+
+    // Full, and nothing behind it: no link to an empty page.
+    const exact = await loadLogSurface("audit", FILTERS, 12);
+    expect(exact.older).toBeNull();
   });
 });
 

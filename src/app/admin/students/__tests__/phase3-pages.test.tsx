@@ -599,7 +599,7 @@ function record(overrides: Record<string, unknown> = {}) {
       { id: "x1", kind: "recording", granted: true, statement: "I agree to recording.", createdAt: new Date("2026-03-01"), revokedAt: null },
       { id: "x2", kind: "__proto__", granted: false, statement: "No marketing.", createdAt: new Date("2026-03-02"), revokedAt: new Date("2026-04-01") },
     ]),
-    activity: ok([{ id: "a1", path: "/admin/students/sp-1", createdAt: new Date("2026-11-09") }]),
+    activity: ok([{ id: "a1", path: "/admin/students/sp-1", createdAt: new Date("2026-11-09"), viewer: "Asha Rao" }]),
     audit: ok({
       rows: [
         { id: "g1", action: "student.status", actor: "asha", reason: "Matched to a tutor.", createdAt: new Date("2026-09-01"), changedFields: ["status"] },

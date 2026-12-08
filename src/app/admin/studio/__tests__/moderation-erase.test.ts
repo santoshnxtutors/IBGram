@@ -103,6 +103,8 @@ function sentFrame(call = 0) {
   return { room, kind, options, body: JSON.parse(new TextDecoder().decode(data)) };
 }
 
+const sessionUpdate = vi.fn(async () => ({ count: 1 }));
+
 beforeEach(() => {
   log.length = 0;
   vi.clearAllMocks();
@@ -132,7 +134,8 @@ beforeEach(() => {
           return { count: 3 };
         }),
       },
-      studioRoom: { update: vi.fn(async () => ({})) },
+      studioRoom: { update: vi.fn(async () => ({ sessionId: "session-1" })) },
+      teachingSession: { updateMany: sessionUpdate },
       studioParticipant: { updateMany: vi.fn(async () => ({})) },
     }),
   );
@@ -285,5 +288,10 @@ describe("remove and end", () => {
     expect(h.removeParticipant).toHaveBeenCalledWith("ibgram-room-1", "user-9");
     expect(h.endRoom).toHaveBeenCalledWith("ibgram-room-1");
     expect(sdk.sendData).not.toHaveBeenCalled();
+    // Ending from the console is the class's end too, and never moves an earlier one.
+    expect(sessionUpdate).toHaveBeenCalledWith({
+      where: { id: "session-1", endedAt: null },
+      data: { endedAt: expect.any(Date) },
+    });
   });
 });

@@ -67,9 +67,6 @@ export const dynamic = "force-dynamic";
 /** Per entity, before the three kinds are merged and cut to MAX_GROUP_RESULTS. */
 const CANDIDATES_PER_KIND = MAX_GROUP_RESULTS;
 
-/** Saved views read per request, before ranking. A person has tens, not hundreds. */
-const VIEW_CANDIDATES = 100;
-
 type PersonRow = {
   id: string;
   name: string | null;
@@ -301,7 +298,10 @@ async function findViews(ctx: StaffContext, query: string): Promise<CommandView[
       prisma.savedView.findMany({
         where: { surface: { in: surfaces }, OR: [{ staffId: ctx.staffId }, { shared: true }] },
         orderBy: [{ pinned: "desc" }, { updatedAt: "desc" }],
-        take: VIEW_CANDIDATES,
+        // No `take`: `canSeeView` runs below, so a cap here counts other teams'
+        // shared views and can push out the caller's own.
+        // ponytail: reads every shared view; tens today, push the team filter
+        // into `where` if that grows.
         select: {
           id: true,
           staffId: true,

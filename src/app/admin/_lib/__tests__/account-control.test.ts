@@ -856,6 +856,22 @@ describe("pause and resume", () => {
   });
 });
 
+describe("pause after a bulk reactivation", () => {
+  it("records a new pause when the tutor has hidden since the team's old one", async () => {
+    // A bulk reactivation writes no tutor.resume, so the old pause is still the
+    // newest team row; the tutor's later self-hide is what shows it is spent.
+    tutorRow().status = "paused";
+    db.auditLogs.push(
+      { id: "a1", entityType: "Tutor", entityId: "tutor-priya", action: "tutor.pause", createdAt: new Date("2026-12-01") },
+      { id: "a2", entityType: "Tutor", entityId: "tutor-priya", action: "tutor.self_hide", createdAt: new Date("2026-12-05") },
+    );
+
+    await pauseAccount({ tutorId: "tutor-priya" });
+
+    expect(auditFor("tutor.pause")).toHaveLength(2);
+  });
+});
+
 /* -------------------------------------------------------------------------- */
 /* Force sign-out                                                            */
 /* -------------------------------------------------------------------------- */

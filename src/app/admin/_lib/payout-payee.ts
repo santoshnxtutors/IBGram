@@ -150,6 +150,30 @@ export async function unpaidTotal(tutorId: string, currency: string): Promise<Mo
 }
 
 /**
+ * Is the transfer about to be recorded below the tutor's minimum?
+ *
+ * Approval counts drafts too, so it alone lets the first of two carried-forward
+ * statements be sent by itself. What one transfer under `reference` can carry
+ * is the approved statements plus those already recorded paid under it.
+ */
+export async function transferHold(
+  payee: Payee,
+  statement: { tutorId: string; currency: string },
+  reference: string,
+): Promise<string | null> {
+  if (!payee.minimum || payee.minimum.isZero()) return null;
+  const { tutorId, currency } = statement;
+  const rows = await prisma.payout.findMany({
+    where: { tutorId, currency, OR: [{ status: "approved" }, { status: "paid", reference }] },
+    select: { netAmount: true },
+    take: 120,
+  });
+  const carried = rows.length ? add(...rows.map((row) => toMoney(row.netAmount))) : zero();
+  if (!holdProblem(payee, currency, carried)) return null;
+  return `Held: the tutor asked for at least ${formatMoney(payee.minimum, payee.currency)} per transfer, and the approved statements come to ${formatMoney(carried, currency)}. Approve their other statements first, send them as one transfer, and record each under the same reference.`;
+}
+
+/**
  * Why this statement may not be approved, beyond its arithmetic: no
  * destination for the tutor's chosen method, or held below their minimum.
  */

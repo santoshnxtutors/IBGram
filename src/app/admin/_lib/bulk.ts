@@ -282,9 +282,10 @@ export async function runBulk(input: {
           where: { id: operation.id },
           data: { succeeded: succeededSoFar, failed: rows.length - succeededSoFar },
         });
-      } catch {
+      } catch (error) {
         // A progress meter that stalls is cosmetic; stopping the batch over it
         // would not be. Every row is still recorded and reported.
+        console.error(`[bulk] progress totals not saved for ${operation.id}`, error);
       }
     }
     try {

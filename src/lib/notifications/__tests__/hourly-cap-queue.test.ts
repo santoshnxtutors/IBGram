@@ -31,7 +31,7 @@ vi.mock("@/lib/mail", () => ({ sendMailWithId: mail.sendMailWithId }));
 vi.mock("@/lib/notify", () => ({ escalationRecipients: vi.fn(async () => []), raiseNotification: vi.fn(async () => ({ error: null })) }));
 
 const { drainQueuedEmails, readHourlyCap } = await import("../send");
-const { EMAIL_HOURLY_CAP_KEY, GLOBAL_HOURLY, GLOBAL_HOURLY_RANGE, guard, hourlyCapFromSetting } = await import("../types");
+const { EMAIL_HOURLY_CAP_KEY, EMAIL_KILL_SWITCH_KEY, GLOBAL_HOURLY, GLOBAL_HOURLY_RANGE, guard, hourlyCapFromSetting } = await import("../types");
 
 const NOW = new Date("2026-12-08T10:00:00.000Z");
 
@@ -109,6 +109,19 @@ describe("the configured cap", () => {
 });
 
 describe("drainQueuedEmails", () => {
+  it("re-sends a held receipt as a receipt, past the kill switch and the per-recipient cap", async () => {
+    db.siteSetting.findUnique.mockImplementation(async (args: { where: { key: string } }) =>
+      args.where.key === EMAIL_KILL_SWITCH_KEY ? { value: { on: true } } : null,
+    );
+    // The hourly room is read first; every later count is this address's.
+    db.outboundMessage.count.mockResolvedValueOnce(0).mockResolvedValue(20);
+    db.outboundMessage.findMany.mockResolvedValue([
+      held({ error: "1000 emails sent this hour (cap 1000); queued [event: payment.succeeded]" }),
+    ]);
+
+    expect(await drainQueuedEmails(NOW)).toMatchObject({ resent: 1, failed: 0 });
+  });
+
   it("closes rows held for over a day instead of sending them late", async () => {
     db.outboundMessage.updateMany.mockResolvedValueOnce({ count: 2 });
 

@@ -7,6 +7,8 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getStaffContext, isMissingTableError, requireConfirmed, type StaffContext } from "./access";
 import { mutate } from "./audit";
+import { isQueryableSurface } from "./surface-query";
+import { getSurface } from "./surfaces";
 
 /**
  * Scheduled reports: a saved view, mailed on a timer.
@@ -489,12 +491,19 @@ export async function createReport(input: CreateReportInput, now: Date = new Dat
   // Checked before the write so a view belonging to someone else cannot be
   // turned into a mailing list by anyone who learns its id.
   const view = await readOrEmpty(
-    () => prisma.savedView.findUnique({ where: { id: savedViewId }, select: { staffId: true, name: true } }),
+    () => prisma.savedView.findUnique({ where: { id: savedViewId }, select: { staffId: true, name: true, surface: true } }),
     null,
   );
   if (!view) throw new ReportError("That saved view no longer exists.");
   if (view.staffId !== ctx.staffId) {
     throw new ReportError("You can only schedule your own saved views. Duplicate the view first.");
+  }
+  // The sender refuses a list it cannot count, so such a report would never arrive.
+  if (!isQueryableSurface(view.surface)) {
+    const list = getSurface(view.surface)?.label ?? view.surface;
+    throw new ReportError(
+      `Scheduled reports cannot count the ${list} list yet, so this one would never be sent. Pick a view on the leads or tutors list.`,
+    );
   }
 
   // The schedule is computed here rather than left null, so the row is due at a

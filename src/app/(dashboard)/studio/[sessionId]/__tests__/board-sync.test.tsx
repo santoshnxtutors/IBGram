@@ -24,7 +24,11 @@ let canvas: { updateScene: (scene: { elements: BoardElement[] }) => void } | nul
 vi.mock("../BoardPages", () => ({ BoardPages: () => null }));
 
 const snapshot = vi.fn();
-vi.mock("../actions", () => ({ snapshotBoardAction: (...args: unknown[]) => snapshot(...args) }));
+const latestBoard = vi.fn(async (): Promise<unknown[]> => []);
+vi.mock("../actions", () => ({
+  snapshotBoardAction: (...args: unknown[]) => snapshot(...args),
+  latestBoardAction: () => latestBoard(),
+}));
 
 vi.mock("@excalidraw/excalidraw", async () => {
   const { useEffect } = await import("react");
@@ -144,5 +148,32 @@ describe("what is saved", () => {
 
     await draw([stroke("line", 2)], 31_000);
     expect(snapshot).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("a tutor who reloads with nobody else holding the board", () => {
+  it("gets the saved board back, sends it on, and does not save it again", async () => {
+    latestBoard.mockResolvedValueOnce([stroke("kept", 3)]);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2_000);
+    });
+
+    expect(scene.map((element) => element.id)).toEqual(["kept"]);
+    expect(frames()).toEqual([["kept"]]);
+    expect(snapshot).not.toHaveBeenCalled();
+  });
+
+  it("leaves a board that already has strokes alone", async () => {
+    latestBoard.mockResolvedValueOnce([stroke("old", 1)]);
+    await draw([stroke("new", 1)]);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2_000);
+    });
+
+    expect(scene.map((element) => element.id)).toEqual(["new"]);
+    latestBoard.mockReset();
+    latestBoard.mockResolvedValue([]);
   });
 });

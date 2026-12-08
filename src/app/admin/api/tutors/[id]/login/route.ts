@@ -8,6 +8,7 @@ import { requireAdminRequest } from "../../../../_lib/admin-auth";
 import { isResponse, requireCapabilityForApi } from "../../../../_lib/access";
 import { forceSignOut } from "../../../../_lib/account-control";
 import { mutateAs } from "../../../../_lib/audit";
+import { refuseOutOfScope } from "../../../../_lib/record-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -89,6 +90,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!policy.valid) return jsonNoStore({ error: policy.errors.join(" ") }, { status: 400 });
 
   const { id } = await params;
+  const hidden = await refuseOutOfScope(ctx, "tutor", id);
+  if (hidden) return hidden;
   const tutor = await prisma.tutor.findFirst({
     where: { OR: [{ id }, { slug: id }] },
     select: { id: true, userId: true, displayName: true },
@@ -183,6 +186,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (!policy.valid) return jsonNoStore({ error: policy.errors.join(" ") }, { status: 400 });
 
   const { id } = await params;
+  const hidden = await refuseOutOfScope(ctx, "tutor", id);
+  if (hidden) return hidden;
   const tutor = await prisma.tutor.findFirst({
     where: { OR: [{ id }, { slug: id }] },
     select: { id: true, userId: true, displayName: true, owner: { select: { email: true } } },

@@ -100,6 +100,8 @@ export type EventDefinition = {
    * against the source and fails if it drifts in either direction.
    */
   wired?: boolean;
+  /** What the code already sends itself, shown in the rule editor. */
+  directSend?: string;
 };
 
 export const EVENTS: readonly EventDefinition[] = [
@@ -151,9 +153,9 @@ export const EVENTS: readonly EventDefinition[] = [
   // something operations must see the same day, not in a weekly digest. Who in
   // staff hears it is a NotificationRule row, so the rota lives in data.
   { type: "message.reported", label: "Message reported", group: "Conversations", audiences: ["staff"], urgent: true, wired: true },
-  // Dispatched by sendToSupport() in student/messages/actions.ts on every
-  // student message to the support thread; the rule's throttle bounds email.
-  { type: "support.message", label: "Support message from a student", group: "Conversations", audiences: ["staff"], wired: true },
+  // Dispatched on every student, parent or tutor message to the support thread
+  // (src/lib/support/routing.ts); the rule's throttle bounds email.
+  { type: "support.message", label: "Support message from a student, parent or tutor", group: "Conversations", audiences: ["staff"], wired: true },
 
   // --- classes ------------------------------------------------------------
   { type: "class.reminder", label: "Class reminder", group: "Classes", audiences: ["student", "tutor", "parent"] },
@@ -175,9 +177,9 @@ export const EVENTS: readonly EventDefinition[] = [
   // invoice.issued: issueInvoiceAction; payout.paid: markPayoutPaidAction.
   { type: "payment.failed", label: "Payment failed", group: "Money", audiences: ["student", "parent", "staff"], transactional: true, wired: true },
   { type: "payment.refunded", label: "Payment refunded", group: "Money", audiences: ["student", "parent", "staff"], transactional: true, wired: true },
-  { type: "invoice.issued", label: "Invoice issued", group: "Money", audiences: ["student", "parent"], transactional: true, wired: true },
+  { type: "invoice.issued", label: "Invoice issued", group: "Money", audiences: ["student", "parent"], transactional: true, wired: true, directSend: "IB Gram already emails the payer when an invoice is issued, so an email rule here does not send that person a second copy." },
   { type: "payout.initiated", label: "Payout initiated", group: "Money", audiences: ["tutor", "staff"], transactional: true },
-  { type: "payout.paid", label: "Payout paid", group: "Money", audiences: ["tutor", "staff"], transactional: true, wired: true },
+  { type: "payout.paid", label: "Payout paid", group: "Money", audiences: ["tutor", "staff"], transactional: true, wired: true, directSend: "The tutor already gets an in-app notice when a payout is marked paid, so an in-app rule does not add a second one." },
   { type: "payout.failed", label: "Payout failed", group: "Money", audiences: ["tutor", "staff"], transactional: true, urgent: true },
 
   // --- reviews ------------------------------------------------------------

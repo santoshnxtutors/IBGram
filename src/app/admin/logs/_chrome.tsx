@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { AdminShell } from "../_components/AdminShell";
 import { AdminPageHeader } from "../_components/AdminPrimitives";
+import { getStaffContext } from "../_lib/access";
 import { recordActivity } from "../_lib/audit";
 import {
   DEFAULT_WINDOW,
@@ -328,6 +329,13 @@ export function withCursor(href: string, token: string | null | undefined): stri
 }
 
 /**
+ * When each follower of a log was last recorded.
+ * ponytail: per process, so a restart or a second instance records one extra row.
+ */
+const followed = new Map<string, number>();
+const FOLLOW_RECORD_MS = 10 * 60_000;
+
+/**
  * Who read this log.
  *
  * The logs console records its own use, and that is not decoration: a 360°
@@ -335,6 +343,18 @@ export function withCursor(href: string, token: string | null | undefined): stri
  * answer to "who looked at me" is a row somebody can read back. `recordActivity`
  * never throws and never blocks the render.
  */
-export async function recordLogView(path: string, subject?: { type: string; id: string }): Promise<void> {
+export async function recordLogView(
+  path: string,
+  subject?: { type: string; id: string },
+  following = false,
+): Promise<void> {
+  // A followed log re-renders every few seconds; that is one reading, not hundreds.
+  if (following) {
+    const key = `${(await getStaffContext())?.userId} ${path}`;
+    const now = Date.now();
+    if (now - (followed.get(key) ?? 0) < FOLLOW_RECORD_MS) return;
+    if (followed.size > 500) followed.clear();
+    followed.set(key, now);
+  }
   await recordActivity({ path, entityType: subject?.type, entityId: subject?.id });
 }

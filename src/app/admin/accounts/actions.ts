@@ -13,6 +13,7 @@ import { prisma } from "@/lib/db";
 
 import { AccessDeniedError, isMissingTableError, requireConfirmed } from "../_lib/access";
 import { AuditRequiredError, mutateAs } from "../_lib/audit";
+import { inTerritory } from "../_lib/record-scope";
 
 /**
  * Assign a tutor to a student, for a period.
@@ -132,6 +133,10 @@ export async function assignTutorAction(form: FormData): Promise<AssignmentActio
     }
     if (tutorId && !tutorRow) {
       return { ok: false, error: "That tutor profile was not found.", problems: [] };
+    }
+    // As the demo and payment lists: either side's place puts the pair in territory.
+    if (studentRow && tutorRow && !(await inTerritory(ctx, "account", studentRow.id)) && !(await inTerritory(ctx, "tutor", tutorRow.id))) {
+      return { ok: false, error: "That student account was not found.", problems: [] };
     }
 
     const tutor: AssignmentTutor | null = tutorRow

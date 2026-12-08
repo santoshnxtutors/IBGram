@@ -33,6 +33,7 @@ import { useRouter } from "next/navigation";
 import { Camera, CheckCircle2, Trash2 } from "lucide-react";
 
 import { InlineError, PageTitle, Panel, Section, Skeleton, studentButton } from "@/components/student";
+import { NotWhileViewing } from "@/components/dashboard/ViewingAs";
 import { PersonAvatar } from "@/components/tutors/PersonAvatar";
 import { useCurrentUser } from "@/lib/auth/useCurrentUser";
 import {
@@ -211,6 +212,14 @@ function PhotoPanel() {
 }
 
 export default function StudentProfilePage() {
+  return (
+    <NotWhileViewing what="The profile form">
+      <StudentProfileForm />
+    </NotWhileViewing>
+  );
+}
+
+function StudentProfileForm() {
   const router = useRouter();
   const { user } = useCurrentUser();
   const [form, setForm] = useState<StudentProfileInput>(EMPTY);

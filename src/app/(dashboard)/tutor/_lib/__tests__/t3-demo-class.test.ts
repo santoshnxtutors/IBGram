@@ -126,6 +126,8 @@ describe("marking attendance on a demo", () => {
     await mark("present", "present");
 
     expect(db.syncDemoFromSession).not.toHaveBeenCalled();
+    // The Studio's end owns `endedAt`; the register must not stamp its own time over it.
+    expect(db.tx.teachingSession.updateMany.mock.calls[0]?.[0]?.data).not.toHaveProperty("endedAt");
   });
 
   it("links the family's notification to their schedule, a page that exists", async () => {

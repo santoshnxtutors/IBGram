@@ -41,6 +41,9 @@ export async function ImpersonationBanner({ surface = "console" }: { surface?: "
           <span> — their dashboard is read-only for you; console changes still save, marked as made while viewing</span>
         )}
         . Every page is logged against {ticket.actorUsername}.
+        {surface === "dashboard" && (
+          <span> Messages, unread counts, alerts and other panels your browser loads are not shown or saved.</span>
+        )}
       </span>
       <span className="flex flex-wrap items-center gap-3">
         <span style={{ opacity: 0.85 }}>{ticket.minutesLeft > 0 ? `${ticket.minutesLeft} min left` : "expiring"}</span>

@@ -7,7 +7,7 @@ import { add, type Money, multiply, toMoney, toStored, zero } from "@/lib/money/
 import { can, canSeeContactDetails, isMissingTableError } from "./access";
 import { familiesForUser, type FamilyMemberView, type FamilyView } from "./families";
 import { maskEmail, maskName, maskPhone } from "./masking";
-import { type MaskedValue, type Section } from "./tutor-360";
+import { withViewers, type ActivityRow, type MaskedValue, type Section } from "./tutor-360";
 
 /**
  * One student, from every table that knows anything about them.
@@ -319,11 +319,7 @@ export type ConsentRow = {
   revokedAt: Date | null;
 };
 
-export type ActivityRow = {
-  id: string;
-  path: string;
-  createdAt: Date;
-};
+export type { ActivityRow };
 
 export type AuditRow = {
   id: string;
@@ -1156,9 +1152,9 @@ export async function loadStudent360(
         where: { entityId: { in: ids } },
         orderBy: [{ createdAt: "desc" }],
         take: 30,
-        select: { id: true, path: true, createdAt: true },
+        select: { id: true, path: true, createdAt: true, userId: true },
       });
-      return rows;
+      return withViewers(rows);
     }),
 
     section("The audit trail", async (): Promise<{ rows: AuditRow[]; total: number }> => {

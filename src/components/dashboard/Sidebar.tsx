@@ -9,6 +9,7 @@
 
 import { useEffect, useState } from "react";
 
+import { useViewingAs } from "@/components/dashboard/ViewingAs";
 import { backoff } from "@/lib/threads/stream";
 
 /** A stream refused outright (signed out, server busy) is reopened after 30 s, doubling to 5 minutes. */
@@ -67,7 +68,10 @@ export const UNREAD_CHANGED_EVENT = "ibgram_unread_changed";
  */
 export function useUnreadCount() {
   const [unread, setUnread] = useState(0);
+  // Under view-as the count and the stream would be the staff member's own.
+  const viewing = useViewingAs();
   useEffect(() => {
+    if (viewing) return;
     let active = true;
     const load = () =>
       fetch("/api/chat/unread/", { cache: "no-store" })
@@ -157,6 +161,6 @@ export function useUnreadCount() {
       window.removeEventListener(UNREAD_CHANGED_EVENT, refresh);
       source?.close();
     };
-  }, []);
+  }, [viewing]);
   return unread;
 }

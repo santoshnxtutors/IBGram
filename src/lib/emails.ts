@@ -476,3 +476,151 @@ export function adminSignInCodeEmail(input: { code: string; ip: string; requeste
 
   return { subject: "Your IB Gram admin sign-in code", html, text };
 }
+
+/* -------------------------------------------------------------------------- */
+/* Built-ins behind editable templates: reminders, demos, reviews, parents    */
+/* -------------------------------------------------------------------------- */
+
+/** A class or demo reminder (src/lib/sessions/reminders.ts). */
+export function classReminderEmail(input: {
+  name: string;
+  heading: string;
+  subject: string;
+  when: string;
+  joinUrl: string | null;
+}) {
+  const first = input.name.split(" ")[0] || "there";
+
+  const html = emailLayout(
+    esc(input.heading),
+    p(`Hi ${esc(first)},`) +
+      p(`<strong>${esc(input.subject)}</strong>, ${esc(input.when)}.`) +
+      (input.joinUrl
+        ? p(`<a href="${esc(input.joinUrl)}" style="color:#0f766e;font-weight:600;">Join the class</a>`)
+        : ""),
+  );
+
+  const text = [
+    `Hi ${first},`,
+    "",
+    `${input.subject}, ${input.when}.`,
+    input.joinUrl ? `\nJoin: ${input.joinUrl}` : "",
+    "",
+    "- IB Gram",
+  ].join("\n");
+
+  return { subject: `${input.heading}: ${input.subject}`, html, text };
+}
+
+const line = (label: string, value: string) =>
+  `<p style="margin:0 0 6px;font-size:15px;color:#111827;"><strong>${label}:</strong> ${value}</p>`;
+const box = (html: string) =>
+  `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:18px 0;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;"><tr><td style="padding:16px 18px;">${html}</td></tr></table>`;
+
+/** A new account's first password, as the demo email states it. */
+export function demoLoginDetails(credentials: { email: string; password: string } | null) {
+  if (!credentials) return { html: "", text: "" };
+  return {
+    html:
+      box(line("Login email", esc(credentials.email)) + line("Password", `<code>${esc(credentials.password)}</code>`)) +
+      p("Please change this password after your first login."),
+    text: `Login: ${credentials.email}\nPassword: ${credentials.password}`,
+  };
+}
+
+/**
+ * A booked demo, to the family or the tutor (src/lib/studio/demo-booking.ts).
+ *
+ * Its own body rather than `demoScheduledEmail`, which is written for a Meet:
+ * its button says "Join Google Meet" and it promises a calendar invite. Both
+ * would be false here, and the first sends the family to a second room.
+ * Escaped: the subject and both names are typed by people.
+ */
+export function demoBookedEmail(input: {
+  name: string;
+  heading: string;
+  lead: string;
+  subject: string;
+  when: string;
+  minutes: string;
+  url: string;
+  credentials: { email: string; password: string } | null;
+}) {
+  const first = input.name.split(" ")[0] || "there";
+  const opens = "The classroom opens ten minutes before the start. It is the same link as on your dashboard.";
+  const login = demoLoginDetails(input.credentials);
+
+  const html = emailLayout(
+    esc(input.heading),
+    p(`Hi ${esc(first)},`) +
+      p(esc(input.lead)) +
+      box(
+        line("Subject", esc(input.subject)) +
+          line("When", esc(input.when)) +
+          line("Length", `${esc(input.minutes)} minutes`),
+      ) +
+      button(esc(input.url), "Open the classroom") +
+      p(opens) +
+      login.html,
+  );
+
+  const text = [
+    `Hi ${first},`,
+    "",
+    input.lead,
+    "",
+    `Subject: ${input.subject}`,
+    `When: ${input.when}`,
+    `Length: ${input.minutes} minutes`,
+    "",
+    `Open the classroom: ${input.url}`,
+    opens,
+    login.text ? `\n${login.text}` : "",
+    "",
+    "- IB Gram",
+  ].join("\n");
+
+  return { subject: `Demo booked: ${input.subject}, ${input.when}`, html, text };
+}
+
+/** The ask after a class (src/lib/reviews/requests.ts). */
+export function reviewRequestEmail(input: {
+  name: string;
+  tutorName: string;
+  subject: string;
+  days: string;
+  ctaHref: string;
+}) {
+  return {
+    ...automationEmail({
+      // Fixed: `emailLayout` puts the heading into the HTML unescaped, and the
+      // tutor's name is text the tutor typed. The paragraphs are escaped.
+      heading: "How was your class?",
+      greetingName: input.name || null,
+      paragraphs: [
+        `You recently had ${input.subject ? `a ${input.subject} class` : "a class"} with ${input.tutorName} on IB Gram. If you have a minute, a short review helps other families choose well, and your tutor reads every one.`,
+        `The button opens the review form with your class already attached, so there is nothing to sign in to. The link works once and stops working in ${input.days} days.`,
+      ],
+      cta: { href: input.ctaHref, label: "Write my review" },
+    }),
+    // A header, not HTML: the name is safe here.
+    subject: `How was your class with ${input.tutorName}?`,
+  };
+}
+
+/** A parent account staff created (src/app/admin/_lib/families.ts). */
+export function parentCredentialsEmail(input: { name: string; familyName: string; email: string; password: string }) {
+  return {
+    subject: `Your IB Gram parent account for ${input.familyName}`,
+    html: emailLayout(
+      "Your IB Gram parent account",
+      `<p>Hello ${esc(input.name)},</p>
+       <p>An IB Gram coordinator has set up a parent account for <strong>${esc(input.familyName)}</strong>, so you can see your children's demos, sessions and payments in one place.</p>
+       <p>Sign in with:</p>
+       <p><strong>Email:</strong> ${esc(input.email)}<br/>
+          <strong>Temporary password:</strong> <code>${esc(input.password)}</code></p>
+       <p>Please change the password the first time you sign in.</p>`,
+    ),
+    text: `Hello ${input.name},\n\nAn IB Gram coordinator has set up a parent account for ${input.familyName}.\n\nEmail: ${input.email}\nTemporary password: ${input.password}\n\nPlease change it the first time you sign in.`,
+  };
+}

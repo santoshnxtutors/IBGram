@@ -3,6 +3,7 @@ import { AdminPageHeader } from "../../_components/AdminPrimitives";
 import { requireCapability } from "../../_lib/access";
 import { formatIstLabel, listReports, nextRuns } from "../../_lib/reports";
 import { listViews, viewHref } from "../../_lib/saved-views";
+import { isQueryableSurface } from "../../_lib/surface-query";
 import { SURFACE_KEYS, getSurface } from "../../_lib/surfaces";
 import { MetricRail } from "../../_ui/page-shell";
 import { ReportsClient, type ReportRow, type ViewOption } from "./ReportsClient";
@@ -53,11 +54,14 @@ export default async function ScheduledReportsPage() {
     const mine = viewsBySurface.flat().filter((view) => view.mine);
     const byId = new Map(mine.map((view) => [view.id, view]));
 
-    views = mine.map((view) => ({
-      id: view.id,
-      name: view.name,
-      surfaceLabel: getSurface(view.surface)?.label ?? view.surface,
-    }));
+    // Countable lists only, for the same reason: `createReport` refuses the rest.
+    views = mine
+      .filter((view) => isQueryableSurface(view.surface))
+      .map((view) => ({
+        id: view.id,
+        name: view.name,
+        surfaceLabel: getSurface(view.surface)?.label ?? view.surface,
+      }));
 
     rows = reports.map((report) => {
       const view = byId.get(report.savedViewId);
@@ -89,11 +93,12 @@ export default async function ScheduledReportsPage() {
     loadError = error instanceof Error ? error.message : "Could not load scheduled reports.";
   }
 
-  // Where to go to make a view, when there are none: the first surface this
-  // person can actually open, so the link is never a 404.
+  // Where to go to make a view, when there are none: the first countable surface
+  // this person can actually open, so the link is never a 404.
   const suggested =
-    SURFACE_KEYS.map((key) => getSurface(key)).find((surface) => surface && held.has(surface.viewCapability)) ??
-    null;
+    SURFACE_KEYS.filter(isQueryableSurface)
+      .map((key) => getSurface(key))
+      .find((surface) => surface && held.has(surface.viewCapability)) ?? null;
 
   /**
    * `data.export` is the gate on scheduling, not `analytics.view`: a report is

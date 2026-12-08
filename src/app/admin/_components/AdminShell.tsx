@@ -81,7 +81,7 @@ export async function AdminShell({ children }: { children: React.ReactNode }) {
             </div>
           </header>
 
-          <main className="px-3 py-5 sm:px-5 lg:px-6">{children}</main>
+          <div className="px-3 py-5 sm:px-5 lg:px-6">{children}</div>
         </div>
       </div>
     </div>

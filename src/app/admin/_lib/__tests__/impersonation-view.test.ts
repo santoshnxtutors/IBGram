@@ -223,6 +223,7 @@ describe("viewAsSession — the write guard", () => {
 describe("startImpersonation", () => {
   const owner = {
     staffId: "staff-owner",
+    scopes: [],
     userId: "user-owner",
     username: "owner",
     email: "owner@ibgram.com",

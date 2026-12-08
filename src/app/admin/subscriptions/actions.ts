@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db";
 
 import { AccessDeniedError, isMissingTableError, requireConfirmed } from "../_lib/access";
 import { AuditRequiredError, mutateAs } from "../_lib/audit";
+import { inTerritory } from "../_lib/record-scope";
 
 /**
  * Granting, extending and revoking Teacher Pro by hand.
@@ -136,7 +137,9 @@ export async function grantProAction(form: FormData): Promise<Result> {
       where: { id: tutorId },
       select: { id: true, displayName: true, deletedAt: true },
     });
-    if (!tutor || tutor.deletedAt) return { ok: false, error: "That tutor no longer exists." };
+    if (!tutor || tutor.deletedAt || !(await inTerritory(ctx, "tutor", tutorId))) {
+      return { ok: false, error: "That tutor no longer exists." };
+    }
 
     const existing = await prisma.tutorSubscription.findUnique({
       where: { tutorId },
@@ -277,6 +280,7 @@ export async function revokeProAction(form: FormData): Promise<Result> {
     if (!tutorId) return { ok: false, error: "Which tutor?" };
 
     const ctx = await requireConfirmed("tutors.plan", reason);
+    if (!(await inTerritory(ctx, "tutor", tutorId))) return { ok: false, error: "That tutor no longer exists." };
 
     const existing = await prisma.tutorSubscription.findUnique({
       where: { tutorId },

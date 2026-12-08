@@ -4,6 +4,7 @@ import { jsonNoStore } from "@/lib/cache/revalidation";
 import { requireAdminRequest } from "../../../_lib/admin-auth";
 import { isResponse, requireCapabilityForApi } from "../../../_lib/access";
 import { writeAuditRow } from "../../../_lib/audit";
+import { refuseOutOfScope } from "../../../_lib/record-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,8 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   if (isResponse(ctx)) return ctx;
 
   const { id } = await params;
+  const hidden = await refuseOutOfScope(ctx, "account", id);
+  if (hidden) return hidden;
   // The attributed audit row is written inside deleteUserAccount's own
   // transaction (it cleans up photos after commit, so it owns the
   // transaction): the delete and the row that explains it land together or

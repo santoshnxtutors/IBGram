@@ -8,6 +8,7 @@ import { planPrimaryFlip } from "@/lib/tutors/admin-tutor-location-fields";
 import { requireAdminRequest } from "../../../../_lib/admin-auth";
 import { isResponse, requireCapabilityForApi } from "../../../../_lib/access";
 import { mutateAs } from "../../../../_lib/audit";
+import { refuseOutOfScope } from "../../../../_lib/record-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +53,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (isResponse(ctx)) return ctx;
 
   const { id } = await params;
+  const hidden = await refuseOutOfScope(ctx, "tutor", id);
+  if (hidden) return hidden;
   const parsed = schema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) return jsonNoStore({ error: parsed.error.issues[0]?.message ?? "Invalid request." }, { status: 400 });
   const { locationId } = parsed.data;

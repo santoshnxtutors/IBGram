@@ -126,6 +126,8 @@ export function MediaPicker({ value, currentUrl, onChange, label = "Image", fold
         }
         const data = await res.json();
         const asset = data.asset as Asset;
+        // A stored-but-heavy warning shows where a refusal would.
+        if (data.note) setUploadError(data.note);
         setPicked(asset);
         onChange(asset.id, asset.url);
         setOpen(false);

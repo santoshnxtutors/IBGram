@@ -432,6 +432,7 @@ export default async function AutomationRunsPage({
   const mayExport = await can("data.export");
 
   let rows: Row[] = [];
+  let hasOlder = false;
   let shownOf = 0;
   let matching = 0;
   let byStatus: Array<{ status: string; _count: { _all: number } }> = [];
@@ -453,7 +454,8 @@ export default async function AutomationRunsPage({
       prisma.automationRun.findMany({
         where,
         orderBy: [{ startedAt: "desc" }, { id: "desc" }],
-        take: RUN_PAGE,
+        // One extra, to know whether an older page exists at all.
+        take: RUN_PAGE + 1,
         select: {
           id: true,
           status: true,
@@ -487,7 +489,8 @@ export default async function AutomationRunsPage({
       prisma.automationRun.count({ where: { startedAt: { gte: dayAgo }, dryRun: true } }),
     ]);
 
-    rows = runRows as Row[];
+    rows = runRows.slice(0, RUN_PAGE) as Row[];
+    hasOlder = runRows.length > RUN_PAGE;
     shownOf = total;
     matching = matchCount;
     byStatus = statusRows;
@@ -506,7 +509,7 @@ export default async function AutomationRunsPage({
   const runs24h = byStatus.reduce((sum, entry) => sum + entry._count._all, 0);
 
   const last = rows[rows.length - 1];
-  const older = rows.length >= RUN_PAGE && last ? logCursorToken({ at: last.startedAt, id: last.id }) : null;
+  const older = hasOlder && last ? logCursorToken({ at: last.startedAt, id: last.id }) : null;
   const here = withCursor(filterHref(statusKey, dryKey), before ? logCursorToken(before) : null);
   const exportable = Math.min(matching, EXPORT_APPROVAL_THRESHOLD);
 

@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Set your password | IB Gram Admin",
-  // The token is in this page's URL; no link off it may carry it in a Referer.
+  // Older links carry the token in the query; no link off this page may carry it in a Referer.
   referrer: "no-referrer",
   robots: { index: false, follow: false },
 };
@@ -16,17 +16,11 @@ export const metadata: Metadata = {
  * the link is the gate, and the action checks it. Nothing is read or shown on
  * render, so a guessed or stale URL learns nothing.
  */
-export default async function SetPasswordPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ token?: string | string[] }>;
-}) {
-  const { token } = await searchParams;
-
+export default function SetPasswordPage() {
   return (
     <main className="grid min-h-screen place-items-center bg-[var(--ac-canvas)] px-4 py-10 text-[var(--ac-ink)]">
       <div className="w-full max-w-md">
-        <SetPasswordForm token={typeof token === "string" ? token : ""} />
+        <SetPasswordForm />
       </div>
     </main>
   );

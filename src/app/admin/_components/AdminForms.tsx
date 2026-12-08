@@ -610,7 +610,7 @@ export function AdminTutorEditor({ tutor }: { tutor?: AdminTutorRecord }) {
           onClick={handlePublish}
           disabled={busy}
           title="Set status=active, approved=true — tutor goes live on the public site"
-          className="h-10 rounded-lg bg-[var(--ac-azure-500)] px-4 text-sm font-black text-white hover:bg-[var(--ac-azure-500)] disabled:opacity-50"
+          className="h-10 rounded-lg bg-[var(--ac-azure-600)] px-4 text-sm font-black text-white hover:bg-[var(--ac-azure-600)] disabled:opacity-50"
         >
           Publish
         </button>

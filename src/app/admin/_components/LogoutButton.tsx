@@ -24,6 +24,8 @@ export function LogoutButton() {
       type="button"
       onClick={logout}
       disabled={loading}
+      // The words are hidden on a phone, so the name has to live on the button.
+      aria-label={loading ? "Signing out…" : "Sign out"}
       className="inline-flex h-9 items-center justify-center gap-2 rounded-[var(--ac-radius-sm)] border px-2.5 text-[length:var(--ac-text-sm)] font-semibold transition-colors disabled:opacity-60"
       style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink-2)" }}
     >

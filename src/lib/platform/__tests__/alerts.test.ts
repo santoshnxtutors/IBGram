@@ -105,6 +105,39 @@ describe("sweepPlatformAlerts", () => {
     expect(dispatchEvent).not.toHaveBeenCalled();
   });
 
+  it("tells the owners again, once, when an open warning turns critical", async () => {
+    loaders.loadPostgres.mockResolvedValue({ ok: true, stats: { serverTotal: 95, maxConnections: 100 } });
+    const open = { id: "open-1", kind: "pg_connections", openKey: "pg_connections:", severity: "warn", meta: {} };
+    db.platformAlert.findMany.mockResolvedValue([open]);
+
+    await sweepPlatformAlerts(NOW);
+
+    expect(raiseNotification).toHaveBeenCalledWith(
+      expect.objectContaining({ priority: "urgent", subjectId: "open-1:critical" }),
+      ["owner-1"],
+    );
+    expect(db.platformAlert.update.mock.calls[0]![0].data.meta).toMatchObject({ escalated: true });
+
+    // Dipped back to warn and rose again: the flag keeps it quiet.
+    raiseNotification.mockClear();
+    db.platformAlert.findMany.mockResolvedValue([{ ...open, meta: { escalated: true } }]);
+    await sweepPlatformAlerts(NOW);
+    expect(raiseNotification).not.toHaveBeenCalled();
+  });
+
+  it("keeps counting a failed webhook nobody has replayed, however old", async () => {
+    await sweepPlatformAlerts(NOW);
+    expect(db.integrationEvent.groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          direction: "in",
+          status: "failed",
+          OR: [{ replayCount: 0 }, { createdAt: { gte: new Date(NOW.getTime() - 24 * 3_600_000) } }],
+        },
+      }),
+    );
+  });
+
   it("resolves an alert whose check now passes, and leaves one it could not check open", async () => {
     db.platformAlert.findMany.mockResolvedValue([
       { id: "pg", kind: "pg_connections", openKey: "pg_connections:" },

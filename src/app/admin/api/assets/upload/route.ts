@@ -94,7 +94,13 @@ export async function POST(request: NextRequest) {
   const userId = (session as { userId?: string })?.userId;
 
   // An over-budget image is stored as a smaller WebP; anything else as it came.
-  const optimised = await optimiseImage(file);
+  const result = await optimiseImage(file);
+  const optimised = result === "no-sharp" ? null : result;
+  // Said to the uploader: the library would otherwise take a heavy image without a word.
+  const note =
+    result === "no-sharp"
+      ? `${file.name} is over the size budget and was stored as it is: this server cannot resize images. Compress it and upload it again.`
+      : undefined;
   const upload = optimised?.file ?? file;
   const optimisedFrom = optimised ? { bytes: file.size, type: file.type, filename: file.name } : null;
 
@@ -125,7 +131,7 @@ export async function POST(request: NextRequest) {
         }),
     });
     const revalidated = applyRevalidationTargets(getAffectedPathsForAsset());
-    return jsonNoStore({ asset, revalidated, optimisedFrom });
+    return jsonNoStore({ asset, revalidated, optimisedFrom, note });
   }
 
   let stored;
@@ -168,5 +174,5 @@ export async function POST(request: NextRequest) {
   });
 
   const revalidated = applyRevalidationTargets(getAffectedPathsForAsset());
-  return jsonNoStore({ asset, revalidated, optimisedFrom });
+  return jsonNoStore({ asset, revalidated, optimisedFrom, note });
 }

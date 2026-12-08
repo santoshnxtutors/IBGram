@@ -7,6 +7,7 @@ import { CURRENCIES } from "@/lib/payment-options";
 import { AlertCircle, BadgeCheck, Camera, CheckCircle2, Clock, ExternalLink, EyeOff, Lock, MessageCircle, Plus, Search, ShieldCheck, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PersonAvatar } from "@/components/tutors/PersonAvatar";
+import { NotWhileViewing } from "@/components/dashboard/ViewingAs";
 import { InlineError, PageTitle, Panel, Skeleton, tutorButton } from "@/components/tutor";
 import { Field, tutorField } from "@/components/tutor/chrome";
 import { Completeness } from "./Completeness";
@@ -179,6 +180,14 @@ const TUTOR_CURRENCY_OPTIONS: Option[] = CURRENCIES.map((code) => {
 });
 
 export default function TutorProfilePage() {
+  return (
+    <NotWhileViewing what="The profile form">
+      <TutorProfileForm />
+    </NotWhileViewing>
+  );
+}
+
+function TutorProfileForm() {
   const router = useRouter();
   const { user } = useCurrentUser();
   const [view, setView] = useState<TutorProfileView | null>(null);

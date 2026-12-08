@@ -170,8 +170,8 @@ export function ReportsClient({
   ) : views.length === 0 ? (
     <Panel>
       <p style={bodyStyle}>
-        You have no saved views yet, and a report has to point at one — that is what decides the rows, columns
-        and filters it sends.
+        You have no saved views yet on the leads or tutors list, and a report has to point at one — that is what
+        decides the rows, columns and filters it sends.
       </p>
       {newViewHref && (
         <p className="mt-2" style={{ fontSize: "var(--ac-text-sm)" }}>

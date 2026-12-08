@@ -4,6 +4,7 @@ import { applyRevalidationTargets, jsonNoStore } from "@/lib/cache/revalidation"
 import { requireAdminRequest } from "../../../_lib/admin-auth";
 import { isResponse, requireCapabilityForApi } from "../../../_lib/access";
 import { mutateAs, requireReason } from "../../../_lib/audit";
+import { refuseOutOfScope } from "../../../_lib/record-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   const ctx = await requireCapabilityForApi("reviews.moderate");
   if (isResponse(ctx)) return ctx;
   const { id } = await params;
+  const hidden = await refuseOutOfScope(ctx, "tutorReview", id);
+  if (hidden) return hidden;
   const parsed = patchSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) return jsonNoStore({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   const updated = await mutateAs(ctx, {
@@ -49,6 +52,8 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   const reason = await requireReason(request);
   if (isResponse(reason)) return reason;
   const { id } = await params;
+  const hidden = await refuseOutOfScope(ctx, "tutorReview", id);
+  if (hidden) return hidden;
   const deleted = await mutateAs(ctx, {
     action: "tutorReview.delete",
     entityType: "TutorReview",

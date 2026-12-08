@@ -109,21 +109,21 @@ export default async function SettingsPage() {
         </p>
         <ul className="mt-2 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
           <li className="mt-1">
-            <Link href="/admin/system/commission" style={{ color: "var(--ac-azure-500)", fontWeight: 600 }}>
+            <Link href="/admin/system/commission" style={{ color: "var(--ac-azure-600)", fontWeight: 600 }}>
               Commission rates
             </Link>{" "}
             — a scope ladder (global, city, subject, tutor) with effective dates and a dry-run preview. Setting
             a <em>global</em> rule there is how you change the house default without a deploy.
           </li>
           <li className="mt-1">
-            <Link href="/admin/system/routing" style={{ color: "var(--ac-azure-500)", fontWeight: 600 }}>
+            <Link href="/admin/system/routing" style={{ color: "var(--ac-azure-600)", fontWeight: 600 }}>
               SLA minutes and escalation
             </Link>{" "}
             — one policy per lead stage, each with its own escalation target. The hours those minutes are
             counted in are the part that was hardcoded, and that is the Business hours group above.
           </li>
           <li className="mt-1">
-            <Link href="/admin/system/notifications" style={{ color: "var(--ac-azure-500)", fontWeight: 600 }}>
+            <Link href="/admin/system/notifications" style={{ color: "var(--ac-azure-600)", fontWeight: 600 }}>
               The email kill switch
             </Link>{" "}
             — already a settings row, written exactly the way these are, and belongs next to the rules it

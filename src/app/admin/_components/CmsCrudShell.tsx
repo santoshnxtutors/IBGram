@@ -4,21 +4,31 @@ import { startTransition, useCallback, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Check, AlertTriangle, Save, X, Trash2 } from "lucide-react";
 
-import { MIN_REASON_LENGTH } from "../_ui/ReasonDialog";
+import { ReasonDialog, type ReasonDialogProps } from "../_ui/ReasonDialog";
 
 type ToastState = { tone: "ok" | "err"; message: string } | null;
 
-export function CrudToast({ toast }: { toast: ToastState }) {
-  if (!toast) return null;
+/**
+ * What `useCrudForm` hands to `CrudToast`: the toast, and the delete dialog,
+ * which rides along so no caller has to render a second element.
+ */
+type CrudStatus = { note: ToastState; dialog: ReasonDialogProps };
+
+export function CrudToast({ toast: { note, dialog } }: { toast: CrudStatus }) {
   const cls =
-    toast.tone === "ok"
+    note?.tone === "ok"
       ? "border-[var(--ac-green-600)] bg-[var(--ac-ok-50)] text-[var(--ac-ok)]"
       : "border-[var(--ac-danger)] bg-[var(--ac-danger-50)] text-[var(--ac-danger)]";
   return (
-    <div className={`flex items-center gap-2 rounded-md border px-4 py-2 text-sm font-bold ${cls}`}>
-      {toast.tone === "ok" ? <Check className="size-4" /> : <AlertTriangle className="size-4" />}
-      {toast.message}
-    </div>
+    <>
+      <ReasonDialog {...dialog} />
+      {note && (
+        <div className={`flex items-center gap-2 rounded-md border px-4 py-2 text-sm font-bold ${cls}`}>
+          {note.tone === "ok" ? <Check className="size-4" /> : <AlertTriangle className="size-4" />}
+          {note.message}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -78,39 +88,53 @@ export function useCrudForm<TItem>(
     [endpoint, router, showToast],
   );
 
-  const remove = useCallback(
-    async (id: string, label: string) => {
-      // The server refuses a delete without a reason and writes it on the audit
-      // row; asked here so the cancel path is the same one click as before.
-      const reason = window.prompt(
-        `Delete "${label}"? This cannot be undone.\n\nWhy are you deleting it? (at least ${MIN_REASON_LENGTH} characters, kept on the audit trail)`,
-      );
-      if (reason === null) return;
-      if (reason.trim().length < MIN_REASON_LENGTH) {
-        showToast(`Not deleted: write a reason of at least ${MIN_REASON_LENGTH} characters.`, "err");
-        return;
-      }
-      setBusy(true);
-      try {
-        const res = await fetch(idInQuery ? `${endpoint}?id=${encodeURIComponent(id)}` : `${endpoint}/${id}`, {
-          method: "DELETE",
-          cache: "no-store",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ reason: reason.trim() }),
-        });
-        if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? `Delete failed (${res.status})`);
-        showToast("Deleted");
-        startTransition(() => router.refresh());
-      } catch (err) {
-        showToast(err instanceof Error ? err.message : "Failed", "err");
-      } finally {
-        setBusy(false);
-      }
-    },
-    [endpoint, idInQuery, router, showToast],
-  );
+  // The server refuses a delete without a reason and writes it on the audit row.
+  const [doomed, setDoomed] = useState<{ id: string; label: string } | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  return { toast, busy, submit, remove } as const;
+  const remove = useCallback((id: string, label: string) => {
+    setDeleteError(null);
+    setDoomed({ id, label });
+  }, []);
+
+  const confirmDelete = async (reason: string) => {
+    if (!doomed) return;
+    setBusy(true);
+    setDeleteError(null);
+    try {
+      const { id } = doomed;
+      const res = await fetch(idInQuery ? `${endpoint}?id=${encodeURIComponent(id)}` : `${endpoint}/${id}`, {
+        method: "DELETE",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? `Delete failed (${res.status})`);
+      setDoomed(null);
+      showToast("Deleted");
+      startTransition(() => router.refresh());
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : "Failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const status: CrudStatus = {
+    note: toast,
+    dialog: {
+      open: doomed !== null,
+      title: `Delete "${doomed?.label ?? ""}"?`,
+      detail: "This cannot be undone.",
+      confirmLabel: "Delete",
+      busy,
+      error: deleteError,
+      onCancel: () => setDoomed(null),
+      onConfirm: confirmDelete,
+    },
+  };
+
+  return { toast: status, busy, submit, remove } as const;
 }
 
 export function FormSaveButton({ busy, label = "Save" }: { busy: boolean; label?: string }) {

@@ -256,6 +256,27 @@ describe("the tutor's payout minimum", () => {
     expect(db.payout.updateMany).toHaveBeenCalledTimes(1);
   });
 
+  it("will not record a transfer below it, until the others are approved under the same transfer", async () => {
+    db.payout.findUnique.mockResolvedValue(storedPayout({ status: "approved" }));
+    db.tutor.findUnique.mockResolvedValue(tutorRow({ payoutMinimum: new Prisma.Decimal("5000.00") }));
+    const pay = () => markPayoutPaidAction(form({ id: "payout-1", reason: REASON, reference: "UTR99881234" }));
+
+    // The second statement is still a draft: only 2,800.00 can travel.
+    db.payout.findMany.mockResolvedValue([{ netAmount: new Prisma.Decimal("2800.00") }]);
+    expect(((await pay()) as { error: string }).error).toMatch(/Held: .*₹5,000\.00.*₹2,800\.00/);
+    expect(db.ledgerEntry.createMany).not.toHaveBeenCalled();
+    expect(db.payout.findMany.mock.calls[0]![0].where.OR).toEqual([
+      { status: "approved" },
+      { status: "paid", reference: "UTR99881234" },
+    ]);
+
+    db.payout.findMany.mockResolvedValue([
+      { netAmount: new Prisma.Decimal("2800.00") },
+      { netAmount: new Prisma.Decimal("3000.00") },
+    ]);
+    expect(((await pay()) as { message: string }).message).toMatch(/same reference/);
+  });
+
   it("is reported by the run, which still drafts the statement", async () => {
     // After the run: the tutor's only unpaid statement is the new 2,800.00.
     db.tutor.findMany.mockResolvedValue([

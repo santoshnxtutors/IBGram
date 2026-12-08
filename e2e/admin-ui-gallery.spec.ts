@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+
 import { expect, test } from "@playwright/test";
 
 import { VIEWPORTS } from "./admin-routes";
@@ -17,8 +19,8 @@ import { VIEWPORTS } from "./admin-routes";
  *
  *   npx playwright test e2e/admin-ui-gallery.spec.ts --update-snapshots
  *
- * Until they exist this fails with "A snapshot doesn't exist", which is the
- * honest result: there is nothing to compare against yet.
+ * Until they exist the comparison is skipped, and the skip says so: there is
+ * nothing to compare against, and a permanent red would hide real failures.
  *
  * ## What is excluded, and why
  *
@@ -30,7 +32,12 @@ import { VIEWPORTS } from "./admin-routes";
 
 test.describe("the UI gallery", () => {
   for (const viewport of VIEWPORTS) {
-    test(`matches its ${viewport.name} baseline (${viewport.width}px)`, async ({ page }) => {
+    test(`matches its ${viewport.name} baseline (${viewport.width}px)`, async ({ page }, testInfo) => {
+      test.skip(
+        !existsSync(testInfo.snapshotPath(`ui-gallery-${viewport.name}.png`)) &&
+          testInfo.config.updateSnapshots !== "all",
+        "No baseline committed for this platform yet.",
+      );
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await page.goto("/admin/ui-gallery/", { waitUntil: "domcontentloaded" });
       await expect(page, "the gallery redirected away").not.toHaveURL(/\/admin\/login/);

@@ -6,6 +6,9 @@ import { TUTOR_REACH_CACHE_TAG, countWords } from "@/lib/cms/tutor-reach";
 import { requireAdminRequest } from "../../_lib/admin-auth";
 import { isResponse, requireCapabilityForApi } from "../../_lib/access";
 import { mutateAs } from "../../_lib/audit";
+import { refuseOutOfScope } from "../../_lib/record-scope";
+
+import { scopeWhere, withScope } from "../../_lib/scope";
 
 export const dynamic = "force-dynamic";
 
@@ -51,6 +54,7 @@ export async function GET(request: NextRequest) {
   if (isResponse(ctx)) return ctx;
 
   const items = await prisma.tutorReachPage.findMany({
+    where: withScope({}, scopeWhere(ctx, "reviews")),
     orderBy: [{ updatedAt: "desc" }],
     take: 500,
     include: { tutor: { select: { displayName: true, slug: true } } },
@@ -70,6 +74,8 @@ export async function POST(request: NextRequest) {
     return jsonNoStore({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
   const { publishedAt, faqs, body, slug, ...rest } = parsed.data;
+  const hidden = await refuseOutOfScope(ctx, "tutor", rest.tutorId);
+  if (hidden) return hidden;
 
   const finalSlug = slugify(slug || rest.title);
   if (!finalSlug) return jsonNoStore({ error: "Could not derive a valid slug." }, { status: 400 });

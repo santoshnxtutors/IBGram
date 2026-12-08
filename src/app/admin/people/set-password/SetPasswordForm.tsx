@@ -1,12 +1,33 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useEffect, useState, useSyncExternalStore } from "react";
+
+import { tokenFromLocation } from "@/app/(marketing)/reset-password/ResetPasswordForm";
 
 import { setStaffPasswordAction, type SetPasswordState } from "./actions";
 
-export function SetPasswordForm({ token }: { token: string }) {
+const noSubscription = () => () => {};
+
+export function SetPasswordForm() {
   const [state, formAction, pending] = useActionState<SetPasswordState, FormData>(setStaffPasswordAction, null);
+  // As /reset-password does: read on the client (`#token=`, or `?token=` from
+  // links already mailed), then taken off the address bar and the history entry.
+  // Cached on first read, so clearing the address bar below does not lose it.
+  const [read] = useState(() => {
+    let cached: string | undefined;
+    return () => (cached ??= tokenFromLocation(globalThis.location));
+  });
+  const token = useSyncExternalStore(noSubscription, read, () => null);
+
+  useEffect(() => {
+    read();
+    const { pathname, search, hash } = window.location;
+    if (search || hash) window.history.replaceState(null, "", pathname);
+  }, [read]);
+
+  // The server has no token to judge, so it renders nothing and hydration matches.
+  if (token === null) return null;
 
   return (
     <section

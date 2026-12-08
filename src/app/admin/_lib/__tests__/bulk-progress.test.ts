@@ -78,6 +78,7 @@ describe("runBulk progress", () => {
 
   it("keeps going when a progress write fails", async () => {
     db.failProgress = true;
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const report = await runBulk({
       surface: "leads",
       action: "lead.status",
@@ -87,6 +88,8 @@ describe("runBulk progress", () => {
       capability: "leads.manage",
     });
 
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining("op-1"), expect.any(Error));
+    logged.mockRestore();
     expect(report.succeeded + report.failed).toBe(30);
     expect(db.updates).toEqual([{ final: true, succeeded: 20, failed: 10, status: "done" }]);
   });

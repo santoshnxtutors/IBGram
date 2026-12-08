@@ -29,7 +29,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   const parsed = patchSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) return jsonNoStore({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   const before = await prisma.homepageSection.findUnique({ where: { id } });
-  const publishDenied = refusePublishWithoutRights(ctx, parsed.data.status, before?.status);
+  if (!before) return jsonNoStore({ error: "Section not found." }, { status: 404 });
+  const publishDenied = refusePublishWithoutRights(ctx, parsed.data.status, before.status);
   if (publishDenied) return publishDenied;
   const updated = await mutateAs(ctx, {
     action: "homepageSection.update",
@@ -51,7 +52,8 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   if (isResponse(reason)) return reason;
   const { id } = await params;
   const before = await prisma.homepageSection.findUnique({ where: { id } });
-  const liveDenied = refusePublishWithoutRights(ctx, null, before?.status);
+  if (!before) return jsonNoStore({ error: "Section not found." }, { status: 404 });
+  const liveDenied = refusePublishWithoutRights(ctx, null, before.status);
   if (liveDenied) return liveDenied;
   await mutateAs(ctx, {
     action: "homepageSection.delete",

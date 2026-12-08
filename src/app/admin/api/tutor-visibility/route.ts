@@ -14,6 +14,7 @@ import {
 import { requireAdminRequest } from "../../_lib/admin-auth";
 import { isResponse, requireCapabilityForApi } from "../../_lib/access";
 import { mutateAs } from "../../_lib/audit";
+import { isUnscoped } from "../../_lib/scope";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,8 @@ export async function GET(request: NextRequest) {
 
   const ctx = await requireCapabilityForApi("tutors.edit");
   if (isResponse(ctx)) return ctx;
+  // Placements are ranked across the whole roster, so a territory cannot own them.
+  if (!isUnscoped(ctx.scopes)) return jsonNoStore({ error: "Tutor visibility needs access to every territory." }, { status: 403 });
 
   try {
     const tutors = await prisma.tutor.findMany({
@@ -78,6 +81,8 @@ export async function POST(request: NextRequest) {
 
   const ctx = await requireCapabilityForApi("tutors.edit");
   if (isResponse(ctx)) return ctx;
+  // Placements are ranked across the whole roster, so a territory cannot own them.
+  if (!isUnscoped(ctx.scopes)) return jsonNoStore({ error: "Tutor visibility needs access to every territory." }, { status: 403 });
 
   const parsed = saveSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {

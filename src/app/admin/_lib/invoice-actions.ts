@@ -236,7 +236,7 @@ export async function issueInvoiceAction(form: FormData): Promise<InvoiceActionR
 
     // After the commit, and never able to un-issue it: a failed send is
     // reported to the operator and sits in the email log for a retry.
-    const sent = await emailIssuedInvoice(id);
+    const { message: sent, emailedUserIds } = await emailIssuedInvoice(id);
 
     // For the notification matrix (an in-app line, a staff copy). Never
     // throws; not raised without an account to name, because a `student`
@@ -247,7 +247,8 @@ export async function issueInvoiceAction(form: FormData): Promise<InvoiceActionR
         type: "invoice.issued",
         subjectType: "Invoice",
         subjectId: id,
-        payload: { userIds: issuedTo, number: before.number },
+        // Already emailed above, so a rule's email to them would be a second copy.
+        payload: { userIds: issuedTo, emailedUserIds, number: before.number },
       });
     }
 
@@ -266,22 +267,24 @@ export async function issueInvoiceAction(form: FormData): Promise<InvoiceActionR
  * Email an issued invoice to whoever pays it: the recorded payer (a parent),
  * else the student. Through the guarded sender, so it lands in the email log
  * (`OutboundMessage`) with its template key like every other send. Returns a
- * sentence for the operator; never throws.
+ * sentence for the operator, and who now has (or is queued for) the email;
+ * never throws.
  */
-async function emailIssuedInvoice(id: string): Promise<string> {
+async function emailIssuedInvoice(id: string): Promise<{ message: string; emailedUserIds: string[] }> {
+  const not = (message: string) => ({ message, emailedUserIds: [] as string[] });
   try {
     const invoice = await prisma.invoice.findUnique({
       where: { id },
       select: { number: true, amount: true, tax: true, currency: true, dueAt: true, studentId: true, payerUserId: true },
     });
     const payerId = invoice?.payerUserId ?? invoice?.studentId ?? null;
-    if (!invoice || !payerId) return "Not emailed: the invoice has no student or payer to send it to.";
+    if (!invoice || !payerId) return not("Not emailed: the invoice has no student or payer to send it to.");
     const payer = await prisma.user.findUnique({
       where: { id: payerId },
       select: { email: true, firstName: true, lastName: true, deletedAt: true },
     });
     if (!payer || payer.deletedAt || !payer.email || payer.email.endsWith(".invalid")) {
-      return "Not emailed: the payer has no usable email address.";
+      return not("Not emailed: the payer has no usable email address.");
     }
     const rendered = await renderTemplate("invoice.issued", {
       name: [payer.firstName, payer.lastName].filter(Boolean).join(" "),
@@ -292,7 +295,7 @@ async function emailIssuedInvoice(id: string): Promise<string> {
         : "",
       ctaHref: `${SITE}/student/payments/`,
     });
-    if (!rendered) return "Not emailed: the invoice template is disabled.";
+    if (!rendered) return not("Not emailed: the invoice template is disabled.");
     const result = await sendGuardedEmail({
       eventType: "invoice.issued",
       to: payer.email,
@@ -301,10 +304,15 @@ async function emailIssuedInvoice(id: string): Promise<string> {
       html: rendered.html,
       text: rendered.text,
     });
-    return result.ok ? `Emailed to ${payer.email}.` : `Not emailed (${result.status}): ${result.detail} See the email centre.`;
+    if (result.ok) return { message: `Emailed to ${payer.email}.`, emailedUserIds: [payerId] };
+    return {
+      message: `Not emailed (${result.status}): ${result.detail} See the email centre.`,
+      // "queued" is the hourly cap holding it: the drain sends it later.
+      emailedUserIds: result.status === "queued" ? [payerId] : [],
+    };
   } catch (caught) {
     console.error(`[invoices] emailing ${id} failed:`, caught);
-    return "Not emailed: the send failed. See the email centre.";
+    return not("Not emailed: the send failed. See the email centre.");
   }
 }
 

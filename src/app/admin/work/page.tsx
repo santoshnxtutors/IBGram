@@ -289,7 +289,7 @@ export default async function AdminWorkPage() {
       />
 
       {self && (
-        <DutyControls onDuty={onDuty} paused={self.queuePaused}>
+        <DutyControls onDuty={onDuty} hasWindow={self.onDutyUntil !== null} paused={self.queuePaused}>
           {onDuty ? (
             <>
               <StatusDot tone="ok" label="On duty" /> until <Timestamp value={self.onDutyUntil} />

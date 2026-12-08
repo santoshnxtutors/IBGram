@@ -40,7 +40,7 @@ vi.mock("../../../_lib/access", () => ({
     if (capability === "access.manage" && (options.reason?.trim().length ?? 0) < 8) {
       return new Response(JSON.stringify({ error: "Write a reason of at least 8 characters." }), { status: 422 });
     }
-    return { userId: "staff-user", staffId: "staff-1", capabilities: h.capabilities };
+    return { userId: "staff-user", staffId: "staff-1", capabilities: h.capabilities, scopes: [] };
   },
   isResponse: (value: unknown) => value instanceof Response,
   isMissingTableError: () => false,
@@ -117,6 +117,22 @@ describe("POST /admin/api/demos", () => {
     expect(h.ensureStudentAccount).not.toHaveBeenCalled();
   });
 
+  it("asks before booking a tutor who marked themselves full, and books once confirmed", async () => {
+    db.tutor.findFirst.mockResolvedValue({
+      id: "tutor-row-1",
+      userId: "tutor-user-1",
+      displayName: "Priya Menon",
+      acceptingStudents: false,
+    });
+
+    const asked = await post(NEW_STUDENT);
+    expect(asked.status).toBe(409);
+    expect(await asked.json()).toMatchObject({ confirm: "tutor-full" });
+    expect(h.mutateAs).not.toHaveBeenCalled();
+
+    expect((await post({ ...NEW_STUDENT, confirmFull: true })).status).toBe(200);
+  });
+
   it("books a clear time", async () => {
     const res = await post(NEW_STUDENT);
 
@@ -166,8 +182,21 @@ describe("POST /admin/api/demos", () => {
     expect(h.mutateAs).not.toHaveBeenCalled();
   });
 
+  it("refuses a studentId that is not a live student account", async () => {
+    const { tutorId, subject, scheduledAt, durationMinutes } = NEW_STUDENT;
+    const res = await post({ tutorId, subject, scheduledAt, durationMinutes, studentId: "tutor-or-staff" });
+    expect(res.status).toBe(404);
+    expect(db.user.findFirst.mock.calls[0]![0].where).toEqual({
+      id: "tutor-or-staff",
+      accountType: "student",
+      deletedAt: null,
+    });
+    expect(h.mutateAs).not.toHaveBeenCalled();
+  });
+
   it("books an existing student on leads.manage alone, with no reason", async () => {
     h.capabilities = new Set(["leads.manage"]);
+    db.user.findFirst.mockResolvedValue(STUDENT);
     const { tutorId, subject, scheduledAt, durationMinutes } = NEW_STUDENT;
     const res = await post({ tutorId, subject, scheduledAt, durationMinutes, studentId: "student-1" });
     expect(res.status).toBe(200);

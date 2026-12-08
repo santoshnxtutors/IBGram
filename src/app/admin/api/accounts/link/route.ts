@@ -7,6 +7,7 @@ import { sendTemplatedEmail } from "@/lib/email-templates/send";
 import { requireAdminRequest } from "../../../_lib/admin-auth";
 import { isResponse, requireCapabilityForApi } from "../../../_lib/access";
 import { mutateAs } from "../../../_lib/audit";
+import { inTerritory } from "../../../_lib/record-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,10 @@ export async function POST(request: NextRequest) {
   const { studentId, tutorId, notify } = parsed.data;
 
   if (studentId === tutorId) return jsonNoStore({ error: "Pick two different people." }, { status: 400 });
+  // Either side's place puts the pair in territory.
+  if (!(await inTerritory(ctx, "account", studentId)) && !(await inTerritory(ctx, "account", tutorId))) {
+    return jsonNoStore({ error: "Not found." }, { status: 404 });
+  }
 
   const [student, tutor] = await Promise.all([
     prisma.user.findFirst({ where: { id: studentId, deletedAt: null }, select: { id: true, email: true, firstName: true, lastName: true, accountType: true } }),

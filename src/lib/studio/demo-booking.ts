@@ -3,8 +3,8 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 
 import { openConversation } from "@/lib/chat/service";
-import { emailLayout } from "@/lib/mail";
-import { sendGuardedEmail } from "@/lib/notifications/send";
+import { sendTemplatedEmail } from "@/lib/email-templates/send";
+import { demoLoginDetails, esc } from "@/lib/emails";
 import { DEFAULT_TIMEZONE, inZone } from "@/lib/sessions/timezone";
 
 import { ensureStudioRoom } from "./provision";
@@ -183,105 +183,43 @@ export async function announceDemo(input: {
   const shared = {
     subject: input.subject,
     when: `${inZone(input.startsAt, zone).label} (${zone})`,
-    minutes: input.minutes,
+    minutes: String(input.minutes),
     url: classroomUrl(input.sessionId),
   };
 
   // `demo.confirmed` is transactional: this carries the only copy of the link
   // outside the dashboard, and sometimes a new account's first password.
+  const credentials = input.credentials ?? null;
+  const login = demoLoginDetails(credentials);
   const [student, tutor] = await Promise.all([
-    sendGuardedEmail({
+    sendTemplatedEmail({
       eventType: "demo.confirmed",
       to: input.student.email,
-      ...demoEmail({
+      templateKey: "demo.booked",
+      mustShow: credentials ? esc(credentials.password) : undefined,
+      variables: {
         ...shared,
-        role: "student",
-        recipient: input.student.name,
-        other: input.tutor.name,
-        credentials: input.credentials ?? null,
-      }),
+        name: input.student.name,
+        heading: "Your demo class is booked",
+        lead: `Your free demo with ${input.tutor.name} is booked.`,
+        loginEmail: credentials?.email ?? "",
+        password: credentials?.password ?? "",
+        loginDetails: login.text,
+        loginDetailsHtml: login.html,
+      },
     }),
-    sendGuardedEmail({
+    sendTemplatedEmail({
       eventType: "demo.confirmed",
       to: input.tutor.email,
-      ...demoEmail({ ...shared, role: "tutor", recipient: input.tutor.name, other: input.student.name, credentials: null }),
+      templateKey: "demo.booked",
+      variables: {
+        ...shared,
+        name: input.tutor.name,
+        heading: "A demo class is booked",
+        lead: `${input.student.name} booked a free demo with you. It is on your timetable.`,
+      },
     }),
   ]);
 
   return { chatOpened, studentEmailed: student.ok, tutorEmailed: tutor.ok };
-}
-
-/**
- * Escaped, unlike the older templates: the subject and both names are typed by
- * people, and this one is mailed to the other party.
- */
-const ENTITIES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
-const escape = (value: string) => value.replace(/[&<>"']/g, (ch) => ENTITIES[ch] ?? ch);
-
-const para = (html: string) => `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#374151;">${html}</p>`;
-const line = (label: string, value: string) =>
-  `<p style="margin:0 0 6px;font-size:15px;color:#111827;"><strong>${label}:</strong> ${value}</p>`;
-const box = (html: string) =>
-  `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:18px 0;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;"><tr><td style="padding:16px 18px;">${html}</td></tr></table>`;
-
-/**
- * Its own template rather than `demoScheduledEmail`, which is written for a
- * Meet: its button says "Join Google Meet" and it promises a calendar invite.
- * Both would be false here, and the first sends the family to a second room.
- */
-function demoEmail(input: {
-  role: "student" | "tutor";
-  recipient: string;
-  other: string;
-  subject: string;
-  when: string;
-  minutes: number;
-  url: string;
-  credentials: { email: string; password: string } | null;
-}) {
-  const first = input.recipient.split(" ")[0] || "there";
-  const lead =
-    input.role === "student"
-      ? `Your free demo with ${input.other} is booked.`
-      : `${input.other} booked a free demo with you. It is on your timetable.`;
-  const opens = "The classroom opens ten minutes before the start. It is the same link as on your dashboard.";
-
-  const html = emailLayout(
-    input.role === "student" ? "Your demo class is booked" : "A demo class is booked",
-    para(`Hi ${escape(first)},`) +
-      para(escape(lead)) +
-      box(
-        line("Subject", escape(input.subject)) +
-          line("When", escape(input.when)) +
-          line("Length", `${input.minutes} minutes`),
-      ) +
-      `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0;"><tr><td style="background:#0f766e;border-radius:8px;">
-   <a href="${escape(input.url)}" style="display:inline-block;padding:12px 22px;color:#ffffff;font-size:15px;font-weight:600;text-decoration:none;">Open the classroom</a>
-   </td></tr></table>` +
-      para(opens) +
-      (input.credentials
-        ? box(
-            line("Login email", escape(input.credentials.email)) +
-              line("Password", `<code>${escape(input.credentials.password)}</code>`),
-          ) + para("Please change this password after your first login.")
-        : ""),
-  );
-
-  const text = [
-    `Hi ${first},`,
-    "",
-    lead,
-    "",
-    `Subject: ${input.subject}`,
-    `When: ${input.when}`,
-    `Length: ${input.minutes} minutes`,
-    "",
-    `Open the classroom: ${input.url}`,
-    opens,
-    input.credentials ? `\nLogin: ${input.credentials.email}\nPassword: ${input.credentials.password}` : "",
-    "",
-    "- IB Gram",
-  ].join("\n");
-
-  return { subject: `Demo booked: ${input.subject}, ${input.when}`, html, text };
 }

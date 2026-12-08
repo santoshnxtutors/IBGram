@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { NotMigrated, PageTitle, Panel, ParentBand, Section, studentButton } from "@/components/student";
 import { AccountSettings } from "@/components/dashboard/AccountSettings";
+import { NotWhileViewing } from "@/components/dashboard/ViewingAs";
 import { PersonAvatar } from "@/components/tutors/PersonAvatar";
 import { getServerUser } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
@@ -161,7 +162,9 @@ export default async function StudentAccountPage({
               </p>
             </div>
           </div>
-          <ProfileStrength />
+          <NotWhileViewing what="Profile strength">
+            <ProfileStrength />
+          </NotWhileViewing>
         </Panel>
       </Section>
 
@@ -237,7 +240,9 @@ export default async function StudentAccountPage({
               <NotMigrated what="Your signed-in devices" />
             )}
             {/* Deleting is the 30-day form above; this keeps the password card. */}
-            <AccountSettings showDelete={false} />
+            <NotWhileViewing what="Password settings">
+              <AccountSettings showDelete={false} />
+            </NotWhileViewing>
           </div>
         </Section>
       </div>

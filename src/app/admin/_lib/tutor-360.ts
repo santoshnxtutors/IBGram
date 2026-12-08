@@ -347,6 +347,7 @@ export type ActivityRow = {
   id: string;
   path: string;
   createdAt: Date;
+  viewer: string;
 };
 
 export type ThreadRow = {
@@ -1240,12 +1241,31 @@ async function loadPayouts(tutorId: string, showMoney: boolean): Promise<Payouts
 
 /** Console page views on this record. The page logs the id it was opened by, which may be the slug. */
 async function loadActivity(ids: string[]): Promise<ActivityRow[]> {
-  return prisma.activityLog.findMany({
+  const rows = await prisma.activityLog.findMany({
     where: { entityType: "Tutor", entityId: { in: ids } },
     orderBy: { createdAt: "desc" },
     take: 30,
-    select: { id: true, path: true, createdAt: true },
+    select: { id: true, path: true, createdAt: true, userId: true },
   });
+  return withViewers(rows);
+}
+
+/** Who each page view was by. ActivityLog has no relation to User, so the names are a second read. */
+export async function withViewers(
+  rows: ReadonlyArray<{ id: string; path: string; createdAt: Date; userId?: string | null }>,
+): Promise<ActivityRow[]> {
+  const ids = [...new Set(rows.flatMap((row) => (row.userId ? [row.userId] : [])))];
+  const users = ids.length
+    ? await prisma.user.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, username: true, firstName: true, lastName: true },
+      })
+    : [];
+  const names = new Map(
+    users.map((user) => [user.id, [user.firstName, user.lastName].filter(Boolean).join(" ").trim() || user.username]),
+  );
+  // The cutover owner's views carry no user id, and a deleted account has no row.
+  return rows.map(({ userId, ...row }) => ({ ...row, viewer: (userId && names.get(userId)) || "Not recorded" }));
 }
 
 async function loadThreads(userId: string | null, showContact: boolean): Promise<ThreadsSection> {

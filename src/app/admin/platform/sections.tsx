@@ -957,7 +957,7 @@ export function AlertsPanel({ open, recent, cap }: { open: PlatformAlertRow[]; r
         Checked on every tick (every five minutes): Postgres connections above {T.pgConnections}, a pm2 restart loop,
         5xx above {T.fiveXxPercent}% of the nginx tail, SES bounces from {T.bounceWarnPercent}% or complaints from{" "}
         {T.complaintWarnPercent}%, disk above {T.diskPercent}%, a certificate within {T.tlsDays} days of expiry, a failed
-        deploy, a failed signed webhook in 24 hours, and {T.emailStuckCount}+ emails stuck queued for{" "}
+        deploy, a failed signed webhook not yet recovered, and {T.emailStuckCount}+ emails stuck queued for{" "}
         {T.emailStuckMinutes} minutes. A new alert notifies every active owner in-app and fires its event for the
         notification rules; it resolves itself when its check passes. Showing up to {cap} open.
       </CapNote>

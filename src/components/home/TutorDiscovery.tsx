@@ -1,9 +1,9 @@
 "use client";
 
 import { motion, AnimatePresence } from "framer-motion";
-import { X, ShieldCheck, ArrowRight } from "lucide-react";
+import { X, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -12,7 +12,7 @@ import type { Tutor } from "@/lib/tutor-data";
 import { TutorCard } from "@/components/tutors/TutorCard";
 import { rememberReturnTo } from "@/lib/return-to";
 import { buildTutorComparePath } from "@/lib/tutor-compare-url";
-import { openTutorMessage } from "@/lib/tutor-message";
+import { TutorQuickView } from "@/components/tutors/TutorQuickView";
 
 type AnyTutorId = string | number;
 const sameId = (a: AnyTutorId | null | undefined, b: AnyTutorId | null | undefined) =>
@@ -52,29 +52,6 @@ export function TutorDiscovery({ tutors, heading, intro, linkLabel }: TutorDisco
       router.push(buildTutorComparePath(compareIds));
     }
   };
-
-  // Prevent scrolling when expanded view is open
-  useEffect(() => {
-    if (selectedTutor !== null) {
-      document.body.style.overflow = "hidden";
-      document.body.style.position = "fixed";
-      document.body.style.width = "100%";
-      document.body.style.top = `-${window.scrollY}px`;
-    } else {
-      const scrollY = document.body.style.top;
-      document.body.style.overflow = "unset";
-      document.body.style.position = "";
-      document.body.style.width = "";
-      document.body.style.top = "";
-      window.scrollTo(0, parseInt(scrollY || "0") * -1);
-    }
-    return () => {
-      document.body.style.overflow = "unset";
-      document.body.style.position = "";
-      document.body.style.width = "";
-      document.body.style.top = "";
-    };
-  }, [selectedTutor]);
 
   // Nothing to show (empty DB / query failure): skip the section rather than
   // leaving a heading over an empty grid.
@@ -171,126 +148,7 @@ export function TutorDiscovery({ tutors, heading, intro, linkLabel }: TutorDisco
         : null}
 
       {/* Expanded View */}
-      {portalTarget
-        ? createPortal(
-            <AnimatePresence>
-              {selectedTutor && (
-          <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 md:p-8">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setSelectedTutor(null)}
-              className="absolute inset-0 bg-background/80 backdrop-blur-xl"
-            />
-
-            {[selectedTutor].map(tutor => (
-              <motion.div
-                key="expanded"
-                layoutId={`card-${tutor.id}`}
-                className="relative w-full max-w-3xl bg-card border border-border rounded-[2.5rem] shadow-3xl overflow-hidden glassmorphism-heavy flex flex-col md:flex-row max-h-[85vh] overflow-y-auto"
-              >
-                <button
-                  onClick={() => setSelectedTutor(null)}
-                  aria-label="Close tutor profile preview"
-                  className="absolute top-6 right-6 z-20 size-10 rounded-full bg-background/50 backdrop-blur-md flex items-center justify-center border border-border hover:bg-muted transition-colors"
-                >
-                  <X className="size-5" />
-                </button>
-
-                {/* Profile Pic Side */}
-                <div className="w-full md:w-1/2 relative h-64 md:h-auto min-h-[300px]">
-                  <motion.div layoutId={`avatar-${tutor.id}`} className="absolute inset-0">
-                    {tutor.image ? (
-                      <Image
-                        src={tutor.image}
-                        alt={tutor.name}
-                        fill
-                        sizes="(max-width: 768px) 100vw, 50vw"
-                        className="object-cover object-top"
-                      />
-                    ) : (
-                      <div className="grid h-full w-full place-items-center bg-muted text-6xl font-black text-muted-foreground">
-                        {tutor.name.charAt(0)}
-                      </div>
-                    )}
-                  </motion.div>
-                </div>
-
-                {/* Content Side */}
-                <div className="flex-1 p-8 md:p-10">
-                  <div className="mb-8">
-                    <motion.h3 layoutId={`name-${tutor.id}`} className="text-3xl font-black text-foreground mb-1 flex items-center gap-2 tracking-tight">
-                      {tutor.name} <ShieldCheck className="size-6 text-primary" />
-                    </motion.h3>
-                    <motion.p layoutId={`subject-${tutor.id}`} className="text-xl font-bold text-primary">
-                      {tutor.subject} ({tutor.grade})
-                    </motion.p>
-                  </div>
-
-                  <motion.div layoutId={`stats-${tutor.id}`} className="flex items-center gap-6 mb-8">
-                    <div className="text-center">
-                      <div className="text-2xl font-black">{tutor.rating}</div>
-                      <div className="text-[11px] uppercase tracking-tighter text-muted-foreground font-extrabold">Rating</div>
-                    </div>
-                    <div className="w-px h-8 bg-border" />
-                    <div className="text-center">
-                      <div className="text-2xl font-black">{tutor.reviews}</div>
-                      <div className="text-[11px] uppercase tracking-tighter text-muted-foreground font-extrabold">Reviews</div>
-                    </div>
-                    <div className="w-px h-8 bg-border" />
-                    <div className="text-center">
-                      <div className="text-2xl font-black">{tutor.rate}</div>
-                      <div className="text-[11px] uppercase tracking-tighter text-muted-foreground font-extrabold">Price</div>
-                    </div>
-                  </motion.div>
-
-                  <div className="space-y-6">
-                    <div>
-                      <h4 className="text-xs font-black uppercase tracking-[0.2em] text-muted-foreground mb-3 flex items-center gap-2">
-                        Teaching focus
-                      </h4>
-                      <p className="text-base text-card-foreground leading-relaxed line-clamp-6">
-                        {tutor.bio}
-                      </p>
-                    </div>
-
-                    <div className="flex flex-wrap gap-2">
-                      {tutor.tags.map(tag => (
-                        <span key={tag} className={`text-[11px] uppercase tracking-widest font-black px-4 py-1.5 rounded-xl border border-current/20 ${tutor.accent}`}>
-                          {tag}
-                        </span>
-                      ))}
-                    </div>
-
-                    <div className="flex items-center gap-6 pt-4">
-                      <Button
-                        variant="outline"
-                        onClick={() => openTutorMessage(tutor)}
-                        className="h-14 flex-1 rounded-2xl font-black border-2 border-border text-base md:text-lg hover:bg-muted"
-                      >
-                        Share requirement
-                      </Button>
-                      <button
-                        onClick={() => {
-                          rememberReturnTo("tutor-profile", currentPath);
-                          router.push(`/tutor-profile/${tutor.slug ?? tutor.id}`);
-                        }}
-                        className="flex-1 flex justify-end items-center font-bold text-primary hover:text-primary/80 transition-colors group text-base md:text-lg"
-                      >
-                        Full Profile <ArrowRight className="ml-2 size-5 transition-transform group-hover:translate-x-1" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-              )}
-            </AnimatePresence>,
-            portalTarget,
-          )
-        : null}
+      <TutorQuickView tutor={selectedTutor} onClose={() => setSelectedTutor(null)} />
     </section>
   );
 }

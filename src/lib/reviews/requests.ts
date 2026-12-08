@@ -6,8 +6,7 @@ import type { Curriculum, Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/db";
 import { isMissingColumnError, isMissingTableError } from "@/lib/db-errors";
-import { automationEmail } from "@/lib/emails";
-import { sendGuardedEmail } from "@/lib/notifications/send";
+import { sendTemplatedEmail } from "@/lib/email-templates/send";
 import { effectiveChannels } from "@/lib/notifications/types";
 import { notifyUsers } from "@/lib/notify/user";
 
@@ -298,23 +297,17 @@ async function deliverOne(row: DueRow, now: Date): Promise<"sent" | "cancelled" 
     : null;
 
   const mail = channels.includes("email")
-    ? await sendGuardedEmail({
+    ? await sendTemplatedEmail({
         eventType: "review.requested",
         to: row.recipient.email,
         templateKey: "review.requested",
-        ...automationEmail({
-          // Fixed: `emailLayout` puts the heading into the HTML unescaped, and
-          // the tutor's name is text the tutor typed. The paragraphs are escaped.
-          heading: "How was your class?",
-          greetingName: name || null,
-          paragraphs: [
-            `You recently had ${subject ? `a ${subject} class` : "a class"} with ${tutorName} on IB Gram. If you have a minute, a short review helps other families choose well, and your tutor reads every one.`,
-            `The button opens the review form with your class already attached, so there is nothing to sign in to. The link works once and stops working in ${Math.max(1, Math.round((expiresAt.getTime() - now.getTime()) / DAY))} days.`,
-          ],
-          cta: { href: reviewLink(row.tutor.slug, row.token, true), label: "Write my review" },
-        }),
-        // A header, not HTML: the name is safe here.
-        subject: `How was your class with ${tutorName}?`,
+        variables: {
+          name,
+          tutorName,
+          subject: subject ?? "",
+          days: String(Math.max(1, Math.round((expiresAt.getTime() - now.getTime()) / DAY))),
+          ctaHref: reviewLink(row.tutor.slug, row.token, true),
+        },
       })
     : null;
 

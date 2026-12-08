@@ -285,7 +285,10 @@ export async function sendGuardedEmail(input: GuardedEmailInput): Promise<Guarde
 
     if (!decision.allow) {
       const status = GUARD_REFUSAL_STATUS[decision.reason];
-      await stamp(messageId, { status, error: decision.detail });
+      // A held row has no event column, and the drain needs one: a held receipt
+      // must be re-sent as a receipt, not as ordinary mail.
+      const error = status === "queued" ? `${decision.detail} [event: ${input.eventType}]` : decision.detail;
+      await stamp(messageId, { status, error });
       if (decision.reason === "global-hourly") await raiseGlobalCapAlarm(decision.detail);
       return { ok: false, messageId, status, refusal: decision.reason, detail: decision.detail };
     }
@@ -342,7 +345,7 @@ const DRAIN_WINDOW_MS = DAY_MS;
  * is not the one the person needs (the password is not something to keep in
  * a log), so a held one is closed with a message saying to re-issue it.
  */
-const NOT_RESENT = new Set(["tutor.credentials", "student.credentials"]);
+const NOT_RESENT = new Set(["tutor.credentials", "student.credentials", "parent.credentials"]);
 
 function htmlFromText(text: string): string {
   const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -387,7 +390,7 @@ export async function drainQueuedEmails(now: Date): Promise<{ resent: number; cl
     where: { channel: "email", status: "queued", error: { not: null }, createdAt: { gte: since } },
     orderBy: { createdAt: "asc" },
     take: room,
-    select: { id: true, toRef: true, subject: true, body: true, templateKey: true, ruleId: true, createdAt: true },
+    select: { id: true, toRef: true, subject: true, body: true, templateKey: true, ruleId: true, error: true, createdAt: true },
   });
 
   for (const row of held) {
@@ -409,9 +412,9 @@ export async function drainQueuedEmails(now: Date): Promise<{ resent: number; cl
       }
 
       const result = await sendGuardedEmail({
-        // Not stored on the row, so the re-send is treated as ordinary mail:
-        // every ceiling applies, and the kill switch holds it.
-        eventType: "queued.resend",
+        // The event it was held under, so a receipt keeps its exemptions. A row
+        // with none recorded is ordinary mail: every ceiling applies.
+        eventType: row.error?.match(/\[event: ([\w.-]+)\]$/)?.[1] ?? "queued.resend",
         to: row.toRef,
         subject: row.subject ?? "(no subject)",
         html: htmlFromText(row.body),

@@ -16,6 +16,7 @@ import { SurfaceViewTabs } from "../_ui/SurfaceViewTabs";
 import { listStaff, type StaffSummary } from "../_lib/staff";
 import { LEVEL_RANK } from "../_lib/capabilities";
 import { isUnscoped } from "../_lib/scope";
+import { EveryoneSearch, findEveryone, type PersonHit } from "./everyone";
 
 export const dynamic = "force-dynamic";
 
@@ -93,7 +94,7 @@ export default async function AdminPeoplePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   // 404 rather than 403: someone without people.view must not learn this exists.
-  await requireCapability("people.view");
+  const viewer = await requireCapability("people.view");
   const query = await searchParams;
   // `?inspect=<staffId>` opens the side panel; the full record is linked from it.
   const inspectId = typeof query.inspect === "string" ? query.inspect : null;
@@ -117,6 +118,19 @@ export default async function AdminPeoplePage({
     loadError = error instanceof Error ? error.message : "Could not load the staff directory.";
   }
 
+  // `?q=` searches the students, tutors and parents, who are not in the staff ledger.
+  const search = typeof query.q === "string" ? query.q.trim() : "";
+  let hits: PersonHit[] = [];
+  let searchError: string | null = null;
+  if (search) {
+    try {
+      hits = await findEveryone(viewer, search);
+    } catch (error) {
+      console.error("[admin/people] search failed:", error);
+      searchError = "The search could not be run. The staff list below is unaffected.";
+    }
+  }
+
   const byLevel = (level: StaffSummary["level"]) => staff.filter((s) => s.level === level).length;
   const withExtraGrants = staff.filter((s) => s.grants.length > 0).length;
   const expiringSoon = countExpiringSoon(staff);
@@ -126,9 +140,11 @@ export default async function AdminPeoplePage({
       <AdminPageHeader
         eyebrow="People"
         title="People & access"
-        description="Everyone who signs in to the console, the level they hold, the extra capabilities granted to them, and where they may act."
+        description="Search for any student, tutor or parent. The list below is everyone who signs in to the console: their level, extra capabilities, and where they may act."
         actions={<AdminButtonLink href="/admin/people/add">Add a person</AdminButtonLink>}
       />
+
+      <EveryoneSearch query={search} hits={hits} error={searchError} />
 
       <MetricRail
         metrics={[

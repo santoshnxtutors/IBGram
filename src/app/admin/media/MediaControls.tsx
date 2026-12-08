@@ -75,9 +75,11 @@ export function MediaUploader({ folder }: { folder: string }) {
             error?: string;
             asset?: { sizeBytes?: number };
             optimisedFrom?: { bytes: number } | null;
+            note?: string;
           } | null;
           if (!response.ok) throw new Error(payload?.error ?? `Upload failed (${response.status}).`);
           done += 1;
+          if (payload?.note) notes.push(payload.note);
           if (payload?.optimisedFrom && typeof payload.asset?.sizeBytes === "number") {
             notes.push(
               `${file.name} was over budget, so it was stored as WebP: ${formatBytes(payload.optimisedFrom.bytes)} → ${formatBytes(payload.asset.sizeBytes)}.`,

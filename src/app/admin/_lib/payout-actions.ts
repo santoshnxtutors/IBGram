@@ -22,11 +22,13 @@ import {
   approvalBlockers,
   destinationProblem,
   heldAfterRun,
+  holdProblem,
   isPayoutMethod,
   loadPayee,
   loadPayeeSecret,
   maskUpi,
   METHOD_LABEL,
+  transferHold,
 } from "./payout-payee";
 import { isPlaceholderStaffId } from "./work";
 import { notifyUsers } from "@/lib/notify/user";
@@ -850,6 +852,13 @@ export async function markPayoutPaidAction(form: FormData): Promise<PayoutAction
     const method = isPayoutMethod(chosen) ? chosen : payee.method;
     const destination = destinationProblem(method, payee);
     if (destination) return { ok: false, error: destination };
+    const held = await transferHold(payee, payout, reference);
+    if (held) return { ok: false, error: held };
+    // Passed the minimum only together with others: say they share this transfer.
+    const together =
+      payee.minimum && holdProblem(payee, payout.currency, net)
+        ? " This one is below the tutor's minimum on its own: record their other approved statements under the same reference, as one transfer."
+        : "";
 
     const now = new Date();
     await mutateAs(ctx, {
@@ -893,7 +902,7 @@ export async function markPayoutPaidAction(form: FormData): Promise<PayoutAction
     const tutor = await Promise.resolve()
       .then(() => prisma.tutor.findUnique({ where: { id: payout.tutorId }, select: { userId: true } }))
       .catch(() => null);
-    await notifyUsers(
+    const told = await notifyUsers(
       {
         kind: "payout.paid",
         title: `Payout sent — ${formatMoney(net, payout.currency)}`,
@@ -912,12 +921,19 @@ export async function markPayoutPaidAction(form: FormData): Promise<PayoutAction
         type: "payout.paid",
         subjectType: "Payout",
         subjectId: id,
-        payload: { userIds: [tutor.userId], amount: toStored(net), currency: payout.currency, reference },
+        payload: {
+          userIds: [tutor.userId],
+          // Told above, so a rule's in-app row would be the same notice twice.
+          notifiedUserIds: told.error ? [] : [tutor.userId],
+          amount: toStored(net),
+          currency: payout.currency,
+          reference,
+        },
       });
     }
 
     refresh();
-    return { ok: true, message: `Marked paid — ${formatMoney(net, payout.currency)}, reference ${reference}.` };
+    return { ok: true, message: `Marked paid — ${formatMoney(net, payout.currency)}, reference ${reference}.${together}` };
   } catch (caught) {
     return { ok: false, error: describe(caught) };
   }

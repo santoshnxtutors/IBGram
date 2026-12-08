@@ -86,6 +86,8 @@ const MODELS = [
   "teachingSession",
   "payout",
   "activityLog",
+  // The names behind those page views.
+  "user",
 ] as const;
 
 vi.mock("@/lib/db", () => ({
@@ -706,6 +708,16 @@ describe("loadTutor360 — section contents", () => {
     expect(args["activityLog.findMany"]![0]).toMatchObject({
       where: { entityType: "Tutor", entityId: { in: ["tutor_1", "priya-menon"] } },
     });
+  });
+
+  it("names who looked, and says so when the view carries no account", async () => {
+    plan["activityLog.findMany"] = [
+      { id: "a1", path: "/admin/tutors/tutor_1", createdAt: NOW, userId: "u-asha" },
+      { id: "a2", path: "/admin/tutors/tutor_1", createdAt: NOW, userId: null },
+    ];
+    plan["user.findMany"] = [{ id: "u-asha", username: "asha", firstName: "Asha", lastName: "Rao" }];
+    const { activity } = (await loadTutor360("tutor_1", NOW))!.sections;
+    expect(activity.ok && activity.data.map((row) => row.viewer)).toEqual(["Asha Rao", "Not recorded"]);
   });
 
   it("returns a null quality section for a tutor nobody has scored", async () => {

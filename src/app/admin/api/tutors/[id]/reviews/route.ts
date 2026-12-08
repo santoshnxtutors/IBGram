@@ -5,6 +5,7 @@ import { applyRevalidationTargets, jsonNoStore } from "@/lib/cache/revalidation"
 import { requireAdminRequest } from "../../../../_lib/admin-auth";
 import { isResponse, requireCapabilityForApi } from "../../../../_lib/access";
 import { mutateAs } from "../../../../_lib/audit";
+import { refuseOutOfScope } from "../../../../_lib/record-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (isResponse(ctx)) return ctx;
 
   const { id } = await params;
+  const hidden = await refuseOutOfScope(ctx, "tutor", id);
+  if (hidden) return hidden;
   const tutorId = await resolveTutorId(id);
   if (!tutorId) return jsonNoStore({ error: "Tutor not found" }, { status: 404 });
   const items = await prisma.tutorReview.findMany({
@@ -55,6 +58,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (isResponse(ctx)) return ctx;
 
   const { id } = await params;
+  const hidden = await refuseOutOfScope(ctx, "tutor", id);
+  if (hidden) return hidden;
   const tutorId = await resolveTutorId(id);
   if (!tutorId) return jsonNoStore({ error: "Tutor not found" }, { status: 404 });
   const parsed = createSchema.safeParse(await request.json().catch(() => ({})));

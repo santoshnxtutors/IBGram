@@ -21,11 +21,13 @@ const h = {
   ensureStudioRoom: vi.fn(),
   openConversation: vi.fn(),
   sendGuardedEmail: vi.fn(),
+  templateRow: vi.fn(),
 };
 
 vi.mock("../provision", () => ({ ensureStudioRoom: h.ensureStudioRoom }));
 vi.mock("@/lib/chat/service", () => ({ openConversation: h.openConversation }));
 vi.mock("@/lib/notifications/send", () => ({ sendGuardedEmail: h.sendGuardedEmail }));
+vi.mock("@/lib/db", () => ({ prisma: { emailTemplate: { findFirst: h.templateRow } } }));
 
 const { announceDemo, attachDemoSession } = await import("../demo-booking");
 
@@ -61,6 +63,7 @@ beforeEach(() => {
   h.ensureStudioRoom.mockResolvedValue({ ok: true, roomId: "room-9" });
   h.openConversation.mockResolvedValue({ id: "c-9" });
   h.sendGuardedEmail.mockResolvedValue({ ok: true });
+  h.templateRow.mockResolvedValue(null);
 });
 
 describe("attachDemoSession", () => {
@@ -117,6 +120,16 @@ describe("announceDemo", () => {
 
     expect(mailTo("aarav@example.com")!.text).toContain("Xk28fqRa");
     expect(mailTo("priya@example.com")!.text).not.toContain("Xk28fqRa");
+  });
+
+  it("uses an edited template, except where it would drop a new password", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    h.templateRow.mockResolvedValue({ subject: "Edited {{subject}}", bodyHtml: "<p>{{lead}}</p>", bodyText: "{{lead}}" });
+
+    await announce({ credentials: { email: "aarav@example.com", password: "Xk28fqRa" } });
+
+    expect(mailTo("priya@example.com")!.subject).toBe("Edited IB Physics HL");
+    expect(mailTo("aarav@example.com")!.text).toContain("Xk28fqRa");
   });
 
   it("reports a failed room or chat instead of throwing", async () => {

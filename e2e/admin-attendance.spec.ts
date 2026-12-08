@@ -289,7 +289,7 @@ test.describe("marking a class at 360px", () => {
     // with an id that exists rather than a placeholder.
     await page.waitForURL(/\/admin\/sessions\/[^/]+/);
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
-    await expect(page.getByText("Attendance", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("Attendance", { exact: true }).filter({ visible: true }).first()).toBeVisible();
     await expect(markerForm(page).first()).toBeVisible();
   });
 });

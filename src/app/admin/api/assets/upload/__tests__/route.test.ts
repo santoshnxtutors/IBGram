@@ -112,6 +112,17 @@ describe("alt text and optimisation (gap 77)", () => {
     expect((await response.json()).asset).toMatchObject({ altText: null, mimeType: "application/pdf" });
   });
 
+  it("stores a heavy image as it is when the server cannot resize, and tells the uploader", async () => {
+    h.optimiseImage.mockResolvedValue("no-sharp");
+
+    const response = await upload("banner.png", "image/png", "png-bytes", { altText: "Students at a whiteboard" });
+    const body = await response.json();
+
+    expect(body.asset).toMatchObject({ filename: "banner.png", mimeType: "image/png" });
+    expect(body.optimisedFrom).toBeNull();
+    expect(body.note).toMatch(/banner\.png is over the size budget/);
+  });
+
   it("stores the re-encoded WebP when the image was over budget, and says so", async () => {
     const webp = new File(["webp-bytes"], "banner.webp", { type: "image/webp" });
     h.optimiseImage.mockResolvedValue({ file: webp, width: 2400, height: 1350 });

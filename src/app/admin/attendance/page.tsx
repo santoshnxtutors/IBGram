@@ -237,7 +237,7 @@ export default async function AdminAttendancePage({
               }}
             >
               Cancelling or moving a class is on{" "}
-              <Link href="/admin/sessions" style={{ color: "var(--ac-navy-500)" }}>
+              <Link href="/admin/sessions" style={{ color: "var(--ac-navy-500)", textDecoration: "underline" }}>
                 Sessions
               </Link>
               . Marking a tutor absent here cancels the class, refunds nothing to charge, and tells the

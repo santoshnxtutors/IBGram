@@ -47,7 +47,7 @@ vi.mock("@/lib/db", () => ({
 vi.mock("@/lib/auth/server", () => ({ getServerUser: vi.fn(async () => ({ id: "student-1" })) }));
 vi.mock("@/lib/studio/join", () => ({ endStudio: vi.fn(), leaveStudio: vi.fn() }));
 
-const { snapshotBoardAction } = await import("../actions");
+const { latestBoardAction, snapshotBoardAction } = await import("../actions");
 
 const drawing = [{ id: "el-1", version: 1, versionNonce: 1 }];
 
@@ -129,5 +129,15 @@ describe("a lesson's worth of stills", () => {
       actorUserId: "tutor-1",
       payload: { count: 1, elements: drawing },
     });
+  });
+});
+
+describe("latestBoardAction", () => {
+  it("hands the saved board to the tutor's seat, and to nobody else's", async () => {
+    await snapshotBoardAction({ roomId: "room-1", elements: drawing });
+    expect(await latestBoardAction({ roomId: "room-1" })).toEqual([]);
+
+    db.seat = { userId: "student-1", role: "tutor", invisible: false, removed: false };
+    expect(await latestBoardAction({ roomId: "room-1" })).toEqual(drawing);
   });
 });

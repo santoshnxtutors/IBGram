@@ -16,6 +16,7 @@ export async function SurfaceViewTabs({
   surface,
   surfacePath,
   allLabel,
+  allHref,
   activeViewId,
   filters,
   sort,
@@ -24,6 +25,8 @@ export async function SurfaceViewTabs({
   surface: string;
   surfacePath: string;
   allLabel: string;
+  /** Where the "All" tab goes, when the bare path is a filtered default. */
+  allHref?: string;
   activeViewId: string | null;
   /** The serialised `f` the table is showing, for "save this view". */
   filters: string | null;
@@ -48,7 +51,7 @@ export async function SurfaceViewTabs({
       surfacePath={surfacePath}
       activeViewId={activeViewId}
       views={tabs}
-      allHref={surfacePath}
+      allHref={allHref ?? surfacePath}
       allLabel={allLabel}
       // A view is owned by a StaffMember row; the cutover owner's `env:` id has
       // none, so saving is not offered rather than refused by a foreign key.

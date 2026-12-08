@@ -19,6 +19,7 @@ import { useState } from "react";
 import { Bell, Headset, MessageSquare, ShieldAlert } from "lucide-react";
 
 import { Panel } from "@/components/student";
+import { NotWhileViewing } from "@/components/dashboard/ViewingAs";
 import { DashboardThreads } from "@/components/threads/DashboardThreads";
 import type {
   StudentEvent,
@@ -175,7 +176,9 @@ export function MessagesSurface({
           {/* Shown whether or not `Thread` is migrated: the advice is true
               either way, and only the flagged list below it needs the rows. */}
           <ContactSafety flagged={support.flagged} />
-          <DashboardThreads />
+          <NotWhileViewing what="Chat conversations and contacts">
+            <DashboardThreads />
+          </NotWhileViewing>
         </div>
       )}
 

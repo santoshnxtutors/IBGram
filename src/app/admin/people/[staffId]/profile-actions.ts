@@ -244,7 +244,8 @@ export async function sendSignInLinkAction(form: FormData): Promise<ActionResult
       },
     });
 
-    const link = `${SITE}/admin/people/set-password/?token=${token}`;
+    // In the fragment, which a browser never sends: a live token stays out of access logs.
+    const link = `${SITE}/admin/people/set-password/#token=${token}`;
     const sent = await sendMailRaw({
       to: person.user.email,
       subject: "Set your IB Gram console password",

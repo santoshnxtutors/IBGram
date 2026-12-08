@@ -13,6 +13,7 @@ import { ensureStudioRoom } from "@/lib/studio/provision";
 
 import { AccessDeniedError, isMissingTableError, requireCapability } from "./access";
 import { AuditRequiredError, mutateAs } from "./audit";
+import { inTerritory } from "./record-scope";
 import { describeConflicts, neighbouringSessions } from "./sessions";
 
 /**
@@ -101,6 +102,7 @@ export async function rescheduleDemoAction(form: FormData): Promise<DemoActionRe
     const id = String(form.get("id") ?? "");
     const at = String(form.get("scheduledAt") ?? "");
     if (!id) return { ok: false, error: "Which demo?" };
+    if (!(await inTerritory(ctx, "demoBooking", id))) return { ok: false, error: "That demo no longer exists." };
 
     const when = new Date(at);
     if (!at || Number.isNaN(when.getTime())) return { ok: false, error: "Pick a new date and time." };
@@ -259,6 +261,7 @@ export async function cancelDemoAction(form: FormData): Promise<DemoActionResult
     const id = String(form.get("id") ?? "");
     const reason = String(form.get("reason") ?? "").trim();
     if (!id) return { ok: false, error: "Which demo?" };
+    if (!(await inTerritory(ctx, "demoBooking", id))) return { ok: false, error: "That demo no longer exists." };
     if (reason.length < MIN_REASON) {
       return { ok: false, error: "Say why it was cancelled — a cancellation with no reason is a number nobody can act on." };
     }
@@ -348,6 +351,7 @@ export async function markDemoAttendanceAction(form: FormData): Promise<DemoActi
     const id = String(form.get("id") ?? "");
     const outcome = String(form.get("outcome") ?? "");
     if (!id) return { ok: false, error: "Which demo?" };
+    if (!(await inTerritory(ctx, "demoBooking", id))) return { ok: false, error: "That demo no longer exists." };
     // `Object.hasOwn`, never a bare lookup: `outcome` comes off a form, and
     // `ATTENDANCE["__proto__"]` is truthy.
     if (!Object.hasOwn(ATTENDANCE, outcome)) return { ok: false, error: "Choose what happened." };
@@ -410,6 +414,7 @@ export async function createMeetLinkAction(form: FormData): Promise<DemoActionRe
     const ctx = await requireCapability("leads.manage");
     const id = String(form.get("id") ?? "");
     if (!id) return { ok: false, error: "Which demo?" };
+    if (!(await inTerritory(ctx, "demoBooking", id))) return { ok: false, error: "That demo no longer exists." };
 
     const booking = await prisma.demoBooking.findUnique({
       where: { id },

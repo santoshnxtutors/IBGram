@@ -38,6 +38,7 @@ vi.mock("@/lib/chat/service", () => ({ openConversation: vi.fn() }));
 vi.mock("@/app/admin/_lib/access", () => ({
   requireConfirmed: vi.fn(async () => ({
     staffId: "staff-1",
+    scopes: [],
     userId: "staff-user-1",
     username: "ops",
     level: "manager",

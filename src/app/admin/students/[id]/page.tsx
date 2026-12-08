@@ -714,8 +714,8 @@ export default async function AdminStudentRecordPage({
         <Body section={record.activity}>
           {(rows) => (
             <AdminDataTable
-              columns={["When", "Page"]}
-              rows={rows.map((row) => [ts(row.createdAt), row.path])}
+              columns={["When", "Who", "Page"]}
+              rows={rows.map((row) => [ts(row.createdAt), row.viewer, row.path])}
               empty="No console page view is logged against this student yet."
             />
           )}

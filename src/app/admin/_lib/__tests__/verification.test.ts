@@ -211,6 +211,8 @@ vi.mock("@/lib/db", () => {
         db.auditLogs.push(row as Row);
         return { ...row };
       },
+      findFirst: async (args: { where: Record<string, unknown> }) =>
+        db.auditLogs.find((row) => matches(args.where, row)) ?? null,
       findMany: async (args?: { where?: Record<string, unknown> }) => {
         const rows = db.auditLogs.filter((row) => matches(args?.where, row));
         // `orderBy: { createdAt: "desc" }` — the module takes the first row per
@@ -625,6 +627,27 @@ describe("approve", () => {
     const archived = await decide({ verificationId: archivedDegree.id, decision: "approved", reason: REASON });
     expect(archived.published).toBe(false);
     expect(db.tutors[0]).toMatchObject({ status: "archived", approved: false, verified: false });
+  });
+
+  it("leaves an approved profile that was moved to draft where it is", async () => {
+    seedReadyTutor({ status: "draft", approved: true });
+    const degree = seedDocumentsAllButDegree();
+
+    const outcome = await decide({ verificationId: degree.id, decision: "approved", reason: REASON });
+
+    expect(outcome).toMatchObject({ published: false, heldInDraft: true });
+    expect(db.tutors[0]).toMatchObject({ status: "draft", approved: true });
+  });
+
+  it("does not republish a tutor the team unpublished, though the row looks never published", async () => {
+    seedReadyTutor({ status: "draft", approved: false });
+    db.auditLogs.push({ id: "unpublish", entityType: "Tutor", entityId: "tutor-1", action: "tutor.status", createdAt: new Date(2026, 0, 1) });
+    const degree = seedDocumentsAllButDegree();
+
+    const outcome = await decide({ verificationId: degree.id, decision: "approved", reason: REASON });
+
+    expect(outcome).toMatchObject({ published: false, heldInDraft: true });
+    expect(db.tutors[0]).toMatchObject({ status: "draft", approved: false });
   });
 
   it("does not publish a profile with no subjects to list", async () => {

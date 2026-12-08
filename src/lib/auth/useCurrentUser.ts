@@ -57,6 +57,11 @@ export function useCurrentUser() {
   return { user, loading, refresh };
 }
 
+/** Drops the shared answer, for when who `/api/auth/me` speaks for changes without a page load. */
+export function forgetCurrentUser(): void {
+  shared = null;
+}
+
 /** POST /api/auth/logout, then the caller should hard-navigate to reset state. */
 export async function logoutCurrentUser(): Promise<void> {
   shared = null;

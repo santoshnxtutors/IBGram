@@ -109,7 +109,7 @@ export type LogPage = {
   /** Rows in the table ignoring every filter, so an empty window is not read as an empty table. */
   allTime: number | null;
   capped: boolean;
-  /** `before=` for the next older page, when this one came back full. */
+  /** `before=` for the next older page, when there is one. */
   older?: string | null;
   notMigrated: boolean;
   error: string | null;
@@ -332,10 +332,10 @@ export function parseLogCursor(token: string): LogCursor | undefined {
   return Number.isNaN(at.getTime()) ? undefined : { at, id: match[2]! };
 }
 
-/** The next page's cursor when this one came back full. */
-function olderToken(rows: ReadonlyArray<{ id: string; createdAt: Date }>, take: number): string | null {
+/** The next page's cursor when this one came back full and more rows match behind it. */
+function olderToken(rows: ReadonlyArray<{ id: string; createdAt: Date }>, take: number, matched: number): string | null {
   const last = rows[rows.length - 1];
-  return rows.length >= take && last ? logCursorToken({ at: last.createdAt, id: last.id }) : null;
+  return rows.length >= take && matched > rows.length && last ? logCursorToken({ at: last.createdAt, id: last.id }) : null;
 }
 
 /** The href for a surface with one filter changed. Defaults are left out of the URL. */
@@ -555,7 +555,7 @@ async function loadActivity(filters: LogFilters, take: number): Promise<LogPage>
     matched,
     allTime,
     capped: rows.length >= take && matched > rows.length,
-    older: olderToken(rows, take),
+    older: olderToken(rows, take, matched),
     notMigrated: false,
     error: null,
   };
@@ -610,7 +610,7 @@ async function loadSignIns(filters: LogFilters, take: number): Promise<LogPage> 
     matched,
     allTime,
     capped: rows.length >= take && matched > rows.length,
-    older: olderToken(rows, take),
+    older: olderToken(rows, take, matched),
     notMigrated: false,
     error: null,
   };
@@ -658,7 +658,7 @@ async function loadSearches(filters: LogFilters, take: number): Promise<LogPage>
     matched,
     allTime,
     capped: rows.length >= take && matched > rows.length,
-    older: olderToken(rows, take),
+    older: olderToken(rows, take, matched),
     notMigrated: false,
     error: null,
   };
@@ -781,7 +781,7 @@ async function loadStaffWork(filters: LogFilters, take: number): Promise<LogPage
     matched,
     allTime,
     capped: rows.length >= take && matched > rows.length,
-    older: olderToken(rows, take),
+    older: olderToken(rows, take, matched),
     notMigrated: false,
     error: null,
   };
@@ -824,7 +824,7 @@ async function loadExports(filters: LogFilters, take: number): Promise<LogPage> 
     matched,
     allTime,
     capped: rows.length >= take && matched > rows.length,
-    older: olderToken(rows, take),
+    older: olderToken(rows, take, matched),
     notMigrated: false,
     error: null,
   };
@@ -886,7 +886,7 @@ async function loadAudit(filters: LogFilters, take: number): Promise<LogPage> {
     matched,
     allTime,
     capped: rows.length >= take && matched > rows.length,
-    older: olderToken(rows, take),
+    older: olderToken(rows, take, matched),
     notMigrated: false,
     error: null,
   };
@@ -938,7 +938,7 @@ async function loadReveals(filters: LogFilters, take: number): Promise<LogPage> 
     matched,
     allTime,
     capped: rows.length >= take && matched > rows.length,
-    older: olderToken(rows, take),
+    older: olderToken(rows, take, matched),
     notMigrated: false,
     error: null,
   };

@@ -10,6 +10,7 @@ import { requireAdminRequest } from "../../_lib/admin-auth";
 import { isResponse, requireCapabilityForApi } from "../../_lib/access";
 import { mutateAs } from "../../_lib/audit";
 import { closureProblem } from "../../_lib/holiday-reads";
+import { inTerritory } from "../../_lib/record-scope";
 import { describeConflicts, neighbouringSessions } from "../../_lib/sessions";
 
 export const dynamic = "force-dynamic";
@@ -41,6 +42,8 @@ const bodySchema = z
       .optional(),
     // Required with a new student: minting a login is reason-gated (access.manage).
     reason: z.string({ message: "Write a reason." }).trim().max(500, { message: "Keep the reason under 500 characters." }).optional(),
+    // The operator has seen that the tutor marked themselves full.
+    confirmFull: z.boolean({ message: "Confirm with true or false." }).optional(),
   })
   .refine((v) => v.studentId || (v.newStudentName && v.newStudentEmail), {
     message: "Pick an existing student, or give a name and email for a new one.",
@@ -87,9 +90,23 @@ export async function POST(request: NextRequest) {
 
   const tutor = await prisma.tutor.findFirst({
     where: { id: input.tutorId, deletedAt: null },
-    select: { id: true, userId: true, displayName: true },
+    select: { id: true, userId: true, displayName: true, acceptingStudents: true },
   });
   if (!tutor) return jsonNoStore({ error: "Tutor not found." }, { status: 404 });
+  // As the demo lists: either side's place puts the pair in territory.
+  if (!(await inTerritory(ctx, "tutor", tutor.id)) && !(input.studentId && (await inTerritory(ctx, "account", input.studentId)))) {
+    return jsonNoStore({ error: "Tutor not found." }, { status: 404 });
+  }
+  // As in assignTutorAction: not a refusal, but ops must say they know.
+  if (tutor.acceptingStudents === false && !input.confirmFull) {
+    return jsonNoStore(
+      {
+        error: `${tutor.displayName} has marked themselves full and is not taking new students. Schedule anyway only if they agreed to this one.`,
+        confirm: "tutor-full",
+      },
+      { status: 409 },
+    );
+  }
   // The Studio cannot seat a tutor without a login (`ensureStudioRoom`).
   const tutorUserId = tutor.userId;
   if (!tutorUserId) {
@@ -145,7 +162,11 @@ export async function POST(request: NextRequest) {
   // transaction below.
   let existing: { id: string; email: string; firstName: string | null; lastName: string | null } | null = null;
   if (input.studentId) {
-    existing = await prisma.user.findUnique({ where: { id: input.studentId }, select: STUDENT_FIELDS });
+    // The same filter as the picker: a tutor's or a staff login's id is not a student.
+    existing = await prisma.user.findFirst({
+      where: { id: input.studentId, accountType: "student", deletedAt: null },
+      select: STUDENT_FIELDS,
+    });
     if (!existing) return jsonNoStore({ error: "Student not found." }, { status: 404 });
     if (existing.id === tutorUserId) return jsonNoStore({ error: "Tutor and student cannot be the same person." }, { status: 400 });
   } else {

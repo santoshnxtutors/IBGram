@@ -504,6 +504,8 @@ describe("marking attendance", () => {
       await markAttendanceAction(markForm("present", "present"));
 
       expect(callsTo("demoBooking.updateMany")).toEqual([]);
+      // The Studio's end owns `endedAt`; the register must not stamp its own time over it.
+      expect((callsTo("teachingSession.updateMany")[0] as { data: object }).data).not.toHaveProperty("endedAt");
     });
   });
 

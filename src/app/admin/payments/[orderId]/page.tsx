@@ -120,7 +120,7 @@ export default async function AdminInvoicePage({ params, searchParams }: {
         description={`Order ${orderId}`}
       />
       <div className="mb-5 flex flex-wrap items-center gap-3">
-        <Link href="/admin/payments/" className={`${tab} ${tabIdle}`}>All payments</Link>
+        <Link href="/admin/payments/?status=all" className={`${tab} ${tabIdle}`}>All payments</Link>
         {payment?.status === "paid" && (
           <>
             <Link href={`${base}?copy=user`} className={`${tab} ${copy === "user" ? tabActive : tabIdle}`}>User invoice</Link>

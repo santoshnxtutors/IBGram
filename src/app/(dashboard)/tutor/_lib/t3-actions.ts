@@ -966,8 +966,8 @@ async function applyMark(
     const claimed = await tx.teachingSession.updateMany({
       where: { id: session.id, status: { not: "rescheduled" } },
       data: {
+        // No `endedAt`: the Studio's end owns it, and marking time is not when the class ended.
         status: change.outcome.sessionStatus,
-        ...(change.outcome.sessionStatus === "completed" ? { endedAt: now } : {}),
         ...(attribution ? { cancelledBy: attribution } : {}),
       },
     });

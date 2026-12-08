@@ -5,6 +5,9 @@ import { applyRevalidationTargets, jsonNoStore } from "@/lib/cache/revalidation"
 import { requireAdminRequest } from "../../_lib/admin-auth";
 import { isResponse, requireCapabilityForApi } from "../../_lib/access";
 import { mutateAs } from "../../_lib/audit";
+import { refuseOutOfScope } from "../../_lib/record-scope";
+
+import { scopeWhere, withScope } from "../../_lib/scope";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +31,7 @@ export async function GET(request: NextRequest) {
   const ctx = await requireCapabilityForApi("reviews.moderate");
   if (isResponse(ctx)) return ctx;
   const items = await prisma.tutorReview.findMany({
+    where: withScope({}, scopeWhere(ctx, "reviews")),
     orderBy: [{ createdAt: "desc" }],
     take: 500,
     include: { tutor: { select: { id: true, slug: true, displayName: true } } },
@@ -44,6 +48,8 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return jsonNoStore({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
 
   const { tutorId: rawTutorId, ...rest } = parsed.data;
+  const hidden = await refuseOutOfScope(ctx, "tutor", rawTutorId);
+  if (hidden) return hidden;
   const tutor = await prisma.tutor.findFirst({
     where: { OR: [{ id: rawTutorId }, { slug: rawTutorId }] },
     select: { id: true },

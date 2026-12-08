@@ -999,6 +999,7 @@ function AuditPanel({ audit, activity }: { audit: Section<AuditSection>; activit
 
   const activityColumns: Array<LedgerColumn<ActivityRow>> = [
     { key: "createdAt", header: "When", primary: true, cell: (row) => <Timestamp value={row.createdAt} /> },
+    { key: "viewer", header: "Who", cell: (row) => row.viewer },
     { key: "path", header: "Page", cell: (row) => row.path },
   ];
 

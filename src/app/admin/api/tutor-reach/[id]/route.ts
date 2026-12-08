@@ -6,6 +6,7 @@ import { TUTOR_REACH_CACHE_TAG, countWords } from "@/lib/cms/tutor-reach";
 import { requireAdminRequest } from "../../../_lib/admin-auth";
 import { isResponse, requireCapabilityForApi } from "../../../_lib/access";
 import { mutateAs, requireReason } from "../../../_lib/audit";
+import { refuseOutOfScope } from "../../../_lib/record-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -51,11 +52,17 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (isResponse(ctx)) return ctx;
 
   const { id } = await params;
+  const hidden = await refuseOutOfScope(ctx, "reachPage", id);
+  if (hidden) return hidden;
   const parsed = patchSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
     return jsonNoStore({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
   const { publishedAt, faqs, body, slug, ...rest } = parsed.data;
+
+  // Moving the page to another tutor stays inside the territory too.
+  const target = rest.tutorId ? await refuseOutOfScope(ctx, "tutor", rest.tutorId) : null;
+  if (target) return target;
 
   // Reject slug collision with a DIFFERENT page.
   let finalSlug: string | undefined;
@@ -102,6 +109,8 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   const reason = await requireReason(request);
   if (isResponse(reason)) return reason;
   const { id } = await params;
+  const hidden = await refuseOutOfScope(ctx, "reachPage", id);
+  if (hidden) return hidden;
   await mutateAs(ctx, {
     action: "tutorReachPage.delete",
     entityType: "TutorReachPage",

@@ -71,6 +71,7 @@ import {
   studentCounts,
 } from "@/lib/student/home";
 import { fetchMyStudentProfile, type StudentProfileView } from "@/lib/student/profile";
+import { NotShownNotice, useViewingAs } from "@/components/dashboard/ViewingAs";
 import {
   attendanceRate,
   sessionsRemaining,
@@ -182,6 +183,7 @@ export function StudentHomeClient({
   inline?: HomeInline;
 }) {
   const [state, setState] = useState<{ data: Loaded; failed: number } | null>(null);
+  const viewing = useViewingAs();
   // `home.now` is the SERVER's clock, so the first client render matches the
   // SSR output exactly; the interval below takes over from there.
   const [now, setNow] = useState(home.now);
@@ -199,6 +201,7 @@ export function StudentHomeClient({
   // that forbids setting state in an effect is flow-insensitive and only
   // accepts a promise continuation.
   useEffect(() => {
+    if (viewing) return;
     let live = true;
     loadHome().then(
       (result) => {
@@ -211,7 +214,7 @@ export function StudentHomeClient({
     return () => {
       live = false;
     };
-  }, [retry]);
+  }, [retry, viewing]);
 
   // Same shape, same reason. `viewerZone()` is synchronous; the promise is
   // only how state may be set from an effect in this repo.
@@ -230,7 +233,7 @@ export function StudentHomeClient({
     return () => clearInterval(timer);
   }, []);
 
-  const loading = state === null;
+  const loading = state === null && !viewing;
   const data = state?.data ?? NOTHING;
 
   const next = useMemo(() => nextBooking(data.bookings, now), [data.bookings, now]);
@@ -263,8 +266,8 @@ export function StudentHomeClient({
         // reviewed. Without them the row could never appear at all.
         classes: home.classes,
         invoiceId: inline?.invoiceId,
-      }).filter((item) => !resolved.has(item.id)),
-    [data, home.packages, home.outstandingInvoices, home.classes, inline?.invoiceId, resolved, now],
+      }).filter((item) => !resolved.has(item.id) && !(viewing && item.kind === "profile")),
+    [data, home.packages, home.outstandingInvoices, home.classes, inline?.invoiceId, resolved, now, viewing],
   );
 
   /**
@@ -426,15 +429,15 @@ export function StudentHomeClient({
           {
             id: "completed",
             label: "Classes done",
-            value: counts.completed,
-            hint: counts.completed ? "so far" : "none yet",
+            value: viewing ? "—" : counts.completed,
+            hint: viewing ? "not shown" : counts.completed ? "so far" : "none yet",
             href: "/student/schedule",
           },
         ]),
     {
       id: "unread",
       label: "Unread",
-      value: counts.unread,
+      value: viewing ? "—" : counts.unread,
       href: "/student/messages",
       tone: counts.unread > 0 ? "attention" : "default",
     },
@@ -576,6 +579,8 @@ export function StudentHomeClient({
         title={firstName ? `Hello, ${firstName}` : "Your classes"}
         lede="What happens next, and anything that needs you."
       />
+
+      {viewing && <NotShownNotice what="Demo requests and bookings, the profile and unread messages" />}
 
       {state && state.failed > 0 && (
         <InlineError onRetry={() => setRetry((count) => count + 1)}>
@@ -739,8 +744,8 @@ export function StudentHomeClient({
             )}
           </div>
 
-          {/* Profile strength. */}
-          <div className="mt-5 border-t pt-4" style={{ borderColor: "var(--ac-line)" }}>
+          {/* Profile strength. Read from the profile in the browser, so left out under view-as. */}
+          <div hidden={viewing} className="mt-5 border-t pt-4" style={{ borderColor: "var(--ac-line)" }}>
             <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
               <p className="font-semibold" style={{ color: "var(--ac-ink)" }}>
                 Profile strength

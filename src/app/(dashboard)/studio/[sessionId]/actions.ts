@@ -197,6 +197,23 @@ export async function snapshotBoardAction({
 }
 
 /**
+ * The newest saved still's elements, for a tutor whose board came back empty
+ * with nobody in the room holding it. An erase deletes the stills, so an erased
+ * board cannot come back this way.
+ */
+export async function latestBoardAction({ roomId }: { roomId: string }): Promise<unknown[]> {
+  const participant = await participantOf(roomId);
+  if (!participant || participant.role !== "tutor" || participant.invisible) return [];
+  const latest = await prisma.studioEvent.findFirst({
+    where: { roomId, kind: "board.snapshot" },
+    orderBy: { at: "desc" },
+    select: { payload: true },
+  });
+  const elements = (latest?.payload as { elements?: unknown } | null | undefined)?.elements;
+  return Array.isArray(elements) ? elements : [];
+}
+
+/**
  * Persist one data-channel message to the room's timeline.
  *
  * The chat, the hand raises and the pinned doubts are not decoration: §5.7.8

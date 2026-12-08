@@ -87,7 +87,7 @@ const LIVE_BOOKING = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  h.requireCapability.mockResolvedValue({ staffId: "me", userId: "user-me" });
+  h.requireCapability.mockResolvedValue({ staffId: "me", userId: "user-me", scopes: [] });
   h.mutateAs.mockImplementation(async (_ctx: unknown, input: { run: (tx: unknown) => Promise<unknown> }) =>
     input.run(db),
   );

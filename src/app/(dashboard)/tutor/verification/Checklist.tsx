@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 
+import { useViewingAs } from "@/components/dashboard/ViewingAs";
 import { InlineError, Spine, StatusDot, Timestamp, TrackMeter, tutorButton } from "@/components/tutor";
 import type { RequirementState, RequirementVerdict } from "@/lib/tutor/verification-state";
 
@@ -74,6 +75,8 @@ export function RequirementRow({
   const latest = documents[0];
   const destination = DESTINATION[item.key];
   const hint = isDocument ? DOCUMENT_HINT[item.key] : destination?.what;
+  // A new-tab link to `/api` would be answered as the staff member, so it is not offered.
+  const viewing = useViewingAs();
 
   return (
     <li className="border-b last:border-b-0" style={{ borderColor: "var(--ac-line)" }}>
@@ -124,14 +127,18 @@ export function RequirementRow({
 
           {latest && (
             <p className="flex min-w-0 flex-wrap items-center gap-x-2" style={{ color: "var(--ac-ink-3)" }}>
-              <a
-                href={`/api/tutor/documents/?id=${encodeURIComponent(latest.id)}`}
-                target="_blank"
-                rel="noreferrer"
-                className="min-w-0 truncate underline"
-              >
-                {latest.filename}
-              </a>
+              {viewing ? (
+                <span className="min-w-0 truncate">{latest.filename} (not opened while viewing as another user)</span>
+              ) : (
+                <a
+                  href={`/api/tutor/documents/?id=${encodeURIComponent(latest.id)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="min-w-0 truncate underline"
+                >
+                  {latest.filename}
+                </a>
+              )}
               <span aria-hidden>·</span>
               <Timestamp value={latest.createdAt} />
             </p>

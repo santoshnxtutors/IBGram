@@ -15,7 +15,10 @@ const h = vi.hoisted(() => ({
   updatePage: vi.fn(),
   writeGeneratedPageToDb: vi.fn(),
   saveGeneratedPage: vi.fn(),
+  existingOpeningVerdict: vi.fn(),
 }));
+
+vi.mock("../../../_lib/generator-queue", () => ({ existingOpeningVerdict: h.existingOpeningVerdict }));
 
 vi.mock("../../../_lib/admin-data", () => ({
   getPageById: h.getPageById,
@@ -56,6 +59,7 @@ beforeEach(() => {
   h.order.length = 0;
   h.getPageById.mockResolvedValue({ id: "p-1", url: "/ib-tutors/pune/", internalLinks: [] });
   h.updatePage.mockResolvedValue(SAVED);
+  h.existingOpeningVerdict.mockResolvedValue({ blocked: false, score: 0, against: null, kind: "none" });
   h.writeGeneratedPageToDb.mockImplementation(async () => {
     h.order.push("database");
     return { ok: true, id: "gp-1" };
@@ -84,6 +88,16 @@ describe("audited page saves run on the audit transaction", () => {
     const res = await pages.POST(json("http://localhost/admin/api/pages", "POST", { page: { pageId: "p-1" } }));
 
     expect(res.status).toBe(400);
+    expect(h.saveGeneratedPage).not.toHaveBeenCalled();
+  });
+
+  it("POST /admin/api/pages refuses a draft the similarity gate holds back, and writes nothing", async () => {
+    h.existingOpeningVerdict.mockResolvedValue({ blocked: true, score: 0.8, against: "/ib-tutors/mumbai/", kind: "existing" });
+    const res = await pages.POST(json("http://localhost/admin/api/pages", "POST", { page: { pageId: "p-1" } }));
+
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toMatch(/80% the same as \/ib-tutors\/mumbai\//);
+    expect(h.writeGeneratedPageToDb).not.toHaveBeenCalled();
     expect(h.saveGeneratedPage).not.toHaveBeenCalled();
   });
 

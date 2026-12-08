@@ -15,6 +15,8 @@ import { isResponse, requireCapabilityForApi } from "../../_lib/access";
 import { mutateAs } from "../../_lib/audit";
 import { slugifyAdmin } from "../../_lib/admin-url";
 
+import { isUnscoped, scopeWhere, withScope } from "../../_lib/scope";
+
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
@@ -24,7 +26,12 @@ export async function GET(request: NextRequest) {
   const ctx = await requireCapabilityForApi("people.view");
   if (isResponse(ctx)) return ctx;
 
-  return jsonNoStore({ tutors: await getTutors() });
+  const tutors = await getTutors();
+  if (isUnscoped(ctx.scopes)) return jsonNoStore({ tutors });
+  const mine = new Set(
+    (await prisma.tutor.findMany({ where: withScope({}, scopeWhere(ctx, "tutors")), select: { id: true } })).map((t) => t.id),
+  );
+  return jsonNoStore({ tutors: tutors.filter((t) => mine.has(t.id)) });
 }
 
 export async function POST(request: NextRequest) {

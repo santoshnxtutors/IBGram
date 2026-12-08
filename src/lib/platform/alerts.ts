@@ -81,11 +81,14 @@ export async function gatherAlertReadings(now: Date): Promise<AlertReadings> {
     loadCertificates(now),
     loadDeploys(),
     // A failed row is a signed delivery whose handler threw; a replay that
-    // works sets it back to "received", which is what resolves the alert.
+    // works sets it back to "received", which is what resolves the alert. Age
+    // alone does not: one nobody has replayed keeps it open.
+    // ponytail: a replayed row still "failed" drops out after a day, because a
+    // replay with nothing to apply leaves that status behind too.
     prisma.integrationEvent
       .groupBy({
         by: ["source"],
-        where: { direction: "in", status: "failed", createdAt: { gte: since } },
+        where: { direction: "in", status: "failed", OR: [{ replayCount: 0 }, { createdAt: { gte: since } }] },
         _count: { _all: true },
       })
       .then((rows) => rows.map((row) => ({ source: row.source, failed: row._count._all })))
@@ -207,7 +210,7 @@ export async function sweepPlatformAlerts(now: Date = new Date()): Promise<Alert
       where: { resolvedAt: null },
       orderBy: { createdAt: "asc" },
       take: OPEN_SCAN_CAP,
-      select: { id: true, kind: true, openKey: true },
+      select: { id: true, kind: true, openKey: true, severity: true, meta: true },
     });
     const openByKey = new Map(open.map((row) => [row.openKey ?? "", row]));
     const firingKeys = new Set(firing.map(openKeyOf));
@@ -217,12 +220,26 @@ export async function sweepPlatformAlerts(now: Date = new Date()): Promise<Alert
       const existing = openByKey.get(openKey);
       try {
         if (existing) {
+          // Warn that has become critical is told again, once per alert: the
+          // flag in `meta` stops a reading hovering on the line paging each tick.
+          const wasEscalated = (existing.meta as { escalated?: boolean } | null)?.escalated === true;
+          const escalates = !wasEscalated && existing.severity === "warn" && alert.severity === "critical";
           await prisma.platformAlert.update({
             where: { id: existing.id },
-            data: { lastSeenAt: now, message: alert.message, severity: alert.severity, meta: alert.meta },
+            data: {
+              lastSeenAt: now,
+              message: alert.message,
+              severity: alert.severity,
+              meta: wasEscalated || escalates ? { ...alert.meta, escalated: true } : alert.meta,
+            },
             select: { id: true },
           });
           result.updated += 1;
+          if (escalates) {
+            // Its own subject, or the notice already sent for the warning dedupes this one away.
+            const notified = await announce(`${existing.id}:critical`, alert);
+            if (notified) result.errors.push(`${openKey}: escalated, but ${notified}`);
+          }
           continue;
         }
         const created = await prisma.platformAlert.create({

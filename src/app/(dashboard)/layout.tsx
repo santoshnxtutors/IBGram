@@ -3,7 +3,9 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { PageTitle, Panel } from "@/components/tutor";
 import { DashboardFrame } from "@/components/dashboard/DashboardFrame";
+import { ViewingAsProvider } from "@/components/dashboard/ViewingAs";
 import { ImpersonationBanner } from "@/app/admin/_components/ImpersonationBanner";
+import { viewAsSession } from "@/app/admin/_lib/impersonation";
 import { getServerUser } from "@/lib/auth/server";
 import { loginPath, PATHNAME_HEADER } from "@/lib/return-to";
 import { maintenanceState } from "@/lib/settings/store";
@@ -70,32 +72,36 @@ export default async function DashboardLayout({
    * printed over the top of one in progress.
    */
   const maintenance = await maintenanceState();
+  // Null unless this request is honoured as a view-as one (cached with the lookup above).
+  const viewing = await viewAsSession();
 
   return (
-    <DashboardFrame name={name}>
-      <ImpersonationBanner surface="dashboard" />
-      {maintenance.on ? (
-        <MaintenanceGate
-          notice={
-            <div className="space-y-4">
-              <PageTitle title="Back shortly" lede={maintenance.message} />
-              <Panel className="p-4">
-                <p style={{ color: "var(--ac-ink-2)" }}>
-                  {maintenance.until
-                    ? `Expected back: ${maintenance.until}.`
-                    : "No end time has been given yet."}{" "}
-                  Nothing you have booked is cancelled and nothing you have sent is lost. Classes
-                  already in your calendar are unaffected.
-                </p>
-              </Panel>
-            </div>
-          }
-        >
-          {children}
-        </MaintenanceGate>
-      ) : (
-        children
-      )}
-    </DashboardFrame>
+    <ViewingAsProvider user={viewing?.user ?? null}>
+      <DashboardFrame name={name}>
+        <ImpersonationBanner surface="dashboard" />
+        {maintenance.on ? (
+          <MaintenanceGate
+            notice={
+              <div className="space-y-4">
+                <PageTitle title="Back shortly" lede={maintenance.message} />
+                <Panel className="p-4">
+                  <p style={{ color: "var(--ac-ink-2)" }}>
+                    {maintenance.until
+                      ? `Expected back: ${maintenance.until}.`
+                      : "No end time has been given yet."}{" "}
+                    Nothing you have booked is cancelled and nothing you have sent is lost. Classes
+                    already in your calendar are unaffected.
+                  </p>
+                </Panel>
+              </div>
+            }
+          >
+            {children}
+          </MaintenanceGate>
+        ) : (
+          children
+        )}
+      </DashboardFrame>
+    </ViewingAsProvider>
   );
 }

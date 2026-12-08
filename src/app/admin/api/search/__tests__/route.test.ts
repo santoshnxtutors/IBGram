@@ -39,9 +39,9 @@ vi.mock("@/lib/db", () => ({
   prisma: {
     teamMember: { findMany: async () => state.teams },
     savedView: {
-      findMany: async (args: { where: unknown }) => {
+      findMany: async (args: { where: unknown; take?: number }) => {
         state.viewWhere = args.where;
-        return state.views;
+        return state.views.slice(0, args.take);
       },
     },
     $queryRaw: async (strings: TemplateStringsArray, ...values: unknown[]) => {
@@ -209,6 +209,14 @@ describe("GET /admin/api/search saved views", () => {
       "students",
       "tutors",
     ]);
+  });
+
+  it("keeps my own views when other teams' shared views outnumber them", async () => {
+    state.views = [
+      ...Array.from({ length: 150 }, (_, i) => view(`stranger-${i}`, "staff-other", "tutors", true, ["team-b"])),
+      view("own", "staff-me", "tutors", false, []),
+    ];
+    expect((await search("")).views.map((entry) => entry.id)).toEqual(["own"]);
   });
 
   it("ranks views by the query", async () => {

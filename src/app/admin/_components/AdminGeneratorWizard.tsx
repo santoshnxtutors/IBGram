@@ -66,7 +66,7 @@ export function AdminGeneratorWizard() {
       body: JSON.stringify({ page: result.page }),
     });
     const json = await response.json();
-    setMessage(json.message || "Draft saved.");
+    setMessage(response.ok ? json.message || "Draft saved." : json.error || "The draft was not saved.");
     setLoading(false);
   }
 

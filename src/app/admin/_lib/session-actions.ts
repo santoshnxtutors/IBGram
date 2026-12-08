@@ -1307,8 +1307,8 @@ export async function markAttendanceAction(form: FormData): Promise<SessionActio
         const claimed = await tx.teachingSession.updateMany({
           where: { id: session.id, status: { not: "rescheduled" } },
           data: {
+            // No `endedAt`: the Studio's end owns it, and marking time is not when the class ended.
             status: outcome.sessionStatus,
-            ...(outcome.sessionStatus === "completed" ? { endedAt: now } : {}),
             // A correction back to "completed" clears it, so the tutor is not blamed for a class they taught.
             ...(attribute ? { cancelledBy } : {}),
           },

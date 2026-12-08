@@ -324,6 +324,33 @@ describe("dispatchEvent", () => {
     expect(mail.sendMailWithId).not.toHaveBeenCalled();
   });
 
+  it("skips the channel a person was already told on directly, and nothing else", async () => {
+    db.notificationRule.findMany.mockResolvedValue([rule({ channels: ["inapp", "email"] })]);
+    db.notification.createMany.mockResolvedValue({ count: 1 });
+
+    const emailed = await dispatchEvent({ ...event, payload: { emailedUserIds: ["u1"] } });
+    expect(emailed).toMatchObject({ emails: 0, inapp: 1 });
+
+    const notified = await dispatchEvent({ ...event, payload: { notifiedUserIds: ["u1"] } });
+    expect(notified).toMatchObject({ emails: 1, inapp: 0 });
+  });
+
+  it("links a broadcast's bell row to the audience's own messages page", async () => {
+    db.user.findMany.mockResolvedValue([RECIPIENT]);
+    db.notification.createMany.mockResolvedValue({ count: 1 });
+    for (const [audience, href] of [
+      ["student", "/student/messages/?c=th1"],
+      ["tutor", "/tutor/messages/?c=th1"],
+    ]) {
+      db.notification.createMany.mockClear();
+      db.notificationRule.findMany.mockResolvedValue([rule({ audience, channels: ["inapp"] })]);
+
+      await dispatchEvent({ type: "broadcast.sent", subjectType: "Thread", subjectId: "th1", payload: {} });
+
+      expect(db.notification.createMany.mock.calls[0]![0].data[0]).toMatchObject({ href });
+    }
+  });
+
   it("gives a digest-only staff recipient the in-app row the staff digest collects, and no email", async () => {
     db.notificationRule.findMany.mockResolvedValue([rule({ audience: "staff", audienceRef: "", channels: ["digest"] })]);
     db.staffMember.findMany.mockResolvedValue([{ id: "s1", user: RECIPIENT }]);

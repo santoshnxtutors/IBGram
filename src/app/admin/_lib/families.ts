@@ -3,8 +3,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 
 import { prisma } from "@/lib/db";
-import { emailLayout } from "@/lib/mail";
-import { sendGuardedEmail } from "@/lib/notifications/send";
+import { sendTemplatedEmail } from "@/lib/email-templates/send";
 
 import { requireCapability, requireConfirmed } from "./access";
 import { mutate } from "./audit";
@@ -697,36 +696,16 @@ export async function inviteParent(input: {
   // runs with max_connections=100 — a slow mail server would starve the pool.
   //
   // `user.credentials` is transactional: it carries the temporary password, so
-  // the ceilings and the kill switch do not apply. `templateKey` stays null —
-  // this is the one place that builds its HTML inline, with no template behind
-  // it for the editor to point at.
-  const { ok: emailed } = await sendGuardedEmail({
+  // the ceilings and the kill switch do not apply.
+  const { ok: emailed } = await sendTemplatedEmail({
     eventType: "user.credentials",
     to: email,
-    subject: `Your IB Gram parent account for ${family.name}`,
-    html: emailLayout(
-      "Your IB Gram parent account",
-      `<p>Hello ${escapeHtml(fullName)},</p>
-       <p>An IB Gram coordinator has set up a parent account for <strong>${escapeHtml(family.name)}</strong>, so you can see your children's demos, sessions and payments in one place.</p>
-       <p>Sign in with:</p>
-       <p><strong>Email:</strong> ${escapeHtml(email)}<br/>
-          <strong>Temporary password:</strong> <code>${escapeHtml(password)}</code></p>
-       <p>Please change the password the first time you sign in.</p>`,
-    ),
-    text: `Hello ${fullName},\n\nAn IB Gram coordinator has set up a parent account for ${family.name}.\n\nEmail: ${email}\nTemporary password: ${password}\n\nPlease change it the first time you sign in.`,
+    templateKey: "parent.credentials",
+    mustShow: password,
+    variables: { name: fullName, familyName: family.name, email, password },
   });
 
   return { memberId: created.memberId, label: fullName, emailed, linkedExisting: false };
-}
-
-/** Minimal escaping for the one place this module builds HTML. */
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
 }
 
 /**

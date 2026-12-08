@@ -17,7 +17,8 @@ vi.mock("../../_lib/audit", () => ({
 }));
 
 import type { LogPage } from "../../_lib/logs-admin";
-import { LogCapBanner, withCursor } from "../_chrome";
+import { recordActivity } from "../../_lib/audit";
+import { LogCapBanner, recordLogView, withCursor } from "../_chrome";
 
 const PAGE: LogPage = {
   rows: [],
@@ -56,5 +57,18 @@ describe("LogCapBanner", () => {
   it("adds the cursor to a bare path and to one with a query", () => {
     expect(withCursor("/admin/logs/audit/", "t~1")).toBe("/admin/logs/audit/?before=t~1");
     expect(withCursor("/admin/logs/audit/?kind=money", null)).toBe("/admin/logs/audit/?kind=money");
+  });
+});
+
+describe("following a log", () => {
+  it("records the read once, not on every refresh", async () => {
+    await recordLogView("/admin/logs/app/?follow=1", undefined, true);
+    await recordLogView("/admin/logs/app/?follow=1", undefined, true);
+    expect(recordActivity).toHaveBeenCalledTimes(1);
+
+    // An ordinary open is always recorded.
+    await recordLogView("/admin/logs/app/", undefined);
+    await recordLogView("/admin/logs/app/", undefined);
+    expect(recordActivity).toHaveBeenCalledTimes(3);
   });
 });

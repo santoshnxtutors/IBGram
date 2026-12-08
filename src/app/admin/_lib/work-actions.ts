@@ -17,6 +17,7 @@ import {
 
 import { AccessDeniedError, isMissingTableError, requireCapability } from "./access";
 import { AuditRequiredError, mutateAs } from "./audit";
+import { inTerritory } from "./record-scope";
 import { isPlaceholderStaffId } from "./work";
 
 /**
@@ -117,6 +118,7 @@ export async function createWorkItemAction(form: FormData): Promise<WorkActionRe
     if (!assignee.ok) return assignee;
 
     const leadId = text(form, "leadId") || null;
+    if (leadId && !(await inTerritory(ctx, "demandLead", leadId))) return { ok: false, error: "That lead no longer exists." };
 
     await mutateAs(ctx, {
       action: "work.create",
@@ -658,7 +660,7 @@ function appendNote(existing: string | null, line: string): string {
 }
 
 const routingSchema = z.object({
-  mode: z.enum(["on-today", "off", "pause", "resume"], { message: "Choose on duty, off duty, pause or resume." }),
+  mode: z.enum(["on-today", "off", "always", "pause", "resume"], { message: "Choose on duty, off duty, always available, pause or resume." }),
   until: z.string({ message: "When does your duty end?" }).trim().max(40, { message: "When does your duty end?" }),
 });
 
@@ -667,7 +669,7 @@ const DUTY_MAX_AHEAD_MS = 36 * 60 * 60_000;
 
 /**
  * The signed-in person's own routing switches: on duty until tonight, off duty
- * now, and pause or resume the queue. The router already honours both
+ * now, back to no duty window, and pause or resume the queue. The router already honours both
  * (`isAvailable`); until now nothing but offboarding could set them.
  *
  * Self only. Whose duty it is comes from the session, never from the form, so
@@ -693,12 +695,15 @@ export async function setMyRoutingAction(form: FormData): Promise<WorkActionResu
     }
 
     const now = new Date();
-    let data: { onDutyUntil: Date } | { queuePaused: boolean };
+    let data: { onDutyUntil: Date | null } | { queuePaused: boolean };
     if (mode === "pause" || mode === "resume") {
       data = { queuePaused: mode === "pause" };
     } else if (mode === "off") {
       // A window that has already ended: `isAvailable` skips it from now on.
       data = { onDutyUntil: now };
+    } else if (mode === "always") {
+      // No window at all, or one ended window keeps you out of routing for good.
+      data = { onDutyUntil: null };
     } else {
       const until = new Date(parsed.data.until);
       if (Number.isNaN(until.getTime()) || until <= now || until.getTime() - now.getTime() > DUTY_MAX_AHEAD_MS) {
@@ -712,7 +717,7 @@ export async function setMyRoutingAction(form: FormData): Promise<WorkActionResu
       entityType: "StaffMember",
       entityId: self.id,
       before: { onDutyUntil: self.onDutyUntil?.toISOString() ?? null, queuePaused: self.queuePaused },
-      after: "onDutyUntil" in data ? { onDutyUntil: data.onDutyUntil.toISOString() } : data,
+      after: "onDutyUntil" in data ? { onDutyUntil: data.onDutyUntil?.toISOString() ?? null } : data,
       run: (tx) => tx.staffMember.update({ where: { id: self.id }, data, select: { id: true } }),
     });
 
@@ -720,6 +725,7 @@ export async function setMyRoutingAction(form: FormData): Promise<WorkActionResu
     const message = {
       "on-today": "On duty until tonight. New leads can be routed to you.",
       off: "Off duty. New leads go to someone else.",
+      always: "Duty window cleared. You are available whenever your queue is not paused.",
       pause: "Queue paused. New leads go to someone else until you resume.",
       resume: "Queue resumed. New leads can be routed to you.",
     }[mode];

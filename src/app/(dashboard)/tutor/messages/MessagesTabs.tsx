@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Bell, CheckCheck, LifeBuoy, MessageSquare, Users } from "lucide-react";
 
 import { DashboardThreads } from "@/components/threads/DashboardThreads";
+import { NotWhileViewing } from "@/components/dashboard/ViewingAs";
 import { EmptyInvite, InlineError, Panel, Section, Spine, StatusDot, Timestamp, tutorButton } from "@/components/tutor";
 import { CHANNELS, CHANNEL_LABELS, type Channel } from "@/lib/notifications/types";
 
@@ -99,7 +100,9 @@ export function MessagesTabs({
             <LifeBuoy className="mt-0.5 size-4 shrink-0" style={{ color: "var(--ac-azure-600)" }} />
             <span>{supportWindow}</span>
           </p>
-          <DashboardThreads />
+          <NotWhileViewing what="Chat conversations and contacts">
+            <DashboardThreads />
+          </NotWhileViewing>
         </>
       ) : tab === "parents" ? (
         parents

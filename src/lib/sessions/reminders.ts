@@ -1,8 +1,7 @@
 import "server-only";
 
 import { prisma } from "@/lib/db";
-import { emailLayout } from "@/lib/mail";
-import { sendGuardedEmail } from "@/lib/notifications/send";
+import { sendTemplatedEmail } from "@/lib/email-templates/send";
 import { effectiveChannels } from "@/lib/notifications/types";
 import { notifyUsers } from "@/lib/notify/user";
 
@@ -19,8 +18,8 @@ import { inZone, isValidTimeZone } from "./timezone";
  * switched the email off still gets the bell notice, which is what "turn off
  * reminder emails" means.
  *
- * Email goes through `sendGuardedEmail`, so the volume ceilings, suppression
- * list and kill switch all apply. These events are not transactional.
+ * Email goes through `sendTemplatedEmail` (editable as `class.reminder`), so
+ * the volume ceilings, suppression list and kill switch all apply. These events are not transactional.
  */
 
 const SITE = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.ibgram.com").replace(/\/$/, "");
@@ -104,38 +103,17 @@ export async function sendReminder(
   });
   if (!channels.includes("email")) return { inapp: raised.created, emailed: false };
 
-  const sent = await sendGuardedEmail({
+  const sent = await sendTemplatedEmail({
     eventType: reminder.eventType,
     to: to.email,
-    ...reminderEmail(reminder, to.name, when),
+    templateKey: "class.reminder",
+    variables: {
+      name: to.name,
+      heading: reminder.heading,
+      subject: reminder.subject,
+      when,
+      joinUrl: reminder.joinUrl ?? "",
+    },
   });
   return { inapp: raised.created, emailed: sent.ok };
-}
-
-const ENTITIES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
-const escape = (value: string) => value.replace(/[&<>"']/g, (ch) => ENTITIES[ch] ?? ch);
-
-function reminderEmail(reminder: Reminder, name: string, when: string) {
-  const first = name.split(" ")[0] || "there";
-  const para = (html: string) => `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#374151;">${html}</p>`;
-
-  const html = emailLayout(
-    reminder.heading,
-    para(`Hi ${escape(first)},`) +
-      para(`<strong>${escape(reminder.subject)}</strong>, ${escape(when)}.`) +
-      (reminder.joinUrl
-        ? para(`<a href="${escape(reminder.joinUrl)}" style="color:#0f766e;font-weight:600;">Join the class</a>`)
-        : ""),
-  );
-
-  const text = [
-    `Hi ${first},`,
-    "",
-    `${reminder.subject}, ${when}.`,
-    reminder.joinUrl ? `\nJoin: ${reminder.joinUrl}` : "",
-    "",
-    "- IB Gram",
-  ].join("\n");
-
-  return { subject: `${reminder.heading}: ${reminder.subject}`, html, text };
 }

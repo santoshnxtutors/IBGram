@@ -11,6 +11,8 @@ import { TUTOR_REACH_CACHE_TAG } from "@/lib/cms/tutor-reach";
 import { isMissingTableError, requireCapability, requireConfirmed, type StaffContext } from "./access";
 import { mutate, mutateAs } from "./audit";
 import { outranks, type StaffLevelName } from "./capabilities";
+import { inTerritory } from "./record-scope";
+import { scopeWhere, withScope } from "./scope";
 
 /**
  * Account control: pause, sign out, delete recoverably, restore, erase.
@@ -304,9 +306,10 @@ export async function softDeleteTutor(input: {
   tutorId: string;
   reason: string;
 }): Promise<SoftDeleteResult> {
-  await requireConfirmed("tutors.edit", input.reason);
+  const ctx = await requireConfirmed("tutors.edit", input.reason);
 
-  const snapshot = await readTutorSnapshot(input.tutorId);
+  // Outside the territory reads exactly like a tutor who does not exist.
+  const snapshot = (await inTerritory(ctx, "tutor", input.tutorId)) ? await readTutorSnapshot(input.tutorId) : null;
   if (!snapshot) throw new AccountControlError(`No tutor found for "${input.tutorId}".`);
   if (snapshot.tutor.deletedAt) {
     throw new AccountControlError(
@@ -456,13 +459,15 @@ export async function restoreTutor(input: {
   reason: string;
   now?: Date;
 }): Promise<RestoreResult> {
-  await requireConfirmed("tutors.edit", input.reason);
+  const ctx = await requireConfirmed("tutors.edit", input.reason);
   const now = input.now ?? new Date();
 
-  const tutor = await prisma.tutor.findFirst({
-    where: { OR: [{ id: input.tutorId }, { slug: input.tutorId }] },
-    select: { id: true, slug: true, displayName: true, deletedAt: true, userId: true },
-  });
+  const tutor = (await inTerritory(ctx, "tutor", input.tutorId))
+    ? await prisma.tutor.findFirst({
+        where: { OR: [{ id: input.tutorId }, { slug: input.tutorId }] },
+        select: { id: true, slug: true, displayName: true, deletedAt: true, userId: true },
+      })
+    : null;
   if (!tutor) throw new AccountControlError(`No tutor found for "${input.tutorId}".`);
   if (!tutor.deletedAt) {
     throw new AccountControlError(`${tutor.displayName} is not deleted, so there is nothing to restore.`);
@@ -561,12 +566,15 @@ export type RecoverableTutor = {
  * about what "2 days left" means mid-render.
  */
 export async function listRecoverable(input: { now?: Date } = {}): Promise<RecoverableTutor[]> {
-  await requireCapability("tutors.edit");
+  const ctx = await requireCapability("tutors.edit");
   const now = input.now ?? new Date();
 
   const rows = await prisma.tutor.findMany({
     // An erased tutor is not recoverable, however recent its restamped deletedAt.
-    where: { deletedAt: { gte: new Date(now.getTime() - RECOVERY_WINDOW_DAYS * DAY_MS) }, displayName: { not: "Erased account" } },
+    where: withScope(
+      { deletedAt: { gte: new Date(now.getTime() - RECOVERY_WINDOW_DAYS * DAY_MS) }, displayName: { not: "Erased account" } },
+      scopeWhere(ctx, "tutors"),
+    ),
     select: { id: true, slug: true, displayName: true, userId: true, deletedAt: true },
     orderBy: { deletedAt: "asc" },
     // Rendered on /admin/system/deletions: bounded like the pending list beside it.
@@ -596,10 +604,14 @@ export async function listRecoverable(input: { now?: Date } = {}): Promise<Recov
 /* Pause / resume                                                             */
 /* -------------------------------------------------------------------------- */
 
-/** The team's newest pause or resume decides, as in /api/tutor/visibility. */
+/**
+ * The team's newest pause or resume decides, as in /api/tutor/visibility. A
+ * later self-hide means the team's pause is spent: the tutor could only hide a
+ * live profile, so something (bulk, in-place edit) had reactivated them since.
+ */
 async function pausedByTeam(tutorId: string): Promise<boolean> {
   const last = await prisma.auditLog.findFirst({
-    where: { entityType: "Tutor", entityId: tutorId, action: { in: ["tutor.pause", "tutor.resume"] } },
+    where: { entityType: "Tutor", entityId: tutorId, action: { in: ["tutor.pause", "tutor.resume", "tutor.self_hide"] } },
     orderBy: { createdAt: "desc" },
     select: { action: true },
   });
@@ -619,12 +631,14 @@ async function setTutorStatus(
   status: "paused" | "active",
   action: string,
 ): Promise<{ tutorId: string; status: "paused" | "active" }> {
-  await requireCapability("tutors.edit");
+  const ctx = await requireCapability("tutors.edit");
 
-  const tutor = await prisma.tutor.findFirst({
-    where: { OR: [{ id: input.tutorId }, { slug: input.tutorId }] },
-    select: { id: true, slug: true, status: true, displayName: true, deletedAt: true },
-  });
+  const tutor = (await inTerritory(ctx, "tutor", input.tutorId))
+    ? await prisma.tutor.findFirst({
+        where: { OR: [{ id: input.tutorId }, { slug: input.tutorId }] },
+        select: { id: true, slug: true, status: true, displayName: true, deletedAt: true },
+      })
+    : null;
   if (!tutor) throw new AccountControlError(`No tutor found for "${input.tutorId}".`);
   if (tutor.deletedAt) {
     throw new AccountControlError(
@@ -708,6 +722,10 @@ export async function forceSignOut(input: {
     (user.roles.some((entry) => entry.role.name === "super_admin") ? "owner" : null);
   if (targetLevel && !outranks(ctx.level, targetLevel)) {
     throw new AccountControlError("You cannot sign out someone at or above your own level.");
+  }
+  // Staff logins sit in no territory; the level rule above is theirs.
+  if (!targetLevel && !(await inTerritory(ctx, "account", user.id))) {
+    throw new AccountControlError(`No account found for "${input.userId}".`);
   }
 
   return mutate({
@@ -816,6 +834,9 @@ export async function eraseAccount(input: {
   reason: string;
 }): Promise<EraseResult> {
   const ctx = await requireConfirmed("access.manage", input.reason);
+  if (!(await inTerritory(ctx, "account", input.userId))) {
+    throw new AccountControlError(`No account found for "${input.userId}".`);
+  }
   return eraseAccountAs(ctx, input);
 }
 

@@ -174,13 +174,20 @@ const OPTIMISABLE = new Set(["image/jpeg", "image/png", "image/webp", "image/avi
  * keeps an alpha channel, so a transparent PNG stays transparent.
  *
  * Null means "store the upload as it came": under budget, not a raster format,
- * animated, unreadable, no smaller after re-encoding, or no sharp on this
- * server — it arrives as Next's optional dependency, not this app's.
+ * animated, unreadable, or no smaller after re-encoding.
+ *
+ * "no-sharp" also stores it as it came, but says an over-weight image went
+ * through unoptimised: sharp arrives as Next's optional dependency, not this
+ * app's, so a server can be without it.
  */
-export async function optimiseImage(file: File): Promise<{ file: File; width: number; height: number } | null> {
+export async function optimiseImage(file: File): Promise<{ file: File; width: number; height: number } | "no-sharp" | null> {
   if (!OPTIMISABLE.has(file.type)) return null;
   const sharp = await import("sharp").then((module) => module.default).catch(() => null);
-  if (!sharp) return null;
+  if (!sharp) {
+    console.warn(`[uploads] sharp is not installed on this server: ${file.name} (${file.size} bytes) was not optimised.`);
+    // Width cannot be measured without it, so only the byte budget can be judged.
+    return file.size > HEAVY_BYTES ? "no-sharp" : null;
+  }
 
   try {
     const input = Buffer.from(await file.arrayBuffer());

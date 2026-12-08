@@ -41,7 +41,7 @@ import {
 } from "@/lib/studio/board";
 import { type BoardPage, FIRST_PAGE_ID } from "@/lib/studio/pages";
 
-import { snapshotBoardAction } from "./actions";
+import { latestBoardAction, snapshotBoardAction } from "./actions";
 import { BoardPages } from "./BoardPages";
 
 /**
@@ -99,6 +99,11 @@ type Props = {
    */
   canPublish?: boolean;
 };
+
+/** How long the room gets to answer a catch-up before the saved board is used. */
+const RESTORE_AFTER_MS = 2_000;
+
+const RESTORED = "This is the last saved copy of the board. If you were on a later page, it is shown here on this one.";
 
 /** Said to the drawer when something they drew cannot travel live. */
 const TOO_BIG =
@@ -374,6 +379,49 @@ export function Board({ room, roomId, canDraw, canPublish = false }: Props) {
       { reliable: true, topic: BOARD_TOPIC },
     );
   }, [api, room, canDraw, publish]);
+
+  /**
+   * Nobody answered, and this is the drawer: a reload with no other seat
+   * holding the board. Put the newest saved still back.
+   *
+   * Only onto an untouched first page, checked again after the read, so it can
+   * never lay an old copy over strokes that arrived or were drawn meanwhile.
+   *
+   * ponytail: a still does not record its page, so only that one board comes
+   * back, on page 1. Store the page id in the payload to rebuild the rail.
+   */
+  useEffect(() => {
+    if (!api || !canDraw) return;
+    let live = true;
+    const untouched = () =>
+      openId.current === FIRST_PAGE_ID &&
+      store.current.size === 0 &&
+      latest.current.length === 0 &&
+      api.getSceneElements().length === 0;
+    const timer = setTimeout(async () => {
+      if (!untouched()) return;
+      let kept;
+      try {
+        kept = parseBoardFrame(await latestBoardAction({ roomId }));
+      } catch {
+        return;
+      }
+      if (!live || kept?.kind !== "elements" || !untouched()) return;
+      applying.current = true;
+      api.updateScene({ elements: kept.elements });
+      applying.current = false;
+      latest.current = kept.elements;
+      setElements(kept.elements);
+      // Already saved: restoring is not a change to record again.
+      saved.current = boardSignature(kept.elements);
+      publish();
+      setNotice(RESTORED);
+    }, RESTORE_AFTER_MS);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [api, canDraw, roomId, publish]);
 
   /**
    * Save the board, if it changed since the last save.

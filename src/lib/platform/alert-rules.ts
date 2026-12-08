@@ -76,7 +76,7 @@ export type AlertReadings = {
   certificates: Array<{ domain: string; daysLeft: number | null; error: string | null }> | null;
   /** The newest finished deploy run, or `{ run: null }` when there is none yet. */
   deploy: { run: { id: number; conclusion: string | null; sha: string; url: string } | null } | null;
-  /** Failed inbound deliveries in the last 24 hours, per source. */
+  /** Failed inbound deliveries, per source: every unreplayed one, plus the last 24 hours'. */
   webhooks: Array<{ source: string; failed: number }> | null;
   emailQueue: { stuck: number } | null;
 };
@@ -239,7 +239,7 @@ export function evaluateAlerts(readings: AlertReadings): AlertEvaluation {
         kind: "webhook_failed",
         key: row.source,
         severity: "critical",
-        message: `${row.failed} signed ${row.source} webhook${row.failed === 1 ? "" : "s"} failed in the last 24 hours. A payment or bounce may not have been recorded; replay from the webhook inbox.`,
+        message: `${row.failed} signed ${row.source} webhook${row.failed === 1 ? "" : "s"} failed and not yet recovered. A payment or bounce may not have been recorded; replay from the webhook inbox.`,
         meta: { failed: row.failed },
       });
     }

@@ -147,6 +147,8 @@ export default function RootLayout({
             window.gtag = window.gtag || function gtag(){dataLayer.push(arguments);}
             gtag('js', new Date());
             (function () {
+              // The staff console is never measured: its URLs carry search terms and record ids.
+              if (location.pathname.indexOf('/admin') === 0) return;
               // A reset or console sign-in token, a review invitation (?t=), or an invoice's
               // order id in a URL is a live credential: GA and Ads get those URLs with it taken out.
               function scrub(href) {

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { requireCapability, requireConfirmed } from "./access";
 import { mutate } from "./audit";
 import { requiresReason, type Capability } from "./capabilities";
+import { inTerritory } from "./record-scope";
 
 /**
  * Inline editing: what one cell of the ledger is allowed to change.
@@ -197,17 +198,18 @@ export async function editInline(input: {
   const def = defFor(input.key);
   const reason = typeof input.reason === "string" ? input.reason.trim() : "";
 
-  if (requiresReason(def.capability)) {
-    await requireConfirmed(def.capability, reason);
-  } else {
-    await requireCapability(def.capability);
-  }
+  const ctx = requiresReason(def.capability)
+    ? await requireConfirmed(def.capability, reason)
+    : await requireCapability(def.capability);
 
   const value = valueFor(def, input.value);
 
   const id = input.id;
   if (typeof id !== "string" || id.length === 0 || id.length > 64) {
     throw new InlineEditRefusedError("Which record should change?");
+  }
+  if (!(await inTerritory(ctx, def.model === "tutor" ? "tutor" : "lead", id))) {
+    throw new InlineEditRefusedError("That record no longer exists.");
   }
 
   // `mutate()` reads `before` only after `run()` has resolved, so the pre-image

@@ -11,6 +11,7 @@ import { holidayKey, type Holiday } from "@/lib/sessions/holidays";
 
 import { AccessDeniedError, requireCapability, requireConfirmed, type StaffContext } from "../../_lib/access";
 import { mutateAs } from "../../_lib/audit";
+import { inTerritory } from "../../_lib/record-scope";
 import { scopeWhere, withScope } from "../../_lib/scope";
 import type { ReasonActionResult } from "../../_ui/ReasonActionButton";
 
@@ -80,6 +81,9 @@ export async function mergeStudentAction(form: FormData): Promise<ReasonActionRe
     const refusal = mergeRefusal(party(survivorRow), party(duplicateRow));
     if (refusal) return { ok: false, error: refusal };
     const mergedId = duplicateRow!.id;
+    if (!(await inTerritory(ctx, "account", survivorId)) || !(await inTerritory(ctx, "account", mergedId))) {
+      return { ok: false, error: "That student is outside your territory." };
+    }
 
     // Probed before the transaction: a statement naming a table or column that
     // is not migrated aborts the whole Postgres transaction, so it cannot be

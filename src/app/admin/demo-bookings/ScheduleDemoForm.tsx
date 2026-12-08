@@ -39,8 +39,11 @@ export function ScheduleDemoForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
+  /** The tutor the server said is full; "Schedule anyway" is offered for that one only. */
+  const [fullTutorId, setFullTutorId] = useState("");
 
-  const submit = async () => {
+  const submit = async (confirmFull = false) => {
+    setFullTutorId("");
     setError(null);
     setResult(null);
     setBusy(true);
@@ -53,10 +56,12 @@ export function ScheduleDemoForm({
           subject,
           scheduledAt: new Date(scheduledAt).toISOString(),
           durationMinutes,
+          confirmFull,
           ...(mode === "existing" ? { studentId } : { newStudentName, newStudentEmail, reason }),
         }),
       });
       const body = await res.json();
+      if (body.confirm === "tutor-full") setFullTutorId(tutorId);
       if (!res.ok) throw new Error(body.error ?? "Could not schedule the demo.");
 
       const bits = [
@@ -209,11 +214,21 @@ export function ScheduleDemoForm({
 
       <button
         disabled={busy || !ready}
-        onClick={submit}
+        onClick={() => submit()}
         className="mt-4 h-9 rounded-[var(--ac-radius-sm)] bg-[var(--ac-navy-500)] px-4 text-[length:var(--ac-text-xs)] font-bold text-white hover:bg-[var(--ac-navy-700)] disabled:opacity-40"
       >
         {busy ? "Scheduling…" : "Schedule demo"}
       </button>
+      {fullTutorId !== "" && fullTutorId === tutorId && (
+        <button
+          type="button"
+          disabled={busy || !ready}
+          onClick={() => submit(true)}
+          className="ml-2 mt-4 h-9 rounded-[var(--ac-radius-sm)] border border-[var(--ac-line)] px-4 text-[length:var(--ac-text-xs)] font-bold text-[var(--ac-ink)] disabled:opacity-40"
+        >
+          Schedule anyway
+        </button>
+      )}
 
       {mode === "new" && (
         <p className="mt-2 text-[length:var(--ac-text-micro)] text-[var(--ac-ink-3)]">

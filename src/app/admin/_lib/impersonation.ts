@@ -12,6 +12,7 @@ import { getStaffContext } from "./access";
 import { getAdminSession } from "./admin-auth";
 import { recordAccess } from "./audit";
 import { effectiveCapabilities, type StaffLevelName } from "./capabilities";
+import { inTerritory } from "./record-scope";
 import {
   IMPERSONATION_COOKIE,
   IMPERSONATION_MAX_MINUTES,
@@ -122,6 +123,9 @@ export async function startImpersonation(input: {
   }
   if (target.id === ctx.userId) {
     throw new ImpersonationError("You are already yourself.");
+  }
+  if (!(await inTerritory(ctx, "account", target.id))) {
+    throw new ImpersonationError("That account no longer exists.");
   }
   const targetKind: ViewAsKind | null =
     target.accountType === "tutor" ? "tutor" : target.accountType === "student" ? "student" : null;

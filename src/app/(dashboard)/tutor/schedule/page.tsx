@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { BookingsPanel } from "@/components/dashboard/BookingsPanel";
+import { NotWhileViewing } from "@/components/dashboard/ViewingAs";
 import { EmptyInvite, NotMigrated, PageTitle, Section, tutorButton } from "@/components/tutor";
 import { startOfLocalDay } from "@/lib/sessions/holidays";
 
@@ -106,7 +107,9 @@ export default async function TutorSchedulePage({
         would break a flow that works.
       */}
       <Section label="Demo requests">
-        <BookingsPanel role="tutor" showPast />
+        <NotWhileViewing what="Demo classes">
+          <BookingsPanel role="tutor" showPast />
+        </NotWhileViewing>
       </Section>
     </div>
   );

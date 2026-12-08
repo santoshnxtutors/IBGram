@@ -24,10 +24,14 @@ import { prisma } from "@/lib/db";
 import {
   automationEmail,
   chatUnlockedEmail,
+  classReminderEmail,
+  demoBookedEmail,
   demoScheduledEmail,
   esc,
   newMessageEmail,
+  parentCredentialsEmail,
   paymentReceiptEmail,
+  reviewRequestEmail,
   studentCredentialsEmail,
   tutorCredentialsEmail,
   tutorProfileReminderEmail,
@@ -368,6 +372,96 @@ export const BUILT_IN_TEMPLATES: readonly BuiltInTemplate[] = [
         ...(href ? { cta: { href, label: str(variables, "ctaLabel", "Open IB Gram") } } : {}),
       });
     },
+  },
+  {
+    /** Class and demo reminders, from the sweeps. */
+    key: "class.reminder",
+    label: "Class and demo reminder",
+    fn: "classReminderEmail",
+    variables: [
+      NAME,
+      v("heading", "Heading", "Your class starts within the hour"),
+      v("subject", "Subject", "IB DP Physics HL"),
+      v("when", "Start time, in the reader's zone", "Wed, 2 Dec 2026, 4:30 PM (Asia/Kolkata)"),
+      v("joinUrl", "Classroom link", "https://www.ibgram.com/studio/abc123/"),
+    ],
+    render: (variables) =>
+      classReminderEmail({
+        name: str(variables, "name", "there"),
+        heading: str(variables, "heading", "Your class is coming up"),
+        subject: str(variables, "subject", "your class"),
+        when: str(variables, "when"),
+        joinUrl: str(variables, "joinUrl") || null,
+      }),
+  },
+  {
+    key: "demo.booked",
+    label: "Free demo booked (classroom)",
+    fn: "demoBookedEmail",
+    variables: [
+      NAME,
+      v("heading", "Heading", "Your demo class is booked"),
+      v("lead", "Opening sentence", "Your free demo with Dr Meera Rao is booked."),
+      v("subject", "Subject", "IB DP Physics HL"),
+      v("when", "Start time", "Wed, 2 Dec 2026, 4:30 PM (Asia/Kolkata)"),
+      v("minutes", "Length in minutes", "60"),
+      v("url", "Classroom link", "https://www.ibgram.com/studio/abc123/"),
+      v("loginEmail", "New account's login email", "student@example.com"),
+      v("password", "New account's password", "Xk28fqRa"),
+      v("loginDetails", "Login block, new accounts only (text body)", "Login: student@example.com"),
+      v("loginDetailsHtml", "Login block, new accounts only (HTML body)", "<p>Login: student@example.com</p>"),
+    ],
+    render: (variables) =>
+      demoBookedEmail({
+        name: str(variables, "name", "there"),
+        heading: str(variables, "heading", "Your demo class is booked"),
+        lead: str(variables, "lead"),
+        subject: str(variables, "subject", "your subject"),
+        when: str(variables, "when"),
+        minutes: str(variables, "minutes", "60"),
+        url: str(variables, "url"),
+        credentials: variables.password
+          ? { email: str(variables, "loginEmail"), password: variables.password }
+          : null,
+      }),
+  },
+  {
+    key: "review.requested",
+    label: "Review request",
+    fn: "reviewRequestEmail",
+    variables: [
+      NAME,
+      v("tutorName", "Tutor", "Dr Meera Rao"),
+      v("subject", "Class subject", "IB DP Physics HL"),
+      v("days", "Days the link still works", "30"),
+      v("ctaHref", "Review form link", "https://www.ibgram.com/review/meera-rao/"),
+    ],
+    render: (variables) =>
+      reviewRequestEmail({
+        name: str(variables, "name"),
+        tutorName: str(variables, "tutorName", "your tutor"),
+        subject: str(variables, "subject"),
+        days: str(variables, "days", "30"),
+        ctaHref: str(variables, "ctaHref", "https://www.ibgram.com/login"),
+      }),
+  },
+  {
+    key: "parent.credentials",
+    label: "Parent login details",
+    fn: "parentCredentialsEmail",
+    variables: [
+      NAME,
+      v("familyName", "Family", "The Shah family"),
+      v("email", "Login email", "parent@example.com"),
+      v("password", "Password", "Xk28fqRa"),
+    ],
+    render: (variables) =>
+      parentCredentialsEmail({
+        name: str(variables, "name", "there"),
+        familyName: str(variables, "familyName", "your family"),
+        email: str(variables, "email"),
+        password: str(variables, "password"),
+      }),
   },
   /**
    * The weekly digests. Built in for the same reason every other key here is:

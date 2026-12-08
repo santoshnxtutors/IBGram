@@ -77,8 +77,8 @@ vi.mock("@/lib/db", () => ({ prisma: db.prisma }));
 vi.mock("../access", () => ({
   AccessDeniedError: class extends Error {},
   isMissingTableError: () => false,
-  requireCapability: async () => ({ userId: "u-staff", staffId: "st-1", username: "ops" }),
-  requireConfirmed: async () => ({ userId: "u-staff", staffId: "st-1", username: "ops" }),
+  requireCapability: async () => ({ userId: "u-staff", staffId: "st-1", username: "ops", scopes: [] }),
+  requireConfirmed: async () => ({ userId: "u-staff", staffId: "st-1", username: "ops", scopes: [] }),
 }));
 
 vi.mock("../audit", () => ({
