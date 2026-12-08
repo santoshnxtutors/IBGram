@@ -43,7 +43,7 @@ describe('the integrations store', () => {
         name: 'Integration test',
         status: 'live',
         config: { region: 'ap-south-1' },
-        secretsEncrypted: encryptSecrets({ keySecret: 'rzp_secret_itest' }, key),
+        secretsEncrypted: new Uint8Array(encryptSecrets({ keySecret: 'rzp_secret_itest' }, key)),
       },
     })
 
@@ -57,7 +57,7 @@ describe('the integrations store', () => {
 
     await prisma.integration.update({
       where: { key: providerKey },
-      data: { status: 'live', secretsEncrypted: encryptSecrets({ keySecret: 'x' }, randomBytes(32)) },
+      data: { status: 'live', secretsEncrypted: new Uint8Array(encryptSecrets({ keySecret: 'x' }, randomBytes(32))) },
     })
     expect(await loadIntegration(providerKey), 'a blob under another key must not throw').toBeNull()
   })

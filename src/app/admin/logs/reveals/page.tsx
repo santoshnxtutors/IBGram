@@ -185,12 +185,15 @@ async function loadDailyUse(now: number = Date.now()): Promise<{
 } | null> {
   let groups: Array<{ staffId: string; _count: { _all: number } }>;
   try {
-    groups = await prisma.revealLog.groupBy({
+    // Assigned through a const: Prisma's groupBy types go circular when the
+    // target's type drives the inference.
+    const rows = await prisma.revealLog.groupBy({
       by: ["staffId"],
       where: { createdAt: { gte: new Date(now - 24 * 60 * 60 * 1000) } },
       _count: { _all: true },
       orderBy: { staffId: "asc" },
     });
+    groups = rows;
   } catch (error) {
     if (isNotMigrated(error)) return null;
     throw error;

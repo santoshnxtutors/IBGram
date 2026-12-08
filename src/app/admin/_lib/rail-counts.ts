@@ -52,7 +52,7 @@ export const RAIL_COUNTERS: readonly Counter[] = [
     capability: "leads.view",
     label: "new",
     // ContactLead [status], inside the viewer's territory like the ledger.
-    count: (ctx) => prisma.contactLead.count({ where: withScope({ status: "new" }, scopeWhere(ctx, "leads")) }),
+    count: (ctx) => prisma.contactLead.count({ where: withScope({ status: "new" as const }, scopeWhere(ctx, "leads")) }),
   },
   {
     href: "/admin/approvals",

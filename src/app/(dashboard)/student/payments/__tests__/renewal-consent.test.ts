@@ -117,6 +117,7 @@ function profile(dateOfBirth: Date | null, phone: string | null = "+919876543210
 beforeEach(() => {
   vi.clearAllMocks();
   process.env.RAZORPAY_KEY_ID = "rzp_test_key";
+  process.env.RAZORPAY_KEY_SECRET = "rzp_test_secret";
 
   h.getServerUser.mockResolvedValue({
     id: "usr_1",

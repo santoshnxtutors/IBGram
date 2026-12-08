@@ -3,8 +3,6 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { getAffectedPathsForTutor } from "@/lib/cache/affected-paths";
-import { applyRevalidationTargets } from "@/lib/cache/revalidation";
 
 /**
  * Permanently deletes a student or tutor account (never staff).
@@ -48,7 +46,7 @@ export async function deleteUserAccount(
     return { ok: false, status: 403, error: "Staff accounts cannot be deleted here." };
   }
 
-  const tutor = await prisma.tutor.findUnique({ where: { userId }, select: { id: true, slug: true, avatarUrl: true } });
+  const tutor = await prisma.tutor.findUnique({ where: { userId }, select: { id: true } });
   // A tutor is deleted from its record, recoverably for 30 days. Deleting it
   // here would take the profile, its pages and documents with no way back.
   if (tutor) {
@@ -56,15 +54,13 @@ export async function deleteUserAccount(
   }
 
   await prisma.$transaction(async (tx) => {
-    const facts = { accountType: user.accountType, hadTutorProfile: Boolean(tutor) };
+    const facts = { accountType: user.accountType, hadTutorProfile: false };
     if (options.writeAudit) await options.writeAudit(tx, facts);
     else {
       await tx.auditLog.create({
         data: { action: "account.deleted", entityType: "User", metadata: { ...facts, ...audit } },
       });
     }
-    if (tutor) await tx.tutor.delete({ where: { id: tutor.id } });
-
     /**
      * Take the Phase 7 mirror down with its source.
      *
@@ -99,11 +95,9 @@ export async function deleteUserAccount(
     await tx.user.delete({ where: { id: userId } });
   });
 
-  if (tutor) applyRevalidationTargets(getAffectedPathsForTutor({ id: tutor.id, slug: tutor.slug }));
-
   // Self-uploaded photos (see /api/profile/photo) go too — a student's as well as a
   // tutor's; best effort, the DB rows are already gone.
-  const photos = [tutor?.avatarUrl, user.avatarUrl]
+  const photos = [user.avatarUrl]
     .map((url) => url?.match(/^\/api\/media\/((?:student|tutor)-photos)\/([A-Za-z0-9._-]+)$/))
     .filter((m): m is RegExpMatchArray => Boolean(m));
   if (photos.length) {

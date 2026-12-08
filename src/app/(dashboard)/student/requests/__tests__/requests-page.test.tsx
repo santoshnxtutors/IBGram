@@ -117,7 +117,14 @@ describe("the request form", () => {
     // have an empty feed, so their subjects would be requests nobody sees —
     // and counting them made every "· N tutors" on the form too high.
     expect(db.subjects.mock.calls[0]![0].where).toEqual({
-      tutor: { verified: true, deletedAt: null, acceptingStudents: true, owner: { is: { accountType: "tutor" } } },
+      tutor: {
+        verified: true,
+        deletedAt: null,
+        status: "active",
+        approved: true,
+        acceptingStudents: true,
+        owner: { is: { accountType: "tutor" } },
+      },
     });
   });
 

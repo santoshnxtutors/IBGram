@@ -278,7 +278,7 @@ export default async function AdminFamiliesPage({
                pasteable link and it works with JavaScript disabled. */}
             <form method="get" action={BASE_PATH} className="flex flex-wrap items-center gap-2">
               {/* A GET form sends only its own fields: carry the filter and view across a search. */}
-              {clauses.length > 0 && <input type="hidden" name={FILTER_PARAM} value={serialiseFilters(clauses)} />}
+              {clauses.length > 0 && <input type="hidden" name={FILTER_PARAM} value={serialiseFilters(clauses) ?? ""} />}
               {typeof query.view === "string" && query.view && <input type="hidden" name="view" value={query.view} />}
               <label className="sr-only" htmlFor="family-search">
                 Search families by name
