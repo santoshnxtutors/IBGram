@@ -7,6 +7,8 @@ import { requireCapability } from "../_lib/access";
 import { getPages } from "../_lib/admin-data";
 
 const BASE = "/admin/pages";
+/** There are thousands of records; one table of them takes minutes to render. */
+const PAGE_SIZE = 100;
 const LOCAL_TYPES = ["ib_city", "igcse_city", "area", "sector", "society", "school"];
 
 export const dynamic = "force-dynamic";
@@ -54,6 +56,15 @@ export default async function AdminPagesPage({
     return true;
   });
 
+  const last = Math.max(1, Math.ceil(pages.length / PAGE_SIZE));
+  const at = Math.min(last, Math.max(1, Math.floor(Number(one("page"))) || 1));
+  const shown = pages.slice((at - 1) * PAGE_SIZE, at * PAGE_SIZE);
+  const pageHref = (n: number) => {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries({ ...current, page: String(n) })) if (value) query.set(key, value);
+    return `${BASE}?${query}`;
+  };
+
   const chip = (label: string, param: keyof typeof current, value: string, count?: number) => ({
     label,
     href: adminFilterHref(BASE, current, param, value),
@@ -86,7 +97,7 @@ export default async function AdminPagesPage({
         <AdminDataTable
           columns={["Title", "Type", "URL", "Location", "Curriculum", "Status", "Index", "SEO", "Words", "Links", "Schema", "Updated", "Actions"]}
           empty="No page matches this search. Clear the filters to see everything."
-          rows={pages.map((page) => [
+          rows={shown.map((page) => [
             <Link key={page.id} href={`/admin/pages/${encodeURIComponent(page.id)}`} className="font-black text-[var(--ac-ink)] hover:text-[var(--ac-ok)]">{page.title}</Link>,
             page.pageType,
             <span key={`${page.id}-url`} className="font-mono text-xs">{page.url}</span>,
@@ -108,6 +119,15 @@ export default async function AdminPagesPage({
           ])}
         />
       </AdminCard>
+      {last > 1 && (
+        <nav aria-label="Pagination" className="mt-4 flex items-center justify-between gap-3 text-sm font-semibold">
+          {at > 1 ? <Link href={pageHref(at - 1)} className="underline">Previous</Link> : <span />}
+          <span>
+            Page {at} of {last}
+          </span>
+          {at < last ? <Link href={pageHref(at + 1)} className="underline">Next</Link> : <span />}
+        </nav>
+      )}
     </AdminShell>
   );
 }
