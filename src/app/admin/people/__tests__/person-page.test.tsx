@@ -109,7 +109,9 @@ function role(id: string, name: string, capabilities: string[]) {
 }
 
 // Nothing here may reach a database: the local .env one is live.
-vi.mock("@/lib/db", () => ({ prisma: {} }));
+vi.mock("@/lib/db", () => ({
+  prisma: { notificationPreference: { findMany: vi.fn(async () => [{ eventType: "alert-email:lead.created" }]) } },
+}));
 vi.mock("@/app/admin/_lib/audit", () => ({ recordActivity: vi.fn(async () => {}) }));
 vi.mock("@/app/admin/_components/AdminShell", () => ({
   AdminShell: ({ children }: { children: React.ReactNode }) => <div id="shell">{children}</div>,
@@ -151,6 +153,7 @@ vi.mock("@/app/admin/people/[staffId]/profile-actions", () => ({
   updateProfileAction: vi.fn(),
   setPausedAction: vi.fn(),
   sendSignInLinkAction: vi.fn(),
+  saveAlertEmailsAction: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
@@ -238,6 +241,22 @@ describe("the person page", () => {
     expect(lead).not.toContain("Payments");
     expect(lead).not.toContain("Finance & Accounts");
     expect(lead).not.toContain("Edit this role");
+  });
+
+  it("shows the email notification switches, ticked as saved, and greys out alerts their access does not show", async () => {
+    const html = await render();
+    expect(html).toContain("Email notifications");
+    expect(html).toContain("Save email notifications");
+    // Saved switch is ticked.
+    expect(html).toMatch(/checked=""[^>]*\/><span><span class="font-semibold">New enquiry</);
+    expect(html).toContain("New student signup");
+    expect(html).toContain("New demo booking");
+
+    // Someone without people.edit sees them but cannot change another person's.
+    h.viewer = viewer("s-lead", "lead", ["people.view"]);
+    const readOnly = await render();
+    expect(readOnly).not.toContain("Save email notifications");
+    expect(readOnly).toContain("Changing someone else's email notifications needs the Edit people permission.");
   });
 
   it("gives someone viewing themselves no access editor, but lets them fix their name", async () => {

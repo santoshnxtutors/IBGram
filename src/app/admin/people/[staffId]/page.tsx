@@ -58,8 +58,11 @@ import {
 } from "../../_lib/staff-actions";
 import { roleText } from "../hierarchy/tree";
 import { AccessControls, type AccessControlsProps, type Choice } from "./AccessControls";
+import { prisma } from "@/lib/db";
+import { ALERT_EMAIL_OPTIONS, ALERT_EMAIL_PREFIX } from "@/lib/notify/staff-alerts";
+import { AlertEmailControls } from "./AlertEmailControls";
 import { ProfileControls } from "./ProfileControls";
-import { sendSignInLinkAction, setPausedAction, updateProfileAction } from "./profile-actions";
+import { saveAlertEmailsAction, sendSignInLinkAction, setPausedAction, updateProfileAction } from "./profile-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -146,6 +149,27 @@ export default async function PersonAccessPage({
     !holdsAccessManage && !isSelf
       ? "You can see this person's access but not change it. That needs the Change access permission."
       : refusal;
+
+  // Their own, or anyone they may edit the profile of (saveAlertEmailsAction holds the same line).
+  const mayEditAlerts = isSelf || mayEditProfile;
+  let alertEmails: string[] = [];
+  try {
+    alertEmails = (
+      await prisma.notificationPreference.findMany({
+        where: { userId: person.userId, eventType: { startsWith: ALERT_EMAIL_PREFIX } },
+        select: { eventType: true },
+      })
+    ).map((row) => row.eventType.slice(ALERT_EMAIL_PREFIX.length));
+  } catch (error) {
+    // The switches show as off; the rest of the page must still load.
+    console.error("[people] could not read alert email switches", error);
+  }
+  const personCaps = new Set<string>(person.capabilities);
+  const alertOptions = ALERT_EMAIL_OPTIONS.map((option) => ({
+    key: option.key,
+    label: option.label,
+    available: isOwner || option.to.every((capability) => personCaps.has(capability)),
+  }));
 
   const roleWords = isOwner ? null : person.roleName ? `${person.roleName} role` : "built-in standard role";
   const roleMetric = isOwner ? "Super Admin" : roleText(person);
@@ -237,6 +261,16 @@ export default async function PersonAccessPage({
           ) : (
             <Notice>{lockedBecause}</Notice>
           )}
+
+          <AlertEmailControls
+            staffId={person.staffId}
+            email={person.email}
+            isSelf={isSelf}
+            options={alertOptions}
+            selected={alertEmails}
+            editable={mayEditAlerts}
+            save={saveAlertEmailsAction}
+          />
 
           <Card title="What they can do">
             <p style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>

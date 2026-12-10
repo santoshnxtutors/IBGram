@@ -26,7 +26,10 @@ const h = vi.hoisted(() => ({
   staff: new Map<string, Staff>(),
   denied: null as null | "missing-capability" | "no-reason",
   audits: [] as Array<{ action: string; reason?: string; before?: unknown; after?: unknown }>,
+  ctx: null as null | { staffId: string; userId: string; level: string; capabilities: Set<string>; reach: { kind: string } },
+  prefs: [] as Array<{ eventType: string }>,
   tx: {
+    notificationPreference: { deleteMany: vi.fn(async () => ({ count: 0 })), createMany: vi.fn(async () => ({ count: 0 })) },
     staffMember: { update: vi.fn(async () => ({ id: "x" })) },
     session: { updateMany: vi.fn(async () => ({ count: 2 })) },
     passwordResetToken: {
@@ -47,6 +50,7 @@ vi.mock("@/lib/db", () => ({
       findMany: async () => [...h.staff.values()],
     },
     passwordResetToken: { count: async () => h.recentLinks, updateMany: h.voided },
+    notificationPreference: { findMany: async () => h.prefs },
   },
 }));
 vi.mock("@/lib/mail", () => ({
@@ -64,6 +68,7 @@ vi.mock("../../_lib/access", () => {
   }
   return {
     AccessDeniedError,
+    getStaffContext: async () => h.ctx,
     requireConfirmed: async (capability: string, reason: string) => {
       if (h.denied) throw new AccessDeniedError(capability, h.denied);
       if ((reason ?? "").trim().length < 8) throw new AccessDeniedError(capability, "no-reason");
@@ -79,7 +84,9 @@ vi.mock("../../_lib/audit", () => ({
   },
 }));
 
-const { sendSignInLinkAction, setPausedAction, updateProfileAction } = await import("../[staffId]/profile-actions");
+const { saveAlertEmailsAction, sendSignInLinkAction, setPausedAction, updateProfileAction } = await import(
+  "../[staffId]/profile-actions"
+);
 const { signInTokenHash } = await import("../set-password/token");
 const { SELF_EDIT_REFUSAL } = await import("../../_lib/access-rules");
 
@@ -280,5 +287,69 @@ describe("sendSignInLinkAction", () => {
     h.actor = { staffId: "s-lead", username: "lead", level: "lead" };
     expect(await sendSignInLinkAction(form({ staffId: "s-owner" }))).toMatchObject({ ok: false });
     expect(h.sendMailRaw).not.toHaveBeenCalled();
+  });
+});
+
+describe("saveAlertEmailsAction", () => {
+  const ctx = (staffId: string, level: string, capabilities: string[]) => ({
+    staffId,
+    userId: `u-${staffId}`,
+    level,
+    capabilities: new Set(capabilities),
+    reach: { kind: "all" },
+  });
+  const alerts = (staffId: string, keys: string[]) => {
+    const data = new FormData();
+    data.set("staffId", staffId);
+    for (const key of keys) data.append("alerts", key);
+    return data;
+  };
+
+  beforeEach(() => {
+    h.prefs = [];
+  });
+
+  it("lets anyone switch their own on, keeping only real alerts, replacing what was there", async () => {
+    h.ctx = ctx("s-asha", "operator", ["people.view"]);
+    h.prefs = [{ eventType: "alert-email:payment.failed" }];
+
+    const result = await saveAlertEmailsAction(alerts("s-asha", ["lead.created", "made.up", "demo.booked", "lead.created"]));
+
+    expect(result).toEqual({ ok: true, message: "Saved. Email is on for: New demo booking, New enquiry." });
+    expect(h.tx.notificationPreference.deleteMany).toHaveBeenCalledWith({
+      where: { userId: "u-s-asha", eventType: { startsWith: "alert-email:" } },
+    });
+    expect(h.tx.notificationPreference.createMany).toHaveBeenCalledWith({
+      data: [
+        { userId: "u-s-asha", eventType: "alert-email:demo.booked", channels: ["email"] },
+        { userId: "u-s-asha", eventType: "alert-email:lead.created", channels: ["email"] },
+      ],
+    });
+    expect(h.audits).toEqual([
+      { action: "staff.alert_emails", reason: undefined, before: { alerts: ["payment.failed"] }, after: { alerts: ["demo.booked", "lead.created"] } },
+    ]);
+  });
+
+  it("needs people.edit and the hierarchy to change someone else's", async () => {
+    h.ctx = ctx("s-lead", "lead", ["people.view"]);
+    expect(await saveAlertEmailsAction(alerts("s-asha", ["lead.created"]))).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("Edit people permission"),
+    });
+
+    // A peer or senior is refused even with people.edit.
+    h.ctx = ctx("s-asha", "operator", ["people.view", "people.edit"]);
+    expect(await saveAlertEmailsAction(alerts("s-lead", ["lead.created"]))).toMatchObject({ ok: false });
+    expect(h.tx.notificationPreference.createMany).not.toHaveBeenCalled();
+
+    h.ctx = ctx("s-owner", "owner", ["people.view", "people.edit"]);
+    expect(await saveAlertEmailsAction(alerts("s-asha", ["payment.succeeded"]))).toMatchObject({ ok: true });
+  });
+
+  it("says so when nothing changed, and writes nothing", async () => {
+    h.ctx = ctx("s-asha", "operator", []);
+    h.prefs = [{ eventType: "alert-email:lead.created" }];
+    expect(await saveAlertEmailsAction(alerts("s-asha", ["lead.created"]))).toEqual({ ok: true, message: "Nothing changed." });
+    expect(h.audits).toEqual([]);
   });
 });

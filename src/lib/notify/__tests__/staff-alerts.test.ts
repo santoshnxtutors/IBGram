@@ -7,6 +7,8 @@ const h = vi.hoisted(() => ({
   told: [] as Array<{ kind: string; subjectType: string; subjectId: string }>,
   raise: vi.fn(),
   holding: {} as Record<string, string[]>,
+  prefs: [] as Array<{ userId: string; eventType: string }>,
+  send: vi.fn(),
 }));
 
 const findMany = vi.hoisted(
@@ -25,6 +27,13 @@ vi.mock("@/lib/db", () => ({
     jobApplication: { findMany: findMany("jobApplication") },
     demoBooking: { findMany: findMany("demoBooking") },
     payment: { findMany: findMany("payment") },
+    notificationPreference: { findMany: vi.fn(async () => h.prefs) },
+    // Staff "sales" is user "u-sales", and so on.
+    staffMember: {
+      findMany: vi.fn(async ({ where }: { where: { userId: { in: string[] } } }) =>
+        where.userId.in.map((userId) => ({ id: userId.slice(2), userId, user: { email: `${userId.slice(2)}@ibgram.com` } })),
+      ),
+    },
     notification: {
       findMany: vi.fn(async ({ where }: { where: { kind: string; subjectType: string; subjectId: { in: string[] } } }) =>
         h.told
@@ -40,6 +49,7 @@ vi.mock("@/app/admin/_lib/role-columns", () => ({
 }));
 
 vi.mock("../index", () => ({ raiseNotification: h.raise }));
+vi.mock("@/lib/notifications/send", () => ({ sendGuardedEmail: h.send }));
 
 import { sweepStaffAlerts } from "../staff-alerts";
 
@@ -47,6 +57,8 @@ const now = new Date("2026-12-09T10:00:00Z");
 
 beforeEach(() => {
   h.raise.mockReset().mockResolvedValue({ created: 1, duplicates: 0, error: null });
+  h.send.mockReset().mockResolvedValue({ ok: true, messageId: "m1", status: "sent" });
+  h.prefs = [];
   h.told = [];
   // owner holds everything; sales handles leads; onboarding handles tutors; finance sees money.
   h.holding = {
@@ -83,7 +95,7 @@ describe("sweepStaffAlerts", () => {
   it("tells each team only about its own work, and the owner about all of it", async () => {
     const pass = await sweepStaffAlerts(now);
 
-    expect(pass).toEqual({ raised: 7, skipped: 0, errors: [] });
+    expect(pass).toEqual({ raised: 7, skipped: 0, emailed: 0, errors: [] });
     expect(raised()).toEqual({
       "lead.created:lead1": {
         to: ["owner", "owner-of-lead", "sales"],
@@ -117,5 +129,38 @@ describe("sweepStaffAlerts", () => {
     h.raise.mockResolvedValue({ created: 0, duplicates: 0, error: "No recipient for demo.booked." });
     const pass = await sweepStaffAlerts(now);
     expect(pass.errors.length).toBeGreaterThan(0);
+  });
+
+  it("emails each person who switched an alert on, once per pass, and never someone outside the bell's list", async () => {
+    h.prefs = [
+      { userId: "u-sales", eventType: "alert-email:lead.created" },
+      { userId: "u-sales", eventType: "alert-email:demo.booked" },
+      { userId: "u-finance", eventType: "alert-email:payment.succeeded" },
+      // Onboarding cannot see payments, so this switch can never send.
+      { userId: "u-onboarding", eventType: "alert-email:payment.succeeded" },
+    ];
+
+    const pass = await sweepStaffAlerts(now);
+
+    expect(pass.emailed).toBe(2);
+    const mails = Object.fromEntries(
+      (h.send.mock.calls as Array<[{ to: string; subject: string; text: string; eventType: string }]>).map(([mail]) => [mail.to, mail]),
+    );
+    expect(Object.keys(mails).sort()).toEqual(["finance@ibgram.com", "sales@ibgram.com"]);
+    // Two alerts in one pass are one email.
+    expect(mails["sales@ibgram.com"].subject).toBe("2 new alerts on IB Gram");
+    expect(mails["sales@ibgram.com"].text).toContain("New enquiry: IB Maths · Gurgaon");
+    expect(mails["sales@ibgram.com"].text).toContain("Demo booked: IB Biology");
+    expect(mails["sales@ibgram.com"].text).toContain("/admin/demand?focus=lead1");
+    expect(mails["finance@ibgram.com"].subject).toMatch(/^Payment received: /);
+    expect(mails["finance@ibgram.com"].eventType).toBe("staff.alert_email");
+  });
+
+  it("does not email an alert whose bell notice failed: the next pass retries both", async () => {
+    h.prefs = [{ userId: "u-sales", eventType: "alert-email:lead.created" }];
+    h.raise.mockResolvedValue({ created: 0, duplicates: 0, error: "db down" });
+    const pass = await sweepStaffAlerts(now);
+    expect(pass.emailed).toBe(0);
+    expect(h.send).not.toHaveBeenCalled();
   });
 });

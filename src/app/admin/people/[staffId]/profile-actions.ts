@@ -6,7 +6,8 @@ import { z } from "zod";
 
 import { prisma } from "@/lib/db";
 import { emailLayout, sendMailRaw } from "@/lib/mail";
-import { AccessDeniedError, requireConfirmed, type StaffContext } from "../../_lib/access";
+import { ALERT_EMAIL_OPTIONS, ALERT_EMAIL_PREFIX } from "@/lib/notify/staff-alerts";
+import { AccessDeniedError, getStaffContext, requireConfirmed, type StaffContext } from "../../_lib/access";
 import { managerRefusal } from "../../_lib/access-rules";
 import { mutateAs } from "../../_lib/audit";
 import { StaffError, assertMayManage, loadHierarchy } from "../../_lib/staff";
@@ -249,5 +250,62 @@ export async function sendSignInLinkAction(form: FormData): Promise<ActionResult
       throw new StaffError("The email did not send, so no link is live. Check the mail settings and try again.");
     }
     return `Sign-in link emailed to ${person.user.email}. It works once, for ${SIGN_IN_LINK_HOURS} hours.`;
+  });
+}
+
+/**
+ * Which bell alerts also reach this person by email (new enquiry, student
+ * signup, demo booking, ...). Anyone may set their own; setting someone
+ * else's takes `people.edit` and the hierarchy, like the rest of a profile.
+ * No reason asked: it changes only what lands in their own inbox. The sweep
+ * still emails only alerts their access already shows them in the bell.
+ */
+export async function saveAlertEmailsAction(form: FormData): Promise<ActionResult> {
+  return run(async () => {
+    const ctx = await getStaffContext();
+    if (!ctx) throw new StaffError("Sign in again.");
+    const staffId = field(form, "staffId");
+    if (staffId !== ctx.staffId) {
+      if (!ctx.capabilities.has("people.edit")) {
+        throw new StaffError("Changing someone else's email alerts needs the Edit people permission.");
+      }
+      await assertMayManage(
+        { staffId: ctx.staffId, level: ctx.level, capabilities: ctx.capabilities, reach: ctx.reach },
+        staffId,
+      );
+    }
+    const person = await prisma.staffMember.findUnique({ where: { id: staffId }, select: { id: true, userId: true } });
+    if (!person) throw new StaffError("That person no longer exists.");
+
+    const label = new Map<string, string>(ALERT_EMAIL_OPTIONS.map((option) => [option.key, option.label]));
+    const after = [...new Set(form.getAll("alerts"))]
+      .filter((value): value is string => typeof value === "string" && label.has(value))
+      .sort();
+    const mine = { userId: person.userId, eventType: { startsWith: ALERT_EMAIL_PREFIX } };
+    const before = (await prisma.notificationPreference.findMany({ where: mine, select: { eventType: true } }))
+      .map((row) => row.eventType.slice(ALERT_EMAIL_PREFIX.length))
+      .sort();
+    if (before.join() === after.join()) return "Nothing changed.";
+
+    await mutateAs(ctx, {
+      action: "staff.alert_emails",
+      entityType: "StaffMember",
+      entityId: person.id,
+      before: { alerts: before },
+      after: { alerts: after },
+      run: async (tx) => {
+        await tx.notificationPreference.deleteMany({ where: mine });
+        if (after.length > 0) {
+          await tx.notificationPreference.createMany({
+            data: after.map((key) => ({ userId: person.userId, eventType: `${ALERT_EMAIL_PREFIX}${key}`, channels: ["email"] })),
+          });
+        }
+      },
+    });
+
+    revalidatePath(`/admin/people/${person.id}`);
+    return after.length > 0
+      ? `Saved. Email is on for: ${after.map((key) => label.get(key)).join(", ")}.`
+      : "Saved. All alert emails are off.";
   });
 }

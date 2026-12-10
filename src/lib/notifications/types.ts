@@ -111,6 +111,10 @@ export const EVENTS: readonly EventDefinition[] = [
   { type: "user.credentials", label: "Credentials issued", group: "Account", audiences: ["student", "tutor"], transactional: true },
   { type: "access.granted", label: "Access granted", group: "Account", audiences: ["student", "tutor", "parent", "staff"] },
   { type: "access.revoked", label: "Access revoked", group: "Account", audiences: ["student", "tutor", "parent", "staff"] },
+  // Sent by the bell sweep (src/lib/notify/staff-alerts.ts) to staff who
+  // switched email on for an alert on their People & access page. Transactional
+  // because they asked for each one; batched to one email per person per tick.
+  { type: "staff.alert_email", label: "Staff alert email", group: "Account", audiences: ["staff"], transactional: true, directSend: "Each staff member switches these on for themselves on their People & access page, so a rule here would send them a second copy." },
   // Raised by `getServerUser` on the first authenticated request from a device
   // the account has not used before, because the session row itself is written
   // by the Express backend, which cannot reach this module.
