@@ -10,6 +10,7 @@ import {
   syncPaymentAction,
   type MoneyActionResult,
 } from "../_lib/payment-actions";
+import { saveMonthlyInvoiceEmailAction, sendInvoicesAction } from "../_lib/invoice-mail-actions";
 import { ReasonDialog } from "../_ui/ReasonDialog";
 
 /**
@@ -261,6 +262,181 @@ export function RecordPaymentPanel({
         onConfirm={confirmed}
       />
     </details>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Email every invoice in a date range                                        */
+/* -------------------------------------------------------------------------- */
+
+/** The saved monthly email, already worded by the server. */
+export type MonthlyInvoiceEmail = {
+  enabled: boolean;
+  recipients: string;
+  copy: "user" | "owner";
+  nextRun: string;
+  lastRun: string | null;
+};
+
+export function SendInvoicesPanel({
+  defaultFrom = "",
+  defaultTo = "",
+  monthly,
+}: {
+  defaultFrom?: string;
+  defaultTo?: string;
+  monthly: MonthlyInvoiceEmail;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<MoneyActionResult | null>(null);
+  const [form, setForm] = useState({ from: defaultFrom, to: defaultTo, recipients: monthly.recipients, copy: "user", message: "" });
+
+  const set = (key: keyof typeof form) => (event: { target: { value: string } }) =>
+    setForm((current) => ({ ...current, [key]: event.target.value }));
+
+  const ready = form.from !== "" && form.to !== "" && form.recipients.trim() !== "";
+
+  async function send() {
+    setBusy(true);
+    setResult(null);
+    setResult(await sendInvoicesAction(form));
+    setBusy(false);
+  }
+
+  return (
+    <details className="rounded-[var(--ac-radius)] border" style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface)" }}>
+      <summary className="cursor-pointer px-4 py-3 font-semibold" style={{ fontSize: "var(--ac-text-sm)", color: "var(--ac-ink)" }}>
+        Send invoices by email
+      </summary>
+      <div className="space-y-3 border-t px-4 py-4" style={{ borderColor: "var(--ac-line)" }}>
+        <p style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
+          Every paid invoice between the two dates goes out in one email, each attached as its own PDF, with a summary
+          and totals in the email itself.
+        </p>
+        <div className="grid gap-3 md:grid-cols-3">
+          <Field label="From">
+            <input type="date" value={form.from} onChange={set("from")} className="w-full rounded-[var(--ac-radius-sm)] border px-3 py-2" style={FIELD} />
+          </Field>
+          <Field label="To">
+            <input type="date" value={form.to} onChange={set("to")} className="w-full rounded-[var(--ac-radius-sm)] border px-3 py-2" style={FIELD} />
+          </Field>
+          <Field label="Invoice type">
+            <select value={form.copy} onChange={set("copy")} className="w-full rounded-[var(--ac-radius-sm)] border px-3 py-2" style={FIELD}>
+              <option value="user">User invoice (full tax invoice)</option>
+              <option value="owner">Owner invoice (internal copy)</option>
+            </select>
+          </Field>
+        </div>
+        <Field label="Send to (separate up to 5 addresses with commas)">
+          <input
+            type="text"
+            inputMode="email"
+            value={form.recipients}
+            onChange={set("recipients")}
+            placeholder="accounts@example.com"
+            className="w-full rounded-[var(--ac-radius-sm)] border px-3 py-2"
+            style={FIELD}
+          />
+        </Field>
+        <Field label="Email message (optional)">
+          <textarea
+            value={form.message}
+            onChange={set("message")}
+            rows={4}
+            maxLength={5000}
+            placeholder="Hi, please find attached the invoices for this period."
+            className="w-full rounded-[var(--ac-radius-sm)] border px-3 py-2"
+            style={FIELD}
+          />
+        </Field>
+        <button
+          type="button"
+          onClick={() => void send()}
+          disabled={!ready || busy}
+          className="h-9 rounded-[var(--ac-radius-sm)] px-3 text-[length:var(--ac-text-xs)] font-bold disabled:opacity-40"
+          style={{ background: "var(--ac-navy-500)", color: "var(--ac-ink-on-fill)" }}
+        >
+          {busy ? "Sending…" : "Send invoices"}
+        </button>
+        <Message result={result} />
+      </div>
+      <MonthlyInvoiceEmailForm monthly={monthly} />
+    </details>
+  );
+}
+
+function MonthlyInvoiceEmailForm({ monthly }: { monthly: MonthlyInvoiceEmail }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<MoneyActionResult | null>(null);
+  const [form, setForm] = useState({ enabled: monthly.enabled, recipients: monthly.recipients, copy: monthly.copy });
+
+  async function save() {
+    setBusy(true);
+    setResult(null);
+    const outcome = await saveMonthlyInvoiceEmailAction(form);
+    setResult(outcome);
+    setBusy(false);
+    if (outcome.ok) router.refresh();
+  }
+
+  return (
+    <div className="space-y-3 border-t px-4 py-4" style={{ borderColor: "var(--ac-line)" }}>
+      <p className="font-semibold" style={{ fontSize: "var(--ac-text-sm)", color: "var(--ac-ink)" }}>
+        Monthly automatic email
+      </p>
+      <label className="flex items-center gap-2" style={{ fontSize: "var(--ac-text-sm)", color: "var(--ac-ink-2)" }}>
+        <input
+          type="checkbox"
+          checked={form.enabled}
+          onChange={(event) => setForm((current) => ({ ...current, enabled: event.target.checked }))}
+          className="size-4"
+        />
+        On the 1st of every month, email all of last month&apos;s invoices to these addresses
+      </label>
+      <div className="grid gap-3 md:grid-cols-3">
+        <div className="md:col-span-2">
+          <Field label="Send to (up to 5, separated by commas)">
+            <input
+              type="text"
+              inputMode="email"
+              value={form.recipients}
+              onChange={(event) => setForm((current) => ({ ...current, recipients: event.target.value }))}
+              placeholder="accounts@example.com"
+              className="w-full rounded-[var(--ac-radius-sm)] border px-3 py-2"
+              style={FIELD}
+            />
+          </Field>
+        </div>
+        <Field label="Invoice type">
+          <select
+            value={form.copy}
+            onChange={(event) => setForm((current) => ({ ...current, copy: event.target.value === "owner" ? "owner" : "user" }))}
+            className="w-full rounded-[var(--ac-radius-sm)] border px-3 py-2"
+            style={FIELD}
+          >
+            <option value="user">User invoice (full tax invoice)</option>
+            <option value="owner">Owner invoice (internal copy)</option>
+          </select>
+        </Field>
+      </div>
+      <p style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
+        The email text is written for you: the month, how many invoices and the total collected, with every invoice
+        attached as a PDF.{" "}
+        {monthly.enabled ? `Next automatic email: ${monthly.nextRun}.` : "It is off."}
+        {monthly.lastRun && ` Last run: ${monthly.lastRun}`}
+      </p>
+      <button
+        type="button"
+        onClick={() => void save()}
+        disabled={busy || (form.enabled && form.recipients.trim() === "")}
+        className="h-9 rounded-[var(--ac-radius-sm)] px-3 text-[length:var(--ac-text-xs)] font-bold disabled:opacity-40"
+        style={{ background: "var(--ac-navy-500)", color: "var(--ac-ink-on-fill)" }}
+      >
+        {busy ? "Saving…" : "Save monthly email"}
+      </button>
+      <Message result={result} />
+    </div>
   );
 }
 

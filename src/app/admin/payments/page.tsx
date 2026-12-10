@@ -16,7 +16,8 @@ import {
   type PaymentRow,
   type PersonSide,
 } from "../_lib/payments";
-import { PaymentRowActions, RecordPaymentPanel } from "./PaymentsDesk";
+import { PaymentRowActions, RecordPaymentPanel, SendInvoicesPanel } from "./PaymentsDesk";
+import { readMonthlySetting } from "../_lib/invoice-mail";
 import { activeViewIdFrom } from "../_lib/saved-views";
 import { getSurface } from "../_lib/surfaces";
 import { FilterChips } from "../_ui/FilterChips";
@@ -345,11 +346,20 @@ export default async function AdminPaymentsPage({
   const where =
     filterWhere && period ? { AND: [filterWhere, period.where] } : (filterWhere ?? period?.where);
 
-  const [{ rows: items, error: dbError }, mayRecord, mayRefund] = await Promise.all([
+  const [{ rows: items, error: dbError }, mayRecord, mayRefund, mayExport] = await Promise.all([
     listPayments(500, where),
     can("payments.record"),
     can("leads.refund"),
+    can("data.export"),
   ]);
+
+  const monthly = mayExport ? await readMonthlySetting() : null;
+  // The send-invoices panel opens on the period already applied above.
+  const [, monthY, monthM] = period?.params.month ? MONTH_RE.exec(period.params.month)! : [];
+  const sendFrom = monthY ? `${monthY}-${monthM}-01` : (period?.params.from ?? "");
+  const sendTo = monthY
+    ? `${monthY}-${monthM}-${String(new Date(Date.UTC(Number(monthY), Number(monthM), 0)).getUTCDate()).padStart(2, "0")}`
+    : (period?.params.to ?? "");
 
   const shown = decorate(filter ? items.filter((p) => p.status === filter) : items);
   const totals = totalsByCurrency(items)
@@ -440,13 +450,31 @@ export default async function AdminPaymentsPage({
         ))}
       </div>
 
-      {mayRecord && !dbError && (
-        <div className="mb-5">
-          <RecordPaymentPanel
-            methods={[...MANUAL_METHODS]}
-            currencies={currencies}
-            tutors={tutors.map((tutor) => ({ value: tutor.id, label: tutor.displayName }))}
-          />
+      {(mayRecord || mayExport) && !dbError && (
+        <div className="mb-5 space-y-3">
+          {monthly && (
+            <SendInvoicesPanel
+              defaultFrom={sendFrom}
+              defaultTo={sendTo}
+              monthly={{
+                enabled: monthly.setting?.enabled ?? false,
+                recipients: monthly.setting?.recipients.join(", ") ?? "",
+                copy: monthly.setting?.copy ?? "user",
+                nextRun: monthly.nextRun,
+                lastRun:
+                  monthly.setting?.lastRunAt && monthly.setting.lastResult
+                    ? `${new Date(monthly.setting.lastRunAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })}. ${monthly.setting.lastResult}`
+                    : null,
+              }}
+            />
+          )}
+          {mayRecord && (
+            <RecordPaymentPanel
+              methods={[...MANUAL_METHODS]}
+              currencies={currencies}
+              tutors={tutors.map((tutor) => ({ value: tutor.id, label: tutor.displayName }))}
+            />
+          )}
         </div>
       )}
 

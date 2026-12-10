@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 
 import { eraseDueDeletions } from "@/app/admin/_lib/account-deletion";
+import { sendMonthlyInvoices } from "@/app/admin/_lib/invoice-mail";
 import { sendDueReports } from "@/app/admin/_lib/report-sender";
 import { tick } from "@/lib/automation/tick";
 import { recordJobRun } from "@/lib/platform/jobs";
@@ -62,7 +63,14 @@ export async function POST(request: NextRequest) {
     } catch (error) {
       deletions = { error: error instanceof Error ? error.message : "Deletion sweep failed" };
     }
-    return Response.json({ ...result, reports, deletions });
+    // Last month's invoices on the 1st. Same footing as reports.
+    let invoices: Awaited<ReturnType<typeof sendMonthlyInvoices>> | { error: string };
+    try {
+      invoices = (await recordJobRun("monthly-invoices", () => sendMonthlyInvoices())) ?? { error: "Paused" };
+    } catch (error) {
+      invoices = { error: error instanceof Error ? error.message : "Monthly invoices failed" };
+    }
+    return Response.json({ ...result, reports, deletions, invoices });
   } catch (error) {
     return Response.json(
       { error: error instanceof Error ? error.message : "Tick failed" },

@@ -74,9 +74,9 @@ export function emailLayout(heading: string, bodyHtml: string): string {
 </td></tr></table></body></html>`;
 }
 
-/** A file carried with the message, e.g. a demo's `.ics` invite. Passed to
- *  nodemailer as-is. */
-export type MailAttachment = { filename: string; content: string; contentType: string };
+/** A file carried with the message, e.g. a demo's `.ics` invite or an invoice
+ *  PDF. Passed to nodemailer as-is. */
+export type MailAttachment = { filename: string; content: string | Buffer; contentType: string };
 
 export type MailInput = { to: string; subject: string; html: string; text: string; attachments?: readonly MailAttachment[] };
 

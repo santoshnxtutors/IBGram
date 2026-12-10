@@ -93,6 +93,14 @@ export const PLATFORM_JOBS: readonly PlatformJobDefinition[] = [
     run: async (now) => (await import("@/app/admin/_lib/report-sender")).sendDueReports(now),
   },
   {
+    key: "monthly-invoices",
+    label: "Monthly invoice email",
+    detail: "On the 1st, emails last month's paid invoices as PDFs to the addresses saved on the payments desk. Claimed before it sends, so a month goes once.",
+    href: "/admin/payments",
+    pausable: true,
+    run: async (now) => (await import("@/app/admin/_lib/invoice-mail")).sendMonthlyInvoices(now),
+  },
+  {
     key: "account-deletions",
     label: "Account erasure",
     detail: "Erases accounts whose deletion window has ended. A legal deadline, so it is never paused or run early.",
