@@ -36,14 +36,14 @@ export function formatDateTime(date: Date) {
 }
 
 /**
- * UPI, netbanking, wallets and EMI settle only through Indian bank accounts. Offered to a customer
- * abroad they produce a collect request nobody can approve, and Razorpay kills it with
- * payment_timed_out - the silent failure that lost +966 and +971 customers. Outside India the
- * checkout therefore shows cards and international methods only; inside India nothing changes.
- * Shape: Razorpay Standard Checkout `config.display`.
+ * UPI (GPay, PhonePe, Paytm, BHIM...), netbanking, wallets and EMI settle only in INR. An INR
+ * order shows every method, whatever country the phone number is from: an NRI parent with a +971
+ * number pays an INR fee with Indian UPI or netbanking, and hiding those (as keying on the phone
+ * country did) left them a card or nothing. Any other currency shows cards and international
+ * methods only. Shape: Razorpay Standard Checkout `config.display`.
  */
-export function checkoutDisplayConfig(country: string) {
-  if (country === "IN") return undefined;
+export function checkoutDisplayConfig(currency: string) {
+  if (currency === "INR") return undefined;
   return {
     display: {
       hide: ["upi", "netbanking", "wallet", "paylater", "emi", "cardless_emi"].map((method) => ({ method })),

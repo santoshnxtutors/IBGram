@@ -116,17 +116,16 @@ function mobile(country: string, typed: string): string | null {
  *
  *   - **Signed in** (and not a tutor account): the order is the payer's own,
  *     whatever address they typed for the receipt.
- *   - **Not signed in, and the address already has an account**: refused with
- *     "sign in first". Attaching by a typed address let anyone put a paid
- *     package — and the permanent tutor chat a payment opens — onto somebody
- *     else's account, a child's included. Leaving it unattached is not an
- *     option either: `linkPaymentStudent` links by address on capture.
- *   - **Not signed in, new address**: no account now; `syncPayment` creates
- *     one for that address on capture and mails it the login, so only the
- *     inbox owner can use it.
+ *   - **Not signed in, returning payer**: the order goes onto the account they
+ *     already have — matched by email, else by mobile number. Every payer gets
+ *     an account on their first capture and almost none ever sign in, so a
+ *     "sign in first" refusal here turned away every repeat payment.
+ *   - **Not signed in, new payer**: no account now; `syncPayment` creates one
+ *     for that address on capture and mails it the login.
  */
 async function payingAccount(
   email: string,
+  phone: string,
 ): Promise<{ ok: true; studentId: string | null } | { ok: false; response: Response }> {
   const viewer = await getServerUser().catch(() => null);
   if (viewer?.accountType === "tutor") {
@@ -134,16 +133,33 @@ async function payingAccount(
   }
   if (viewer) return { ok: true, studentId: viewer.id };
 
-  const existing = await prisma.user
+  const byEmail = await prisma.user
     .findFirst({ where: { email: { equals: email, mode: "insensitive" } }, select: { id: true } })
     .catch(() => null);
-  if (existing) {
-    return {
-      ok: false,
-      response: bad("This email already has an IB Gram account. Sign in first, so the payment is added to that account.", 409),
-    };
-  }
-  return { ok: true, studentId: null };
+  return { ok: true, studentId: byEmail?.id ?? (await accountByPhone(phone)) };
+}
+
+/**
+ * The one student account a mobile number belongs to: its profile number, or
+ * the number on its earlier payments. Matched on the national digits at the
+ * end, because stored numbers come as "+919876543210", "9876543210" and
+ * "+91 9876543210". A number on two accounts (a family sharing one phone) is
+ * no match — guessing would put the package on the wrong child.
+ */
+async function accountByPhone(phone: string): Promise<string | null> {
+  if (phone.length < 7) return null;
+  const rows = await Promise.all([
+    prisma.studentProfile.findMany({ where: { phone: { endsWith: phone } }, select: { userId: true }, take: 3 }),
+    prisma.payment.findMany({
+      where: { customerPhone: { endsWith: phone }, studentId: { not: null } },
+      select: { studentId: true },
+      distinct: ["studentId"],
+      take: 3,
+    }),
+  ]).catch(() => null);
+  if (!rows) return null;
+  const ids = new Set([...rows[0].map((r) => r.userId), ...rows[1].flatMap((r) => r.studentId ?? [])]);
+  return ids.size === 1 ? [...ids][0] : null;
 }
 
 export async function POST(request: NextRequest) {
@@ -199,7 +215,7 @@ export async function POST(request: NextRequest) {
     if (!subject) return bad("Choose a subject this tutor teaches.");
   }
 
-  const owner = await payingAccount(email);
+  const owner = await payingAccount(email, phone);
   if (!owner.ok) return owner.response;
   const studentId = owner.studentId;
 
@@ -303,7 +319,7 @@ async function openAmount(body: unknown, ip: string): Promise<Response> {
   const factor = minorUnitFactor(currency);
   const minorAmount = toMinorUnits(toMoney(parsed.data.amount), factor);
 
-  const owner = await payingAccount(email);
+  const owner = await payingAccount(email, phone);
   if (!owner.ok) return owner.response;
 
   // Only live, approved tutors; the name on the invoice comes from the row, never from the browser.

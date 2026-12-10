@@ -114,8 +114,8 @@ export function FreeAmountForm({ tutors, defaultTutorId }: { tutors: { id: strin
           contact: `+${DIAL_CODES[payload.country] ?? ""}${payload.phone.replace(/\D/g, "").replace(/^0+/, "")}`,
         },
         theme: { color: "#f7941d" },
-        // Outside India UPI and the other domestic rails can never complete - don't offer them.
-        config: checkoutDisplayConfig(payload.country),
+        // INR shows every method (UPI apps, netbanking, wallets); other currencies cards only.
+        config: checkoutDisplayConfig(json.currency),
         handler: () => {
           window.location.href = result;
         },

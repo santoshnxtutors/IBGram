@@ -122,8 +122,8 @@ export function PaymentForm({
         // Razorpay's own widget config, not a page colour: its modal takes a
         // hex and has no access to our tokens.
         theme: { color: "#f7941d" },
-        // Outside India UPI and the other domestic rails can never complete - don't offer them.
-        config: checkoutDisplayConfig(country),
+        // INR shows every method (UPI apps, netbanking, wallets); other currencies cards only.
+        config: checkoutDisplayConfig(json.currency),
         handler: () => {
           window.location.href = result;
         },

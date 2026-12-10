@@ -13,6 +13,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({
   razorpay: vi.fn(async () => ({ id: "order_123" })),
   account: null as { id: string } | null,
+  profilesByPhone: [] as Array<{ userId: string }>,
+  paymentsByPhone: [] as Array<{ studentId: string }>,
   viewer: null as { id: string; accountType?: string | null } | null,
 }));
 
@@ -20,7 +22,8 @@ vi.mock("@/lib/db", () => ({
   prisma: {
     tutor: { findFirst: vi.fn(async () => ({ displayName: "Priya Menon" })) },
     user: { findFirst: vi.fn(async () => h.account) },
-    payment: { create: vi.fn(async () => ({})) },
+    studentProfile: { findMany: vi.fn(async () => h.profilesByPhone) },
+    payment: { create: vi.fn(async () => ({})), findMany: vi.fn(async () => h.paymentsByPhone) },
   },
 }));
 vi.mock("@/lib/razorpay", () => ({ razorpay: h.razorpay }));
@@ -67,6 +70,8 @@ const openAmount = {
 beforeEach(() => {
   vi.clearAllMocks();
   h.account = null;
+  h.profilesByPhone = [];
+  h.paymentsByPhone = [];
   h.viewer = null;
 });
 
@@ -143,16 +148,32 @@ describe("POST /api/payment", () => {
     }
   });
 
-  it("refuses an anonymous payment for an address that already has an account, in both lanes", async () => {
-    // The audit's case: typing someone else's email put the paid package, and
-    // the permanent tutor chat a payment opens, onto their account.
-    h.account = { id: "stu-victim" };
+  it("takes a signed-out returning payer's money onto their existing account, by email then by phone", async () => {
+    // Every payer gets an account on first capture and few ever sign in, so a
+    // "sign in first" refusal here turned away every repeat payment.
+    const { prisma } = await import("@/lib/db");
+    const studentIdOf = () =>
+      (vi.mocked(prisma.payment.create).mock.calls.at(-1) as unknown as [{ data: { studentId: unknown } }])[0].data.studentId;
 
     for (const body of [{ ...payer, tutor: "priya-menon", plan: "starter" }, openAmount]) {
-      const response = await post(body);
-      expect(response.status).toBe(409);
+      h.account = { id: "stu-by-email" };
+      h.paymentsByPhone = [{ studentId: "stu-by-phone" }];
+      expect((await post(body)).status).toBe(200);
+      expect(studentIdOf()).toBe("stu-by-email");
+
+      h.account = null;
+      expect((await post(body)).status).toBe(200);
+      expect(studentIdOf()).toBe("stu-by-phone");
+
+      // A number shared by two accounts is no match; capture makes or links one by email.
+      h.profilesByPhone = [{ userId: "stu-sibling" }];
+      expect((await post(body)).status).toBe(200);
+      expect(studentIdOf()).toBeNull();
+      h.profilesByPhone = [];
     }
-    expect(h.razorpay).not.toHaveBeenCalled();
+    expect(vi.mocked(prisma.studentProfile.findMany).mock.calls[0]).toEqual([
+      expect.objectContaining({ where: { phone: { endsWith: "9876543210" } } }),
+    ]);
   });
 
   it("refuses a signed-in tutor account", async () => {

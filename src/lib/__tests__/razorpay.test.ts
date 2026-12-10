@@ -53,19 +53,18 @@ describe("isValidWebhookSignature", () => {
 });
 
 describe("checkoutDisplayConfig", () => {
-  const hidden = (country: string) => checkoutDisplayConfig(country)?.display.hide.map((h) => h.method) ?? [];
+  const hidden = (currency: string) => checkoutDisplayConfig(currency)?.display.hide.map((h) => h.method) ?? [];
 
-  it("leaves the Indian checkout untouched so UPI keeps working", () => {
-    expect(checkoutDisplayConfig("IN")).toBeUndefined();
+  it("shows every method on an INR order, UPI apps included, whatever the payer's country", () => {
+    expect(checkoutDisplayConfig("INR")).toBeUndefined();
   });
 
-  it("hides the India-only rails everywhere else", () => {
-    // The two +966 payments that timed out picked UPI from a Saudi phone - it can never complete.
-    for (const country of ["SA", "AE", "US", "GB", "JO"]) {
-      expect(hidden(country)).toContain("upi");
-      expect(hidden(country)).toContain("netbanking");
+  it("hides the INR-only rails on any other currency", () => {
+    for (const currency of ["SAR", "AED", "USD", "GBP", "JOD"]) {
+      expect(hidden(currency)).toContain("upi");
+      expect(hidden(currency)).toContain("netbanking");
     }
-    expect(checkoutDisplayConfig("SA")?.display.preferences.show_default_blocks).toBe(true);
+    expect(checkoutDisplayConfig("SAR")?.display.preferences.show_default_blocks).toBe(true);
   });
 });
 
