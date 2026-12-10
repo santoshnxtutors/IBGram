@@ -48,6 +48,27 @@ export async function convertPrice(input: {
 }
 
 /**
+ * A plan's price re-priced in the currency the buyer pays in, or null when no
+ * stored rate covers the pair.
+ *
+ * The checkout page and `/api/payment` both call this with the same quote and
+ * the same day, so the total on the Pay button is the amount the gateway is
+ * asked for. The per-lesson figure is converted on its own, from the tutor's,
+ * because it is what the package records as charged.
+ */
+export async function quoteInCurrency(
+  quote: { total: string; perSession: string; currency: string },
+  to: string,
+  on: Date,
+): Promise<(ConvertedPrice & { perSession: string }) | null> {
+  const [total, perSession] = await Promise.all([
+    convertPrice({ amount: quote.total, from: quote.currency, to, on }),
+    convertPrice({ amount: quote.perSession, from: quote.currency, to, on }),
+  ]);
+  return total && perSession ? { ...total, perSession: perSession.amount } : null;
+}
+
+/**
  * Every currency we hold a rate for, plus the base.
  *
  * The picker offers exactly these. Offering a currency with no stored rate is

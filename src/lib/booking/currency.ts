@@ -195,11 +195,15 @@ export function convertWithRates(input: {
 
   const dates = [fromRate?.asOf, toRate?.asOf].filter(Boolean) as Date[];
 
+  // Whichever way round reads as a number above one: "1 USD = 93.8527 INR",
+  // never "1 INR = 0.0107 USD", which nobody can check against their bank.
+  const [unit, per, other] = perUnit.gte(1) ? [to, perUnit, from] : [from, new Prisma.Decimal(1).div(perUnit), to];
+
   return {
     amount: rounded.toFixed(scale),
     currency: to,
     amountMinor: toMinor(rounded, to),
-    rateText: `1 ${to} = ${perUnit.toDecimalPlaces(4, ROUNDING).toFixed(4)} ${from}`,
+    rateText: `1 ${unit} = ${per.toDecimalPlaces(4, ROUNDING).toFixed(4)} ${other}`,
     // The OLDER of the two: a quote is only as fresh as its stalest leg.
     asOf: dates.length ? new Date(Math.min(...dates.map((date) => date.getTime()))) : on,
     approximate: Boolean(fromRate?.approximate || toRate?.approximate),

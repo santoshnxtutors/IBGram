@@ -117,6 +117,14 @@ export const PLATFORM_JOBS: readonly PlatformJobDefinition[] = [
     run: async (now) => (await import("./alerts")).sweepPlatformAlerts(now),
   },
   {
+    key: "fx-rates",
+    label: "Exchange rates",
+    detail: "Loads today's exchange rates once a day. The plan checkout charges in the buyer's chosen currency at these rates.",
+    href: null,
+    pausable: true,
+    run: async (now) => (await import("@/lib/money/fx-refresh")).refreshFxRates(now),
+  },
+  {
     key: "retention",
     label: "Log retention",
     detail: "Deletes log rows older than the retention policy, in small chunks, once a day.",

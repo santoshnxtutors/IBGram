@@ -16,6 +16,7 @@ const h = vi.hoisted(() => ({
   profilesByPhone: [] as Array<{ userId: string }>,
   paymentsByPhone: [] as Array<{ studentId: string }>,
   viewer: null as { id: string; accountType?: string | null } | null,
+  rate: true,
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -27,6 +28,21 @@ vi.mock("@/lib/db", () => ({
   },
 }));
 vi.mock("@/lib/razorpay", () => ({ razorpay: h.razorpay }));
+vi.mock("@/lib/booking/currency-rates", () => ({
+  quoteInCurrency: vi.fn(async (_quote: unknown, to: string) =>
+    h.rate
+      ? {
+          amount: "71.88",
+          perSession: "29.95",
+          currency: to,
+          amountMinor: 7188,
+          rateText: "1 USD = 83.0000 INR",
+          asOf: new Date("2026-12-10T00:00:00.000Z"),
+          approximate: false,
+        }
+      : null,
+  ),
+}));
 vi.mock("@/lib/auth/server", () => ({ getServerUser: async () => h.viewer }));
 vi.mock("@/lib/booking/checkout-loader", () => ({
   PLAN_NOTE: "plan",
@@ -73,6 +89,7 @@ beforeEach(() => {
   h.profilesByPhone = [];
   h.paymentsByPhone = [];
   h.viewer = null;
+  h.rate = true;
 });
 
 describe("POST /api/payment", () => {
@@ -174,6 +191,37 @@ describe("POST /api/payment", () => {
     expect(vi.mocked(prisma.studentProfile.findMany).mock.calls[0]).toEqual([
       expect.objectContaining({ where: { phone: { endsWith: "9876543210" } } }),
     ]);
+  });
+
+  it("charges a plan in the currency picked under Pay in, converted on the server", async () => {
+    const { prisma } = await import("@/lib/db");
+    const response = await post({ ...payer, tutor: "priya-menon", plan: "starter", currency: "USD" });
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ amount: 7188, currency: "USD" });
+    const [, order] = h.razorpay.mock.calls[0] as unknown as [
+      string,
+      { amount: number; currency: string; notes: Record<string, string> },
+    ];
+    expect(order).toMatchObject({ amount: 7188, currency: "USD" });
+    // The package records what a lesson was charged at, in the charged currency.
+    expect(order.notes.per_session).toBe("29.95");
+    expect(order.notes.converted_from).toMatch(/ INR at 1 USD = 83\.0000 INR, rate of 2026-12-10$/);
+    const [args] = vi.mocked(prisma.payment.create).mock.calls[0] as unknown as [
+      { data: { amount: unknown; currency: unknown } },
+    ];
+    expect(args.data).toMatchObject({ amount: "71.88", currency: "USD" });
+  });
+
+  it("refuses a currency it has no rate for, and never converts the tutor's own currency", async () => {
+    const { quoteInCurrency } = await import("@/lib/booking/currency-rates");
+    h.rate = false;
+    expect((await post({ ...payer, tutor: "priya-menon", plan: "starter", currency: "USD" })).status).toBe(400);
+    expect(h.razorpay).not.toHaveBeenCalled();
+
+    vi.mocked(quoteInCurrency).mockClear();
+    expect((await post({ ...payer, tutor: "priya-menon", plan: "starter", currency: "INR" })).status).toBe(200);
+    expect(quoteInCurrency).not.toHaveBeenCalled();
   });
 
   it("refuses a signed-in tutor account", async () => {

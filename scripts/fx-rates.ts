@@ -30,6 +30,7 @@
  * right failure — it is not going to invent a place to put rates.
  */
 import { config } from "dotenv";
+import { fetchInrRates } from "@/lib/money/fx-refresh";
 
 config();
 
@@ -54,36 +55,8 @@ function manualRates(): Map<string, number> {
   return out;
 }
 
-/**
- * Fetch "1 unit of X = N INR" for every currency the provider lists.
- *
- * open.er-api.com is free, needs no key, and covers the codes this business
- * uses including SAR. The request carries no customer or project data — it
- * names a base currency and nothing else.
- */
-async function fetchRates(): Promise<Map<string, number>> {
-  const out = new Map<string, number>();
-
-  const response = await fetch("https://open.er-api.com/v6/latest/" + BASE, {
-    signal: AbortSignal.timeout(20_000),
-    headers: { accept: "application/json" },
-  });
-  if (!response.ok) throw new Error("rate provider answered HTTP " + response.status);
-
-  const payload = (await response.json()) as { result?: string; rates?: Record<string, number> };
-  if (payload.result !== "success" || !payload.rates) throw new Error("rate provider returned no rates");
-
-  for (const [code, perBase] of Object.entries(payload.rates)) {
-    // Codes come from a third party, so they are checked, not trusted.
-    if (!/^[A-Z]{3}$/.test(code) || code === BASE) continue;
-    // The API gives INR -> X. We store X -> INR, so invert. Guard the divide:
-    // a zero or missing rate must not become Infinity and silently inflate
-    // every figure converted with it.
-    if (!Number.isFinite(perBase) || perBase <= 0) continue;
-    out.set(code, 1 / perBase);
-  }
-  return out;
-}
+// One copy of the provider fetch, shared with the daily tick job.
+const fetchRates = fetchInrRates;
 
 async function main() {
   const { prisma } = await import("@/lib/db");

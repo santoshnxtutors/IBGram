@@ -56,6 +56,8 @@ export function PaymentForm({
   sessions,
   /** Already exact and already formatted, by the server. Display only. */
   amountLabel,
+  /** The currency picked under "Pay in". Sent as a choice; the server converts the amount itself. */
+  currency,
   subjects,
   prefill,
 }: {
@@ -65,6 +67,7 @@ export function PaymentForm({
   planName: string;
   sessions: number;
   amountLabel: string;
+  currency: string;
   subjects: string[];
   /** The signed-in account's name and login email; both stay editable. */
   prefill?: { name?: string; email?: string };
@@ -93,6 +96,7 @@ export function PaymentForm({
           phone: String(form.get("phone") ?? ""),
           tutor: tutorSlug,
           plan: planId,
+          currency,
           ...(subject ? { subject } : {}),
         }),
       });
@@ -226,7 +230,10 @@ export function PaymentForm({
           {loading ? "Opening secure checkout…" : `Pay ${amountLabel}`}
         </Button>
         <p className="text-center text-xs text-muted-foreground sm:col-span-12">
-          {sessions} {sessions === 1 ? "lesson" : "lessons"} with {tutorName}. The amount is fixed by the plan.
+          {sessions} {sessions === 1 ? "lesson" : "lessons"} with {tutorName}. The amount is fixed by the plan.{" "}
+          {currency === "INR"
+            ? "Pay by UPI (GPay, PhonePe, Paytm), card or netbanking."
+            : `Card payment in ${currency}. To pay by UPI, choose INR under “Pay in”.`}
         </p>
 
         <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-center text-xs text-muted-foreground sm:col-span-12">

@@ -4,16 +4,17 @@ import { describe, expect, it, vi } from "vitest";
 /**
  * /payment says what the card is charged.
  *
- *   - With ?cur=USD the page printed "You will be charged USD …" and put the
- *     converted figure on the Pay button, while the order is created in the
- *     tutor's currency. The charge stays in the tutor's currency; USD is "≈".
+ *   - With ?cur=USD the page showed a converted "≈" figure while the order was
+ *     created in the tutor's currency. The chosen currency is now the charge:
+ *     the Pay button shows it and the form sends it, and /api/payment converts
+ *     with the same function. A USD-priced tutor defaults to INR, where UPI is.
  *   - A payment that bought no plan was told "the lessons are added …".
  *
  * Server components, walked as element trees: the async parts are called with
  * their props, nothing is rendered to HTML.
  */
 
-const h = vi.hoisted(() => ({ fulfilment: null as unknown }));
+const h = vi.hoisted(() => ({ fulfilment: null as unknown, tutorCurrency: "INR", hourlyRate: "2500.00" }));
 
 vi.mock("@/lib/db", () => ({ prisma: {} }));
 vi.mock("@/lib/booking/checkout-loader", async (importOriginal) => ({
@@ -22,8 +23,8 @@ vi.mock("@/lib/booking/checkout-loader", async (importOriginal) => ({
     id: "t-1",
     slug: "priya",
     displayName: "Priya Menon",
-    hourlyRate: "2500.00",
-    currency: "INR",
+    hourlyRate: h.hourlyRate,
+    currency: h.tutorCurrency,
     city: null,
     subjects: [],
   }),
@@ -36,10 +37,12 @@ vi.mock("@/lib/razorpay", () => ({
 }));
 vi.mock("@/lib/booking/currency-rates", () => ({
   ratedCurrencies: async () => ["INR", "USD"],
-  convertPrice: async ({ to }: { to: string }) => ({
+  quoteInCurrency: async (_quote: unknown, to: string) => ({
     amount: "120.00",
+    perSession: "10.00",
     currency: to,
-    rateText: "1 USD = 83.00 INR",
+    amountMinor: 12000,
+    rateText: "1 USD = 83.0000 INR",
     asOf: new Date("2026-11-30T00:00:00.000Z"),
     approximate: false,
   }),
@@ -88,19 +91,37 @@ function text(node: ReactNode): string {
   return text((node as ReactElement<{ children?: ReactNode }>).props.children);
 }
 
-describe("/payment checkout with ?cur=", () => {
-  it("puts the tutor's-currency total on the Pay button, and the USD figure only as an approximation", async () => {
-    const page = await tree({ tutor: "priya", plan: "twelve", cur: "USD" });
-    const { quote: sum } = quotePlan(
-      { hourlyRate: "2500.00", currency: "INR" },
-      planById("twelve")!,
-      new Date(),
-    );
+const paymentForm = (page: ReactNode) =>
+  find(page, (element) => (element.type as { name?: string }).name === "PaymentForm");
 
-    const form = find(page, (element) => (element.type as { name?: string }).name === "PaymentForm");
-    expect(form?.props.amountLabel).toBe(formatExact(sum.total, sum.currency));
-    expect(text(page)).not.toContain("You will be charged");
-    expect(text(page)).toContain("≈ USD");
+describe("/payment checkout with ?cur=", () => {
+  it("charges the chosen currency: the Pay button shows it and the form sends it", async () => {
+    h.tutorCurrency = "INR";
+    h.hourlyRate = "2500.00";
+    const page = await tree({ tutor: "priya", plan: "twelve", cur: "USD" });
+
+    expect(paymentForm(page)?.props.amountLabel).toBe(formatExact("120.00", "USD"));
+    expect(paymentForm(page)?.props.currency).toBe("USD");
+    expect(text(page)).not.toContain("≈");
+  });
+
+  it("stays in the tutor's currency when that is what is chosen", async () => {
+    h.tutorCurrency = "INR";
+    h.hourlyRate = "2500.00";
+    const page = await tree({ tutor: "priya", plan: "twelve" });
+    const { quote: sum } = quotePlan({ hourlyRate: "2500.00", currency: "INR" }, planById("twelve")!, new Date());
+
+    expect(paymentForm(page)?.props.amountLabel).toBe(formatExact(sum.total, sum.currency));
+    expect(paymentForm(page)?.props.currency).toBe("INR");
+  });
+
+  it("defaults a USD-priced tutor to INR, the only currency UPI (GPay, PhonePe, Paytm) takes", async () => {
+    h.tutorCurrency = "USD";
+    h.hourlyRate = "15.00";
+    const page = await tree({ tutor: "priya", plan: "twelve" });
+
+    expect(paymentForm(page)?.props.currency).toBe("INR");
+    expect(paymentForm(page)?.props.amountLabel).toBe(formatExact("120.00", "INR"));
   });
 });
 

@@ -6,6 +6,7 @@ import {
   PLAN_NOTE,
   loadCheckoutTutor,
 } from "@/lib/booking/checkout-loader";
+import { quoteInCurrency } from "@/lib/booking/currency-rates";
 import { planById, quotePlan } from "@/lib/booking/plans";
 import { getServerUser } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
@@ -73,6 +74,11 @@ const checkoutSchema = z.object({
     .string({ message: "Choose a subject this tutor teaches." })
     .trim()
     .max(120, "Choose a subject this tutor teaches.")
+    .optional(),
+  /** The currency picked under "Pay in". Only the currency: the amount is converted here. */
+  currency: z
+    .string({ message: "Choose a currency" })
+    .refine((c) => CURRENCIES.includes(c), "Choose a currency")
     .optional(),
 });
 
@@ -221,11 +227,43 @@ export async function POST(request: NextRequest) {
 
   // The quote, then the order. `quotePlan` refuses a tutor with no usable
   // rate, which is the same refusal the page already rendered.
+  const now = new Date();
   let quote;
+  try {
+    quote = quotePlan(tutor, plan, now);
+  } catch (error) {
+    if (error instanceof CheckoutError) return bad(error.message);
+    throw error;
+  }
+
+  /**
+   * Charged in the currency picked under "Pay in" — rupees by default for a
+   * tutor priced in USD, because UPI (GPay, PhonePe, Paytm) exists only in INR.
+   * Converted here from the tutor's quote at the stored rate, by the same
+   * function the page printed it with, so the Pay button and the order agree.
+   */
+  let charge = { ...quote.quote, perSession: quote.perSession, convertedFrom: null as string | null };
+  const wanted = parsed.data.currency;
+  if (wanted && wanted !== quote.quote.currency) {
+    const converted = await quoteInCurrency(
+      { total: quote.quote.total, perSession: quote.perSession, currency: quote.quote.currency },
+      wanted,
+      now,
+    );
+    if (!converted) return bad(`We have no exchange rate for ${wanted} today. Choose another currency under "Pay in".`);
+    charge = {
+      ...quote.quote,
+      currency: converted.currency,
+      total: converted.amount,
+      amountMinor: toMinorUnits(toMoney(converted.amount), minorUnitFactor(converted.currency)),
+      perSession: converted.perSession,
+      convertedFrom: `${quote.quote.total} ${quote.quote.currency} at ${converted.rateText}, rate of ${converted.asOf.toISOString().slice(0, 10)}`,
+    };
+  }
+
   let input;
   try {
-    quote = quotePlan(tutor, plan, new Date());
-    input = razorpayOrderInput(quote.quote, {
+    input = razorpayOrderInput(charge, {
       // The order's `student_id` note, read in the Razorpay dashboard: the
       // signed-in payer's account (`payingAccount`), or "guest" until
       // `syncPayment` creates one on capture. Never the tutor's id.
@@ -261,7 +299,9 @@ export async function POST(request: NextRequest) {
          * so the package stores what was charged rather than a list price.
          */
         [PLAN_NOTE]: plan.id,
-        [PER_SESSION_NOTE]: quote.perSession,
+        [PER_SESSION_NOTE]: charge.perSession,
+        // The tutor's own price and the rate, for whoever reconciles a converted order.
+        ...(charge.convertedFrom ? { converted_from: charge.convertedFrom } : {}),
       },
     });
     orderId = order.id;
@@ -276,8 +316,8 @@ export async function POST(request: NextRequest) {
         // A string, straight from the quote. `Prisma.Decimal` takes it as
         // given; `Number()` anywhere on this path is how 999.99 becomes
         // 999.9899999999999 in a column somebody reconciles.
-        amount: quote.quote.total,
-        currency: quote.quote.currency,
+        amount: charge.total,
+        currency: charge.currency,
         customerName: name,
         customerEmail: email,
         customerPhone: `+${dial} ${phone}`,
@@ -296,8 +336,8 @@ export async function POST(request: NextRequest) {
   return Response.json({
     keyId: (await razorpayKeys())?.keyId,
     orderId,
-    amount: quote.quote.amountMinor,
-    currency: quote.quote.currency,
+    amount: charge.amountMinor,
+    currency: charge.currency,
   });
 }
 

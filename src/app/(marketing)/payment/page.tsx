@@ -17,7 +17,8 @@ import { prisma } from "@/lib/db";
 import { PaymentForm } from "./PaymentForm";
 import { getServerUser } from "@/lib/auth/server";
 import { dashboardPathForUser } from "@/lib/auth/types";
-import { convertPrice, ratedCurrencies } from "@/lib/booking/currency-rates";
+import { quoteInCurrency, ratedCurrencies } from "@/lib/booking/currency-rates";
+import { CURRENCIES } from "@/lib/payment-options";
 import { CurrencyChooser } from "./CurrencyChooser";
 import { FreeAmountForm } from "./FreeAmountForm";
 import { withGscKeywords } from "@/lib/seo/gsc-keywords";
@@ -195,37 +196,34 @@ async function PaymentStart({ tutorRef, planRef, curRef }: { tutorRef?: string; 
   const { quote: sum } = quote;
 
   /**
-   * The buyer's currency, as a guide only.
+   * The currency the buyer pays in — and it IS the charge.
    *
-   * 29 of the published tutors are priced in USD and 80 in INR, so "the
-   * price" already depends on who you are looking at. A parent in Dubai
-   * reading a four-figure rupee total has to go and find a converter before
-   * they can judge whether it is expensive — and that is a step at which
-   * people simply stop.
+   * The chooser writes `?cur=`; this converts the tutor's quote at the stored
+   * rate, and `/api/payment` converts it again with the same function, so the
+   * total, the Pay button and the gateway order all agree. It used to be a
+   * "≈" guide while the card was billed in the tutor's currency, which left an
+   * Indian parent on a USD-priced tutor with a card-only USD checkout: UPI
+   * (GPay, PhonePe, Paytm) exists only in INR. So rupees are the default, as
+   * India is the form's default country; anyone else picks their own here.
+   * A tutor paid in two currencies in one month gets a hand-made payout
+   * statement — the payout run already flags that, and the owner chose it.
    *
-   * But the order and the Payment are created in the TUTOR's currency (the
-   * checkout route takes no currency, and a second currency would stop that
-   * tutor's payout statement). So the total, the per-lesson figure and the
-   * Pay button stay in that currency, and the conversion is shown beside it
-   * as "≈", never as the charge. Printing a converted figure as "what you
-   * will be charged" while the card is billed in rupees is the cross-border
-   * complaint this page used to cause.
-   *
-   * `convertPrice` returns null when no stored rate covers the pair. Then
-   * nothing is converted, which the picker says plainly.
+   * Offered: currencies with a stored rate that Razorpay takes. When no rate
+   * covers the pair `quoteInCurrency` returns null and the charge stays in the
+   * tutor's currency, which the picker says plainly.
    */
-  const offered = await ratedCurrencies();
+  const offered = (await ratedCurrencies()).filter((code) => CURRENCIES.includes(code));
   const asked = (curRef ?? "").trim().toUpperCase();
-  // Only a currency we can actually quote. Anything else falls back to the
-  // tutor's own rather than silently showing an unconverted number under the
-  // wrong flag.
-  const wanted = asked && offered.includes(asked) ? asked : sum.currency;
+  const wanted = offered.includes(asked) ? asked : offered.includes("INR") ? "INR" : sum.currency;
   const converted =
     wanted === sum.currency
       ? null
-      : await convertPrice({ amount: sum.total, from: sum.currency, to: wanted, on: now });
+      : await quoteInCurrency({ total: sum.total, perSession: quote.perSession, currency: sum.currency }, wanted, now);
 
-  const charged = formatExact(sum.total, sum.currency);
+  const charged = converted ? formatExact(converted.amount, converted.currency) : formatExact(sum.total, sum.currency);
+  const perLesson = converted
+    ? formatExact(converted.perSession, converted.currency)
+    : formatExact(quote.perSession, sum.currency);
 
   return (
     <>
@@ -270,22 +268,16 @@ async function PaymentStart({ tutorRef, planRef, curRef }: { tutorRef?: string; 
             <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Total</p>
             <p className="text-2xl font-black tabular-nums md:text-3xl">{charged}</p>
           </div>
-          <p className="min-w-0 text-sm text-muted-foreground tabular-nums">
-            {formatExact(quote.perSession, sum.currency)} a lesson
-          </p>
+          <p className="min-w-0 text-sm text-muted-foreground tabular-nums">{perLesson} a lesson</p>
         </div>
 
         {/**
-          * See it in your own currency.
-          *
-          * The chooser writes `?cur=` and the SERVER re-renders with an
-          * approximate conversion from a stored rate. The charge itself stays
-          * in the tutor's currency, above.
+          * Pay in. The chooser writes `?cur=` and the SERVER re-renders with
+          * the tutor's price converted at the stored rate — the total above
+          * and the Pay button are then that currency, and so is the order.
           */}
         <div className="mt-5 border-t border-border pt-5">
-          <p className="mb-2.5 text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">
-            See it in your currency
-          </p>
+          <p className="mb-2.5 text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Pay in</p>
           <div className="max-w-full">
             <CurrencyChooser
               value={converted?.currency ?? sum.currency}
@@ -296,15 +288,13 @@ async function PaymentStart({ tutorRef, planRef, curRef }: { tutorRef?: string; 
 
           {converted ? (
             /**
-             * An approximation, and said to be one: the card is charged in the
-             * tutor's currency and the bank converts at its own rate. The rate
-             * and its DATE are shown, because `FxRate` is refreshed by a script
-             * rather than per render, so a quote can be days old.
+             * The tutor's own price, the rate and its DATE, so the converted
+             * total can be checked. `FxRate` is loaded once a day by the tick.
              */
             <div className="mt-3 space-y-1">
               <p className="text-xs font-semibold text-foreground">
-                ≈ {formatExact(converted.amount, converted.currency)}. You are charged {charged}, in{" "}
-                {tutor.displayName}&rsquo;s currency; your bank converts it at its own rate.
+                {tutor.displayName}&rsquo;s price of {formatExact(sum.total, sum.currency)}, converted. You are
+                charged {charged}.
               </p>
               <p className="text-xs text-muted-foreground">
                 {converted.rateText} · rate from {converted.asOf.toISOString().slice(0, 10)}
@@ -313,7 +303,7 @@ async function PaymentStart({ tutorRef, planRef, curRef }: { tutorRef?: string; 
             </div>
           ) : wanted !== sum.currency ? (
             <p className="mt-3 text-xs font-semibold text-foreground">
-              We have no exchange rate for {wanted} today, so this stays in {sum.currency}. Nothing is
+              We have no exchange rate for {wanted} today, so you pay in {sum.currency}. Nothing is
               estimated — the figure above is what will be charged.
             </p>
           ) : null}
@@ -335,6 +325,7 @@ async function PaymentStart({ tutorRef, planRef, curRef }: { tutorRef?: string; 
         planName={plan.name}
         sessions={plan.sessions}
         amountLabel={charged}
+        currency={converted?.currency ?? sum.currency}
         subjects={tutor.subjects.map((subject) => subject.name)}
         prefill={await checkoutPrefill()}
       />
