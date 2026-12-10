@@ -2,6 +2,7 @@ import type { Metadata, MetadataRoute } from "next";
 import { absoluteUrl, SITE_URL } from "@/lib/seo/slug-utils";
 import { resolvePageTitle } from "@/lib/seo/page-title";
 import { resolveMetaDescription } from "@/lib/seo/meta-description";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 import type { JsonLdObject } from "@/lib/seo/schema";
 import { tutorJobSeoPages } from "./pages";
 import type { TutorJobSeoPage } from "./types";
@@ -31,7 +32,7 @@ const LOCATION_CODES: Record<TutorJobSeoPage["locationScope"], string[]> = {
 
 export function buildTutorJobSeoMetadata(page: TutorJobSeoPage): Metadata {
   const canonical = canonicalOf(page);
-  return {
+  return withGscKeywords<Metadata>({
     title: resolvePageTitle(page.title),
     description: resolveMetaDescription(page.metaDescription),
     keywords: page.metaKeywords,
@@ -57,7 +58,7 @@ export function buildTutorJobSeoMetadata(page: TutorJobSeoPage): Metadata {
       keywords: page.metaKeywords.join(", "),
       "og:locale:alternate": "en_AE",
     },
-  };
+  });
 }
 
 export function getTutorJobSitemapEntries(): MetadataRoute.Sitemap {

@@ -1,29 +1,78 @@
+import { canonicalPath } from "@/lib/seo/canonical";
 import { absoluteUrl } from "@/lib/seo/slug-utils";
 import type { GeneratedSeoPage } from "@/lib/page-generator/types";
 import type { CourseSubjectContent } from "./subject-content";
 
 /**
  * Renders a static CourseSubjectContent entry through the same GeneratedPageRenderer
- * layout the DB/compiled course pages use, so a subject that has no generated page yet
- * (currently IB Arts) does not land on a visually different template.
+ * layout the DB/compiled course pages use, so a page written in the static module (IB Arts
+ * and the four IB programme course catalogues) does not land on a visually different template.
  */
 
+/** `label` is the anchor text after the curriculum name: "IB Mathematics tutors". */
 const SIBLING_LINKS: { slug: string; label: string }[] = [
-  { slug: "mathematics", label: "Mathematics" },
-  { slug: "sciences", label: "Sciences" },
-  { slug: "individuals", label: "Individuals & Societies" },
-  { slug: "english", label: "English" },
-  { slug: "language", label: "Language" },
-  { slug: "arts", label: "Arts" },
+  { slug: "mathematics", label: "Mathematics tutors" },
+  { slug: "sciences", label: "Sciences tutors" },
+  // The live slug. /courses/<curriculum>/individuals/ 308s here, and a link should not go through a redirect.
+  { slug: "individuals-and-societies", label: "Individuals & Societies tutors" },
+  { slug: "english", label: "English tutors" },
+  { slug: "language", label: "Language tutors" },
+  { slug: "arts", label: "Arts tutors" },
 ];
 
-/** The IB programme pages that also live under /courses/ib/. IB only - IGCSE has no programmes. */
+/** The IB programme course catalogues under /courses/ib/. IB only - IGCSE has no programmes. */
 const IB_PROGRAMME_LINKS: { slug: string; label: string }[] = [
-  { slug: "pyp", label: "Primary Years Programme" },
-  { slug: "myp", label: "Middle Years Programme" },
-  { slug: "dp", label: "Diploma Programme" },
-  { slug: "cp", label: "Career-related Programme" },
+  { slug: "pyp", label: "PYP subjects and units of inquiry" },
+  { slug: "myp", label: "MYP courses by subject group" },
+  { slug: "dp", label: "DP subjects by group" },
+  { slug: "cp", label: "CP courses and core" },
 ];
+
+type CourseLink = GeneratedSeoPage["internalLinks"][number];
+
+function courseLink(pageId: string, targetUrl: string, anchorText: string): CourseLink {
+  const targetPageId = `IBG${targetUrl.replace(/[^a-z0-9]+/gi, "_").replace(/_$/, "")}`.toUpperCase();
+  return {
+    // Keyed on the target, so it cannot collide with a stored page's own "<pageId>_L<n>" ids.
+    linkId: `${pageId}_TO_${targetPageId}`,
+    sourcePageId: pageId,
+    targetPageId,
+    targetUrl,
+    anchorText,
+    linkContext: "Related course page in the same curriculum.",
+    linkType: "related",
+    priority: "medium",
+    followStatus: "follow",
+    isCrawlable: true,
+    linkStatus: "active",
+  };
+}
+
+/** The other subject groups in the curriculum and, for IB, the four programme course catalogues. */
+function siblingCourseLinks(pageId: string, curriculumSlug: string, subjectSlug: string): CourseLink[] {
+  const curriculumLabel = curriculumSlug === "igcse" ? "IGCSE" : "IB";
+  // IB only: /courses/igcse/dp/ redirects, and a link to a redirect is worse than no link.
+  const siblings = curriculumSlug === "ib" ? [...SIBLING_LINKS, ...IB_PROGRAMME_LINKS] : SIBLING_LINKS;
+  return siblings
+    .filter((item) => item.slug !== subjectSlug)
+    .map((item) => courseLink(pageId, `/courses/${curriculumSlug}/${item.slug}/`, `${curriculumLabel} ${item.label}`));
+}
+
+/**
+ * Stored and DB course pages carry their own internalLinks, and those never included the
+ * sibling list - it was only emitted by pages rendered from the static module (IB Arts and
+ * the four catalogues). That left /courses/igcse/arts/, which has no stored page of its own,
+ * with no inbound link at all, and the catalogues with one. Appends the siblings a page lacks.
+ */
+export function withSiblingCourseLinks(page: GeneratedSeoPage, curriculum: string, subject: string): GeneratedSeoPage {
+  // The sibling pages exist under these two curricula only; any other path keeps its stored links.
+  if (!/^(ib|igcse)$/i.test(curriculum)) return page;
+  const have = new Set(page.internalLinks.map((link) => canonicalPath(link.targetUrl)));
+  const missing = siblingCourseLinks(page.pageId, curriculum.toLowerCase(), subject.toLowerCase()).filter(
+    (link) => !have.has(link.targetUrl),
+  );
+  return missing.length > 0 ? { ...page, internalLinks: [...page.internalLinks, ...missing] } : page;
+}
 
 function countWords(parts: string[]): number {
   return parts.join(" ").split(/\s+/).filter(Boolean).length;
@@ -81,28 +130,10 @@ export function courseContentToGeneratedPage(
     (block) => block.body || block.items.length > 0,
   );
 
-  // The four /courses/ib/<programme>/ pages are reachable from nowhere else on the site: the
-  // /programmes/ hub links its own /programmes/<slug>/ copies, so these sat in Search Console's
-  // "Crawled - currently not indexed" with zero inbound links. IB only - there is no
-  // /courses/igcse/dp/, and a link to a 404 is worse than no link.
-  const siblings =
-    curriculumSlug === "ib" ? [...SIBLING_LINKS, ...IB_PROGRAMME_LINKS] : SIBLING_LINKS;
-
-  const internalLinks: GeneratedSeoPage["internalLinks"] = siblings.filter(
-    (item) => item.slug !== subjectSlug,
-  ).map((item, index) => ({
-    linkId: `${pageId}_L${index + 1}`,
-    sourcePageId: pageId,
-    targetPageId: `IBG_COURSES_${curriculumSlug}_${item.slug}`.toUpperCase(),
-    targetUrl: `/courses/${curriculumSlug}/${item.slug}/`,
-    anchorText: `${curriculumLabel} ${item.label} tutors`,
-    linkContext: "Adjacent subject group in the same curriculum.",
-    linkType: "related",
-    priority: "medium",
-    followStatus: "follow",
-    isCrawlable: true,
-    linkStatus: "active",
-  }));
+  const internalLinks: GeneratedSeoPage["internalLinks"] = [
+    ...siblingCourseLinks(pageId, curriculumSlug, subjectSlug),
+    ...(content.relatedLinks ?? []).map((link) => courseLink(pageId, link.href, link.label)),
+  ];
 
   return {
     pageId,
@@ -116,7 +147,8 @@ export function courseContentToGeneratedPage(
     primaryKeyword: `${focus} tutors`,
     secondaryKeywords: content.metaKeywords,
     serviceFocus: focus,
-    programmes: ["PYP", "MYP", "DP"],
+    // Empty for IGCSE, so the trust bar reads "IB & IGCSE support" and not "PYP, MYP, DP support".
+    programmes: curriculumSlug === "igcse" ? [] : ["PYP", "MYP", "DP"],
     subjects: [focus],
     tutoringModes: ["home", "online", "hybrid"],
     premiumAreas: [],
@@ -133,7 +165,7 @@ export function courseContentToGeneratedPage(
     breadcrumbTitle: focus,
     h1: content.pageTitle,
     // The hero already carries pageTitle as the H1; the intro section needs its own line.
-    heroTitle: `${focus} Tutoring, Built Around Your Syllabus`,
+    heroTitle: content.introHeading ?? `${focus} Tutoring, Built Around Your Syllabus`,
     heroSubtitle: content.heroSummary,
     introSummary: para1 ?? content.heroSummary,
     contentBlocks,
@@ -179,7 +211,7 @@ export function courseContentToGeneratedPage(
           provider: { "@id": absoluteUrl("/#organization") },
           areaServed: [{ "@type": "Place", name: "Global" }],
           audience: { "@type": "EducationalAudience", educationalRole: "student" },
-          educationalLevel: "Grade 6 to Grade 12",
+          educationalLevel: content.educationalLevel ?? "Grade 6 to Grade 12",
           description: content.metaDescription,
           hasOfferCatalog: {
             "@type": "OfferCatalog",

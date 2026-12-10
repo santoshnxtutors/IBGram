@@ -23,7 +23,7 @@ export const lingsugur: CitySeoPage = {
   alternateNames: ["Lingasugur", "Lingsugoor", "Lingsugur Raichur"],
   stripSchools: [],
 
-  title: "Lingsugur IB & IGCSE Tutors | Online Home Tuition, Free Trial",
+  title: "Lingsugur IB & IGCSE Tutors | Online Tuition, Free Trial",
   metaDescription:
     "Online IB and IGCSE home tuition for Lingsugur students in Raichur district: DP, MYP, PYP, Cambridge and Edexcel subjects, one to one on IST, free trial.",
   h1: "IB and IGCSE Tutors and Online Home Tuition in Lingsugur",

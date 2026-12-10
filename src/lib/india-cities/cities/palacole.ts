@@ -23,7 +23,7 @@ export const palacole: CitySeoPage = {
   alternateNames: ["Palakollu", "Palakol", "Palacole West Godavari"],
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Palacole | Online Private Tuition at Home",
+  title: "IB & IGCSE Tutors in Palacole | Online Private Home Tuition",
   metaDescription:
     "Online IB and IGCSE tutors for Palacole (Palakollu) students: one-to-one tuition from home for DP, MYP, PYP, Cambridge and Edexcel. Free trial lesson first.",
   h1: "IB and IGCSE Tutors and Online Private Tuition in Palacole",

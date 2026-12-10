@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { CACHE_TAGS, tutorTag } from "@/lib/cache/cache-tags";
 import { cachedQuery, TAGGED_DATA_REVALIDATE } from "@/lib/cache/cached-query";
 import { normaliseImageUrl } from "@/lib/media-url";
+import { matchRenamedTutorSlug } from "./renamed-tutor-slug";
 import {
   parseTutorCountries,
   parseTutorModes,
@@ -170,6 +171,24 @@ export function getPublicTutor(idOrSlug: string): Promise<Tutor | null> {
   )();
 }
 
+/**
+ * Where a profile URL that no longer resolves should go: the same tutor's
+ * current slug, or null. Only called after `getPublicTutor` found nothing, so
+ * a failure here answers null and the page stays the 404 it already was.
+ */
+export const findRenamedTutorSlug = cachedQuery(
+  async (requested: string): Promise<string | null> => {
+    const rows = await prisma.tutor.findMany({
+      where: PUBLIC_TUTOR_WHERE,
+      select: { slug: true, displayName: true },
+    });
+    return matchRenamedTutorSlug(requested, rows);
+  },
+  ["public-tutor-renamed-slug"],
+  { tags: [CACHE_TAGS.tutors], revalidate: TAGGED_DATA_REVALIDATE },
+  null,
+);
+
 export function mapPrismaToTutor(row: Awaited<ReturnType<typeof prisma.tutor.findMany>>[number] & {
   _count: { reviews: number };
   profile: { education: string | null; methodology: string | null; successRate: string | null; responseTime: string | null; availabilityText: string | null; languages: string[]; tags: string[]; metadata?: unknown } | null;
@@ -300,6 +319,9 @@ export function mapPrismaToTutor(row: Awaited<ReturnType<typeof prisma.tutor.fin
 export type PublicTutorProfileSitemapEntry = {
   slug: string;
   lastModified: Date;
+  /** Name and lead subject (IB first, as on the profile), for the profile's "Similar tutors" links. */
+  name: string;
+  subject: string;
 };
 
 export const getPublicTutorProfileSitemapEntries = cachedQuery(
@@ -313,7 +335,7 @@ export const getPublicTutorProfileSitemapEntries = cachedQuery(
         headline: true,
         bio: true,
         about: true,
-        subjects: { select: { subjectName: true } },
+        subjects: { select: { subjectName: true, curriculum: true } },
       },
       orderBy: [{ rating: "desc" }, { displayName: "asc" }],
     });
@@ -323,6 +345,8 @@ export const getPublicTutorProfileSitemapEntries = cachedQuery(
       .map((row) => ({
         slug: row.slug,
         lastModified: row.updatedAt,
+        name: row.displayName,
+        subject: (row.subjects.find((s) => s.curriculum === "IB") ?? row.subjects[0])?.subjectName ?? "",
       }));
   },
   ["public-tutor-profile-sitemap-entries"],

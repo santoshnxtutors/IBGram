@@ -45,7 +45,7 @@ export const ibIgcseMathsTutorJobs: TutorJobSeoPage = {
     "ib maths ia tutor",
     "gdc maths tutor",
   ],
-  h1: "IB and IGCSE maths tutor jobs",
+  h1: "IB and IGCSE maths tutor jobs: teach AA, AI, Extended and Additional Maths",
   heroEyebrow: "Mathematics specialists",
   heroSubtitle:
     "Mathematics is the single largest source of requests we receive, and the hardest to staff. If you can teach both Analysis and Approaches and Applications and Interpretation, at both levels, you will not be short of students.",

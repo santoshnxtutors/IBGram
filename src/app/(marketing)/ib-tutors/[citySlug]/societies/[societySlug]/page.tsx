@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { GeneratedPageRenderer } from "@/components/generated-pages/GeneratedPageRenderer";
 import { buildGeneratedMetadata } from "@/lib/page-generator/metadata-generator";
-import { getGeneratedPageForRoute, getGeneratedStaticParamsForTypes } from "@/lib/generated-pages/routes";
+import { getGeneratedPageForRoute, getGeneratedStaticParamsForTypes, withSiblingLinks } from "@/lib/generated-pages/routes";
 import { getDbGeneratedSeoPageByPath } from "@/lib/cms/generated-pages-db";
 import { prerenderSlice } from "@/lib/seo/prerender";
 
@@ -34,5 +34,5 @@ export default async function GeneratedSocietyPage({ params }: SocietyPageProps)
 
   const page = getGeneratedPageForRoute(`/ib-tutors/${citySlug}/societies/${societySlug}/`, ["society"]);
   if (!page) notFound();
-  return <GeneratedPageRenderer page={page} />;
+  return <GeneratedPageRenderer page={withSiblingLinks(page)} />;
 }

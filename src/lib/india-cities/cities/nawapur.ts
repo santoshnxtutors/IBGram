@@ -24,7 +24,7 @@ export const nawapur: CitySeoPage = {
   alternateNames: ["Navapur", "Nawapur Maharashtra", "Navapur Nandurbar"],
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Nawapur | Online Home Tuition, Free Trial",
+  title: "IB & IGCSE Tutors in Nawapur | Online Tuition, Free Trial",
   metaDescription:
     "IB and IGCSE tutors in Nawapur, Nandurbar: live one-to-one home tuition online for DP, MYP and IGCSE, with a free trial lesson and fees agreed in writing.",
   h1: "IB and IGCSE Tutors and Online Home Tuition in Nawapur",

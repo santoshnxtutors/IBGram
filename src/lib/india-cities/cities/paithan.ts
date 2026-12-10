@@ -24,7 +24,7 @@ export const paithan: CitySeoPage = {
   alternateNames: ["Pratishthana", "Paithan Aurangabad", "Paithan Sambhajinagar"],
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Paithan | Private Tuition at Home Online",
+  title: "IB & IGCSE Tutors in Paithan | Private Home Tuition Online",
   metaDescription:
     "Online IB and IGCSE tutors for Paithan families near Chhatrapati Sambhajinagar: one-to-one private tuition from home, Maths and sciences, free trial lesson.",
   h1: "IB and IGCSE Tutors and Online Private Tuition in Paithan",

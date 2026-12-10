@@ -18,7 +18,7 @@ export const raikot: CitySeoPage = {
   wikipedia: "https://en.wikipedia.org/wiki/Raikot",
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Raikot | Private Tuition at Home, Online",
+  title: "IB & IGCSE Tutors in Raikot | Private Home Tuition Online",
   metaDescription:
     "Online one-to-one IB and IGCSE private tuition for Raikot, Punjab families: PYP, MYP, Diploma, Cambridge and Edexcel, in IST, with a free trial lesson.",
   h1: "IB and IGCSE Tutors and Private Home Tuition in Raikot",

@@ -24,7 +24,7 @@ export const zunheboto: CitySeoPage = {
   alternateNames: ["Zünheboto", "Zunheboto town", "Zunheboto Nagaland"],
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Zunheboto | Online Home Tuition, Nagaland",
+  title: "IB & IGCSE Tutors in Zunheboto | Online Tuition, Nagaland",
   metaDescription:
     "IB and IGCSE tutors for Zunheboto, Nagaland: live one-to-one lessons online from home, PYP to Diploma, Cambridge or Edexcel, suited to a hill town. Free trial.",
   h1: "IB and IGCSE Tutors in Zunheboto: Private Online Tuition from Home",

@@ -1,6 +1,10 @@
 // @vitest-environment node
 import { createHash } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// Metadata also carries Search Console queries, which change with every pull. This guards the store alone.
+vi.mock("@/lib/seo/gsc-queries.json", () => ({ default: {} }));
+
 import {
   buildCitySeoMetadata,
   buildCitySeoSchema,
@@ -44,7 +48,7 @@ describe("India city store", () => {
       if (!page) throw new Error(`${slug} no longer resolves`);
       pages.update(JSON.stringify([page, buildCitySeoMetadata(page), buildCitySeoSchema(page), getCitySeoRelated(slug, 12)]));
     }
-    expect(pages.digest("hex")).toBe("90db568fac6cf0ecf8f5334379f5ef673ac9ab82f7a2f64148068d58fc620533");
+    expect(pages.digest("hex")).toBe("296051725ccc47f3b486bbc38ba8ff0a8dd80846f3cd884fe02fb61944217fe4");
     expect(await getCitySeoPage("not-a-real-city")).toBeUndefined();
   }, 300_000);
 });

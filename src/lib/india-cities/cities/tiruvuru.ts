@@ -24,7 +24,7 @@ export const tiruvuru: CitySeoPage = {
   alternateNames: ["Tiruvuru NTR district", "Tiruvuru Krishna district"],
   stripSchools: [],
 
-  title: "IB and IGCSE Tutors in Tiruvuru | Private Home Tuition Online",
+  title: "IB & IGCSE Tutors in Tiruvuru | Private Home Tuition Online",
   metaDescription:
     "Private IB and IGCSE tuition for Tiruvuru students in NTR district: one-to-one video lessons from home, Telugu-medium transitions handled, free trial lesson.",
   h1: "IB and IGCSE Tutors and Private Home Tuition in Tiruvuru",

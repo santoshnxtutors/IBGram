@@ -6,6 +6,7 @@ import { GeneratedPageRenderer } from "@/components/generated-pages/GeneratedPag
 import { getDbGeneratedSeoPageByPath } from "@/lib/cms/generated-pages-db";
 import { getGeneratedPageForRoute } from "@/lib/generated-pages/routes";
 import { buildGeneratedMetadata } from "@/lib/page-generator/metadata-generator";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 import { prerenderSlice } from "@/lib/seo/prerender";
 
 type IgcseTutorCityProps = {
@@ -31,11 +32,12 @@ export async function generateMetadata({ params }: IgcseTutorCityProps): Promise
   const page = getIgcseTutorCityPage(citySlug);
   if (!page) notFound();
 
-  return {
+  return withGscKeywords<Metadata>({
     title: buildIgcseTutorMetadataTitle(page.cityName),
     description: `Find IGCSE tutors in ${page.cityName} with city, home, online and hybrid availability reviewed by IB Gram.`,
+    keywords: [`IGCSE tutors in ${page.cityName}`, `IGCSE home tutors ${page.cityName}`, `online IGCSE tutor ${page.cityName}`],
     alternates: { canonical: `/igcse-tutors/${page.citySlug}/` },
-  };
+  });
 }
 
 export default async function IgcseTutorCityPage({ params }: IgcseTutorCityProps) {

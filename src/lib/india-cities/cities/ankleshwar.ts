@@ -23,7 +23,7 @@ export const ankleshwar: CitySeoPage = {
   alternateNames: ["Anklesvar", "Ankaleshwar", "Ankleshwar GIDC"],
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Ankleshwar | Private Home Tuition Online",
+  title: "IB & IGCSE Tutors in Ankleshwar: Private Home Tuition Online",
   metaDescription:
     "Live one-to-one IB and IGCSE tutors for Ankleshwar students, from PYP to DP and Cambridge or Edexcel, matched by syllabus, with a free first lesson.",
   h1: "IB and IGCSE Tutors and Home Tuition in Ankleshwar",

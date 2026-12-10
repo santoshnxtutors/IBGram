@@ -19,6 +19,7 @@ import { JsonLd } from "@/components/seo-city/JsonLd";
 import { SchoolDisclaimer } from "@/components/seo-city/SchoolDisclaimer";
 import { getLiveCitySeoPages } from "@/lib/seo/city-pages";
 import { absoluteUrl, buildCityPath } from "@/lib/seo/slug-utils";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 import {
   ibTutorsBlogs,
   ibTutorsCityNotes,
@@ -36,8 +37,8 @@ import {
 const ogImage = absoluteUrl("/images/ib-gram-city-og.png");
 const pageUrl = absoluteUrl("/ib-tutors/");
 
-export const metadata: Metadata = {
-  title: "IB Tutors in India: PYP, MYP & Diploma Programme Help by City",
+export const metadata: Metadata = withGscKeywords<Metadata>({
+  title: "IB Tutors in India: PYP, MYP & DP Help by City",
   description:
     "Find verified IB tutors across Gurugram, Delhi, Noida, Mumbai and Bangalore for PYP, MYP and Diploma Programme support. Home, online and hybrid tutoring with parent-led shortlists and no fixed contracts.",
   keywords: ibTutorsMetaKeywords,
@@ -69,7 +70,7 @@ export const metadata: Metadata = {
       "Browse city-wise IB tutor pages for Gurugram, Delhi, Noida, Mumbai and Bangalore with honest, parent-friendly context.",
     images: [ogImage],
   },
-};
+});
 
 export default function IbTutorsHubPage() {
   const cities = getLiveCitySeoPages();

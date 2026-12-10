@@ -2,6 +2,7 @@ import type { Metadata, MetadataRoute } from "next";
 import { absoluteUrl, SITE_URL } from "@/lib/seo/slug-utils";
 import { resolvePageTitle } from "@/lib/seo/page-title";
 import { resolveMetaDescription } from "@/lib/seo/meta-description";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 import type { JsonLdObject } from "@/lib/seo/schema";
 import { ringNeighbours } from "@/lib/seo/related-links";
 import { CONTACT } from "@/lib/contact";
@@ -62,7 +63,7 @@ const canonicalOf = (page: Pick<CitySeoPage, "slug">) => absoluteUrl(`/${page.sl
 
 export function buildCitySeoMetadata(page: CitySeoPage): Metadata {
   const canonical = canonicalOf(page);
-  return {
+  return withGscKeywords<Metadata>({
     title: resolvePageTitle(page.title),
     description: resolveMetaDescription(page.metaDescription),
     keywords: [page.primaryKeyword, ...page.secondaryKeywords],
@@ -88,7 +89,7 @@ export function buildCitySeoMetadata(page: CitySeoPage): Metadata {
       "geo.position": `${page.geo.latitude};${page.geo.longitude}`,
       ICBM: `${page.geo.latitude}, ${page.geo.longitude}`,
     },
-  };
+  });
 }
 
 export function getCitySeoSitemapEntries(): MetadataRoute.Sitemap {

@@ -24,7 +24,7 @@ export const mattannur: CitySeoPage = {
   alternateNames: ["Mattanur", "Mattannoor", "Mattannur Kannur"],
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Mattannur | Private Online Tuition at Home",
+  title: "IB & IGCSE Tutors in Mattannur | Private Online Home Tuition",
   metaDescription:
     "IB and IGCSE tutors for Mattannur families near Kannur airport: live one-to-one online home tuition, PYP to Diploma, Cambridge or Edexcel, with a free trial.",
   h1: "IB and IGCSE Tutors in Mattannur: Online Home Tuition, One to One",

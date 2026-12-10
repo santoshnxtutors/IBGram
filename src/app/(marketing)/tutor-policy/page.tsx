@@ -4,6 +4,7 @@ import { CalendarCheck, Home, Monitor } from "lucide-react";
 import { JsonLd } from "@/components/seo-city/JsonLd";
 import { LegalDocument, type LegalSection } from "@/components/legal/LegalDocument";
 import { absoluteUrl } from "@/lib/seo/slug-utils";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 import { CONTACT } from "@/lib/contact";
 
 const pageUrl = absoluteUrl("/tutor-policy/");
@@ -12,8 +13,8 @@ const ogImage = absoluteUrl("/images/ib-gram-city-og.png");
 const EFFECTIVE_DATE = "3 October 2026";
 const LAST_UPDATED = "3 October 2026";
 
-export const metadata: Metadata = {
-  title: "Tutor Policy — Commission, Payouts and Tutor Protection | IB Gram",
+export const metadata: Metadata = withGscKeywords<Metadata>({
+  title: "Tutor Policy: Commission, Payouts and Protection",
   description:
     "How IB Gram pays tutors: home tuition is split 50-50 for the first month only, then 100% goes to the tutor. Online classes are 70% tutor, 30% platform fee. Paid monthly on the 1st, with tutor protection and safeguarding rules.",
   keywords: [
@@ -40,7 +41,7 @@ export const metadata: Metadata = {
     description: "Home tuition: 50-50 for the first month, then 100% yours. Online: 70% yours. Paid monthly on the 1st.",
     images: [ogImage],
   },
-};
+});
 
 const sections: LegalSection[] = [
   {

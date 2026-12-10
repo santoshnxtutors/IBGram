@@ -5,6 +5,8 @@ import { seoContentPages } from "./registry";
 import type { GeneratedSeoPage } from "@/lib/page-generator/types";
 import { validateGeneratedSeoPage } from "@/lib/page-generator/validators";
 import { getRouteKey } from "@/lib/page-generator/slug";
+import { isCanonicalPath } from "@/lib/seo/canonical";
+import { sortedBy } from "@/lib/seo/related-links";
 import { isGeneratedPageSitemapEligible } from "@/lib/seo/sitemap-utils";
 
 const LOCAL_STORE_PATH = path.join(process.cwd(), "src", "lib", "generated-pages", "generated-pages.local.json");
@@ -12,6 +14,7 @@ const LOCAL_STORE_PATH = path.join(process.cwd(), "src", "lib", "generated-pages
 // Merging + validating ~1.6k pages is expensive; the sources are static per process.
 let allPagesCache: GeneratedSeoPage[] | null = null;
 let pagesByRouteCache: Map<string, GeneratedSeoPage> | null = null;
+let siblingRingCache: GeneratedSeoPage[] | null = null;
 
 export function getAllGeneratedPages(): GeneratedSeoPage[] {
   if (!allPagesCache) allPagesCache = mergePages(generatedSeoPages, seoContentPages, readLocalGeneratedPages());
@@ -34,6 +37,21 @@ export function getGeneratedPageByPath(pathname: string): GeneratedSeoPage | und
   return pagesByRouteCache.get(routeKey);
 }
 
+/**
+ * Every page beneath a city of /ib-tutors/ or /igcse-tutors/, in path order (board, city, folder,
+ * slug), for `withSiblingLinks`. Sitemap pages on their live path only, so a ring link never
+ * points at a page that redirects or is kept out of the index.
+ */
+export function getGeneratedSiblingRing(): GeneratedSeoPage[] {
+  siblingRingCache ??= sortedBy(
+    getSitemapGeneratedPages().filter(
+      (page) => /^\/(ib|igcse)-tutors\/[^/]+\/./.test(getRouteKey(page)) && isCanonicalPath(page.canonicalUrl),
+    ),
+    (page) => page.canonicalUrl,
+  );
+  return siblingRingCache;
+}
+
 export function saveGeneratedPage(page: GeneratedSeoPage): GeneratedSeoPage {
   const validated = validateGeneratedSeoPage(page);
   const localPages = readLocalGeneratedPages();
@@ -43,6 +61,7 @@ export function saveGeneratedPage(page: GeneratedSeoPage): GeneratedSeoPage {
   // The caches hold the merged sources; a saved page must show up without a restart.
   allPagesCache = null;
   pagesByRouteCache = null;
+  siblingRingCache = null;
   return validated;
 }
 

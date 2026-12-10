@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canonicalPath } from "../canonical";
+import { canonicalPath, liveHref } from "../canonical";
 import { getGeneratedIndexingDecision, isGeneratedPageThin } from "../indexing";
 import { getRobotsForPublicPage } from "../indexing-policy";
 import type { GeneratedSeoPage } from "@/lib/page-generator/types";
@@ -51,5 +51,27 @@ describe("duplicate URLs fold onto one canonical", () => {
   ];
   it.each(cases)("%s -> %s", (input, expected) => {
     expect(canonicalPath(input)).toBe(expected);
+  });
+});
+
+describe("rendered links never point at a redirect", () => {
+  it("swaps a retired duplicate for its live destination", () => {
+    expect(liveHref("https://www.ibgram.com/courses/igcse/dp/")).toBe("/courses/ib/dp/");
+    expect(liveHref("/igcse-tutors/gurugram/areas/sector-57/")).toBe("/igcse-tutors/gurugram/sectors/sector-57/");
+    expect(liveHref("/blog/how-to-score-a-7-in-ib-maths-aa-hl-step-by-step-strategy/")).toBe("/blog/how-to-score-7-ib-math-aa-hl/");
+  });
+
+  it("leaves live paths, hashes, queries and other sites exactly as written", () => {
+    for (const href of [
+      "/igcse/#subjects",
+      "/about-us",
+      "/payment/?tutor=someone&plan=open",
+      "https://www.ibgram.com/tutors/",
+      "https://example.com/courses/igcse/dp/",
+      "mailto:hello@example.com",
+      "#faq",
+    ]) {
+      expect(liveHref(href)).toBe(href);
+    }
   });
 });

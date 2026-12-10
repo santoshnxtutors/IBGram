@@ -15,6 +15,7 @@ import {
 import { JsonLd } from "@/components/seo-city/JsonLd";
 import { SchoolDisclaimer } from "@/components/seo-city/SchoolDisclaimer";
 import { absoluteUrl } from "@/lib/seo/slug-utils";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 import { CONTACT } from "@/lib/contact";
 import { FadeIn } from "./AboutAnimations";
 import {
@@ -33,7 +34,7 @@ import {
 const pageUrl = absoluteUrl("/about-us/");
 const ogImage = absoluteUrl("/images/ib-gram-city-og.png");
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withGscKeywords<Metadata>({
   title: { absolute: "IB Gram — About Us, Our Founder and How Tutors Are Verified" },
   description:
     "IB Gram is an independent IB and IGCSE tutor-matching platform founded by Ajay Vatsyayan in Gurugram. See how tutors are checked and where reviews sit.",
@@ -56,7 +57,7 @@ export const metadata: Metadata = {
       "Independent IB and IGCSE tutoring platform — verified tutor matching, honest shortlists, calm advisor support.",
     images: [ogImage],
   },
-};
+});
 
 export default function AboutUsPage() {
   const breadcrumbSchema = {
@@ -133,7 +134,7 @@ export default function AboutUsPage() {
               <div className="text-primary mb-4">
                 {idx === 0 ? <Users className="size-8" /> : idx === 1 ? <Layers className="size-8" /> : <Lightbulb className="size-8" />}
               </div>
-              <h3 className="text-xl sm:text-2xl font-black mb-3 tracking-tight">{item.title}</h3>
+              <h2 className="text-xl sm:text-2xl font-black mb-3 tracking-tight">{item.title}</h2>
               <p className="text-muted-foreground font-medium leading-relaxed text-sm sm:text-base">{item.body}</p>
             </FadeIn>
           ))}

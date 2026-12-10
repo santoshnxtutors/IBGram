@@ -1,6 +1,7 @@
 // Per-(curriculum, subject) long-form SEO content for the courses dropdown.
-// 11 pages: IB Mathematics / Sciences / Individuals / English / Language / Arts
-//        + IGCSE Mathematics / Sciences / Individuals / English / Language
+// 12 pages: IB Mathematics / Sciences / Individuals / English / Language / Arts
+//        + IGCSE Mathematics / Sciences / Individuals / English / Language / Arts
+//        + the four IB programme course catalogues (PYP / MYP / DP / CP)
 // Humanized, parent-facing copy — no fake claims, no invented partnerships,
 // no guaranteed scores or admissions promises.
 
@@ -52,6 +53,12 @@ export type CourseSubjectContent = {
   ctaCopy: string;
   /** Long-form blocks rendered in the compiled-page layout. Falls back to the fields above. */
   pageBlocks?: CoursePageBlock[];
+  /** H2 above the intro paragraph. Defaults to "<focus> Tutoring, Built Around Your Syllabus". */
+  introHeading?: string;
+  /** Service.educationalLevel in the JSON-LD. Defaults to "Grade 6 to Grade 12". */
+  educationalLevel?: string;
+  /** Extra cards for the "Related IB Gram pages" grid, after the sibling course links. */
+  relatedLinks?: { href: string; label: string }[];
 };
 
 const CITY_NOTES_IB: CourseCityNote[] = [
@@ -2064,6 +2071,599 @@ const igcseLanguage: CourseSubjectContent = {
 };
 
 // -----------------------------------------------------------------------------
+// IB PROGRAMME COURSE CATALOGUES — /courses/ib/{pyp,myp,dp,cp}/
+// What is studied in each programme, how it is assessed and how tutoring is
+// arranged course by course. The tutoring overviews live at /programmes/<x>/;
+// these pages keep a different title, H1, description and FAQ set on purpose.
+// -----------------------------------------------------------------------------
+
+/** Catalogue pages render pageBlocks only, so the template-era lists stay empty. */
+const CATALOGUE_UNUSED = { studyApproach: [], cityNotes: [], reviews: [], blogs: [] };
+
+/** One list feeds both the visible course list and the Course names in the JSON-LD. */
+const trackItems = (tracks: CourseSyllabusTrack[]) => tracks.map((track) => `${track.name} — ${track.body}`);
+
+const PYP_AREAS: CourseSyllabusTrack[] = [
+  { name: "Language", body: "speaking and listening, reading, writing, and viewing and presenting, with an additional language from age seven.", items: [] },
+  { name: "Mathematics", body: "number, pattern and function, measurement, shape and space, and data handling.", items: [] },
+  { name: "Science", body: "living things, Earth and space, materials and matter, and forces and energy.", items: [] },
+  { name: "Social studies", body: "people, places and societies: culture, change over time, environments and resources.", items: [] },
+  { name: "Arts", body: "dance, drama, music and visual arts, through creating and responding.", items: [] },
+  { name: "Personal, social and physical education", body: "identity, active living and interactions.", items: [] },
+];
+
+const ibPypCourses: CourseSubjectContent = {
+  ...CATALOGUE_UNUSED,
+  curriculumLabel: "IB Primary Years Programme",
+  subjectLabel: "Primary Years Programme",
+  pageTitle: "IB PYP Subjects, Themes and Units of Inquiry: What Children Study",
+  heroEyebrow: "IB PYP course guide",
+  heroSummary:
+    "The IB PYP course guide: the six subject areas, the six transdisciplinary themes and the units of inquiry that hold them together, with tutoring arranged around each area of learning.",
+  metaTitle: "IB PYP Subjects, Themes and Units of Inquiry",
+  metaDescription:
+    "What children study in the IB PYP: six subject areas, six transdisciplinary themes, units of inquiry and the exhibition, with tutoring by subject area.",
+  metaKeywords: [
+    "IB PYP subjects",
+    "PYP curriculum",
+    "PYP subject areas",
+    "PYP transdisciplinary themes",
+    "PYP units of inquiry",
+    "PYP programme of inquiry",
+    "PYP exhibition",
+    "IB Primary Years Programme courses",
+    "PYP tutor by subject",
+  ],
+  introHeading: "The Primary Years Programme, Unit by Unit",
+  educationalLevel: "Ages 3 to 12",
+  introParagraphs: [
+    "The Primary Years Programme is for children aged 3 to 12. It is a curriculum framework rather than a set of separate courses: schools teach six subject areas through units of inquiry, each built around a central idea and placed under one of six transdisciplinary themes. There are no external examinations. This page sets out what is studied and how tutoring is arranged around it; the programme overview explains how PYP support works day to day.",
+  ],
+  syllabusTracks: PYP_AREAS,
+  pageBlocks: [
+    {
+      type: "programmes",
+      heading: "Six Themes, Units of Inquiry and the Exhibition",
+      body:
+        "Every unit of inquiry sits under one transdisciplinary theme. Most year groups work through six units a year, one per theme, while early years classes take at least four. Each unit has a central idea and several lines of inquiry, and it draws on more than one subject area at a time. Assessment is carried out by the school's own teachers through observation, classwork, portfolios and end-of-unit tasks; the IB sets no examinations and awards no grades in the PYP. In the final year students complete the exhibition, an extended inquiry that they plan, research and present themselves.",
+      items: [
+        "Who we are",
+        "Where we are in place and time",
+        "How we express ourselves",
+        "How the world works",
+        "How we organise ourselves",
+        "Sharing the planet",
+      ],
+    },
+    {
+      type: "subjects",
+      heading: "The Six PYP Subject Areas",
+      body:
+        "The subject areas are taught inside units wherever the link is genuine, and on their own where a skill needs steady practice, which is common for reading and number. Each school writes its own programme of inquiry, so the same year group can be studying different units in different schools.",
+      items: trackItems(PYP_AREAS),
+    },
+    {
+      type: "intro",
+      heading: "How PYP Tutoring Is Organised, Area by Area",
+      body:
+        "At this age one tutor normally covers language and mathematics together, because the same child, the same unit and the same vocabulary run through both. The tutor asks for the current unit of inquiry and its central idea, then practises reading, writing and number inside that context instead of setting unrelated worksheets. A second tutor is usually added only for a specific need, such as an additional language. In the final year, sessions can also support the exhibition: narrowing questions, organising research and rehearsing the presentation. Lessons are kept short, and run online or at home where a tutor is local.",
+      items: [
+        "Language and mathematics: usually one tutor for both.",
+        "Additional languages: a specialist where one is needed.",
+        "Exhibition: planning and presentation support, while the inquiry stays the child's own.",
+        "Share the unit planner or the latest school report to start.",
+      ],
+    },
+  ],
+  faqs: [
+    {
+      question: "Which subjects are taught in the IB PYP?",
+      answer:
+        "Six subject areas: language, mathematics, science, social studies, arts, and personal, social and physical education. They are taught largely through units of inquiry rather than as separate timetabled courses, although most schools keep dedicated time for reading, mathematics and additional languages.",
+    },
+    {
+      question: "What are the six PYP transdisciplinary themes?",
+      answer:
+        "Who we are; Where we are in place and time; How we express ourselves; How the world works; How we organise ourselves; and Sharing the planet. Every unit of inquiry belongs to one theme, and together the units make up the school's programme of inquiry.",
+    },
+    {
+      question: "How many units of inquiry does a PYP class study each year?",
+      answer:
+        "Most year groups study six units a year, one under each theme. Early years classes study at least four, which must include Who we are and How we express ourselves. Units vary in length, and the school decides the order in which they are taught.",
+    },
+    {
+      question: "Do PYP students learn a second language?",
+      answer:
+        "Yes. Schools offering the PYP teach an additional language from the age of seven, alongside the school's language of instruction. Which language is offered depends on the school, and tutoring can support either the additional language or the language of instruction.",
+    },
+    {
+      question: "Does the PYP follow a fixed syllabus or textbook?",
+      answer:
+        "No. The IB provides the framework: the themes, key concepts such as form, function and causation, scope and sequence guidance for each subject area, and the learner profile. Each school writes its own units and chooses its own resources, so tutoring follows the school's current unit rather than a standard textbook.",
+    },
+    {
+      question: "How do PYP subject areas become MYP subject groups?",
+      answer:
+        "Children usually move into the Middle Years Programme at 11, where six subject areas become eight subject groups. Language divides into language and literature and language acquisition, social studies becomes individuals and societies, personal, social and physical education becomes physical and health education, and design is taught as a group of its own.",
+    },
+  ],
+  ctaCopy:
+    "Send your child's year group, the current unit of inquiry and the area you would like support with. The advisor team replies with tutor profiles suited to that age and area.",
+  relatedLinks: [
+    { href: "/programmes/pyp/", label: "IB PYP tutors: programme overview" },
+    { href: "/tutors/", label: "Browse all IB tutors" },
+  ],
+};
+
+const MYP_GROUPS: CourseSyllabusTrack[] = [
+  { name: "Language and literature", body: "usually the student's strongest language, studied through texts: analysing, organising, producing text and using language.", items: [] },
+  { name: "Language acquisition", body: "an additional language, taught in phases matched to proficiency in listening, reading, speaking and writing.", items: [] },
+  { name: "Individuals and societies", body: "integrated humanities, or history, geography and economics as separate courses.", items: [] },
+  { name: "Sciences", body: "integrated science, or biology, chemistry and physics as separate courses.", items: [] },
+  { name: "Mathematics", body: "standard or extended mathematics, with investigation and real-life application assessed alongside knowledge.", items: [] },
+  { name: "Arts", body: "visual arts, media, music, drama and dance.", items: [] },
+  { name: "Physical and health education", body: "physical activity and health, assessed on knowledge, planning, performance and reflection.", items: [] },
+  { name: "Design", body: "digital design and product design, taught through the design cycle.", items: [] },
+];
+
+const ibMypCourses: CourseSubjectContent = {
+  ...CATALOGUE_UNUSED,
+  curriculumLabel: "IB Middle Years Programme",
+  subjectLabel: "Middle Years Programme",
+  pageTitle: "IB MYP Courses by Subject Group: What Is Studied in Years 1 to 5",
+  heroEyebrow: "IB MYP course catalogue",
+  heroSummary:
+    "The IB MYP course catalogue: what is studied in each of the eight subject groups across years 1 to 5, how the work is assessed, and how tutoring is arranged group by group.",
+  metaTitle: "IB MYP Subject Groups: Courses for Years 1 to 5",
+  metaDescription:
+    "What is studied in the IB MYP: all eight subject groups by course, how criteria become 1 to 7 grades, the personal project and optional eAssessment.",
+  metaKeywords: [
+    "IB MYP subjects",
+    "MYP subject groups",
+    "IB MYP courses",
+    "MYP eight subject groups",
+    "MYP assessment criteria",
+    "MYP personal project",
+    "MYP eAssessment",
+    "IB Middle Years Programme courses",
+    "MYP tutor by subject group",
+  ],
+  introHeading: "The Middle Years Programme, Group by Group",
+  educationalLevel: "Ages 11 to 16",
+  introParagraphs: [
+    "The Middle Years Programme is a five-year framework for students aged 11 to 16. It is not a single syllabus: schools design their own courses inside eight subject groups, so two MYP students in different schools may cover different topics in the same year. What they share is the structure, the assessment criteria and the projects. This page lists the courses in each group and explains how tutoring is organised around them.",
+  ],
+  syllabusTracks: MYP_GROUPS,
+  pageBlocks: [
+    {
+      type: "programmes",
+      heading: "How MYP Courses Are Assessed: Criteria, Grades and Projects",
+      body:
+        "Every subject group has four assessment criteria, labelled A to D and weighted equally. Teachers award a level out of 8 on each criterion against published descriptors; the four levels are added together and converted into a final grade from 1 to 7. Nobody is ranked against classmates. In the final year students complete the personal project, an independent piece of work that the school marks and the IB moderates. Schools may also enter year 5 students for the optional eAssessment, which combines on-screen examinations in some subject groups with ePortfolios of coursework in others.",
+      items: [
+        "Four criteria per subject group, each levelled out of 8.",
+        "Criterion levels convert to a final grade from 1 to 7.",
+        "Personal project in year 5, or a community project where the programme ends earlier.",
+        "At least one interdisciplinary unit every year.",
+        "eAssessment is optional and the school's decision.",
+      ],
+    },
+    {
+      type: "subjects",
+      heading: "The Eight MYP Subject Groups and Their Courses",
+      body:
+        "Students study all eight groups in years 1 to 3. In years 4 and 5 a school may allow students to take six of the eight, which is often where choices begin to point towards Diploma subjects.",
+      items: trackItems(MYP_GROUPS),
+    },
+    {
+      type: "intro",
+      heading: "How MYP Tutoring Is Organised, Group by Group",
+      body:
+        "Because each school writes its own MYP units, tutoring starts from the student's current unit and task sheet rather than a fixed textbook. Tutors are matched by subject group. One tutor can often cover related groups in years 1 to 3, such as mathematics and sciences; by years 4 and 5 most families move to a specialist per subject, particularly where eAssessment or a Diploma subject choice lies ahead. Sessions work on the criterion where levels are being lost, which usually shows on the last few marked tasks. Lessons run online, or at home where a tutor is local.",
+      items: [
+        "Share recent task sheets and the criterion levels awarded.",
+        "Years 1 to 3: often one tutor across related groups.",
+        "Years 4 and 5: a specialist for each subject group.",
+        "Personal project: guidance on planning and reflection, while the work stays the student's own.",
+      ],
+    },
+  ],
+  faqs: [
+    {
+      question: "What are the eight IB MYP subject groups?",
+      answer:
+        "Language and literature, language acquisition, individuals and societies, sciences, mathematics, arts, physical and health education, and design. Schools build their own courses within each group, so course names and topics differ from school to school while the assessment criteria stay the same.",
+    },
+    {
+      question: "Do MYP students study all eight subject groups every year?",
+      answer:
+        "In years 1 to 3, yes. In years 4 and 5 the IB allows schools some flexibility, so a student may take courses from six of the eight groups. Whether that option exists, and which groups can be set aside, is decided by the school.",
+    },
+    {
+      question: "Are MYP sciences taught as separate subjects?",
+      answer:
+        "That depends on the school. Sciences can be taught as one integrated course or as separate biology, chemistry and physics courses, and individuals and societies works the same way with history, geography and economics. Mathematics is offered at standard and extended level. Check which model the year group follows before choosing a tutor.",
+    },
+    {
+      question: "Is the MYP eAssessment compulsory?",
+      answer:
+        "No. It is optional, and the school decides whether to enter its year 5 students. It combines on-screen examinations in subjects such as mathematics, sciences, and language and literature with ePortfolios of coursework in arts, design, and physical and health education. Each subject is graded from 1 to 7.",
+    },
+    {
+      question: "Which MYP subject groups lead into which Diploma subjects?",
+      answer:
+        "Each group has a Diploma counterpart. Language and literature leads into studies in language and literature, language acquisition into Language B, individuals and societies into subjects such as Economics and History, and sciences and mathematics into their own DP groups. MYP arts feeds the DP arts, and design is the closest preparation for Design technology.",
+    },
+    {
+      question: "What is an interdisciplinary unit in the MYP?",
+      answer:
+        "A unit planned jointly by teachers from at least two subject groups, in which students bring knowledge from both together to explain an issue or create a product. Schools teach at least one in each year of the programme, and it is assessed with its own interdisciplinary criteria.",
+    },
+  ],
+  ctaCopy:
+    "Send the year group, the subject groups that need support and a recent marked task with its criterion levels. The advisor team replies with tutor profiles matched to those groups.",
+  relatedLinks: [
+    { href: "/programmes/myp/", label: "IB MYP tutors: programme overview" },
+    { href: "/tutors/", label: "Browse all IB tutors" },
+  ],
+};
+
+const DP_GROUPS: CourseSyllabusTrack[] = [
+  { name: "Group 1: Studies in language and literature", body: "Language A: literature, Language A: language and literature, and Literature and performance.", items: [] },
+  { name: "Group 2: Language acquisition", body: "Language B, language ab initio and classical languages.", items: [] },
+  { name: "Group 3: Individuals and societies", body: "Economics, Business management, History, Geography, Psychology, Global politics, Philosophy, Digital society, Social and cultural anthropology and World religions.", items: [] },
+  { name: "Group 4: Sciences", body: "Biology, Chemistry, Physics, Computer science, Design technology, and Sports, exercise and health science.", items: [] },
+  { name: "Group 5: Mathematics", body: "Analysis and approaches (AA) and Applications and interpretation (AI).", items: [] },
+  { name: "Group 6: The arts", body: "Visual arts, Music, Theatre, Dance and Film.", items: [] },
+];
+
+const ibDpCourses: CourseSubjectContent = {
+  ...CATALOGUE_UNUSED,
+  curriculumLabel: "IB Diploma Programme",
+  subjectLabel: "Diploma Programme",
+  pageTitle: "IB Diploma Courses by Subject Group, with HL and SL Tutoring per Subject",
+  heroEyebrow: "IB DP course catalogue",
+  heroSummary:
+    "The IB Diploma course catalogue: six subject groups, the DP core and the assessment behind each course, with tutoring matched subject by subject at Higher Level or Standard Level.",
+  metaTitle: "IB DP Subjects by Group: HL and SL Course List",
+  metaDescription:
+    "IB Diploma courses by subject group: languages, humanities, sciences, maths and the arts, with HL and SL tutoring per subject, plus TOK, EE and CAS.",
+  metaKeywords: [
+    "IB DP subjects",
+    "IB Diploma subject groups",
+    "IB DP courses",
+    "IB DP subject list",
+    "IB HL and SL subjects",
+    "IB Diploma Programme courses",
+    "IB DP core",
+    "IB DP internal assessment",
+    "IB DP tutor by subject",
+  ],
+  introHeading: "The Diploma Programme, Course by Course",
+  educationalLevel: "Ages 16 to 19",
+  introParagraphs: [
+    "The Diploma Programme is a two-year course of study for students aged 16 to 19. Each student takes six subjects, normally three at Higher Level (HL) and three at Standard Level (SL), alongside a compulsory core of Theory of Knowledge, the Extended Essay and CAS. This page sets out what is studied in each subject group and how tutoring is arranged for each course; the programme overview explains how Diploma support works in general.",
+  ],
+  syllabusTracks: DP_GROUPS,
+  pageBlocks: [
+    {
+      type: "programmes",
+      heading: "How the Diploma Is Built: Six Subjects, the Core and 45 Points",
+      body:
+        "Students choose one course from each of the first five subject groups. The sixth is either an arts subject or a second course from groups 1 to 4. HL courses are planned for 240 teaching hours and SL courses for 150, so HL goes further and deeper rather than simply faster. Every subject is graded from 1 to 7, giving 42 points, and Theory of Knowledge and the Extended Essay together add up to three more, for a maximum of 45. Most courses combine externally marked examinations, sat in May or November, with an internal assessment marked by the teacher and moderated by the IB.",
+      items: [
+        "Theory of Knowledge: an exhibition and a 1,600-word essay on a prescribed title.",
+        "Extended Essay: independent research of up to 4,000 words.",
+        "CAS (creativity, activity, service): not graded, but required for the diploma.",
+        "Internal assessments: investigations, explorations, orals and portfolios, depending on the subject.",
+      ],
+    },
+    {
+      type: "subjects",
+      heading: "IB DP Subjects by Group",
+      body:
+        "Schools offer a selection from this list rather than every course. Most courses are available at both levels; a few, such as language ab initio, are SL only. Environmental systems and societies counts as either a group 3 or a group 4 subject. Tutors are matched to the exact course and level the student is registered for.",
+      items: trackItems(DP_GROUPS),
+    },
+    {
+      type: "intro",
+      heading: "How DP Tutoring Is Organised, Subject by Subject",
+      body:
+        "Diploma tutoring is arranged per course, not per student. A tutor is matched to one subject at one level, because HL Mathematics AA, SL Chemistry and English A each have their own syllabus, papers and internal assessment. Most families start with the one or two subjects causing most concern, usually an HL, and add others around mock examinations. Support for the core is planned separately, since the Extended Essay and Theory of Knowledge follow school deadlines rather than the examination timetable. Sessions run online, or at home where a tutor is local.",
+      items: [
+        "One tutor per subject and level; closely related courses can sometimes share a tutor.",
+        "Internal assessment support means feedback on the student's own drafts, never writing them.",
+        "Sessions follow the school's calendar for IAs, the Extended Essay and mocks.",
+        "Send the six subjects and levels to get a shortlist for each course.",
+      ],
+    },
+  ],
+  faqs: [
+    {
+      question: "How many subjects do IB Diploma students take?",
+      answer:
+        "Six. Students take one course from each of groups 1 to 5, and the sixth is either an arts subject or a second course from groups 1 to 4. Three are normally taken at Higher Level and three at Standard Level, although a student may take four at HL. The core of Theory of Knowledge, the Extended Essay and CAS sits on top of the six subjects.",
+    },
+    {
+      question: "What is the difference between HL and SL in the IB Diploma?",
+      answer:
+        "Higher Level courses are planned for 240 teaching hours and Standard Level courses for 150. HL covers additional content in more depth, and in many subjects it carries an extra paper or a longer piece of coursework. Both levels are graded from 1 to 7. Universities often ask for particular subjects at HL, so check the choice against course requirements.",
+    },
+    {
+      question: "Can a student take two sciences or two languages instead of an arts subject?",
+      answer:
+        "Yes. The sixth subject does not have to come from group 6. A student can replace the arts course with a second science, a second individuals and societies subject or another language. Combinations outside the standard pattern, such as three sciences, need special authorisation that the school requests from the IB.",
+    },
+    {
+      question: "Which IB DP subjects have an internal assessment?",
+      answer:
+        "Almost all of them. Sciences have a scientific investigation, Mathematics has an exploration, languages have an individual oral, and group 3 subjects set their own task, such as the History investigation or the Economics commentaries. Arts courses are assessed largely through coursework. Internal assessments are marked by the teacher and moderated by the IB.",
+    },
+    {
+      question: "How do six subjects add up to 45 points?",
+      answer:
+        "Each subject is graded from 1 to 7, so six subjects give a maximum of 42. Theory of Knowledge and the Extended Essay are graded A to E and combined to award up to three further points. The diploma is awarded from 24 points, provided other conditions are met, including completing CAS.",
+    },
+    {
+      question: "Does one tutor cover all six DP subjects?",
+      answer:
+        "Rarely, and it is not usually what a student needs. Tutors are matched per subject and level, so a typical arrangement is one tutor for an HL subject and another for a second course. A single tutor may cover closely related courses, such as Mathematics and Physics, where they have taught both.",
+    },
+  ],
+  ctaCopy:
+    "Send the six subjects with their levels, the school's internal deadlines and the courses causing most concern. The advisor team replies with tutor profiles for each course you name.",
+  relatedLinks: [
+    { href: "/programmes/dp/", label: "IB DP tutors: programme overview" },
+    { href: "/tutors/", label: "Browse all IB tutors" },
+    { href: "/courses/ib/math-aa-hl/", label: "IB Maths AA HL tutors" },
+    { href: "/courses/ib/math-ai-hl/", label: "IB Maths AI HL tutors" },
+    { href: "/courses/ib/physics/", label: "IB Physics tutors" },
+    { href: "/courses/ib/chemistry/", label: "IB Chemistry tutors" },
+    { href: "/courses/ib/biology/", label: "IB Biology tutors" },
+    { href: "/courses/ib/economics/", label: "IB Economics tutors" },
+  ],
+};
+
+const CP_PAIRINGS: CourseSyllabusTrack[] = [
+  { name: "DP courses for a business or finance study", body: "Business management, Economics or Mathematics.", items: [] },
+  { name: "DP courses for a health or science study", body: "Biology, Chemistry or Sports, exercise and health science.", items: [] },
+  { name: "DP courses for an engineering or technology study", body: "Mathematics, Physics, Computer science or Design technology.", items: [] },
+  { name: "DP courses for a creative or media study", body: "Visual arts, Film, Music or a Language A course.", items: [] },
+];
+
+const ibCpCourses: CourseSubjectContent = {
+  ...CATALOGUE_UNUSED,
+  curriculumLabel: "IB Career-related Programme",
+  subjectLabel: "Career-related Programme",
+  pageTitle: "IB Career-related Programme Courses: DP Subjects, the CP Core and Career-related Study",
+  heroEyebrow: "IB CP course guide",
+  heroSummary:
+    "The IB CP course guide: the Diploma courses students choose, the four components of the CP core and the career-related study, with tutoring arranged around each DP subject and the reflective project.",
+  metaTitle: "IB CP Courses: DP Subjects, Core and Career Study",
+  metaDescription:
+    "What IB CP students study: at least two DP courses, the four-part CP core and a career-related study, with tutoring arranged for each DP subject.",
+  metaKeywords: [
+    "IB CP courses",
+    "IB CP subjects",
+    "IB Career-related Programme courses",
+    "CP core components",
+    "CP reflective project",
+    "CP career-related study",
+    "DP courses in the CP",
+    "IB CP certificate requirements",
+    "IB CP tutor by subject",
+  ],
+  introHeading: "The Career-related Programme, Part by Part",
+  educationalLevel: "Ages 16 to 19",
+  introParagraphs: [
+    "The Career-related Programme is for students aged 16 to 19 who want to combine academic study with preparation for a career field. It has three parts: at least two Diploma Programme courses, the CP core and a career-related study chosen by the school. Each part is assessed differently, and by a different body, which is what makes a CP timetable harder to plan than it looks. This page lists what is studied in each part and how tutoring is organised around it.",
+  ],
+  syllabusTracks: CP_PAIRINGS,
+  pageBlocks: [
+    {
+      type: "programmes",
+      heading: "The Three Parts of the CP and How Each Is Assessed",
+      body:
+        "The Diploma courses are the same courses DP students take, with the same examinations, internal assessments and 1 to 7 grades. The CP core has four components: personal and professional skills, service learning, language development and the reflective project. The reflective project is marked by the school, moderated by the IB and graded A to E; the other three are assessed by the school. The career-related study is assessed by its own provider, not by the IB. For the CP certificate a student needs at least a grade 3 in two DP courses and at least a D in the reflective project, with the rest of the core and the career-related study completed.",
+      items: [
+        "Personal and professional skills: a taught course on skills for the workplace and beyond.",
+        "Service learning: service that is planned, carried out and reflected on.",
+        "Language development: continued study of an additional language, recorded in a portfolio.",
+        "Reflective project: an extended study of an ethical dilemma arising from the career-related study.",
+      ],
+    },
+    {
+      type: "subjects",
+      heading: "DP Courses CP Students Commonly Choose",
+      body:
+        "CP students take a minimum of two DP courses, at Standard Level or Higher Level, from any subject group the school offers. The choice is meant to support the career-related study, so the pairings below are typical rather than fixed, and the school has the final say.",
+      items: trackItems(CP_PAIRINGS),
+    },
+    {
+      type: "intro",
+      heading: "How CP Tutoring Is Organised, Course by Course",
+      body:
+        "Tutoring for the academic side of the CP is DP subject tutoring: a tutor is matched to each Diploma course and its level, and works on the same syllabus, papers and internal assessment a DP student would face. Because a CP student carries fewer DP courses, each grade counts for more, so most families begin there. The reflective project is supported separately, by a tutor who helps the student frame the ethical question, structure the argument and reference sources while the writing remains the student's own. The career-related study itself stays with the school and its provider. Sessions run online, or at home where a tutor is local.",
+      items: [
+        "One tutor per DP course and level.",
+        "Reflective project: structure, sources and feedback on the student's own drafts.",
+        "Sessions planned around the school's deadlines for the core.",
+        "Share the DP courses, their levels and the career-related study to start.",
+      ],
+    },
+  ],
+  faqs: [
+    {
+      question: "How many DP courses do IB CP students take?",
+      answer:
+        "At least two. They can be taken at Standard Level or Higher Level and can come from any subject group the school offers. Some schools timetable more than two so that students keep more options open for university entry.",
+    },
+    {
+      question: "Which DP subjects go well with a career-related study?",
+      answer:
+        "The DP courses are meant to be relevant to the career-related study. A business study is often paired with Business management, Economics or Mathematics; a health study with Biology or Chemistry; an engineering or technology study with Physics, Mathematics or Computer science. The school decides which combinations it offers.",
+    },
+    {
+      question: "What are the four components of the CP core?",
+      answer:
+        "Personal and professional skills, service learning, language development and the reflective project. Together they connect the DP courses to the career-related study. The reflective project is the only component moderated and graded by the IB; the other three are assessed by the school.",
+    },
+    {
+      question: "How is the CP reflective project assessed?",
+      answer:
+        "The student produces an extended piece of work on an ethical dilemma that arises from the career-related study. It is marked by the school against IB criteria, a sample is moderated by the IB, and it is graded from A to E. A grade of at least D is needed for the CP certificate.",
+    },
+    {
+      question: "Who teaches and assesses the career-related study?",
+      answer:
+        "The school chooses the career-related study, frequently in partnership with an external provider or awarding body. That provider sets the content and the assessment and awards its own qualification. The IB does not assess it, but completing it is a requirement for the CP certificate.",
+    },
+    {
+      question: "What does a student need to earn the IB CP certificate?",
+      answer:
+        "Completion of the career-related study, a grade 3 or higher in at least two DP courses, a grade D or higher in the reflective project, and completion of personal and professional skills, service learning and language development. Students who miss a condition still receive results for the DP courses they sit.",
+    },
+  ],
+  ctaCopy:
+    "Send the DP courses and their levels, the career-related study and the reflective project deadline. The advisor team replies with tutor profiles for each course you name.",
+  relatedLinks: [
+    { href: "/programmes/cp/", label: "IB CP tutors: programme overview" },
+    { href: "/tutors/", label: "Browse all IB tutors" },
+    { href: "/courses/ib/economics/", label: "IB Economics tutors" },
+    { href: "/courses/ib/biology/", label: "IB Biology tutors" },
+    { href: "/courses/ib/chemistry/", label: "IB Chemistry tutors" },
+    { href: "/courses/ib/physics/", label: "IB Physics tutors" },
+  ],
+};
+
+// -----------------------------------------------------------------------------
+// IGCSE ARTS — /courses/igcse/arts/
+// The hub for the three Cambridge arts syllabuses and Pearson's Art and Design.
+// The single-subject pages live at /igcse/subject/{art-and-design,music,drama}/.
+// Component weightings are left out on purpose where Cambridge changes them
+// between syllabus versions.
+// -----------------------------------------------------------------------------
+
+const IGCSE_ARTS_COURSES: CourseSyllabusTrack[] = [
+  { name: "Cambridge IGCSE Art & Design (0400)", body: "coursework studies that lead to a final outcome on a theme, then an externally set assignment whose final outcome is made in a supervised test. There is no written paper, and Cambridge marks both components.", items: [] },
+  { name: "Cambridge IGCSE Music (0410)", body: "a listening paper marked by Cambridge, plus performing, alone and with others, and two contrasting compositions. Performing and composing are marked by the school and moderated by Cambridge.", items: [] },
+  { name: "Cambridge IGCSE Drama (0411)", body: "a written examination marked by Cambridge, plus practical coursework of individual and group performance, including a devised piece, which is marked by the school and moderated by Cambridge.", items: [] },
+  { name: "Pearson Edexcel International GCSE Art and Design", body: "a personal portfolio and an externally set assignment that ends in ten hours of sustained focus. The two are weighted equally and both are marked by Pearson.", items: [] },
+];
+
+const igcseArts: CourseSubjectContent = {
+  ...CATALOGUE_UNUSED,
+  curriculumLabel: "Cambridge IGCSE / Pearson Edexcel International GCSE",
+  subjectLabel: "Arts",
+  pageTitle: "IGCSE Arts Tutors for Art & Design, Music and Drama",
+  heroEyebrow: "IGCSE Arts",
+  heroSummary:
+    "Tutors for Cambridge IGCSE Art & Design (0400), Music (0410) and Drama (0411), and for Pearson Edexcel International GCSE Art and Design: portfolio direction, coursework planning, and listening and written paper practice, with the creative work left to the student.",
+  metaTitle: "IGCSE Art & Design, Music and Drama Tutors",
+  metaDescription:
+    "IGCSE arts tutors for Cambridge Art & Design (0400), Music (0410) and Drama (0411) and Pearson Edexcel Art and Design: portfolio, coursework and exam support.",
+  metaKeywords: [
+    "IGCSE Arts tutor",
+    "IGCSE Art and Design tutor",
+    "IGCSE Art & Design 0400",
+    "IGCSE Music tutor",
+    "IGCSE Music 0410",
+    "IGCSE Drama tutor",
+    "IGCSE Drama 0411",
+    "Edexcel International GCSE Art and Design",
+    "IGCSE art coursework help",
+    "IGCSE art portfolio",
+    "IGCSE externally set assignment",
+    "IGCSE Arts tutor online",
+  ],
+  educationalLevel: "Ages 14 to 16",
+  introParagraphs: [
+    "The arts at IGCSE are three separate Cambridge syllabuses, Art & Design, Music and Drama, plus Pearson Edexcel's International GCSE in Art and Design. They share one feature that sets them apart from most other IGCSE subjects: much of the grade is earned through work made over months, such as a portfolio, recorded performances, compositions or a devised piece, and not in a single written paper. That changes what useful tutoring looks like. It is less about revising content and more about planning the work, evidencing the process and understanding what the assessment criteria reward.",
+  ],
+  syllabusTracks: IGCSE_ARTS_COURSES,
+  pageBlocks: [
+    {
+      type: "programmes",
+      heading: "Which Arts Subjects Cambridge and Pearson Edexcel Offer",
+      body:
+        "Cambridge International offers three arts syllabuses at IGCSE: Art & Design (0400), Music (0410) and Drama (0411). Each is graded A* to G, and Cambridge also runs 9 to 1 graded versions that schools in some regions use instead. Pearson Edexcel's International GCSE range includes Art and Design, graded 9 to 1 and offered under five titles. Pearson does not currently offer an International GCSE in Music or Drama, so a school that mentions Edexcel for those subjects is normally teaching the UK GCSE specification. Cambridge revises its syllabuses every few years, and component names and weightings can change, so ask the school which syllabus code and version the cohort is entered for.",
+      items: [
+        "Cambridge 9 to 1 versions: Art & Design (0989), Music (0978) and Drama (0994).",
+        "Pearson Edexcel titles: Fine Art, Graphic Communication, Photography, Textile Design and Three-dimensional Design.",
+        "No tiers: every candidate is assessed on the same components.",
+      ],
+    },
+    {
+      type: "subjects",
+      heading: "What Each IGCSE Arts Course Involves",
+      body:
+        "Each course pairs practical work with a different kind of assessment, so support has to match the course and not a general idea of the arts. The school's own calendar decides when each piece of work is due.",
+      items: trackItems(IGCSE_ARTS_COURSES),
+    },
+    {
+      type: "intro",
+      heading: "How IGCSE Arts Tutoring Is Organised, Subject by Subject",
+      body:
+        "A tutor is matched to one subject and one board, because an Art & Design portfolio, a Music listening paper and a Drama written examination call for different expertise. In Art & Design, sessions review the portfolio as it grows: how observation and research lead to experiments, how ideas are developed and refined, and how the student will use the supervised hours of the set assignment. In Music, time is divided between listening practice, feedback on compositions in progress and preparation for the performance recordings. In Drama, the written paper is practised alongside the practical work, including how to write about a devised piece. Sessions follow the school's coursework calendar. Most run online, with pages, scores and drafts shared on screen; home tutoring is arranged in India where a tutor is taking in-person students nearby.",
+      items: [
+        "One tutor per subject and board.",
+        "Art & Design: portfolio reviews and a plan for the supervised test.",
+        "Music: listening practice and feedback on compositions.",
+        "Drama: written paper practice and reflection on practical work.",
+      ],
+    },
+    {
+      type: "trust",
+      heading: "What a Tutor Does Not Do With Coursework",
+      body:
+        "Coursework in every one of these subjects must be the candidate's own work, and the school has to confirm that it is. A tutor therefore does not draw, paint, photograph, compose, perform or write anything that will be submitted. What a tutor can do is explain the assessment criteria in plain language, question whether an idea has been developed far enough, give feedback that the student then acts on alone, and help plan the weeks before a deadline.",
+      items: ["No tutor makes, edits or writes assessed work.", "No grade promises."],
+    },
+  ],
+  faqs: [
+    {
+      question: "Which arts subjects can be taken at IGCSE?",
+      answer:
+        "With Cambridge: Art & Design (0400), Music (0410) and Drama (0411), each also available in a 9 to 1 graded version. With Pearson Edexcel: International GCSE Art and Design, entered under one of five titles: Fine Art, Graphic Communication, Photography, Textile Design or Three-dimensional Design. The options depend on what the school teaches.",
+    },
+    {
+      question: "Is there a written exam in IGCSE Art & Design?",
+      answer:
+        "No. Cambridge IGCSE Art & Design is assessed entirely on practical work: coursework, and an externally set assignment in which the final outcome is produced during a supervised test. Pearson Edexcel's Art and Design works the same way, with a personal portfolio and an externally set assignment. Written annotation can support the work, but there is no theory paper.",
+    },
+    {
+      question: "Who marks IGCSE arts coursework?",
+      answer:
+        "It depends on the subject. In Art & Design, both components are submitted to the board and marked there, by Cambridge or by Pearson. In Cambridge Music and Drama, teachers mark the performing, composing and practical coursework, and Cambridge moderates a sample. The Music listening paper and the Drama written paper are marked by Cambridge.",
+    },
+    {
+      question: "How does Cambridge IGCSE Art & Design differ from Pearson Edexcel Art and Design?",
+      answer:
+        "The structure is similar: a body of coursework followed by an externally set assignment, both marked by the board. Cambridge has one syllabus with five areas of study: painting and related media, graphic communication, three-dimensional design, textiles and fashion, and photography. Pearson enters students for a named title such as Fine Art or Photography. Deadlines, submission arrangements and grade scales differ, so tutoring follows the board the school uses.",
+    },
+    {
+      question: "How much of an IGCSE arts grade comes from coursework?",
+      answer:
+        "A large part. Art & Design is assessed wholly on practical work. In Cambridge Music, performing and composing are coursework and sit alongside a listening paper. In Cambridge Drama, the practical coursework carries more of the marks than the written examination. Exact weightings can change when a syllabus is revised, so check the version the school is following.",
+    },
+    {
+      question: "Can one tutor cover Art & Design, Music and Drama?",
+      answer:
+        "Not usually. These are different disciplines with different assessments, so a tutor is matched to each subject separately, and to the board and syllabus the school uses. Most families start with the subject where coursework is causing most concern. If no tutor with experience of the exact syllabus is available, the advisor team says so.",
+    },
+  ],
+  ctaCopy:
+    "Send the subject, the board and syllabus code, the year group and the next coursework deadline, with a few photographs or recordings of recent work if you have them. The advisor team replies with tutor profiles matched to that subject.",
+  relatedLinks: [
+    { href: "/igcse/subject/art-and-design/", label: "IGCSE Art and Design tutors" },
+    { href: "/igcse/subject/music/", label: "IGCSE Music tutors" },
+    { href: "/igcse/subject/drama/", label: "IGCSE Drama tutors" },
+    { href: "/igcse/", label: "IGCSE tutors: boards and subjects" },
+    { href: "/tutors/", label: "Browse all tutors" },
+  ],
+};
+
+// -----------------------------------------------------------------------------
 // LOOKUP TABLE
 // -----------------------------------------------------------------------------
 
@@ -2076,6 +2676,10 @@ const SUBJECT_CONTENT: Record<string, Record<string, CourseSubjectContent>> = {
     english: ibEnglish,
     language: ibLanguage,
     arts: ibArts,
+    pyp: ibPypCourses,
+    myp: ibMypCourses,
+    dp: ibDpCourses,
+    cp: ibCpCourses,
   },
   igcse: {
     mathematics: igcseMathematics,
@@ -2084,6 +2688,7 @@ const SUBJECT_CONTENT: Record<string, Record<string, CourseSubjectContent>> = {
     "individuals-and-societies": igcseIndividuals,
     english: igcseEnglish,
     language: igcseLanguage,
+    arts: igcseArts,
   },
 };
 
@@ -2091,4 +2696,16 @@ export function getCourseSubjectContent(curriculum: string, subject: string): Co
   const c = curriculum?.toLowerCase();
   const s = subject?.toLowerCase();
   return SUBJECT_CONTENT[c]?.[s] ?? null;
+}
+
+/**
+ * The course catalogue for /courses/ib/{pyp,myp,dp,cp}/, or null for any other path.
+ * The route asks this before the database and the compiled store: the store also holds a
+ * tutor page at each of these four paths that canonicalises to /programmes/<x>/, which
+ * Search Console filed as "Alternate page with proper canonical tag". Serving the catalogue
+ * instead makes the URL self-canonical with content of its own. IGCSE has no programmes,
+ * so /courses/igcse/<x>/ finds nothing here and keeps redirecting (next.config.ts).
+ */
+export function getProgrammeCatalogueContent(curriculum: string, subject: string): CourseSubjectContent | null {
+  return /^(pyp|myp|dp|cp)$/i.test(subject ?? "") ? getCourseSubjectContent(curriculum, subject) : null;
 }

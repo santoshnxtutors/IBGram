@@ -24,7 +24,7 @@ export const prantij: CitySeoPage = {
   alternateNames: ["Prantij Gujarat", "Prantij Sabarkantha", "Prantij taluka"],
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Prantij | Private Tuition at Home, Online",
+  title: "IB & IGCSE Tutors in Prantij | Private Home Tuition Online",
   metaDescription:
     "Live online IB and IGCSE tutors for Prantij students, taught one-to-one from home, planned around Sabarkantha school hours, with a free trial lesson first.",
   h1: "IB and IGCSE Tutors and Online Home Tuition in Prantij",

@@ -25,7 +25,7 @@ export const siddipet: CitySeoPage = {
   alternateNames: ["Siddipeta", "Siddipet town", "Siddipet district headquarters"],
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Siddipet | Online Home Tuition, Telangana",
+  title: "IB & IGCSE Tutors in Siddipet | Online Tuition, Telangana",
   metaDescription:
     "IB and IGCSE tutors for Siddipet students, Telangana: Diploma, MYP, PYP and Cambridge IGCSE taught live online one to one, with a free trial class.",
   h1: "IB and IGCSE Tutors and Home Tuition in Siddipet, Taught Online",

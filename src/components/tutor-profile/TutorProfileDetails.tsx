@@ -1,9 +1,12 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Award, BookOpen, CalendarClock, GraduationCap, MessageCircleQuestionMark, ShieldCheck } from "lucide-react";
+import { SiblingLinks } from "@/components/shared/SiblingLinks";
 import { TutorProfileLocationSection } from "@/components/tutors/TutorProfileLocationSection";
 import { TutorReviewsCarousel } from "@/components/tutors/TutorReviewsCarousel";
 import type { PublicTutorReview } from "@/lib/cms/public-reviews";
+import { getPublicTutorProfileSitemapEntries } from "@/lib/cms/public-tutors";
+import { ringNeighbours, sortedBy } from "@/lib/seo/related-links";
 import type { Tutor } from "@/lib/tutor-data";
 
 export type TutorReachLink = {
@@ -228,8 +231,32 @@ export function TutorProfileDetails({
             </ul>
           </nav>
         ) : null}
+
+        <SimilarTutors slug={tutor.slug} />
       </div>
     </div>
+  );
+}
+
+/**
+ * Four tutors from the sitemap's own profile list, nearest by lead subject.
+ *
+ * A profile's only inbound link was the /tutors/ directory. On a ring, every profile in the
+ * sitemap is the target of four more. The list is the cached sitemap query, which answers []
+ * when the database is down, and a profile outside it (too thin for the sitemap) links nothing.
+ */
+async function SimilarTutors({ slug }: { slug: string | undefined }) {
+  const tutors = sortedBy(await getPublicTutorProfileSitemapEntries(), (entry) => entry.subject);
+  const similar = ringNeighbours(tutors, tutors.findIndex((entry) => entry.slug === slug), 4);
+
+  return (
+    <SiblingLinks
+      heading="Similar tutors"
+      links={similar.map((entry) => ({
+        href: `/tutor-profile/${entry.slug}/`,
+        label: entry.subject ? `${entry.name}, ${entry.subject} tutor` : entry.name,
+      }))}
+    />
   );
 }
 

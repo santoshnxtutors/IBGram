@@ -10,6 +10,7 @@ import { getDbGeneratedSeoPageByPath } from "@/lib/cms/generated-pages-db";
 import { getGeneratedPageForRoute } from "@/lib/generated-pages/routes";
 import { getVisibleTutorsForPage } from "@/lib/cms/tutor-visibility";
 import { buildGeneratedMetadata } from "@/lib/page-generator/metadata-generator";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 
 export const revalidate = 3600;
 
@@ -18,11 +19,11 @@ export async function generateMetadata(): Promise<Metadata> {
   if (dbPage) return buildGeneratedMetadata(dbPage);
   const localPage = getGeneratedPageForRoute("/programmes/myp/", ["programme"]);
   if (localPage) return buildGeneratedMetadata(localPage);
-  return {
+  return withGscKeywords<Metadata>({
     title: "IB MYP Tutor — Middle Years Programme Support | IB Gram",
     description: "MYP tutoring for criterion-based assessment, Personal Project mentoring and eAssessment preparation. Home, online and hybrid.",
     alternates: { canonical: "/programmes/myp/" },
-  };
+  });
 }
 
 export default async function MYPPage() {

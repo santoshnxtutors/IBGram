@@ -4,8 +4,9 @@ import { IgcseTutorAvailabilityPage } from "@/components/tutors/IgcseTutorAvaila
 import { buildIgcseTutorMetadataTitle, getIgcsePlaceName, getIgcseTutorCityPage } from "@/lib/tutors/igcse-route-helpers";
 import { GeneratedPageRenderer } from "@/components/generated-pages/GeneratedPageRenderer";
 import { getDbGeneratedSeoPageByPath } from "@/lib/cms/generated-pages-db";
-import { getGeneratedPageForRoute } from "@/lib/generated-pages/routes";
+import { getGeneratedPageForRoute, withSiblingLinks } from "@/lib/generated-pages/routes";
 import { buildGeneratedMetadata } from "@/lib/page-generator/metadata-generator";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 
 type IgcseTutorSubjectProps = {
   params: Promise<{ citySlug: string; subjectSlug: string }>;
@@ -26,11 +27,12 @@ export async function generateMetadata({ params }: IgcseTutorSubjectProps): Prom
   if (!page) notFound();
   const subjectName = getIgcsePlaceName(page.citySlug, subjectSlug, "subject");
 
-  return {
+  return withGscKeywords<Metadata>({
     title: `${subjectName} ${buildIgcseTutorMetadataTitle(page.cityName)}`,
     description: `Find ${subjectName} IGCSE tutors in ${page.cityName} with city, local and online availability reviewed by IB Gram.`,
+    keywords: [`${subjectName} IGCSE tutor in ${page.cityName}`, `IGCSE ${subjectName} tutor`, `IGCSE tutors in ${page.cityName}`],
     alternates: { canonical: `/igcse-tutors/${page.citySlug}/${subjectSlug}/` },
-  };
+  });
 }
 
 export default async function IgcseTutorSubjectPage({ params }: IgcseTutorSubjectProps) {
@@ -39,7 +41,7 @@ export default async function IgcseTutorSubjectPage({ params }: IgcseTutorSubjec
   const dbPage = await getDbGeneratedSeoPageByPath(dbPath, ["subject"]);
   if (dbPage) return <GeneratedPageRenderer page={dbPage} />;
   const localPage = getGeneratedPageForRoute(dbPath, ["subject", "programme"]);
-  if (localPage) return <GeneratedPageRenderer page={localPage} />;
+  if (localPage) return <GeneratedPageRenderer page={withSiblingLinks(localPage)} />;
 
   const page = getIgcseTutorCityPage(citySlug);
   if (!page) notFound();

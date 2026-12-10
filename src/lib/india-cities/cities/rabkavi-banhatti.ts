@@ -23,7 +23,7 @@ export const rabkaviBanhatti: CitySeoPage = {
   alternateNames: ["Rabakavi Banahatti", "Rabkavi", "Banhatti", "Rabkavi-Banhatti Bagalkot"],
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Rabkavi Banhatti | Online Tuition at Home",
+  title: "IB & IGCSE Tutors in Rabkavi Banhatti | Online Home Tuition",
   metaDescription:
     "IB and IGCSE tutors for Rabkavi Banhatti students: live one-to-one tuition from home over video for DP, MYP, PYP, Cambridge and Edexcel, with a free trial.",
   h1: "IB and IGCSE Tutors and Online Tuition at Home in Rabkavi Banhatti",

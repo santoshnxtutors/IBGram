@@ -61,8 +61,9 @@ export function CourseTutorSection({ curriculum, subjectSlug, tutors }: CourseTu
               Subject-aware <span className="text-primary">{subjectTitle}</span> Tutors
             </h2>
             <p className="text-lg text-muted-foreground">
-              Learn with verified tutors matched for {curriculum.toUpperCase()} {subjectTitle}, with strong exam support,
-              fast feedback, and structured preparation.
+              {/* The PYP has no examinations, so its page cannot promise exam support. */}
+              Learn with verified tutors matched for {curriculum.toUpperCase()} {subjectTitle}, with strong{" "}
+              {subjectTitle === "PYP" ? "classroom" : "exam"} support, fast feedback, and structured preparation.
             </p>
           </div>
           <Link

@@ -18,7 +18,7 @@ export const savner: CitySeoPage = {
   wikipedia: "https://en.wikipedia.org/wiki/Saoner",
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Savner | Private Tuition at Home, Online",
+  title: "IB & IGCSE Tutors in Savner | Private Home Tuition Online",
   metaDescription:
     "Online one-to-one IB and IGCSE tuition for Savner students in Nagpur district: DP, MYP, PYP, Cambridge and Edexcel, live in IST, with a free trial class.",
   h1: "IB and IGCSE Tutors and Home Tuition (Online) in Savner",

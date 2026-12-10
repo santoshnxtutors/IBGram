@@ -25,7 +25,7 @@ export const vadalur: CitySeoPage = {
   alternateNames: ["Vadalur Cuddalore", "Vadalur Tamil Nadu", "Vadalur Kurinjipadi"],
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Vadalur | Online Home Tuition, Tamil Nadu",
+  title: "IB & IGCSE Tutors in Vadalur | Online Tuition, Tamil Nadu",
   metaDescription: "IB and IGCSE tuition for Vadalur students: private one-to-one lessons live online from home, PYP to DP and Cambridge or Edexcel IGCSE, with a free trial.",
   h1: "IB and IGCSE Tutors and Online Home Tuition in Vadalur",
   heroEyebrow: "ONLINE HOME TUITION FOR VADALUR AND CUDDALORE FAMILIES",

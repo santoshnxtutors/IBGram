@@ -25,7 +25,7 @@ export const nowgong: CitySeoPage = {
   alternateNames: ["Nowgaon", "Naugaon", "Nowgong Cantonment", "Nowgong Chhatarpur", "Nowgong MP", "Nowgaon Chhawni"],
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Nowgong | Online Tuition, Madhya Pradesh",
+  title: "IB & IGCSE Tutors in Nowgong, MP | Online Tuition",
   metaDescription:
     "Private IB and IGCSE lessons for Nowgong (Chhatarpur) students, live one-to-one at home over video, with subject-matched tutors, notes and a free trial lesson.",
   h1: "IB and IGCSE Tutors and Online Home Tuition in Nowgong, Madhya Pradesh",

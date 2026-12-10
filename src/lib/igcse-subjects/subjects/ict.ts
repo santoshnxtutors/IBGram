@@ -2,7 +2,7 @@ import type { IgcseSubjectContent } from "../types";
 
 export const ict: IgcseSubjectContent = {
   slug: "ict",
-  metaTitle: "Online IGCSE ICT Tutor for Cambridge 0417",
+  metaTitle: "Online IGCSE ICT Tutor for Cambridge 0417 & 0983",
   metaDescription:
     "Online tutors for Cambridge IGCSE ICT 0417 and 0983. Live screen-share lessons on databases, spreadsheet modelling and website authoring. Free trial first.",
   primaryKeyword: "IGCSE ICT tutors",

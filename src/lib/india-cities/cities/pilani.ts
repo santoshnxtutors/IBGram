@@ -25,7 +25,7 @@ export const pilani: CitySeoPage = {
   alternateNames: ["BITS Pilani town", "Pilani Jhunjhunu", "Pilani Rajasthan"],
   stripSchools: [],
 
-  title: "IB and IGCSE Home Tuition in Pilani | Online Tutors, Free Trial",
+  title: "IB & IGCSE Home Tuition in Pilani: Online Tutors, Free Trial",
   metaDescription:
     "Online IB and IGCSE tutors for Pilani, Rajasthan, home of BITS: Diploma, MYP, PYP and IGCSE lessons one-to-one from home, with a free trial lesson first.",
   h1: "IB and IGCSE Tutors and Online Home Tuition in Pilani",

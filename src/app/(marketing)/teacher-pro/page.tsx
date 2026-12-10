@@ -7,6 +7,7 @@ import { AlwaysFree, ProAdds, TeacherProPricing, rupees } from "@/components/tea
 import { resolveMetaDescription } from "@/lib/seo/meta-description";
 import { resolvePageTitle } from "@/lib/seo/page-title";
 import { absoluteUrl } from "@/lib/seo/slug-utils";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 import {
   BILLING_INTERVALS,
   EARNED_PRO_MIN_CLASSES,
@@ -48,7 +49,7 @@ const DESCRIPTION =
   `Teaching tools for IB and IGCSE tutors: timetable, attendance, lesson notes and earnings, free ` +
   `forever. Teacher Pro adds past papers and markschemes from ${rupees(PRICE.half.amount)}.`;
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withGscKeywords<Metadata>({
   title: resolvePageTitle(TITLE),
   description: resolveMetaDescription(DESCRIPTION),
   keywords: [
@@ -77,7 +78,7 @@ export const metadata: Metadata = {
     description: `Everything you teach with is free forever. Pro adds past papers and markschemes from ${rupees(PRICE.half.amount)}, or free in any month you teach ${EARNED_PRO_MIN_CLASSES} classes.`,
     images: [ogImage],
   },
-};
+});
 
 /** Rendered on the page and fed to the FAQPage schema from this one array. */
 const FAQS: Array<{ question: string; answer: string }> = [

@@ -23,7 +23,7 @@ export const shujalpur: CitySeoPage = {
   alternateNames: ["Shujaalpur", "Shujalpur Mandi", "Shujalpur Shajapur"],
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Shujalpur | Online Private Tuition from Home",
+  title: "IB & IGCSE Tutors in Shujalpur | Online Private Home Tuition",
   metaDescription:
     "Online IB and IGCSE tutors for Shujalpur families on the Malwa plateau: live one-to-one lessons, set around harvest weeks and festival breaks. Free trial class.",
   h1: "IB and IGCSE Tutors and Private Home Tuition in Shujalpur",

@@ -8,6 +8,11 @@ import { resolveMetaDescription } from "@/lib/seo/meta-description";
 import { APPLY_HREF, LOGIN_HREF } from "@/lib/jobs/apply-link";
 import { JsonLd } from "@/components/seo-city/JsonLd";
 import { absoluteUrl, SITE_URL } from "@/lib/seo/slug-utils";
+import { breadcrumbJsonLd } from "@/components/seo-city/Breadcrumb";
+import type { JsonLdObject } from "@/lib/seo/schema";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
+
+const OG_IMAGE = absoluteUrl("/images/ib-gram-city-og.png");
 
 /**
  * ISR: rendered on a role's first request, then served from the cache for an
@@ -34,11 +39,38 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   // is a body paragraph that reached 400 chars raw. Both helpers already solve this for
   // the rest of the site; the route just never used them.
   const seo = JOB_SEO[slug];
-  return {
-    title: resolvePageTitle(seo?.title ?? `${job.title} | Careers at IB Gram`),
-    description: resolveMetaDescription(seo?.description ?? job.summary ?? `Apply for ${job.title} at IB Gram.`),
-    alternates: { canonical: absoluteUrl(`/jobs/${slug}/`) },
-  };
+  const title = seo?.title ?? `${job.title} | Careers at IB Gram`;
+  const description = resolveMetaDescription(seo?.description ?? job.summary ?? `Apply for ${job.title} at IB Gram.`);
+  const url = absoluteUrl(`/jobs/${slug}/`);
+  // Titles and locations carry dashes, commas and a bracketed mode ("Gurgaon (home tuition)"),
+  // none of which can sit inside one comma-separated keyword.
+  const plain = (text: string) => text.replace(/\(.*?\)|[—–,]/g, " ").replace(/\s+/g, " ").trim();
+  return withGscKeywords<Metadata>({
+    title: resolvePageTitle(title),
+    description,
+    // Without its own list a role took the root layout's generic tutoring keywords.
+    keywords: [
+      ...new Set([
+        plain(job.title),
+        `${plain(job.location)} tutor jobs`,
+        "IB tutor jobs",
+        "IGCSE tutor jobs",
+        "IB teaching jobs",
+      ]),
+    ],
+    alternates: { canonical: url },
+    // A role is the page that gets shared. With no openGraph of its own it took the
+    // homepage's title and URL from the root layout, and no image at all.
+    openGraph: {
+      type: "website",
+      url,
+      title,
+      description,
+      siteName: "IB Gram",
+      images: [{ url: OG_IMAGE, alt: job.title }],
+    },
+    twitter: { card: "summary_large_image", title, description, images: [OG_IMAGE] },
+  });
 }
 
 /**
@@ -151,6 +183,15 @@ export default async function JobDetailPage({ params }: Params) {
   return (
     <div className="min-h-screen bg-background pb-28 text-foreground">
       {jobPostingSchema && <JsonLd data={jobPostingSchema} />}
+      <JsonLd
+        data={
+          breadcrumbJsonLd([
+            { name: "Home", url: absoluteUrl("/") },
+            { name: "Jobs", url: absoluteUrl("/jobs/") },
+            { name: job.title, url: absoluteUrl(`/jobs/${job.slug}/`) },
+          ]) as JsonLdObject
+        }
+      />
       <div className="h-24 md:h-28" />
       <main className="container mx-auto max-w-6xl px-4 md:px-6">
         <Link

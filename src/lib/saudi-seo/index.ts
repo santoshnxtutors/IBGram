@@ -3,6 +3,7 @@ import { absoluteUrl, SITE_URL } from "@/lib/seo/slug-utils";
 import writtenDatesJson from "./pages/written-dates.json";
 import { resolvePageTitle } from "@/lib/seo/page-title";
 import { resolveMetaDescription } from "@/lib/seo/meta-description";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 import type { JsonLdObject } from "@/lib/seo/schema";
 import type { CountrySeoPage } from "@/lib/country-seo/types";
 import { saudiSeoPagesMeta } from "./pages-data";
@@ -108,7 +109,7 @@ export function buildSaudiSeoMetadata(page: SaudiSeoPage): Metadata {
   const city = page.citySlug ? CITIES[page.citySlug] : undefined;
   const place = page.area ?? page.city;
 
-  return {
+  return withGscKeywords<Metadata>({
     title: resolvePageTitle(title),
     description: resolveMetaDescription(description),
     keywords: saudiKeywordsFor(page),
@@ -162,7 +163,7 @@ export function buildSaudiSeoMetadata(page: SaudiSeoPage): Metadata {
       "content-language": "en-SA",
       "revisit-after": "7 days",
     },
-  };
+  });
 }
 
 /* ------------------------------------------------------------------ */

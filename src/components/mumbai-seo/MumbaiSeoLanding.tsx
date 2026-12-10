@@ -6,8 +6,9 @@ import { Icon, IconSprite } from "@/components/ui/Icon";
 import { JsonLd } from "@/components/seo-city/JsonLd";
 import { SchoolStrip } from "@/components/shared/SchoolStrip";
 import { getMumbaiNearbySchools } from "@/lib/mumbai-seo/schools";
-import { buildMumbaiSeoSchema, schoolsForPage } from "@/lib/mumbai-seo";
+import { buildMumbaiSeoSchema, getMumbaiSeoRing, schoolsForPage } from "@/lib/mumbai-seo";
 import type { MumbaiSeoPage } from "@/lib/mumbai-seo/types";
+import { uniqueByHref } from "@/lib/seo/related-links";
 
 type RelatedLink = { label: string; href: string };
 
@@ -257,7 +258,7 @@ export function MumbaiSeoLanding({
         <div className="container mx-auto max-w-4xl px-4 md:px-6">
           <h2 className="mb-6 text-xl font-black tracking-tight text-foreground md:text-2xl">Explore more IB &amp; IGCSE tutoring in Mumbai</h2>
           <div className="grid gap-3 sm:grid-cols-2">
-            {[...related, ...hubLinks].map((link) => (
+            {[...uniqueByHref([...related, ...getMumbaiSeoRing(page.slug)]), ...hubLinks].map((link) => (
               <Link
                 key={link.href + link.label}
                 href={link.href}

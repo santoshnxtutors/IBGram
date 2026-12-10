@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { JsonLd } from "@/components/seo-city/JsonLd";
 import { absoluteUrl } from "@/lib/seo/slug-utils";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 import { getBlogCardPosts, getBlogCategories } from "@/lib/cms/blog";
 import { blogPath } from "@/lib/cms/blog-path";
 import { BlogListClient } from "./BlogListClient";
@@ -9,7 +10,7 @@ export const revalidate = 600;
 
 const pageUrl = absoluteUrl("/blog/");
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withGscKeywords<Metadata>({
   title: { absolute: "IB Gram Insights — IB & IGCSE Blog, Study Guides and IA Help" },
   description:
     "The IB Gram blog: Maths AA vs AI choices, Internal Assessment and Extended Essay walkthroughs, IGCSE revision plans and board comparisons for parents.",
@@ -34,13 +35,15 @@ export const metadata: Metadata = {
     description:
       "Expert IB and IGCSE articles: subject strategy, IA/EE guides, revision habits and parent guidance.",
     siteName: "IB Gram",
+    images: [{ url: absoluteUrl("/images/ib-gram-city-og.png"), alt: "IB Gram Insights" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "IB & IGCSE Blog | IB Gram",
     description: "Expert IB and IGCSE articles, study guides and parent insights.",
+    images: [absoluteUrl("/images/ib-gram-city-og.png")],
   },
-};
+});
 
 export default async function BlogListingPage() {
   const [posts, categories] = await Promise.all([getBlogCardPosts(), getBlogCategories()]);

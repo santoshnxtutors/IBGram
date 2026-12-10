@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { JsonLd } from "@/components/seo-city/JsonLd";
 import { LegalDocument, type LegalSection } from "@/components/legal/LegalDocument";
 import { absoluteUrl } from "@/lib/seo/slug-utils";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 import { CONTACT } from "@/lib/contact";
 
 const pageUrl = absoluteUrl("/terms-and-conditions/");
@@ -10,8 +11,8 @@ const ogImage = absoluteUrl("/images/ib-gram-city-og.png");
 const EFFECTIVE_DATE = "1 January 2026";
 const LAST_UPDATED = "1 January 2026";
 
-export const metadata: Metadata = {
-  title: "Terms & Conditions — Using the IB Gram Tutoring Platform | IB Gram",
+export const metadata: Metadata = withGscKeywords<Metadata>({
+  title: "Terms & Conditions: IB Gram Tutoring Platform",
   description:
     "The terms that apply when you use IB Gram to find IB, IGCSE, A Level or AP tutors: what our tutor matching service does and does not promise, accounts and parental consent, fees and refunds, tutor relationships, acceptable use, liability and governing law.",
   keywords: [
@@ -40,7 +41,7 @@ export const metadata: Metadata = {
       "What our tutor matching service does, how payments work, and the rules that apply to everyone using it.",
     images: [ogImage],
   },
-};
+});
 
 const sections: LegalSection[] = [
   {

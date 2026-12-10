@@ -2,8 +2,8 @@ import type { IgcseSubjectContent } from "../types";
 
 export const globalPerspectives: IgcseSubjectContent = {
   slug: "global-perspectives",
-  metaTitle: "IGCSE Global Perspectives Tutors, 0457: Free Trial",
-  metaDescription: "Cambridge IGCSE Global Perspectives is syllabus 0457. Tutors coach the source paper, the Individual Report and the Team Project. Free trial lesson.",
+  metaTitle: "IGCSE Global Perspectives Tutors | GP Code 0457, Free Trial",
+  metaDescription: "The Cambridge IGCSE Global Perspectives (GP) code is 0457. Tutors coach the source paper, the Individual Report and the Team Project. Free trial lesson.",
   primaryKeyword: "IGCSE Global Perspectives tutors",
   secondaryKeywords: [
     "IGCSE Global Perspectives tutor",

@@ -24,7 +24,7 @@ export const sausar: CitySeoPage = {
   alternateNames: ["Saoner Madhya Pradesh", "Sausar Chhindwara", "Sausar MP"],
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Sausar | Online Home Tuition, Free Trial",
+  title: "IB & IGCSE Tutors in Sausar | Online Tuition, Free Trial",
   metaDescription:
     "Online IB and IGCSE tutors for Sausar, Chhindwara: live one-to-one lessons at home on a laptop, Nagpur-line timings, and a free trial lesson before you commit.",
   h1: "IB and IGCSE Tutors and Online Home Tuition in Sausar",

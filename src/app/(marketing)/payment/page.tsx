@@ -20,12 +20,46 @@ import { dashboardPathForUser } from "@/lib/auth/types";
 import { convertPrice, ratedCurrencies } from "@/lib/booking/currency-rates";
 import { CurrencyChooser } from "./CurrencyChooser";
 import { FreeAmountForm } from "./FreeAmountForm";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 
-export const metadata: Metadata = {
-  title: "Payment",
-  description: "Pay for a tutoring package with IB Gram.",
-  robots: { index: false, follow: false },
-};
+const PAYMENT_TITLE = "Pay for IB & IGCSE Tutoring Online";
+const PAYMENT_DESCRIPTION =
+  "Pay your IB Gram tutoring fee securely online in INR, USD or your own currency. Choose a lesson plan priced from your tutor's rate or settle an agreed amount.";
+
+/**
+ * Indexable, with every variant pointing at the bare URL.
+ *
+ * This page was `noindex, nofollow`, and it is linked from the footer of every
+ * page and, as `?tutor=<slug>&plan=<id>`, six times from every tutor profile.
+ * That is the whole of Search Console's "Excluded by 'noindex' tag" bucket:
+ * 657 URLs, all of them this one page. The tag is gone and the `?tutor=`,
+ * `?plan=` and `?cur=` variants carry a canonical to `/payment/`, so Google
+ * folds them into one indexed URL instead of reporting each as excluded.
+ *
+ * The one state that stays out of the index is `?order_id=`: it prints a
+ * customer's name and invoice, and nothing links to it.
+ */
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ order_id?: string | string[] }>;
+}): Promise<Metadata> {
+  const isReceipt = Boolean(first((await searchParams).order_id));
+  return withGscKeywords<Metadata>({
+    title: isReceipt ? "Payment status" : PAYMENT_TITLE,
+    description: PAYMENT_DESCRIPTION,
+    alternates: { canonical: "/payment/" },
+    robots: isReceipt ? { index: false, follow: false } : { index: true, follow: true },
+    openGraph: {
+      type: "website",
+      url: "/payment/",
+      title: PAYMENT_TITLE,
+      description: PAYMENT_DESCRIPTION,
+      siteName: "IB Gram",
+    },
+    twitter: { card: "summary", title: PAYMENT_TITLE, description: PAYMENT_DESCRIPTION },
+  });
+}
 
 /**
  * `/payment` — a checkout, not a donation form.

@@ -31,11 +31,14 @@ const HIGHLIGHTS = [
 export function HeroHighlights({ heading }: { heading?: string }) {
   return (
     <div className="space-y-6">
-      {heading && (
+      {heading ? (
         <div>
           <h2 className="mb-2 text-xs font-black uppercase tracking-[0.3em] text-primary/80">Why IB Gram?</h2>
           <p className="text-xl font-black leading-tight text-foreground md:text-2xl">{heading}</p>
         </div>
+      ) : (
+        // The cards below are h3. Without this the outline went h1 -> h3 on ~5,200 pages.
+        <h2 className="sr-only">Why IB Gram?</h2>
       )}
 
       <div className="grid gap-3">

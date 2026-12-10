@@ -3,6 +3,13 @@ import Link from "next/link";
 import { getPublishedJobs } from "@/lib/jobs";
 import { APPLY_HREF } from "@/lib/jobs/apply-link";
 import { JobsClient, type PublicJob } from "./JobsClient";
+import { breadcrumbJsonLd } from "@/components/seo-city/Breadcrumb";
+import { JsonLd } from "@/components/seo-city/JsonLd";
+import { absoluteUrl } from "@/lib/seo/slug-utils";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
+
+const PAGE_URL = absoluteUrl("/jobs/");
+const OG_IMAGE = absoluteUrl("/images/ib-gram-city-og.png");
 
 /**
  * ISR, like /jobs/<slug>/. It was force-dynamic: a Job query on every view and
@@ -13,12 +20,36 @@ import { JobsClient, type PublicJob } from "./JobsClient";
 export const revalidate = 3600;
 
 // Without this the page inherited the homepage title and had no canonical.
-export const metadata: Metadata = {
-  title: { absolute: "Tutor Jobs & Careers at IB Gram | IB and IGCSE Teaching Roles" },
+export const metadata: Metadata = withGscKeywords<Metadata>({
+  title: { absolute: "IB & IGCSE Tutor Jobs at IB Gram: Home & Online Roles" },
   description:
     "Open tutoring roles at IB Gram for IB and IGCSE tutors: home, online and hybrid teaching positions. See current openings and apply.",
+  keywords: [
+    "IB tutor jobs",
+    "IGCSE tutor jobs",
+    "IB teaching jobs",
+    "IGCSE teaching jobs",
+    "online tutor jobs",
+    "home tutor jobs",
+    "tutoring jobs",
+    "IB Gram careers",
+  ],
   alternates: { canonical: "/jobs" },
-};
+  openGraph: {
+    type: "website",
+    url: PAGE_URL,
+    title: "Tutor Jobs & Careers at IB Gram",
+    description: "Open IB and IGCSE tutoring roles: home, online and hybrid teaching positions.",
+    siteName: "IB Gram",
+    images: [{ url: OG_IMAGE, alt: "Careers at IB Gram" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Tutor Jobs & Careers at IB Gram",
+    description: "Open IB and IGCSE tutoring roles: home, online and hybrid teaching positions.",
+    images: [OG_IMAGE],
+  },
+});
 
 export default async function JobsPage() {
   // No catch: a database error must fail this render, so ISR keeps serving the
@@ -38,6 +69,39 @@ export default async function JobsPage() {
 
   return (
     <div className="min-h-screen bg-background pb-32 text-foreground">
+      {/* The hub lists the roles; each role's own page carries its JobPosting. */}
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@graph": [
+            {
+              ...breadcrumbJsonLd([
+                { name: "Home", url: absoluteUrl("/") },
+                { name: "Jobs", url: PAGE_URL },
+              ]),
+              "@id": `${PAGE_URL}#breadcrumb`,
+            },
+            {
+              "@type": "CollectionPage",
+              "@id": `${PAGE_URL}#webpage`,
+              url: PAGE_URL,
+              name: "Careers at IB Gram",
+              description: String(metadata.description),
+              inLanguage: "en",
+              breadcrumb: { "@id": `${PAGE_URL}#breadcrumb` },
+              mainEntity: {
+                "@type": "ItemList",
+                itemListElement: jobs.map((job, index) => ({
+                  "@type": "ListItem",
+                  position: index + 1,
+                  name: job.title,
+                  url: absoluteUrl(`/jobs/${job.slug}/`),
+                })),
+              },
+            },
+          ],
+        }}
+      />
       {/* Just clears the fixed nav - the old h-32 left a dead screenful above the H1. */}
       <div className="h-20 md:h-24" />
       <div className="container mx-auto max-w-6xl px-4 md:px-6">

@@ -59,7 +59,7 @@ const slugRank = (slug) => {
   // Modifier-prefixed slugs are keyword spam, never the canonical.
   if (MODIFIER.test(slug)) r += 100;
   // "tutor" is the head noun; tuition/coaching/classes are the long tail of it.
-  r += /tutor/.test(slug) ? 0 : /tutors/.test(slug) ? 1 : /tuition/.test(slug) ? 2 : 3;
+  r += /\btutor\b/.test(slug) ? 0 : /\btutors\b/.test(slug) ? 1 : /\btuition\b/.test(slug) ? 2 : 3;
   r += slug.length / 1000;
   return r;
 };

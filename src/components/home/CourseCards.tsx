@@ -24,7 +24,7 @@ const COURSE_CARDS = [
     tags: ["Physics", "Chemistry", "Biology", "Science IA"],
   },
   {
-    slug: "individuals",
+    slug: "individuals-and-societies",
     title: "IB Individuals & Societies",
     icon: Briefcase,
     description:

@@ -23,7 +23,7 @@ export const rajura: CitySeoPage = {
   alternateNames: ["Rajura Chandrapur", "Rajura Maharashtra", "Rajura Vidarbha"],
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Rajura | Private Tuition at Home, Online",
+  title: "IB & IGCSE Tutors in Rajura | Private Home Tuition Online",
   metaDescription:
     "IB and IGCSE tutors for Rajura, Chandrapur district: private home tuition taught live online one to one for DP, MYP, PYP, Cambridge and Edexcel. Free trial.",
   h1: "IB and IGCSE Tutors and Online Home Tuition in Rajura",

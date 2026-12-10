@@ -94,7 +94,7 @@ export function Footer({ countries = [] }: { countries?: ReadonlyArray<{ slug: s
 
           {/* Links Column 1: Custom for IGCSE */}
           <div>
-            <h4 className="font-bold text-foreground mb-6 drop-shadow-sm">{isIgcsePage ? "IGCSE Curriculum" : "Programmes"}</h4>
+            <p className="font-bold text-foreground mb-6 drop-shadow-sm">{isIgcsePage ? "IGCSE Curriculum" : "Programmes"}</p>
             <ul className="space-y-4 text-sm font-medium text-muted-foreground">
               {isIgcsePage ? (
                 <>
@@ -117,7 +117,7 @@ export function Footer({ countries = [] }: { countries?: ReadonlyArray<{ slug: s
 
           {/* Links Column 2: Platform */}
           <div>
-            <h4 className="font-bold text-foreground mb-6 drop-shadow-sm">Platform</h4>
+            <p className="font-bold text-foreground mb-6 drop-shadow-sm">Platform</p>
             <ul className="space-y-4 text-sm font-medium text-muted-foreground">
               <li><Link prefetch={false} href="/about-us" className="hover:text-primary transition-colors">About Us</Link></li>
               <li><Link prefetch={false} href="/igcse/" className="hover:text-primary transition-colors">IGCSE</Link></li>
@@ -134,13 +134,15 @@ export function Footer({ countries = [] }: { countries?: ReadonlyArray<{ slug: s
 
           {/* Support Column */}
           <div>
-            <h4 className="font-bold text-foreground mb-6 drop-shadow-sm">Support</h4>
+            <p className="font-bold text-foreground mb-6 drop-shadow-sm">Support</p>
             <ul className="space-y-4 text-sm font-medium text-muted-foreground">
               <li><Link prefetch={false} href="/contact-us" className="hover:text-primary transition-colors">Contact Us</Link></li>
               <li><Link prefetch={false} href="/#faq" className="hover:text-primary transition-colors">FAQs</Link></li>
               <li><Link prefetch={false} href="/#how-it-works" className="hover:text-primary transition-colors">How {isIgcsePage ? "IGCSE Prep" : "IB Gram"} Works</Link></li>
               <li><Link prefetch={false} href="/jobs" className="hover:text-primary transition-colors">Jobs</Link></li>
               <li><JoinAsTutorButton variant="link" className="text-left hover:text-primary transition-colors" /></li>
+              {/* /teacher-pro/ is in the sitemap but nothing linked to it, so it had no way to be found. */}
+              <li><Link prefetch={false} href="/teacher-pro/" className="hover:text-primary transition-colors">Teacher Pro</Link></li>
               <li><Link prefetch={false} href="/tutor-policy/" className="hover:text-primary transition-colors">Tutor Policy</Link></li>
               <li><Link prefetch={false} href="/privacy-policy/" className="hover:text-primary transition-colors">Privacy Policy</Link></li>
               <li><Link prefetch={false} href="/terms-and-conditions/" className="hover:text-primary transition-colors">Terms &amp; Conditions</Link></li>
@@ -156,7 +158,7 @@ export function Footer({ countries = [] }: { countries?: ReadonlyArray<{ slug: s
                 <Globe className="size-4" aria-hidden />
                 Global Tutoring
               </span>
-              <h3 className="mt-2 text-xl font-black text-foreground">Find IB &amp; IGCSE Tutors by Country</h3>
+              <h2 className="mt-2 text-xl font-black text-foreground">Find IB &amp; IGCSE Tutors by Country</h2>
             </div>
             {/* Fixed columns, not flex-wrap: equal-width cells keep the rows aligned instead of ragged. */}
             <ul className="mt-4 grid grid-cols-5 gap-x-2 gap-y-1 sm:grid-cols-6 md:grid-cols-8 md:gap-x-4 lg:grid-cols-10">

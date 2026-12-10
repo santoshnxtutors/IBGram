@@ -26,7 +26,7 @@ export const tirupathur: CitySeoPage = {
   title: "IB & IGCSE Tutors in Tirupathur | Online Home Tuition",
   metaDescription:
     "Online IB and IGCSE home tuition for Tirupathur students: live one-to-one lessons on IST, DP to PYP and Cambridge or Edexcel subjects, with a free first class.",
-  h1: "IB and IGCSE Tutors and Online Home Tuition in Tirupathur",
+  h1: "IB and IGCSE Tutors and Online Home Tuition in Tirupathur (Tirupattur)",
   heroEyebrow: "IB & IGCSE HOME TUITION FOR TIRUPATHUR, ONLINE",
   heroSubtitle:
     "Looking for home tuition in Tirupathur for the IB or an IGCSE course? Our tutors teach live and one to one over video, so your child studies from the family's own room while the teacher works from elsewhere in India. Nobody walks in through the door, because home visits run only in Gurugram and parts of Delhi NCR, but the lesson is private, timed to your evening and built on the exact syllabus.",

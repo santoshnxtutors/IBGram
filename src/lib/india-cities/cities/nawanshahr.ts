@@ -14,7 +14,7 @@ export const nawanshahr: CitySeoPage = {
   schedulingNote: "Weekday evenings after school and Sunday mornings, planned around Baisakhi, the April wheat harvest, winter fog and the February to March board-exam weeks",
   lastUpdated: "2026-09-21",
 
-  title: "Nawanshahr IB & IGCSE Tutors | One-to-One Home Tuition Online",
+  title: "Nawanshahr IB & IGCSE Tutors | One-to-One Tuition Online",
   metaDescription:
     "Live online IB and IGCSE tutors for Nawanshahr (SBS Nagar) students, from PYP to Diploma, Cambridge and Edexcel, with a free trial lesson first.",
   h1: "IB and IGCSE Tutors and Online Home Tuition in Nawanshahr",

@@ -2,7 +2,9 @@ import type { Metadata, MetadataRoute } from "next";
 import { absoluteUrl, SITE_URL } from "@/lib/seo/slug-utils";
 import { resolvePageTitle } from "@/lib/seo/page-title";
 import { resolveMetaDescription } from "@/lib/seo/meta-description";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 import type { JsonLdObject } from "@/lib/seo/schema";
+import { ringNeighbours, sortedBy } from "@/lib/seo/related-links";
 import { mumbaiSeoPagesMeta } from "./pages-data";
 import { getMumbaiContent, hasMumbaiContent } from "./pages";
 import { SCHOOLS_BY_ZONE } from "./schools";
@@ -54,7 +56,7 @@ export function mumbaiSeoCanonical(meta: MumbaiSeoPageMeta): string {
 
 export function buildMumbaiSeoMetadata(meta: MumbaiSeoPage): Metadata {
   const canonical = mumbaiSeoCanonical(meta);
-  return {
+  return withGscKeywords<Metadata>({
     title: resolvePageTitle(meta.title),
     description: resolveMetaDescription(meta.metaDescription),
     // The schema graph already publishes primary + localKeywords; the HTML meta
@@ -88,7 +90,7 @@ export function buildMumbaiSeoMetadata(meta: MumbaiSeoPage): Metadata {
       "geo.position": `${MUMBAI_GEO.latitude};${MUMBAI_GEO.longitude}`,
       ICBM: `${MUMBAI_GEO.latitude}, ${MUMBAI_GEO.longitude}`,
     },
-  };
+  });
 }
 
 /**
@@ -122,6 +124,21 @@ export function getMumbaiSeoRelated(slug: string, limit = 6): Array<{ label: str
     }
   }
   return out.slice(0, limit).map((m) => ({ label: m.h1, href: m.path }));
+}
+
+// The rail above lists a locality's FIRST six pages, so every later subject page of that locality
+// was linked only from its locality and zone pages: 632 of the 1,400 sat at two inbound links.
+// Ordered by the slug before "-in-", the ring's neighbours are the same search in the next
+// localities.
+const subjectRing = sortedBy(
+  mumbaiSeoPagesMeta.filter((m) => m.kind === "locality-subject" && hasMumbaiContent(m.slug)),
+  (m) => m.slug.split("-in-")[0],
+);
+
+/** Four more rail links for a locality x subject page; each such page is the target of four others. */
+export function getMumbaiSeoRing(slug: string, limit = 4): Array<{ label: string; href: string }> {
+  const index = subjectRing.findIndex((m) => m.slug === slug);
+  return ringNeighbours(subjectRing, index, limit).map((m) => ({ label: m.h1, href: m.path }));
 }
 
 /**

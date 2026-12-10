@@ -23,7 +23,7 @@ export const ashokNagar: CitySeoPage = {
   alternateNames: ["Ashoknagar", "Ashok Nagar MP", "Ashoknagar Madhya Pradesh"],
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Ashok Nagar, MP | Online Private Tuition",
+  title: "IB & IGCSE Tutors in Ashok Nagar, MP | Online Tuition",
   metaDescription:
     "Online IB and IGCSE private tuition from home for Ashok Nagar (MP) students: DP, MYP, PYP, Cambridge and Edexcel tutors on IST, free trial lesson first.",
   h1: "IB and IGCSE Tutors and Online Home Tuition in Ashok Nagar",

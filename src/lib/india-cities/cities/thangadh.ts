@@ -23,7 +23,7 @@ export const thangadh: CitySeoPage = {
   alternateNames: ["Thangarh", "Than", "Thangadh Surendranagar"],
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Thangadh | Private Online Tuition at Home",
+  title: "IB & IGCSE Tutors in Thangadh | Private Online Home Tuition",
   metaDescription:
     "Private online IB and IGCSE tuition for Thangadh students: one-to-one lessons from home in Surendranagar district, with a free trial lesson to begin.",
   h1: "IB and IGCSE Tutors and Private Home Tuition Online in Thangadh",

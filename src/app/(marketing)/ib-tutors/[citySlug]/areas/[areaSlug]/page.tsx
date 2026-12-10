@@ -7,7 +7,7 @@ import { buildIndexableMetadata } from "@/lib/seo/metadata";
 import { buildTutorLandingPageSchema } from "@/lib/seo/schema";
 import { absoluteUrl, buildCityAreaPath, buildCityPath } from "@/lib/seo/slug-utils";
 import { GeneratedPageRenderer } from "@/components/generated-pages/GeneratedPageRenderer";
-import { getGeneratedPageForRoute, getGeneratedStaticParamsForTypes } from "@/lib/generated-pages/routes";
+import { getGeneratedPageForRoute, getGeneratedStaticParamsForTypes, withSiblingLinks } from "@/lib/generated-pages/routes";
 import { getDbGeneratedSeoPageByPath } from "@/lib/cms/generated-pages-db";
 import { buildGeneratedMetadata } from "@/lib/page-generator/metadata-generator";
 import { TutorAvailabilitySection } from "@/components/tutors/TutorAvailabilitySection";
@@ -73,7 +73,7 @@ export default async function CityAreaPage({ params }: AreaPageProps) {
 
   // 2. Local generated-pages JSON store
   const generatedPage = getGeneratedPageForRoute(`/ib-tutors/${citySlug}/areas/${areaSlug}/`, ["area"]);
-  if (generatedPage) return <GeneratedPageRenderer page={generatedPage} />;
+  if (generatedPage) return <GeneratedPageRenderer page={withSiblingLinks(generatedPage)} />;
 
   // 3. Static
   const page = getCitySeoPageBySlug(citySlug);

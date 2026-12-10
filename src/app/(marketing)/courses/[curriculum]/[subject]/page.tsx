@@ -7,10 +7,11 @@ import type { GeneratedSeoPage } from "@/lib/page-generator/types";
 import { getVisibleTutorsForPage } from "@/lib/cms/tutor-visibility";
 import { absoluteUrl } from "@/lib/seo/slug-utils";
 import { resolvePageTitle } from "@/lib/seo/page-title";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 import CoursePageClient from "./course-page-client";
 import { CourseTutorSection } from "./course-tutor-section";
-import { getCourseSubjectContent } from "./subject-content";
-import { courseContentToGeneratedPage } from "./subject-content-page";
+import { getCourseSubjectContent, getProgrammeCatalogueContent } from "./subject-content";
+import { courseContentToGeneratedPage, withSiblingCourseLinks } from "./subject-content-page";
 
 export const revalidate = 3600;
 export const dynamicParams = true;
@@ -34,14 +35,17 @@ function isRichDbPage(page: GeneratedSeoPage): boolean {
 
 export async function generateMetadata({ params }: CourseProps): Promise<Metadata> {
   const { curriculum, subject } = await params;
-  const dbPage = await getDbGeneratedSeoPageByPath(pathFor(curriculum, subject), ["subject"]);
+  // /courses/ib/{pyp,myp,dp,cp}/ are course catalogues from the static module. They skip the
+  // database and the store, whose copy of the same path canonicalises to /programmes/<x>/.
+  const isCatalogue = getProgrammeCatalogueContent(curriculum, subject) !== null;
+  const dbPage = isCatalogue ? null : await getDbGeneratedSeoPageByPath(pathFor(curriculum, subject), ["subject"]);
   if (dbPage && isRichDbPage(dbPage)) return buildGeneratedMetadata(dbPage);
-  const localPage = getGeneratedPageForRoute(pathFor(curriculum, subject), ["subject", "programme"]);
+  const localPage = isCatalogue ? undefined : getGeneratedPageForRoute(pathFor(curriculum, subject), ["subject", "programme"]);
   if (localPage) return buildGeneratedMetadata(localPage);
 
   const content = getCourseSubjectContent(curriculum, subject);
   if (content) {
-    return {
+    return withGscKeywords<Metadata>({
       title: resolvePageTitle(content.metaTitle),
       description: content.metaDescription,
       keywords: content.metaKeywords,
@@ -53,20 +57,31 @@ export async function generateMetadata({ params }: CourseProps): Promise<Metadat
         title: content.metaTitle,
         description: content.metaDescription,
         siteName: "IB Gram",
+        images: [{ url: absoluteUrl("/images/ib-gram-city-og.png"), alt: content.metaTitle }],
       },
       twitter: {
         card: "summary_large_image",
         title: content.metaTitle,
         description: content.metaDescription,
+        images: [absoluteUrl("/images/ib-gram-city-og.png")],
       },
-    };
+    });
   }
 
-  return {
+  return withGscKeywords<Metadata>({
     title: `${subject.replace(/-/g, " ")} tutor (${curriculum.toUpperCase()})`,
     description: `Verified ${curriculum.toUpperCase()} ${subject.replace(/-/g, " ")} tutors with home, online and hybrid options.`,
     alternates: { canonical: pathFor(curriculum, subject) },
-  };
+    // Without these the page shared as the homepage: the root layout's og:url and og:title.
+    // Title and description are left out so Next fills them from the two fields above.
+    openGraph: {
+      type: "website",
+      url: absoluteUrl(pathFor(curriculum, subject)),
+      siteName: "IB Gram",
+      images: [{ url: absoluteUrl("/images/ib-gram-city-og.png"), alt: "IB Gram" }],
+    },
+    twitter: { card: "summary_large_image", images: [absoluteUrl("/images/ib-gram-city-og.png")] },
+  });
 }
 
 export default async function CoursePage({ params }: CourseProps) {
@@ -74,15 +89,18 @@ export default async function CoursePage({ params }: CourseProps) {
   const pagePath = pathFor(curriculum, subject);
   const visibleTutors = await getVisibleTutorsForPage(pagePath);
 
-  const dbPage = await getDbGeneratedSeoPageByPath(pagePath, ["subject"]);
-  const richPage = dbPage && isRichDbPage(dbPage) ? dbPage : getGeneratedPageForRoute(pagePath, ["subject", "programme"]);
+  // Same rule as generateMetadata: the four IB programme catalogues come from the static module.
+  const isCatalogue = getProgrammeCatalogueContent(curriculum, subject) !== null;
+  const dbPage = isCatalogue ? null : await getDbGeneratedSeoPageByPath(pagePath, ["subject"]);
+  const storePage = isCatalogue ? undefined : getGeneratedPageForRoute(pagePath, ["subject", "programme"]);
+  const richPage = dbPage && isRichDbPage(dbPage) ? dbPage : storePage;
   if (richPage) {
     return (
       <>
         {/* Real tutor cards go directly under the hero. The generic tutor block in the
             renderer is suppressed so the page does not show two tutor sections, one of
             which is an empty "no match" state. */}
-        <GeneratedPageRenderer page={richPage} hideTutorMatching tutorSection={
+        <GeneratedPageRenderer page={withSiblingCourseLinks(richPage, curriculum, subject)} hideTutorMatching tutorSection={
           <CourseTutorSection curriculum={curriculum} subjectSlug={subject} tutors={visibleTutors ?? undefined} />
         } />
       </>

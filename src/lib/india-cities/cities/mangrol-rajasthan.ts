@@ -26,7 +26,7 @@ export const mangrolRajasthan: CitySeoPage = {
   title: "IB & IGCSE Tutors in Mangrol, Baran | Online Tuition",
   metaDescription:
     "Online IB and IGCSE tutors for Mangrol, Baran district, Rajasthan: private lessons at home, timed around the heat and harvest, with a free trial class.",
-  h1: "IB and IGCSE Tutors and Online Home Tuition in Mangrol",
+  h1: "IB and IGCSE Tutors and Online Home Tuition in Mangrol, Baran",
   heroEyebrow: "MANGROL, BARAN DISTRICT, RAJASTHAN: IB & IGCSE FROM HOME",
   heroSubtitle:
     "Mangrol students who need a real specialist in the IB or Cambridge and Edexcel IGCSE, rather than another general tutor, can have one at home in Hadoti: a teacher who has taught the exact course, privately, live on video. Tutors never travel to Mangrol, as house visits are kept for Gurugram and parts of Delhi NCR.",

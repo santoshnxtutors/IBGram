@@ -16,6 +16,7 @@ import { JsonLd } from "@/components/seo-city/JsonLd";
 import { SchoolDisclaimer } from "@/components/seo-city/SchoolDisclaimer";
 import { CONTACT } from "@/lib/contact";
 import { absoluteUrl } from "@/lib/seo/slug-utils";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 import { ContactFormClient } from "./ContactFormClient";
 import {
   contactAfterMessageSteps,
@@ -31,7 +32,7 @@ import {
 const pageUrl = absoluteUrl("/contact-us/");
 const ogImage = absoluteUrl("/images/ib-gram-city-og.png");
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withGscKeywords<Metadata>({
   title: { absolute: "Contact IB Gram — A Real Advisor Replies in One Working Day" },
   description:
     "Message the IB Gram advisor team about IB PYP, MYP, DP, Cambridge IGCSE or Edexcel IGCSE tutoring. Email, phone or WhatsApp, read by a human first.",
@@ -53,7 +54,7 @@ export const metadata: Metadata = {
     description: "Speak with an IB or IGCSE academic advisor. Email, phone, WhatsApp or contact form.",
     images: [ogImage],
   },
-};
+});
 
 export default function ContactUsPage() {
   const breadcrumbSchema = {
@@ -139,7 +140,7 @@ export default function ContactUsPage() {
                   <Mail className="size-5 sm:size-6" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-lg sm:text-xl font-bold mb-1">Email Us</h3>
+                  <h2 className="text-lg sm:text-xl font-bold mb-1">Email Us</h2>
                   <p className="text-muted-foreground font-medium mb-2 text-sm sm:text-base">
                     For detailed briefs, school reports or longer questions.
                   </p>
@@ -157,7 +158,7 @@ export default function ContactUsPage() {
                   <Phone className="size-5 sm:size-6" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-lg sm:text-xl font-bold mb-1">Call Support</h3>
+                  <h2 className="text-lg sm:text-xl font-bold mb-1">Call Support</h2>
                   <p className="text-muted-foreground font-medium mb-2 text-sm sm:text-base">
                     Direct assistance for urgent or time-sensitive needs.
                   </p>
@@ -175,7 +176,7 @@ export default function ContactUsPage() {
                   <MessageSquare className="size-5 sm:size-6" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-lg sm:text-xl font-bold mb-1">WhatsApp</h3>
+                  <h2 className="text-lg sm:text-xl font-bold mb-1">WhatsApp</h2>
                   <p className="text-muted-foreground font-medium mb-2 text-sm sm:text-base">
                     Message us for quick exchanges or to share a screenshot.
                   </p>
@@ -192,13 +193,13 @@ export default function ContactUsPage() {
             </div>
 
             <div className="pt-10 border-t border-border/60">
-              <h4 className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-6">Our Location</h4>
+              <p className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-6">Our Location</p>
               <div className="flex gap-5 sm:gap-6 items-start">
                 <div className="size-12 sm:size-14 rounded-2xl bg-muted border border-border flex items-center justify-center text-muted-foreground shrink-0">
                   <MapPin className="size-5 sm:size-6" />
                 </div>
                 <div className="min-w-0">
-                  <h5 className="font-bold text-lg sm:text-xl mb-1">Registered Address</h5>
+                  <h2 className="font-bold text-lg sm:text-xl mb-1">Registered Address</h2>
                   <p className="text-muted-foreground leading-relaxed font-medium max-w-sm text-sm sm:text-base">
                     {CONTACT.addressLine1},<br />
                     {CONTACT.addressLine2},<br />

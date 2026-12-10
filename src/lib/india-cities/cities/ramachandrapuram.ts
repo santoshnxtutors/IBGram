@@ -26,7 +26,7 @@ export const ramachandrapuram: CitySeoPage = {
   alternateNames: ["Ramachandrapuram Konaseema", "Ramachandrapuram East Godavari", "Ramachandrapuram AP", "Ramachandrapuram Andhra Pradesh"],
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Ramachandrapuram | Online Tuition at Home",
+  title: "IB & IGCSE Tutors in Ramachandrapuram | Online Home Tuition",
   metaDescription: "IB and IGCSE tutors for Ramachandrapuram students: live one-to-one lessons taught online at home, PYP to DP plus Cambridge or Edexcel IGCSE, free trial class.",
   h1: "IB and IGCSE Tutors and Online Home Tuition in Ramachandrapuram",
   heroEyebrow: "ONLINE HOME TUITION FOR RAMACHANDRAPURAM FAMILIES",

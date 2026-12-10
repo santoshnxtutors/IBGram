@@ -137,6 +137,8 @@ export function getCorePublicSitemapEntries(): MetadataRoute.Sitemap {
     ["/igcse-pages/", "weekly", 0.86],
     ["/ib-tutors/", "weekly", 0.88],
     ["/jobs/", "monthly", 0.58],
+    ["/join-as-tutor/", "monthly", 0.8],
+    ["/payment/", "yearly", 0.4],
     ["/privacy-policy/", "yearly", 0.4],
     ["/terms-and-conditions/", "yearly", 0.4],
     ["/tutor-policy/", "yearly", 0.4],

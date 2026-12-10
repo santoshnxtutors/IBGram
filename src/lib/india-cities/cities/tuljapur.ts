@@ -25,7 +25,7 @@ export const tuljapur: CitySeoPage = {
   alternateNames: ["Tulajapur", "Tuljapur Osmanabad", "Tuljapur Dharashiv", "Tulja Bhavani Tuljapur"],
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors for Tuljapur Students | Online Home Tuition",
+  title: "IB & IGCSE Tutors for Tuljapur Students | Online Tuition",
   metaDescription: "Online one-to-one IB and IGCSE home tuition for Tuljapur, Dharashiv: PYP, MYP, Diploma and Cambridge or Edexcel tutors, with a free trial lesson.",
   h1: "IB and IGCSE Tutors and Online Home Tuition in Tuljapur",
   heroEyebrow: "ONLINE IB AND IGCSE HOME TUITION, DHARASHIV DISTRICT",

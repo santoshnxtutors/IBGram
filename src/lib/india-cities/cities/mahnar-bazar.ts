@@ -23,7 +23,7 @@ export const mahnarBazar: CitySeoPage = {
   alternateNames: ["Mahnar", "Mahnar Vaishali", "Mahnar Bazaar"],
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Mahnar Bazar | Online Home Tuition, Bihar",
+  title: "IB & IGCSE Tutors in Mahnar Bazar | Online Tuition, Bihar",
   metaDescription:
     "IB and IGCSE tutors for Mahnar Bazar students in Vaishali district, Bihar: live one-to-one home tuition online, planned around Chhath, with a free trial lesson.",
   h1: "IB and IGCSE Tutors and Online Home Tuition in Mahnar Bazar, Bihar",

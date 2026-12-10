@@ -6,6 +6,7 @@ import type { JsonLdObject } from "@/lib/seo/schema";
 import { SchoolDisclaimer } from "@/components/seo-city/SchoolDisclaimer";
 import type { Tutor } from "@/lib/tutor-data";
 import { absoluteUrl } from "@/lib/seo/slug-utils";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 import { getPublicTutorsFromDb } from "@/lib/cms/public-tutors";
 import { getTutorReachDirectory } from "@/lib/cms/tutor-reach";
 import TutorsClient, { type DirectoryTutor } from "./TutorsClient";
@@ -15,7 +16,7 @@ const CANONICAL = absoluteUrl("/tutors/");
 
 export const revalidate = 3600;
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withGscKeywords<Metadata>({
   title: { absolute: "IB Gram Tutor Directory — IB & IGCSE Home and Online Tutors" },
   description:
     "Browse verified IB PYP, MYP, DP, Cambridge IGCSE and Edexcel tutors. Filter by subject, level and mode: online worldwide, home lessons where tutors are local.",
@@ -41,13 +42,15 @@ export const metadata: Metadata = {
     title: "Find IB & IGCSE Tutors Worldwide — Online, Home & Hybrid",
     description: "Browse verified IB PYP, MYP, DP and IGCSE tutors worldwide. Subject-first matching for online, home and hybrid lessons.",
     siteName: "IB Gram",
+    images: [{ url: absoluteUrl("/images/ib-gram-city-og.png"), alt: "IB Gram tutor directory" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Find IB & IGCSE Tutors — IB Gram",
     description: "Verified IB and IGCSE tutor directory for online, home and hybrid lessons worldwide.",
+    images: [absoluteUrl("/images/ib-gram-city-og.png")],
   },
-};
+});
 
 const BREADCRUMB = [
   { name: "Home", url: absoluteUrl("/") },

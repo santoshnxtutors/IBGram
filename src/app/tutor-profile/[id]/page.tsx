@@ -4,11 +4,12 @@ import { cache } from "react";
 import { resolvePageTitle } from "@/lib/seo/page-title";
 import { resolveMetaDescription } from "@/lib/seo/meta-description";
 import type { Tutor } from "@/lib/tutor-data";
-import { getPublicTutor } from "@/lib/cms/public-tutors";
+import { findRenamedTutorSlug, getPublicTutor } from "@/lib/cms/public-tutors";
 import { getTutorReviewsForPublic } from "@/lib/cms/public-reviews";
 import { getTutorReachPagesForTutor } from "@/lib/cms/tutor-reach";
 import { JsonLd } from "@/components/seo-city/JsonLd";
 import { absoluteUrl } from "@/lib/seo/slug-utils";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 import { TutorDecisionPanel } from "@/components/tutor-profile/TutorDecisionPanel";
 import { TutorProfileDetails } from "@/components/tutor-profile/TutorProfileDetails";
 import { loadTutorPricing } from "./pricing";
@@ -27,6 +28,8 @@ import { loadTutorPricing } from "./pricing";
  * plan again server-side.
  */
 export const revalidate = 300;
+
+const DEFAULT_OG_IMAGE = absoluteUrl("/images/ib-gram-city-og.png");
 
 export function generateStaticParams(): Array<{ id: string }> {
   return [];
@@ -51,10 +54,20 @@ export async function generateMetadata({ params }: TutorProfileProps): Promise<M
   const description = resolveMetaDescription(getTutorDescription(tutor));
   const image = tutor.image ? absoluteUrl(tutor.image) : undefined;
 
-  return {
+  return withGscKeywords<Metadata>({
     // The root layout's title template appends "| IB Gram".
     title: resolvePageTitle(`${tutor.name} | ${tutor.subject} Tutor`),
     description,
+    // Without its own list a profile took the root layout's generic tutoring keywords.
+    // A subject taught at two levels is two rows, hence the Set.
+    keywords: [
+      ...new Set([
+        tutor.name,
+        ...tutor.ibSubjects.map((subject) => `IB ${subject} tutor`),
+        ...tutor.igcseSubjects.map((subject) => `IGCSE ${subject} tutor`),
+        ...tutor.curriculums.map((curriculum) => `${curriculum} tutor`),
+      ]),
+    ],
     alternates: { canonical: profileUrl },
     robots: { index: true, follow: true },
     openGraph: {
@@ -63,15 +76,16 @@ export async function generateMetadata({ params }: TutorProfileProps): Promise<M
       title: `${tutor.name} | IB Gram Tutor`,
       description,
       siteName: "IB Gram",
-      ...(image ? { images: [{ url: image, alt: tutor.name }] } : {}),
+      // A tutor with no photo still needs a share image: the site's default.
+      images: [image ? { url: image, alt: tutor.name } : { url: DEFAULT_OG_IMAGE, alt: "IB Gram" }],
     },
     twitter: {
-      card: image ? "summary_large_image" : "summary",
+      card: "summary_large_image",
       title: `${tutor.name} | IB Gram Tutor`,
       description,
-      ...(image ? { images: [image] } : {}),
+      images: [image ?? DEFAULT_OG_IMAGE],
     },
-  };
+  });
 }
 
 export default async function TutorProfilePage({ params }: TutorProfileProps) {
@@ -79,7 +93,13 @@ export default async function TutorProfilePage({ params }: TutorProfileProps) {
   const requested = decodeURIComponent(id);
   const tutor = await findPublicTutor(requested);
 
-  if (!tutor) notFound();
+  if (!tutor) {
+    // A slug changes when a tutor's subjects do. Send the old URL to the same
+    // tutor's live profile instead of a 404 that drops its links and ranking.
+    const renamed = await findRenamedTutorSlug(requested);
+    if (renamed) permanentRedirect(`/tutor-profile/${renamed}/`);
+    notFound();
+  }
 
   // The lookup accepts the record id as well as the slug, so /tutor-profile/<cuid>/
   // served a second 200 for the same profile. The canonical already pointed at the

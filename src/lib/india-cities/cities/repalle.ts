@@ -26,7 +26,7 @@ export const repalle: CitySeoPage = {
   alternateNames: ["Revupalle", "Repalli", "Repalle Bapatla"],
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Repalle | Online Home Tuition, Free Trial",
+  title: "IB & IGCSE Tutors in Repalle | Online Tuition, Free Trial",
   metaDescription:
     "IB and IGCSE tutors for Repalle, Bapatla district: live one-to-one lessons from home, planned around cyclone season and Sankranti, with a free trial class.",
   h1: "IB and IGCSE Tutors and Home Tuition in Repalle",

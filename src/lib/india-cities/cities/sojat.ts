@@ -24,7 +24,7 @@ export const sojat: CitySeoPage = {
   alternateNames: ["Sojat City", "Sojat Pali", "Sojat Rajasthan"],
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Sojat | Online Home Tuition in Rajasthan",
+  title: "IB & IGCSE Tutors in Sojat | Online Home Tuition, Rajasthan",
   metaDescription:
     "IB and IGCSE tutors for the henna town of Sojat: private online lessons at home, PYP to Diploma, Cambridge or Edexcel, planned around the heat. Free trial.",
   h1: "IB and IGCSE Tutors in Sojat: Online Home Tuition for the Henna Town",

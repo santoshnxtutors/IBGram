@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Icon } from "@/components/ui/Icon";
 import type { CitySeoPage } from "@/lib/seo/city-page-types";
+import { liveHref } from "@/lib/seo/canonical";
 import { groupInternalLinksByContext } from "@/lib/seo/internal-links";
 
 const preferredContexts = [
@@ -45,7 +46,7 @@ export function CityInternalLinks({ page }: { page: CitySeoPage }) {
                   {groupedLinks[context].map((link) => (
                     <li key={link.linkId}>
                       <Link
-                        href={link.targetUrl}
+                        href={liveHref(link.targetUrl)}
                         prefetch={false}
                         className="group inline-flex items-start gap-2 text-sm font-semibold leading-relaxed text-muted-foreground transition-colors hover:text-primary"
                       >

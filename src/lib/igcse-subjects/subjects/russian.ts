@@ -4,7 +4,7 @@ export const russian: IgcseSubjectContent = {
   slug: "russian",
   metaTitle: "IGCSE Russian Tutors | First Language 0516 Online & India",
   metaDescription:
-    "IGCSE Russian tutors for Cambridge First Language Russian 0516 — reading and summary, composition, aspect, cases and punctuation. Online worldwide, home tuition in India.",
+    "IGCSE Russian tutors for Cambridge First Language Russian 0516: reading and summary, composition, aspect, cases and punctuation. Online, free trial lesson.",
   primaryKeyword: "IGCSE Russian tutors",
   secondaryKeywords: [
     "IGCSE Russian tutor online",

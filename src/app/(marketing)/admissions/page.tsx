@@ -15,10 +15,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { AdmissionsConsultationForm } from "./consultation-form";
 import { AdmissionsHeroVideo } from "./admissions-hero-video";
+import { JsonLd } from "@/components/seo-city/JsonLd";
+import { ADMISSIONS_OG_IMAGE, buildAdmissionsSchema } from "./schema";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 
 const AdmissionsPartnership = dynamic(() => import("./admissions-partnership").then((mod) => mod.AdmissionsPartnership));
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withGscKeywords<Metadata>({
   title: { absolute: "Admissions Consulting for Global Universities | IB Gram" },
   description:
     "Get structured admissions planning for university shortlisting, essays, SOPs, interviews and applications across US, UK, Canada, Europe and more.",
@@ -39,13 +42,17 @@ export const metadata: Metadata = {
       "Structured admissions planning for university shortlisting, essays, SOPs, interviews and global applications.",
     url: "/admissions",
     type: "website",
+    siteName: "IB Gram",
+    images: [{ url: ADMISSIONS_OG_IMAGE, alt: "Admissions consulting at IB Gram" }],
   },
   twitter: {
+    card: "summary_large_image",
     title: "Admissions Consulting for Global Universities | IB Gram",
     description:
       "Plan applications with clearer shortlisting, timelines, essays, interviews and final review support.",
+    images: [ADMISSIONS_OG_IMAGE],
   },
-};
+});
 
 const trustStats = [
   {
@@ -227,6 +234,15 @@ function SectionHeading({
 export default function AdmissionsPage() {
   return (
     <>
+      <JsonLd
+        data={buildAdmissionsSchema({
+          path: "/admissions/",
+          name: "Admissions Consulting for Global Universities",
+          description: String(metadata.description),
+          service: { name: "Admissions consulting", serviceType: "University admissions consulting" },
+          faqs,
+        })}
+      />
       <style>{`
         body:has(main[data-page="admissions"]) footer {
           display: none !important;

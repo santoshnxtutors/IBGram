@@ -27,7 +27,7 @@ export const mangrol: CitySeoPage = {
   title: "IB & IGCSE Tutors in Mangrol | Online Home Tuition",
   metaDescription:
     "IB and IGCSE tutors for Mangrol, Junagadh: live one-to-one online tuition from home, subject-matched, with written notes and a free trial lesson before you pay.",
-  h1: "IB and IGCSE Tutors and Online Home Tuition in Mangrol",
+  h1: "IB and IGCSE Tutors and Online Home Tuition in Mangrol, Junagadh",
   heroEyebrow: "ONLINE IB & IGCSE TUITION FOR MANGROL, SAURASHTRA",
   heroSubtitle:
     "On the Saurashtra coast, home tuition for an IB or IGCSE student means a laptop, a quiet corner and a tutor on video. Lessons are private and one-to-one, matched to the syllabus code and level, and no tutor will arrive at your door in Mangrol; the lesson travels by broadband instead.",

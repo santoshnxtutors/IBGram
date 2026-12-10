@@ -19,6 +19,23 @@ export function ringNeighbours<T>(items: readonly T[], index: number, limit = 12
   return out;
 }
 
+const byText = new Intl.Collator("en", { numeric: true });
+
+/**
+ * A stably sorted copy to feed `ringNeighbours`: pick the key that makes neighbours contextual.
+ * Numeric so sector-9 sorts before sector-10, and one fixed locale so the order, and with it
+ * every link, is the same on every machine.
+ */
+export function sortedBy<T>(items: readonly T[], key: (item: T) => string): T[] {
+  return [...items].sort((a, b) => byText.compare(key(a), key(b)));
+}
+
+/** First occurrence of each href wins: for adding ring links to a list that is already curated. */
+export function uniqueByHref<T extends { href: string }>(links: readonly T[]): T[] {
+  const seen = new Set<string>();
+  return links.filter((link) => !seen.has(link.href) && seen.add(link.href));
+}
+
 /* istanbul ignore next -- self-check: `npx tsx src/lib/seo/related-links.ts` */
 if (process.argv[1]?.replace(/\\/g, "/").endsWith("src/lib/seo/related-links.ts")) {
   const set = ["a", "b", "c", "d", "e"];

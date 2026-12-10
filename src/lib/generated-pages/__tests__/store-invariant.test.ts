@@ -37,7 +37,7 @@ describe("generated-page store", () => {
       if (!page) throw new Error(`${route} no longer resolves`);
       pages.update(JSON.stringify([page, await getGeneratedPageForRoute(route, [page.pageType])]));
     }
-    expect(pages.digest("hex")).toBe("7c1f9ea4708632b4acb79cba18bab24869332a859a5fd9dc332ce6c6479d2065");
+    expect(pages.digest("hex")).toBe("6fca86cf39806ddf71ddc7925a07f7dd9307cfd30fbe4d7d8637bfcc14bf4d71");
     expect(await getGeneratedPageByPath("/not-a-real-generated-page/")).toBeUndefined();
   }, 300_000);
 });

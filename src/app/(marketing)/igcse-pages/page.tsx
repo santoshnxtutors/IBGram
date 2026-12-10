@@ -21,6 +21,7 @@ import { getLiveIgcseCityPages } from "@/lib/seo/igcse-city-pages";
 import { IGCSE_PAGES_HUB } from "@/lib/seo/igcse-pages";
 import { buildIgcsePagesHubSchema } from "@/lib/seo/schema";
 import { absoluteUrl } from "@/lib/seo/slug-utils";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 import {
   igcsePagesAlevelBridge,
   igcsePagesBlogs,
@@ -37,7 +38,7 @@ import {
 
 const combinedKeywords = Array.from(new Set([...IGCSE_PAGES_HUB.keywords, ...igcsePagesMetaKeywordsExtra]));
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withGscKeywords<Metadata>({
   title: IGCSE_PAGES_HUB.metaTitle,
   description: IGCSE_PAGES_HUB.metaDescription,
   keywords: combinedKeywords,
@@ -67,7 +68,7 @@ export const metadata: Metadata = {
     description: IGCSE_PAGES_HUB.ogDescription,
     images: [IGCSE_PAGES_HUB.ogImage],
   },
-};
+});
 
 export default function IgcsePagesHubPage() {
   const cities = getLiveIgcseCityPages();

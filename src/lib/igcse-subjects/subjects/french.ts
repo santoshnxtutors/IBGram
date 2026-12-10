@@ -4,7 +4,7 @@ export const french: IgcseSubjectContent = {
   slug: "french",
   metaTitle: "IGCSE French Tutors for 0520, 0501 and 7156 Routes",
   metaDescription:
-    "IGCSE French tutors for Cambridge 0520, 0501, 0528, 0685 and 7156. PassÃ© composÃ© drills, gender agreement, speaking rehearsal, online worldwide and home tuition in India.",
+    "IGCSE French tutors for Cambridge 0520, 0501, 0528, 0685 and 7156: passé composé drills, gender agreement and speaking rehearsal. Free trial lesson first.",
   primaryKeyword: "IGCSE French tutors",
   secondaryKeywords: [
     "IGCSE French tutor online",

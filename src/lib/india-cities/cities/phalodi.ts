@@ -25,7 +25,7 @@ export const phalodi: CitySeoPage = {
   alternateNames: ["Phalaudi", "Phalodi Salt City", "Falodi"],
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Phalodi | Online Tuition Beating the Heat",
+  title: "IB & IGCSE Tutors in Phalodi | Online Tuition Beats the Heat",
   metaDescription:
     "Phalodi IB and IGCSE tuition taught live online at home, one-to-one, with lessons timed around Thar summer heat. Cambridge and Edexcel covered; free trial.",
   h1: "IB and IGCSE Tutors and Private Home Tuition in Phalodi",

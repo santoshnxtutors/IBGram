@@ -40,6 +40,7 @@
 @source not "../lib/seo/city-pages-data";
 @source not "../lib/india-keywords";
 @source not "../lib/saudi-seo";
+@source not "../lib/seo/gsc-queries.json";
 
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";

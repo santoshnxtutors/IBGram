@@ -25,7 +25,7 @@ export const nandivaramGuduvancheri: CitySeoPage = {
   alternateNames: ["Guduvanchery", "Guduvancheri", "Nandivaram"],
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Nandivaram-Guduvancheri | Online Tuition",
+  title: "IB & IGCSE Tutors in Nandivaram-Guduvancheri: Online Tuition",
   metaDescription:
     "Online IB and IGCSE tutors for Guduvancheri students off GST Road: DP, MYP, PYP, Cambridge and Edexcel, one-to-one from home, with a free trial lesson.",
   h1: "IB and IGCSE Tutors and Online Home Tuition in Nandivaram-Guduvancheri",

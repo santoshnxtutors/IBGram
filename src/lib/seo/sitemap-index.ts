@@ -88,6 +88,26 @@ export const SITEMAP_FILE_LABELS: Record<SitemapFile, string> = {
   teacher: "Tutor profiles and tutor reach pages",
 };
 
+/**
+ * The date of the last change that touched every public page: the footer, the
+ * heading outline, the related-page links and the per-page keywords all changed
+ * in one release. No URL is listed with an older lastmod than this.
+ *
+ * It is here because of what Search Console showed. About a quarter of the
+ * /igcse-tutors/ and /ib-tutors/ pages were still filed under "Excluded by
+ * noindex" from crawls made months earlier, while the tag was still on them;
+ * the tag had long gone, but their lastmod never moved, so Google had no reason
+ * to come back. lastmod is the one recrawl signal a sitemap carries. Move this
+ * date only when a release really does change every page.
+ */
+const SITEWIDE_LASTMOD = "2026-12-10";
+
+/** The entry's own lastmod when it is newer than the last sitewide change, else that change. */
+function effectiveLastmod(own: SitemapEntry["lastModified"]): NonNullable<SitemapEntry["lastModified"]> {
+  const date = isoDate(own);
+  return own && date && date > SITEWIDE_LASTMOD ? own : SITEWIDE_LASTMOD;
+}
+
 export const sitemapFilePath = (file: SitemapFile): string => `/sitemap-${file}.xml`;
 export const sitemapFileUrl = (file: SitemapFile): string => absoluteUrl(sitemapFilePath(file));
 
@@ -186,7 +206,7 @@ export async function getSitemapSections(): Promise<Record<SitemapFile, Metadata
       rows.push({
         ...entry,
         url,
-        ...(override?.lastmod ? { lastModified: override.lastmod } : {}),
+        lastModified: effectiveLastmod(override?.lastmod ?? entry.lastModified),
         ...(override?.changefreq
           ? { changeFrequency: override.changefreq as SitemapEntry["changeFrequency"] }
           : {}),

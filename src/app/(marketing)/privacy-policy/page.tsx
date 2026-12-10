@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { JsonLd } from "@/components/seo-city/JsonLd";
 import { LegalDocument, type LegalSection } from "@/components/legal/LegalDocument";
 import { absoluteUrl } from "@/lib/seo/slug-utils";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 import { CONTACT } from "@/lib/contact";
 
 const pageUrl = absoluteUrl("/privacy-policy/");
@@ -10,8 +11,8 @@ const ogImage = absoluteUrl("/images/ib-gram-city-og.png");
 const EFFECTIVE_DATE = "1 January 2026";
 const LAST_UPDATED = "8 December 2026";
 
-export const metadata: Metadata = {
-  title: "Privacy Policy — How IB Gram Handles Your Data | IB Gram",
+export const metadata: Metadata = withGscKeywords<Metadata>({
+  title: "Privacy Policy: How IB Gram Handles Your Data",
   description:
     "How IB Gram collects, uses, stores and protects the personal data of parents, students and tutors. Covers enquiry data, student information, cookies, retention periods, third-party processors and your rights under India's DPDP Act 2023 and the GDPR.",
   keywords: [
@@ -40,7 +41,7 @@ export const metadata: Metadata = {
       "What we collect, why we collect it, how long we keep it, and how to ask us to delete it.",
     images: [ogImage],
   },
-};
+});
 
 const sections: LegalSection[] = [
   {

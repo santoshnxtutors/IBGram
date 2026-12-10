@@ -21,6 +21,7 @@ import { HeroFlagSlider } from "@/components/home/HeroFlagSlider";
 import { IGCSETutors } from "./tutor";
 import { IGCSESubjectExplorer } from "./subject-explorer";
 import { absoluteUrl } from "@/lib/seo/slug-utils";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 import { JsonLd } from "@/components/seo-city/JsonLd";
 import { IGCSEBlogs } from "./blogs/IGCSEBlogs";
 import { IGCSEFaqs } from "./faqs/IGCSEFaqs";
@@ -36,8 +37,8 @@ export const revalidate = 3600;
 
 const CANONICAL = absoluteUrl("/igcse/");
 
-export const metadata: Metadata = {
-  title: "IGCSE Tutors in India — Cambridge & Edexcel Support",
+export const metadata: Metadata = withGscKeywords<Metadata>({
+  title: "IGCSE Tutors in India: Cambridge & Edexcel Support",
   description:
     "Find verified Cambridge IGCSE and Pearson Edexcel International GCSE tutors across Gurugram, Delhi, Noida, Mumbai and online. Subject-first matching by syllabus code, tier, paper route and exam timeline.",
   keywords: [
@@ -85,7 +86,7 @@ export const metadata: Metadata = {
       "Cambridge IGCSE and Pearson Edexcel International GCSE tutor matching by subject, board, level and lesson mode.",
     images: [absoluteUrl("/images/ib-gram-city-og.png")],
   },
-};
+});
 
 const MATCHING_STEPS = [
   {

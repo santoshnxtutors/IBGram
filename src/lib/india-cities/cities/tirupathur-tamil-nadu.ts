@@ -27,7 +27,7 @@ export const tirupathurTamilNadu: CitySeoPage = {
   title: "IB & IGCSE Tutors in Tirupathur, Sivaganga | Online Tuition",
   metaDescription:
     "IB and IGCSE tutors for Tirupathur students in Sivaganga district: DP, MYP, Cambridge and Edexcel, taught one-to-one online at home, with a free trial lesson.",
-  h1: "IB and IGCSE Tutors and Online Home Tuition in Tirupathur",
+  h1: "IB and IGCSE Tutors and Online Home Tuition in Tirupathur, Sivaganga",
   heroEyebrow: "IB & IGCSE TUITION FOR TIRUPATHUR, SIVAGANGA DISTRICT",
   heroSubtitle:
     "This page is for Tirupathur in Sivaganga district, between Karaikudi and Madurai, not the Tirupattur district town near Vellore. Home tuition here is private and one-to-one, taught online while your child sits at home with a laptop; tutors do not come to Tirupathur houses, since home visits run only in Gurugram and parts of Delhi NCR. Choose the subject and level, pick an evening slot, and take the first lesson free.",

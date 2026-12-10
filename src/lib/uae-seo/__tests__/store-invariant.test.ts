@@ -1,6 +1,10 @@
 // @vitest-environment node
 import { createHash } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// Metadata also carries Search Console queries, which change with every pull. This guards the store alone.
+vi.mock("@/lib/seo/gsc-queries.json", () => ({ default: {} }));
+
 import {
   buildUaeSeoMetadata,
   buildUaeSeoSchema,
@@ -51,7 +55,7 @@ describe("UAE SEO store", () => {
         ]),
       );
     }
-    expect(pages.digest("hex")).toBe("cd379eecd41e1758bf296d5d3a1c9b3f7b427442b0eaafae9c81191486908c3f");
+    expect(pages.digest("hex")).toBe("b9bbd44ebc5844e17b3b3f39304facbb7ab3a4fe9084bc684b64a4cf4bc2daea");
     expect(await getUaeSeoPage("not-a-real-uae-page")).toBeUndefined();
   }, 300_000);
 });

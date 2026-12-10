@@ -26,7 +26,7 @@ const PROGRAMS = [
 const COURSE_GROUPS = [
   { name: "IB Mathematics", slug: "mathematics" },
   { name: "IB Sciences", slug: "sciences" },
-  { name: "IB Individuals & Societies", slug: "individuals" },
+  { name: "IB Individuals & Societies", slug: "individuals-and-societies" },
   { name: "IB English", slug: "english" },
   { name: "IB Language", slug: "language" },
   { name: "IB Arts", slug: "arts" },

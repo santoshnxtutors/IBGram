@@ -3,12 +3,13 @@ import type { CitySeoPage } from "./city-page-types";
 import type { IgcseCitySeoPage } from "./igcse-city-pages";
 import type { IndexingDecision } from "./indexing";
 import { canonicalUrl } from "./canonical";
+import { withGscKeywords } from "./gsc-keywords";
 import { resolvePageTitle } from "./page-title";
 import { resolveMetaDescription } from "./meta-description";
 import { absoluteUrl } from "./slug-utils";
 
 export function buildCityMetadata(page: CitySeoPage, indexing: IndexingDecision): Metadata {
-  return {
+  return withGscKeywords<Metadata>({
     title: resolvePageTitle(page.metaTitle),
     description: resolveMetaDescription(page.metaDescription),
     keywords: [page.primaryKeyword, ...page.secondaryKeywords],
@@ -38,7 +39,7 @@ export function buildCityMetadata(page: CitySeoPage, indexing: IndexingDecision)
       description: page.ogDescription,
       images: [absoluteUrl(page.ogImage)],
     },
-  };
+  });
 }
 
 export function buildNoindexMetadata(args: {
@@ -86,7 +87,7 @@ export function buildIndexableMetadata(args: {
   ogImage: string;
   keywords?: string[];
 }): Metadata {
-  return {
+  return withGscKeywords<Metadata>({
     title: resolvePageTitle(args.title),
     description: resolveMetaDescription(args.description),
     keywords: args.keywords,
@@ -116,11 +117,11 @@ export function buildIndexableMetadata(args: {
       description: args.description,
       images: [absoluteUrl(args.ogImage)],
     },
-  };
+  });
 }
 
 export function buildIgcseCityMetadata(page: IgcseCitySeoPage): Metadata {
-  return {
+  return withGscKeywords<Metadata>({
     title: resolvePageTitle(page.metaTitle),
     description: resolveMetaDescription(page.metaDescription),
     keywords: page.keywords,
@@ -150,5 +151,5 @@ export function buildIgcseCityMetadata(page: IgcseCitySeoPage): Metadata {
       description: page.twitterDescription,
       images: [absoluteUrl(page.ogImage)],
     },
-  };
+  });
 }

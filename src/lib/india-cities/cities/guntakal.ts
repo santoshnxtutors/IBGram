@@ -24,7 +24,7 @@ export const guntakal: CitySeoPage = {
   alternateNames: ["Guntakallu", "Guntakal Junction"],
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Guntakal | Private Tuition at Home, Online",
+  title: "IB & IGCSE Tutors in Guntakal | Private Home Tuition Online",
   metaDescription:
     "Live online IB and IGCSE private tuition for Guntakal students: Maths, sciences, languages, one tutor per child, railway-town timings and a free trial lesson.",
   h1: "IB and IGCSE Tutors and Private Home Tuition in Guntakal",

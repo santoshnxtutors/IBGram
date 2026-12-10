@@ -5,6 +5,7 @@ import { getDbGeneratedSeoPageByPath } from "@/lib/cms/generated-pages-db";
 import { getGeneratedPageForRoute } from "@/lib/generated-pages/routes";
 import { getVisibleTutorsForPage } from "@/lib/cms/tutor-visibility";
 import { buildGeneratedMetadata } from "@/lib/page-generator/metadata-generator";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 
 export const revalidate = 3600;
 
@@ -13,11 +14,11 @@ export async function generateMetadata(): Promise<Metadata> {
   if (dbPage) return buildGeneratedMetadata(dbPage);
   const localPage = getGeneratedPageForRoute("/programmes/cp/", ["programme"]);
   if (localPage) return buildGeneratedMetadata(localPage);
-  return {
+  return withGscKeywords<Metadata>({
     title: "IB CP Tutor for the Reflective Project and DP Courses | IB Gram",
     description: "IB Career-related Programme tutoring for the DP courses in your CP plan, the Reflective Project, Service Learning and Personal and Professional Skills.",
     alternates: { canonical: "/programmes/cp/" },
-  };
+  });
 }
 import { ProgrammeSection } from "@/components/programmes/ProgrammeSection";
 import { GraduationCap, Briefcase, Award, CheckCircle, ArrowRight } from "lucide-react";

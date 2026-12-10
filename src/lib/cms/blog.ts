@@ -3,6 +3,7 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import { cachedQuery, SCHEDULED_DATA_REVALIDATE, TAGGED_DATA_REVALIDATE } from "@/lib/cache/cached-query";
 import { isStaticSafeSlug, normalizeSlug } from "@/lib/seo/slug-utils";
+import { isCanonicalPath } from "@/lib/seo/canonical";
 
 /** The URL-safe slug for a post, whatever the stored column holds. */
 function publicSlug(slug: string): string {
@@ -14,6 +15,13 @@ export { blogPath, parseBlogPath } from "./blog-path";
 import { blogPath } from "./blog-path";
 
 export const BLOG_CACHE_TAG = "blog";
+
+/**
+ * False for a post whose URL was folded into another post and now redirects.
+ * The row is still published, so every listing and carousel kept linking it:
+ * 15 pages pointed at one such redirect. The post itself is untouched.
+ */
+const isLivePost = (post: { slug: string; country: string | null }): boolean => isCanonicalPath(blogPath(post));
 
 export type PublicBlogPost = {
   id: string;
@@ -168,7 +176,8 @@ export const getBlogCardPosts = cachedQuery(
       .map((r) => {
         const { body: _body, ...card } = toPublic({ ...r, body: "" });
         return card;
-      });
+      })
+      .filter(isLivePost);
   },
   ["public-blog-cards"],
   { tags: [BLOG_CACHE_TAG], revalidate: SCHEDULED_DATA_REVALIDATE },
@@ -186,7 +195,8 @@ export const getPublishedBlogPosts = cachedQuery(
     const now = Date.now();
     return rows
       .filter((r) => !r.publishedAt || new Date(r.publishedAt).getTime() <= now)
-      .map(toPublic);
+      .map(toPublic)
+      .filter(isLivePost);
   },
   ["public-blog-posts"],
   { tags: [BLOG_CACHE_TAG], revalidate: SCHEDULED_DATA_REVALIDATE },
@@ -249,7 +259,7 @@ export const getHomeBlogPosts = cachedQuery(
     });
     const now = Date.now();
     const visible = (rows: typeof tagged) =>
-      rows.filter((r) => !r.publishedAt || new Date(r.publishedAt).getTime() <= now).map(toPublic);
+      rows.filter((r) => !r.publishedAt || new Date(r.publishedAt).getTime() <= now).map(toPublic).filter(isLivePost);
 
     const taggedVisible = visible(tagged);
     if (taggedVisible.length >= limit) return taggedVisible.slice(0, limit);
@@ -305,7 +315,7 @@ export const getBlogPostsByCountry = cachedQuery(
     // Body dropped: landing pages list these, they never render one, and a
     // 20,000-word body per row is what pushed a cached blog query over Next's
     // 2MB unstable_cache ceiling once already.
-    return rows.map((r) => ({ ...toPublic(r), body: "" }));
+    return rows.map((r) => ({ ...toPublic(r), body: "" })).filter(isLivePost);
   },
   ["blog-by-country"],
   { tags: [BLOG_CACHE_TAG], revalidate: TAGGED_DATA_REVALIDATE },

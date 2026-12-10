@@ -24,7 +24,7 @@ export const northLakhimpur: CitySeoPage = {
   alternateNames: ["Lakhimpur Assam", "Lakhimpur town Assam", "Lakhimpur North"],
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in North Lakhimpur | Online Tuition at Home",
+  title: "IB & IGCSE Tutors in North Lakhimpur | Online Home Tuition",
   metaDescription:
     "IB and IGCSE tutors for North Lakhimpur, Assam: live one-to-one online home tuition for PYP, MYP, DP and IGCSE, timed around Bihu and floods, with a free trial.",
   h1: "IB and IGCSE Tutors and Online Home Tuition in North Lakhimpur",

@@ -23,7 +23,7 @@ export const mathura: CitySeoPage = {
   alternateNames: ["Muttra", "Mathura-Vrindavan", "Braj Mathura"],
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Mathura | Online Home Tuition, Free Trial",
+  title: "IB & IGCSE Tutors in Mathura | Online Tuition, Free Trial",
   metaDescription:
     "IB and IGCSE tutors for Mathura students: live one-to-one lessons at home, online, planned around Janmashtami and Holi, with a free trial lesson first.",
   h1: "IB and IGCSE Tutors and Online Home Tuition in Mathura",

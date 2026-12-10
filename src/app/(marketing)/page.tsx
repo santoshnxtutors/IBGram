@@ -10,6 +10,9 @@ import { getPublicHomepageReviews, getPublicSuccessStories } from "@/lib/cms/pub
 import { getPublicHomepageFaqs } from "@/lib/cms/public-faqs";
 import { getVisibleTutorsForPage } from "@/lib/cms/tutor-visibility";
 import { CONTACT } from "@/lib/contact";
+import { JsonLd } from "@/components/seo-city/JsonLd";
+import { defaultHomeFaqs } from "@/components/home/home-faqs";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 
 const CourseExplorer = nextDynamic(() => import("@/components/home/CourseExplorer").then((mod) => mod.CourseExplorer));
 const TutorDiscovery = nextDynamic(() => import("@/components/home/TutorDiscovery").then((mod) => mod.TutorDiscovery));
@@ -20,11 +23,27 @@ const FAQSection = nextDynamic(() => import("@/components/home/FAQSection").then
 export const dynamic = "force-static";
 export const revalidate = 3600;
 
-export const metadata: Metadata = {
+// A page's own keywords replace the root layout's list, so the homepage restates that list's
+// head terms for its Search Console queries to sit in front of.
+export const metadata: Metadata = withGscKeywords<Metadata>({
+  keywords: [
+    "IB home tutor",
+    "IB home tuition",
+    "IB home tution",
+    "best IB home tutor India",
+    "IB tutor near me",
+    "IB tutor agent India",
+    "IB tutoring platform India",
+    "IGCSE home tutor",
+    "IGCSE home tuition",
+    "best IGCSE tutor India",
+    "IGCSE tutor near me",
+    "IB Maths tutor",
+  ],
   alternates: {
     canonical: "/",
   },
-};
+});
 
 const homepageJsonLd = [
   {
@@ -87,11 +106,26 @@ export default async function Home() {
     getVisibleTutorsForPage("/"),
   ]);
 
+  // The same list FAQSection shows: the CMS questions when there are any, else its defaults.
+  const shownFaqs = faqItems?.length ? faqItems : defaultHomeFaqs();
+
   return (
     <div className="flex flex-col min-h-screen">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(homepageJsonLd) }}
+      />
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          "@id": "https://www.ibgram.com/#faq",
+          mainEntity: shownFaqs.map((faq) => ({
+            "@type": "Question",
+            name: faq.question,
+            acceptedAnswer: { "@type": "Answer", text: faq.answer },
+          })),
+        }}
       />
       <Hero />
       <TrustIndicators />

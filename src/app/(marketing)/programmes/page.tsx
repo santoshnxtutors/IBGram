@@ -23,6 +23,7 @@ import { getVisibleTutorsForPage } from "@/lib/cms/tutor-visibility";
 import { buildGeneratedMetadata } from "@/lib/page-generator/metadata-generator";
 import { CONTACT } from "@/lib/contact";
 import { absoluteUrl } from "@/lib/seo/slug-utils";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 import {
   programmeCards,
   programmesAcrossStages,
@@ -44,7 +45,7 @@ export async function generateMetadata(): Promise<Metadata> {
   if (dbPage) return buildGeneratedMetadata(dbPage);
   const localPage = getGeneratedPageForRoute("/programmes/", ["programme"]);
   if (localPage) return buildGeneratedMetadata(localPage);
-  return {
+  return withGscKeywords<Metadata>({
     title: "IB Programmes — PYP, MYP, DP and CP Tutoring Support | IB Gram",
     description:
       "Compare the IB continuum — PYP, MYP, Diploma and Career-related Programme — and find specialist tutors for every stage with home, online and hybrid lesson support across India.",
@@ -63,7 +64,7 @@ export async function generateMetadata(): Promise<Metadata> {
       title: "IB Programmes — PYP, MYP, DP, CP",
       description: "Tutoring guidance across the full IB continuum.",
     },
-  };
+  });
 }
 
 export default async function ProgrammesHubPage() {

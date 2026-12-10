@@ -10,6 +10,7 @@ import { getDbGeneratedSeoPageByPath } from "@/lib/cms/generated-pages-db";
 import { getGeneratedPageForRoute } from "@/lib/generated-pages/routes";
 import { getVisibleTutorsForPage } from "@/lib/cms/tutor-visibility";
 import { buildGeneratedMetadata } from "@/lib/page-generator/metadata-generator";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 
 export const revalidate = 3600;
 
@@ -18,11 +19,11 @@ export async function generateMetadata(): Promise<Metadata> {
   if (dbPage) return buildGeneratedMetadata(dbPage);
   const localPage = getGeneratedPageForRoute("/programmes/pyp/", ["programme"]);
   if (localPage) return buildGeneratedMetadata(localPage);
-  return {
+  return withGscKeywords<Metadata>({
     title: "PYP Tutor for Reading, Maths and the PYP Exhibition | IB Gram",
     description: "PYP tutors for ages 3 to 12, working inside your child's current unit of inquiry: reading, number sense and PYP Exhibition research. Online or at home.",
     alternates: { canonical: "/programmes/pyp/" },
-  };
+  });
 }
 
 export default async function PYPPage() {

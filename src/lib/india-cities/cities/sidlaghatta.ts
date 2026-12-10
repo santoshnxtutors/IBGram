@@ -25,7 +25,7 @@ export const sidlaghatta: CitySeoPage = {
   alternateNames: ["Shidlaghatta", "Sidlagatta", "Sidlaghatta Silk City"],
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Sidlaghatta | Private Online Home Tuition",
+  title: "IB & IGCSE Tutors in Sidlaghatta | Private Online Tuition",
   metaDescription:
     "IB and IGCSE tutors for Sidlaghatta, the silk town near Bengaluru: live one-to-one lessons at home with no commute, timed around Dasara and exams. Free trial.",
   h1: "IB and IGCSE Tutors and Home Tuition in Sidlaghatta",

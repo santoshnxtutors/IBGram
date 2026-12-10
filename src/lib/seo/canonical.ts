@@ -68,6 +68,20 @@ export function getCanonicalTargetForDuplicate(pathOrUrl: string): string | null
   return canonical === normalized ? null : canonical;
 }
 
+/**
+ * An internal href with a retired duplicate path swapped for its live
+ * destination, so a rendered link never points at a redirect.
+ *
+ * Stored links (generated-page stores, blog bodies) outlive the redirect rules
+ * above: Search Console listed 35 of them under "Page with redirect". Fixing
+ * the href where it is rendered covers every store, and every rule added later.
+ * External URLs and live paths (with their hash or query) come back untouched.
+ */
+export function liveHref(href: string): string {
+  if (!/^(\/(?!\/)|https?:\/\/(www\.)?ibgram\.com(\/|$))/i.test(href)) return href;
+  return getCanonicalTargetForDuplicate(href) ?? href;
+}
+
 export function isCanonicalInternalUrl(url: string): boolean {
   return canonicalUrl(url) === url.replace(/^https:\/\/ibgram\.com/i, SITE_URL);
 }

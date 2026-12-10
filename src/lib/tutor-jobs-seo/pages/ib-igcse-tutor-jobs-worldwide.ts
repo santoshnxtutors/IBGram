@@ -45,7 +45,7 @@ export const ibIgcseTutorJobsWorldwide: TutorJobSeoPage = {
     "worldwide tuition jobs",
     "international online teaching jobs",
   ],
-  h1: "IB and IGCSE tutor jobs worldwide",
+  h1: "IB and IGCSE tutor jobs worldwide: teach across time zones from wherever you live",
   heroEyebrow: "Across time zones",
   heroSubtitle:
     "The IB and Cambridge curricula are the same in Dubai, Delhi, Singapore and Surrey. That is the whole reason this work travels: teach the syllabus you know to students anywhere, from wherever you happen to live.",

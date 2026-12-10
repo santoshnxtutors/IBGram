@@ -26,7 +26,7 @@ export const lunawada: CitySeoPage = {
   alternateNames: ["Lunavada", "Lunawara", "Lunawada Mahisagar"],
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Lunawada | Private Tuition at Home Online",
+  title: "IB & IGCSE Tutors in Lunawada | Private Home Tuition Online",
   metaDescription:
     "IB and IGCSE tutors for Lunawada students in Mahisagar: live one-to-one lessons online, PYP to DP, Cambridge and Edexcel, a free trial, no drive to Vadodara.",
   h1: "IB and IGCSE Tutors and Private Home Tuition in Lunawada",

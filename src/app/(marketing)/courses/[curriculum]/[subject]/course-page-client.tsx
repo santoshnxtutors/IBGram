@@ -76,14 +76,14 @@ export default function CoursePageClient({ visibleTutors }: CoursePageClientProp
             >
               <div className="rounded-[2rem] border border-border bg-card p-6 transition-colors hover:border-primary/20">
                 <BookOpen className="mb-4 size-8 text-primary" />
-                <h3 className="mb-2 text-xl font-bold">Comprehensive Syllabus</h3>
+                <h2 className="mb-2 text-xl font-bold">Comprehensive Syllabus</h2>
                 <p className="text-sm leading-relaxed text-muted-foreground">
                   We cover the full {curriculum} {subject} syllabus with structured lessons, topic sequencing, and exam-ready practice.
                 </p>
               </div>
               <div className="rounded-[2rem] border border-border bg-card p-6 transition-colors hover:border-secondary/20">
                 <GraduationCap className="mb-4 size-8 text-secondary" />
-                <h3 className="mb-2 text-xl font-bold">Result-Oriented Approach</h3>
+                <h2 className="mb-2 text-xl font-bold">Result-Oriented Approach</h2>
                 <p className="text-sm leading-relaxed text-muted-foreground">
                   Our tutoring blends concept clarity, question technique, and feedback loops to improve accuracy and final outcomes.
                 </p>

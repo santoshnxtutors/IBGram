@@ -1,9 +1,23 @@
 import Link from "next/link";
 import { Icon } from "@/components/ui/Icon";
 import type { GeneratedSeoPage } from "@/lib/page-generator/types";
+import { liveHref, normalizePath } from "@/lib/seo/canonical";
 
 export function GeneratedInternalLinks({ page }: { page: GeneratedSeoPage }) {
-  const links = page.internalLinks.filter((link) => link.isCrawlable && link.linkStatus === "active").slice(0, 20);
+  // Stored targets are resolved to the live URL, and a target that now resolves
+  // to this very page (its retired duplicate) or to an earlier link is dropped.
+  const self = normalizePath(page.canonicalUrl);
+  const seen = new Set<string>();
+  const links = page.internalLinks
+    .filter((link) => link.isCrawlable && link.linkStatus === "active")
+    .map((link) => ({ ...link, targetUrl: liveHref(link.targetUrl) }))
+    .filter((link) => {
+      const key = link.targetUrl.toLowerCase();
+      if (seen.has(key) || normalizePath(link.targetUrl) === self) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, 20);
   if (links.length === 0) return null;
 
   return (

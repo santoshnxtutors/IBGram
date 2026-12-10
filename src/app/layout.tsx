@@ -103,11 +103,15 @@ export const metadata: Metadata = {
     title: "IB Gram | IB and IGCSE Tutors for Home and Online Learning",
     description: "Find IB and IGCSE tutors for PYP, MYP, DP and core subjects with practical matching support for families.",
     siteName: "IB Gram",
+    // The default share image for every route with no openGraph of its own (the homepage
+    // included). A route that sets openGraph replaces this whole object, so it restates one.
+    images: [{ url: "/images/ib-gram-city-og.png", alt: "IB Gram — IB and IGCSE tutors" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "IB Gram | IB and IGCSE Tutors for Home and Online Learning",
     description: "Tutor matching for IB and IGCSE families across home, online and hybrid learning.",
+    images: ["/images/ib-gram-city-og.png"],
   },
 };
 

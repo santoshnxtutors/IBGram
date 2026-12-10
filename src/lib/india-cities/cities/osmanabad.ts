@@ -23,7 +23,7 @@ export const osmanabad: CitySeoPage = {
   alternateNames: ["Dharashiv", "Osmanabad city", "Dharashiv Osmanabad"],
   stripSchools: [],
 
-  title: "Osmanabad (Dharashiv) IB & IGCSE Tutors | Online Home Tuition",
+  title: "Osmanabad (Dharashiv) IB & IGCSE Tutors | Online Tuition",
   metaDescription:
     "IB and IGCSE tutors for Osmanabad (Dharashiv): one-to-one home tuition taught online, DP, MYP, PYP and Cambridge subjects, free trial lesson included.",
   h1: "IB and IGCSE Tutors and Home Tuition in Osmanabad (Dharashiv)",

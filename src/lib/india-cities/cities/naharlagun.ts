@@ -26,7 +26,7 @@ export const naharlagun: CitySeoPage = {
   alternateNames: ["Naharlagun Itanagar", "Naharlagun Arunachal Pradesh", "Nahar Lagun", "Itanagar twin town", "Papum Pare Naharlagun"],
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Naharlagun | Online Home Tuition, Itanagar",
+  title: "IB & IGCSE Tutors in Naharlagun | Online Tuition, Itanagar",
   metaDescription:
     "IB and IGCSE tutors for Naharlagun and Itanagar students: live one-to-one lessons from home over video, early-sunrise-friendly timings, notes and a free trial.",
   h1: "Online Home Tuition for IB and IGCSE Students in Naharlagun, Arunachal Pradesh",

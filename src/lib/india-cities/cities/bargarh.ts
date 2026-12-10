@@ -24,7 +24,7 @@ export const bargarh: CitySeoPage = {
   alternateNames: ["Baragarh", "Bargarh Odisha", "Bargarh Orissa"],
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Bargarh | Private Tuition at Home, Online",
+  title: "IB & IGCSE Tutors in Bargarh | Private Home Tuition Online",
   metaDescription:
     "IB and IGCSE tutors for Bargarh students in western Odisha: DP, MYP, PYP and IGCSE, live one-to-one online private tuition with a free trial lesson.",
   h1: "IB and IGCSE Tutors and Private Home Tuition in Bargarh",

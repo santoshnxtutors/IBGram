@@ -26,6 +26,7 @@ import { getVisibleTutorsForPage } from "@/lib/cms/tutor-visibility";
 import { buildGeneratedMetadata } from "@/lib/page-generator/metadata-generator";
 import { CONTACT } from "@/lib/contact";
 import { absoluteUrl } from "@/lib/seo/slug-utils";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 import {
   dpCityPockets,
   dpCoreElements,
@@ -49,7 +50,7 @@ export async function generateMetadata(): Promise<Metadata> {
   if (dbPage) return buildGeneratedMetadata(dbPage);
   const localPage = getGeneratedPageForRoute("/programmes/dp/", ["programme"]);
   if (localPage) return buildGeneratedMetadata(localPage);
-  return {
+  return withGscKeywords<Metadata>({
     title: "IBDP Tutor for HL and SL Subjects, IA and the DP Core | IB Gram",
     description:
       "IBDP tutoring matched by subject and level, plus the DP core: Theory of Knowledge, the Extended Essay and CAS. Online worldwide, home where a tutor is local.",
@@ -68,7 +69,7 @@ export async function generateMetadata(): Promise<Metadata> {
       title: "IBDP Tutor for HL and SL Subjects, IA and the DP Core",
       description: "IBDP tutors for HL and SL subjects, IA, and the DP core: TOK, the Extended Essay and CAS.",
     },
-  };
+  });
 }
 
 export default async function DPPage() {

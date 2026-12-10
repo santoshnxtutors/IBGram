@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { GeneratedSeoPage } from "./types";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 import { getGeneratedIndexingDecision } from "@/lib/seo/indexing";
 import { absoluteUrl } from "@/lib/seo/slug-utils";
 import { resolvePageTitle } from "@/lib/seo/page-title";
@@ -7,7 +8,7 @@ import { resolveMetaDescription } from "@/lib/seo/meta-description";
 
 export function buildGeneratedMetadata(page: GeneratedSeoPage): Metadata {
   const indexing = getGeneratedIndexingDecision(page);
-  return {
+  return withGscKeywords<Metadata>({
     title: resolvePageTitle(page.metaTitle),
     description: resolveMetaDescription(page.metaDescription),
     keywords: [page.primaryKeyword, ...page.secondaryKeywords],
@@ -32,5 +33,5 @@ export function buildGeneratedMetadata(page: GeneratedSeoPage): Metadata {
       description: page.twitterDescription,
       images: [absoluteUrl(page.ogImage)],
     },
-  };
+  });
 }

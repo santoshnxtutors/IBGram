@@ -45,7 +45,7 @@ export const ibIgcseTutorJobsUae: TutorJobSeoPage = {
     "tutor pay dubai",
     "freelance tutor uae",
   ],
-  h1: "IB and IGCSE tutor jobs in the UAE",
+  h1: "IB and IGCSE tutor jobs in the UAE: teach in Dubai, Abu Dhabi and Sharjah",
   heroEyebrow: "Dubai · Abu Dhabi · Sharjah",
   heroSubtitle:
     "The Emirates have one of the highest concentrations of international-curriculum schools anywhere in the world, and private tutoring is an established part of how families support them. Teach in person or online, in AED, on your terms.",

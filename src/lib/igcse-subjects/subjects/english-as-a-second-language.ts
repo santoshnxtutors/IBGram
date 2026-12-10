@@ -4,7 +4,7 @@ export const englishAsASecondLanguage: IgcseSubjectContent = {
   slug: "english-as-a-second-language",
   metaTitle: "IGCSE English (Second Language) Tutors | 0510 & 0511",
   metaDescription:
-    "IGCSE English (Second Language) tutors for Cambridge 0510, 0511 and Edexcel: speaking test rehearsal, note-making, writing to format. Online worldwide, home tuition in India.",
+    "IGCSE English (Second Language) tutors for Cambridge codes 0510 and 0511, and Edexcel: speaking test rehearsal, note-making, writing to format. Free trial.",
   primaryKeyword: "IGCSE English as a Second Language tutors",
   secondaryKeywords: [
     "IGCSE ESL tutor",

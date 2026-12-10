@@ -7,13 +7,18 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, BadgeCheck, GraduationCap, MapPin, MessageSquare, Star } from "lucide-react";
 import { JsonLd } from "@/components/seo-city/JsonLd";
 import { SchoolDisclaimer } from "@/components/seo-city/SchoolDisclaimer";
+import { SiblingLinks } from "@/components/shared/SiblingLinks";
 import { Markdown } from "@/components/blog/Markdown";
 import { absoluteUrl } from "@/lib/seo/slug-utils";
-import { getPublishedTutorReachSlugs, getTutorReachPageBySlug } from "@/lib/cms/tutor-reach";
+import { getPublishedTutorReachSlugs, getTutorReachDirectory, getTutorReachPageBySlug } from "@/lib/cms/tutor-reach";
 import { prerenderSlice } from "@/lib/seo/prerender";
+import { ringNeighbours, sortedBy } from "@/lib/seo/related-links";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 
 export const revalidate = 120;
 export const dynamicParams = true;
+
+const OG_IMAGE = absoluteUrl("/images/ib-gram-city-og.png");
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -36,7 +41,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   // indexable unless an operator explicitly flagged it noindex.
   const shouldIndex = page.indexFlag !== "noindex";
 
-  return {
+  return withGscKeywords<Metadata>({
     title: resolvePageTitle(title),
     description,
     keywords: page.metaKeywords,
@@ -49,15 +54,22 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       description,
       siteName: "IB Gram",
       modifiedTime: page.updatedAt,
+      images: [{ url: OG_IMAGE, alt: title }],
     },
-    twitter: { card: "summary_large_image", title, description },
-  };
+    twitter: { card: "summary_large_image", title, description, images: [OG_IMAGE] },
+  });
 }
 
 export default async function TutorReachPage({ params }: Props) {
   const { slug } = await params;
   const page = await getTutorReachPageBySlug(slug);
   if (!page) notFound();
+
+  // Each reach page was linked only from /tutors/ and its tutor's profile. The next four in the
+  // sitemap's own list make every one the target of four more; a failed read lists nothing.
+  // ponytail: one uncached query per regeneration, cache getTutorReachDirectory once there are hundreds.
+  const reachRing = sortedBy(await getTutorReachDirectory(), (item) => item.slug);
+  const relatedPages = ringNeighbours(reachRing, reachRing.findIndex((item) => item.slug === page.slug), 4);
 
   const url = absoluteUrl(`/tutor/${page.slug}/`);
   const tutorProfileUrl = absoluteUrl(`/tutor-profile/${page.tutor.slug}/`);
@@ -199,6 +211,12 @@ export default async function TutorReachPage({ params }: Props) {
             </div>
           </section>
         )}
+
+        <SiblingLinks
+          heading="Related tutor pages"
+          links={relatedPages.map((item) => ({ href: `/tutor/${item.slug}/`, label: item.title }))}
+          className="mt-12"
+        />
 
         <SchoolDisclaimer />
 

@@ -26,7 +26,7 @@ export const sainthia: CitySeoPage = {
   alternateNames: ["Sainthia Birbhum", "Sainthia Junction", "Sainthia town"],
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Sainthia | Online Private Tuition, Birbhum",
+  title: "IB & IGCSE Tutors in Sainthia | Online Tuition, Birbhum",
   metaDescription:
     "IB and IGCSE tutors for Sainthia, Birbhum: live one-to-one lessons from home, timed around Durga Puja and the Bengal school year, with a free trial lesson.",
   h1: "IB and IGCSE Tutors and Home Tuition in Sainthia",

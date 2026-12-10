@@ -1,4 +1,5 @@
 import React from "react";
+import { liveHref } from "@/lib/seo/canonical";
 import { BlogFigure, DataFigure, isDataFigureKind, isKnownFigure, type DataFigureKind } from "./Figures";
 
 /**
@@ -148,7 +149,8 @@ function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
     const key = `${keyPrefix}-${i}`;
     let m: RegExpMatchArray | null;
     if ((m = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/))) {
-      const href = m[2];
+      // A post body can still link a URL that has since been folded into another.
+      const href = liveHref(m[2]);
       const safe = /^(https?:\/\/|\/|mailto:|tel:)/i.test(href) ? href : "#";
       nodes.push(
         <a

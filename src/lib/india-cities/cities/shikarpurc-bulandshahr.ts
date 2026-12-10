@@ -24,7 +24,7 @@ export const shikarpurcBulandshahr: CitySeoPage = {
   alternateNames: ["Shikarpur Bulandshahr", "Shikarpur UP", "Sikarpur Bulandshahr"],
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Shikarpur | Private Tuition at Home, Online",
+  title: "IB & IGCSE Tutors in Shikarpur | Private Home Tuition Online",
   metaDescription:
     "IB and IGCSE tutors in Shikarpur, Bulandshahr: private one-to-one tuition from home over live video for DP, MYP and IGCSE, with a free trial lesson first.",
   h1: "IB and IGCSE Tutors and Home Tuition Online in Shikarpur, Bulandshahr",

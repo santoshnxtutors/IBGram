@@ -24,7 +24,7 @@ export const roorkee: CitySeoPage = {
   alternateNames: ["Rurki", "Roorkee Haridwar"],
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Roorkee | One-to-One Home Tuition Online",
+  title: "IB & IGCSE Tutors in Roorkee | One-to-One Tuition Online",
   metaDescription:
     "IB and IGCSE tutors in Roorkee for IIT-faculty, defence and science families: live one-to-one online lessons from home, Cambridge and Edexcel, free trial.",
   h1: "IB and IGCSE Tutors and Home Tuition in Roorkee",

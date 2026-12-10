@@ -1,6 +1,10 @@
 // @vitest-environment node
 import { createHash } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// Metadata also carries Search Console queries, which change with every pull. This guards the store alone.
+vi.mock("@/lib/seo/gsc-queries.json", () => ({ default: {} }));
+
 import {
   buildMumbaiSeoMetadata,
   buildMumbaiSeoSchema,
@@ -36,7 +40,7 @@ describe("Mumbai SEO store", () => {
       hash: "85fef2e6bdbbfd900d324f01697c86123f49cb1a3ca2b760d963de21f65d48cf",
       hub: false,
       sitemap: "fd41feede4a56175ddc7306f6224e0b29d8a04aa4986e86f8b004e9ffd7b3453",
-      directory: "db6d14a4169b06cc9ba9afdfc735a5af416d34cc4c2b5ec7b1f373ac63e06071",
+      directory: "6c130ea16f65eba06f391d3d68846bd7aa1829f169c3869d91a1ad2f4e0f69c3",
     });
   });
 
@@ -56,7 +60,7 @@ describe("Mumbai SEO store", () => {
         ]),
       );
     }
-    expect(pages.digest("hex")).toBe("92400c400c049b3c0cc618d96fa3c7b6a09e3d8261fdfed364d70a4f715e0111");
+    expect(pages.digest("hex")).toBe("fdbf9aa050a01b3aa8b375647d0aaaadc463df3820bcd11c391ff204a08eaae2");
     expect(await getMumbaiSeoPage("not-a-real-mumbai-page")).toBeUndefined();
   }, 300_000);
 });

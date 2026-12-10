@@ -2,6 +2,7 @@ import type { Metadata, MetadataRoute } from "next";
 import { absoluteUrl } from "@/lib/seo/slug-utils";
 import { resolvePageTitle } from "@/lib/seo/page-title";
 import { resolveMetaDescription } from "@/lib/seo/meta-description";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 import type { JsonLdObject } from "@/lib/seo/schema";
 import { CONTACT } from "@/lib/contact";
 import { countrySeoPages } from "./countries";
@@ -57,7 +58,7 @@ export function buildCountrySeoMetadata(page: CountrySeoPage): Metadata {
   const languages = Object.fromEntries(
     countrySeoPages.map((other) => [countryLanguageTag(other), countrySeoCanonical(other)]),
   );
-  return {
+  return withGscKeywords<Metadata>({
     title: resolvePageTitle(page.title),
     description: resolveMetaDescription(page.metaDescription),
     keywords: [page.primaryKeyword, ...page.secondaryKeywords],
@@ -82,7 +83,7 @@ export function buildCountrySeoMetadata(page: CountrySeoPage): Metadata {
       description: page.metaDescription,
       images: [OG_IMAGE],
     },
-  };
+  });
 }
 
 export function getCountrySeoSitemapEntries(): MetadataRoute.Sitemap {

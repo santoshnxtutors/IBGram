@@ -42,6 +42,7 @@ interface Meta {
   area?: string;
   locality?: string;
   kind?: string;
+  canonicalUrl?: string;
 }
 
 function readJson<T>(relative: string): T | null {
@@ -54,6 +55,8 @@ function readJson<T>(relative: string): T | null {
   }
 }
 
+const readText = (relative: string) => (existsSync(join(ROOT, relative)) ? readFileSync(join(ROOT, relative), "utf8") : "");
+
 const url = (path: string) => `https://www.ibgram.com${path}`;
 
 interface Place {
@@ -63,16 +66,30 @@ interface Place {
   pages: Array<{ path: string; label: string; note?: string }>;
 }
 
-function mumbaiPlace(): Place | null {
-  const metas = readJson<Meta[]>("src/lib/mumbai-seo/pages-data.json");
+/** A sharded corpus's page metadata, limited to the pages whose body has actually been written. */
+function liveMetas(corpus: string): Meta[] | null {
+  const metas = readJson<Meta[]>(`src/lib/${corpus}/pages-data.json`);
   if (!metas) return null;
   const written = new Set<string>();
-  for (let i = 0; i < 40; i += 1) {
-    const shard = readJson<Record<string, unknown>>(`src/lib/mumbai-seo/pages/shard-${String(i).padStart(3, "0")}.json`);
+  for (let i = 0; ; i += 1) {
+    const shard = readJson<Record<string, unknown>>(`src/lib/${corpus}/pages/shard-${String(i).padStart(3, "0")}.json`);
     if (!shard) break;
     for (const key of Object.keys(shard)) written.add(key);
   }
-  const live = metas.filter((m) => m.slug !== undefined && written.has(m.slug));
+  return metas.filter((m) => m.slug !== undefined && written.has(m.slug));
+}
+
+/** The hub first: it is the page to cite for the place as a whole, and no corpus lists its own. */
+function hubThen(hub: { path: string; label: string }, metas: Meta[]): Place["pages"] {
+  return [
+    { ...hub, note: "hub page" },
+    ...metas.slice(0, FULL_SAMPLE - 1).map((m) => ({ path: m.path ?? hub.path, label: m.h1 ?? m.slug ?? "", note: m.primaryKeyword })),
+  ];
+}
+
+function mumbaiPlace(): Place | null {
+  const live = liveMetas("mumbai-seo");
+  if (!live) return null;
   const localities = [...new Set(live.map((m) => m.locality).filter(Boolean))] as string[];
   return {
     heading: "Mumbai and the MMR",
@@ -83,21 +100,13 @@ function mumbaiPlace(): Place | null {
       `Localities covered: ${localities.slice(0, 40).join(", ")}${localities.length > 40 ? `, and ${localities.length - 40} more` : ""}.`,
       "Delivery: in-home where a tutor can travel, online everywhere, scheduled to IST.",
     ],
-    pages: live.slice(0, FULL_SAMPLE).map((m) => ({ path: m.path ?? `/mumbai/${m.slug}/`, label: m.h1 ?? m.slug ?? "", note: m.primaryKeyword })),
+    pages: hubThen({ path: "/mumbai/", label: "IB and IGCSE tutors in Mumbai" }, live),
   };
 }
 
 function uaePlace(): Place | null {
-  const metas = readJson<Meta[]>("src/lib/uae-seo/pages-data.json");
-  if (!metas) return null;
-  const written = new Set<string>();
-  for (let i = 0; i < 60; i += 1) {
-    const shard = readJson<Record<string, unknown>>(`src/lib/uae-seo/pages/shard-${String(i).padStart(3, "0")}.json`);
-    if (!shard) break;
-    for (const key of Object.keys(shard)) written.add(key);
-  }
-  const live = metas.filter((m) => m.slug !== undefined && written.has(m.slug));
-  if (live.length === 0) return null;
+  const live = liveMetas("uae-seo");
+  if (!live?.length) return null;
   const emirates = [...new Set(live.map((m) => m.city).filter(Boolean))] as string[];
   return {
     heading: "United Arab Emirates",
@@ -109,7 +118,25 @@ function uaePlace(): Place | null {
       "Coverage: IB PYP, MYP, DP and CP, plus Cambridge IGCSE and Pearson Edexcel International GCSE.",
       "Delivery: online one-to-one only, timed to Gulf Standard Time.",
     ],
-    pages: live.slice(0, FULL_SAMPLE).map((m) => ({ path: m.path ?? `/uae/${m.slug}/`, label: m.h1 ?? m.slug ?? "", note: m.primaryKeyword })),
+    pages: hubThen({ path: "/uae/", label: "IB and IGCSE tutors in the UAE" }, live),
+  };
+}
+
+function saudiPlace(): Place | null {
+  const live = liveMetas("saudi-seo");
+  if (!live?.length) return null;
+  const cities = [...new Set(live.map((m) => m.city).filter(Boolean))] as string[];
+  return {
+    heading: "Saudi Arabia",
+    intro:
+      "One-to-one IB and IGCSE tutoring for families across the Kingdom, delivered ONLINE and scheduled to Arabia Standard Time (UTC+3, no daylight saving) around the Sunday-to-Thursday school week. IB Gram does not send tutors to homes in Saudi Arabia - home visits are an India-only service - so every lesson runs over live video.",
+    facts: [
+      `${live.length} published Saudi Arabia pages covering ${cities.join(", ")}.`,
+      "Private and international schools are licensed by the Ministry of Education, with evaluation and accreditation through the Education and Training Evaluation Commission (ETEC); there is no per-city regulator.",
+      "Coverage: IB PYP, MYP and DP, plus Cambridge IGCSE and Pearson Edexcel International GCSE.",
+      "Delivery: online one-to-one only, timed to Arabia Standard Time.",
+    ],
+    pages: hubThen({ path: "/saudi-arabia/", label: "IB and IGCSE tutors in Saudi Arabia" }, live),
   };
 }
 
@@ -119,33 +146,81 @@ function uaePlace(): Place | null {
  * of a runtime import of the whole 1,278-page module just to list thirty of them.
  */
 function gurgaonPlace(): Place | null {
-  const sources = ["src/lib/gurgaon-seo/pages-data.ts", "src/lib/gurgaon-seo/pages-data-expansion.ts"]
-    .map((rel) => (existsSync(join(ROOT, rel)) ? readFileSync(join(ROOT, rel), "utf8") : ""))
-    .join("\n");
-  if (!sources.trim()) return null;
-
+  // The expansion's generated data still carries a root path; its pages are served under /gurgaon/.
+  const sources = [
+    ["src/lib/gurgaon-seo/pages-data.ts", ""],
+    ["src/lib/gurgaon-seo/pages-data-expansion.ts", "/gurgaon"],
+  ];
   const metas: Meta[] = [];
   const seen = new Set<string>();
-  // Keys are unquoted TypeScript identifiers (`path: "..."`), not JSON, and `h1` sits several
-  // fields after `path` in each object literal.
-  for (const match of sources.matchAll(/\bpath:\s*"([^"]+)"[\s\S]{0,600}?\bh1:\s*"([^"]*)"/g)) {
-    const [, path, h1] = match;
-    if (seen.has(path)) continue;
-    seen.add(path);
-    metas.push({ path, h1 });
+  for (const [rel, prefix] of sources) {
+    // Keys are unquoted TypeScript identifiers (`path: "..."`), not JSON, and `h1` sits several
+    // fields after `path` in each object literal.
+    for (const match of readText(rel).matchAll(/\bpath:\s*"([^"]+)"[\s\S]{0,600}?\bh1:\s*"([^"]*)"/g)) {
+      const path = prefix + match[1];
+      if (seen.has(path)) continue;
+      seen.add(path);
+      metas.push({ path, h1: match[2] });
+    }
   }
   if (metas.length === 0) return null;
+  // The head-term pages (/ib-tutor-in-gurgaon/ and the /gurgaon/<phrase>/ set) are a separate store.
+  const keywordPages = (readJson<Meta[]>("src/lib/gurgaon-keywords/pages.json") ?? []).map((p) => ({
+    path: new URL(p.canonicalUrl ?? url("/gurgaon/")).pathname,
+    h1: p.h1,
+    primaryKeyword: p.primaryKeyword,
+  }));
   return {
     heading: "Gurugram (Gurgaon), Haryana",
     intro:
       "The deepest street-level coverage on the site: in-home IB and IGCSE tutoring across Gurugram's sectors, DLF phases and named condominium societies, plus online for families who prefer it. This is the one place where IB Gram tutors visit homes.",
     facts: [
-      `${metas.length} published Gurugram pages, down to individual societies and sectors.`,
+      `${metas.length + keywordPages.length + 1} published Gurugram pages, down to individual societies and sectors.`,
       "Delivery: in-home, online or hybrid. Home visits are offered in India only.",
       "Covers Golf Course Road, the DLF phases, Sohna Road, New Gurugram and the Dwarka Expressway corridor.",
     ],
-    pages: metas.slice(0, FULL_SAMPLE).map((m) => ({ path: m.path ?? "/", label: m.h1 ?? m.slug ?? "", note: m.primaryKeyword })),
+    pages: hubThen({ path: "/gurgaon/", label: "IB and IGCSE home tuition in Gurgaon" }, [...keywordPages.slice(0, SAMPLE / 2), ...metas]),
   };
+}
+
+/** Every Indian city page except Mumbai, which has its own section. Population order, as the registry keeps it. */
+function indiaPlace(): Place {
+  const cities = [...readText("src/lib/india-cities/all-cities.ts").matchAll(/name:\s*"([^"]+)",\s*slug:\s*"([^"]+)"/g)]
+    .map((match) => ({ path: `/${match[2]}/`, label: `IB and IGCSE tutors in ${match[1]}` }))
+    .filter((city) => city.path !== "/mumbai/");
+  const keywordPages = readJson<Meta[]>("src/lib/india-keywords/pages.json") ?? [];
+  return simplePlace(
+    "Indian cities beyond Gurugram and Mumbai",
+    "City-level IB and IGCSE pages across India, with in-home tutoring where a tutor can travel and online everywhere else, scheduled to IST.",
+    [
+      `${cities.length} city pages published, in population order from Delhi and Bengaluru down to small towns.`,
+      `${keywordPages.length} India-wide pages under /india/, one per programme, subject or search phrase.`,
+    ],
+    [
+      { path: "/india/", label: "IB and IGCSE tutors in India" },
+      ...keywordPages.slice(0, 5).map((p) => ({ path: `/india/${p.slug}/`, label: p.h1 ?? p.slug ?? "" })),
+      ...cities,
+    ],
+  );
+}
+
+/** The country pages, read from the footer's generated list: slug and name are all this needs. */
+function countriesPlace(): Place {
+  const article = new Set(["USA", "UK", "UAE", "Netherlands", "Philippines", "Czech Republic"]);
+  const countries = [...readText("src/lib/country-seo/footer-links.ts").matchAll(/"slug":\s*"([^"]+)",\s*"name":\s*"([^"]+)"/g)]
+    .map((match) => ({ slug: match[1], name: match[2] }))
+    .filter((country) => country.slug !== "india");
+  return simplePlace(
+    "Countries outside India",
+    "Country landing pages for families studying the IB or Cambridge/Edexcel IGCSE abroad. Delivery to every country outside India is ONLINE only, scheduled to that country's time zone; in-home tutoring is an India-only service.",
+    [
+      countries.length
+        ? `${countries.length} country pages published: ${countries.map((country) => country.name).join(", ")}.`
+        : "Country pages cover the Gulf, Europe, North America, Africa, South and Southeast Asia and Oceania.",
+      "Each page is written to that country's own school system, exam boards, term dates and university admissions context.",
+    ],
+    countries.map(({ slug, name }) => ({ path: `/${slug}/`, label: `IB and IGCSE tutors in ${article.has(name) ? "the " : ""}${name}` })),
+  );
 }
 
 function simplePlace(heading: string, intro: string, facts: string[], paths: Array<{ path: string; label: string }>): Place {
@@ -205,39 +280,9 @@ function splice(file: string, section: string): void {
 }
 
 function main(): void {
-  const countries = readJson<Array<{ slug: string; countryName: string }>>("src/lib/country-seo/countries-index.json");
-
-  const places: Place[] = [
-    gurgaonPlace(),
-    mumbaiPlace(),
-    uaePlace(),
-    simplePlace(
-      "Indian cities beyond Gurugram and Mumbai",
-      "City-level IB and IGCSE pages across India, with in-home tutoring where a tutor can travel and online everywhere else, scheduled to IST.",
-      ["Coverage includes Delhi NCR, Bengaluru, Hyderabad, Chennai, Pune, Kolkata, Ahmedabad and many smaller cities."],
-      [
-        { path: "/india/", label: "IB and IGCSE tutors in India" },
-        { path: "/mumbai/", label: "IB and IGCSE tutors in Mumbai" },
-        { path: "/gurgaon/", label: "IB and IGCSE tutors in Gurugram" },
-      ],
-    ),
-    simplePlace(
-      "Countries outside India",
-      "Country landing pages for families studying the IB or Cambridge/Edexcel IGCSE abroad. Delivery to every country outside India is ONLINE only, scheduled to that country's time zone; in-home tutoring is an India-only service.",
-      [
-        countries
-          ? `${countries.length} country pages published.`
-          : "Country pages cover the Gulf, Europe, North America, Africa, South and Southeast Asia and Oceania.",
-        "Each page is written to that country's own school system, exam boards, term dates and university admissions context.",
-      ],
-      [
-        { path: "/uae/", label: "IB and IGCSE tutors in the UAE" },
-        { path: "/usa/", label: "IB tutors in the USA" },
-        { path: "/singapore/", label: "IB tutors in Singapore" },
-        { path: "/australia/", label: "IB tutors in Australia" },
-      ],
-    ),
-  ].filter((p): p is Place => p !== null);
+  const places: Place[] = [gurgaonPlace(), mumbaiPlace(), uaePlace(), saudiPlace(), indiaPlace(), countriesPlace()].filter(
+    (p): p is Place => p !== null,
+  );
 
   const compact = render(places, SAMPLE);
   const full = render(places, FULL_SAMPLE);

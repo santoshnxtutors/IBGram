@@ -4,7 +4,7 @@ export const travelAndTourism: IgcseSubjectContent = {
   slug: "travel-and-tourism",
   metaTitle: "IGCSE Travel and Tourism Tutors, Cambridge 0471 Papers",
   metaDescription:
-    "One-to-one IGCSE Travel and Tourism tutors for Cambridge 0471: stimulus papers, destination case studies, customer care and marketing. Online worldwide, home tuition in India.",
+    "One-to-one IGCSE Travel and Tourism tutors for Cambridge 0471: stimulus papers, destination case studies, customer care and marketing. First lesson free.",
   primaryKeyword: "IGCSE Travel and Tourism tutors",
   secondaryKeywords: [
     "Cambridge IGCSE Travel and Tourism 0471 tutor",

@@ -25,7 +25,7 @@ export const siana: CitySeoPage = {
   wikipedia: "https://en.wikipedia.org/wiki/Siana",
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Siana | Online Home Tuition, Bulandshahr",
+  title: "IB & IGCSE Tutors in Siana | Online Tuition, Bulandshahr",
   metaDescription:
     "Live IB and IGCSE tutoring for Siana students in Bulandshahr: DP, MYP, PYP, Cambridge and Edexcel, taught online at home, planned around fog. Free trial.",
   h1: "Online Home Tuition for IB and IGCSE Students in Siana, Bulandshahr",

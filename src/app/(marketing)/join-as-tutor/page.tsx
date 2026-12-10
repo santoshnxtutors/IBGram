@@ -4,9 +4,10 @@ import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
 import { JoinOptions } from "@/components/tutors/JoinOptions";
 import { absoluteUrl } from "@/lib/seo/slug-utils";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 import { getTutorJobDirectoryLinks } from "@/lib/tutor-jobs-seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withGscKeywords<Metadata>({
   title: "Join as a Tutor — Teach IB and IGCSE Students",
   description:
     "Apply to tutor IB and IGCSE students with IB Gram. Share your subjects, curricula and teaching experience, upload your CV, and our academic team will review your profile.",
@@ -21,7 +22,7 @@ export const metadata: Metadata = {
     description: "Apply to tutor IB and IGCSE students with IB Gram.",
     siteName: "IB Gram",
   },
-};
+});
 
 const POINTS = [
   "Work with IB DP, MYP, PYP and IGCSE students across Cambridge and Pearson Edexcel",

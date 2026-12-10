@@ -4,7 +4,7 @@ export const latin: IgcseSubjectContent = {
   slug: "latin",
   metaTitle: "IGCSE Latin Tutors | Cambridge 0480 Unseen & Set Texts",
   metaDescription:
-    "IGCSE Latin tutors for Cambridge 0480: unseen prose translation, comprehension and prescribed set texts. No oral or listening paper. Online worldwide, home tuition in India.",
+    "IGCSE Latin tutors for Cambridge 0480: unseen prose translation, comprehension and prescribed set texts, with no oral or listening paper. Free trial lesson.",
   primaryKeyword: "IGCSE Latin tutors",
   secondaryKeywords: [
     "Cambridge IGCSE Latin 0480 tutor",

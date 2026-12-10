@@ -70,9 +70,9 @@ export function AdmissionsPartnership() {
             <div className="inline-flex w-fit rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-primary">
               Partnership
             </div>
-            <h3 className="mt-4 text-xl font-black tracking-tight text-foreground sm:text-3xl">
+            <h2 className="mt-4 text-xl font-black tracking-tight text-foreground sm:text-3xl">
               Partnership with Ethos Education
-            </h3>
+            </h2>
             <p className="mt-2 hidden text-sm leading-7 text-muted-foreground sm:block sm:text-base">
               Open the collaboration profile for the Ethos 1:1 Ivy Mentor Session with Saurabh Taluja.
             </p>

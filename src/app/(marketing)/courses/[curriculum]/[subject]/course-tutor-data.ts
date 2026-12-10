@@ -8,6 +8,8 @@ import type { CourseTutorProfile } from "./course-tutor-types";
 const smallWords = new Set(["and", "of", "for", "to", "with"]);
 
 export function formatCourseSubject(subjectSlug: string) {
+  // The programme catalogue slugs are acronyms: "PYP", not "Pyp".
+  if (/^(pyp|myp|dp|cp)$/i.test(subjectSlug)) return subjectSlug.toUpperCase();
   return subjectSlug
     .split("-")
     .map((part, index) => {

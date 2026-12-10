@@ -44,6 +44,8 @@ vi.mock("@/lib/cms/public-tutors", () => ({
     if (h.dbDown) throw new Error("connection refused");
     return idOrSlug === "priya-menon" || idOrSlug === "tut-1" ? tutor : null;
   }),
+  // An old slug that starts with a public tutor's name is sent to their live profile.
+  findRenamedTutorSlug: vi.fn(async (requested: string) => (requested.startsWith("priya-menon-") ? "priya-menon" : null)),
 }));
 // One published review, so the old graph's gate on a review count was open.
 vi.mock("@/lib/cms/public-reviews", () => ({ getTutorReviewsForPublic: vi.fn(async () => [{ id: "r-1" }]) }));
@@ -124,5 +126,11 @@ describe("the profile as a cached (ISR) page", () => {
 
   it("answers 404 only for a tutor that is not public", async () => {
     await expect(TutorProfilePage({ params: Promise.resolve({ id: "nobody" }) })).rejects.toThrow("notFound");
+  });
+
+  it("redirects a renamed slug to the live profile instead of answering 404", async () => {
+    await expect(
+      TutorProfilePage({ params: Promise.resolve({ id: "priya-menon-ib-maths-tutor" }) }),
+    ).rejects.toThrow("redirect");
   });
 });

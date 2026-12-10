@@ -45,7 +45,7 @@ export const ibIgcseTutorJobsIndia: TutorJobSeoPage = {
     "tutor pay india",
     "ib school teacher jobs india",
   ],
-  h1: "IB and IGCSE tutor jobs in India",
+  h1: "IB and IGCSE tutor jobs in India: teach online nationwide or in your own city",
   heroEyebrow: "Across India",
   heroSubtitle:
     "India has one of the world's largest concentrations of IB and Cambridge schools, and the tutors who understand those curricula are spread thin. Teach at homes in your own city, online to families nationwide, or both.",

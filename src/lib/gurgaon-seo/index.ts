@@ -2,7 +2,9 @@ import type { Metadata, MetadataRoute } from "next";
 import { absoluteUrl, SITE_URL } from "@/lib/seo/slug-utils";
 import { resolvePageTitle } from "@/lib/seo/page-title";
 import { resolveMetaDescription } from "@/lib/seo/meta-description";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 import type { JsonLdObject } from "@/lib/seo/schema";
+import { ringNeighbours, sortedBy } from "@/lib/seo/related-links";
 import { CONTACT } from "@/lib/contact";
 import type { CountrySeoPage } from "@/lib/country-seo/types";
 import { gurgaonSeoPagesMeta } from "./pages-data";
@@ -69,6 +71,20 @@ export function getGurgaonSeoRelated(slug: string, locality: string, limit = 4):
     .map((m) => ({ label: m.h1, href: m.path }));
 }
 
+// The rail above lists a locality's FIRST four pages, so every later page of that locality had one
+// inbound link, the /gurgaon/ directory (232 of the 400 root-level pages). Ordered by the slug
+// before "-in-", the ring's neighbours are the same search in the next localities.
+const subjectRing = sortedBy(
+  allMeta.filter((m) => allContent[m.slug]),
+  (m) => m.slug.split("-in-")[0],
+);
+
+/** Four more rail links; every landing page is the target of four others. */
+export function getGurgaonSeoRing(slug: string, limit = 4): Array<{ label: string; href: string }> {
+  const index = subjectRing.findIndex((m) => m.slug === slug);
+  return ringNeighbours(subjectRing, index, limit).map((m) => ({ label: m.h1, href: m.path }));
+}
+
 /* ------------------------------------------------------------------ */
 /* /gurgaon/ hub: the Gurgaon IB + IGCSE homepage every locality page  */
 /* hangs under. Rendered with the country layout, but its metadata and */
@@ -97,7 +113,7 @@ export function getGurgaonSeoDirectory(): Array<{ name: string; links: Array<{ l
 
 export function buildGurgaonHubMetadata(page: CountrySeoPage): Metadata {
   const canonical = absoluteUrl(GURGAON_HUB_PATH);
-  return {
+  return withGscKeywords<Metadata>({
     title: resolvePageTitle(page.title),
     description: resolveMetaDescription(page.metaDescription),
     keywords: [page.primaryKeyword, ...page.secondaryKeywords],
@@ -128,7 +144,7 @@ export function buildGurgaonHubMetadata(page: CountrySeoPage): Metadata {
       "geo.position": `${GURUGRAM_GEO.latitude};${GURUGRAM_GEO.longitude}`,
       ICBM: `${GURUGRAM_GEO.latitude}, ${GURUGRAM_GEO.longitude}`,
     },
-  };
+  });
 }
 
 /**
@@ -259,7 +275,7 @@ export function gurgaonSeoCanonical(meta: GurgaonSeoPageMeta): string {
 /** Next.js Metadata for a landing page: indexable, self-canonical, OG + Twitter. */
 export function buildGurgaonSeoMetadata(meta: GurgaonSeoPageMeta): Metadata {
   const canonical = gurgaonSeoCanonical(meta);
-  return {
+  return withGscKeywords<Metadata>({
     title: resolvePageTitle(meta.title),
     description: resolveMetaDescription(meta.metaDescription),
     keywords: meta.primaryKeyword,
@@ -293,7 +309,7 @@ export function buildGurgaonSeoMetadata(meta: GurgaonSeoPageMeta): Metadata {
       "geo.position": `${GURUGRAM_GEO.latitude};${GURUGRAM_GEO.longitude}`,
       ICBM: `${GURUGRAM_GEO.latitude}, ${GURUGRAM_GEO.longitude}`,
     },
-  };
+  });
 }
 
 /** Sitemap entries for all Gurgaon SEO landing pages. */

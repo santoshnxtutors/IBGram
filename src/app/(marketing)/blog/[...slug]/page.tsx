@@ -9,6 +9,7 @@ import { headingId, Markdown } from "@/components/blog/Markdown";
 import { absoluteUrl, normalizeSlug, SITE_URL } from "@/lib/seo/slug-utils";
 import { blogPath, getBlogPostBySlug, getPublishedBlogSlugs, getBlogCardPosts, parseBlogPath } from "@/lib/cms/blog";
 import { prerenderSlice } from "@/lib/seo/prerender";
+import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 
 export const revalidate = 600;
 export const dynamicParams = true;
@@ -42,7 +43,7 @@ function plainText(md: string): string {
 
 /** `### question` + answer paragraphs under the body's "Frequently Asked Questions" H2. */
 function extractFaqs(body: string): Array<{ question: string; answer: string }> {
-  const section = body.split(/^##\s+/m).find((s) => /^(frequently asked questions|faqs?)/i.test(s));
+  const section = body.split(/^##\s+/m).find((s) => /^(frequently asked questions|faqs?)\b/i.test(s));
   if (!section) return [];
   return section
     .split(/^###\s+/m)
@@ -70,9 +71,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       ? socialImage
       : `${SITE_URL}${socialImage.startsWith("/") ? "" : "/"}${socialImage}`
     : null;
-  const ogImages = absoluteSocialImage ? [absoluteSocialImage] : undefined;
+  // A post with no image of its own still needs one to share: the site's default.
+  const ogImages = [absoluteSocialImage ?? absoluteUrl("/images/ib-gram-city-og.png")];
 
-  return {
+  return withGscKeywords<Metadata>({
     title: resolvePageTitle(title),
     description,
     keywords: post.metaKeywords.length ? post.metaKeywords : post.tags,
@@ -87,10 +89,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       publishedTime: post.publishedAt ?? undefined,
       modifiedTime: post.updatedAt,
       authors: [post.authorName ?? "IB Gram Editorial"],
-      ...(ogImages ? { images: ogImages } : {}),
+      images: ogImages,
     },
-    twitter: { card: "summary_large_image", title, description, ...(ogImages ? { images: ogImages } : {}) },
-  };
+    twitter: { card: "summary_large_image", title, description, images: ogImages },
+  });
 }
 
 export default async function BlogPostPage({ params }: Props) {

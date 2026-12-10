@@ -18,7 +18,7 @@ export const nakodar: CitySeoPage = {
   alternateNames: ["Nakodar Jalandhar", "Nakodar Punjab", "Nakodar Junction"],
   stripSchools: [],
 
-  title: "IB & IGCSE Tutors in Nakodar | Private Online Tuition, Punjab",
+  title: "IB & IGCSE Tutors in Nakodar | Online Tuition, Punjab",
   metaDescription:
     "IB and IGCSE tutors for Nakodar and Jalandhar district families: live one-to-one lessons at home over video, PYP to Diploma, Cambridge and Edexcel. Free trial.",
   h1: "IB and IGCSE Tutors and Private Tuition at Home in Nakodar",
