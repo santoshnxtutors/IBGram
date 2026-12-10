@@ -5,6 +5,8 @@
  * and verifies under Node (`src/lib/studio/__tests__/provider-livekit.test.ts`
  * has the jsdom failure this avoids).
  */
+import { generateKeyPairSync } from "node:crypto";
+
 import { TokenVerifier } from "livekit-server-sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -134,5 +136,39 @@ describe("the TURN connection test", () => {
 
     expect(result.ok).toBe(false);
     expect(result.message).toContain("is not a TURN URL");
+  });
+});
+
+describe("the Search Console connection test", () => {
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const account = JSON.stringify({ client_email: "probe@example.iam.gserviceaccount.com", private_key: privateKey.export({ type: "pkcs8", format: "pem" }) });
+
+  function stubGoogle(sites: Array<{ siteUrl: string; permissionLevel: string }>) {
+    const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async (url) =>
+      String(url).includes("oauth2")
+        ? Response.json({ access_token: "token", expires_in: 3600 })
+        : Response.json({ siteEntry: sites }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+  /** The scope claim inside the signed assertion the probe sent to Google. */
+  const scopeSent = (fetchMock: ReturnType<typeof stubGoogle>) => {
+    const assertion = new URLSearchParams(String(fetchMock.mock.calls[0]![1]?.body)).get("assertion")!;
+    return JSON.parse(Buffer.from(assertion.split(".")[1]!, "base64url").toString("utf8")).scope as string;
+  };
+
+  it("asks for the scope the boards use, so a green test means sitemap resubmission works too", async () => {
+    const fetchMock = stubGoogle([{ siteUrl: "sc-domain:ibgram.com", permissionLevel: "siteOwner" }]);
+    const result = await probeIntegration("gsc", { siteUrl: "sc-domain:ibgram.com" }, { serviceAccountJson: account });
+    expect(scopeSent(fetchMock)).toBe("https://www.googleapis.com/auth/webmasters");
+    expect(result.ok).toBe(true);
+  });
+
+  it("fails a key that can only read the property, naming the fix", async () => {
+    stubGoogle([{ siteUrl: "sc-domain:ibgram.com", permissionLevel: "siteRestrictedUser" }]);
+    const result = await probeIntegration("gsc", { siteUrl: "sc-domain:ibgram.com" }, { serviceAccountJson: account });
+    expect(result.ok).toBe(false);
+    expect(result.message).toMatch(/siteRestrictedUser.*Full user or Owner/);
   });
 });

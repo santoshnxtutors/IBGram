@@ -167,6 +167,18 @@ export async function storeUpload(file: File, folder: string): Promise<StoredUpl
 /** Raster formats sharp re-encodes. Not GIF: it is nearly always animated, and one frame would survive. */
 const OPTIMISABLE = new Set(["image/jpeg", "image/png", "image/webp", "image/avif"]);
 
+/** Encoder settings when the format is kept. PNG stays lossless: a palette would band a photo. */
+const SAME_FORMAT = {
+  jpeg: { quality: 80 },
+  png: { compressionLevel: 9 },
+  webp: { quality: 80 },
+  avif: { quality: 50 },
+} as const;
+
+export function isOptimisableImage(mimeType: string): boolean {
+  return OPTIMISABLE.has(mimeType);
+}
+
 /**
  * An over-budget image (`weightVerdict`'s HEAVY_BYTES / HEAVY_WIDTH), re-encoded
  * before it is stored: WebP, at most HEAVY_WIDTH wide, turned upright from its
@@ -179,8 +191,16 @@ const OPTIMISABLE = new Set(["image/jpeg", "image/png", "image/webp", "image/avi
  * "no-sharp" also stores it as it came, but says an over-weight image went
  * through unoptimised: sharp arrives as Next's optional dependency, not this
  * app's, so a server can be without it.
+ *
+ * `keepFormat` re-encodes in the file's own format and keeps its name, for a
+ * file that is replaced in place: the media library's Re-optimise rewrites an
+ * existing address, and WebP bytes behind a .jpg address would be served with
+ * the wrong content type.
  */
-export async function optimiseImage(file: File): Promise<{ file: File; width: number; height: number } | "no-sharp" | null> {
+export async function optimiseImage(
+  file: File,
+  { keepFormat = false }: { keepFormat?: boolean } = {},
+): Promise<{ file: File; width: number; height: number } | "no-sharp" | null> {
   if (!OPTIMISABLE.has(file.type)) return null;
   const sharp = await import("sharp").then((module) => module.default).catch(() => null);
   if (!sharp) {
@@ -195,13 +215,16 @@ export async function optimiseImage(file: File): Promise<{ file: File; width: nu
     if ((meta.pages ?? 1) > 1) return null;
     if (file.size <= HEAVY_BYTES && (meta.width ?? 0) <= HEAVY_WIDTH) return null;
 
-    const { data, info } = await sharp(input)
-      .autoOrient()
-      .resize({ width: HEAVY_WIDTH, withoutEnlargement: true })
-      .webp({ quality: 80 })
-      .toBuffer({ resolveWithObject: true });
+    const resized = sharp(input).autoOrient().resize({ width: HEAVY_WIDTH, withoutEnlargement: true });
+    const format = file.type.slice("image/".length) as keyof typeof SAME_FORMAT;
+    const { data, info } = await (keepFormat ? resized.toFormat(format, SAME_FORMAT[format]) : resized.webp({ quality: 80 })).toBuffer({
+      resolveWithObject: true,
+    });
     if (data.length >= file.size) return null;
 
+    if (keepFormat) {
+      return { file: new File([new Uint8Array(data)], file.name, { type: file.type }), width: info.width, height: info.height };
+    }
     const name = `${file.name.replace(/\.[^.]+$/, "") || "image"}.webp`;
     return { file: new File([new Uint8Array(data)], name, { type: "image/webp" }), width: info.width, height: info.height };
   } catch {

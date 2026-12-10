@@ -4,6 +4,8 @@ const getStaffContext = vi.fn();
 
 vi.mock("../../_lib/admin-auth", () => ({
   requireAdminSession: vi.fn(async () => ({ username: "revoked", role: "owner", permissions: [] })),
+  idleLimitMs: () => 30 * 60_000,
+  idleLeftMs: async () => 30 * 60_000,
 }));
 vi.mock("../../_lib/access", () => ({ getStaffContext: () => getStaffContext() }));
 vi.mock("../../_lib/pinned-views", () => ({ pinnedRailViews: async () => [] }));

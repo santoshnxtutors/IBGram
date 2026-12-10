@@ -5,9 +5,9 @@ import { loadCtrBoard } from "../../_lib/gsc-admin";
 import { Ledger, type LedgerColumn } from "../../_ui/ledger";
 import { MetricRail } from "../../_ui/page-shell";
 import { toSitePath } from "@/lib/gsc/credentials";
-import { RANGE_PRESETS, parseRangeDays } from "@/lib/gsc/ranges";
+import { parseRangeSelection } from "@/lib/gsc/ranges";
 
-import { CapNote, Freshness, GscNotice, GscTabs, SwitchRow, num, pct, pos } from "../performance/gsc-ui";
+import { CapNote, Freshness, GscNotice, GscTabs, RangeControl, num, pct, pos } from "../performance/gsc-ui";
 
 /**
  * Pages that already rank and still earn nothing.
@@ -35,8 +35,8 @@ export default async function GscCtrPage({
   await requireCapability("seo.manage");
 
   const query = await searchParams;
-  const days = parseRangeDays(query.range ?? "90");
-  const board = await loadCtrBoard(days);
+  const selection = parseRangeSelection(query, { fallbackDays: 90 });
+  const board = await loadCtrBoard(selection);
 
   const columns: Array<LedgerColumn<(typeof board.rows)[number]>> = [
     {
@@ -84,14 +84,7 @@ export default async function GscCtrPage({
       />
       <GscTabs current="/admin/seo/ctr-opportunities" />
 
-      <SwitchRow
-        label="Window"
-        options={RANGE_PRESETS.map((preset) => ({
-          href: `/admin/seo/ctr-opportunities?range=${preset}`,
-          label: `${preset} days`,
-          active: preset === days,
-        }))}
-      />
+      <RangeControl action="/admin/seo/ctr-opportunities/" selection={selection} withComparison={false} />
 
       {board.failure && <GscNotice failure={board.failure} what="The CTR board" />}
       {board.queryFailure && (
@@ -111,7 +104,7 @@ export default async function GscCtrPage({
             metrics={[
               { label: "Pages leaking clicks", value: num(board.totalRows) },
               { label: "Clicks left behind", value: num(Math.round(board.missedClicks)) },
-              { label: "Window", value: `${days} days` },
+              { label: "Window", value: selection.days ? `${selection.days} days` : "Custom dates" },
             ]}
           />
           <CapNote shown={board.rows.length} total={board.totalRows} what="pages" atCeiling={board.atCeiling} />

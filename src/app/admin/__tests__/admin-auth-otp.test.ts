@@ -53,10 +53,16 @@ vi.mock("../_lib/password", async (importOriginal) => {
 });
 
 import {
+  adminSessionIsIdle,
   getAdminSession,
+  handleAdminActivity,
   handleAdminLogin,
+  handleAdminLogout,
   handleAdminOtpResend,
   handleAdminOtpVerify,
+  idleLeftMs,
+  requireAdminRequest,
+  sealSeen,
   signSession,
   verifySessionToken,
 } from "../_lib/admin-auth";
@@ -320,7 +326,9 @@ describe("admin sign-in code", () => {
 
     expect(await response.json()).toEqual({ ok: true, redirectTo: "/admin/dashboard" });
     expect(verifySessionToken(token)).toMatchObject({ username: owner, role: "owner" });
-    expect(flags(setCookie(response, "ibgram_admin_session"))).toEqual(["HttpOnly", "Max-Age=1209600", "Path=/admin", "SameSite=strict"]);
+    // "Keep me signed in" is 12 hours now, not two weeks; the idle limit still applies.
+    expect(flags(setCookie(response, "ibgram_admin_session"))).toEqual(["HttpOnly", "Max-Age=43200", "Path=/admin", "SameSite=strict"]);
+    expect(flags(setCookie(response, "ibgram_admin_seen"))).toEqual(["HttpOnly", "Max-Age=1800", "Path=/admin", "SameSite=strict"]);
     expect(h.sendMailRaw).not.toHaveBeenCalled();
 
     vi.stubEnv("ADMIN_OTP_ENABLED", "");
@@ -338,9 +346,10 @@ describe("admin sign-in code", () => {
     expect(await getAdminSession()).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
 
-    // The signed cookie, which only a verified code mints, still is one.
+    // The signed cookie, which only a verified code mints, still is one, with its activity mark.
     const now = Date.now();
     h.cookies.set("ibgram_admin_session", signSession({ username: owner, role: "owner", permissions: [], mfa: true, issuedAt: now, expiresAt: now + 60_000 }));
+    h.cookies.set("ibgram_admin_seen", sealSeen(now, now));
     expect(await getAdminSession()).toMatchObject({ username: owner, role: "owner" });
   });
 
@@ -455,5 +464,115 @@ describe("admin sign-in code", () => {
     expect(replay.status).toBe(401);
     expect(await replay.json()).toMatchObject({ restart: true });
     expect(cookieValue(replay, "ibgram_admin_session")).toBeUndefined();
+  });
+});
+
+describe("signing out an unattended console", () => {
+  const MINUTE = 60_000;
+  const session = (issuedAt: number) =>
+    signSession({ username: owner, role: "owner", permissions: [], mfa: true, issuedAt, expiresAt: issuedAt + 8 * 60 * MINUTE });
+  /** A console request carrying the two cookies, as the browser sends them. */
+  const consoleRequest = (path: string, cookies: Record<string, string>, headers: Record<string, string> = {}) =>
+    new NextRequest(`http://localhost${path}`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "sec-fetch-site": "same-origin",
+        cookie: Object.entries(cookies).map(([name, value]) => `${name}=${value}`).join("; "),
+        ...headers,
+      },
+      body: "{}",
+    });
+
+  it("a session is refused once nobody has used it for the idle limit, and without any activity mark", async () => {
+    const now = Date.now();
+    h.cookies.set("ibgram_admin_session", session(now - 40 * MINUTE));
+    expect(await getAdminSession()).toBeNull();
+
+    h.cookies.set("ibgram_admin_seen", sealSeen(now - 40 * MINUTE, now - 29 * MINUTE));
+    expect(await getAdminSession()).toMatchObject({ username: owner });
+
+    h.cookies.set("ibgram_admin_seen", sealSeen(now - 40 * MINUTE, now - 31 * MINUTE));
+    expect(await getAdminSession()).toBeNull();
+  });
+
+  it("a mark from another sign-in, or a tampered one, does not count", async () => {
+    const now = Date.now();
+    h.cookies.set("ibgram_admin_session", session(now - MINUTE));
+    h.cookies.set("ibgram_admin_seen", sealSeen(now - 2 * MINUTE, now));
+    expect(await getAdminSession()).toBeNull();
+
+    const forged = `${now}.${sealSeen(now - MINUTE, now - 31 * MINUTE).split(".")[1]}`;
+    h.cookies.set("ibgram_admin_seen", forged);
+    expect(await getAdminSession()).toBeNull();
+  });
+
+  it("API routes apply the same limit, and ADMIN_IDLE_MINUTES sets it", async () => {
+    vi.stubEnv("ADMIN_IDLE_MINUTES", "10");
+    const now = Date.now();
+    const issued = now - 20 * MINUTE;
+    const at = (minutesAgo: number) => ({ ibgram_admin_session: session(issued), ibgram_admin_seen: sealSeen(issued, now - minutesAgo * MINUTE) });
+    expect(requireAdminRequest(consoleRequest("/admin/api/x/", at(9)))).not.toBeInstanceOf(Response);
+    expect((requireAdminRequest(consoleRequest("/admin/api/x/", at(11))) as Response).status).toBe(401);
+  });
+
+  it("activity moves the mark forward, but cannot revive a session that is already idle", async () => {
+    const now = Date.now();
+    const issued = now - 20 * MINUTE;
+    const live = await handleAdminActivity(
+      consoleRequest("/admin/api/auth/activity/", { ibgram_admin_session: session(issued), ibgram_admin_seen: sealSeen(issued, now - 5 * MINUTE) }),
+    );
+    expect(live.status).toBe(200);
+    const mark = cookieValue(live, "ibgram_admin_seen")!;
+    expect(Number(mark.split(".")[0])).toBeGreaterThanOrEqual(now);
+    expect(flags(setCookie(live, "ibgram_admin_seen"))).toEqual(["HttpOnly", "Max-Age=1800", "Path=/admin", "SameSite=strict"]);
+
+    const idle = await handleAdminActivity(
+      consoleRequest("/admin/api/auth/activity/", { ibgram_admin_session: session(issued), ibgram_admin_seen: sealSeen(issued, now - 31 * MINUTE) }),
+    );
+    expect(idle.status).toBe(401);
+    expect(setCookie(idle, "ibgram_admin_seen")).toBeUndefined();
+
+    const crossSite = await handleAdminActivity(
+      consoleRequest("/admin/api/auth/activity/", { ibgram_admin_session: session(issued), ibgram_admin_seen: sealSeen(issued, now) }, { "sec-fetch-site": "cross-site" }),
+    );
+    expect(crossSite.status).toBe(403);
+  });
+
+  it("an idle browser can still sign out, and both cookies are cleared", async () => {
+    const now = Date.now();
+    const response = await handleAdminLogout(
+      consoleRequest("/admin/api/auth/logout/", { ibgram_admin_session: session(now - 60 * MINUTE), ibgram_admin_seen: sealSeen(now - 60 * MINUTE, now - 45 * MINUTE) }),
+    );
+    expect(response.status).toBe(200);
+    expect(flags(setCookie(response, "ibgram_admin_session"))).toContain("Max-Age=0");
+    expect(flags(setCookie(response, "ibgram_admin_seen"))).toContain("Max-Age=0");
+  });
+
+  it("another site cannot sign the console out with a form post", async () => {
+    const { POST } = await import("../api/auth/logout/route");
+    const now = Date.now();
+    const cookies = { ibgram_admin_session: session(now), ibgram_admin_seen: sealSeen(now, now) };
+    const crossSite = await POST(consoleRequest("/admin/api/auth/logout/", cookies, { "sec-fetch-site": "cross-site" }));
+    expect(crossSite.status).toBe(403);
+    expect(setCookie(crossSite, "ibgram_admin_session")).toBeUndefined();
+    expect((await POST(consoleRequest("/admin/api/auth/logout/", cookies))).status).toBe(200);
+  });
+
+  it("tells an idle signed session apart from a stranger, and hands the shell the time left", async () => {
+    const now = Date.now();
+    expect(await adminSessionIsIdle()).toBe(false); // no cookie at all: a stranger, so the gate stays a 404
+
+    h.cookies.set("ibgram_admin_session", session(now - 60 * MINUTE));
+    h.cookies.set("ibgram_admin_seen", sealSeen(now - 60 * MINUTE, now - 45 * MINUTE));
+    expect(await adminSessionIsIdle()).toBe(true);
+    expect(await idleLeftMs(now)).toBe(0);
+
+    h.cookies.set("ibgram_admin_seen", sealSeen(now - 60 * MINUTE, now - 5 * MINUTE));
+    expect(await adminSessionIsIdle()).toBe(false);
+    expect(await idleLeftMs(now)).toBe(25 * MINUTE);
+
+    h.cookies.set("ibgram_admin_session", "forged.cookie");
+    expect(await adminSessionIsIdle()).toBe(false);
   });
 });

@@ -17,15 +17,26 @@ import {
   type SitemapRow,
 } from "@/lib/gsc/client";
 import { siteOrigin, toSitePath } from "@/lib/gsc/credentials";
+import { ownerIndex, ownerOf, type OwnerIndex, type PageOwner } from "@/lib/gsc/page-owner";
+import {
+  pathOf,
+  problemPages,
+  segmentMix,
+  type ProblemPage,
+  type ProblemSummary,
+  type Segment,
+} from "@/lib/gsc/problem-pages";
 import {
   DEFAULT_RANGE_DAYS,
-  dayCount,
+  describeComparison,
   describeRange,
   isoDay,
   previousWindow,
   recentWindow,
+  type Comparison,
   type DateRange,
   type RangeDays,
+  type RangeSelection,
 } from "@/lib/gsc/ranges";
 import {
   aggregate,
@@ -219,6 +230,9 @@ export type PerformanceBoard = {
   range: DateRange;
   previous: DateRange;
   rangeLabel: string;
+  comparison: Comparison;
+  /** "the 28 days before it (…)" or "the same dates a year earlier (…)". */
+  comparisonLabel: string;
   dimension: PerformanceDimension;
   /** The `?page=` URL every row is narrowed to, or null for the whole property. */
   page: string | null;
@@ -324,6 +338,16 @@ const ISO3_TO_ISO2: Record<string, string> = {
   EGY: "EG", MAR: "MA", BRA: "BR", MEX: "MX", ARG: "AR", RUS: "RU", UKR: "UA",
 };
 
+/**
+ * A preset (the old call shape, still used by tests and the other boards) or a
+ * parsed `RangeSelection`, as the current window and the one it is compared with.
+ */
+function windowsOf(window: RangeDays | RangeSelection): { range: DateRange; previous: DateRange; comparison: Comparison } {
+  if (typeof window !== "number") return window;
+  const range = recentWindow(window);
+  return { range, previous: previousWindow(range), comparison: "previous" };
+}
+
 function hostOf(url: string): string {
   try {
     return new URL(url).hostname;
@@ -356,12 +380,11 @@ function hostSplit(current: readonly SearchRow[], previous: readonly SearchRow[]
 }
 
 export async function loadPerformance(
-  days: RangeDays = DEFAULT_RANGE_DAYS,
+  window: RangeDays | RangeSelection = DEFAULT_RANGE_DAYS,
   dimension: PerformanceDimension = "page",
   page: string | null = null,
 ): Promise<PerformanceBoard> {
-  const range = recentWindow(days);
-  const previous = previousWindow(range);
+  const { range, previous, comparison } = windowsOf(window);
   const empty: Totals = { clicks: 0, impressions: 0, ctr: 0, position: 0 };
   const filter = page
     ? { dimensionFilterGroups: [{ filters: [{ dimension: "page", operator: "equals", expression: page }] }] }
@@ -376,6 +399,8 @@ export async function loadPerformance(
     range,
     previous,
     rangeLabel: describeRange(range),
+    comparison,
+    comparisonLabel: describeComparison({ range, previous, comparison }),
     dimension,
     page,
     capped: false,
@@ -402,14 +427,15 @@ export async function loadPerformance(
   // deltas, rather than throwing away a working board over a missing one.
   const previousRows: SearchRow[] = before.ok ? before.data : [];
   // A day has no namesake in the window before it, so each is compared with
-  // the day at the same offset — `days` earlier, the same weekday on the 7-
-  // and 28-day windows. Matching on the raw key would mark every day "new".
-  const length = dayCount(range);
+  // the day at the same offset — the window's length earlier (the same weekday
+  // on the 7- and 28-day windows), or a year earlier. Matching on the raw key
+  // would mark every day "new".
+  const offset = Date.parse(`${range.startDate}T00:00:00Z`) - Date.parse(`${previous.startDate}T00:00:00Z`);
   const comparable =
     dimension === "date"
       ? previousRows.map((row) => {
           const day = Date.parse(`${row.keys[0]}T00:00:00Z`);
-          return Number.isNaN(day) ? row : { ...row, keys: [isoDay(new Date(day + length * 86_400_000))] };
+          return Number.isNaN(day) ? row : { ...row, keys: [isoDay(new Date(day + offset))] };
         })
       : previousRows;
   const movement = new Map(positionMovement(current.data, comparable, { minImpressions: 0 }).map((m) => [m.key, m]));
@@ -458,6 +484,104 @@ export async function loadPerformance(
 }
 
 /* -------------------------------------------------------------------------- */
+/* Problem pages                                                              */
+/* -------------------------------------------------------------------------- */
+
+export type ProblemRow = ProblemPage & { owner: PageOwner };
+
+export type ProblemBoard = {
+  range: DateRange;
+  rangeLabel: string;
+  /** Every page past the gate, impressions first; the board sorts and pages them. */
+  rows: ProblemRow[];
+  summary: ProblemSummary;
+  /** All pages in the window by content set, problem pages counted per set. */
+  segments: Segment[];
+  /** The page fetch hit its ceiling, so low-click pages past it are missing. */
+  atCeiling: boolean;
+  /** The page+query fetch hit its ceiling, so some pages show fewer queries than they have. */
+  queriesAtCeiling: boolean;
+  fetchedAt: string;
+  cached: boolean;
+  failure: GscFailure | null;
+  /** The per-query breakdown failed; the pages and their figures are still right. */
+  queryFailure: GscFailure | null;
+  /** The source-file lookup failed; every row falls back to its URL section. */
+  ownerFailure: string | null;
+};
+
+/**
+ * One API call each. 90 days of this property is ~5,900 page rows and ~7,300
+ * page+query rows (December 2026), so a single 25,000-row page covers both
+ * with room; a 16-month custom window is where the ceiling flags start to matter.
+ */
+const PROBLEM_ROW_CEILING = 25_000;
+
+const emptySummary: ProblemSummary = {
+  pages: 0,
+  siteImpressions: 0,
+  sitePosition: 0,
+  problemImpressions: 0,
+  problemShare: 0,
+  problemPosition: 0,
+  ifMovedTo8: 0,
+  ifMovedTo12: 0,
+};
+
+export async function loadProblemPages(window: RangeDays | RangeSelection = 90): Promise<ProblemBoard> {
+  const { range } = windowsOf(window);
+  const [pages, pairs] = await Promise.all([
+    searchAnalytics({ ...range, dimensions: ["page"] }, { maxRows: PROBLEM_ROW_CEILING }),
+    searchAnalytics({ ...range, dimensions: ["page", "query"] }, { maxRows: PROBLEM_ROW_CEILING }),
+  ]);
+
+  const base = {
+    range,
+    rangeLabel: describeRange(range),
+    rows: [],
+    summary: emptySummary,
+    segments: [],
+    atCeiling: false,
+    queriesAtCeiling: false,
+    queryFailure: null,
+    ownerFailure: null,
+  };
+  if (!pages.ok) return { ...base, fetchedAt: pages.fetchedAt, cached: false, failure: pages };
+
+  const { rows, summary } = problemPages(pages.data, pairs.ok ? pairs.data : []);
+
+  // The lookup reads the disk; a failure there costs the file column, not the board.
+  let index: OwnerIndex = new Map();
+  let ownerFailure: string | null = null;
+  try {
+    index = await ownerIndex();
+  } catch (error) {
+    ownerFailure = `The source-file lookup failed (${error instanceof Error ? error.message : String(error)}), so pages show their URL section only.`;
+  }
+  const root = process.cwd();
+  const owners = new Map<string, PageOwner>();
+  const owner = (url: string) => {
+    let found = owners.get(url);
+    if (!found) owners.set(url, (found = ownerOf(pathOf(url), index, root)));
+    return found;
+  };
+
+  return {
+    ...base,
+    rows: rows.map((row) => ({ ...row, owner: owner(row.url) })),
+    summary,
+    segments: segmentMix(pages.data, (url) => owner(url).contentSet, new Set(rows.map((row) => row.url))),
+    atCeiling: pages.data.length >= PROBLEM_ROW_CEILING,
+    queriesAtCeiling: pairs.ok && pairs.data.length >= PROBLEM_ROW_CEILING,
+    fetchedAt: pages.fetchedAt,
+    cached: pages.cached,
+    failure: null,
+    queryFailure: pairs.ok ? null : pairs,
+    ownerFailure,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
 /* CTR opportunities                                                          */
 /* -------------------------------------------------------------------------- */
 
@@ -476,8 +600,8 @@ export type CtrBoard = {
   queryFailure: GscFailure | null;
 };
 
-export async function loadCtrBoard(days: RangeDays = 90): Promise<CtrBoard> {
-  const range = recentWindow(days);
+export async function loadCtrBoard(window: RangeDays | RangeSelection = 90): Promise<CtrBoard> {
+  const { range } = windowsOf(window);
   const [pages, pairs] = await Promise.all([
     searchAnalytics({ ...range, dimensions: ["page"] }, { maxRows: ROW_CEILING }),
     searchAnalytics({ ...range, dimensions: ["page", "query"] }, { maxRows: ROW_CEILING }),
@@ -526,11 +650,10 @@ export type MovementBoard = {
 };
 
 export async function loadMovement(
-  days: RangeDays = DEFAULT_RANGE_DAYS,
+  window: RangeDays | RangeSelection = DEFAULT_RANGE_DAYS,
   dimension: "page" | "query" = "page",
 ): Promise<MovementBoard> {
-  const range = recentWindow(days);
-  const previous = previousWindow(range);
+  const { range, previous } = windowsOf(window);
   const [current, before] = await Promise.all([
     searchAnalytics({ ...range, dimensions: [dimension] }, { maxRows: ROW_CEILING }),
     searchAnalytics({ ...previous, dimensions: [dimension] }, { maxRows: ROW_CEILING }),

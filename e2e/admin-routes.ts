@@ -6,7 +6,6 @@
  */
 export const ADMIN_ROUTES: string[] = [
   "/admin/dashboard/",
-  "/admin/analytics/",
   "/admin/accounts/",
   "/admin/assets/",
   "/admin/audit-logs/",
@@ -99,6 +98,7 @@ export const ADMIN_ROUTES: string[] = [
   "/admin/seo/performance/",
   "/admin/seo/ctr-opportunities/",
   "/admin/seo/movement/",
+  "/admin/seo/problem-pages/",
   "/admin/seo/coverage/",
   "/admin/seo/inspect/",
   "/admin/seo/sitemaps/",

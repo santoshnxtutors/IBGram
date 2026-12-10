@@ -40,6 +40,9 @@ export function saveGeneratedPage(page: GeneratedSeoPage): GeneratedSeoPage {
   const nextPages = mergePages(localPages.filter((item) => item.pageId !== validated.pageId), [validated]);
   mkdirSync(path.dirname(LOCAL_STORE_PATH), { recursive: true });
   writeFileSync(LOCAL_STORE_PATH, `${JSON.stringify(nextPages, null, 2)}\n`, "utf8");
+  // The caches hold the merged sources; a saved page must show up without a restart.
+  allPagesCache = null;
+  pagesByRouteCache = null;
   return validated;
 }
 

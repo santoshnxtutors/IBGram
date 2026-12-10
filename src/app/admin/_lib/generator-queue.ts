@@ -98,6 +98,8 @@ export type GeneratorItem = {
   slug: string | null;
   score: number | null;
   against: string | null;
+  /** The page's `pageId` once it was saved as a draft — the page editor's key. */
+  savedPageId: string | null;
   createdAt: Date;
 };
 
@@ -395,6 +397,138 @@ async function finishJob(ctx: StaffContext, jobId: string): Promise<RunStep> {
   };
 }
 
+/* ----------------------------------------------------------------- saving */
+
+type SavedMeta = { pageId: string; dbId: string | null; path: string; at: string };
+
+function savedOf(metadata: unknown): SavedMeta | null {
+  const saved = (metadata as { saved?: Partial<SavedMeta> } | null)?.saved;
+  return saved && typeof saved.pageId === "string" ? (saved as SavedMeta) : null;
+}
+
+export type SaveItemResult =
+  | { ok: true; pageId: string; already: boolean; message: string }
+  | { ok: false; error: string };
+
+/**
+ * Save one generated page as a draft, through the wizard's save path.
+ *
+ * Only a page that passed the gate (`info`). It is forced to draft + noindex
+ * whatever the generator set, so nothing reaches the live site without the
+ * page editor's publish step — and it is refused outright where another page
+ * already sits at the same address: a live one would go off the site, and a
+ * draft or a page in review would lose its editor's work.
+ *
+ * Idempotent: the saved page is recorded on the log row inside the save's own
+ * transaction, and a second call returns it without writing. (The writer
+ * upserts by path as well, so even two racing clicks land on one page.)
+ */
+export async function saveGeneratorItem(ctx: StaffContext, logId: string): Promise<SaveItemResult> {
+  try {
+    const row = await prisma.pageGenerationLog.findUnique({
+      where: { id: logId },
+      select: { id: true, jobId: true, level: true, message: true, metadata: true },
+    });
+    if (!row) return { ok: false, error: "That page is not in any run." };
+
+    const already = savedOf(row.metadata);
+    if (already) {
+      return { ok: true, pageId: already.pageId, already: true, message: `${already.path} was already saved as a draft.` };
+    }
+
+    if (row.level === "warn") return { ok: false, error: `Not saved — held back by the similarity gate. ${row.message}` };
+    if (row.level === "error") return { ok: false, error: `Not saved — this page failed to generate. ${row.message}` };
+    if (row.level !== "info") return { ok: false, error: "Not saved — this page has not been generated yet." };
+
+    const generated = (row.metadata as { page?: GeneratedSeoPage } | null)?.page;
+    if (!generated) return { ok: false, error: "Not saved — this row carries no generated page." };
+
+    const path = getRouteKey(generated);
+    const occupied = await occupiedBy(path, generated.pageId);
+    if (occupied) return { ok: false, error: `Not saved — ${occupied}` };
+
+    const draft: GeneratedSeoPage = { ...generated, status: "draft", indexFlag: "noindex" };
+    const { saveGeneratedPageAudited } = await import("./generated-page-save");
+    const result = await saveGeneratedPageAudited(ctx, draft, {
+      action: "generator.page_save",
+      metadata: { jobId: row.jobId, logId: row.id },
+      inTx: (tx, dbId) =>
+        tx.pageGenerationLog.update({
+          where: { id: row.id },
+          data: {
+            metadata: {
+              ...(row.metadata as Record<string, unknown>),
+              saved: { pageId: draft.pageId, dbId: dbId ?? null, path, at: new Date().toISOString() },
+            } as never,
+          },
+        }),
+    });
+    if (!result.ok) return { ok: false, error: `Not saved — ${result.error}` };
+
+    return { ok: true, pageId: result.page.pageId, already: false, message: `${path} saved as a draft.` };
+  } catch (error) {
+    return { ok: false, error: describeQueueError(error) };
+  }
+}
+
+/**
+ * Why a draft of `pageId` may not be saved at `path`, or null when it may.
+ *
+ * Checked in the database and in the JSON store the live site actually renders
+ * from. A published page there is never replaced; nor is any other page, since
+ * the writer upserts by path and would overwrite an editor's draft or a page in
+ * review. The same page saved again is allowed: its id is the database row's
+ * (as the CMS adapter reads it) or the stored page's.
+ */
+async function occupiedBy(path: string, pageId: string): Promise<string | null> {
+  const row = await prisma.generatedPage.findUnique({ where: { fullPath: path }, select: { id: true, status: true } });
+  // Imported here for the reason admin-data is: the store loads the page corpus.
+  const { getGeneratedPageByPath } = await import("@/lib/generated-pages/store");
+  const stored = getGeneratedPageByPath(path);
+
+  if (row?.status === "published" || stored?.status === "published") {
+    return `${path} is already live, and a draft saved over it would take it off the site. Edit that page in the page editor instead.`;
+  }
+  if ((row || stored) && pageId !== row?.id && pageId !== stored?.pageId) {
+    const status = String(row?.status ?? stored?.status).replace(/_/g, " ");
+    // A database row has no generator pageId to compare, and with no stored twin
+    // the page editor cannot open it, so do not send anyone there.
+    return stored
+      ? `${path} already holds another page (${status}), and this draft would replace it. Edit that page in the page editor, or change this page's slug.`
+      : `${path} already holds a page saved earlier (${status}), and this draft would replace it. Change this page's slug to save it alongside.`;
+  }
+  return null;
+}
+
+/**
+ * Save every page in the run that passed the gate and is not saved yet, in run
+ * order. One at a time on purpose: each save re-runs the opening check, and the
+ * second of two near-identical siblings must see the first one already saved.
+ */
+export async function saveAllGeneratorItems(
+  ctx: StaffContext,
+  jobId: string,
+): Promise<{ ok: true; saved: number; refused: string[] } | { ok: false; error: string }> {
+  try {
+    const rows = await prisma.pageGenerationLog.findMany({
+      where: { jobId, level: "info" },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      select: { id: true, metadata: true },
+    });
+
+    let saved = 0;
+    const refused: string[] = [];
+    for (const row of rows.filter((candidate) => !savedOf(candidate.metadata))) {
+      const result = await saveGeneratorItem(ctx, row.id);
+      if (result.ok) saved += 1;
+      else refused.push(`${stringOf((row.metadata as { page?: { slug?: unknown } } | null)?.page?.slug) ?? row.id}: ${result.error}`);
+    }
+    return { ok: true, saved, refused };
+  } catch (error) {
+    return { ok: false, error: describeQueueError(error) };
+  }
+}
+
 /* ---------------------------------------------------------------- reading */
 
 export async function listGeneratorJobs(limit = 20): Promise<{ jobs: GeneratorJob[]; error: string | null }> {
@@ -471,6 +605,7 @@ export async function getGeneratorJob(id: string): Promise<{ job: GeneratorJob |
             slug: stringOf(pageMeta?.slug),
             score: numberOf(similarityMeta?.score),
             against: stringOf(similarityMeta?.against),
+            savedPageId: savedOf(log.metadata)?.pageId ?? null,
             createdAt: log.createdAt,
           };
         }),

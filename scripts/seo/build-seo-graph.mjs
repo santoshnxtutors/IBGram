@@ -38,6 +38,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { requiredPropertyIssues } from "../../src/lib/seo/schema-required.mjs";
+
 const args = process.argv.slice(2);
 const flag = (name, fallback) => {
   const i = args.indexOf(`--${name}`);
@@ -102,13 +104,15 @@ const pick = (html, re) => {
 };
 
 /**
- * Every `@type` in the page's JSON-LD, and how many blocks failed to parse.
+ * Every `@type` in the page's JSON-LD, how many blocks failed to parse, and
+ * which required properties are missing (rules in src/lib/seo/schema-required.mjs).
  *
  * A block that does not parse is invisible to Google however correct the
  * template thought it was, so it is counted rather than skipped.
  */
 function parseSchema(html) {
   const types = new Set();
+  const issues = new Set();
   let invalid = 0;
   const blocks = [...html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
   for (const block of blocks) {
@@ -128,8 +132,9 @@ function parseSchema(html) {
       if (Array.isArray(node["@graph"])) node["@graph"].forEach(walk);
     };
     walk(parsed);
+    for (const issue of requiredPropertyIssues(parsed)) issues.add(issue);
   }
-  return { types: [...types], invalid };
+  return { types: [...types], invalid, issues: [...issues] };
 }
 
 function parsePage(html) {

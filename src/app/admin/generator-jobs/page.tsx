@@ -15,7 +15,7 @@ import {
 import { Ledger, type LedgerColumn } from "../_ui/ledger";
 import { StatusDot, Timestamp, type DotTone } from "../_ui/marks";
 import { MetricRail, Panel, Section } from "../_ui/page-shell";
-import { NewRunForm, RunControls } from "./QueueRunner";
+import { NewRunForm, RunControls, SaveAllButton, SaveDraftButton } from "./QueueRunner";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Generator runs | IB Gram Admin" };
@@ -106,6 +106,30 @@ const ITEM_COLUMNS: Array<LedgerColumn<GeneratorItem>> = [
       row.score === null ? "—" : `${Math.round(row.score * 100)}% · ${row.against ?? "nothing"}`,
   },
   {
+    key: "draft",
+    header: "Draft",
+    width: "13rem",
+    stackOnMobile: true,
+    cell: (row) =>
+      row.savedPageId ? (
+        <Link
+          href={`/admin/pages/${encodeURIComponent(row.savedPageId)}/edit`}
+          className="inline-flex min-h-11 items-center font-semibold underline"
+          style={{ color: "var(--ac-ok)", fontSize: "var(--ac-text-sm)" }}
+        >
+          Saved · open
+        </Link>
+      ) : row.level === "info" ? (
+        <SaveDraftButton logId={row.id} />
+      ) : row.level === "warn" ? (
+        "Can't save — held back by the similarity gate. The reason is under What happened."
+      ) : row.level === "error" ? (
+        "Nothing to save — generation failed"
+      ) : (
+        "Not generated yet"
+      ),
+  },
+  {
     key: "at",
     header: "Finished",
     width: "11rem",
@@ -132,13 +156,15 @@ export default async function GeneratorJobsPage({
 
   const job = detail.job;
   const queued = job ? job.total - job.done : 0;
+  const saved = job ? job.items.filter((item) => item.savedPageId).length : 0;
+  const savable = job ? job.items.filter((item) => item.level === "info" && !item.savedPageId).length : 0;
 
   return (
     <AdminShell>
       <AdminPageHeader
         eyebrow="Growth"
         title="Generator runs"
-        description="Batch page generation, one row per page, with the similarity gate's verdict beside each one. Drafts are generated here; publishing them is still a separate, deliberate step."
+        description="Batch page generation, one row per page, with the similarity gate's verdict beside each one. Pages that pass can be saved here as drafts; publishing a draft is still a separate step in the page editor."
       />
 
       {list.error ? (
@@ -153,6 +179,7 @@ export default async function GeneratorJobsPage({
                   { label: "Generated", value: job.ok },
                   { label: "Held back", value: job.gated },
                   { label: "Failed", value: job.failed },
+                  { label: "Saved as drafts", value: saved },
                 ]}
               />
 
@@ -171,14 +198,32 @@ export default async function GeneratorJobsPage({
                 <Panel>
                   <RunControls jobId={job.id} queued={queued} total={job.total} done={job.done} />
                   <p className="mt-3" style={{ color: "var(--ac-ink-2)", fontSize: "var(--ac-text-xs)" }}>
-                    One page per request, so closing this tab loses the page in flight and nothing else.
+                    The run is driven by this browser tab, one page per request. It only moves while this
+                    tab stays open: closing or reloading the tab stops it. The page being generated at that
+                    moment is lost and is marked Failed (interrupted) when the run finishes; every page
+                    still queued waits, and Resume carries on from the next one.
+                  </p>
+                  <p className="mt-2" style={{ color: "var(--ac-ink-2)", fontSize: "var(--ac-text-xs)" }}>
                     The gate holds a page back when it shares {Math.round(SIMILARITY_THRESHOLD * 100)}% or
                     more of its four-word phrases with another page in this run, or{" "}
                     {Math.round(OPENING_THRESHOLD * 100)}% of its opening with a page that already exists.
-                    Held-back pages are kept, not discarded — rewrite them and run again.
+                    Held-back pages are kept for reference but cannot be saved. Saving checks the opening
+                    again, so a page can still be refused if a page saved before it is too close.
                   </p>
                 </Panel>
               </Section>
+
+              {savable > 0 && (
+                <Section label="Save the passed pages">
+                  <Panel>
+                    <SaveAllButton jobId={job.id} count={savable} />
+                    <p className="mt-3" style={{ color: "var(--ac-ink-2)", fontSize: "var(--ac-text-xs)" }}>
+                      Saves as drafts, noindex — nothing goes live until it is published from the page
+                      editor. A page already live at the same address is never overwritten.
+                    </p>
+                  </Panel>
+                </Section>
+              )}
 
               <Section label="Pages in this run">
                 <Ledger

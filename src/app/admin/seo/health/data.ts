@@ -6,7 +6,16 @@ import path from "node:path";
 import { prisma } from "@/lib/db";
 import { legacyRedirects } from "@/lib/seo/legacy-redirects";
 import { findCanonicalConflicts, type CanonicalConflictReport } from "@/lib/seo/canonical-conflicts";
-import { findDeployGap, gapBySet, isSeriousGap, type DeployGap } from "@/lib/seo/deploy-gap";
+import {
+  GITHUB_REPO,
+  compareLiveToMain,
+  findDeployGap,
+  gapBySet,
+  isSeriousGap,
+  releaseCommit,
+  type CommitGap,
+  type DeployGap,
+} from "@/lib/seo/deploy-gap";
 import { findDuplicates, type DuplicateReport } from "@/lib/seo/duplicates";
 import {
   graphAge,
@@ -40,6 +49,9 @@ export const ARTEFACT_PATH = process.env.SEO_GRAPH_PATH ?? "var/seo-graph.json";
 
 export const BUILD_COMMAND = "node scripts/seo/build-seo-graph.mjs";
 
+/** Where an orphan gets its inbound links: the internal-link ledger, searched for its path. */
+export const internalLinksHref = (path: string) => `/admin/internal-links?q=${encodeURIComponent(path)}`;
+
 export type ArtefactState = "ok" | "missing" | "unreadable";
 
 export type SeoHealth = {
@@ -70,7 +82,7 @@ export type SeoHealth = {
   redirectsError: string | null;
 };
 
-async function readArtefact(): Promise<{ graph: LinkGraph | null; state: ArtefactState; detail: string }> {
+export async function readArtefact(): Promise<{ graph: LinkGraph | null; state: ArtefactState; detail: string }> {
   const absolute = path.resolve(process.cwd(), ARTEFACT_PATH);
   let raw: string;
   try {
@@ -160,6 +172,71 @@ async function loadRedirectRules(): Promise<{ rules: RedirectRule[]; error: stri
     }
     return { rules, error: "The redirect-rule table could not be read, so only the redirects declared in code were walked." };
   }
+}
+
+/**
+ * Just the orphans, for the CSV export and the internal-links Tools card.
+ * Same artefact, same `findOrphans` call as the board, so the three agree.
+ */
+export async function loadOrphans(): Promise<{ report: OrphanReport | null; age: GraphAge | null; detail: string }> {
+  const { graph, detail } = await readArtefact();
+  if (!graph) return { report: null, age: null, detail };
+  return {
+    report: findOrphans({ sitemap: graph.sitemap, links: toLinkSources(graph) }),
+    age: graphAge(graph),
+    detail: "",
+  };
+}
+
+/**
+ * The live commit versus GitHub main, cached in memory for ten minutes.
+ *
+ * Unauthenticated GitHub allows 60 requests an hour per IP and this makes two
+ * per refresh, so the cache is what keeps the board inside the limit. A failed
+ * check is cached too: retrying every page load while GitHub is down or the
+ * limit is spent would only spend it faster.
+ *
+ * Both requests are the light forms. `commits/main` and page 1 of `compare`
+ * each carry the file diffs, about 1.1 MB on this repo, which is what made the
+ * first version miss its own timeout.
+ *
+ * ponytail: per process, so each PM2 worker asks on its own. Fine at a handful
+ * of workers; move to a shared store if that ever approaches the limit.
+ */
+const COMMIT_CACHE_MS = 10 * 60_000;
+const GITHUB_TIMEOUT_MS = 4_000;
+const COMMITS_SHOWN = 20;
+let commitCache: { at: number; value: CommitGap } | null = null;
+
+async function github(pathname: string): Promise<unknown> {
+  try {
+    const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}${pathname}`, {
+      headers: {
+        accept: "application/vnd.github+json",
+        "x-github-api-version": "2022-11-28",
+        "user-agent": "admin-deploy-check",
+      },
+      cache: "no-store",
+      signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
+    });
+    return res.ok ? await res.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function loadCommitGap(): Promise<CommitGap & { checkedAt: Date }> {
+  const now = Date.now();
+  if (!commitCache || now - commitCache.at >= COMMIT_CACHE_MS) {
+    // PM2 starts the app with the release folder as its working directory.
+    const live = releaseCommit(process.env.RELEASE_DIR || process.cwd());
+    const [commits, compare] = await Promise.all([
+      github(`/commits?sha=main&per_page=${COMMITS_SHOWN}`),
+      live ? github(`/compare/${live}...main?per_page=100&page=2`) : Promise.resolve(null),
+    ]);
+    commitCache = { at: now, value: compareLiveToMain({ live, commits, compare }) };
+  }
+  return { ...commitCache.value, checkedAt: new Date(commitCache.at) };
 }
 
 export async function loadSeoHealth(): Promise<SeoHealth> {

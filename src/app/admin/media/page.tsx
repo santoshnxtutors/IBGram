@@ -2,21 +2,18 @@ import Link from "next/link";
 import { FileText } from "lucide-react";
 
 import { HEAVY_BYTES, HEAVY_WIDTH, formatBytes, usageLabel } from "@/lib/media/assets";
+import { isOptimisableImage } from "@/lib/uploads";
 
 import { AdminShell } from "../_components/AdminShell";
 import { AdminEmptyState, AdminPageHeader, AdminSearchInput } from "../_components/AdminPrimitives";
 import { requireCapability } from "../_lib/access";
-import {
-  MEDIA_PAGE_SIZE,
-  UNSCANNED_REFERENCE_SOURCES,
-  loadMediaLibrary,
-  type MediaRow,
-} from "../_lib/media-admin";
+import { MEDIA_PAGE_SIZE, loadMediaLibrary, unscannedSources, type JsonCheck, type MediaRow } from "../_lib/media-admin";
 import { Ledger, type LedgerColumn } from "../_ui/ledger";
+import { LedgerSelectionProvider } from "../_ui/LedgerSelection";
 import { Timestamp } from "../_ui/marks";
 import { MetricRail, Panel, Section } from "../_ui/page-shell";
 import { buildHref, parsePage } from "../_ui/ledger-state";
-import { AltTextCell, DeleteAssetButton, MediaUploader } from "./MediaControls";
+import { AltTextCell, DeleteAssetButton, MediaBulkBar, MediaUploader, ReoptimiseButton } from "./MediaControls";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Media library | IB Gram Admin" };
@@ -33,9 +30,13 @@ export const metadata = { title: "Media library | IB Gram Admin" };
  *   - **Usage.** Which rows point at this file. Without it nobody can answer
  *     "is it safe to replace this?" except by clicking around the site.
  *   - **Orphans.** Files nothing points at — listed, never swept. The delete
- *     is one at a time, reason-gated and audited, because this page can only
- *     see what the DATABASE references, and several thousand live landing
- *     pages are rendered from JSON files on disk that it cannot read.
+ *     is one at a time, reason-gated and audited. The JSON files several
+ *     thousand landing pages render from are searched too (a cached pass over
+ *     `src`, see `json-usage.ts`); until that pass has finished, "unreferenced"
+ *     says it only means the database.
+ *   - **Weight and folders.** Oversized images can be re-optimised in place,
+ *     and files moved between folders, one or many at a time (`actions.ts`
+ *     says what each refuses and why).
  *
  * What it must never do is show a private upload. `tutor-applications/` and
  * `job-applications/` hold real CVs and identity documents; `isListableAsset`
@@ -75,17 +76,29 @@ function usageCell(row: MediaRow) {
   if (row.usageCount > 0) {
     return <span style={{ fontSize: "var(--ac-text-sm)" }}>{usageLabel(row.usage)}</span>;
   }
-  if (row.referencedInText) {
+  if (row.referencedInText || row.referencedInJson) {
     return (
       <span style={{ color: "var(--ac-warn)", fontSize: "var(--ac-text-sm)", fontWeight: 600 }}>
-        In page text
+        {row.referencedInText ? "In page text" : "In a page file"}
       </span>
     );
   }
-  return <span style={{ color: "var(--ac-ink-3)", fontSize: "var(--ac-text-sm)" }}>Unreferenced</span>;
+  return (
+    <span style={{ color: "var(--ac-ink-3)", fontSize: "var(--ac-text-sm)" }}>
+      {row.referencedInJson === null ? "Not referenced in the database (JSON pages not checked)" : "Unreferenced"}
+    </span>
+  );
 }
 
-function columnsFor(view: string): Array<LedgerColumn<MediaRow>> {
+function reoptimiseCell(row: MediaRow) {
+  if (row.weight !== "heavy") return null;
+  const note = (text: string) => <span style={{ color: "var(--ac-ink-3)", fontSize: "var(--ac-text-xs)" }}>{text}</span>;
+  if (row.provider !== "local") return note("On Cloudinary — can't be replaced from here");
+  if (!isOptimisableImage(row.mimeType)) return note("This format is not re-encoded");
+  return <ReoptimiseButton id={row.id} filename={row.filename} />;
+}
+
+function columnsFor(view: string, jsonCheck: JsonCheck): Array<LedgerColumn<MediaRow>> {
   const base: Array<LedgerColumn<MediaRow>> = [
     {
       key: "file",
@@ -145,6 +158,10 @@ function columnsFor(view: string): Array<LedgerColumn<MediaRow>> {
     },
   ];
 
+  if (view === "heavy") {
+    return [...base, { key: "reoptimise", header: "Make smaller", width: "12rem", cell: reoptimiseCell }];
+  }
+
   if (view !== "orphans") return base;
 
   return [
@@ -157,8 +174,8 @@ function columnsFor(view: string): Array<LedgerColumn<MediaRow>> {
         <DeleteAssetButton
           id={row.id}
           filename={row.filename}
-          unscanned={UNSCANNED_REFERENCE_SOURCES}
-          referencedInText={row.referencedInText}
+          unscanned={unscannedSources(jsonCheck.status === "ready")}
+          referencedInText={row.referencedInText || row.referencedInJson === true}
         />
       ),
     },
@@ -227,7 +244,8 @@ export default async function MediaLibraryPage({
     before: single("before"),
   });
   const basePath = "/admin/media";
-  const columns = columnsFor(view);
+  const columns = columnsFor(view, library.jsonCheck);
+  const json = library.jsonCheck;
 
   return (
     <AdminShell>
@@ -293,14 +311,20 @@ export default async function MediaLibraryPage({
           {view === "orphans" && (
             <Panel className="mb-4">
               <p style={{ color: "var(--ac-ink)", fontWeight: 600, fontSize: "var(--ac-text-base)" }}>
-                &ldquo;Unreferenced&rdquo; means no row in the database points at this file. It does not
-                mean nothing uses it.
+                {json.status === "ready"
+                  ? "“Unreferenced” means no row in the database, no JSON page file and no page in the site's code points at this file."
+                  : "“Unreferenced” here means only that no row in the database points at this file. The JSON page files have not been checked yet."}
               </p>
               <p className="mt-1.5" style={{ color: "var(--ac-ink-2)", fontSize: "var(--ac-text-sm)" }}>
                 Body text on CMS pages, blog posts and homepage sections is searched for the file&rsquo;s
-                key — a match shows as &ldquo;In page text&rdquo;. These are <strong>not</strong> searched:{" "}
-                {UNSCANNED_REFERENCE_SOURCES.join("; ")}. Delete one at a time, and only when you know
-                what it was for.
+                key — a match shows as &ldquo;In page text&rdquo;.{" "}
+                {json.status === "ready"
+                  ? `${json.files.toLocaleString("en-IN")} page files and source files were searched too — a match shows as “In a page file”. `
+                  : json.status === "scanning"
+                    ? "The page files are being searched now; reload in a minute to see which files they use. "
+                    : `The page files could not be searched: ${json.reason} `}
+                These are <strong>not</strong> searched: {unscannedSources(json.status === "ready").join("; ")}.
+                Delete one at a time, and only when you know what it was for.
               </p>
               {!library.textSweepComplete && (
                 <p className="mt-2" style={{ color: "var(--ac-danger)", fontWeight: 600, fontSize: "var(--ac-text-sm)" }}>
@@ -316,9 +340,11 @@ export default async function MediaLibraryPage({
               <p style={{ color: "var(--ac-ink-2)", fontSize: "var(--ac-text-sm)" }}>
                 Images over {formatBytes(HEAVY_BYTES)} or wider than{" "}
                 {HEAVY_WIDTH.toLocaleString("en-IN")} pixels. New uploads over that are stored as a
-                smaller WebP as they arrive. The files already here are not rewritten in place —
-                that is lossy and irreversible, and other pages already point at them. Upload the
-                ones on pages that matter again, and point those pages at the new file.
+                smaller WebP as they arrive. <strong>Re-optimise</strong> makes one already here smaller
+                in place: at most {HEAVY_WIDTH.toLocaleString("en-IN")} pixels wide, in the same format,
+                at the same address, so every page using it keeps working. The original is kept in a
+                private backup folder on the server. Files on Cloudinary, and GIFs, are left as they are.
+                Tick several rows to do them together.
               </p>
             </Panel>
           )}
@@ -342,51 +368,56 @@ export default async function MediaLibraryPage({
           )}
 
           <Section label={SECTION_LABELS[view] ?? "All files"}>
-            <Ledger
-              caption="Uploaded files, newest first"
-              columns={columns}
-              rows={library.rows}
-              toolbar={
-                // A plain GET form: the search term is in the URL, so a
-                // filtered library is a link somebody can send. The hidden
-                // fields keep the view and folder a search is run inside.
-                <form method="get" action={basePath} className="flex w-full max-w-md items-center gap-2">
-                  {view !== "all" && <input type="hidden" name="view" value={view} />}
-                  {folder && <input type="hidden" name="folder" value={folder} />}
-                  <div className="min-w-0 flex-1">
-                    <AdminSearchInput placeholder="Search filename, alt text or key" defaultValue={search ?? ""} />
-                  </div>
-                  <button
-                    type="submit"
-                    className="h-9 shrink-0 rounded-[var(--ac-radius-sm)] border px-3 font-semibold"
-                    style={{
-                      borderColor: "var(--ac-line-strong)",
-                      color: "var(--ac-navy-700)",
-                      background: "var(--ac-surface)",
-                      fontSize: "var(--ac-text-sm)",
-                    }}
-                  >
-                    Search
-                  </button>
-                </form>
-              }
-              getRowKey={(row) => row.id}
-              // One spine, three facts, worst first: a published image with no
-              // alt text is a live accessibility defect; an unpublished one is
-              // untidy; an oversized one is a slow page waiting to happen.
-              getRowState={(row) =>
-                row.alt === "missing" && row.usageCount > 0
-                  ? "danger"
-                  : row.alt === "missing" || row.weight === "heavy"
-                    ? "attention"
-                    : "idle"
-              }
-              basePath={basePath}
-              query={params}
-              total={library.total}
-              pageState={library.pageState}
-              empty={EMPTY_STATES[view] ?? EMPTY_STATES.all}
-            />
+            <LedgerSelectionProvider pageIds={library.rows.map((row) => row.id)} totalMatching={library.total}>
+              <Ledger
+                caption="Uploaded files, newest first"
+                columns={columns}
+                rows={library.rows}
+                selectable
+                getRowLabel={(row) => row.filename}
+                banner={<MediaBulkBar view={view} folders={library.folders.map((entry) => entry.name)} />}
+                toolbar={
+                  // A plain GET form: the search term is in the URL, so a
+                  // filtered library is a link somebody can send. The hidden
+                  // fields keep the view and folder a search is run inside.
+                  <form method="get" action={basePath} className="flex w-full max-w-md items-center gap-2">
+                    {view !== "all" && <input type="hidden" name="view" value={view} />}
+                    {folder && <input type="hidden" name="folder" value={folder} />}
+                    <div className="min-w-0 flex-1">
+                      <AdminSearchInput placeholder="Search filename, alt text or key" defaultValue={search ?? ""} />
+                    </div>
+                    <button
+                      type="submit"
+                      className="h-9 shrink-0 rounded-[var(--ac-radius-sm)] border px-3 font-semibold"
+                      style={{
+                        borderColor: "var(--ac-line-strong)",
+                        color: "var(--ac-navy-700)",
+                        background: "var(--ac-surface)",
+                        fontSize: "var(--ac-text-sm)",
+                      }}
+                    >
+                      Search
+                    </button>
+                  </form>
+                }
+                getRowKey={(row) => row.id}
+                // One spine, three facts, worst first: a published image with no
+                // alt text is a live accessibility defect; an unpublished one is
+                // untidy; an oversized one is a slow page waiting to happen.
+                getRowState={(row) =>
+                  row.alt === "missing" && row.usageCount > 0
+                    ? "danger"
+                    : row.alt === "missing" || row.weight === "heavy"
+                      ? "attention"
+                      : "idle"
+                }
+                basePath={basePath}
+                query={params}
+                total={library.total}
+                pageState={library.pageState}
+                empty={EMPTY_STATES[view] ?? EMPTY_STATES.all}
+              />
+            </LedgerSelectionProvider>
           </Section>
         </>
       )}

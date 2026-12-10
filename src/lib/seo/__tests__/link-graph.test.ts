@@ -190,3 +190,53 @@ describe("schemaHealth", () => {
     ]);
   });
 });
+
+describe("schemaHealth: required properties", () => {
+  it("lists pages with missing properties and counts them by type", () => {
+    const graph = parseLinkGraph({
+      version: 1,
+      builtAt: AT,
+      pages: [
+        { path: "/a/", links: [], schema: { types: ["FAQPage"], invalid: 0, issues: [] } },
+        {
+          path: "/uae/b/",
+          links: [],
+          schema: { types: ["FAQPage", "BreadcrumbList"], invalid: 0, issues: ["FAQPage: question 2 has no name", "FAQPage: question 3 has no name", "BreadcrumbList: item 1 has no position"] },
+        },
+        { path: "/uae/c/", links: [], schema: { types: ["FAQPage"], invalid: 0, issues: ["FAQPage: mainEntity has no questions"] } },
+      ],
+    })!;
+    const health = schemaHealth(graph);
+    expect(health.propertiesChecked).toBe(true);
+    expect(health.incomplete.map((row) => row.path)).toEqual(["/uae/b/", "/uae/c/"]);
+    expect(health.incomplete[0]!.issues).toHaveLength(3);
+    // A page counts once per type, however many of its questions are broken.
+    expect(health.incompleteByType).toEqual([
+      { type: "FAQPage", pages: 2 },
+      { type: "BreadcrumbList", pages: 1 },
+    ]);
+  });
+
+  it("does not read an artefact from before the check as a pass", () => {
+    const graph = parseLinkGraph({
+      version: 1,
+      builtAt: AT,
+      pages: [{ path: "/a/", links: [], schema: { types: ["FAQPage"], invalid: 0 } }],
+    })!;
+    expect(graph.schemaChecked).toBe(false);
+    const health = schemaHealth(graph);
+    expect(health.propertiesChecked).toBe(false);
+    expect(health.incomplete).toEqual([]);
+  });
+
+  it("unions the issues of a page found twice", () => {
+    const graph = buildLinkGraph({
+      pages: [
+        { path: "/a/", schema: { types: ["Course"], issues: ["Course: no name"] } },
+        { path: "/a/", schema: { types: ["Course"], issues: ["Course: no name", "Course: no description"] } },
+      ],
+      builtAt: AT,
+    });
+    expect(graph.pages[0]!.schema.issues).toEqual(["Course: no name", "Course: no description"]);
+  });
+});

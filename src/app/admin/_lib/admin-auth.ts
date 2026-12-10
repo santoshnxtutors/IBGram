@@ -31,8 +31,18 @@ import { ROLE_PERMISSIONS } from "./admin-users";
 import type { AdminPermission, AdminUserRole } from "../_types/admin";
 
 const COOKIE_NAME = "ibgram_admin_session";
+/**
+ * The last time a person actually used the console: a click, a key, a scroll.
+ * Signed and bound to the session's issuedAt, refreshed only by
+ * POST /admin/api/auth/activity (which the shell's IdleWatch sends on real
+ * input) and never by background polling, so an open, unattended tab still
+ * signs out. Both session readers refuse a session whose mark is missing or
+ * older than the idle limit, so the limit holds with the tab closed too.
+ */
+const SEEN_COOKIE = "ibgram_admin_seen";
 const SESSION_TTL_SECONDS = 60 * 60 * 8;
-const REMEMBER_TTL_SECONDS = 60 * 60 * 24 * 14;
+/** "Keep me signed in" lengthens the absolute cap only; the idle limit still applies. Was 14 days. */
+const REMEMBER_TTL_SECONDS = 60 * 60 * 12;
 const FIFTEEN_MINUTES = 15 * 60 * 1000;
 const ONE_HOUR = 60 * 60 * 1000;
 
@@ -89,12 +99,14 @@ export function getAdminCookieName() {
  */
 export const getAdminSession = cache(async (): Promise<AdminSession | null> => {
   const cookieStore = await cookies();
-  return verifySessionToken(cookieStore.get(COOKIE_NAME)?.value);
+  const session = verifySessionToken(cookieStore.get(COOKIE_NAME)?.value);
+  if (!session || !seenIsFresh(session, cookieStore.get(SEEN_COOKIE)?.value)) return null;
+  return session;
 });
 
 export async function requireAdminSession(): Promise<AdminSession> {
   const session = await getAdminSession();
-  if (!session) redirect("/admin/login");
+  if (!session) redirect((await adminSessionIsIdle()) ? "/admin/login/?reason=idle" : "/admin/login");
   return session;
 }
 
@@ -106,10 +118,78 @@ export async function redirectIfAdminSession() {
 export function requireAdminRequest(request: NextRequest): AdminSession | Response {
   const localCookie = request.cookies.get(COOKIE_NAME)?.value;
   const session = verifySessionToken(localCookie);
-  if (!session) {
+  if (!session || !seenIsFresh(session, request.cookies.get(SEEN_COOKIE)?.value)) {
     return jsonNoStore({ error: "Admin session required." }, { status: 401 });
   }
   return session;
+}
+
+/** Minutes without a click, key or scroll before the console signs out: ADMIN_IDLE_MINUTES, 5 to 240, default 30. */
+export function idleLimitMs(): number {
+  const minutes = Number(process.env.ADMIN_IDLE_MINUTES);
+  const whole = Number.isFinite(minutes) && minutes > 0 ? Math.min(240, Math.max(5, Math.round(minutes))) : 30;
+  return whole * 60_000;
+}
+
+/** The activity mark for a session issued at `issuedAt`, as of `at`. Exported for tests. */
+export function sealSeen(issuedAt: number, at: number): string {
+  return `${at}.${createHmac("sha256", getSecret()).update(`admin-seen:${issuedAt}:${at}`).digest("base64url")}`;
+}
+
+/**
+ * Whether `value` is this session's activity mark and younger than the idle
+ * limit. Bound to issuedAt, so a mark from another sign-in does not count.
+ */
+export function seenIsFresh(session: Pick<AdminSession, "issuedAt">, value: string | undefined, now = Date.now()): boolean {
+  if (!value || typeof session.issuedAt !== "number") return false;
+  const at = Number(value.split(".")[0]);
+  if (!Number.isSafeInteger(at) || !safeCompare(value, sealSeen(session.issuedAt, at))) return false;
+  return at <= now + 60_000 && now - at <= idleLimitMs();
+}
+
+/**
+ * Ms before this request's verified activity mark goes stale (0 with no live
+ * session). The shell hands it to IdleWatch, whose clock then starts from the
+ * server's mark instead of from whenever the page happened to mount: a page
+ * render never moves the mark, so a mount is not activity.
+ */
+export async function idleLeftMs(now = Date.now()): Promise<number> {
+  const session = await getAdminSession();
+  if (!session) return 0;
+  const at = Number((await cookies()).get(SEEN_COOKIE)?.value?.split(".")[0]);
+  return Math.max(0, Math.min(idleLimitMs(), at + idleLimitMs() - now));
+}
+
+/**
+ * A correctly signed session whose activity mark has lapsed: signed out for
+ * being idle, not a stranger. Only a cookie this server signed passes, so
+ * telling this caller "sign in again" discloses nothing to anyone else.
+ */
+export async function adminSessionIsIdle(): Promise<boolean> {
+  const cookieStore = await cookies();
+  const session = verifySessionToken(cookieStore.get(COOKIE_NAME)?.value);
+  return Boolean(session) && !seenIsFresh(session!, cookieStore.get(SEEN_COOKIE)?.value);
+}
+
+function seenCookieOptions() {
+  return cookieOptions(Math.ceil(idleLimitMs() / 1000));
+}
+
+/**
+ * The shell's "someone is here" ping. Moves the activity mark forward, and only
+ * for a session that is still within its idle limit: an idle session cannot be
+ * revived by it, only signed in again.
+ */
+export async function handleAdminActivity(request: NextRequest): Promise<Response> {
+  if (!isSameOriginJson(request)) return jsonNoStore({ error: "Not from the admin console." }, { status: 403 });
+  const session = verifySessionToken(request.cookies.get(COOKIE_NAME)?.value);
+  if (!session || !seenIsFresh(session, request.cookies.get(SEEN_COOKIE)?.value)) {
+    return jsonNoStore({ error: "You were signed out after a period without activity.", signedOut: true }, { status: 401 });
+  }
+  const now = Date.now();
+  const response = withNoStoreHeaders(NextResponse.json({ ok: true, idleSeconds: Math.round(idleLimitMs() / 1000) }));
+  response.cookies.set(SEEN_COOKIE, sealSeen(session.issuedAt, now), seenCookieOptions());
+  return response;
 }
 
 export async function handleAdminLogin(request: NextRequest): Promise<Response> {
@@ -205,6 +285,7 @@ export async function handleAdminOtpResend(request: NextRequest): Promise<Respon
 export async function handleAdminLogout(request?: NextRequest): Promise<Response> {
   const response = withNoStoreHeaders(NextResponse.json({ ok: true, redirectTo: "/admin/login" }));
   response.cookies.set(COOKIE_NAME, "", cookieOptions(0));
+  response.cookies.set(SEEN_COOKIE, "", cookieOptions(0));
   // Clearing this browser's cookie does nothing to a copy of it; revoking the row does.
   const session = verifySessionToken(request?.cookies.get(COOKIE_NAME)?.value);
   if (session && request) {
@@ -289,6 +370,7 @@ async function sessionResponse(pending: PendingSignIn, request: NextRequest, ip:
   const response = withNoStoreHeaders(NextResponse.json({ ok: true, redirectTo: "/admin/dashboard" }));
   const session = signSession({ ...pending.identity, sid, mfa: Boolean(cid), issuedAt: now, expiresAt });
   response.cookies.set(COOKIE_NAME, session, cookieOptions(ttl));
+  response.cookies.set(SEEN_COOKIE, sealSeen(now, now), seenCookieOptions());
   response.cookies.set(OTP_COOKIE, "", cookieOptions(0));
   return response;
 }

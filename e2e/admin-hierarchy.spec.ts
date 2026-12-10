@@ -5,7 +5,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 
 import { checkTestDatabase, offLimitsDatabaseUrls } from "../scripts/test-db/guard";
-import { gotoAdmin } from "./helpers";
+import { adminSeenCookie, gotoAdmin } from "./helpers";
 
 /**
  * The access hierarchy in a real browser, against seeded staff:
@@ -44,6 +44,7 @@ async function signInAs(context: BrowserContext, baseURL: string | undefined, us
       secure: url.protocol === "https:",
       sameSite: "Strict",
     },
+    adminSeenCookie(process.env.ADMIN_SESSION_SECRET!, issuedAt, baseURL),
   ]);
 }
 

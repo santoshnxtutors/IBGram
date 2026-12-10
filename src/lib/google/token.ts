@@ -3,15 +3,12 @@ import { createSign } from "node:crypto";
 /**
  * Signing a Google service-account JWT and trading it for an access token.
  *
- * Extracted from `src/lib/gsc/client.ts` when the GA4 panel needed the same
- * forty lines. The alternative was a second copy of an RS256 signing path,
- * which is the kind of duplication that stays identical for a month and then
- * diverges on the detail that matters — the `\n`-repair, the pre-flight signing
- * failure, the 60-second expiry margin — in the copy nobody is testing.
+ * Used by `src/lib/gsc/client.ts`. Kept apart from it so the RS256 signing
+ * path — the `\n`-repair, the pre-flight signing failure, the 60-second expiry
+ * margin — has one copy and its own tests.
  *
- * Scope-keyed cache, not one token: `webmasters` and `analytics.readonly` are
- * different grants, and a single slot would have each call evicting the other's
- * token and re-minting on every request.
+ * Scope-keyed cache, not one token: different scopes are different grants, and
+ * a single slot would have each caller evicting the other's token.
  */
 
 export class GoogleAuthError extends Error {

@@ -48,6 +48,7 @@ const EXEMPT: Record<string, string> = {
   "page.tsx": "Three lines of redirect to dashboard or login. Renders no data.",
   "seo-generator/page.tsx": "A bare redirect to /admin/generator. Renders no data.",
   "users/page.tsx": "A bare redirect to /admin/people (the JSON admin store is retired). Renders no data.",
+  "assets/page.tsx": "A bare redirect to /admin/media (one media library). Renders no data.",
   "dashboard/page.tsx":
     "Everyone's home page, so gating it would lock a viewer out of the console entirely. " +
     "Its money sections are gated individually on money.view instead — see the showMoney prop.",

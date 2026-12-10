@@ -18,6 +18,7 @@ import {
 } from "@/lib/media/assets";
 
 import { NEWEST_FIRST, finishPage, planPage, type PageState } from "../_ui/ledger-state";
+import { addressesMention, loadJsonUsage, peekJsonUsage, type JsonUsage } from "../media/json-usage";
 import { isUnmigratedSchemaError } from "./access";
 
 /**
@@ -31,9 +32,11 @@ import { isUnmigratedSchemaError } from "./access";
  *      ever disagree the TypeScript wins and the page says how many rows it
  *      dropped, because a silently shorter list is how a privacy rule rots.
  *   2. **Usage is counted from foreign keys**, which is exact for every place
- *      that stores an asset ID, and from one bounded text sweep, which is not.
- *      `UNSCANNED_REFERENCE_SOURCES` names what neither covers and the orphan
- *      screen prints it, so "unreferenced" is never read as "safe to delete".
+ *      that stores an asset ID, from one bounded text sweep, which is not, and
+ *      from a cached search of the JSON page files and source under `src`
+ *      (`../media/json-usage.ts`). `UNSCANNED_REFERENCE_SOURCES` names what
+ *      none of them covers and the orphan screen prints it, so "unreferenced"
+ *      is never read as "safe to delete".
  *   3. **Folders are derived from the key**, not from `AssetFolder`. That
  *      table exists and nothing has ever written a row to it.
  */
@@ -51,24 +54,33 @@ export const MEDIA_PAGE_SIZE = 50;
 export const TEXT_SWEEP_CAP = 2000;
 
 /**
+ * The JSON content files, and the hand-written pages beside them. The live
+ * site renders several thousand pages out of the shard files under
+ * `src/lib/<set>/pages/`, none of which the database knows about. They are
+ * searched (see `../media/json-usage.ts`), and this entry is dropped from the
+ * list below once that search has finished.
+ */
+export const JSON_PAGES_SOURCE = "JSON page files and hand-written pages under src (the generated landing pages)";
+
+/**
  * Places an asset URL can hide that nothing here looks at.
  *
- * Printed verbatim on the orphan screen and inside the delete dialog. The JSON
- * content files are the dangerous one: the live site renders several thousand
- * pages out of the shard files under `src/lib/<set>/pages/`, none of which the
- * database knows about, and an image referenced only from one of those would
- * show up here as unreferenced.
+ * Printed verbatim on the orphan screen and inside the delete dialog.
  *
  * (Written with angle brackets rather than a glob on purpose — a glob ending
  * in a star followed by a slash closes this comment, which is exactly how the
  * first version of this file failed to compile.)
  */
 export const UNSCANNED_REFERENCE_SOURCES = [
-  "JSON content files under src/lib (the generated landing pages)",
-  "hand-written React pages and components",
+  JSON_PAGES_SOURCE,
   "e-mail templates and anything already sent",
   "Cloudinary transformations of a URL, which do not contain the key verbatim",
 ] as const;
+
+/** What is still unsearched, given whether the page-file search has finished. */
+export function unscannedSources(jsonChecked: boolean): readonly string[] {
+  return jsonChecked ? UNSCANNED_REFERENCE_SOURCES.filter((source) => source !== JSON_PAGES_SOURCE) : UNSCANNED_REFERENCE_SOURCES;
+}
 
 /** The named foreign keys that point at an Asset, in the order they are shown. */
 const USAGE_RELATIONS = {
@@ -136,7 +148,15 @@ export type MediaRow = {
   usageCount: number;
   /** True when the asset's key was found in page, blog or homepage body text. */
   referencedInText: boolean;
+  /** True when a JSON page file or the site's code mentions it; null until that search has run. */
+  referencedInJson: boolean | null;
 };
+
+/** Where the page-file search stands, for the banner on the orphan screen. */
+export type JsonCheck =
+  | { status: "ready"; files: number }
+  | { status: "scanning" }
+  | { status: "unavailable"; reason: string };
 
 export type MediaLibrary = {
   rows: MediaRow[];
@@ -149,6 +169,7 @@ export type MediaLibrary = {
   counts: { all: number; altMissing: number; orphans: number; heavy: number };
   /** False when the text sweep hit its cap, so nothing may be called an orphan. */
   textSweepComplete: boolean;
+  jsonCheck: JsonCheck;
   error: string | null;
 };
 
@@ -345,6 +366,7 @@ export async function loadMediaLibrary(query: MediaQuery): Promise<MediaLibrary>
     folders: [],
     counts: { all: 0, altMissing: 0, orphans: 0, heavy: 0 },
     textSweepComplete: true,
+    jsonCheck: { status: "scanning" },
     error: null,
   };
 
@@ -375,33 +397,11 @@ export async function loadMediaLibrary(query: MediaQuery): Promise<MediaLibrary>
     const listable = raw.filter((asset) => isListableAsset(asset));
     const privateHidden = raw.length - listable.length;
 
+    // Never waits: the first search of the page files takes seconds, and the
+    // page says "still searching" rather than holding the render for it.
+    const json = peekJsonUsage();
     const rows: MediaRow[] = listable
-      .map((asset) => {
-        const usage: Record<string, number> = {};
-        for (const key of USAGE_KEYS) {
-          const count = asset._count[key] ?? 0;
-          if (count > 0) usage[USAGE_RELATIONS[key]] = count;
-        }
-        return {
-          id: asset.id,
-          filename: asset.filename,
-          key: asset.key,
-          url: asset.url,
-          provider: asset.provider,
-          mimeType: asset.mimeType,
-          sizeBytes: asset.sizeBytes,
-          width: asset.width,
-          height: asset.height,
-          altText: asset.altText,
-          folder: folderOfKey(asset.key),
-          createdAt: asset.createdAt,
-          alt: altVerdict(asset),
-          weight: weightVerdict(asset),
-          usage,
-          usageCount: usageTotal(usage),
-          referencedInText: haystack !== null && asset.key.length > 0 && haystack.includes(asset.key),
-        };
-      })
+      .map((asset) => toRow(asset, haystack, json))
       // `unfiled` has no key prefix to match in SQL, so it is applied here.
       .filter((row) => (folder === UNFILED ? row.folder === UNFILED : true));
 
@@ -413,6 +413,12 @@ export async function loadMediaLibrary(query: MediaQuery): Promise<MediaLibrary>
       folders,
       counts: { all: allCount, altMissing: altMissingCount, orphans: orphanCount, heavy: heavyCount },
       textSweepComplete: haystack !== null,
+      jsonCheck:
+        json === null
+          ? { status: "scanning" }
+          : json.status === "ready"
+            ? { status: "ready", files: json.files }
+            : { status: "unavailable", reason: json.reason },
       error: null,
     };
   } catch (error) {
@@ -427,24 +433,14 @@ export async function loadMediaLibrary(query: MediaQuery): Promise<MediaLibrary>
   }
 }
 
-/**
- * One asset, for the delete confirmation — re-read server-side rather than
- * trusted from the form, and refused outright when it is a private upload.
- */
-export async function loadDeletableAsset(id: string): Promise<MediaRow | null> {
-  const asset = await prisma.asset.findUnique({
-    where: { id },
-    include: { _count: { select: USAGE_SELECT } },
-  });
-  if (!asset || !isListableAsset(asset)) return null;
+type AssetWithUsage = Prisma.AssetGetPayload<{ include: { _count: { select: typeof USAGE_SELECT } } }>;
 
+function toRow(asset: AssetWithUsage, haystack: string | null, json: JsonUsage | null): MediaRow {
   const usage: Record<string, number> = {};
   for (const key of USAGE_KEYS) {
     const count = asset._count[key] ?? 0;
     if (count > 0) usage[USAGE_RELATIONS[key]] = count;
   }
-  const haystack = await textHaystack();
-
   return {
     id: asset.id,
     filename: asset.filename,
@@ -463,5 +459,108 @@ export async function loadDeletableAsset(id: string): Promise<MediaRow | null> {
     usage,
     usageCount: usageTotal(usage),
     referencedInText: haystack !== null && asset.key.length > 0 && haystack.includes(asset.key),
+    referencedInJson: json?.status === "ready" ? addressesMention(json.addresses, asset.key) : null,
   };
+}
+
+/**
+ * One asset, for the delete confirmation — re-read server-side rather than
+ * trusted from the form, and refused outright when it is a private upload.
+ */
+export async function loadDeletableAsset(id: string): Promise<MediaRow | null> {
+  const asset = await prisma.asset.findUnique({
+    where: { id },
+    include: { _count: { select: USAGE_SELECT } },
+  });
+  if (!asset || !isListableAsset(asset)) return null;
+  const [haystack, json] = await Promise.all([textHaystack(), loadJsonUsage()]);
+  return toRow(asset, haystack, json);
+}
+
+/* -------------------------------------------------------------- moving */
+
+/** Hand-checked identifiers only — never anything from a request. */
+const ident = (name: string) => Prisma.raw(`"${name}"`);
+
+/**
+ * Text and JSON columns an upload address can be pasted into. A mention in any
+ * of them refuses a move: rewriting an address inside somebody's HTML or JSON
+ * is a string edit on content, and a wrong one breaks the page silently.
+ */
+const CONTENT_COLUMNS: ReadonlyArray<readonly [table: string, column: string, label: string]> = [
+  ["PageBlock", "body", "landing page text"],
+  ["PageBlock", "items", "landing page blocks"],
+  ["PageFaq", "answer", "a landing page FAQ"],
+  ["FaqItem", "answer", "an FAQ"],
+  ["BlogPost", "body", "a blog post"],
+  ["BlogPost", "schemaJson", "a blog post's schema"],
+  ["HomepageSection", "body", "the homepage"],
+  ["HomepageSection", "itemsJson", "the homepage"],
+  ["HomepageSection", "settingsJson", "the homepage"],
+  ["FooterBlock", "body", "the footer"],
+  ["FooterBlock", "itemsJson", "the footer"],
+  ["TutorReachPage", "body", "a tutor reach page"],
+  ["Tutor", "bio", "a tutor profile"],
+  ["Tutor", "about", "a tutor profile"],
+  ["Testimonial", "longStory", "a testimonial"],
+  ["SuccessStory", "longStory", "a success story"],
+  ["EmailTemplate", "bodyHtml", "an e-mail template"],
+  ["EmailTemplate", "bodyText", "an e-mail template"],
+  ["SiteSetting", "value", "a site setting"],
+  ["SeoSetting", "value", "an SEO setting"],
+  ["PageMetadata", "metadataJson", "page metadata"],
+];
+
+/**
+ * Columns holding one address copied whole by the media picker. A move
+ * rewrites these in its own transaction, but only on an exact match of a
+ * shape this app writes (`addressFormsOf`); any other mention — an absolute
+ * URL, a query string — refuses the move instead.
+ */
+const ADDRESS_COLUMNS: ReadonlyArray<readonly [table: string, column: string, label: string]> = [
+  ["Tutor", "avatarUrl", "a tutor photo"],
+  ["User", "avatarUrl", "an account photo"],
+  ["StaffMember", "photoUrl", "a staff photo"],
+  ["TutorResource", "url", "a tutor resource link"],
+  ["CtaBlock", "buttonUrl", "a button link"],
+];
+
+/** The two addresses a local upload has been stored under over the years. */
+export function addressFormsOf(key: string): [string, string] {
+  return [`/api/media/${key}`, `/uploads/${key}`];
+}
+
+/**
+ * Where, outside the foreign keys, the database still mentions this key in a
+ * way a move cannot rewrite. Empty means a move is safe as far as the database
+ * goes. Throws when it cannot tell — a table missing, the query failing — and
+ * the caller refuses on a throw.
+ */
+export async function unrewritableMentions(key: string): Promise<string[]> {
+  const forms = addressFormsOf(key);
+  const checks = [
+    ...CONTENT_COLUMNS.map(
+      ([table, column, label]) =>
+        Prisma.sql`(SELECT ${label}::text AS label FROM ${ident(table)} WHERE strpos(${ident(column)}::text, ${key}::text) > 0 LIMIT 1)`,
+    ),
+    ...ADDRESS_COLUMNS.map(
+      ([table, column, label]) =>
+        Prisma.sql`(SELECT ${label}::text AS label FROM ${ident(table)} WHERE strpos(${ident(column)}, ${key}::text) > 0 AND ${ident(column)} NOT IN (${Prisma.join(forms)}) LIMIT 1)`,
+    ),
+  ];
+  const rows = await prisma.$queryRaw<Array<{ label: string }>>(Prisma.join(checks, " UNION ALL "));
+  return [...new Set(rows.map((row) => row.label))];
+}
+
+/** Rewrites every exact copy of the old address to the new one, inside the move's transaction. */
+export async function rewriteAddressCopies(tx: Prisma.TransactionClient, oldKey: string, newKey: string): Promise<number> {
+  const from = addressFormsOf(oldKey);
+  const to = addressFormsOf(newKey);
+  let changed = 0;
+  for (const [table, column] of ADDRESS_COLUMNS) {
+    for (let index = 0; index < from.length; index += 1) {
+      changed += await tx.$executeRaw`UPDATE ${ident(table)} SET ${ident(column)} = ${to[index]} WHERE ${ident(column)} = ${from[index]}`;
+    }
+  }
+  return changed;
 }

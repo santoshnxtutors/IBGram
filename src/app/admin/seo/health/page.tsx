@@ -1,12 +1,20 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { contentSet } from "@/lib/seo/orphans";
 import { AdminShell } from "../../_components/AdminShell";
 import { AdminPageHeader } from "../../_components/AdminPrimitives";
 import { requireCapability } from "../../_lib/access";
 import { Ledger, type LedgerColumn } from "../../_ui/ledger";
 import { StatusDot, type DotTone } from "../../_ui/marks";
+import { clampPage, offsetFor, parsePage, type QueryInput } from "../../_ui/ledger-state";
 import { MetricRail, Panel, Section } from "../../_ui/page-shell";
-import { BUILD_COMMAND, loadSeoHealth, type SeoHealth } from "./data";
+import { BUILD_COMMAND, internalLinksHref, loadCommitGap, loadSeoHealth, type SeoHealth } from "./data";
+
+const BASE = "/admin/seo/health";
+const ORPHAN_CSV = `${BASE}/orphans`;
+
+const linkStyle = { color: "var(--ac-azure-600)", textDecoration: "underline", textUnderlineOffset: "2px" } as const;
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "SEO health | IB Gram Admin" };
@@ -132,14 +140,32 @@ function NoArtefact({ health }: { health: SeoHealth }) {
   );
 }
 
-function OrphanBoard({ health }: { health: SeoHealth }) {
+function OrphanBoard({ health, query }: { health: SeoHealth; query: Record<string, string | string[] | undefined> }) {
   const report = health.orphans;
   if (!report) return null;
+
+  const rawSet = query.set;
+  const selected = (Array.isArray(rawSet) ? rawSet[0] : rawSet) || null;
 
   type SetRow = (typeof report.bySet)[number];
   const columns: LedgerColumn<SetRow>[] = [
     { key: "set", header: "Content set", width: "12rem", primary: true, cell: (row) => <Path value={`/${row.set}/`} /> },
-    { key: "orphans", header: "Orphans", width: "6rem", align: "right", cell: (row) => <span className="ac-num">{row.orphans.toLocaleString()}</span> },
+    {
+      key: "orphans",
+      header: "Orphans",
+      width: "6rem",
+      align: "right",
+      cell: (row) => (
+        <Link
+          href={`${BASE}?set=${encodeURIComponent(row.set)}#orphan-list`}
+          className="ac-num"
+          style={linkStyle}
+          aria-label={`List the ${row.orphans.toLocaleString()} orphans in /${row.set}/`}
+        >
+          {row.orphans.toLocaleString()}
+        </Link>
+      ),
+    },
     { key: "total", header: "Pages", width: "6rem", align: "right", cell: (row) => <span className="ac-num">{row.total.toLocaleString()}</span> },
     {
       key: "percent",
@@ -158,7 +184,16 @@ function OrphanBoard({ health }: { health: SeoHealth }) {
   const rows = report.bySet.filter((row) => row.orphans > 0);
 
   return (
-    <Section label="Orphans — pages nothing links to">
+    <Section
+      label="Orphans — pages nothing links to"
+      actions={
+        report.orphans.length > 0 ? (
+          <a href={ORPHAN_CSV} download className="text-[length:var(--ac-text-sm)]" style={linkStyle}>
+            Download all {report.orphans.length.toLocaleString()} (CSV)
+          </a>
+        ) : null
+      }
+    >
       <Verdict tone={report.orphans.length === 0 ? "ok" : worst && worst.percent >= 50 ? "danger" : "warn"}>
         {report.orphans.length === 0
           ? `Every one of the ${report.total.toLocaleString()} pages in the sitemap has at least one inbound internal link.`
@@ -179,9 +214,115 @@ function OrphanBoard({ health }: { health: SeoHealth }) {
         }}
       />
       <p className="mt-2 text-[length:var(--ac-text-xs)] leading-5" style={{ color: "var(--ac-ink-3)" }}>
-        Grouped by first path segment on purpose. A flat list of {report.orphans.length.toLocaleString()} paths
-        is not a task; one set at a high percentage is.
+        Grouped by first path segment: one set at a high percentage is one template to fix. Select an
+        orphan count to list that set&apos;s pages.
       </p>
+      {selected && <OrphanList orphans={report.orphans} set={selected} query={query} />}
+    </Section>
+  );
+}
+
+function OrphanList({ orphans, set, query }: { orphans: string[]; set: string; query: QueryInput }) {
+  const paths = orphans.filter((path) => contentSet(path) === set);
+  const pageState = clampPage(parsePage(query, 100), paths.length);
+  const start = offsetFor(pageState);
+  const rows = paths.slice(start, start + pageState.pageSize);
+
+  const columns: LedgerColumn<string>[] = [
+    { key: "path", header: "Path", width: "22rem", primary: true, cell: (path) => <Path value={path} /> },
+    { key: "set", header: "Content set", width: "10rem", hideOnMobile: true, cell: (path) => <Path value={`/${contentSet(path)}/`} /> },
+    {
+      key: "links",
+      header: "Internal links",
+      width: "10rem",
+      cell: (path) => (
+        <Link href={internalLinksHref(path)} style={linkStyle} aria-label={`Edit links for ${path}`}>
+          Edit links
+        </Link>
+      ),
+    },
+  ];
+
+  return (
+    <div id="orphan-list" className="mt-5">
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h3 className="text-[length:var(--ac-text-base)] font-semibold" style={{ color: "var(--ac-ink)" }}>
+          {paths.length.toLocaleString()} orphan{paths.length === 1 ? "" : "s"} in <span className="ac-num">/{set}/</span>
+        </h3>
+        <span className="flex flex-wrap gap-x-4 text-[length:var(--ac-text-sm)]">
+          <a href={`${ORPHAN_CSV}?set=${encodeURIComponent(set)}`} download style={linkStyle}>
+            CSV of this set
+          </a>
+          <Link href={`${BASE}#orphans`} style={linkStyle}>
+            Close list
+          </Link>
+        </span>
+      </div>
+      <Ledger
+        columns={columns}
+        rows={rows}
+        getRowKey={(path) => path}
+        caption={`Orphaned pages in /${set}/`}
+        basePath={BASE}
+        query={query}
+        total={paths.length}
+        pageState={pageState}
+        empty={{ title: `No orphans in /${set}/`, detail: "Nothing in this set lacks an inbound link, or the set name is not in the last crawl." }}
+      />
+      <p className="mt-2 text-[length:var(--ac-text-xs)] leading-5" style={{ color: "var(--ac-ink-3)" }}>
+        An orphan is fixed by linking to it from another page. &ldquo;Edit links&rdquo; opens the internal-link
+        ledger searched for the path, which lists every stored link that already points there.
+      </p>
+    </div>
+  );
+}
+
+type CommitGapView = Awaited<ReturnType<typeof loadCommitGap>>;
+
+const COMMIT_TONE: Record<CommitGapView["state"], DotTone> = {
+  "up-to-date": "ok",
+  behind: "danger",
+  ahead: "warn",
+  diverged: "danger",
+  "live-unknown": "idle",
+  unchecked: "warn",
+};
+
+function CommitBoard({ gap }: { gap: CommitGapView }) {
+  type CommitRow = CommitGapView["notLive"][number];
+  const columns: LedgerColumn<CommitRow>[] = [
+    { key: "sha", header: "Commit", width: "6rem", primary: true, cell: (row) => <span className="ac-num">{row.sha.slice(0, 7)}</span> },
+    { key: "title", header: "Title", width: "28rem", cell: (row) => <span style={{ overflowWrap: "anywhere", color: "var(--ac-ink-2)" }}>{row.title}</span> },
+    {
+      key: "date",
+      header: "Committed",
+      width: "8rem",
+      hideOnMobile: true,
+      cell: (row) => <span className="ac-num" style={{ color: "var(--ac-ink-3)" }}>{row.date ? row.date.slice(0, 10) : "—"}</span>,
+    },
+  ];
+
+  return (
+    <Section label="Live release versus GitHub main">
+      <Verdict tone={COMMIT_TONE[gap.state]}>{gap.verdict}</Verdict>
+      <p className="mb-3 text-[length:var(--ac-text-xs)] leading-5" style={{ color: "var(--ac-ink-3)" }}>
+        Live: <span className="ac-num">{gap.live ?? "unknown"}</span>. Main:{" "}
+        <span className="ac-num">{gap.main ? gap.main.sha.slice(0, 7) : "unknown"}</span>
+        {gap.main ? ` (${gap.main.title})` : ""}. Asked GitHub at {gap.checkedAt.toISOString().slice(11, 16)} UTC;
+        the answer is reused for ten minutes.
+      </p>
+      {gap.notLive.length > 0 && (
+        <>
+          <Ledger
+            columns={columns}
+            rows={gap.notLive}
+            getRowKey={(row) => row.sha}
+            getRowState={() => "attention"}
+            caption="Commits on main that are not live, newest first"
+          />
+          <Capped shown={gap.notLive.length} total={gap.notLiveTotal} noun="commits" />
+        </>
+      )}
     </Section>
   );
 }
@@ -479,20 +620,86 @@ function SchemaBoard({ health }: { health: SeoHealth }) {
       {report.byType.length > 0 && (
         <p className="mt-2 text-[length:var(--ac-text-xs)] leading-5" style={{ color: "var(--ac-ink-3)" }}>
           Types in use: {report.byType.slice(0, 8).map((row) => `${row.type} (${row.pages.toLocaleString()})`).join(", ")}
-          {report.byType.length > 8 ? ", …" : ""}. This board checks that markup is present and parses,
-          not that every property is correct — the two failures that cost rich results here are an
-          absent block and one Google cannot read.
+          {report.byType.length > 8 ? ", …" : ""}.
         </p>
       )}
+      <RequiredPropertiesBoard report={report} />
     </Section>
   );
 }
 
-export default async function AdminSeoHealthPage() {
+function RequiredPropertiesBoard({ report }: { report: NonNullable<SeoHealth["schema"]> }) {
+  const SHOWN = 100;
+  type Row = (typeof report.incomplete)[number];
+  const columns: LedgerColumn<Row>[] = [
+    { key: "path", header: "Page", width: "18rem", primary: true, cell: (row) => <Path value={row.path} /> },
+    {
+      key: "issues",
+      header: "Missing",
+      width: "28rem",
+      cell: (row) => (
+        <span style={{ overflowWrap: "anywhere", color: "var(--ac-ink-2)" }}>
+          {row.issues.slice(0, 3).join("; ")}
+          {row.issues.length > 3 ? `; +${row.issues.length - 3} more` : ""}
+        </span>
+      ),
+    },
+  ];
+
+  if (!report.propertiesChecked) {
+    return (
+      <Panel className="mt-4">
+        <p className="text-[length:var(--ac-text-sm)] leading-6" style={{ color: "var(--ac-ink-2)" }}>
+          Required properties were not checked: this crawl was built before the check existed. Run{" "}
+          <span className="ac-num">{BUILD_COMMAND}</span> again to get the list.
+        </p>
+      </Panel>
+    );
+  }
+
+  const byType = report.incompleteByType.map((row) => `${row.type} on ${row.pages.toLocaleString()}`).join(", ");
+  return (
+    <div className="mt-5">
+      <h3 className="mb-2 text-[length:var(--ac-text-base)] font-semibold" style={{ color: "var(--ac-ink)" }}>
+        Missing required properties
+      </h3>
+      <Verdict tone={report.incomplete.length > 0 ? "danger" : "ok"}>
+        {report.incomplete.length === 0
+          ? "No crawled page is missing a required property on the types checked below."
+          : `${report.incomplete.length.toLocaleString()} page(s) carry structured data missing a required property (${byType}). On FAQPage, BreadcrumbList, LocalBusiness, Course, JobPosting and Product, Google does not show the rich result for that block.`}
+      </Verdict>
+      {report.incomplete.length > 0 && (
+        <>
+          <Ledger
+            columns={columns}
+            rows={report.incomplete.slice(0, SHOWN)}
+            getRowKey={(row) => row.path}
+            getRowState={() => "danger"}
+            caption="Pages whose structured data lacks a required property"
+          />
+          <Capped shown={SHOWN} total={report.incomplete.length} noun="pages" />
+        </>
+      )}
+      <p className="mt-2 text-[length:var(--ac-text-xs)] leading-5" style={{ color: "var(--ac-ink-3)" }}>
+        Checked: FAQPage (each question&apos;s name and acceptedAnswer.text), BreadcrumbList (position and
+        name on every crumb, item on all but the last), LocalBusiness (name, address), Course (name,
+        description, including a Course nested in an offer catalogue), JobPosting, Product, and name on
+        Person and Service (not a Google requirement; a nameless one describes nothing). Other types are
+        not checked.
+      </p>
+    </div>
+  );
+}
+
+export default async function AdminSeoHealthPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   // Ungated, this hands any signed-in staff member the full defect list for
   // every URL on the site, including the ones that are not supposed to be live.
   await requireCapability("seo.manage");
-  const health = await loadSeoHealth();
+  const [query, health, commits] = await Promise.all([searchParams, loadSeoHealth(), loadCommitGap()]);
 
   const metrics = [
     { label: "Redirect loops", value: health.redirects.loops },
@@ -503,6 +710,14 @@ export default async function AdminSeoHealthPage() {
     { label: "Canonical conflicts", value: health.canonical ? health.canonical.total.toLocaleString() : "—" },
     { label: "Duplicate groups", value: health.duplicates ? health.duplicates.total.toLocaleString() : "—" },
     { label: "No structured data", value: health.schema ? health.schema.without.toLocaleString() : "—" },
+    {
+      label: "Incomplete schema",
+      value: health.schema?.propertiesChecked ? health.schema.incomplete.length.toLocaleString() : "—",
+    },
+    {
+      label: "Commits not live",
+      value: commits.state === "live-unknown" || commits.state === "unchecked" ? "—" : commits.notLiveTotal.toLocaleString(),
+    },
   ];
 
   return (
@@ -510,13 +725,15 @@ export default async function AdminSeoHealthPage() {
       <AdminPageHeader
         eyebrow="SEO"
         title="SEO health"
-        description="The internal-link graph, the deploy gap in both directions, redirect chains and loops, canonical conflicts, duplicate metadata and structured-data coverage."
+        description="The live commit against GitHub main, the internal-link graph, the deploy gap in both directions, redirect chains and loops, canonical conflicts, duplicate metadata and structured data."
       />
       <Freshness health={health} />
       <MetricRail metrics={metrics} />
+      <CommitBoard gap={commits} />
       {health.artefact.state === "ok" ? (
         <>
-          <OrphanBoard health={health} />
+          <div id="orphans" />
+          <OrphanBoard health={health} query={query} />
           <DeployGapBoard health={health} />
         </>
       ) : (

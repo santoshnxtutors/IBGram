@@ -1,4 +1,26 @@
+import { createHmac } from "node:crypto";
+
 import { expect, type Page } from "@playwright/test";
+
+/**
+ * The activity mark the console requires next to its session cookie, or it
+ * signs out as idle. Mirrors sealSeen() in src/app/admin/_lib/admin-auth.ts;
+ * `issuedAt` must be the one in that session's payload. Stamped with the real
+ * Date.now(), never E2E_CLOCK: the server checks it against its own clock.
+ */
+export function adminSeenCookie(secret: string, issuedAt: number, baseURL: string | undefined) {
+  const at = Date.now();
+  const url = new URL(baseURL ?? "http://localhost:3000");
+  return {
+    name: "ibgram_admin_seen",
+    value: `${at}.${createHmac("sha256", secret).update(`admin-seen:${issuedAt}:${at}`).digest("base64url")}`,
+    domain: url.hostname,
+    path: "/admin",
+    httpOnly: true,
+    secure: url.protocol === "https:",
+    sameSite: "Strict" as const,
+  };
+}
 
 /**
  * Navigate to an admin route and wait until the console is actually interactive.

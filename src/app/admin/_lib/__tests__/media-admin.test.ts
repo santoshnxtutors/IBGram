@@ -21,6 +21,12 @@ vi.mock("@/lib/db", () => ({
   },
 }));
 vi.mock("../access", () => ({ isUnmigratedSchemaError: () => false }));
+// Not the real 400 MB search of src: these tests are about paging.
+vi.mock("../../media/json-usage", () => ({
+  peekJsonUsage: () => null,
+  loadJsonUsage: async () => ({ status: "unavailable", reason: "not in tests" }),
+  addressesMention: () => false,
+}));
 
 const { loadMediaLibrary } = await import("../media-admin");
 const { KEYSET_THRESHOLD, encodeCursor } = await import("../../_ui/ledger-state");

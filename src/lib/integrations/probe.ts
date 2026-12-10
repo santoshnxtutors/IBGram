@@ -293,10 +293,9 @@ const PROBES: Record<IntegrationKey, Probe> = {
   },
 
   async gsc(config, secrets) {
-    const token = await googleAccessToken(
-      secrets.serviceAccountJson ?? "",
-      "https://www.googleapis.com/auth/webmasters.readonly",
-    );
+    // The scope the boards actually use (src/lib/gsc/client.ts). The read-only
+    // one passed here while sitemap resubmission, which needs this one, failed.
+    const token = await googleAccessToken(secrets.serviceAccountJson ?? "", "https://www.googleapis.com/auth/webmasters");
     const { status, body } = await call("https://www.googleapis.com/webmasters/v3/sites", {
       headers: { authorization: `Bearer ${token}` },
     });
@@ -304,44 +303,33 @@ const PROBES: Record<IntegrationKey, Probe> = {
       return { ok: false, message: `Search Console answered HTTP ${status}. ${describe(body)}` };
     }
     const wanted = config.siteUrl?.trim();
-    const owned = ((): string[] => {
+    const levels = ((): Map<string, string> => {
       try {
-        const entries = (JSON.parse(body) as { siteEntry?: Array<{ siteUrl?: unknown }> }).siteEntry ?? [];
-        return entries.map((entry) => String(entry.siteUrl ?? "")).filter(Boolean);
+        const entries = (JSON.parse(body) as { siteEntry?: Array<{ siteUrl?: unknown; permissionLevel?: unknown }> }).siteEntry ?? [];
+        return new Map(entries.map((entry) => [String(entry.siteUrl ?? ""), String(entry.permissionLevel ?? "")] as const).filter(([url]) => url));
       } catch {
-        return [];
+        return new Map();
       }
     })();
+    const owned = [...levels.keys()];
     if (wanted && !owned.includes(wanted)) {
       return {
         ok: false,
         message: `The service account works, but it does not have access to ${wanted}. It can see: ${owned.join(", ") || "no properties at all"}. Add its client_email as a user on that property in Search Console.`,
       };
     }
+    // Submitting a sitemap needs Owner or Full user; a Restricted user can read the boards but not resubmit.
+    const level = wanted ? levels.get(wanted) : undefined;
+    if (level && level !== "siteOwner" && level !== "siteFullUser") {
+      return {
+        ok: false,
+        message: `The service account can read ${wanted} but is only "${level}" there, so sitemap resubmission will be refused. Make its client_email a Full user or Owner of that property in Search Console.`,
+      };
+    }
     return {
       ok: true,
       message: `Search Console accepted the service account. It owns ${owned.length} ${owned.length === 1 ? "property" : "properties"}.`,
     };
-  },
-
-  async ga4(config, secrets) {
-    const token = await googleAccessToken(
-      secrets.serviceAccountJson ?? "",
-      "https://www.googleapis.com/auth/analytics.readonly",
-    );
-    const property = (config.propertyId ?? "").replace(/^properties\//, "");
-    const { status, body } = await call(
-      `https://analyticsdata.googleapis.com/v1beta/properties/${encodeURIComponent(property)}/metadata`,
-      { headers: { authorization: `Bearer ${token}` } },
-    );
-    if (status === 200) return { ok: true, message: `GA4 property ${property} answered with its metadata.` };
-    if (status === 403) {
-      return {
-        ok: false,
-        message: `The service account is valid but has no access to GA4 property ${property}. Add its client_email as a Viewer under Admin → Property access management.`,
-      };
-    }
-    return { ok: false, message: `GA4 answered HTTP ${status}. ${describe(body)}` };
   },
 
   async "google-calendar"(config, secrets) {

@@ -14,7 +14,6 @@
 
 export const INTEGRATION_KEYS = [
   "gsc",
-  "ga4",
   "razorpay",
   "ses",
   "s3",
@@ -201,16 +200,6 @@ export const PROVIDERS: readonly ProviderDef[] = [
     ],
     envNames: ["GSC_SERVICE_ACCOUNT_JSON", "GSC_SITE_URL", "(Iamuseragent.json in the repo root)"],
     probeDescription: "Signs a token with the service account and lists the properties it owns.",
-    readAtRuntime: true,
-  },
-  {
-    key: "ga4",
-    name: "Google Analytics 4",
-    blurb: "Sessions and conversions. Nothing user-facing breaks when it is down.",
-    configFields: [{ key: "propertyId", label: "Property id", placeholder: "123456789", required: true }],
-    secretFields: [{ key: "serviceAccountJson", label: "Service account JSON", required: true }],
-    envNames: ["GA4_SERVICE_ACCOUNT_JSON", "GA4_PROPERTY_ID"],
-    probeDescription: "Reads the property's metadata with the service account.",
     readAtRuntime: true,
   },
   {

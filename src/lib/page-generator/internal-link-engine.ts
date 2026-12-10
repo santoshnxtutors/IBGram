@@ -11,7 +11,74 @@ const GLOBAL_LINKS = [
   { targetPageId: "IBG_CONTACT", targetUrl: "/contact-us/", anchorText: "book an IB tutor consultation", linkContext: "CTA", linkType: "cta" },
 ] as const;
 
-export function buildInternalLinksForInput(input: SeoGeneratorInput, sourcePageId: string): GeneratedInternalLink[] {
+/**
+ * Active anchor-text variants (the admin's AnchorTextVariant rows), keyed by
+ * `normaliseTargetPath`. Absent or empty means "write the anchors exactly as
+ * before variants existed" — production has no rows, and an empty table must
+ * not change a single generated link.
+ */
+export type AnchorVariants = ReadonlyMap<string, ReadonlyArray<{ id: string; anchorText: string; weight: number }>>;
+
+/** `/IB-Tutors/Gurugram/?x#y` and `/ib-tutors/gurugram` are one destination. */
+export function normaliseTargetPath(url: string): string {
+  let path = url.trim().split("#")[0]!.split("?")[0]!;
+  const absolute = /^https?:\/\/[^/]+(\/.*)?$/i.exec(path);
+  if (absolute) path = absolute[1] ?? "/";
+  path = path.toLowerCase().replace(/\/{2,}/g, "/");
+  return path.length > 1 ? path.replace(/\/+$/, "") : path;
+}
+
+/** FNV-1a: tiny, stable across runs and runtimes, which is all the rotation needs. */
+function hash32(value: string): number {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
+/**
+ * One variant for one (source page, target) pair, weighted, and the same pair
+ * always gets the same one — a page regenerated tomorrow keeps its anchor, and
+ * the rotation happens ACROSS pages rather than across regenerations.
+ * Null when no variant has a positive weight.
+ */
+export function pickAnchorVariant(
+  pool: ReadonlyArray<{ id: string; anchorText: string; weight: number }>,
+  sourcePageId: string,
+  targetUrl: string,
+): string | null {
+  // Sorted by id so the database's row order cannot change the pick.
+  const usable = pool.filter((variant) => variant.weight > 0 && variant.anchorText.trim()).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const total = usable.reduce((sum, variant) => sum + variant.weight, 0);
+  if (total === 0) return null;
+  let ticket = hash32(`${sourcePageId}|${normaliseTargetPath(targetUrl)}`) % total;
+  for (const variant of usable) {
+    if (ticket < variant.weight) return variant.anchorText.trim();
+    ticket -= variant.weight;
+  }
+  return null;
+}
+
+/** Swap in a variant anchor wherever the target has one; every other link is returned untouched. */
+export function applyAnchorVariants<T extends { sourcePageId: string; targetUrl: string; anchorText: string }>(
+  links: T[],
+  variants?: AnchorVariants,
+): T[] {
+  if (!variants || variants.size === 0) return links;
+  return links.map((link) => {
+    const pool = variants.get(normaliseTargetPath(link.targetUrl));
+    const anchorText = pool ? pickAnchorVariant(pool, link.sourcePageId, link.targetUrl) : null;
+    return anchorText ? { ...link, anchorText } : link;
+  });
+}
+
+export function buildInternalLinksForInput(
+  input: SeoGeneratorInput,
+  sourcePageId: string,
+  variants?: AnchorVariants,
+): GeneratedInternalLink[] {
   const citySlug = normalizeGeneratedSlug(input.citySlug || input.cityName);
   const cityName = input.cityName;
   const candidates: Array<Omit<GeneratedInternalLink, "linkId" | "sourcePageId" | "followStatus" | "isCrawlable" | "linkStatus">> = [
@@ -86,7 +153,12 @@ export function buildInternalLinksForInput(input: SeoGeneratorInput, sourcePageI
     });
   });
 
-  return dedupeLinks(candidates).slice(0, 20).map((link, index) => hydrateLink(link, sourcePageId, index));
+  // Variants are applied after dedupe and the cap, so they change which words a
+  // link uses and never which links a page gets.
+  return applyAnchorVariants(
+    dedupeLinks(candidates).slice(0, 20).map((link, index) => hydrateLink(link, sourcePageId, index)),
+    variants,
+  );
 }
 
 export function buildInternalLinksForGeneratedPage(page: GeneratedSeoPage, allPages: GeneratedSeoPage[] = []): GeneratedInternalLink[] {

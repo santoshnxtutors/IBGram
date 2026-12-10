@@ -17,11 +17,13 @@ import { Timestamp } from "../../_ui/marks";
 // server-only loader, so nothing here can ever pull `server-only` into a
 // bundle that is not allowed to have it.
 import type { GscFailure } from "@/lib/gsc/client";
+import { RANGE_PRESETS, type RangeSelection } from "@/lib/gsc/ranges";
 import type { Quota } from "@/lib/gsc/scoring";
 
 export const GSC_BOARDS = [
   { href: "/admin/seo/performance", label: "Performance" },
   { href: "/admin/seo/ctr-opportunities", label: "CTR gaps" },
+  { href: "/admin/seo/problem-pages", label: "Problem pages" },
   { href: "/admin/seo/movement", label: "Movement" },
   { href: "/admin/seo/coverage", label: "Coverage" },
   { href: "/admin/seo/inspect", label: "Inspect a URL" },
@@ -70,21 +72,12 @@ export function GscNotice({
   failure,
   what,
 }: {
-  /**
-   * `reason` is widened to `string` so the GA4 panel can use this component.
-   *
-   * `Ga4FailureReason` is a different union with its own members
-   * (`not-configured`, `unavailable`), and the alternative was a second notice
-   * box on the same screen with its own colours and its own wording for the
-   * same four situations. Only the tone depends on the value, and an unknown
-   * reason falls to the warn tone, which is the safe side.
-   */
-  failure: { reason: string; message: string } | Pick<GscFailure, "reason" | "message">;
+  /** Only the reason and the sentence: callers rewrite the message for a secondary failure. */
+  failure: Pick<GscFailure, "reason" | "message">;
   what: string;
 }) {
-  // `not-configured` is deliberately NOT danger: nothing is broken, somebody
-  // has not finished connecting it yet, and a red box for an unstarted setup
-  // step teaches people to ignore red boxes.
+  // A refused or missing key is red; a rate limit or an outage clears on its
+  // own, so it is amber.
   const danger = failure.reason === "unauthorised" || failure.reason === "no-credentials";
   return (
     <div
@@ -297,6 +290,8 @@ export function TextField({
   defaultValue,
   required,
   type = "text",
+  min,
+  max,
 }: {
   name: string;
   label: string;
@@ -304,6 +299,8 @@ export function TextField({
   defaultValue?: string;
   required?: boolean;
   type?: string;
+  min?: string;
+  max?: string;
 }) {
   return (
     <label className="block min-w-0 flex-1">
@@ -314,6 +311,8 @@ export function TextField({
         placeholder={placeholder}
         defaultValue={defaultValue}
         required={required}
+        min={min}
+        max={max}
         className="w-full rounded-[var(--ac-radius-sm)] border px-2.5 py-1.5 text-[length:var(--ac-text-sm)]"
         style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" }}
       />
@@ -347,6 +346,91 @@ export function SwitchRow({
           {option.label}
         </Link>
       ))}
+    </div>
+  );
+}
+
+/**
+ * The window switch the boards share: preset links, the comparison as links,
+ * and a GET form for custom dates. All of it is the URL, so a chosen window
+ * is a link somebody else opens to the same figures.
+ *
+ * The date inputs carry Search Console's own limits as min/max; the server
+ * re-checks them (`parseRangeSelection`) and says what it changed, because
+ * min/max is a hint a typed URL ignores.
+ */
+export function RangeControl({
+  action,
+  selection,
+  keep = {},
+  withComparison = true,
+}: {
+  /** The board's own path, trailing slash included. */
+  action: string;
+  selection: RangeSelection;
+  /** The board's other params, kept across a window change. */
+  keep?: Record<string, string | null | undefined>;
+  withComparison?: boolean;
+}) {
+  const kept = Object.entries(keep).filter((entry): entry is [string, string] => Boolean(entry[1]));
+  const year = withComparison && selection.comparison === "year";
+  const href = (params: Record<string, string>) => `${action}?${new URLSearchParams([...kept, ...Object.entries(params)])}`;
+  const windowParams = Object.fromEntries(Object.entries(selection.params).filter(([key]) => key !== "compare"));
+
+  return (
+    <div className="mb-3">
+      <SwitchRow
+        label="Window"
+        options={RANGE_PRESETS.map((preset) => ({
+          href: href({ range: String(preset), ...(year ? { compare: "year" } : {}) }),
+          label: `${preset} days`,
+          active: selection.days === preset,
+        }))}
+      />
+      {withComparison && (
+        <SwitchRow
+          label="Compare with"
+          options={[
+            { href: href(windowParams), label: "Previous period", active: !year },
+            { href: href({ ...windowParams, compare: "year" }), label: "Same dates last year", active: year },
+          ]}
+        />
+      )}
+      <form method="get" action={action} className="mb-3 flex flex-wrap items-end gap-2" aria-label="Custom date range">
+        {kept.map(([name, value]) => (
+          <input key={name} type="hidden" name={name} value={value} />
+        ))}
+        {year && <input type="hidden" name="compare" value="year" />}
+        <TextField
+          name="from"
+          label="From"
+          type="date"
+          required
+          defaultValue={selection.range.startDate}
+          min={selection.bounds.startDate}
+          max={selection.bounds.endDate}
+        />
+        <TextField
+          name="to"
+          label="To"
+          type="date"
+          required
+          defaultValue={selection.range.endDate}
+          min={selection.bounds.startDate}
+          max={selection.bounds.endDate}
+        />
+        <SubmitButton tone="quiet">Show these dates</SubmitButton>
+      </form>
+      {selection.note && (
+        <p role="status" className="mb-3 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-warn)" }}>
+          {selection.note}
+        </p>
+      )}
+      {withComparison && selection.comparisonNote && (
+        <p className="mb-3 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-warn)" }}>
+          {selection.comparisonNote}
+        </p>
+      )}
     </div>
   );
 }

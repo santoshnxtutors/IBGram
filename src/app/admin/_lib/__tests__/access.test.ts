@@ -18,6 +18,7 @@ type Scope = { kind: string; refId: string; startedAt: Date | null; endedAt: Dat
 
 const h = vi.hoisted(() => ({
   session: null as Record<string, unknown> | null,
+  idle: false,
   user: null as Record<string, unknown> | null,
   sessionRow: null as Record<string, unknown> | null,
   headers: new Map<string, string>(),
@@ -25,7 +26,7 @@ const h = vi.hoisted(() => ({
   touch: vi.fn(async () => ({ count: 1 })),
 }));
 
-vi.mock("../admin-auth", () => ({ getAdminSession: vi.fn(async () => h.session) }));
+vi.mock("../admin-auth", () => ({ getAdminSession: vi.fn(async () => h.session), adminSessionIsIdle: vi.fn(async () => h.idle) }));
 vi.mock("@/lib/db", () => ({
   prisma: {
     user: { findFirst: vi.fn(async () => h.user) },
@@ -43,6 +44,9 @@ vi.mock("next/headers", () => ({
 vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("NEXT_NOT_FOUND");
+  },
+  redirect: (to: string) => {
+    throw new Error(`NEXT_REDIRECT ${to}`);
   },
 }));
 
@@ -83,6 +87,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.unstubAllEnvs();
   h.session = null;
+  h.idle = false;
   h.user = null;
   h.sessionRow = null;
   h.headers.clear();
@@ -135,6 +140,11 @@ describe("the level × capability × scope matrix", () => {
     await expect(requireCapability("leads.view")).rejects.toThrow("NEXT_NOT_FOUND");
     const response = await requireCapabilityForApi("leads.view");
     expect((response as Response).status).toBe(404);
+  });
+
+  it("sends a session signed out for being idle back to sign-in, not to a 404", async () => {
+    h.idle = true;
+    await expect(requireCapability("leads.view")).rejects.toThrow("NEXT_REDIRECT /admin/login/?reason=idle");
   });
 });
 

@@ -186,7 +186,7 @@ export function AdminLoginForm() {
 
           <label className="mb-5 flex items-center gap-2 text-sm font-semibold text-[var(--ac-ink-2)]">
             <input name="remember" type="checkbox" className="size-4 rounded border-[var(--ac-line)] bg-[var(--ac-surface-2)] accent-emerald-300" />
-            Remember this device for two weeks
+            Keep me signed in for up to 12 hours
           </label>
         </>
       )}

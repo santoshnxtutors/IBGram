@@ -8,7 +8,7 @@ import { expect, test, type BrowserContext } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 
 import { checkTestDatabase, offLimitsDatabaseUrls } from "../scripts/test-db/guard";
-import { collectConsoleErrors, gotoAdmin } from "./helpers";
+import { adminSeenCookie, collectConsoleErrors, gotoAdmin } from "./helpers";
 
 /**
  * The automation surfaces load, gate, and say what a rule does.
@@ -182,6 +182,7 @@ async function signInAs(context: BrowserContext, baseURL: string | undefined, us
       secure: url.protocol === "https:",
       sameSite: "Strict",
     },
+    adminSeenCookie(process.env.ADMIN_SESSION_SECRET!, issuedAt, baseURL),
   ]);
 }
 

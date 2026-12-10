@@ -335,6 +335,20 @@ link_data() {
   ln -s "$PERSIST/next-cache/images" "$r/.next/cache/images"
   # The Search Console key file's default location (src/lib/gsc/credentials.ts).
   if [ -e "$D/Iamuseragent.json" ]; then ln -sfn "$D/Iamuseragent.json" "$r/Iamuseragent.json"; fi
+  # Pages saved from the console (wizard, editor, generator queue) are written
+  # here as well as to the database. Kept in var/ so a deploy does not swap it
+  # for git's copy (an empty list). Seeded once, from the live release's copy.
+  local store="src/lib/generated-pages/generated-pages.local.json" kept="$D/var/generated-pages.local.json" live
+  if [ ! -e "$kept" ]; then
+    live="$(active_dir)"
+    if [ -n "$live" ] && [ -f "$live/$store" ]; then cp -L "$live/$store" "$kept"; else printf '[]\n' >"$kept"; fi
+  fi
+  [ -f "$r/$store" ] || printf '[]\n' >"$r/$store"
+  if [ "$(tr -d '[:space:]' <"$r/$store")" != "[]" ]; then
+    say "WARNING: git's $store is not empty. The server keeps its own copy in var/, so merge those pages into $kept by hand."
+  fi
+  rm -f "$r/$store"
+  ln -s "$kept" "$r/$store"
 }
 
 install_modules() {
@@ -700,6 +714,16 @@ deploy() {
   # adds. Ledgered like phase16.
   say "Seeding access roles (phase17)..."
   (cd "$release" && node scripts/migrate-all.mjs --write --only phase17/)
+  # Job applications made before Phase 9 wired them into the leads console:
+  # one idempotent INSERT (ON CONFLICT DO NOTHING) that gives each its demand
+  # row at the stage its own status implies, with no owner and no SLA clock.
+  # Ledgered, so later deploys skip it.
+  say "Backfilling job-application leads (phase9/003)..."
+  (cd "$release" && node scripts/migrate-all.mjs --write --only phase9/003)
+  # Google Analytics was taken out of the console: wipe a stored GA4 key, if any.
+  # In phase10/ because phase10/001 creates the Integration table it updates.
+  say "Wiping the GA4 integration key (phase10/002)..."
+  (cd "$release" && node scripts/migrate-all.mjs --write --only phase10/002)
   say "Seeding the database..."
   (cd "$release" && npm run db:seed && npm run db:seed-cms)
 
@@ -719,8 +743,8 @@ rollback() {
 
 # After a deploy: rebuild the crawl /admin/seo/health reads (var/seo-graph.json,
 # which every release links to $D/var) against the release now live. Detached,
-# so the deploy does not wait on ~9,500 requests; the nightly crontab line in
-# afterdeploytask.md §18 keeps it fresh between deploys. Concurrency 4, not the
+# so the deploy does not wait on ~9,500 requests; the nightly crontab line that
+# seo_graph_cron installs keeps it fresh between deploys. Concurrency 4, not the
 # default 8: the app processes have just restarted.
 seo_graph() {
   local active log="$D/var/seo-graph.log"
@@ -730,6 +754,36 @@ seo_graph() {
   (cd "$active" && nohup node scripts/seo/build-seo-graph.mjs --concurrency 4 \
     --out "${SEO_GRAPH_PATH:-var/seo-graph.json}" >"$log" 2>&1 </dev/null &)
   say "SEO graph crawl started in the background; it logs to $log."
+  seo_graph_cron "$log"
+}
+
+# The nightly refresh between deploys (afterdeploytask.md §18f), installed by
+# the deploy so nobody has to. The trailing marker makes a rerun replace the
+# line, never add a second. Any crontab -l failure other than "no crontab"
+# leaves the crontab alone: piping a half-read crontab back would wipe the
+# automation tick that lives in the same file.
+seo_graph_cron() {
+  local log="$1" dir="$D/current" node_bin existing rest line status=0
+  [ -L "$dir" ] || dir="$D" # the pre-release layout serves from DEPLOY_PATH itself
+  command -v crontab >/dev/null 2>&1 || { say "No crontab here; add the §18f line by hand."; return 0; }
+  node_bin="$(command -v node)" || return 0
+  if ! existing="$(crontab -l 2>/dev/null)"; then
+    case "$(crontab -l 2>&1)" in
+      *"no crontab"*) existing="" ;;
+      *) say "Could not read the crontab; the nightly SEO crawl is not scheduled."; return 0 ;;
+    esac
+  fi
+  line="30 2 * * * cd $dir && $node_bin scripts/seo/build-seo-graph.mjs --out ${SEO_GRAPH_PATH:-var/seo-graph.json} >> $log 2>&1 # ibgram-seo-graph"
+  grep -qxF -- "$line" <<<"$existing" && return 0
+  # Drop the old marked line and any §18f line added by hand, so one crawl runs.
+  # grep -v exits 1 when it keeps nothing; anything above 1 is a real failure.
+  rest="$(grep -vE -- '# ibgram-seo-graph$|scripts/seo/build-seo-graph\.mjs' <<<"$existing")" || status=$?
+  [ "$status" -le 1 ] || { say "Could not filter the crontab; the nightly SEO crawl is not scheduled."; return 0; }
+  if printf '%s\n' ${rest:+"$rest"} "$line" | crontab -; then
+    say "Nightly SEO crawl scheduled at 02:30 server time."
+  else
+    say "Could not write the crontab; the nightly SEO crawl is not scheduled."
+  fi
 }
 
 on_exit() {

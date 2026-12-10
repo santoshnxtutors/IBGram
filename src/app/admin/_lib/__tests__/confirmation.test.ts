@@ -60,6 +60,7 @@ vi.mock("../admin-auth", () => ({
       ? { username: "asha", role: signedIn.level, permissions: [], issuedAt: 1, expiresAt: 9_999_999_999_999 }
       : null,
   ),
+  adminSessionIsIdle: vi.fn(async () => false),
 }));
 
 const { prisma } = await import("@/lib/db");

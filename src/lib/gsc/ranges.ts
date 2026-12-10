@@ -75,6 +75,175 @@ export function previousWindow(range: DateRange): DateRange {
   return { startDate: isoDay(start), endDate: isoDay(end) };
 }
 
+/* -------------------------------------------------------------------------- */
+/* Custom windows and year-over-year                                          */
+/* -------------------------------------------------------------------------- */
+
+/** Search Analytics keeps sixteen months, counted back from today. */
+export const GSC_HISTORY_MONTHS = 16;
+
+/** What a window is compared against: the equal stretch before it, or the same dates a year earlier. */
+export type Comparison = "previous" | "year";
+
+/**
+ * `date` moved back by whole calendar months, landing on the month's last day
+ * when the day does not exist there — 31 Mar minus one month is 28 Feb, and
+ * 29 Feb minus a year is 28 Feb. `setUTCMonth` would roll both into March.
+ */
+export function monthsBefore(date: Date, months: number): Date {
+  const year = date.getUTCFullYear();
+  const month = date.getUTCMonth() - months;
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month, Math.min(date.getUTCDate(), lastDay)));
+}
+
+/** The first and last day Search Console can answer for: 16 months back, to three days ago. */
+export function dataBounds(now: Date = new Date()): DateRange {
+  return {
+    startDate: isoDay(monthsBefore(now, GSC_HISTORY_MONTHS)),
+    endDate: isoDay(shift(now, GSC_DATA_LAG_DAYS)),
+  };
+}
+
+/** The same calendar dates one year earlier. */
+export function yearAgoWindow(range: DateRange): DateRange {
+  const back = (day: string) => isoDay(monthsBefore(new Date(`${day}T00:00:00Z`), 12));
+  return { startDate: back(range.startDate), endDate: back(range.endDate) };
+}
+
+export function comparisonWindow(range: DateRange, comparison: Comparison): DateRange {
+  return comparison === "year" ? yearAgoWindow(range) : previousWindow(range);
+}
+
+/** A real calendar day in YYYY-MM-DD, or null. Rejects 2026-02-30, which `Date` would roll into March. */
+function parseDay(raw: string | undefined): string | null {
+  if (!raw || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
+  const date = new Date(`${raw}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && isoDay(date) === raw ? raw : null;
+}
+
+export type CustomWindow = { ok: true; range: DateRange; note: string | null } | { ok: false; error: string };
+
+/**
+ * `?from=&to=` checked against what Search Console can actually return.
+ *
+ * Dates past the last settled day or before the 16-month horizon are pulled
+ * in, with a sentence saying so — asking for "1 Jan to today" should show
+ * 1 Jan to three days ago, not refuse. A window lying wholly outside the data,
+ * or one that runs backwards, is refused instead, because there is nothing
+ * sensible to pull it in to.
+ */
+export function customWindow(from: string | undefined, to: string | undefined, now: Date = new Date()): CustomWindow {
+  const start = parseDay(from);
+  const end = parseDay(to);
+  if (!start || !end) return { ok: false, error: "A custom range needs both a start and an end date." };
+  if (start > end) return { ok: false, error: "The start date is after the end date." };
+
+  const bounds = dataBounds(now);
+  if (start > bounds.endDate) {
+    return {
+      ok: false,
+      error: `Search Console runs about ${GSC_DATA_LAG_DAYS} days behind; the last settled day is ${bounds.endDate}.`,
+    };
+  }
+  if (end < bounds.startDate) {
+    return {
+      ok: false,
+      error: `Search Console keeps ${GSC_HISTORY_MONTHS} months of data; nothing before ${bounds.startDate} can be read.`,
+    };
+  }
+
+  const notes: string[] = [];
+  const range = { startDate: start, endDate: end };
+  if (end > bounds.endDate) {
+    range.endDate = bounds.endDate;
+    notes.push(`ends on ${bounds.endDate}, the last settled day`);
+  }
+  if (start < bounds.startDate) {
+    range.startDate = bounds.startDate;
+    notes.push(`starts on ${bounds.startDate}, the furthest back Search Console keeps`);
+  }
+  return { ok: true, range, note: notes.length ? `The window ${notes.join(" and ")}.` : null };
+}
+
+export type RangeSelection = {
+  range: DateRange;
+  previous: DateRange;
+  comparison: Comparison;
+  /** The preset in force, or null when the URL named its own dates. */
+  days: RangeDays | null;
+  /** The query-string pairs that reproduce this window, for every other link on the board. */
+  params: Record<string, string>;
+  /** Why the URL's custom dates were adjusted or refused. */
+  note: string | null;
+  /** Set when the comparison window reaches past the 16 months Search Console keeps. */
+  comparisonNote: string | null;
+  /** The selectable days, for the date inputs' min and max. */
+  bounds: DateRange;
+};
+
+/**
+ * The window a board shows, from its URL: `?range=7|28|90`, or `?from=&to=`
+ * for custom dates (which win when both are valid), and `?compare=year` for
+ * year-over-year instead of the previous period.
+ */
+export function parseRangeSelection(
+  query: Record<string, string | string[] | undefined>,
+  options: { now?: Date; fallbackDays?: RangeDays } = {},
+): RangeSelection {
+  const now = options.now ?? new Date();
+  const read = (key: string) => {
+    const value = query[key];
+    return (Array.isArray(value) ? value[0] : value)?.trim() || undefined;
+  };
+  const comparison: Comparison = read("compare") === "year" ? "year" : "previous";
+  const bounds = dataBounds(now);
+
+  let range: DateRange;
+  let days: RangeDays | null = null;
+  let params: Record<string, string>;
+  let note: string | null = null;
+
+  const from = read("from");
+  const to = read("to");
+  const custom = from || to ? customWindow(from, to, now) : null;
+  if (custom?.ok) {
+    range = custom.range;
+    note = custom.note;
+    params = { from: range.startDate, to: range.endDate };
+  } else {
+    if (custom) note = `${custom.error} Showing the default window instead.`;
+    const raw = read("range");
+    days = raw ? parseRangeDays(raw) : (options.fallbackDays ?? DEFAULT_RANGE_DAYS);
+    range = recentWindow(days, now);
+    params = { range: String(days) };
+  }
+  if (comparison === "year") params.compare = "year";
+
+  const previous = comparisonWindow(range, comparison);
+  return {
+    range,
+    previous,
+    comparison,
+    days,
+    params,
+    note,
+    comparisonNote:
+      previous.startDate < bounds.startDate
+        ? `The comparison window starts before the ${GSC_HISTORY_MONTHS} months Search Console keeps, so its figures are partial or empty.`
+        : null,
+    bounds,
+  };
+}
+
+/** "the 28 days before it (…)" or "the same dates a year earlier (…)". */
+export function describeComparison(selection: Pick<RangeSelection, "range" | "previous" | "comparison">): string {
+  const span = describeRange(selection.previous);
+  return selection.comparison === "year"
+    ? `the same dates a year earlier (${span})`
+    : `the ${dayCount(selection.range)} days before it (${span})`;
+}
+
 /** "1 Oct – 28 Oct 2026", for a board heading. */
 export function describeRange(range: DateRange): string {
   const fmt = (day: string, withYear: boolean) => {

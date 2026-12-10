@@ -4302,7 +4302,7 @@ model StudioEvent {
 // Migration: database/migrations/phase10/001-integrations.sql
 // ---------------------------------------------------------------------------
 
-/// One configured third-party provider: Razorpay, SES, GSC, GA4, S3, Cloudinary,
+/// One configured third-party provider: Razorpay, SES, GSC, S3, Cloudinary,
 /// Turnstile, Google Calendar, the LLM provider, Sentry.
 ///
 /// The point of the table is that credentials stop living in `.env` and stop

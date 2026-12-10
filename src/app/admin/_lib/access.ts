@@ -2,13 +2,13 @@ import "server-only";
 
 import { cache } from "react";
 import { headers } from "next/headers";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { cookies } from "next/headers";
 
 import { clientIp } from "@/lib/client-ip";
 import { prisma } from "@/lib/db";
-import { getAdminSession, type AdminSession } from "./admin-auth";
+import { adminSessionIsIdle, getAdminSession, type AdminSession } from "./admin-auth";
 import {
   type Capability,
   type DataReach,
@@ -383,7 +383,12 @@ export async function requireCapability(
   options: { target?: ScopeRef | null; reason?: string } = {},
 ): Promise<StaffContext> {
   const ctx = await getStaffContext();
-  if (!ctx) notFound();
+  if (!ctx) {
+    // Signed out for being idle (yesterday's tab, a bookmark): back to sign-in,
+    // not a 404 that reads as "this page is gone".
+    if (await adminSessionIsIdle()) redirect("/admin/login/?reason=idle");
+    notFound();
+  }
   if (!ctx.capabilities.has(capability)) {
     logDenied(ctx, capability, "missing-capability");
     notFound();

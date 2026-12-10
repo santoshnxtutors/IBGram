@@ -79,6 +79,11 @@ export function normalisePath(
   return path.toLowerCase();
 }
 
+/** The content set a path belongs to: its first segment, or "(root)" for the home page. */
+export function contentSet(path: string): string {
+  return path.split("/")[1] || "(root)";
+}
+
 export type LinkSource = {
   /** The page the links were found on. */
   from: string;
@@ -150,7 +155,7 @@ export function findOrphans(input: {
   const sets = new Map<string, { total: number; orphans: number }>();
   for (const path of sitemap) {
     if (excluded.has(path)) continue;
-    const set = path.split("/")[1] || "(root)";
+    const set = contentSet(path);
     const row = sets.get(set) ?? { total: 0, orphans: 0 };
     row.total += 1;
     if (!inbound.has(path)) row.orphans += 1;

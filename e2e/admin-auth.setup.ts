@@ -3,6 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { test as setup, expect } from "@playwright/test";
 
+import { adminSeenCookie } from "./helpers";
+
 /**
  * Mint an admin session cookie with the app's own HMAC scheme.
  *
@@ -78,6 +80,9 @@ setup("authenticate as admin", async ({ browser, baseURL }) => {
       secure: url.protocol === "https:",
       sameSite: "Strict",
     },
+    // This state is reused by the whole admin sweep: CI and the local env
+    // script set ADMIN_IDLE_MINUTES=240 so this mark outlasts it.
+    adminSeenCookie(secret!, issuedAt, baseURL),
   ]);
 
   // Prove the cookie actually authenticates before saving it — a silently

@@ -6,9 +6,9 @@ import { requireCapability } from "../../_lib/access";
 import { loadPerformance, parseDimension, parsePageFilter, PERFORMANCE_DIMENSIONS } from "../../_lib/gsc-admin";
 import { Ledger, type LedgerColumn } from "../../_ui/ledger";
 import { MetricRail } from "../../_ui/page-shell";
-import { RANGE_PRESETS, parseRangeDays } from "@/lib/gsc/ranges";
+import { parseRangeSelection } from "@/lib/gsc/ranges";
 
-import { CapNote, Change, Freshness, GscNotice, GscTabs, SwitchRow, num, pct, pos } from "./gsc-ui";
+import { CapNote, Change, Freshness, GscNotice, GscTabs, RangeControl, SwitchRow, num, pct, pos } from "./gsc-ui";
 
 /**
  * Search performance: clicks, impressions, CTR and position by page, query,
@@ -34,19 +34,20 @@ export default async function GscPerformancePage({
   await requireCapability("seo.manage");
 
   const query = await searchParams;
-  const days = parseRangeDays(query.range);
+  const selection = parseRangeSelection(query);
   const dimension = parseDimension(query.dim);
   const pageFilter = parsePageFilter(query.page);
-  const board = await loadPerformance(days, dimension, pageFilter);
+  const board = await loadPerformance(selection, dimension, pageFilter);
 
   // `page: null` clears the filter; leaving it out keeps the current one. The
-  // trailing slash is the canonical form (`trailingSlash: true`), so a click
-  // is not a redirect hop.
-  const href = (next: { range?: number; dim?: string; page?: string | null }) => {
+  // window (preset or custom dates, and the comparison) rides along on every
+  // link. The trailing slash is the canonical form (`trailingSlash: true`), so
+  // a click is not a redirect hop.
+  const href = (next: { dim?: string; page?: string | null }) => {
     const target = next.page === undefined ? pageFilter : next.page;
-    return `/admin/seo/performance/?range=${next.range ?? days}&dim=${next.dim ?? dimension}${
-      target ? `&page=${encodeURIComponent(target)}` : ""
-    }`;
+    const params = new URLSearchParams({ ...selection.params, dim: next.dim ?? dimension });
+    if (target) params.set("page", target);
+    return `/admin/seo/performance/?${params}`;
   };
 
   const columns: Array<LedgerColumn<(typeof board.rows)[number]>> = [
@@ -84,18 +85,11 @@ export default async function GscPerformancePage({
       <AdminPageHeader
         eyebrow="Search Console"
         title="Search performance"
-        description={`${board.rangeLabel}, compared with the ${days} days before it. Search Console settles its data about three days late, so today and yesterday are deliberately not in this window.`}
+        description={`${board.rangeLabel}, compared with ${board.comparisonLabel}. Search Console settles its data about three days late, so the last three days are never in a window.`}
       />
       <GscTabs current="/admin/seo/performance" />
 
-      <SwitchRow
-        label="Window"
-        options={RANGE_PRESETS.map((preset) => ({
-          href: href({ range: preset }),
-          label: `${preset} days`,
-          active: preset === days,
-        }))}
-      />
+      <RangeControl action="/admin/seo/performance/" selection={selection} keep={{ dim: dimension, page: pageFilter }} />
       <SwitchRow
         label="Break down by"
         options={PERFORMANCE_DIMENSIONS.map((option) => ({
@@ -165,7 +159,7 @@ export default async function GscPerformancePage({
               {board.hosts
                 .map(
                   (share) =>
-                    `${share.host} took ${num(share.totals.impressions)} impressions on ${num(share.pages)} URLs at position ${pos(share.totals.position)} (${num(share.previous.impressions)} in the ${days} days before)`,
+                    `${share.host} took ${num(share.totals.impressions)} impressions on ${num(share.pages)} URLs at position ${pos(share.totals.position)} (${num(share.previous.impressions)} in the comparison window)`,
                 )
                 .join("; ")}
               . Open a page to see the queries it is shown for.
@@ -174,7 +168,8 @@ export default async function GscPerformancePage({
 
           {dimension === "date" && (
             <p className="mb-4 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
-              Each day&apos;s change is against the day {days} days earlier.
+              Each day&apos;s change is against{" "}
+              {board.comparison === "year" ? "the same date a year earlier" : "the same day one window earlier"}.
             </p>
           )}
 

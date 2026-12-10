@@ -2,15 +2,16 @@
 
 import { useCallback, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Check, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, Check, FolderInput, Minimize2, Trash2, Upload } from "lucide-react";
 
 import { HEAVY_BYTES, HEAVY_WIDTH, formatBytes, type MediaActionResult } from "@/lib/media/assets";
 
+import { useLedgerSelection } from "../_ui/LedgerSelection";
 import { ReasonDialog } from "../_ui/ReasonDialog";
-import { deleteOrphanAssetAction, saveAltTextAction } from "./actions";
+import { deleteOrphanAssetAction, moveAssetsAction, reoptimiseAssetsAction, saveAltTextAction } from "./actions";
 
 /**
- * The three things on this page a server component cannot do.
+ * The things on this page a server component cannot do.
  *
  * It value-imports only from `./actions` (a `"use server"` module, which is an
  * RPC boundary and safe) and from `@/lib/media/assets`, which is pure and
@@ -413,7 +414,7 @@ export function DeleteAssetButton({
   }
 
   const detail = referencedInText
-    ? `This file's key appears in page or post body text, so something is almost certainly showing it. Deleting it will break that page.`
+    ? `This file's key appears in page or post body text, or in a JSON page file, so something is almost certainly showing it. Deleting it will break that page.`
     : `Nothing in the database points at ${filename}. That is not the same as unused — these are not checked: ${unscanned.join("; ")}.`;
 
   return (
@@ -464,5 +465,218 @@ export function DeleteAssetButton({
         }
       />
     </>
+  );
+}
+
+/* ------------------------------------------------- re-optimise and move */
+
+type Outcome = { ok: boolean; text: string; lines: string[] };
+
+function outcomeOf(result: MediaActionResult & { lines?: string[] }): Outcome {
+  return { ok: result.ok, text: result.ok ? result.message : result.error, lines: result.lines ?? [] };
+}
+
+const BUTTON_STYLE = {
+  borderColor: "var(--ac-line-strong)",
+  color: "var(--ac-navy-700)",
+  background: "var(--ac-surface)",
+  fontSize: "var(--ac-text-sm)",
+} as const;
+
+/**
+ * One flagged image's button. The list is not refreshed afterwards: the image
+ * would drop out of the Oversized view and take its before/after sizes with it.
+ */
+export function ReoptimiseButton({ id, filename }: { id: string; filename: string }) {
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  return (
+    <span className="flex flex-col gap-1">
+      <button
+        type="button"
+        disabled={pending || outcome?.ok === true}
+        aria-label={`Re-optimise ${filename}`}
+        onClick={() =>
+          startTransition(async () => {
+            const body = new FormData();
+            body.append("id", id);
+            setOutcome(outcomeOf(await reoptimiseAssetsAction(body)));
+          })
+        }
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-[var(--ac-radius-sm)] border px-3 font-semibold disabled:opacity-50"
+        style={BUTTON_STYLE}
+      >
+        <Minimize2 aria-hidden style={{ width: 14, height: 14 }} /> {pending ? "Working…" : outcome?.ok ? "Done" : "Re-optimise"}
+      </button>
+      {outcome && (
+        <span role="status" style={{ color: outcome.ok ? "var(--ac-ok)" : "var(--ac-danger)", fontSize: "var(--ac-text-xs)" }}>
+          {/* The per-file line carries the before → after sizes. */}
+          {outcome.lines[0] ?? outcome.text}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/**
+ * What to do with the ticked rows: re-optimise them (Oversized view) or move
+ * them to a folder. One ticked row is the single-file case.
+ *
+ * "Select all matching" cannot be resolved from here, so a batch is the rows
+ * ticked on this page, and the bar says so.
+ */
+export function MediaBulkBar({ view, folders }: { view: string; folders: readonly string[] }) {
+  const router = useRouter();
+  const selection = useLedgerSelection();
+  const [folder, setFolder] = useState("");
+  const [moveOpen, setMoveOpen] = useState(false);
+  const [dialogError, setDialogError] = useState<string | null>(null);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  if (!selection) return null;
+  const { selection: state, pageIds } = selection;
+  const ids =
+    state.mode === "ids"
+      ? state.ids
+      : state.mode === "matching"
+        ? pageIds.filter((id) => !state.excluded.includes(id))
+        : [];
+  if (ids.length === 0 && !outcome) return null;
+
+  const finish = (result: Outcome) => {
+    setOutcome(result);
+    if (result.ok) {
+      selection.clear();
+      router.refresh();
+    }
+  };
+
+  const plural = ids.length === 1 ? "file" : "files";
+
+  return (
+    <div className="border-b px-3 py-2" style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface-2)" }}>
+      {ids.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="ac-num" style={{ color: "var(--ac-ink)", fontWeight: 600, fontSize: "var(--ac-text-sm)" }}>
+            {ids.length} {plural} selected
+            {state.mode === "matching" ? " (this page only)" : ""}
+          </span>
+
+          {view === "heavy" && (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() =>
+                startTransition(async () => {
+                  const body = new FormData();
+                  for (const id of ids) body.append("id", id);
+                  finish(outcomeOf(await reoptimiseAssetsAction(body)));
+                })
+              }
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-[var(--ac-radius-sm)] border px-3 font-semibold disabled:opacity-50"
+              style={BUTTON_STYLE}
+            >
+              <Minimize2 aria-hidden style={{ width: 14, height: 14 }} /> Re-optimise {ids.length} {plural}
+            </button>
+          )}
+
+          <label className="flex items-center gap-2" style={{ fontSize: "var(--ac-text-sm)", color: "var(--ac-ink-2)" }}>
+            Move to folder
+            <input
+              value={folder}
+              onChange={(event) => setFolder(event.target.value)}
+              list="media-folder-names"
+              placeholder="e.g. blog"
+              maxLength={60}
+              className="min-h-11 rounded-[var(--ac-radius-sm)] border px-2"
+              style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)", minWidth: "9rem" }}
+            />
+            <datalist id="media-folder-names">
+              {folders.map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
+          </label>
+          <button
+            type="button"
+            disabled={pending || folder.trim().length === 0}
+            onClick={() => {
+              setDialogError(null);
+              setMoveOpen(true);
+            }}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-[var(--ac-radius-sm)] border px-3 font-semibold disabled:opacity-50"
+            style={BUTTON_STYLE}
+          >
+            <FolderInput aria-hidden style={{ width: 14, height: 14 }} /> Move
+          </button>
+
+          <button
+            type="button"
+            onClick={() => selection.clear()}
+            className="min-h-11 rounded-[var(--ac-radius-sm)] px-3 font-semibold"
+            style={{ color: "var(--ac-ink-2)", fontSize: "var(--ac-text-sm)" }}
+          >
+            Clear
+          </button>
+        </div>
+      )}
+
+      {outcome && (
+        <div role="status" aria-live="polite" className="mt-2" style={{ fontSize: "var(--ac-text-xs)" }}>
+          <p style={{ color: outcome.ok ? "var(--ac-ok)" : "var(--ac-danger)", fontWeight: 600 }}>{outcome.text}</p>
+          {outcome.lines.length > 0 && (
+            <ul className="mt-1 space-y-0.5" style={{ color: "var(--ac-ink-2)" }}>
+              {outcome.lines.map((line, index) => (
+                <li key={`${index}-${line}`}>{line}</li>
+              ))}
+            </ul>
+          )}
+          <button
+            type="button"
+            onClick={() => setOutcome(null)}
+            className="mt-1 min-h-11 font-semibold"
+            style={{ color: "var(--ac-navy-700)", fontSize: "var(--ac-text-xs)" }}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      <ReasonDialog
+        open={moveOpen}
+        title={`Move ${ids.length} ${plural} to ${folder.trim() || "a folder"}`}
+        detail={
+          "Each file gets a new address in that folder, and saved photo and link fields that copy its address are updated. " +
+          "A file is not moved when its address is written into page text, a JSON page file or the site's code — those are not rewritten from here — " +
+          "or when the page files could not be searched. The old address keeps working, so cached pages and e-mails already sent still show the file."
+        }
+        confirmLabel="Move"
+        tone="normal"
+        error={dialogError}
+        busy={pending}
+        onCancel={() => setMoveOpen(false)}
+        onConfirm={(reason) =>
+          new Promise<void>((resolve) => {
+            startTransition(async () => {
+              const body = new FormData();
+              for (const id of ids) body.append("id", id);
+              body.set("folder", folder);
+              body.set("reason", reason);
+              const result = outcomeOf(await moveAssetsAction(body));
+              // A refusal before any file was looked at belongs in the dialog; per-file answers below the bar.
+              if (!result.ok && result.lines.length === 0) {
+                setDialogError(result.text);
+              } else {
+                setMoveOpen(false);
+                finish(result);
+              }
+              resolve();
+            });
+          })
+        }
+      />
+    </div>
   );
 }

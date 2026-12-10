@@ -29,11 +29,12 @@ const CAPS_FILE = path.join(process.cwd(), "src/app/admin/_lib/capabilities.ts")
 /**
  * Routes that legitimately hold no capability gate:
  *  - auth/*          you are not signed in yet, so there is no capability to hold
- *                    (auth/otp and auth/otp/resend are the emailed-code step of that sign-in)
+ *                    (auth/otp and auth/otp/resend are the emailed-code step of that sign-in;
+ *                    auth/activity only refreshes the idle clock of the session it is sent with)
  *  - impersonation/* gated by requireConfirmed("impersonate", reason) instead
  */
 const EXEMPT =
-  /api[/\\](auth[/\\](login|logout|me|otp([/\\]resend)?)|impersonation[/\\](start|stop))[/\\]route\.ts$/;
+  /api[/\\](auth[/\\](login|logout|me|activity|otp([/\\]resend)?)|impersonation[/\\](start|stop))[/\\]route\.ts$/;
 
 function routeFiles(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {

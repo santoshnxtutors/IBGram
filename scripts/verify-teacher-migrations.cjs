@@ -24,7 +24,7 @@ const MIGRATIONS = [
   {
     file: "database/migrations/phase10/001-integrations.sql",
     tables: ["Integration", "IntegrationEvent"],
-    unlocks: "The admin integrations hub (GA4, Search Console credentials)",
+    unlocks: "The admin integrations hub (Search Console and other credentials)",
   },
   {
     file: "database/migrations/teacher/001-verification-and-proposals.sql",

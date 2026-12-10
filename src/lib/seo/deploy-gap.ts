@@ -181,3 +181,132 @@ export function isSeriousGap(gap: DeployGap, threshold = 25): boolean {
   if (gap.agreement < 95) return true;
   return gap.missingTotal >= threshold;
 }
+
+/* -------------------------------------------------------------------------- */
+/* The live release versus GitHub main                                        */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * The path comparison above cannot see "merged to main, never deployed": the
+ * crawler compares the live site with the live site's own sitemap, so a page
+ * that only exists in git is absent from both sides. Commits can see it.
+ */
+export const GITHUB_REPO = "santoshnxtutors/IBGram";
+
+/**
+ * The commit a release folder was built from, or null.
+ *
+ * deploy.yml names every release `<7-char sha>-<run id>-<attempt>` and PM2 runs
+ * the app with that folder as its working directory, so the folder name is
+ * where the running server already knows its own commit. A dev checkout or the
+ * pre-release layout has no commit to read, and gets null rather than a guess.
+ */
+export function releaseCommit(dir: string | null | undefined): string | null {
+  const name = (dir ?? "").replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? "";
+  const match = /^([0-9a-f]{7,40})-\d+-\d+$/i.exec(name);
+  return match ? match[1]!.toLowerCase() : null;
+}
+
+export type CommitSummary = { sha: string; title: string; date: string | null };
+
+export type CommitGap = {
+  state: "up-to-date" | "behind" | "ahead" | "diverged" | "live-unknown" | "unchecked";
+  /** The live release's commit, as short as the release folder spells it. */
+  live: string | null;
+  /** The newest commit on main, when GitHub answered. */
+  main: CommitSummary | null;
+  /** Commits on main the live release does not have, newest first; at most as many as were fetched. */
+  notLive: CommitSummary[];
+  /** The true count, which can exceed `notLive.length`. */
+  notLiveTotal: number;
+  /** Commits live carries that main does not: deployed from another branch, or main was rewound. */
+  liveOnly: number;
+  verdict: string;
+};
+
+function commitOf(raw: unknown): CommitSummary | null {
+  if (!raw || typeof raw !== "object") return null;
+  const row = raw as {
+    sha?: unknown;
+    commit?: { message?: unknown; committer?: { date?: unknown } | null; author?: { date?: unknown } | null };
+  };
+  if (typeof row.sha !== "string" || !row.sha) return null;
+  const message = typeof row.commit?.message === "string" ? row.commit.message : "";
+  const date = row.commit?.committer?.date ?? row.commit?.author?.date;
+  return {
+    sha: row.sha,
+    title: message.split("\n")[0]!.trim() || "(no commit message)",
+    date: typeof date === "string" ? date : null,
+  };
+}
+
+const short = (sha: string) => sha.slice(0, 7);
+const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+
+/**
+ * Compare the live release with GitHub main, from the two API answers.
+ *
+ * `commits` is `GET /repos/{repo}/commits?sha=main&per_page=N` (newest first)
+ * and `compare` is `GET /repos/{repo}/compare/{live}...main?page=2`, which
+ * carries the counts without the 1 MB of file diffs page 1 includes. Either is
+ * null when its request failed or timed out. Pure, so every branch is tested
+ * on fixtures without the network, and a GitHub outage renders "could not
+ * check", never "up to date".
+ */
+export function compareLiveToMain(input: { live: string | null; commits: unknown; compare: unknown }): CommitGap {
+  const list = Array.isArray(input.commits) ? input.commits : [];
+  const main = commitOf(list[0]);
+  const base = { live: input.live, main, notLive: [] as CommitSummary[], notLiveTotal: 0, liveOnly: 0 };
+
+  if (!input.live) {
+    return {
+      ...base,
+      state: "live-unknown",
+      verdict:
+        "This server is not running from a deploy release (its folder name carries no commit), so which commit is live cannot be read here. On the VPS it can.",
+    };
+  }
+
+  const cmp = input.compare && typeof input.compare === "object" ? (input.compare as Record<string, unknown>) : null;
+  const status = typeof cmp?.status === "string" ? cmp.status : null;
+  if (!main || !cmp || !status) {
+    return {
+      ...base,
+      state: "unchecked",
+      verdict: `Could not check GitHub (it did not answer in time, or refused), so whether main has commits that are not live is unknown. Live is ${short(input.live)}.`,
+    };
+  }
+
+  const ahead = Math.max(0, Number(cmp.ahead_by) || 0);
+  const behind = Math.max(0, Number(cmp.behind_by) || 0);
+  // The newest `ahead` commits on main are the ones live lacks (exact on a
+  // linear history, which is how main is kept).
+  const notLive = list
+    .slice(0, ahead)
+    .map(commitOf)
+    .filter((commit): commit is CommitSummary => commit !== null);
+  const gap = { ...base, notLive, notLiveTotal: ahead, liveOnly: behind };
+
+  if (status === "identical" || (ahead === 0 && behind === 0)) {
+    return { ...gap, state: "up-to-date", notLive: [], verdict: `Live is up to date: it runs ${short(main.sha)}, the newest commit on main.` };
+  }
+  if (ahead > 0 && behind === 0) {
+    return {
+      ...gap,
+      state: "behind",
+      verdict: `${plural(ahead, "commit on main is", "commits on main are")} not live. Live runs ${short(input.live)}; main is at ${short(main.sha)}.`,
+    };
+  }
+  if (ahead === 0) {
+    return {
+      ...gap,
+      state: "ahead",
+      verdict: `Live runs ${plural(behind, "commit", "commits")} that main does not have, so it was deployed from another branch or main was rewound. Nothing on main is missing from live.`,
+    };
+  }
+  return {
+    ...gap,
+    state: "diverged",
+    verdict: `Live and main have diverged: ${plural(ahead, "commit on main is", "commits on main are")} not live, and live runs ${plural(behind, "commit", "commits")} that main does not have.`,
+  };
+}

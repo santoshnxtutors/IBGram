@@ -370,7 +370,7 @@ export const COMMAND_ACTIONS: CommandActionDef[] = [
   { id: "write-post", label: "Write a blog post", href: "/admin/blog", group: "Content", capability: "content.edit", keywords: "article draft publish" },
   { id: "new-page", label: "Build a landing page", href: "/admin/pages", group: "Content", capability: "content.edit", keywords: "cms seo page create" },
   { id: "generate-pages", label: "Generate pages with AI", href: "/admin/generator", group: "Growth", capability: "seo.manage", keywords: "bulk write programmatic" },
-  { id: "upload-media", label: "Upload an image", href: "/admin/assets", group: "Content", capability: "media.manage", keywords: "media library file asset" },
+  { id: "upload-media", label: "Upload an image", href: "/admin/media", group: "Content", capability: "media.manage", keywords: "media library file asset" },
   { id: "import-csv", label: "Import a CSV", href: "/admin/imports", group: "Content", capability: "content.edit", keywords: "bulk upload spreadsheet" },
   { id: "reveal-log", label: "See who read contact details", href: "/admin/logs/reveals", group: "Logs", capability: "logs.view", keywords: "pii unmask audit reveal" },
   { id: "access-review", label: "Roles & levels: who can do what", href: "/admin/system/roles", group: "System", capability: "access.manage", keywords: "capability matrix grants quarterly role level hierarchy l0 l1 l2 l3 super admin" },

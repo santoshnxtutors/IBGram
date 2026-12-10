@@ -1,9 +1,11 @@
 import { redirect } from "next/navigation";
 
 import { getStaffContext } from "../_lib/access";
+import { idleLimitMs } from "../_lib/admin-auth";
 import { AdminLoginForm } from "../_components/AdminLoginForm";
 
-export default async function AdminLoginPage() {
+export default async function AdminLoginPage({ searchParams }: { searchParams: Promise<{ reason?: string }> }) {
+  const { reason } = await searchParams;
   // The inverse guard, on the same test AdminShell applies. Checking only the
   // cookie bounced a revoked or offboarded session between here and the shell
   // forever. A database failure shows the form rather than an error page.
@@ -18,6 +20,11 @@ export default async function AdminLoginPage() {
           <h1 className="mt-3 text-4xl font-black tracking-tight md:text-6xl">Premium control room</h1>
           <p className="mx-auto mt-3 max-w-lg text-base font-medium leading-7 text-[var(--ac-ink-2)]">Manage pages, tutors, locations, internal links and publishing checks without touching the public website UI.</p>
         </div>
+        {reason === "idle" ? (
+          <p role="status" className="mb-4 w-full max-w-md rounded-[var(--ac-radius-sm)] border px-3 py-2 text-left text-sm font-medium" style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" }}>
+            You were signed out after {Math.round(idleLimitMs() / 60_000)} minutes without activity. Sign in again to carry on.
+          </p>
+        ) : null}
         <AdminLoginForm />
       </div>
     </main>

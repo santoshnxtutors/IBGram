@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { Timestamp } from "@/components/marks";
-import { requireAdminSession } from "../_lib/admin-auth";
+import { idleLeftMs, idleLimitMs, requireAdminSession } from "../_lib/admin-auth";
 import { getStaffContext } from "../_lib/access";
 import { myInbox } from "../_lib/notifications";
 import { pinnedRailViews } from "../_lib/pinned-views";
@@ -10,6 +10,7 @@ import { NAV_CAPABILITIES } from "../_ui/nav";
 import { NotificationTray, type TrayNotice } from "../_ui/NotificationTray";
 import { AdminBreadcrumbs, AdminRail } from "./AdminNav";
 import { CommandPalette } from "./CommandPalette";
+import { IdleWatch } from "./IdleWatch";
 import { ImpersonationBanner } from "./ImpersonationBanner";
 import { DensityToggle } from "./DensityToggle";
 import { LogoutButton } from "./LogoutButton";
@@ -50,6 +51,7 @@ export async function AdminShell({ children }: { children: React.ReactNode }) {
       {/* Above the rail and the bar: there is no layout in which you are
           impersonating and the page looks normal. */}
       <ImpersonationBanner />
+      <IdleWatch idleSeconds={Math.round(idleLimitMs() / 1000)} idleLeftMs={await idleLeftMs()} />
       <div className="flex min-h-screen">
         <aside
           className="fixed inset-y-0 left-0 z-30 hidden w-[var(--ac-rail-w)] flex-col border-r lg:flex"

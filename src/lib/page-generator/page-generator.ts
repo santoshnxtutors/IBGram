@@ -9,8 +9,13 @@ import { GENERATED_PAGE_JSON_SCHEMA, buildSeoGeneratorSystemPrompt, buildSeoGene
 import type { GeneratedContentBlock, GeneratedSeoPage, GeneratedSeoResult, SeoGeneratorInput } from "./types";
 import { aiSettings, type AiSettings } from "@/lib/ai/config";
 import { validateGeneratedSeoResult } from "./validators";
+import { loadKeywordVocabulary, withClusterKeywords } from "./keyword-vocabulary";
 
-export async function generateSeoPage(input: SeoGeneratorInput): Promise<GeneratedSeoResult> {
+export async function generateSeoPage(callerInput: SeoGeneratorInput): Promise<GeneratedSeoResult> {
+  // The admin's keyword cluster for this primary keyword, and anchor variants
+  // for the link targets. Both empty in production, and empty changes nothing.
+  const vocabulary = await loadKeywordVocabulary();
+  const input = withClusterKeywords(callerInput, vocabulary.clusters);
   const slug = getPageSlug(input);
   const citySlug = input.citySlug || input.cityName;
   const path = buildGeneratedCanonicalPath({ pageType: input.pageType, citySlug, slug });
@@ -31,7 +36,7 @@ export async function generateSeoPage(input: SeoGeneratorInput): Promise<Generat
     citySlug: input.citySlug || generated.page.citySlug,
     slug,
     canonicalUrl: absoluteCanonical,
-    internalLinks: buildInternalLinksForInput(input, pageId),
+    internalLinks: buildInternalLinksForInput(input, pageId, vocabulary.anchors),
     relatedPageSuggestions: getRelatedGeneratedPageSuggestions(input, pageId),
     lastUpdated: new Date().toISOString().slice(0, 10),
   });

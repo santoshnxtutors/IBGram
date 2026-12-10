@@ -1,9 +1,12 @@
+import Link from "next/link";
+
 import { AdminShell } from "../_components/AdminShell";
 import { AdminPageHeader, AdminCard, AdminFilterBar, AdminPill, AdminStatusBadge, adminFilterHref } from "../_components/AdminPrimitives";
 import { requireCapability } from "../_lib/access";
 import { getInternalLinks, getSeoHealth } from "../_lib/admin-data";
 import { Ledger, type LedgerColumn } from "../_ui/ledger";
 import { offsetFor, parsePage, clampPage } from "../_ui/ledger-state";
+import { loadOrphans } from "../seo/health/data";
 
 type LinkRow = Awaited<ReturnType<typeof getInternalLinks>>[number];
 
@@ -42,7 +45,7 @@ export default async function AdminInternalLinksPage({
   const q = one("q");
   const current = { q, only: one("only") };
 
-  const [allLinks, seo] = await Promise.all([getInternalLinks(), getSeoHealth()]);
+  const [allLinks, seo, orphans] = await Promise.all([getInternalLinks(), getSeoHealth(), loadOrphans()]);
   const needle = q?.toLowerCase();
 
   const links = allLinks.filter((link) => {
@@ -105,13 +108,36 @@ export default async function AdminInternalLinksPage({
         />
         <AdminCard>
           <h2 className="text-xl font-black text-[var(--ac-ink)]">Tools</h2>
-          <div className="mt-3 space-y-2 text-sm font-semibold text-[var(--ac-ink-2)]">
-            <p>Find orphan pages: {seo.weakInternalLinks.length}</p>
-            <p>Broken links: {seo.brokenInternalLinks.length}</p>
-            <p>Missing city-to-area links: ready</p>
-            <p>Missing area-to-sector links: ready</p>
-            <p>Missing sector-to-society links: ready</p>
-            <p>Missing IB/IGCSE subject links: ready</p>
+          <div className="mt-3 space-y-3 text-sm text-[var(--ac-ink-2)]">
+            {orphans.report ? (
+              <div>
+                <p className="font-semibold">
+                  Orphan pages: {orphans.report.orphans.length.toLocaleString()} of{" "}
+                  {orphans.report.total.toLocaleString()} sitemap pages have no inbound link
+                </p>
+                {orphans.report.bySet[0] && orphans.report.bySet[0].orphans > 0 && (
+                  <p className="mt-1">
+                    Most in /{orphans.report.bySet[0].set}/: {orphans.report.bySet[0].orphans.toLocaleString()} of{" "}
+                    {orphans.report.bySet[0].total.toLocaleString()}
+                  </p>
+                )}
+                <p className="mt-1 text-xs text-[var(--ac-ink-3)]">From the last site crawl. {orphans.age?.label}</p>
+                <p className="mt-1 flex flex-wrap gap-x-3">
+                  <Link href="/admin/seo/health#orphans" className="text-[var(--ac-azure-600)] underline">
+                    List by set
+                  </Link>
+                  <a href="/admin/seo/health/orphans" download className="text-[var(--ac-azure-600)] underline">
+                    Download CSV
+                  </a>
+                </p>
+              </div>
+            ) : (
+              <p>Orphan pages: unknown. {orphans.detail}</p>
+            )}
+            <p className="font-semibold">Broken links on record: {seo.brokenInternalLinks.length.toLocaleString()}</p>
+            <p className="font-semibold">
+              Indexable pages with fewer than 3 outbound links on record: {seo.weakInternalLinks.length.toLocaleString()}
+            </p>
           </div>
         </AdminCard>
       </div>

@@ -40,6 +40,11 @@ export type PageSchema = {
   types: string[];
   /** Blocks that did not parse as JSON. Google reads none of these. */
   invalid: number;
+  /**
+   * Missing required properties, as `"FAQPage: question 3 has no name"`.
+   * Rules in `schema-required.mjs`; the crawler applies them to the live HTML.
+   */
+  issues: string[];
 };
 
 export type LinkGraphPage = {
@@ -70,6 +75,12 @@ export type LinkGraph = {
   pages: LinkGraphPage[];
   /** Total edges, after self-links and duplicates were dropped. */
   edges: number;
+  /**
+   * False when the artefact was built by a crawler that predates the
+   * required-property check. Its pages carry no `issues`, and "no issues"
+   * from a check that never ran must not read as a pass.
+   */
+  schemaChecked: boolean;
 };
 
 function cleanText(value: unknown): string | null {
@@ -95,7 +106,7 @@ export type RawPage = {
   h1?: string | null;
   canonical?: string | null;
   links?: readonly (string | null | undefined)[];
-  schema?: { types?: readonly unknown[]; invalid?: unknown } | null;
+  schema?: { types?: readonly unknown[]; invalid?: unknown; issues?: readonly unknown[] } | null;
 };
 
 /**
@@ -114,7 +125,7 @@ export function buildLinkGraph(input: {
   builtAt?: Date | string;
   source?: string;
 }): LinkGraph {
-  const merged = new Map<string, LinkGraphPage & { linkSet: Set<string>; typeSet: Set<string> }>();
+  const merged = new Map<string, LinkGraphPage & { linkSet: Set<string>; typeSet: Set<string>; issueSet: Set<string> }>();
 
   for (const raw of input.pages) {
     const path = normalisePath(raw.path);
@@ -129,9 +140,10 @@ export function buildLinkGraph(input: {
         h1: cleanText(raw.h1),
         canonical: typeof raw.canonical === "string" && raw.canonical.trim() ? raw.canonical.trim() : null,
         links: [],
-        schema: { types: [], invalid: 0 },
+        schema: { types: [], invalid: 0, issues: [] },
         linkSet: new Set<string>(),
         typeSet: new Set<string>(),
+        issueSet: new Set<string>(),
       };
       merged.set(path, entry);
     }
@@ -140,6 +152,9 @@ export function buildLinkGraph(input: {
       if (typeof type === "string" && type.trim()) entry.typeSet.add(type.trim());
     }
     entry.schema.invalid = Math.max(entry.schema.invalid, Number(raw.schema?.invalid) || 0);
+    for (const issue of raw.schema?.issues ?? []) {
+      if (typeof issue === "string" && issue.trim()) entry.issueSet.add(issue.trim());
+    }
 
     for (const href of raw.links ?? []) {
       const to = normalisePath(href);
@@ -163,7 +178,7 @@ export function buildLinkGraph(input: {
       h1: entry.h1,
       canonical: entry.canonical,
       links,
-      schema: { types: [...entry.typeSet].sort(), invalid: entry.schema.invalid },
+      schema: { types: [...entry.typeSet].sort(), invalid: entry.schema.invalid, issues: [...entry.issueSet] },
     });
   }
   pages.sort((a, b) => a.path.localeCompare(b.path));
@@ -187,6 +202,7 @@ export function buildLinkGraph(input: {
     live: normaliseList(input.live ?? []),
     pages,
     edges,
+    schemaChecked: input.pages.some((page) => Array.isArray(page.schema?.issues)),
   };
 }
 
@@ -307,24 +323,39 @@ export type SchemaHealth = {
   /** Where the missing markup is concentrated. One set means one template. */
   missingBySet: Array<{ set: string; total: number; without: number; percent: number }>;
   verdict: string;
+  /** False when the artefact predates the required-property check. */
+  propertiesChecked: boolean;
+  /** Pages with at least one missing required property, by path. */
+  incomplete: Array<{ path: string; issues: string[] }>;
+  /** Which type the missing properties belong to, commonest first. One type means one template. */
+  incompleteByType: Array<{ type: string; pages: number }>;
 };
 
 /**
  * Structured-data coverage, from what the crawl actually found in the HTML.
  *
- * Deliberately not a Schema.org property validator. The two failures that cost
- * rich results here are a page emitting NO markup and a block that does not
- * parse — Google reads neither — and both are visible from the rendered page
- * without a vocabulary. Grading property-by-property would need a schema
- * registry nobody maintains, and would bury those two counts under warnings.
+ * Three failures, kept apart: a page emitting NO markup, a block that does not
+ * parse (Google reads neither), and markup that parses but lacks a property
+ * Google requires for the rich result (`schema-required.mjs`). The last is
+ * only reported for the types that file has a rule for — not a full
+ * Schema.org validator, which would bury these under warnings.
  */
-export function schemaHealth(graph: Pick<LinkGraph, "pages">): SchemaHealth {
+export function schemaHealth(graph: Pick<LinkGraph, "pages"> & Partial<Pick<LinkGraph, "schemaChecked">>): SchemaHealth {
   const types = new Map<string, number>();
   const sets = new Map<string, { total: number; without: number }>();
   let without = 0;
   let invalid = 0;
+  const incomplete: SchemaHealth["incomplete"] = [];
+  const incompleteTypes = new Map<string, number>();
 
   for (const page of graph.pages) {
+    if (page.schema.issues.length > 0) {
+      incomplete.push({ path: page.path, issues: page.schema.issues });
+      // The rule prefixes each issue with its type ("FAQPage: ..."); a page counts once per type.
+      for (const type of new Set(page.schema.issues.map((issue) => issue.split(":")[0]!))) {
+        incompleteTypes.set(type, (incompleteTypes.get(type) ?? 0) + 1);
+      }
+    }
     const set = page.path.split("/")[1] || "(root)";
     const row = sets.get(set) ?? { total: 0, without: 0 };
     row.total += 1;
@@ -359,6 +390,11 @@ export function schemaHealth(graph: Pick<LinkGraph, "pages">): SchemaHealth {
     byType,
     missingBySet,
     verdict: verdictForSchema({ pages: graph.pages.length, without, invalid, worst: missingBySet[0] }),
+    propertiesChecked: graph.schemaChecked ?? true,
+    incomplete,
+    incompleteByType: [...incompleteTypes.entries()]
+      .map(([type, pages]) => ({ type, pages }))
+      .sort((a, b) => b.pages - a.pages || a.type.localeCompare(b.type)),
   };
 }
 

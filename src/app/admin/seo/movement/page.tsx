@@ -5,9 +5,9 @@ import { loadMovement } from "../../_lib/gsc-admin";
 import { Ledger, type LedgerColumn } from "../../_ui/ledger";
 import { MetricRail } from "../../_ui/page-shell";
 import { toSitePath } from "@/lib/gsc/credentials";
-import { RANGE_PRESETS, parseRangeDays } from "@/lib/gsc/ranges";
+import { parseRangeSelection } from "@/lib/gsc/ranges";
 
-import { CapNote, Change, Freshness, GscNotice, GscTabs, SwitchRow, num, pos } from "../performance/gsc-ui";
+import { CapNote, Change, Freshness, GscNotice, GscTabs, RangeControl, SwitchRow, num, pos } from "../performance/gsc-ui";
 
 /**
  * What moved, and which way.
@@ -49,14 +49,14 @@ export default async function GscMovementPage({
   await requireCapability("seo.manage");
 
   const query = await searchParams;
-  const days = parseRangeDays(query.range);
+  const selection = parseRangeSelection(query);
   const dimension = (Array.isArray(query.dim) ? query.dim[0] : query.dim) === "query" ? "query" : "page";
   const filter = (Array.isArray(query.state) ? query.state[0] : query.state) ?? "all";
-  const board = await loadMovement(days, dimension);
+  const board = await loadMovement(selection, dimension);
 
   const rows = filter === "all" ? board.rows : board.rows.filter((row) => row.state === filter);
-  const href = (next: { range?: number; dim?: string; state?: string }) =>
-    `/admin/seo/movement?range=${next.range ?? days}&dim=${next.dim ?? dimension}&state=${next.state ?? filter}`;
+  const href = (next: { dim?: string; state?: string }) =>
+    `/admin/seo/movement/?${new URLSearchParams({ ...selection.params, dim: next.dim ?? dimension, state: next.state ?? filter })}`;
 
   const columns: Array<LedgerColumn<(typeof rows)[number]>> = [
     {
@@ -120,10 +120,7 @@ export default async function GscMovementPage({
       />
       <GscTabs current="/admin/seo/movement" />
 
-      <SwitchRow
-        label="Window"
-        options={RANGE_PRESETS.map((preset) => ({ href: href({ range: preset }), label: `${preset} days`, active: preset === days }))}
-      />
+      <RangeControl action="/admin/seo/movement/" selection={selection} keep={{ dim: dimension, state: filter }} />
       <SwitchRow
         label="Track"
         options={[

@@ -43,6 +43,12 @@ const BOARDS = [
   // The day-by-day trend and one page's queries: both views of the same board.
   "/admin/seo/performance/?range=7&dim=date",
   "/admin/seo/performance/?dim=query&page=https%3A%2F%2Fwww.ibgram.com%2Fuae%2F",
+  // Year-over-year, and a custom window that runs past the last settled day
+  // and so has to be pulled in (with a note) rather than refused.
+  "/admin/seo/performance/?range=28&compare=year",
+  "/admin/seo/performance/?from=2026-10-01&to=2099-01-01",
+  "/admin/seo/problem-pages/",
+  "/admin/seo/problem-pages/?range=28&sort=-position",
   "/admin/seo/coverage/",
   "/admin/seo/inspect/",
   "/admin/seo/sitemaps/",
@@ -111,8 +117,8 @@ test.describe("the Search Console boards", () => {
  * revoked grant, an outage — fails the test: that is the board being broken,
  * not the environment being unconfigured.
  */
-async function skipWithoutCredential(page: Page): Promise<void> {
-  const failure = page.locator("[data-gsc-reason]").filter({ hasText: "Search performance could not be loaded" });
+async function skipWithoutCredential(page: Page, what = "Search performance"): Promise<void> {
+  const failure = page.locator("[data-gsc-reason]").filter({ hasText: `${what} could not be loaded` });
   if ((await failure.count()) === 0) return;
   const reason = await failure.first().getAttribute("data-gsc-reason");
   test.skip(
@@ -152,5 +158,36 @@ test.describe("real Search Console rows", () => {
     await expect(page).toHaveURL(/[?&]page=https?%3A%2F%2F/);
     await expect(page.getByText("the exact URL, host included")).toBeVisible();
     await expect(page.getByRole("link", { name: "Back to every page" })).toBeVisible();
+  });
+
+  test("a custom window shows the dates it was given", async ({ page }) => {
+    // Inside the data on any day: ends well before the 3-day lag, starts well
+    // inside the 16-month history.
+    const day = (back: number) => new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
+    const from = day(40);
+    const to = day(20);
+    await page.goto(`/admin/seo/performance/?from=${from}&to=${to}&dim=date`, { waitUntil: "domcontentloaded" });
+    await skipWithoutCredential(page);
+
+    await expect(page.locator('input[name="from"]')).toHaveValue(from);
+    await expect(page.locator('input[name="to"]')).toHaveValue(to);
+    const days = await page
+      .locator("table tbody tr time")
+      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("datetime") ?? ""));
+    expect(days.length, "the custom window is empty with a working credential").toBeGreaterThan(0);
+    for (const value of days) expect(value >= from && value <= to, `${value} is outside ${from}..${to}`).toBe(true);
+  });
+
+  test("problem pages lists pages ranked 20+, each with an inspect link", async ({ page }) => {
+    await page.goto("/admin/seo/problem-pages/", { waitUntil: "domcontentloaded" });
+    await skipWithoutCredential(page, "Problem pages");
+
+    const rows = page.locator("table").first().locator("tbody tr");
+    expect(await rows.count(), "the problem-pages board is empty with a working credential").toBeGreaterThan(0);
+    await expect(rows.first().getByRole("link", { name: "Inspect" })).toHaveAttribute(
+      "href",
+      /\/admin\/seo\/inspect\/\?url=https?%3A%2F%2F/,
+    );
+    await expect(page.getByRole("heading", { name: "Impressions by content set" })).toBeVisible();
   });
 });

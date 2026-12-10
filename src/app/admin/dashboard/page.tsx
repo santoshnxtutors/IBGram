@@ -280,7 +280,7 @@ export default async function AdminDashboardPage() {
                   ["Navigation menus", `${summary.cms.navigationMenus} (${summary.cms.navigationMenuItems} items)`, "/admin/menus"],
                   ["Footer blocks", summary.cms.footerBlocks, "/admin/menus"],
                   ["CTA blocks", summary.cms.ctaBlocks, "/admin/homepage"],
-                  ["Media assets", summary.cms.mediaAssets, "/admin/assets"],
+                  ["Media assets", summary.cms.mediaAssets, "/admin/media"],
                   ["Admin & app users", `${summary.users.total} (${summary.users.active} active)`, "/admin/people"],
                 ] as const
               ).map(([label, value, href]) => (

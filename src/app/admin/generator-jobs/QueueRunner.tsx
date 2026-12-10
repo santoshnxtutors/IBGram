@@ -1,12 +1,18 @@
 "use client";
 
-import { useCallback, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Play, Square } from "lucide-react";
+import { AlertTriangle, Play, Save, Square } from "lucide-react";
 
+import { keepAliveForWork } from "../_components/IdleWatch";
 import type { RunStep } from "../_lib/generator-queue";
 
-import { enqueueGeneratorJobAction, runNextGeneratorItemAction } from "./actions";
+import {
+  enqueueGeneratorJobAction,
+  runNextGeneratorItemAction,
+  saveAllGeneratorItemsAction,
+  saveGeneratorItemAction,
+} from "./actions";
 
 /**
  * Start a run, and drive it.
@@ -84,13 +90,8 @@ export function NewRunForm() {
         <button
           type="submit"
           disabled={busy}
-          className="inline-flex h-9 items-center gap-2 rounded-[var(--ac-radius-sm)] border px-3 font-semibold disabled:opacity-50"
-          style={{
-            borderColor: "var(--ac-line-strong)",
-            color: "var(--ac-navy-700)",
-            background: "var(--ac-surface)",
-            fontSize: "var(--ac-text-sm)",
-          }}
+          className={BUTTON_CLASS}
+          style={BUTTON}
         >
           <Play aria-hidden style={{ width: 14, height: 14 }} /> {busy ? "Queueing…" : "Queue the run"}
         </button>
@@ -112,6 +113,18 @@ const FIELD: CSSProperties = {
   fontSize: "var(--ac-text-sm)",
 };
 
+const BUTTON: CSSProperties = {
+  borderColor: "var(--ac-line-strong)",
+  color: "var(--ac-navy-700)",
+  background: "var(--ac-surface)",
+  fontSize: "var(--ac-text-sm)",
+};
+
+const BUTTON_CLASS =
+  "inline-flex min-h-11 items-center gap-2 rounded-[var(--ac-radius-sm)] border px-3 font-semibold disabled:opacity-50";
+
+const UNREACHABLE = "The request did not reach the server. Nothing was saved — try again.";
+
 export function RunControls({
   jobId,
   queued,
@@ -129,6 +142,15 @@ export function RunControls({
   const [progress, setProgress] = useState(done);
   const [note, setNote] = useState<string | null>(null);
 
+  // The loop lives in this tab, so leaving the page stops the run. Say so
+  // before it happens rather than after.
+  useEffect(() => {
+    if (!running) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [running]);
+
   const run = useCallback(async () => {
     stopRef.current = false;
     setRunning(true);
@@ -140,10 +162,16 @@ export function RunControls({
     // forever against the database.
     for (let attempt = 0; attempt < queued + 1; attempt += 1) {
       if (stopRef.current) {
-        setNote("Stopped. The remaining pages are still queued — press Run to carry on.");
+        setNote("Stopped. The remaining pages are still queued — press Resume to carry on from the next one.");
         break;
       }
-      const step: RunStep = await runNextGeneratorItemAction(jobId);
+      let step: RunStep;
+      try {
+        step = await runNextGeneratorItemAction(jobId);
+      } catch {
+        setNote("The connection to the server dropped. The remaining pages are still queued — press Resume to carry on.");
+        break;
+      }
       if (step.status === "finished" || step.status === "error") {
         setNote(step.message);
         break;
@@ -151,6 +179,10 @@ export function RunControls({
       finished += 1;
       setProgress(finished);
       setNote(step.message);
+      // A run somebody started and is watching is them being here, though nobody
+      // touches the page: without this the console signs out mid-run. The
+      // absolute session cap still applies.
+      keepAliveForWork();
     }
 
     setRunning(false);
@@ -169,13 +201,8 @@ export function RunControls({
               if (running) stopRef.current = true;
               else void run();
             }}
-            className="inline-flex h-9 items-center gap-2 rounded-[var(--ac-radius-sm)] border px-3 font-semibold"
-            style={{
-              borderColor: "var(--ac-line-strong)",
-              color: running ? "var(--ac-danger)" : "var(--ac-navy-700)",
-              background: "var(--ac-surface)",
-              fontSize: "var(--ac-text-sm)",
-            }}
+            className={BUTTON_CLASS}
+            style={{ ...BUTTON, color: running ? "var(--ac-danger)" : "var(--ac-navy-700)" }}
           >
             {running ? (
               <>
@@ -183,7 +210,8 @@ export function RunControls({
               </>
             ) : (
               <>
-                <Play aria-hidden style={{ width: 13, height: 13 }} /> Run {queued} queued
+                <Play aria-hidden style={{ width: 13, height: 13 }} />{" "}
+                {progress > 0 ? `Resume — ${queued} still queued` : `Run ${queued} queued`}
               </>
             )}
           </button>
@@ -209,6 +237,92 @@ export function RunControls({
         <p aria-live="polite" style={{ color: "var(--ac-ink-2)", fontSize: "var(--ac-text-xs)" }}>
           {note}
         </p>
+      )}
+    </div>
+  );
+}
+
+/** One generated page → one draft. Only rendered for a row that passed the gate. */
+export function SaveDraftButton({ logId }: { logId: string }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  return (
+    <div className="flex flex-col gap-1">
+      <button
+        type="button"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setError(null);
+          const result = await saveGeneratorItemAction(logId).catch(() => ({ ok: false as const, error: UNREACHABLE }));
+          setBusy(false);
+          if (result.ok) router.refresh();
+          else setError(result.error);
+        }}
+        className={BUTTON_CLASS}
+        style={BUTTON}
+      >
+        <Save aria-hidden style={{ width: 13, height: 13 }} /> {busy ? "Saving…" : "Save as draft"}
+      </button>
+      {error && (
+        <p role="alert" style={{ color: "var(--ac-danger)", fontSize: "var(--ac-text-xs)" }}>
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Every passed, unsaved page in the run, saved as drafts in run order. */
+export function SaveAllButton({ jobId, count }: { jobId: string; count: number }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [refused, setRefused] = useState<string[]>([]);
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setNote(null);
+            setRefused([]);
+            const result = await saveAllGeneratorItemsAction(jobId).catch(() => ({ ok: false as const, error: UNREACHABLE }));
+            setBusy(false);
+            if (!result.ok) {
+              setNote(result.error);
+              return;
+            }
+            setNote(
+              `Saved ${result.saved} page${result.saved === 1 ? "" : "s"} as drafts.` +
+                (result.refused.length ? ` ${result.refused.length} not saved:` : ""),
+            );
+            setRefused(result.refused);
+            router.refresh();
+          }}
+          className={BUTTON_CLASS}
+          style={BUTTON}
+        >
+          <Save aria-hidden style={{ width: 13, height: 13 }} />{" "}
+          {busy ? "Saving…" : `Save all ${count} passed as drafts`}
+        </button>
+      </div>
+      {note && (
+        <div aria-live="polite" style={{ color: "var(--ac-ink-2)", fontSize: "var(--ac-text-xs)" }}>
+          <p>{note}</p>
+          {refused.length > 0 && (
+            <ul className="mt-1 list-disc pl-5" style={{ color: "var(--ac-danger)" }}>
+              {refused.map((reason) => (
+                <li key={reason}>{reason}</li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
     </div>
   );

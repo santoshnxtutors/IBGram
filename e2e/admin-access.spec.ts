@@ -2,6 +2,8 @@ import { createHmac } from "node:crypto";
 
 import { expect, test } from "@playwright/test";
 
+import { adminSeenCookie } from "./helpers";
+
 /**
  * A viewer-level staff member: money routes answer 404 and the rail offers no
  * Money group. Runs against a production build only (never `next dev`).
@@ -36,6 +38,7 @@ test.beforeEach(async ({ context, baseURL }) => {
       secure: url.protocol === "https:",
       sameSite: "Strict",
     },
+    adminSeenCookie(secret!, issuedAt, baseURL),
   ]);
 });
 

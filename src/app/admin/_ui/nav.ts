@@ -184,10 +184,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Blog", href: "/admin/blog", capability: "content.edit", keywords: "posts articles" },
       { label: "FAQs", href: "/admin/faqs", capability: "content.edit", keywords: "questions answers" },
       { label: "Menus", href: "/admin/menus", capability: "content.edit", keywords: "navigation footer header" },
-      // `/admin/assets` is the pre-Phase-9 grid. It still renders, so it stays
-      // as a `match` alias rather than a second rail item — two entries would
-      // both highlight and neither would say which one is current.
-      { label: "Media library", href: "/admin/media", capability: "media.manage", match: ["/admin/assets"], keywords: "images files uploads alt text orphan unused folders" },
+      { label: "Media library", href: "/admin/media", capability: "media.manage", keywords: "images files uploads alt text orphan unused folders" },
       { label: "Imports", href: "/admin/imports", capability: "content.edit", keywords: "csv bulk upload" },
     ],
   },
@@ -219,14 +216,8 @@ export const NAV_GROUPS: NavGroup[] = [
       // claimant at all — no rail highlight and an "Admin" breadcrumb — so
       // every child has to be listed, not just the ones this lane built.
       { label: "Search performance", href: "/admin/seo/performance", capability: "seo.manage", keywords: "search console gsc clicks impressions ctr position query page country device date comparison" },
-      /**
-       * `/admin/analytics`, not `/admin/seo/analytics`: GA4 is not a Search
-       * Console board, and putting it under `/admin/seo` would make it a child
-       * of the `exact` hub for no gain. Listed in Growth beside the boards it
-       * joins against, since the landing-page table is the reason to open it.
-       */
-      { label: "Analytics (GA4)", href: "/admin/analytics", capability: "seo.manage", keywords: "ga4 google analytics sessions users conversions engagement source medium channel landing pages tracking gap attribution correlate" },
       { label: "CTR opportunities", href: "/admin/seo/ctr-opportunities", capability: "seo.manage", keywords: "click through rate low ctr high impressions title rewrite opportunity board gsc" },
+      { label: "Problem pages", href: "/admin/seo/problem-pages", capability: "seo.manage", keywords: "ranked 20 plus low position dragging average re-anchor strengthen target query intent source file owner segment dilution gsc" },
       { label: "Position movement", href: "/admin/seo/movement", capability: "seo.manage", keywords: "rank moved up down position change winners losers board gsc" },
       { label: "Index coverage", href: "/admin/seo/coverage", capability: "seo.manage", keywords: "coverage state excluded crawled not indexed discovered last crawl time sample verdict gsc" },
       { label: "Inspect a URL", href: "/admin/seo/inspect", capability: "seo.manage", keywords: "url inspection live test canonical google chose crawl date verdict gsc" },
@@ -328,7 +319,7 @@ export const NAV_GROUPS: NavGroup[] = [
        * directions: a rail entry that over-claims offers a link that 404s,
        * and one that under-claims hides a surface the viewer may use.
        */
-      { label: "Integrations", href: "/admin/integrations", capability: "integrations.manage", keywords: "credentials api keys secrets test connection health rotate razorpay ses s3 gsc ga4 cloudinary turnstile sentry livekit turn calendar" },
+      { label: "Integrations", href: "/admin/integrations", capability: "integrations.manage", keywords: "credentials api keys secrets test connection health rotate razorpay ses s3 gsc cloudinary turnstile sentry livekit turn calendar" },
       { label: "Platform", href: "/admin/platform", capability: "platform.view", keywords: "vps server pm2 nginx postgres connections deploy history tls expiry ses quota bounce s3 usage scheduled work logs tail observability" },
       { label: "Webhook inbox", href: "/admin/webhooks", capability: "integrations.manage", keywords: "inbound razorpay ses signature verified rejected replay failure queue raw payload" },
 

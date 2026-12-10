@@ -10,15 +10,19 @@ import {
   describeQueueError,
   enqueueGeneratorJob,
   runNextGeneratorItem,
+  saveAllGeneratorItems,
+  saveGeneratorItem,
   type GeneratorSpec,
   type RunStep,
+  type SaveItemResult,
 } from "../_lib/generator-queue";
 
 /**
- * The two writes behind the generator queue.
+ * The writes behind the generator queue.
  *
- * Neither throws: a thrown server action arrives in the browser as an opaque
- * digest, and the run loop driving these needs to know whether to keep going.
+ * None of them throws: a thrown server action arrives in the browser as an
+ * opaque digest, and the run loop driving these needs to know whether to keep
+ * going.
  */
 
 const PAGE_TYPES = ["city", "area", "sector", "society", "school", "subject", "programme"] as const;
@@ -122,5 +126,35 @@ export async function runNextGeneratorItemAction(jobId: string): Promise<RunStep
   } catch (caught) {
     if (isNextControlFlow(caught)) throw caught;
     return { status: "error", message: describe(caught) };
+  }
+}
+
+/** Save one generated page as a draft. Saving it again is a no-op. */
+export async function saveGeneratorItemAction(logId: string): Promise<SaveItemResult> {
+  try {
+    const ctx = await requireCapability("seo.manage");
+    if (!logId) return { ok: false, error: "Which page?" };
+    const result = await saveGeneratorItem(ctx, logId);
+    if (result.ok && !result.already) revalidatePath(PATH);
+    return result;
+  } catch (caught) {
+    if (isNextControlFlow(caught)) throw caught;
+    return { ok: false, error: describe(caught) };
+  }
+}
+
+/** Save every page in the run that passed the gate and is not saved yet. */
+export async function saveAllGeneratorItemsAction(
+  jobId: string,
+): Promise<{ ok: true; saved: number; refused: string[] } | { ok: false; error: string }> {
+  try {
+    const ctx = await requireCapability("seo.manage");
+    if (!jobId) return { ok: false, error: "Which run?" };
+    const result = await saveAllGeneratorItems(ctx, jobId);
+    if (result.ok && result.saved > 0) revalidatePath(PATH);
+    return result;
+  } catch (caught) {
+    if (isNextControlFlow(caught)) throw caught;
+    return { ok: false, error: describe(caught) };
   }
 }
