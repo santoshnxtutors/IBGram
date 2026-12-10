@@ -29,6 +29,7 @@ const {
   ESCALATION_FANOUT_LIMIT,
   breachNotification,
   escalationRecipients,
+  leadRecordHref,
   notificationKey,
   pendingRecipients,
   raiseNotification,
@@ -104,6 +105,21 @@ describe("pendingRecipients", () => {
 
   it("drops an empty recipient rather than writing a row with no owner", () => {
     expect(pendingRecipients(["", "asha"], BREACH, [])).toEqual(["asha"]);
+  });
+});
+
+describe("leadRecordHref", () => {
+  it("opens the enquiry itself, not the whole demand desk", () => {
+    expect(leadRecordHref({ id: "lead-1", sourceType: "ContactLead", sourceId: "cl-9" })).toBe("/admin/leads/?inspect=cl-9");
+    expect(leadRecordHref({ id: "lead-1", sourceType: "JobApplication", sourceId: "job-3" })).toBe("/admin/job-applications/");
+    expect(leadRecordHref({ id: "lead-1", sourceType: "DemoRequest", sourceId: "d-1" })).toBe("/admin/demand?focus=lead-1");
+    expect(leadRecordHref({ id: "lead-1" })).toBe("/admin/demand?focus=lead-1");
+  });
+
+  it("sends a breach on a contact-form lead to that enquiry", () => {
+    expect(breachNotification({ leadId: "lead-1", dueAt: null, sourceType: "ContactLead", sourceId: "cl-9" }).href).toBe(
+      "/admin/leads/?inspect=cl-9",
+    );
   });
 });
 

@@ -107,7 +107,7 @@ export default async function GscSitemapsPage({
       cell: (row) => (
         <form action={resubmitSitemapAction}>
           <input type="hidden" name="feedpath" value={row.path} />
-          <SubmitButton tone="quiet">Re-submit</SubmitButton>
+          <SubmitButton tone="quiet" pendingLabel="Sending…">Re-submit</SubmitButton>
         </form>
       ),
     },
@@ -127,7 +127,7 @@ export default async function GscSitemapsPage({
               {board.rows.map((row) => (
                 <input key={row.path} type="hidden" name="feedpath" value={row.path} />
               ))}
-              <SubmitButton>Re-submit all {board.rows.length}</SubmitButton>
+              <SubmitButton pendingLabel={`Re-submitting ${board.rows.length}…`}>Re-submit all {board.rows.length}</SubmitButton>
             </form>
           ) : undefined
         }

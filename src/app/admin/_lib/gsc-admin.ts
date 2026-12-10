@@ -1115,11 +1115,14 @@ export async function resubmitSitemaps(ctx: StaffContext, feedpaths: string[]): 
   if (!targets.length) return { ok: false, error: "No sitemap was named." };
   if (targets.length > 50) return { ok: false, error: "That is more sitemaps than this property has." };
 
-  const results: Array<{ path: string; ok: boolean; message?: string }> = [];
-  for (const feedpath of targets) {
-    const result = await submitSitemap(feedpath);
-    results.push(result.ok ? { path: feedpath, ok: true } : { path: feedpath, ok: false, message: result.message });
-  }
+  // Together, not one after another: eleven sequential PUTs left the button
+  // dead for seconds, and people clicked again. At most 50, by the cap above.
+  const results: Array<{ path: string; ok: boolean; message?: string }> = await Promise.all(
+    targets.map(async (feedpath) => {
+      const result = await submitSitemap(feedpath);
+      return result.ok ? { path: feedpath, ok: true } : { path: feedpath, ok: false, message: result.message };
+    }),
+  );
 
   const ok = results.filter((row) => row.ok).length;
   try {

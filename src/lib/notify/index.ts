@@ -12,6 +12,7 @@ import {
 
 export {
   breachNotification,
+  leadRecordHref,
   notificationKey,
   pendingRecipients,
   type NotificationDraft,

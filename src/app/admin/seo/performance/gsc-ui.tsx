@@ -264,23 +264,9 @@ export function resultFrom(params: Record<string, string | string[] | undefined>
   return { message: read("msg"), tone: read("tone") };
 }
 
-/** A button that looks like the console's buttons, for a form submit. */
-export function SubmitButton({ children, tone }: { children: ReactNode; tone?: "primary" | "quiet" }) {
-  const primary = tone !== "quiet";
-  return (
-    <button
-      type="submit"
-      className="shrink-0 rounded-[var(--ac-radius-sm)] border px-3 py-1.5 text-[length:var(--ac-text-xs)] font-semibold"
-      style={{
-        borderColor: primary ? "var(--ac-navy-500)" : "var(--ac-line-strong)",
-        background: primary ? "var(--ac-navy-500)" : "var(--ac-surface)",
-        color: primary ? "var(--ac-ink-on-fill)" : "var(--ac-navy-500)",
-      }}
-    >
-      {children}
-    </button>
-  );
-}
+import { SubmitButton } from "./SubmitButton";
+
+export { SubmitButton };
 
 /** The console's text input, so a form on these boards does not look foreign. */
 export function TextField({

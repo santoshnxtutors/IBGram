@@ -29,7 +29,8 @@ export async function resubmitSitemapAction(formData: FormData): Promise<void> {
 
   revalidatePath(BOARD);
   redirect(
-    `${BOARD}?tone=${result.ok ? "ok" : "bad"}&msg=${encodeURIComponent(
+    // Slashed: the app has `trailingSlash`, and the bare path costs a 308 hop.
+    `${BOARD}/?tone=${result.ok ? "ok" : "bad"}&msg=${encodeURIComponent(
       result.ok ? result.detail : result.error,
     )}`,
   );

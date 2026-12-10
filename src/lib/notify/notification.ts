@@ -107,6 +107,20 @@ function deadlineLabel(dueAt: Date): string {
 }
 
 /**
+ * Where a notice about one lead sends the reader: the enquiry itself.
+ *
+ * The demand desk has no detail panel, so `?focus=` there only preselects the
+ * lead for "Hand over" and leaves the reader looking at the whole queue. A
+ * contact-form enquiry opens in Leads & messages; a job application has its
+ * own desk. Anything else still lands on the demand desk.
+ */
+export function leadRecordHref(lead: { id: string; sourceType?: string | null; sourceId?: string | null }): string {
+  if (lead.sourceType === "ContactLead" && lead.sourceId) return `/admin/leads/?inspect=${encodeURIComponent(lead.sourceId)}`;
+  if (lead.sourceType === "JobApplication") return "/admin/job-applications/";
+  return `/admin/demand?focus=${lead.id}`;
+}
+
+/**
  * A breached SLA, as the escalation target reads it in their inbox.
  *
  * `urgent` because the schema reserves that for the only notices allowed to
@@ -114,17 +128,22 @@ function deadlineLabel(dueAt: Date): string {
  * already late, so a notice that waits until tomorrow's summary is a notice
  * about something nobody can still fix.
  *
- * The href is the demand desk focused on the lead, matching what the
- * work-order "Next item" button links to — one place to act, not two.
+ * The href opens the lead itself where it has a record page (see
+ * `leadRecordHref`), and the demand desk focused on it otherwise.
  */
-export function breachNotification(input: { leadId: string; dueAt: Date | null }): NotificationDraft {
+export function breachNotification(input: {
+  leadId: string;
+  dueAt: Date | null;
+  sourceType?: string | null;
+  sourceId?: string | null;
+}): NotificationDraft {
   return {
     kind: "lead.sla_breached",
     title: "A lead went unanswered past its SLA",
     body: input.dueAt
       ? `The reply deadline passed at ${deadlineLabel(input.dueAt)} and nobody has answered. Answer it, or hand it to somebody who can.`
       : "Nobody has answered this lead and its reply deadline has passed. Answer it, or hand it to somebody who can.",
-    href: `/admin/demand?focus=${input.leadId}`,
+    href: leadRecordHref({ id: input.leadId, sourceType: input.sourceType, sourceId: input.sourceId }),
     priority: "urgent",
     subjectType: "Lead",
     subjectId: input.leadId,

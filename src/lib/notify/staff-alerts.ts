@@ -10,6 +10,7 @@ import { sendGuardedEmail } from "@/lib/notifications/send";
 import { formatDateTime } from "@/lib/payment-options";
 
 import { raiseNotification } from "./index";
+import { leadRecordHref } from "./notification";
 import type { NotificationDraft } from "./notification";
 
 /**
@@ -114,7 +115,7 @@ async function collect(since: Date): Promise<Alert[]> {
       where: { createdAt: recent },
       orderBy: { createdAt: "asc" },
       take,
-      select: { id: true, subject: true, city: true, source: true, sourceType: true, ownerId: true },
+      select: { id: true, subject: true, city: true, source: true, sourceType: true, sourceId: true, ownerId: true },
     }),
     prisma.user.findMany({
       where: {
@@ -181,7 +182,7 @@ async function collect(since: Date): Promise<Alert[]> {
         subjectType: "Lead",
         title: ["New enquiry", [lead.subject, lead.city].filter(Boolean).join(" · ")].filter(Boolean).join(": "),
         body: `From ${words(lead.source ?? lead.sourceType)}`,
-        href: `/admin/demand?focus=${lead.id}`,
+        href: leadRecordHref(lead),
       },
     })),
     ...users.map((user): Alert => {

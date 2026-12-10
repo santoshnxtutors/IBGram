@@ -49,6 +49,8 @@ export async function sweepBreaches(now: Date = new Date()): Promise<SweepResult
     take: SWEEP_LIMIT,
     select: {
       id: true,
+      sourceType: true,
+      sourceId: true,
       ownerId: true,
       slaDueAt: true,
       firstResponseAt: true,
@@ -115,6 +117,8 @@ export async function sweepBreaches(now: Date = new Date()): Promise<SweepResult
 
 type BreachCandidate = {
   id: string;
+  sourceType?: string | null;
+  sourceId?: string | null;
   ownerId: string | null;
   slaDueAt: Date | null;
   slaPolicy: SlaPolicyInput | null;
@@ -163,7 +167,7 @@ async function stampBreach(
    */
   const recipients = await escalationRecipients(target);
   const raised = await raiseNotification(
-    breachNotification({ leadId: lead.id, dueAt: lead.slaDueAt }),
+    breachNotification({ leadId: lead.id, dueAt: lead.slaDueAt, sourceType: lead.sourceType, sourceId: lead.sourceId }),
     recipients,
   );
 

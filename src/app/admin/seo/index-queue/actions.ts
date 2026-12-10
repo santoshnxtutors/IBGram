@@ -30,7 +30,8 @@ const INSPECT = "/admin/seo/inspect";
 
 function back(path: string, result: { ok: boolean; detail?: string; error?: string }, extra = ""): never {
   const message = result.ok ? (result.detail ?? "Done.") : (result.error ?? "That did not work.");
-  redirect(`${path}?tone=${result.ok ? "ok" : "bad"}&msg=${encodeURIComponent(message)}${extra}`);
+  // Slashed: the app has `trailingSlash`, and the bare path costs a 308 hop.
+  redirect(`${path}/?tone=${result.ok ? "ok" : "bad"}&msg=${encodeURIComponent(message)}${extra}`);
 }
 
 export async function enqueueUrlsAction(formData: FormData): Promise<void> {
