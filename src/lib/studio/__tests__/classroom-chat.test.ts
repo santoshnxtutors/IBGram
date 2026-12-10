@@ -244,6 +244,8 @@ const shared = vi.hoisted(() => ({
   storeUpload: vi.fn(async () => ({ provider: "local", key: "chat/x/photo.png", url: "/api/media/chat/x/photo.png" })),
 }));
 
+// Admission is its own gate with its own tests (admission.test.ts); every seat here is in.
+vi.mock("@/lib/studio/admission", () => ({ admittedTo: vi.fn(async () => true) }));
 vi.mock("@/lib/db", () => ({ prisma: client }));
 // The shared chat service is not under test here; its unsend is, by its own tests.
 vi.mock("@/lib/chat/service", () => ({

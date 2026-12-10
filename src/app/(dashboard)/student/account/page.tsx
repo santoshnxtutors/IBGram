@@ -17,7 +17,7 @@ import { ContactWindowForm } from "./_components/contact-window";
 import { ChildSwitcher, FamilyPanel } from "./_components/family-panel";
 import { DeletionForm } from "./_components/deletion-panel";
 import { LanguageForm } from "./_components/language-form";
-import { ConsentList, DeletionPlanList, ExportManifest } from "./_components/privacy-panel";
+import { ChildConsentForm, ConsentList, DeletionPlanList, ExportManifest } from "./_components/privacy-panel";
 import { ProfileStrength } from "./_components/ProfileStrength";
 import { SecurityPanel } from "./_components/security-panel";
 
@@ -180,6 +180,15 @@ export default async function StudentAccountPage({
           refusedChild={account.refusedChild}
           now={now.getTime()}
         />
+        {account.viewingAs && (
+          <div className="mt-4">
+            <ChildConsentForm
+              childId={account.viewingAs.studentId}
+              childName={account.viewingAs.childName}
+              status={account.childConsent}
+            />
+          </div>
+        )}
       </Section>
 
       <Section label="Alerts and reminders">

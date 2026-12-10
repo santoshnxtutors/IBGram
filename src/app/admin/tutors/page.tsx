@@ -12,6 +12,7 @@ import { loadInspectorRecord } from "../_lib/inspector";
 import { listMacros } from "../_lib/macros";
 import { maskEmail, maskPhone } from "../_lib/masking";
 import { querySurface } from "../_lib/surface-query";
+import { getSurface, heldSortKeys } from "../_lib/surfaces";
 import { scopeWhere, withScope } from "../_lib/scope";
 import { ExportButton } from "../_ui/ExportButton";
 import { FilterButton } from "../_ui/FilterSheet";
@@ -22,8 +23,17 @@ import { RevealField } from "../_ui/RevealField";
 import { MetricRail } from "../_ui/page-shell";
 import { Ledger, type LedgerColumn } from "../_ui/ledger";
 import { LedgerSelectionProvider } from "../_ui/LedgerSelection";
-import { toPrismaWhere } from "../_ui/ledger-filters";
-import { NEWEST_FIRST, buildHref, finishPage, parsePage, planPage, toPrismaOrderBy } from "../_ui/ledger-state";
+import { FILTER_PARAM, heldFields, parseFilters, serialiseFilters, toPrismaWhere, validateFilters } from "../_ui/ledger-filters";
+import {
+  NEWEST_FIRST,
+  buildHref,
+  finishPage,
+  parseMultiSort,
+  parsePage,
+  planPage,
+  serialiseMultiSort,
+  toPrismaOrderBy,
+} from "../_ui/ledger-state";
 import { BandStrip, Money, StatusDot, Timestamp, type DotTone, type SpineState } from "../_ui/marks";
 import { TutorsBulkBar } from "./TutorsBulkBar";
 import { TutorsViewTabs } from "./TutorsViewTabs";
@@ -50,10 +60,11 @@ type TutorRow = {
   /**
    * The exact decimal as a string. `Decimal` -> string once, here, never
    * `Number()`: this is the number every price on the public site is derived
-   * from, and a tutor without one cannot be booked.
+   * from, and a tutor without one cannot be booked. Absent, with `currency`,
+   * for a viewer without `money.rates`: neither is selected for them.
    */
-  hourlyRate: string | null;
-  currency: string;
+  hourlyRate?: string | null;
+  currency?: string;
   /** The quality band, 1–7; null when never scored or TutorQuality is not migrated. */
   band: number | null;
 };
@@ -75,8 +86,6 @@ const TUTOR_SELECT = {
   experienceYears: true,
   createdAt: true,
   userId: true,
-  hourlyRate: true,
-  currency: true,
 } as const;
 
 /**
@@ -106,6 +115,29 @@ const STATUS_TONE: Record<string, DotTone> = {
   archived: "idle",
 };
 
+type Query = Record<string, string | string[] | undefined>;
+
+/**
+ * The URL, narrowed to what this viewer may filter and sort by.
+ *
+ * `querySurface` checks a clause against the surface, not the person, and the
+ * rate is on the tutors surface — so `?f=hourlyRate:gt:500` or `?sort=hourlyRate`
+ * would answer "who charges more than 500" for somebody shown no Rate column.
+ * Narrowed before anything reads the query, so neither reaches a database call
+ * or a link built from it.
+ */
+function heldQuery(query: Query, held: ReadonlySet<string>): Query {
+  const surface = getSurface(SURFACE);
+  if (!surface) return query;
+  const filters = validateFilters(parseFilters(query[FILTER_PARAM]), surface.filterFields, held);
+  const sort = parseMultiSort(query, heldSortKeys(surface, held));
+  return {
+    ...query,
+    [FILTER_PARAM]: serialiseFilters(filters) ?? undefined,
+    sort: serialiseMultiSort(sort) ?? undefined,
+  };
+}
+
 /**
  * Columns, built for who is looking.
  *
@@ -119,8 +151,11 @@ const STATUS_TONE: Record<string, DotTone> = {
  * Only the keys `surfaces.ts` lists in `sortableKeys` are marked sortable — a
  * header link for anything else would build a `?sort=` the query layer drops,
  * so the arrow would move and the order would not.
+ *
+ * The rate is finance (`money.rates`): without it there is no Rate column at
+ * all, rather than an empty or masked one.
  */
-function buildColumns(showContact: boolean): Array<LedgerColumn<TutorRow>> {
+function buildColumns(showContact: boolean, showRates: boolean): Array<LedgerColumn<TutorRow>> {
   const contact = (
     row: TutorRow,
     field: "email" | "phone",
@@ -184,17 +219,21 @@ function buildColumns(showContact: boolean): Array<LedgerColumn<TutorRow>> {
         <StatusDot tone={row.userId ? "ok" : "warn"} label={row.userId ? "Can sign in" : "No login"} />
       ),
     },
-    {
-      key: "hourlyRate",
-      header: "Rate",
-      align: "right",
-      cell: (row) =>
-        row.hourlyRate == null ? (
-          <StatusDot tone="warn" label="Not bookable" />
-        ) : (
-          <Money amount={row.hourlyRate} currency={row.currency} />
-        ),
-    },
+    ...(showRates
+      ? [
+          {
+            key: "hourlyRate",
+            header: "Rate",
+            align: "right",
+            cell: (row) =>
+              row.hourlyRate == null ? (
+                <StatusDot tone="warn" label="Not bookable" />
+              ) : (
+                <Money amount={row.hourlyRate} currency={row.currency ?? "INR"} />
+              ),
+          } satisfies LedgerColumn<TutorRow>,
+        ]
+      : []),
     {
       key: "verified",
       header: "Verified",
@@ -276,7 +315,11 @@ export default async function AdminTutorsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const viewer = await requireCapability("people.view");
-  const query = await searchParams;
+  const showRates = viewer.capabilities.has("money.rates");
+  const query = heldQuery(await searchParams, viewer.capabilities);
+  // The sheet and the chips offer only these, so a money field this viewer
+  // does not hold is not even named in the page.
+  const fields = heldFields(getSurface(SURFACE)?.filterFields ?? [], viewer.capabilities);
   // The viewer's territory: null for owners and global staff.
   const scope = scopeWhere(viewer, "tutors");
 
@@ -296,7 +339,7 @@ export default async function AdminTutorsPage({
       // returns an object keyed by `AND`, so adding `deletedAt` cannot collide
       // with a clause the URL asked for.
       const where = withScope(
-        { ...toPrismaWhere(result.filters, result.surface.filterFields), ...SOFT_DELETE },
+        { ...toPrismaWhere(result.filters, fields), ...SOFT_DELETE },
         scope,
       ) as Prisma.TutorWhereInput;
       // `parseMultiSort` has already dropped any key the surface did not
@@ -312,7 +355,9 @@ export default async function AdminTutorsPage({
         prisma.tutor.findMany({
           where: plan.where ? { AND: [where, plan.where] } : where,
           orderBy: plan.orderBy ?? orderBy,
-          select: TUTOR_SELECT,
+          // The rate is never read for a viewer without `money.rates`, so it
+          // cannot reach their page by any later slip.
+          select: { ...TUTOR_SELECT, hourlyRate: showRates, currency: showRates },
           skip: plan.skip,
           take: plan.take,
         }),
@@ -332,10 +377,11 @@ export default async function AdminTutorsPage({
       const bandOf = new Map(bands.map((entry) => [entry.tutorId, entry.band]));
       // `Decimal` -> string at the loader, once. The rest of the page only
       // ever formats it.
-      rows = shown.rows.map((row) => ({
+      rows = shown.rows.map(({ hourlyRate, currency, ...row }) => ({
         ...row,
-        hourlyRate: row.hourlyRate == null ? null : row.hourlyRate.toString(),
-        currency: row.currency || "INR",
+        ...(showRates
+          ? { hourlyRate: hourlyRate == null ? null : hourlyRate.toString(), currency: currency || "INR" }
+          : {}),
         band: bandOf.get(row.id) ?? null,
       }));
       total = scopedTotal;
@@ -355,10 +401,11 @@ export default async function AdminTutorsPage({
     }));
 
     // The two queues nothing counted: tutors who cannot sign in, and tutors
-    // who cannot be sold. Both are work, so both belong on the rail.
+    // who cannot be sold. Both are work, so both belong on the rail — the
+    // second only for finance, since "has no rate" is a fact about the rate.
     [noLogin, noRate] = await Promise.all([
       prisma.tutor.count({ where: withScope({ ...SOFT_DELETE, userId: null }, scope) }),
-      prisma.tutor.count({ where: withScope({ ...SOFT_DELETE, hourlyRate: null }, scope) }),
+      showRates ? prisma.tutor.count({ where: withScope({ ...SOFT_DELETE, hourlyRate: null }, scope) }) : 0,
     ]);
   } catch (error) {
     loadError = error instanceof Error ? error.message : "Could not load tutors.";
@@ -383,7 +430,7 @@ export default async function AdminTutorsPage({
       ? loadInspectorRecord({ surface: SURFACE, id: inspectId }).catch(() => null)
       : Promise.resolve(null),
   ]);
-  const columns = buildColumns(showContact);
+  const columns = buildColumns(showContact, showRates);
 
   // The export gate is evaluated on the server: the threshold and the PII rule
   // live in a server-only module, and a client deciding whether it needs
@@ -432,7 +479,9 @@ export default async function AdminTutorsPage({
            * rather than being a number somebody has to go looking for.
            */
           { label: "No login", value: noLogin, href: `${BASE_PATH}?f=userId:empty` },
-          { label: "No rate — cannot be booked", value: noRate, href: `${BASE_PATH}?f=hourlyRate:empty` },
+          ...(showRates
+            ? [{ label: "No rate — cannot be booked", value: noRate, href: `${BASE_PATH}?f=hourlyRate:empty` }]
+            : []),
           { label: "Matching filter", value: total },
         ]}
       />
@@ -465,7 +514,7 @@ export default async function AdminTutorsPage({
                 />
                 <div className="flex flex-wrap items-center gap-2">
                   <FilterButton
-                    fields={result?.surface.filterFields ?? []}
+                    fields={fields}
                     clauses={result?.filters ?? []}
                     basePath={BASE_PATH}
                     query={query}
@@ -486,7 +535,7 @@ export default async function AdminTutorsPage({
               <>
                 <FilterChips
                   clauses={result?.filters ?? []}
-                  fields={result?.surface.filterFields ?? []}
+                  fields={fields}
                   basePath={BASE_PATH}
                   query={query}
                 />

@@ -40,7 +40,7 @@ export type AcceptResult = { ok: boolean; message: string };
  * it is the parent who has already accepted, so it points at signing in rather
  * than asking for another link.
  */
-const REFUSAL: Record<AcceptInviteError | "no-invite" | "no-account", string> = {
+const REFUSAL: Record<AcceptInviteError | "no-invite" | "no-account" | "shared-household", string> = {
   "no-invite": "This link is not one of ours, or it has been removed. Ask for a new one.",
   "no-account": "Please sign in again.",
   "bad-invite": "This link is damaged and cannot be used. Ask for a new one.",
@@ -53,6 +53,8 @@ const REFUSAL: Record<AcceptInviteError | "no-invite" | "no-account", string> = 
   "is-the-student": "This is your own account. A parent link is for somebody else to accept.",
   "wrong-recipient":
     "This link was sent to a different email address. Sign in with the address it was sent to, or ask for a new one.",
+  "shared-household":
+    "This household has more than one student, so only our team can add a parent to it. Please message us and we will set it up.",
 };
 
 /**
@@ -142,7 +144,28 @@ export async function acceptParentInvite(_previous: unknown, formData: FormData)
     const member = verdict.member;
     const at = new Date(verdict.acceptedAt);
 
-    const claimed = await prisma.$transaction(async (tx) => {
+    const refused = await prisma.$transaction(async (tx) => {
+      // The office's lock on this household (`addMember` in admin/_lib/families.ts),
+      // first, so both reads below see what an operator adding a student, or this
+      // same account, committed a moment ago: one open membership, and no parent
+      // joining over a student who was never asked.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`family:${member.familyId}`}))`;
+      /**
+       * Not into a household with another student in it. A parent's place is one
+       * row for the whole household, so it would cover a student who never sent
+       * this link. Read now, not trusted from when the link was sent, because a
+       * sibling may have joined since; and before the claim, so the link is not
+       * spent on a refusal.
+       */
+      const present = await tx.familyMember.findMany({
+        where: { familyId: member.familyId, leftAt: null },
+        select: { userId: true, role: true },
+      });
+      const studentId = invite.studentId.trim();
+      if (present.some((m) => m.userId !== studentId && m.role.trim().toLowerCase() === "student")) {
+        return "shared-household" as const;
+      }
+
       const claim = await tx.parentInvite.updateMany({
         /**
          * Every condition that makes a token spendable, in the WHERE itself.
@@ -155,7 +178,7 @@ export async function acceptParentInvite(_previous: unknown, formData: FormData)
         where: { id: row.id, acceptedAt: null, revokedAt: null, expiresAt: { gt: at } },
         data: { acceptedAt: at, acceptedByUserId: member.userId },
       });
-      if (claim.count === 0) return false;
+      if (claim.count === 0) return "already-used" as const;
 
       /**
        * A membership that is already in force is left exactly as it is.
@@ -178,7 +201,7 @@ export async function acceptParentInvite(_previous: unknown, formData: FormData)
           where: { id: standing.id },
           data: { role: member.role, permissions: member.permissions },
         });
-        return true;
+        return null;
       }
 
       await tx.familyMember.create({
@@ -194,10 +217,10 @@ export async function acceptParentInvite(_previous: unknown, formData: FormData)
           permissions: member.permissions,
         },
       });
-      return true;
+      return null;
     });
 
-    if (!claimed) return { ok: false, message: REFUSAL["already-used"] };
+    if (refused) return { ok: false, message: REFUSAL[refused] };
 
     return {
       ok: true,

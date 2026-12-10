@@ -47,8 +47,10 @@ export type PostResult =
  * highest-priority active city — so the rate credited here is the rate debited
  * there. A `Payment` carries no subject, so a subject-scoped rule cannot match
  * an online payment; that is a known limit of the data, not a choice here.
+ * The payments desk books with it too (`recordManualPaymentAction`,
+ * `markPaidAction`), and so does a refund of a payment that has no booking.
  */
-async function contextFor(tutorId: string | null, on: Date) {
+export async function contextFor(tutorId: string | null, on: Date) {
   if (!tutorId) return { tutorId: null, citySlug: null, subject: null, appliesTo: "tuition", on };
 
   const location = await prisma.tutorLocation

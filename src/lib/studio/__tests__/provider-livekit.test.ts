@@ -10,7 +10,13 @@
 import { describe, expect, it } from "vitest";
 
 import { claimsFor, type JoinGrant } from "../tokens";
-import { getProvider, providerRoomName, ProviderUnavailable, UNCONFIGURED_PROVIDER } from "../provider";
+import {
+  getProvider,
+  providerRoomName,
+  ProviderUnavailable,
+  ROOM_DEPARTURE_SECONDS,
+  UNCONFIGURED_PROVIDER,
+} from "../provider";
 
 /**
  * The LiveKit adapter, checked by reading the tokens it signs.
@@ -40,7 +46,7 @@ type Payload = {
   sub?: string;
   exp?: number;
   attributes?: Record<string, string>;
-  roomConfig?: { maxParticipants?: number; emptyTimeout?: number };
+  roomConfig?: { maxParticipants?: number; emptyTimeout?: number; departureTimeout?: number };
   video?: {
     room?: string;
     roomJoin?: boolean;
@@ -183,11 +189,20 @@ describe("what the token grants", () => {
   it("carries the room's own settings, so a room re-created on connect keeps its cap", async () => {
     /**
      * `joinStudio` asks LiveKit for the room on a class's first join only. A
-     * room reaped after ten empty minutes is re-created by the next connect,
-     * from the token — and without these it would come back with LiveKit's
+     * room reaped once it stood empty is re-created by the next connect, from
+     * the token — and without these it would come back with LiveKit's
      * default: no participant cap at all.
+     *
+     * The departure timeout is set rather than left to LiveKit's default
+     * because the webhook relies on it: the class room closes that long after
+     * everybody leaves it for breakouts, and that is not the class ending.
      */
-    expect((await tokenFor()).roomConfig).toMatchObject({ maxParticipants: 4, emptyTimeout: 600 });
+    expect((await tokenFor()).roomConfig).toMatchObject({
+      maxParticipants: 4,
+      emptyTimeout: 600,
+      departureTimeout: ROOM_DEPARTURE_SECONDS,
+    });
+    expect(ROOM_DEPARTURE_SECONDS).toBe(20);
   });
 
   it("never grants the recorder right", async () => {

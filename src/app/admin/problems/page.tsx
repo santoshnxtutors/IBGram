@@ -95,10 +95,10 @@ function lastNote(notes: string | null): string | null {
 }
 
 export default async function AdminProblemsPage() {
-  await requireCapability("people.edit");
+  const viewer = await requireCapability("people.edit");
   const now = new Date();
 
-  const [{ rows, answeredToday, error }, assignees] = await Promise.all([problemsQueue(now), activeStaff()]);
+  const [{ rows, answeredToday, error }, assignees] = await Promise.all([problemsQueue(viewer, now), activeStaff()]);
 
   return (
     <AdminShell>

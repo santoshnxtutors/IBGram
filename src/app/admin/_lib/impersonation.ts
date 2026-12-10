@@ -12,6 +12,7 @@ import { getStaffContext } from "./access";
 import { getAdminSession } from "./admin-auth";
 import { recordAccess } from "./audit";
 import { effectiveCapabilities, type StaffLevelName } from "./capabilities";
+import { GRANT_SELECT, LEGACY_GRANT_SELECT, ROLE_SELECT, roleOf, withRoleFallback } from "./role-columns";
 import { inTerritory } from "./record-scope";
 import {
   IMPERSONATION_COOKIE,
@@ -80,6 +81,10 @@ export async function startImpersonation(input: {
   }
   if ((ctx.level !== "owner" && ctx.level !== "lead") || !ctx.capabilities.has("impersonate")) {
     throw new ImpersonationError("View-as is limited to owners and leads holding the View as capability.");
+  }
+  // The dashboard renders the target's invoices and earnings; money never reaches someone without money.view.
+  if (!ctx.capabilities.has("money.view")) {
+    throw new ImpersonationError("View-as shows the person's payments and earnings, so it also needs See money (money.view).");
   }
   if (input.canWrite === true && !ctx.capabilities.has("impersonate.write")) {
     throw new ImpersonationError(
@@ -274,30 +279,42 @@ export const viewAsSession = cache(async (): Promise<ViewAs | null> => {
   if (!ticket) return null;
 
   const now = new Date();
-  const [session, staff, target] = await Promise.all([
+  const [session, staffRead, target] = await Promise.all([
     prisma.session.findUnique({
       where: { id: ticket.actorSessionId },
       select: { userId: true, revokedAt: true, expiresAt: true },
     }),
-    prisma.staffMember.findUnique({
-      where: { id: ticket.actorStaffId },
-      select: {
-        userId: true,
-        level: true,
-        status: true,
-        grants: { select: { capability: true, expiresAt: true } },
-        user: { select: { email: true } },
-      },
-    }),
+    withRoleFallback((withRoles) =>
+      prisma.staffMember.findUnique({
+        where: { id: ticket.actorStaffId },
+        select: {
+          userId: true,
+          level: true,
+          status: true,
+          ...(withRoles ? { role: ROLE_SELECT.role } : {}),
+          grants: { select: withRoles ? GRANT_SELECT : LEGACY_GRANT_SELECT },
+          user: { select: { email: true } },
+        },
+      }),
+    ),
     prisma.user.findUnique({ where: { id: ticket.targetUserId }, select: TARGET_SELECT }),
   ]);
 
+  const staff = staffRead.result as {
+    userId: string;
+    level: string;
+    status: string;
+    role?: { capabilities: string[] } | null;
+    grants: Array<{ capability: string; expiresAt: Date | null; effect?: string | null }>;
+    user: { email: string | null };
+  } | null;
   if (!session || !staff || session.userId !== ticket.actorUserId || staff.userId !== ticket.actorUserId) return null;
   if (session.revokedAt || session.expiresAt.getTime() <= now.getTime()) return null;
   const level = staff.level as StaffLevelName;
   if (staff.status !== "active" || (level !== "owner" && level !== "lead")) return null;
-  const capabilities = effectiveCapabilities(level, staff.grants, now);
-  if (!capabilities.has("impersonate")) return null;
+  const capabilities = effectiveCapabilities(level, staff.grants, now, roleOf(staff, staffRead.rolesReady));
+  // money.view too: the dashboard shows the target's payments. Re-read per request, so revoking either ends it.
+  if (!capabilities.has("impersonate") || !capabilities.has("money.view")) return null;
   if (!target || target.deletedAt || target.staffMember) return null;
 
   const write = isWriteRequest(head);

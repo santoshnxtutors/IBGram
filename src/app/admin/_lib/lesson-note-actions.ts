@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { prisma } from "@/lib/db";
+import { PARENT_ROLES, normaliseRole } from "@/lib/student/family";
 
 import { AccessDeniedError, isMissingTableError, requireConfirmed } from "./access";
 import { AuditRequiredError, mutateAs } from "./audit";
@@ -383,14 +384,15 @@ export async function saveLessonNoteAction(form: FormData): Promise<SessionActio
         /* The family's current parents/guardians; with none on file the student
          * is told directly, because silence is worse than telling the wrong one
          * of two people. Same resolution as the attendance notification. */
-        const parents = await tx.familyMember.findMany({
+        const members = await tx.familyMember.findMany({
           where: {
             leftAt: null,
-            role: { in: ["parent", "guardian"] },
             family: { members: { some: { userId: session.studentId, leftAt: null } } },
           },
-          select: { userId: true },
+          select: { userId: true, role: true },
         });
+        // `role` is free text and an import writes "Parent": read it as family.ts does.
+        const parents = members.filter((member) => PARENT_ROLES.includes(normaliseRole(member.role)));
         const recipients = [...new Set(parents.map((parent) => parent.userId))];
         if (recipients.length === 0) recipients.push(session.studentId);
 

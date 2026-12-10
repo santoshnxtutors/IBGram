@@ -77,7 +77,8 @@ const STUDENT = {
 };
 
 beforeEach(() => {
-  h.held = new Set(["people.view", "convos.view", "money.view"]);
+  // money.view implies money.rates in resolveAccess; a block on rates is inspector-money.test's case.
+  h.held = new Set(["people.view", "convos.view", "money.view", "money.rates"]);
   h.scopes = [];
   h.student = STUDENT;
   h.threads = [

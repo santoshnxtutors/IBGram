@@ -5,6 +5,7 @@ import { GIVE_BACK_DAYS } from "@/lib/work/queue";
 import { AdminShell } from "../_components/AdminShell";
 import { AdminEmptyState, AdminPageHeader } from "../_components/AdminPrimitives";
 import { requireCapability } from "../_lib/access";
+import { reachApplies } from "../_lib/scope";
 import { coverSnapshot, type CoverRow } from "../_lib/work";
 import { Ledger, type LedgerColumn } from "../_ui/ledger";
 import { MetricRail } from "../_ui/page-shell";
@@ -53,10 +54,10 @@ const COLUMNS: Array<LedgerColumn<CoverRow>> = [
 ];
 
 export default async function AdminCoverPage() {
-  await requireCapability("people.edit");
+  const viewer = await requireCapability("people.edit");
   const now = new Date();
 
-  const { rows, dueBack, error } = await coverSnapshot(now);
+  const { rows, dueBack, error } = await coverSnapshot(viewer, now);
 
   const totalCovering = rows.reduce((sum, row) => sum + row.covering, 0);
 
@@ -88,7 +89,7 @@ export default async function AdminCoverPage() {
         <AdminEmptyState title="Cover desk unavailable" detail={error} />
       ) : (
         <>
-          <CoverControls people={rows} dueBack={dueBack} />
+          <CoverControls people={rows} dueBack={dueBack} canReturnAll={!reachApplies(viewer, "work")} />
           <Ledger
             caption="Who holds what"
             columns={COLUMNS}

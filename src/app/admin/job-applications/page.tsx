@@ -1,8 +1,9 @@
 import { prisma } from "@/lib/db";
 import { AdminShell } from "../_components/AdminShell";
 import { AdminCard, AdminEmptyState, AdminMetricCard, AdminPageHeader, adminFilterHref } from "../_components/AdminPrimitives";
-import { canSeeContactDetails, requireCapability } from "../_lib/access";
+import { can, canSeeContactDetails, requireCapability, type StaffContext } from "../_lib/access";
 import { maskEmail, maskPhone } from "../_lib/masking";
+import { scopeWhere, withScope } from "../_lib/scope";
 import { JobApplicationsClient } from "./JobApplicationsClient";
 
 export const dynamic = "force-dynamic";
@@ -27,21 +28,35 @@ type ApplicationWithJob = Awaited<ReturnType<typeof prisma.jobApplication.findMa
  */
 type LeadLink = { leadId: string; stage: string; owner: string | null; closed: boolean };
 
-async function leadsForApplications(ids: string[]): Promise<Map<string, LeadLink>> {
+async function leadsForApplications(
+  ids: string[],
+  viewer: StaffContext,
+): Promise<{ links: Map<string, LeadLink>; onDesk: number }> {
   const out = new Map<string, LeadLink>();
-  if (ids.length === 0) return out;
+  let onDesk = 0;
+  if (ids.length === 0) return { links: out, onDesk };
 
+  // The link names the lead's owner and stage, so it follows the desk's own
+  // territory and record reach: no chip for a lead this viewer cannot open.
+  const where = { sourceType: "JobApplication", sourceId: { in: ids } };
+  const scope = scopeWhere(viewer, "demand");
   try {
-    const leads = await prisma.lead.findMany({
-      where: { sourceType: "JobApplication", sourceId: { in: ids } },
-      select: {
-        id: true,
-        sourceId: true,
-        stage: true,
-        closedAt: true,
-        owner: { select: { user: { select: { username: true } } } },
-      },
-    });
+    const [leads, total] = await Promise.all([
+      prisma.lead.findMany({
+        where: withScope(where, scope),
+        select: {
+          id: true,
+          sourceId: true,
+          stage: true,
+          closedAt: true,
+          owner: { select: { user: { select: { username: true } } } },
+        },
+      }),
+      // A lead outside their reach still reached the desk. Counted (a number,
+      // nothing about the lead) so the banner does not call it missing.
+      scope ? prisma.lead.count({ where }) : null,
+    ]);
+    onDesk = total ?? leads.length;
     for (const lead of leads) {
       out.set(lead.sourceId, {
         leadId: lead.id,
@@ -54,17 +69,19 @@ async function leadsForApplications(ids: string[]): Promise<Map<string, LeadLink
     // The desk being unreadable must not blank the applications queue, which
     // is the thing this page exists for. The chips simply do not render.
   }
-  return out;
+  return { links: out, onDesk };
 }
 
 export default async function AdminJobApplicationsPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   // Every row carries an applicant's name, email, phone, resume and photo. That
   // is people's contact data, so reading the queue needs people.view.
-  await requireCapability("people.view");
+  const ctx = await requireCapability("people.view");
   // Owners and leads read contact details as they are; everyone else gets the
   // masked string plus a logged, reason-gated reveal. Masked HERE, so the real
   // value is never in the page source for someone who did not reveal it.
-  const showContact = await canSeeContactDetails();
+  // Expected pay is money: without money.view it is not even read, so it is
+  // absent from the page source and the card has no Compensation line at all.
+  const [showContact, showPay] = await Promise.all([canSeeContactDetails(), can("money.view")]);
   let items: ApplicationWithJob[] = [];
   let dbError: string | null = null;
 
@@ -73,12 +90,13 @@ export default async function AdminJobApplicationsPage({ searchParams }: { searc
       orderBy: [{ createdAt: "desc" }],
       take: 300,
       include: { job: { select: { slug: true, title: true, department: true } } },
+      omit: { expectedCompensation: !showPay },
     });
   } catch (err) {
     dbError = err instanceof Error ? err.message : String(err);
   }
 
-  const leadByApplication = await leadsForApplications(items.map((item) => item.id));
+  const { links: leadByApplication, onDesk } = await leadsForApplications(items.map((item) => item.id), ctx);
 
   const serialised = items.map((item) => ({
     lead: leadByApplication.get(item.id) ?? null,
@@ -94,7 +112,7 @@ export default async function AdminJobApplicationsPage({ searchParams }: { searc
     currentRole: item.currentRole,
     experienceYears: item.experienceYears,
     noticePeriod: item.noticePeriod,
-    expectedCompensation: item.expectedCompensation,
+    ...(showPay ? { expectedCompensation: item.expectedCompensation } : {}),
     linkedInUrl: item.linkedInUrl,
     portfolioUrl: item.portfolioUrl,
     resumeUrl: item.resumeUrl,
@@ -111,7 +129,7 @@ export default async function AdminJobApplicationsPage({ searchParams }: { searc
   const received = serialised.filter((item) => item.status === "received").length;
   const reviewing = serialised.filter((item) => item.status === "reviewing").length;
   const shortlisted = serialised.filter((item) => item.status === "shortlisted").length;
-  const offDesk = serialised.filter((item) => item.lead === null).length;
+  const offDesk = serialised.length - onDesk;
   const { status: filter } = await searchParams;
   // Clicking a metric card filters the list below; clicking it again clears it.
   const href = (value: string) => adminFilterHref("/admin/job-applications", { status: filter }, "status", value);
@@ -153,7 +171,7 @@ export default async function AdminJobApplicationsPage({ searchParams }: { searc
         {dbError ? (
           <AdminEmptyState title="Database not reachable" detail={dbError} />
         ) : (
-          <JobApplicationsClient items={visible} contactVisible={showContact} />
+          <JobApplicationsClient items={visible} contactVisible={showContact} payVisible={showPay} />
         )}
       </AdminCard>
     </AdminShell>

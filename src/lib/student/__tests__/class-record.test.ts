@@ -125,4 +125,30 @@ describe("loadClassRecord", () => {
       .find((args) => args.where.kind === "board.snapshot");
     expect(snapshotRead?.select).toEqual({ id: true, at: true });
   });
+
+  it("shows the syllabus points the tutor tagged the board pages with, and nothing when none were", async () => {
+    db.studioRoom.findUnique.mockResolvedValue({ id: "room_1" });
+    db.studioEvent.findMany.mockImplementation(async (args: { where: { kind: unknown } }) => {
+      const kinds = args.where.kind as { in?: string[] } | string;
+      if (typeof kinds === "object" && kinds.in?.includes("page.tag")) {
+        return [
+          { at: T(10), kind: "page.add", payload: { pageId: "p-2", seq: 2 } },
+          { at: T(11), kind: "page.tag", payload: { pageId: "p-2", subject: "Maths AA HL", reference: "5.6 Integration by parts" } },
+        ];
+      }
+      return [];
+    });
+
+    const record = await loadClassRecord("ts_1", "stu_1", "student");
+    if (record.state !== "ok") throw new Error("expected the record to load");
+    expect(record.sections.find((section) => section.key === "board")?.lines).toEqual([
+      "Page 1",
+      "Page 2 — Maths AA HL · 5.6 Integration by parts",
+    ]);
+
+    db.studioEvent.findMany.mockReset().mockResolvedValue([]);
+    const untagged = await loadClassRecord("ts_1", "stu_1", "student");
+    if (untagged.state !== "ok") throw new Error("expected the record to load");
+    expect(untagged.sections.some((section) => section.key === "board")).toBe(false);
+  });
 });

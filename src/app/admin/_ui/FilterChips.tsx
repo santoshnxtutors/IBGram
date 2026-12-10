@@ -21,7 +21,7 @@ import { type QueryInput, buildHref } from "./ledger-state";
  * the way the bulk-action preview and the export record read.
  */
 export function FilterChips({
-  clauses,
+  clauses: applied,
   fields,
   basePath,
   query,
@@ -29,11 +29,16 @@ export function FilterChips({
 }: {
   /** Applied clauses, already parsed and validated server-side. */
   clauses: readonly FilterClause[];
+  /** The fields this viewer may use — `heldFields(...)`, as the sheet gets. */
   fields: readonly FilterField[];
   basePath: string;
   query: QueryInput;
   className?: string;
 }) {
+  // A chip only for a field the viewer was handed: a clause on a money field
+  // they do not hold is dropped by the server, so it has no chip either.
+  const known = new Set(fields.map((field) => field.key));
+  const clauses = applied.filter((clause) => known.has(clause.key));
   if (clauses.length === 0) return null;
 
   const described = describeFilters(clauses, fields);

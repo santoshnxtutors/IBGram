@@ -178,6 +178,39 @@ describe("territory scope", () => {
   });
 });
 
+describe("money fields need the capability", () => {
+  // A tutor's hourly rate is `money.rates`. Filtering or sorting on it answers
+  // "who charges more than 500" as surely as a Rate column would.
+  const NO_MONEY = { scopes: [], capabilities: new Set<string>(["people.view"]) };
+  const RATES = { scopes: [], capabilities: new Set<string>(["people.view", "money.rates"]) };
+
+  it("drops a rate filter and a rate sort for a viewer without money.rates", async () => {
+    const result = (await queryAs("tutors", { f: "hourlyRate:gt:500~status:is:active", sort: "-hourlyRate" }, NO_MONEY))!;
+    expect(result.filters).toEqual([{ key: "status", op: "is", value: "active" }]);
+    expect(result.filterParam).toBe("status:is:active");
+    expect(result.sort).toEqual([]);
+    for (const method of ["findMany", "count"]) {
+      expect(JSON.stringify(lastCall(method).args)).not.toContain("hourlyRate");
+    }
+  });
+
+  it("keeps both for a viewer who holds money.rates", async () => {
+    const result = (await queryAs("tutors", { f: "hourlyRate:gt:500", sort: "-hourlyRate" }, RATES))!;
+    expect(result.filters).toEqual([{ key: "hourlyRate", op: "gt", value: "500" }]);
+    expect(result.sort).toEqual([{ key: "hourlyRate", direction: "desc" }]);
+    expect(JSON.stringify(lastCall("count").args.where)).toContain('"hourlyRate":{"gt":500}');
+  });
+
+  it("drops it from select-all and its count too, so a bulk preview cannot leak it", async () => {
+    await countMatching("tutors", "hourlyRate:gt:500", NO_MONEY);
+    expect(JSON.stringify(lastCall("count").args.where)).not.toContain("hourlyRate");
+    await idsMatching("tutors", "hourlyRate:gt:500", { viewer: NO_MONEY });
+    expect(JSON.stringify(lastCall("findMany").args.where)).not.toContain("hourlyRate");
+    await countMatching("tutors", "hourlyRate:gt:500", RATES);
+    expect(JSON.stringify(lastCall("count").args.where)).toContain("hourlyRate");
+  });
+});
+
 describe("countMatching", () => {
   it("re-derives the count from the filter rather than trusting a caller", async () => {
     countToReturn = 1204;

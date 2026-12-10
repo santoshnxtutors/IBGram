@@ -69,7 +69,7 @@ describe("listTutorContacts", () => {
     // A one-off class an operator scheduled, with no package behind it.
     db.rows.teachingSession = [{ studentId: "u-bilal", subject: "Chemistry SL", student: person("u-bilal", "Bilal") }];
     // Paid at checkout: a permanent thread, and neither a package nor a demo.
-    db.rows.conversation = [{ id: "c-chen", studentId: "u-chen", student: person("u-chen", "Chen") }];
+    db.rows.conversation = [{ id: "c-chen", studentId: "u-chen", permanent: true, student: person("u-chen", "Chen") }];
 
     const contacts = await listTutorContacts("u-tutor");
 
@@ -89,7 +89,7 @@ describe("listTutorContacts", () => {
       { subject: "Physics", scheduledAt: new Date("2026-09-01T10:00:00.000Z"), student: person("u-dev", "Dev") },
       { subject: "English", scheduledAt: new Date("2026-08-01T10:00:00.000Z"), student: person("u-esha", "Esha") },
     ];
-    db.rows.conversation = [{ id: "c-dev", studentId: "u-dev", student: person("u-dev", "Dev") }];
+    db.rows.conversation = [{ id: "c-dev", studentId: "u-dev", permanent: false, student: person("u-dev", "Dev") }];
 
     const contacts = await listTutorContacts("u-tutor");
 
@@ -113,5 +113,14 @@ describe("listTutorContacts", () => {
     // These two really are keyed by the login, and must stay that way.
     expect(db.where.demoBooking).toMatchObject({ tutorId: "u-tutor" });
     expect(db.where.conversation).toMatchObject({ tutorId: "u-tutor" });
+  });
+
+  it("offers only students the tutor has: accepted demos and paid threads, not requests or bare threads", async () => {
+    // Farah opened a free thread and never booked; nothing else links her.
+    db.rows.conversation = [{ id: "c-farah", studentId: "u-farah", permanent: false, student: person("u-farah", "Farah") }];
+
+    expect(await listTutorContacts("u-tutor")).toEqual([]);
+    // A pending or declined demo request is not a student of this tutor yet.
+    expect(db.where.demoBooking).toMatchObject({ status: { in: ["confirmed", "completed", "no_show"] } });
   });
 });

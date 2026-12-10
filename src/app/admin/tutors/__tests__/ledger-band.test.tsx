@@ -16,6 +16,8 @@ const h = vi.hoisted(() => ({
   bands: vi.fn(),
   qualityReady: vi.fn(async () => true),
   querySurface: vi.fn(),
+  /** The viewer's capabilities. No finance unless a test grants it. */
+  held: new Set<string>(),
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -33,7 +35,7 @@ vi.mock("@/app/admin/_components/AdminShell", () => ({
   AdminShell: ({ children }: { children: React.ReactNode }) => <div id="shell">{children}</div>,
 }));
 vi.mock("@/app/admin/_lib/access", () => ({
-  requireCapability: vi.fn(async () => ({ scopes: [] })),
+  requireCapability: vi.fn(async () => ({ scopes: [], capabilities: h.held })),
   getStaffContext: vi.fn(async () => null),
   can: vi.fn(async () => false),
   canSeeContactDetails: vi.fn(async () => true),
@@ -75,13 +77,14 @@ function tutor(id: string, displayName: string) {
   };
 }
 
-async function render() {
-  const element = await TutorsPage({ searchParams: Promise.resolve({}) });
+async function render(query: Record<string, string> = {}) {
+  const element = await TutorsPage({ searchParams: Promise.resolve(query) });
   return renderToString(element).replace(/<!-- -->/g, "");
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
+  h.held = new Set();
   h.qualityReady.mockResolvedValue(true);
   h.tutors.mockResolvedValue([tutor("t-1", "Asha Rao"), tutor("t-2", "Ben Ng")]);
   h.bands.mockResolvedValue([{ tutorId: "t-1", band: 6 }]);
@@ -123,5 +126,52 @@ describe("tutors ledger quality band", () => {
     expect(html).toContain("Ben Ng");
     expect(html).not.toMatch(/band \d of 7/);
     expect(html).not.toContain("Database not reachable");
+  });
+});
+
+describe("the tutor rate is finance (money.rates)", () => {
+  beforeEach(() => {
+    h.tutors.mockResolvedValue([{ ...tutor("t-1", "Asha Rao"), hourlyRate: "4321", currency: "INR" }]);
+  });
+
+  it("is not read, and has no column, without money.rates", async () => {
+    const html = await render();
+
+    expect(h.tutors.mock.calls[0]![0].select).toMatchObject({ hourlyRate: false, currency: false });
+    expect(html).toContain("Asha Rao");
+    expect(html).not.toContain("4,321");
+    expect(html).not.toContain(">Rate<");
+    expect(html).not.toContain("Not bookable");
+    expect(html).not.toContain("No rate");
+    expect(html).not.toContain("hourlyRate");
+  });
+
+  it("is read and shown with money.rates", async () => {
+    h.held = new Set(["money.rates"]);
+
+    const html = await render();
+
+    expect(h.tutors.mock.calls[0]![0].select).toMatchObject({ hourlyRate: true, currency: true });
+    expect(html).toContain(">Rate<");
+    expect(html).toContain("4,321");
+    expect(html).toContain("No rate — cannot be booked");
+  });
+
+  it("drops a filter or a sort on the rate for a viewer without money.rates", async () => {
+    await render({ f: "hourlyRate:gt:500~status:is:active", sort: "-hourlyRate" });
+
+    const asked = h.querySurface.mock.calls[0]![1] as Record<string, unknown>;
+    expect(asked.f).toBe("status:is:active");
+    expect(asked.sort).toBeUndefined();
+  });
+
+  it("keeps a filter and a sort on the rate for finance", async () => {
+    h.held = new Set(["money.rates"]);
+
+    await render({ f: "hourlyRate:gt:500", sort: "-hourlyRate" });
+
+    const asked = h.querySurface.mock.calls[0]![1] as Record<string, unknown>;
+    expect(asked.f).toBe("hourlyRate:gt:500");
+    expect(asked.sort).toBe("-hourlyRate");
   });
 });

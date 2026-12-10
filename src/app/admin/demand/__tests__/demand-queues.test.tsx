@@ -52,7 +52,7 @@ vi.mock("@/app/admin/_components/AdminShell", () => ({
 
 vi.mock("@/app/admin/_lib/access", () => ({
   // `scopes: []` is an unscoped viewer: the desk narrows by territory now.
-  requireCapability: vi.fn(async () => ({ staffId: "viewer-1", scopes: [] })),
+  requireCapability: vi.fn(async () => ({ staffId: "viewer-1", scopes: [], capabilities: new Set(["leads.view"]) })),
   getStaffContext: vi.fn(async () => ({ staffId: "viewer-1" })),
   canSeeContactDetails: vi.fn(async () => false),
   isMissingTableError: (e: unknown) => (e as { code?: string })?.code === "P2021",

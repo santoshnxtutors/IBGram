@@ -2,6 +2,7 @@ import { fulfilPackage } from "@/lib/booking/checkout-loader";
 import { recordInbound, settleInbound } from "@/lib/integrations/inbox";
 import { secretOr } from "@/lib/integrations/runtime";
 import { ORDER_ID_RE, isValidWebhookSignature, syncPayment } from "@/lib/razorpay";
+import { settleInvoicePayment } from "@/lib/student/invoice-payment";
 
 export const dynamic = "force-dynamic";
 
@@ -49,6 +50,10 @@ export async function POST(request: Request) {
   try {
     if (typeof orderId === "string" && ORDER_ID_RE.test(orderId)) {
       await syncPayment(orderId);
+      // An issued invoice paid from the dashboard (`startInvoicePayment`).
+      // Idempotent, and it throws on a database failure so this answers 500
+      // and Razorpay retries.
+      await settleInvoicePayment(orderId);
       /**
        * Then the thing that was bought.
        *

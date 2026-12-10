@@ -124,7 +124,7 @@ export function PastPaper({
         setError("That question is too long to send. Put it on the board instead.");
         return false;
       }
-      void room.localParticipant.publishData(bytes, { reliable: true, topic: TOPIC });
+      void room.localParticipant.publishData(bytes, { reliable: true, topic: TOPIC }).catch(() => undefined);
       return true;
     },
     [room],

@@ -24,7 +24,7 @@ import {
   parsePage,
 } from "../_ui/ledger-state";
 import { type ScopeRow, type ScopedSurface, scopeWhere, withScope } from "./scope";
-import { type SurfaceDefinition, getSurface } from "./surfaces";
+import { type SurfaceDefinition, getSurface, heldSortKeys } from "./surfaces";
 
 /**
  * Turning a URL into a page of rows.
@@ -94,8 +94,13 @@ function queryableFor(surface: SurfaceDefinition) {
   return QUERYABLE[surface.key as QueryableKey];
 }
 
-/** Whose territory the rows are read for. Omitted only by callers with no viewer (scheduled reports). */
-export type SurfaceViewer = { scopes: readonly ScopeRow[] };
+/**
+ * Whose territory the rows are read for, and what they may filter and sort by.
+ * Omitted only by callers with no viewer (scheduled reports). `capabilities`
+ * matters because a filter or sort on a money field answers "what is the
+ * amount" through which rows match; without it every published field stands.
+ */
+export type SurfaceViewer = { scopes: readonly ScopeRow[]; capabilities?: ReadonlySet<string> };
 
 /**
  * The validated URL filter, the surface's always-on conditions, and the
@@ -155,9 +160,13 @@ export async function querySurface<Row = Record<string, unknown>>(
   const filters = validateFilters(
     parseFilters(readParam(query, FILTER_PARAM)),
     surface.filterFields,
+    viewer.capabilities,
   );
   const where = whereOf(queryable, filters, surface, viewer);
-  const sort = parseMultiSort(query, surface.sortableKeys);
+  const sort = parseMultiSort(
+    query,
+    viewer.capabilities ? heldSortKeys(surface, viewer.capabilities) : surface.sortableKeys,
+  );
   // Against groupableKeys, not sortableKeys: the surface decides what is worth
   // banding by, and every groupable key is a sortable one (asserted in tests).
   const group = parseGroup(query, surface.groupableKeys);
@@ -219,7 +228,7 @@ export async function countMatching(
   const queryable = queryableFor(surface);
   if (!queryable) return 0;
 
-  const filters = validateFilters(parseFilters(filterParam), surface.filterFields);
+  const filters = validateFilters(parseFilters(filterParam), surface.filterFields, viewer?.capabilities);
   const where = whereOf(queryable, filters, surface, viewer);
   const delegate = (prisma as unknown as Record<string, DelegateShape>)[queryable.model]!;
   return delegate.count({ where });
@@ -243,7 +252,7 @@ export async function idsMatching(
   const queryable = queryableFor(surface);
   if (!queryable) return { ids: [], truncated: false };
 
-  const filters = validateFilters(parseFilters(filterParam), surface.filterFields);
+  const filters = validateFilters(parseFilters(filterParam), surface.filterFields, options.viewer?.capabilities);
   const where = whereOf(queryable, filters, surface, options.viewer);
   const delegate = (prisma as unknown as Record<string, DelegateShape>)[queryable.model]!;
 

@@ -98,6 +98,8 @@ export default async function StudioPage({
       canPublish={result.canPublish}
       canModerate={result.canModerate}
       displayName={[user.firstName, user.lastName].filter(Boolean).join(" ") || "Guest"}
+      startsAt={result.startsAt}
+      endsAt={result.endsAt}
     />
   );
 }

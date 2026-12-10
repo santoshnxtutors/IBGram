@@ -10,15 +10,20 @@ import {
   useReasonedAction,
   type Person,
 } from "../packages/MoneyControls";
-import { createInvoiceAction, issueInvoiceAction, voidInvoiceAction } from "../_lib/invoice-actions";
+import {
+  createInvoiceAction,
+  issueInvoiceAction,
+  markInvoicePaidOfflineAction,
+  voidInvoiceAction,
+} from "../_lib/invoice-actions";
 
 /**
- * Issue, void, raise, print.
+ * Issue, void, mark paid offline, raise, print.
  *
- * Issuing and voiding both go through the reason dialog: an issued invoice is
- * a demand a customer will act on, and a voided one is a cancellation an
- * auditor will ask about. Neither is a thing to do by brushing a button on a
- * list of fifty rows.
+ * Issuing, voiding and marking paid all go through the reason dialog: an
+ * issued invoice is a demand a customer will act on, a voided one is a
+ * cancellation an auditor will ask about, and a paid one closes the demand.
+ * None is a thing to do by brushing a button on a list of fifty rows.
  */
 
 /** A no-op in print, a real control on screen. */
@@ -39,15 +44,100 @@ export function InvoiceRowActions({
   invoiceId,
   number,
   status,
+  payments,
+  packageSale,
 }: {
   invoiceId: string;
   number: string;
   status: string;
+  /**
+   * The recorded payments that can mark it paid offline (`offlinePaymentChoices`).
+   * Only the invoice's own page loads them; without them there is no control.
+   */
+  payments?: Person[];
+  /**
+   * A package invoice, settled by its package sale rather than a recorded
+   * payment: the package, in words, or null when the invoice names none.
+   * Only the invoice's own page passes it.
+   */
+  packageSale?: string | null;
 }) {
   const { ask, dialog, message, working } = useReasonedAction();
+  const [paymentId, setPaymentId] = useState("");
+  const byPayment = packageSale === undefined && status === "issued" && payments;
 
   return (
     <span style={{ display: "inline-flex", flexWrap: "wrap", alignItems: "center", gap: "6px" }}>
+      {status === "issued" && packageSale === null && (
+        <span style={NOTE}>
+          A package invoice is settled by its package sale, and this one names no package. Void it and
+          raise it again with its package chosen.
+        </span>
+      )}
+
+      {status === "issued" && packageSale && (
+        <button
+          type="button"
+          style={CONTROL}
+          disabled={working}
+          onClick={() =>
+            ask({
+              title: `Mark invoice ${number} paid`,
+              detail: `The invoice becomes paid against the sale of package ${packageSale}, which booked this money when the package was sold. No payment is linked and nothing is added to the ledger. It is refused if the package's sales on the books do not cover this invoice and the ones already paid against them.`,
+              confirmLabel: "Mark it paid",
+              tone: "normal",
+              fields: { id: invoiceId },
+              action: markInvoicePaidOfflineAction,
+            })
+          }
+        >
+          Mark paid: settled by the package sale
+        </button>
+      )}
+
+      {byPayment && byPayment.length === 0 && (
+        <span style={NOTE}>
+          Paid by bank transfer or cash? Record it on Payments first, for exactly this total and this
+          invoice&apos;s tutor, then mark this invoice paid here.
+        </span>
+      )}
+
+      {byPayment && byPayment.length > 0 && (
+        <>
+          <select
+            aria-label="Recorded payment"
+            style={FIELD}
+            value={paymentId}
+            onChange={(event) => setPaymentId(event.target.value)}
+          >
+            <option value="">Recorded payment…</option>
+            {byPayment.map((payment) => (
+              <option key={payment.id} value={payment.id}>
+                {payment.label}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            style={CONTROL}
+            disabled={working || !paymentId}
+            onClick={() =>
+              ask({
+                title: `Mark invoice ${number} paid (offline)`,
+                detail:
+                  "The invoice becomes paid, with the recorded payment you chose as its reference. That money was booked when the payment was recorded; any tax on the invoice moves out of the commission and the tutor's share into tax held for the authority. A card checkout still open on the invoice is checked first.",
+                confirmLabel: "Mark it paid",
+                tone: "normal",
+                fields: { id: invoiceId, paymentId },
+                action: markInvoicePaidOfflineAction,
+              })
+            }
+          >
+            Mark paid (offline)
+          </button>
+        </>
+      )}
+
       {status === "draft" && (
         <button
           type="button"

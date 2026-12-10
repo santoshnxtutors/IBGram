@@ -112,8 +112,51 @@ export function isUnscoped(scopes: readonly ScopeRow[], now: Date = new Date()):
   return scopes.length === 0;
 }
 
-/** The list surfaces a territory scope narrows. */
-export type ScopedSurface = "tutors" | "students" | "demand" | "leads" | "reviews" | "payments" | "demos";
+/**
+ * The list surfaces a territory scope narrows. `work` (the work queue) has no
+ * place of its own, so only record reach narrows it.
+ */
+export type ScopedSurface = "tutors" | "students" | "demand" | "leads" | "reviews" | "payments" | "demos" | "work";
+
+/**
+ * Record reach (vertical data scope), the shape `StaffContext.reach` carries.
+ * Kept structural here so this file stays import-free.
+ */
+export type ReachScope = { mode: "all" | "team" | "own"; staffIds: readonly string[]; teamIds: readonly string[] };
+
+/** Who is asking, as far as the filters care. `reach` absent means "all". */
+export type ScopeViewer = { scopes: readonly ScopeRow[]; staffId?: string; reach?: ReachScope | null };
+
+/** True when this viewer's reach narrows `surface`. */
+export function reachApplies(viewer: Pick<ScopeViewer, "reach">, surface: ScopedSurface): boolean {
+  const mode = viewer.reach?.mode;
+  return (mode === "own" || mode === "team") && (surface === "demand" || surface === "work");
+}
+
+/**
+ * The owned-record half of the filter: the leads and work items this person
+ * may see by reach, or null when reach does not narrow this surface.
+ *
+ *   own:  assigned to them.
+ *   team: assigned to anyone in their team (themselves, their reporting line,
+ *         their teammates), or a lead routed to one of their teams.
+ *
+ * An unassigned row belongs to nobody's team, so only "all" sees it: the
+ * routing rules and the lead who assigns it are how it reaches someone.
+ */
+function reachWhere(viewer: ScopeViewer, surface: ScopedSurface): Where | null {
+  if (!reachApplies(viewer, surface)) return null;
+  const reach = viewer.reach!;
+  const self = viewer.staffId ?? reach.staffIds[0];
+  // No id to match on: fail closed rather than fall open.
+  if (!self) return NO_ROWS;
+  const people = reach.mode === "own" ? [self] : unique([self, ...reach.staffIds]);
+  if (surface === "work") return { assigneeId: { in: people } };
+  const teams = reach.mode === "team" ? unique([...reach.teamIds]) : [];
+  return teams.length
+    ? { OR: [{ ownerId: { in: people } }, { teamId: { in: teams } }] }
+    : { ownerId: { in: people } };
+}
 
 /** Matches no row: scoped, but nothing on this surface is in their territory. */
 export const NO_ROWS: Record<string, unknown> = { id: { in: [] } };
@@ -173,12 +216,19 @@ const anyOf = (clauses: Where[]): Where | null =>
  * once a City lookup maps it to city names; add one when someone is scoped by
  * state rather than city. Tutors already resolve it through their locations.
  */
-export function scopeWhere(
-  ctx: { scopes: readonly ScopeRow[] },
-  surface: ScopedSurface,
-  now: Date = new Date(),
-): Where | null {
+export function scopeWhere(ctx: ScopeViewer, surface: ScopedSurface, now: Date = new Date()): Where | null {
+  const territory = territoryWhere(ctx, surface, now);
+  const reach = reachWhere(ctx, surface);
+  if (!territory) return reach;
+  if (!reach) return territory;
+  return { AND: [territory, reach] };
+}
+
+/** The territory half of `scopeWhere`: city, state, country, area, team. */
+function territoryWhere(ctx: { scopes: readonly ScopeRow[] }, surface: ScopedSurface, now: Date): Where | null {
   if (isUnscoped(ctx.scopes)) return null;
+  // The work queue has no place on it; territory does not narrow it.
+  if (surface === "work") return null;
 
   const by = scopeFilter(ctx.scopes, now);
   const slugs = (kind: ScopeKind) => unique((by[kind] ?? []).map((v) => v.trim().toLowerCase()).filter(Boolean));
@@ -226,6 +276,7 @@ export function scopeWhere(
     reviews: () => (tutor ? { tutor: { is: tutor } } : null),
     payments: () => viaPeople("tutorRef"),
     demos: () => viaPeople("tutor"),
+    work: () => null,
   };
   return clause[surface]() ?? NO_ROWS;
 }

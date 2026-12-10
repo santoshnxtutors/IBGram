@@ -6,10 +6,10 @@ import { z } from "zod";
 
 import { prisma } from "@/lib/db";
 import { emailLayout, sendMailRaw } from "@/lib/mail";
-import { AccessDeniedError, requireConfirmed } from "../../_lib/access";
+import { AccessDeniedError, requireConfirmed, type StaffContext } from "../../_lib/access";
+import { managerRefusal } from "../../_lib/access-rules";
 import { mutateAs } from "../../_lib/audit";
-import { outranks, type StaffLevelName } from "../../_lib/capabilities";
-import { StaffError } from "../../_lib/staff";
+import { StaffError, assertMayManage, loadHierarchy } from "../../_lib/staff";
 import type { ActionResult } from "../../_lib/staff-actions";
 import { SIGN_IN_LINK_HOURS, signInTokenHash } from "../set-password/token";
 
@@ -47,26 +47,28 @@ function field(form: FormData, key: string): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-async function personFor(staffId: string, actorLevel: StaffLevelName) {
-  const person = staffId
-    ? await prisma.staffMember.findUnique({
-        where: { id: staffId },
-        select: {
-          id: true,
-          userId: true,
-          level: true,
-          status: true,
-          jobTitle: true,
-          reportsToId: true,
-          photoUrl: true,
-          user: { select: { email: true } },
-        },
-      })
-    : null;
+async function personFor(staffId: string, ctx: StaffContext) {
+  if (!staffId) throw new StaffError("That person no longer exists.");
+  // The hierarchy (access-rules.ts): not yourself, not a peer or senior, and
+  // for an L2 only their own team.
+  await assertMayManage(
+    { staffId: ctx.staffId, level: ctx.level, capabilities: ctx.capabilities, reach: ctx.reach },
+    staffId,
+  );
+  const person = await prisma.staffMember.findUnique({
+    where: { id: staffId },
+    select: {
+      id: true,
+      userId: true,
+      level: true,
+      status: true,
+      jobTitle: true,
+      reportsToId: true,
+      photoUrl: true,
+      user: { select: { email: true } },
+    },
+  });
   if (!person) throw new StaffError("That person no longer exists.");
-  if (!outranks(actorLevel, person.level as StaffLevelName)) {
-    throw new StaffError("You cannot change someone at or above your own level.");
-  }
   return person;
 }
 
@@ -88,25 +90,10 @@ const profileSchema = z.object({
     }),
 });
 
-/** Refuses a manager who has left, or one who already reports to this person. */
+/** The new manager must be more senior, not themselves, and not below them (a loop). */
 async function requireManager(staffId: string, managerId: string): Promise<void> {
-  if (managerId === staffId) throw new StaffError("Nobody can be their own manager.");
-  const staff = await prisma.staffMember.findMany({ select: { id: true, status: true, reportsToId: true } });
-  const byId = new Map(staff.map((row) => [row.id, row]));
-  const manager = byId.get(managerId);
-  if (!manager || manager.status === "offboarded") {
-    throw new StaffError("Pick a manager from the list: that person no longer works here.");
-  }
-  // Up the chain from the new manager. Meeting this person on the way means
-  // they would end up managing their own manager. `seen` stops a loop already
-  // in the data from spinning forever.
-  const seen = new Set<string>();
-  for (let cursor = manager.reportsToId; cursor && !seen.has(cursor); cursor = byId.get(cursor)?.reportsToId ?? null) {
-    if (cursor === staffId) {
-      throw new StaffError("That would make a loop: the manager you picked already reports to this person.");
-    }
-    seen.add(cursor);
-  }
+  const refusal = managerRefusal(await loadHierarchy(), staffId, managerId);
+  if (refusal) throw new StaffError(refusal);
 }
 
 export async function updateProfileAction(form: FormData): Promise<ActionResult> {
@@ -120,7 +107,7 @@ export async function updateProfileAction(form: FormData): Promise<ActionResult>
     });
     if (!parsed.success) throw new StaffError(parsed.error.issues[0]?.message ?? "Check the form and try again.");
 
-    const person = await personFor(field(form, "staffId"), ctx.level);
+    const person = await personFor(field(form, "staffId"), ctx);
     const before = { jobTitle: person.jobTitle, reportsToId: person.reportsToId, photoUrl: person.photoUrl };
     const after = {
       jobTitle: parsed.data.jobTitle || null,
@@ -164,9 +151,8 @@ export async function setPausedAction(form: FormData): Promise<ActionResult> {
     if (!parsed.success) throw new StaffError(parsed.error.issues[0]?.message ?? "Choose pause or resume.");
     const pause = parsed.data.paused === "true";
 
-    const person = await personFor(field(form, "staffId"), ctx.level);
-    // An owner outranks themselves; pausing yourself signs you out with nobody left to resume you.
-    if (person.id === ctx.staffId) throw new StaffError("You cannot pause yourself. Ask another owner.");
+    // personFor refuses yourself, so nobody pauses themselves out with nobody left to resume them.
+    const person = await personFor(field(form, "staffId"), ctx);
     if (person.status === "offboarded") throw new StaffError("This person was offboarded. Resuming does not undo that.");
     const status = pause ? "paused" : "active";
     if (person.status === status) return pause ? "Already paused." : "Already active.";
@@ -209,7 +195,7 @@ export async function sendSignInLinkAction(form: FormData): Promise<ActionResult
   return run(async () => {
     const reason = field(form, "reason");
     const ctx = await requireConfirmed("access.manage", reason);
-    const person = await personFor(field(form, "staffId"), ctx.level);
+    const person = await personFor(field(form, "staffId"), ctx);
     if (person.status !== "active") throw new StaffError("Resume this person first: a paused account cannot sign in.");
 
     const now = Date.now();

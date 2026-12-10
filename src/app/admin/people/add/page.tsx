@@ -4,55 +4,75 @@ import Link from "next/link";
 
 import { AdminShell } from "../../_components/AdminShell";
 import { AdminPageHeader } from "../../_components/AdminPrimitives";
-import { requireCapability, getStaffContext } from "../../_lib/access";
-import {
-  CAPABILITY_LABELS,
-  STAFF_LEVELS,
-  levelCapabilities,
-  outranks,
-  type StaffLevelName,
-} from "../../_lib/capabilities";
+import { requireCapability } from "../../_lib/access";
+import { type AccessActor, reachRefusal, roleRefusal } from "../../_lib/access-rules";
+import { ASSIGNABLE_LEVELS, DATA_REACH, outranks } from "../../_lib/capabilities";
+import { listRoles } from "../../_lib/roles";
+import { listStaff, type StaffSummary } from "../../_lib/staff";
+import { staffName } from "../hierarchy/tree";
 import { AddPersonForm } from "./AddPersonForm";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Add a person | IB Gram Admin" };
 
-/** What each level actually unlocks, in the words of the console's own labels. */
-const LEVEL_SUMMARY: Record<StaffLevelName, string> = {
-  owner: "Everything, including access, money and settings.",
-  lead: "Runs a function end to end: verify tutors, publish content, see money, read the logs.",
-  manager: "Runs their team's day: tutors, students, leads, sessions, attendance, drafts.",
-  operator: "Works the queues: leads, sessions, attendance and conversations.",
-  viewer: "Reads people, leads and conversations. Changes nothing.",
-};
-
 export default async function AddPersonPage() {
   // access.manage, not people.view: reading the directory and creating a login
-  // are different powers.
-  await requireCapability("access.manage");
-  const actor = await getStaffContext();
+  // are different powers. Creating one also needs people.add (below).
+  const viewer = await requireCapability("access.manage");
+  const actor: AccessActor = {
+    staffId: viewer.staffId,
+    level: viewer.level,
+    capabilities: viewer.capabilities,
+    reach: viewer.reach,
+  };
+  const mayAdd = viewer.capabilities.has("people.add");
 
-  // You cannot create a peer or a senior, so those levels are not offered.
-  // The server action re-checks; this only keeps the form honest.
-  const levels = STAFF_LEVELS.filter((level) => !actor || outranks(actor.level, level)).map((level) => {
-    const caps = levelCapabilities(level);
-    return {
-      value: level,
-      label: level.charAt(0).toUpperCase() + level.slice(1),
-      summary: LEVEL_SUMMARY[level],
-      capabilityCount: caps.size,
-    };
-  });
+  // The form offers only what addPersonAction would accept; the action checks
+  // all of it again. Nobody creates a peer or a senior, except that an L0 may
+  // add another L0.
+  const levels = ASSIGNABLE_LEVELS.filter((level) => outranks(viewer.level, level));
+  const [roleList, staff] = await Promise.all([
+    listRoles(),
+    // The manager list is a convenience the action re-checks; without it the
+    // person can still be added and given a manager from their profile.
+    listStaff().catch((error: unknown): StaffSummary[] => {
+      console.error("[admin/people/add] could not load staff:", error);
+      return [];
+    }),
+  ]);
+  const roles = roleList.ready
+    ? roleList.roles
+        .filter((role) => roleRefusal(actor, role) === null)
+        .map(({ id, name, description, capabilities }) => ({ id, name, description, capabilities }))
+    : null;
+  const reaches = DATA_REACH.filter((reach) => reachRefusal(actor, reach) === null);
+  // Say why the lists are short, so a missing role does not read as a bug.
+  // Finance roles are not named to someone who cannot see money.
+  const seesMoney = viewer.level === "owner" || viewer.capabilities.has("money.view");
+  const notOffered = roleList.roles
+    .filter((role) => roleRefusal(actor, role) !== null && (seesMoney || !role.containsFinance))
+    .map((role) => role.name);
+  const roleNote = notOffered.length > 0 ? `Not offered: ${notOffered.join(", ")}. Each includes access you cannot give.` : null;
+  const reachNote = DATA_REACH.map((reach) => reachRefusal(actor, reach)).find(Boolean) ?? null;
+  const managers = staff
+    .filter((s) => s.status === "active")
+    .map((s) => ({ staffId: s.staffId, name: staffName(s), level: s.level }));
+  // An L2 adds people into their own team: the action makes them report to the
+  // L2 whatever the form says, so the form says so too.
+  const fixedManager =
+    viewer.level === "manager"
+      ? { staffId: viewer.staffId, name: managers.find((m) => m.staffId === viewer.staffId)?.name ?? viewer.username }
+      : null;
 
   return (
     <AdminShell>
       <AdminPageHeader
         eyebrow="People"
         title="Add a person"
-        description="Creates one identity that works across every back-office surface. Recorded against your name with the reason you give."
+        description="Creates one sign-in that works across every back-office surface. Recorded against your name with the reason you give."
       />
 
-      {levels.length === 0 ? (
+      {!mayAdd || levels.length === 0 ? (
         <p
           className="rounded-[var(--ac-radius)] border p-4"
           style={{
@@ -62,18 +82,29 @@ export default async function AddPersonPage() {
             fontSize: "var(--ac-text-sm)",
           }}
         >
-          There is no level below yours that you can create. Ask an owner to add this person.
+          {mayAdd
+            ? "There is no level below yours that you can give. Ask your manager or a Super Admin to add this person."
+            : "You need the Add a person permission to add someone. Ask a Super Admin."}
         </p>
       ) : (
-        <AddPersonForm levels={levels} suggestedPassword={suggestPassword()} />
+        <AddPersonForm
+          levels={levels}
+          roles={roles}
+          reaches={reaches}
+          roleNote={roleNote}
+          reachNote={reachNote}
+          managers={managers}
+          fixedManager={fixedManager}
+          suggestedPassword={suggestPassword()}
+        />
       )}
 
       <p className="mt-4" style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
-        Capabilities are named in full on the{" "}
+        Every role, and the most each level may hold, is on{" "}
         <Link href="/admin/system/roles" style={{ color: "var(--ac-navy-500)", textDecoration: "underline" }}>
-          roles matrix
+          Roles &amp; levels
         </Link>
-        . There are {Object.keys(CAPABILITY_LABELS).length} in total.
+        .
       </p>
     </AdminShell>
   );

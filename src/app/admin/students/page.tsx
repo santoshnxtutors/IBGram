@@ -7,7 +7,7 @@ import { bulkActionsForSurface } from "../_lib/bulk-actions";
 import { maskEmail, maskPhone } from "../_lib/masking";
 import { parseColumns } from "../_lib/saved-views";
 import { scopeWhere, withScope } from "../_lib/scope";
-import { getSurface } from "../_lib/surfaces";
+import { getSurface, heldSortKeys } from "../_lib/surfaces";
 import { loadInspectorRecord } from "../_lib/inspector";
 import { Inspector, InspectorLink } from "../_ui/Inspector";
 import { Ledger, type LedgerColumn } from "../_ui/ledger";
@@ -67,8 +67,8 @@ const surface = getSurface(SURFACE);
 // request: this page cannot render without the allow-list.
 if (!surface) throw new Error('The "students" surface is missing from _lib/surfaces.ts.');
 
+const STUDENTS = surface;
 const FILTER_FIELDS = surface.filterFields;
-const SORTABLE_KEYS = surface.sortableKeys;
 const GROUPABLE_KEYS = surface.groupableKeys;
 
 type StudentRow = {
@@ -221,9 +221,9 @@ export default async function AdminStudentsPage({
   // Dropping clauses whose key this page never published is what stops a
   // crafted URL filtering on a column that is not on screen.
   const rawFilter = query[FILTER_PARAM];
-  const filters = validateFilters(parseFilters(rawFilter), FILTER_FIELDS);
+  const filters = validateFilters(parseFilters(rawFilter), FILTER_FIELDS, viewer.capabilities);
   const where = withScope(toPrismaWhere(filters, FILTER_FIELDS), scope);
-  const sort = parseMultiSort(query, SORTABLE_KEYS);
+  const sort = parseMultiSort(query, heldSortKeys(STUDENTS, viewer.capabilities));
   const group = parseGroup(query, GROUPABLE_KEYS);
   const page = parsePage(query);
 

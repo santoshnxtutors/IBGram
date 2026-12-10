@@ -57,6 +57,8 @@ const hoisted = vi.hoisted(() => ({ ended: [] as string[] }));
  * signs locally — so it is kept exactly as it is. A stubbed `issueToken` would
  * turn the scope test below into a test of the stub.
  */
+// Admission is its own gate with its own tests (admission.test.ts); every seat here is in.
+vi.mock("@/lib/studio/admission", () => ({ admittedTo: vi.fn(async () => true) }));
 vi.mock("@/lib/studio/provider", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../provider")>();
   return {

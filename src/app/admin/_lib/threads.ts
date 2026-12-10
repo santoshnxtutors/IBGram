@@ -1,6 +1,7 @@
 import "server-only";
 
 import { prisma } from "@/lib/db";
+import { PARENT_ROLES, normaliseRole } from "@/lib/student/family";
 
 import { maskEmail } from "./masking";
 import {
@@ -700,32 +701,43 @@ export function parseAudience(
   };
 }
 
-const PARENT_CLAUSE = {
-  familyMemberships: { some: { role: { in: ["parent", "guardian"] }, leftAt: null } },
-};
+/**
+ * Every stored spelling of the parent and guardian roles, for `audienceWhere`.
+ *
+ * `role` is free text and an import writes "Parent". A relation filter cannot
+ * trim or lower-case, so the clause lists each stored spelling that reads as
+ * parent or guardian the way family.ts reads it. The preview and the send both
+ * call this, so they read the roles the same way.
+ */
+export async function parentRoleSpellings(): Promise<string[]> {
+  const rows = await prisma.familyMember.groupBy({ by: ["role"] });
+  return rows.map((row) => row.role).filter((role) => PARENT_ROLES.includes(normaliseRole(role)));
+}
 
 /**
  * Prisma `where` for a broadcast's audience.
  *
  * Exported for its test, and for the same reason as `threadWhere`: this clause
  * decides who receives a message that cannot be recalled, so it is a pure
- * function somebody can read and assert on.
+ * function somebody can read and assert on. `parentSpellings` is what
+ * `parentRoleSpellings()` returned.
  *
  * `deletedAt: null` is not optional — a soft-deleted account must never be
  * emailed, and leaving it off is how a deletion request turns into a
  * complaint.
  */
-export function audienceWhere(filter: AudienceFilter): Record<string, unknown> {
+export function audienceWhere(filter: AudienceFilter, parentSpellings: readonly string[]): Record<string, unknown> {
   const where: Record<string, unknown> = {
     deletedAt: null,
     status: filter.status as "active" | "invited" | "suspended",
   };
+  const parents = { familyMemberships: { some: { role: { in: [...parentSpellings] }, leftAt: null } } };
 
   if (filter.type === "student") where.accountType = "student";
   else if (filter.type === "tutor") where.accountType = "tutor";
-  else if (filter.type === "parent") Object.assign(where, PARENT_CLAUSE);
+  else if (filter.type === "parent") Object.assign(where, parents);
   else {
-    where.OR = [{ accountType: { in: ["student", "tutor"] } }, PARENT_CLAUSE];
+    where.OR = [{ accountType: { in: ["student", "tutor"] } }, parents];
   }
 
   // ANDed rather than merged: `filter.type === "all"` already owns `OR`, and
@@ -747,8 +759,8 @@ export const AUDIENCE_SAMPLE = 8;
 
 /** Resolve an audience to a count and a sample, without sending anything. */
 export async function resolveAudience(filter: AudienceFilter): Promise<Audience> {
-  const where = audienceWhere(filter);
   try {
+    const where = audienceWhere(filter, await parentRoleSpellings());
     const [count, sample] = await Promise.all([
       prisma.user.count({ where }),
       prisma.user.findMany({

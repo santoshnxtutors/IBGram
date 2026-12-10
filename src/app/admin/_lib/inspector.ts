@@ -6,11 +6,22 @@ import { prisma } from "@/lib/db";
 import { isMissingColumnError } from "@/lib/db-errors";
 import { formatMoney as formatAmount } from "@/lib/money/decimal";
 import { can, getStaffContext, isMissingTableError } from "./access";
-import type { Capability } from "./capabilities";
+import {
+  CAPABILITY_LABELS,
+  REACH_LABELS,
+  isDataReach,
+  isFinanceCapability,
+  isGrantActive,
+  levelLabel,
+  type Capability,
+  type StaffLevelName,
+} from "./capabilities";
 import { maskEmail, maskName, maskPhone, maskRecord, maskRef, type PiiField } from "./masking";
+import { redactMoney } from "./money-fields";
 import { scopeWhere, withScope, type ScopedSurface } from "./scope";
 import { getSurface } from "./surfaces";
 import { formatMoney } from "../_ui/marks";
+import { roleText } from "../people/hierarchy/tree";
 
 /**
  * One record, loaded for the `?inspect=<id>` panel.
@@ -189,6 +200,7 @@ function diffRows(before: unknown, after: unknown): InspectorAuditEntry["diff"] 
 async function loadAuditTrail(
   entityType: string,
   entityId: string,
+  showMoney: boolean,
 ): Promise<{ audit: InspectorAuditEntry[]; auditTruncated: boolean }> {
   // take + 1 so "there is more history" is distinguishable from "exactly 25".
   const rows = await prisma.auditLog.findMany({
@@ -218,7 +230,11 @@ async function loadAuditTrail(
       at: row.createdAt.toISOString(),
       atLabel: stamp(row.createdAt),
       reason: asString(metadata.reason),
-      diff: diffRows(row.beforeJson, row.afterJson),
+      // A tutor's rate change is logged as { hourlyRate }: the trail is not a
+      // way round the money capability, so those keys go before the diff.
+      diff: showMoney
+        ? diffRows(row.beforeJson, row.afterJson)
+        : diffRows(redactMoney(row.beforeJson, entityType), redactMoney(row.afterJson, entityType)),
     };
   });
 
@@ -237,8 +253,11 @@ const SURFACE_PATH: Record<string, string> = {
   people: "/admin/people",
 };
 
-/** What the viewer may see beyond the record: each its own capability. */
-type Access = { threads: boolean; money: boolean };
+/**
+ * What the viewer may see beyond the record: each its own capability. `rates`
+ * is a tutor's own price (`money.rates`); `money` is payments and packages.
+ */
+type Access = { threads: boolean; money: boolean; rates: boolean };
 
 /** Threads, payments or packages per group: a peek, not a ledger. */
 const RELATED_LIMIT = 5;
@@ -296,6 +315,7 @@ async function threadGroups(where: Prisma.ThreadWhereInput): Promise<InspectorRe
 async function moneyGroups(
   payments: Prisma.PaymentWhereInput,
   packages: Prisma.TuitionPackageWhereInput | null,
+  rates: boolean,
 ): Promise<InspectorRelatedGroup[]> {
   const [paid, held] = await Promise.all([
     optional(() =>
@@ -318,8 +338,9 @@ async function moneyGroups(
               sessionsTotal: true,
               sessionsUsed: true,
               status: true,
-              ratePerSession: true,
-              currency: true,
+              // A package's price is a rate: not read at all without money.rates.
+              ratePerSession: rates,
+              currency: rates,
             },
           }),
         )
@@ -344,7 +365,7 @@ async function moneyGroups(
       items: held.map((pack) => ({
         id: pack.id,
         title: `${text(pack.subject) === "—" ? "Package" : pack.subject} · ${pack.sessionsUsed} of ${pack.sessionsTotal} sessions used`,
-        detail: `${pack.status} · ${amount(pack.ratePerSession, pack.currency)} a session`,
+        detail: rates ? `${pack.status} · ${amount(pack.ratePerSession, pack.currency)} a session` : pack.status,
       })),
     });
   }
@@ -360,7 +381,7 @@ async function threadsAndMoney(
 ): Promise<InspectorRelatedGroup[]> {
   const [talk, money] = await Promise.all([
     may.threads ? threadGroups(threads) : [],
-    may.money ? moneyGroups(payments, packages) : [],
+    may.money ? moneyGroups(payments, packages, may.rates) : [],
   ]);
   return [...talk, ...money];
 }
@@ -477,8 +498,9 @@ async function loadTutor(id: string, territory: Territory, may: Access): Promise
       rating: true,
       reviewCount: true,
       experienceYears: true,
-      hourlyRate: true,
-      currency: true,
+      // Not read at all without money.rates, so the panel has no rate row.
+      hourlyRate: may.rates,
+      currency: may.rates,
       createdAt: true,
       updatedAt: true,
       deletedAt: true,
@@ -583,7 +605,7 @@ async function loadTutor(id: string, territory: Territory, may: Access): Promise
       { label: "Rating", value: row.rating == null ? "—" : row.rating.toFixed(1) },
       { label: "Reviews", value: String(row.reviewCount) },
       { label: "Years of experience", value: row.experienceYears == null ? "—" : String(row.experienceYears) },
-      { label: "Hourly rate", value: rate == null ? "—" : formatMoney(rate, row.currency) },
+      ...(may.rates ? [{ label: "Hourly rate", value: rate == null ? "—" : formatMoney(rate, row.currency) }] : []),
       { label: "Slug", value: row.slug, mono: true },
       { label: "Joined", value: stamp(row.createdAt) },
       { label: "Last updated", value: stamp(row.updatedAt) },
@@ -671,7 +693,9 @@ async function loadStudent(id: string, territory: Territory, may: Access): Promi
   };
 }
 
-async function loadStaff(id: string): Promise<InspectorBody | null> {
+async function loadStaff(id: string, _territory: Territory, may: Access): Promise<InspectorBody | null> {
+  // Role, reach and allow/deny are phase17 columns. Migrate-first rollout: before
+  // it this read fails and the people page shows "could not be loaded".
   const row = await prisma.staffMember.findUnique({
     where: { id },
     select: {
@@ -679,6 +703,8 @@ async function loadStaff(id: string): Promise<InspectorBody | null> {
       level: true,
       jobTitle: true,
       status: true,
+      dataReach: true,
+      role: { select: { name: true } },
       onDutyUntil: true,
       queuePaused: true,
       lastSeenAt: true,
@@ -689,7 +715,7 @@ async function loadStaff(id: string): Promise<InspectorBody | null> {
       grants: {
         orderBy: { createdAt: "desc" },
         take: 25,
-        select: { id: true, capability: true, reason: true, expiresAt: true },
+        select: { id: true, capability: true, effect: true, reason: true, expiresAt: true },
       },
       scopes: {
         where: { endedAt: null },
@@ -705,14 +731,27 @@ async function loadStaff(id: string): Promise<InspectorBody | null> {
   });
   if (!row) return null;
 
+  const level = row.level as StaffLevelName;
   const related: InspectorRelatedGroup[] = [];
-  if (row.grants.length > 0) {
+  // A block takes access away, so it is never listed as an extra. Finance
+  // grants stay hidden from anyone who may not see money, as on the full record.
+  const grants = row.grants.filter((grant) => may.money || !isFinanceCapability(grant.capability));
+  const now = new Date();
+  for (const [label, effect] of [
+    ["Extra permissions", "allow"],
+    ["Blocks", "deny"],
+  ] as const) {
+    const group = grants.filter((grant) => (grant.effect === "deny" ? "deny" : "allow") === effect);
+    if (group.length === 0) continue;
     related.push({
-      label: `Extra capabilities (${row.grants.length})`,
-      items: row.grants.map((grant) => ({
+      label: `${label} (${group.length})`,
+      items: group.map((grant) => ({
         id: grant.id,
-        title: grant.capability,
-        detail: [grant.expiresAt ? `until ${stamp(grant.expiresAt)}` : "no expiry", clip(grant.reason, 90)]
+        title: CAPABILITY_LABELS[grant.capability as Capability] ?? grant.capability,
+        detail: [
+          !grant.expiresAt ? "no end date" : isGrantActive(grant, now) ? `until ${stamp(grant.expiresAt)}` : `ended ${stamp(grant.expiresAt)}`,
+          clip(grant.reason, 90),
+        ]
           .filter(Boolean)
           .join(" · "),
       })),
@@ -737,7 +776,7 @@ async function loadStaff(id: string): Promise<InspectorBody | null> {
 
   return {
     title: row.user.username,
-    subtitle: [row.level, text(row.jobTitle) === "—" ? null : row.jobTitle].filter(Boolean).join(" · "),
+    subtitle: [levelLabel(level), text(row.jobTitle) === "—" ? null : row.jobTitle].filter(Boolean).join(" · "),
     fields: [
       { label: "Username", value: row.user.username, mono: true },
       {
@@ -749,7 +788,12 @@ async function loadStaff(id: string): Promise<InspectorBody | null> {
           ? { reveal: { subjectType: "user", subjectId: row.user.id, field: "email" as const } }
           : {}),
       },
-      { label: "Level", value: row.level },
+      { label: "Level", value: levelLabel(level) },
+      { label: "Role", value: roleText({ level, roleName: row.role?.name ?? null }) },
+      {
+        label: "Record reach",
+        value: REACH_LABELS[level !== "owner" && isDataReach(row.dataReach) ? row.dataReach : "all"],
+      },
       { label: "Status", value: row.status },
       { label: "Job title", value: text(row.jobTitle) },
       { label: "Reports to", value: text(row.reportsTo?.user.username) },
@@ -822,11 +866,11 @@ export async function loadInspectorRecord({
   const load = LOADERS[surface]!;
   // Conversations and money are their own capabilities: seeing a tutor does
   // not imply reading their chats or their payments.
-  const [threads, money] = await Promise.all([can("convos.view"), can("money.view")]);
+  const [threads, money, rates] = await Promise.all([can("convos.view"), can("money.view"), can("money.rates")]);
 
   let body: InspectorBody | null;
   try {
-    body = await load(recordId, territory, { threads, money });
+    body = await load(recordId, territory, { threads, money, rates });
   } catch (error) {
     // Pre-migration: the staff tables may not exist yet, and an inspector that
     // 500s would take the whole page down with it.
@@ -840,7 +884,7 @@ export async function loadInspectorRecord({
   // call"), so viewing a record does not imply viewing why it changed.
   const mayReadAudit = await can("logs.view");
   const trail = mayReadAudit
-    ? await loadAuditTrail(definition.entityType, recordId)
+    ? await loadAuditTrail(definition.entityType, recordId, money)
     : { audit: [] as InspectorAuditEntry[], auditTruncated: false };
 
   return {

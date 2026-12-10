@@ -48,6 +48,7 @@ const people: Record<string, { username: string; firstName: string | null; lastN
 };
 
 let signedInStaffId = "staff-asha";
+let signedInCapabilities = new Set<string>();
 
 /** Only the `where` shapes `_lib/saved-views.ts` actually builds. */
 type Where = {
@@ -176,7 +177,7 @@ vi.mock("../../_lib/access", () => ({
     username: people[signedInStaffId]?.username ?? signedInStaffId,
     email: null,
     level: "lead",
-    capabilities: new Set(),
+    capabilities: signedInCapabilities,
     scopes: [],
     impersonating: null,
     ip: null,
@@ -239,6 +240,7 @@ async function seed() {
   );
 
   signedInStaffId = "staff-asha";
+  signedInCapabilities = new Set();
   await createView({ surface: "leads", name: "My drafts", filters: [{ key: "city", op: "is", value: "Delhi" }] });
   await createView({
     surface: "leads",
@@ -584,6 +586,44 @@ describe("what reaches the database", () => {
     expect(moved).toBe(1);
     expect(rows.find((row) => row.id === devCopy.id)!.position).toBe(0);
     expect(rows.find((row) => row.id === ids[1]!)!.position).toBe(ashaPositionBefore);
+  });
+});
+
+/**
+ * A lead's value is `money.view` on the demand surface. A view filtering on it
+ * would be counted as stored by a scheduled report, and carried in every
+ * teammate's tab link, so it must not get in for someone without the capability.
+ */
+describe("a money field cannot be smuggled into a view", () => {
+  const overValue: FilterClause[] = [
+    { key: "value", op: "gt", value: "50000" },
+    { key: "stage", op: "is", value: "new" },
+  ];
+  const stageOnly = [{ key: "stage", op: "is", value: "new" }];
+  const stored = (id: string) => rows.find((row) => row.id === id)!;
+
+  it("is not stored, on create or update, for someone without money.view", async () => {
+    const view = await createView({ surface: "demand", name: "Big leads", filters: overValue, sort: "-value,createdAt" });
+    expect(stored(view.id).filters).toEqual(stageOnly);
+    expect(stored(view.id).sort).toBe("createdAt");
+
+    await updateView({ id: view.id, filters: overValue, sort: "-value" });
+    expect(stored(view.id).filters).toEqual(stageOnly);
+    expect(stored(view.id).sort).toBeNull();
+  });
+
+  it("is stored for money.view, and left out of a teammate's tab link when they lack it", async () => {
+    signedInCapabilities = new Set(["money.view"]);
+    const view = await createView({ surface: "demand", name: "Big leads", filters: overValue, sort: "-value", shared: true });
+    expect(stored(view.id).filters).toEqual(overValue);
+    expect(view.sort).toBe("-value");
+
+    signedInStaffId = "staff-dev";
+    signedInCapabilities = new Set();
+    const seen = (await listViews({ surface: "demand" })).find((row) => row.id === view.id)!;
+    expect(seen.filters).toEqual(stageOnly);
+    expect(seen.sort).toBeNull();
+    expect(viewHref("/admin/demand", seen)).not.toContain("value");
   });
 });
 

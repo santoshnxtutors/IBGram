@@ -22,6 +22,8 @@ const db = vi.hoisted(() => ({
   automationRule: { updateMany: vi.fn(), findUnique: vi.fn() },
   staffMember: { findMany: vi.fn() },
   notification: { createMany: vi.fn() },
+  // The phase17 roles are seeded.
+  accessRole: { count: vi.fn(async () => 10) },
 }));
 
 vi.mock("@/lib/db", () => ({ prisma: db }));
@@ -45,7 +47,10 @@ beforeEach(() => {
   db.automationRun.count.mockResolvedValue(0);
   db.automationRule.updateMany.mockResolvedValue({ count: 1 });
   db.automationRule.findUnique.mockResolvedValue({ name: "Unanswered lead at 2h" });
-  db.staffMember.findMany.mockResolvedValue([{ id: "staff-owner" }, { id: "staff-lead" }]);
+  db.staffMember.findMany.mockResolvedValue([
+    { id: "staff-owner", level: "owner", grants: [], role: null },
+    { id: "staff-lead", level: "lead", grants: [], role: { capabilities: ["automation.manage"] } },
+  ]);
   db.notification.createMany.mockResolvedValue({ count: 2 });
 });
 
@@ -181,15 +186,33 @@ describe("tripCeiling", () => {
     }
   });
 
-  it("notifies only active staff who hold automation oversight", async () => {
+  it("notifies whoever holds automation.manage by role and grants, never by level alone or through a block", async () => {
+    db.staffMember.findMany.mockResolvedValue([
+      { id: "staff-owner", level: "owner", grants: [], role: null },
+      // An L1 whose role has no automation.manage.
+      { id: "staff-content", level: "lead", grants: [], role: { capabilities: ["people.view"] } },
+      // A block beats the role.
+      {
+        id: "staff-blocked",
+        level: "lead",
+        grants: [{ capability: "automation.manage", expiresAt: null, effect: "deny" }],
+        role: { capabilities: ["automation.manage"] },
+      },
+      // An L2 whose role holds it, with no grant row at all.
+      { id: "staff-l2", level: "manager", grants: [], role: { capabilities: ["automation.manage"] } },
+      // An L3 granted it: above their level's ceiling, so it does not apply.
+      {
+        id: "staff-l3",
+        level: "operator",
+        grants: [{ capability: "automation.manage", expiresAt: null, effect: "allow" }],
+        role: null,
+      },
+    ]);
+
     await tripCeiling("rule-1", 100, NOW);
 
-    const where = db.staffMember.findMany.mock.calls[0]![0].where;
-    expect(where.status).toBe("active");
-    // Either the levels that hold `automation.manage` in their baseline, or an
-    // unexpired explicit grant of it.
-    expect(JSON.stringify(where.OR)).toContain("automation.manage");
-    expect(JSON.stringify(where.OR)).toContain("owner");
+    expect(db.staffMember.findMany.mock.calls[0]![0].where).toEqual({ status: "active" });
+    expect(notified().map((row) => row.staffId)).toEqual(["staff-owner", "staff-l2"]);
   });
 
   it("writes nothing when a concurrent trip already disabled the rule", async () => {

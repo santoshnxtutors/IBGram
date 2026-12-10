@@ -169,6 +169,13 @@ describe("createInvoiceAction", () => {
     expect(db.invoice.create.mock.calls[0]![0].data.status).toBe("draft");
   });
 
+  it("links no payment, whatever a crafted request sends", async () => {
+    // The form has no such field. A payment linked here could already be
+    // another invoice's, settled twice.
+    await expect(createInvoiceAction(form({ ...GOOD, paymentId: "pay_other" }))).resolves.toMatchObject({ ok: true });
+    expect(db.invoice.create.mock.calls[0]![0].data.paymentId).toBeNull();
+  });
+
   it("refuses a reason under eight characters", async () => {
     h.requireConfirmed.mockRejectedValue(new AccessDeniedError("payments.record", "no-reason"));
     await expect(createInvoiceAction(form({ ...GOOD, reason: "x" }))).resolves.toEqual({
@@ -197,6 +204,17 @@ describe("createInvoiceAction", () => {
       await expect(createInvoiceAction(form({ ...GOOD, amount }))).resolves.toMatchObject({ ok: false });
     }
     await expect(createInvoiceAction(form({ ...GOOD, tax: "1e9" }))).resolves.toMatchObject({ ok: false });
+    expect(db.invoice.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses an invoice for nothing, however the zero is written, tax or no tax", async () => {
+    for (const amount of ["0", "0.00", "000", "0.0"]) {
+      await expect(createInvoiceAction(form({ ...GOOD, amount }))).resolves.toEqual({
+        ok: false,
+        error: "Enter an amount above zero. An invoice for nothing has nothing to collect.",
+      });
+    }
+    await expect(createInvoiceAction(form({ ...GOOD, amount: "0", tax: "450.00" }))).resolves.toMatchObject({ ok: false });
     expect(db.invoice.create).not.toHaveBeenCalled();
   });
 

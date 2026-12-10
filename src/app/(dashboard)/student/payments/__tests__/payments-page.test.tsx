@@ -56,7 +56,8 @@ vi.mock("@/lib/student/payments", async (importOriginal) => ({
 }));
 // The server actions are references in a real build; here they must not drag
 // Prisma and the gateway into a render test.
-vi.mock("../actions", () => ({ startPackageRenewal: vi.fn(), requestPackageRefund: vi.fn() }));
+vi.mock("../actions", () => ({ startPackageRenewal: vi.fn(), requestPackageRefund: vi.fn(), startInvoicePayment: vi.fn() }));
+vi.mock("@/lib/student/invoice-payment", () => ({ settleInvoicePayment: vi.fn(async () => "none") }));
 
 const Page = (await import("../page")).default;
 
@@ -82,9 +83,11 @@ const MONEY = {
     {
       id: "inv_1",
       number: "INV-2026-000041",
-      kind: "package",
+      kind: "tuition",
+      packageId: null,
       amount: "1200.00",
       tax: "0.00",
+      total: "1200.00",
       currency: "INR",
       status: "issued",
       issuedAt: new Date("2026-03-01T06:00:00Z"),
@@ -132,6 +135,16 @@ const AARAV = {
 async function markup(child?: string): Promise<string> {
   const element = await Page({ searchParams: Promise.resolve(child ? { child } : {}) });
   return renderToStaticMarkup(element).replace(/<!-- -->/g, "");
+}
+
+/** The words a reader sees, with the tags (a link inside a sentence) taken out. */
+const words = (html: string) => html.replace(/<[^>]+>/g, "");
+
+/** The page on the way back from Checkout, for an order Razorpay now reports as `status`. */
+async function back(status: string, params: Record<string, string>): Promise<string> {
+  h.syncPayment.mockResolvedValue({ status, studentId: "stu_1", payerUserId: "par_1" });
+  h.fulfilPackage.mockResolvedValue({ state: "none", reason: "test" });
+  return words(renderToStaticMarkup(await Page({ searchParams: Promise.resolve(params) })));
 }
 
 beforeEach(() => {
@@ -189,6 +202,14 @@ describe("a parent's view of a child", () => {
     expect(h.loadStudentMoney).not.toHaveBeenCalled();
   });
 
+  it("tells a parent back from paying the child's invoice what an invoice payment did", async () => {
+    // Pay now in a child's view returns with `child=` kept, and the parent as the payer.
+    const html = await back("paid", { child: "stu_1", invoicePaid: "order_ABC123" });
+
+    expect(html).toContain("The receipt is in the payment history below.");
+    expect(html).not.toContain("Your sessions are added");
+  });
+
   it("links across to the same child's classes, keeping them in view", async () => {
     // The rail does not carry `?child=`, so without this a parent who wants
     // the timetable next lands on their own.
@@ -242,7 +263,82 @@ describe("the student's own view", () => {
 
     expect(html).not.toContain('href="/payment/"');
     expect(html).not.toContain("Email to enter at the checkout");
-    expect(html).toContain("quote its number on the payment");
+    expect(html).toContain("Quote the invoice number so it is matched to your account");
+  });
+
+  it("offers Pay now only on an invoice that can be paid online, and says how to pay the others", async () => {
+    // The second is a package charge, which startInvoicePayment refuses.
+    h.loadStudentMoney.mockResolvedValue({
+      ...MONEY,
+      invoices: [
+        MONEY.invoices[0],
+        { ...MONEY.invoices[0], id: "inv_2", number: "INV-2026-000042", kind: "package", packageId: "pkg_1" },
+      ],
+      outstanding: 2,
+    });
+
+    const html = await markup();
+
+    expect(html.split(">Pay now<").length - 1).toBe(1);
+    // No page holds IBGram's bank details, so the team is who gives them.
+    expect(words(html)).toContain(
+      "Cannot be paid online. Message the IBGram team for the bank account details, and quote INV-2026-000042 on the transfer.",
+    );
+    expect(html).toContain('href="/student/messages"');
+    expect(words(html)).not.toContain("quote INV-2026-000041");
+    expect(html).not.toContain("pay by bank transfer quoting");
+    // The section below no longer promises a Pay now button on every invoice,
+    // and says where the account details come from.
+    expect(html).not.toContain("Pay each one by card");
+    expect(words(html)).toContain("Paying by bank transfer? Ask the team for the account details first.");
+  });
+
+  it("tells a renewal's return what it did, word for word as before", async () => {
+    expect(await back("paid", { paid: "order_ABC123" })).toContain(
+      "Payment received — thank youYour sessions are added below and the invoice is in your history.",
+    );
+    expect(await back("pending", { paid: "order_ABC123" })).toContain(
+      "Your bank has not confirmed it yet. Refresh in a minute; nothing is charged twice.",
+    );
+    expect(await back("failed", { paid: "order_ABC123" })).toContain("Nothing was charged. Press Renew to try again.");
+  });
+
+  it("tells an invoice's return what it did: no sessions added, and Pay now, not Renew, to try again", async () => {
+    // An invoice payment adds no sessions, and an invoice has no Renew button.
+    const paid = await back("paid", { invoicePaid: "order_ABC123" });
+    expect(paid).toContain("Payment received — thank youThe receipt is in the payment history below.");
+    expect(paid).not.toContain("Your sessions are added");
+    expect(h.fulfilPackage).toHaveBeenCalledWith("order_ABC123");
+
+    const pending = await back("pending", { invoicePaid: "order_ABC123" });
+    expect(pending).toContain("Payment is being confirmed");
+    expect(pending).toContain("Refresh in a minute, before trying to pay again.");
+
+    const failed = await back("failed", { invoicePaid: "order_ABC123" });
+    expect(failed).toContain("The payment did not go through");
+    expect(failed).toContain("Nothing was charged. Press Pay now on the invoice to try again.");
+    expect(failed).not.toContain("Renew to try again");
+  });
+
+  it("shows each invoice at its total with tax, in the list and in the bank-transfer list", async () => {
+    h.loadStudentMoney.mockResolvedValue({
+      ...MONEY,
+      invoices: [{ ...MONEY.invoices[0], amount: "1000.00", tax: "180.00", total: "1180.00" }],
+    });
+
+    const html = await markup();
+
+    expect(html.split("₹1,180.00").length - 1).toBe(2);
+    expect(html).not.toContain("₹1,000.00");
+  });
+
+  it("calls a voided invoice Cancelled, not Refunded: nothing was paid back", async () => {
+    h.loadStudentMoney.mockResolvedValue({ ...MONEY, invoices: [{ ...MONEY.invoices[0], status: "void" }], outstanding: 0 });
+
+    const html = await markup();
+
+    expect(html).toContain("Cancelled");
+    expect(html).not.toContain("Refunded");
   });
 
   it("treats ?child= naming the viewer themself as their own page, not a refusal", async () => {

@@ -230,6 +230,14 @@ export const PLATFORM_JOBS: readonly PlatformJobDefinition[] = [
     run: async (now) => (await import("@/lib/notifications/digest")).sweepStaffDigest(now),
   },
   {
+    key: "staff-alerts",
+    label: "Staff alerts",
+    detail: "Puts new enquiries, signups, job applications, demo bookings and payments in the bell of the staff who handle them.",
+    href: "/admin/inbox",
+    pausable: true,
+    run: async (now) => (await import("@/lib/notify/staff-alerts")).sweepStaffAlerts(now),
+  },
+  {
     key: "review-requests",
     label: "Review requests",
     detail: "Asks students for a review after completed lessons, once per tutor.",

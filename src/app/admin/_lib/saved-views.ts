@@ -21,6 +21,7 @@ import {
 } from "../_ui/ledger-state";
 import { getStaffContext, isMissingTableError } from "./access";
 import { mutate } from "./audit";
+import { getSurface } from "./surfaces";
 
 /**
  * Saved views: a named, stored query over one table.
@@ -306,7 +307,36 @@ export type Viewer = {
   staffId: string;
   /** Teams the signed-in person is currently on. */
   teamIds: readonly string[];
+  /** Their capabilities: a field behind one they lack is kept out of every view they read or write. */
+  held?: ReadonlySet<string>;
 };
+
+/**
+ * A view's filters and sort without the fields this person may not use — a
+ * money field without money access.
+ *
+ * Run when a view is written, because a scheduled report counts the stored
+ * filter as it stands, and when one is read, because a teammate's shared view
+ * carries its clauses in the tab's link. `held` omitted leaves both alone.
+ */
+export function withoutWithheld<T extends { filters: FilterClause[]; sort: string | null }>(
+  surface: string,
+  query: T,
+  held: ReadonlySet<string> | undefined,
+): T {
+  if (!held) return query;
+  const withheld = new Set(
+    (getSurface(surface)?.filterFields ?? [])
+      .filter((field) => field.capability && !held.has(field.capability))
+      .map((field) => field.key),
+  );
+  if (withheld.size === 0) return query;
+  const sort = query.sort
+    ?.split(",")
+    .filter((token) => !withheld.has(token.replace(/^-/, "")))
+    .join(",");
+  return { ...query, filters: query.filters.filter((clause) => !withheld.has(clause.key)), sort: sort || null };
+}
 
 /**
  * Your own views, plus shared views from someone on a team you are on.
@@ -396,14 +426,19 @@ function ownerLabelOf(row: ViewRow): string | null {
 
 function toSavedView(row: ViewRow, viewer: Viewer): SavedView {
   const mine = row.staffId === viewer.staffId;
+  const query = withoutWithheld(
+    row.surface,
+    { filters: sanitiseClauses(row.filters), sort: sanitiseSort(row.sort) },
+    viewer.held,
+  );
   return {
     id: row.id,
     staffId: row.staffId,
     surface: row.surface,
     name: row.name,
-    filters: sanitiseClauses(row.filters),
+    filters: query.filters,
     columns: sanitiseColumns(row.columns),
-    sort: sanitiseSort(row.sort),
+    sort: query.sort,
     density: isSavedViewDensity(row.density) ? row.density : DEFAULT_DENSITY,
     shared: row.shared,
     pinned: row.pinned,
@@ -424,7 +459,7 @@ async function currentViewer(): Promise<ViewerContext | null> {
   // SavedView.staffId is a foreign key onto it, so a write would be rejected
   // by the database. Refusing here produces a sentence instead of a P2003.
   if (ctx.staffId.startsWith("env:")) {
-    return { staffId: ctx.staffId, teamIds: [], canWrite: false };
+    return { staffId: ctx.staffId, teamIds: [], canWrite: false, held: ctx.capabilities };
   }
 
   try {
@@ -432,13 +467,18 @@ async function currentViewer(): Promise<ViewerContext | null> {
       where: { staffId: ctx.staffId, leftAt: null },
       select: { teamId: true },
     });
-    return { staffId: ctx.staffId, teamIds: memberships.map((row) => row.teamId), canWrite: true };
+    return {
+      staffId: ctx.staffId,
+      teamIds: memberships.map((row) => row.teamId),
+      canWrite: true,
+      held: ctx.capabilities,
+    };
   } catch (error) {
     // Pre-migration: no Team tables yet. Own views still work; sharing has
     // nobody to share with, which is the honest answer rather than a 500 on
     // every surface that renders a tab strip.
     if (!isMissingTableError(error)) throw error;
-    return { staffId: ctx.staffId, teamIds: [], canWrite: true };
+    return { staffId: ctx.staffId, teamIds: [], canWrite: true, held: ctx.capabilities };
   }
 }
 
@@ -558,9 +598,12 @@ export async function createView(input: CreateViewInput): Promise<SavedView> {
   const surface = normaliseSurface(input.surface);
   const name = normaliseViewName(input.name);
 
-  const filters = sanitiseClauses(input.filters);
+  const { filters, sort } = withoutWithheld(
+    surface,
+    { filters: sanitiseClauses(input.filters), sort: sanitiseSort(input.sort) },
+    viewer.held,
+  );
   const columns = sanitiseColumns(input.columns);
-  const sort = sanitiseSort(input.sort);
   const density = isSavedViewDensity(input.density) ? input.density : DEFAULT_DENSITY;
   const shared = input.shared === true;
   const workOrder = input.workOrder === true;
@@ -653,11 +696,16 @@ async function patchView(
   }
 
   const name = patch.name === undefined ? existing.name : normaliseViewName(patch.name);
+  const narrowed = withoutWithheld(
+    existing.surface,
+    { filters: sanitiseClauses(patch.filters), sort: sanitiseSort(patch.sort) },
+    viewer.held,
+  );
   const data: Record<string, unknown> = {};
   if (patch.name !== undefined) data.name = name;
-  if (patch.filters !== undefined) data.filters = sanitiseClauses(patch.filters) as never;
+  if (patch.filters !== undefined) data.filters = narrowed.filters as never;
   if (patch.columns !== undefined) data.columns = sanitiseColumns(patch.columns) as never;
-  if (patch.sort !== undefined) data.sort = sanitiseSort(patch.sort);
+  if (patch.sort !== undefined) data.sort = narrowed.sort;
   if (patch.density !== undefined) {
     data.density = isSavedViewDensity(patch.density) ? patch.density : DEFAULT_DENSITY;
   }
@@ -690,7 +738,7 @@ async function patchView(
         sort: data.sort === undefined ? existing.sort : data.sort,
         density: data.density === undefined ? existing.density : data.density,
         filterCount:
-          patch.filters === undefined ? existing.filters.length : sanitiseClauses(patch.filters).length,
+          patch.filters === undefined ? existing.filters.length : narrowed.filters.length,
       },
       metadata: { surface: existing.surface, changed: options.changed },
       run: async (tx) => {

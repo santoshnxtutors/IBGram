@@ -7,7 +7,6 @@ import { AlertTriangle, CalendarClock, ExternalLink, Video, XCircle } from "luci
 
 import { EmptyInvite, InlineError, Panel, Section, Spine, StatusDot, tutorButton } from "@/components/tutor";
 import { cancelledByLabel } from "@/lib/tutor/class-facts";
-import { cn } from "@/lib/utils";
 
 import { cancelSessionAction, quoteSessionCancellationAction, rescheduleSessionAction } from "../_lib/t3-actions";
 import type { Timetable, TimetableClass } from "../_lib/t3-data";
@@ -25,8 +24,8 @@ import type { Timetable, TimetableClass } from "../_lib/t3-data";
  * ## Why cancelling is three steps and marking is one
  *
  * Attendance is reversible and costs nothing to get wrong, so it is one tap. A
- * cancellation charges a family and takes the tutor's pay for that hour, so it
- * asks who cancelled, shows what it costs, and only then offers the button.
+ * cancellation takes the tutor's pay for that hour and counts against their
+ * reliability, so it shows what it costs and only then offers the button.
  * The fee shown is the fee charged — `quoteSessionCancellationAction` returns
  * the instant it was quoted at, the confirm sends it back, and the server
  * recomputes at that same instant rather than at a clock that has moved.
@@ -127,18 +126,17 @@ type Quote = { quotedAt: string; fee: string; currency: string; waived: boolean;
 
 function CancelForm({ klass, onDone }: { klass: TimetableClass; onDone: () => void }) {
   const [pending, start] = useTransition();
-  const [reason, setReason] = useState<"tutor" | "student" | null>(null);
+  const [asked, setAsked] = useState(false);
   const [quote, setQuote] = useState<Quote | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  function ask(who: "tutor" | "student") {
+  function ask() {
     setError(null);
-    setReason(who);
+    setAsked(true);
     setQuote(null);
     start(async () => {
       const form = new FormData();
       form.set("sessionId", klass.id);
-      form.set("cancelledBy", who);
       const result = await quoteSessionCancellationAction(form);
       if (result.ok) setQuote(result);
       else setError(result.error);
@@ -146,11 +144,10 @@ function CancelForm({ klass, onDone }: { klass: TimetableClass; onDone: () => vo
   }
 
   function confirm(formData: FormData) {
-    if (!quote || !reason) return;
+    if (!quote) return;
     setError(null);
     start(async () => {
       formData.set("sessionId", klass.id);
-      formData.set("cancelledBy", reason);
       formData.set("quotedAt", quote.quotedAt);
       formData.set("fee", quote.fee);
       const result = await cancelSessionAction(formData);
@@ -161,35 +158,21 @@ function CancelForm({ klass, onDone }: { klass: TimetableClass; onDone: () => vo
 
   return (
     <div className="mt-3 rounded-[var(--ac-radius)] border p-3" style={{ borderColor: "var(--ac-danger)" }}>
-      <p className="ac-section">Who is cancelling?</p>
-      <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-        {(
-          [
-            { who: "tutor" as const, label: "I have to cancel" },
-            { who: "student" as const, label: "The family cancelled" },
-          ]
-        ).map((option) => (
-          <button
-            key={option.who}
-            type="button"
-            disabled={pending}
-            onClick={() => ask(option.who)}
-            aria-pressed={reason === option.who}
-            className={cn(
-              "inline-flex min-h-11 items-center justify-center rounded-[var(--ac-radius-sm)] border px-3 text-[length:var(--ac-text-sm)] font-semibold",
-            )}
-            style={
-              reason === option.who
-                ? { borderColor: "var(--ac-navy-500)", background: "var(--ac-navy-500)", color: "var(--ac-ink-on-fill)" }
-                : { borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" }
-            }
-          >
-            {option.label}
+      {/* A cancel from here is always yours. The family cancels from their own
+          schedule, which is what keeps a late-notice charge theirs to accept. */}
+      <p className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+        This records the class as cancelled by you. If the family asked to cancel, they do it from their own schedule.
+        If you were ready and nobody joined, close this and mark attendance instead.
+      </p>
+      {!quote && (
+        <div className="mt-2">
+          <button type="button" disabled={pending} onClick={ask} {...tutorButton()}>
+            See what cancelling costs
           </button>
-        ))}
-      </div>
+        </div>
+      )}
 
-      {pending && !quote && reason && (
+      {pending && !quote && asked && (
         <p className="mt-3 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }} role="status">
           Working out what this costs…
         </p>

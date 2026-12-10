@@ -163,7 +163,9 @@ test.describe("the student shell", () => {
       await page.keyboard.press("Tab");
       const where = await page.evaluate(() => {
         const node = document.activeElement as HTMLElement | null;
-        if (!node || node === document.body) return null;
+        // <nextjs-portal> is `next dev`'s own indicator (CI runs dev too); it
+        // is not in a production page, so it is not one of ours to judge.
+        if (!node || node === document.body || node.tagName === "NEXTJS-PORTAL") return null;
         return `${node.tagName.toLowerCase()}:${(node.textContent ?? "").trim().slice(0, 40)}`;
       });
       if (where) reached.add(where);

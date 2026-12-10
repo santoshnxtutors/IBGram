@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { isAttendanceStatus, type AttendanceStatus } from "@/lib/sessions/attendance";
 import { proposeRoomAttendance, type PresenceRecord } from "@/lib/studio/attendance";
 import { doubtsForSession } from "@/lib/studio/doubts";
+import { lessonPagesFromEvents, tagLabel } from "@/lib/studio/pages";
 import { presenceByRoom } from "@/lib/studio/presence-store";
 import { isStudioNotMigrated } from "@/lib/studio/provision";
 import { attendanceEvidence, buildRecap } from "@/lib/studio/recap";
@@ -510,14 +511,16 @@ export async function loadRecapAction({ roomId }: { roomId: string }): Promise<
       })
     : null;
 
-  const pages = await prisma.studioEvent.findMany({
-    where: { roomId: found.room.id, kind: "page.add" },
-    orderBy: { at: "asc" },
-    select: { payload: true },
-    // An hour of teaching is a handful of pages. More than this is a
-    // malfunction, not a lesson.
-    take: 100,
-  });
+  const pages = lessonPagesFromEvents(
+    await prisma.studioEvent.findMany({
+      where: { roomId: found.room.id, kind: { in: ["page.add", "page.tag"] } },
+      orderBy: { at: "asc" },
+      select: { kind: true, payload: true },
+      // An hour of teaching is a handful of pages and tags. More than this is
+      // a malfunction, not a lesson.
+      take: 500,
+    }),
+  );
 
   const doubts = await doubtsForSession(found.room.sessionId);
 
@@ -540,13 +543,10 @@ export async function loadRecapAction({ roomId }: { roomId: string }): Promise<
     topicsCovered: note?.topicsCovered ?? null,
     homework: due ? stored.slice(0, due.index) : stored || null,
     homeworkDue: due?.[1] ?? null,
-    boardPages: pages.map((page, index) => {
-      const payload = page.payload as Record<string, unknown> | null;
-      return {
-        label: text(payload?.label, 120) || `Page ${index + 1}`,
-        syllabusPoint: text(payload?.syllabusPoint, 120) || null,
-      };
-    }),
+    boardPages: pages.map((page, index) => ({
+      label: `Page ${index + 1}`,
+      syllabusPoint: tagLabel(page.tag) || null,
+    })),
     doubts: doubts.map((doubt) => ({ text: doubt.text })),
     attendance: marks.map((mark) => ({
       name: nameOf(mark.user, "Student"),

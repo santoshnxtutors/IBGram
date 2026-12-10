@@ -138,7 +138,7 @@ describe("the reason reaches the audit row", () => {
       entityType: "BlogPost",
       entityId: "post-1",
       reason,
-      run: (tx) => tx.blogPost.update(),
+      run: (tx) => tx.blogPost.update({ where: { id: "post-1" }, data: {} }),
     });
 
     expect(auditRows).toHaveLength(1);
@@ -156,7 +156,7 @@ describe("the reason reaches the audit row", () => {
         action: "blog.update",
         entityType: "BlogPost",
         reason: "Reproducing the bug the student reported.",
-        run: (tx) => tx.blogPost.update(),
+        run: (tx) => tx.blogPost.update({ where: { id: "post-1" }, data: {} }),
       },
     );
 
@@ -172,13 +172,13 @@ describe("the reason reaches the audit row", () => {
       action: "blog.update",
       entityType: "BlogPost",
       reason: "First change, ticket 412.",
-      run: (tx) => tx.blogPost.update(),
+      run: (tx) => tx.blogPost.update({ where: { id: "post-1" }, data: {} }),
     });
     await mutateAs(ctx, {
       action: "blog.delete",
       entityType: "BlogPost",
       reason: "Second change, ticket 413.",
-      run: (tx) => tx.blogPost.update(),
+      run: (tx) => tx.blogPost.update({ where: { id: "post-1" }, data: {} }),
     });
 
     expect(auditRows).toHaveLength(2);
@@ -191,7 +191,7 @@ describe("the reason reaches the audit row", () => {
       action: "blog.update",
       entityType: "BlogPost",
       reason: "   ",
-      run: (tx) => tx.blogPost.update(),
+      run: (tx) => tx.blogPost.update({ where: { id: "post-1" }, data: {} }),
     });
     expect((auditRows[0]!.metadata as Record<string, unknown>).reason).toBeNull();
   });

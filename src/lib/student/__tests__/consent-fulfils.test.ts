@@ -16,8 +16,14 @@ const h = vi.hoisted(() => ({
   fulfil: vi.fn(async () => ({ state: "package" })),
 }));
 
-vi.mock("@/lib/db", () => ({ prisma: { consentRecord: { create: h.create }, payment: { findMany: h.findMany } } }));
-vi.mock("@/lib/auth/server", () => ({ getServerUser: async () => ({ id: "stu_1" }) }));
+vi.mock("@/lib/db", () => {
+  const tx = { consentRecord: { create: h.create }, auditLog: { create: vi.fn(async () => ({})) } };
+  return { prisma: { ...tx, payment: { findMany: h.findMany }, $transaction: async (run: (t: typeof tx) => unknown) => run(tx) } };
+});
+// A linked parent, agreeing for their child `stu_1`.
+vi.mock("@/lib/auth/server", () => ({ getServerUser: async () => ({ id: "par_1" }) }));
+vi.mock("@/lib/student/payments", () => ({ loadChildren: async () => [{ studentId: "stu_1", name: null, allowed: ["money"] }] }));
+vi.mock("@/lib/notify/user", () => ({ notifyUsers: vi.fn() }));
 vi.mock("@/lib/booking/checkout-loader", () => ({ fulfilPackage: h.fulfil }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/headers", () => ({
@@ -30,6 +36,7 @@ const { recordParentConsent } = await import("../consent-actions");
 const agree = () => {
   const form = new FormData();
   form.set("agreed", "yes");
+  form.set("child", "stu_1");
   return recordParentConsent(form);
 };
 

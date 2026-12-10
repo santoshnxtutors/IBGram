@@ -5,11 +5,20 @@ import { revalidatePath } from "next/cache";
 import { fulfilPackage } from "@/lib/booking/checkout-loader";
 import { prisma } from "@/lib/db";
 import { commissionFor } from "@/lib/money/commission";
-import { formatMoney, round, toMoney, toStored, type Money } from "@/lib/money/decimal";
-import { recordPayment, recordRefund, toStoredEntries, type EntryDraft } from "@/lib/money/ledger";
+import { add, formatMoney, round, subtract, toMoney, toStored, zero, type Money } from "@/lib/money/decimal";
+import { contextFor } from "@/lib/money/post-payment";
+import {
+  ACCOUNTS,
+  buildTransaction,
+  recordPayment,
+  toStoredEntries,
+  type Account,
+  type EntryDraft,
+} from "@/lib/money/ledger";
 import { dispatchEvent } from "@/lib/notifications/event";
 import { ORDER_ID_RE, razorpay, syncPayment } from "@/lib/razorpay";
 import { razorpayKeys } from "@/lib/integrations/runtime";
+import { settleInvoicePayment } from "@/lib/student/invoice-payment";
 
 import {
   AccessDeniedError,
@@ -23,6 +32,8 @@ import {
   commissionRules,
   isManualMethod,
   manualOrderId,
+  REFUND_HOLDS,
+  refundShares,
   refundSplit,
   remainingRefundable,
   toMinorUnits,
@@ -233,8 +244,10 @@ export async function recordManualPaymentAction(input: RecordPaymentInput): Prom
       : null;
     if (tutorId && !tutor) throw new MoneyInputError("That tutor is not on the list. Reload and try again.");
 
+    // The tutor's city too, as `postPaymentToLedger` and the payout run price it:
+    // what is credited to the tutor here is what their statement pays.
     const rules = await commissionRules();
-    const breakdown = commissionFor(amount, rules, { tutorId: tutor?.id ?? null, appliesTo: "tuition", on: paidAt });
+    const breakdown = commissionFor(amount, rules, await contextFor(tutor?.id ?? null, paidAt));
 
     const created = await mutateAs(ctx, {
       action: "payment.record_manual",
@@ -329,8 +342,9 @@ export async function markPaidAction(input: {
 
     const amount = round(toMoney(payment.amount));
     const paidAt = new Date();
+    // Priced as `recordManualPaymentAction` prices it: city included.
     const rules = await commissionRules();
-    const breakdown = commissionFor(amount, rules, { tutorId: payment.tutorId, appliesTo: "tuition", on: paidAt });
+    const breakdown = commissionFor(amount, rules, await contextFor(payment.tutorId, paidAt));
 
     await mutateAs(ctx, {
       action: "payment.mark_paid",
@@ -383,6 +397,13 @@ export async function markPaidAction(input: {
       },
     });
 
+    // The invoice this order was opened for, if any: paid now, in this staff
+    // member's name (an `env:` id has no User row). After the commit, and never
+    // able to undo the mark: any later sync of the order settles it again.
+    await settleInvoicePayment(payment.orderId, { actorId: ctx.userId.startsWith("env:") ? null : ctx.userId }).catch(
+      (error: unknown) => console.error(`[money] the invoice for ${payment.orderId} was not settled:`, error),
+    );
+
     revalidatePath(PAYMENTS_PATH);
     return `${payment.orderId} is marked paid. ${formatMoney(amount, payment.currency)} is now in the ledger.`;
   });
@@ -430,7 +451,7 @@ export async function requestRefundAction(input: {
         status: true,
         amount: true,
         currency: true,
-        refunds: { select: { amount: true, status: true } },
+        refunds: { select: { id: true, amount: true, status: true } },
       },
     });
     if (!payment) throw new MoneyInputError("That payment no longer exists.");
@@ -449,6 +470,26 @@ export async function requestRefundAction(input: {
           payment.currency,
         )} can still be refunded.`,
       );
+    }
+
+    // A package's money comes back only out of the lessons not yet taught, and
+    // refunds still on their way take their part of those first.
+    const left = (await untaught(payment))?.left;
+    if (left) {
+      const ahead = add(
+        ...payment.refunds
+          .filter((other) => other.status !== "settled" && REFUND_HOLDS.has(other.status))
+          .map((other) => toMoney(other.amount)),
+      );
+      const free = subtract(left, ahead);
+      const available = free.isNegative() ? zero() : free;
+      if (amount.greaterThan(available)) {
+        throw new MoneyInputError(
+          `Only ${formatMoney(available, payment.currency)} of ${payment.orderId} is still held for lessons not yet taught${
+            ahead.isZero() ? "" : `, after the ${formatMoney(ahead, payment.currency)} already being refunded`
+          }, so ${formatMoney(amount, payment.currency)} cannot come back: a lesson already taught stays the tutor's. Request no more than ${formatMoney(available, payment.currency)}.`,
+        );
+      }
     }
 
     await mutateAs(ctx, {
@@ -555,8 +596,10 @@ export async function approveRefundAction(input: {
     revalidatePath(REFUNDS_PATH);
 
     const settled = await settleApproved(refund.id);
-    return settled.ok
-      ? `Approved and settled. ${settled.message}`
+    // A refusal that marked it failed already says what to do instead; retrying it cannot help.
+    if (settled.ok) return `Approved and settled. ${settled.message}`;
+    return settled.final
+      ? `Approved, but not settled: ${settled.error}`
       : `Approved, but not settled yet: ${settled.error} Retry the settlement from the row once that is sorted.`;
   });
 }
@@ -643,14 +686,53 @@ export async function settleRefundAction(input: {
   });
 }
 
+/** A settle's answer. `final` when a refusal marked the refund failed, so retrying it cannot help. */
+type Settled = { ok: true; message: string } | { ok: false; error: string; final?: true };
+
+/** A refusal from inside a settle's transaction, so it rolled back. `final` marks the refund failed. */
+class SettleRefused extends Error {
+  constructor(
+    message: string,
+    readonly final: boolean,
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * How long a send to Razorpay may run before a retry treats it as stopped part
+ * way (a restart mid-call).
+ *
+ * A retry first asks Razorpay for the payment's refunds, so a send that got
+ * there is recorded, not sent again.
+ *
+ * ponytail: `razorpay()` sets no timeout of its own, so a call still hung past
+ * this is not in that list yet and can be sent again, with Razorpay's
+ * refundable balance as the net. Give the fetch a timeout shorter than this if
+ * that ever matters.
+ */
+const SEND_STALE_MS = 15 * 60_000;
+
 /**
  * Call the gateway and write the refund's ledger entries, or say why not.
  *
  * Shared by the approve action and the retry so the two can never drift: a
  * settlement that behaved differently depending on which button started it is
  * a settlement nobody can reason about.
+ *
+ * A package refund also takes the lessons it pays back off its package
+ * (`takeLessons`): in the same transaction as its ledger entries, or, when
+ * Razorpay sends it, before the call, so no lesson can be taught on money on
+ * its way back to the payer:
+ *
+ *   approved | failed  -- claim, lessons held -->  processing  -- sent -->  settled
+ *                                                       \-- refused, lessons back -->  failed
+ *
+ * `processing` is only ever that window, and no second settle can take it. A
+ * send that stopped part way stays there with its lessons held, and is retried
+ * after SEND_STALE_MS as a failed one is.
  */
-async function settleApproved(refundId: string, reference?: string | null): Promise<MoneyActionResult> {
+async function settleApproved(refundId: string, reference?: string | null): Promise<Settled> {
   const ctx = await requireCapability("money.approve");
 
   const refund = await prisma.refund.findUnique({
@@ -661,7 +743,9 @@ async function settleApproved(refundId: string, reference?: string | null): Prom
       amount: true,
       currency: true,
       reason: true,
+      source: true,
       gatewayRefundId: true,
+      updatedAt: true,
       payment: {
         select: {
           id: true,
@@ -681,8 +765,22 @@ async function settleApproved(refundId: string, reference?: string | null): Prom
   });
   if (!refund) return { ok: false, error: "That refund no longer exists." };
   if (refund.status === "settled") return { ok: true, message: "Already settled." };
-  if (refund.status !== "approved" && refund.status !== "failed") {
+  // Its lessons are already held: a claim got this far (see above).
+  const sending = refund.status === "processing";
+  if (!sending && refund.status !== "approved" && refund.status !== "failed") {
     return { ok: false, error: `A ${refund.status} refund cannot be settled.` };
+  }
+  // Before any check below, because their notes touch the row and would take the claim's mark from the send.
+  if (
+    sending &&
+    !refund.gatewayRefundId &&
+    refund.payment.gatewayPaymentId &&
+    Date.now() - refund.updatedAt.getTime() < SEND_STALE_MS
+  ) {
+    return {
+      ok: false,
+      error: "This refund is being sent to Razorpay right now. Reload in a few minutes to see how it went.",
+    };
   }
 
   const amount = round(toMoney(refund.amount));
@@ -723,20 +821,70 @@ async function settleApproved(refundId: string, reference?: string | null): Prom
     return { ok: false, error: message };
   }
 
-  let gatewayRefundId: string | null = null;
+  // Where it comes back from, worked out before any money moves: a booking
+  // that cannot be given back exactly is refused here, before the gateway call.
+  const from = await refundSources(payment, refund.id, amount);
+  if (typeof from === "string") {
+    await noteFailure(ctx, refund.id, from, false);
+    return { ok: false, error: from };
+  }
+  const part = (account: Account) => from.get(account) ?? zero();
+  /** What each account gives back: as booked, less a sent refund's part for lessons already taught (`takeLessons`). */
+  const debits = (goodwill: Money) =>
+    new Map<Account, Money>([
+      ...from,
+      [ACCOUNTS.deferredRevenue, subtract(part(ACCOUNTS.deferredRevenue), goodwill)],
+      [ACCOUNTS.refunds, goodwill],
+    ]);
+  // A package's money comes back only with the lessons it paid for; a
+  // student's own request gives the package up.
+  const lessons = { refundId: refund.id, deferred: part(ACCOUNTS.deferredRevenue), all: refund.source === "student" };
+
+  /**
+   * Said, not thrown: a refusal from inside a transaction below rolled it all
+   * back, so the refund is noted on its own, and marked failed when retrying
+   * it cannot help.
+   */
+  const refused = async (caught: unknown): Promise<Settled> => {
+    if (caught instanceof MoneyInputError) return { ok: false, error: caught.message };
+    if (!(caught instanceof SettleRefused)) throw caught;
+    await noteFailure(ctx, refund.id, caught.message, caught.final);
+    return caught.final ? { ok: false, error: caught.message, final: true } : { ok: false, error: caught.message };
+  };
+
+  let gatewayRefundId = refund.gatewayRefundId;
+  // Whether its lessons are already off the package, and which, when this attempt took them.
+  let held = sending;
+  let claim: Held | null = null;
   let note: string;
 
   if (payment.gatewayPaymentId) {
-    if (refund.gatewayRefundId) {
+    if (!gatewayRefundId && sending) {
       /**
-       * Razorpay has already issued this one; only the bookkeeping is
-       * outstanding. Asking again would refund the customer a second time.
+       * A send that stopped part way may have reached Razorpay, and its id may
+       * never have been written down (`rememberGatewaySent` is best-effort).
+       * Asked first, by the refund id the send puts in its notes, so taking it
+       * over never sends the money a second time.
        */
-      gatewayRefundId = refund.gatewayRefundId;
-      note = `Razorpay refund ${refund.gatewayRefundId}`;
-    } else {
-      const configured = (await razorpayKeys()) !== null;
-      if (!configured) {
+      try {
+        const sent = await razorpay<{ items?: { id?: string; status?: string; notes?: { refundId?: string } }[] }>(
+          // Razorpay lists 10 by default; 100 is its most, far past any one payment's refunds.
+          `/payments/${payment.gatewayPaymentId}/refunds?count=100`,
+        );
+        // One Razorpay failed paid nobody, so it is sent again.
+        gatewayRefundId =
+          sent?.items?.find((item) => item.notes?.refundId === refund.id && item.status !== "failed")?.id ?? null;
+      } catch (caught) {
+        const message = caught instanceof Error ? caught.message : "no answer";
+        return {
+          ok: false,
+          error: `Could not check with Razorpay whether this refund was already sent (${message}), so nothing was sent. Try again in a few minutes.`,
+        };
+      }
+      if (gatewayRefundId) await rememberGatewaySent(ctx, refund.id, gatewayRefundId);
+    }
+    if (!gatewayRefundId) {
+      if (!sending && (await razorpayKeys()) === null) {
         /**
          * Degrade, do not pretend.
          *
@@ -751,6 +899,44 @@ async function settleApproved(refundId: string, reference?: string | null): Prom
         return { ok: false, error: message };
       }
 
+      /**
+       * The claim, before any money moves: `processing`, with this refund's
+       * lessons off the package, so none of them can be taught while Razorpay
+       * has the money on its way back. A retry of a send that stopped part way
+       * takes it over with the lessons the first attempt took. `updatedAt` is
+       * the claim's own mark: only the attempt holding it may give it back.
+       */
+      const claimedAt = new Date();
+      try {
+        claim = await mutateAs(ctx, {
+          action: "refund.send",
+          entityType: "Refund",
+          entityId: refund.id,
+          before: { status: refund.status },
+          run: async (tx) => {
+            // The lessons first, so a refusal writes nothing; the lock order is a booking's too.
+            const taken = sending
+              ? await heldFor(tx, refund.id)
+              : lessons.deferred.isZero()
+                ? null
+                : (await takeLessons(tx, payment, lessons, false)).held;
+            const { count } = await tx.refund.updateMany({
+              where: sending
+                ? { id: refund.id, status: "processing", updatedAt: refund.updatedAt }
+                : { id: refund.id, status: { in: ["approved", "failed"] } },
+              data: { status: "processing", updatedAt: claimedAt },
+            });
+            if (count === 0) {
+              throw new MoneyInputError("Somebody else is settling this refund right now. Reload in a minute to see how it went.");
+            }
+            return { status: "processing", held: taken };
+          },
+        }).then((claimed) => claimed.held);
+      } catch (caught) {
+        return refused(caught);
+      }
+      held = true;
+
       try {
         const response = await razorpay<{ id?: string; status?: string }>(
           `/payments/${payment.gatewayPaymentId}/refund`,
@@ -762,20 +948,26 @@ async function settleApproved(refundId: string, reference?: string | null): Prom
         );
         if (!response?.id) {
           const message = "Razorpay accepted the call but returned no refund id, so nothing has been recorded.";
-          await noteFailure(ctx, refund.id, message, true);
+          await release(ctx, payment, refund.id, claimedAt, claim, message);
           return { ok: false, error: message };
         }
         gatewayRefundId = response.id;
         // Written down before the bookkeeping, because the money has gone.
         await rememberGatewaySent(ctx, refund.id, response.id);
-        note = `Razorpay refund ${response.id}`;
       } catch (caught) {
         const message = caught instanceof Error ? caught.message : "The gateway call failed.";
-        // Recorded on the row so a retry is informed rather than blind.
-        await noteFailure(ctx, refund.id, message, true);
+        // Recorded on the row so a retry is informed, and the lessons go back.
+        await release(ctx, payment, refund.id, claimedAt, claim, message);
         return { ok: false, error: `Razorpay refused the refund: ${message}` };
       }
     }
+    /**
+     * Razorpay has issued it, now or on an earlier attempt, so only the
+     * bookkeeping is outstanding, and it is always written: asking again
+     * would refund the customer a second time, and refusing would leave money
+     * gone with nothing recording it.
+     */
+    note = `Razorpay refund ${gatewayRefundId}`;
   } else {
     /**
      * An off-platform payment has no gateway payment to reverse, so the money
@@ -793,58 +985,82 @@ async function settleApproved(refundId: string, reference?: string | null): Prom
   }
 
   const settledAt = new Date();
-  const rules = await commissionRules();
-  /**
-   * Split at the rate in force when the payment was TAKEN, so the clawback
-   * matches what the tutor was actually credited.
-   */
-  const split = refundSplit(amount, rules, {
-    tutorId: payment.tutorId,
-    on: payment.paidAt ?? payment.createdAt,
-  });
 
-  await mutateAs(ctx, {
-    action: "refund.settle",
-    entityType: "Refund",
-    entityId: refund.id,
-    before: { status: refund.status, gatewayRefundId: null },
-    metadata: {
-      paymentId: payment.id,
-      orderId: payment.orderId,
-      amount: toStored(amount),
-      currency: refund.currency,
-      gatewayRefundId,
-      fromTutorPayable: toStored(split.fromTutorPayable),
-      fromCommission: toStored(split.fromCommission),
-      ...(reference ? { reference } : {}),
-    },
-    run: async (tx) => {
-      const { count } = await tx.refund.updateMany({
-        where: { id: refund.id, status: { in: ["approved", "failed"] } },
-        data: { status: "settled", settledAt, gatewayRefundId, failureReason: null },
-      });
-      // Zero rows means another settlement already ran; rolling back here is
-      // what stops a second set of ledger entries for the same refund.
-      if (count === 0) throw new MoneyInputError("This refund was settled by somebody else a moment ago.");
+  let booked: { held: Held | null; goodwill: string };
+  try {
+    booked = await mutateAs(ctx, {
+      action: "refund.settle",
+      entityType: "Refund",
+      entityId: refund.id,
+      before: { status: refund.status, gatewayRefundId: null },
+      metadata: {
+        paymentId: payment.id,
+        orderId: payment.orderId,
+        amount: toStored(amount),
+        currency: refund.currency,
+        gatewayRefundId,
+        fromTutorPayable: toStored(part(ACCOUNTS.tutorPayable)),
+        fromCommission: toStored(part(ACCOUNTS.commission)),
+        ...(part(ACCOUNTS.tax).isZero() ? {} : { fromTax: toStored(part(ACCOUNTS.tax)) }),
+        ...(part(ACCOUNTS.deferredRevenue).isZero()
+          ? {}
+          : { fromPackageBalance: toStored(part(ACCOUNTS.deferredRevenue)) }),
+        ...(reference ? { reference } : {}),
+      },
+      run: async (tx) => {
+        // Its lessons off the package in this same transaction, unless its claim
+        // already took them. First, so a refusal writes nothing.
+        const taken =
+          held || lessons.deferred.isZero()
+            ? { held: claim, goodwill: zero() }
+            : await takeLessons(tx, payment, lessons, gatewayRefundId !== null);
 
-      await writeLedgerOnce(
-        tx,
-        "Refund",
-        refund.id,
-        recordRefund({
-          txnId: `refund:${refund.id}`,
-          refundId: refund.id,
-          amount,
-          fromTutorPayable: split.fromTutorPayable,
-          currency: refund.currency,
-          entryDate: settledAt,
-          note,
-        }),
-      );
+        const { count } = await tx.refund.updateMany({
+          where: { id: refund.id, status: { in: ["approved", "failed", "processing"] } },
+          data: { status: "settled", settledAt, gatewayRefundId, failureReason: null },
+        });
+        // Zero rows means another settlement already ran; rolling back here is
+        // what stops a second set of ledger entries for the same refund.
+        if (count === 0) throw new MoneyInputError("This refund was settled by somebody else a moment ago.");
 
-      return { status: "settled", gatewayRefundId, settledAt };
-    },
-  });
+        // Each account the money was left in gives back its part; cash goes out once.
+        await writeLedgerOnce(
+          tx,
+          "Refund",
+          refund.id,
+          buildTransaction({
+            txnId: `refund:${refund.id}`,
+            refType: "Refund",
+            refId: refund.id,
+            currency: refund.currency,
+            entryDate: settledAt,
+            note,
+            lines: [
+              ...[...debits(taken.goodwill)]
+                .filter(([, value]) => !value.isZero())
+                .map(([account, debit]) => ({ account, debit })),
+              { account: ACCOUNTS.cash, credit: amount },
+            ],
+          }),
+        );
+
+        return { status: "settled", gatewayRefundId, settledAt, held: taken.held, goodwill: toStored(taken.goodwill) };
+      },
+    });
+  } catch (caught) {
+    if (gatewayRefundId && !(caught instanceof MoneyInputError) && !(caught instanceof SettleRefused)) {
+      // The money has gone, so "nothing was changed" would be false.
+      console.error("[payment-actions] a refund Razorpay sent could not be booked", caught);
+      // Its id again, in case the first note failed too; without it a retry waits out the send window, then asks Razorpay.
+      const kept = await rememberGatewaySent(ctx, refund.id, gatewayRefundId);
+      const message = `Razorpay sent this refund (${gatewayRefundId}), but recording it failed, so the ledger does not show it yet. ${
+        kept ? "Press Retry settlement" : "Press Retry settlement in 15 minutes"
+      } to record it; Razorpay is not asked to send it again.`;
+      await noteFailure(ctx, refund.id, message, false);
+      return { ok: false, error: message };
+    }
+    return refused(caught);
+  }
 
   /**
    * `payment.refunded`, after the commit. `dispatchEvent` never throws, so a
@@ -866,13 +1082,373 @@ async function settleApproved(refundId: string, reference?: string | null): Prom
 
   revalidatePath(REFUNDS_PATH);
   revalidatePath(PAYMENTS_PATH);
+  const goodwill = toMoney(booked.goodwill);
+  const back = debits(goodwill);
+  const said: [Account, string][] = [
+    [ACCOUNTS.tutorPayable, "off the tutor's payable"],
+    [ACCOUNTS.commission, "off commission"],
+    [ACCOUNTS.tax, "out of the tax held for the authority"],
+    [ACCOUNTS.deferredRevenue, "out of the package's lessons not yet taught"],
+  ];
+  const sources = said
+    .filter(([account]) => !(back.get(account) ?? zero()).isZero())
+    .map(([account, words]) => `${formatMoney(back.get(account)!, refund.currency)} ${words}`)
+    .join(", ");
+  const taken = booked.held;
   return {
     ok: true,
-    message: `${formatMoney(amount, refund.currency)} returned — ${formatMoney(
-      split.fromTutorPayable,
-      refund.currency,
-    )} off the tutor's payable, ${formatMoney(split.fromCommission, refund.currency)} off commission.`,
+    message: `${formatMoney(amount, refund.currency)} returned${sources ? ` — ${sources}` : ""}.${
+      taken
+        ? ` ${taken.lessons} lesson${taken.lessons === 1 ? "" : "s"} came off the package${
+            taken.keep === 0 ? ", which is now closed" : `; ${taken.keep} still to teach`
+          }.`
+        : ""
+    }${
+      goodwill.isZero()
+        ? ""
+        : ` ${formatMoney(goodwill, refund.currency)} of it paid for lessons already taught, which stay the tutor's, so it is booked to refunds as money the business gave back. If the family was not meant to have it, recover it from them; nothing else needs doing here.`
+    }`,
   };
+}
+
+/** Where a payment's booking can leave its money, so where a refund gives it back from: the tutor's share last. */
+const BOOKED_IN: Account[] = [ACCOUNTS.tax, ACCOUNTS.commission, ACCOUNTS.deferredRevenue, ACCOUNTS.tutorPayable];
+
+/**
+ * What a refund takes back from each account: what its payment booked there.
+ *
+ * Read from the ledger: the payment's own group, plus what later groups moved
+ * out of it, an invoice's tax into `tax` (`taxOut`) and a checkout package's
+ * lessons into `deferred_revenue` (`pkgsale_<payment>`). Each account gives
+ * back its share of everything refunded so far (`refundShares`), so refunds in
+ * parts come to exactly what was booked, whatever the rule, the city or a flat
+ * fee, and nothing of the payment is left in commission or the tutor's share
+ * once all of it has gone back.
+ *
+ * A payment with no group of its own (older than the ledger, or not booked
+ * yet) is priced again as its booking would be: its invoice's tax booked into
+ * `tax`, in proportion, then the rest at the rule in force when it was taken,
+ * for the tutor and their city (`refundSplit`). A booking that does not add up
+ * to the payment is refused in a sentence.
+ */
+async function refundSources(
+  payment: {
+    id: string;
+    orderId: string;
+    amount: unknown;
+    currency: string;
+    tutorId: string | null;
+    paidAt: Date | null;
+    createdAt: Date;
+    refunds: readonly { id: string; amount: unknown; status: string }[];
+  },
+  refundId: string,
+  amount: Money,
+): Promise<Map<Account, Money> | string> {
+  const invoice = await prisma.invoice.findFirst({
+    where: { paymentId: payment.id, status: "paid", tax: { gt: 0 } },
+    select: { id: true },
+  });
+  const rows = await prisma.ledgerEntry.findMany({
+    where: {
+      OR: [
+        { refType: "Payment", refId: payment.id },
+        { txnId: `pkgsale_${payment.id}` },
+        ...(invoice ? [{ refType: "Invoice", refId: invoice.id }] : []),
+      ],
+    },
+    select: { refType: true, account: true, debit: true, credit: true },
+  });
+  const held = (account: Account) =>
+    add(...rows.filter((row) => row.account === account).map((row) => subtract(toMoney(row.credit), toMoney(row.debit))));
+  const paid = round(toMoney(payment.amount));
+  const before = add(
+    ...payment.refunds
+      .filter((other) => other.id !== refundId && other.status === "settled")
+      .map((other) => toMoney(other.amount)),
+  );
+
+  if (!rows.some((row) => row.refType === "Payment")) {
+    const tax = held(ACCOUNTS.tax);
+    const share = (refunded: Money) => (paid.isZero() ? zero() : round(tax.times(refunded).dividedBy(paid)));
+    const fromTax = subtract(share(add(before, amount)), share(before));
+    const split = refundSplit(
+      subtract(amount, fromTax),
+      await commissionRules(),
+      await contextFor(payment.tutorId, payment.paidAt ?? payment.createdAt),
+    );
+    return new Map<Account, Money>([
+      [ACCOUNTS.tax, fromTax],
+      [ACCOUNTS.commission, split.fromCommission],
+      [ACCOUNTS.tutorPayable, split.fromTutorPayable],
+    ]);
+  }
+
+  return (
+    refundShares(new Map(BOOKED_IN.map((account): [Account, Money] => [account, held(account)])), paid, before, amount) ??
+    `The ledger's entries for ${payment.orderId} do not add up to the ${formatMoney(paid, payment.currency)} it took, so this refund cannot be taken back out of them exactly. Ask finance to correct the payment's entries, then settle it again.`
+  );
+}
+
+/**
+ * What a package payment still holds for lessons not yet taught, and its
+ * packages, or null when it bought no package: the `deferred_revenue` it and
+ * its packages' sales put in, less what their lessons took out as they were
+ * taught (a correction gives one back) or forfeited by a late cancellation,
+ * and what its settled refunds gave back. A package that replaced one in a
+ * transfer keeps the payment, so its lessons count too.
+ *
+ * ponytail: a top-up sold onto the package counts as held for this payment
+ * too; split top-ups out if one is ever refunded on its own.
+ */
+async function untaught(
+  payment: {
+    id: string;
+    refunds: readonly { id: string; status: string }[];
+  },
+  db: Tx = prisma,
+) {
+  const packages = await db.tuitionPackage.findMany({
+    where: { paymentId: payment.id },
+    select: {
+      id: true,
+      status: true,
+      sessionsTotal: true,
+      sessionsUsed: true,
+      ratePerSession: true,
+      teachingSessions: { select: { id: true } },
+    },
+  });
+  if (packages.length === 0) return null;
+  const rows = await db.ledgerEntry.findMany({
+    where: {
+      account: ACCOUNTS.deferredRevenue,
+      OR: [
+        { refType: "Payment", refId: payment.id },
+        { refType: "TuitionPackage", refId: { in: packages.map((pkg) => pkg.id) } },
+        {
+          refType: "TeachingSession",
+          refId: { in: packages.flatMap((pkg) => pkg.teachingSessions.map((session) => session.id)) },
+        },
+        {
+          refType: "Refund",
+          refId: { in: payment.refunds.filter((other) => other.status === "settled").map((other) => other.id) },
+        },
+      ],
+    },
+    select: { credit: true, debit: true },
+  });
+  return { left: round(add(...rows.map((row) => subtract(toMoney(row.credit), toMoney(row.debit))))), packages };
+}
+
+/** Lessons a refund took off its package: how many, how many are left to teach, and its status before. */
+type Held = { packageId: string; lessons: number; keep: number; before: string };
+
+/**
+ * Take the lessons a package refund pays back off its package, or refuse.
+ *
+ * Under a row lock on the payment's packages. A lesson taught at the same
+ * moment needs that row too (its guarded update), so it either lands first and
+ * is counted in what is left, or waits and finds these lessons gone. They go
+ * by lowering `sessionsTotal`, never below `sessionsUsed`; a package with no
+ * lesson left to teach is `cancelled`, which no delivery, extension or
+ * transfer draws on.
+ *
+ * Only a package with lessons still to teach counts: a transfer's original
+ * keeps its total but moved what was left to its replacement, which keeps the
+ * payment. A top-up sits on the same package, in its total and its money.
+ * Another refund of the payment already holding lessons (`processing`) takes
+ * its whole amount out of what is left first.
+ *
+ * Money Razorpay has already sent (`sent`) is booked whatever is left: past
+ * what the lessons not yet taught hold, it paid for lessons already taught, so
+ * that part goes to `refunds` (`goodwill`) and every untaught lesson goes too.
+ * Only a refund sent before this check existed gets there: a claim takes its
+ * lessons before the gateway call.
+ */
+async function takeLessons(
+  tx: Tx,
+  payment: { id: string; orderId: string; currency: string },
+  refund: { refundId: string; deferred: Money; all: boolean },
+  sent: boolean,
+): Promise<{ held: Held | null; goodwill: Money }> {
+  await tx.$queryRaw`SELECT id FROM "TuitionPackage" WHERE "paymentId" = ${payment.id} ORDER BY id FOR UPDATE`;
+  // Read again under the lock: a refund of the same payment may have settled since.
+  const refunds = await tx.refund.findMany({
+    where: { paymentId: payment.id },
+    select: { id: true, status: true, amount: true },
+  });
+  const found = await untaught({ id: payment.id, refunds }, tx);
+  const stop = sent ? "Razorpay has already sent it, so it is not booked yet" : "Nothing was sent";
+  if (!found) {
+    // Nothing can be taught on money no package holds, so money already sent is booked as it is.
+    if (sent) return { held: null, goodwill: zero() };
+    throw new SettleRefused(
+      `This refund takes ${formatMoney(refund.deferred, payment.currency)} out of what ${payment.orderId} holds for lessons, but no package carries that payment, so it is not clear which lessons it pays back. ${stop}. Ask an engineer to link the package to the payment, then settle it again.`,
+      false,
+    );
+  }
+  const open = found.packages.filter((pkg) => pkg.status !== "transferred" && pkg.sessionsTotal > pkg.sessionsUsed);
+  if (open.length > 1) {
+    throw new SettleRefused(
+      `${payment.orderId} pays for ${open.length} packages that still have lessons to teach (${open
+        .map((pkg) => pkg.id)
+        .join(", ")}), so it is not clear which of them this refund pays back. ${stop}. Ask an engineer to look at them, then settle it again.`,
+      false,
+    );
+  }
+
+  const ahead = add(
+    ...refunds
+      .filter((other) => other.id !== refund.refundId && other.status === "processing")
+      .map((other) => toMoney(other.amount)),
+  );
+  const free = subtract(found.left, ahead);
+  const left = free.isNegative() ? zero() : free;
+  let deferred = refund.deferred;
+  let goodwill = zero();
+  if (deferred.greaterThan(left)) {
+    const short = `Only ${formatMoney(left, payment.currency)} of ${payment.orderId} is still held for lessons not yet taught, and this refund would take ${formatMoney(deferred, payment.currency)} out of it`;
+    if (!sent) {
+      throw new SettleRefused(
+        `${short}, so nothing was sent and it is marked failed. A lesson already taught stays the tutor's: request a new refund of no more than ${formatMoney(left, payment.currency)}.`,
+        true,
+      );
+    }
+    goodwill = subtract(deferred, left);
+    deferred = left;
+  }
+
+  const pkg = open[0];
+  if (!pkg) return { held: null, goodwill };
+  const untaughtLessons = pkg.sessionsTotal - pkg.sessionsUsed;
+  const rate = toMoney(pkg.ratePerSession);
+  /**
+   * ponytail: an owner decision. The lessons paid back are the refund's part
+   * for lessons divided by the package's rate per lesson, ROUNDED UP, and a
+   * lesson stays only while what is left still pays for it whole, so no lesson
+   * is ever taught on refunded money: 4,500.00 back on 1,000.00 lessons takes 5
+   * of them, and the 500.00 over stays in deferred revenue, as an expired
+   * package's unused value does, until somebody decides. A student's own
+   * request gives the package up (its quote is every unused lesson, less the
+   * terms' charge and the lessons they hold back), so it takes them all. Round
+   * to the nearest lesson, or pay part of one back, if the business decides so.
+   */
+  const keep =
+    refund.all || !rate.greaterThan(0)
+      ? 0
+      : Math.max(
+          0,
+          Math.min(
+            untaughtLessons - deferred.dividedBy(rate).ceil().toNumber(),
+            subtract(left, deferred).dividedBy(rate).floor().toNumber(),
+          ),
+        );
+  const lessons = untaughtLessons - keep;
+  if (lessons === 0) return { held: null, goodwill };
+
+  // Guarded on the row as read under the lock, so it never drops below what was taught.
+  const { count } = await tx.tuitionPackage.updateMany({
+    where: { id: pkg.id, sessionsTotal: pkg.sessionsTotal, sessionsUsed: pkg.sessionsUsed, status: pkg.status },
+    data: { sessionsTotal: pkg.sessionsTotal - lessons, ...(keep === 0 ? { status: "cancelled" } : {}) },
+  });
+  if (count === 0) throw new MoneyInputError("The package changed while this refund was settling. Settle it again.");
+  return { held: { packageId: pkg.id, lessons, keep, before: pkg.status }, goodwill };
+}
+
+/** The lessons the last claim took for this refund, from its audit row: a send that stopped part way keeps them. */
+async function heldFor(tx: Tx, refundId: string): Promise<Held | null> {
+  const claimed = await tx.auditLog.findFirst({
+    where: { action: "refund.send", entityType: "Refund", entityId: refundId },
+    orderBy: { createdAt: "desc" },
+    select: { afterJson: true },
+  });
+  return (claimed?.afterJson as { held?: Held | null } | null)?.held ?? null;
+}
+
+/**
+ * Give a claim back when Razorpay did not take the refund: `failed` with why,
+ * and its lessons back on the package, as many as the money still held pays
+ * for.
+ *
+ * Only the attempt that made the claim may (`updatedAt` is its mark, and no
+ * gateway id may be on the row): a retry that took over a stalled send owns
+ * it from then on. Best-effort like `noteFailure`: if this fails, the refund
+ * stays `processing` with its lessons held, and a retry after SEND_STALE_MS
+ * picks it up. A package transferred meanwhile does not get them back; its
+ * replacement already took only what was left.
+ *
+ * Another refund of the payment claimed or settled while this one was out
+ * counted this one ahead of it, so it may have taken the lessons this one's
+ * money would have left. So they come back under the package lock (taken
+ * first, as a claim and a booking take it), only up to what the money held
+ * less the other refunds in flight still pays for whole, and a package that
+ * has nothing left to teach stays closed. None come back once a student's own
+ * refund of the payment has settled: that gave the package up, and what this
+ * one leaves held stays as an expired package's unused value does.
+ */
+async function release(
+  ctx: StaffContext,
+  payment: { id: string },
+  refundId: string,
+  claimedAt: Date,
+  held: Held | null,
+  failureReason: string,
+): Promise<void> {
+  try {
+    await mutateAs(ctx, {
+      action: "refund.settle_failed",
+      entityType: "Refund",
+      entityId: refundId,
+      metadata: { failureReason, markedFailed: true, lessonsHeld: held?.lessons ?? 0 },
+      run: async (tx) => {
+        if (held) {
+          await tx.$queryRaw`SELECT id FROM "TuitionPackage" WHERE "paymentId" = ${payment.id} ORDER BY id FOR UPDATE`;
+        }
+        const { count } = await tx.refund.updateMany({
+          where: { id: refundId, status: "processing", updatedAt: claimedAt, gatewayRefundId: null },
+          data: { status: "failed", failureReason },
+        });
+        if (count === 0 || !held) return { released: count > 0, lessonsBack: 0 };
+
+        // Read under the lock, with this refund now failed and so out of `ahead`.
+        const refunds = await tx.refund.findMany({
+          where: { paymentId: payment.id },
+          select: { id: true, status: true, amount: true, source: true },
+        });
+        // Settled, or on its way with every lesson already taken: either way the package is given up.
+        if (refunds.some((other) => other.source === "student" && (other.status === "settled" || other.status === "processing"))) {
+          return { released: true, lessonsBack: 0 };
+        }
+        const found = await untaught({ id: payment.id, refunds }, tx);
+        const pkg = found?.packages.find((each) => each.id === held.packageId);
+        if (!found || !pkg || pkg.status === "transferred") return { released: true, lessonsBack: 0 };
+        const free = subtract(
+          found.left,
+          add(...refunds.filter((other) => other.status === "processing").map((other) => toMoney(other.amount))),
+        );
+        const rate = toMoney(pkg.ratePerSession);
+        const paidFor = rate.greaterThan(0)
+          ? pkg.sessionsUsed + Math.max(0, free.dividedBy(rate).floor().toNumber())
+          : pkg.sessionsTotal + held.lessons;
+        const total = Math.max(pkg.sessionsTotal, Math.min(pkg.sessionsTotal + held.lessons, paidFor));
+        await tx.tuitionPackage.update({
+          where: { id: pkg.id },
+          data: {
+            sessionsTotal: total,
+            // Reopened when it has a lesson to teach again: this claim, another refund counting it ahead,
+            // or lessons taught meanwhile closed it. One staff had cancelled stays cancelled.
+            ...((pkg.status === "cancelled" || pkg.status === "exhausted") && total > pkg.sessionsUsed
+              ? { status: held.before === "expired" || held.before === "cancelled" ? held.before : "active" }
+              : {}),
+          },
+        });
+        return { released: true, lessonsBack: total - pkg.sessionsTotal };
+      },
+    });
+  } catch (caught) {
+    console.error("[payment-actions] could not give a refund's claim back", caught);
+  }
 }
 
 /**
@@ -887,13 +1463,14 @@ async function settleApproved(refundId: string, reference?: string | null): Prom
  * twice and the ledger records it once.
  *
  * Best-effort, like `noteFailure`: losing this note leaves the old window,
- * while failing here would hide a refund that really was sent.
+ * while failing here would hide a refund that really was sent. Says whether
+ * the row holds the id.
  */
 async function rememberGatewaySent(
   ctx: StaffContext,
   refundId: string,
   gatewayRefundId: string,
-): Promise<void> {
+): Promise<boolean> {
   try {
     await mutateAs(ctx, {
       action: "refund.gateway_sent",
@@ -906,8 +1483,10 @@ async function rememberGatewaySent(
           data: { gatewayRefundId },
         }),
     });
+    return true;
   } catch (caught) {
     console.error("[payment-actions] could not record the gateway refund id", caught);
+    return false;
   }
 }
 
@@ -936,7 +1515,8 @@ async function noteFailure(
       metadata: { failureReason, markedFailed: markFailed },
       run: (tx) =>
         tx.refund.updateMany({
-          where: { id: refundId, status: { in: ["approved", "failed"] } },
+          // A `processing` refund holds lessons, so only a claim's own release fails it.
+          where: { id: refundId, status: { in: markFailed ? ["approved", "failed"] : ["approved", "failed", "processing"] } },
           data: { failureReason, ...(markFailed ? { status: "failed" } : {}) },
         }),
     });

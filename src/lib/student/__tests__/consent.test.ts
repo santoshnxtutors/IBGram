@@ -22,6 +22,8 @@ function record(over: Partial<ConsentRecordRow> = {}): ConsentRecordRow {
     statement: "I agree to my child taking classes with IBGram.",
     createdAt: NOW - 10 * DAY,
     revokedAt: null,
+    // A linked parent's own grant; see "who gave it" below for the rows that are not.
+    grantedByUserId: "parent_1",
     ...over,
   };
 }
@@ -277,5 +279,44 @@ describe("deletionPlan", () => {
     const a = deletionPlan({ studentId: "stu_1" }, NOW).items.map((i) => i.key);
     const b = deletionPlan({ studentId: "stu_new" }, NOW + 5 * DAY).items.map((i) => i.key);
     expect(a).toEqual(b);
+  });
+});
+
+describe("who gave it", () => {
+  // Audit: a student could tick the box on their own account page, and the
+  // demo sheet wrote a "granted" row from an email the student typed. Both
+  // satisfied the paid-package gate.
+  const minor = { isMinor: true };
+
+  it("does not count a parent-for-minor grant nobody but the student put on record", () => {
+    const selfTicked = record({ grantedByUserId: null });
+    expect(statusFor([selfTicked], "parent-for-minor")?.state).toBe("missing");
+    expect(minorConsentGate(minor, [selfTicked], NOW)).toEqual({ ok: false, reason: "consent-missing" });
+  });
+
+  it("does not count a guardian-email request, pending or confirmed", () => {
+    const pending = record({ grantedByUserId: undefined });
+    expect(minorConsentGate(minor, [pending], NOW)).toEqual({ ok: false, reason: "consent-missing" });
+  });
+
+  it("counts a linked parent's grant, and a later self-tick cannot override a parent's refusal", () => {
+    expect(minorConsentGate(minor, [record()], NOW)).toEqual({ ok: true, basis: "consent-on-record" });
+    const refusal = record({ granted: false, grantedByUserId: null, createdAt: NOW - 5 * DAY });
+    const selfTick = record({ grantedByUserId: null, createdAt: NOW - DAY });
+    expect(minorConsentGate(minor, [refusal, selfTick], NOW)).toEqual({ ok: false, reason: "consent-refused" });
+  });
+
+  it("leaves every other kind as it was", () => {
+    expect(statusFor([record({ kind: "marketing", grantedByUserId: null })], "marketing")?.state).toBe("granted");
+  });
+
+  it("counts staff withdrawing a grant nobody but the student put on record, once it is in force", () => {
+    // Review: the withdrawn row was skipped, so the sheet read "missing" and
+    // asked for any email again instead of refusing.
+    const withdrawn = record({ grantedByUserId: null, revokedAt: NOW - DAY });
+    expect(minorConsentGate(minor, [withdrawn], NOW)).toEqual({ ok: false, reason: "consent-withdrawn" });
+    // A withdrawal dated later must not turn the row into a live grant meanwhile.
+    const scheduled = record({ grantedByUserId: null, revokedAt: NOW + DAY });
+    expect(minorConsentGate(minor, [scheduled], NOW)).toEqual({ ok: false, reason: "consent-missing" });
   });
 });

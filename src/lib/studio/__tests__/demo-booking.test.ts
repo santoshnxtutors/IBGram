@@ -115,6 +115,18 @@ describe("announceDemo", () => {
     }
   });
 
+  it("puts the calendar entry in both emails, pointing at this class's room", async () => {
+    await announce();
+
+    for (const address of ["aarav@example.com", "priya@example.com"]) {
+      const [invite] = mailTo(address)!.attachments ?? [];
+      expect(invite).toMatchObject({ filename: "ibgram-demo.ics", contentType: expect.stringContaining("text/calendar") });
+      expect(invite!.content).toContain("UID:s-9@ibgram.com");
+      expect(invite!.content).toContain("DTSTART:20261203T100000Z");
+      expect(invite!.content).toContain("/studio/s-9/");
+    }
+  });
+
   it("sends a new account's password to the student and to nobody else", async () => {
     await announce({ credentials: { email: "aarav@example.com", password: "Xk28fqRa" } });
 

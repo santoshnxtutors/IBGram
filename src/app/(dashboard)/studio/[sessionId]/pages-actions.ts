@@ -3,11 +3,12 @@
 import { prisma } from "@/lib/db";
 import type { BoardElement } from "@/lib/studio/board";
 import { isStudioNotMigrated } from "@/lib/studio/provision";
-import { participantOf } from "@/lib/studio/seat";
+import { liveRoom, participantOf } from "@/lib/studio/seat";
 import {
   MAX_PAGES,
   MAX_TEMPLATES,
   type Template,
+  isTagged,
   mergeTemplateSources,
   normaliseTag,
 } from "@/lib/studio/pages";
@@ -49,30 +50,44 @@ function isElement(raw: unknown): raw is BoardElement {
 /**
  * Record that a page was added.
  *
- * Written by whoever added it. An invisible observer cannot: their token
- * forbids publishing so they never produce a page, and this is the check at
- * the entry point a UI bug would bypass.
+ * The tutor only, while the class is live. Only the tutor adds pages
+ * (`canDraw` in Classroom.tsx), and these rows decide which pages the recap
+ * and the class record list: anybody else's, or any written after the class,
+ * would push the tutor's tagged pages out of both.
  *
  * `seq` is recorded as evidence of the order the lesson ran in, not as the
  * authority on it — the rail's order is settled between the two browsers by
  * `reconcilePages`, which is where a concurrent add has to converge. A server
  * round trip in that path would make adding a page feel like a page load.
+ *
+ * A page inserted from a template starts with the template's tag
+ * (`pageFromTemplate`), so that tag is recorded with it here, normalised as
+ * `tagPageAction` normalises one: the recap and the class record print a
+ * page's newest `page.tag`, and nothing else writes one for this page.
  */
 export async function addPageAction({
   roomId,
   pageId,
   seq,
+  subject,
+  reference,
 }: {
   roomId: string;
   pageId: string;
   seq: number;
+  /** The template's tag, when the page is inserted from one. */
+  subject?: string;
+  reference?: string;
 }): Promise<void> {
   const participant = await participantOf(roomId);
-  if (!participant || participant.invisible) return;
+  if (!participant || participant.invisible || participant.role !== "tutor") return;
 
   // Ceilings, because this is a public endpoint and both values reach a column.
   if (typeof pageId !== "string" || !pageId || pageId.length > 64) return;
   if (!Number.isInteger(seq) || seq < 1 || seq > MAX_PAGES) return;
+
+  // The lesson's record ends with the lesson.
+  if (!(await liveRoom(roomId))) return;
 
   await prisma.studioEvent.create({
     data: {
@@ -80,6 +95,17 @@ export async function addPageAction({
       actorUserId: participant.userId,
       kind: "page.add",
       payload: { pageId, seq, role: participant.role },
+    },
+  });
+
+  const tag = normaliseTag({ subject, reference });
+  if (!isTagged(tag)) return;
+  await prisma.studioEvent.create({
+    data: {
+      roomId,
+      actorUserId: participant.userId,
+      kind: "page.tag",
+      payload: { pageId, subject: tag.subject, reference: tag.reference },
     },
   });
 }
@@ -91,9 +117,11 @@ export async function addPageAction({
  * note read back as "what was taught", and a student-written one would put
  * their words in the tutor's record.
  *
- * Stored as the two strings the tutor typed, trimmed to their ceilings. There
- * is no structured IB syllabus dataset in this repo to validate against — see
- * the note at the top of `src/lib/studio/pages.ts`.
+ * Stored as the two strings the tutor typed, trimmed to their ceilings. The
+ * reference is usually one of the `SyllabusTopic` suggestions below, but a
+ * tutor may type their own, so it is kept as text rather than a foreign key.
+ * Empty boxes are stored too: that is the tutor clearing the tag, and the
+ * newest tag is the one the recap and the class record print.
  */
 export async function tagPageAction({
   roomId,
@@ -107,14 +135,15 @@ export async function tagPageAction({
   reference: string;
 }): Promise<void> {
   const participant = await participantOf(roomId);
-  if (!participant || participant.invisible || participant.role === "student") return;
+  // The tutor only — not a parent sitting in, whose words would otherwise be
+  // read back as what was taught.
+  if (!participant || participant.invisible || participant.role !== "tutor") return;
 
   if (typeof pageId !== "string" || !pageId || pageId.length > 64) return;
 
   // The same normaliser the data channel uses, so a tag cannot be validated in
   // one place and trusted in the other.
   const tag = normaliseTag({ subject, reference });
-  if (!tag.subject && !tag.reference) return;
 
   await prisma.studioEvent.create({
     data: {

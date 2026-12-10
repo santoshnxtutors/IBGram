@@ -62,9 +62,15 @@ function notMigrated(what: string): T2Result {
   };
 }
 
+/** A sentence written for the tutor. Anything else thrown is not shown to them. */
+class Refused extends Error {}
+
 function describe(error: unknown): T2Result {
   if (missingSchema(error)) return notMigrated("This section");
-  return { ok: false, error: error instanceof Error ? error.message : "Something went wrong." };
+  if (error instanceof Refused) return { ok: false, error: error.message };
+  // Never a raw driver message: it names tables, columns and values.
+  console.error("[tutor t2]", error);
+  return { ok: false, error: "Something went wrong and nothing was saved. Try again in a minute." };
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
@@ -613,7 +619,7 @@ export async function scheduleDemoAskAction(form: FormData): Promise<T2Result> {
         data: { demoBookingId: booking.id, status: "scheduled" },
       });
       if (linked.count !== 1) {
-        throw new Error("Somebody scheduled this request a moment ago. Reload the page.");
+        throw new Refused("Somebody scheduled this request a moment ago. Reload the page.");
       }
     });
   } catch (error) {
@@ -666,7 +672,7 @@ async function acceptIntoStudio(
         data: { status: "confirmed" },
       });
       if (accepted.count !== 1) {
-        throw new Error("This demo changed while you were looking at it. Reload the page.");
+        throw new Refused("This demo changed while you were looking at it. Reload the page.");
       }
       return attachDemoSession(tx, {
         bookingId: booking.id,

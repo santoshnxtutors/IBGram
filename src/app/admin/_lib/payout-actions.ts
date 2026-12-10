@@ -7,6 +7,7 @@ import { equals as moneyEquals, formatMoney, toMoney, toStored } from "@/lib/mon
 import { recordPayout, toStoredEntries } from "@/lib/money/ledger";
 import {
   buildPayout,
+  isPayable,
   toStoredPayout,
   verifyPayout,
   type EarningLine,
@@ -33,6 +34,7 @@ import {
 import { isPlaceholderStaffId } from "./work";
 import { notifyUsers } from "@/lib/notify/user";
 import { dispatchEvent } from "@/lib/notifications/event";
+import { countForPayout } from "@/lib/student/invoice-payment";
 
 /**
  * Paying tutors.
@@ -66,6 +68,9 @@ import { dispatchEvent } from "@/lib/notifications/event";
 export type PayoutActionResult = { ok: true; message: string } | { ok: false; error: string };
 
 const PATHS = ["/admin/payouts", "/admin/approvals"] as const;
+
+/** Approval and Mark paid both refuse a statement worth nothing, in these words. */
+const NOTHING_TO_PAY = "There is nothing to pay on this statement.";
 
 /**
  * Next signals control flow by throwing an Error carrying a `digest`, and
@@ -134,9 +139,17 @@ type PaymentRow = {
  * start inclusive, end exclusive, which is what `inPeriod` enforces too. A
  * pending or failed payment is money we have not received; paying a tutor for
  * it means paying out of our own pocket and then chasing the student.
+ *
+ * Nor money captured after its invoice closed (orphaned), until staff refund it
+ * or count it towards another invoice: it may be going straight back. Nor money
+ * refunded or being refunded: a payment counts at what is left once its
+ * refunds, settled or in flight, are off, and one refunded in full is not
+ * drafted at all. And a payment that settled a taxed invoice counts without the
+ * tax, which is the authority's (`countForPayout`, which the tutor's own
+ * earnings read too).
  */
 async function paidPaymentsIn(periodStart: Date, periodEnd: Date, tutorIds?: string[]): Promise<PaymentRow[]> {
-  return prisma.payment.findMany({
+  const rows: PaymentRow[] = await prisma.payment.findMany({
     where: {
       status: "paid",
       paidAt: { gte: periodStart, lt: periodEnd },
@@ -149,6 +162,7 @@ async function paidPaymentsIn(periodStart: Date, periodEnd: Date, tutorIds?: str
     orderBy: [{ paidAt: "asc" }, { id: "asc" }],
     select: { id: true, tutorId: true, amount: true, currency: true, paidAt: true, createdAt: true },
   });
+  return countForPayout(rows);
 }
 
 /**
@@ -344,11 +358,54 @@ function driftProblems(
   return problems;
 }
 
+/**
+ * Why the run will not draft this statement, in the words its summary uses,
+ * or null. The run and the advice on a drifted draft both ask this, so "run
+ * this period again" is said only when the run will redraft it.
+ */
+function undraftable(statement: PayoutStatement, currencies: readonly string[]): string | null {
+  if (currencies.length > 1) return `earnings in ${currencies.join(" and ")} cannot share one statement`;
+  return verifyPayout(statement)[0] ?? null;
+}
+
+/**
+ * Why the run removes this tutor's draft instead of drafting it, or null. A
+ * statement that pays nothing is never drafted: the period holds nothing for
+ * the tutor any more, or every session in it went to commission (a flat fee at
+ * or above the payment, say). Approval and Mark paid would both refuse it.
+ */
+function removal(statement: PayoutStatement): string | null {
+  if (isPayable(statement)) return null;
+  return statement.sessionCount === 0
+    ? "no paid earnings are left in the period"
+    : "nothing is left to pay after commission";
+}
+
+/**
+ * What staff do about a statement that no longer matches its payments. A run
+ * redrafts only drafts, and a payment counts in the period it was paid in, so
+ * money that changed under an approved or paid statement (an orphaned capture
+ * released, a refund) is in no later statement either. `refused` is why the
+ * run will not redraft this one (`undraftable`), when it will not; `removed`,
+ * why the run removes it instead (`removal`).
+ */
+function driftAdvice(status: string, refused: string | null, removed: string | null): string {
+  if (status === "draft") {
+    if (refused) {
+      return `Running this period again will not redraft it: ${refused.replace(/\.$/, "")}. Settle this period with the tutor by hand.`;
+    }
+    return removed ? `Run this period again to remove it: ${removed}.` : "Run this period again to redraft it before approving it.";
+  }
+  const sends = status === "approved" ? ", and Mark paid sends the approved figure" : "";
+  return `This statement is already ${status}, so running the period again will not change it${sends}. Nothing pays or recovers the difference automatically: settle it with the tutor by hand.`;
+}
+
+/** One tutor's statement re-derived as the run would draft it, and why the run would not, if it would not. */
 async function deriveFor(payout: {
   tutorId: string;
   periodStart: Date;
   periodEnd: Date;
-}): Promise<PayoutStatement> {
+}): Promise<{ derived: PayoutStatement; refused: string | null }> {
   const [payments, rules, cities, packageLines] = await Promise.all([
     paidPaymentsIn(payout.periodStart, payout.periodEnd, [payout.tutorId]),
     loadRules({ enabledOnly: true }),
@@ -358,14 +415,16 @@ async function deriveFor(payout: {
   ]);
 
   const lines = packageLines.get(payout.tutorId) ?? [];
-  return buildPayout({
+  const currencies = currenciesOf([...payments, ...lines]);
+  const derived = buildPayout({
     tutorId: payout.tutorId,
     periodStart: payout.periodStart,
     periodEnd: payout.periodEnd,
     earnings: [...earningsFrom(payments, cities.get(payout.tutorId) ?? null), ...lines],
     rules,
-    currency: currenciesOf([...payments, ...lines])[0] ?? "INR",
+    currency: currencies[0] ?? "INR",
   });
+  return { derived, refused: undraftable(derived, currencies) };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -447,8 +506,17 @@ export async function payoutStatement(payoutId: string): Promise<StatementView> 
     });
     if (!payout) return { ok: false, error: "That statement no longer exists." };
 
-    const derived = await deriveFor(payout);
-    const problems = [...verifyPayout(derived), ...driftProblems(payout, derived)];
+    const { derived, refused } = await deriveFor(payout);
+    const drift = driftProblems(payout, derived);
+    const removed = removal(derived);
+    // Approval refuses a draft that pays nothing as well, so it is said here first.
+    const empty = payout.status === "draft" && removed && drift.length === 0 ? [NOTHING_TO_PAY] : [];
+    const problems = [
+      ...verifyPayout(derived),
+      ...drift,
+      ...empty,
+      ...(drift.length + empty.length > 0 ? [driftAdvice(payout.status, refused, removed)] : []),
+    ];
     const { payee, blockers } = await approvalBlockers(payout);
 
     return {
@@ -524,13 +592,23 @@ export async function runPayoutsAction(form: FormData): Promise<PayoutActionResu
      * so a month in which the only work was prepaid package teaching reported
      * "nothing to draft" and nobody was paid — and reported success, so it
      * looked healthy. The union exists precisely for that case.
+     *
+     * So are the period's statements. A draft that pays nothing now is
+     * removed, and none is drafted that would: its tutor has nothing left in
+     * the period (its payment refunded, or now held), or every session went to
+     * commission. A tutor with nothing to pay gets no statement. Kept, the old
+     * figure was there for somebody to approve; zeroed, it was refused on
+     * approval for good, and sat in the queue. Approved and paid ones stay as
+     * they are.
      */
-    const [payments, packageLines] = await Promise.all([
+    const [payments, packageLines, existing] = await Promise.all([
       paidPaymentsIn(periodStart, periodEnd),
       packageEarningsIn(periodStart, periodEnd),
+      prisma.payout.findMany({ where: { periodStart, periodEnd }, select: { id: true, tutorId: true, status: true } }),
     ]);
+    const drafts = existing.filter((row) => row.status === "draft").map((row) => row.tutorId);
 
-    if (payments.length === 0 && packageLines.size === 0) {
+    if (payments.length === 0 && packageLines.size === 0 && drafts.length === 0) {
       return { ok: true, message: "No paid earnings in that period, so there is nothing to draft." };
     }
 
@@ -543,20 +621,19 @@ export async function runPayoutsAction(form: FormData): Promise<PayoutActionResu
     }
 
     // The tutor list is the union of both sources: a tutor who taught only
-    // prepaid sessions appears in no payment row.
-    const tutorIds = [...new Set([...byTutor.keys(), ...packageLines.keys()])].sort();
-    const [rules, cities, existing] = await Promise.all([
-      loadRules({ enabledOnly: true }),
-      citiesFor(tutorIds),
-      prisma.payout.findMany({
-        where: { tutorId: { in: tutorIds }, periodStart, periodEnd },
-        select: { id: true, tutorId: true, status: true },
-      }),
-    ]);
+    // prepaid sessions appears in no payment row. And of the period's drafts.
+    const tutorIds = [...new Set([...byTutor.keys(), ...packageLines.keys(), ...drafts])].sort();
+    const [rules, cities] = await Promise.all([loadRules({ enabledOnly: true }), citiesFor(tutorIds)]);
 
     const settled = new Map(existing.map((row) => [row.tutorId, row.status]));
     const statements: PayoutStatement[] = [];
     const skipped: string[] = [];
+    // Tutors whose draft pays nothing, removed below: nothing is left in the
+    // period, or nothing is left to pay after commission.
+    const emptied: string[] = [];
+    const nothingToPay: string[] = [];
+    // Tutors with no statement yet, whose sessions all went to commission.
+    let notDrafted = 0;
     let lockedCount = 0;
 
     for (const tutorId of tutorIds) {
@@ -566,15 +643,11 @@ export async function runPayoutsAction(form: FormData): Promise<PayoutActionResu
         continue;
       }
 
-      // Empty for a tutor whose only work this period was package teaching.
+      // Empty for a tutor whose only work this period was package teaching, and
+      // both empty for a draft with nothing left in it.
       const group = byTutor.get(tutorId) ?? [];
       const lines = packageLines.get(tutorId) ?? [];
       const currencies = currenciesOf([...group, ...lines]);
-      if (currencies.length > 1) {
-        skipped.push(`${tutorId}: earnings in ${currencies.join(" and ")} cannot share one statement`);
-        continue;
-      }
-
       const statement = buildPayout({
         tutorId,
         periodStart,
@@ -585,19 +658,30 @@ export async function runPayoutsAction(form: FormData): Promise<PayoutActionResu
       });
 
       // Verified before it is written, not only before it is approved: a draft
-      // that does not add up is a draft somebody will try to approve.
-      const problems = verifyPayout(statement);
-      if (problems.length > 0) {
-        skipped.push(`${tutorId}: ${problems[0]}`);
+      // that does not add up is a draft somebody will try to approve. Nor one
+      // sum of two currencies, which is not money in either.
+      const refused = undraftable(statement, currencies);
+      if (refused) {
+        skipped.push(`${tutorId}: ${refused}`);
+        continue;
+      }
+
+      // Never drafted when it pays nothing (`removal`, which the advice reads
+      // too). Only a draft's tutor can have no lines here.
+      if (removal(statement)) {
+        if (status !== "draft") notDrafted += 1;
+        else if (statement.sessionCount === 0) emptied.push(tutorId);
+        else nothingToPay.push(tutorId);
         continue;
       }
 
       statements.push(statement);
     }
 
-    if (statements.length === 0) {
+    if (statements.length === 0 && emptied.length === 0 && nothingToPay.length === 0) {
       const detail = [
         lockedCount > 0 ? `${lockedCount} already approved or paid` : "",
+        notDrafted > 0 ? `${notDrafted} with nothing to pay after commission` : "",
         skipped.length > 0 ? skipped.join("; ") : "",
       ]
         .filter(Boolean)
@@ -608,7 +692,7 @@ export async function runPayoutsAction(form: FormData): Promise<PayoutActionResu
     const created = statements.filter((statement) => !settled.has(statement.tutorId)).length;
     const refreshed = statements.length - created;
 
-    await mutateAs(ctx, {
+    const { removed, cleared } = await mutateAs(ctx, {
       action: "payout.run",
       entityType: "Payout",
       metadata: {
@@ -618,12 +702,30 @@ export async function runPayoutsAction(form: FormData): Promise<PayoutActionResu
         refreshed,
         leftAlone: lockedCount,
         skipped,
+        emptied,
+        nothingToPay,
+        notDrafted,
       },
       // The run writes one row per tutor. The 5s default is tight for a busy
       // month, and a timeout here rolls the whole run back — which is correct
       // but means nobody gets a statement.
       transaction: { timeout: 20_000, maxWait: 10_000 },
       run: async (tx) => {
+        // `status` in the WHERE, as below: a statement approved since it was
+        // read is never removed. Nothing hangs off a draft: Payout has no
+        // child rows, its ledger rows are written by Mark paid, and a tutor's
+        // dispute can point only at an approved or paid one. Counted by why.
+        const remove = async (tutorIds: string[]) =>
+          tutorIds.length === 0
+            ? 0
+            : (
+                await tx.payout.deleteMany({
+                  where: { tutorId: { in: tutorIds }, periodStart, periodEnd, status: "draft" },
+                })
+              ).count;
+        const removed = await remove(emptied);
+        const cleared = await remove(nothingToPay);
+
         for (const statement of statements) {
           const stored = toStoredPayout(statement);
           // Only the figures. Status, approver and reference belong to the
@@ -670,7 +772,7 @@ export async function runPayoutsAction(form: FormData): Promise<PayoutActionResu
             update: figures,
           });
         }
-        return { created, refreshed };
+        return { created, refreshed, removed, cleared };
       },
     });
 
@@ -683,6 +785,9 @@ export async function runPayoutsAction(form: FormData): Promise<PayoutActionResu
     const notes = [
       `${created} drafted`,
       refreshed > 0 ? `${refreshed} refreshed` : "",
+      removed > 0 ? `${removed} removed: no paid earnings left in the period` : "",
+      cleared > 0 ? `${cleared} removed: nothing to pay after commission` : "",
+      notDrafted > 0 ? `${notDrafted} not drafted: nothing to pay after commission` : "",
       held > 0 ? `${held} held below the tutor's own payout minimum (carried forward until it is reached)` : "",
       lockedCount > 0 ? `${lockedCount} left alone (already approved or paid)` : "",
       skipped.length > 0 ? `${skipped.length} skipped: ${skipped.join("; ")}` : "",
@@ -748,14 +853,19 @@ export async function approvePayoutAction(form: FormData): Promise<PayoutActionR
       return { ok: false, error: `A ${payout.status} statement cannot be approved.` };
     }
 
-    const derived = await deriveFor(payout);
+    const { derived, refused } = await deriveFor(payout);
+    const removed = removal(derived);
     const problems = [...verifyPayout(derived), ...driftProblems(payout, derived)];
     if (problems.length > 0) {
       return {
         ok: false,
-        error: `This statement does not add up, so it cannot be approved: ${problems.join(" ")} Re-run the period to redraft it.`,
+        error: `This statement does not add up, so it cannot be approved: ${problems.join(" ")} ${driftAdvice(payout.status, refused, removed)}`,
       };
     }
+    // Mark paid refuses it, so approved it would stay approved for good, and
+    // the run, which leaves approved statements alone, would never draft money
+    // released into the period later. The run removes it instead.
+    if (removed) return { ok: false, error: `${NOTHING_TO_PAY} ${driftAdvice(payout.status, refused, removed)}` };
 
     // Somewhere to send it, and not below the tutor's own minimum.
     const { blockers } = await approvalBlockers(payout);
@@ -843,7 +953,7 @@ export async function markPayoutPaidAction(form: FormData): Promise<PayoutAction
     if (net.isZero() || net.isNegative()) {
       // `recordPayout` refuses a zero entry, and rightly: a ledger row for
       // nothing records nothing. Caught here so the operator gets a sentence.
-      return { ok: false, error: "There is nothing to pay on this statement." };
+      return { ok: false, error: NOTHING_TO_PAY };
     }
 
     // Paid where the tutor said, unless staff declare otherwise — and never to

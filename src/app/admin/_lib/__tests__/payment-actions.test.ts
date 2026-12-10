@@ -28,12 +28,22 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
  */
 
 const db = vi.hoisted(() => ({
+  // The row lock a package refund takes on its packages (`takeLessons`).
+  $queryRaw: vi.fn(),
   payment: { findUnique: vi.fn(), create: vi.fn(), updateMany: vi.fn() },
-  refund: { findUnique: vi.fn(), create: vi.fn(), updateMany: vi.fn() },
+  refund: { findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn(), updateMany: vi.fn() },
+  // The lessons a stalled send's claim took (`heldFor`).
+  auditLog: { findFirst: vi.fn() },
   user: { findFirst: vi.fn() },
   tutor: { findUnique: vi.fn() },
   commissionRule: { findMany: vi.fn() },
-  ledgerEntry: { count: vi.fn(), createMany: vi.fn() },
+  // The tutor's city, for the city rung (`contextFor`). None here.
+  tutorLocation: { findFirst: vi.fn() },
+  ledgerEntry: { count: vi.fn(), createMany: vi.fn(), findMany: vi.fn() },
+  // The taxed invoice a refunded payment paid, if any (refundSources).
+  invoice: { findFirst: vi.fn() },
+  // The package a refunded payment bought, if any (`untaught`).
+  tuitionPackage: { findMany: vi.fn(), updateMany: vi.fn(), update: vi.fn() },
 }));
 
 const h = vi.hoisted(() => ({
@@ -90,6 +100,15 @@ function entry(rows: EntryRow[], account: string): EntryRow {
   return found;
 }
 
+/** Ledger rows a `where` of equalities and `OR` picks, as the ledger reads ask. */
+function matching<Row extends Record<string, unknown>>(rows: readonly Row[], where: Record<string, unknown>): Row[] {
+  const hit = (row: Row, clause: Record<string, unknown>): boolean =>
+    Object.entries(clause).every(([key, want]) =>
+      key === "OR" ? (want as Record<string, unknown>[]).some((branch) => hit(row, branch)) : row[key] === want,
+    );
+  return rows.filter((row) => hit(row, where));
+}
+
 const MANUAL = {
   amount: "12000",
   currency: "INR",
@@ -127,10 +146,18 @@ beforeEach(() => {
   // No commission rules on this environment, so the documented global default
   // of 20% applies. Every figure below is computed from that.
   db.commissionRule.findMany.mockResolvedValue([]);
+  db.tutorLocation.findFirst.mockResolvedValue(null);
   db.user.findFirst.mockResolvedValue(null);
   db.tutor.findUnique.mockResolvedValue({ id: "tutor-1", displayName: "Asha R" });
   db.ledgerEntry.count.mockResolvedValue(0);
   db.ledgerEntry.createMany.mockResolvedValue({ count: 3 });
+  db.ledgerEntry.findMany.mockResolvedValue([]);
+  db.invoice.findFirst.mockResolvedValue(null);
+  db.tuitionPackage.findMany.mockResolvedValue([]);
+  db.tuitionPackage.updateMany.mockResolvedValue({ count: 1 });
+  db.$queryRaw.mockResolvedValue([]);
+  db.auditLog.findFirst.mockResolvedValue(null);
+  db.refund.findMany.mockImplementation(async () => (refundState.payment as { refunds: unknown[] }).refunds);
   db.payment.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
     id: "pay-new",
     ...data,
@@ -484,6 +511,76 @@ describe("requestRefundAction", () => {
     await expect(requestRefundAction({ ...ASK, reason: "short" })).resolves.toMatchObject({ ok: false });
     expect(db.refund.create).not.toHaveBeenCalled();
   });
+
+  describe("on a package", () => {
+    /** A 12,000.00 plan of twelve 1,000.00 lessons, `taught` of them taught, as its deferred revenue reads. */
+    function plan(taught: number, refunds: { id: string; amount: ReturnType<typeof money>; status: string }[] = []) {
+      db.payment.findUnique.mockResolvedValue({
+        id: "pay-1",
+        orderId: "order_ABC123",
+        status: "paid",
+        amount: money("12000.00"),
+        currency: "INR",
+        refunds,
+      });
+      db.tuitionPackage.findMany.mockResolvedValue([{ id: "pkg-1", teachingSessions: [{ id: "ses-1" }] }]);
+      db.ledgerEntry.findMany.mockResolvedValue([
+        { credit: money("12000.00"), debit: money("0.00") },
+        ...Array.from({ length: taught }, () => ({ credit: money("0.00"), debit: money("1000.00") })),
+      ]);
+    }
+
+    it("lets an untaught plan be refunded in full", async () => {
+      plan(0);
+      await expect(requestRefundAction({ ...ASK, amount: "12000.00" })).resolves.toMatchObject({ ok: true });
+      expect(db.refund.create.mock.calls[0]![0].data.amount).toBe("12000.00");
+    });
+
+    it("refuses what the taught lessons already earned, and says how much can come back", async () => {
+      plan(3);
+      const result = await requestRefundAction({ ...ASK, amount: "12000.00" });
+      expect(result).toEqual({
+        ok: false,
+        error:
+          "Only ₹9,000.00 of order_ABC123 is still held for lessons not yet taught, so ₹12,000.00 cannot come back: a lesson already taught stays the tutor's. Request no more than ₹9,000.00.",
+      });
+      expect(db.refund.create).not.toHaveBeenCalled();
+      // What its packages' lessons, late cancellations and settled refunds moved.
+      expect(db.ledgerEntry.findMany.mock.calls[0]![0].where).toEqual({
+        account: "deferred_revenue",
+        OR: [
+          { refType: "Payment", refId: "pay-1" },
+          { refType: "TuitionPackage", refId: { in: ["pkg-1"] } },
+          { refType: "TeachingSession", refId: { in: ["ses-1"] } },
+          { refType: "Refund", refId: { in: [] } },
+        ],
+      });
+
+      await expect(requestRefundAction({ ...ASK, amount: "9000.00" })).resolves.toMatchObject({ ok: true });
+    });
+
+    it("counts a refund still on its way against the lessons not yet taught", async () => {
+      plan(3, [
+        { id: "ref-0", amount: money("2000.00"), status: "settled" },
+        { id: "ref-9", amount: money("4000.00"), status: "approved" },
+        { id: "ref-8", amount: money("1000.00"), status: "declined" },
+      ]);
+      // The settled refund's debit is in what the ledger read gives back.
+      db.ledgerEntry.findMany.mockResolvedValue([
+        { credit: money("12000.00"), debit: money("0.00") },
+        ...Array.from({ length: 3 }, () => ({ credit: money("0.00"), debit: money("1000.00") })),
+        { credit: money("0.00"), debit: money("2000.00") },
+      ]);
+
+      const result = await requestRefundAction({ ...ASK, amount: "3000.01" });
+
+      expect((result as { error: string }).error).toBe(
+        "Only ₹3,000.00 of order_ABC123 is still held for lessons not yet taught, after the ₹4,000.00 already being refunded, so ₹3,000.01 cannot come back: a lesson already taught stays the tutor's. Request no more than ₹3,000.00.",
+      );
+      expect(db.ledgerEntry.findMany.mock.calls[0]![0].where.OR[3]).toEqual({ refType: "Refund", refId: { in: ["ref-0"] } });
+      await expect(requestRefundAction({ ...ASK, amount: "3000.00" })).resolves.toMatchObject({ ok: true });
+    });
+  });
 });
 
 /* -------------------------------------------------------------------------- */
@@ -513,8 +610,13 @@ describe("approveRefundAction", () => {
       speed: "normal",
     }));
 
+    // Claimed before the call, so no second settle can send it too.
+    const claim = db.refund.updateMany.mock.calls[1]![0];
+    expect(claim.where).toEqual({ id: "ref-1", status: { in: ["approved", "failed"] } });
+    expect(claim.data).toMatchObject({ status: "processing" });
+    expect(db.refund.updateMany.mock.invocationCallOrder[1]).toBeLessThan(h.razorpay.mock.invocationCallOrder[0]!);
     const settle = db.refund.updateMany.mock.calls.at(-1)![0];
-    expect(settle.where).toMatchObject({ id: "ref-1", status: { in: ["approved", "failed"] } });
+    expect(settle.where).toMatchObject({ id: "ref-1", status: { in: ["approved", "failed", "processing"] } });
     expect(settle.data).toMatchObject({ status: "settled", gatewayRefundId: "rfnd_TEST001", failureReason: null });
 
     // 4,500.00 refunded at the 20% default: 900.00 off commission, 3,600.00
@@ -525,6 +627,95 @@ describe("approveRefundAction", () => {
     expect(entry(rows, "commission")).toMatchObject({ debit: "900.00", credit: "0.00" });
     expect(entry(rows, "cash")).toMatchObject({ debit: "0.00", credit: "4500.00" });
     expect(rows.every((row) => row.refType === "Refund" && row.txnId === "refund:ref-1")).toBe(true);
+  });
+
+  it("takes a taxed invoice's share back out of tax, so refunds in parts give back exactly the tax booked", async () => {
+    // 1,180.00 paid an invoice of 1,000.00 + 180.00 tax, and Mark paid
+    // (offline) booked the 180.00 into tax. 333.33 and 333.33 already went back
+    // (50.85 and 50.84 of tax); this last 513.34 takes the 78.31 that is left.
+    // Each on its own share would be 50.85 + 50.85 + 78.31 = 180.01. The
+    // payment itself has no group (booked before the ledger), so the rest is
+    // priced again.
+    db.invoice.findFirst.mockResolvedValue({ id: "inv-1" });
+    db.ledgerEntry.findMany.mockResolvedValue([
+      { refType: "Invoice", account: "tax", debit: money("0.00"), credit: money("180.00") },
+    ]);
+    refundState.amount = money("513.34");
+    refundState.payment = {
+      ...(refundState.payment as Record<string, unknown>),
+      amount: money("1180.00"),
+      refunds: [
+        { id: "ref-a", amount: money("333.33"), status: "settled" },
+        { id: "ref-b", amount: money("333.33"), status: "settled" },
+        { id: "ref-1", amount: money("513.34"), status: "requested" },
+      ],
+    };
+
+    const result = await approveRefundAction({ refundId: "ref-1", reason: OK_REASON });
+
+    expect(result).toMatchObject({ ok: true });
+    expect(db.invoice.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { paymentId: "pay-1", status: "paid", tax: { gt: 0 } } }),
+    );
+    // The other 435.03 at the 20% default: 87.01 commission, 348.02 tutor.
+    const rows = lastEntries();
+    expect(rows).toHaveLength(4);
+    expect(entry(rows, "tax")).toMatchObject({ debit: "78.31", credit: "0.00" });
+    expect(entry(rows, "tutor_payable")).toMatchObject({ debit: "348.02", credit: "0.00" });
+    expect(entry(rows, "commission")).toMatchObject({ debit: "87.01", credit: "0.00" });
+    expect(entry(rows, "cash")).toMatchObject({ debit: "0.00", credit: "513.34" });
+    expect(rows.every((row) => row.refType === "Refund" && row.txnId === "refund:ref-1")).toBe(true);
+    expect((result as { message: string }).message).toMatch(/78\.31 out of the tax held for the authority/);
+  });
+
+  it("gives back exactly the tax a settled card payment booked, read from that group", async () => {
+    // The capture's own group (1,180.00 at the 20% default: 236.00 / 944.00),
+    // then the group settleInvoicePayment (and Mark paid (offline)) books when
+    // it turns an invoice of 1,000.00 + 180.00 tax paid: Cr tax 180.00.
+    const { taxOut } = await import("@/lib/student/invoice-payment");
+    const { recordPayment, toStoredEntries } = await import("@/lib/money/ledger");
+    const paidAt = new Date("2026-05-01T10:00:00Z");
+    const booked = toStoredEntries(
+      recordPayment({ txnId: "pay_pay-1", paymentId: "pay-1", gross: "1180.00", commission: "236.00", entryDate: paidAt }),
+    );
+    db.ledgerEntry.findMany.mockImplementation(async ({ where }: { where: Record<string, unknown> }) =>
+      matching(booked, where),
+    );
+    booked.push(
+      ...toStoredEntries(
+        await taxOut(
+          "inv-1",
+          { number: "INV-1", amount: money("1000.00"), tax: money("180.00"), currency: "INR" },
+          { id: "pay-1", tutorId: "tutor-1", paidAt, createdAt: new Date("2026-05-01T09:00:00Z") },
+        ),
+      ),
+    );
+    db.invoice.findFirst.mockResolvedValue({ id: "inv-1" });
+    refundState.amount = money("1180.00");
+    refundState.payment = {
+      ...(refundState.payment as Record<string, unknown>),
+      amount: money("1180.00"),
+      refunds: [{ id: "ref-1", amount: money("1180.00"), status: "requested" }],
+    };
+
+    await approveRefundAction({ refundId: "ref-1", reason: OK_REASON });
+
+    // All of it back: 180.00 out of tax, and the 1,000.00 at the 20% default.
+    const rows = lastEntries();
+    expect(entry(rows, "tax")).toMatchObject({ debit: "180.00", credit: "0.00" });
+    expect(entry(rows, "commission")).toMatchObject({ debit: "200.00", credit: "0.00" });
+    expect(entry(rows, "tutor_payable")).toMatchObject({ debit: "800.00", credit: "0.00" });
+    expect(entry(rows, "cash")).toMatchObject({ debit: "0.00", credit: "1180.00" });
+  });
+
+  it("splits as before when the invoice's tax was never booked into tax", async () => {
+    db.invoice.findFirst.mockResolvedValue({ id: "inv-1" });
+    db.ledgerEntry.findMany.mockResolvedValue([]);
+
+    await approveRefundAction({ refundId: "ref-1", reason: OK_REASON });
+
+    const rows = lastEntries();
+    expect(rows.map((row) => row.account).sort()).toEqual(["cash", "commission", "tutor_payable"]);
   });
 
   it("names both halves of the clawback in the message", async () => {
@@ -700,5 +891,237 @@ describe("settleRefundAction", () => {
     expect(h.razorpay).not.toHaveBeenCalled();
     // The bookkeeping still happens — that is what was outstanding.
     expect(entry(lastEntries(), "cash").credit).toBe("4500.00");
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+
+describe("a package refund refused at settlement", () => {
+  const OK_REASON = "Sessions never delivered — agreed with the parent.";
+
+  /** A 12,000.00 plan of twelve 1,000.00 lessons with three taught, refunded in full. */
+  beforeEach(() => {
+    refundState.amount = money("12000.00");
+    refundState.payment = {
+      ...(refundState.payment as Record<string, unknown>),
+      refunds: [{ id: "ref-1", amount: money("12000.00"), status: "requested" }],
+    };
+    db.tuitionPackage.findMany.mockResolvedValue([
+      { id: "pkg-1", status: "active", sessionsTotal: 12, sessionsUsed: 3, ratePerSession: money("1000.00"), teachingSessions: [] },
+    ]);
+    db.ledgerEntry.findMany.mockImplementation(async ({ where }: { where: Record<string, unknown> }) =>
+      where.account === "deferred_revenue"
+        ? [
+            { credit: money("12000.00"), debit: money("0.00") },
+            ...Array.from({ length: 3 }, () => ({ credit: money("0.00"), debit: money("1000.00") })),
+          ]
+        : // The capture, booked straight into deferred revenue because it bought a package.
+          [
+            { refType: "Payment", account: "cash", debit: money("12000.00"), credit: money("0.00") },
+            { refType: "Payment", account: "deferred_revenue", debit: money("0.00"), credit: money("12000.00") },
+          ],
+    );
+  });
+
+  it("does not tell staff to retry a refund it marked failed", async () => {
+    const result = await approveRefundAction({ refundId: "ref-1", reason: OK_REASON });
+
+    expect(result).toEqual({
+      ok: true,
+      message:
+        "Approved, but not settled: Only ₹9,000.00 of order_ABC123 is still held for lessons not yet taught, and this refund would take ₹12,000.00 out of it, so nothing was sent and it is marked failed. A lesson already taught stays the tutor's: request a new refund of no more than ₹9,000.00.",
+    });
+    expect(refundState.status).toBe("failed");
+    expect(h.razorpay).not.toHaveBeenCalled();
+    expect(db.tuitionPackage.updateMany).not.toHaveBeenCalled();
+    expect(db.ledgerEntry.createMany).not.toHaveBeenCalled();
+  });
+
+  it("still says to retry when the gateway failed, since a failed send can be retried", async () => {
+    refundState.amount = money("9000.00");
+    h.razorpay.mockRejectedValue(new Error("Gateway timeout"));
+    const pkg = { id: "pkg-1", status: "active", sessionsTotal: 12, sessionsUsed: 3, ratePerSession: money("1000.00"), teachingSessions: [] };
+    db.tuitionPackage.findMany.mockImplementation(async () => [{ ...pkg }]);
+    db.tuitionPackage.updateMany.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+      Object.assign(pkg, data);
+      return { count: 1 };
+    });
+    db.tuitionPackage.update.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => Object.assign(pkg, data));
+
+    const result = await approveRefundAction({ refundId: "ref-1", reason: OK_REASON });
+
+    expect(result).toEqual({
+      ok: true,
+      message:
+        "Approved, but not settled yet: Razorpay refused the refund: Gateway timeout Retry the settlement from the row once that is sorted.",
+    });
+    // Its nine lessons came off before the call and went back after it.
+    expect(db.tuitionPackage.updateMany.mock.calls.map((call) => call[0])).toEqual([
+      {
+        where: { id: "pkg-1", sessionsTotal: 12, sessionsUsed: 3, status: "active" },
+        data: { sessionsTotal: 3, status: "cancelled" },
+      },
+    ]);
+    expect(db.tuitionPackage.update).toHaveBeenCalledWith({ where: { id: "pkg-1" }, data: { sessionsTotal: 12, status: "active" } });
+    expect(pkg).toMatchObject({ sessionsTotal: 12, sessionsUsed: 3, status: "active" });
+    expect(refundState.status).toBe("failed");
+  });
+});
+
+describe("a refund caught part way through its send", () => {
+  beforeEach(() => {
+    refundState.status = "processing";
+  });
+
+  it("is left alone while the send may still be running", async () => {
+    refundState.updatedAt = new Date(Date.now() - 60_000);
+
+    const result = await settleRefundAction({ refundId: "ref-1" });
+
+    expect(result).toEqual({
+      ok: false,
+      error: "This refund is being sent to Razorpay right now. Reload in a few minutes to see how it went.",
+    });
+    expect(h.razorpay).not.toHaveBeenCalled();
+    expect(db.refund.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("is booked once Razorpay's id is on it, without asking again or taking lessons twice", async () => {
+    refundState.updatedAt = new Date(Date.now() - 60_000);
+    refundState.gatewayRefundId = "rfnd_SENT";
+
+    await expect(settleRefundAction({ refundId: "ref-1" })).resolves.toMatchObject({ ok: true });
+
+    expect(h.razorpay).not.toHaveBeenCalled();
+    expect(db.$queryRaw).not.toHaveBeenCalled();
+    expect(db.tuitionPackage.updateMany).not.toHaveBeenCalled();
+    expect(refundState.status).toBe("settled");
+    expect(entry(lastEntries(), "cash").credit).toBe("4500.00");
+  });
+
+  it("is sent again once it has stalled, with the lessons its claim took, and gives them back if refused", async () => {
+    const stalled = new Date(Date.now() - 20 * 60_000);
+    refundState.updatedAt = stalled;
+    db.auditLog.findFirst.mockResolvedValue({
+      afterJson: { status: "processing", held: { packageId: "pkg-1", lessons: 5, keep: 4, before: "active" } },
+    });
+    // Razorpay has no refund for it (the stalled send never got there), then refuses the new one.
+    h.razorpay.mockResolvedValueOnce({ items: [{ id: "rfnd_OTHER", notes: { refundId: "ref-9" } }] });
+    h.razorpay.mockRejectedValueOnce(new Error("Gateway timeout"));
+    // Once given back, 9,000.00 is held again on a package at 7 of 12 with 3 taught.
+    db.tuitionPackage.findMany.mockResolvedValue([
+      { id: "pkg-1", status: "active", sessionsTotal: 7, sessionsUsed: 3, ratePerSession: money("1000.00"), teachingSessions: [] },
+    ]);
+    db.ledgerEntry.findMany.mockImplementation(async ({ where }: { where: { account?: string } }) =>
+      where.account === "deferred_revenue" ? [{ credit: money("9000.00"), debit: money("0") }] : [],
+    );
+
+    const result = await settleRefundAction({ refundId: "ref-1" });
+
+    expect(result).toEqual({ ok: false, error: "Razorpay refused the refund: Gateway timeout" });
+    // Taken over only from the stalled claim it read, and no new lessons taken.
+    const [claim, release] = db.refund.updateMany.mock.calls.map((call) => call[0]);
+    expect(claim.where).toEqual({ id: "ref-1", status: "processing", updatedAt: stalled });
+    expect(db.auditLog.findFirst.mock.calls[0]![0].where).toEqual({ action: "refund.send", entityType: "Refund", entityId: "ref-1" });
+    expect(db.tuitionPackage.updateMany).not.toHaveBeenCalled();
+    // Given back only by the attempt holding the claim, under the package lock taken first.
+    expect(release.where).toEqual({ id: "ref-1", status: "processing", updatedAt: claim.data.updatedAt, gatewayRefundId: null });
+    expect(release.data).toEqual({ status: "failed", failureReason: "Gateway timeout" });
+    expect(db.$queryRaw).toHaveBeenCalledOnce();
+    expect(db.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(db.refund.updateMany.mock.invocationCallOrder[1]!);
+    expect(db.tuitionPackage.update).toHaveBeenCalledWith({ where: { id: "pkg-1" }, data: { sessionsTotal: 12 } });
+  });
+
+  it("records a stalled send Razorpay already has, without sending it again", async () => {
+    refundState.updatedAt = new Date(Date.now() - 20 * 60_000);
+    h.razorpay.mockResolvedValueOnce({ items: [{ id: "rfnd_LOST", notes: { refundId: "ref-1" } }] });
+
+    await expect(settleRefundAction({ refundId: "ref-1" })).resolves.toMatchObject({ ok: true });
+
+    // One call, the read of the payment's refunds; no send.
+    expect(h.razorpay.mock.calls).toEqual([["/payments/pay_RZPTEST/refunds?count=100"]]);
+    expect(refundState).toMatchObject({ status: "settled", gatewayRefundId: "rfnd_LOST" });
+    expect(db.tuitionPackage.updateMany).not.toHaveBeenCalled();
+    expect(entry(lastEntries(), "cash").credit).toBe("4500.00");
+  });
+
+  it("sends a stalled refund again when Razorpay's only record of it failed", async () => {
+    refundState.updatedAt = new Date(Date.now() - 20 * 60_000);
+    h.razorpay.mockResolvedValueOnce({ items: [{ id: "rfnd_FAILED", status: "failed", notes: { refundId: "ref-1" } }] });
+
+    await expect(settleRefundAction({ refundId: "ref-1" })).resolves.toMatchObject({ ok: true });
+
+    expect(h.razorpay).toHaveBeenCalledTimes(2);
+    expect(h.razorpay.mock.calls[1]![0]).toBe("/payments/pay_RZPTEST/refund");
+    expect(refundState).toMatchObject({ status: "settled", gatewayRefundId: "rfnd_TEST001" });
+  });
+
+  it("sends nothing when it cannot ask Razorpay whether a stalled send got there", async () => {
+    refundState.updatedAt = new Date(Date.now() - 20 * 60_000);
+    h.razorpay.mockRejectedValueOnce(new Error("Gateway timeout"));
+
+    const result = await settleRefundAction({ refundId: "ref-1" });
+
+    expect(result).toEqual({
+      ok: false,
+      error: "Could not check with Razorpay whether this refund was already sent (Gateway timeout), so nothing was sent. Try again in a few minutes.",
+    });
+    expect(h.razorpay).toHaveBeenCalledOnce();
+    expect(db.refund.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("answers that it is being sent before any check that would write to it", async () => {
+    refundState.updatedAt = new Date(Date.now() - 60_000);
+    // Over-committed: another 9,000.00 on the same 12,000.00 payment, so the ceiling check would refuse and note it.
+    (refundState.payment as { refunds: unknown[] }).refunds = [
+      { id: "ref-1", amount: money("4500.00"), status: "processing" },
+      { id: "ref-2", amount: money("9000.00"), status: "approved" },
+    ];
+
+    const result = await settleRefundAction({ refundId: "ref-1" });
+
+    expect(result).toEqual({
+      ok: false,
+      error: "This refund is being sent to Razorpay right now. Reload in a few minutes to see how it went.",
+    });
+    expect(db.refund.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("says Razorpay sent it, and that a retry records it, when recording the sent refund fails", async () => {
+    refundState.status = "approved";
+    db.ledgerEntry.createMany.mockRejectedValueOnce(new Error("Connection reset"));
+
+    const result = await settleRefundAction({ refundId: "ref-1" });
+
+    expect(result).toEqual({
+      ok: false,
+      error: "Razorpay sent this refund (rfnd_TEST001), but recording it failed, so the ledger does not show it yet. Press Retry settlement to record it; Razorpay is not asked to send it again.",
+    });
+    // Written on the row too, so the next person to open it knows (the mock keeps rolled-back writes, so not its status).
+    expect(db.refund.updateMany.mock.calls.at(-1)![0]).toMatchObject({
+      where: { id: "ref-1", status: { in: ["approved", "failed", "processing"] } },
+      data: { failureReason: expect.stringContaining("Razorpay sent this refund (rfnd_TEST001)") },
+    });
+  });
+
+  it("says to wait out the send window when the refund id could not be written down either", async () => {
+    refundState.status = "approved";
+    db.ledgerEntry.createMany.mockRejectedValueOnce(new Error("Connection reset"));
+    const run = h.mutateAs.getMockImplementation()!;
+    h.mutateAs.mockImplementation(async (ctx: unknown, input: { action: string; run: (tx: unknown) => Promise<unknown> }) => {
+      if (input.action === "refund.gateway_sent") throw new Error("Connection reset");
+      return run(ctx, input);
+    });
+
+    const result = await settleRefundAction({ refundId: "ref-1" });
+
+    expect(result).toEqual({
+      ok: false,
+      error: "Razorpay sent this refund (rfnd_TEST001), but recording it failed, so the ledger does not show it yet. Press Retry settlement in 15 minutes to record it; Razorpay is not asked to send it again.",
+    });
+    expect(db.refund.updateMany.mock.calls.at(-1)![0]).toMatchObject({
+      where: { id: "ref-1", status: { in: ["approved", "failed", "processing"] } },
+      data: { failureReason: expect.stringContaining("Razorpay sent this refund (rfnd_TEST001)") },
+    });
   });
 });

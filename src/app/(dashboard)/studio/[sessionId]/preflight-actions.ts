@@ -23,7 +23,7 @@ export async function savePreflightAction({
   results: unknown;
 }): Promise<{ ok: boolean }> {
   if (typeof roomId !== "string" || !roomId || roomId.length > 64) return { ok: false };
-  const participant = await participantOf(roomId);
+  const participant = await participantOf(roomId, { waiting: true });
   if (!participant) return { ok: false };
 
   const parsed = preflightResultsSchema.safeParse(results);

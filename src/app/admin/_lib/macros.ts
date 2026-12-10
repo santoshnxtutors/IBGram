@@ -3,7 +3,7 @@ import "server-only";
 import { automationBody, automationTemplateOptions } from "@/lib/automation/actions";
 import { prisma } from "@/lib/db";
 import { sendGuardedEmail } from "@/lib/notifications/send";
-import { getStaffContext, requireConfirmed } from "./access";
+import { getStaffContext, requireConfirmed, type StaffContext } from "./access";
 import { mutate } from "./audit";
 import type { Capability } from "./capabilities";
 import {
@@ -211,6 +211,20 @@ async function idsWithin(
   return new Set(rows.map((row) => row.id));
 }
 
+/**
+ * The contact-form ids whose demand-desk lead the runner can see (territory
+ * and own/team reach), or null when nothing narrows it.
+ */
+async function demandLeadsWithin(ctx: StaffContext, targets: readonly BulkTarget[]): Promise<Set<string> | null> {
+  const clause = scopeWhere(ctx, "demand");
+  if (!clause) return null;
+  const rows = await prisma.lead.findMany({
+    where: withScope({ sourceType: "ContactLead", sourceId: { in: targets.map((target) => target.entityId) } }, clause),
+    select: { sourceId: true },
+  });
+  return new Set(rows.map((row) => row.sourceId));
+}
+
 export async function setMacroEnabled(input: {
   id: string;
   enabled: boolean;
@@ -320,6 +334,11 @@ export async function runMacro(input: {
   const limited = macroScope
     ? await idsWithin(modelKey, territory, [{ kind: macro.scopeKind!, refId: macro.scopeRef! }], input.targets)
     : null;
+  // Taking the lead or tying a job to it touches the demand desk's own row,
+  // so that row must be inside the runner's territory and reach as well.
+  const touchesLead =
+    surface.key === "leads" && actions.some((action) => action.type === "createJob" || action.type === "assignToMe");
+  const leadsInReach = touchesLead ? await demandLeadsWithin(ctx, input.targets) : null;
 
   /** Filled in by `apply`; read only for rows whose change committed. */
   const recipients = new Map<string, { email: string; name: string }>();
@@ -386,13 +405,16 @@ export async function runMacro(input: {
       // a row that fails leaves neither behind. Undo puts fields back; it does
       // not delete a job or hand a lead back, and the row's record says so.
       const effects: Record<string, unknown> = {};
-      const lead =
-        surface.key === "leads" && actions.some((action) => action.type === "createJob" || action.type === "assignToMe")
-          ? await tx.lead.findUnique({
-              where: { sourceType_sourceId: { sourceType: "ContactLead", sourceId: target.entityId } },
-              select: { id: true, ownerId: true },
-            })
-          : null;
+      const lead = touchesLead
+        ? await tx.lead.findUnique({
+            where: { sourceType_sourceId: { sourceType: "ContactLead", sourceId: target.entityId } },
+            select: { id: true, ownerId: true },
+          })
+        : null;
+      // Thrown inside the row's transaction, so its field changes roll back too.
+      if (lead && leadsInReach && !leadsInReach.has(target.entityId)) {
+        throw new MacroError("Its lead on the demand desk is outside your reach, so it was not changed.");
+      }
 
       for (const action of actions) {
         if (action.type === "assignToMe") {

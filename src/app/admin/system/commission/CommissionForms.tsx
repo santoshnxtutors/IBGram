@@ -94,10 +94,13 @@ function Notice({ result }: { result: CommissionActionResult | null }) {
 }
 
 export function CommissionForms({
+  mayEdit,
   scopes,
   appliesTo,
   rules,
 }: {
+  /** False without money.approve: only the preview is drawn, since every write would be refused. */
+  mayEdit: boolean;
   scopes: Option[];
   appliesTo: Option[];
   rules: Array<{ id: string; label: string; enabled: boolean }>;
@@ -114,116 +117,118 @@ export function CommissionForms({
 
   return (
     <>
-      <Card
-        title="Add a rule"
-        hint="The lowest order number wins. At the same number the narrowest rule wins — a tutor rule beats a subject rule beats a city rule beats the global one."
-      >
-        <form
-          action={(formData) => {
-            startTransition(async () => setRuleResult(await createCommissionRuleAction(formData)));
-          }}
+      {mayEdit && (
+        <Card
+          title="Add a rule"
+          hint="The lowest order number wins. At the same number the narrowest rule wins — a tutor rule beats a subject rule beats a city rule beats the global one."
         >
-          <div style={{ display: "grid", gap: "12px", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))" }}>
-            <div>
-              <label style={LABEL} htmlFor="rule-scope">Applies to</label>
-              <select
-                id="rule-scope"
-                name="scope"
-                style={FIELD}
-                value={scope}
-                onChange={(event) => setScope(event.target.value)}
-              >
-                {scopes.map((option) => (
-                  <option key={option.value} value={option.value}>{option.label}</option>
-                ))}
-              </select>
-            </div>
-            {needsRef && (
-              <div>
-                <label style={LABEL} htmlFor="rule-ref">Which one</label>
-                <input
-                  id="rule-ref"
-                  name="refId"
-                  required
-                  style={FIELD}
-                  placeholder={scope === "city" ? "gurgaon" : scope === "tutor" ? "tutor id" : "Physics"}
-                />
-              </div>
-            )}
-            <div>
-              <label style={LABEL} htmlFor="rule-percentage">Rate %</label>
-              <input id="rule-percentage" name="percentage" required inputMode="decimal" style={FIELD} placeholder="20" />
-            </div>
-            <div>
-              <label style={LABEL} htmlFor="rule-flat">Flat fee (optional)</label>
-              <input id="rule-flat" name="flatFee" inputMode="decimal" style={FIELD} placeholder="0" />
-            </div>
-            <div>
-              <label style={LABEL} htmlFor="rule-applies">On</label>
-              <select id="rule-applies" name="appliesTo" style={FIELD}>
-                {appliesTo.map((option) => (
-                  <option key={option.value} value={option.value}>{option.label}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label style={LABEL} htmlFor="rule-priority">Order</label>
-              <input id="rule-priority" name="priority" type="number" min={0} max={10000} defaultValue={100} style={FIELD} />
-            </div>
-            <div>
-              <label style={LABEL} htmlFor="rule-from">In force from</label>
-              <input id="rule-from" name="effectiveFrom" type="date" style={FIELD} />
-            </div>
-            <div>
-              <label style={LABEL} htmlFor="rule-to">Until (optional)</label>
-              <input id="rule-to" name="effectiveTo" type="date" style={FIELD} />
-            </div>
-          </div>
-
-          <div style={{ marginTop: "12px" }}>
-            <label style={LABEL} htmlFor="rule-note">Note</label>
-            <input id="rule-note" name="note" style={FIELD} placeholder="Why this rate — the person reading a statement in six months." />
-          </div>
-
-          <div style={{ marginTop: "12px" }}>
-            <label style={LABEL} htmlFor="rule-reason">
-              Reason (required, 8 characters or more)
-            </label>
-            {/* Separate from the note. The note explains the RATE to whoever
-                reads a statement later; this explains the CHANGE, is recorded
-                verbatim on the audit row, and is what the server checks.
-                A rate change reprices every future earning, so it carries the
-                same bar as approving a refund. */}
-            <input
-              id="rule-reason"
-              name="reason"
-              required
-              minLength={8}
-              style={FIELD}
-              placeholder="Why the rate is changing, and who agreed it."
-            />
-          </div>
-
-
-          <label
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "8px",
-              marginTop: "14px",
-              fontSize: "var(--ac-text-sm)",
-              color: "var(--ac-ink-2)",
+          <form
+            action={(formData) => {
+              startTransition(async () => setRuleResult(await createCommissionRuleAction(formData)));
             }}
           >
-            <input type="checkbox" name="enabled" defaultChecked /> Live straight away
-          </label>
+            <div style={{ display: "grid", gap: "12px", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))" }}>
+              <div>
+                <label style={LABEL} htmlFor="rule-scope">Applies to</label>
+                <select
+                  id="rule-scope"
+                  name="scope"
+                  style={FIELD}
+                  value={scope}
+                  onChange={(event) => setScope(event.target.value)}
+                >
+                  {scopes.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
+              </div>
+              {needsRef && (
+                <div>
+                  <label style={LABEL} htmlFor="rule-ref">Which one</label>
+                  <input
+                    id="rule-ref"
+                    name="refId"
+                    required
+                    style={FIELD}
+                    placeholder={scope === "city" ? "gurgaon" : scope === "tutor" ? "tutor id" : "Physics"}
+                  />
+                </div>
+              )}
+              <div>
+                <label style={LABEL} htmlFor="rule-percentage">Rate %</label>
+                <input id="rule-percentage" name="percentage" required inputMode="decimal" style={FIELD} placeholder="20" />
+              </div>
+              <div>
+                <label style={LABEL} htmlFor="rule-flat">Flat fee (optional)</label>
+                <input id="rule-flat" name="flatFee" inputMode="decimal" style={FIELD} placeholder="0" />
+              </div>
+              <div>
+                <label style={LABEL} htmlFor="rule-applies">On</label>
+                <select id="rule-applies" name="appliesTo" style={FIELD}>
+                  {appliesTo.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label style={LABEL} htmlFor="rule-priority">Order</label>
+                <input id="rule-priority" name="priority" type="number" min={0} max={10000} defaultValue={100} style={FIELD} />
+              </div>
+              <div>
+                <label style={LABEL} htmlFor="rule-from">In force from</label>
+                <input id="rule-from" name="effectiveFrom" type="date" style={FIELD} />
+              </div>
+              <div>
+                <label style={LABEL} htmlFor="rule-to">Until (optional)</label>
+                <input id="rule-to" name="effectiveTo" type="date" style={FIELD} />
+              </div>
+            </div>
 
-          <button type="submit" style={{ ...BUTTON, marginTop: "14px" }} disabled={pending}>
-            {pending ? "Saving…" : "Add rule"}
-          </button>
-          <Notice result={ruleResult} />
-        </form>
-      </Card>
+            <div style={{ marginTop: "12px" }}>
+              <label style={LABEL} htmlFor="rule-note">Note</label>
+              <input id="rule-note" name="note" style={FIELD} placeholder="Why this rate — the person reading a statement in six months." />
+            </div>
+
+            <div style={{ marginTop: "12px" }}>
+              <label style={LABEL} htmlFor="rule-reason">
+                Reason (required, 8 characters or more)
+              </label>
+              {/* Separate from the note. The note explains the RATE to whoever
+                  reads a statement later; this explains the CHANGE, is recorded
+                  verbatim on the audit row, and is what the server checks.
+                  A rate change reprices every future earning, so it carries the
+                  same bar as approving a refund. */}
+              <input
+                id="rule-reason"
+                name="reason"
+                required
+                minLength={8}
+                style={FIELD}
+                placeholder="Why the rate is changing, and who agreed it."
+              />
+            </div>
+
+
+            <label
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "8px",
+                marginTop: "14px",
+                fontSize: "var(--ac-text-sm)",
+                color: "var(--ac-ink-2)",
+              }}
+            >
+              <input type="checkbox" name="enabled" defaultChecked /> Live straight away
+            </label>
+
+            <button type="submit" style={{ ...BUTTON, marginTop: "14px" }} disabled={pending}>
+              {pending ? "Saving…" : "Add rule"}
+            </button>
+            <Notice result={ruleResult} />
+          </form>
+        </Card>
+      )}
 
       <Card
         title="What rate would this earn?"
@@ -267,7 +272,7 @@ export function CommissionForms({
         )}
       </Card>
 
-      {rules.length > 0 && (
+      {mayEdit && rules.length > 0 && (
         <Card
           title="Turn a rule off"
           hint="Disabled rather than deleted: a statement that cited this rule still has to resolve it when somebody asks how a figure was reached."

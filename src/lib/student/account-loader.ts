@@ -21,6 +21,7 @@ import {
   dataExportManifest,
   deletionPlan,
   type ConsentState,
+  type ConsentStatus,
   type DataExportManifest,
   type DeletionPlan,
   type ExportSectionKey,
@@ -82,6 +83,9 @@ export type HouseholdMember = {
   isPrimary: boolean;
   state: MembershipState;
   isYou: boolean;
+  /** The optional scopes this member holds (`sanitiseParentPermissions`), so
+   *  the student's "change what they see" form starts from the truth. */
+  grants: readonly ParentScopeKey[];
 };
 
 export type Household = {
@@ -147,6 +151,9 @@ export type StudentAccount = {
    *  delete a child's account from this page, so these are never re-keyed to
    *  the child — the narrowest reading is the only safe one. */
   consents: ConsentState;
+  /** The CHILD's parent-for-minor agreement, when a parent is viewing one —
+   *  the one consent a linked parent gives from here. Null otherwise. */
+  childConsent: ConsentStatus | null;
   dataExport: DataExportManifest;
   deletion: DeletionPlan;
 };
@@ -313,7 +320,7 @@ export async function loadStudentAccount(
       () =>
         prisma.consentRecord.findMany({
           where: { userId: viewerId },
-          select: { kind: true, granted: true, statement: true, createdAt: true, revokedAt: true },
+          select: { kind: true, granted: true, statement: true, createdAt: true, revokedAt: true, grantedByUserId: true },
           orderBy: { createdAt: "desc" },
           take: 100,
         }),
@@ -403,6 +410,21 @@ export async function loadStudentAccount(
   const children = childSwitcher(families, { userId: viewerId }, now);
   const { viewingAs, scope, refusedChild } = resolveChild(viewerId, childId, children, families, now);
 
+  // Read only once `resolveChild` has allowed the child: a refused id reads nothing.
+  const childConsentRows = viewingAs
+    ? await soft(
+        () =>
+          prisma.consentRecord.findMany({
+            where: { userId: viewingAs.studentId, kind: "parent-for-minor" },
+            select: { kind: true, granted: true, statement: true, createdAt: true, revokedAt: true, grantedByUserId: true },
+            orderBy: { createdAt: "desc" },
+            take: 50,
+          }),
+        [],
+        consentFlag,
+      )
+    : null;
+
   /**
    * The invites still worth a decision.
    *
@@ -455,9 +477,13 @@ export async function loadStudentAccount(
         isPrimary: member.isPrimary === true,
         state: membershipState(member, now),
         isYou: member.userId === viewerId,
+        grants: Object.keys(sanitiseParentPermissions(member.permissions ?? null)) as ParentScopeKey[],
       })),
     })),
     consents: consentState(consentRows, now),
+    childConsent: childConsentRows
+      ? (consentState(childConsentRows, now).consents.find((c) => c.kind === "parent-for-minor") ?? null)
+      : null,
     dataExport: dataExportManifest({ studentId: viewerId, counts }, now),
     deletion: deletionPlan({ studentId: viewerId }, now),
   };

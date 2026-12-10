@@ -12,7 +12,8 @@ import {
 } from "@/lib/sessions/conflicts";
 import { DEFAULT_TIMEZONE, inZone, safeZone } from "@/lib/sessions/timezone";
 
-import { isMissingTableError } from "./access";
+import { can, isMissingTableError } from "./access";
+import { noteWithoutMoney } from "./money-fields";
 import { getSurface } from "./surfaces";
 import {
   FILTER_PARAM,
@@ -379,12 +380,11 @@ const SESSION_SELECT = {
   meetLink: true,
   startedAt: true,
   endedAt: true,
-  cancellationFee: true,
   cancellationNote: true,
   rescheduledFromId: true,
-  tutor: { select: { id: true, displayName: true, currency: true, hourlyRate: true } },
+  tutor: { select: { id: true, displayName: true, currency: true } },
   student: { select: { id: true, firstName: true, lastName: true, username: true } },
-  package: { select: { id: true, currency: true, ratePerSession: true } },
+  package: { select: { id: true, currency: true } },
   attendance: {
     select: {
       userId: true,
@@ -398,6 +398,16 @@ const SESSION_SELECT = {
   },
   lessonNotes: { select: { id: true } },
 } as const;
+
+/**
+ * The fee column, read only for a viewer holding `money.rates`: a cancellation
+ * fee is finance. Spread into every session read, so without it the fee never
+ * leaves the database and the row carries `cancellationFee: null`. Fails
+ * closed, because these loaders never throw.
+ */
+async function feeSelect(): Promise<{ cancellationFee: boolean }> {
+  return { cancellationFee: await can("money.rates").catch(() => false) };
+}
 
 type RawSession = {
   id: string;
@@ -415,9 +425,9 @@ type RawSession = {
   cancellationFee: unknown;
   cancellationNote: string | null;
   rescheduledFromId: string | null;
-  tutor: { id: string; displayName: string; currency: string; hourlyRate: unknown } | null;
+  tutor: { id: string; displayName: string; currency: string } | null;
   student: { id: string; firstName: string | null; lastName: string | null; username: string } | null;
-  package: { id: string; currency: string; ratePerSession: unknown } | null;
+  package: { id: string; currency: string } | null;
   attendance: Array<{
     userId: string;
     role: string;
@@ -490,7 +500,8 @@ function toRow(raw: RawSession, book: ZoneBook, extras: SessionExtras = new Map(
       raw.cancellationFee === null || raw.cancellationFee === undefined
         ? null
         : round(toMoney(raw.cancellationFee)).toFixed(2),
-    cancellationNote: raw.cancellationNote,
+    // No fee key on the row means feeSelect() left it out: no money.rates.
+    cancellationNote: raw.cancellationFee === undefined ? noteWithoutMoney(raw.cancellationNote) : raw.cancellationNote,
     cancelledBy: extras.get(raw.id)?.cancelledBy ?? null,
     lateStartMinutes: extras.get(raw.id)?.lateStartMinutes ?? null,
     currency: raw.package?.currency ?? raw.tutor?.currency ?? "INR",
@@ -605,6 +616,7 @@ export async function listSessions(
   };
 
   try {
+    const fee = await feeSelect();
     const where = clauses.length > 0 ? { AND: [whereFrom(filters), toPrismaWhere(clauses, fields)] } : whereFrom(filters);
 
     // Counted BEFORE the rows are fetched, so the page can be clamped before
@@ -620,7 +632,7 @@ export async function listSessions(
         orderBy: plan.orderBy ?? sessionOrderBy(sort),
         skip: plan.skip,
         take: plan.take,
-        select: SESSION_SELECT,
+        select: { ...SESSION_SELECT, ...fee },
       }),
       prisma.teachingSession.groupBy({ by: ["status"], _count: { _all: true } }),
     ]);
@@ -643,7 +655,7 @@ export async function listSessions(
       // One past the wall: see LIVE_WALL_LIMIT. The extra row is never rendered
       // and is only ever asked "did you exist".
       take: LIVE_WALL_LIMIT + 1,
-      select: SESSION_SELECT,
+      select: { ...SESSION_SELECT, ...fee },
     });
 
     const [rows, liveRows] = await Promise.all([
@@ -686,13 +698,15 @@ export type SessionDetail = {
 
 export async function loadSession(id: string): Promise<{ detail: SessionDetail | null; error: string | null }> {
   try {
+    const fee = await feeSelect();
     const raw = await prisma.teachingSession.findUnique({
       where: { id },
       select: {
         ...SESSION_SELECT,
+        ...fee,
         cancelledAt: true,
-        rescheduledFrom: { select: SESSION_SELECT },
-        rescheduledTo: { select: SESSION_SELECT },
+        rescheduledFrom: { select: { ...SESSION_SELECT, ...fee } },
+        rescheduledTo: { select: { ...SESSION_SELECT, ...fee } },
         lessonNotes: {
           select: {
             id: true,
@@ -768,6 +782,7 @@ export async function listAttendanceQueue(
   now: Date = new Date(),
 ): Promise<AttendanceQueue> {
   try {
+    const fee = await feeSelect();
     const base = whereFrom(filters);
     /**
      * The filter's own upper bound, narrowed to "already happened".
@@ -790,7 +805,7 @@ export async function listAttendanceQueue(
       },
       orderBy: [{ scheduledAt: "desc" }, { id: "asc" }],
       take: SESSION_LIMIT,
-      select: SESSION_SELECT,
+      select: { ...SESSION_SELECT, ...fee },
     });
 
     const rows = await rowsFrom(raw as unknown as RawSession[]);
@@ -905,7 +920,7 @@ export async function loadTimetable(
     const raw = await prisma.teachingSession.findMany({
       where: { tutorId, scheduledAt: { gte: weekStart, lt: weekEnd } },
       orderBy: [{ scheduledAt: "asc" }],
-      select: SESSION_SELECT,
+      select: { ...SESSION_SELECT, ...(await feeSelect()) },
     });
     const sessions = await rowsFrom(raw as unknown as RawSession[]);
     const holding = sessions.filter((row) => holdsItsSlot(row));

@@ -198,9 +198,8 @@ export function decideJoin(
    * precisely because a flaky connection is expected.
    *
    * Removal gets its own flag, passed in by the caller, because it is a
-   * different fact. Nothing in the product removes anybody yet — the
-   * `removeParticipant` adapter has no caller — so until it does, this is the
-   * hook it will use rather than a borrowed column.
+   * different fact: a moderator's Remove (admin Studio wall) sets it, with a
+   * reason and an audit entry, and it sticks.
    */
   if (mine.removed) return { ok: false, reason: "left-the-room" };
 

@@ -6,7 +6,7 @@ import { Megaphone, Send } from "lucide-react";
 import { InlineError, Panel, Section, tutorButton } from "@/components/tutor";
 
 import { sendStudentBroadcast } from "../_lib/t5-actions";
-import { BROADCAST_MIN_BODY, type BroadcastFilter } from "../_lib/t5-view";
+import { BROADCAST_MAX_BODY, BROADCAST_MIN_BODY, type BroadcastFilter } from "../_lib/t5-view";
 
 /**
  * One message to a filtered set of the tutor's own students.
@@ -137,6 +137,7 @@ export function BroadcastComposer({
               id="broadcast-body"
               value={body}
               rows={4}
+              maxLength={BROADCAST_MAX_BODY}
               disabled={pending}
               onChange={(event) => setBody(event.target.value)}
               placeholder="Past paper 2 is attached in your class folder. Bring your working on Thursday."

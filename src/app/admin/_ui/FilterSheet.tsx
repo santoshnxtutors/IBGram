@@ -145,7 +145,11 @@ const FOCUSABLE =
 export type FilterSheetProps = {
   open: boolean;
   onClose: () => void;
-  /** The surface's allow-list. Nothing outside it can be filtered on. */
+  /**
+   * The surface's allow-list, narrowed to this viewer: pass
+   * `heldFields(surface.filterFields, ctx.capabilities)`, so a money field they
+   * do not hold is neither offered here nor named in the page at all.
+   */
   fields: readonly FilterField[];
   /** Applied clauses, parsed and validated server-side from the URL. */
   clauses: readonly FilterClause[];

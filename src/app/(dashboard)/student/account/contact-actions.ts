@@ -14,7 +14,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { getServerUser } from "@/lib/auth/server";
+import { getStudentUser } from "@/lib/student/viewer";
 import { prisma } from "@/lib/db";
 import { parseContactWindow, type ContactWindowError } from "@/lib/student/contact-window";
 import { isMissingSchema } from "@/lib/student/payments";
@@ -29,7 +29,7 @@ const REFUSAL: Record<ContactWindowError, string> = {
 };
 
 export async function saveContactWindow(_previous: unknown, formData: FormData): Promise<ContactWindowResult> {
-  const user = await getServerUser();
+  const user = await getStudentUser();
   if (!user?.id) return { ok: false, message: "Please sign in again." };
 
   const parsed =

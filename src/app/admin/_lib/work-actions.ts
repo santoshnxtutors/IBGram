@@ -18,6 +18,7 @@ import {
 import { AccessDeniedError, isMissingTableError, requireCapability } from "./access";
 import { AuditRequiredError, mutateAs } from "./audit";
 import { inTerritory } from "./record-scope";
+import { reachApplies, scopeWhere, withScope } from "./scope";
 import { isPlaceholderStaffId } from "./work";
 
 /**
@@ -165,6 +166,7 @@ export async function setOutcomeAction(form: FormData): Promise<WorkActionResult
 
     const status = outcomeStatus(outcome);
     if (!status) return { ok: false, error: "That is not an outcome." };
+    if (!(await inTerritory(ctx, "workItem", id))) return { ok: false, error: "That item no longer exists." };
 
     const before = await prisma.workItem.findUnique({
       where: { id },
@@ -219,6 +221,7 @@ export async function undoOutcomeAction(form: FormData): Promise<WorkActionResul
     const ctx = await requireCapability("leads.manage");
     const id = text(form, "id");
     if (!id) return { ok: false, error: "Which item?" };
+    if (!(await inTerritory(ctx, "workItem", id))) return { ok: false, error: "That item no longer exists." };
 
     const before = await prisma.workItem.findUnique({
       where: { id },
@@ -291,7 +294,9 @@ export async function bulkOutcomeAction(form: FormData): Promise<WorkActionResul
       metadata: { outcome, status, selected: ids.length, ids },
       run: (tx) =>
         tx.workItem.updateMany({
-          where: { id: { in: ids }, status: "open" },
+          // Inside the actor's reach: a ticked id they cannot see is skipped,
+          // exactly like one somebody already closed.
+          where: withScope({ id: { in: ids }, status: "open" }, scopeWhere(ctx, "work")),
           // No `needsHelp: false` here either, and for a second reason on top of
           // the one in `setOutcomeAction`: one statement covers rows that never
           // raised a hand, so a blanket write would mean the same field for
@@ -320,6 +325,7 @@ export async function setNotesAction(form: FormData): Promise<WorkActionResult> 
     const ctx = await requireCapability("leads.manage");
     const id = text(form, "id");
     if (!id) return { ok: false, error: "Which item?" };
+    if (!(await inTerritory(ctx, "workItem", id))) return { ok: false, error: "That item no longer exists." };
 
     const before = await prisma.workItem.findUnique({ where: { id }, select: { id: true, notes: true } });
     if (!before) return { ok: false, error: "That item no longer exists." };
@@ -358,6 +364,8 @@ export async function handOverWorkAction(form: FormData): Promise<WorkActionResu
     const ctx = await requireCapability("leads.manage");
     const id = text(form, "id");
     if (!id) return { ok: false, error: "Which item?" };
+    // Handing on is only for work the actor can see.
+    if (!(await inTerritory(ctx, "workItem", id))) return { ok: false, error: "That item no longer exists." };
 
     const before = await prisma.workItem.findUnique({
       where: { id },
@@ -397,6 +405,7 @@ export async function needHelpAction(form: FormData): Promise<WorkActionResult> 
     const ctx = await requireCapability("leads.manage");
     const id = text(form, "id");
     if (!id) return { ok: false, error: "Which item?" };
+    if (!(await inTerritory(ctx, "workItem", id))) return { ok: false, error: "That item no longer exists." };
 
     const before = await prisma.workItem.findUnique({
       where: { id },
@@ -451,6 +460,7 @@ export async function answerProblemAction(form: FormData): Promise<WorkActionRes
     const ctx = await requireCapability("people.edit");
     const id = text(form, "id");
     if (!id) return { ok: false, error: "Which problem?" };
+    if (!(await inTerritory(ctx, "workItem", id))) return { ok: false, error: "That item no longer exists." };
 
     const before = await prisma.workItem.findUnique({
       where: { id },
@@ -538,6 +548,10 @@ export async function moveAllWorkAction(form: FormData): Promise<WorkActionResul
 
     const now = new Date();
     const giveBackAt = giveBackDeadline(now);
+    // Only rows inside the actor's reach move: a team lead covers their own
+    // team's queue, and someone else's leads stay where they are.
+    const leads = scopeWhere(ctx, "demand");
+    const work = scopeWhere(ctx, "work");
 
     // Both tables in one transaction: a half-moved queue is worse than an
     // unmoved one, because nobody can tell which half they are responsible for.
@@ -574,19 +588,19 @@ export async function moveAllWorkAction(form: FormData): Promise<WorkActionResul
          */
         const [freshLeads, chainedLeads, freshWork, chainedWork] = await Promise.all([
           tx.lead.updateMany({
-            where: { ownerId: fromStaffId, closedAt: null, handedFromId: null },
+            where: withScope({ ownerId: fromStaffId, closedAt: null, handedFromId: null }, leads),
             data: { ownerId: assignee.id, handedFromId: fromStaffId, giveBackAt },
           }),
           tx.lead.updateMany({
-            where: { ownerId: fromStaffId, closedAt: null, handedFromId: { not: null } },
+            where: withScope({ ownerId: fromStaffId, closedAt: null, handedFromId: { not: null } }, leads),
             data: { ownerId: assignee.id, giveBackAt },
           }),
           tx.workItem.updateMany({
-            where: { assigneeId: fromStaffId, status: "open", handedFromId: null },
+            where: withScope({ assigneeId: fromStaffId, status: "open", handedFromId: null }, work),
             data: { assigneeId: assignee.id, handedFromId: fromStaffId, giveBackAt },
           }),
           tx.workItem.updateMany({
-            where: { assigneeId: fromStaffId, status: "open", handedFromId: { not: null } },
+            where: withScope({ assigneeId: fromStaffId, status: "open", handedFromId: { not: null } }, work),
             data: { assigneeId: assignee.id, giveBackAt },
           }),
         ]);
@@ -625,6 +639,15 @@ export async function moveAllWorkAction(form: FormData): Promise<WorkActionResul
 export async function returnDueWorkAction(): Promise<WorkActionResult> {
   try {
     const ctx = await requireCapability("people.edit");
+    // The sweep hands back rows from every queue, most of which a team or own
+    // reach cannot see. It runs on its own schedule anyway, so running it early
+    // is for someone who sees every record.
+    if (reachApplies(ctx, "work")) {
+      return {
+        ok: false,
+        error: "This returns work from every queue, so it needs access to all records. It also runs on its own schedule.",
+      };
+    }
     const result = await runGiveBack();
 
     await mutateAs(ctx, {

@@ -218,7 +218,7 @@ export function IaEeDocument({ room, roomId, canEdit, canRestore = false }: Prop
 
       const body = new TextEncoder().encode(JSON.stringify(frame));
       if (body.byteLength <= MAX_MESSAGE_BYTES) {
-        void room.localParticipant.publishData(body, { reliable: true, topic: TOPIC });
+        void room.localParticipant.publishData(body, { reliable: true, topic: TOPIC }).catch(() => undefined);
         if (next.paragraphs) sent.current = versionsOf(next.paragraphs);
       }
       // Over the limit the diff is NOT sent and `sent` is NOT advanced, so the

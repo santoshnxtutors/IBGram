@@ -31,6 +31,8 @@ export type PublicTutorReview = {
   location: string;
   rating: number;
   text: string;
+  /** The public reply under the review (tutor's or operations'), or null. */
+  reply?: string | null;
 };
 
 function normaliseImageUrl(value: string | null | undefined): string {
@@ -133,6 +135,8 @@ export function getTutorReviewsForPublic(tutorId: string): Promise<PublicTutorRe
         location: row.location ?? "",
         rating: row.rating,
         text: row.quote,
+        // Only published reviews reach here, so a reply shows only where its review does.
+        reply: row.replyBody?.trim() || null,
       }));
     },
     [`public-tutor-reviews-${tutorId}`],

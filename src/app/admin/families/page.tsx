@@ -169,14 +169,14 @@ export default async function AdminFamiliesPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireCapability("people.view");
+  const viewer = await requireCapability("people.view");
   const query = await searchParams;
 
   const search = typeof query.q === "string" ? query.q.trim() : "";
   const openId = typeof query.family === "string" ? query.family.trim() : "";
   const page = parsePage(query);
   // A saved view's (or the filter sheet's) clauses, validated against the families surface.
-  const clauses = validateFilters(parseFilters(query[FILTER_PARAM]), FAMILY_FIELDS);
+  const clauses = validateFilters(parseFilters(query[FILTER_PARAM]), FAMILY_FIELDS, viewer.capabilities);
   // "Save current view" keeps the name search too, as the surface's own name clause.
   const viewClauses: FilterClause[] =
     search && !clauses.some((clause) => clause.key === "name")

@@ -4,7 +4,7 @@ import type { SettlementLine } from "@/lib/money/reconcile";
 import { resolvePeriod, settlementLineFromRecon, type RazorpayReconItem } from "@/lib/money/settlement-import";
 import { razorpay } from "@/lib/razorpay";
 
-import type { StaffContext } from "../_lib/access";
+import { REACH_ALL, type StaffContext } from "../_lib/access";
 import type { Capability } from "../_lib/capabilities";
 import { runReconciliation, SETTLEMENT_LAG_DAYS } from "./run-reconciliation";
 
@@ -49,6 +49,9 @@ const SWEEPER: StaffContext = {
   level: "viewer",
   capabilities: new Set<Capability>(),
   scopes: [],
+  roleId: null,
+  roleName: null,
+  reach: REACH_ALL,
   impersonating: null,
   ip: null,
   userAgent: null,

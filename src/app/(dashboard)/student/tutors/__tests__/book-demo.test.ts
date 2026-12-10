@@ -47,6 +47,10 @@ const h = {
   minorConsentFor: vi.fn(),
   blockRefusal: vi.fn(),
   announceDemo: vi.fn(),
+  requestGuardianConsent: vi.fn(),
+  recordGuardianRequest: vi.fn(),
+  emailGuardianLink: vi.fn(),
+  guardianCapReached: vi.fn(),
 };
 
 vi.mock("@/lib/db", () => ({ prisma: db, default: db }));
@@ -55,6 +59,13 @@ vi.mock("@/lib/leads/ingest", () => ({ ingestLead: vi.fn() }));
 vi.mock("@/lib/chat/service", () => ({ MESSAGE_MAX: 4000, openConversation: vi.fn(), postMessage: vi.fn() }));
 vi.mock("@/lib/chat/safety", () => ({ blockRefusal: h.blockRefusal }));
 vi.mock("@/lib/booking/checkout-loader", () => ({ minorConsentFor: h.minorConsentFor }));
+vi.mock("@/lib/student/guardian-consent", () => ({
+  GUARDIAN_CAP_MESSAGE: "Too many today.",
+  requestGuardianConsent: h.requestGuardianConsent,
+  recordGuardianRequest: h.recordGuardianRequest,
+  emailGuardianLink: h.emailGuardianLink,
+  guardianCapReached: h.guardianCapReached,
+}));
 // The real `attachDemoSession`, so its writes land on `tx` and are asserted;
 // only the after-commit mail and chat are stubbed.
 vi.mock("@/lib/studio/demo-booking", async (importOriginal) => ({
@@ -62,7 +73,7 @@ vi.mock("@/lib/studio/demo-booking", async (importOriginal) => ({
   announceDemo: h.announceDemo,
 }));
 
-const { bookDemo } = await import("../actions");
+const { bookDemo, requestATutorChange } = await import("../actions");
 
 /** Tuesday 1 December 2026, 08:00 UTC. */
 const NOW = new Date("2026-12-01T08:00:00.000Z");
@@ -104,6 +115,10 @@ beforeEach(() => {
   h.minorConsentFor.mockResolvedValue({ ok: false, code: "AGE_UNKNOWN", ask: "date-of-birth", message: "We need a date of birth." });
   h.blockRefusal.mockResolvedValue(null);
   h.announceDemo.mockResolvedValue({ chatOpened: true, studentEmailed: true, tutorEmailed: true });
+  h.guardianCapReached.mockResolvedValue(false);
+  h.recordGuardianRequest.mockResolvedValue("tok-1");
+  h.emailGuardianLink.mockResolvedValue(true);
+  h.requestGuardianConsent.mockResolvedValue(true);
 
   db.tutor.findFirst.mockResolvedValue(TUTOR);
   db.tutorAvailability.findMany.mockResolvedValue([THURSDAY_AFTERNOON]);
@@ -341,5 +356,133 @@ describe("bookDemo — refusals before anything is read", () => {
       message: "We could not book that. Please try again, or message the team.",
     });
     expect(h.announceDemo).not.toHaveBeenCalled();
+  });
+});
+
+describe("bookDemo — a guardian's email from the sheet", () => {
+  // Audit: the sheet wrote a permanent `granted` agreement from any email the
+  // student typed, and that row also cleared the paid-package gate. Now it is
+  // a pending request the guardian confirms from an emailed link.
+  const guardian = () =>
+    bookDemo({
+      tutorId: "t-1",
+      subject: "IB Maths AA HL",
+      scheduledAt: INSIDE,
+      guardianEmail: " Mum@Example.com ",
+      guardianConsent: true,
+    });
+
+  beforeEach(() => {
+    h.minorConsentFor.mockResolvedValue({
+      ok: false,
+      code: "CONSENT_MISSING",
+      ask: "parent-consent",
+      message: "A parent or guardian has to agree first.",
+    });
+  });
+
+  it("asks the guardian to confirm, writes no agreement itself, and still books the free demo", async () => {
+    const reply = await guardian();
+
+    // The request is written with the booking, and the email goes after the commit.
+    expect(h.recordGuardianRequest).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({ studentId: "u-s-1", guardianEmail: "mum@example.com" }),
+    );
+    expect(h.emailGuardianLink).toHaveBeenCalledWith(
+      expect.objectContaining({ token: "tok-1", guardianEmail: "mum@example.com" }),
+    );
+    expect(h.emailGuardianLink.mock.invocationCallOrder[0]).toBeGreaterThan(
+      tx.demoBooking.create.mock.invocationCallOrder[0]!,
+    );
+    expect(reply.kind).toBe("booked");
+    expect(reply.message).toContain("emailed mum@example.com");
+    const created = tx.demoBooking.create.mock.calls[0]?.[0] as { data: Record<string, unknown> } | undefined;
+    expect(created?.data).not.toHaveProperty("guardianConsentAt");
+  });
+
+  it("says so when the guardian's email did not go, and what the student can do instead", async () => {
+    // Review: the reply said "We have emailed" whatever the send returned.
+    h.emailGuardianLink.mockResolvedValue(false);
+
+    const reply = await guardian();
+
+    expect(reply.kind).toBe("booked");
+    expect(reply.message).not.toContain("We have emailed");
+    expect(reply.message).toContain("We could not email mum@example.com");
+    expect(reply.message).toContain("Parent and family on your Account page");
+  });
+
+  it("books nothing when the daily cap is reached, before the slot is read", async () => {
+    h.guardianCapReached.mockResolvedValue(true);
+
+    expect(await guardian()).toEqual({ kind: "refused", message: "Too many today." });
+    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(h.recordGuardianRequest).not.toHaveBeenCalled();
+    expect(h.requestGuardianConsent).not.toHaveBeenCalled();
+    nothingWritten();
+  });
+
+  it("neither writes a request nor emails the guardian when the hour is taken", async () => {
+    // Review: the guardian was emailed "Asha booked a free demo" and the
+    // day's cap spent before the slot was checked, on every refused try.
+    tx.teachingSession.findMany.mockResolvedValue([
+      { id: "s-x", scheduledAt: new Date(INSIDE), durationMinutes: 60, status: "scheduled", tutorId: "t-1", studentId: "u-x" },
+    ]);
+
+    expect((await guardian()).kind).toBe("refused");
+    expect(h.recordGuardianRequest).not.toHaveBeenCalled();
+    expect(h.requestGuardianConsent).not.toHaveBeenCalled();
+    expect(h.emailGuardianLink).not.toHaveBeenCalled();
+  });
+
+  it("emails nobody when the booking fails to write", async () => {
+    tx.teachingSession.create.mockRejectedValue(new Error("boom"));
+
+    expect((await guardian()).message).toBe("We could not book that. Please try again, or message the team.");
+    expect(h.requestGuardianConsent).not.toHaveBeenCalled();
+    expect(h.emailGuardianLink).not.toHaveBeenCalled();
+  });
+
+  it("writes the request before a request reply, because the request path's own gate reads it", async () => {
+    const reply = await bookDemo({
+      tutorId: "t-1",
+      subject: "IB Maths AA HL",
+      scheduledAt: AFTER_HOURS,
+      guardianEmail: "mum@example.com",
+      guardianConsent: true,
+    });
+
+    expect(reply.kind).toBe("request");
+    expect(h.requestGuardianConsent).toHaveBeenCalledWith(expect.objectContaining({ guardianEmail: "mum@example.com" }));
+    expect(h.recordGuardianRequest).not.toHaveBeenCalled();
+  });
+});
+
+describe("requestATutorChange — only about the student's own tutor", () => {
+  it("looks the tutor up through this student's classes or packages, with a bounded subject", async () => {
+    db.tutor.findFirst.mockResolvedValue(null);
+
+    const reply = await requestATutorChange({ tutorId: "t-9", subject: "x".repeat(500), reasonCode: "too-expensive" });
+
+    expect(reply).toEqual({ ok: false, message: "We could not find that tutor among yours." });
+    expect(db.tutor.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: "t-9",
+          OR: [
+            { teachingSessions: { some: { studentId: "u-s-1" } } },
+            { tuitionPackages: { some: { studentId: "u-s-1" } } },
+          ],
+        }),
+      }),
+    );
+  });
+
+  it("refuses a tutor account before any lookup", async () => {
+    h.getServerUser.mockResolvedValue({ id: "u-t-1", email: "priya@example.com", accountType: "tutor" });
+
+    expect((await requestATutorChange({ tutorId: "t-1", reasonCode: "too-expensive" })).ok).toBe(false);
+    expect(db.tutor.findFirst).not.toHaveBeenCalled();
   });
 });

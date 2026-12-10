@@ -44,23 +44,73 @@ export type ConsentRow = {
   kind: string;
   granted: boolean;
   revokedAt?: Date | null;
+  createdAt: Date;
 };
 
 /**
  * Has this parent agreed that their tutor may contact them?
  *
- * Three conditions, all required: a recognised kind, `granted === true` (the
- * boolean, not a truthy string — see the note in roster-scope on how a strict
- * rule becomes permissive), and no revocation. A withdrawn consent is a row
- * that still exists, so "a consent record exists" is not the question.
+ * Their newest row of a recognised kind decides, as `consentState` in
+ * src/lib/student/privacy.ts reads consent: a later refusal or withdrawal
+ * cancels an earlier grant, and on an exact `createdAt` tie the row that
+ * grants less wins. Both kinds answer this one question, so the newest of
+ * either decides. The answer is yes only if that row is `granted === true`
+ * (the boolean, not a truthy string — see the note in roster-scope on how a
+ * strict rule becomes permissive) and carries no `revokedAt`. A withdrawn
+ * consent is a row that still exists, so "a consent record exists" is not the
+ * question.
  */
 export function hasParentContactConsent(rows: readonly ConsentRow[] | null | undefined): boolean {
-  if (!rows?.length) return false;
-  return rows.some(
-    (row) =>
-      row.granted === true &&
-      !row.revokedAt &&
-      (PARENT_CONTACT_CONSENT_KINDS as readonly string[]).includes(row.kind),
+  const rank = (row: ConsentRow) => (row.granted !== true ? 0 : row.revokedAt ? 1 : 2);
+  let latest: ConsentRow | null = null;
+  for (const row of rows ?? []) {
+    if (!(PARENT_CONTACT_CONSENT_KINDS as readonly string[]).includes(row.kind)) continue;
+    const at = row.createdAt.getTime();
+    // An unreadable date is not evidence of anything, as in `consentState`.
+    if (Number.isNaN(at)) continue;
+    if (!latest) {
+      latest = row;
+      continue;
+    }
+    const held = latest.createdAt.getTime();
+    if (at > held || (at === held && rank(row) < rank(latest))) latest = row;
+  }
+  return latest?.granted === true && !latest.revokedAt;
+}
+
+export type ScopedConsentRow = ConsentRow & {
+  userId: string | null;
+  familyId: string | null;
+  grantedByUserId?: string | null;
+};
+
+/**
+ * May this tutor see the parent of THIS student? (Decision 6.)
+ *
+ * Only consent about this child counts: a row on the student's own account —
+ * where a parent's "parent-for-minor" grant is written — or on their family.
+ * A guardian's agreement recorded for another child, or with no family on it,
+ * does not open this one. And a "parent-for-minor" grant counts only when a
+ * parent or staff put it on record (`grantedByUserId`), never the student's
+ * own tick, unless it was withdrawn: then it counts, as the withdrawal it is —
+ * the rule `countsAsRecord` in src/lib/student/privacy.ts applies. Of what is
+ * left, the newest row decides (`hasParentContactConsent`).
+ *
+ * Scope only: nothing here knows which parent a row is about. A caller asking
+ * about one parent must hand in only that parent's rows first, plus the
+ * refusals and withdrawals that name no guardian, as `loadParents` in
+ * t5-data.ts does, or a co-parent's agreement would open their contact.
+ */
+export function parentConsentFor(
+  rows: readonly ScopedConsentRow[],
+  scope: { studentId: string; familyId: string },
+): boolean {
+  return hasParentContactConsent(
+    rows.filter(
+      (row) =>
+        (row.userId === scope.studentId || row.familyId === scope.familyId) &&
+        !(row.kind === "parent-for-minor" && row.granted === true && !row.grantedByUserId?.trim() && !row.revokedAt),
+    ),
   );
 }
 
@@ -157,6 +207,8 @@ export type BroadcastDraft = {
 };
 
 export const BROADCAST_MIN_BODY = 20;
+/** The same ceiling as one chat message (`MESSAGE_MAX` in src/lib/chat/service.ts): a broadcast lands as one in each thread. */
+export const BROADCAST_MAX_BODY = 4000;
 export const BROADCAST_MAX_RECIPIENTS = 200;
 
 /**
@@ -197,6 +249,9 @@ export function broadcastProblem(draft: BroadcastDraft, recipientCount: number):
   }
   if (draft.body.trim().length < BROADCAST_MIN_BODY) {
     return `Write at least ${BROADCAST_MIN_BODY} characters. A one-word broadcast to every student reads as a mistake.`;
+  }
+  if (draft.body.trim().length > BROADCAST_MAX_BODY) {
+    return `That message is ${draft.body.trim().length.toLocaleString("en-IN")} characters. Keep it under ${BROADCAST_MAX_BODY.toLocaleString("en-IN")} — longer belongs in a file in your library.`;
   }
   if (draft.filter === "subject" && !(draft.subjectName ?? "").trim()) {
     return "Pick the subject this goes to, or switch the filter back to everyone.";

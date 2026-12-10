@@ -20,6 +20,7 @@ import { getServerUser } from "@/lib/auth/server";
 import { fulfilPackage } from "@/lib/booking/checkout-loader";
 import { prisma } from "@/lib/db";
 import { ORDER_ID_RE, syncPayment } from "@/lib/razorpay";
+import { settleInvoicePayment } from "@/lib/student/invoice-payment";
 import { CheckoutError, packageQuote } from "@/lib/student/checkout";
 import {
   canOpen,
@@ -27,12 +28,14 @@ import {
   loadChildren,
   loadStudentMoney,
   loadStudentPackageTerms,
+  payableOnline,
   REFUND_WORDS,
   VIEW_SCOPES,
 } from "@/lib/student/payments";
 
 import { PackageActions, type RenewalQuote } from "./_components/package-actions";
 import { PayForChild } from "./_components/pay-for-child";
+import { PayInvoiceButton } from "./_components/pay-invoice";
 import { refundPolicy } from "./policy";
 
 /**
@@ -80,7 +83,8 @@ export const dynamic = "force-dynamic";
 const INVOICE_STATUS: Record<string, InvoiceStatus> = {
   paid: "paid",
   issued: "due",
-  void: "refunded",
+  // Voided: cancelled, not refunded. A refund is a payment's state, not an invoice's.
+  void: "cancelled",
 };
 
 const PAYMENT_STATUS: Record<string, InvoiceStatus> = {
@@ -104,6 +108,20 @@ const ORDER_ACTION: Record<string, string> = {
   pending: "Finish paying",
   failed: "Why it failed",
   refunded: "Receipt",
+};
+
+/** The banner back from Checkout, headline then line: a renewal's, on `?paid=`. */
+const RENEWAL_BACK = {
+  paid: ["Payment received — thank you", "Your sessions are added below and the invoice is in your history."],
+  pending: ["Payment is being confirmed", "Your bank has not confirmed it yet. Refresh in a minute; nothing is charged twice."],
+  failed: ["The payment did not go through", "Nothing was charged. Press Renew to try again."],
+} as const;
+
+/** An invoice's Pay now, on `?invoicePaid=`: it adds no sessions, and there is no Renew on an invoice. */
+const INVOICE_BACK: Record<keyof typeof RENEWAL_BACK, readonly [string, string]> = {
+  paid: ["Payment received — thank you", "The receipt is in the payment history below."],
+  pending: ["Payment is being confirmed", "Your bank has not confirmed it yet. Refresh in a minute, before trying to pay again."],
+  failed: ["The payment did not go through", "Nothing was charged. Press Pay now on the invoice to try again."],
 };
 
 const day = (value: Date | null) =>
@@ -197,9 +215,12 @@ export default async function StudentPaymentsPage({
   // The children this viewer may pay for, for the way in below.
   const payable = children.filter((row) => canOpen(row, VIEW_SCOPES.money));
 
-  // Back from Razorpay Checkout (`?paid=<order>`): settle the order here, in
-  // the dashboard, before reading the packages so the new one is on screen.
-  const paid = await settleReturn(typeof params.paid === "string" ? params.paid : null, user.id);
+  // Back from Razorpay Checkout (`?paid=<order>` from a renewal,
+  // `?invoicePaid=<order>` from an invoice): settle the order here, in the
+  // dashboard, before reading the packages so the new one is on screen.
+  const invoiceOrder = typeof params.invoicePaid === "string" ? params.invoicePaid : null;
+  const paid = await settleReturn(invoiceOrder ?? (typeof params.paid === "string" ? params.paid : null), user.id);
+  const banner = paid && (invoiceOrder ? INVOICE_BACK : RENEWAL_BACK)[paid];
 
   const [money, terms] = await Promise.all([
     loadStudentMoney(studentId),
@@ -243,17 +264,13 @@ export default async function StudentPaymentsPage({
 
   return (
     <div className="flex flex-col gap-7">
-      {paid && (
+      {banner && (
         <Panel className="px-4 py-4">
           <p role="status" className="font-semibold" style={{ color: "var(--ac-ink)" }}>
-            {paid === "paid" ? "Payment received — thank you" : paid === "pending" ? "Payment is being confirmed" : "The payment did not go through"}
+            {banner[0]}
           </p>
           <p className="mt-1 max-w-[58ch]" style={{ color: "var(--ac-ink-2)" }}>
-            {paid === "paid"
-              ? "Your sessions are added below and the invoice is in your history."
-              : paid === "pending"
-                ? "Your bank has not confirmed it yet. Refresh in a minute; nothing is charged twice."
-                : "Nothing was charged. Press Renew to try again."}
+            {banner[1]}
           </p>
         </Panel>
       )}
@@ -458,7 +475,7 @@ export default async function StudentPaymentsPage({
                       <InvoiceRow
                         reference={row.number}
                         when={day(row.status === "paid" ? row.paidAt : row.issuedAt) ?? day(row.issuedAt)}
-                        amount={row.amount}
+                        amount={row.total}
                         currency={row.currency}
                         status={INVOICE_STATUS[row.status] ?? "due"}
                         detail={
@@ -475,11 +492,33 @@ export default async function StudentPaymentsPage({
                            * link that 404s is worse than none. A parent's own
                            * receipt is the payment row below.
                            */
-                          child ? undefined : (
-                            <Link href={`/student/payments/invoices/${row.id}/`} {...studentButton("ghost")}>
-                              Invoice
-                            </Link>
-                          )
+                          <div className="flex min-w-0 flex-col items-end gap-2">
+                            {row.status === "issued" &&
+                              (payableOnline(row) ? (
+                                <PayInvoiceButton invoiceId={row.id} child={child?.studentId ?? null} />
+                              ) : (
+                                <p
+                                  className="max-w-[30ch] text-right text-[length:var(--ac-text-sm)]"
+                                  style={{ color: "var(--ac-ink-2)" }}
+                                >
+                                  {/* No page holds our bank details, so the team gives them. */}
+                                  Cannot be paid online.{" "}
+                                  <Link
+                                    href="/student/messages"
+                                    style={{ color: "var(--ac-navy-500)" }}
+                                    className="font-semibold underline underline-offset-2"
+                                  >
+                                    Message the IBGram team
+                                  </Link>{" "}
+                                  for the bank account details, and quote {row.number} on the transfer.
+                                </p>
+                              ))}
+                            {!child && (
+                              <Link href={`/student/payments/invoices/${row.id}/`} {...studentButton("ghost")}>
+                                Invoice
+                              </Link>
+                            )}
+                          </div>
                         }
                       />
                     </li>
@@ -493,22 +532,18 @@ export default async function StudentPaymentsPage({
            * Someone else paying (studentplan.md S5: "parent paying for a
            * student — parent's card, student's package, one receipt").
            *
-           * A linked parent renews packages from their own login now, through
-           * `?child=`. An ISSUED invoice is a different thing — a demand the
-           * team raised — and nothing online takes payment against one:
-           * `/payment/` sells plans at a fixed price and has no amount box, so
-           * the old advice to "send them the link with the amount" pointed a
-           * parent at a page that could not take it. What is true is printed
-           * instead: who can see these, and that the number is what matches a
-           * payment to this account.
+           * A linked parent renews packages and pays issued invoices from
+           * their own login, through `?child=` (`startInvoicePayment`). This
+           * says so, and keeps the invoice number for a bank transfer.
            */}
           {!child && unpaid.length > 0 && (
             <Section label="If someone else is paying">
               <Panel className="px-4 py-4">
                 <p className="min-w-0" style={{ color: "var(--ac-ink-2)" }}>
-                  A parent or guardian linked to your account sees these from their own login. Each one is
-                  settled with the IBGram team — quote its number on the payment so it is matched to your
-                  account.
+                  Where an invoice has a Pay now button above, you can pay it online, or a parent or guardian
+                  linked to your account can pay it from their own login, with the receipt going to them. Paying
+                  by bank transfer? Ask the team for the account details first. Quote the invoice number so it is
+                  matched to your account.
                 </p>
                 <ul className="mt-3 divide-y" style={{ borderColor: "var(--ac-line)" }}>
                   {unpaid.map((row) => (
@@ -522,7 +557,7 @@ export default async function StudentPaymentsPage({
                           </span>
                         )}
                       </span>
-                      <Money amount={row.amount} currency={row.currency} className="shrink-0 font-semibold" />
+                      <Money amount={row.total} currency={row.currency} className="shrink-0 font-semibold" />
                     </li>
                   ))}
                 </ul>
@@ -607,6 +642,7 @@ async function settleReturn(orderId: string | null, viewerId: string): Promise<"
   );
   if (!payment || (payment.studentId !== viewerId && payment.payerUserId !== viewerId)) return null;
   if (payment.status === "paid") {
+    await settleInvoicePayment(orderId).catch(() => null);
     await fulfilPackage(orderId).catch(() => null);
     return "paid";
   }

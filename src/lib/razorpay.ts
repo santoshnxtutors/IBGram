@@ -9,6 +9,7 @@ import { formatDateTime, formatMoney, formatPaymentMethod } from "@/lib/payment-
 import { toMoney, toStored } from "@/lib/money/decimal";
 import { postPaymentToLedger } from "@/lib/money/post-payment";
 import { razorpayKeys } from "@/lib/integrations/runtime";
+import { settleInvoicePayment } from "@/lib/student/invoice-payment";
 
 // Server-only Razorpay PG client. Env names match .env and .github/workflows/deploy.yml; the
 // integrations hub's `razorpay` row is read ahead of them (src/lib/integrations/runtime.ts).
@@ -74,13 +75,24 @@ export async function lastFailureReason(orderId: string) {
   return list?.items?.at(-1)?.error_description || null;
 }
 
-/** Copies an order's real status from Razorpay into the Payment table. Completed paid rows are final. */
+/**
+ * Copies an order's real status from Razorpay into the Payment table. Completed paid rows are final.
+ *
+ * Every caller (webhook, both result pages, the admin sync, a replay, a void)
+ * comes through here, so this is also where a paid order settles the invoice it
+ * was opened for, or flags money the invoice can no longer take. Including a
+ * row staff marked paid by hand, and a completed row whose settle failed once.
+ */
 export async function syncPayment(orderId: string) {
   const existing = await prisma.payment.findUnique({ where: { orderId } });
-  if (!existing || (existing.status === "paid" && existing.gatewayPaymentId)) return existing;
+  if (!existing) return existing;
+  if (existing.status === "paid" && existing.gatewayPaymentId) {
+    await settleInvoice(orderId);
+    return existing;
+  }
 
   const [order, list] = await Promise.all([
-    razorpay<{ status: OrderStatus }>(`/orders/${orderId}`),
+    razorpay<{ status: OrderStatus; notes?: unknown }>(`/orders/${orderId}`),
     razorpay<{ items?: RazorpayPayment[] }>(`/orders/${orderId}/payments`),
   ]);
   const payments = list.items ?? [];
@@ -200,7 +212,29 @@ export async function syncPayment(orderId: string) {
     }
   }
 
+  if (payment?.status === "paid") await settleInvoice(orderId, invoiceIdOf(order.notes));
   return payment;
+}
+
+/**
+ * The invoice an order was opened for (`startInvoicePayment` puts its id in the
+ * order's notes), so a capture is matched even after the invoice moved on.
+ * Razorpay sends `[]` when an order has no notes.
+ */
+function invoiceIdOf(notes: unknown): string | null {
+  const id = (notes as { invoice_id?: unknown } | null)?.invoice_id;
+  return typeof id === "string" && id ? id : null;
+}
+
+/**
+ * Best-effort, like the receipt: the payment row is already right. The webhook
+ * settles again itself and answers 500 on a failure, and any later sync of
+ * this order retries, so a failure here is logged rather than thrown.
+ */
+async function settleInvoice(orderId: string, invoiceId: string | null = null) {
+  await settleInvoicePayment(orderId, { invoiceId }).catch((error: unknown) => {
+    console.error(`[payment] the invoice for order ${orderId} was not settled:`, error);
+  });
 }
 
 /**

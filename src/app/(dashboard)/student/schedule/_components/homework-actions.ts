@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import type { Prisma } from "@prisma/client";
 
-import { getServerUser } from "@/lib/auth/server";
+import { getStudentUser } from "@/lib/student/viewer";
 import { prisma } from "@/lib/db";
 import { isMissingSchema } from "@/lib/student/payments";
 import { homeworkFolder, parseFiles, readFiles, type MyHomework } from "@/lib/tutor/homework";
@@ -29,7 +29,7 @@ import { cloudinaryAccount } from "@/lib/integrations/runtime";
 const SHARED = { sharedWithParent: true } as const;
 
 export async function loadMyHomeworkAction(): Promise<{ ok: true; rows: MyHomework[] } | { ok: false; error: string }> {
-  const viewer = (await getServerUser())?.id;
+  const viewer = (await getStudentUser())?.id;
   if (!viewer) return { ok: false, error: "Sign in again to see your homework." };
 
   try {
@@ -90,7 +90,7 @@ export async function loadMyHomeworkAction(): Promise<{ ok: true; rows: MyHomewo
  * mark and feedback stay readable until the tutor writes new ones.
  */
 export async function handInHomeworkAction(form: FormData): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
-  const user = await getServerUser();
+  const user = await getStudentUser();
   if (!user?.id) return { ok: false, error: "Sign in again to hand your work in." };
 
   const field = (name: string) => {

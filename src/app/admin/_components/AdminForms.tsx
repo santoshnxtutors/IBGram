@@ -230,7 +230,18 @@ const ADMIN_CURRENCY_OPTIONS: Option[] = CURRENCIES.map((code) => {
   return { value: code, label };
 });
 
-export function AdminTutorEditor({ tutor }: { tutor?: AdminTutorRecord }) {
+export function AdminTutorEditor({
+  tutor,
+  rates = false,
+}: {
+  tutor?: AdminTutorRecord;
+  /**
+   * Whether this viewer holds `money.rates`. The rate and its currency are
+   * finance: without it neither field is drawn and neither key is sent, so a
+   * save can neither set nor clear them.
+   */
+  rates?: boolean;
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<{ tone: "ok" | "err"; message: string } | null>(null);
@@ -302,8 +313,9 @@ export function AdminTutorEditor({ tutor }: { tutor?: AdminTutorRecord }) {
       languages: csvToArray(fd.get("languages")),
       rating: parseNumberOrNull("rating"),
       experienceYears: parseNumberOrNull("experienceYears"),
-      hourlyRate: parseNumberOrNull("hourlyRate"),
-      currency: (fd.get("currency") as string) || null,
+      ...(rates
+        ? { hourlyRate: parseNumberOrNull("hourlyRate"), currency: (fd.get("currency") as string) || null }
+        : {}),
       // One qualification per line; textareas post CRLF, so normalise before saving.
       education: linesToText(fd.get("education")),
       successRate: (fd.get("successRate") as string) || null,
@@ -463,7 +475,7 @@ export function AdminTutorEditor({ tutor }: { tutor?: AdminTutorRecord }) {
       <Field name="rating" label="Rating (0.0–5.0)" type="number" defaultValue={String(tutor?.rating ?? "")} />
       <Field name="experienceYears" label="Experience (years)" type="number" defaultValue={tutor?.experienceYears != null ? String(tutor.experienceYears) : ""} />
       {/* Edit only: on create the rate is set in the editor's Fees panel, beside what the four plans would cost. */}
-      {tutor && (
+      {tutor && rates && (
         <Field name="hourlyRate" label="Hourly rate (number, e.g. 85)" type="number" defaultValue={tutor.hourlyRate != null ? String(tutor.hourlyRate) : ""} />
       )}
       {/**
@@ -480,26 +492,28 @@ export function AdminTutorEditor({ tutor }: { tutor?: AdminTutorRecord }) {
         * The same control the payment page uses. It writes a hidden input, so
         * the surrounding form submits exactly as before.
         */}
-      <div>
-        <span
-          className="mb-1 block text-xs font-black uppercase tracking-wider"
-          style={{ color: "var(--ac-ink-3)" }}
-        >
-          Currency the tutor is priced in
-        </span>
-        <SearchSelect
-          name="currency"
-          label="Currency"
-          value={currency}
-          onChange={setCurrency}
-          options={ADMIN_CURRENCY_OPTIONS}
-          searchPlaceholder="Search currency"
-          className="h-10 w-full rounded-md border px-3 text-sm font-semibold [background:var(--ac-surface)] [border-color:var(--ac-line-strong)] [color:var(--ac-ink)]"
-        />
-        <p className="mt-1" style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
-          Every price a parent sees is quoted in this, and converted from it when they pick their own.
-        </p>
-      </div>
+      {rates && (
+        <div>
+          <span
+            className="mb-1 block text-xs font-black uppercase tracking-wider"
+            style={{ color: "var(--ac-ink-3)" }}
+          >
+            Currency the tutor is priced in
+          </span>
+          <SearchSelect
+            name="currency"
+            label="Currency"
+            value={currency}
+            onChange={setCurrency}
+            options={ADMIN_CURRENCY_OPTIONS}
+            searchPlaceholder="Search currency"
+            className="h-10 w-full rounded-md border px-3 text-sm font-semibold [background:var(--ac-surface)] [border-color:var(--ac-line-strong)] [color:var(--ac-ink)]"
+          />
+          <p className="mt-1" style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
+            Every price a parent sees is quoted in this, and converted from it when they pick their own.
+          </p>
+        </div>
+      )}
       <Textarea
         name="education"
         label="Education background (one qualification per line — e.g. B.Tech Computer Science, Amity University). Each line shows as its own card at the top of the public profile."

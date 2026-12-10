@@ -181,6 +181,9 @@ export const EVENTS: readonly EventDefinition[] = [
   { type: "payout.initiated", label: "Payout initiated", group: "Money", audiences: ["tutor", "staff"], transactional: true },
   { type: "payout.paid", label: "Payout paid", group: "Money", audiences: ["tutor", "staff"], transactional: true, wired: true, directSend: "The tutor already gets an in-app notice when a payout is marked paid, so an in-app rule does not add a second one." },
   { type: "payout.failed", label: "Payout failed", group: "Money", audiences: ["tutor", "staff"], transactional: true, urgent: true },
+  // Sent directly by `alertPayoutChange` (tutor/_lib/payout-alert.ts), not through a rule: a security notice
+  // the tutor must get even when the marketing kill switch or the volume ceiling is on.
+  { type: "payout.details_changed", label: "Payout details changed", group: "Money", audiences: ["tutor"], transactional: true, urgent: true, directSend: "IB Gram already emails and notifies the tutor whenever their bank or UPI details change, so a rule here would send a second copy." },
 
   // --- reviews ------------------------------------------------------------
   { type: "review.requested", label: "Review requested", group: "Reviews", audiences: ["student", "tutor", "staff"] },

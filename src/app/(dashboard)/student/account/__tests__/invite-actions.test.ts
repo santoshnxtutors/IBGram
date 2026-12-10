@@ -12,9 +12,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  *      guard treats as transactional (no kill switch, no per-recipient cap),
  *      so the form was a relay to any address until the platform's hourly
  *      ceiling queued everybody else's mail.
+ *   3. **Not in a household with another student.** A parent's place is one
+ *      row for the whole household, so a parent one student invites (or
+ *      re-invites with chat) would see the other student's classes, invoices
+ *      and messages too.
  */
 
-type Membership = { familyId: string; role: string };
+type Membership = { familyId: string; userId: string; role: string; leftAt?: Date };
 type Invite = { invitedByUserId: string; createdAt: Date };
 
 const h = vi.hoisted(() => ({
@@ -29,7 +33,15 @@ const db = vi.hoisted(() => ({
   familyMember: {
     // `findFirst` is what the household lookup used before: the earliest membership, any role.
     findFirst: vi.fn(async () => h.memberships[0] ?? null),
-    findMany: vi.fn(async () => h.memberships),
+    // The caller's own memberships, or a household's members: whichever the `where` names.
+    findMany: vi.fn(async ({ where }: { where: { userId?: string; familyId?: string; leftAt?: null } }) =>
+      h.memberships.filter(
+        (m) =>
+          (where.userId === undefined || m.userId === where.userId) &&
+          (where.familyId === undefined || m.familyId === where.familyId) &&
+          (!("leftAt" in where) || !m.leftAt),
+      ),
+    ),
     create: vi.fn(async ({ data }: { data: Membership }) => void h.memberships.push(data)),
   },
   family: { create: vi.fn(async () => ({ id: "fam-new" })) },
@@ -76,7 +88,7 @@ beforeEach(() => {
 
 describe("sendParentInvite", () => {
   it("refuses a parent, and attaches nothing to the child's household", async () => {
-    h.memberships = [{ familyId: "fam-child", role: "parent" }];
+    h.memberships = [{ familyId: "fam-child", userId: "u-asha", role: "parent" }];
 
     const result = await invite("someone@example.com", { chat: "on" });
 
@@ -87,7 +99,7 @@ describe("sendParentInvite", () => {
   });
 
   it("still lets the student invite into their own household", async () => {
-    h.memberships = [{ familyId: "fam-own", role: "Student" }];
+    h.memberships = [{ familyId: "fam-own", userId: "u-asha", role: "Student" }];
 
     expect(await invite("mum@example.com")).toMatchObject({ ok: true });
     expect(db.parentInvite.create).toHaveBeenCalledWith({ data: expect.objectContaining({ familyId: "fam-own" }) });
@@ -110,5 +122,31 @@ describe("sendParentInvite", () => {
     h.invites = Array.from({ length: 5 }, () => ({ invitedByUserId: "u-asha", createdAt: yesterday }));
 
     expect(await invite("dad@example.com")).toMatchObject({ ok: true });
+  });
+});
+
+describe("sendParentInvite in a household with a second student", () => {
+  beforeEach(() => {
+    h.memberships = [
+      { familyId: "fam-shared", userId: "u-asha", role: "student" },
+      { familyId: "fam-shared", userId: "u-ravi", role: "Student" },
+      { familyId: "fam-shared", userId: "u-dad", role: "parent" },
+    ];
+  });
+
+  it("refuses, with no row, no email and no older link withdrawn", async () => {
+    const result = await invite("dad@example.com", { chat: "on" });
+
+    expect(result).toEqual({ ok: false, message: expect.stringContaining("another student in your household") });
+    expect(db.parentInvite.create).not.toHaveBeenCalled();
+    expect(db.parentInvite.updateMany).not.toHaveBeenCalled();
+    expect(h.sendGuardedEmail).not.toHaveBeenCalled();
+  });
+
+  it("does not count a student who has left", async () => {
+    h.memberships[1]!.leftAt = new Date(Date.now() - 24 * 60 * 60 * 1000);
+
+    expect(await invite("dad@example.com")).toMatchObject({ ok: true });
+    expect(db.parentInvite.create).toHaveBeenCalledWith({ data: expect.objectContaining({ familyId: "fam-shared" }) });
   });
 });

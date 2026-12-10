@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { isMissingColumnError } from "@/lib/db-errors";
 import { columnReady } from "@/lib/admin/schema-ready";
 
-import type { StaffContext } from "./access";
+import { REACH_ALL, type StaffContext } from "./access";
 import { eraseAccountAs } from "./account-control";
 
 /**
@@ -27,6 +27,9 @@ export const DELETION_SWEEPER: StaffContext = {
   level: "viewer",
   capabilities: new Set(),
   scopes: [],
+  roleId: null,
+  roleName: null,
+  reach: REACH_ALL,
   impersonating: null,
   ip: null,
   userAgent: null,

@@ -253,7 +253,7 @@ export default async function AdminWorkPage() {
       console.error("[work] could not load comments:", error);
       return null;
     }),
-    loadCallTargets(rows).catch((error: unknown) => {
+    loadCallTargets(rows, viewer).catch((error: unknown) => {
       console.error("[work] could not resolve call numbers:", error);
       return new Map<string, CallTarget>();
     }),

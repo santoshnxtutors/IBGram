@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 /** The tutor module must not reach into the admin console's internals. */
-const ROOTS = ["src/app/(dashboard)/tutor", "src/components/tutor", "src/lib/tutor"];
+const ROOTS = ["src/app/(dashboard)/tutor", "src/components/tutor", "src/lib/tutor", "src/app/api/tutor"];
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

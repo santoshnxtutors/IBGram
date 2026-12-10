@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { z } from "zod";
 
-import { readDocument, sanitiseFilenameForHeader } from "@/app/admin/_lib/documents";
+import { readDocument, sanitiseFilenameForHeader } from "@/lib/documents/private-documents";
 import { prisma } from "@/lib/db";
 import { getServerUser } from "@/lib/auth/server";
 import { jsonNoStore } from "@/lib/cache/revalidation";

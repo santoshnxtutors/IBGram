@@ -123,6 +123,77 @@ describe("scopeWhere", () => {
   });
 });
 
+describe("record reach on the demand desk and the work queue", () => {
+  const reach = (mode: "all" | "team" | "own", staffIds: string[] = [], teamIds: string[] = []) => ({ mode, staffIds, teamIds });
+
+  const DESK: Row[] = [
+    { id: "d-mine", ownerId: "me", teamId: null, city: "Gurgaon", source: null },
+    { id: "d-report", ownerId: "my-report", teamId: null, city: "Mumbai", source: null },
+    { id: "d-my-team", ownerId: null, teamId: "team_A", city: "Gurgaon", source: null },
+    { id: "d-other", ownerId: "someone", teamId: "team_B", city: "Gurgaon", source: null },
+    { id: "d-unassigned", ownerId: null, teamId: null, city: "Gurgaon", source: null },
+  ];
+  const WORK: Row[] = [
+    { id: "w-mine", assigneeId: "me" },
+    { id: "w-report", assigneeId: "my-report" },
+    { id: "w-other", assigneeId: "someone" },
+    { id: "w-unassigned", assigneeId: null },
+  ];
+
+  it("leaves an all-reach viewer unfiltered, and reach absent reads as all", () => {
+    for (const surface of ["demand", "work"] as const) {
+      expect(scopeWhere({ scopes: [], staffId: "me", reach: reach("all") }, surface)).toBeNull();
+      expect(scopeWhere({ scopes: [], staffId: "me" }, surface)).toBeNull();
+    }
+  });
+
+  it("shows an own-reach viewer only what is assigned to them", () => {
+    const own = { scopes: [], staffId: "me", reach: reach("own", ["me"]) };
+    expect(visible(DESK, scopeWhere(own, "demand"))).toEqual(["d-mine"]);
+    expect(visible(WORK, scopeWhere(own, "work"))).toEqual(["w-mine"]);
+  });
+
+  it("shows a team-reach viewer their people's rows and their teams' leads, never the unassigned", () => {
+    const team = { scopes: [], staffId: "me", reach: reach("team", ["me", "my-report"], ["team_A"]) };
+    expect(visible(DESK, scopeWhere(team, "demand"))).toEqual(["d-mine", "d-report", "d-my-team"]);
+    expect(visible(WORK, scopeWhere(team, "work"))).toEqual(["w-mine", "w-report"]);
+  });
+
+  it("narrows a team reach with no teams to its people", () => {
+    const team = { scopes: [], staffId: "me", reach: reach("team", ["my-report"]) };
+    expect(scopeWhere(team, "demand")).toEqual({ ownerId: { in: ["me", "my-report"] } });
+    expect(visible(DESK, scopeWhere(team, "demand"))).toEqual(["d-mine", "d-report"]);
+  });
+
+  it("ANDs reach onto territory: a team lead in Gurgaon sees their team's Gurgaon leads only", () => {
+    const viewer = { scopes: GURGAON_OPERATOR.scopes, staffId: "me", reach: reach("team", ["me", "my-report"], ["team_A"]) };
+    const where = scopeWhere(viewer, "demand", NOW);
+    expect(where).toHaveProperty("AND");
+    expect(visible(DESK, where)).toEqual(["d-mine", "d-my-team"]);
+  });
+
+  it("never gives the work queue NO_ROWS from territory: it has no place, only reach narrows it", () => {
+    expect(scopeWhere({ scopes: GURGAON_OPERATOR.scopes, staffId: "me" }, "work", NOW)).toBeNull();
+    expect(scopeWhere(LAPSED, "work", NOW)).toBeNull();
+    const own = { scopes: GURGAON_OPERATOR.scopes, staffId: "me", reach: reach("own", ["me"]) };
+    expect(scopeWhere(own, "work", NOW)).toEqual({ assigneeId: { in: ["me"] } });
+  });
+
+  it("does not let reach narrow the other surfaces", () => {
+    const own = { scopes: [], staffId: "me", reach: reach("own", ["me"]) };
+    for (const surface of ["tutors", "students", "leads", "reviews", "payments", "demos"] as const) {
+      expect(scopeWhere(own, surface), surface).toBeNull();
+    }
+  });
+
+  it("fails closed when there is no id to match on", () => {
+    expect(scopeWhere({ scopes: [], reach: reach("own") }, "demand")).toEqual(NO_ROWS);
+    expect(scopeWhere({ scopes: [], reach: reach("team", [], ["team_A"]) }, "work")).toEqual(NO_ROWS);
+    // The first reach id stands in for a missing staffId.
+    expect(scopeWhere({ scopes: [], reach: reach("own", ["me"]) }, "work")).toEqual({ assigneeId: { in: ["me"] } });
+  });
+});
+
 describe("withScope", () => {
   it("leaves the where alone for an unscoped person", () => {
     const where = { status: "new" };

@@ -47,6 +47,59 @@ const CARDS = [
   { status: "failed", label: "Failed", tone: "sky" },
 ] as const;
 
+const FIELD =
+  "min-w-0 rounded-[var(--ac-radius-sm)] border px-2.5 py-1.5 text-[length:var(--ac-text-sm)]";
+const FIELD_STYLE = { borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" };
+const BUTTON =
+  "rounded-[var(--ac-radius-sm)] border px-3 py-1.5 text-[length:var(--ac-text-xs)] font-semibold";
+const BUTTON_STYLE = { borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-navy-500)" };
+
+const DATE_KEYS = ["month", "from", "to"] as const;
+const MONTH_RE = /^(\d{4})-(0[1-9]|1[0-2])$/;
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Midnight of a calendar day in India, where the business keeps its books. */
+function istDay(day: string): Date | null {
+  const at = new Date(`${day}T00:00:00+05:30`);
+  return Number.isNaN(at.getTime()) ? null : at;
+}
+
+/**
+ * The period from `?month=YYYY-MM`, or `?from=` / `?to=` (days, both
+ * inclusive). Month wins when both are sent. Matches the Date column: the paid
+ * time, or the created time for a row never paid.
+ */
+function datePeriod(query: Record<string, string | string[] | undefined>) {
+  const pick = (key: string) => (typeof query[key] === "string" ? (query[key] as string) : "");
+  const month = MONTH_RE.exec(pick("month"));
+  let gte: Date | null = null;
+  let lt: Date | null = null;
+  let label = "";
+  const params: Record<string, string> = {};
+  if (month) {
+    const [, y, m] = month;
+    const next = m === "12" ? `${Number(y) + 1}-01` : `${y}-${String(Number(m) + 1).padStart(2, "0")}`;
+    gte = istDay(`${y}-${m}-01`);
+    lt = istDay(`${next}-01`);
+    label = new Date(Number(y), Number(m) - 1, 1).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+    params.month = month[0];
+  } else {
+    const from = DAY_RE.test(pick("from")) ? istDay(pick("from")) : null;
+    const to = DAY_RE.test(pick("to")) ? istDay(pick("to")) : null;
+    if (from) (gte = from), (params.from = pick("from"));
+    if (to) (lt = new Date(to.getTime() + 86_400_000)), (params.to = pick("to"));
+    const day = (d: string) => istDay(d)!.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
+    label = from && to ? `${day(pick("from"))} – ${day(pick("to"))}` : from ? `from ${day(pick("from"))}` : to ? `up to ${day(pick("to"))}` : "";
+  }
+  if (!gte && !lt) return null;
+  const range = { ...(gte && { gte }), ...(lt && { lt }) };
+  return {
+    label,
+    params,
+    where: { OR: [{ paidAt: range }, { paidAt: null, createdAt: range }] },
+  };
+}
+
 /** Statuses that hold money against a payment — the same set the actions use. */
 const REFUND_SHOWN = new Set(["requested", "approved", "processing", "settled"]);
 
@@ -246,13 +299,13 @@ export default async function AdminPaymentsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireCapability("money.view");
+  const viewer = await requireCapability("money.view");
 
   const query = await searchParams;
   const { status } = query;
   const requested = typeof status === "string" ? status : undefined;
   // A saved view's (or the filter sheet's) clauses, validated against the payments surface.
-  const clauses = validateFilters(parseFilters(query[FILTER_PARAM]), PAYMENT_FIELDS);
+  const clauses = validateFilters(parseFilters(query[FILTER_PARAM]), PAYMENT_FIELDS, viewer.capabilities);
 
   /**
    * Paid is the default, not "everything".
@@ -285,8 +338,15 @@ export default async function AdminPaymentsPage({
           : { key: "status", op: "in", value: CARDS.map((card) => card.status) },
       ];
 
+  const period = datePeriod(query);
+  // Card and "Show all" links keep the chosen period.
+  const periodQs = period ? `&${new URLSearchParams(period.params)}` : "";
+  const filterWhere = clauses.length > 0 ? toPrismaWhere(clauses, PAYMENT_FIELDS) : undefined;
+  const where =
+    filterWhere && period ? { AND: [filterWhere, period.where] } : (filterWhere ?? period?.where);
+
   const [{ rows: items, error: dbError }, mayRecord, mayRefund] = await Promise.all([
-    listPayments(500, clauses.length > 0 ? toPrismaWhere(clauses, PAYMENT_FIELDS) : undefined),
+    listPayments(500, where),
     can("payments.record"),
     can("leads.refund"),
   ]);
@@ -323,13 +383,55 @@ export default async function AdminPaymentsPage({
         title="Payments"
         description="Every order with its status, method, gateway reference, person and what was bought. Click a card to filter; open a row for its invoice and event trail."
       />
+      <form method="get" action="/admin/payments/" className="mb-4 flex flex-wrap items-end gap-3 text-sm text-[var(--ac-ink-2)]">
+        {/* Everything else in the URL (status, filters, saved view) rides along. */}
+        {Object.entries(query).map(([key, value]) =>
+          typeof value === "string" && !(DATE_KEYS as readonly string[]).includes(key) ? (
+            <input key={key} type="hidden" name={key} value={value} />
+          ) : null,
+        )}
+        <label className="flex flex-col gap-1">
+          Month
+          <input type="month" name="month" defaultValue={period?.params.month ?? ""} className={FIELD} style={FIELD_STYLE} />
+        </label>
+        <span className="pb-2">or</span>
+        <label className="flex flex-col gap-1">
+          From
+          <input type="date" name="from" defaultValue={period?.params.from ?? ""} className={FIELD} style={FIELD_STYLE} />
+        </label>
+        <label className="flex flex-col gap-1">
+          To
+          <input type="date" name="to" defaultValue={period?.params.to ?? ""} className={FIELD} style={FIELD_STYLE} />
+        </label>
+        <button type="submit" className={BUTTON} style={BUTTON_STYLE}>
+          Apply dates
+        </button>
+        {period && (
+          <Link
+            href={`/admin/payments/?${new URLSearchParams(
+              Object.entries(query).filter(
+                (entry): entry is [string, string] =>
+                  typeof entry[1] === "string" && !(DATE_KEYS as readonly string[]).includes(entry[0]),
+              ),
+            )}`}
+            className="pb-2 font-semibold text-[var(--ac-azure-600)] hover:underline"
+          >
+            Clear dates
+          </Link>
+        )}
+      </form>
+
       <div className="mb-5 grid gap-4 md:grid-cols-3">
         {CARDS.map((card) => (
           <Link
             key={card.status}
             // Clicking the active card again shows everything. Explicitly
             // `?status=all`, because the bare path now means "paid".
-            href={filter === card.status ? "/admin/payments/?status=all" : `/admin/payments/?status=${card.status}`}
+            href={
+              filter === card.status
+                ? `/admin/payments/?status=all${periodQs}`
+                : `/admin/payments/?status=${card.status}${periodQs}`
+            }
             aria-current={filter === card.status ? "true" : undefined}
             className={`block rounded-xl transition hover:opacity-90 ${filter === card.status ? "ring-2 ring-[var(--ac-azure-500)]" : ""}`}
           >
@@ -358,9 +460,10 @@ export default async function AdminPaymentsPage({
                 {filter
                   ? `Showing ${filter} payments only — ${shown.length} of ${items.length}`
                   : `Showing all ${items.length} payments`}
+                {period && ` · ${period.label}`}
                 {filter && (
                   <Link
-                    href="/admin/payments/?status=all"
+                    href={`/admin/payments/?status=all${periodQs}`}
                     className="ml-3 font-semibold text-[var(--ac-ok)] hover:underline"
                   >
                     Show all {items.length}
@@ -401,6 +504,8 @@ export default async function AdminPaymentsPage({
               empty={
                 clauses.length > 0
                   ? { title: "No payment matches this filter", detail: "Clear a filter above to widen the list." }
+                  : period
+                  ? { title: `No payments in ${period.label}`, detail: "Pick another month or clear the dates." }
                   : {
                       title: filter ? `No ${filter} payments` : "No payments yet",
                       detail: filter

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { activeStaffHolding } from "@/app/admin/_lib/role-columns";
 import { prisma } from "@/lib/db";
 
 import { absoluteLink, sendReminder, type ReminderRecipient } from "@/lib/sessions/reminders";
@@ -87,17 +88,14 @@ export async function sweepDemoReminders(now: Date = new Date()): Promise<Remind
   const due = dueReminders(candidates, now);
   if (due.length === 0) return { scanned: candidates.length, sent: [], notified: 0, emailed: 0 };
 
-  // Active staff only, and never a viewer: a viewer cannot reschedule, cancel
-  // or chase a demo, so a reminder in their inbox is noise they cannot clear.
-  // Resolved once — an empty list means the stamp and the audit row still
-  // happen, because dropping them to wait for staffing would re-remind every
-  // booking on the next pass.
-  const recipients = await prisma.staffMember.findMany({
-    where: { status: "active", level: { not: "viewer" } },
-    orderBy: { createdAt: "asc" },
-    take: RECIPIENT_LIMIT,
-    select: { id: true },
-  });
+  // Active staff who can work leads (leads.manage) only: anyone else cannot
+  // reschedule, cancel or chase a demo, so a reminder in their inbox is noise
+  // they cannot clear. Resolved once — an empty list means the stamp and the
+  // audit row still happen, because dropping them to wait for staffing would
+  // re-remind every booking on the next pass.
+  const recipients = (await activeStaffHolding("leads.manage", now))
+    .slice(0, RECIPIENT_LIMIT)
+    .map((id) => ({ id }));
 
   const sent: Array<{ id: string; kind: ReminderKind }> = [];
   let notified = 0;

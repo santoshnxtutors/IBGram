@@ -37,6 +37,7 @@ const h = vi.hoisted(() => ({
   teamMemberFindMany: vi.fn(),
   nextLeadId: vi.fn(),
   showContact: vi.fn(),
+  viewer: {} as Record<string, unknown>,
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -59,7 +60,8 @@ vi.mock("@/app/admin/_components/AdminShell", () => ({
 vi.mock("@/app/admin/_lib/access", () => ({
   // The desk reads `staffId` to decide whether a row is already yours.
   // `scopes: []` is an unscoped viewer: the desk narrows by territory now.
-  requireCapability: vi.fn(async () => ({ staffId: "viewer-1", scopes: [] })),
+  // `capabilities` decides whether lead value (money) is drawn at all.
+  requireCapability: vi.fn(async () => h.viewer),
   // Saved views belong to a StaffMember; the tab strip hides "save" without
   // one. Must be present even though the page tolerates it failing — vitest
   // throws on reading an export a mock does not declare, which no `.catch` sees.
@@ -138,6 +140,7 @@ function lead(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  h.viewer = { staffId: "viewer-1", scopes: [], capabilities: new Set(["leads.view", "leads.manage", "money.view"]) };
   h.showContact.mockResolvedValue(false);
   h.count.mockResolvedValue(0);
   h.findMany.mockResolvedValue([lead()]);
@@ -376,5 +379,69 @@ describe("resolving the person behind each lead", () => {
     const html = await render();
     expect(html).toContain("Contact form");
     expect(html).not.toContain("undefined");
+  });
+});
+
+/**
+ * A lead's value is money: without `money.view` it never reaches the browser,
+ * and it cannot be reached sideways through a filter or a sort either.
+ */
+describe("lead value", () => {
+  beforeEach(() => {
+    h.viewer = { staffId: "viewer-1", scopes: [], capabilities: new Set(["leads.view", "leads.manage"]) };
+    h.findMany.mockResolvedValue([lead({ value: { toString: () => "45000" } })]);
+  });
+
+  it("is neither selected nor drawn without money.view", async () => {
+    const html = await render();
+    expect(h.findMany.mock.calls[0]![0].select.value).toBe(false);
+    expect(html).not.toContain("45000");
+    expect(html).not.toContain("45,000");
+    expect(html).not.toContain("Edit value");
+    expect(html).not.toContain(">Value<");
+  });
+
+  it("cannot be filtered or sorted on without money.view", async () => {
+    await render({ f: "value:gt:40000~stage:is:new", sort: "-value,stage" });
+    expect(h.findMany.mock.calls[0]![0].where).toEqual({ AND: [{ stage: "new" }] });
+    expect(h.findMany.mock.calls[0]![0].orderBy).toEqual([{ stage: "asc" }]);
+  });
+
+  it("is drawn, editable and sortable with money.view", async () => {
+    h.viewer = { ...h.viewer, capabilities: new Set(["leads.view", "leads.manage", "money.view"]) };
+    const html = await render({ sort: "-value" });
+    expect(html).toContain("Edit value");
+    expect(h.findMany.mock.calls[0]![0].orderBy).toEqual([{ value: "desc" }]);
+  });
+
+  it("can be filtered on with money.view", async () => {
+    h.viewer = { ...h.viewer, capabilities: new Set(["leads.view", "leads.manage", "money.view"]) };
+    await render({ f: "value:gt:40000" });
+    expect(h.findMany.mock.calls[0]![0].where).toEqual({ AND: [{ value: { gt: 40000 } }] });
+  });
+});
+
+/** Record reach: whose leads the desk, its counts and its rail show. */
+describe("record reach", () => {
+  it("shows an 'own' viewer only the leads assigned to them, in the queue and every count", async () => {
+    h.viewer = { ...h.viewer, reach: { mode: "own", staffIds: ["viewer-1"], teamIds: [] } };
+    await render();
+    expect(h.findMany.mock.calls[0]![0].where).toEqual({ ownerId: { in: ["viewer-1"] } });
+    expect(h.count).toHaveBeenCalled();
+    for (const [args] of h.count.mock.calls) expect(JSON.stringify(args.where)).toContain('"ownerId":{"in":["viewer-1"]}');
+  });
+
+  it("shows a 'team' viewer their team's leads and the leads routed to their teams", async () => {
+    h.viewer = { ...h.viewer, reach: { mode: "team", staffIds: ["viewer-1", "mate-1"], teamIds: ["team-1"] } };
+    await render();
+    expect(h.findMany.mock.calls[0]![0].where).toEqual({
+      OR: [{ ownerId: { in: ["viewer-1", "mate-1"] } }, { teamId: { in: ["team-1"] } }],
+    });
+  });
+
+  it("shows an 'all' viewer the whole desk", async () => {
+    h.viewer = { ...h.viewer, reach: { mode: "all", staffIds: [], teamIds: [] } };
+    await render();
+    expect(h.findMany.mock.calls[0]![0].where).toEqual({});
   });
 });

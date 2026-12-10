@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { cancellationOutcome } from "@/lib/student/cancellation";
 import type { StudentClass, StudentHomeworkDoubt } from "@/lib/student/classes-loader";
 import type { MyHomework } from "@/lib/tutor/homework";
 
@@ -226,5 +227,93 @@ describe("ClassesBoard homework", () => {
     expect((await screen.findByRole("alert")).textContent).toMatch(/listed without its due dates/);
     expect(screen.getByText(/Paper 2, questions 4 to 7/)).toBeTruthy();
     expect(screen.queryByText(/^Overdue/)).toBeNull();
+  });
+});
+
+describe("ClassesBoard cancelled class", () => {
+  /** A class the student cancelled, as the schedule action stores it. */
+  const cancelled = (over: Partial<StudentClass>) =>
+    klass({
+      status: "cancelled",
+      attendance: null,
+      topicsCovered: null,
+      homework: null,
+      lessonNoteId: null,
+      cancelledBy: "student",
+      ...over,
+    });
+
+  it("shows what was charged from the fee column, beside a note that names no amount", async () => {
+    // Five hours' notice at a 50% fee on a ₹1,500.00 class.
+    const { note } = cancellationOutcome({
+      startsAt: Date.parse("2026-11-25T10:00:00.000Z"),
+      now: Date.parse("2026-11-25T05:00:00.000Z"),
+      policy: { freeHours: 24, lateFeePercent: 50, sessionValueMinor: 150_000, currency: "INR", consumesSession: true },
+    });
+    board({ classes: [cancelled({ cancellationFee: "750.00", cancellationNote: `${note} — Exam clash` })] });
+
+    const row = (await screen.findByText("Fee: ₹750.00")).closest("li")!;
+    const shown = within(row).getByText(/inside the 24-hour notice period/).textContent;
+    expect(shown).toContain("50% of the class value. — Exam clash");
+    expect(shown).not.toMatch(/₹|\d\.\d{2}/);
+  });
+
+  it("shows no fee line when nothing was charged", async () => {
+    board({ classes: [cancelled({ cancellationFee: "0.00", cancellationNote: "Cancelling this class now is free." })] });
+
+    await screen.findByText("Cancelling this class now is free.");
+    expect(screen.queryByText(/^Fee:/)).toBeNull();
+  });
+
+  it("shows the fee the IBGram team charged for a missed class", async () => {
+    board({ classes: [cancelled({ status: "no_show", cancelledBy: "admin", cancellationFee: "1500.00" })] });
+
+    expect(await screen.findByText("Fee: ₹1,500.00")).toBeTruthy();
+  });
+});
+
+describe("ClassesBoard class moved late", () => {
+  /** Still scheduled, two days after NOW, as a late move leaves it. */
+  const moved = (over: Partial<StudentClass>) =>
+    klass({
+      status: "scheduled",
+      scheduledAt: new Date("2026-12-02T10:00:00.000Z"),
+      attendance: null,
+      topicsCovered: null,
+      homework: null,
+      lessonNoteId: null,
+      ...over,
+    });
+
+  /** What `rescheduleClassAction` stores for a move with five hours' notice at a 50% fee. */
+  const lateNote = `Moved late. ${
+    cancellationOutcome({
+      startsAt: Date.parse("2026-11-25T10:00:00.000Z"),
+      now: Date.parse("2026-11-25T05:00:00.000Z"),
+      action: "reschedule",
+      policy: { freeHours: 24, lateFeePercent: 50, sessionValueMinor: 150_000, currency: "INR", consumesSession: true },
+    }).note
+  }`;
+
+  it("keeps the fee the move charged on the upcoming row, without the note", async () => {
+    board({ classes: [moved({ cancellationFee: "750.00", cancellationNote: lateNote })] });
+
+    const row = (await screen.findByText(/Moved late · Fee: ₹750\.00/)).closest("li")!;
+    expect(row.textContent).not.toContain("notice period");
+  });
+
+  it("keeps it on a still-scheduled class whose time has passed", async () => {
+    board({
+      classes: [moved({ scheduledAt: new Date("2026-11-29T10:00:00.000Z"), cancellationFee: "750.00", cancellationNote: lateNote })],
+    });
+
+    expect(await screen.findByText("Moved late · Fee: ₹750.00")).toBeTruthy();
+  });
+
+  it("says nothing of a move on a class that was not charged for one", async () => {
+    board({ classes: [moved({}), moved({ id: "ts_2", cancellationFee: "0.00" })] });
+
+    expect(await screen.findAllByText(/^Online · 60 minutes/)).toHaveLength(2);
+    expect(screen.queryByText(/Moved late/)).toBeNull();
   });
 });

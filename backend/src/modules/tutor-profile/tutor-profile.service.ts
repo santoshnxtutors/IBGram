@@ -52,6 +52,41 @@ export function parseCurrency(input: unknown): { ok: true; value: string } | { o
   return /^[A-Z]{3}$/.test(text) ? { ok: true, value: text } : { ok: false, error: "Choose a currency." };
 }
 
+/**
+ * The platform band a tutor's own rate must sit in (teacherplan Decision 4:
+ * "tutor proposes within a platform band, ops can override"). Held in INR and
+ * compared through the latest `FxRate`, so one band covers every currency.
+ *
+ * ponytail: constants, because no setting exists yet; move them to a Setting
+ * row when ops need to change the band without a deploy.
+ */
+export const RATE_BAND_INR = { min: 300, max: 25_000 } as const;
+
+/**
+ * Why this rate is outside the band, or null when it is inside.
+ *
+ * `inrPerUnit` is rupees per one unit of `currency` (1 for INR, `FxRate.rate`
+ * otherwise). No rate means no check is possible, and that refuses rather than
+ * waves the number through: picking an unpriced currency must not be a way
+ * round the band.
+ */
+export function rateBandProblem(rate: string, currency: string, inrPerUnit: number | null): string | null {
+  if (!inrPerUnit || !Number.isFinite(inrPerUnit) || inrPerUnit <= 0) {
+    return `We cannot check a rate in ${currency} yet. Set it in INR or a major currency, or leave it blank and the IBGram team will set it.`;
+  }
+  const inr = Number(rate) * inrPerUnit;
+  if (inr >= RATE_BAND_INR.min && inr <= RATE_BAND_INR.max) return null;
+  const low = Math.ceil(RATE_BAND_INR.min / inrPerUnit).toLocaleString("en-IN");
+  const high = Math.floor(RATE_BAND_INR.max / inrPerUnit).toLocaleString("en-IN");
+  return `Hourly rates on IBGram run from ${low} to ${high} ${currency}. Message the IBGram team if yours needs to sit outside that.`;
+}
+
+/** Same rate, null included. Decimal and string compared as numbers. */
+function sameRate(stored: { toString(): string } | null, next: string | null): boolean {
+  if (stored === null || next === null) return stored === null && next === null;
+  return Number(stored.toString()) === Number(next);
+}
+
 
 const MODES = ["online", "home", "hybrid"] as const;
 const PROGRAMMES = ["PYP", "MYP", "DP"] as const;
@@ -95,8 +130,10 @@ const profileInput = z
       }
       return parsed.value;
     }),
+    // Missing keeps the tutor's current currency (or INR for a new profile) —
+    // an older client that never sends it must not reset an operator's choice.
     currency: z.unknown().transform((value, ctx) => {
-      if (value === undefined || value === null || value === "") return "INR";
+      if (value === undefined || value === null || value === "") return null;
       const parsed = parseCurrency(value);
       if (!parsed.ok) {
         ctx.addIssue({ code: "custom", message: parsed.error });
@@ -436,6 +473,34 @@ export async function upsertMyTutorProfile(userId: string, body: unknown): Promi
 
   await prisma.$transaction(
     async (tx) => {
+      const existing = await tx.tutor.findUnique({ where: { userId }, include: { profile: { select: { metadata: true } } } });
+      const currency = input.currency ?? existing?.currency ?? "INR";
+      const wantedSlug = input.slug && input.slug !== existing?.slug ? input.slug : null;
+
+      // Once approved, the public link and the currency families are quoted in
+      // are fixed: links are already shared and indexed, and a currency swap
+      // re-prices every package. Ops change them from the admin editor.
+      if (existing?.approved) {
+        if (currency !== existing.currency) {
+          throw new AppError(403, "CURRENCY_LOCKED", `Your currency is fixed at ${existing.currency} now your profile is approved. Message the IBGram team to change it.`);
+        }
+        if (wantedSlug) {
+          throw new AppError(403, "SLUG_LOCKED", "Your profile link is fixed now your profile is approved — families and search engines already use it. Message the IBGram team to change it.");
+        }
+      }
+
+      // Checked only when the tutor changes it, so a rate ops set outside the
+      // band survives the tutor saving the rest of the profile.
+      const rateChanged = !existing || !sameRate(existing.hourlyRate, input.hourlyRate) || currency !== existing.currency;
+      if (rateChanged && input.hourlyRate !== null) {
+        const fx =
+          currency === "INR"
+            ? null
+            : await tx.fxRate.findFirst({ where: { currency }, orderBy: { asOf: "desc" }, select: { rate: true } });
+        const problem = rateBandProblem(input.hourlyRate, currency, currency === "INR" ? 1 : fx ? Number(fx.rate) : null);
+        if (problem) throw new AppError(400, "RATE_OUT_OF_BAND", problem);
+      }
+
       const city = await resolveCity(tx, input);
       await tx.user.update({
         where: { id: userId },
@@ -451,15 +516,13 @@ export async function upsertMyTutorProfile(userId: string, body: unknown): Promi
         about: input.about || null,
         experienceYears: input.experienceYears,
         hourlyRate: input.hourlyRate,
-        currency: input.currency,
+        currency,
         faqs: input.faqs,
       };
 
-      const existing = await tx.tutor.findUnique({ where: { userId }, include: { profile: { select: { metadata: true } } } });
       // An uploaded photo wins; otherwise keep the current one, or fall back to the Google picture.
       const avatarUrl = input.avatarUrl ?? existing?.avatarUrl ?? user.avatarUrl;
 
-      const wantedSlug = input.slug && input.slug !== existing?.slug ? input.slug : null;
       if (wantedSlug) {
         if (wantedSlug.length < 3) throw new AppError(400, "INVALID_SLUG", "Profile link must be at least 3 characters.");
         const taken = await tx.tutor.findUnique({ where: { slug: wantedSlug }, select: { id: true } });
@@ -480,6 +543,21 @@ export async function upsertMyTutorProfile(userId: string, body: unknown): Promi
               verified: false,
             },
           });
+
+      // Money: every rate a tutor sets for themselves is on the record, with
+      // what it replaced, so ops can see who priced what and when.
+      if (existing && rateChanged) {
+        await tx.auditLog.create({
+          data: {
+            actorId: userId,
+            action: "tutor.rate_changed",
+            entityType: "Tutor",
+            entityId: tutor.id,
+            beforeJson: { hourlyRate: existing.hourlyRate?.toString() ?? null, currency: existing.currency },
+            afterJson: { hourlyRate: input.hourlyRate, currency, by: "tutor" },
+          },
+        });
+      }
 
       // metadata is shared with admin-only keys (visibility placements), so merge.
       const metadata = {

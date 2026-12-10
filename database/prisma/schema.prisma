@@ -2062,9 +2062,14 @@ model StaffMember {
   skills       String[]   @default([])
   lastSeenAt   DateTime?
   offboardedAt DateTime?
+  /// The access role (phase17). Null = no role: only named grants count.
+  roleId       String?
+  /// Whose owned records they see: "all" | "team" | "own" (phase17).
+  dataReach    String     @default("all")
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
 
+  role             AccessRole?       @relation("StaffRole", fields: [roleId], references: [id], onDelete: SetNull)
   user             User              @relation("StaffIdentity", fields: [userId], references: [id], onDelete: Cascade)
   reportsTo        StaffMember?      @relation("StaffReports", fields: [reportsToId], references: [id], onDelete: SetNull)
   reports          StaffMember[]     @relation("StaffReports")
@@ -2101,6 +2106,25 @@ model StaffMember {
   @@index([status])
   @@index([level])
   @@index([reportsToId])
+  @@index([roleId])
+}
+
+/// A named bundle of capabilities: the access hierarchy's role (phase17).
+/// A Super Admin creates, renames and re-shapes these; a person holds one.
+model AccessRole {
+  id           String    @id @default(cuid())
+  name         String    @unique
+  description  String?
+  capabilities String[]  @default([])
+  /// Seeded by the migration. Still editable; never deleted.
+  isSystem     Boolean   @default(false)
+  createdById  String?
+  updatedById  String?
+  archivedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  members StaffMember[] @relation("StaffRole")
 }
 
 /// A single capability granted on top of a level. Always carries a written
@@ -2109,6 +2133,8 @@ model StaffGrant {
   id         String    @id @default(cuid())
   staffId    String
   capability String
+  /// "allow" adds the capability; "deny" blocks it whatever the role gives (phase17).
+  effect     String    @default("allow")
   grantedBy  String
   reason     String
   expiresAt  DateTime?
@@ -2502,11 +2528,25 @@ model ConsentRecord {
   createdAt DateTime  @default(now())
   /// Set when withdrawn; the row is never deleted.
   revokedAt DateTime?
+  /// Who put a "parent-for-minor" grant on record: the linked parent's own
+  /// account, or the staff member who recorded it. Never the subject. Null is a
+  /// student's own tick or a guardian-email consent, and neither clears the
+  /// paid-package gate (see `consentState` in src/lib/student/privacy.ts).
+  grantedByUserId  String?
+  /// Guardian-email confirmation from the demo booking sheet: sha256 of the
+  /// emailed single-use token, and when the guardian pressed confirm. A row with
+  /// a hash and no `confirmedAt` is pending; the link expires 7 days after
+  /// `createdAt`. Indexed, not @unique: the hash of a random token cannot
+  /// collide, and the deploy's `db push` (no --accept-data-loss) refuses to
+  /// add a unique constraint to an existing table.
+  confirmTokenHash String?
+  confirmedAt      DateTime?
 
   user   User?   @relation("ConsentUser", fields: [userId], references: [id], onDelete: Cascade)
   family Family? @relation(fields: [familyId], references: [id], onDelete: Cascade)
 
   @@index([userId, kind])
+  @@index([confirmTokenHash])
   @@index([familyId, kind])
 }
 

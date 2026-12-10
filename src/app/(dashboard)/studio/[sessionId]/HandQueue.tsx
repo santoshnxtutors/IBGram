@@ -164,7 +164,7 @@ export function HandQueue({
       void room.localParticipant.publishData(
         new TextEncoder().encode(encodeModeration(message)),
         { reliable: true, topic: MODERATION_TOPIC },
-      );
+      ).catch(() => undefined);
       moveHand({ identity, kind: "hand.lower", at: Date.now() });
       // Kept, so the hand stays down for anybody who reloads after this.
       void recordChannelAction({ roomId, kind: "hand.clear", target: identity });
@@ -414,7 +414,7 @@ export function useSpotlight({
       void room.localParticipant.publishData(
         new TextEncoder().encode(encodeModeration(message)),
         { reliable: true, topic: MODERATION_TOPIC },
-      );
+      ).catch(() => undefined);
       setSpotlightState(identity);
       void spotlightAction({ roomId, identity: identity ?? "" });
     },

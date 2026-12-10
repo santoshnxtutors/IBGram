@@ -20,10 +20,13 @@ import { prisma } from "@/lib/db";
 export const WHISPER_ALERT_TITLE = "Tutor asked for help in class";
 
 export async function routeWhisper(roomId: string, now = new Date()): Promise<"in-room" | "queued" | "sent"> {
-  // In the room: joined, not left, not removed. An invisible observer counts —
-  // they read and answer whispers too.
+  // In the room: joined, not left, not removed — and VISIBLE. An invisible
+  // observer reads whispers live too, but counting them here would let the
+  // tutor learn they are being watched from the answer to any whisper. With
+  // only an invisible observer present the tutor gets exactly the answer an
+  // empty room gives, and the queued item costs nothing.
   const watching = await prisma.studioParticipant.count({
-    where: { roomId, role: "staff", removed: false, joinedAt: { not: null }, leftAt: null },
+    where: { roomId, role: "staff", invisible: false, removed: false, joinedAt: { not: null }, leftAt: null },
   });
   if (watching > 0) return "in-room";
 

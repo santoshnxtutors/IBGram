@@ -23,7 +23,7 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
  */
 
 const db = vi.hoisted(() => ({
-  lead: { findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn(), findFirst: vi.fn() },
+  lead: { findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn(), findFirst: vi.fn(), count: vi.fn() },
   staffMember: { findUnique: vi.fn() },
 }));
 
@@ -271,8 +271,22 @@ describe("nextLeadId", () => {
 
 describe("setLeadValueAction", () => {
   beforeEach(() => {
-    h.requireCapability.mockResolvedValue({ staffId: "me", scopes: [] });
+    h.requireCapability.mockResolvedValue({
+      staffId: "me",
+      scopes: [],
+      capabilities: new Set(["leads.manage", "money.view"]),
+    });
     db.lead.findFirst.mockResolvedValue({ id: "lead-1", value: null, currency: "INR", nextActionAt: null });
+  });
+
+  it("refuses without money.view, before reading the lead, so a guess is never confirmed", async () => {
+    h.requireCapability.mockResolvedValue({ staffId: "me", scopes: [], capabilities: new Set(["leads.manage"]) });
+    await expect(setLeadValueAction(form({ id: "lead-1", value: "1200" }))).resolves.toEqual({
+      ok: false,
+      error: "You do not have access to do that.",
+    });
+    expect(db.lead.findFirst).not.toHaveBeenCalled();
+    expect(db.lead.update).not.toHaveBeenCalled();
   });
 
   it("saves the estimate, as typed with thousands separators, and audits the change", async () => {
@@ -314,6 +328,7 @@ describe("setLeadValueAction", () => {
     h.requireCapability.mockResolvedValue({
       staffId: "me",
       scopes: [{ kind: "city", refId: "gurgaon", startedAt: null, endedAt: null }],
+      capabilities: new Set(["leads.manage", "money.view"]),
     });
     db.lead.findFirst.mockResolvedValue(null);
 
@@ -382,6 +397,25 @@ describe("setNextActionAction", () => {
       ok: false,
       error: "That lead no longer exists.",
     });
+    expect(db.lead.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("record reach", () => {
+  it("refuses to hand on a lead outside an 'own' reach, exactly as if it did not exist", async () => {
+    h.requireCapability.mockResolvedValue({
+      staffId: "me",
+      scopes: [],
+      reach: { mode: "own", staffIds: ["me"], teamIds: [] },
+    });
+    // The lead exists, but not inside the reach.
+    db.lead.count.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
+
+    await expect(assignLeadAction(form({ id: "lead-1", ownerId: "them" }))).resolves.toEqual({
+      ok: false,
+      error: "That lead no longer exists.",
+    });
+    expect(db.lead.count.mock.calls[1]![0].where).toEqual({ AND: [{ id: "lead-1" }, { ownerId: { in: ["me"] } }] });
     expect(db.lead.update).not.toHaveBeenCalled();
   });
 });

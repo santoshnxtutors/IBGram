@@ -15,12 +15,14 @@ import { toMoney } from "@/lib/money/decimal";
  * on its way to the sheet.
  */
 const db = {
-  invoice: { findFirst: vi.fn() },
+  invoice: { findFirst: vi.fn(), findMany: vi.fn() },
+  tuitionPackage: { findMany: vi.fn() },
+  payment: { findMany: vi.fn() },
 };
 
 vi.mock("@/lib/db", () => ({ prisma: db, default: db }));
 
-const { loadStudentInvoice } = await import("../payments");
+const { loadStudentInvoice, loadStudentMoney, onlinePayRefusal, payableOnline } = await import("../payments");
 
 /** What Prisma throws when the Phase 5 migration has not run here. */
 function missingTable() {
@@ -39,6 +41,7 @@ type Row = {
   id: string;
   number: string;
   kind: string;
+  packageId: string | null;
   status: string;
   amount: Prisma.Decimal;
   tax: Prisma.Decimal;
@@ -57,6 +60,7 @@ function row(over: Partial<Row> = {}): Row {
     id: "inv_1",
     number: "INV-2026-0041",
     kind: "package",
+    packageId: "pkg_1",
     status: "issued",
     amount: toMoney("1200.00"),
     tax: toMoney("216.00"),
@@ -242,5 +246,67 @@ describe("loadStudentInvoice — what the line says it is for", () => {
     db.invoice.findFirst.mockResolvedValue(row({ notes: "Mid-term discount applied" }));
 
     expect((await found()).lineLabel).toBe("8 sessions · Mathematics AA HL — Mid-term discount applied");
+  });
+});
+
+describe("onlinePayRefusal — the one rule for Pay now and startInvoicePayment", () => {
+  const PAYABLE = { status: "issued", kind: "tuition", packageId: null, amount: "1180.00", tax: "0.00", currency: "INR" };
+
+  it("passes an issued, tax-free invoice for no package, with something to charge", () => {
+    expect(onlinePayRefusal(PAYABLE)).toBeNull();
+    expect(payableOnline(PAYABLE)).toBe(true);
+    // Prisma's Decimals, as the action reads them, answer the same as the loaders' strings.
+    expect(payableOnline({ ...PAYABLE, amount: toMoney("1180.00"), tax: toMoney("0") })).toBe(true);
+  });
+
+  it("says why for everything else", () => {
+    expect(onlinePayRefusal({ ...PAYABLE, status: "void" })).toBe("closed");
+    expect(onlinePayRefusal({ ...PAYABLE, status: "paid" })).toBe("closed");
+    expect(onlinePayRefusal({ ...PAYABLE, packageId: "pkg_1" })).toBe("package");
+    // A package charge raised with "No package": the kind alone refuses it.
+    expect(onlinePayRefusal({ ...PAYABLE, kind: "package" })).toBe("package");
+    expect(onlinePayRefusal({ ...PAYABLE, amount: "1000.00", tax: "180.00" })).toBe("tax");
+    expect(onlinePayRefusal({ ...PAYABLE, amount: "0.00" })).toBe("nothing");
+    // Less than one yen rounds to nothing in a currency with no minor unit.
+    expect(onlinePayRefusal({ ...PAYABLE, amount: "0.40", currency: "JPY" })).toBe("nothing");
+    expect(payableOnline({ ...PAYABLE, kind: "package" })).toBe(false);
+  });
+});
+
+describe("what the pages need to judge an invoice", () => {
+  beforeEach(() => {
+    db.tuitionPackage.findMany.mockResolvedValue([]);
+    db.payment.findMany.mockResolvedValue([]);
+  });
+
+  it("lists each invoice at its total with tax, the figure a family is asked to pay", async () => {
+    db.invoice.findMany.mockResolvedValue([
+      {
+        id: "inv_2",
+        number: "INV-2026-0042",
+        kind: "tuition",
+        packageId: null,
+        amount: toMoney("1000.00"),
+        tax: toMoney("180.00"),
+        currency: "INR",
+        status: "issued",
+        issuedAt: new Date("2026-03-01T06:00:00Z"),
+        dueAt: null,
+        paidAt: null,
+        tutor: null,
+      },
+    ]);
+
+    const { invoices } = await loadStudentMoney("stu_1");
+
+    expect(invoices[0]).toMatchObject({ total: "1180.00", kind: "tuition", packageId: null });
+    expect(db.invoice.findMany.mock.calls[0]![0]!.select).toMatchObject({ kind: true, packageId: true, tax: true });
+  });
+
+  it("carries the kind and the linked package onto the document", async () => {
+    db.invoice.findFirst.mockResolvedValue(row());
+
+    expect(await found()).toMatchObject({ kind: "package", packageId: "pkg_1" });
+    expect(db.invoice.findFirst.mock.calls[0]![0]!.select).toMatchObject({ kind: true, packageId: true });
   });
 });

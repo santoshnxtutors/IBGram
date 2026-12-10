@@ -17,6 +17,7 @@ import {
   MESSAGE_FIELDS,
   PARTY,
   displayName,
+  partyFor,
   messagePage,
   previewOf,
   shapeMessage,
@@ -30,6 +31,7 @@ import { sendTemplatedEmail } from "@/lib/email-templates/send";
 import { ensureStudioRoom } from "@/lib/studio/provision";
 import { UploadTooLargeError, writeUpload, type Upload } from "@/lib/uploads";
 import { blockRefusal } from "@/lib/chat/safety";
+import { ACCEPTED_DEMO_STATUSES, tutorHasStudent } from "@/lib/tutor/relationship";
 import { ATTACHMENT_EXT, AUDIO_MIME, IMAGE_MIME } from "@/lib/chat/attachments";
 import {
   mirrorConversation,
@@ -140,8 +142,7 @@ export async function listConversations(userId: string) {
       unread,
       other: {
         id: other.id,
-        name: displayName(other),
-        email: other.email,
+        ...partyFor(viewerRole, other),
         avatarUrl: (viewerRole === "student" ? photos.get(c.tutorId) : null) ?? other.avatarUrl,
       },
       preview: previewOf(last),
@@ -285,8 +286,7 @@ export async function getConversation(userId: string, id: string, cursor: PageCu
     hasOlder: page.hasOlder,
     other: {
       id: other.id,
-      name: displayName(other),
-      email: other.email,
+      ...partyFor(viewerRole, other),
       avatarUrl: photo ?? other.avatarUrl,
       ...presenceOf(other.id, id),
     },
@@ -632,7 +632,8 @@ function emailRecipient(input: {
       to: recipient.email,
       variables: {
         recipientName: displayName(recipient),
-        senderName: displayName(sender),
+        // A tutor's inbox never learns a nameless student's address either.
+        senderName: partyFor(senderIsTutor ? "student" : "tutor", sender).name,
         senderRole: senderIsTutor ? "tutor" : "student",
         preview: input.preview,
         threadUrl: `${base}${senderIsTutor ? "/student" : "/tutor"}/messages/?c=${conversationId}`,
@@ -703,6 +704,14 @@ export async function startClass(
     select: { id: true },
   });
   if (!tutor) return { error: "Your tutor profile is not set up yet." as const };
+
+  // A class lands on the student's timetable and opens a room, so it needs an
+  // accepted match first — a thread on its own is not one (`tutorHasStudent`).
+  if (!(await tutorHasStudent({ id: tutor.id, userId }, convo.studentId))) {
+    return {
+      error: "You can schedule a class once this student has booked you — a confirmed demo, a package or a booked proposal." as const,
+    };
+  }
 
   const session = await prisma.teachingSession.create({
     data: {
@@ -799,14 +808,16 @@ export async function listTutorContacts(tutorUserId: string) {
       distinct: ["studentId"],
       select: { studentId: true, subject: true, student: { select: PARTY } },
     }),
+    // Accepted demos only: a request the tutor has not answered is not yet a
+    // student of theirs, and `startConversationAsTutor` would refuse it.
     prisma.demoBooking.findMany({
-      where: { tutorId: tutorUserId },
+      where: { tutorId: tutorUserId, status: { in: [...ACCEPTED_DEMO_STATUSES] } },
       orderBy: { scheduledAt: "desc" },
       select: { subject: true, scheduledAt: true, student: { select: PARTY } },
     }),
     prisma.conversation.findMany({
       where: { tutorId: tutorUserId },
-      select: { id: true, studentId: true, student: { select: PARTY } },
+      select: { id: true, studentId: true, permanent: true, student: { select: PARTY } },
     }),
   ]);
 
@@ -814,13 +825,16 @@ export async function listTutorContacts(tutorUserId: string) {
   const seen = new Map<string, { id: string; name: string; email: string; avatarUrl: string | null; subject: string | null; conversationId: string | null }>();
   // Roster first: the first source to name a student sets their subject, and
   // what they are taught now beats the subject of a trial lesson.
-  const rows = [...packages, ...sessions, ...bookings, ...threads.map((t) => ({ subject: null, student: t.student }))];
+  // Every thread still supplies its id below; only a paid (permanent) one
+  // names a student on its own — see `tutorHasStudent`.
+  const paidThreads = threads.filter((t) => t.permanent).map((t) => ({ subject: null, student: t.student }));
+  const rows = [...packages, ...sessions, ...bookings, ...paidThreads];
   for (const { subject, student } of rows) {
     if (!student || seen.has(student.id)) continue;
     seen.set(student.id, {
       id: student.id,
-      name: displayName(student),
-      email: student.email,
+      // The tutor's own contact list: names only (`partyFor`).
+      ...partyFor("tutor", student),
       avatarUrl: student.avatarUrl,
       subject,
       conversationId: threadByStudent.get(student.id) ?? null,
@@ -830,11 +844,14 @@ export async function listTutorContacts(tutorUserId: string) {
 }
 
 /** One answer for every "not this student", so the form cannot test which emails are students, or learn of a block. */
-const NO_CHAT = "We could not start a chat with that student. Check the email, or message the IBGram team." as const;
+const NO_CHAT =
+  "We could not start a chat with that student. You can message students who have booked you — check the email, or message the IBGram team." as const;
 
 /**
  * Tutor starts a thread with a student, by user id or by the email they signed
- * up with. Only works against a real student account.
+ * up with. Only works against a real student account this tutor already has a
+ * relationship with (`tutorHasStudent`): a confirmed demo, a package, a class,
+ * a booked proposal or a paid thread.
  *
  * Only for a tutor staff have approved. Anyone can sign up as a tutor, and a
  * chat is a line into a child's inbox, so an unvetted account cannot open one.
@@ -856,6 +873,9 @@ export async function startConversationAsTutor(tutorUserId: string, input: { stu
       : null;
 
   if (!student || student.accountType !== "student" || student.id === tutorUserId) return { error: NO_CHAT };
+  // Only a student this tutor already has (Decision 6). The same sentence as
+  // every other refusal, so the email box cannot be used to test addresses.
+  if (!(await tutorHasStudent({ id: tutor.id, userId: tutorUserId }, student.id))) return { error: NO_CHAT };
   // Sending already honours a block; reopening the thread must not get round it.
   if (await blockRefusal(tutorUserId, { studentId: student.id, tutorId: tutorUserId })) return { error: NO_CHAT };
 
@@ -947,8 +967,10 @@ export async function getConversationProfile(userId: string, conversationId: str
   return {
     role: viewerRole === "tutor" ? ("student" as const) : ("tutor" as const),
     id: other.id,
-    name: displayName(other),
-    email: other.email,
+    name: partyFor(viewerRole, other).name,
+    // Never the student's email to a tutor: the chat is the channel, and an
+    // address is a way round the platform and its safeguards (Decision 6).
+    email: viewerRole === "tutor" ? null : other.email,
     // A tutor's profile photo wins over the Google picture on their login.
     avatarUrl: (extra && "avatarUrl" in extra ? normaliseImageUrl(extra.avatarUrl) : "") || other.avatarUrl,
     headline: extra && "headline" in extra ? extra.headline : null,

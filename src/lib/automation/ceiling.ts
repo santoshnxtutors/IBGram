@@ -15,32 +15,16 @@
  * recoverable outcome.
  */
 
-import type { StaffLevel } from "@prisma/client";
-
+import { activeStaffHolding } from "@/app/admin/_lib/role-columns";
 import { prisma } from "@/lib/db";
 
 const HOUR_MS = 60 * 60 * 1000;
 
 /**
- * Who hears about an auto-disabled rule.
- *
- * Oversight means the `automation.manage` capability. Two routes to it: the
- * levels that hold it in their baseline, and anybody granted it explicitly.
- *
- * The levels are spelled out here rather than derived from the capability
- * catalogue because that catalogue lives under `src/app/admin/_lib` and
- * nothing in `src/lib` reaches into the admin app tree -- a dependency this
- * one notification is not worth introducing. The cost of the duplication is
- * bounded: if the baseline ever changes, the explicit-grant arm below still
- * finds the right people, and the worst case is telling a lead about a rule
- * they no longer administer.
- *
- * Annotated with the Prisma enum, not left to inference: `level` is an enum
- * column and a bare `string[]` is not assignable to the `in` filter, which
- * fails the build on TS2322 with values that are perfectly correct.
+ * Who hears about an auto-disabled rule: whoever holds `automation.manage`,
+ * worked out by the rule every gate uses (role + allow grants - blocks, within
+ * the level's ceiling). A level alone or a blocked grant row is not holding it.
  */
-const OVERSIGHT_LEVELS: StaffLevel[] = ["owner", "lead"];
-
 const OVERSIGHT_CAPABILITY = "automation.manage";
 
 /**
@@ -152,33 +136,18 @@ export async function tripCeiling(ruleId: string, used: number, now: Date): Prom
       select: { name: true },
     });
 
-    const overseers = await prisma.staffMember.findMany({
-      where: {
-        status: "active",
-        OR: [
-          { level: { in: OVERSIGHT_LEVELS } },
-          {
-            grants: {
-              some: {
-                capability: OVERSIGHT_CAPABILITY,
-                OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
-              },
-            },
-          },
-        ],
-      },
-      select: { id: true },
-    });
+    const overseers = await activeStaffHolding(OVERSIGHT_CAPABILITY, now);
 
     if (overseers.length === 0) return;
 
     await prisma.notification.createMany({
-      data: overseers.map((staff) => ({
-        staffId: staff.id,
+      data: overseers.map((staffId) => ({
+        staffId,
         kind: "automation.ceiling_tripped",
         title: `Automation disabled: ${rule?.name ?? ruleId}`,
         body: `This rule started ${used} runs in an hour and crossed its ceiling, so it has been switched off. Check what it was matching before switching it back on.`,
-        href: `/admin/automation/${ruleId}`,
+        // Rules have no page of their own; /admin/automation/<id> was a 404.
+        href: "/admin/rules",
         priority: "urgent",
         subjectType: "AutomationRule",
         subjectId: ruleId,

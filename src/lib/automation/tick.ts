@@ -67,7 +67,8 @@ const MAX_TICK_MS = 25_000;
  * with the kill switch on. The second sends, assigns or changes records, so the
  * switch stops it.
  */
-const ALWAYS_JOBS = ["student-alone", "platform-alerts", "rate-limit-cleanup", "thread-verify", "reconciliation"];
+// Staff alerts only tell staff about records that already exist, so the kill switch does not blind the office.
+const ALWAYS_JOBS = ["student-alone", "platform-alerts", "rate-limit-cleanup", "thread-verify", "reconciliation", "staff-alerts"];
 const AUTOMATION_JOBS = [
   "lead-sla",
   "demo-leads",

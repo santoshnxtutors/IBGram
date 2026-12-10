@@ -1,4 +1,5 @@
 import type { FilterField } from "../_ui/ledger-filters";
+import type { Capability } from "./capabilities";
 import { SESSION_STATUSES, SESSION_STATUS_LABELS } from "./sessions-shared";
 
 /**
@@ -32,8 +33,11 @@ export type SurfaceDefinition = {
    * worse table rather than a summarised one.
    */
   groupableKeys: string[];
-  /** Columns an export may contain, with their header text. */
-  exportColumns: Array<{ key: string; header: string; pii?: boolean }>;
+  /**
+   * Columns an export may contain, with their header text. `capability` marks a
+   * money column, for the export to leave out when the viewer lacks it.
+   */
+  exportColumns: Array<{ key: string; header: string; pii?: boolean; capability?: Capability }>;
   /** Capability needed to see this surface at all. */
   viewCapability: string;
 };
@@ -103,7 +107,7 @@ export const SURFACES: Record<string, SurfaceDefinition> = {
       { key: "curriculum", label: "Curriculum", type: "text", nullable: true },
       { key: "city", label: "City", type: "text", nullable: true },
       { key: "language", label: "Language", type: "text", nullable: true },
-      { key: "value", label: "Value", type: "number", nullable: true },
+      { key: "value", label: "Value", type: "number", nullable: true, capability: "money.view" },
       { key: "outcome", label: "Outcome", type: "text", nullable: true },
       // Nested through the relation, which is what `path` is for.
       { key: "owner", label: "Owner", type: "text", path: "owner.user.username" },
@@ -120,7 +124,7 @@ export const SURFACES: Record<string, SurfaceDefinition> = {
       { key: "owner", header: "Owner" },
       { key: "subject", header: "Subject" },
       { key: "city", header: "City" },
-      { key: "value", header: "Value" },
+      { key: "value", header: "Value", capability: "money.view" },
       { key: "slaDueAt", header: "Due" },
       { key: "createdAt", header: "Arrived" },
     ],
@@ -185,7 +189,7 @@ export const SURFACES: Record<string, SurfaceDefinition> = {
       { key: "experienceYears", label: "Years of experience", type: "number", nullable: true },
       { key: "rating", label: "Rating", type: "number", nullable: true },
       { key: "reviewCount", label: "Reviews", type: "number" },
-      { key: "hourlyRate", label: "Hourly rate", type: "number", nullable: true },
+      { key: "hourlyRate", label: "Hourly rate", type: "number", nullable: true, capability: "money.rates" },
       { key: "createdAt", label: "Joined", type: "date" },
       // The "No login" queue. Presence only: the id itself means nothing to an operator.
       { key: "userId", label: "Login", type: "text", nullable: true, operators: ["empty", "notEmpty"] },
@@ -384,7 +388,7 @@ export const SURFACES: Record<string, SurfaceDefinition> = {
         { value: "failed", label: "Failed" },
       ] },
       { key: "currency", label: "Currency", type: "text", operators: ["is", "not"] },
-      { key: "amount", label: "Amount", type: "number" },
+      { key: "amount", label: "Amount", type: "number", capability: "money.view" },
       { key: "paymentMethod", label: "Method", type: "text", nullable: true },
       { key: "customerName", label: "Paid by", type: "text", pii: true },
       { key: "customerEmail", label: "Payer email", type: "text", pii: true },
@@ -432,3 +436,15 @@ export function getSurface(key: string | undefined | null): SurfaceDefinition | 
 }
 
 export const SURFACE_KEYS = Object.keys(SURFACES);
+
+/**
+ * The sort keys this viewer may use. Ordering by a column gives it away as
+ * surely as filtering on it, so a key naming a field behind a capability they
+ * do not hold goes too.
+ */
+export function heldSortKeys(surface: SurfaceDefinition, held: ReadonlySet<string>): string[] {
+  const withheld = new Set(
+    surface.filterFields.filter((field) => field.capability && !held.has(field.capability)).map((field) => field.key),
+  );
+  return surface.sortableKeys.filter((key) => !withheld.has(key));
+}

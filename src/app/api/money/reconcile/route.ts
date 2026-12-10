@@ -8,7 +8,7 @@ import {
   type RazorpayReconItem,
 } from "@/lib/money/settlement-import";
 import type { SettlementLine } from "@/lib/money/reconcile";
-import { isMissingTableError, type StaffContext } from "@/app/admin/_lib/access";
+import { REACH_ALL, isMissingTableError, type StaffContext } from "@/app/admin/_lib/access";
 import type { Capability } from "@/app/admin/_lib/capabilities";
 import { runReconciliation } from "@/app/admin/reconciliation/run-reconciliation";
 
@@ -65,6 +65,9 @@ const SCHEDULER: StaffContext = {
   level: "viewer",
   capabilities: new Set<Capability>(),
   scopes: [],
+  roleId: null,
+  roleName: null,
+  reach: REACH_ALL,
   impersonating: null,
   ip: null,
   userAgent: null,

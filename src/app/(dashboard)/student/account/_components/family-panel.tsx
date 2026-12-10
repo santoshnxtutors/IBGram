@@ -22,7 +22,7 @@ import type { ChildOption, ParentDenyReason, ParentScope, ParentScopeKey } from 
 import type { Household, HouseholdMember, ParentInviteSummary } from "@/lib/student/account-loader";
 import { VIEW_SCOPES, canOpen } from "@/lib/student/payments";
 
-import { InviteParentForm, PendingInvites } from "./invite-parent";
+import { InviteParentForm, ParentControls, PendingInvites } from "./invite-parent";
 
 /**
  * The §4.6 child switcher, as links rather than a `<select>` and an effect.
@@ -95,8 +95,10 @@ const STATE: Record<HouseholdMember["state"], { tone: "ok" | "idle" | "warn"; la
   unreadable: { tone: "warn", label: "Dates unreadable" },
 };
 
-/** One hairline-separated row per person. No grid, no card inside the card. */
-function MemberRow({ member }: { member: HouseholdMember }) {
+/** One hairline-separated row per person. No grid, no card inside the card.
+ *  `familyId` is passed only when the viewer manages this household's parents
+ *  (`parentAccess`) and the row is a linked parent — the one case with controls. */
+function MemberRow({ member, familyId }: { member: HouseholdMember; familyId?: string }) {
   const state = STATE[member.state];
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 py-3">
@@ -112,8 +114,37 @@ function MemberRow({ member }: { member: HouseholdMember }) {
       <span className="shrink-0 text-[length:var(--ac-text-sm)]">
         <StatusDot tone={state.tone} label={state.label} />
       </span>
+      {familyId && (
+        <ParentControls
+          familyId={familyId}
+          parentId={member.userId}
+          name={member.name ?? "this parent"}
+          grants={member.grants}
+        />
+      )}
     </li>
   );
+}
+
+const isParentRole = (role: string) => role === "parent" || role === "guardian";
+
+const isLinkedParent = (member: HouseholdMember) =>
+  !member.isYou && isParentRole(member.role) && member.state === "active";
+
+/**
+ * What the viewer may do about this household's parents from here: "manage"
+ * only as its one active student. A parent's grant and their place are one row
+ * for the whole household, so with another student in it (or due to join it) a
+ * change made here would decide for that student too. That is "ask-us": the
+ * account actions refuse inviting, changing and removing, and so does
+ * accepting a link.
+ */
+function parentAccess(household: Household): "manage" | "ask-us" | null {
+  const { members } = household;
+  if (!members.some((me) => me.isYou && me.role === "student" && me.state === "active")) return null;
+  return members.some((other) => !other.isYou && other.role === "student" && other.state !== "ended")
+    ? "ask-us"
+    : "manage";
 }
 
 /**
@@ -285,21 +316,37 @@ export function FamilyPanel({
   // form is not offered to them here.
   const mine = households.flatMap((household) => household.members).filter((m) => m.isYou && m.state !== "ended");
   const canInvite = mine.length === 0 || mine.some((member) => member.role === "student");
+  // `sendParentInvite` refuses a household with another student in it too. Its
+  // pending invites stay listed, so one sent before can still be withdrawn.
+  const sharedHousehold = households.some((household) => parentAccess(household) === "ask-us");
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      {households.map((household) => (
-        <Panel key={household.familyId} className="px-4 py-1">
-          <ul className="divide-y" style={{ borderColor: "var(--ac-line)" }}>
-            <li className="py-3">
-              <p className="ac-section">{household.familyName || "YOUR HOUSEHOLD"}</p>
-            </li>
-            {household.members.map((member) => (
-              <MemberRow key={`${household.familyId}:${member.userId}`} member={member} />
-            ))}
-          </ul>
-        </Panel>
-      ))}
+      {households.map((household) => {
+        const access = parentAccess(household);
+        return (
+          <Panel key={household.familyId} className="px-4 py-1">
+            <ul className="divide-y" style={{ borderColor: "var(--ac-line)" }}>
+              <li className="py-3">
+                <p className="ac-section">{household.familyName || "YOUR HOUSEHOLD"}</p>
+              </li>
+              {household.members.map((member) => (
+                <MemberRow
+                  key={`${household.familyId}:${member.userId}`}
+                  member={member}
+                  familyId={access === "manage" && isLinkedParent(member) ? household.familyId : undefined}
+                />
+              ))}
+              {access === "ask-us" && (
+                <li className="py-3 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+                  Any parent here is linked to every student in this household, so only we can add or remove a
+                  parent, or change what one sees. Message us.
+                </li>
+              )}
+            </ul>
+          </Panel>
+        );
+      })}
 
       {options.length > 0 && !viewingAs && (
         <Panel className="px-4 py-4">
@@ -337,29 +384,35 @@ export function FamilyPanel({
           {/* A native `<details>`, so a household that is already set up is not
               led by a form nobody is looking for — and the control costs
               nothing until it is opened. */}
-          <Panel className="px-4 py-4">
-            <details className="group min-w-0">
-              <summary
-                className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 font-semibold"
-                style={{ color: "var(--ac-ink)" }}
-              >
-                <span className="group-open:hidden">Invite another parent</span>
-                <span className="hidden group-open:inline">Close</span>
-              </summary>
-              <div className="mt-3 border-t pt-3" style={{ borderColor: "var(--ac-line)" }}>
-                <InviteParentForm hasHousehold />
-              </div>
-            </details>
-          </Panel>
+          {!sharedHousehold && (
+            <Panel className="px-4 py-4">
+              <details className="group min-w-0">
+                <summary
+                  className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 font-semibold"
+                  style={{ color: "var(--ac-ink)" }}
+                >
+                  <span className="group-open:hidden">Invite another parent</span>
+                  <span className="hidden group-open:inline">Close</span>
+                </summary>
+                <div className="mt-3 border-t pt-3" style={{ borderColor: "var(--ac-line)" }}>
+                  <InviteParentForm hasHousehold />
+                </div>
+              </details>
+            </Panel>
+          )}
         </>
       ) : (
         <NotMigrated what="Inviting a parent" />
       )}
 
-      <p className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
-        Removing a parent who is already in the household, and changing what an existing parent sees, is still done
-        by our office. Message us and we will make the change the same day.
-      </p>
+      {households.some(
+        (household) => parentAccess(household) === "manage" && household.members.some(isLinkedParent),
+      ) && (
+        <p className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+          You can change what a linked parent sees, or remove them, from their row above. It takes effect the next
+          time they open a page.
+        </p>
+      )}
     </div>
   );
 }

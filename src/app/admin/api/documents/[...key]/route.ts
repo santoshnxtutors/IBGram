@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { requireAdminRequest } from "../../../_lib/admin-auth";
 import { isResponse, requireCapabilityForApi } from "../../../_lib/access";
 import { findVerificationByKey, readDocument, recordDocumentView } from "../../../_lib/documents";
+import { inTerritory } from "../../../_lib/record-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +37,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   // Next has already percent-decoded each segment, which is why
   // `resolveStorageKey` rejects a literal "%" rather than decoding again.
   const key = (Array.isArray(segments) ? segments : []).join("/");
+
+  // A work item's proof follows the item's record reach, so someone who sees
+  // only their own work cannot open the files on a colleague's.
+  const proof = /^work-proof\/([^/]+)\//.exec(key);
+  if (proof && !(await inTerritory(ctx, "workItem", proof[1]!))) return notFound();
 
   // Keyed on the TutorVerification row, not on a path prefix, because the
   // verification desk has not fixed a storage layout yet and guessing one here

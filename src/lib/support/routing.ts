@@ -1,6 +1,7 @@
 import "server-only";
 
 import { effectiveCapabilities } from "@/app/admin/_lib/capabilities";
+import { GRANT_SELECT, LEGACY_GRANT_SELECT, ROLE_SELECT, roleOf, withRoleFallback } from "@/app/admin/_lib/role-columns";
 import { prisma } from "@/lib/db";
 import { isMissingColumnError, isMissingTableError } from "@/lib/db-errors";
 import { pickOwner, type RoutingDecision, type RoutingStrategy } from "@/lib/leads/routing";
@@ -170,21 +171,26 @@ async function decide(now: Date): Promise<RoutingDecision & { userId: string | n
     return { ownerId: null, userId: null, teamId: null, ruleId: null, strategy: null, reason: "no live support rule" };
   }
 
-  const [staff, load, last] = await Promise.all([
-    prisma.staffMember.findMany({
-      where: { status: "active" },
-      select: {
-        id: true,
-        userId: true,
-        level: true,
-        status: true,
-        onDutyUntil: true,
-        queuePaused: true,
-        skills: true,
-        memberships: { where: { leftAt: null }, select: { teamId: true } },
-        grants: { select: { capability: true, expiresAt: true } },
-      },
-    }),
+  const [staffRead, load, last] = await Promise.all([
+    // The role decides who may answer (phase17); before that migration, the
+    // same read without it (role-columns.ts).
+    withRoleFallback((withRoles) =>
+      prisma.staffMember.findMany({
+        where: { status: "active" },
+        select: {
+          id: true,
+          userId: true,
+          level: true,
+          status: true,
+          onDutyUntil: true,
+          queuePaused: true,
+          skills: true,
+          memberships: { where: { leftAt: null }, select: { teamId: true } },
+          ...(withRoles ? { role: ROLE_SELECT.role } : {}),
+          grants: { select: withRoles ? GRANT_SELECT : LEGACY_GRANT_SELECT },
+        },
+      }),
+    ),
     prisma.workItem.groupBy({
       by: ["assigneeId"],
       where: { status: "open", subjectType: "Thread", assigneeId: { not: null } },
@@ -198,7 +204,12 @@ async function decide(now: Date): Promise<RoutingDecision & { userId: string | n
     }),
   ]);
 
-  const able = staff.filter((member) => effectiveCapabilities(member.level, member.grants, now).has(CAP_SEND));
+  const staff = staffRead.result as unknown as Array<
+    (typeof staffRead.result)[number] & { role?: { capabilities: string[] } | null }
+  >;
+  const able = staff.filter((member) =>
+    effectiveCapabilities(member.level, member.grants, now, roleOf(member, staffRead.rolesReady)).has(CAP_SEND),
+  );
   const open: Record<string, number> = Object.create(null);
   for (const row of load) if (row.assigneeId) open[row.assigneeId] = row._count._all;
   const cursor = last?.assigneeId ?? null;

@@ -3,10 +3,13 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import { isMissingColumnError } from "@/lib/db-errors";
 import { add, type Money, multiply, toMoney, toStored, zero } from "@/lib/money/decimal";
+import { normaliseRole } from "@/lib/student/family";
+import { countsAsRecord, type ConsentKind } from "@/lib/student/privacy";
 
 import { can, canSeeContactDetails, isMissingTableError } from "./access";
-import { familiesForUser, type FamilyMemberView, type FamilyView } from "./families";
+import { familiesForUser, grantorNames, type FamilyMemberView, type FamilyView } from "./families";
 import { maskEmail, maskName, maskPhone } from "./masking";
+import { redactMoney } from "./money-fields";
 import { withViewers, type ActivityRow, type MaskedValue, type Section } from "./tutor-360";
 
 /**
@@ -317,7 +320,30 @@ export type ConsentRow = {
   statement: string;
   createdAt: Date;
   revokedAt: Date | null;
+  /** The "Given" cell, as checkout reads the row: see `consentGiven`. */
+  given: string;
 };
+
+/**
+ * "Yes" only for a grant the checkout gate counts (`countsAsRecord`), with who
+ * gave it; for a parent's agreement it ignores, why. Judged as given, because
+ * a withdrawal has its own column. `grantor` is `grantorNames`' label.
+ */
+function consentGiven(
+  row: { kind: string; granted: boolean; statement: string; createdAt: Date; grantedByUserId: string | null; confirmedAt: Date | null },
+  grantor: string | null,
+  byEmail: boolean,
+  at: number,
+): string {
+  const by = grantor ? `, by ${grantor}` : "";
+  if (!row.granted) return `Refused${by}`;
+  // Any kind but "parent-for-minor" counts whoever wrote it.
+  if (countsAsRecord({ ...row, revokedAt: null }, row.kind as ConsentKind, at)) return `Yes${by}`;
+  if (!byEmail) return "No. The student's own tick, which a linked parent or the office has to confirm.";
+  return row.confirmedAt
+    ? "No. A guardian confirmed the student's email request, which does not clear a paid booking; a linked parent or the office has to give it."
+    : "No. Requested by the student by email and not yet confirmed by a parent; a linked parent or the office has to give it.";
+}
 
 export type { ActivityRow };
 
@@ -443,6 +469,71 @@ function actorUsernameOf(metadata: unknown): string {
   if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return "Unknown";
   const username = (metadata as { actorUsername?: unknown }).actorUsername;
   return typeof username === "string" && username.trim() ? username.trim() : "Unknown";
+}
+
+/**
+ * `consent.record` is written in the transaction that creates its consent row,
+ * and Prisma stamps both `createdAt`s from one clock, seconds apart at most.
+ */
+const SAME_WRITE_MS = 60_000;
+
+/**
+ * Where one family's changes are filed, for a member's trail: on the family, on
+ * another member's row, on another member's account with the family in the
+ * metadata, or on one of the family's consents (families.ts, the student's
+ * account page, admin/families/actions.ts). Every branch names entityId, so an
+ * AuditLog index finds the rows and the JSON filter only narrows them: the
+ * filter alone is a scan of the whole table. The person's own rows are read by
+ * their own ids.
+ *
+ * A current member sees the household's whole trail, rejoined or not, as a
+ * student who joined later does. Someone who left sees it up to the day they
+ * last left, and none of the household's business after.
+ */
+function familyTrail(
+  family: {
+    id: string;
+    members: Array<{ id: string; userId: string; leftAt: Date | null }>;
+    consents: Array<{ id: string; createdAt: Date }>;
+  },
+  userId: string,
+) {
+  const spells = family.members.filter((member) => member.userId === userId);
+  if (spells.length === 0) return [];
+  const leftAt = spells.some((member) => !member.leftAt)
+    ? null
+    : new Date(Math.max(...spells.map((member) => member.leftAt?.getTime() ?? 0)));
+  const until = leftAt ? { createdAt: { lte: leftAt } } : {};
+  const others = family.members.filter((member) => member.userId !== userId);
+  const consents = family.consents.filter((consent) => !leftAt || consent.createdAt <= leftAt);
+  const inFamily = { metadata: { path: ["familyId"], equals: family.id } };
+  return [
+    { entityType: "Family", entityId: family.id, ...until },
+    ...(others.length > 0
+      ? [
+          { entityType: "FamilyMember", entityId: { in: others.map((member) => member.id) }, ...until },
+          { entityId: { in: [...new Set(others.map((member) => member.userId))] }, ...inFamily, ...until },
+        ]
+      : []),
+    ...(consents.length > 0
+      ? [{ entityType: "ConsentRecord", entityId: { in: consents.map((consent) => consent.id) }, ...until }]
+      : []),
+    // ponytail: families.ts files consent.record on its consent now, found by
+    // the id above. Rows written before that have no entityId, so they are
+    // matched by time to their consent, on the (entityType, entityId,
+    // createdAt) index: one branch per consent. Backfilling their entityId
+    // (a migration) retires this.
+    ...consents.map((consent) => {
+      const at = consent.createdAt.getTime();
+      const end = new Date(at + SAME_WRITE_MS);
+      return {
+        entityType: "ConsentRecord",
+        entityId: null,
+        createdAt: { gte: new Date(at - SAME_WRITE_MS), lte: leftAt && leftAt < end ? leftAt : end },
+        ...inFamily,
+      };
+    }),
+  ];
 }
 
 /** A meet card's payload: `{ link, startsAt, minutes }` on Message.meta. */
@@ -600,7 +691,7 @@ export async function loadStudent360(
 
       const parents = families.flatMap((family) =>
         family.current
-          .filter((member) => member.role !== "student" && member.userId !== userId)
+          .filter((member) => normaliseRole(member.role) !== "student" && member.userId !== userId)
           .map((member) => ({
             label: member.label,
             role: member.role,
@@ -1141,9 +1232,33 @@ export async function loadStudent360(
           statement: true,
           createdAt: true,
           revokedAt: true,
+          grantedByUserId: true,
+          confirmedAt: true,
         },
       });
-      return rows;
+      // A parental grant nobody signed is either a guardian-email request or
+      // the student's own tick. Told apart by id, so the token hash is matched
+      // in the database and never selected.
+      const unsigned = rows.filter((row) => row.kind === "parent-for-minor" && row.granted && !row.grantedByUserId?.trim());
+      const [emailed, grantor] = await Promise.all([
+        unsigned.length > 0
+          ? prisma.consentRecord.findMany({
+              where: { id: { in: unsigned.map((row) => row.id) }, confirmTokenHash: { not: null } },
+              select: { id: true },
+            })
+          : [],
+        grantorNames(rows.map((row) => row.grantedByUserId), showContact ? undefined : maskName),
+      ]);
+      const byEmail = new Set(emailed.map((row) => row.id));
+      return rows.map((row) => ({
+        id: row.id,
+        kind: row.kind,
+        granted: row.granted,
+        statement: row.statement,
+        createdAt: row.createdAt,
+        revokedAt: row.revokedAt,
+        given: consentGiven(row, grantor(row.grantedByUserId), byEmail.has(row.id), now.getTime()),
+      }));
     }),
 
     section("Activity", async (): Promise<ActivityRow[]> => {
@@ -1160,11 +1275,34 @@ export async function loadStudent360(
     section("The audit trail", async (): Promise<{ rows: AuditRow[]; total: number }> => {
       // An assignment, top-up or transfer is audited against the package's own
       // id. Ids only, behind the same `money.view` gate as the packages panel.
-      const packages = showMoney
-        ? await prisma.tuitionPackage.findMany({ where: { studentId: userId }, select: { id: true } })
-        : [];
-      const ids = [userId, ...(profileRow ? [profileRow.id] : []), ...packages.map((row) => row.id)];
-      const where = { entityId: { in: ids } };
+      // A family change is read for every family this person is or was in
+      // (`familyTrail`), so it shows on each student it covers. Their own
+      // memberships are theirs, like their account: a removal filed on one
+      // shows after they left. No Family table yet: no family rows to find.
+      const [packages, households] = await Promise.all([
+        showMoney ? prisma.tuitionPackage.findMany({ where: { studentId: userId }, select: { id: true } }) : [],
+        prisma.family
+          .findMany({
+            where: { members: { some: { userId } } },
+            select: {
+              id: true,
+              members: { select: { id: true, userId: true, leftAt: true } },
+              consents: { select: { id: true, createdAt: true } },
+            },
+          })
+          .catch((error: unknown) => {
+            if (isMissingTableError(error)) return [];
+            throw error;
+          }),
+      ]);
+      const memberships = households.flatMap((family) => family.members.filter((member) => member.userId === userId));
+      const ids = [
+        userId,
+        ...(profileRow ? [profileRow.id] : []),
+        ...packages.map((row) => row.id),
+        ...memberships.map((member) => member.id),
+      ];
+      const where = { OR: [{ entityId: { in: ids } }, ...households.flatMap((family) => familyTrail(family, userId))] };
       const [rows, total] = await Promise.all([
         prisma.auditLog.findMany({
           where,
@@ -1173,6 +1311,7 @@ export async function loadStudent360(
           select: {
             id: true,
             action: true,
+            entityType: true,
             metadata: true,
             beforeJson: true,
             afterJson: true,
@@ -1192,7 +1331,11 @@ export async function loadStudent360(
           actor: row.actor ? personLabel(row.actor) : actorUsernameOf(row.metadata),
           reason: reasonOf(row.metadata),
           createdAt: row.createdAt,
-          changedFields: changedFields(row.beforeJson, row.afterJson),
+          // Without money.view a top-up's `ratePerSession` change is not even
+          // named: the summary lists the fields money-fields.ts does not hold.
+          changedFields: showMoney
+            ? changedFields(row.beforeJson, row.afterJson)
+            : changedFields(redactMoney(row.beforeJson, row.entityType), redactMoney(row.afterJson, row.entityType)),
         })),
         total,
       };

@@ -7,6 +7,7 @@ import {
   loadCheckoutTutor,
 } from "@/lib/booking/checkout-loader";
 import { planById, quotePlan } from "@/lib/booking/plans";
+import { getServerUser } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
 import { toMinorUnits, toMoney, toStored } from "@/lib/money/decimal";
 import { CURRENCIES, DIAL_CODES, ZERO_DECIMAL_CURRENCIES, minorUnitFactor } from "@/lib/payment-options";
@@ -110,6 +111,41 @@ function mobile(country: string, typed: string): string | null {
   return (country === "IN" ? phone.length === 10 : phone.length >= 4 && phone.length <= 14) ? phone : null;
 }
 
+/**
+ * Whose account a public checkout order belongs to. The rule, for both lanes:
+ *
+ *   - **Signed in** (and not a tutor account): the order is the payer's own,
+ *     whatever address they typed for the receipt.
+ *   - **Not signed in, and the address already has an account**: refused with
+ *     "sign in first". Attaching by a typed address let anyone put a paid
+ *     package — and the permanent tutor chat a payment opens — onto somebody
+ *     else's account, a child's included. Leaving it unattached is not an
+ *     option either: `linkPaymentStudent` links by address on capture.
+ *   - **Not signed in, new address**: no account now; `syncPayment` creates
+ *     one for that address on capture and mails it the login, so only the
+ *     inbox owner can use it.
+ */
+async function payingAccount(
+  email: string,
+): Promise<{ ok: true; studentId: string | null } | { ok: false; response: Response }> {
+  const viewer = await getServerUser().catch(() => null);
+  if (viewer?.accountType === "tutor") {
+    return { ok: false, response: bad("You are signed in as a tutor. Sign out, or use a student or parent account, to pay for lessons.", 403) };
+  }
+  if (viewer) return { ok: true, studentId: viewer.id };
+
+  const existing = await prisma.user
+    .findFirst({ where: { email: { equals: email, mode: "insensitive" } }, select: { id: true } })
+    .catch(() => null);
+  if (existing) {
+    return {
+      ok: false,
+      response: bad("This email already has an IB Gram account. Sign in first, so the payment is added to that account.", 409),
+    };
+  }
+  return { ok: true, studentId: null };
+}
+
 export async function POST(request: NextRequest) {
   // nginx sets X-Real-IP / appends the real client as the last X-Forwarded-For entry.
   const ip =
@@ -163,21 +199,9 @@ export async function POST(request: NextRequest) {
     if (!subject) return bad("Choose a subject this tutor teaches.");
   }
 
-  /**
-   * Attach the order to an existing student account, if the address has one.
-   *
-   * Only an account that ALREADY exists. No account is created here: doing so
-   * sends login credentials, and an unpaid order must not issue a login to
-   * whatever address was typed into the box. A first-time payer is linked on
-   * success instead, by `linkPaymentStudent`.
-   */
-  const studentId = await prisma.user
-    .findFirst({
-      where: { email: { equals: email, mode: "insensitive" } },
-      select: { id: true },
-    })
-    .then((account) => account?.id ?? null)
-    .catch(() => null);
+  const owner = await payingAccount(email);
+  if (!owner.ok) return owner.response;
+  const studentId = owner.studentId;
 
   // The quote, then the order. `quotePlan` refuses a tutor with no usable
   // rate, which is the same refusal the page already rendered.
@@ -186,10 +210,9 @@ export async function POST(request: NextRequest) {
   try {
     quote = quotePlan(tutor, plan, new Date());
     input = razorpayOrderInput(quote.quote, {
-      // No session on this route — `/payment` is the public checkout. This is
-      // the order's `student_id` note, read in the Razorpay dashboard: the
-      // account the address already has, or "guest" until `syncPayment` links
-      // one on capture. Never the tutor's id.
+      // The order's `student_id` note, read in the Razorpay dashboard: the
+      // signed-in payer's account (`payingAccount`), or "guest" until
+      // `syncPayment` creates one on capture. Never the tutor's id.
       id: studentId ?? "guest",
       name,
       email,
@@ -280,6 +303,9 @@ async function openAmount(body: unknown, ip: string): Promise<Response> {
   const factor = minorUnitFactor(currency);
   const minorAmount = toMinorUnits(toMoney(parsed.data.amount), factor);
 
+  const owner = await payingAccount(email);
+  if (!owner.ok) return owner.response;
+
   // Only live, approved tutors; the name on the invoice comes from the row, never from the browser.
   let tutorName: string | null = null;
   if (tutorId !== "other") {
@@ -323,6 +349,7 @@ async function openAmount(body: unknown, ip: string): Promise<Response> {
         customerPhone: `+${dial} ${phone}`,
         tutorId: tutorName ? tutorId : null,
         tutorName,
+        studentId: owner.studentId,
         note: note || null,
         ipAddress: ip,
       },

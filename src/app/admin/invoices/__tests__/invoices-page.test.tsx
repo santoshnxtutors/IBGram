@@ -26,6 +26,9 @@ const db = vi.hoisted(() => ({
   user: { findMany: vi.fn() },
   tutor: { findMany: vi.fn() },
   tuitionPackage: { findMany: vi.fn() },
+  // Mark paid (offline): the family, then its recorded payments.
+  familyMember: { findMany: vi.fn() },
+  payment: { findMany: vi.fn() },
 }));
 
 const h = vi.hoisted(() => ({ requireCapability: vi.fn(), can: vi.fn() }));
@@ -104,6 +107,8 @@ beforeEach(() => {
       student: { firstName: "Priya", lastName: "Shah", username: "priya" },
     },
   ]);
+  db.familyMember.findMany.mockResolvedValue([]);
+  db.payment.findMany.mockResolvedValue([]);
 });
 
 describe("the invoice list", () => {
@@ -202,5 +207,74 @@ describe("the printable invoice", () => {
     );
     const html = await renderDetail();
     expect(html).toContain("Apply the Phase 5 migration");
+  });
+});
+
+describe("marking an invoice paid offline", () => {
+  // A tuition invoice: a package one is settled by its package sale instead.
+  const tuition = (overrides: Record<string, unknown> = {}) => invoice({ kind: "tuition", package: null, ...overrides });
+  beforeEach(() => {
+    db.invoice.findUnique.mockResolvedValue(tuition());
+  });
+
+  it("offers the family's recorded payments for exactly the total", async () => {
+    db.payment.findMany.mockResolvedValue([
+      {
+        id: "pay-9",
+        orderId: "manual-abc",
+        customerName: "Priya Shah",
+        paymentMethod: "bank_transfer",
+        bankReference: "UTR123",
+        paidAt: new Date("2026-11-03T06:00:00Z"),
+      },
+    ]);
+    const html = await renderDetail();
+
+    expect(html).toContain("Mark paid (offline)");
+    expect(html).toContain("Priya Shah · Bank Transfer · UTR123 · 3 Nov 2026");
+    const where = db.payment.findMany.mock.calls[0]![0].where;
+    expect(where).toMatchObject({ status: "paid", currency: "INR", amount: "2950.12" });
+  });
+
+  it("says to record the payment first when none fits", async () => {
+    const html = await renderDetail();
+    expect(html).toContain("Record it on Payments first");
+    expect(html).not.toContain("Mark paid (offline)");
+  });
+
+  it("gives a read-only viewer no way to mark it paid", async () => {
+    h.can.mockResolvedValue(false);
+    const html = await renderDetail();
+    expect(html).not.toContain("Mark paid (offline)");
+    expect(html).not.toContain("Record it on Payments first");
+    expect(db.payment.findMany).not.toHaveBeenCalled();
+  });
+
+  it("offers nothing on an invoice that is not issued", async () => {
+    db.invoice.findUnique.mockResolvedValue(tuition({ status: "paid", paidAt: new Date("2026-11-03T06:00:00Z") }));
+    const html = await renderDetail();
+    expect(html).not.toContain("Mark paid (offline)");
+    expect(db.payment.findMany).not.toHaveBeenCalled();
+  });
+
+  it("settles a package invoice by its package sale, never by a recorded payment", async () => {
+    // A recorded payment booked the cash and the tutor's share again on top of the sale.
+    db.invoice.findUnique.mockResolvedValue(invoice({ tax: new Prisma.Decimal("0") }));
+    const html = await renderDetail();
+
+    expect(html).toContain("Mark paid: settled by the package sale");
+    expect(html).not.toContain("Mark paid (offline)");
+    expect(html).not.toContain("Record it on Payments first");
+    expect(db.payment.findMany).not.toHaveBeenCalled();
+  });
+
+  it("says what to do with a package invoice that names no package", async () => {
+    db.invoice.findUnique.mockResolvedValue(invoice({ package: null }));
+    const html = await renderDetail();
+
+    expect(html).toContain("this one names no package. Void it and raise it again with its package chosen.");
+    expect(html).not.toContain("Mark paid: settled by the package sale");
+    expect(html).not.toContain("Record it on Payments first");
+    expect(db.payment.findMany).not.toHaveBeenCalled();
   });
 });

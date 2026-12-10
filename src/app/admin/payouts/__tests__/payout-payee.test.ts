@@ -32,6 +32,12 @@ const db = vi.hoisted(() => ({
   ledgerEntry: { createMany: vi.fn(), findMany: vi.fn() },
   tutor: { findUnique: vi.fn(), findMany: vi.fn() },
   tutorBankAccount: { findUnique: vi.fn() },
+  // Orphaned captures are held out of payouts (invoice-payment.ts); none here.
+  auditLog: { findMany: vi.fn(async () => []) },
+  // Nor the tax on a taxed invoice a payment paid; none here.
+  invoice: { findMany: vi.fn(async () => []) },
+  // Nor a refund on any of them.
+  refund: { findMany: vi.fn(async () => []) },
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
 vi.mock("@/lib/notify/user", () => ({ notifyUsers: vi.fn(async () => ({ created: 1, duplicates: 0, error: null })) }));

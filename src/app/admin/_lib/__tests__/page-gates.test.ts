@@ -52,6 +52,8 @@ const EXEMPT: Record<string, string> = {
     "Everyone's home page, so gating it would lock a viewer out of the console entirely. " +
     "Its money sections are gated individually on money.view instead — see the showMoney prop.",
   "ui-gallery/page.tsx": "A static design gallery. No queries, no data, not in nav.ts.",
+  "[...missing]/page.tsx":
+    "Catches /admin URLs no route claims and calls notFound(), so a missing route and a refused one render the same admin 404. Renders no data.",
   "people/set-password/page.tsx":
     "Where an emailed console sign-in link lands, for someone not signed in yet. Renders no data; " +
     "the single-use token is the gate, checked by setStaffPasswordAction.",

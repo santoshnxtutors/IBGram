@@ -117,7 +117,13 @@ function spineFor(row: Row, now: Date): SpineState {
  * decimal points line up and a figure that is ten times too large is visible
  * at a glance.
  */
-function buildColumns(now: Date, canWrite: boolean, students: Person[], tutors: Person[]): Array<LedgerColumn<Row>> {
+function buildColumns(
+  now: Date,
+  canWrite: boolean,
+  showRates: boolean,
+  students: Person[],
+  tutors: Person[],
+): Array<LedgerColumn<Row>> {
   const columns: Array<LedgerColumn<Row>> = [
     {
       key: "student",
@@ -248,7 +254,9 @@ function buildColumns(now: Date, canWrite: boolean, students: Person[], tutors: 
     });
   }
 
-  return columns;
+  // The package price is a rate: a money.rates block hides it from a
+  // money.view holder too, and so the figure worked out from it.
+  return showRates ? columns : columns.filter((column) => column.key !== "ratePerSession" && column.key !== "unearned");
 }
 
 export default async function PackagesPage({
@@ -260,10 +268,12 @@ export default async function PackagesPage({
 
   const query = await searchParams;
   const canWrite = await can("payments.record");
+  const showRates = await can("money.rates");
   const now = new Date();
 
   const page = parsePage(query);
-  const sort = parseSort(query, SORTABLE);
+  // Without rates, `?sort=ratePerSession` would still rank the hidden prices.
+  const sort = parseSort(query, showRates ? SORTABLE : SORTABLE.filter((key) => key !== "ratePerSession"));
   const statusParam = typeof query.status === "string" ? query.status : "";
   const status = (PACKAGE_STATUSES as readonly string[]).includes(statusParam) ? statusParam : null;
   const onlyLow = query.low === "1";
@@ -339,7 +349,7 @@ export default async function PackagesPage({
           curriculum: true,
           sessionsTotal: true,
           sessionsUsed: true,
-          ratePerSession: true,
+          ratePerSession: showRates,
           currency: true,
           status: true,
           expiresAt: true,
@@ -423,7 +433,8 @@ export default async function PackagesPage({
         ]}
       />
 
-      {canWrite && <NewPackageForm students={students} tutors={tutors} />}
+      {/* Selling a package means setting its rate. */}
+      {canWrite && showRates && <NewPackageForm students={students} tutors={tutors} />}
 
       <AdminFilterBar filters={filters} />
 
@@ -432,7 +443,7 @@ export default async function PackagesPage({
       ) : (
         <Ledger
           caption="Tuition packages"
-          columns={buildColumns(now, canWrite, students, tutors)}
+          columns={buildColumns(now, canWrite, showRates, students, tutors)}
           rows={rows}
           getRowKey={(row) => row.id}
           getRowLabel={(row) => personName(row.student)}

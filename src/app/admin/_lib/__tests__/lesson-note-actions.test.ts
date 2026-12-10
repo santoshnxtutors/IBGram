@@ -121,7 +121,7 @@ beforeEach(() => {
   db.lessonNote.upsert.mockResolvedValue({ id: "note-1" });
   db.lessonNote.updateMany.mockResolvedValue({ count: 1 });
   db.homework.findFirst.mockResolvedValue(null);
-  db.familyMember.findMany.mockResolvedValue([{ userId: "parent-1" }]);
+  db.familyMember.findMany.mockResolvedValue([{ userId: "parent-1", role: "parent" }]);
   db.notification.createMany.mockResolvedValue({ count: 1 });
 });
 
@@ -182,7 +182,10 @@ describe("the family's copy", () => {
   });
 
   it("does not repeat a parent who appears in two family rows", async () => {
-    db.familyMember.findMany.mockResolvedValue([{ userId: "parent-1" }, { userId: "parent-1" }]);
+    db.familyMember.findMany.mockResolvedValue([
+      { userId: "parent-1", role: "parent" },
+      { userId: "parent-1", role: "Parent" },
+    ]);
     await saveLessonNoteAction(submit({ sharedWithParent: "on" }));
     const rows = db.notification.createMany.mock.calls[0]![0].data as Array<{ userId: string }>;
     expect(rows).toHaveLength(1);
@@ -209,6 +212,57 @@ describe("the family's copy", () => {
     expect(result).toMatchObject({ ok: true });
     expect(db.notification.createMany).not.toHaveBeenCalled();
     expect((result as { message: string }).message).toMatch(/No student is attached/);
+  });
+
+  /**
+   * `role` is free text and an import writes "Parent". Matched exactly in the
+   * query, a household whose only parent was imported sent the note to the
+   * child instead. The mock filters as Prisma does: `in` is an exact match.
+   */
+  describe("whatever the stored spelling of the parent's role", () => {
+    type Where = {
+      leftAt?: null;
+      role?: { in: string[] };
+      family?: { members: { some: { userId: string; leftAt: null } } };
+    };
+    const LEFT = new Date("2026-11-01T00:00:00Z");
+    function household(parentRole: string) {
+      return [
+        { userId: "student-1", role: "student", leftAt: null },
+        { userId: "par-1", role: parentRole, leftAt: null },
+        { userId: "par-gone", role: "Parent", leftAt: LEFT },
+        { userId: "sib-1", role: "Student", leftAt: null },
+        { userId: "gp-1", role: "grandparent", leftAt: null },
+      ];
+    }
+    function filtered(rows: ReturnType<typeof household>) {
+      return async ({ where }: { where: Where }) => {
+        for (const key of Object.keys(where)) {
+          if (!["leftAt", "role", "family"].includes(key)) throw new Error(`unread filter ${key}`);
+        }
+        const inHousehold = rows.some((m) => m.userId === where.family?.members.some.userId && m.leftAt === null);
+        return rows.filter(
+          (m) => inHousehold && (where.leftAt !== null || m.leftAt === null) && (!where.role || where.role.in.includes(m.role)),
+        );
+      };
+    }
+
+    it.each(["parent", "Parent", " parent", "GUARDIAN"])("tells a parent stored as %j, and only them", async (role) => {
+      db.familyMember.findMany.mockImplementation(filtered(household(role)));
+      const result = await saveLessonNoteAction(submit({ sharedWithParent: "on" }));
+
+      const rows = db.notification.createMany.mock.calls[0]![0].data as Array<{ userId: string }>;
+      expect(rows.map((row) => row.userId)).toEqual(["par-1"]);
+      expect((result as { message: string }).message).toMatch(/Shared with the family — 1 notified/);
+    });
+
+    it("tells the student when the household has no current parent", async () => {
+      db.familyMember.findMany.mockImplementation(filtered(household("grandparent")));
+      await saveLessonNoteAction(submit({ sharedWithParent: "on" }));
+
+      const rows = db.notification.createMany.mock.calls[0]![0].data as Array<{ userId: string }>;
+      expect(rows.map((row) => row.userId)).toEqual(["student-1"]);
+    });
   });
 });
 

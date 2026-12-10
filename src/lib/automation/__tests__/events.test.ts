@@ -26,7 +26,7 @@ beforeEach(() => {
   h.dispatchEvent.mockReset().mockResolvedValue({});
   h.packageFind.mockReset().mockResolvedValue({ studentId: "stu-1", payerUserId: "parent-1", tutor: { userId: "tut-1" } });
   h.tutorFind.mockReset().mockResolvedValue({ userId: "tut-1" });
-  h.familyFind.mockReset().mockResolvedValue([{ userId: "parent-1" }]);
+  h.familyFind.mockReset().mockResolvedValue([{ userId: "parent-1", role: "parent" }]);
 });
 
 describe("package.low_balance", () => {
@@ -95,6 +95,29 @@ describe("classAudience", () => {
       "parent-1",
     ]);
     expect(h.tutorFind).toHaveBeenCalledWith({ where: { id: "tutor-1" }, select: { userId: true } });
+  });
+
+  it("names a parent whose role an import stored as \"Parent\", and no other member of the household", async () => {
+    // `role` is free text. Filtered as Prisma filters it, so an exact match
+    // in the query leaves these parents out of the people a class event names.
+    const household = [
+      { userId: "stu-1", role: "student" },
+      { userId: "par-a", role: "Parent" },
+      { userId: "par-b", role: " parent" },
+      { userId: "par-c", role: "GUARDIAN" },
+      { userId: "stu-2", role: "student" },
+    ];
+    h.familyFind.mockImplementation(async ({ where }: { where: { role?: { in: string[] } } }) =>
+      household.filter((row) => !where.role || where.role.in.includes(row.role)),
+    );
+
+    await expect(classAudience({ studentId: "stu-1", tutorId: "tutor-1" })).resolves.toEqual([
+      "stu-1",
+      "tut-1",
+      "par-a",
+      "par-b",
+      "par-c",
+    ]);
   });
 
   it("falls back to the student alone when the lookup fails", async () => {

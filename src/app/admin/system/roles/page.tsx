@@ -1,312 +1,260 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 
 import { AdminShell } from "../../_components/AdminShell";
-import { AdminPageHeader } from "../../_components/AdminPrimitives";
-import { MetricRail } from "../../_ui/page-shell";
+import { AdminButtonLink, AdminEmptyState, AdminPageHeader, AdminPill } from "../../_components/AdminPrimitives";
+import { Ledger, type LedgerColumn } from "../../_ui/ledger";
 import { StatusDot } from "../../_ui/marks";
+import { MetricRail, Panel, Section } from "../../_ui/page-shell";
 import { requireCapability } from "../../_lib/access";
+import { roleEditRefusal } from "../../_lib/access-rules";
 import {
+  ASSIGNABLE_LEVELS,
   CAPABILITIES,
   CAPABILITY_LABELS,
-  REASON_REQUIRED,
-  STAFF_LEVELS,
-  levelCapabilities,
+  LEVEL_INFO,
+  isFinanceCapability,
+  isGrantActive,
+  levelCeiling,
+  levelLabel,
   type Capability,
-  type StaffLevelName,
 } from "../../_lib/capabilities";
-import { isUnscoped } from "../../_lib/scope";
+import { listRoles, type RoleSummary } from "../../_lib/roles";
 import { listStaff, type StaffSummary } from "../../_lib/staff";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Roles & access review | IB Gram Admin" };
+export const metadata = { title: "Roles & levels | IB Gram Admin" };
 
 /**
- * The capability matrix, and the quarterly access review beside it.
+ * The access model on one screen: the four levels (ceilings), the roles (what
+ * people actually get), and the quarterly review of everything outside a role.
  *
- * Two questions this answers that nothing else did: "what does this level
- * actually grant?" and "who holds something their level does not give them?".
- * The second is the one that matters at review time — a temporary grant that
- * nobody revoked is the most common way access drifts upward.
+ * The review is the part that matters at review time: a temporary extra that
+ * nobody revoked is still the most common way access drifts upward.
  */
 export default async function RolesPage() {
-  await requireCapability("access.manage");
-
-  let staff: StaffSummary[] = [];
-  let loadError: string | null = null;
-  try {
-    staff = await listStaff({ includeOffboarded: true });
-  } catch (error) {
-    loadError = error instanceof Error ? error.message : "Could not load the staff directory.";
-  }
-
-  const active = staff.filter((person) => person.status !== "offboarded");
-  const review = buildReview(active);
+  const ctx = await requireCapability("access.manage");
+  const [list, staff] = await Promise.all([listRoles({ includeArchived: true }), listStaff()]);
+  // Finance is an L0's to give, and the person page shows finance grants only
+  // to an L0; the review keeps the same secret.
+  const review = buildReview(staff, ctx.level === "owner" ? () => true : (c) => !isFinanceCapability(c));
+  const editRefusal = roleEditRefusal(ctx);
 
   return (
     <AdminShell>
       <AdminPageHeader
         eyebrow="System"
-        title="Roles & access review"
-        description="What each level grants, who holds more than their level, and which grants are lapsing. Review this once a quarter."
+        title="Roles & levels"
+        description="A level is the most someone may ever hold. Their role is what they actually get, plus any named extras, minus any blocks."
+        actions={
+          !editRefusal && list.ready ? <AdminButtonLink href="/admin/system/roles/new">New role</AdminButtonLink> : undefined
+        }
       />
 
       <MetricRail
         metrics={[
-          { label: "People", value: active.length },
-          { label: "Capabilities", value: CAPABILITIES.length },
-          { label: "Reason-gated", value: REASON_REQUIRED.size },
-          { label: "Above their level", value: review.withGrants.length },
-          { label: "No expiry", value: review.openEndedGrants },
-          { label: "Lapsing in 30d", value: review.lapsingSoon.length },
+          { label: "People", value: staff.length },
+          { label: "Live roles", value: list.roles.filter((role) => !role.archivedAt).length },
+          { label: "With extras or blocks", value: review.withGrants.length },
+          { label: "Open-ended extras", value: review.openEnded },
+          { label: "Lapsing in 30 days", value: review.lapsing.length },
+          { label: "Above their level", value: review.aboveLevel.length },
         ]}
       />
 
-      {loadError && (
-        <p
-          role="alert"
-          className="mb-4 rounded-[var(--ac-radius-sm)] px-3 py-2 font-semibold"
-          style={{
-            background: "var(--ac-danger-50)",
-            color: "var(--ac-danger)",
-            fontSize: "var(--ac-text-xs)",
-          }}
-        >
-          {loadError}
-        </p>
-      )}
-
-      <Section
-        title="Access review"
-        detail="Everyone holding a capability their level does not grant. Each one should have a reason you still agree with."
-      >
-        {review.withGrants.length === 0 ? (
-          <Empty>
-            Nobody holds anything beyond their level. That is the state to aim for after a review.
-          </Empty>
-        ) : (
-          <ul className="space-y-2">
-            {review.withGrants.map((row) => (
+      <Section label="Levels">
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {ASSIGNABLE_LEVELS.map((level) => {
+            const info = LEVEL_INFO[level];
+            const ceiling = levelCeiling(level);
+            const outOfReach = CAPABILITIES.filter((capability) => !ceiling.has(capability));
+            // The legacy view-only level reads as L3, so it counts there.
+            const people = staff.filter((person) => LEVEL_INFO[person.level].code === info.code).length;
+            return (
               <li
-                key={row.person.staffId}
-                className="rounded-[var(--ac-radius-sm)] border p-3"
-                style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface-2)" }}
+                key={level}
+                className="space-y-1.5 rounded-[var(--ac-radius)] border p-4"
+                style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface)" }}
               >
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <Link
-                    href={`/admin/people/${row.person.staffId}`}
-                    className="font-semibold"
-                    style={{ fontSize: "var(--ac-text-sm)", color: "var(--ac-navy-500)" }}
-                  >
-                    {row.person.firstName
-                      ? `${row.person.firstName} ${row.person.lastName ?? ""}`.trim()
-                      : row.person.username}
-                  </Link>
-                  <span style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
-                    {row.person.level}
-                    {isUnscoped(row.person.scopes) ? " · everywhere" : " · scoped"}
-                  </span>
-                </div>
-                <ul className="mt-2 space-y-1">
-                  {row.extra.map((grant) => (
-                    <li key={grant.capability} style={{ fontSize: "var(--ac-text-xs)" }}>
+                <p className="ac-section">
+                  {info.code} · {people === 1 ? "1 person" : `${people} people`}
+                </p>
+                <h3 className="font-semibold" style={{ fontSize: "var(--ac-text-base)", color: "var(--ac-ink)" }}>
+                  {info.title}
+                </h3>
+                <p style={{ fontSize: "var(--ac-text-sm)", color: "var(--ac-ink-2)" }}>{info.summary}</p>
+                <p style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
+                  {outOfReach.length === 0
+                    ? "Nothing is out of reach at this level."
+                    : `Can never hold: ${outOfReach.map((capability) => CAPABILITY_LABELS[capability]).join(", ")}.`}
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      </Section>
+
+      <Section label="Roles">
+        {list.ready ? (
+          <>
+            {editRefusal && (
+              <p className="mb-2" style={{ fontSize: "var(--ac-text-sm)", color: "var(--ac-ink-2)" }}>
+                {editRefusal}
+              </p>
+            )}
+            <Ledger
+              caption="Roles"
+              columns={ROLE_COLUMNS}
+              rows={list.roles}
+              getRowKey={(role) => role.id}
+              getRowHref={(role) => `/admin/system/roles/${role.id}`}
+              empty={{ title: "No roles yet", detail: "A Super Admin creates them with New role." }}
+            />
+          </>
+        ) : (
+          <AdminEmptyState
+            title="Roles arrive with the phase17 migration"
+            detail="Run node scripts/migrate-all.mjs --write on this database, then reload this page. Until then everyone keeps the access their level always gave them."
+          />
+        )}
+      </Section>
+
+      <Section label="Access review">
+        <p className="mb-3" style={{ fontSize: "var(--ac-text-sm)", color: "var(--ac-ink-2)" }}>
+          Everything outside a role. Review it once a quarter: each line should have a reason you still agree with.
+        </p>
+        <div className="grid gap-4 lg:grid-cols-3">
+          <ReviewList title="Extra grants and blocks" empty="Nobody holds anything outside their role.">
+            {review.withGrants.map(({ person, grants }) => (
+              <li key={person.staffId}>
+                <PersonLink person={person} />
+                <ul className="mt-1 space-y-0.5">
+                  {grants.map((grant) => (
+                    <li
+                      key={`${grant.effect}-${grant.capability}`}
+                      style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-2)" }}
+                    >
                       <span className="font-semibold" style={{ color: "var(--ac-ink)" }}>
-                        {CAPABILITY_LABELS[grant.capability as Capability] ?? grant.capability}
+                        {grant.effect === "deny" ? "Blocked" : "Extra"}: {labelOf(grant.capability)}
                       </span>
-                      <span style={{ color: "var(--ac-ink-2)" }}>
-                        {" — "}
-                        {grant.reason || "no reason recorded"}
-                      </span>
-                      <span
-                        style={{
-                          color: grant.expiresAt ? "var(--ac-ink-3)" : "var(--ac-warn)",
-                        }}
-                      >
-                        {grant.expiresAt
-                          ? ` · expires ${grant.expiresAt.toISOString().slice(0, 10)}`
-                          : " · no expiry"}
-                      </span>
+                      {` — ${grant.reason || "no reason recorded"} · `}
+                      {grant.expiresAt ? `until ${day(grant.expiresAt)}` : <strong>no expiry</strong>}
                     </li>
                   ))}
                 </ul>
               </li>
             ))}
-          </ul>
-        )}
-      </Section>
+          </ReviewList>
 
-      <Section
-        title="The matrix"
-        detail="A tick is granted by the level itself. Anything else is a named grant on a person."
-      >
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse" style={{ fontSize: "var(--ac-text-xs)" }}>
-            <caption className="sr-only">Capabilities granted by each staff level</caption>
-            <thead>
-              <tr>
-                <th
-                  scope="col"
-                  className="sticky left-0 z-10 border-b p-2 text-left"
-                  style={{
-                    borderColor: "var(--ac-line)",
-                    background: "var(--ac-surface)",
-                    color: "var(--ac-ink-3)",
-                  }}
-                >
-                  Capability
-                </th>
-                {STAFF_LEVELS.map((level) => (
-                  <th
-                    key={level}
-                    scope="col"
-                    className="border-b p-2 text-center"
-                    style={{ borderColor: "var(--ac-line)", color: "var(--ac-ink-3)" }}
-                  >
-                    {level}
-                  </th>
-                ))}
-                <th
-                  scope="col"
-                  className="border-b p-2 text-center"
-                  style={{ borderColor: "var(--ac-line)", color: "var(--ac-ink-3)" }}
-                >
-                  holders
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {CAPABILITIES.map((capability) => (
-                <tr key={capability}>
-                  <th
-                    scope="row"
-                    className="sticky left-0 z-10 border-b p-2 text-left font-normal"
-                    style={{
-                      borderColor: "var(--ac-line)",
-                      background: "var(--ac-surface)",
-                      color: "var(--ac-ink)",
-                    }}
-                  >
-                    {CAPABILITY_LABELS[capability]}
-                    {REASON_REQUIRED.has(capability) && (
-                      <span title="Needs a written reason" style={{ color: "var(--ac-warn)" }}>
-                        {" "}
-                        ·reason
-                      </span>
-                    )}
-                  </th>
-                  {STAFF_LEVELS.map((level) => (
-                    <td
-                      key={level}
-                      className="border-b p-2 text-center"
-                      style={{ borderColor: "var(--ac-line)" }}
-                    >
-                      {levelCapabilities(level).has(capability) ? (
-                        <span aria-label="granted by this level" style={{ color: "var(--ac-ok)" }}>
-                          ●
-                        </span>
-                      ) : (
-                        <span aria-label="not granted" style={{ color: "var(--ac-line-strong)" }}>
-                          ·
-                        </span>
-                      )}
-                    </td>
-                  ))}
-                  <td
-                    className="border-b p-2 text-center"
-                    style={{ borderColor: "var(--ac-line)", color: "var(--ac-ink-2)" }}
-                  >
-                    {active.filter((person) => person.capabilities.includes(capability)).length}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <ReviewList title="Lapsing in the next 30 days" empty="Nothing lapses in the next 30 days.">
+            {review.lapsing.map(({ person, grant, until }) => (
+              <li key={`${person.staffId}-${grant.effect}-${grant.capability}`}>
+                <PersonLink person={person} />
+                <p style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-2)" }}>
+                  {grant.effect === "deny" ? "Block on" : "Extra"} {labelOf(grant.capability)} ends {day(until)}.
+                </p>
+              </li>
+            ))}
+          </ReviewList>
+
+          <ReviewList title="Above their level" empty="Nobody's role or extras reach above their level.">
+            {review.aboveLevel.map((person) => (
+              <li key={person.staffId}>
+                <PersonLink person={person} />
+                <p style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-2)" }}>
+                  Their role or extras include {person.clipped.map(labelOf).join(", ")}, which {levelLabel(person.level)}{" "}
+                  can never hold, so they do not get it. Change their role or their level.
+                </p>
+              </li>
+            ))}
+          </ReviewList>
         </div>
-      </Section>
-
-      <Section title="Levels" detail="Headcount per level, including anyone offboarded.">
-        <ul className="flex flex-wrap gap-3">
-          {STAFF_LEVELS.map((level) => (
-            <li
-              key={level}
-              className="rounded-[var(--ac-radius-sm)] border px-3 py-2"
-              style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface-2)" }}
-            >
-              <StatusDot tone={levelTone(level)} label={level} />
-              <span className="ml-2" style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-2)" }}>
-                {active.filter((person) => person.level === level).length} active
-                {staff.length !== active.length &&
-                  ` · ${staff.filter((p) => p.level === level && p.status === "offboarded").length} offboarded`}
-              </span>
-            </li>
-          ))}
-        </ul>
       </Section>
     </AdminShell>
   );
 }
 
-const levelTone = (level: StaffLevelName) =>
-  ({ owner: "danger", lead: "warn", manager: "info", operator: "ok", viewer: "idle" } as const)[level];
+const ROLE_COLUMNS: Array<LedgerColumn<RoleSummary>> = [
+  { key: "name", header: "Role", primary: true, cell: (role) => role.name },
+  { key: "description", header: "What it is for", hideOnMobile: true, cell: (role) => role.description ?? "" },
+  { key: "permissions", header: "Permissions", align: "right", cell: (role) => role.capabilities.length },
+  { key: "people", header: "People", align: "right", cell: (role) => role.memberCount },
+  {
+    key: "status",
+    header: "Status",
+    cell: (role) => (
+      <span className="inline-flex flex-wrap items-center gap-1.5">
+        <StatusDot tone={role.archivedAt ? "idle" : "ok"} label={role.archivedAt ? "Archived" : "Live"} />
+        {role.containsFinance && <AdminPill>Finance</AdminPill>}
+        {role.isSystem && <AdminPill>System</AdminPill>}
+      </span>
+    ),
+  },
+];
+
+const day = (value: Date) => value.toISOString().slice(0, 10);
+const labelOf = (capability: string) => CAPABILITY_LABELS[capability as Capability] ?? capability;
+const nameOf = (person: StaffSummary) => [person.firstName, person.lastName].filter(Boolean).join(" ") || person.username;
 
 /**
- * The review, computed outside the component: reading the clock during render
- * is impure, and the 30-day horizon depends on it.
+ * Everything outside a role, computed outside the component: reading the clock
+ * during render is impure, and the 30-day horizon depends on it.
  */
-function buildReview(staff: StaffSummary[], now: number = Date.now()) {
-  const horizon = now + 30 * 86_400_000;
-  const withGrants: Array<{ person: StaffSummary; extra: StaffSummary["grants"] }> = [];
-  const lapsingSoon: Array<{ person: StaffSummary; capability: string }> = [];
-  let openEndedGrants = 0;
-
-  for (const person of staff) {
-    const fromLevel = levelCapabilities(person.level);
-    // A grant duplicating the level grants nothing, so it is not drift.
-    const extra = person.grants.filter((grant) => !fromLevel.has(grant.capability as Capability));
-    if (extra.length > 0) withGrants.push({ person, extra });
-
-    for (const grant of extra) {
-      if (!grant.expiresAt) openEndedGrants += 1;
-      else if (grant.expiresAt.getTime() < horizon) {
-        lapsingSoon.push({ person, capability: grant.capability });
-      }
-    }
-  }
-
-  return { withGrants, lapsingSoon, openEndedGrants };
+function buildReview(staff: StaffSummary[], shown: (capability: string) => boolean, now: Date = new Date()) {
+  const horizon = now.getTime() + 30 * 86_400_000;
+  // An L0 holds everything whatever a grant says, so a grant on one is not drift.
+  const reviewed = staff.filter((person) => person.level !== "owner");
+  const withGrants = reviewed
+    .map((person) => ({
+      person,
+      grants: person.grants.filter((grant) => isGrantActive(grant, now) && shown(grant.capability)),
+    }))
+    .filter((row) => row.grants.length > 0);
+  const grants = withGrants.flatMap(({ person, grants }) => grants.map((grant) => ({ person, grant })));
+  return {
+    withGrants,
+    // A block with no end only ever takes access away; an open-ended extra is the drift.
+    openEnded: grants.filter(({ grant }) => grant.effect === "allow" && !grant.expiresAt).length,
+    lapsing: grants
+      .flatMap(({ person, grant }) =>
+        grant.expiresAt && grant.expiresAt.getTime() < horizon ? [{ person, grant, until: grant.expiresAt }] : [],
+      )
+      .sort((a, b) => a.until.getTime() - b.until.getTime()),
+    aboveLevel: reviewed
+      .map((person) => ({ ...person, clipped: person.clipped.filter(shown) }))
+      .filter((person) => person.clipped.length > 0),
+  };
 }
 
-function Section({
-  title,
-  detail,
-  children,
-}: {
-  title: string;
-  detail: string;
-  children: React.ReactNode;
-}) {
+function PersonLink({ person }: { person: StaffSummary }) {
   return (
-    <section
-      className="mb-4 rounded-[var(--ac-radius)] border p-4"
-      style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface)" }}
-    >
-      <h2 className="font-semibold" style={{ fontSize: "var(--ac-text-base)", color: "var(--ac-ink)" }}>
-        {title}
-      </h2>
-      <p className="mt-0.5 mb-3" style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
-        {detail}
-      </p>
-      {children}
-    </section>
+    <span className="flex flex-wrap items-baseline justify-between gap-x-2">
+      <Link
+        href={`/admin/people/${person.staffId}`}
+        className="font-semibold"
+        style={{ fontSize: "var(--ac-text-sm)", color: "var(--ac-navy-500)" }}
+      >
+        {nameOf(person)}
+      </Link>
+      <span style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
+        {levelLabel(person.level)}
+        {person.roleName ? ` · ${person.roleName}` : ""}
+      </span>
+    </span>
   );
 }
 
-function Empty({ children }: { children: React.ReactNode }) {
+function ReviewList({ title, empty, children }: { title: string; empty: string; children: ReactNode[] }) {
   return (
-    <p
-      className="rounded-[var(--ac-radius-sm)] border border-dashed p-3"
-      style={{ borderColor: "var(--ac-line-strong)", color: "var(--ac-ink-3)", fontSize: "var(--ac-text-xs)" }}
-    >
-      {children}
-    </p>
+    <Panel>
+      <h3 className="mb-2 font-semibold" style={{ fontSize: "var(--ac-text-base)", color: "var(--ac-ink)" }}>
+        {title}
+      </h3>
+      {children.length === 0 ? (
+        <p style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>{empty}</p>
+      ) : (
+        <ul className="space-y-3">{children}</ul>
+      )}
+    </Panel>
   );
 }

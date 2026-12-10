@@ -15,7 +15,12 @@ const h = vi.hoisted(() => ({
   runBulk: vi.fn(),
 }));
 
-vi.mock("@/lib/db", () => ({ prisma: { contactLead: { findMany: h.findMany, count: h.count } } }));
+vi.mock("@/lib/db", () => ({
+  prisma: {
+    contactLead: { findMany: h.findMany, count: h.count },
+    tutor: { findMany: h.findMany, count: h.count },
+  },
+}));
 vi.mock("../access", () => ({
   AccessDeniedError: class AccessDeniedError extends Error {},
   can: vi.fn(async () => true),
@@ -121,5 +126,38 @@ describe("bulk actions and territory", () => {
     expect(result.ok).toBe(true);
     expect(h.findMany).not.toHaveBeenCalled();
     expect(h.runBulk.mock.calls[0]![0].targets).toHaveLength(2);
+  });
+});
+
+/**
+ * A tutor's rate is `money.rates`. "Pause every tutor charging over 500" run by
+ * someone without it would tell them who charges that, through the row count.
+ */
+describe("bulk actions and money filters", () => {
+  const runOverRate = () =>
+    runBulkAction({
+      action: "tutor.status",
+      value: "paused",
+      selection: { mode: "matching", excluded: [], estimated: 1 },
+      filters: "hourlyRate:gt:500~status:is:active",
+      reason: REASON,
+    });
+
+  beforeEach(() => {
+    h.findMany.mockResolvedValue([{ id: "tutor-1" }]);
+  });
+
+  it("drops a rate filter for an actor without money.rates", async () => {
+    Object.assign(h.actor, { capabilities: new Set(["tutors.edit"]) });
+    expect((await runOverRate()).ok).toBe(true);
+    expect(JSON.stringify(h.findMany.mock.calls[0]![0].where)).not.toContain("hourlyRate");
+    expect(h.runBulk.mock.calls[0]![0].filters).toEqual([{ key: "status", op: "is", value: "active" }]);
+  });
+
+  it("keeps it for an actor who holds money.rates", async () => {
+    Object.assign(h.actor, { capabilities: new Set(["tutors.edit", "money.rates"]) });
+    expect((await runOverRate()).ok).toBe(true);
+    expect(JSON.stringify(h.findMany.mock.calls[0]![0].where)).toContain('"hourlyRate":{"gt":500}');
+    expect(h.runBulk.mock.calls[0]![0].filters).toHaveLength(2);
   });
 });

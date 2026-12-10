@@ -12,7 +12,9 @@ import {
   roomNoticeFor,
 } from "@/lib/studio/admin-moderation";
 import { BOARD_TOPIC, eraseFrame, noticeFrame } from "@/lib/studio/board";
-import { getProvider, readProviderConfig } from "@/lib/studio/provider";
+import { MAX_GROUPS, breakoutRoomId } from "@/lib/studio/breakout";
+import { endBreakoutRooms, removeFromBreakoutRooms } from "@/lib/studio/breakout-rooms";
+import { getProvider, providerRoomName, readProviderConfig } from "@/lib/studio/provider";
 import { addStudioObserver, type ObserverResult } from "@/lib/studio/provision";
 import { DOORS_OPEN_MINUTES_BEFORE, GRACE_MINUTES_AFTER } from "@/lib/studio/tokens";
 
@@ -122,12 +124,34 @@ async function tellTheRoom(
   }
 }
 
+/**
+ * The class's provider room and every breakout it could have opened, as
+ * `breakout-rooms.ts` lists them. Somebody in a group is not in the main room,
+ * and a breakout that was never opened just refuses the call.
+ */
+function classProviderRooms(roomId: string, providerRoomId: string): string[] {
+  // Never provisioned at the provider: nobody is connected anywhere.
+  if (!providerRoomId) return [];
+  const rooms = [providerRoomId];
+  for (let index = 1; index <= MAX_GROUPS; index += 1) {
+    const id = breakoutRoomId(roomId, index);
+    if (id) rooms.push(providerRoomName(id));
+  }
+  return rooms;
+}
+
 /** The provider calls, isolated so one vendor failure cannot skip the audit. */
 async function tellTheSfu(
   action: ModerationAction,
+  roomId: string,
   providerRoomId: string,
   targetUserId: string | null,
 ): Promise<void> {
+  // Breakouts are separate provider rooms: a person removed, or a class ended,
+  // from the main room alone would carry on in their group.
+  if (action === "remove" && targetUserId) await removeFromBreakoutRooms(roomId, targetUserId);
+  if (action === "end") await endBreakoutRooms(roomId);
+
   const provider = getProvider();
 
   try {
@@ -151,27 +175,33 @@ async function tellTheSfu(
       const client = await roomService();
       if (!client) return;
       const { TrackSource } = await import("livekit-server-sdk");
-      const info = await client.getParticipant(providerRoomId, targetUserId);
-      for (const track of info.tracks) {
-        if (track.source !== TrackSource.MICROPHONE || track.muted) continue;
-        await client.mutePublishedTrack(providerRoomId, targetUserId, track.sid, true);
-      }
+      // Each room on its own: somebody in a breakout is "not found" in the
+      // main room, and that must not stop the search.
+      for (const name of classProviderRooms(roomId, providerRoomId)) {
+        try {
+          const info = await client.getParticipant(name, targetUserId);
+          for (const track of info.tracks) {
+            if (track.source !== TrackSource.MICROPHONE || track.muted) continue;
+            await client.mutePublishedTrack(name, targetUserId, track.sid, true);
+          }
+        } catch {
+          continue;
+        }
 
-      /**
-       * And tell them why.
-       *
-       * A microphone that stops working is read as a bug: the person starts
-       * clicking their own mic button, then apologises for a connection that
-       * is fine. The notice goes to that one participant and to nobody else —
-       * a mute announced to the class is a public reprimand, which is not
-       * what was asked for.
-       *
-       * Sent here rather than after the audit write, unlike the erase, for
-       * the one reason that separates them: a mute is recoverable by the
-       * person themselves, so a notice that outlives a failed transaction is
-       * harmless. An erased board is not recoverable by anybody.
-       */
-      await tellTheRoom(providerRoomId, noticeFrame(roomNoticeFor("mute")), targetUserId);
+        /**
+         * And tell them why, in the room they are in.
+         *
+         * A microphone that stops working is read as a bug: the person starts
+         * clicking their own mic button, then apologises for a connection that
+         * is fine. The notice goes to that one participant and to nobody else —
+         * a mute announced to the class is a public reprimand, which is not
+         * what was asked for.
+         *
+         * Like every provider call here it runs after the audit entry is
+         * written, so a notice never goes out for a mute nobody recorded.
+         */
+        await tellTheRoom(name, noticeFrame(roomNoticeFor("mute")), targetUserId);
+      }
     }
 
     /**
@@ -196,8 +226,8 @@ async function tellTheSfu(
      * already muted. Treating "they are already gone" as an error would make
      * an operator click Remove a second time on somebody who is not there.
      *
-     * The audit entry below is NOT in this try block, because a moderation
-     * action nobody can trace is the failure that actually matters.
+     * The audit entry was written BEFORE this function ran, because a
+     * moderation action nobody can trace is the failure that actually matters.
      */
   }
 }
@@ -256,8 +286,6 @@ export async function moderateStudioAction(input: {
    */
   if (!room) return { ok: false, message: "That classroom no longer exists." };
 
-  await tellTheSfu(check.action, room.providerRoomId ?? "", check.targetUserId);
-
   const payload = moderationEventPayload({
     action: check.action,
     reason: check.reason,
@@ -302,8 +330,11 @@ export async function moderateStudioAction(input: {
           data: { status: "ended", endedAt },
           select: { sessionId: true },
         });
-        // The class's end, once, as `endStudio` stamps it.
+        // The class's end, once, as `endStudio` stamps it — and everybody's
+        // departure with it, or the attendance read shows them still in a
+        // class that has ended.
         await tx.teachingSession.updateMany({ where: { id: sessionId, endedAt: null }, data: { endedAt } });
+        await tx.studioParticipant.updateMany({ where: { roomId: room.id, leftAt: null }, data: { leftAt: endedAt } });
       }
 
       if (check.action === "remove" && check.targetUserId) {
@@ -347,6 +378,13 @@ export async function moderateStudioAction(input: {
     },
   });
 
+  /**
+   * The provider, AFTER the audit entry is durable. Before, a failed write
+   * left a person removed or a class ended with no trace of who did it; now a
+   * failed write stops here and nothing happened at all.
+   */
+  await tellTheSfu(check.action, room.id, room.providerRoomId ?? "", check.targetUserId);
+
   if (check.action === "erase") {
     /**
      * Now clear the live board — after the rows are gone and the audit entry
@@ -362,16 +400,21 @@ export async function moderateStudioAction(input: {
      * After the transaction, not before: an erase cannot be undone by anybody
      * in the room, so wiping their boards for an action that then fails to
      * record would be the one outcome this feature exists to prevent — a
-     * destructive act with no trace of who ordered it. A mute goes the other
-     * way round, and the note in `tellTheSfu` says why.
+     * destructive act with no trace of who ordered it. The other three
+     * actions now follow the same order (`tellTheSfu`).
+     *
+     * Every breakout too: a tutor visiting a group holds the board there, and
+     * their next snapshot would write the strokes back.
      */
-    await tellTheRoom(
-      room.providerRoomId ?? "",
-      eraseFrame(roomNoticeFor("erase")),
-      // Everybody. A board half-cleared is two people describing different
-      // diagrams to each other.
-      null,
-    );
+    for (const name of classProviderRooms(room.id, room.providerRoomId ?? "")) {
+      await tellTheRoom(
+        name,
+        eraseFrame(roomNoticeFor("erase")),
+        // Everybody. A board half-cleared is two people describing different
+        // diagrams to each other.
+        null,
+      );
+    }
   }
 
   revalidatePath("/admin/studio");

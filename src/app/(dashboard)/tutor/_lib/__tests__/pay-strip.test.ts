@@ -163,6 +163,40 @@ describe("buildPayStrip", () => {
     expect(strip.nextDetail).toMatch(/on its way to your bank/i);
   });
 
+  /** Approved, and worth nothing: Mark paid refuses it, so nothing is on its way. */
+  const nothing = (periodStart: Date, periodEnd: Date): StatementRow => ({
+    ...paid(periodStart, periodEnd, "0.00"),
+    status: "approved",
+    sessionCount: 0,
+    paidAt: null,
+  });
+
+  it("skips an approved statement with nothing to pay, so a later real one shows", () => {
+    const strip = buildPayStrip({
+      tutorId: "t1",
+      earnings: [],
+      rules: RULES,
+      statements: [
+        nothing(new Date(2025, 11, 1), new Date(2026, 0, 1)),
+        { ...paid(new Date(2026, 0, 1), new Date(2026, 1, 1), "4000.00"), status: "approved", paidAt: null },
+      ],
+      now: NOW,
+    });
+    expect(strip.next).toBe("INR 4000.00");
+  });
+
+  it("never shows a statement with nothing to pay as money on its way", () => {
+    const strip = buildPayStrip({
+      tutorId: "t1",
+      earnings: [],
+      rules: RULES,
+      statements: [nothing(new Date(2026, 0, 1), new Date(2026, 1, 1))],
+      now: NOW,
+    });
+    expect(strip.next).toBe("Nothing due");
+    expect(strip.nextDetail).not.toMatch(/on its way/i);
+  });
+
   it("says plainly that nothing is due rather than printing a date nobody is owed on", () => {
     const strip = buildPayStrip({ tutorId: "t1", earnings: [], rules: RULES, statements: [], now: NOW });
     expect(strip.next).toBe("Nothing due");

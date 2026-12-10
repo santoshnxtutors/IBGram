@@ -6,8 +6,9 @@ import { ArrowLeft } from "lucide-react";
 import { NotMigrated, PageTitle, Ref, studentButton } from "@/components/student";
 import { getServerUser } from "@/lib/auth/server";
 import { formatMoney } from "@/lib/money/decimal";
-import { loadStudentInvoice } from "@/lib/student/payments";
+import { loadStudentInvoice, payableOnline } from "@/lib/student/payments";
 
+import { PayInvoiceButton } from "../../_components/pay-invoice";
 import { PrintButton } from "./print-button";
 
 /**
@@ -177,13 +178,29 @@ export default async function StudentInvoicePage({ params }: { params: Promise<{
           lede="Save this as a PDF for a reimbursement claim or your own records — your browser's print dialogue writes the file."
           actions={
             <>
+              {payableOnline(invoice) && <PayInvoiceButton invoiceId={invoice.id} />}
               <PrintButton />
               <Link href="/student/payments/" {...studentButton("ghost")}>
                 <ArrowLeft className="size-4" aria-hidden /> All payments
               </Link>
             </>
           }
-        />
+        >
+          {invoice.status === "issued" && !payableOnline(invoice) && (
+            <p className="max-w-[62ch]" style={{ color: "var(--ac-ink-2)" }}>
+              {/* No page holds our bank details, so the team gives them. */}
+              This invoice cannot be paid online.{" "}
+              <Link
+                href="/student/messages"
+                style={{ color: "var(--ac-navy-500)" }}
+                className="font-semibold underline underline-offset-2"
+              >
+                Message the IBGram team
+              </Link>{" "}
+              for the bank account details, and quote {invoice.number} on the transfer.
+            </p>
+          )}
+        </PageTitle>
       </div>
 
       <article
@@ -238,7 +255,8 @@ export default async function StudentInvoicePage({ params }: { params: Promise<{
           </p>
         )}
 
-        {invoice.orderId && (
+        {/* Only once paid: an unpaid invoice's open order is an attempt, not a reference. */}
+        {invoice.status === "paid" && invoice.orderId && (
           <p className="min-w-0 break-words text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
             Gateway reference: <Ref value={invoice.orderId} />
           </p>

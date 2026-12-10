@@ -208,7 +208,7 @@ export default async function TutorPayoutsPage() {
                 // Fixed-scale text, straight off the Decimal. Never a number:
                 // this string goes back into a form and then into `toMoney`.
                 minimum: prefs.preferences.minimum ? prefs.preferences.minimum.toFixed(2) : "",
-                upiId: prefs.preferences.upiId ?? "",
+                upiMask: prefs.preferences.upiMask,
               }}
             />
           </Panel>

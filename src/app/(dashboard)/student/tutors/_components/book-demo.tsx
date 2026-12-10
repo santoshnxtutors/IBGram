@@ -34,7 +34,7 @@ import { MINOR_CONSENT_STATEMENT } from "@/lib/student/privacy";
 import type { AvailabilitySlot } from "@/lib/student/tutor-filters";
 
 import { bookDemo, type DemoBookingReply } from "../actions";
-import { demoInvite } from "./demo-calendar";
+import { demoInvite } from "@/lib/booking/demo-calendar";
 import { WhenLocal } from "./viewer-clock";
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;

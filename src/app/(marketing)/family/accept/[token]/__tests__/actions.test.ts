@@ -23,6 +23,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  *   5. **No second row for a parent already in the household.** Two active
  *      rows give `permissions` two answers, and the loader would pick
  *      whichever it found first.
+ *   6. **Not into a household with another student.** A parent's place is one
+ *      row for the whole household, so the link would decide for a student who
+ *      never sent it. Checked at accept time: a sibling may join after the
+ *      link was sent.
  */
 
 const NOW = Date.UTC(2026, 2, 15, 9, 30);
@@ -65,7 +69,9 @@ const store = vi.hoisted(() => ({
 const db = vi.hoisted(() => ({
   parentInvite: { findUnique: vi.fn(), updateMany: vi.fn() },
   user: { findUnique: vi.fn() },
-  familyMember: { findFirst: vi.fn(), update: vi.fn(), create: vi.fn() },
+  familyMember: { findFirst: vi.fn(), findMany: vi.fn(), update: vi.fn(), create: vi.fn() },
+  // The household's advisory lock; by default nothing else is waiting on it.
+  $executeRaw: vi.fn(),
   $transaction: vi.fn(),
 }));
 
@@ -162,6 +168,11 @@ beforeEach(() => {
           m.userId === where.userId &&
           (!("leftAt" in where) || m.leftAt === null),
       ) ?? null,
+  );
+  db.familyMember.findMany.mockImplementation(async ({ where }: { where: { familyId: string; leftAt?: null } }) =>
+    store.members
+      .filter((m) => m.familyId === where.familyId && (!("leftAt" in where) || m.leftAt === null))
+      .map((m) => ({ ...m })),
   );
   db.familyMember.create.mockImplementation(async ({ data }: { data: Omit<MemberRow, "id" | "leftAt"> }) => {
     const row: MemberRow = { id: "fm_new", leftAt: null, ...data };
@@ -364,5 +375,86 @@ describe("acceptParentInvite — what the membership says", () => {
     expect(parents()).toHaveLength(2);
     expect(parents()[0]).toEqual(left);
     expect(parents()[1]).toMatchObject({ leftAt: null, permissions: { chat: true } });
+  });
+});
+
+describe("acceptParentInvite — a household with another student", () => {
+  beforeEach(() => {
+    // Joined an hour ago, a day after the link was sent.
+    store.members.push({
+      id: "fm_sibling",
+      familyId: "fam_A",
+      userId: "stu_2",
+      role: "Student",
+      isPrimary: false,
+      joinedAt: new Date(NOW - 60 * 60_000),
+      leftAt: null,
+      permissions: null,
+    });
+  });
+
+  it("refuses a link sent before the sibling joined, and leaves it unspent", async () => {
+    expect(await accept()).toEqual({ ok: false, message: expect.stringContaining("more than one student") });
+
+    expect(store.invite.acceptedAt).toBeNull();
+    expect(parents()).toEqual([]);
+  });
+
+  it("does not let a re-invite widen what a parent already there sees", async () => {
+    store.members.push({
+      id: "fm_dad",
+      familyId: "fam_A",
+      userId: "par_1",
+      role: "parent",
+      isPrimary: false,
+      joinedAt: new Date(NOW - 10 * DAY),
+      leftAt: null,
+      permissions: {},
+    });
+
+    expect((await accept()).ok).toBe(false);
+
+    expect(db.familyMember.update).not.toHaveBeenCalled();
+    expect(parents()).toEqual([expect.objectContaining({ id: "fm_dad", permissions: {} })]);
+  });
+
+  it("lets the link through once that student has left", async () => {
+    store.members.find((m) => m.id === "fm_sibling")!.leftAt = new Date(NOW - 60_000);
+
+    expect((await accept()).ok).toBe(true);
+    expect(parents()).toEqual([expect.objectContaining({ permissions: { chat: true } })]);
+  });
+});
+
+/**
+ * The office adding somebody to the same household at the same moment. The
+ * console's `addMember` holds the household's advisory lock to its commit, so
+ * the accept waits on that lock and reads what it committed. Here the lock's
+ * mock is where that commit lands: a read before the lock would miss it.
+ */
+describe("acceptParentInvite — the office changing the household at the same moment", () => {
+  const officeAdds = (row: Omit<MemberRow, "familyId" | "isPrimary" | "joinedAt" | "leftAt" | "permissions">) =>
+    db.$executeRaw.mockImplementationOnce(async () => {
+      store.members.push({ familyId: "fam_A", isPrimary: false, joinedAt: new Date(NOW), leftAt: null, permissions: {}, ...row });
+      return 1;
+    });
+
+  it("waits on the household's lock, then updates the place the office just gave this account", async () => {
+    officeAdds({ id: "fm_by_office", userId: "par_1", role: "parent" });
+
+    expect((await accept()).ok).toBe(true);
+
+    expect(db.$executeRaw.mock.calls[0]!.slice(1)).toEqual(["family:fam_A"]);
+    expect(db.familyMember.create).not.toHaveBeenCalled();
+    expect(parents()).toEqual([expect.objectContaining({ id: "fm_by_office", leftAt: null, permissions: { chat: true } })]);
+  });
+
+  it("refuses, with the link unspent, when the office adds a student while it waits", async () => {
+    officeAdds({ id: "fm_sibling", userId: "stu_2", role: "student" });
+
+    expect(await accept()).toEqual({ ok: false, message: expect.stringContaining("more than one student") });
+
+    expect(store.invite.acceptedAt).toBeNull();
+    expect(parents()).toEqual([]);
   });
 });

@@ -54,7 +54,7 @@ import {
  * a knock was recorded, so the caller rings the doorbell only for a real one.
  */
 export async function knockLobbyAction({ roomId }: { roomId: string }): Promise<boolean> {
-  const participant = await participantOf(roomId);
+  const participant = await participantOf(roomId, { waiting: true });
   if (!participant) return false;
 
   try {
@@ -161,7 +161,7 @@ export async function lobbyStateAction({ roomId }: { roomId: string }): Promise<
     expecting: false,
   };
 
-  const participant = await participantOf(roomId);
+  const participant = await participantOf(roomId, { waiting: true });
   if (!participant) return empty;
 
   const canAdmit = mayAdmit(participant);

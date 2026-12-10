@@ -14,10 +14,15 @@ import type { Tutor } from "@/lib/tutor-data";
 import { rateInUsd } from "@/lib/rate-in-usd";
 import { getUsdPerInr } from "./usd-rate";
 
+/**
+ * `rate` is optional: a caller that may not show a price passes none, and the
+ * popup then has no Rate cell at all rather than an empty one.
+ */
 export type QuickViewTutor = Pick<
   Tutor,
-  "id" | "slug" | "name" | "subject" | "grade" | "rating" | "experience" | "rate" | "image" | "bio"
->;
+  "id" | "slug" | "name" | "subject" | "grade" | "rating" | "experience" | "image" | "bio"
+> &
+  Partial<Pick<Tutor, "rate">>;
 
 /**
  * The tutor popup. ONE component for every page that shows tutor cards, so the
@@ -42,9 +47,11 @@ export function TutorQuickView({
   const [demoFor, setDemoFor] = useState<QuickViewTutor | null>(null);
   const usdPerInr = given ?? fetched;
   const open = tutor !== null;
+  const rate = tutor?.rate?.trim() || null;
 
   useEffect(() => {
-    if (!open || given !== undefined) return;
+    // No price shown, so no exchange rate needed.
+    if (!open || given !== undefined || !rate) return;
     let live = true;
     getUsdPerInr().then(
       (value) => live && setFetched(value),
@@ -53,7 +60,7 @@ export function TutorQuickView({
     return () => {
       live = false;
     };
-  }, [open, given]);
+  }, [open, given, rate]);
 
   // No page scroll behind the popup, and the visitor stays where they were.
   useEffect(() => {
@@ -157,23 +164,27 @@ export function TutorQuickView({
                       <div className="text-2xl font-black">{tutor.experience}</div>
                       <div className="text-[11px] font-extrabold uppercase tracking-tighter text-muted-foreground">Exp</div>
                     </div>
-                    <div className="h-8 w-px bg-border" />
-                    <div className="text-center">
-                      <div className="text-2xl font-black">
-                        {(inUsd && rateInUsd(tutor.rate, usdPerInr)) || tutor.rate}
-                      </div>
-                      <div className="text-[11px] font-extrabold uppercase tracking-tighter text-muted-foreground">Rate</div>
-                      {rateInUsd(tutor.rate, usdPerInr) ? (
-                        <button
-                          type="button"
-                          onClick={() => setInUsd((value) => !value)}
-                          aria-pressed={inUsd}
-                          className="mt-1 text-xs font-bold text-primary underline-offset-2 hover:underline"
-                        >
-                          {inUsd ? "See in ₹" : "See in $"}
-                        </button>
-                      ) : null}
-                    </div>
+                    {rate ? (
+                      <>
+                        <div className="h-8 w-px bg-border" />
+                        <div className="text-center">
+                          <div className="text-2xl font-black">{(inUsd && rateInUsd(rate, usdPerInr)) || rate}</div>
+                          <div className="text-[11px] font-extrabold uppercase tracking-tighter text-muted-foreground">
+                            Rate
+                          </div>
+                          {rateInUsd(rate, usdPerInr) ? (
+                            <button
+                              type="button"
+                              onClick={() => setInUsd((value) => !value)}
+                              aria-pressed={inUsd}
+                              className="mt-1 text-xs font-bold text-primary underline-offset-2 hover:underline"
+                            >
+                              {inUsd ? "See in ₹" : "See in $"}
+                            </button>
+                          ) : null}
+                        </div>
+                      </>
+                    ) : null}
                   </motion.div>
 
                   <div className="flex min-w-0 flex-1 flex-col gap-5 md:gap-6">

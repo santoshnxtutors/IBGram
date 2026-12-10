@@ -273,19 +273,28 @@ export function providerRoomName(roomId: string): string {
 }
 
 /**
+ * How long LiveKit keeps a room open after the last person in it leaves.
+ *
+ * LiveKit's own default, set here so it is a number this app knows. The class
+ * room empties whenever everybody is in a breakout, and LiveKit closes it this
+ * long after the tutor leaves it for a group: the webhook
+ * (`/api/webhooks/livekit`) uses it to tell that closing from the class ending.
+ * The next connect re-creates the room from the token's settings.
+ */
+export const ROOM_DEPARTURE_SECONDS = 20;
+
+/**
  * Every room's settings, whether `createRoom` makes it or a token's first
  * connect does (see `issueToken`).
  */
 const ROOM_SETTINGS = {
   /**
-   * Ten minutes of emptiness before LiveKit reclaims the room.
-   *
-   * Long enough that a tutor whose wifi drops mid-lesson rejoins the
-   * same room rather than a new one — which matters because
-   * `attendance.ts` reads rejoins as one attendance with evidence, and
-   * a new room id would read as a second, separate class.
+   * Ten minutes for the first person to arrive before LiveKit reclaims a
+   * room nobody joined. Once somebody has been in it, `departureTimeout`
+   * decides instead.
    */
   emptyTimeout: 10 * 60,
+  departureTimeout: ROOM_DEPARTURE_SECONDS,
   /**
    * Four: tutor, student, one parent, one staff observer. A class with
    * more people in it than that is not a class, and an unbounded room
@@ -361,8 +370,9 @@ function liveKitProvider(config: ProviderConfig): StudioProvider {
       /**
        * The room's settings ride in the token too. `joinStudio` asks LiveKit
        * for the room only on a class's first join; if the room has since been
-       * reaped after ten empty minutes, the next connect re-creates it from
-       * these — with the same cap, not LiveKit's unbounded default.
+       * reaped (`ROOM_DEPARTURE_SECONDS` after it emptied), the next connect
+       * re-creates it from these — with the same cap, not LiveKit's unbounded
+       * default.
        */
       token.roomConfig = new RoomConfiguration(ROOM_SETTINGS);
 

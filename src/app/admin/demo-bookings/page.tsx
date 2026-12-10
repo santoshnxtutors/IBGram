@@ -9,6 +9,7 @@ import { AdminPageHeader, adminFilterHref } from "../_components/AdminPrimitives
 import { StatusSelect } from "../_components/StatusSelect";
 import { can, canSeeContactDetails, isMissingTableError, requireCapability } from "../_lib/access";
 import { maskEmail, maskPhone } from "../_lib/masking";
+import { noteWithoutMoney } from "../_lib/money-fields";
 import { MetricRail, Section } from "../_ui/page-shell";
 import { Ledger, type LedgerColumn } from "../_ui/ledger";
 import { offsetFor, parseMultiSort, parsePage, toPrismaOrderBy } from "../_ui/ledger-state";
@@ -353,7 +354,7 @@ const LIVE_BOOKING_STATUSES: ReadonlySet<string> = new Set(["requested", "confir
  * carries the four of them behind a logged reveal, and a second masked copy
  * here would be two reveal paths to the same value for no extra use.
  */
-function buildBookingColumns(now: Date, mayManage: boolean): Array<LedgerColumn<BookingRow>> {
+function buildBookingColumns(now: Date, mayManage: boolean, seesRates: boolean): Array<LedgerColumn<BookingRow>> {
   return [
     {
       key: "scheduledAt",
@@ -412,7 +413,9 @@ function buildBookingColumns(now: Date, mayManage: boolean): Array<LedgerColumn<
       cell: (row: BookingRow) => {
         const notes: string[] = [];
         if (row.rescheduledFrom) notes.push(`Moved from ${istTime(row.rescheduledFrom.scheduledAt)}`);
-        if (row.cancelReason) notes.push(`Cancelled: ${row.cancelReason}`);
+        // Old student cancels stored the fee in the reason; it is money.rates.
+        const reason = seesRates ? row.cancelReason : noteWithoutMoney(row.cancelReason);
+        if (reason) notes.push(`Cancelled: ${reason}`);
         else if (row.cancelledAt) notes.push("Cancelled");
         if (row.noShowAt) notes.push("Nobody turned up");
         // The reminder stamps, because this sweep raises a notification rather
@@ -601,7 +604,7 @@ export default async function AdminDemoBookingsPage({
         : "Could not load booked classes.";
   }
 
-  const [showContact, mayManage, mayCreateStudent] = await Promise.all([
+  const [showContact, mayManage, mayCreateStudent, seesRates] = await Promise.all([
     canSeeContactDetails(),
     // A non-throwing check, because it decides whether two CONTROLS render: the
     // per-row status dropdown and the scheduler below. Both post to routes that
@@ -609,9 +612,10 @@ export default async function AdminDemoBookingsPage({
     can("leads.manage"),
     // The scheduler's "new student" option mints a login: access.manage.
     can("access.manage"),
+    can("money.rates"),
   ]);
   const columns = buildColumns(showContact, mayManage);
-  const bookingColumns = buildBookingColumns(now, mayManage);
+  const bookingColumns = buildBookingColumns(now, mayManage, seesRates);
 
   const byStatus = (value: string) => counts.find((entry) => entry.status === value)?.count ?? 0;
   const allCount = counts.reduce((sum, entry) => sum + entry.count, 0);

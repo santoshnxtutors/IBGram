@@ -299,8 +299,10 @@ async function main(): Promise<void> {
   /**
    * One real class the two sandbox accounts SHARE, for the two-browser Studio
    * test. The demo bookings above have no TeachingSession, so neither side
-   * could open a Studio room from them. Starts in 5 minutes (inside the join
-   * window) and runs two hours so there is time to test; replaced on re-run,
+   * could open a Studio room from them. Started 2 minutes ago, not about to:
+   * the register refuses a mark before a class begins, and the Studio e2e
+   * marks this one; it stays joinable to its end and lists before the tutor
+   * sandbox's +8 class. Runs two hours so there is time to test; replaced on re-run,
    * so re-running the seed is how you get a fresh one. Removed with the
    * sandbox tutor, whose classes cascade.
    */
@@ -310,7 +312,21 @@ async function main(): Promise<void> {
       tutorId: tutor.id,
       studentId: student.id,
       subject: "Mathematics AA HL",
-      scheduledAt: new Date(now.getTime() + 5 * MIN),
+      scheduledAt: new Date(now.getTime() - 2 * MIN),
+      durationMinutes: 120,
+      mode: "online",
+      status: "scheduled",
+    },
+  });
+  // A spare, a minute later, so it lists second. The Studio e2e marks the
+  // first one delivered, which closes it, and the specs that run after that
+  // need a class this student is still in.
+  await prisma.teachingSession.create({
+    data: {
+      tutorId: tutor.id,
+      studentId: student.id,
+      subject: "Mathematics AA HL",
+      scheduledAt: new Date(now.getTime() - 1 * MIN),
       durationMinutes: 120,
       mode: "online",
       status: "scheduled",

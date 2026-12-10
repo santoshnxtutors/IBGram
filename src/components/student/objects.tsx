@@ -234,13 +234,15 @@ export function HomeworkRow({
 
 /* -------------------------------------------------------------- InvoiceRow */
 
-export type InvoiceStatus = "paid" | "due" | "overdue" | "refunded" | "failed";
+export type InvoiceStatus = "paid" | "due" | "overdue" | "refunded" | "cancelled" | "failed";
 
 const INVOICE_TONE: Record<InvoiceStatus, { spine: SpineState; dot: DotTone; word: string }> = {
   paid: { spine: "done", dot: "ok", word: "Paid" },
   due: { spine: "active", dot: "info", word: "Due" },
   overdue: { spine: "attention", dot: "warn", word: "Overdue" },
   refunded: { spine: "idle", dot: "idle", word: "Refunded" },
+  // A voided invoice: nothing is owed on it, and nothing was paid back.
+  cancelled: { spine: "idle", dot: "idle", word: "Cancelled" },
   failed: { spine: "danger", dot: "danger", word: "Failed" },
 };
 

@@ -46,6 +46,8 @@ const h = vi.hoisted(() => {
       },
       tutor: { findUnique: vi.fn(async () => ({ userId: null })) },
       user: { findFirst: vi.fn(async () => (state.accountExists ? { id: "user-new" } : null)) },
+      // A paid sync settles the invoice the order was opened for; this one has none.
+      invoice: { findFirst: vi.fn(async () => null) },
     },
     ensureStudentAccount: vi.fn(async () => {
       state.accountExists = true;

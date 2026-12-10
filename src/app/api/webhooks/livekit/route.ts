@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 
 import { clientIp } from "@/lib/client-ip";
+import { prisma } from "@/lib/db";
 import { perKeyLimit } from "@/lib/rate-limit";
+import { BREAKOUT_EVENT_LIMIT, BREAKOUT_KINDS, foldBreakouts } from "@/lib/studio/breakout";
 import { presenceSignal } from "@/lib/studio/presence";
 import { recordPresence } from "@/lib/studio/presence-store";
-import { ensureProviderConfig, readProviderConfig } from "@/lib/studio/provider";
+import { ROOM_DEPARTURE_SECONDS, ensureProviderConfig, readProviderConfig } from "@/lib/studio/provider";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +38,14 @@ const shutOut = new Map<string, number>();
 
 /** A webhook body is a few kilobytes; anything near this is not one. */
 const MAX_BODY_BYTES = 64_000;
+
+/**
+ * How far either side of the moment the class room emptied a split still
+ * counts. LiveKit stamps the close in whole seconds, its check for an empty
+ * room is not instant, and its clock is not ours. Seconds, never a minute: a
+ * class that ends just after a split must end when its room closes.
+ */
+const EMPTIED_SKEW_MS = 5_000;
 
 export async function POST(request: Request) {
   const ip = clientIp(request.headers);
@@ -75,7 +85,46 @@ export async function POST(request: Request) {
   const signal = presenceSignal(event, now);
   if (!signal) return NextResponse.json({ ok: true, recorded: "ignored" });
 
+  // The class room empties whenever everybody is in a breakout (the tutor too,
+  // once they visit a group) and LiveKit closes it `ROOM_DEPARTURE_SECONDS`
+  // later. That is the split, not the end of the class: recorded, it would mark
+  // them all gone and, past the scheduled end, end the class under them. So
+  // what counts is whether a split was open when the room emptied, worked out
+  // from LiveKit's own close time: R pressed while the room waits still closes
+  // it on the split, and a late delivery is judged the same. A room that
+  // emptied after the split is the class ending. `endOverdueStudioRooms` still
+  // ends a class nobody comes back from.
+  if (
+    signal.kind === "finished" &&
+    !signal.breakout &&
+    (await splitOpenAround(signal.roomId, signal.at.getTime() - ROOM_DEPARTURE_SECONDS * 1000))
+  ) {
+    return NextResponse.json({ ok: true, recorded: "ignored" });
+  }
+
   // A database failure answers 500, so LiveKit delivers it again; the event id
   // makes the second delivery a no-op if the first got further than it seemed.
   return NextResponse.json({ ok: true, recorded: await recordPresence(signal, now) });
+}
+
+/**
+ * Whether this class had breakouts open at any moment within `EMPTIED_SKEW_MS`
+ * of `emptied` (epoch ms), folded as `ops-actions.ts` folds them. A split only
+ * opens at an event, so it was open in that time if it was at the start or just
+ * after an event inside it.
+ */
+async function splitOpenAround(roomId: string, emptied: number): Promise<boolean> {
+  const from = emptied - EMPTIED_SKEW_MS;
+  const to = emptied + EMPTIED_SKEW_MS;
+  const rows = await prisma.studioEvent.findMany({
+    where: { roomId, kind: { in: [...BREAKOUT_KINDS] } },
+    orderBy: { at: "desc" },
+    take: BREAKOUT_EVENT_LIMIT,
+    select: { kind: true, payload: true, at: true },
+  });
+  const events = [...rows].reverse();
+  const moments = [from, ...events.map((event) => event.at.getTime()).filter((at) => at > from && at <= to)];
+  return moments.some(
+    (moment) => foldBreakouts(events.filter((event) => event.at.getTime() <= moment), new Date(moment)).open,
+  );
 }

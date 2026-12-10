@@ -111,11 +111,15 @@ export function readKey(raw: string | undefined): Buffer {
 }
 
 /** `v1:<iv>:<tag>:<ciphertext>`, all base64. Versioned so a key rotation can tell. */
-export function encryptAccountNumber(accountNumber: string, key: Buffer): string {
+export function encryptSecret(text: string, key: Buffer): string {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", key, iv);
-  const body = Buffer.concat([cipher.update(normaliseAccountNumber(accountNumber), "utf8"), cipher.final()]);
+  const body = Buffer.concat([cipher.update(text, "utf8"), cipher.final()]);
   return ["v1", iv.toString("base64"), cipher.getAuthTag().toString("base64"), body.toString("base64")].join(":");
+}
+
+export function encryptAccountNumber(accountNumber: string, key: Buffer): string {
+  return encryptSecret(normaliseAccountNumber(accountNumber), key);
 }
 
 /** Throws on a wrong key or an edited ciphertext. Never returns a guess. */
@@ -147,4 +151,31 @@ export function matchesStoredAccount(blob: string, candidate: string, key: Buffe
   const typed = Buffer.from(normaliseAccountNumber(candidate), "utf8");
   if (stored.length !== typed.length) return false;
   return timingSafeEqual(stored, typed);
+}
+
+/* -------------------------------------------------------------------------- */
+/* The UPI id: a payout destination, so it is kept like the account number    */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * `Tutor.payoutUpiId` as text: a `v1:` blob since UPI ids were encrypted, or
+ * the plaintext a row saved before that still holds. A UPI id cannot contain
+ * a colon, so the prefix cannot be mistaken for one. Throws `BankKeyError`
+ * on a blob it cannot open (no key, wrong key, edited) — never a guess.
+ */
+export function readStoredUpi(stored: string | null | undefined, key: Buffer | null): string | null {
+  const value = stored?.trim();
+  if (!value) return null;
+  if (!value.startsWith("v1:")) return value;
+  if (!key) throw new BankKeyError("This UPI id is encrypted and this server has no BANK_DETAILS_KEY set.");
+  return decryptAccountNumber(value, key);
+}
+
+/** UPI ids are personal: the handle stays readable, the name does not. Same rule as admin's `maskUpi`. */
+export function maskUpiId(upiId: string): string {
+  const at = upiId.lastIndexOf("@");
+  const name = at > 0 ? upiId.slice(0, at) : upiId;
+  const handle = at > 0 ? upiId.slice(at) : "";
+  const shown = name.length > 4 ? 2 : 0;
+  return `${name.slice(0, shown)}${"•".repeat(Math.max(3, name.length - shown))}${handle}`;
 }

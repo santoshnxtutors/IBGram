@@ -10,9 +10,10 @@ import { TUTOR_REACH_CACHE_TAG } from "@/lib/cms/tutor-reach";
 
 import { isMissingTableError, requireCapability, requireConfirmed, type StaffContext } from "./access";
 import { mutate, mutateAs } from "./audit";
-import { outranks, type StaffLevelName } from "./capabilities";
+import { outranks } from "./capabilities";
 import { inTerritory } from "./record-scope";
 import { scopeWhere, withScope } from "./scope";
+import { assertMayManage, StaffError } from "./staff";
 
 /**
  * Account control: pause, sign out, delete recoverably, restore, erase.
@@ -708,23 +709,31 @@ export async function forceSignOut(input: {
     select: {
       id: true,
       username: true,
-      staffMember: { select: { level: true } },
+      staffMember: { select: { id: true, status: true } },
       roles: { select: { role: { select: { name: true } } } },
     },
   });
   if (!user) throw new AccountControlError(`No account found for "${input.userId}".`);
 
   // Console sign-ins are Session rows too, so this also signs staff out of the
-  // admin. Same rule as every other access change (staff.ts): nobody acts on a
-  // peer or a senior. A super_admin with no StaffMember row signs in as owner.
-  const targetLevel =
-    (user.staffMember?.level as StaffLevelName | undefined) ??
-    (user.roles.some((entry) => entry.role.name === "super_admin") ? "owner" : null);
-  if (targetLevel && !outranks(ctx.level, targetLevel)) {
-    throw new AccountControlError("You cannot sign out someone at or above your own level.");
-  }
-  // Staff logins sit in no territory; the level rule above is theirs.
-  if (!targetLevel && !(await inTerritory(ctx, "account", user.id))) {
+  // admin. Same check as every other access change (staff.ts), including an
+  // L2's "own team only". A super_admin with no StaffMember row signs in as owner.
+  // A leaver has no console access left to protect: they fall through to the
+  // territory check like any tutor, so a password reset still signs them out.
+  const staff = user.staffMember?.status === "offboarded" ? null : user.staffMember;
+  if (staff) {
+    try {
+      await assertMayManage(ctx, staff.id);
+    } catch (caught) {
+      if (caught instanceof StaffError) throw new AccountControlError(caught.message);
+      throw caught;
+    }
+  } else if (user.roles.some((entry) => entry.role.name === "super_admin")) {
+    if (!outranks(ctx.level, "owner")) {
+      throw new AccountControlError("You cannot sign out someone at or above your own level.");
+    }
+  } else if (!(await inTerritory(ctx, "account", user.id))) {
+    // Staff logins sit in no territory; the hierarchy rule above is theirs.
     throw new AccountControlError(`No account found for "${input.userId}".`);
   }
 

@@ -3,7 +3,11 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import { onTodaysList, orderWork, startOfDay } from "@/lib/work/queue";
 
-import { isMissingTableError } from "./access";
+import { isMissingTableError, type StaffContext } from "./access";
+import { scopeWhere, withScope } from "./scope";
+
+/** Who is reading: their reach (own/team/all) narrows every shared read below. */
+type Viewer = Pick<StaffContext, "scopes" | "staffId" | "reach">;
 
 /**
  * Reading the work queue.
@@ -123,6 +127,8 @@ export type TodayCounts = {
  * the final cut, for the same reason the breach sweep re-filters its
  * candidates: the SQL and the rule must not be able to disagree about what
  * "owed today" means, and the rule is the thing under test.
+ *
+ * No reach clause: these are the viewer's own rows, which every reach includes.
  */
 export async function myWorkToday(
   staffId: string,
@@ -185,19 +191,24 @@ export async function myWorkToday(
  * for help"), so recording an outcome leaves it alone: an outcome that cleared
  * it could be undone two minutes later and the raised hand would be gone, with
  * `helpAnsweredAt` stamped as though a lead had replied.
+ *
+ * Inside the viewer's reach: a team lead answers their team's hands, not the
+ * whole floor's.
  */
 export async function problemsQueue(
+  viewer: Viewer,
   now: Date,
 ): Promise<{ rows: WorkRow[]; answeredToday: number; error: string | null }> {
+  const reach = scopeWhere(viewer, "work");
   try {
     const [rows, answeredToday] = await Promise.all([
       prisma.workItem.findMany({
-        where: { needsHelp: true, status: "open" },
+        where: withScope({ needsHelp: true, status: "open" }, reach),
         orderBy: [{ priority: "asc" }, { createdAt: "asc" }],
         take: 200,
         select: WORK_SELECT,
       }),
-      prisma.workItem.count({ where: { helpAnsweredAt: { gte: startOfDay(now) } } }),
+      prisma.workItem.count({ where: withScope({ helpAnsweredAt: { gte: startOfDay(now) } }, reach) }),
     ]);
     return { rows: rows as WorkRow[], answeredToday, error: null };
   } catch (caught) {
@@ -220,10 +231,16 @@ export type CoverRow = {
  *
  * Counted per person with grouped queries rather than a count per staff member,
  * so a team of thirty costs four reads rather than ninety.
+ *
+ * Every count is inside the viewer's reach, the same rows "Move all work to…"
+ * would move for them.
  */
 export async function coverSnapshot(
+  viewer: Viewer,
   now: Date = new Date(),
 ): Promise<{ rows: CoverRow[]; dueBack: number; error: string | null }> {
+  const leads = scopeWhere(viewer, "demand");
+  const work = scopeWhere(viewer, "work");
   try {
     const [staff, leadCounts, workCounts, coveringCounts, dueBackLeads, dueBackWork] = await Promise.all([
       prisma.staffMember.findMany({
@@ -232,15 +249,15 @@ export async function coverSnapshot(
         take: 100,
         select: { id: true, status: true, user: { select: { username: true, firstName: true, lastName: true } } },
       }),
-      prisma.lead.groupBy({ by: ["ownerId"], where: { closedAt: null }, _count: { _all: true } }),
-      prisma.workItem.groupBy({ by: ["assigneeId"], where: { status: "open" }, _count: { _all: true } }),
+      prisma.lead.groupBy({ by: ["ownerId"], where: withScope({ closedAt: null }, leads), _count: { _all: true } }),
+      prisma.workItem.groupBy({ by: ["assigneeId"], where: withScope({ status: "open" }, work), _count: { _all: true } }),
       prisma.workItem.groupBy({
         by: ["assigneeId"],
-        where: { status: "open", giveBackAt: { not: null } },
+        where: withScope({ status: "open", giveBackAt: { not: null } }, work),
         _count: { _all: true },
       }),
-      prisma.lead.count({ where: { giveBackAt: { not: null, lte: now } } }),
-      prisma.workItem.count({ where: { giveBackAt: { not: null, lte: now } } }),
+      prisma.lead.count({ where: withScope({ giveBackAt: { not: null, lte: now } }, leads) }),
+      prisma.workItem.count({ where: withScope({ giveBackAt: { not: null, lte: now } }, work) }),
     ]);
 
     const leadsBy = new Map(leadCounts.map((entry) => [entry.ownerId, entry._count._all]));

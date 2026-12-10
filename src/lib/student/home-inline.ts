@@ -3,7 +3,7 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import { CheckoutError, packageQuote } from "@/lib/student/checkout";
 import { PAY_NUDGE_SESSIONS } from "@/lib/student/home";
-import { loadStudentPackageTerms } from "@/lib/student/payments";
+import { loadStudentPackageTerms, payableOnline } from "@/lib/student/payments";
 import { liveProposals, loadProposalInbox } from "@/lib/student/proposal-inbox";
 import type { TutorPitch } from "@/lib/student/proposals";
 
@@ -35,6 +35,8 @@ export type HomeInline = {
   rateSlugs?: Record<string, string>;
   /** The oldest issued invoice, for a direct link from the invoice row. */
   invoiceId?: string | null;
+  /** Whether that invoice can be paid online (`payableOnline`), so the row says Pay now only then. */
+  invoicePayable?: boolean;
 };
 
 /** The package a top-up should renew: the live one with the fewest sessions left, at or under the nudge. */
@@ -85,7 +87,12 @@ export async function loadHomeInline(studentId: string): Promise<HomeInline> {
       })
       .catch(() => []),
     prisma.invoice
-      .findFirst({ where: { studentId, status: "issued" }, orderBy: { issuedAt: "asc" }, select: { id: true } })
+      .findFirst({
+        where: { studentId, status: "issued" },
+        orderBy: { issuedAt: "asc" },
+        // The id, and what `payableOnline` judges.
+        select: { id: true, status: true, kind: true, packageId: true, amount: true, tax: true, currency: true },
+      })
       .catch(() => null),
   ]);
   const rateSlugs: Record<string, string> = {};
@@ -94,6 +101,7 @@ export async function loadHomeInline(studentId: string): Promise<HomeInline> {
     now,
     rateSlugs,
     invoiceId: invoice?.id ?? null,
+    invoicePayable: invoice ? payableOnline(invoice) : false,
     proposals: inbox.state === "ready" ? liveProposals(inbox.proposals, now) : [],
     renewal: terms?.migrated ? renewalTarget(terms.packages) : null,
   };

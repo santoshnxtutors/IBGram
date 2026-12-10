@@ -2,8 +2,9 @@ import { prisma } from "@/lib/db";
 
 import { AdminShell } from "../_components/AdminShell";
 import { AdminPageHeader } from "../_components/AdminPrimitives";
-import { requireCapability } from "../_lib/access";
+import { can, requireCapability } from "../_lib/access";
 import { maskRecord } from "../_lib/masking";
+import { redactMoney } from "../_lib/money-fields";
 import { Ledger, type LedgerColumn } from "../_ui/ledger";
 import { MetricRail } from "../_ui/page-shell";
 import { Timestamp } from "../_ui/marks";
@@ -56,6 +57,9 @@ const COLUMNS: Array<LedgerColumn<Row>> = [
 
 export default async function AuditLogsPage() {
   await requireCapability("logs.view");
+  // A refund's metadata carries its amount, a payout's its net. `logs.view` is
+  // not finance, so without money.view those keys are dropped before render.
+  const showMoney = await can("money.view");
 
   let rows: Row[] = [];
   let total = 0;
@@ -90,7 +94,7 @@ export default async function AuditLogsPage() {
       action: log.action,
       entityType: log.entityType,
       entityId: log.entityId,
-      metadata: log.metadata,
+      metadata: showMoney ? log.metadata : redactMoney(log.metadata, log.entityType),
       ipAddress: log.ipAddress,
       requestId: log.requestId,
       createdAt: log.createdAt,

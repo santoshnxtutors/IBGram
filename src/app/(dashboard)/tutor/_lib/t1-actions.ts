@@ -32,6 +32,7 @@ import {
   readKey,
   BankKeyError,
 } from "./bank-details";
+import { alertPayoutChange } from "./payout-alert";
 import { buildPayStrip, monthWindow, settledThrough, type StatementRow } from "./pay-strip";
 import { earningsFor, ledgerWindow } from "./t4-data";
 import { loadRules } from "@/lib/money/commission-rules";
@@ -60,6 +61,7 @@ async function mine() {
     where: { userId: user.id, deletedAt: null },
     select: {
       id: true,
+      userId: true,
       slug: true,
       displayName: true,
       avatarUrl: true,
@@ -222,19 +224,41 @@ export async function saveBankDetails(input: {
   const ifsc = input.ifsc.trim().toUpperCase();
   const bankName = input.bankName.trim() || null;
 
+  // The account and its audit row commit together: a payout destination that
+  // changed with no record of who changed it is the thing this guards against.
+  let auditId: string;
   try {
-    await prisma.$executeRaw`
-      INSERT INTO "TutorBankAccount"
-        ("id", "tutorId", "accountName", "accountMask", "ifsc", "bankName", "secret", "createdAt", "updatedAt")
-      VALUES
-        (${randomUUID()}, ${tutor.id}, ${accountName}, ${mask}, ${ifsc}, ${bankName}, ${secret}, NOW(), NOW())
-      ON CONFLICT ("tutorId") DO UPDATE SET
-        "accountName" = EXCLUDED."accountName",
-        "accountMask" = EXCLUDED."accountMask",
-        "ifsc"        = EXCLUDED."ifsc",
-        "bankName"    = EXCLUDED."bankName",
-        "secret"      = EXCLUDED."secret",
-        "updatedAt"   = NOW()`;
+    auditId = await prisma.$transaction(async (tx) => {
+      const before = await tx.tutorBankAccount.findUnique({
+        where: { tutorId: tutor.id },
+        select: { accountName: true, accountMask: true, ifsc: true },
+      });
+      await tx.$executeRaw`
+        INSERT INTO "TutorBankAccount"
+          ("id", "tutorId", "accountName", "accountMask", "ifsc", "bankName", "secret", "createdAt", "updatedAt")
+        VALUES
+          (${randomUUID()}, ${tutor.id}, ${accountName}, ${mask}, ${ifsc}, ${bankName}, ${secret}, NOW(), NOW())
+        ON CONFLICT ("tutorId") DO UPDATE SET
+          "accountName" = EXCLUDED."accountName",
+          "accountMask" = EXCLUDED."accountMask",
+          "ifsc"        = EXCLUDED."ifsc",
+          "bankName"    = EXCLUDED."bankName",
+          "secret"      = EXCLUDED."secret",
+          "updatedAt"   = NOW()`;
+      const row = await tx.auditLog.create({
+        data: {
+          actorId: tutor.userId,
+          action: "tutor.bank_details_changed",
+          entityType: "Tutor",
+          entityId: tutor.id,
+          // Masks and the IFSC only: never the number, not even encrypted.
+          beforeJson: before ?? undefined,
+          afterJson: { accountName, accountMask: mask, ifsc },
+        },
+        select: { id: true },
+      });
+      return row.id;
+    });
   } catch (error) {
     if (absent(error)) {
       return {
@@ -256,6 +280,12 @@ export async function saveBankDetails(input: {
       if (!absent(error)) throw error;
     },
   );
+
+  await alertPayoutChange({
+    userId: tutor.userId,
+    auditId,
+    summary: `The bank account for your payouts is now ${mask} at ${ifsc}.`,
+  });
 
   return { ok: true as const, accountMask: mask, accountName, ifsc, bankName };
 }

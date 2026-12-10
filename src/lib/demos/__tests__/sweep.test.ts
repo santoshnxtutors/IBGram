@@ -101,7 +101,11 @@ function row(overrides: Partial<Row> & { id: string; scheduledAt: Date }): Row {
 beforeEach(() => {
   vi.clearAllMocks();
   store.rows = [];
-  h.staff.mockResolvedValue([{ id: "staff-1" }, { id: "staff-2" }]);
+  // Role-less Executives: their level's standard role holds leads.manage.
+  h.staff.mockResolvedValue([
+    { id: "staff-1", level: "operator", grants: [] },
+    { id: "staff-2", level: "operator", grants: [] },
+  ]);
   h.notify.mockImplementation(async ({ data }: { data: unknown[] }) => ({ count: data.length }));
   h.audit.mockResolvedValue({ id: "audit-1" });
   h.remind.mockResolvedValue({ inapp: 1, emailed: true });
@@ -160,6 +164,20 @@ describe("sweepDemoReminders", () => {
     expect((store.rows[0] as Row).reminder24SentAt).toEqual(yesterday);
     // The audit row says what this pass wrote, not what the rule nominated.
     expect(h.audit.mock.calls[0]![0].data.metadata.stamped).toEqual(["reminder1SentAt"]);
+  });
+
+  it("tells only staff who can work leads, not a content role or a viewer", async () => {
+    h.staff.mockResolvedValue([
+      { id: "staff-1", level: "operator", grants: [] },
+      { id: "staff-seo", level: "manager", grants: [], role: { capabilities: ["content.edit", "media.manage"] } },
+      { id: "staff-viewer", level: "viewer", grants: [] },
+    ]);
+    store.rows = [row({ id: "b1", scheduledAt: new Date("2026-11-12T08:30:00.000Z") })];
+
+    await sweepDemoReminders(NOW);
+
+    const told = h.notify.mock.calls.flatMap(([{ data }]: [{ data: Array<{ staffId: string }> }]) => data.map((n) => n.staffId));
+    expect(new Set(told)).toEqual(new Set(["staff-1"]));
   });
 
   it("still stamps when no staff are listed to notify", async () => {

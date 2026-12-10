@@ -154,7 +154,7 @@ describe("admin API capability gates", () => {
     //
     // Scoped to content.edit on purpose. Elsewhere publishing belongs to a
     // different capability and is already correctly gated by it: a job posting
-    // is leads.manage, a testimonial or tutor review is reviews.moderate, a
+    // is content.edit (content.publish to publish it), a testimonial or tutor review is reviews.moderate, a
     // tutor reach page is tutors.edit. Those must NOT require content.publish.
     const leaks: string[] = [];
     for (const file of FILES) {

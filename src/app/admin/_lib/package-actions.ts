@@ -161,6 +161,11 @@ export async function createPackageAction(form: FormData): Promise<PackageAction
   try {
     const reason = String(form.get("reason") ?? "");
     const ctx = await requireConfirmed("payments.record", reason);
+    // Selling a package sets its rate, and a rate is money.rates (the page hides
+    // the form without it; this holds for a hand-made request too).
+    if (!ctx.capabilities.has("money.rates")) {
+      return { ok: false, error: "Only staff with finance access can set a package's rate." };
+    }
 
     const studentId = String(form.get("studentId") ?? "").trim();
     const tutorId = String(form.get("tutorId") ?? "").trim() || null;
@@ -419,7 +424,8 @@ export async function consumeSessionAction(form: FormData): Promise<PackageActio
             id,
             status: "active",
             sessionsUsed: before.sessionsUsed,
-            sessionsTotal: { gt: before.sessionsUsed },
+            // The total as read, too: `nextStatus` was worked out from it, and a refund moves it.
+            sessionsTotal: { equals: before.sessionsTotal, gt: before.sessionsUsed },
           },
           data: { sessionsUsed: { increment: 1 }, status: nextStatus },
         });
@@ -723,15 +729,29 @@ export async function transferPackageAction(form: FormData): Promise<PackageActi
 
         const applied = await tx.tuitionPackage.updateMany({
           // `transferredToId: null` is the idempotence guard and
-          // `sessionsUsed` the optimistic one: a double-submit, or a session
-          // recorded while this form was open, matches nothing here and the
-          // replacement rolls back with the transaction.
-          where: { id, status: "active", transferredToId: null, sessionsUsed: before.sessionsUsed },
+          // `sessionsUsed`/`sessionsTotal` the optimistic ones: a double-submit,
+          // a session recorded or a refund's lessons taken while this form was
+          // open match nothing here, and the replacement rolls back with the
+          // transaction.
+          where: {
+            id,
+            status: "active",
+            transferredToId: null,
+            sessionsUsed: before.sessionsUsed,
+            sessionsTotal: before.sessionsTotal,
+          },
           data: { status: "transferred", transferredToId: replacement.id },
         });
         if (applied.count === 0) {
           throw new PackageRefused(
             "This package changed while you were looking at it — it may already have been transferred. Reload and check.",
+          );
+        }
+        // Read after the update, which waits on any refund claim holding this row. A refund
+        // still being sent holds lessons that, if Razorpay refuses it, go back to this package.
+        if (before.paymentId && (await tx.refund.count({ where: { paymentId: before.paymentId, status: "processing" } })) > 0) {
+          throw new PackageRefused(
+            "A refund of this package's payment is being sent to Razorpay. Transfer it once that refund has settled or failed. If it has shown as being sent for more than 15 minutes, press Retry settlement on it first.",
           );
         }
 

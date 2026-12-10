@@ -36,7 +36,7 @@ import { parentDesk } from "./_lib/parent-threads";
 export const metadata: Metadata = { title: "Parent view", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-const INVOICE_STATUS: Record<string, InvoiceStatus> = { paid: "paid", issued: "due", void: "refunded" };
+const INVOICE_STATUS: Record<string, InvoiceStatus> = { paid: "paid", issued: "due", void: "cancelled" };
 const PAYMENT_STATUS: Record<string, InvoiceStatus> = {
   paid: "paid",
   success: "paid",
@@ -320,7 +320,8 @@ export default async function ParentPage({
                   <InvoiceRow
                     reference={row.number}
                     when={day(row.issuedAt)}
-                    amount={row.amount}
+                    // With tax: what is owed, as the child's Payments page lists it.
+                    amount={row.total}
                     currency={row.currency}
                     status={INVOICE_STATUS[row.status] ?? "due"}
                     detail={row.tutorName ?? undefined}

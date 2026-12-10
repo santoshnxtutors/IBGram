@@ -832,15 +832,9 @@ function MoneyPanel({ earnings, payouts }: { earnings: Section<EarningsSection>;
     <Card title="Money against this tutor">
       <Guard section={earnings}>
         {(data) =>
-          !data.visible ? (
-            // `money.view` gates /admin/payments; this panel showed the same
-            // amounts behind `people.view`, which every operator holds. Said
-            // plainly rather than rendered as zeroes, which would read as a
-            // tutor who has earned nothing.
-            <p style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
-              Payment figures need the money capability. Ask an owner if you need them.
-            </p>
-          ) : (
+          // Never reached without `money.view`: the page leaves the Money tab
+          // out for that viewer, and the loader does not query.
+          !data.visible ? null : (
           <>
             <div className="mb-3 grid gap-3 sm:grid-cols-3">
               <Row label="Collected" value={<Money amount={data.grossPaid} currency={data.currency} />} />
@@ -872,11 +866,7 @@ function MoneyPanel({ earnings, payouts }: { earnings: Section<EarningsSection>;
     <Card title="Payouts">
       <Guard section={payouts}>
         {(data) =>
-          !data.visible ? (
-            <p style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
-              Payout figures need the money capability. Ask an owner if you need them.
-            </p>
-          ) : (
+          !data.visible ? null : (
             <Ledger
               caption="Payout statements for this tutor, newest period first"
               columns={payoutColumns}
@@ -1068,12 +1058,13 @@ const TAB_KEYS = [
 
 type TabKey = (typeof TAB_KEYS)[number];
 
-function activeTabFrom(query: Record<string, string | string[] | undefined>): TabKey {
+function activeTabFrom(query: Record<string, string | string[] | undefined>, showMoney: boolean): TabKey {
   const raw = Array.isArray(query.tab) ? query.tab[0] : query.tab;
   // Validated against the known list rather than trusted: the value comes from
   // the URL, and `panels[raw]` with raw = "__proto__" would hand React
-  // Object.prototype to render.
-  return TAB_KEYS.find((key) => key === raw) ?? "profile";
+  // Object.prototype to render. `?tab=money` without money.view opens the
+  // profile, because that viewer has no Money tab.
+  return TAB_KEYS.find((key) => key === raw && (key !== "money" || showMoney)) ?? "profile";
 }
 
 function badgeOf<T>(section: Section<T>, count: (data: T) => number | null): number | null {
@@ -1130,7 +1121,10 @@ export default async function AdminTutorRecord({
 
   const basePath = `/admin/tutors/${tutor.id}`;
   const editHref = mayEdit ? `${basePath}/edit` : null;
-  const active = activeTabFrom(query);
+  // Money is finance. Without money.view there is no Money tab at all — not a
+  // tab that says the figures are withheld.
+  const showMoney = staff.capabilities.has("money.view");
+  const active = activeTabFrom(query, showMoney);
   const sections = tutor.sections;
 
   const quality = sections.quality.ok ? sections.quality.data : null;
@@ -1164,13 +1158,17 @@ export default async function AdminTutorRecord({
       badge: badgeOf(sections.students, (data) => data.rows.length),
       alert: !sections.students.ok || !sections.sessions.ok || !sections.classes.ok,
     },
-    {
-      key: "money",
-      label: "Money",
-      href: buildHref(basePath, query, { tab: "money" }),
-      badge: badgeOf(sections.earnings, (data) => data.rows.length),
-      alert: !sections.earnings.ok || !sections.payouts.ok,
-    },
+    ...(showMoney
+      ? [
+          {
+            key: "money",
+            label: "Money",
+            href: buildHref(basePath, query, { tab: "money" }),
+            badge: badgeOf(sections.earnings, (data) => data.rows.length),
+            alert: !sections.earnings.ok || !sections.payouts.ok,
+          },
+        ]
+      : []),
     {
       key: "reviews",
       label: "Reviews",
@@ -1220,7 +1218,7 @@ export default async function AdminTutorRecord({
       />
     ),
     students: <StudentsPanel students={sections.students} sessions={sections.sessions} classes={sections.classes} />,
-    money: <MoneyPanel earnings={sections.earnings} payouts={sections.payouts} />,
+    money: showMoney ? <MoneyPanel earnings={sections.earnings} payouts={sections.payouts} /> : null,
     reviews: <ReviewsPanel reviews={sections.reviews} editHref={editHref} />,
     threads: <ThreadsPanel threads={sections.threads} />,
     audit: <AuditPanel audit={sections.audit} activity={sections.activity} />,
@@ -1329,10 +1327,13 @@ export default async function AdminTutorRecord({
                 <Contact field="phone" value={tutor.phone} label={`${tutor.name}'s phone number`} tutorId={tutor.id} />
               }
             />
-            <Row
-              label="Hourly rate"
-              value={<Money amount={tutor.hourlyRate} currency={tutor.currency} />}
-            />
+            {/* Finance (money.rates): the loader leaves both keys out without it. */}
+            {tutor.currency !== undefined && (
+              <Row
+                label="Hourly rate"
+                value={<Money amount={tutor.hourlyRate ?? null} currency={tutor.currency} />}
+              />
+            )}
             <Row label="Public URL" value={tutor.publicPath ? <Ref value={tutor.publicPath} /> : "—"} />
             <Row label="Joined" value={<Timestamp value={tutor.createdAt} />} />
             <Row label="Last updated" value={<Timestamp value={tutor.updatedAt} />} />

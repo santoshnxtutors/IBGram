@@ -34,10 +34,19 @@ function avatarSrc(value: string | null): string | null {
   return path.startsWith("/uploads/") ? `/api/media/${path.slice("/uploads/".length)}` : path;
 }
 
-function fullName(user: { firstName: string | null; lastName: string | null; email: string }): string {
+/**
+ * A party's display name. With no name on the account it fell back to the
+ * email, which handed a tutor the student's address on a request they had not
+ * accepted (Decision 6: masked until the match is accepted). `fallback` is the
+ * neutral word used instead wherever the email must not show.
+ */
+function fullName(user: { firstName: string | null; lastName: string | null; email: string }, fallback?: string): string {
   const name = [user.firstName, user.lastName].filter(Boolean).join(" ").trim();
-  return name || user.email;
+  return name || fallback || user.email;
 }
+
+/** A demo the tutor has accepted, or that took place: the match is made. */
+const ACCEPTED_DEMO = new Set(["confirmed", "completed", "no_show"]);
 
 /** Every published tutor (the same set as the public /tutors page). */
 export async function listTutors(): Promise<TutorCard[]> {
@@ -141,7 +150,7 @@ async function minorConsentFor(studentId: string, now: Date): Promise<MinorConse
   try {
     records = await prisma.consentRecord.findMany({
       where: { userId: studentId, kind: "parent-for-minor" },
-      select: { granted: true, revokedAt: true, createdAt: true },
+      select: { granted: true, revokedAt: true, createdAt: true, grantedByUserId: true },
       orderBy: { createdAt: "desc" },
       take: 50,
     });
@@ -179,7 +188,11 @@ function shapeBooking(
     meetLink: booking.meetLink ?? null,
     createdAt: booking.createdAt,
     viewerRole: booking.tutorId === viewerId ? "tutor" : "student",
-    student: { id: booking.student.id, name: fullName(booking.student), avatarUrl: booking.student.avatarUrl },
+    student: {
+      id: booking.student.id,
+      name: fullName(booking.student, booking.tutorId === viewerId && !ACCEPTED_DEMO.has(booking.status) ? "Student" : undefined),
+      avatarUrl: booking.student.avatarUrl,
+    },
     tutor: { id: booking.tutor.id, name: fullName(booking.tutor), avatarUrl: booking.tutor.avatarUrl },
   };
 }
@@ -275,7 +288,8 @@ export async function createBooking(
         to: tutorUser.email,
         ...demoRequestedTutorEmail({
           tutorName: nameOf(tutorUser),
-          studentName: nameOf(student),
+          // A request the tutor has not accepted: never the student's email.
+          studentName: fullName(student, "A student"),
           subject,
           scheduledAt: when,
           notes,

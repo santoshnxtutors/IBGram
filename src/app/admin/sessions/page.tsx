@@ -95,7 +95,9 @@ function Clock({ label, time, zone }: { label: string; time: string; zone: strin
  */
 // The page already gates on `sessions.manage`, so everybody who can read
 // this table can act on it — hence no per-row permission parameter.
-function columns(): Array<LedgerColumn<SessionRow>> {
+// The fee is finance (`money.rates`): without it there is no Fee column at
+// all, and the read leaves the figure null.
+function columns(seesFees: boolean): Array<LedgerColumn<SessionRow>> {
   return [
     {
       key: "subject",
@@ -177,21 +179,25 @@ function columns(): Array<LedgerColumn<SessionRow>> {
           </span>
         ),
     },
-    {
-      key: "fee",
-      header: "Fee charged",
-      width: "8rem",
-      align: "right",
-      hideOnMobile: true,
-      cell: (row) =>
-        row.cancellationFee === null ? (
-          <span style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>—</span>
-        ) : (
-          <span className="ac-num">
-            {row.cancellationFee} {row.currency}
-          </span>
-        ),
-    },
+    ...(seesFees
+      ? [
+          {
+            key: "fee",
+            header: "Fee charged",
+            width: "8rem",
+            align: "right" as const,
+            hideOnMobile: true,
+            cell: (row: SessionRow) =>
+              row.cancellationFee === null ? (
+                <span style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>—</span>
+              ) : (
+                <span className="ac-num">
+                  {row.cancellationFee} {row.currency}
+                </span>
+              ),
+          },
+        ]
+      : []),
     {
       key: "act",
       header: "",
@@ -202,6 +208,7 @@ function columns(): Array<LedgerColumn<SessionRow>> {
           status={row.status}
           tutorZone={row.tutorZone}
           mayManage
+          seesFees={seesFees}
           href={`${BASE_PATH}/${row.id}`}
         />
       ),
@@ -214,7 +221,8 @@ export default async function AdminSessionsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireCapability("sessions.manage");
+  const viewer = await requireCapability("sessions.manage");
+  const seesFees = viewer.capabilities.has("money.rates");
   const query = await searchParams;
   const filters = parseSessionFilters(query);
 
@@ -323,7 +331,7 @@ export default async function AdminSessionsPage({
 
       <Ledger
         caption="Teaching sessions"
-        columns={columns()}
+        columns={columns(seesFees)}
         rows={list.rows}
         getRowKey={(row) => row.id}
         getRowHref={(row) => `${BASE_PATH}/${row.id}`}

@@ -147,8 +147,31 @@ export default function RootLayout({
             window.gtag = window.gtag || function gtag(){dataLayer.push(arguments);}
             gtag('js', new Date());
             (function () {
-              // The staff console is never measured: its URLs carry search terms and record ids.
-              if (location.pathname.indexOf('/admin') === 0) return;
+              // Never measured: the staff console (its URLs carry search terms and record ids);
+              // anywhere a child signs in or sits a lesson (DPDP Act s.9(3): no tracking of
+              // children, no advertising aimed at them); and the family links, whose path is a
+              // live credential. No backslashes in here: this template literal would eat them.
+              function hidden(path) {
+                return ['/admin', '/student', '/parent', '/studio', '/family'].some(function (a) {
+                  return path === a || path.indexOf(a + '/') === 0;
+                });
+              }
+              if (hidden(location.pathname)) return;
+              // A public page that moves into one of those areas without a reload (a signed-in
+              // student following the dashboard link on /payment/) keeps both tags loaded, and
+              // GA4 counts the history change as a page view: switch them off before the move,
+              // for the rest of this page's life. Never stops the move itself.
+              ['pushState', 'replaceState'].forEach(function (m) {
+                var move = history[m];
+                history[m] = function (state, title, url) {
+                  try {
+                    if (url != null && hidden(new URL(String(url), location.href).pathname)) {
+                      window['ga-disable-G-G9S40JW4JJ'] = window['ga-disable-AW-18496960940'] = true;
+                    }
+                  } catch (e) {}
+                  return move.apply(history, arguments);
+                };
+              });
               // A reset or console sign-in token, a review invitation (?t=), or an invoice's
               // order id in a URL is a live credential: GA and Ads get those URLs with it taken out.
               function scrub(href) {
@@ -156,6 +179,12 @@ export default function RootLayout({
                   var u = new URL(href), hit = /[#&]token=/.test(u.hash);
                   if (hit) u.hash = '';
                   ['token', 't', 'order_id'].forEach(function (k) { if (u.searchParams.has(k)) { u.searchParams.delete(k); hit = true; } });
+                  // A family invite or consent link is the referrer of whatever the guardian opens next.
+                  var seg = u.pathname.split('/');
+                  if (seg[1] === 'family' && (seg[2] === 'accept' || seg[2] === 'consent') && seg[3]) {
+                    u.pathname = '/family/' + seg[2] + '/';
+                    hit = true;
+                  }
                   return hit ? u.href : null;
                 } catch (e) { return null; }
               }

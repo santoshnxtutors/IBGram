@@ -18,6 +18,9 @@ let scene: BoardElement[] = [];
 let canvas: { updateScene: (scene: { elements: BoardElement[] }) => void } | null = null;
 /** The page rail's `onOpenPage`, so a test can turn the page the way the rail does. */
 let openPage: ((page: BoardPage) => void) | null = null;
+/** What this screen shows: a 360px phone at the origin, unzoomed. */
+const view = { scrollX: 0, scrollY: 0, zoom: { value: 1 }, width: 360, height: 400 };
+const scrollToContent = vi.fn();
 
 vi.mock("../BoardPages", () => ({
   BoardPages: ({ onOpenPage }: { onOpenPage: (page: BoardPage) => void }) => {
@@ -45,7 +48,12 @@ vi.mock("@excalidraw/excalidraw", async () => {
             onChange(scene);
           },
         };
-        excalidrawAPI({ ...canvas, getSceneElements: () => scene.filter((element) => !element.isDeleted) });
+        excalidrawAPI({
+          ...canvas,
+          getSceneElements: () => scene.filter((element) => !element.isDeleted),
+          getAppState: () => view,
+          scrollToContent,
+        });
         // eslint-disable-next-line react-hooks/exhaustive-deps
       }, []);
       return null;
@@ -65,6 +73,7 @@ const room = {
   off: (_event: string, handler: Handler) => {
     handlers.delete(handler);
   },
+  state: "connected",
   localParticipant: { publishData },
 };
 
@@ -110,6 +119,7 @@ beforeEach(() => {
   openPage = null;
   handlers.clear();
   publishData.mockClear();
+  scrollToContent.mockClear();
 });
 
 afterEach(cleanup);
@@ -174,5 +184,27 @@ describe("a catch-up", () => {
     await deliver({ catchUp: true }, "student-1");
 
     expect(sent()).toEqual([]);
+  });
+});
+
+describe("a seat that only watches follows the work", () => {
+  const at = (id: string, x: number) => ({ ...stroke(id), x, y: 50, width: 40, height: 40 });
+
+  it("fits the board when a stroke lands past the edge of a phone", async () => {
+    await mount({ canDraw: false, canPublish: true });
+    await deliver({ page: "page-1", elements: [at("far-right", 900)] });
+    expect(scrollToContent).toHaveBeenCalledWith(undefined, expect.objectContaining({ fitToViewport: true }));
+  });
+
+  it("leaves the student's own pan alone for a stroke already in view", async () => {
+    await mount({ canDraw: false, canPublish: true });
+    await deliver({ page: "page-1", elements: [at("in-view", 100)] });
+    expect(scrollToContent).not.toHaveBeenCalled();
+  });
+
+  it("never moves a drawer's view", async () => {
+    await mount({ canDraw: true, canPublish: true });
+    await deliver({ page: "page-1", elements: [at("far-right", 900)] });
+    expect(scrollToContent).not.toHaveBeenCalled();
   });
 });

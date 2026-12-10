@@ -581,7 +581,8 @@ export const demoQueue = cache(
             preferredAt: true,
             notes: true,
             createdAt: true,
-            student: { select: { firstName: true, lastName: true, email: true } },
+            // No email: an ask is never accepted, so it is never shown.
+            student: { select: { firstName: true, lastName: true } },
           },
         })
         .catch((error: unknown) => {
@@ -597,8 +598,11 @@ export const demoQueue = cache(
       status: String(row.status),
       notes: row.notes,
       askedAt: row.createdAt,
+      // A nameless account's email shows only once the tutor has accepted
+      // (Decision 6, as `ACCEPTED_DEMO` in bookings.service.ts).
       studentName:
-        [row.student.firstName, row.student.lastName].filter(Boolean).join(" ").trim() || row.student.email,
+        [row.student.firstName, row.student.lastName].filter(Boolean).join(" ").trim() ||
+        (String(row.status) === "confirmed" ? row.student.email : "Student"),
       meetLink: row.meetLink,
     }));
 
@@ -611,8 +615,7 @@ export const demoQueue = cache(
         preferredAt: row.preferredAt,
         notes: row.notes,
         askedAt: row.createdAt,
-        studentName:
-          [row.student.firstName, row.student.lastName].filter(Boolean).join(" ").trim() || row.student.email,
+        studentName: [row.student.firstName, row.student.lastName].filter(Boolean).join(" ").trim() || "Student",
       })),
     };
   },

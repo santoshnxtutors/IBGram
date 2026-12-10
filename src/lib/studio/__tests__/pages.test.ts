@@ -4,6 +4,9 @@ import type { BoardElement } from "../board";
 import { MathsSyntaxError } from "../maths";
 import {
   type BoardPage,
+  FIRST_PAGE_ID,
+  MAX_REFERENCE_LENGTH,
+  lessonPagesFromEvents,
   MAX_PAGES,
   addPage,
   firstPageId,
@@ -386,5 +389,59 @@ describe("the page-topic frame", () => {
     expect(parsePagesFrame({ open: "" })).toBeNull();
     expect(parsePagesFrame({ open: "x".repeat(65) })).toBeNull();
     expect(parsePagesFrame("page-1")).toBeNull();
+  });
+});
+
+describe("lessonPagesFromEvents — what the recap and class record print as 'on the board'", () => {
+  const add = (pageId: string, seq: number) => ({ kind: "page.add", payload: { pageId, seq, role: "tutor" } });
+  const tag = (pageId: string, subject: string, reference: string) => ({ kind: "page.tag", payload: { pageId, subject, reference } });
+
+  it("is empty for a lesson that never added or tagged a page", () => {
+    expect(lessonPagesFromEvents([])).toEqual([]);
+  });
+
+  it("lists page 1 (never page.add-ed) first, then added pages in rail order, each with its NEWEST tag", () => {
+    const pages = lessonPagesFromEvents([
+      add("p-b", 3),
+      add("p-a", 2),
+      tag("p-a", "Maths AA HL", "5.1 Limits"),
+      tag("p-a", "Maths AA HL", "5.2 Derivatives"),
+    ]);
+    expect(pages.map((page) => page.pageId)).toEqual([FIRST_PAGE_ID, "p-a", "p-b"]);
+    expect(tagLabel(pages[1]!.tag)).toBe("Maths AA HL · 5.2 Derivatives");
+    expect(isTagged(pages[0]!.tag)).toBe(false);
+  });
+
+  it("keeps a tagged page 1 when it was the only page", () => {
+    const pages = lessonPagesFromEvents([tag(FIRST_PAGE_ID, "Physics HL", "A.1 Kinematics")]);
+    expect(pages).toEqual([{ pageId: FIRST_PAGE_ID, tag: { subject: "Physics HL", reference: "A.1 Kinematics" } }]);
+  });
+
+  it("lists no page for a tag that was cleared, but keeps an added page, untagged", () => {
+    // Tag pressed with empty boxes on page 1, the only page: nothing to list.
+    expect(lessonPagesFromEvents([tag(FIRST_PAGE_ID, "", "")])).toEqual([]);
+    // Tagged, then cleared: the same.
+    expect(lessonPagesFromEvents([tag(FIRST_PAGE_ID, "Physics HL", "A.1"), tag(FIRST_PAGE_ID, " ", "")])).toEqual([]);
+
+    const pages = lessonPagesFromEvents([add("p-2", 2), tag("p-2", "Maths AA HL", "5.6"), tag("p-2", "", "")]);
+    expect(pages.map((page) => [page.pageId, isTagged(page.tag)])).toEqual([
+      [FIRST_PAGE_ID, false],
+      ["p-2", false],
+    ]);
+  });
+
+  it("orders a page by its page.add even when its tag was written first", () => {
+    const pages = lessonPagesFromEvents([tag("p-b", "Chem SL", "R1"), add("p-a", 3), add("p-b", 2)]);
+    expect(pages.map((page) => page.pageId)).toEqual([FIRST_PAGE_ID, "p-b", "p-a"]);
+  });
+
+  it("ignores rows with no page id and trims what a browser could have sent", () => {
+    const pages = lessonPagesFromEvents([
+      { kind: "page.tag", payload: { subject: "x" } },
+      { kind: "page.tag", payload: { pageId: "p-2", subject: "  Chem SL  ", reference: "r".repeat(500) } },
+    ]);
+    expect(pages.map((page) => page.pageId)).toEqual([FIRST_PAGE_ID, "p-2"]);
+    expect(pages[1]!.tag.subject).toBe("Chem SL");
+    expect(pages[1]!.tag.reference.length).toBe(MAX_REFERENCE_LENGTH);
   });
 });

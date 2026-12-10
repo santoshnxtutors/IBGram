@@ -22,6 +22,7 @@ import {
   type FilterField,
   describeFilters,
   filtersTouchPii,
+  heldFields,
   parseFilters,
   serialiseFilters,
   toPrismaWhere,
@@ -381,5 +382,34 @@ describe("describeFilters", () => {
       // Falls back to the raw key rather than rendering an empty chip.
       "mystery is x",
     ]);
+  });
+});
+
+describe("a field behind a capability", () => {
+  const FIELDS: FilterField[] = [
+    { key: "status", label: "Status", type: "text" },
+    { key: "hourlyRate", label: "Hourly rate", type: "number", nullable: true, capability: "money.rates" },
+  ];
+
+  it("is dropped from the clauses of a viewer who does not hold it, so it cannot be an oracle", () => {
+    const clauses = parseFilters("hourlyRate:gt:500~status:is:active");
+
+    expect(validateFilters(clauses, FIELDS, new Set(["people.view"])).map((clause) => clause.key)).toEqual(["status"]);
+    expect(JSON.stringify(toPrismaWhere(validateFilters(clauses, FIELDS, new Set()), FIELDS))).not.toContain("hourlyRate");
+  });
+
+  it("is kept for a viewer who holds it", () => {
+    const clauses = parseFilters("hourlyRate:gt:500");
+
+    expect(validateFilters(clauses, FIELDS, new Set(["money.rates"]))).toEqual(clauses);
+  });
+
+  it("is left out of the fields a page hands the sheet and the chips", () => {
+    expect(heldFields(FIELDS, new Set()).map((field) => field.key)).toEqual(["status"]);
+    expect(heldFields(FIELDS, new Set(["money.rates"])).map((field) => field.key)).toEqual(["status", "hourlyRate"]);
+  });
+
+  it("stands when no viewer is given, as callers had it before capabilities", () => {
+    expect(validateFilters(parseFilters("hourlyRate:gt:500"), FIELDS)).toHaveLength(1);
   });
 });

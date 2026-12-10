@@ -19,7 +19,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { columnReady } from "@/lib/admin/schema-ready";
-import { getServerUser } from "@/lib/auth/server";
+import { getStudentUser } from "@/lib/student/viewer";
 import { SESSION_COOKIE } from "@/lib/backend-proxy";
 import { prisma } from "@/lib/db";
 import { deletionSchedule } from "@/lib/tutor/account-deletion";
@@ -38,7 +38,7 @@ const scheduleSchema = z.object({
 const NOT_MIGRATED = "Scheduled deletion is not switched on yet. Message the IBGram team and they will handle it.";
 
 async function signedInStudent(): Promise<{ id: string } | null> {
-  const user = await getServerUser().catch(() => null);
+  const user = await getStudentUser().catch(() => null);
   return user && user.accountType !== "tutor" ? { id: user.id } : null;
 }
 

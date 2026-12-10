@@ -74,7 +74,11 @@ export function emailLayout(heading: string, bodyHtml: string): string {
 </td></tr></table></body></html>`;
 }
 
-export type MailInput = { to: string; subject: string; html: string; text: string };
+/** A file carried with the message, e.g. a demo's `.ics` invite. Passed to
+ *  nodemailer as-is. */
+export type MailAttachment = { filename: string; content: string; contentType: string };
+
+export type MailInput = { to: string; subject: string; html: string; text: string; attachments?: readonly MailAttachment[] };
 
 /**
  * The raw SES transport. **Almost nothing should call this.**
@@ -111,8 +115,8 @@ export type MailInput = { to: string; subject: string; html: string; text: strin
  * of throwing, so a mail outage never breaks signup, booking or an admin
  * action.
  */
-export async function sendMailRaw({ to, subject, html, text }: MailInput): Promise<boolean> {
-  return (await sendMailWithId({ to, subject, html, text })).ok;
+export async function sendMailRaw({ to, subject, html, text, attachments }: MailInput): Promise<boolean> {
+  return (await sendMailWithId({ to, subject, html, text, attachments })).ok;
 }
 
 /**
@@ -139,6 +143,7 @@ export async function sendMailWithId({
   subject,
   html,
   text,
+  attachments,
 }: MailInput): Promise<{ ok: boolean; messageId: string | null }> {
   const tx = await getTransport();
   if (!tx) {
@@ -160,6 +165,7 @@ export async function sendMailWithId({
       subject,
       text: restate(text),
       html: restate(html),
+      ...(attachments?.length ? { attachments: attachments.map((file) => ({ ...file })) } : {}),
     });
 
     const raw = typeof info?.messageId === "string" ? info.messageId : "";

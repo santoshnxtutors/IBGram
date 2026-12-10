@@ -78,6 +78,9 @@ const auth = vi.hoisted(() => ({
     username: "priya",
     level: "lead",
     capabilities: new Set(["convos.view", "convos.send"]),
+    scopes: [] as unknown[],
+    /** Record reach; absent reads as "all". */
+    reach: undefined as unknown,
   },
 }));
 
@@ -127,6 +130,7 @@ const SUPPORT_THREAD = {
 };
 
 beforeEach(() => {
+  auth.ctx.reach = undefined;
   state.calls.length = 0;
   state.updateManyCount = 1;
   state.promotedCount = 0;
@@ -365,6 +369,19 @@ describe("replyAsStaffAction", () => {
     expect(closed.args.where).toEqual({ type: "followup", subjectType: "Thread", subjectId: "t-1", status: "open" });
     expect(closed.args.data).toMatchObject({ status: "done", outcome: "done" });
     expect((closed.args.data as { completedAt: unknown }).completedAt).toBeInstanceOf(Date);
+  });
+
+  it("closes only the follow-ups inside the replier's reach", async () => {
+    auth.ctx.reach = { mode: "own", staffIds: ["s-1"], teamIds: [] };
+    await replyAsStaffAction(form({ threadId: "t-1", body: "Fixed — try the link again." }));
+
+    // A follow-up on a colleague's queue the replier cannot see stays theirs to close.
+    expect(callOf("workItem.updateMany")!.args.where).toEqual({
+      AND: [
+        { type: "followup", subjectType: "Thread", subjectId: "t-1", status: "open" },
+        { assigneeId: { in: ["s-1"] } },
+      ],
+    });
   });
 
   it("leaves work alone in a tutoring thread, and where the WorkItem table is missing", async () => {

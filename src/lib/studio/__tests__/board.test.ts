@@ -5,6 +5,7 @@ import {
   boardSignature,
   changedSince,
   forSnapshot,
+  outsideView,
   packFrames,
   reconcile,
   validateEmbeddable,
@@ -304,5 +305,28 @@ describe("what a board may embed", () => {
     ]) {
       expect(validateEmbeddable(link), link).toBe(false);
     }
+  });
+});
+
+describe("outsideView", () => {
+  // A 360px phone at zoom 1, scrolled to the origin: scene x 0..336, y 0..340.
+  const phone = { scrollX: 0, scrollY: 0, zoom: { value: 1 }, width: 336, height: 340 };
+  const stroke = (x: number, y: number, extra: Record<string, unknown> = {}): BoardElement => ({
+    id: `s${x}`, version: 1, versionNonce: 1, x, y, width: 160, height: 80, ...extra,
+  });
+
+  it("flags the tutor's mid-board stroke a phone cannot see, and not one it can", () => {
+    expect(outsideView([stroke(346, 128)], phone)).toBe(true);
+    expect(outsideView([stroke(20, 20)], phone)).toBe(false);
+  });
+
+  it("reads the points of a line drawn leftwards, past its own x", () => {
+    expect(outsideView([stroke(100, 20, { width: 0, height: 0, points: [[0, 0], [-150, 10]] })], phone)).toBe(true);
+  });
+
+  it("ignores erased strokes, and follows the screen's scroll and zoom", () => {
+    expect(outsideView([stroke(346, 128, { isDeleted: true })], phone)).toBe(false);
+    expect(outsideView([stroke(346, 128)], { ...phone, zoom: { value: 0.5 } })).toBe(false);
+    expect(outsideView([stroke(20, 20)], { ...phone, scrollX: -200 })).toBe(true);
   });
 });

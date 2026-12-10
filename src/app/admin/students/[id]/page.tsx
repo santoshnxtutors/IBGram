@@ -248,6 +248,10 @@ export default async function AdminStudentRecordPage({
   const mayMerge = Boolean(ctx && ctx.capabilities.has("students.edit") && (ctx.level === "owner" || ctx.level === "lead"));
   const mayEdit = Boolean(ctx?.capabilities.has("students.edit"));
   const mayManageAccess = Boolean(ctx?.capabilities.has("access.manage"));
+  // Without finance access the money tile and blocks are left out, not shown
+  // as "—"; a package's rate (and what is still owed at it) is money.rates.
+  const showMoney = Boolean(ctx?.capabilities.has("money.view"));
+  const showRates = Boolean(ctx?.capabilities.has("money.rates"));
   // Sign-out and erase, the same strip the tutor record carries. A failed read
   // drops the strip, never the record (the tutor page does the same).
   const control = await accountControlState({ userId: record.userId }).catch(() => null);
@@ -301,18 +305,19 @@ export default async function AdminStudentRecordPage({
         metrics={[
           { label: "Demos", value: record.demos.ok ? record.demos.data.total : "—" },
           { label: "Classes held", value: record.sessions.ok ? record.sessions.data.delivered : "—" },
-          {
-            label: "Paid",
-            // An em-dash, not a zero, when the viewer holds no `money.view`:
-            // "0" reads as "this student has never paid", which is a different
-            // and wrong statement.
-            value:
-              record.payments.ok && record.payments.data.visible
-                ? Number(record.payments.data.paidTotal).toLocaleString("en-IN", {
-                    maximumFractionDigits: 0,
-                  })
-                : "—",
-          },
+          ...(showMoney
+            ? [
+                {
+                  label: "Paid",
+                  value:
+                    record.payments.ok && record.payments.data.visible
+                      ? Number(record.payments.data.paidTotal).toLocaleString("en-IN", {
+                          maximumFractionDigits: 0,
+                        })
+                      : "—",
+                },
+              ]
+            : []),
           { label: "Open threads", value: record.threads.ok ? record.threads.data.active : "—" },
           { label: "Changes logged", value: record.audit.ok ? record.audit.data.total : "—" },
         ]}
@@ -544,17 +549,11 @@ export default async function AdminStudentRecordPage({
       </Block>
 
       {/* ------------------------------------------------------------------ */}
+      {showMoney && (
       <Block label="Payments">
         <Body section={record.payments}>
           {(data) =>
-            !data.visible ? (
-              // Said plainly rather than rendered as an empty ledger: a blank
-              // table reads as "this student never paid", and an operator
-              // acting on that is worse off than one told they cannot see it.
-              <Caveat>
-                Payment history needs the money capability. Ask an owner if you need it.
-              </Caveat>
-            ) : (
+            !data.visible ? null : (
             <>
               <Caveat>
                 Matched on the account link, falling back to the email address (
@@ -602,16 +601,16 @@ export default async function AdminStudentRecordPage({
           }
         </Body>
       </Block>
+      )}
 
       {/* ------------------------------------------------------------------ */}
+      {showMoney && (
       <Block label="Packages">
         <Body section={record.packages}>
           {(data) =>
-            !data.visible ? (
-              <Caveat>Packages need the money capability. Ask an owner if you need it.</Caveat>
-            ) : (
+            !data.visible ? null : (
               <>
-                {data.rows.length > 0 && (
+                {data.rows.length > 0 && showRates && (
                   <Caveat>
                     {data.sessionsRemaining} session{data.sessionsRemaining === 1 ? "" : "s"} still
                     owed, worth {money(data.liability, data.currency)}. Counted from active packages
@@ -620,19 +619,18 @@ export default async function AdminStudentRecordPage({
                   </Caveat>
                 )}
                 <AdminDataTable
-                  columns={["Subject", "Tutor", "Sessions", "Rate", "Still owed", "Status", "Bought"]}
+                  columns={["Subject", "Tutor", "Sessions", ...(showRates ? ["Rate", "Still owed"] : []), "Status", "Bought"]}
                   rows={data.rows.map((row) => [
                     [row.subject, row.curriculum].filter(Boolean).join(" · ") || "—",
                     row.tutorName ?? "—",
                     `${row.sessionsUsed} of ${row.sessionsTotal} used`,
-                    money(row.ratePerSession, row.currency),
-                    money(row.remainingValue, row.currency),
+                    ...(showRates ? [money(row.ratePerSession, row.currency), money(row.remainingValue, row.currency)] : []),
                     dot(row.transferredToId ? `${row.status} · transferred` : row.status),
                     ts(row.startsAt),
                   ])}
                   empty="This student has not bought a package."
                 />
-                {data.otherCurrencies.length > 0 && (
+                {data.otherCurrencies.length > 0 && showRates && (
                   <Caveat>
                     The figure above covers {data.currency} only. This student also has packages in{" "}
                     {data.otherCurrencies.join(", ")}.
@@ -643,6 +641,7 @@ export default async function AdminStudentRecordPage({
           }
         </Body>
       </Block>
+      )}
 
       {/* ------------------------------------------------------------------ */}
       <Block label="Conversations">
@@ -698,7 +697,9 @@ export default async function AdminStudentRecordPage({
               columns={["Consent", "Given", "Wording agreed to", "Recorded", "Withdrawn"]}
               rows={rows.map((row) => [
                 consentLabel(row.kind),
-                row.granted ? "Yes" : "Refused",
+                // What checkout reads it as, and who gave it: a student's own
+                // tick or a guardian-email request is not a "Yes".
+                row.given,
                 row.statement,
                 ts(row.createdAt),
                 row.revokedAt ? ts(row.revokedAt) : "—",

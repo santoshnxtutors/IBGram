@@ -190,11 +190,28 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (hidden) return hidden;
   const tutor = await prisma.tutor.findFirst({
     where: { OR: [{ id }, { slug: id }] },
-    select: { id: true, userId: true, displayName: true, owner: { select: { email: true } } },
+    select: {
+      id: true,
+      userId: true,
+      displayName: true,
+      owner: { select: { email: true, staffMember: { select: { status: true } }, roles: { select: { role: { select: { name: true } } } } } },
+    },
   });
   if (!tutor) return jsonNoStore({ error: `No tutor found for "${id}".` }, { status: 404 });
   if (!tutor.userId || !tutor.owner) {
     return jsonNoStore({ error: "This tutor has no login yet. Create one first." }, { status: 409 });
+  }
+  // The same password opens the console, and this route skips the hierarchy
+  // rules (manageRefusal) that People & access applies to staff.
+  // The env owner has no StaffMember row but signs in with this same hash, so
+  // any non-"viewer" role counts too (account-control's isStaffLogin). A leaver
+  // who still teaches is the one staff login this route may reset.
+  const staff = tutor.owner.staffMember;
+  const consoleLogin = staff
+    ? staff.status !== "offboarded"
+    : tutor.owner.roles.some((entry) => entry.role.name !== "viewer");
+  if (consoleLogin) {
+    return jsonNoStore({ error: "This login belongs to a staff member. Change it from their People page." }, { status: 409 });
   }
 
   const email = tutor.owner.email;

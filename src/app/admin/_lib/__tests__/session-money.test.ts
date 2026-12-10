@@ -38,6 +38,8 @@ const state = vi.hoisted(() => ({
   session: null as Record<string, unknown> | null,
   /** The package the action loads. */
   pkg: null as Record<string, unknown> | null,
+  /** What `can()` answers yes to. Finance by default; the money.rates block clears it. */
+  held: new Set<string>(["money.rates"]),
 }));
 
 const db = vi.hoisted(() => {
@@ -100,6 +102,7 @@ vi.mock("@/lib/db", () => ({ prisma: db.prisma }));
 vi.mock("../access", () => ({
   AccessDeniedError: class extends Error {},
   isMissingTableError: () => false,
+  can: async (capability: string) => state.held.has(capability),
   requireCapability: async () => ({ userId: "u-staff", staffId: "st-1" }),
   requireConfirmed: async () => ({ userId: "u-staff", staffId: "st-1" }),
 }));
@@ -165,6 +168,7 @@ function cancelForm(overrides: Record<string, string> = {}): FormData {
 }
 
 beforeEach(() => {
+  state.held = new Set(["money.rates"]);
   state.txCalls.length = 0;
   state.burnCount = 1;
   state.existingOneOffRows = 0;
@@ -219,6 +223,15 @@ describe("a cancellation fee reaches the ledger", () => {
     expect(netOn("deferred_revenue")).toBeCloseTo(2000, 2);
     expect(netOn("commission")).toBeCloseTo(-2000, 2);
     expect(netOn("receivable")).toBeCloseTo(0, 2);
+  });
+
+  it("locks the package before reading it, so a refund cannot move it under the burn", async () => {
+    await cancelSessionAction(cancelForm());
+
+    const paths = state.txCalls.map((c) => c.path);
+    const lock = paths.findIndex((path, at) => path === "$queryRaw" && String(state.txCalls[at]!.args[0]).includes("TuitionPackage"));
+    expect(lock, "no package lock was taken").toBeGreaterThanOrEqual(0);
+    expect(lock, "the lock must precede the read").toBeLessThan(paths.indexOf("tuitionPackage.findUnique"));
   });
 
   it("never credits the tutor for a class nobody taught", async () => {
@@ -515,5 +528,74 @@ describe("marking attendance", () => {
 
     const [notice] = callsTo("notification.createMany") as Array<{ data: Array<{ href: string }> }>;
     expect(notice?.data.map((row) => row.href)).toEqual(["/student/schedule"]);
+  });
+});
+
+describe("a cancellation fee is finance (money.rates)", () => {
+  function quoteForm(): FormData {
+    const form = new FormData();
+    form.set("sessionId", "s-1");
+    form.set("cancelledBy", "student");
+    return form;
+  }
+
+  it("quotes the fee to finance", async () => {
+    expect(await quoteCancellationAction(quoteForm())).toMatchObject({ ok: true, quote: { fee: "1000.00" } });
+  });
+
+  it("refuses the quote without money.rates, naming no figure", async () => {
+    state.held = new Set();
+
+    const result = await quoteCancellationAction(quoteForm());
+
+    expect(result).toEqual({ ok: false, error: expect.stringMatching(/finance access/i) });
+    expect(JSON.stringify(result)).not.toMatch(/1000|2000/);
+  });
+
+  it("cancels without a quote for a viewer without money.rates, and says no amount", async () => {
+    state.held = new Set();
+    const form = cancelForm();
+    form.delete("quotedAt");
+    form.delete("fee");
+
+    const result = await cancelSessionAction(form);
+
+    expect(result.ok, result.ok ? "" : result.error).toBe(true);
+    expect(JSON.stringify(result)).not.toMatch(/1000|2000/);
+    // The policy still charges the fee; only the telling is withheld.
+    expect(callsTo("teachingSession.updateMany")[0]).toMatchObject({ data: { cancellationFee: "1000.00" } });
+  });
+
+  it("never compares a non-holder's guessed fee with the real one", async () => {
+    // A "the fee has changed (1000.00 now, 5.00 on screen)" refusal would
+    // answer "is the fee 5?" for somebody who may not know it.
+    state.held = new Set();
+
+    const result = await cancelSessionAction(cancelForm({ fee: "5.00" }));
+
+    expect(result.ok, result.ok ? "" : result.error).toBe(true);
+    expect(JSON.stringify(result)).not.toMatch(/1000/);
+  });
+
+  it("says what the tutor earns from a marked class only to finance", async () => {
+    const form = () => {
+      const marked = new FormData();
+      marked.set("sessionId", "s-1");
+      marked.set("tutorStatus", "present");
+      marked.set("studentStatus", "present");
+      marked.set("note", "");
+      marked.set("reason", "class went ahead");
+      return marked;
+    };
+
+    const finance = await markAttendanceAction(form());
+    expect(finance.ok, finance.ok ? "" : finance.error).toBe(true);
+    expect(finance.ok ? finance.message : "").toMatch(/Tutor earns/);
+
+    state.held = new Set();
+    state.txCalls.length = 0;
+    const operator = await markAttendanceAction(form());
+    expect(operator.ok, operator.ok ? "" : operator.error).toBe(true);
+    expect(operator.ok ? operator.message : "").not.toMatch(/Tutor earns|INR/);
   });
 });

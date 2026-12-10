@@ -25,8 +25,10 @@ test.describe("tutor documents are private", () => {
     expect(staff.status()).not.toBe(200);
 
     // The old public path must not serve anything any more.
+    // Since 8 Dec it redirects to the staff document route, which refuses an
+    // anonymous caller (401); a missing key is a 404. Never the file.
     const legacy = await anonymous.request.get("/uploads/tutor-applications/resumes/x.pdf");
-    expect(legacy.status()).toBe(404);
+    expect([401, 404]).toContain(legacy.status());
     await anonymous.close();
   });
 

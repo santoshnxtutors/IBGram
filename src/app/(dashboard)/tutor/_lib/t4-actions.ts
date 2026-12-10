@@ -6,6 +6,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { formatMoney, toMoney } from "@/lib/money/decimal";
 
+import { BankKeyError, encryptSecret, maskUpiId, readKey, readStoredUpi } from "./bank-details";
+import { alertPayoutChange } from "./payout-alert";
 import { currentTutor, isMissingSchema, sessionIdFromTxn } from "./t4-data";
 
 /**
@@ -74,7 +76,10 @@ function describe(caught: unknown): string {
   if (isMissingSchema(caught)) {
     return "This is not switched on yet — the database migration for it has not run. Nothing you typed was lost.";
   }
-  return caught instanceof Error ? caught.message : "Something went wrong. Nothing was sent.";
+  if (caught instanceof BankKeyError) return caught.message;
+  // Never a raw driver message: it names tables and values, and tells a tutor nothing.
+  console.error("[tutor t4]", caught);
+  return "Something went wrong and nothing was saved. Try again in a minute.";
 }
 
 /**
@@ -273,6 +278,14 @@ export async function raiseDisputeAction(_previous: unknown, formData: FormData)
  * these columns arrive in a migration that has NOT been applied: production is
  * the live database and the founder applies it. A missing column surfaces as
  * 42703 and is caught by code.
+ *
+ * ## The UPI id is a payout destination
+ *
+ * So it is kept like the account number: AES-256-GCM under `BANK_DETAILS_KEY`,
+ * shown back only as a mask, and a blank field keeps what is on file. A change
+ * of method or UPI id writes an audit row in the same transaction and then
+ * alerts the tutor (`alertPayoutChange`) — someone else with their login would
+ * otherwise redirect a payout silently.
  */
 export async function savePayoutPreferencesAction(_previous: unknown, formData: FormData) {
   const tutor = await currentTutor();
@@ -287,22 +300,69 @@ export async function savePayoutPreferencesAction(_previous: unknown, formData: 
 
   const { method, minimum, upiId } = parsed.data;
 
-  if (method === "upi" && upiId === "") {
-    return { ok: false as const, error: "Give your UPI id, or pick bank transfer." };
-  }
-
   try {
+    const current = await prisma.tutor.findUnique({
+      where: { id: tutor.tutorId },
+      select: { userId: true, payoutMethod: true, payoutUpiId: true },
+    });
+    if (!current) return { ok: false as const, error: "Sign in as a tutor to change your payout details." };
+
+    if (method === "upi" && upiId === "" && !current.payoutUpiId?.trim()) {
+      return { ok: false as const, error: "Give your UPI id, or pick bank transfer." };
+    }
+
     // Decimal, never a float: the text passed the digits-only rule above and
     // `toMoney` is the only door into the money code.
     const threshold = minimum === "" ? null : toMoney(minimum).toFixed(2);
 
-    await prisma.$executeRaw`
-      UPDATE "Tutor" SET
-        "payoutMethod" = ${method},
-        "payoutMinimum" = ${threshold}::decimal,
-        "payoutUpiId" = ${upiId === "" ? null : upiId}
-      WHERE "id" = ${tutor.tutorId}
-    `;
+    // Blank keeps the id on file. The key is required to store a new id or to
+    // read an encrypted one; a legacy plaintext row reads without it, and is
+    // re-stored encrypted whenever a key is there.
+    let key: Buffer | null = null;
+    try {
+      key = readKey(process.env.BANK_DETAILS_KEY);
+    } catch (caught) {
+      if (upiId !== "" || current.payoutUpiId?.startsWith("v1:")) throw caught;
+    }
+    let previousUpi: string | null;
+    try {
+      previousUpi = readStoredUpi(current.payoutUpiId, key);
+    } catch {
+      previousUpi = null; // unreadable: any id typed now counts as a change
+    }
+    const upiChanged = upiId !== "" && upiId !== previousUpi;
+    const keptUpi = upiChanged ? upiId : previousUpi;
+    const storedUpi = keptUpi && key ? encryptSecret(keptUpi, key) : (current.payoutUpiId ?? null);
+    const methodChanged = method !== current.payoutMethod;
+
+    const auditId = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`
+        UPDATE "Tutor" SET
+          "payoutMethod" = ${method},
+          "payoutMinimum" = ${threshold}::decimal,
+          "payoutUpiId" = ${storedUpi}
+        WHERE "id" = ${tutor.tutorId}
+      `;
+      if (!methodChanged && !upiChanged) return null;
+      const row = await tx.auditLog.create({
+        data: {
+          actorId: current.userId,
+          action: "tutor.payout_destination_changed",
+          entityType: "Tutor",
+          entityId: tutor.tutorId,
+          // Masks only: the audit trail is read by more people than the payout run.
+          beforeJson: { method: current.payoutMethod, upi: previousUpi ? maskUpiId(previousUpi) : null },
+          afterJson: { method, upi: keptUpi ? maskUpiId(keptUpi) : null },
+        },
+        select: { id: true },
+      });
+      return row.id;
+    });
+
+    if (auditId) {
+      const to = method === "upi" ? `UPI ${keptUpi ? maskUpiId(keptUpi) : "id on file"}` : "bank transfer";
+      await alertPayoutChange({ userId: current.userId, auditId, summary: `Your payouts will now go to ${to}.` });
+    }
 
     revalidatePath("/tutor/payouts");
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { type Room, RoomEvent } from "livekit-client";
+import { ConnectionState, type Room, RoomEvent } from "livekit-client";
 
 import { BOARD_TOPIC, type BoardElement, MAX_MESSAGE_BYTES, parseBoardFrame } from "@/lib/studio/board";
 import { fromTutor } from "@/lib/studio/moderation";
@@ -129,11 +129,14 @@ export function BoardPages({ room, roomId, canEdit, canPublish = canEdit, elemen
     (frame: string, to?: string) => {
       const body = new TextEncoder().encode(frame);
       if (body.byteLength > MAX_MESSAGE_BYTES) return;
+      // Not while the connection is down: LiveKit logs the refusal to the console
+      // itself, whatever catches it, and the catch-up resends what was missed.
+      if (room.state !== ConnectionState.Connected) return;
       void room.localParticipant.publishData(body, {
         reliable: true,
         topic: TOPIC,
         ...(to ? { destinationIdentities: [to] } : {}),
-      });
+      }).catch(() => undefined);
     },
     [room],
   );
@@ -205,8 +208,15 @@ export function BoardPages({ room, roomId, canEdit, canPublish = canEdit, elemen
    * while the class stayed on the page they had been on, and saw none of it.
    */
   useEffect(() => {
-    if (canEdit) send(pagesFrame(null, FIRST_PAGE_ID));
-  }, [canEdit, send]);
+    if (!canEdit) return;
+    const announce = () => send(pagesFrame(null, FIRST_PAGE_ID));
+    // Now if the room is up, else the moment it first connects.
+    if (room.state === ConnectionState.Connected) announce();
+    room.on(RoomEvent.Connected, announce);
+    return () => {
+      room.off(RoomEvent.Connected, announce);
+    };
+  }, [room, canEdit, send]);
 
   /* ------------------------------------------------ tell the board what to show */
 
@@ -352,7 +362,14 @@ export function BoardPages({ room, roomId, canEdit, canPublish = canEdit, elemen
       setCurrentId(id);
       publish(next, id);
       const seq = next.find((page) => page.id === id)?.seq ?? next.length;
-      void addPageAction({ roomId, pageId: id, seq });
+      // The page starts with the template's tag, so the record gets it too.
+      void addPageAction({
+        roomId,
+        pageId: id,
+        seq,
+        subject: template.tag.subject,
+        reference: template.tag.reference,
+      });
     },
     [canEdit, keeping, publish, roomId],
   );

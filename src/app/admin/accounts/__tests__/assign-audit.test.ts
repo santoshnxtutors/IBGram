@@ -8,6 +8,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * record's audit trail. The database is mocked: .env points at production.
  */
 
+/** The assigner's capabilities: no finance unless a test grants it. */
+const held = vi.hoisted(() => ({ caps: new Set<string>() }));
+
 const db = vi.hoisted(() => {
   const tx = {
     tuitionPackage: { create: vi.fn(async () => ({ id: "pkg-1" })) },
@@ -45,6 +48,7 @@ vi.mock("@/app/admin/_lib/access", () => ({
     impersonating: null,
     ip: null,
     userAgent: null,
+    capabilities: held.caps,
   })),
   getStaffContext: vi.fn(),
   AccessDeniedError: class AccessDeniedError extends Error {},
@@ -53,7 +57,10 @@ vi.mock("@/app/admin/_lib/access", () => ({
 
 const { assignTutorAction } = await import("../actions");
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  held.caps = new Set(["students.edit"]);
+});
 
 describe("assignTutorAction", () => {
   it("writes the created package's id onto the audit row", async () => {
@@ -114,5 +121,48 @@ describe("assigning a tutor who has said they are full", () => {
     await expect(assignTutorAction(form)).resolves.toMatchObject({ ok: true, assignmentId: "pkg-1" });
     const audit = db.tx.auditLog.create.mock.calls[0]![0] as { data: { metadata: Record<string, unknown> } };
     expect(audit.data.metadata).toMatchObject({ tutorMarkedFull: true });
+  });
+});
+
+describe("an assignment's price is finance (money.rates)", () => {
+  function form(): FormData {
+    const out = new FormData();
+    out.set("studentId", "student-1");
+    out.set("tutorId", "tutor-1");
+    out.set("subject", "Maths");
+    out.set("sessions", "10");
+    out.set("validDays", "60");
+    out.set("assignmentNote", "Parent asked for weekly maths support");
+    return out;
+  }
+
+  it("assigns at the tutor's own rate without money.rates, and names no figure", async () => {
+    const result = await assignTutorAction(form());
+
+    expect(result).toMatchObject({ ok: true });
+    expect(JSON.stringify(result)).not.toMatch(/1,?000|INR/);
+    // Priced on the server all the same: the package carries the real rate.
+    expect(db.tx.tuitionPackage.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ sessionsTotal: 10, currency: "INR" }) }),
+    );
+  });
+
+  it("refuses a rate typed by somebody without money.rates", async () => {
+    const typed = form();
+    typed.set("ratePerSession", "500");
+
+    const result = await assignTutorAction(typed);
+
+    expect(result).toMatchObject({ ok: false, error: expect.stringMatching(/finance access/i) });
+    expect(db.tx.tuitionPackage.create).not.toHaveBeenCalled();
+  });
+
+  it("tells finance what it costs", async () => {
+    held.caps = new Set(["students.edit", "money.rates"]);
+
+    const result = await assignTutorAction(form());
+
+    expect(result).toMatchObject({ ok: true });
+    expect(JSON.stringify(result)).toMatch(/INR/);
   });
 });

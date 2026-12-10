@@ -24,6 +24,7 @@ const h = vi.hoisted(() => ({
   mutateAs: vi.fn(),
   tableReady: vi.fn(),
   findUnique: vi.fn(),
+  count: vi.fn(),
   create: vi.fn(),
   mkdir: vi.fn(),
   writeFile: vi.fn(),
@@ -33,7 +34,7 @@ const h = vi.hoisted(() => ({
 vi.mock("node:fs/promises", () => ({ mkdir: h.mkdir, writeFile: h.writeFile, unlink: h.unlink }));
 vi.mock("@/lib/documents/private-root", () => ({ PRIVATE_ROOT: "/srv/private" }));
 vi.mock("@/lib/admin/schema-ready", () => ({ tableReady: h.tableReady }));
-vi.mock("@/lib/db", () => ({ prisma: { workItem: { findUnique: h.findUnique } } }));
+vi.mock("@/lib/db", () => ({ prisma: { workItem: { findUnique: h.findUnique, count: h.count } } }));
 vi.mock("@/lib/cache/revalidation", () => ({
   jsonNoStore: (data: unknown, init?: ResponseInit) => Response.json(data, init),
 }));
@@ -47,7 +48,7 @@ vi.mock("../../../../_lib/audit", () => ({ mutateAs: h.mutateAs }));
 const { POST } = await import("../route");
 
 function staff(overrides: Record<string, unknown> = {}) {
-  return { staffId: "me", username: "asha", capabilities: new Set(["leads.manage"]), ...overrides };
+  return { staffId: "me", username: "asha", scopes: [], capabilities: new Set(["leads.manage"]), ...overrides };
 }
 
 function send(fields: Record<string, string>, file?: File) {
@@ -176,5 +177,25 @@ describe("POST /admin/api/work/comments", () => {
     h.requireCapabilityForApi.mockResolvedValue(new Response(null, { status: 404 }));
     expect((await send({ workItemId: "w-1", body: "x" })).status).toBe(404);
     expect(h.requireCapabilityForApi).toHaveBeenCalledWith("leads.manage");
+  });
+});
+
+describe("record reach", () => {
+  it("answers 404 for an item outside the commenter's reach, even for a supervisor", async () => {
+    h.requireCapabilityForApi.mockResolvedValue(
+      staff({
+        capabilities: new Set(["leads.manage", "people.edit"]),
+        reach: { mode: "team", staffIds: ["me", "mate"], teamIds: ["t-1"] },
+      }),
+    );
+    h.findUnique.mockResolvedValue({ id: "w-1", assigneeId: "stranger", handedFromId: null });
+    // The item exists, but not inside the reach.
+    h.count.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
+
+    const response = await send({ workItemId: "w-1", body: "Done?" });
+
+    expect(response.status).toBe(404);
+    expect(h.count.mock.calls[1]![0].where).toEqual({ AND: [{ id: "w-1" }, { assigneeId: { in: ["me", "mate"] } }] });
+    expect(h.mutateAs).not.toHaveBeenCalled();
   });
 });

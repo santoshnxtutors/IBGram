@@ -3,6 +3,7 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import { isAttendanceStatus } from "@/lib/sessions/attendance";
 import { doubtsForSession, type PinnedDoubt } from "@/lib/studio/doubts";
+import { isTagged, lessonPagesFromEvents, tagLabel } from "@/lib/studio/pages";
 import { buildRecap, type RecapSection } from "@/lib/studio/recap";
 import { isMissingSchema } from "@/lib/student/payments";
 
@@ -171,6 +172,7 @@ export async function loadClassRecord(
   let boards: BoardStillRef[] = [];
   let doubts: PinnedDoubt[] = [];
   let editedRecap: { body: string; at: Date } | null = null;
+  let pages: ReturnType<typeof lessonPagesFromEvents> = [];
   try {
     const room = await prisma.studioRoom.findUnique({
       where: { sessionId: session.id },
@@ -187,10 +189,10 @@ export async function loadClassRecord(
           take: 2_000,
         }),
         prisma.studioEvent.findMany({
-          where: { roomId: room.id, kind: "page.add" },
+          where: { roomId: room.id, kind: { in: ["page.add", "page.tag"] } },
           orderBy: { at: "asc" },
-          select: { at: true },
-          take: 100,
+          select: { at: true, kind: true, payload: true },
+          take: 500,
         }),
         doubtsForSession(session.id),
         readable
@@ -202,7 +204,11 @@ export async function loadClassRecord(
             })
           : [],
       ]);
-      boards = boardStills(snapshots, pageAdds.map((row) => row.at));
+      boards = boardStills(
+        snapshots,
+        pageAdds.filter((row) => row.kind === "page.add").map((row) => row.at),
+      );
+      pages = lessonPagesFromEvents(pageAdds);
       doubts = pinned;
       const latest = recapRow[0];
       const saved = (latest?.payload as { body?: unknown } | null | undefined)?.body;
@@ -227,7 +233,8 @@ export async function loadClassRecord(
     // would have added.
     homework: readable ? (note?.homework ?? null) : null,
     homeworkDue: null,
-    boardPages: [],
+    // What the tutor tagged each board page with — the syllabus points taught.
+    boardPages: pages.map((page, index) => ({ label: `Page ${index + 1}`, syllabusPoint: tagLabel(page.tag) || null })),
     doubts: [],
     attendance: session.attendance.map((mark) => ({
       name: nameOf(mark.user, "Student"),
@@ -244,7 +251,13 @@ export async function loadClassRecord(
     scheduledAt: session.scheduledAt,
     status: session.status,
     sections: recap.sections.filter(
-      (section) => section.key === "topics" || section.key === "homework" || section.key === "attendance",
+      (section) =>
+        section.key === "topics" ||
+        section.key === "homework" ||
+        section.key === "attendance" ||
+        // Only when something was tagged: "Page 1, Page 2" alone says nothing
+        // the board stills below do not already show.
+        (section.key === "board" && pages.some((page) => isTagged(page.tag))),
     ),
     noteWithheld: note !== null && !readable,
     studioMigrated,

@@ -12,18 +12,22 @@ const h = vi.hoisted(() => ({
   showContact: vi.fn(),
   findMany: vi.fn(),
   leadFindMany: vi.fn(),
+  leadCount: vi.fn(),
   mutateAs: vi.fn(),
+  held: new Set<string>(),
+  reach: { mode: "all", staffIds: [] as string[], teamIds: [] as string[] },
 }));
 
 vi.mock("@/lib/db", () => ({
-  prisma: { jobApplication: { findMany: h.findMany }, lead: { findMany: h.leadFindMany } },
+  prisma: { jobApplication: { findMany: h.findMany }, lead: { findMany: h.leadFindMany, count: h.leadCount } },
 }));
 vi.mock("@/app/admin/_components/AdminShell", () => ({
   AdminShell: ({ children }: { children: React.ReactNode }) => <div id="shell">{children}</div>,
 }));
 vi.mock("@/app/admin/_lib/access", () => ({
-  requireCapability: vi.fn(async () => ({ staffId: "staff-1" })),
-  requireCapabilityForApi: vi.fn(async () => ({ staffId: "staff-1", level: "operator" })),
+  requireCapability: vi.fn(async () => ({ staffId: "staff-1", scopes: [], reach: h.reach })),
+  requireCapabilityForApi: vi.fn(async () => ({ staffId: "staff-1", level: "operator", capabilities: h.held })),
+  can: vi.fn(async (capability: string) => h.held.has(capability)),
   requireConfirmed: vi.fn(),
   canSeeContactDetails: h.showContact,
   isResponse: (value: unknown) => value instanceof Response,
@@ -79,10 +83,21 @@ async function renderPage(): Promise<string> {
   return renderToString(element).replace(/<!-- -->/g, "");
 }
 
+/** Prisma's `omit`, honoured, so "absent from the JSON" is tested and not assumed. */
+function serve(rows: Array<Record<string, unknown>>) {
+  h.findMany.mockImplementation(async (args: { omit?: Record<string, boolean> }) =>
+    rows.map((row) =>
+      Object.fromEntries(Object.entries(row).filter(([key]) => args.omit?.[key] !== true)),
+    ),
+  );
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
-  h.findMany.mockResolvedValue([application()]);
+  h.held.clear();
+  serve([application()]);
   h.leadFindMany.mockResolvedValue([]);
+  h.reach = { mode: "all", staffIds: [], teamIds: [] };
 });
 
 describe("the job applications page", () => {
@@ -175,5 +190,91 @@ describe("/admin/api/job-applications/[id]", () => {
       expect.anything(),
       expect.objectContaining({ action: "jobApplication.delete", reason: "Duplicate of an earlier application." }),
     );
+  });
+});
+
+describe("an applicant's expected pay", () => {
+  const PAY = "18 LPA";
+  const get = () => listRoute.GET(new NextRequest("http://localhost/admin/api/job-applications/"));
+
+  beforeEach(() => {
+    h.showContact.mockResolvedValue(false);
+    serve([application({ expectedCompensation: PAY })]);
+  });
+
+  it("is not read, sent or labelled on the page without money.view", async () => {
+    const html = await renderPage();
+
+    expect(h.findMany).toHaveBeenCalledWith(expect.objectContaining({ omit: { expectedCompensation: true } }));
+    expect(html).not.toContain(PAY);
+    expect(html).not.toContain("Compensation");
+  });
+
+  it("is shown on the page to a viewer with money.view", async () => {
+    h.held.add("money.view");
+    const html = await renderPage();
+
+    expect(h.findMany).toHaveBeenCalledWith(expect.objectContaining({ omit: { expectedCompensation: false } }));
+    expect(html).toContain("Compensation:");
+    expect(html).toContain(PAY);
+  });
+
+  it("is absent from the list API without money.view, and present with it", async () => {
+    const without = (await (await get()).json()) as { items: Array<Record<string, unknown>> };
+    expect(without.items[0]).not.toHaveProperty("expectedCompensation");
+
+    h.held.add("money.view");
+    const withPay = (await (await get()).json()) as { items: Array<Record<string, unknown>> };
+    expect(withPay.items[0]!.expectedCompensation).toBe(PAY);
+  });
+});
+
+describe("the demand-desk link on each application", () => {
+  const LEAD = {
+    id: "lead-9",
+    sourceId: "ja-1",
+    stage: "new",
+    closedAt: null,
+    owner: { user: { username: "meera" } },
+  };
+
+  /** The lead is staff-2's: Prisma's `where`, honoured for the reach clause. */
+  function desk() {
+    h.leadFindMany.mockImplementation(async (args: { where: Record<string, unknown> }) =>
+      JSON.stringify(args.where).includes('"ownerId"') ? [] : [LEAD],
+    );
+    h.leadCount.mockResolvedValue(1);
+  }
+
+  it("is not shown to an own-reach viewer for a lead somebody else owns", async () => {
+    h.showContact.mockResolvedValue(false);
+    h.reach = { mode: "own", staffIds: ["staff-1"], teamIds: [] };
+    desk();
+    const html = await renderPage();
+
+    expect(h.leadFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          AND: [
+            { sourceType: "JobApplication", sourceId: { in: ["ja-1"] } },
+            { ownerId: { in: ["staff-1"] } },
+          ],
+        },
+      }),
+    );
+    expect(html).not.toContain("lead-9");
+    expect(html).not.toContain("meera");
+    // It still reached the desk: no banner calling it missing.
+    expect(html).not.toContain("never reached the demand desk");
+  });
+
+  it("is shown to a viewer who sees every record", async () => {
+    h.showContact.mockResolvedValue(false);
+    desk();
+    const html = await renderPage();
+
+    expect(html).toContain("focus=lead-9");
+    expect(html).toContain("meera");
+    expect(h.leadCount).not.toHaveBeenCalled();
   });
 });

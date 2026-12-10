@@ -12,8 +12,8 @@
  * Next app's `src` — tsc refuses to emit a file outside the root. The honest
  * fix is to lift the pure rule into `@ibgram/shared`, which both apps already
  * depend on; until then these two must be changed together, and the four
- * codes, the UTC age arithmetic and the tie-break below are deliberately the
- * same as the shared version's.
+ * codes, the UTC age arithmetic, the counting rule and the tie-break below are
+ * deliberately the same as the shared version's.
  *
  * ## Why it holds no database
  *
@@ -57,6 +57,11 @@ export type ParentConsentRow = {
   granted: boolean;
   revokedAt: Date | null;
   createdAt: Date;
+  /** Who put a grant on record: a linked parent's own account, or staff. Null
+   *  for a student's own tick or a guardian-email request. Not optional: the
+   *  rule cannot be applied without it, so a reader that does not select it
+   *  must not compile. */
+  grantedByUserId: string | null;
 };
 
 export type MinorConsentVerdict =
@@ -81,6 +86,44 @@ function grantRank(row: ParentConsentRow): number {
   return !row.granted ? 0 : row.revokedAt ? 1 : 2;
 }
 
+/** A withdrawal in force at `now`. One dated later is scheduled and has not
+ *  taken effect; `revokedAt === now` has, and so has an unreadable one, as in
+ *  `consentState`. */
+function withdrawn(revokedAt: Date | null, now: Date): boolean {
+  return revokedAt !== null && !(revokedAt.getTime() > now.getTime());
+}
+
+/**
+ * Is this row evidence? The twin of `countsAsRecord` in
+ * src/lib/student/privacy.ts. A grant counts only when a linked parent or
+ * staff put it on record (`grantedByUserId`); a student's own tick or a
+ * guardian-email request is the student's claim. A refusal always counts, and
+ * so does such a claim once its withdrawal is in force: a no is a no whoever
+ * wrote it down.
+ */
+function countsAsRecord(row: ParentConsentRow, now: Date): boolean {
+  if (!row.granted || row.grantedByUserId?.trim()) return true;
+  return withdrawn(row.revokedAt, now);
+}
+
+/** The newest row; on an exact tie, the one that grants less. A row dated in
+ *  the future has not happened yet, so it cannot be relied on; clock skew must
+ *  not grant anything. */
+function newest(records: readonly ParentConsentRow[], now: Date): ParentConsentRow | null {
+  let latest: ParentConsentRow | null = null;
+  for (const row of records) {
+    if (row.createdAt.getTime() > now.getTime()) continue;
+    if (!latest) {
+      latest = row;
+      continue;
+    }
+    const held = latest.createdAt.getTime();
+    const candidate = row.createdAt.getTime();
+    if (candidate > held || (candidate === held && grantRank(row) < grantRank(latest))) latest = row;
+  }
+  return latest;
+}
+
 /**
  * May this booking complete?
  *
@@ -102,19 +145,14 @@ export function minorConsentVerdict(
     };
   }
 
-  let latest: ParentConsentRow | null = null;
-  for (const row of subject.records) {
-    // A row dated in the future has not happened yet, so it cannot be relied
-    // on; clock skew must not grant anything.
-    if (row.createdAt.getTime() > now.getTime()) continue;
-    if (!latest) {
-      latest = row;
-      continue;
-    }
-    const held = latest.createdAt.getTime();
-    const candidate = row.createdAt.getTime();
-    if (candidate > held || (candidate === held && grantRank(row) < grantRank(latest))) latest = row;
-  }
+  // The newest row that counts decides, as `consentState` reads them, so a
+  // student's tick or a guardian-email request never outranks a refusal or a
+  // withdrawal, however much newer. With nothing that counts, such a request
+  // still lets the booking through, as it always has here: it is the row the
+  // booking sheet's guardian step (`demoConsentStep` "record") writes before
+  // the browser calls this path.
+  const counted = subject.records.filter((row) => countsAsRecord(row, now));
+  const latest = newest(counted, now) ?? newest(subject.records, now);
 
   if (!latest) {
     return {
@@ -132,9 +170,7 @@ export function minorConsentVerdict(
         "A parent or guardian said no to agreeing on this student's behalf, so an under-18 account cannot book. Talk to them, or message us if that answer was recorded by mistake.",
     };
   }
-  // A `revokedAt` in the future is a scheduled withdrawal that has not taken
-  // effect, so the consent still stands until then. `revokedAt === now` has.
-  if (latest.revokedAt && latest.revokedAt.getTime() <= now.getTime()) {
+  if (withdrawn(latest.revokedAt, now)) {
     return {
       ok: false,
       code: "CONSENT_WITHDRAWN",

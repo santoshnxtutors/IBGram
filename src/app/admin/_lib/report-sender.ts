@@ -4,8 +4,17 @@ import { prisma } from "@/lib/db";
 import { sendMailRaw } from "@/lib/mail";
 import { SITE_URL } from "@/lib/seo/slug-utils";
 import { serialiseFilters } from "../_ui/ledger-filters";
+import { effectiveCapabilities, type StaffLevelName } from "./capabilities";
 import { computeNextRun, dueReports, markReportRun } from "./reports";
-import { DEFAULT_DENSITY, isSavedViewDensity, sanitiseColumns, sanitiseClauses, viewHref } from "./saved-views";
+import { GRANT_SELECT, LEGACY_GRANT_SELECT, ROLE_SELECT, roleOf, withRoleFallback } from "./role-columns";
+import {
+  DEFAULT_DENSITY,
+  isSavedViewDensity,
+  sanitiseColumns,
+  sanitiseClauses,
+  viewHref,
+  withoutWithheld,
+} from "./saved-views";
 import { countMatching, isQueryableSurface } from "./surface-query";
 
 /**
@@ -45,19 +54,30 @@ export async function sendDueReports(now: Date = new Date()): Promise<{ due: num
         throw new Error("A scheduled report cannot count the list this view is on, so nothing was sent.");
       }
 
-      const clauses = sanitiseClauses(view.filters);
+      // The owner's access today, not when the view was saved: a money filter
+      // they have since lost must stop answering, and so must the whole report
+      // once they can no longer export.
+      const capabilities = await ownerCapabilities(report.staffId, now);
+      if (!capabilities?.has("data.export")) {
+        throw new Error("The report's owner can no longer export, so nothing was sent.");
+      }
+      const { filters: clauses, sort } = withoutWithheld(
+        view.surface,
+        { filters: sanitiseClauses(view.filters), sort: view.sort },
+        capabilities,
+      );
       // Counted inside the report owner's territory, the same rows the link
       // shows them: a Gurgaon operator's report must not mail a national total.
       const scopes = await prisma.staffScope.findMany({
         where: { staffId: report.staffId },
         select: { kind: true, refId: true, startedAt: true, endedAt: true },
       });
-      const count = await countMatching(view.surface, serialiseFilters(clauses), { scopes });
+      const count = await countMatching(view.surface, serialiseFilters(clauses), { scopes, capabilities });
       const link = `${SITE_URL}${viewHref(`/admin/${view.surface}`, {
         id: view.id,
         filters: clauses,
         columns: sanitiseColumns(view.columns),
-        sort: view.sort,
+        sort,
         density: isSavedViewDensity(view.density) ? view.density : DEFAULT_DENSITY,
       })}`;
       const mail = reportMail(report.name, count, now, link);
@@ -77,6 +97,29 @@ export async function sendDueReports(now: Date = new Date()): Promise<{ due: num
   }
 
   return { due: due.length, sent, failed };
+}
+
+/** What the report's owner holds now, read as `getStaffContext` reads it; null when they are gone or not active. */
+async function ownerCapabilities(staffId: string, now: Date): Promise<ReadonlySet<string> | null> {
+  const { result, rolesReady } = await withRoleFallback((withRoles) =>
+    prisma.staffMember.findUnique({
+      where: { id: staffId },
+      select: {
+        level: true,
+        status: true,
+        ...(withRoles ? ROLE_SELECT : {}),
+        grants: { select: withRoles ? GRANT_SELECT : LEGACY_GRANT_SELECT },
+      },
+    }),
+  );
+  const staff = result as {
+    level: string;
+    status: string;
+    role?: { capabilities: string[] } | null;
+    grants: Array<{ capability: string; expiresAt: Date | null; effect?: string | null }>;
+  } | null;
+  if (!staff || staff.status !== "active") return null;
+  return effectiveCapabilities(staff.level as StaffLevelName, staff.grants, now, roleOf(staff, rolesReady));
 }
 
 function escape(value: string): string {

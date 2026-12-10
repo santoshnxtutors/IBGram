@@ -234,6 +234,8 @@ export function needsYou(input: {
   unreadThreadId?: string | null;
   /** The oldest issued invoice, so the invoice row opens it rather than the payments list. */
   invoiceId?: string | null;
+  /** Whether that invoice has Pay now on its page (`payableOnline`). Unknown reads as no. */
+  invoicePayable?: boolean | null;
   now: number;
 }): NeedsYouItem[] {
   const items: NeedsYouItem[] = [];
@@ -308,7 +310,9 @@ export function needsYou(input: {
       href: input.invoiceId
         ? `/student/payments/invoices/${encodeURIComponent(input.invoiceId)}/`
         : "/student/payments",
-      action: "Pay now",
+      // Pay now only where the page it opens has the button; a package, taxed
+      // or zero invoice's page says how to pay it instead.
+      action: input.invoiceId && input.invoicePayable ? "Pay now" : "See how to pay",
     });
   }
 

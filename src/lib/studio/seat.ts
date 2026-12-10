@@ -2,6 +2,7 @@ import "server-only";
 
 import { getServerUser } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
+import { admittedTo } from "@/lib/studio/admission";
 
 /**
  * The signed-in user's seat in this room, or null. Never trusts the caller.
@@ -15,7 +16,7 @@ import { prisma } from "@/lib/db";
  * It does not refuse an ended room: the lobby and whisper reads still run
  * after End. The writes that leave evidence ask `liveRoom` as well.
  */
-export async function participantOf(roomId: string) {
+export async function participantOf(roomId: string, { waiting = false }: { waiting?: boolean } = {}) {
   const user = await getServerUser();
   if (!user?.id) return null;
 
@@ -23,8 +24,14 @@ export async function participantOf(roomId: string) {
     where: { roomId_userId: { roomId, userId: user.id } },
     select: { userId: true, role: true, invisible: true, removed: true },
   });
-  return seat && !seat.removed ? seat : null;
+  if (!seat || seat.removed) return null;
+  // A student or parent still in the waiting room has a seat but no say in the
+  // class: no chat, no votes, no documents, no doubts. Only the doorway itself
+  // (knock, lobby status, pre-flight) opts in with `waiting`.
+  if (!waiting && !(await admittedTo(roomId, seat))) return null;
+  return seat;
 }
+
 
 /** The room and its class times, unless it has ended. */
 export async function liveRoom(roomId: string) {

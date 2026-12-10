@@ -20,6 +20,8 @@ const db = vi.hoisted(() => ({
   findMany: vi.fn(),
 }));
 
+// Admission is its own gate with its own tests (admission.test.ts); every seat here is in.
+vi.mock("@/lib/studio/admission", () => ({ admittedTo: vi.fn(async () => true) }));
 vi.mock("@/lib/db", () => ({
   prisma: {
     studioParticipant: { findUnique: vi.fn(async () => db.seat) },

@@ -27,6 +27,7 @@ vi.mock("@/app/admin/reconciliation/run-reconciliation", () => ({
 }));
 vi.mock("@/app/admin/_lib/access", () => ({
   isMissingTableError: (error: unknown) => (error as { code?: string })?.code === "P2021",
+  REACH_ALL: { mode: "all", staffIds: [], teamIds: [] },
 }));
 
 const { POST } = await import("@/app/api/money/reconcile/route");

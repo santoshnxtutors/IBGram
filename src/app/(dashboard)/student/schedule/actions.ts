@@ -5,7 +5,7 @@ import { columnReady } from "@/lib/admin/schema-ready";
 import { syncDemoFromSession } from "@/lib/studio/demo-booking";
 import { revalidatePath } from "next/cache";
 
-import { getServerUser } from "@/lib/auth/server";
+import { getStudentUser } from "@/lib/student/viewer";
 import { prisma } from "@/lib/db";
 import { recordCancellationFee, toStoredEntries } from "@/lib/money/ledger";
 import { notifyUsers } from "@/lib/notify/user";
@@ -84,7 +84,7 @@ async function byStudent(): Promise<{ cancelledBy?: "student" }> {
 }
 
 async function studentId(): Promise<string | null> {
-  const user = await getServerUser();
+  const user = await getStudentUser();
   return user?.id ?? null;
 }
 
@@ -325,7 +325,9 @@ async function cancelSession(
           cancelledAt: at,
           cancelledById: viewer,
           ...attribution,
-          cancellationNote: `${outcome.reason}${note ? ` — ${note}` : ""}`,
+          // `note`, not `reason`: staff without money access read this, and
+          // the amount is in `cancellationFee` above.
+          cancellationNote: `${outcome.note}${note ? ` — ${note}` : ""}`,
         },
       });
       if (applied.count === 0) {
@@ -333,10 +335,12 @@ async function cancelSession(
         // that did not happen.
         throw new StaleClass();
       }
-      await syncDemoFromSession(tx, found.id, { endedAs: "cancelled", at, reason: note || outcome.reason });
+      await syncDemoFromSession(tx, found.id, { endedAs: "cancelled", at, reason: note || outcome.note });
 
       let consumedPrepaidSession = false;
       if (outcome.consumesSession && found.packageId) {
+        // Locked before it is read, so a refund taking or giving back lessons cannot move it under this decision.
+        await tx.$queryRaw`SELECT id FROM "TuitionPackage" WHERE id = ${found.packageId} FOR UPDATE`;
         const pkg = await tx.tuitionPackage.findUnique({
           where: { id: found.packageId },
           select: { id: true, sessionsUsed: true, sessionsTotal: true, status: true },
@@ -463,18 +467,20 @@ export async function requestRescheduleAction(form: FormData): Promise<Result> {
 
   if (!subject) return { ok: false, error: "That class is not on your timetable." };
 
-  await event(viewer, "session.reschedule_requested", kind === "demo" ? "DemoBooking" : "TeachingSession", id, {
-    subject,
-    note,
-  });
-  await raiseWorkItem({
-    type: "followup",
-    title: `Reschedule asked for — ${subject}`,
-    notes: note || "The student asked to move this class from their dashboard.",
-    subjectType: kind === "demo" ? "DemoBooking" : "TeachingSession",
+  const subjectType = kind === "demo" ? "DemoBooking" : "TeachingSession";
+  const raised = await raiseRescheduleAsk({
+    subjectType,
     subjectId: id,
-    priority: 2,
+    title: `${RESCHEDULE_TITLE}${subject}`,
+    notes: note || "The student asked to move this class from their dashboard.",
   });
+  if (!raised) {
+    return {
+      ok: true,
+      message: "You have already asked to move this class. Your tutor and the IBGram team will come back to you with a new time.",
+    };
+  }
+  await event(viewer, "session.reschedule_requested", subjectType, id, { subject, note });
 
   revalidatePath("/student/schedule");
   return {
@@ -635,7 +641,7 @@ export async function rescheduleClassAction(form: FormData): Promise<Result> {
         where: { id: found.id, studentId: viewer, status: "scheduled", scheduledAt: found.scheduledAt },
         data: {
           scheduledAt: to,
-          ...(fee ? { cancellationFee: fee, cancellationNote: `Moved late. ${outcome?.reason ?? ""}`.trim() } : {}),
+          ...(fee ? { cancellationFee: fee, cancellationNote: `Moved late. ${outcome?.note ?? ""}`.trim() } : {}),
         },
       });
       if (moved.count === 0) throw new StaleClass();
@@ -870,6 +876,52 @@ async function event(
     });
   } catch (error) {
     if (!isMissingSchema(error)) throw error;
+  }
+}
+
+const RESCHEDULE_TITLE = "Reschedule asked for — ";
+
+/**
+ * One open reschedule ask per class. The check and the insert run under an
+ * advisory lock on the class id, so a double press or two tabs make one work
+ * item, not two. False when one is already open (`open` or `blocked`).
+ */
+async function raiseRescheduleAsk(input: {
+  subjectType: string;
+  subjectId: string;
+  title: string;
+  notes: string;
+}): Promise<boolean> {
+  try {
+    return await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`reschedule:${input.subjectId}`}))`;
+      const open = await tx.workItem.findFirst({
+        where: {
+          type: "followup",
+          subjectType: input.subjectType,
+          subjectId: input.subjectId,
+          status: { in: ["open", "blocked"] },
+          title: { startsWith: RESCHEDULE_TITLE },
+        },
+        select: { id: true },
+      });
+      if (open) return false;
+      await tx.workItem.create({
+        data: {
+          type: "followup",
+          title: input.title,
+          notes: input.notes,
+          subjectType: input.subjectType,
+          subjectId: input.subjectId,
+          priority: 2,
+          status: "open",
+        },
+      });
+      return true;
+    });
+  } catch (error) {
+    if (isMissingSchema(error)) return true;
+    throw error;
   }
 }
 

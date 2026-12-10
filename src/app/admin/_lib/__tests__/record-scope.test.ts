@@ -19,7 +19,7 @@ const h = vi.hoisted(() => ({
 vi.mock("@/lib/db", () => {
   const tutor = { count: h.count, findFirst: h.findFirst, findMany: h.findMany };
   const counted = { count: h.count };
-  return { prisma: { tutor, contactLead: counted, demoBooking: counted, lead: { count: async () => 0 } } };
+  return { prisma: { tutor, contactLead: counted, demoBooking: counted, lead: counted, workItem: counted } };
 });
 vi.mock("../access", () => ({
   requireCapability: async () => ({ scopes: h.scopes }),
@@ -61,6 +61,38 @@ describe("record territory", () => {
   it("refuses a key that names one tutor inside and another outside", async () => {
     rows(2, 1);
     expect(await inTerritory({ scopes: h.scopes }, "tutor", "t-1")).toBe(false);
+  });
+
+  describe("record reach", () => {
+    const own = { scopes: [], staffId: "me", reach: { mode: "own" as const, staffIds: ["me"], teamIds: [] } };
+    const scopedWhere = () => h.count.mock.calls.map(([args]) => args.where).find((where) => "AND" in where);
+
+    it("holds an own-reach person to their own demand leads and work items, with no territory at all", async () => {
+      rows(1, 0);
+      expect(await inTerritory(own, "demandLead", "d-1")).toBe(false);
+      expect(JSON.stringify(scopedWhere())).toContain('"ownerId":{"in":["me"]}');
+
+      h.count.mockClear();
+      rows(1, 1);
+      expect(await inTerritory(own, "workItem", "w-1")).toBe(true);
+      expect(scopedWhere()).toEqual({ AND: [{ id: "w-1" }, { assigneeId: { in: ["me"] } }] });
+      expect((await refuseOutOfScope(own, "workItem", "w-1"))).toBeNull();
+    });
+
+    it("still asks nothing for the records reach does not cover, or for an all-reach person", async () => {
+      expect(await inTerritory(own, "tutor", "t-1")).toBe(true);
+      expect(await inTerritory(own, "lead", "l-1")).toBe(true);
+      const all = { ...own, reach: { ...own.reach, mode: "all" as const } };
+      expect(await inTerritory(all, "demandLead", "d-1")).toBe(true);
+      expect(await inTerritory({ scopes: [] }, "workItem", "w-1")).toBe(true);
+      expect(h.count).not.toHaveBeenCalled();
+    });
+
+    it("checks a work item by reach alone for someone with a territory: the queue has no place", async () => {
+      rows(1, 1);
+      expect(await inTerritory({ ...own, scopes: h.scopes }, "workItem", "w-1")).toBe(true);
+      expect(scopedWhere()).toEqual({ AND: [{ id: "w-1" }, { assigneeId: { in: ["me"] } }] });
+    });
   });
 
   it("keeps delete and restore off a tutor outside the territory, and narrows the bin", async () => {

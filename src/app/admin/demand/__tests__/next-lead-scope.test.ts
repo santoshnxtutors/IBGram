@@ -105,3 +105,44 @@ describe("nextLeadId within a queue", () => {
     }
   });
 });
+
+/**
+ * Reach is applied by `nextLeadId` itself. It is a server action, so the
+ * `scope` it receives can come from a browser and is never trusted to carry it.
+ */
+describe("nextLeadId within the viewer's reach", () => {
+  it("keeps an 'own' viewer to their own leads, whatever filter arrives", async () => {
+    h.requireCapability.mockResolvedValue({
+      staffId: "me",
+      scopes: [],
+      reach: { mode: "own", staffIds: ["me"], teamIds: [] },
+    });
+    await nextLeadId({});
+    const own = { ownerId: { in: ["me"] } };
+    expect(db.lead.findFirst.mock.calls[0]![0].where).toEqual({
+      AND: [own, { ownerId: "me", closedAt: null, firstResponseAt: null }],
+    });
+    // Unassigned leads are outside an own reach, so this pass cannot match one.
+    expect(db.lead.findFirst.mock.calls[1]![0].where).toEqual({ AND: [own, { ownerId: null, closedAt: null }] });
+  });
+
+  it("offers a 'team' viewer the unassigned leads routed to their teams, inside the queue", async () => {
+    h.requireCapability.mockResolvedValue({
+      staffId: "me",
+      scopes: [],
+      reach: { mode: "team", staffIds: ["me", "mate"], teamIds: ["t-1"] },
+    });
+    await nextLeadId({ AND: [{ city: "Gurgaon" }] });
+    expect(db.lead.findFirst.mock.calls[1]![0].where).toEqual({
+      AND: [
+        {
+          AND: [
+            { AND: [{ city: "Gurgaon" }] },
+            { OR: [{ ownerId: { in: ["me", "mate"] } }, { teamId: { in: ["t-1"] } }] },
+          ],
+        },
+        { ownerId: null, closedAt: null },
+      ],
+    });
+  });
+});

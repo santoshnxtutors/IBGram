@@ -3,7 +3,7 @@ import "server-only";
 import { prisma } from "@/lib/db";
 
 import type { StaffContext } from "./access";
-import { isUnscoped, scopeWhere, withScope } from "./scope";
+import { isUnscoped, reachApplies, scopeWhere, withScope, type ScopedSurface } from "./scope";
 
 /**
  * Territory for one named record: the same `scopeWhere` the lists use, so an id
@@ -11,7 +11,9 @@ import { isUnscoped, scopeWhere, withScope } from "./scope";
  */
 
 type Where = Record<string, unknown>;
-type Viewer = Pick<StaffContext, "scopes">;
+// `staffId` and `reach` are optional so a caller holding only territory rows
+// still type-checks; without them reach reads as "all".
+type Viewer = Pick<StaffContext, "scopes"> & Partial<Pick<StaffContext, "staffId" | "reach">>;
 
 const byId = (id: string): Where => ({ id });
 
@@ -25,6 +27,7 @@ const RECORDS = {
   reachPage: { model: "tutorReachPage", key: byId, scope: (v: Viewer) => scopeWhere(v, "reviews") },
   // The demand desk's own row, not the website's contact form (`lead`).
   demandLead: { model: "lead", key: byId, scope: (v: Viewer) => scopeWhere(v, "demand") },
+  workItem: { model: "workItem", key: byId, scope: (v: Viewer) => scopeWhere(v, "work") },
   // A booking's two sides are logins, not profiles: either one's place counts.
   demoBooking: {
     model: "demoBooking",
@@ -49,7 +52,10 @@ const RECORDS = {
 } as const;
 
 export async function inTerritory(viewer: Viewer, record: keyof typeof RECORDS, id: string): Promise<boolean> {
-  if (isUnscoped(viewer.scopes)) return true;
+  // Reach (own/team) narrows leads and work items even for someone with no
+  // territory, so only skip the check when neither applies.
+  const surface: ScopedSurface | null = record === "demandLead" ? "demand" : record === "workItem" ? "work" : null;
+  if (isUnscoped(viewer.scopes) && !(surface && reachApplies(viewer, surface))) return true;
   const { model, key, scope } = RECORDS[record];
   const table = prisma[model] as unknown as { count(args: { where: Where }): Promise<number> };
   const named = key(id);

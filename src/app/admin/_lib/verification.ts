@@ -18,7 +18,7 @@ import {
   type VerificationFacts,
 } from "@/lib/tutor/verification-state";
 
-import { isMissingTableError, requireConfirmed, type StaffContext } from "./access";
+import { REACH_ALL, isMissingTableError, requireConfirmed, type StaffContext } from "./access";
 import { mutate, mutateAs } from "./audit";
 import { recomputeQuality } from "./quality";
 import { notifyUsers } from "@/lib/notify/user";
@@ -1057,6 +1057,9 @@ export const VERIFICATION_SWEEPER: StaffContext = {
   level: "viewer",
   capabilities: new Set(),
   scopes: [],
+  roleId: null,
+  roleName: null,
+  reach: REACH_ALL,
   impersonating: null,
   ip: null,
   userAgent: null,

@@ -21,7 +21,7 @@ import { PAY_NUDGE_SESSIONS, needsYou } from "@/lib/student/home";
 const NOW = Date.parse("2026-03-04T10:00:00Z");
 
 /** The old, pre-widening input: no money of any kind. */
-const BARE = { requests: [], profile: null, unread: 0, now: NOW } as const;
+const BARE: Parameters<typeof needsYou>[0] = { requests: [], profile: null, unread: 0, now: NOW };
 
 const pkg = (sessionsTotal: number, sessionsUsed: number, status = "active") => ({
   sessionsTotal,
@@ -95,6 +95,17 @@ describe("needsYou — payment", () => {
     for (const outstandingInvoices of [null, undefined, 0, -2, Number.NaN]) {
       expect(pay({ ...BARE, outstandingInvoices })).toEqual([]);
     }
+  });
+
+  it("says Pay now only when the invoice it opens can be paid online", () => {
+    const row = (over: Partial<Parameters<typeof needsYou>[0]>) => pay({ ...BARE, outstandingInvoices: 1, ...over })[0];
+
+    expect(row({ invoiceId: "inv_1", invoicePayable: true })?.action).toBe("Pay now");
+    // A package, taxed or zero invoice: its page says how to pay, with no Pay now on it.
+    expect(row({ invoiceId: "inv_1", invoicePayable: false })?.action).toBe("See how to pay");
+    // Not known, or no single invoice to open: never a Pay now the page cannot honour.
+    expect(row({ invoiceId: "inv_1" })?.action).toBe("See how to pay");
+    expect(row({ invoicePayable: true })?.action).toBe("See how to pay");
   });
 
   it("keeps a thin package and an unpaid invoice as two separate rows", () => {

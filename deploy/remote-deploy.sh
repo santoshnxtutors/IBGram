@@ -687,6 +687,19 @@ deploy() {
   say "Generating the Prisma client..."
   (cd "$release" && npx --no-install prisma generate --schema database/prisma/schema.prisma)
   sync_schema "$release"
+  # The new code reads ConsentRecord.grantedByUserId, which db push has just
+  # added empty: until phase16 copies the grantor across from the audit log,
+  # every staff-recorded parent consent stops counting. So it runs here,
+  # before activate. Ledgered, so later deploys find it applied and skip it.
+  say "Backfilling consent grantors (phase16)..."
+  (cd "$release" && node scripts/migrate-all.mjs --write --only phase16/)
+  # The access hierarchy: seeds the ten roles, gives everyone below L0 the role
+  # matching their level, and locks access audit rows. Before it runs the new
+  # code still works (no role = the level's standard role), so this is about
+  # being right on day one, not about crashing. Old code ignores everything it
+  # adds. Ledgered like phase16.
+  say "Seeding access roles (phase17)..."
+  (cd "$release" && node scripts/migrate-all.mjs --write --only phase17/)
   say "Seeding the database..."
   (cd "$release" && npm run db:seed && npm run db:seed-cms)
 

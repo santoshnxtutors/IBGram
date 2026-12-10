@@ -97,3 +97,37 @@ export function parentInviteEmail(input: ParentInviteEmailInput) {
 
   return { subject, html, text };
 }
+
+/**
+ * The guardian confirmation the demo booking sheet sends (an under-18 student
+ * named this address as their parent or guardian). The link lands on a page
+ * that shows the statement and asks for one press; nothing is recorded as the
+ * guardian's agreement until then.
+ *
+ * "Asked for", not "booked": the same email goes when the demo is booked and
+ * when it becomes a request the tutor may still decline.
+ */
+export function guardianConsentEmail(input: { link: string; studentName: string; statement: string }) {
+  const who = input.studentName.trim() || "A student";
+  const subject = `Please confirm: ${who} asked for a free IB Gram demo`;
+  const text = [
+    `${who} asked for a free demo class on IB Gram and named you as their parent or guardian.`,
+    "",
+    "Because they are under 18, we ask you to confirm this agreement:",
+    input.statement,
+    "",
+    "Confirm here (the link works once and expires in 7 days):",
+    input.link,
+    "",
+    "If you do not know this student, ignore this email and nothing is recorded in your name.",
+  ].join("\n");
+  const whoHtml = esc(who);
+  const html = emailLayout(
+    `Please confirm for ${whoHtml}`,
+    p(`${whoHtml} asked for a free demo class on IB Gram and named you as their parent or guardian.`) +
+      p(`Because they are under 18, we ask you to confirm this agreement: <em>${esc(input.statement)}</em>`) +
+      button(input.link, "Review and confirm") +
+      p("The link works once and expires in 7 days. If you do not know this student, ignore this email and nothing is recorded in your name."),
+  );
+  return { subject, html, text };
+}

@@ -119,31 +119,72 @@ export async function commissionRules(): Promise<CommissionRuleInput[]> {
 }
 
 /**
- * Where a refund's money comes back from.
- *
- * Split at the commission rate that was in force WHEN THE PAYMENT WAS TAKEN,
- * not today's: refunding a May payment at November's rate claws back a share
- * the tutor was never credited, and the payout statement then disagrees with
- * the ledger by the difference between the two rules.
+ * Where a refund's money comes back from, for a payment whose booking is not in
+ * the ledger (older than it, or not booked yet): priced again as the booking
+ * would have been, at the rule in force WHEN THE PAYMENT WAS TAKEN, for the
+ * tutor and their city. A payment that is booked gives back what it booked
+ * instead (`refundShares`).
  *
  * Ceiling, stated rather than hidden: for a rule with a FLAT fee, a partial
  * refund re-applies the whole fee to the part, so the commission given back is
- * larger than the share that part of the payment actually carried. Exact for
- * percentage rules, which is every rule that exists today. If a flat-fee rule
- * is ever written, split on the commission the payment's own ledger group
- * booked instead of re-resolving the rule.
+ * larger than the share that part of the payment actually carried.
  */
 export function refundSplit(
   amount: unknown,
   rules: readonly CommissionRuleInput[],
-  context: { tutorId: string | null; on: Date },
+  context: { tutorId: string | null; citySlug?: string | null; on: Date },
 ): { fromTutorPayable: Money; fromCommission: Money } {
   const breakdown = commissionFor(toMoney(amount), rules, {
     tutorId: context.tutorId,
+    citySlug: context.citySlug ?? null,
     appliesTo: "tuition",
     on: context.on,
   });
   return { fromTutorPayable: breakdown.net, fromCommission: breakdown.commission };
+}
+
+/**
+ * What a refund takes back from each account its payment's booking left
+ * holding the money, in `booked`'s order.
+ *
+ * Each account gives back its share, worked out on everything refunded so far
+ * (`before`, then this `amount` on top) rather than on this refund alone, so
+ * refunds in parts add up to exactly what was booked and a full refund leaves
+ * nothing behind, whatever the rule, city or flat fee priced the booking. One
+ * account at a time out of what the earlier ones left, the last taking the
+ * rest: no part is ever negative, and the parts always add up to the refund.
+ *
+ * Null when the booking does not add up to what was paid: split anyway, the
+ * accounts would not come back to zero.
+ */
+export function refundShares<Account extends string>(
+  booked: ReadonlyMap<Account, Money>,
+  paid: Money,
+  before: Money,
+  amount: Money,
+): Map<Account, Money> | null {
+  const held = [...booked].filter(([, value]) => !value.isZero());
+  if (held.some(([, value]) => value.isNegative()) || !add(...held.map(([, value]) => value)).equals(round(paid))) {
+    return null;
+  }
+
+  const parts = new Map<Account, Money>();
+  let base = round(paid);
+  let upTo = add(before, amount);
+  let from = before;
+  held.forEach(([account, value], index) => {
+    if (index === held.length - 1) {
+      parts.set(account, subtract(upTo, from));
+      return;
+    }
+    const share = (refunded: Money) => round(value.times(refunded).dividedBy(base));
+    const [now, then] = [share(upTo), share(from)];
+    parts.set(account, subtract(now, then));
+    upTo = subtract(upTo, now);
+    from = subtract(from, then);
+    base = subtract(base, value);
+  });
+  return parts;
 }
 
 /**

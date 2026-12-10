@@ -57,6 +57,22 @@ export const displayName = (u: { firstName: string | null; lastName: string | nu
   [u.firstName, u.lastName].filter(Boolean).join(" ") || u.email;
 
 /**
+ * The other side of a chat, as this viewer may see them.
+ *
+ * A tutor never receives a student's email (teacherplan Decision 6: the chat
+ * is the channel) — not as a field, and not as the fallback name a nameless
+ * account would otherwise show. Every list and thread payload builds the other
+ * party through this, so one rule covers both read paths.
+ */
+export function partyFor(
+  viewerRole: "tutor" | "student",
+  u: { firstName: string | null; lastName: string | null; email: string },
+): { name: string; email: string } {
+  const named = [u.firstName, u.lastName].filter(Boolean).join(" ");
+  return viewerRole === "tutor" ? { name: named || "Student", email: "" } : { name: named || u.email, email: u.email };
+}
+
+/**
  * The photo on a tutor's public profile, keyed by their login id.
  *
  * A tutor who signed up with Google has that account picture on `User`, while

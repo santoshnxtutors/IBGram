@@ -7,10 +7,10 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { columnReady } from "@/lib/admin/schema-ready";
-import { getServerUser } from "@/lib/auth/server";
+import { getStudentUser } from "@/lib/student/viewer";
 import { PER_SESSION_NOTE, RENEWS_NOTE } from "@/lib/booking/checkout-loader";
 import { prisma } from "@/lib/db";
-import { razorpay } from "@/lib/razorpay";
+import { razorpay, syncPayment } from "@/lib/razorpay";
 import { razorpayKeys } from "@/lib/integrations/runtime";
 import {
   CheckoutError,
@@ -18,11 +18,18 @@ import {
   razorpayOrderInput,
   refundEligibility,
 } from "@/lib/student/checkout";
+import { toMinorUnits, toMoney, toStored } from "@/lib/money/decimal";
+import { invoiceTotal } from "@/lib/packages/invoice";
+import { minorUnitFactor } from "@/lib/payment-options";
+import { settleInvoicePayment } from "@/lib/student/invoice-payment";
 import {
   isMissingSchema,
+  loadMoneyChildren,
   loadPayingFor,
   loadStudentPackageTerms,
+  onlinePayRefusal,
   type MoneyChild,
+  type OnlinePayRefusal,
 } from "@/lib/student/payments";
 import {
   isMinorAt,
@@ -163,7 +170,7 @@ async function minorConsentForBooking(
     records = await prisma.consentRecord
       .findMany({
         where: { userId, kind: "parent-for-minor" },
-        select: { kind: true, granted: true, statement: true, createdAt: true, revokedAt: true },
+        select: { kind: true, granted: true, statement: true, createdAt: true, revokedAt: true, grantedByUserId: true },
         orderBy: { createdAt: "desc" },
         take: 20,
       })
@@ -212,7 +219,7 @@ async function minorConsentForBooking(
  * because it belongs on the card holder's receipt.
  */
 export async function startPackageRenewal(packageId: string): Promise<ActionResult<RenewalOrder>> {
-  const user = await getServerUser();
+  const user = await getStudentUser();
   if (!user) return { ok: false, error: "Please sign in again — your session has expired." };
   if (typeof packageId !== "string" || !packageId || packageId.length > 40) {
     return { ok: false, error: GENERIC };
@@ -394,6 +401,253 @@ export async function startPackageRenewal(packageId: string): Promise<ActionResu
   };
 }
 
+/** What the browser needs to open Checkout for an issued invoice. */
+export type InvoiceOrder = Omit<RenewalOrder, "sessions"> & { number: string };
+
+const invoiceId = z.string().min(1).max(40);
+const NOT_YOURS = "That invoice is not on your account.";
+
+const JUST_PAID = "This invoice has just been paid. Refresh the page.";
+
+/** What the viewer reads for each reason `onlinePayRefusal` gives. */
+const CANNOT_PAY_ONLINE: Record<OnlinePayRefusal, string> = {
+  closed: "This invoice is no longer open for payment.",
+  package: "This invoice is for a package and cannot be paid online. Message the IBGram team to settle it.",
+  tax: "This invoice includes tax and cannot be paid online yet. Message the IBGram team to settle it.",
+  nothing: "This invoice has nothing to pay.",
+};
+
+/**
+ * A refusal decided under the lock, carried out of the transaction.
+ * `paidOrderId` is set when the invoice's open order turns out to be paid.
+ */
+class InvoiceRefusal extends Error {
+  constructor(
+    message: string,
+    readonly paidOrderId?: string,
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * Pay an ISSUED invoice by card (§S5 "Pay now").
+ *
+ * The amount is the invoice row's own net + tax (`invoiceTotal`), never a
+ * figure from the browser. The viewer must be the invoice's student, or a
+ * parent holding the `money` scope on that student (`loadMoneyChildren`) — the
+ * same family rule as a renewal — and then pays as `payerUserId`.
+ *
+ * One open order per invoice. `Invoice.paymentId` points at it, and a second
+ * press (or a second tab, or another family member) gets the same order back
+ * rather than a second one, so two cards cannot both settle one demand. Once
+ * Razorpay confirms it is still unpaid, the row is re-stamped with whoever
+ * pressed last, so the receipt is theirs; an order that turns out to be paid
+ * settles the invoice instead. Razorpay lets an unpaid order be retried, so a
+ * failed attempt reuses it too. `settleInvoicePayment` marks the invoice paid
+ * on capture; syncPayment, the receipt and the ledger are the renewal's rails,
+ * unchanged.
+ *
+ * Refused: whatever `onlinePayRefusal` refuses (a package invoice, tax, a
+ * total the gateway cannot take), the same rule the pages show Pay now by.
+ *
+ * No minor-consent gate: this settles a demand already made, and a lapsed
+ * agreement must not stop a family clearing what it owes.
+ */
+export async function startInvoicePayment(id: string): Promise<ActionResult<InvoiceOrder>> {
+  const user = await getStudentUser();
+  if (!user) return { ok: false, error: "Please sign in again — your session has expired." };
+  if (!invoiceId.safeParse(id).success) return { ok: false, error: NOT_YOURS };
+
+  const keyId = (await razorpayKeys())?.keyId;
+  if (!keyId) return { ok: false, error: "Card payments are not switched on yet. Message the team and they will invoice you." };
+
+  let invoice;
+  let child: MoneyChild | null = null;
+  try {
+    invoice = await prisma.invoice.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        number: true,
+        kind: true,
+        studentId: true,
+        tutorId: true,
+        packageId: true,
+        amount: true,
+        tax: true,
+        currency: true,
+        status: true,
+        tutor: { select: { displayName: true } },
+        // The order already open on it, checked with Razorpay below.
+        payment: { select: { orderId: true, status: true } },
+      },
+    });
+    const billedTo = invoice?.studentId;
+    if (billedTo && billedTo !== user.id) {
+      child = (await loadMoneyChildren(user.id)).find((row) => row.studentId === billedTo) ?? null;
+    }
+  } catch (error) {
+    if (isMissingSchema(error)) return { ok: false, error: "Invoices are not switched on for this account yet." };
+    console.error("[student/payments] could not read the invoice to pay:", error);
+    return { ok: false, error: GENERIC };
+  }
+  // One sentence for "not yours", "no such invoice" and a draft nobody issued.
+  if (!invoice?.studentId || (invoice.studentId !== user.id && !child) || invoice.status === "draft") {
+    return { ok: false, error: NOT_YOURS };
+  }
+  if (invoice.status === "paid") return { ok: false, error: "This invoice is already paid. Thank you." };
+  // The rule the pages show Pay now by. Before the phone check, so nobody is
+  // asked for a number to pay an invoice that cannot be paid here.
+  const refusal = onlinePayRefusal(invoice);
+  if (refusal) return { ok: false, error: CANNOT_PAY_ONLINE[refusal] };
+  // Narrowed once, for the closures below.
+  const target = invoice;
+
+  /**
+   * The order already open on this invoice, asked of Razorpay before anyone
+   * is re-stamped onto it. Our row can still say pending for money that is in
+   * (a UPI collect approved after the sheet closed, a webhook not yet landed),
+   * and re-stamping it would send the receipt to whoever pressed next instead
+   * of whoever paid. A row we already hold as paid (staff marked it, or a
+   * manual payment, which has no Razorpay order) is not asked about. Outside
+   * the transaction: syncPayment writes on its own connection, and
+   * settleInvoicePayment takes the invoice's lock.
+   */
+  const openOrder = target.payment;
+  if (openOrder) {
+    let status: string = openOrder.status;
+    if (status !== "paid") {
+      try {
+        status = (await syncPayment(openOrder.orderId))?.status ?? status;
+      } catch (error) {
+        // Unchecked is not unpaid: nobody is re-stamped onto an order that may be paid.
+        console.error("[student/payments] could not check the invoice's open order with Razorpay:", error);
+        return { ok: false, error: GENERIC };
+      }
+    }
+    if (status === "paid") {
+      await settleInvoicePayment(openOrder.orderId).catch(() => null);
+      return { ok: false, error: JUST_PAID };
+    }
+  }
+
+  const profile = await prisma.studentProfile
+    .findUnique({ where: { userId: user.id }, select: { phone: true } })
+    .catch(() => null);
+  const phone = profile?.phone?.trim();
+  if (!phone) {
+    return {
+      ok: false,
+      error: "Add your mobile number on your Profile page (/student/profile) first — the payment receipt and the bank both need it.",
+    };
+  }
+
+  const total = invoiceTotal(target.amount, target.tax);
+  // Cannot throw: onlinePayRefusal has just made this same call and found a
+  // figure the gateway can take.
+  const amountMinor = toMinorUnits(total, minorUnitFactor(target.currency));
+  const totalText = toStored(total);
+  const name = [user.firstName, user.lastName].filter(Boolean).join(" ").trim() || user.username || user.email;
+  /** Who pays, on the row: the receipt goes to them and the payment lists under them. */
+  const payer = {
+    customerName: name,
+    customerEmail: user.email,
+    customerPhone: phone,
+    payerUserId: child ? user.id : null,
+    note: `Invoice ${target.number}${child ? ` for ${child.name ?? "your child"}` : ""}`,
+  };
+  const reply = (orderId: string): ActionResult<InvoiceOrder> => ({
+    ok: true,
+    keyId,
+    orderId,
+    amountMinor,
+    currency: target.currency,
+    total: totalText,
+    number: target.number,
+    prefill: { name, email: user.email, contact: phone },
+  });
+
+  /**
+   * The order already open on this invoice, when it still charges this figure,
+   * claimed for this viewer under the invoice's lock.
+   *
+   * Re-stamped with the viewer, so a parent paying an order the student opened
+   * is the payer on record (receipt, notice, their own list), and a parent who
+   * opened it and has since been unlinked no longer is. A paid order is
+   * refused with its id, for the caller to settle once the lock is released.
+   */
+  const claimOpen = async (tx: Pick<typeof prisma, "$executeRaw" | "invoice" | "payment">): Promise<string | null> => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`invoice:${target.id}`}))`;
+    const held = await tx.invoice.findUnique({ where: { id: target.id }, select: { status: true, paymentId: true } });
+    if (held?.status !== "issued") throw new InvoiceRefusal("This invoice is no longer open for payment.");
+    if (!held.paymentId) return null;
+    const open = await tx.payment.findUnique({
+      where: { id: held.paymentId },
+      select: { orderId: true, status: true, amount: true, currency: true },
+    });
+    if (open?.status === "paid") throw new InvoiceRefusal(JUST_PAID, open.orderId);
+    if (!open || open.currency !== target.currency || toStored(toMoney(open.amount)) !== totalText) return null;
+    const restamped = await tx.payment.updateMany({ where: { id: held.paymentId, status: { not: "paid" } }, data: payer });
+    // Captured between the read and the write.
+    if (restamped.count === 0) throw new InvoiceRefusal(JUST_PAID, open.orderId);
+    return open.orderId;
+  };
+
+  try {
+    const reused = await prisma.$transaction((tx) => claimOpen(tx));
+    if (reused) return reply(reused);
+
+    const order = await razorpay<{ id: string }>("/orders", {
+      amount: amountMinor,
+      currency: target.currency,
+      receipt: receipt(),
+      notes: {
+        invoice_id: target.id,
+        invoice_number: target.number,
+        student_id: target.studentId,
+        ...(child ? { payer_id: user.id } : {}),
+      },
+    });
+
+    /**
+     * Claimed under the invoice's lock. Two tabs that both created an order
+     * meet here: the second finds the first one's open order and returns it,
+     * and its own order — which no browser ever sees — stays unpaid.
+     */
+    const orderId = await prisma.$transaction(async (tx) => {
+      const raced = await claimOpen(tx);
+      if (raced) return raced;
+      const payment = await tx.payment.create({
+        data: {
+          orderId: order.id,
+          amount: totalText,
+          currency: target.currency,
+          ...payer,
+          studentId: target.studentId,
+          tutorId: target.tutorId,
+          tutorName: target.tutor?.displayName ?? null,
+        },
+        select: { id: true },
+      });
+      await tx.invoice.update({ where: { id: target.id }, data: { paymentId: payment.id } });
+      return order.id;
+    });
+    return reply(orderId);
+  } catch (error) {
+    if (error instanceof InvoiceRefusal) {
+      // Paid already (staff marked the payment paid, or the capture's webhook
+      // has not landed) while the invoice still says issued: settle it so Pay
+      // now goes away. Here, after the transaction: settleInvoicePayment takes
+      // the same lock on another connection and would wait on itself.
+      if (error.paidOrderId) await settleInvoicePayment(error.paidOrderId).catch(() => null);
+      return { ok: false, error: error.message };
+    }
+    console.error("[student/payments] could not open the invoice payment:", error);
+    return { ok: false, error: GENERIC };
+  }
+}
+
 /**
  * Ask for a refund, in writing.
  *
@@ -431,7 +685,7 @@ export async function requestPackageRefund(input: {
   /** The student's own words: why they are asking. Required. */
   note: string;
 }): Promise<ActionResult<{ alreadyOpen: boolean }>> {
-  const user = await getServerUser();
+  const user = await getStudentUser();
   if (!user) return { ok: false, error: "Please sign in again — your session has expired." };
 
   const parsed = refundInput.safeParse(input);
@@ -484,8 +738,8 @@ export async function requestPackageRefund(input: {
 
   try {
     // A refund already approved or paid out on this payment closes the door:
-    // nothing reduces the package's unused count when one settles, so a second
-    // request would quote the same sessions again.
+    // its lessons come off the package only when it is sent or settled, and
+    // until then a second request would quote the same sessions again.
     if (pkg.paymentId) {
       const decided = await prisma.refund
         .findFirst({

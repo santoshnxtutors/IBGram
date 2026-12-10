@@ -138,7 +138,11 @@ const GLOBAL_20 = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  h.requireConfirmed.mockResolvedValue({ staffId: "me", userId: "user-me" });
+  h.requireConfirmed.mockResolvedValue({
+    staffId: "me",
+    userId: "user-me",
+    capabilities: new Set(["payments.record", "money.rates"]),
+  });
   h.mutateAs.mockImplementation(async (_ctx: unknown, input: { run: (tx: unknown) => Promise<unknown> }) =>
     input.run(db),
   );
@@ -181,6 +185,13 @@ describe("createPackageAction", () => {
     // Nothing is earned yet: no commission, no tutor payable.
     expect(ledgerWrite().map((entry) => entry.account).sort()).toEqual(["cash", "deferred_revenue"]);
     expect(ledgerWrite()[0]!.txnId).toBe("pkg_pkg-new_sale");
+  });
+
+  it("refuses a seller without money.rates: selling sets the package's rate", async () => {
+    h.requireConfirmed.mockResolvedValue({ staffId: "me", userId: "user-me", capabilities: new Set(["payments.record"]) });
+    const result = await createPackageAction(form(good));
+    expect(result).toMatchObject({ ok: false, error: expect.stringMatching(/finance access/) });
+    expect(db.tuitionPackage.create).not.toHaveBeenCalled();
   });
 
   it("refuses to link a gateway payment, whose own ledger group already booked the cash", async () => {
@@ -276,9 +287,10 @@ describe("consumeSessionAction", () => {
         // The row must still be where we read it, so the status we computed
         // from that read is correct...
         sessionsUsed: 3,
-        // ...and the live total must still leave room, which is the rule that
-        // sessionsUsed never exceeds sessionsTotal.
-        sessionsTotal: { gt: 3 },
+        // ...and the live total must still be the one read (a refund moves it)
+        // and leave room, which is the rule that sessionsUsed never exceeds
+        // sessionsTotal.
+        sessionsTotal: { equals: 10, gt: 3 },
       },
       data: { sessionsUsed: { increment: 1 }, status: "active" },
     });
@@ -441,7 +453,8 @@ describe("transferPackageAction", () => {
     });
 
     expect(db.tuitionPackage.updateMany.mock.calls[0]![0]).toEqual({
-      where: { id: "pkg-1", status: "active", transferredToId: null, sessionsUsed: 3 },
+      // `sessionsTotal` too: a refund's lessons taken meanwhile must not move with it.
+      where: { id: "pkg-1", status: "active", transferredToId: null, sessionsUsed: 3, sessionsTotal: 10 },
       data: { status: "transferred", transferredToId: "pkg-2" },
     });
   });

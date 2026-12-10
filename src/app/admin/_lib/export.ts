@@ -3,7 +3,9 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import { getStaffContext, requireConfirmed } from "./access";
 import { EXPORT_APPROVAL_THRESHOLD, exportNeedsApproval, mutateAs, recordExport } from "./audit";
+import type { Capability } from "./capabilities";
 import { containsPii as columnNamesSuggestPii, maskField, maskRecord, type PiiField } from "./masking";
+import { moneyCapabilityFor } from "./money-fields";
 import { NO_ROWS, type ScopedSurface, scopeWhere, withScope } from "./scope";
 import {
   type FilterClause,
@@ -88,6 +90,11 @@ type ExportSurface = {
   baseWhere?: Record<string, unknown>;
   /** Which territory rule narrows it for a scoped staff member (`scope.ts`). */
   territory: ScopedSurface;
+  /**
+   * Needed, on top of `data.export`, to export this surface at all. Payments
+   * are money from end to end: a payments file without its amounts is not one.
+   */
+  capability?: Capability;
 };
 
 const LEAD_STATUS = ["new", "reviewing", "contacted", "closed", "spam"] as const;
@@ -165,6 +172,7 @@ export const EXPORT_SURFACES: Record<string, ExportSurface> = {
     label: "Payments",
     model: "payment",
     territory: "payments",
+    capability: "money.view",
     orderBy: { createdAt: "desc" },
     fields: [
       { key: "status", label: "Status", type: "enum", options: asOptions(PAYMENT_STATUS) },
@@ -219,10 +227,6 @@ export const EXPORT_SURFACES: Record<string, ExportSurface> = {
   },
 };
 
-export function isExportSurface(surface: string): boolean {
-  return Object.hasOwn(EXPORT_SURFACES, surface);
-}
-
 /**
  * `Object.hasOwn`, not a plain lookup: `EXPORT_SURFACES["__proto__"]` returns
  * Object.prototype, which is truthy, so the crafted name would get past a
@@ -231,6 +235,41 @@ export function isExportSurface(surface: string): boolean {
 function surfaceOf(surface: string): ExportSurface | null {
   if (!Object.hasOwn(EXPORT_SURFACES, surface)) return null;
   return EXPORT_SURFACES[surface] ?? null;
+}
+
+type Viewer = { capabilities: ReadonlySet<Capability> } | null;
+
+/**
+ * The surface as this viewer may export it, or null when they may not export
+ * it at all.
+ *
+ * A money column — a tutor's hourly rate — is not in the allow-list for someone
+ * without the capability `money-fields.ts` names for it, so asking for it
+ * selects nothing, and filtering on it cannot be used to guess it either. Read
+ * through `moneyCapabilityFor` rather than flagged here by hand, so a money
+ * column added to a surface later is gated without anyone remembering to.
+ */
+function surfaceFor(surface: string, viewer: Viewer): ExportSurface | null {
+  const resolved = surfaceOf(surface);
+  if (!resolved) return null;
+  const held = viewer?.capabilities ?? new Set<Capability>();
+  if (resolved.capability && !held.has(resolved.capability)) return null;
+
+  const model = resolved.model[0]!.toUpperCase() + resolved.model.slice(1);
+  const visible = (key: string) => {
+    const needs = moneyCapabilityFor(key, model);
+    return needs === null || held.has(needs);
+  };
+  return {
+    ...resolved,
+    columns: resolved.columns.filter((column) => visible(column.key)),
+    fields: resolved.fields.filter((field) => visible(field.key)),
+  };
+}
+
+/** Whether this viewer may export `surface` at all. A no answers 404, like an unknown one. */
+export function mayExport(surface: string, viewer: Viewer): boolean {
+  return surfaceFor(surface, viewer) !== null;
 }
 
 /** The columns a caller asked for, narrowed to the ones the surface publishes. */
@@ -467,10 +506,13 @@ function clausesOf(filters: readonly FilterClause[] | string | null | undefined)
  * so every count, file and approval request covers only rows they may see. No
  * context at all exports nothing.
  */
-async function whereFor(surface: ExportSurface, clauses: readonly FilterClause[]): Promise<Record<string, unknown>> {
+function whereFor(
+  surface: ExportSurface,
+  clauses: readonly FilterClause[],
+  ctx: Awaited<ReturnType<typeof getStaffContext>>,
+): Record<string, unknown> {
   const compiled = toPrismaWhere(clauses, surface.fields);
   const base = surface.baseWhere ? { ...surface.baseWhere, ...compiled } : compiled;
-  const ctx = await getStaffContext();
   return withScope(base, ctx ? scopeWhere(ctx, surface.territory) : NO_ROWS);
 }
 
@@ -479,10 +521,11 @@ export async function countExportRows(
   surface: string,
   filters?: readonly FilterClause[] | string | null,
 ): Promise<number> {
-  const resolved = surfaceOf(surface);
+  const ctx = await getStaffContext();
+  const resolved = surfaceFor(surface, ctx);
   if (!resolved) return 0;
-  const clauses = validateFilters(clausesOf(filters), resolved.fields);
-  return delegateFor(resolved).count({ where: await whereFor(resolved, clauses) });
+  const clauses = validateFilters(clausesOf(filters), resolved.fields, ctx?.capabilities);
+  return delegateFor(resolved).count({ where: whereFor(resolved, clauses, ctx) });
 }
 
 export async function fetchExportRows(input: {
@@ -491,15 +534,16 @@ export async function fetchExportRows(input: {
   columns?: readonly string[] | null;
   limit?: number;
 }): Promise<{ rows: ExportRow[]; columns: ExportColumn[]; truncated: boolean }> {
-  const resolved = surfaceOf(input.surface);
+  const ctx = await getStaffContext();
+  const resolved = surfaceFor(input.surface, ctx);
   if (!resolved) return { rows: [], columns: [], truncated: false };
 
   const columns = resolveColumns(resolved, input.columns);
-  const clauses = validateFilters(clausesOf(input.filters), resolved.fields);
+  const clauses = validateFilters(clausesOf(input.filters), resolved.fields, ctx?.capabilities);
   const take = Math.max(0, Math.min(input.limit ?? MAX_EXPORT_ROWS, MAX_EXPORT_ROWS));
 
   const rows = await delegateFor(resolved).findMany({
-    where: await whereFor(resolved, clauses),
+    where: whereFor(resolved, clauses, ctx),
     // Built from the allow-list, so a crafted column name selects nothing.
     select: Object.fromEntries(columns.map((column) => [column.key, true])),
     orderBy: resolved.orderBy,
@@ -557,13 +601,16 @@ export async function requestExport(
   input: RequestExportInput,
   now: Date = new Date(),
 ): Promise<RequestExportResult> {
-  const resolved = surfaceOf(input.surface);
-  if (!resolved) return { ok: false, error: "That export surface does not exist." };
+  if (!surfaceOf(input.surface)) return { ok: false, error: "That export surface does not exist." };
 
   const ctx = await requireConfirmed("data.export", input.reason);
+  // The same words as a surface that does not exist: a refusal naming money
+  // would confirm there is something there to refuse.
+  const resolved = surfaceFor(input.surface, ctx);
+  if (!resolved) return { ok: false, error: "That export surface does not exist." };
   const format: ExportFormat = input.format === "xlsx" ? "xlsx" : "csv";
   const columns = resolveColumns(resolved, input.columns);
-  const clauses = validateFilters(clausesOf(input.filters), resolved.fields);
+  const clauses = validateFilters(clausesOf(input.filters), resolved.fields, ctx.capabilities);
 
   const rowCount = await countExportRows(input.surface, clauses);
   const containsPii = exportTouchesPii(input.surface, columns, clauses);
@@ -734,6 +781,9 @@ export async function fulfilExportRequest(
   // caller's business. `logs.view` makes another person's request visible in
   // the list, never redeemable: the approval was for the requester's purpose.
   if (request.staffId !== ctx.staffId) return notThere;
+  // Checked again at download, not only at request time: money access taken
+  // away in between must not be redeemable through an older approval.
+  if (!surfaceFor(request.surface, ctx)) return notThere;
 
   if (request.status === "fulfilled") {
     return {

@@ -73,6 +73,8 @@ const db = {
   queries: [] as Array<Record<string, unknown>>,
   /** Staff seats in the room right now, as `routeWhisper` counts them. */
   staffInRoom: 0,
+  /** Invisible observers in the room, which the tutor's answer must not reveal. */
+  invisibleStaffInRoom: 0,
   workItems: [] as Array<Record<string, unknown>>,
 };
 
@@ -106,7 +108,9 @@ vi.mock("@/lib/db", () => ({
           db.participants.find((p) => p.roomId === roomId && p.userId === userId) ?? null
         );
       }),
-      count: vi.fn(async () => db.staffInRoom),
+      count: vi.fn(async (args?: { where?: { invisible?: boolean } }) =>
+        args?.where?.invisible === false ? db.staffInRoom : db.staffInRoom + db.invisibleStaffInRoom,
+      ),
     },
     workItem: {
       findFirst: vi.fn(async () => (db.workItems.find((item) => item.status === "open") ?? null)),
@@ -199,6 +203,7 @@ beforeEach(() => {
   db.accessLogs = [];
   db.queries = [];
   db.staffInRoom = 0;
+  db.invisibleStaffInRoom = 0;
   db.workItems = [];
   for (const fn of Object.values(forbidden)) fn.mockClear();
 });
@@ -510,6 +515,13 @@ describe("a whisper nobody from the team is in the room to read", () => {
     db.staffInRoom = 1;
     expect(await sendWhisperAction({ roomId: "room-1", text: "Can you call the parent?" })).toBe("in-room");
     expect(db.workItems).toEqual([]);
+  });
+
+  it("answers as if the room were empty when the only staff present is an invisible observer", async () => {
+    // Otherwise any whisper tells the tutor they are being watched.
+    signIn("tutor");
+    db.invisibleStaffInRoom = 1;
+    expect(await sendWhisperAction({ roomId: "room-1", text: "Is anyone there?" })).toBe("queued");
   });
 
   it("raises nothing for the team's own reply, and says a refusal was not sent", async () => {

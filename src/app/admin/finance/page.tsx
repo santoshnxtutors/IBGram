@@ -29,6 +29,7 @@ import {
 import { AdminShell } from "../_components/AdminShell";
 import { AdminPageHeader } from "../_components/AdminPrimitives";
 import { isMissingTableError, requireCapability } from "../_lib/access";
+import { FINANCE_CAPABILITIES } from "../_lib/capabilities";
 import { MetricRail, Panel, Section } from "../_ui/page-shell";
 import { Ledger, type LedgerColumn } from "../_ui/ledger";
 import { TrackMeter } from "../_ui/marks";
@@ -396,10 +397,17 @@ async function readFinance() {
 }
 
 /**
- * The reads, shared for 60 s by every viewer and every facet tab, and started
- * once: a burst of refreshes waits on the read already running instead of
- * starting its own. A failed read is served for the minute too, as on the
- * overview, so refreshing during an outage does not repeat it.
+ * The reads, shared for 60 s by every facet tab and every viewer holding the
+ * same finance capabilities, and started once: a burst of refreshes waits on
+ * the read already running instead of starting its own. A failed read is
+ * served for the minute too, as on the overview, so refreshing during an
+ * outage does not repeat it.
+ *
+ * Keyed by the finance capabilities held, never one entry for the process: a
+ * cache that outlives the request must not hand rows read for one set of
+ * rights to someone holding another. Today every key reads the same rows; the
+ * key is what keeps that true the day a read starts depending on them. Six
+ * capabilities bound it at 64 entries.
  *
  * In memory rather than `unstable_cache`, which stores JSON capped at 2 MB an
  * entry: these rows are every payment ever taken, with Decimal amounts and
@@ -409,13 +417,15 @@ async function readFinance() {
  * aggregates instead of rows.
  */
 const FINANCE_TTL_MS = 60_000;
-let financeReads: { at: number; reads: ReturnType<typeof readFinance> } | null = null;
+const financeReads = new Map<string, { at: number; reads: ReturnType<typeof readFinance> }>();
 
-function cachedFinanceReads(): ReturnType<typeof readFinance> {
-  if (!financeReads || Date.now() - financeReads.at >= FINANCE_TTL_MS) {
-    financeReads = { at: Date.now(), reads: readFinance() };
-  }
-  return financeReads.reads;
+function cachedFinanceReads(held: ReadonlySet<string>): ReturnType<typeof readFinance> {
+  const key = [...FINANCE_CAPABILITIES].filter((capability) => held.has(capability)).join(",");
+  const cached = financeReads.get(key);
+  if (cached && Date.now() - cached.at < FINANCE_TTL_MS) return cached.reads;
+  const fresh = { at: Date.now(), reads: readFinance() };
+  financeReads.set(key, fresh);
+  return fresh.reads;
 }
 
 export default async function FinancePage({
@@ -423,7 +433,7 @@ export default async function FinancePage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireCapability("money.view");
+  const ctx = await requireCapability("money.view");
 
   // One clock for the whole page: ageing buckets and "this month" must agree
   // with each other, and they cannot if each reads the time for itself.
@@ -435,7 +445,7 @@ export default async function FinancePage({
   const facet = FACETS.find((option) => option.key === by)!;
 
   const { payments, paid, subjects, cities, invoices, refunds, entries, convertedPayments } =
-    await cachedFinanceReads();
+    await cachedFinanceReads(ctx.capabilities);
 
   const unconvertible = convertedPayments.filter((entry) => entry.converted === null).length;
   const approximateRows = convertedPayments.filter((entry) => entry.converted?.approximate).length;

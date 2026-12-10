@@ -21,7 +21,7 @@ on:
         type: boolean
         default: false
       e2e:
-        description: Also run the Admin E2E browser sweep (manual only - it drives a dev server and needs a lot of memory)
+        description: Also run the E2E browser sweep - admin, tutor, student, studio (manual only - it drives a dev server and needs a lot of memory)
         type: boolean
         default: false
 
@@ -216,7 +216,7 @@ jobs:
           echo "slice ${SHARD}/16: all files passed"
 
   e2e:
-    name: Admin E2E
+    name: E2E (admin, tutor, student, studio)
     # Pinned: ubuntu-latest is now 26.04, which Playwright 1.59 cannot install
     # Chromium on ("does not support chromium on ubuntu26.04-x64").
     runs-on: ubuntu-24.04
@@ -263,6 +263,14 @@ jobs:
       ADMIN_EMAIL: ci-admin@ibgram.local
       ADMIN_PASSWORD: ci-e2e-admin-${{ github.run_id }}-${{ github.run_attempt }}
       SANDBOX_TUTOR_PASSWORD: ci-e2e-tutor-${{ github.run_id }}-${{ github.run_attempt }}
+      # The student e2e/student-auth.setup.ts signs in as (seeded by prepare.ts).
+      SANDBOX_STUDENT_PASSWORD: ci-e2e-student-${{ github.run_id }}-${{ github.run_attempt }}
+      # The real LiveKit project, so the classroom specs connect two browsers
+      # through the real media server (fake cameras) instead of skipping.
+      # Manual runs only (see `if:` above), never pull-request code.
+      LIVEKIT_URL: ${{ secrets.LIVEKIT_URL }}
+      LIVEKIT_API_KEY: ${{ secrets.LIVEKIT_API_KEY }}
+      LIVEKIT_API_SECRET: ${{ secrets.LIVEKIT_API_SECRET }}
       # The backend refuses secrets shorter than 24 characters.
       AUTH_SESSION_SECRET: ci-e2e-session-not-production-${{ github.run_id }}-${{ github.run_attempt }}
       JWT_ACCESS_SECRET: ci-e2e-access-not-production-${{ github.run_id }}-${{ github.run_attempt }}
@@ -330,11 +338,16 @@ jobs:
         env:
           PLAYWRIGHT_BASE_URL: http://localhost:3000
 
-      # WCAG 2.2 AA on every tutor destination at 360/768/1440 (axe). Runs even
-      # when the admin sweep failed, so one report covers both.
-      - name: Run the tutor accessibility sweep
+      # Every tutor, student and classroom journey — including WCAG 2.2 AA (axe)
+      # on every tutor and student destination at 360/768/1440 — signed in
+      # through the real form against the throwaway database, plus the
+      # signed-out student noindex check a crawler makes. Runs even when the
+      # admin sweep failed, so one report covers all of them.
+      - name: Run the tutor, student and studio journeys
         if: ${{ !cancelled() }}
-        run: npx playwright test --project=tutor e2e/tutor-shell.spec.ts --workers=1
+        run: |
+          npx playwright test --project=tutor --project=student --project=studio --workers=1
+          npx playwright test --project=public e2e/student-noindex.spec.ts --workers=1
         env:
           PLAYWRIGHT_BASE_URL: http://localhost:3000
 

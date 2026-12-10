@@ -1,13 +1,18 @@
 "use server";
 
+import type { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 
 import { prisma } from "@/lib/db";
-import { formatMoney, toMoney, toStored, type Money } from "@/lib/money/decimal";
+import { add, formatMoney, round, toMoney, toStored, type Money } from "@/lib/money/decimal";
+import { ACCOUNTS, toStoredEntries } from "@/lib/money/ledger";
 import { dispatchEvent } from "@/lib/notifications/event";
 import { sendGuardedEmail } from "@/lib/notifications/send";
 import { renderTemplate } from "@/lib/notifications/templates";
-import { isInvoiceKind, isIssuable, isVoidable } from "@/lib/packages/invoice";
+import { invoiceTotal, isInvoiceKind, isIssuable, isVoidable } from "@/lib/packages/invoice";
+import { formatPaymentMethod } from "@/lib/payment-options";
+import { syncPayment } from "@/lib/razorpay";
+import { settleInvoicePayment, taxOut } from "@/lib/student/invoice-payment";
 import {
   InvoiceNumberError,
   invoiceNumberPrefix,
@@ -15,17 +20,25 @@ import {
   withNumber,
 } from "@/lib/packages/numbering";
 
-import { AccessDeniedError, isMissingTableError, requireConfirmed } from "./access";
+import {
+  AccessDeniedError,
+  isMissingTableError,
+  requireCapability,
+  requireConfirmed,
+  type StaffContext,
+} from "./access";
 import { AuditRequiredError, mutateAs } from "./audit";
+import { REFUND_HOLDS } from "./payments";
 
 /**
- * Invoices: raise one, issue it, void it.
+ * Invoices: raise one, issue it, void it, mark it paid with money taken offline.
  *
  * An invoice records a demand for money. It is NOT a movement of money, so
- * nothing here writes to the ledger — the cash was booked when the payment or
- * the package was recorded, and debiting a receivable here as well would
- * double-count the same rupees. The ledger has one entry per movement; the
- * invoice is the paperwork that explains it.
+ * nothing here books cash — it was booked when the payment or the package was
+ * recorded, and debiting a receivable here as well would double-count the same
+ * rupees. The ledger has one entry per movement; the invoice is the paperwork
+ * that explains it. The one write is the tax on an invoice marked paid
+ * offline, moved out of the payment's commission and tutor's share into `tax`.
  *
  * What does need care is the number. See `src/lib/packages/numbering.ts` for
  * why it is proposed-and-retried rather than read-and-incremented.
@@ -101,7 +114,6 @@ export async function createInvoiceAction(form: FormData): Promise<InvoiceAction
     const studentId = String(form.get("studentId") ?? "").trim() || null;
     const tutorId = String(form.get("tutorId") ?? "").trim() || null;
     const packageId = String(form.get("packageId") ?? "").trim() || null;
-    const paymentId = String(form.get("paymentId") ?? "").trim() || null;
     const currency = String(form.get("currency") ?? "").trim() || "INR";
     const notes = String(form.get("notes") ?? "").trim() || null;
 
@@ -120,6 +132,7 @@ export async function createInvoiceAction(form: FormData): Promise<InvoiceAction
     if (amount === null || tax === null) {
       return { ok: false, error: "Enter the amount and tax as plain figures in rupees, e.g. 2500.00." };
     }
+    if (amount.isZero()) return { ok: false, error: "Enter an amount above zero. An invoice for nothing has nothing to collect." };
 
     const dueAt = dateFrom(form, "dueAt");
     if (dueAt === undefined) return { ok: false, error: "That due date could not be read." };
@@ -160,7 +173,10 @@ export async function createInvoiceAction(form: FormData): Promise<InvoiceAction
               studentId,
               tutorId,
               packageId,
-              paymentId,
+              // Never from the form, which has no such field: a payment is
+              // linked by the writes that check it (checkout, Pay now, Mark
+              // paid (offline)). One linked here could be another invoice's.
+              paymentId: null,
               amount: toStored(amount),
               tax: toStored(tax),
               currency,
@@ -293,7 +309,8 @@ async function emailIssuedInvoice(id: string): Promise<{ message: string; emaile
       dueOn: invoice.dueAt
         ? new Intl.DateTimeFormat("en-IN", { dateStyle: "long", timeZone: "Asia/Kolkata" }).format(invoice.dueAt)
         : "",
-      ctaHref: `${SITE}/student/payments/`,
+      // Straight to this invoice, where it can be paid or saved as a PDF.
+      ctaHref: `${SITE}/student/payments/invoices/${encodeURIComponent(id)}/`,
     });
     if (!rendered) return not("Not emailed: the invoice template is disabled.");
     const result = await sendGuardedEmail({
@@ -337,10 +354,24 @@ export async function voidInvoiceAction(form: FormData): Promise<InvoiceActionRe
 
     const before = await prisma.invoice.findUnique({
       where: { id },
-      select: { id: true, number: true, status: true, notes: true },
+      select: { id: true, number: true, status: true, notes: true, payment: { select: { orderId: true, status: true } } },
     });
     if (!before) return { ok: false, error: "That invoice no longer exists." };
-    if (before.status === "paid") {
+
+    /**
+     * An issued invoice may have a card payment open on it
+     * (`startInvoicePayment`), captured with the webhook still on its way. Read
+     * it from the gateway first, and settle the invoice if the money is in. A
+     * pending one does not block the void: an abandoned checkout stays pending
+     * for ever, and a capture after the void is flagged by settleInvoicePayment.
+     */
+    let paid = before.status === "paid";
+    if (before.status === "issued" && before.payment) {
+      const latest = await syncPayment(before.payment.orderId).catch(() => null);
+      paid = (latest ?? before.payment).status === "paid";
+      if (paid) await settleInvoicePayment(before.payment.orderId).catch(() => null);
+    }
+    if (paid) {
       return {
         ok: false,
         error: "This invoice has been paid. Refund the payment instead — voiding it would remove the record of money we are holding.",
@@ -379,4 +410,382 @@ export async function voidInvoiceAction(form: FormData): Promise<InvoiceActionRe
   } catch (caught) {
     return { ok: false, error: describe(caught) };
   }
+}
+
+type PayableInvoice = {
+  studentId: string | null;
+  payerUserId: string | null;
+  tutorId: string | null;
+  amount: Money;
+  tax: Money;
+  currency: string;
+};
+
+/** Settled by its package sale, never by a recorded payment. `onlinePayRefusal` reads it the same way. */
+function forPackage(invoice: { kind: string; packageId: string | null }): boolean {
+  return Boolean(invoice.packageId) || invoice.kind === "package";
+}
+
+/**
+ * The recorded payments that may mark this invoice paid offline.
+ *
+ * Paid, in its currency and for exactly its total, from the student, the payer
+ * or anyone still in a family with the student, or a transfer recorded under
+ * an email no account has (`manualOrderId` names those `manual-…`). Booked to
+ * this invoice's tutor, or to no tutor when it names none: one booked to
+ * another tutor pays them, and one booked to nobody pays no tutor, so neither
+ * closes this tutor's invoice. And not already doing another job: on a live
+ * invoice, behind a package, or being refunded. Card money captured after its
+ * own invoice closed qualifies, since at most a void invoice points at it:
+ * that is how it is counted towards what the family owes.
+ */
+async function usablePayments(invoice: PayableInvoice): Promise<Prisma.PaymentWhereInput> {
+  const family = new Set([invoice.studentId, invoice.payerUserId].filter((id): id is string => Boolean(id)));
+  if (invoice.studentId) {
+    const members = await prisma.familyMember.findMany({
+      where: { leftAt: null, family: { members: { some: { userId: invoice.studentId, leftAt: null } } } },
+      select: { userId: true },
+    });
+    for (const member of members) family.add(member.userId);
+  }
+  const ids = [...family];
+  return {
+    status: "paid",
+    currency: invoice.currency,
+    amount: toStored(invoiceTotal(invoice.amount, invoice.tax)),
+    tutorId: invoice.tutorId,
+    OR: [
+      ...(ids.length > 0 ? [{ studentId: { in: ids } }, { payerUserId: { in: ids } }] : []),
+      { studentId: null, payerUserId: null, orderId: { startsWith: "manual-" } },
+    ],
+    invoices: { none: { status: { not: "void" } } },
+    packages: { none: {} },
+    refunds: { none: { status: { in: [...REFUND_HOLDS] } } },
+  };
+}
+
+/**
+ * Mark an issued invoice paid with money received outside the website.
+ *
+ * Any invoice but a package one is linked to a payment already on record
+ * (`usablePayments`): a bank transfer entered on the payments desk, which
+ * booked the cash and the tutor's share when it was recorded, so the money is
+ * in the ledger once. Without this a transfer left the invoice issued, Pay now
+ * stayed live, and a card payment booked the money and the tutor's share
+ * again. If the invoice carries tax, that tax moves out of the payment's
+ * commission and tutor's share into `tax` (`taxOut`), in the same transaction.
+ *
+ * A package invoice is settled by its package sale (`settleByPackageSale`):
+ * the sale booked the cash, so a recorded payment linked as well booked the
+ * money and the tutor's share twice.
+ *
+ * A checkout open on the invoice is read from the gateway first, as the void
+ * does: if that money is in, the invoice is settled by it and this refuses. A
+ * pending one does not block it. The invoice lets go of it, and a capture or a
+ * hand mark on it later is flagged by `settleInvoicePayment`, which finds the
+ * invoice from this action's audit row (`replacedOrderId`).
+ */
+export async function markInvoicePaidOfflineAction(form: FormData): Promise<InvoiceActionResult> {
+  try {
+    const reason = String(form.get("reason") ?? "");
+    const ctx = await requireConfirmed("payments.record", reason);
+
+    const id = String(form.get("id") ?? "").trim();
+    if (!id) return { ok: false, error: "Which invoice?" };
+    const paymentId = String(form.get("paymentId") ?? "").trim();
+
+    const before = await prisma.invoice.findUnique({
+      where: { id },
+      select: {
+        number: true,
+        kind: true,
+        status: true,
+        amount: true,
+        tax: true,
+        currency: true,
+        studentId: true,
+        payerUserId: true,
+        tutorId: true,
+        packageId: true,
+        paymentId: true,
+        payment: { select: { orderId: true, status: true, gatewayPaymentId: true } },
+      },
+    });
+    if (!before) return { ok: false, error: "That invoice no longer exists." };
+    if (before.status !== "issued") {
+      return { ok: false, error: `Only an issued invoice can be marked paid. This one is ${before.status}.` };
+    }
+    const byPackage = forPackage(before);
+    if (byPackage && paymentId) {
+      return {
+        ok: false,
+        error:
+          "This is a package invoice, so it is settled by its package sale, not by a recorded payment. Reload it and use Mark paid: settled by the package sale.",
+      };
+    }
+    if (!byPackage && !paymentId) return { ok: false, error: "Choose the recorded payment that paid this invoice." };
+
+    if (before.payment) {
+      const order = before.payment.orderId;
+      const latest = await syncPayment(order).catch(() => null);
+      const open = latest ?? before.payment;
+      if (open.status === "paid") {
+        const outcome = await settleInvoicePayment(order).catch(() => null);
+        // Said as it happened: a card capture, or staff marking the order paid on the payments desk.
+        const how = open.gatewayPaymentId ? `paid by card (order ${order})` : `paid: staff marked its order ${order} paid`;
+        const now =
+          outcome === "settled" || outcome === "already"
+            ? ", so it is now marked paid with that payment."
+            : ". Reload it to check it now shows as paid.";
+        const unused = paymentId
+          ? " The payment you chose was not used: refund it, or use it on another invoice."
+          : " Nothing was settled against the package sale.";
+        return { ok: false, error: `This invoice has already been ${how}${now}${unused}` };
+      }
+    }
+
+    if (byPackage) return await settleByPackageSale(ctx, id, before, reason);
+
+    const usable = await usablePayments(before);
+    const chosen = await prisma.payment.findFirst({
+      where: { id: paymentId, ...usable },
+      select: {
+        id: true,
+        orderId: true,
+        tutorId: true,
+        paidAt: true,
+        createdAt: true,
+        paymentMethod: true,
+        bankReference: true,
+      },
+    });
+    if (!chosen) {
+      const tutor = before.tutorId ? "booked to this invoice's tutor" : "booked to no tutor";
+      return {
+        ok: false,
+        error: `That payment cannot pay this invoice. It has to be recorded as paid, for exactly the invoice total, by this family, ${tutor}, and not already used for another invoice, a package or a refund. Reload and choose again.`,
+      };
+    }
+
+    const tax = round(toMoney(before.tax));
+    const taxEntries = tax.isZero() ? [] : await taxOut(id, before, chosen);
+
+    await mutateAs(ctx, {
+      action: "invoice.paid_offline",
+      entityType: "Invoice",
+      entityId: id,
+      reason,
+      before: { status: before.status, paymentId: before.paymentId },
+      after: { status: "paid", paymentId: chosen.id },
+      metadata: {
+        number: before.number,
+        source: "staff-recorded",
+        method: chosen.paymentMethod,
+        reference: chosen.bankReference,
+        orderId: chosen.orderId,
+        // The card checkout this replaces, if one was open.
+        replacedOrderId: before.payment?.orderId ?? null,
+        ...(taxEntries.length > 0 ? { taxHeld: toStored(tax) } : {}),
+      },
+      run: async (tx) => {
+        // The invoice's lock (Pay now and the settle take it too), then the
+        // payment's, so one transfer cannot mark two invoices paid.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`invoice:${id}`}))`;
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`invoice-payment:${chosen.id}`}))`;
+        const still = await tx.payment.findFirst({ where: { id: chosen.id, ...usable }, select: { id: true } });
+        if (!still) {
+          throw new InvoiceRefused("That payment was used for another invoice a moment ago. Reload and choose again.");
+        }
+        const applied = await tx.invoice.updateMany({
+          // The order read from the gateway above, not one opened since.
+          where: { id, status: "issued", paymentId: before.paymentId },
+          data: { status: "paid", paidAt: chosen.paidAt ?? new Date(), paymentId: chosen.id },
+        });
+        if (applied.count === 0) {
+          throw new InvoiceRefused(
+            "This invoice changed while you were looking at it — it may have been paid or voided. Reload and check.",
+          );
+        }
+        // Once: only the write that turned the invoice paid gets here.
+        if (taxEntries.length > 0) await tx.ledgerEntry.createMany({ data: toStoredEntries(taxEntries) });
+        return applied;
+      },
+    });
+
+    revalidatePath(PATH);
+    revalidatePath(`${PATH}/${id}`);
+    return {
+      ok: true,
+      message:
+        taxEntries.length > 0
+          ? `Invoice ${before.number} marked paid with ${chosen.orderId}. Its ${formatMoney(tax, before.currency)} tax moved out of the commission and the tutor's share into tax held for the authority; the rest was booked when the payment was recorded.`
+          : `Invoice ${before.number} marked paid with ${chosen.orderId}. Nothing new went into the ledger: that money was booked when it was recorded.`,
+      number: before.number,
+    };
+  } catch (caught) {
+    return { ok: false, error: describe(caught) };
+  }
+}
+
+/**
+ * Mark a package invoice paid against its package's sale, which booked the
+ * money when the package was sold (`createPackageAction`, a top-up, or
+ * checkout). No payment is linked and nothing is posted.
+ *
+ * Refused unless the package's sales on the books cover this invoice and the
+ * ones already paid against them: a package assigned rather than sold has no
+ * sale, and two invoices for one sale are one too many. And refused with tax,
+ * which a package sale does not book.
+ *
+ * ponytail: reads the package's own sales. One moved on by a transfer (its sale
+ * sits on the package it replaced) is refused, and a person settles it.
+ */
+async function settleByPackageSale(
+  ctx: StaffContext,
+  id: string,
+  before: {
+    number: string;
+    status: string;
+    amount: Money;
+    tax: Money;
+    currency: string;
+    packageId: string | null;
+    paymentId: string | null;
+    payment: { orderId: string } | null;
+  },
+  reason: string,
+): Promise<InvoiceActionResult> {
+  if (!before.packageId) {
+    return {
+      ok: false,
+      error:
+        "This package invoice names no package, so there is no sale to settle it against. Void it and raise it again with its package chosen.",
+    };
+  }
+  if (!toMoney(before.tax).isZero()) {
+    return {
+      ok: false,
+      error:
+        "This package invoice carries tax, and a package sale books none, so it cannot be settled against the sale until finance decides how tax on packages is booked. If the tax was a mistake, void it and raise it again without tax.",
+    };
+  }
+  const pkg = await prisma.tuitionPackage.findUnique({
+    where: { id: before.packageId },
+    select: { id: true, subject: true, sessionsTotal: true, paymentId: true },
+  });
+  if (!pkg) return { ok: false, error: "That invoice's package no longer exists. Reload and check." };
+
+  const label = `${pkg.sessionsTotal} sessions${pkg.subject ? ` · ${pkg.subject}` : ""}`;
+  const total = invoiceTotal(before.amount, before.tax);
+
+  await mutateAs(ctx, {
+    action: "invoice.paid_offline",
+    entityType: "Invoice",
+    entityId: id,
+    reason,
+    before: { status: before.status, paymentId: before.paymentId },
+    after: { status: "paid", paymentId: null },
+    metadata: {
+      number: before.number,
+      source: "package sale",
+      method: "package_sale",
+      packageId: pkg.id,
+      package: label,
+      // The card checkout this replaces, if one was open.
+      replacedOrderId: before.payment?.orderId ?? null,
+    },
+    run: async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`invoice:${id}`}))`;
+      // The package's too, so two of its invoices cannot both take the same sale.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`invoice-package:${pkg.id}`}))`;
+      const sales = await tx.ledgerEntry.findMany({
+        where: {
+          account: ACCOUNTS.deferredRevenue,
+          currency: before.currency,
+          credit: { gt: 0 },
+          // Its own sale and top-ups, or the checkout payment booked straight to deferred revenue.
+          OR: [
+            { refType: "TuitionPackage", refId: pkg.id },
+            ...(pkg.paymentId ? [{ refType: "Payment", refId: pkg.paymentId }] : []),
+          ],
+        },
+        select: { credit: true },
+      });
+      const paid = await tx.invoice.findMany({
+        where: { packageId: pkg.id, currency: before.currency, status: "paid" },
+        select: { amount: true, tax: true },
+      });
+      const booked = add(...sales.map((row) => toMoney(row.credit)));
+      const taken = add(...paid.map((row) => invoiceTotal(row.amount, row.tax)));
+      if (add(taken, total).greaterThan(booked)) {
+        throw new InvoiceRefused(
+          booked.isZero()
+            ? `No sale of this package in ${before.currency} is on the books (one assigned rather than sold has none), so this invoice cannot be settled against it. Void it if nothing is owed; otherwise leave it issued and take it to finance.`
+            : `This package's sales on the books come to ${formatMoney(booked, before.currency)} and invoices already paid against them take ${formatMoney(taken, before.currency)}, so this invoice's ${formatMoney(total, before.currency)} is not covered. Void it if it repeats another invoice; otherwise leave it issued and take it to finance.`,
+        );
+      }
+      const applied = await tx.invoice.updateMany({
+        // The order read from the gateway above, not one opened since.
+        where: { id, status: "issued", paymentId: before.paymentId },
+        data: { status: "paid", paidAt: new Date(), paymentId: null },
+      });
+      if (applied.count === 0) {
+        throw new InvoiceRefused(
+          "This invoice changed while you were looking at it — it may have been paid or voided. Reload and check.",
+        );
+      }
+      return applied;
+    },
+  });
+
+  revalidatePath(PATH);
+  revalidatePath(`${PATH}/${id}`);
+  return {
+    ok: true,
+    message: `Invoice ${before.number} marked paid against the sale of package ${label}. No payment was linked and nothing went into the ledger: the sale booked that money.`,
+    number: before.number,
+  };
+}
+
+const PAID_ON = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+
+/**
+ * What the invoice page offers to Mark paid (offline): `usablePayments`, which
+ * the action checks again. Behind the action's own capability. None for a
+ * package invoice, which its package sale settles.
+ */
+export async function offlinePaymentChoices(invoiceId: string): Promise<{ id: string; label: string }[]> {
+  await requireCapability("payments.record");
+  const invoice = await prisma.invoice.findUnique({
+    where: { id: invoiceId },
+    select: {
+      status: true,
+      kind: true,
+      packageId: true,
+      amount: true,
+      tax: true,
+      currency: true,
+      studentId: true,
+      payerUserId: true,
+      tutorId: true,
+    },
+  });
+  if (invoice?.status !== "issued" || forPackage(invoice)) return [];
+  const rows = await prisma.payment.findMany({
+    where: await usablePayments(invoice),
+    orderBy: { paidAt: "desc" },
+    take: 20,
+    select: { id: true, orderId: true, customerName: true, paymentMethod: true, bankReference: true, paidAt: true },
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    label: [
+      row.customerName,
+      formatPaymentMethod(row.paymentMethod),
+      row.bankReference ?? row.orderId,
+      row.paidAt ? PAID_ON.format(row.paidAt) : null,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  }));
 }

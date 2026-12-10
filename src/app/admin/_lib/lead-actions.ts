@@ -327,6 +327,9 @@ function leadInScope(ctx: StaffContext, id: string) {
 export async function setLeadValueAction(form: FormData): Promise<LeadActionResult> {
   try {
     const ctx = await requireCapability("leads.manage");
+    // The value is money. Someone who may not see it may not set it either,
+    // or "Value unchanged." would answer their guesses at it.
+    if (!ctx.capabilities.has("money.view")) return { ok: false, error: "You do not have access to do that." };
     const parsed = valueSchema.safeParse({
       id: form.get("id"),
       // "45,000" is how people type it.
@@ -414,11 +417,17 @@ export async function setNextActionAction(form: FormData): Promise<LeadActionRes
  * filters, reproduces the unfiltered behaviour exactly: both queries keep the
  * shape they had, rather than gaining an `AND` wrapper that would mean the
  * same rows but break every caller asserting on them.
+ *
+ * The viewer's own territory and reach are ANDed here, never taken from the
+ * caller: this is a server action, so `scope` can arrive from a browser. With
+ * "own" reach the unowned pass finds nothing, which is the rule: unassigned
+ * leads reach people through routing and their lead, not through "next".
  */
 export async function nextLeadId(scope?: Record<string, unknown> | null): Promise<string | null> {
   const ctx = await requireCapability("leads.view");
 
-  const narrow = scope && Object.keys(scope).length > 0 ? scope : null;
+  const reachable = withScope(scope ?? {}, scopeWhere(ctx, "demand"));
+  const narrow = Object.keys(reachable).length > 0 ? reachable : null;
   // AND rather than a merged object: the view's filter may already constrain
   // `ownerId` or `closedAt`, and spreading would let one silently overwrite
   // the other — a "next" that hands over a closed lead.

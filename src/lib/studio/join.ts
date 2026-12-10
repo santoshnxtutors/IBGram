@@ -2,6 +2,7 @@ import "server-only";
 
 import { prisma } from "@/lib/db";
 
+import { endBreakoutRooms } from "./breakout-rooms";
 import { getProvider, ProviderUnavailable, providerStatus, ensureProviderConfig } from "./provider";
 import { ensureStudioRoom, isStudioNotMigrated } from "./provision";
 import { lateStartMinutes } from "./attendance";
@@ -53,6 +54,9 @@ export type JoinResult =
       canModerate: boolean;
       /** Seconds. The client reconnects with a fresh token before this lapses. */
       expiresIn: number;
+      /** The class's own times, for the lesson clock. Epoch ms. */
+      startsAt: number;
+      endsAt: number;
     }
   | {
       ok: false;
@@ -476,6 +480,8 @@ export async function joinStudio(sessionId: string, userId: string, now = new Da
       canPublish: grant.canPublish,
       canModerate: grant.canModerate,
       expiresIn: TOKEN_TTL_SECONDS,
+      startsAt: room.session.scheduledAt.getTime(),
+      endsAt: room.session.scheduledAt.getTime() + room.session.durationMinutes * 60_000,
     };
   } catch (error) {
     if (error instanceof ProviderUnavailable) return refuse("no-provider");
@@ -527,6 +533,8 @@ export async function endStudio(roomId: string, actorUserId: string | null, now 
       .endRoom(room.providerRoomId)
       .catch(() => undefined);
   }
+  // A group still in a breakout would otherwise go on talking after End.
+  await endBreakoutRooms(roomId);
 
   await prisma.$transaction(async (tx) => {
     const ended = await tx.studioRoom.update({
@@ -562,12 +570,10 @@ export async function endStudio(roomId: string, actorUserId: string | null, now 
  *
  * ponytail: 50 rooms a call, oldest first; a backlog drains over a few ticks.
  *
- * This is the only thing that ends a room nobody closed, so it only holds
- * while a cron calls `/api/automation/tick`. Not built: a LiveKit webhook
- * (`/api/webhooks/livekit`, `WebhookReceiver` from livekit-server-sdk) whose
- * `participant_left` stamps `leftAt` and whose `room_finished` ends the room.
- * Add it when a closed tab's `leftAt` must be exact rather than the class's
- * end — this sweep already ends the room and every client loop with it.
+ * The LiveKit webhook (`/api/webhooks/livekit`) stamps exact `leftAt` and
+ * ends rooms the provider finished; this sweep is the backstop for a room the
+ * webhook never heard about, and only holds while a cron calls
+ * `/api/automation/tick`.
  */
 export async function endOverdueStudioRooms(now = new Date()): Promise<number> {
   const rooms = await prisma.studioRoom.findMany({

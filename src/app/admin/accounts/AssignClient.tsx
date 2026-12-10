@@ -38,7 +38,18 @@ import { assignTutorAction } from "./actions";
  */
 
 export type AssignPerson = { id: string; name: string; detail: string };
-export type AssignTutorOption = AssignmentTutor & { detail: string };
+/**
+ * A tutor in the dropdown. `hourlyRate` and `currency` are finance
+ * (`money.rates`) and absent for a viewer without it; `rated` — whether a rate
+ * is set at all — is a status, not an amount, and is always there so "no rate
+ * set" can still be said before anybody picks one.
+ */
+export type AssignTutorOption = Omit<AssignmentTutor, "hourlyRate" | "currency"> & {
+  detail: string;
+  rated: boolean;
+  hourlyRate?: string | null;
+  currency?: string;
+};
 
 /** 44px minimum, so every control is a real tap target on a phone. */
 const field =
@@ -61,8 +72,8 @@ const CUSTOM = "custom";
 
 function tutorLabel(tutor: AssignTutorOption): string {
   const bits: string[] = [tutor.name];
-  if (tutor.hourlyRate) bits.push(`${tutor.currency} ${tutor.hourlyRate}/session`);
-  else bits.push("no rate set");
+  if (!tutor.rated) bits.push("no rate set");
+  else if (tutor.hourlyRate) bits.push(`${tutor.currency} ${tutor.hourlyRate}/session`);
   if (tutor.status !== "active") bits.push(tutor.status);
   else if (!tutor.approved) bits.push("not approved");
   return bits.join(" — ");
@@ -75,9 +86,16 @@ export function AssignClient({
   assignedById,
   today,
   nowIso,
+  rates,
 }: {
   students: AssignPerson[];
   tutors: AssignTutorOption[];
+  /**
+   * Whether this viewer holds `money.rates`. Without it there is no rate
+   * override and no price panel: the assignment is made at the tutor's own
+   * rate, which the server prices.
+   */
+  rates: boolean;
   /** The student whose assignments the page is showing, from `?student=`. */
   studentId: string;
   /** The signed-in operator. The server re-reads its own and never trusts this. */
@@ -104,7 +122,22 @@ export function AssignClient({
   >(null);
 
   const student = students.find((person) => person.id === studentId) ?? null;
-  const tutor = tutors.find((option) => option.id === tutorId) ?? null;
+  const option = tutors.find((entry) => entry.id === tutorId) ?? null;
+  /**
+   * The tutor as the shared rules take it. Without `money.rates` the real rate
+   * never reaches this page, so a tutor who has one is checked against a
+   * stand-in — every other rule still runs, and nothing priced from it is
+   * shown. The server re-runs the rules on the real rate before it writes.
+   */
+  const tutor: AssignmentTutor | null = useMemo(
+    () =>
+      option && {
+        ...option,
+        hourlyRate: rates ? (option.hourlyRate ?? null) : option.rated ? "1" : null,
+        currency: option.currency ?? "INR",
+      },
+    [option, rates],
+  );
   const custom = planId === CUSTOM;
 
   /**
@@ -172,7 +205,7 @@ export function AssignClient({
     form.set("planId", custom ? "" : planId);
     form.set("sessions", custom ? sessions : "");
     form.set("validDays", custom ? validDays : "");
-    form.set("ratePerSession", rateOverride);
+    if (rates) form.set("ratePerSession", rateOverride);
     form.set("startsAt", startsAt);
     form.set("assignmentNote", note);
     if (confirmFull) form.set("confirmFull", "1");
@@ -346,23 +379,25 @@ export function AssignClient({
           />
         </div>
 
-        <div className="min-w-0">
-          <label className={labelClass} htmlFor="assign-rate">
-            Rate per session (override)
-          </label>
-          <input
-            id="assign-rate"
-            className={field}
-            style={fieldStyle}
-            inputMode="decimal"
-            value={rateOverride}
-            onChange={(event) => setRateOverride(event.target.value)}
-            placeholder={tutor?.hourlyRate ?? "the tutor's own rate"}
-          />
-          <p className={hint} style={{ color: "var(--ac-ink-3)" }}>
-            Leave blank to use the tutor&apos;s own rate.
-          </p>
-        </div>
+        {rates && (
+          <div className="min-w-0">
+            <label className={labelClass} htmlFor="assign-rate">
+              Rate per session (override)
+            </label>
+            <input
+              id="assign-rate"
+              className={field}
+              style={fieldStyle}
+              inputMode="decimal"
+              value={rateOverride}
+              onChange={(event) => setRateOverride(event.target.value)}
+              placeholder={tutor?.hourlyRate ?? "the tutor's own rate"}
+            />
+            <p className={hint} style={{ color: "var(--ac-ink-3)" }}>
+              Leave blank to use the tutor&apos;s own rate.
+            </p>
+          </div>
+        )}
 
         <div className="min-w-0 sm:col-span-2">
           <label className={labelClass} htmlFor="assign-note">
@@ -383,53 +418,56 @@ export function AssignClient({
           </p>
         </div>
 
-        {/* The quote, or an honest absence. Never a zero. */}
-        <div
-          className="min-w-0 rounded-[var(--ac-radius-sm)] border p-3 sm:col-span-2"
-          style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface-2)" }}
-        >
-          {money ? (
-            <dl className="grid gap-2 text-[length:var(--ac-text-sm)] sm:grid-cols-4">
-              <div className="min-w-0">
-                <dt style={{ color: "var(--ac-ink-3)" }}>Sessions</dt>
-                <dd className="ac-data" style={{ color: "var(--ac-ink)" }}>
-                  {draft.row.sessionsTotal}
-                </dd>
-              </div>
-              <div className="min-w-0">
-                <dt style={{ color: "var(--ac-ink-3)" }}>Per session</dt>
-                <dd className="ac-data truncate" style={{ color: "var(--ac-ink)" }}>
-                  {draft.row.currency} {draft.row.ratePerSession}
-                </dd>
-              </div>
-              <div className="min-w-0">
-                <dt style={{ color: "var(--ac-ink-3)" }}>Value</dt>
-                <dd className="ac-data truncate" style={{ color: "var(--ac-ink)" }}>
-                  {money.currency} {money.total}
-                </dd>
-              </div>
-              <div className="min-w-0">
-                <dt style={{ color: "var(--ac-ink-3)" }}>Usable until</dt>
-                <dd className="ac-data" style={{ color: "var(--ac-ink)" }}>
-                  {draft.row.expiresAt ? draft.row.expiresAt.toISOString().slice(0, 10) : "—"}
-                </dd>
-              </div>
-              {money.applied.length > 0 && (
-                <div className="min-w-0 sm:col-span-4">
-                  <dt style={{ color: "var(--ac-ink-3)" }}>Discount</dt>
-                  <dd className="truncate" style={{ color: "var(--ac-ink-2)" }}>
-                    −{money.currency} {money.discount} ({money.applied.map((line) => line.label).join(", ")})
+        {/* The quote, or an honest absence. Never a zero. Finance only: without
+            money.rates there is no price panel at all. */}
+        {rates && (
+          <div
+            className="min-w-0 rounded-[var(--ac-radius-sm)] border p-3 sm:col-span-2"
+            style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface-2)" }}
+          >
+            {money ? (
+              <dl className="grid gap-2 text-[length:var(--ac-text-sm)] sm:grid-cols-4">
+                <div className="min-w-0">
+                  <dt style={{ color: "var(--ac-ink-3)" }}>Sessions</dt>
+                  <dd className="ac-data" style={{ color: "var(--ac-ink)" }}>
+                    {draft.row.sessionsTotal}
                   </dd>
                 </div>
-              )}
-            </dl>
-          ) : (
-            <p className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
-              No value to show yet — finish the fields above and the price appears here, worked out
-              from the tutor&apos;s own rate.
-            </p>
-          )}
-        </div>
+                <div className="min-w-0">
+                  <dt style={{ color: "var(--ac-ink-3)" }}>Per session</dt>
+                  <dd className="ac-data truncate" style={{ color: "var(--ac-ink)" }}>
+                    {draft.row.currency} {draft.row.ratePerSession}
+                  </dd>
+                </div>
+                <div className="min-w-0">
+                  <dt style={{ color: "var(--ac-ink-3)" }}>Value</dt>
+                  <dd className="ac-data truncate" style={{ color: "var(--ac-ink)" }}>
+                    {money.currency} {money.total}
+                  </dd>
+                </div>
+                <div className="min-w-0">
+                  <dt style={{ color: "var(--ac-ink-3)" }}>Usable until</dt>
+                  <dd className="ac-data" style={{ color: "var(--ac-ink)" }}>
+                    {draft.row.expiresAt ? draft.row.expiresAt.toISOString().slice(0, 10) : "—"}
+                  </dd>
+                </div>
+                {money.applied.length > 0 && (
+                  <div className="min-w-0 sm:col-span-4">
+                    <dt style={{ color: "var(--ac-ink-3)" }}>Discount</dt>
+                    <dd className="truncate" style={{ color: "var(--ac-ink-2)" }}>
+                      −{money.currency} {money.discount} ({money.applied.map((line) => line.label).join(", ")})
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            ) : (
+              <p className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+                No value to show yet — finish the fields above and the price appears here, worked out
+                from the tutor&apos;s own rate.
+              </p>
+            )}
+          </div>
+        )}
 
         {/* Colour never carries the meaning on its own: the heading says
             "cannot be recorded yet" and every line is a sentence. */}

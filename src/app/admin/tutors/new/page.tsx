@@ -17,7 +17,10 @@ import { Panel } from "../../_ui/page-shell";
  * Creating a tutor is the same power as editing one.
  */
 export default async function AdminTutorNewPage() {
-  await requireCapability("tutors.edit");
+  const viewer = await requireCapability("tutors.edit");
+  // The rate is finance: without money.rates the form has no rate or currency
+  // field, and the rate is not on this list of things for them to do.
+  const rates = viewer.capabilities.has("money.rates");
 
   return (
     <AdminShell>
@@ -26,7 +29,7 @@ export default async function AdminTutorNewPage() {
         title="Create Tutor"
         description="Profile, curriculum, subjects, modes, location — and their login. Saving creates the account and emails them the password."
       />
-      <AdminTutorEditor />
+      <AdminTutorEditor rates={rates} />
 
       {/*
         The last step of adding a tutor, stated before they start rather than
@@ -45,10 +48,12 @@ export default async function AdminTutorNewPage() {
           className="mt-2 ml-5 list-decimal"
           style={{ fontSize: "var(--ac-text-sm)", color: "var(--ac-ink-2)", lineHeight: 1.6 }}
         >
-          <li>
-            <strong>Set the hourly rate</strong> — every price a parent sees is derived from it. A tutor with no
-            rate cannot be booked, and the site will not invent an average for them.
-          </li>
+          {rates && (
+            <li>
+              <strong>Set the hourly rate</strong> — every price a parent sees is derived from it. A tutor with no
+              rate cannot be booked, and the site will not invent an average for them.
+            </li>
+          )}
           <li>
             <strong>Confirm the primary city</strong> — the one location that is their city, which the local
             pages match on.
@@ -56,7 +61,7 @@ export default async function AdminTutorNewPage() {
         </ol>
         <p className="mt-3" style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
           The login is not on this list: its email and password are required at the end of the form, and it
-          is created in the same save as the profile. These two are finished in the editor it opens. Primary
+          is created in the same save as the profile. The rest is finished in the editor it opens. Primary
           city is required there: a blank one used to be filed as Gurgaon without saying so.
         </p>
       </Panel>

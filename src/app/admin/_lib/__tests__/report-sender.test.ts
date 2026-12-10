@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
   sendMailRaw: vi.fn(),
   scopes: vi.fn(),
   countMatching: vi.fn(),
+  owner: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -15,6 +16,8 @@ vi.mock("@/lib/db", () => ({
     scheduledReport: { updateMany: h.updateMany },
     savedView: { findUnique: h.findUnique },
     staffScope: { findMany: h.scopes },
+    staffMember: { findUnique: h.owner },
+    accessRole: { count: async () => 1 },
   },
 }));
 vi.mock("@/lib/mail", () => ({ sendMailRaw: h.sendMailRaw }));
@@ -49,6 +52,13 @@ beforeEach(() => {
   h.sendMailRaw.mockResolvedValue(true);
   h.scopes.mockResolvedValue([]);
   h.countMatching.mockResolvedValue(7);
+  // A Manager (L2, standard role) with export given by name: no money access.
+  h.owner.mockResolvedValue({
+    level: "manager",
+    status: "active",
+    role: null,
+    grants: [{ capability: "data.export", expiresAt: null, effect: "allow" }],
+  });
 });
 
 describe("sendDueReports", () => {
@@ -66,7 +76,41 @@ describe("sendDueReports", () => {
     h.scopes.mockResolvedValue(gurgaon);
     await sendDueReports();
     expect(h.scopes).toHaveBeenCalledWith(expect.objectContaining({ where: { staffId: "staff-gurgaon" } }));
-    expect(h.countMatching).toHaveBeenCalledWith("leads", null, { scopes: gurgaon });
+    expect(h.countMatching).toHaveBeenCalledWith("leads", null, expect.objectContaining({ scopes: gurgaon }));
+  });
+
+  it("drops a money filter the owner no longer holds before it counts", async () => {
+    const filters = [
+      { key: "hourlyRate", op: "gt", value: "2000" },
+      { key: "status", op: "is", value: "active" },
+    ];
+    h.findUnique.mockResolvedValue({ id: "v1", surface: "tutors", filters, columns: [], sort: "-hourlyRate", density: "cozy" });
+
+    expect(await sendDueReports()).toEqual({ due: 1, sent: 1, failed: 0 });
+    const [, filterParam, viewer] = h.countMatching.mock.calls[0]!;
+    expect(filterParam).toContain("status");
+    expect(filterParam).not.toContain("hourlyRate");
+    expect(viewer.capabilities.has("money.rates")).toBe(false);
+    expect(h.sendMailRaw.mock.calls[0]![0].text).not.toContain("hourlyRate");
+  });
+
+  it("sends nothing once the owner can no longer export, or is not active", async () => {
+    h.owner.mockResolvedValueOnce({ level: "manager", status: "active", role: null, grants: [] });
+    expect(await sendDueReports()).toEqual({ due: 1, sent: 0, failed: 1 });
+    h.owner.mockResolvedValueOnce({
+      level: "manager",
+      status: "paused",
+      role: null,
+      grants: [{ capability: "data.export", expiresAt: null, effect: "allow" }],
+    });
+    expect(await sendDueReports()).toEqual({ due: 1, sent: 0, failed: 1 });
+
+    expect(h.countMatching).not.toHaveBeenCalled();
+    expect(h.sendMailRaw).not.toHaveBeenCalled();
+    expect(h.markReportRun).toHaveBeenCalledWith({
+      id: "r1",
+      error: "The report's owner can no longer export, so nothing was sent.",
+    });
   });
 
   it("sends nothing when another tick already claimed it", async () => {

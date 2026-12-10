@@ -98,6 +98,26 @@ describe("navigation model", () => {
       expect(claimants.map((c) => c.label), `${item.href} is claimed by more than one item`).toEqual([item.label]);
     }
   });
+
+  it("lets a rail item nested inside another own its own page", () => {
+    const claimants = (path: string) => NAV_ITEMS.filter((item) => isNavItemActive(item, path)).map((item) => item.label);
+    expect(claimants("/admin/people/hierarchy")).toEqual(["Org chart"]);
+    expect(claimants("/admin/people/hierarchy/")).toEqual(["Org chart"]);
+    // A person's own page, and adding one, still belong to People & access.
+    expect(claimants("/admin/people/clx9h2k1a0000abcd")).toEqual(["People & access"]);
+    expect(claimants("/admin/people/add")).toEqual(["People & access"]);
+    expect(breadcrumbsFor("/admin/people/hierarchy")).toEqual([{ label: "People" }, { label: "Org chart" }]);
+  });
+
+  it("finds the org chart and the roles page by the words people use for levels", () => {
+    const find = (href: string) => NAV_ITEMS.find((item) => item.href === href)!;
+    expect(find("/admin/people/hierarchy").label).toBe("Org chart");
+    expect(find("/admin/system/roles").label).toBe("Roles & levels");
+    for (const word of ["hierarchy", "org chart", "levels", "l0", "l1", "l2", "l3", "super admin", "role"]) {
+      expect(find("/admin/people/hierarchy").keywords!.toLowerCase()).toContain(word);
+      expect(find("/admin/system/roles").keywords!.toLowerCase()).toContain(word);
+    }
+  });
 });
 
 describe("breadcrumbsFor", () => {

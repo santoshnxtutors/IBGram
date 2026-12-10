@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { getServerUser } from "@/lib/auth/server";
+import { getStudentUser } from "@/lib/student/viewer";
 import { prisma } from "@/lib/db";
 import { actorNamesFor } from "@/lib/student/notification-actors";
 import { markReadPatch } from "@/lib/student/notifications";
@@ -34,7 +34,7 @@ import { isMissingSchema } from "@/lib/student/payments";
 export async function markStudentNotificationsRead(
   ids: string[],
 ): Promise<{ ok: boolean; marked: number; error?: string }> {
-  const user = await getServerUser();
+  const user = await getStudentUser();
   if (!user) return { ok: false, marked: 0, error: "Sign in again to do that." };
 
   // `Array.isArray` before the slice: an action argument is whatever the
@@ -91,7 +91,7 @@ export async function loadMyNotifications(): Promise<{
   truncated: boolean;
 }> {
   const now = Date.now();
-  const user = await getServerUser().catch(() => null);
+  const user = await getStudentUser().catch(() => null);
   if (!user) return { ok: false, now, rows: [], truncated: false };
 
   const TAKE = 20;

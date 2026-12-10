@@ -92,6 +92,7 @@ function consentRow(over: Partial<ConsentRecordRow> = {}): ConsentRecordRow {
     statement: MINOR_CONSENT_STATEMENT,
     createdAt: new Date(NOW - 10 * DAY),
     revokedAt: null,
+    grantedByUserId: "parent_1",
     ...over,
   };
 }
@@ -249,6 +250,18 @@ describe("startPackageRenewal — the consent gate", () => {
     // field to fill in.
     expect(result.ask).toBeUndefined();
     expect(result.error).toMatch(/mobile number/i);
+    expect(h.razorpay).not.toHaveBeenCalled();
+  });
+});
+
+describe("startPackageRenewal — who gave the agreement", () => {
+  it("refuses an under-18 renewal on an agreement the student ticked themselves", async () => {
+    // The audit's case: the box on the student's own Account page wrote a
+    // granted row with nobody but the student behind it.
+    profile(CHILD_DOB);
+    db.consentRecord.findMany.mockResolvedValue([consentRow({ grantedByUserId: null })]);
+
+    expect(refusal(await startPackageRenewal("pkg_1")).ask).toBe("parent-consent");
     expect(h.razorpay).not.toHaveBeenCalled();
   });
 });

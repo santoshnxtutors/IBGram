@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({ fulfil: vi.fn(), settle: vi.fn() }));
 
 vi.mock("@/lib/booking/checkout-loader", () => ({ fulfilPackage: h.fulfil }));
 vi.mock("@/lib/integrations/inbox", () => ({ recordInbound: async () => "evt-1", settleInbound: h.settle }));
+vi.mock("@/lib/student/invoice-payment", () => ({ settleInvoicePayment: async () => "none" }));
 vi.mock("@/lib/razorpay", () => ({
   ORDER_ID_RE: /^order_[A-Za-z0-9]+$/,
   isValidWebhookSignature: () => true,

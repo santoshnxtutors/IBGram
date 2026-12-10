@@ -1,11 +1,20 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+
+const h = vi.hoisted(() => ({
+  /** Stored `FamilyMember.role` values. Null: the tables refuse, as below. */
+  roles: null as string[] | null,
+  /** The `where` each `user.count` was asked with. */
+  counted: [] as unknown[],
+}));
 
 /**
  * Every delegate refuses, so the "the migration has not run" path can be
  * exercised. `P2021` is Prisma's "table does not exist"; the code must
- * recognise it by that code and never by the message text.
+ * recognise it by that code and never by the message text. A test that sets
+ * `h.roles` gets a family table holding those roles and a user table that
+ * counts nobody.
  *
  * Built inside the factory because `vi.mock` is hoisted above every top-level
  * declaration in the file — referencing one from here is a
@@ -21,7 +30,27 @@ vi.mock("@/lib/db", () => {
     count: refuse,
     groupBy: refuse,
   };
-  return { prisma: { thread: delegate, user: delegate, staffMember: delegate } };
+  return {
+    prisma: {
+      thread: delegate,
+      staffMember: delegate,
+      familyMember: { ...delegate, groupBy: async () => (h.roles ? h.roles.map((role) => ({ role })) : refuse()) },
+      user: {
+        ...delegate,
+        count: async ({ where }: { where: unknown }) => {
+          if (!h.roles) return refuse();
+          h.counted.push(where);
+          return 0;
+        },
+        findMany: async () => (h.roles ? [] : refuse()),
+      },
+    },
+  };
+});
+
+beforeEach(() => {
+  h.roles = null;
+  h.counted = [];
 });
 
 import { SLA_BREACH_MINUTES, SLA_DUE_MINUTES } from "@/lib/threads/types";
@@ -37,6 +66,7 @@ import {
   listBroadcasts,
   listThreads,
   loadBroadcast,
+  parentRoleSpellings,
   parseAudience,
   parseThreadFilters,
   personName,
@@ -215,9 +245,11 @@ describe("byWaitingLongestFirst", () => {
 });
 
 describe("audienceWhere", () => {
+  const SPELLINGS = ["parent", "guardian"];
+
   it("never includes a deleted account", () => {
     for (const type of ["student", "tutor", "parent", "all"] as const) {
-      const where = audienceWhere({ type, city: "", status: "active" });
+      const where = audienceWhere({ type, city: "", status: "active" }, SPELLINGS);
       // A soft-deleted account being emailed turns a deletion request into a
       // complaint, so this is asserted for every audience and not just one.
       expect(where.deletedAt).toBeNull();
@@ -225,12 +257,12 @@ describe("audienceWhere", () => {
   });
 
   it("picks people by account type", () => {
-    expect(audienceWhere({ type: "student", city: "", status: "active" }).accountType).toBe("student");
-    expect(audienceWhere({ type: "tutor", city: "", status: "active" }).accountType).toBe("tutor");
+    expect(audienceWhere({ type: "student", city: "", status: "active" }, SPELLINGS).accountType).toBe("student");
+    expect(audienceWhere({ type: "tutor", city: "", status: "active" }, SPELLINGS).accountType).toBe("tutor");
   });
 
   it("finds parents through a current family membership", () => {
-    const where = audienceWhere({ type: "parent", city: "", status: "active" });
+    const where = audienceWhere({ type: "parent", city: "", status: "active" }, SPELLINGS);
     expect(where.accountType).toBeUndefined();
     expect(JSON.stringify(where)).toContain("familyMemberships");
     // A parent who left the family is no longer a parent on our records.
@@ -238,17 +270,17 @@ describe("audienceWhere", () => {
   });
 
   it("unions the three audiences for \"all\"", () => {
-    const where = audienceWhere({ type: "all", city: "", status: "active" });
+    const where = audienceWhere({ type: "all", city: "", status: "active" }, SPELLINGS);
     expect((where.OR as unknown[]).length).toBe(2);
   });
 
   it("carries the status through", () => {
-    expect(audienceWhere({ type: "student", city: "", status: "suspended" }).status).toBe("suspended");
+    expect(audienceWhere({ type: "student", city: "", status: "suspended" }, SPELLINGS).status).toBe("suspended");
   });
 
   it("adds a city clause only when a city was given", () => {
-    expect(audienceWhere({ type: "student", city: "", status: "active" }).AND).toBeUndefined();
-    const where = audienceWhere({ type: "student", city: "Gurgaon", status: "active" });
+    expect(audienceWhere({ type: "student", city: "", status: "active" }, SPELLINGS).AND).toBeUndefined();
+    const where = audienceWhere({ type: "student", city: "Gurgaon", status: "active" }, SPELLINGS);
     expect(JSON.stringify(where.AND)).toContain("cityName");
     expect(JSON.stringify(where.AND)).toContain("studentProfile");
   });
@@ -257,9 +289,39 @@ describe("audienceWhere", () => {
     // `all` owns the top-level OR. Writing the city into the same key would
     // replace "students, tutors and parents" with "anybody in Gurgaon" —
     // including staff accounts, which no audience is meant to reach.
-    const where = audienceWhere({ type: "all", city: "Gurgaon", status: "active" });
+    const where = audienceWhere({ type: "all", city: "Gurgaon", status: "active" }, SPELLINGS);
     expect((where.OR as unknown[]).length).toBe(2);
     expect((where.AND as unknown[]).length).toBe(1);
+  });
+});
+
+/**
+ * `FamilyMember.role` is free text and an import writes "Parent". Matched as
+ * `in: ["parent", "guardian"]`, those parents were missing from both the
+ * broadcast preview and the send.
+ */
+describe("the parent audience reads every stored spelling of the role", () => {
+  const CLAUSE = (spellings: string[]) => ({ familyMemberships: { some: { role: { in: spellings }, leftAt: null } } });
+
+  it("puts the spellings it is given into the parent clause, for parents and for all", () => {
+    const spellings = ["parent", "Parent", " parent", "GUARDIAN"];
+    expect(audienceWhere({ type: "parent", city: "", status: "active" }, spellings)).toMatchObject(CLAUSE(spellings));
+    expect((audienceWhere({ type: "all", city: "", status: "active" }, spellings).OR as unknown[])[1]).toEqual(
+      CLAUSE(spellings),
+    );
+  });
+
+  it("lists the stored spellings that read as parent or guardian, and no other role", async () => {
+    h.roles = ["student", "parent", "Parent", " parent", "GUARDIAN", "grandparent", "Student"];
+    expect(await parentRoleSpellings()).toEqual(["parent", "Parent", " parent", "GUARDIAN"]);
+  });
+
+  it("previews with them, so an imported \"Parent\" is counted", async () => {
+    h.roles = ["student", "Parent", "guardian"];
+    const audience = await resolveAudience({ type: "parent", city: "", status: "active" });
+
+    expect(audience.error).toBeNull();
+    expect(h.counted).toEqual([expect.objectContaining(CLAUSE(["Parent", "guardian"]))]);
   });
 });
 

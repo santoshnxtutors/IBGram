@@ -72,6 +72,7 @@ vi.mock("@/lib/studio/provider", () => ({
     ensureRoom: vi.fn(),
     issueToken: vi.fn(),
   }),
+  providerRoomName: (roomId: string) => `ibgram-${roomId}`,
   readProviderConfig: h.config,
 }));
 
@@ -121,8 +122,10 @@ beforeEach(() => {
     status: "live",
     providerRoomId: "ibgram-room-1",
   });
-  sdk.getParticipant.mockResolvedValue({
-    tracks: [{ source: 2, muted: false, sid: "TR_mic" }],
+  // Somebody is in one room at a time; LiveKit says "not found" everywhere else.
+  sdk.getParticipant.mockImplementation(async (room: string) => {
+    if (room !== "ibgram-room-1") throw new Error("participant not found");
+    return { tracks: [{ source: 2, muted: false, sid: "TR_mic" }] };
   });
 
   h.mutate.mockImplementation(async (input: { run: (tx: unknown) => Promise<unknown> }) =>
@@ -152,7 +155,6 @@ describe("erase", () => {
   it("puts an erase frame into the live room, reliably, on the board's topic", async () => {
     expect(await erase()).toEqual({ ok: true });
 
-    expect(sdk.sendData).toHaveBeenCalledTimes(1);
     const frame = sentFrame();
     expect(frame.room).toBe("ibgram-room-1");
     expect(frame.body.kind).toBe("board.erase");
@@ -161,6 +163,17 @@ describe("erase", () => {
     // says cleared, the audit entry says cleared, the strokes are still on a
     // child's screen.
     expect(frame.kind).toBe(0);
+  });
+
+  it("reaches every breakout too, where a visiting tutor's board would write the strokes back", async () => {
+    await erase();
+    expect(sdk.sendData.mock.calls.map(([room]) => room)).toEqual([
+      "ibgram-room-1",
+      "ibgram-room-1-b1",
+      "ibgram-room-1-b2",
+      "ibgram-room-1-b3",
+      "ibgram-room-1-b4",
+    ]);
   });
 
   it("goes to everybody, because a half-cleared board is two different lessons", async () => {
@@ -183,7 +196,7 @@ describe("erase", () => {
 
   it("sends it AFTER the snapshots are deleted and the audit entry is written", async () => {
     await erase();
-    expect(log).toEqual(["deleteSnapshots", "sendData"]);
+    expect(log).toEqual(["deleteSnapshots", ...Array(5).fill("sendData")]);
   });
 
   it("still reports success when the room has already been reaped", async () => {
@@ -244,6 +257,20 @@ describe("mute", () => {
      * public reprimand, which is not what was asked for.
      */
     expect(frame.options.destinationIdentities).toEqual(["user-9"]);
+  });
+
+  it("reaches somebody in a breakout, and tells them there", async () => {
+    sdk.getParticipant.mockImplementation(async (room: string) => {
+      if (room !== "ibgram-room-1-b2") throw new Error("participant not found");
+      return { tracks: [{ source: 2, muted: false, sid: "TR_mic" }] };
+    });
+
+    expect(await mute()).toEqual({ ok: true });
+    expect(sdk.mutePublishedTrack).toHaveBeenCalledTimes(1);
+    expect(sdk.mutePublishedTrack).toHaveBeenCalledWith("ibgram-room-1-b2", "user-9", "TR_mic", true);
+    expect(sdk.sendData).toHaveBeenCalledTimes(1);
+    expect(sentFrame().room).toBe("ibgram-room-1-b2");
+    expect(sentFrame().options.destinationIdentities).toEqual(["user-9"]);
   });
 
   it("does not clear the board as a side effect", async () => {

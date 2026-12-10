@@ -159,6 +159,14 @@ describe("the refunds desk renders", () => {
     expect(html).toContain("Retry settlement");
   });
 
+  it("offers a retry on a refund left processing, sent by Razorpay but not recorded", async () => {
+    h.refundFindMany.mockResolvedValue([
+      refund({ status: "processing", gatewayRefundId: "rfnd_SENT1", failureReason: "Razorpay sent this refund (rfnd_SENT1), but recording it failed" }),
+    ]);
+    const html = await render();
+    expect(html).toContain("Retry settlement");
+  });
+
   it("gives a read-only viewer the queue, the reason why, and no controls", async () => {
     h.can.mockResolvedValue(false);
     const html = await render();

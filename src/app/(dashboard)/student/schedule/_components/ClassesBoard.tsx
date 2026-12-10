@@ -29,7 +29,7 @@ import {
   type AttendanceRecord,
   type AttendanceStatus,
 } from "@/lib/student/attendance";
-import type { CancellationAction } from "@/lib/student/cancellation";
+import { formatMinor, minorFromAmount, type CancellationAction } from "@/lib/student/cancellation";
 import type { StudentClass, StudentHomeworkDoubt } from "@/lib/student/classes-loader";
 import { formatClassTime, viewerTimeZone } from "@/lib/student/timezone";
 import type { MyHomework } from "@/lib/tutor/homework";
@@ -100,6 +100,31 @@ const CANCELLED_BY: Record<string, string> = {
   admin: "The IBGram team cancelled this class.",
   system: "This class was cancelled automatically.",
 };
+
+/**
+ * What cancelling cost, from `cancellationFee`: the stored note names no
+ * amount, because staff without money access read it. Formatted as the
+ * dialog's `feeLabel` was. Null for no fee, a zero fee or an unreadable one.
+ */
+function feeCharged(row: StudentClass): string | null {
+  if (!row.cancellationFee) return null;
+  try {
+    const minor = minorFromAmount(row.cancellationFee);
+    return minor > 0 ? formatMinor(minor, row.currency) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A class still scheduled carries a fee only from a late move
+ * (`rescheduleClassAction`); every other fee comes with a cancel. Without the
+ * note, whose words are the move's and not this row's.
+ */
+function movedLateFee(row: StudentClass): string | null {
+  const fee = row.status === "scheduled" ? feeCharged(row) : null;
+  return fee && `Moved late · Fee: ${fee}`;
+}
 
 const isPast = (row: StudentClass, now: number) =>
   row.status === "completed" ||
@@ -307,6 +332,7 @@ export function ClassesBoard({
             row.mode === "in-person" ? "In person" : "Online",
             `${row.durationMinutes} minutes`,
             row.kind === "demo" ? "Free demo" : null,
+            movedLateFee(row),
           ]
             .filter(Boolean)
             .join(" · ")}
@@ -542,6 +568,9 @@ export function ClassesBoard({
                 const covered = row.topicsCovered?.trim();
                 const rate = Boolean(!row.reviewed && row.tutorSlug && statusOf(row, now) === "attended");
                 const record = recordLink(row);
+                // The admin's no-show charge is stored the same way as a cancel's.
+                const fee = row.status === "cancelled" || row.status === "no_show" ? feeCharged(row) : null;
+                const moved = movedLateFee(row);
 
                 return (
                   <li key={`${row.kind}-${row.id}`}>
@@ -574,6 +603,8 @@ export function ClassesBoard({
                           {row.status === "cancelled" && row.cancellationNote && (
                             <span>{row.cancellationNote}</span>
                           )}
+                          {fee && <span>Fee: {fee}</span>}
+                          {moved && <span>{moved}</span>}
                           {statusOf(row, now) === "unconfirmed" && (
                             <span>
                               Nobody has confirmed what happened in this class. Tell us if it did not go

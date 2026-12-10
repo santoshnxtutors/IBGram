@@ -4,8 +4,9 @@ import { Prisma } from "@prisma/client";
 
 import { columnReady } from "@/lib/admin/schema-ready";
 import { prisma } from "@/lib/db";
-import { toStored } from "@/lib/money/decimal";
+import { toMinorUnits, toMoney, toStored, type Money } from "@/lib/money/decimal";
 import { invoiceTotal } from "@/lib/packages/invoice";
+import { minorUnitFactor } from "@/lib/payment-options";
 import {
   childSwitcher,
   membershipState,
@@ -70,8 +71,13 @@ export type StudentInvoice = {
   id: string;
   number: string;
   kind: string;
+  /** The package it bills, when one is linked. */
+  packageId: string | null;
+  /** Net of tax. */
   amount: string;
   tax: string;
+  /** Net plus tax, from `invoiceTotal`: what the family owes, and the figure the lists show. */
+  total: string;
   currency: string;
   status: string;
   issuedAt: Date;
@@ -246,6 +252,7 @@ export async function loadStudentMoney(studentId: string): Promise<StudentMoney>
           id: true,
           number: true,
           kind: true,
+          packageId: true,
           amount: true,
           tax: true,
           currency: true,
@@ -311,8 +318,10 @@ export async function loadStudentMoney(studentId: string): Promise<StudentMoney>
         id: row.id,
         number: row.number,
         kind: row.kind,
+        packageId: row.packageId,
         amount: row.amount.toString(),
         tax: row.tax.toString(),
+        total: toStored(invoiceTotal(row.amount, row.tax)),
         currency: row.currency,
         status: row.status,
         issuedAt: row.issuedAt,
@@ -602,6 +611,9 @@ export type StudentInvoiceDocument = {
   id: string;
   number: string;
   status: string;
+  /** With `packageId`, what `payableOnline` needs. */
+  kind: string;
+  packageId: string | null;
   /** Net of tax. A string, for the reason the header gives. */
   amount: string;
   tax: string;
@@ -674,6 +686,7 @@ export async function loadStudentInvoice(
         id: true,
         number: true,
         kind: true,
+        packageId: true,
         status: true,
         amount: true,
         tax: true,
@@ -696,6 +709,8 @@ export async function loadStudentInvoice(
         id: row.id,
         number: row.number,
         status: row.status,
+        kind: row.kind,
+        packageId: row.packageId,
         amount: row.amount.toString(),
         tax: row.tax.toString(),
         total: toStored(invoiceTotal(row.amount, row.tax)),
@@ -713,6 +728,51 @@ export async function loadStudentInvoice(
     throw error;
   }
 }
+
+/* -------------------------------------------------------------------------- */
+/* S5 — which invoices can be paid online                                     */
+/* -------------------------------------------------------------------------- */
+
+export type OnlinePayRefusal = "closed" | "package" | "tax" | "nothing";
+
+type PayableFields = {
+  status: string;
+  kind: string;
+  packageId: string | null;
+  amount: Money | string;
+  tax: Money | string;
+  currency: string;
+};
+
+/**
+ * Why an invoice cannot be paid online from the dashboard, or null when it
+ * can. One rule for both sides: `startInvoicePayment` refuses on it, and the
+ * pages show Pay now only where `payableOnline` is true, so nobody is offered
+ * a button that can only refuse them.
+ */
+export function onlinePayRefusal(invoice: PayableFields): OnlinePayRefusal | null {
+  if (invoice.status !== "issued") return "closed";
+  // The package sale already booked that cash, and the tutor is paid per
+  // lesson from it, so a card payment would book it and pay the tutor twice.
+  // The kind as well as the link: the console can raise a package invoice
+  // with no package attached.
+  if (invoice.packageId || invoice.kind === "package") return "package";
+  // ponytail: refused until the owner decides (afterdeployment.md section 13).
+  // Settling a taxed invoice moves its tax to ACCOUNTS.tax (`taxOut`) and
+  // `payoutAmounts` counts its payment without the tax, but only once the
+  // invoice is marked paid: a capture whose settle has not run yet still counts
+  // in full. Count it net from the order's invoice before lifting this.
+  if (!toMoney(invoice.tax).isZero()) return "tax";
+  try {
+    // Throws on a total of zero or less, or one that rounds to nothing in this currency.
+    toMinorUnits(invoiceTotal(invoice.amount, invoice.tax), minorUnitFactor(invoice.currency));
+  } catch {
+    return "nothing";
+  }
+  return null;
+}
+
+export const payableOnline = (invoice: PayableFields): boolean => onlinePayRefusal(invoice) === null;
 
 /* -------------------------------------------------------------------------- */
 /* S5 — a parent paying for a child                                           */

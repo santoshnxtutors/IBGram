@@ -13,6 +13,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({
   razorpay: vi.fn(async () => ({ id: "order_123" })),
   account: null as { id: string } | null,
+  viewer: null as { id: string; accountType?: string | null } | null,
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -23,6 +24,7 @@ vi.mock("@/lib/db", () => ({
   },
 }));
 vi.mock("@/lib/razorpay", () => ({ razorpay: h.razorpay }));
+vi.mock("@/lib/auth/server", () => ({ getServerUser: async () => h.viewer }));
 vi.mock("@/lib/booking/checkout-loader", () => ({
   PLAN_NOTE: "plan",
   PER_SESSION_NOTE: "per_session",
@@ -65,6 +67,7 @@ const openAmount = {
 beforeEach(() => {
   vi.clearAllMocks();
   h.account = null;
+  h.viewer = null;
 });
 
 describe("POST /api/payment", () => {
@@ -118,12 +121,43 @@ describe("POST /api/payment", () => {
   });
 
   it("never writes the tutor's id as the order's student_id", async () => {
-    h.account = { id: "stu-9" };
+    h.viewer = { id: "stu-9" };
     const response = await post({ ...payer, tutor: "priya-menon", plan: "starter" });
 
     expect(response.status).toBe(200);
     const [, order] = h.razorpay.mock.calls[0] as unknown as [string, { notes: Record<string, string> }];
     expect(order.notes.student_id).toBe("stu-9");
     expect(order.notes.tutor_id).toBe("tut-1");
+  });
+
+  it("attaches a signed-in payer's order to their own account, whatever address they typed", async () => {
+    const { prisma } = await import("@/lib/db");
+    h.viewer = { id: "stu-own" };
+    h.account = { id: "stu-somebody-else" };
+
+    for (const body of [{ ...payer, tutor: "priya-menon", plan: "starter" }, openAmount]) {
+      vi.mocked(prisma.payment.create).mockClear();
+      expect((await post(body)).status).toBe(200);
+      const [args] = vi.mocked(prisma.payment.create).mock.calls[0] as unknown as [{ data: { studentId: unknown } }];
+      expect(args.data.studentId).toBe("stu-own");
+    }
+  });
+
+  it("refuses an anonymous payment for an address that already has an account, in both lanes", async () => {
+    // The audit's case: typing someone else's email put the paid package, and
+    // the permanent tutor chat a payment opens, onto their account.
+    h.account = { id: "stu-victim" };
+
+    for (const body of [{ ...payer, tutor: "priya-menon", plan: "starter" }, openAmount]) {
+      const response = await post(body);
+      expect(response.status).toBe(409);
+    }
+    expect(h.razorpay).not.toHaveBeenCalled();
+  });
+
+  it("refuses a signed-in tutor account", async () => {
+    h.viewer = { id: "tut-user", accountType: "tutor" };
+    expect((await post(openAmount)).status).toBe(403);
+    expect(h.razorpay).not.toHaveBeenCalled();
   });
 });

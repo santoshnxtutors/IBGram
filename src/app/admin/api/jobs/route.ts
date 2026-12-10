@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { applyRevalidationTargets, jsonNoStore } from "@/lib/cache/revalidation";
 import { JOBS_CACHE_TAG, slugifyJobTitle, splitListText } from "@/lib/jobs";
 import { requireAdminRequest } from "../../_lib/admin-auth";
-import { isResponse, requireCapabilityForApi } from "../../_lib/access";
+import { isResponse, refusePublishWithoutRights, requireCapabilityForApi } from "../../_lib/access";
 import { mutateAs } from "../../_lib/audit";
 
 export const dynamic = "force-dynamic";
@@ -50,7 +50,7 @@ export async function GET(request: NextRequest) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
 
-  const ctx = await requireCapabilityForApi("leads.view");
+  const ctx = await requireCapabilityForApi("content.edit");
   if (isResponse(ctx)) return ctx;
 
   const items = await prisma.job.findMany({
@@ -65,7 +65,7 @@ export async function POST(request: NextRequest) {
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
 
-  const ctx = await requireCapabilityForApi("leads.manage");
+  const ctx = await requireCapabilityForApi("content.edit");
   if (isResponse(ctx)) return ctx;
 
   const parsed = jobSchema.safeParse(await request.json().catch(() => ({})));
@@ -73,6 +73,10 @@ export async function POST(request: NextRequest) {
 
   const data = parsed.data;
   const status = data.status ?? "draft";
+  // A job role is public careers copy: drafting it is content.edit, putting it
+  // live on /jobs is content.publish, as for every other CMS page.
+  const publishDenied = refusePublishWithoutRights(ctx, status);
+  if (publishDenied) return publishDenied;
   const created = await mutateAs(ctx, {
     action: "job.create",
     entityType: "Job",

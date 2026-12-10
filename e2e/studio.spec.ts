@@ -49,6 +49,7 @@ const STUDENT_STATE = path.join(__dirname, ".auth", "student.json");
 
 /** Generous: two SFU connections, a 1MB Excalidraw chunk, and a real network. */
 const CONNECT_MS = 120_000;
+const PHONE = { width: 360, height: 740 };
 
 function requireStates(): void {
   for (const [who, file] of [
@@ -85,7 +86,7 @@ async function findOpenClass(page: Page): Promise<string> {
     );
   }
 
-  await join.click();
+  await join.click({ timeout: CONNECT_MS }); // the click waits for its navigation: a cold classroom route takes > 20s
   await page.waitForURL(/\/studio\/[^/]+\/?$/, { timeout: CONNECT_MS });
 
   const id = /\/studio\/([^/?#]+)/.exec(page.url())?.[1];
@@ -117,6 +118,11 @@ async function drawOnBoard(page: Page): Promise<void> {
   const box = await canvas.boundingBox();
   expect(box, "the board canvas has no box to draw in").not.toBeNull();
 
+  // Excalidraw opens on the selection tool, and a drag with it draws nothing.
+  // Its tool radios are `pointer-events: none` under their labels, so the
+  // click is dispatched rather than aimed.
+  await page.getByTestId("toolbar-freedraw").first().dispatchEvent("click");
+
   const x = box!.x + box!.width / 2;
   const y = box!.y + box!.height / 2;
 
@@ -131,6 +137,9 @@ async function strokeCount(page: Page): Promise<number> {
   await page.getByRole("tab", { name: "Board" }).click();
   const canvas = page.locator("canvas").first();
   await expect(canvas).toBeVisible({ timeout: CONNECT_MS });
+  // Found 9 Dec: at 360x740 the board had a height of 0, so a student on a
+  // phone saw no board at all. Said plainly, not as a getImageData error.
+  expect((await canvas.boundingBox())?.height ?? 0, "the board has no height to show").toBeGreaterThan(150);
 
   /**
    * Measured as "the canvas is not blank" rather than by reading
@@ -159,8 +168,23 @@ async function strokeCount(page: Page): Promise<number> {
   });
 }
 
+/** Nothing wider than 360px, and Leave still on screen. */
+async function fitsThePhone(target: Page, who: string): Promise<void> {
+  const overflow = await target.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow, `the ${who}'s classroom overflows by ${overflow}px at 360`).toBeLessThanOrEqual(1);
+
+  // Clipped off the bottom by an `overflow-hidden` is worse than scrolling,
+  // because the person cannot get out of the room.
+  await expect(target.getByRole("button", { name: /leave/i }).first()).toBeInViewport({ timeout: 30_000 });
+}
+
 test.describe("one lesson, two people", () => {
-  test.describe.configure({ mode: "serial", timeout: 600_000 });
+  // Not serial: a serial group re-runs EVERY test when one fails, and the HELD
+  // test cannot pass twice in one room (admission is permanent by design), so
+  // any later flake failed it too. One worker still runs these in order.
+  test.describe.configure({ mode: "default", timeout: 600_000 });
 
   let student: BrowserContext | null = null;
 
@@ -256,7 +280,7 @@ test.describe("one lesson, two people", () => {
     }
   });
 
-  test("a reconnect does not lose the board, and does not re-queue the student", async ({
+  test("a reconnect on a phone does not lose the board, and does not re-queue the student", async ({
     page,
     browser,
   }) => {
@@ -267,13 +291,19 @@ test.describe("one lesson, two people", () => {
      * board — and must NOT be put back on the doorstep, which would need the
      * tutor to admit them again every time a train went through a tunnel.
      * The admit record survives precisely so that does not happen.
+     *
+     * The student is on a 360px phone and the tutor on a laptop, which is how
+     * most of these lessons run: the tutor's stroke lands outside the phone's
+     * view unless the board fits itself to what arrives (found 9 Dec). This
+     * used to be `student-studio.spec.ts`; as its own file it sorted first and
+     * admitted the student before the HELD test above could see the door.
      */
     requireStates();
     const sessionId = await findOpenClass(page);
     await goIn(page);
     await drawOnBoard(page);
 
-    const context = await browser.newContext({ storageState: STUDENT_STATE });
+    const context = await browser.newContext({ storageState: STUDENT_STATE, viewport: PHONE });
     try {
       const studentPage = await context.newPage();
       await studentPage.goto(`/studio/${sessionId}/`, {
@@ -288,6 +318,12 @@ test.describe("one lesson, two people", () => {
       await expect(studentPage.getByRole("tab", { name: "Board" })).toBeVisible({
         timeout: CONNECT_MS,
       });
+      await fitsThePhone(studentPage, "student");
+
+      // The stroke drawn before they arrived reaches the phone (the catch-up).
+      await expect(async () => {
+        expect(await strokeCount(studentPage)).toBeGreaterThan(0);
+      }).toPass({ timeout: 90_000, intervals: [2_000, 4_000, 6_000] });
 
       // The drop.
       await studentPage.reload({ waitUntil: "domcontentloaded", timeout: CONNECT_MS });
@@ -300,6 +336,7 @@ test.describe("one lesson, two people", () => {
       await expect(async () => {
         expect(await strokeCount(studentPage)).toBeGreaterThan(0);
       }).toPass({ timeout: 90_000, intervals: [2_000, 4_000, 6_000] });
+      await fitsThePhone(studentPage, "student");
     } finally {
       await context.close();
     }
@@ -406,14 +443,11 @@ test.describe("one lesson, two people", () => {
 
   test("the whole room fits 360px for both people at once", async ({ page, browser }) => {
     requireStates();
-    await page.setViewportSize({ width: 360, height: 740 });
+    await page.setViewportSize(PHONE);
     const sessionId = await findOpenClass(page);
     await goIn(page);
 
-    const context = await browser.newContext({
-      storageState: STUDENT_STATE,
-      viewport: { width: 360, height: 740 },
-    });
+    const context = await browser.newContext({ storageState: STUDENT_STATE, viewport: PHONE });
     try {
       const studentPage = await context.newPage();
       await studentPage.goto(`/studio/${sessionId}/`, {
@@ -426,22 +460,8 @@ test.describe("one lesson, two people", () => {
       }
       await goIn(studentPage).catch(() => {});
 
-      for (const [who, target] of [
-        ["tutor", page],
-        ["student", studentPage],
-      ] as const) {
-        const overflow = await target.evaluate(
-          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        );
-        expect(overflow, `the ${who}'s classroom overflows by ${overflow}px at 360`).toBeLessThanOrEqual(1);
-
-        // And Leave must still be reachable. Clipped off the bottom by an
-        // `overflow-hidden` is worse than scrolling, because the person
-        // cannot get out of the room.
-        await expect(target.getByRole("button", { name: /leave/i }).first()).toBeInViewport({
-          timeout: 30_000,
-        });
-      }
+      await fitsThePhone(page, "tutor");
+      await fitsThePhone(studentPage, "student");
     } finally {
       await context.close();
     }

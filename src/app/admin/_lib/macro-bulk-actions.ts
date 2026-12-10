@@ -11,7 +11,7 @@ import { macroForRun, macroRestore, macroSurfaceFor, macroTargets } from "./macr
 import { MACRO_RUN_PREFIX, MacroError } from "./macro-schema";
 import { runMacro } from "./macros";
 import { countMatching } from "./surface-query";
-import { parseFilters, validateFilters } from "../_ui/ledger-filters";
+import { heldFields, parseFilters, validateFilters } from "../_ui/ledger-filters";
 import type { Selection } from "../_ui/ledger-state";
 
 /**
@@ -114,7 +114,8 @@ export async function previewMacroBulkAction(raw: MacroBulkInput): Promise<BulkP
   try {
     const input = parsed(inputSchema, raw);
     const { macro, actor } = await gate(input);
-    const fields = macro.surface.filterFields;
+    // What the actor may filter by: a money filter would reveal the amount through the count.
+    const fields = heldFields(macro.surface.filterFields, actor.capabilities);
     const preview = await previewBulk({
       surface: macro.surface.key,
       selection: input.selection,
@@ -153,7 +154,7 @@ export async function runMacroBulkAction(raw: MacroBulkInput): Promise<BulkRunRe
       reason,
       filters:
         input.selection.mode === "matching"
-          ? validateFilters(parseFilters(input.filters ?? null), macro.surface.filterFields)
+          ? validateFilters(parseFilters(input.filters ?? null), macro.surface.filterFields, actor.capabilities)
           : undefined,
     });
 

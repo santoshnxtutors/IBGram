@@ -42,7 +42,7 @@
 import { revalidatePath } from "next/cache";
 
 import { columnReady } from "@/lib/admin/schema-ready";
-import { getServerUser } from "@/lib/auth/server";
+import { getStudentUser } from "@/lib/student/viewer";
 import { minorConsentFor } from "@/lib/booking/checkout-loader";
 import { blockRefusal } from "@/lib/chat/safety";
 import { MESSAGE_MAX, openConversation, postMessage } from "@/lib/chat/service";
@@ -52,7 +52,13 @@ import { notifyUsers } from "@/lib/notify/user";
 import type { SessionWindow } from "@/lib/sessions/conflicts";
 import { demoConsentStep } from "@/lib/student/demo-consent";
 import { bookedBetween, openHoursBetween } from "@/lib/student/open-hours";
-import { MINOR_CONSENT_STATEMENT } from "@/lib/student/privacy";
+import {
+  GUARDIAN_CAP_MESSAGE,
+  emailGuardianLink,
+  guardianCapReached,
+  recordGuardianRequest,
+  requestGuardianConsent,
+} from "@/lib/student/guardian-consent";
 import {
   PITCH_SELECT,
   isProposalState,
@@ -184,7 +190,7 @@ export async function respondToProposal(input: {
   action: StudentAction;
   reasonCode?: string | null;
 }): Promise<ProposalReply> {
-  const user = await getServerUser();
+  const user = await getStudentUser();
   if (!user?.id) return { ok: false, message: "Please sign in again." };
 
   const action = input.action;
@@ -321,18 +327,31 @@ export async function requestATutorChange(input: {
   subject?: string | null;
   reasonCode?: string | null;
 }): Promise<ProposalReply> {
-  const user = await getServerUser();
+  const user = await getStudentUser();
   if (!user?.id) return { ok: false, message: "Please sign in again." };
 
   const reasonCode = input.reasonCode ?? null;
   if (!isDeclineReason(reasonCode)) return { ok: false, message: "Please choose a reason from the list." };
+  const tutorId = typeof input.tutorId === "string" ? input.tutorId.trim().slice(0, 40) : "";
+  if (!tutorId) return { ok: false, message: "We could not find that tutor." };
+  // Bounded: it becomes a lead's subject and a work item's notes.
+  const subject = typeof input.subject === "string" ? input.subject.trim().slice(0, 160) || null : null;
 
   try {
+    // Only a tutor this student actually has — a class or a package with them.
+    // Any other id would file a "change my tutor" lead about a stranger.
     const tutor = await prisma.tutor.findFirst({
-      where: { id: input.tutorId, deletedAt: null },
+      where: {
+        id: tutorId,
+        deletedAt: null,
+        OR: [
+          { teachingSessions: { some: { studentId: user.id } } },
+          { tuitionPackages: { some: { studentId: user.id } } },
+        ],
+      },
       select: { id: true, displayName: true },
     });
-    if (!tutor) return { ok: false, message: "We could not find that tutor." };
+    if (!tutor) return { ok: false, message: "We could not find that tutor among yours." };
 
     const handoff = demandHandoff({
       kind: "tutor-change-request",
@@ -344,7 +363,7 @@ export async function requestATutorChange(input: {
         id: `${user.id}:${tutor.id}`,
         state: "open",
         openToOthers: false,
-        subject: input.subject?.trim() || null,
+        subject,
         curriculum: null,
         city: null,
         language: null,
@@ -434,7 +453,7 @@ export async function answerTutorProposal(input: {
   /** What the tutor will read as a message. `reply` only. */
   message?: string | null;
 }): Promise<ProposalReply> {
-  const user = await getServerUser();
+  const user = await getStudentUser();
   if (!user?.id) return { ok: false, message: "Please sign in again." };
 
   const answer = input.answer;
@@ -894,7 +913,7 @@ export async function bookDemo(input: {
   guardianEmail?: string;
   guardianConsent?: boolean;
 }): Promise<DemoBookingReply> {
-  const user = await getServerUser();
+  const user = await getStudentUser();
   if (!user?.id) return refused("Please sign in again.");
 
   const subject = String(input.subject ?? "").trim().slice(0, 160);
@@ -937,29 +956,41 @@ export async function bookDemo(input: {
     );
     if (consent.kind === "refuse") return refused(consent.message);
     if (consent.kind === "ask") return { kind: "refused", message: consent.message, guardian: true };
-    const guardian = consent.kind === "record" ? { email: consent.guardianEmail, at: new Date() } : null;
-    if (guardian) {
-      // The agreement is a fact the moment it is given, whatever happens to the
-      // booking below — so it is written first, in the exact words shown.
-      await prisma.consentRecord.create({
-        data: {
-          userId: user.id,
-          kind: "parent-for-minor",
-          granted: true,
-          statement: `${MINOR_CONSENT_STATEMENT} (Given on the demo booking sheet; guardian email ${guardian.email}.)`,
-        },
-      });
-    }
+    /**
+     * A pending request, not an agreement: the guardian is emailed a
+     * single-use link and confirms there (`guardian-consent.ts`); the free
+     * demo books meanwhile. It never clears a paid booking, and
+     * `guardianConsentAt` is no longer stamped here — nobody has agreed yet.
+     * Only the daily cap is read now, to refuse early: the request is written
+     * once this booking is not refused, so a taken hour neither emails the
+     * guardian about a demo that never happened nor spends one of the day's
+     * requests. The write counts again under a per-student lock
+     * (`recordGuardianRequest`), so parallel bookings cannot pass the cap.
+     */
+    const guardian =
+      consent.kind === "record"
+        ? {
+            studentId: user.id,
+            studentName: [user.firstName, user.lastName].filter(Boolean).join(" ").trim(),
+            guardianEmail: consent.guardianEmail,
+          }
+        : null;
+    if (guardian && (await guardianCapReached(user.id))) return refused(GUARDIAN_CAP_MESSAGE);
+    // A request goes on to the request path, whose own gate reads the row, so
+    // the row is written before the reply. Null is a cap a parallel booking
+    // used up since the check above: no row, so no request either.
+    const requested = async (reply: NotBooked): Promise<NotBooked> => {
+      if (guardian && (await requestGuardianConsent(guardian)) === null) return refused(GUARDIAN_CAP_MESSAGE);
+      return reply;
+    };
     const guardianColumns =
-      guardian && (await columnReady("DemoBooking", "guardianConsentAt"))
-        ? { guardianEmail: guardian.email, guardianConsentAt: guardian.at }
-        : {};
+      guardian && (await columnReady("DemoBooking", "guardianConsentAt")) ? { guardianEmail: guardian.guardianEmail } : {};
 
     const answered = asRequest(
       `Demo request for ${name} sent. ${first} will confirm it or offer another time — you will see the answer on your schedule.`,
     );
-    if (!tutor.acceptingStudents) return answered;
-    if (await blockRefusal(user.id, { studentId: user.id, tutorId: tutorUserId })) return answered;
+    if (!tutor.acceptingStudents) return requested(answered);
+    if (await blockRefusal(user.id, { studentId: user.id, tutorId: tutorUserId })) return requested(answered);
 
     // A day either side: which local date an instant falls on depends on the
     // zone, so `coveredByAvailability` reads the neighbouring dates too.
@@ -970,7 +1001,7 @@ export async function bookDemo(input: {
       new Date(when.getTime() + DAY_MS),
     );
     // No grid is a tutor who has not set their hours, not one free all week.
-    if (hours.grid.length === 0) return answered;
+    if (hours.grid.length === 0) return requested(answered);
 
     const candidate: SessionWindow = {
       id: "demo",
@@ -1013,6 +1044,12 @@ export async function bookDemo(input: {
         );
       }
 
+      // In the booking's transaction, so a booking that rolls back leaves no
+      // request behind; before its writes, so a cap a parallel booking used up
+      // since the check above refuses with nothing written.
+      const guardianToken = guardian ? await recordGuardianRequest(tx, guardian) : null;
+      if (guardian && guardianToken === null) return refused(GUARDIAN_CAP_MESSAGE);
+
       const booking = await tx.demoBooking.create({
         data: {
           studentId: user.id,
@@ -1050,10 +1087,15 @@ export async function bookDemo(input: {
         createdById: user.id,
         zone: hours.timezone,
       });
-      return { kind: "booked" as const, sessionId };
+      return { kind: "booked" as const, sessionId, guardianToken };
     });
 
+    if (outcome.kind === "request") return requested(outcome);
     if (outcome.kind !== "booked") return outcome;
+    // After the commit: sent from inside it, the email could announce a booking
+    // that then rolled back.
+    const emailed =
+      guardian && outcome.guardianToken ? await emailGuardianLink({ ...guardian, token: outcome.guardianToken }) : false;
 
     await announceDemo({
       sessionId: outcome.sessionId,
@@ -1070,7 +1112,13 @@ export async function bookDemo(input: {
     revalidatePath("/student");
     return {
       kind: "booked",
-      message: `Booked: ${subject} with ${name}. The classroom opens ten minutes before the start.`,
+      message: `Booked: ${subject} with ${name}. The classroom opens ten minutes before the start.${
+        !guardian
+          ? ""
+          : emailed
+            ? ` We have emailed ${guardian.guardianEmail} to confirm their agreement.`
+            : ` We could not email ${guardian.guardianEmail} to confirm their agreement. Invite them under Parent and family on your Account page, and they can agree from their own login.`
+      }`,
       sessionId: outcome.sessionId,
       studioHref: studioPath(outcome.sessionId),
       startsAt: when.toISOString(),

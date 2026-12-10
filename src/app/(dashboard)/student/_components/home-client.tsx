@@ -266,8 +266,9 @@ export function StudentHomeClient({
         // reviewed. Without them the row could never appear at all.
         classes: home.classes,
         invoiceId: inline?.invoiceId,
+        invoicePayable: inline?.invoicePayable,
       }).filter((item) => !resolved.has(item.id) && !(viewing && item.kind === "profile")),
-    [data, home.packages, home.outstandingInvoices, home.classes, inline?.invoiceId, resolved, now, viewing],
+    [data, home.packages, home.outstandingInvoices, home.classes, inline?.invoiceId, inline?.invoicePayable, resolved, now, viewing],
   );
 
   /**

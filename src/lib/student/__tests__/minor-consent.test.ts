@@ -123,6 +123,7 @@ describe("the gate, end to end from a date of birth", () => {
       statement: MINOR_CONSENT_STATEMENT,
       createdAt: NOW - 30 * DAY,
       revokedAt: null,
+      grantedByUserId: "parent_1",
       ...over,
     };
   }

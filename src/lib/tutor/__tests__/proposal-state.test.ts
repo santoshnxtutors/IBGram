@@ -223,6 +223,11 @@ describe("a sendable draft", () => {
       [{ pitch: "Hi.", rate: "1500.00", slots: SLOTS }, /at least \d+ characters/],
       [{ pitch: PITCH, rate: null, slots: SLOTS }, /hourly rate/],
       [{ pitch: PITCH, rate: "  ", slots: SLOTS }, /hourly rate/],
+      // Checked as money before it reaches a ::decimal cast in SQL.
+      [{ pitch: PITCH, rate: "-500", slots: SLOTS }, /number|more than zero/],
+      [{ pitch: PITCH, rate: "0", slots: SLOTS }, /more than zero/],
+      [{ pitch: PITCH, rate: "abc", slots: SLOTS }, /as a number/],
+      [{ pitch: PITCH, rate: "250000", slots: SLOTS }, /ceiling/],
       [{ pitch: PITCH, rate: "1500.00", slots: SLOTS.slice(0, 1) }, /at least 2 times/],
       [
         {

@@ -91,7 +91,7 @@ type Handler = (
 ) => void;
 
 const handlers = new Set<Handler>();
-const publishData = vi.fn();
+const publishData = vi.fn(async () => {});
 
 const room = {
   on: (event: string, handler: Handler) => {
@@ -100,6 +100,7 @@ const room = {
   off: (event: string, handler: Handler) => {
     handlers.delete(handler);
   },
+  state: "connected",
   localParticipant: { publishData },
 };
 

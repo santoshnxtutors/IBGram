@@ -123,7 +123,7 @@ function workRow(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  h.requireCapability.mockResolvedValue({ staffId: "me" });
+  h.requireCapability.mockResolvedValue({ staffId: "me", scopes: [] });
   h.workFindMany.mockResolvedValue([workRow()]);
   h.workCount.mockResolvedValue(0);
   h.workGroupBy.mockResolvedValue([]);
@@ -202,7 +202,7 @@ describe("my work today renders", () => {
   });
 
   it("tells a cutover sign-in with no staff row why its list is empty", async () => {
-    h.requireCapability.mockResolvedValue({ staffId: "env:owner" });
+    h.requireCapability.mockResolvedValue({ staffId: "env:owner", scopes: [] });
     const html = await render(WorkPage);
     expect(html).toContain("no staff record yet");
     // And it asked the database nothing, because there is no id to ask about.
@@ -235,7 +235,7 @@ describe("my work today renders", () => {
   });
 
   it("shows no duty switches to a cutover sign-in, which nothing is routed to", async () => {
-    h.requireCapability.mockResolvedValue({ staffId: "env:owner" });
+    h.requireCapability.mockResolvedValue({ staffId: "env:owner", scopes: [] });
     const html = await render(WorkPage);
     expect(html).not.toContain("Pause my queue");
     expect(h.staffFindUnique).not.toHaveBeenCalled();
@@ -440,5 +440,48 @@ describe("the cover desk renders", () => {
     h.leadGroupBy.mockRejectedValue(Object.assign(new Error("relation"), { code: "P2021" }));
     const html = await render(CoverPage);
     expect(html).toContain("Phase 4 migration");
+  });
+});
+
+/** Record reach: the shared screens show and count only the work a person can see. */
+describe("record reach on the work screens", () => {
+  const OWN = { staffId: "me", scopes: [], reach: { mode: "own", staffIds: ["me"], teamIds: [] } };
+  const TEAM = { staffId: "me", scopes: [], reach: { mode: "team", staffIds: ["me", "bala"], teamIds: ["t-1"] } };
+
+  it("shows an 'own' viewer only their own raised hands, and counts only those", async () => {
+    h.requireCapability.mockResolvedValue(OWN);
+    await render(ProblemsPage);
+    expect(h.workFindMany.mock.calls[0]![0].where).toEqual({
+      AND: [{ needsHelp: true, status: "open" }, { assigneeId: { in: ["me"] } }],
+    });
+    expect(JSON.stringify(h.workCount.mock.calls[0]![0].where)).toContain('"assigneeId":{"in":["me"]}');
+  });
+
+  it("shows an 'all' viewer every raised hand", async () => {
+    h.requireCapability.mockResolvedValue({ staffId: "me", scopes: [], reach: { mode: "all", staffIds: [], teamIds: [] } });
+    await render(ProblemsPage);
+    expect(h.workFindMany.mock.calls[0]![0].where).toEqual({ needsHelp: true, status: "open" });
+  });
+
+  it("counts a 'team' viewer's cover desk inside their team, and offers no every-queue return", async () => {
+    h.requireCapability.mockResolvedValue(TEAM);
+    const html = await render(CoverPage);
+    expect(h.leadGroupBy.mock.calls[0]![0].where).toEqual({
+      AND: [{ closedAt: null }, { OR: [{ ownerId: { in: ["me", "bala"] } }, { teamId: { in: ["t-1"] } }] }],
+    });
+    for (const [args] of h.workGroupBy.mock.calls) {
+      expect(args.where.AND[1]).toEqual({ assigneeId: { in: ["me", "bala"] } });
+    }
+    expect(html).not.toContain("Return everything past its date");
+    expect(html).toContain("returned on schedule");
+  });
+
+  it("gives no number for a call about a lead outside the viewer's reach", async () => {
+    h.requireCapability.mockResolvedValue(OWN);
+    h.workFindMany.mockResolvedValue([workRow({ leadId: "lead-1" })]);
+    await render(WorkPage);
+    expect(h.leadFindMany.mock.calls[0]![0].where).toEqual({
+      AND: [{ id: { in: ["lead-1"] } }, { ownerId: { in: ["me"] } }],
+    });
   });
 });

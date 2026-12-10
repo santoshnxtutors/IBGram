@@ -12,6 +12,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   signedIn: true,
   capabilityOk: true,
+  /** Held on top of the macro's own capability, e.g. money.rates. */
+  extraCapabilities: [] as string[],
   scopes: [] as unknown[],
   macro: null as null | Record<string, unknown>,
   operation: null as null | { action: string; surface: string },
@@ -40,7 +42,7 @@ vi.mock("../access", () => ({
     state.calls.push({ fn: "requireConfirmed", args: { capability, reason } });
     if (!state.capabilityOk) throw new AccessDeniedError(capability, "missing-capability");
     if (reason.trim().length < 8) throw new AccessDeniedError(capability, "no-reason");
-    return { staffId: "staff-1", capabilities: new Set([capability]), scopes: state.scopes };
+    return { staffId: "staff-1", capabilities: new Set([capability, ...state.extraCapabilities]), scopes: state.scopes };
   },
 }));
 
@@ -118,6 +120,7 @@ const REASON = "Clearing the spam wave from Monday";
 beforeEach(() => {
   state.signedIn = true;
   state.capabilityOk = true;
+  state.extraCapabilities = [];
   state.scopes = [];
   state.macro = { ...LEAD_MACRO };
   state.operation = null;
@@ -295,6 +298,34 @@ describe("macro bulk actions", () => {
     const run = state.calls.find((call) => call.fn === "runMacro")?.args as { targets: unknown[]; filters: unknown[] };
     expect(run.targets).toHaveLength(2);
     expect(run.filters).toEqual([{ key: "status", op: "is", value: "new" }]);
+  });
+
+  /** A tutor's rate is money.rates: "run on everyone over 500" would reveal who charges that. */
+  it("drops a rate filter from the run unless the actor holds money.rates", async () => {
+    const runOverRate = async () => {
+      state.calls = [];
+      await runMacroBulkAction({
+        macroId: "macro-1",
+        selection: { mode: "matching", excluded: [], estimated: 1 },
+        filters: "hourlyRate:gt:500~status:is:active",
+        reason: REASON,
+      });
+      return (state.calls.find((call) => call.fn === "runMacro")?.args as { filters: unknown[] }).filters;
+    };
+    state.macro = { ...LEAD_MACRO, surface: "tutors", actions: [{ type: "setField", field: "status", value: "paused" }] };
+    state.idsMatching = { ids: ["tutor-1"], truncated: false };
+    state.runMacroResult = {
+      macroName: "Close as spam",
+      operationId: "op-2",
+      total: 1,
+      succeeded: 1,
+      failed: 0,
+      undoableUntil: new Date("2026-12-15T10:00:00.000Z"),
+    };
+
+    expect(await runOverRate()).toEqual([{ key: "status", op: "is", value: "active" }]);
+    state.extraCapabilities = ["money.rates"];
+    expect(await runOverRate()).toHaveLength(2);
   });
 
   it("undoes a macro run under the surface's capability, with the macro restore", async () => {

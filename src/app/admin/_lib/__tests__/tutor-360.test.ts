@@ -99,6 +99,8 @@ let showContact = false;
 
 let showMoney = true;
 
+let showRates = true;
+
 vi.mock("../access", async (importOriginal) => ({
   // isMissingTableError is the REAL one: it is the predicate under test when a
   // section reads a table the migration has not created, and a copy of it here
@@ -108,7 +110,7 @@ vi.mock("../access", async (importOriginal) => ({
   // `money.view` gates the earnings section, which declines to query
   // without it. The real `can` reads cookies and cannot run here.
   can: vi.fn(async (capability: string) =>
-    capability === "money.view" ? showMoney : true,
+    capability === "money.view" ? showMoney : capability === "money.rates" ? showRates : true,
   ),
 }));
 
@@ -170,6 +172,7 @@ beforeEach(() => {
   // Reset with the rest of the fixture state: a spec that withholds
   // `money.view` must not leave the next one blind to payments.
   showMoney = true;
+  showRates = true;
   calls.length = 0;
   for (const key of Object.keys(args)) delete args[key];
   plan = { "tutor.findFirst": TUTOR };
@@ -218,6 +221,22 @@ describe("loadTutor360 — the record itself", () => {
   it("hands a Decimal over as a plain number, so a client component can hold it", async () => {
     const record = (await loadTutor360("tutor_1", NOW))!;
     expect(record.hourlyRate).toBe(2500);
+  });
+
+  it("neither reads nor returns the rate without money.rates", async () => {
+    showRates = false;
+    showMoney = false;
+    // As Prisma answers a select that left the columns out.
+    const { hourlyRate: _rate, currency: _currency, ...withoutRate } = TUTOR;
+    plan["tutor.findFirst"] = withoutRate;
+
+    const record = (await loadTutor360("tutor_1", NOW))!;
+
+    const select = (args["tutor.findFirst"]![0] as { select: Record<string, unknown> }).select;
+    expect(select).toMatchObject({ hourlyRate: false, currency: false });
+    expect(record).not.toHaveProperty("hourlyRate");
+    expect(record).not.toHaveProperty("currency");
+    expect(JSON.stringify(record)).not.toContain("2500");
   });
 });
 
@@ -592,6 +611,28 @@ describe("loadTutor360 — section contents", () => {
 
     const where = (args["auditLog.findMany"]![0] as { where: Record<string, unknown> }).where;
     expect(where).toEqual({ entityType: "Tutor", entityId: "tutor_1" });
+  });
+
+  it("does not name a money field an audit row changed without money.view", async () => {
+    plan["auditLog.findMany"] = [
+      {
+        id: "audit_1",
+        action: "tutor.update",
+        metadata: null,
+        beforeJson: { status: "draft", hourlyRate: "2000", payoutUpiId: "a@upi" },
+        afterJson: { status: "active", hourlyRate: "2500", payoutUpiId: "b@upi", bankAccount: { ifsc: "X" } },
+        createdAt: NOW,
+        actor: { username: "santosh" },
+      },
+    ];
+
+    showMoney = false;
+    const hidden = (await loadTutor360("tutor_1", NOW))!.sections.audit;
+    expect(hidden.ok && hidden.data.rows[0]!.changedFields).toEqual(["status"]);
+
+    showMoney = true;
+    const shown = (await loadTutor360("tutor_1", NOW))!.sections.audit;
+    expect(shown.ok && shown.data.rows[0]!.changedFields).toEqual(["status", "hourlyRate", "payoutUpiId", "bankAccount"]);
   });
 
   it("falls back to the username on the audit row when there is no actor relation", async () => {

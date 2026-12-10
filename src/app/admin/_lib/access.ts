@@ -11,13 +11,17 @@ import { prisma } from "@/lib/db";
 import { getAdminSession, type AdminSession } from "./admin-auth";
 import {
   type Capability,
+  type DataReach,
   type StaffLevelName,
   LEGACY_ROLE_TO_LEVEL,
   MIN_REASON_LENGTH,
   effectiveCapabilities,
+  isDataReach,
   outranks,
   requiresReason,
 } from "./capabilities";
+import { reportingLine } from "./access-rules";
+import { GRANT_SELECT, LEGACY_GRANT_SELECT, ROLE_SELECT, roleOf, withRoleFallback } from "./role-columns";
 import { IMPERSONATION_COOKIE, verifyTicket } from "./impersonation-ticket";
 import { isWithinScope, type ScopeRef, type ScopeRow } from "./scope";
 
@@ -43,6 +47,15 @@ export type StaffContext = {
   level: StaffLevelName;
   capabilities: ReadonlySet<Capability>;
   scopes: ScopeRow[];
+  /** Their access role, if they hold one (null for L0 and the pre-migration window). */
+  roleId: string | null;
+  roleName: string | null;
+  /**
+   * Whose owned records they see (leads, work items). `staffIds`/`teamIds` are
+   * filled only for "team": themselves, everyone below them in the reporting
+   * line, and the members of every team they are on or lead.
+   */
+  reach: ReachRef;
   /** True while this request is running as someone else. */
   impersonating: { userId: string; label: string } | null;
   ip: string | null;
@@ -52,6 +65,33 @@ export type StaffContext = {
 };
 
 export { MIN_REASON_LENGTH };
+
+export type ReachRef = { mode: DataReach; staffIds: string[]; teamIds: string[] };
+
+/** Every record. Also the reach of the cron actors: "team"/"own" would match no rows for an `env:` id. */
+export const REACH_ALL: ReachRef = { mode: "all", staffIds: [], teamIds: [] };
+
+/**
+ * Expand a "team" reach into the ids the filters need. Cheap: the staff table
+ * is a few dozen rows, and only people on team reach pay for it.
+ *
+ * The same tree as `loadHierarchy`, leavers included: offboarding hands none of
+ * their open leads or work on, so their manager has to keep seeing it.
+ */
+async function resolveReach(staffId: string, mode: DataReach): Promise<ReachRef> {
+  if (mode !== "team") return { mode, staffIds: [staffId], teamIds: [] };
+  const [nodes, memberships, led] = await Promise.all([
+    prisma.staffMember.findMany({ select: { id: true, reportsToId: true } }),
+    prisma.teamMember.findMany({ where: { staffId, leftAt: null }, select: { teamId: true } }),
+    prisma.team.findMany({ where: { leadId: staffId }, select: { id: true } }),
+  ]);
+  const teamIds = [...new Set([...memberships.map((m) => m.teamId), ...led.map((t) => t.id)])];
+  const mates = teamIds.length
+    ? await prisma.teamMember.findMany({ where: { teamId: { in: teamIds }, leftAt: null }, select: { staffId: true } })
+    : [];
+  const line = reportingLine(nodes.map((n) => ({ staffId: n.id, reportsToId: n.reportsToId })), staffId);
+  return { mode, staffIds: [...new Set([staffId, ...line, ...mates.map((m) => m.staffId)])], teamIds };
+}
 
 export class AccessDeniedError extends Error {
   constructor(
@@ -160,31 +200,41 @@ export const getStaffContext = cache(async (): Promise<StaffContext | null> => {
           id: string;
           level: string;
           status: string;
-          grants: Array<{ capability: string; expiresAt: Date | null }>;
+          dataReach?: string | null;
+          role?: { id: string; name: string; capabilities: string[] } | null;
+          grants: Array<{ capability: string; expiresAt: Date | null; effect?: string | null }>;
           scopes: ScopeRow[];
         } | null;
       }
     | null = null;
   let staffTablesReady = true;
+  let rolesReady = true;
 
   try {
-    user = await prisma.user.findFirst({
-      where,
-      select: {
-        id: true,
-        username: true,
-        email: true,
-        staffMember: {
-          select: {
-            id: true,
-            level: true,
-            status: true,
-            grants: { select: { capability: true, expiresAt: true } },
-            scopes: { select: { kind: true, refId: true, startedAt: true, endedAt: true } },
+    // Roles and allow/deny came with phase17; before it runs, the same read
+    // without them (role-columns.ts), so the console keeps working.
+    const read = await withRoleFallback((withRoles) =>
+      prisma.user.findFirst({
+        where,
+        select: {
+          id: true,
+          username: true,
+          email: true,
+          staffMember: {
+            select: {
+              id: true,
+              level: true,
+              status: true,
+              ...(withRoles ? ROLE_SELECT : {}),
+              grants: { select: withRoles ? GRANT_SELECT : LEGACY_GRANT_SELECT },
+              scopes: { select: { kind: true, refId: true, startedAt: true, endedAt: true } },
+            },
           },
         },
-      },
-    });
+      }),
+    );
+    user = read.result as typeof user;
+    rolesReady = read.rolesReady;
   } catch (error) {
     // Only "the table does not exist" — the pre-migration window. Any other
     // database failure must propagate: treating a dropped connection or a
@@ -231,6 +281,9 @@ export const getStaffContext = cache(async (): Promise<StaffContext | null> => {
       level,
       capabilities: effectiveCapabilities(level),
       scopes: [],
+      roleId: null,
+      roleName: null,
+      reach: REACH_ALL,
       impersonating,
       ...meta,
     };
@@ -260,6 +313,9 @@ export const getStaffContext = cache(async (): Promise<StaffContext | null> => {
       level: "owner",
       capabilities: effectiveCapabilities("owner"),
       scopes: [],
+      roleId: null,
+      roleName: null,
+      reach: REACH_ALL,
       impersonating,
       ...meta,
     };
@@ -268,14 +324,21 @@ export const getStaffContext = cache(async (): Promise<StaffContext | null> => {
   if (staff.status !== "active") return null;
 
   markSeen(staff.id);
+  const level = staff.level as StaffLevelName;
+  // L0 sees every record. Everyone else: their stored reach, "all" before the
+  // migration (what they had), and "all" for a value this build does not know.
+  const reachMode: DataReach = level === "owner" || !rolesReady || !isDataReach(staff.dataReach) ? "all" : staff.dataReach;
   return {
     staffId: staff.id,
     userId: user.id,
     username: user.username,
     email: user.email,
-    level: staff.level as StaffLevelName,
-    capabilities: effectiveCapabilities(staff.level as StaffLevelName, staff.grants),
+    level,
+    capabilities: effectiveCapabilities(level, staff.grants, new Date(), roleOf(staff, rolesReady)),
     scopes: staff.scopes,
+    roleId: rolesReady ? (staff.role?.id ?? null) : null,
+    roleName: rolesReady ? (staff.role?.name ?? null) : null,
+    reach: await resolveReach(staff.id, reachMode),
     impersonating,
     ...meta,
   };
@@ -420,6 +483,7 @@ export async function requireConfirmed(
 export async function canSeeContactDetails(): Promise<boolean> {
   const ctx = await getStaffContext();
   if (!ctx) return false;
+  // L1 sees contacts by level until pii.reveal is in the Senior Admin role (owner decision pending).
   return ctx.level === "owner" || ctx.level === "lead";
 }
 

@@ -445,22 +445,31 @@ export function PackageScheduler() {
  * ticked past the 24-hour boundary between the two clicks. The plan's test is
  * "the figure shown matches the figure charged"; this is what makes it true
  * rather than usually true.
+ *
+ * Without `money.rates` (`seesFees` false) there is no quote: the server
+ * refuses one, because the quote IS the fee. "Cancel" opens the confirm
+ * straight away and sends only the class, who cancelled and the reason; the
+ * server prices it itself and never says the figure back.
  */
 export function SessionRowActions({
   sessionId,
   status,
   tutorZone,
   mayManage,
+  seesFees,
   href,
 }: {
   sessionId: string;
   status: string;
   tutorZone: string;
   mayManage: boolean;
+  seesFees: boolean;
   href: string;
 }) {
   const [result, setResult] = useState<SessionActionResult | null>(null);
   const [quote, setQuote] = useState<QuotedCancellation | null>(null);
+  // The unquoted confirm, for staff who cannot be shown a fee.
+  const [confirming, setConfirming] = useState(false);
   const [cancelledBy, setCancelledBy] = useState<string>("student");
   const [moving, setMoving] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -502,6 +511,11 @@ export function SessionRowActions({
             style={CONTROL}
             disabled={pending}
             onClick={() => {
+              if (!seesFees) {
+                setConfirming(true);
+                setResult(null);
+                return;
+              }
               const form = new FormData();
               form.append("sessionId", sessionId);
               form.append("cancelledBy", cancelledBy);
@@ -517,7 +531,9 @@ export function SessionRowActions({
               });
             }}
           >
-            {cancelledBy === "no-show" ? "Quote no-show fee" : "Quote cancellation"}
+            {seesFees
+              ? cancelledBy === "no-show" ? "Quote no-show fee" : "Quote cancellation"
+              : cancelledBy === "no-show" ? "Mark no-show" : "Cancel class"}
           </button>
         </>
       ) : null}
@@ -552,13 +568,16 @@ export function SessionRowActions({
         </form>
       ) : null}
 
-      {quote ? (
+      {quote || confirming ? (
         <form
           action={(form) =>
             startTransition(async () => {
               const outcome = await cancelSessionAction(form);
               setResult(outcome);
-              if (outcome.ok) setQuote(null);
+              if (outcome.ok) {
+                setQuote(null);
+                setConfirming(false);
+              }
             })
           }
           style={{
@@ -568,30 +587,34 @@ export function SessionRowActions({
             gap: "4px",
             padding: "4px 6px",
             borderRadius: "var(--ac-radius-sm)",
-            border: `1px solid ${quote.waived ? "var(--ac-green-600)" : "var(--ac-orange-500)"}`,
-            background: quote.waived ? "var(--ac-ok-50)" : "var(--ac-warn-50)",
+            border: `1px solid ${!quote ? "var(--ac-line-strong)" : quote.waived ? "var(--ac-green-600)" : "var(--ac-orange-500)"}`,
+            background: !quote ? "var(--ac-surface)" : quote.waived ? "var(--ac-ok-50)" : "var(--ac-warn-50)",
           }}
         >
-          <input type="hidden" name="sessionId" value={quote.sessionId} />
-          <input type="hidden" name="cancelledBy" value={quote.reason} />
-          {/* The instant and the figure the operator is looking at, sent back
-              so the charge is computed from the same two inputs. */}
-          <input type="hidden" name="quotedAt" value={quote.quotedAt} />
-          <input type="hidden" name="fee" value={quote.fee} />
+          <input type="hidden" name="sessionId" value={quote?.sessionId ?? sessionId} />
+          <input type="hidden" name="cancelledBy" value={quote?.reason ?? cancelledBy} />
+          {quote ? (
+            <>
+              {/* The instant and the figure the operator is looking at, sent back
+                  so the charge is computed from the same two inputs. */}
+              <input type="hidden" name="quotedAt" value={quote.quotedAt} />
+              <input type="hidden" name="fee" value={quote.fee} />
 
-          <span
-            style={{
-              fontSize: "var(--ac-text-xs)",
-              fontWeight: 600,
-              color: quote.waived ? "var(--ac-ok)" : "var(--ac-warn)",
-            }}
-          >
-            {quote.waived ? "No charge" : `Fee ${quote.fee} ${quote.currency}`}
-            {quote.consumesSession ? " · uses a session" : ""}
-          </span>
-          <span style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-2)" }}>
-            {quote.explanation}
-          </span>
+              <span
+                style={{
+                  fontSize: "var(--ac-text-xs)",
+                  fontWeight: 600,
+                  color: quote.waived ? "var(--ac-ok)" : "var(--ac-warn)",
+                }}
+              >
+                {quote.waived ? "No charge" : `Fee ${quote.fee} ${quote.currency}`}
+                {quote.consumesSession ? " · uses a session" : ""}
+              </span>
+              <span style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-2)" }}>
+                {quote.explanation}
+              </span>
+            </>
+          ) : null}
 
           <input
             type="text"
@@ -603,7 +626,7 @@ export function SessionRowActions({
             style={{ ...FIELD, height: "26px", minWidth: "12rem" }}
           />
           <button type="submit" style={CONTROL} disabled={pending}>
-            {quote.reason === "no-show" ? "Confirm no-show" : "Confirm cancellation"}
+            {(quote?.reason ?? cancelledBy) === "no-show" ? "Confirm no-show" : "Confirm cancellation"}
           </button>
         </form>
       ) : null}

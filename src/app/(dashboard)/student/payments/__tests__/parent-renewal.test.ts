@@ -204,6 +204,7 @@ describe("startPackageRenewal — a parent paying for a child", () => {
         statement: MINOR_CONSENT_STATEMENT,
         createdAt: new Date(NOW - 10 * DAY),
         revokedAt: null,
+        grantedByUserId: "parent_1",
       },
     ]);
 

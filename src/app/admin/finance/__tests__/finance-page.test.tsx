@@ -55,7 +55,7 @@ vi.mock("@/app/admin/_components/AdminShell", () => ({
 }));
 
 vi.mock("@/app/admin/_lib/access", () => ({
-  requireCapability: vi.fn(async () => ({ staffId: "viewer-1" })),
+  requireCapability: vi.fn(async () => viewer.current),
   // By code only. A blanket catch would report "not migrated" for an outage.
   isMissingTableError: (e: unknown) => (e as { code?: string })?.code === "P2021",
 }));
@@ -71,6 +71,11 @@ vi.mock("next/navigation", () => ({
   redirect: () => {
     throw new Error("redirect");
   },
+}));
+
+/** Who is looking. The page's shared reads are keyed by what they may see. */
+const viewer = vi.hoisted(() => ({
+  current: { staffId: "viewer-1", capabilities: new Set<string>(["money.view", "money.rates"]) },
 }));
 
 const Page = (await import("../page")).default;
@@ -346,5 +351,26 @@ describe("the page's database use", () => {
     vi.setSystemTime(clock + 60_000);
     await render();
     expect(h.payment).toHaveBeenCalledTimes(2);
+  });
+
+  it("never serves one viewer's shared read to a viewer with different finance rights", async () => {
+    const readOnly = viewer.current;
+    // Clear of the read the case above left fresh a second ago.
+    clock += 120_000;
+    vi.setSystemTime(clock);
+    try {
+      await render();
+      expect(h.payment).toHaveBeenCalledTimes(1);
+      viewer.current = { staffId: "finance-1", capabilities: new Set([...readOnly.capabilities, "money.approve"]) };
+      await render();
+      expect(h.payment).toHaveBeenCalledTimes(2);
+
+      // Rights that are not finance do not split it: same money rights, same read.
+      viewer.current = { staffId: "viewer-2", capabilities: new Set([...readOnly.capabilities, "leads.view"]) };
+      await render();
+      expect(h.payment).toHaveBeenCalledTimes(2);
+    } finally {
+      viewer.current = readOnly;
+    }
   });
 });

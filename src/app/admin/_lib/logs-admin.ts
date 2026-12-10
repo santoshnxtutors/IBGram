@@ -6,6 +6,7 @@ import { getStaffContext, isMissingTableError, requireConfirmed } from "./access
 import { EXPORT_APPROVAL_THRESHOLD, exportNeedsApproval, mutateAs, recordExport } from "./audit";
 import { EXPORT_REQUEST_TTL_DAYS, toCsv } from "./export";
 import { maskEmail } from "./masking";
+import { NO_ROWS, scopeWhere, withScope } from "./scope";
 
 /**
  * The logs console — one door, one row shape.
@@ -736,14 +737,28 @@ const WORK_TONE: Record<string, LogTone> = {
   cancelled: "idle",
 };
 
+/**
+ * The work items the signed-in person may see: work is an owned record, so an
+ * "own" or "team" reach narrows this log like it narrows the queue. Signed-out
+ * never gets this far; it fails closed all the same.
+ */
+async function workReach(): Promise<Record<string, unknown> | null> {
+  const ctx = await getStaffContext();
+  return ctx ? scopeWhere(ctx, "work") : NO_ROWS;
+}
+
 async function loadStaffWork(filters: LogFilters, take: number): Promise<LogPage> {
-  const where: Record<string, unknown> = {
-    ...windowWhere(filters.days, filters.before),
-    ...(filters.kind === "help" ? { needsHelp: true } : filters.kind ? { status: filters.kind } : {}),
-    ...(filters.q
-      ? { OR: [{ title: contains(filters.q) }, { subjectId: contains(filters.q) }, { type: contains(filters.q) }] }
-      : {}),
-  };
+  const reach = await workReach();
+  const where: Record<string, unknown> = withScope(
+    {
+      ...windowWhere(filters.days, filters.before),
+      ...(filters.kind === "help" ? { needsHelp: true } : filters.kind ? { status: filters.kind } : {}),
+      ...(filters.q
+        ? { OR: [{ title: contains(filters.q) }, { subjectId: contains(filters.q) }, { type: contains(filters.q) }] }
+        : {}),
+    },
+    reach,
+  );
 
   const [rows, matched, allTime] = await Promise.all([
     prisma.workItem.findMany({
@@ -764,7 +779,7 @@ async function loadStaffWork(filters: LogFilters, take: number): Promise<LogPage
       },
     }),
     prisma.workItem.count({ where }),
-    prisma.workItem.count(),
+    prisma.workItem.count({ where: withScope({}, reach) }),
   ]);
 
   return {
@@ -978,13 +993,14 @@ async function countOr(run: () => Promise<number>): Promise<number | null> {
 export async function loadLogsOverview(days = 7, now: number = Date.now()): Promise<LogsOverview> {
   const gte = new Date(now - days * 24 * 60 * 60 * 1000);
   const when = { createdAt: { gte } };
+  const reach = await workReach();
 
   const [activity, signIns, searches, work, exports, audit, failedSignIns, reveals, pending, automation] =
     await Promise.all([
       countOr(() => prisma.activityLog.count({ where: when })),
       countOr(() => prisma.accessLog.count({ where: when })),
       countOr(() => prisma.searchLog.count({ where: when })),
-      countOr(() => prisma.workItem.count({ where: when })),
+      countOr(() => prisma.workItem.count({ where: withScope(when, reach) })),
       countOr(() => prisma.exportLog.count({ where: when })),
       countOr(() => prisma.auditLog.count({ where: when })),
       countOr(() => prisma.accessLog.count({ where: { ...when, outcome: "failed" } })),
@@ -1223,7 +1239,8 @@ export async function loadPerson360(userId: string): Promise<Person360 | null> {
 
     strand("work", "Work assigned", "Work items this person holds or has closed.", async () => {
       if (!staffId) return { rows: [], total: 0 };
-      const where = { assigneeId: staffId };
+      // Only the items the viewer's own reach covers, as on the queue itself.
+      const where = withScope({ assigneeId: staffId }, await workReach());
       const [rows, total] = await Promise.all([
         prisma.workItem.findMany({
           where,

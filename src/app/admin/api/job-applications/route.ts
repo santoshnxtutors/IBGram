@@ -19,6 +19,9 @@ export async function GET(request: NextRequest) {
       orderBy: [{ createdAt: "desc" }],
       take: 300,
       include: { job: { select: { slug: true, title: true, department: true } } },
+      // Expected pay is money, the page's rule: not read without money.view,
+      // so it is absent from the JSON rather than blanked in it.
+      omit: { expectedCompensation: !ctx.capabilities.has("money.view") },
     }),
     canSeeContactDetails(),
   ]);

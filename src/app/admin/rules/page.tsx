@@ -3,7 +3,7 @@ import { KILL_SWITCH_KEY, parseRule } from "@/lib/automation/types";
 
 import { AdminShell } from "../_components/AdminShell";
 import { AdminEmptyState, AdminPageHeader } from "../_components/AdminPrimitives";
-import { isMissingTableError, requireCapability } from "../_lib/access";
+import { can, isMissingTableError, requireCapability } from "../_lib/access";
 import { canEverFire, describeConditions, describeTrigger } from "../_lib/rule-options";
 import { Ledger, type LedgerColumn } from "../_ui/ledger";
 import { StatusDot, Timestamp } from "../_ui/marks";
@@ -172,6 +172,9 @@ const COLUMNS: Array<LedgerColumn<RuleRow>> = [
 
 export default async function RulesPage() {
   await requireCapability("automation.manage");
+  // Automation is not finance: without money.view the builder does not offer
+  // money fields, and rule-actions.ts refuses a condition or a test on one.
+  const showMoney = await can("money.view");
 
   let rules: RuleRow[] = [];
   let staff: Array<{ id: string; label: string }> = [];
@@ -315,7 +318,7 @@ export default async function RulesPage() {
             />
           </Section>
 
-          <RuleBuilder rules={summaries} staff={staff} />
+          <RuleBuilder rules={summaries} staff={staff} showMoney={showMoney} />
         </>
       )}
     </AdminShell>

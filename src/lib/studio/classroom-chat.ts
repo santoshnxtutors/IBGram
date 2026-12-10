@@ -12,6 +12,7 @@ import { storeUpload } from "@/lib/uploads";
 import { blockRefusalAmong } from "@/lib/chat/safety";
 
 import { isStudioNotMigrated } from "./provision";
+import { admittedTo } from "./admission";
 
 /**
  * The in-class chat, as a Phase 7 thread.
@@ -124,6 +125,8 @@ async function contextFor(sessionId: string, userId: string): Promise<Context | 
     // `removed` and not `leftAt`: pressing Leave is not leaving the class, and
     // `decideJoin` lets that person straight back in.
     if (!room || !me || me.removed) return NOT_YOURS;
+    // Waiting outside is not in the class: no reading or writing its chat.
+    if (!(await admittedTo(room.id, me))) return NOT_YOURS;
 
     const thread = await threadFor(room.id, room.session.subject, room.participants);
     return { ok: true, room, roster: room.participants, me, thread };

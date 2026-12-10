@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { tableReady } from "@/lib/admin/schema-ready";
 import { prisma } from "@/lib/db";
+import { PARENT_ROLES, normaliseRole } from "@/lib/student/family";
 import {
   DISPATCH_RECIPIENT_CAP,
   dispatchEvent,
@@ -14,6 +15,7 @@ import {
 import { isSeated, staffReplyRefusal } from "../conversations/staff-reply";
 import { AccessDeniedError, isMissingTableError, requireCapability, requireConfirmed } from "./access";
 import { AuditRequiredError, mutateAs } from "./audit";
+import { scopeWhere, withScope } from "./scope";
 import {
   BROADCAST_STAFF,
   BROADCAST_USERS,
@@ -22,6 +24,7 @@ import {
   directPairKey,
   isAudienceType,
   isPlaceholderUserId,
+  parentRoleSpellings,
   type AudienceFilter,
 } from "./threads";
 
@@ -464,10 +467,14 @@ export async function replyAsStaffAction(form: FormData): Promise<ThreadActionRe
         }
 
         // Status, outcome and `completedAt` in one statement, as the work
-        // queue's own "Done" writes them.
+        // queue's own "Done" writes them. Only follow-ups inside the replier's
+        // reach: one on a queue they cannot see is its holder's to close.
         if (closeFollowUp) {
           await tx.workItem.updateMany({
-            where: { type: "followup", subjectType: "Thread", subjectId: threadId, status: "open" },
+            where: withScope(
+              { type: "followup", subjectType: "Thread", subjectId: threadId, status: "open" },
+              scopeWhere(ctx, "work"),
+            ),
             data: { status: "done", outcome: "done", completedAt: now },
           });
         }
@@ -592,7 +599,7 @@ export async function openSupportThreadAction(form: FormData): Promise<ThreadAct
         ? "tutor"
         : person.accountType === "student"
           ? "student"
-          : person.familyMemberships.some((m) => m.role === "parent" || m.role === "guardian")
+          : person.familyMemberships.some((m) => PARENT_ROLES.includes(normaliseRole(m.role)))
             ? "parent"
             : "student";
 
@@ -827,7 +834,7 @@ export async function sendBroadcastAction(input: {
 
     const filter = audience.data as AudienceFilter;
     const people = await prisma.user.findMany({
-      where: audienceWhere(filter),
+      where: audienceWhere(filter, await parentRoleSpellings()),
       select: {
         id: true,
         email: true,

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { LessonClock } from "./LessonClock";
 
 /**
  * The bar along the bottom.
@@ -40,6 +41,9 @@ type Props = {
   onToggleLowBandwidth: () => void;
   onLeave: () => void;
   onEndForAll: () => void;
+  /** The class's times, epoch ms, for the lesson clock. */
+  startsAt?: number;
+  endsAt?: number;
 };
 
 function Button({
@@ -94,6 +98,8 @@ export function Controls({
   onToggleLowBandwidth,
   onLeave,
   onEndForAll,
+  startsAt,
+  endsAt,
 }: Props) {
   const [confirmEnd, setConfirmEnd] = useState(false);
 
@@ -102,6 +108,7 @@ export function Controls({
       className="flex flex-wrap items-center justify-center gap-2 rounded-[var(--ac-radius)] border p-2"
       style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface)" }}
     >
+      {startsAt !== undefined && endsAt !== undefined && <LessonClock startsAt={startsAt} endsAt={endsAt} />}
       {canPublish && (
         <>
           <Button

@@ -51,7 +51,8 @@ export type TutorEditorExtras = {
   slug: string;
   name: string;
   login: TutorLoginState;
-  fees: TutorFeeState;
+  /** Null for a viewer without `money.rates`: the rate is not even read for them. */
+  fees: TutorFeeState | null;
   locations: TutorLocationChoice[];
   /** False when this database has no `isPrimary` column yet. */
   locationsReady: boolean;
@@ -83,7 +84,10 @@ function placeLabel(row: {
   return parts.join(", ") || row.cityName;
 }
 
-export async function loadTutorEditorExtras(idOrSlug: string): Promise<TutorEditorExtras | null> {
+export async function loadTutorEditorExtras(
+  idOrSlug: string,
+  { rates = false }: { rates?: boolean } = {},
+): Promise<TutorEditorExtras | null> {
   const tutor = await prisma.tutor.findFirst({
     where: { OR: [{ id: idOrSlug }, { slug: idOrSlug }] },
     select: {
@@ -93,8 +97,8 @@ export async function loadTutorEditorExtras(idOrSlug: string): Promise<TutorEdit
       email: true,
       phone: true,
       userId: true,
-      hourlyRate: true,
-      currency: true,
+      hourlyRate: rates,
+      currency: rates,
       owner: { select: { email: true, username: true, status: true, lastLoginAt: true } },
     },
   });
@@ -145,11 +149,13 @@ export async function loadTutorEditorExtras(idOrSlug: string): Promise<TutorEdit
       profileEmail: tutor.email,
       profilePhone: tutor.phone,
     },
-    fees: {
-      // Decimal -> string once, at the loader. Never Number().
-      hourlyRate: tutor.hourlyRate == null ? null : tutor.hourlyRate.toString(),
-      currency: tutor.currency || "INR",
-    },
+    fees: rates
+      ? {
+          // Decimal -> string once, at the loader. Never Number().
+          hourlyRate: tutor.hourlyRate == null ? null : tutor.hourlyRate.toString(),
+          currency: tutor.currency || "INR",
+        }
+      : null,
     locations,
     locationsReady,
   };

@@ -60,8 +60,9 @@ type Row = {
   currentPeriodEnd: Date | null;
   cancelAtPeriodEnd: boolean;
   cancelReason: string | null;
-  priceAmount: { toString(): string } | null;
-  currency: string;
+  /** Finance (`money.rates`): both absent for a viewer without it. */
+  priceAmount?: { toString(): string } | null;
+  currency?: string;
   interval: string;
   earnedForMonth: string | null;
   grantedById: string | null;
@@ -147,7 +148,9 @@ export default async function AdminSubscriptionsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireCapability("tutors.plan");
+  const viewer = await requireCapability("tutors.plan");
+  // What a tutor pays for their plan is a price: finance, not plan admin.
+  const showPrices = viewer.capabilities.has("money.rates");
   const query = await searchParams;
 
   const plan = typeof query.plan === "string" && isPlan(query.plan) ? query.plan : null;
@@ -193,8 +196,8 @@ export default async function AdminSubscriptionsPage({
           currentPeriodEnd: true,
           cancelAtPeriodEnd: true,
           cancelReason: true,
-          priceAmount: true,
-          currency: true,
+          priceAmount: showPrices,
+          currency: showPrices,
           interval: true,
           earnedForMonth: true,
           grantedById: true,
@@ -323,14 +326,20 @@ export default async function AdminSubscriptionsPage({
           <span style={{ color: "var(--ac-ink-3)" }}>No end date</span>
         ),
     },
-    {
-      key: "priceAmount",
-      header: "Charged",
-      width: "8rem",
-      align: "right",
-      hideOnMobile: true,
-      cell: (row) => <Money amount={row.priceAmount ? row.priceAmount.toString() : null} currency={row.currency} />,
-    },
+    ...(showPrices
+      ? [
+          {
+            key: "priceAmount",
+            header: "Charged",
+            width: "8rem",
+            align: "right",
+            hideOnMobile: true,
+            cell: (row) => (
+              <Money amount={row.priceAmount ? row.priceAmount.toString() : null} currency={row.currency ?? "INR"} />
+            ),
+          } satisfies LedgerColumn<Row>,
+        ]
+      : []),
     {
       key: "act",
       header: "Change it",

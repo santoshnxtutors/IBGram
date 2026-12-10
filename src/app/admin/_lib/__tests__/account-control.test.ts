@@ -244,6 +244,10 @@ vi.mock("@/lib/db", () => {
     consentRecord: table("ConsentRecord", db.consentRecords),
     payment: table("Payment", db.payments),
     auditLog: table("AuditLog", db.auditLogs),
+    // forceSignOut's hierarchy check (staff.ts assertMayManage) reads the tree.
+    // Reads only: presence writes keep failing quietly, as before.
+    staffMember: { findMany: table("StaffMember", db.staffMembers).findMany },
+    teamMember: { findMany: async () => [] },
     // Guarded by `isMissingTableError` in the module under test, so the stub
     // has to be able to behave like an unmigrated database.
     tutorVerification: {
@@ -918,12 +922,56 @@ describe("forceSignOut", () => {
     );
     const reason = "Shared password reported — ticket 4431.";
 
-    await expect(forceSignOut({ userId: "user-lead2", reason })).rejects.toThrow(/at or above your own level/);
+    await expect(forceSignOut({ userId: "user-lead2", reason })).rejects.toThrow(/below your own level/);
     await expect(forceSignOut({ userId: "user-super", reason })).rejects.toThrow(/at or above your own level/);
-    await expect(forceSignOut({ userId: "user-staff", reason })).rejects.toThrow(/at or above your own level/);
+    await expect(forceSignOut({ userId: "user-staff", reason })).rejects.toThrow(/can't change your own access/);
     expect(db.sessions.filter((row) => row.id !== "sess-3" && row.revokedAt !== null)).toEqual([]);
 
     await expect(forceSignOut({ userId: "user-priya", reason })).resolves.toMatchObject({ sessions: 2 });
+  });
+
+  it("lets a manager holding access.manage sign out their own report, but not an Executive outside their team", async () => {
+    Object.assign(db.staffMembers[0]!, {
+      level: "manager",
+      grants: [{ capability: "access.manage", expiresAt: null }],
+    });
+    db.users.push(
+      { id: "user-mine", username: "mine", deletedAt: null },
+      { id: "user-other", username: "other", deletedAt: null },
+    );
+    db.staffMembers.push(
+      { id: "staff-mine", userId: "user-mine", level: "operator", status: "active", reportsToId: "staff-1", grants: [], scopes: [] },
+      { id: "staff-other", userId: "user-other", level: "operator", status: "active", reportsToId: null, grants: [], scopes: [] },
+    );
+    const expiresAt = new Date("2026-12-01T00:00:00.000Z");
+    db.sessions.push(
+      { id: "sess-mine", userId: "user-mine", revokedAt: null, expiresAt },
+      { id: "sess-outside", userId: "user-other", revokedAt: null, expiresAt },
+    );
+    const reason = "Shared password reported — ticket 4432.";
+
+    await expect(forceSignOut({ userId: "user-other", reason })).rejects.toThrow(/own team/);
+    expect(db.sessions.find((row) => row.id === "sess-outside")!.revokedAt).toBeNull();
+
+    await expect(forceSignOut({ userId: "user-mine", reason })).resolves.toMatchObject({ sessions: 1 });
+  });
+
+  it("signs out a leaver outside the manager's team: they have no console access left to protect", async () => {
+    // A tutor-login reset of a leaver who still teaches calls this; refusing it
+    // left their old sessions alive after the password changed.
+    Object.assign(db.staffMembers[0]!, {
+      level: "manager",
+      grants: [{ capability: "access.manage", expiresAt: null }],
+    });
+    db.users.push({ id: "user-left", username: "left", deletedAt: null });
+    db.staffMembers.push(
+      { id: "staff-left", userId: "user-left", level: "operator", status: "offboarded", reportsToId: null, grants: [], scopes: [] },
+    );
+    db.sessions.push({ id: "sess-left", userId: "user-left", revokedAt: null, expiresAt: new Date("2026-12-01T00:00:00.000Z") });
+
+    await expect(
+      forceSignOut({ userId: "user-left", reason: "Password reset for a leaver who still teaches — ticket 4433." }),
+    ).resolves.toMatchObject({ sessions: 1 });
   });
 });
 

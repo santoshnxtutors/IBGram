@@ -596,8 +596,8 @@ function record(overrides: Record<string, unknown> = {}) {
       searchedFor: "Arjun Menon",
     }),
     consents: ok([
-      { id: "x1", kind: "recording", granted: true, statement: "I agree to recording.", createdAt: new Date("2026-03-01"), revokedAt: null },
-      { id: "x2", kind: "__proto__", granted: false, statement: "No marketing.", createdAt: new Date("2026-03-02"), revokedAt: new Date("2026-04-01") },
+      { id: "x1", kind: "recording", granted: true, statement: "I agree to recording.", createdAt: new Date("2026-03-01"), revokedAt: null, given: "Yes" },
+      { id: "x2", kind: "__proto__", granted: false, statement: "No marketing.", createdAt: new Date("2026-03-02"), revokedAt: new Date("2026-04-01"), given: "Refused" },
     ]),
     activity: ok([{ id: "a1", path: "/admin/students/sp-1", createdAt: new Date("2026-11-09"), viewer: "Asha Rao" }]),
     audit: ok({
@@ -632,6 +632,12 @@ const PANELS = [
 ];
 
 describe("student 360 page", () => {
+  // The money blocks are left out for a viewer without finance access, so the
+  // record is read by somebody who holds it unless a test says otherwise.
+  beforeEach(() => {
+    h.staffContext.mockResolvedValue({ level: "operator", capabilities: new Set(["money.view", "money.rates"]) });
+  });
+
   it("renders all eleven panels for a full record", async () => {
     const html = await render(record());
     for (const heading of PANELS) {
@@ -726,37 +732,44 @@ describe("student 360 page", () => {
     expect(html).not.toContain("NaN");
   });
 
-  it("says why the payments panel is blank rather than showing an empty ledger", async () => {
-    /**
-     * `money.view` gates /admin/payments; this record rendered the same amounts
-     * behind `people.view`, which every operator holds. The module now declines
-     * to query without the capability, and the panel has to say so.
-     *
-     * An empty table would read as "this student has never paid" — an operator
-     * who chases that is worse off than one who is told they cannot see it.
-     */
+  it("shows what checkout reads a consent as, not Yes for every granted row", async () => {
+    // Review: a guardian-email request read "Yes" here while checkout refused it.
+    const pending =
+      "No. Requested by the student by email and not yet confirmed by a parent; a linked parent or the office has to give it.";
     const html = await render(
       record({
-        payments: ok({
-          visible: false,
-          otherCurrencies: [],
-          rows: [],
-          currency: "INR",
-          paidTotal: "0.00",
-          pendingTotal: "0.00",
-          hasPending: false,
-          byStatus: [],
-          lastPaidAt: null,
-          matchedBy: "link-or-email" as const, unlinkedCount: 0,
-          matchedEmail: { masked: "—", value: null },
-        }),
+        consents: ok([
+          { id: "x3", kind: "parent-for-minor", granted: true, statement: "I am the parent.", createdAt: new Date("2026-03-03"), revokedAt: null, given: pending },
+          { id: "x4", kind: "parent-for-minor", granted: true, statement: "I am the parent.", createdAt: new Date("2026-03-04"), revokedAt: null, given: "Yes, by Priya M." },
+        ]),
       }),
     );
+    expect(html).toContain(`data-label="Given">${pending}<`);
+    expect(html).toContain('data-label="Given">Yes, by Priya M.<');
+    expect(html).not.toContain('data-label="Given">Yes<');
+  });
 
-    expect(html).toContain("needs the money capability");
-    expect(html).not.toContain("No payment is recorded");
-    // The headline metric must not read as a real zero either.
-    expect(html).not.toContain(">0<");
+  it("leaves the money tile and blocks out for a viewer without money.view", async () => {
+    // Out, not "—" or a "needs the money capability" note: the brief's rule
+    // for every money surface.
+    h.staffContext.mockResolvedValue({ level: "operator", capabilities: new Set(["people.view"]) });
+    const html = await render(record());
+
+    expect(html).toContain("Arjun Menon");
+    for (const text of ["Paid", "Payments", "Packages", "money capability", "12,000", "1,500"]) {
+      expect(html, text).not.toContain(text);
+    }
+  });
+
+  it("leaves a package's rate and what is owed at it out when rates are blocked", async () => {
+    h.staffContext.mockResolvedValue({ level: "lead", capabilities: new Set(["money.view"]) });
+    const html = await render(record());
+
+    expect(html).toContain("Packages");
+    expect(html).toContain("3 of 8 used");
+    for (const text of ["Rate", "Still owed", "worth", "1,500", "7,500"]) {
+      expect(html, text).not.toContain(text);
+    }
   });
 
   it("warns loudly on a deleted account", async () => {
@@ -922,10 +935,11 @@ const gone = {
 const consent = {
   id: "c1", kind: "recording", label: "Class recording", granted: true,
   statement: "I agree that IB Gram may record my child's online classes.",
-  createdAt: new Date("2026-03-01"), revokedAt: null, subject: "Priya Menon",
+  createdAt: new Date("2026-03-01"), revokedAt: null, subject: "Priya Menon", grantedBy: "Priya Menon",
 };
 const revoked = { ...consent, id: "c2", revokedAt: new Date("2026-05-01") };
 const refused = { ...consent, id: "c3", granted: false, revokedAt: null };
+const PARENTAL = [{ value: "parent-for-minor", label: "Parent consent for a minor" }, ...KINDS];
 
 function renderClient(ui: React.ReactElement) {
   return renderToString(ui).replaceAll("<!-- -->", "");
@@ -956,6 +970,56 @@ describe("FamilyDetail renders", () => {
     expect(html).toContain("Record a consent");
     // No reason dialog until something is clicked.
     expect(html).not.toContain('role="dialog"');
+  });
+
+  it("names who gave a parent's agreement, not the child it is recorded for", () => {
+    // Review: a linked parent's grant is written on the CHILD's record, and the
+    // row read "given by <child>", crediting the child with the parent's grant.
+    const parental = { ...consent, id: "c4", kind: "parent-for-minor", label: "Parent consent for a minor", subject: "Arjun Menon" };
+    const unsigned = { ...parental, id: "c5", grantedBy: null };
+    const html = renderClient(<FamilyDetail
+        family={{ id: "f1", name: "Menon household", notes: null, current: [parent, child], former: [], payer: parent, primaryOutOfSync: false }}
+        consents={[parental, unsigned]}
+        mayManage={false}
+        closeHref="/admin/families"
+        roleOptions={ROLES}
+        consentOptions={KINDS}
+      />,
+    );
+    expect(html).toContain("Parent consent for a minor — given by Priya Menon, for Arjun Menon");
+    expect(html).toContain("Parent consent for a minor — given (grantor not recorded), for Arjun Menon");
+    expect(html).not.toContain("by Arjun Menon");
+  });
+
+  it("asks which student a parent's agreement is for, and offers only the students", () => {
+    const form = (current: Array<typeof parent>, consentOptions: typeof KINDS) =>
+      renderClient(<FamilyDetail
+          family={{ id: "f1", name: "Menon household", notes: null, current, former: [], payer: parent, primaryOutOfSync: false }}
+          consents={[]}
+          mayManage
+          closeHref="/admin/families"
+          roleOptions={ROLES}
+          consentOptions={consentOptions}
+        />,
+      );
+
+    const parental = form([parent, child], PARENTAL);
+    expect(parental).toContain("Which student it is for");
+    expect(parental).toContain("Pick the student");
+    expect(parental).toContain('<option value="u2">Arjun Menon</option>');
+    expect(parental).not.toContain('<option value="u1">');
+    expect(parental).not.toContain("The family as a whole");
+    // React escapes the apostrophes.
+    expect(parental).toContain("Checkout reads a parent&#x27;s agreement only from the student&#x27;s own record");
+
+    // No student in the household: say so, rather than offer nobody.
+    expect(form([parent], PARENTAL)).toContain("Nobody in this family is a student yet. Add the student first");
+
+    // Every other kind may still be recorded for the household as a whole.
+    const other = form([parent, child], KINDS);
+    expect(other).toContain("Who consented");
+    expect(other).toContain("The family as a whole");
+    expect(other).toContain('<option value="u1">Priya Menon</option>');
   });
 
   it("an empty household with no payer", () => {

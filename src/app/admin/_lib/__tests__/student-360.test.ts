@@ -174,6 +174,8 @@ const FAMILY = {
   primaryContactId: "user_2",
   createdAt: new Date("2026-02-01T00:00:00.000Z"),
   updatedAt: new Date("2026-10-01T00:00:00.000Z"),
+  // Read by the audit trail, which finds a family consent's rows by it.
+  consents: [] as Array<{ id: string; createdAt: Date }>,
   members: [
     {
       id: "fm_1",
@@ -909,6 +911,21 @@ describe("loadStudent360 — families", () => {
     // The guardian was still in the household in March, so they belong in the
     // parents list then and not now.
     expect(before.data.parents.map((parent) => parent.userId)).toEqual(["user_2", "user_3"]);
+  });
+
+  it("leaves a sibling whose role was imported as \"Student\" out of the parents", async () => {
+    const sibling = {
+      ...FAMILY.members[0]!,
+      id: "fm_9",
+      userId: "user_9",
+      role: "Student",
+      user: { ...FAMILY.members[0]!.user, id: "user_9", firstName: "Kabir", username: "kabir", email: "kabir@example.com" },
+    };
+    plan["family.findMany"] = [{ ...FAMILY, members: [...FAMILY.members, sibling] }];
+    const families = (await loadStudent360("sp_1", NOW))!.families;
+    if (!families.ok) throw new Error("expected a families section");
+
+    expect(families.data.parents.map((parent) => parent.userId)).toEqual(["user_2"]);
   });
 
   it("reads a complete empty record for a student in no family at all", async () => {
@@ -1690,8 +1707,91 @@ describe("loadStudent360 — consent, activity and the audit trail", () => {
 
     const consents = (await loadStudent360("sp_1", NOW))!.consents;
     if (!consents.ok) throw new Error("expected a consents section");
-    expect(consents.data).toEqual(rows);
+    expect(consents.data).toEqual(rows.map((row) => ({ ...row, given: "Yes" })));
     expect(args["consentRecord.findMany"]![0]).toMatchObject({ where: { userId: "user_1" } });
+  });
+
+  describe("the Given column reads a parent's agreement the way checkout does", () => {
+    /**
+     * Review: every granted row read "Yes", guardian-email requests and the
+     * student's own ticks included, on the screen an operator opens for a
+     * "consent missing" ticket — while checkout refused all of them.
+     */
+    const at = new Date("2026-03-01T00:00:00.000Z");
+    const row = (id: string, extra: Record<string, unknown> = {}) => ({
+      id,
+      kind: "parent-for-minor",
+      granted: true,
+      statement: "I am the parent or legal guardian of this student, who is under 18.",
+      createdAt: at,
+      revokedAt: null,
+      grantedByUserId: null,
+      confirmedAt: null,
+      ...extra,
+    });
+    const ROWS = [
+      row("by_parent", { grantedByUserId: "user_2" }),
+      row("by_staff", { grantedByUserId: "staff_9" }),
+      row("by_owner", { grantedByUserId: "env:owner" }),
+      row("pending"),
+      row("confirmed", { confirmedAt: at }),
+      row("tick"),
+      // Withdrawn by staff: still never a grant checkout counted.
+      row("tick_withdrawn", { revokedAt: at }),
+      row("refused", { granted: false, grantedByUserId: "staff_9" }),
+      row("marketing", { kind: "marketing" }),
+    ];
+
+    beforeEach(() => {
+      plan["consentRecord.findMany"] = (callArgs: unknown) =>
+        // The guardian-email lookup: the two rows that carry a token hash.
+        "confirmTokenHash" in (callArgs as { where: object }).where ? [{ id: "pending" }, { id: "confirmed" }] : ROWS;
+      plan["user.findMany"] = [
+        { id: "user_2", firstName: "Meera", lastName: "Sharma", username: "meera", staffMember: null },
+        { id: "staff_9", firstName: "Asha", lastName: "Nair", username: "asha", staffMember: { id: "sm_9" } },
+      ];
+    });
+
+    it("says Yes only for a grant that counts, naming who gave it, and why the rest do not", async () => {
+      const consents = (await loadStudent360("sp_1", NOW))!.consents;
+      if (!consents.ok) throw new Error("expected a consents section");
+
+      const tick = "No. The student's own tick, which a linked parent or the office has to confirm.";
+      expect(Object.fromEntries(consents.data.map((c) => [c.id, c.given]))).toEqual({
+        // Masked like the rest of the family for a viewer without contact details.
+        by_parent: "Yes, by Meera S.",
+        by_staff: "Yes, by the office (Asha Nair)",
+        by_owner: "Yes, by the office (owner)",
+        pending:
+          "No. Requested by the student by email and not yet confirmed by a parent; a linked parent or the office has to give it.",
+        confirmed:
+          "No. A guardian confirmed the student's email request, which does not clear a paid booking; a linked parent or the office has to give it.",
+        tick,
+        tick_withdrawn: tick,
+        refused: "Refused, by the office (Asha Nair)",
+        marketing: "Yes",
+      });
+      // No account id travels to the page with the row.
+      expect(JSON.stringify(consents.data)).not.toContain("user_2");
+    });
+
+    it("matches the token hash in the database and never selects it", async () => {
+      await loadStudent360("sp_1", NOW);
+      const [main, emailed] = args["consentRecord.findMany"]! as Array<{ where: object; select: object }>;
+      expect(main!.select).toMatchObject({ grantedByUserId: true, confirmedAt: true });
+      expect(emailed).toEqual({
+        where: { id: { in: ["pending", "confirmed", "tick", "tick_withdrawn"] }, confirmTokenHash: { not: null } },
+        select: { id: true },
+      });
+      expect(Object.keys(main!.select)).not.toContain("confirmTokenHash");
+    });
+
+    it("gives a viewer who reads contact details the grantor's full name", async () => {
+      showContact = true;
+      const consents = (await loadStudent360("sp_1", NOW))!.consents;
+      if (!consents.ok) throw new Error("expected a consents section");
+      expect(consents.data.find((c) => c.id === "by_parent")!.given).toBe("Yes, by Meera Sharma");
+    });
   });
 
   it("reads activity and audit against both the account and the profile id", async () => {
@@ -1702,10 +1802,10 @@ describe("loadStudent360 — consent, activity and the audit trail", () => {
       where: { entityId: { in: ["user_1", "sp_1"] } },
     });
     expect(args["auditLog.findMany"]![0]).toMatchObject({
-      where: { entityId: { in: ["user_1", "sp_1"] } },
+      where: { OR: expect.arrayContaining([{ entityId: { in: ["user_1", "sp_1"] } }]) },
     });
     expect(args["auditLog.count"]![0]).toMatchObject({
-      where: { entityId: { in: ["user_1", "sp_1"] } },
+      where: { OR: expect.arrayContaining([{ entityId: { in: ["user_1", "sp_1"] } }]) },
     });
   });
 
@@ -1714,7 +1814,7 @@ describe("loadStudent360 — consent, activity and the audit trail", () => {
     plan["tuitionPackage.findMany"] = [{ id: "pk_1" }];
     await loadStudent360("sp_1", NOW);
     expect(args["auditLog.findMany"]![0]).toMatchObject({
-      where: { entityId: { in: ["user_1", "sp_1", "pk_1"] } },
+      where: { OR: expect.arrayContaining([{ entityId: { in: ["user_1", "sp_1", "pk_1"] } }]) },
     });
   });
 
@@ -1722,7 +1822,7 @@ describe("loadStudent360 — consent, activity and the audit trail", () => {
     plan["studentProfile.findFirst"] = null;
     await loadStudent360("user_1", NOW);
     expect(args["auditLog.findMany"]![0]).toMatchObject({
-      where: { entityId: { in: ["user_1"] } },
+      where: { OR: expect.arrayContaining([{ entityId: { in: ["user_1"] } }]) },
     });
   });
 
@@ -1753,6 +1853,30 @@ describe("loadStudent360 — consent, activity and the audit trail", () => {
     // Counted separately from the page of rows, so the figure stays right past
     // the 40-row cap.
     expect(audit.data.total).toBe(57);
+  });
+
+  it("does not name a money field an audit row changed for a viewer without money.view", async () => {
+    const row = {
+      id: "audit_2",
+      action: "package.topup",
+      entityType: "TuitionPackage",
+      metadata: { reason: "Family asked for four more sessions." },
+      beforeJson: { sessionsTotal: 8, ratePerSession: "1500.00" },
+      afterJson: { sessionsTotal: 12, ratePerSession: "1800.00" },
+      createdAt: new Date("2026-11-04T00:00:00.000Z"),
+      actor: null,
+    };
+    plan["auditLog.findMany"] = [row];
+
+    showMoney = false;
+    const without = (await loadStudent360("sp_1", NOW))!.audit;
+    if (!without.ok) throw new Error("expected an audit section");
+    expect(without.data.rows[0]!.changedFields).toEqual(["sessionsTotal"]);
+
+    showMoney = true;
+    const withMoney = (await loadStudent360("sp_1", NOW))!.audit;
+    if (!withMoney.ok) throw new Error("expected an audit section");
+    expect(withMoney.data.rows[0]!.changedFields).toEqual(["sessionsTotal", "ratePerSession"]);
   });
 
   it("lists at most twelve fields when there is no before image to diff against", async () => {
@@ -1843,6 +1967,336 @@ describe("loadStudent360 — consent, activity and the audit trail", () => {
     if (!audit.ok || !activity.ok) throw new Error("expected both sections");
     expect(audit.data).toEqual({ rows: [], total: 0 });
     expect(activity.data).toEqual([]);
+  });
+});
+
+describe("loadStudent360 — family changes on the audit trail", () => {
+  /**
+   * A family change is filed on the family, on a member's row (the student
+   * side's older rows carry nothing else), or on another member's account with
+   * the family in its metadata, as the console's change to a parent's chat is.
+   * The records operators open are the students', so each covered student's
+   * trail has to show it. The mock answers the WHERE the way Postgres would,
+   * for the filters the trail uses, and refuses any other.
+   */
+  function matchesWhere(row: Record<string, unknown>, where: Record<string, unknown>): boolean {
+    return Object.entries(where).every(([key, condition]) => {
+      if (key === "OR") return (condition as Array<Record<string, unknown>>).some((clause) => matchesWhere(row, clause));
+      if (typeof condition !== "object" || condition === null) return row[key] === condition;
+      if ("in" in condition) return (condition as { in: unknown[] }).in.includes(row[key]);
+      if ("gte" in condition || "lte" in condition) {
+        const { gte, lte } = condition as { gte?: Date; lte?: Date };
+        const at = (row[key] as Date).getTime();
+        return (!gte || at >= gte.getTime()) && (!lte || at <= lte.getTime());
+      }
+      if ("path" in condition) {
+        const { path, equals } = condition as { path: string[]; equals: unknown };
+        let value: unknown = row[key];
+        for (const step of path) value = value && typeof value === "object" ? (value as Record<string, unknown>)[step] : undefined;
+        return value === equals;
+      }
+      throw new Error(`This mock cannot answer ${key}: ${JSON.stringify(condition)}`);
+    });
+  }
+
+  const DIYA = {
+    ...USER,
+    id: "user_4",
+    email: "diya.sharma@gmail.com",
+    username: "diya",
+    firstName: "Diya",
+    createdAt: new Date("2026-03-01T00:00:00.000Z"),
+  };
+  const HOUSEHOLD = {
+    ...FAMILY,
+    members: [
+      ...FAMILY.members,
+      {
+        id: "fm_4",
+        userId: DIYA.id,
+        role: "student",
+        isPrimary: false,
+        joinedAt: new Date("2026-03-01T00:00:00.000Z"),
+        leftAt: null,
+        user: { id: DIYA.id, firstName: "Diya", lastName: "Sharma", username: "diya", email: DIYA.email, status: "active" },
+      },
+    ],
+  };
+  const OTHER = {
+    ...FAMILY,
+    id: "fam_2",
+    name: "Rao household",
+    members: [{ ...FAMILY.members[0]!, id: "fm_9", userId: "user_9", user: { ...FAMILY.members[0]!.user, id: "user_9" } }],
+  };
+
+  const row = (id: string, fields: Record<string, unknown>) => ({
+    id,
+    metadata: null,
+    beforeJson: null,
+    afterJson: null,
+    createdAt: NOW,
+    actor: { firstName: "Asha", lastName: "Nair", username: "asha" },
+    ...fields,
+  });
+  const ROWS = [
+    // The console's change to Meera's chat: on her account, the family in its metadata.
+    row("console_chat", {
+      action: "family.parent_permissions_changed",
+      entityType: "User",
+      entityId: "user_2",
+      metadata: { familyId: "fam_1", reason: "Both students asked us on the phone." },
+      beforeJson: { permissions: {} },
+      afterJson: { permissions: { chat: true } },
+    }),
+    // Diya's own change from her account page, on Meera's membership.
+    row("student_chat", {
+      action: "family.parent_permissions_changed",
+      entityType: "FamilyMember",
+      entityId: "fm_2",
+      metadata: { familyId: "fam_1" },
+      beforeJson: { permissions: { chat: true } },
+      afterJson: { permissions: {} },
+      actor: { firstName: "Diya", lastName: "Sharma", username: "diya" },
+    }),
+    // Written before these rows carried the family: found by the membership alone.
+    row("old_removal", { action: "family.parent_removed", entityType: "FamilyMember", entityId: "fm_3", afterJson: { leftAt: "2026-05-01" } }),
+    row("primary", { action: "family.primary.set", entityType: "Family", entityId: "fam_1", afterJson: { primaryContactId: "user_2" } }),
+    // Another household's, and Meera's own account business: on neither student's trail.
+    row("other_add", { action: "family.member.add", entityType: "User", entityId: "user_9", metadata: { familyId: "fam_2" } }),
+    row("other_end", { action: "family.member.end", entityType: "FamilyMember", entityId: "fm_9", metadata: { familyId: "fam_2" } }),
+    row("other_primary", { action: "family.primary.set", entityType: "Family", entityId: "fam_2" }),
+    row("parent_reset", { action: "student.password_reset_sent", entityType: "User", entityId: "user_2", metadata: { via: "backend" } }),
+  ];
+  const HOUSEHOLD_ROWS = ["console_chat", "student_chat", "old_removal", "primary"];
+
+  const whereOf = (callArgs: unknown) => (callArgs as { where: Record<string, unknown> }).where;
+
+  beforeEach(() => {
+    plan["family.findMany"] = (callArgs: unknown) => {
+      const userId = (whereOf(callArgs) as { members: { some: { userId: string } } }).members.some.userId;
+      return [HOUSEHOLD, OTHER].filter((family) => family.members.some((member) => member.userId === userId));
+    };
+    plan["auditLog.findMany"] = (callArgs: unknown) => ROWS.filter((entry) => matchesWhere(entry, whereOf(callArgs)));
+    plan["auditLog.count"] = (callArgs: unknown) => ROWS.filter((entry) => matchesWhere(entry, whereOf(callArgs))).length;
+  });
+
+  async function trailOf(student: typeof USER) {
+    plan["studentProfile.findFirst"] = student.id === USER.id ? PROFILE : null;
+    plan["user.findUnique"] = student;
+    const record = (await loadStudent360(student.id, NOW))!;
+    if (!record.audit.ok) throw new Error("expected an audit section");
+    return record.audit.data;
+  }
+
+  it("shows the console's change to a parent's chat on each student it covers", async () => {
+    for (const student of [USER, DIYA]) {
+      const trail = await trailOf(student);
+      expect(trail.rows.find((entry) => entry.id === "console_chat"), `${student.firstName}'s record`).toMatchObject({
+        action: "family.parent_permissions_changed",
+        actor: "Asha Nair",
+        reason: "Both students asked us on the phone.",
+        changedFields: ["permissions"],
+      });
+    }
+  });
+
+  it("shows a student's own change to a parent on their record and their sibling's, and nothing from another household", async () => {
+    for (const student of [DIYA, USER]) {
+      const trail = await trailOf(student);
+      expect(trail.rows.map((entry) => entry.id).sort(), `${student.firstName}'s record`).toEqual([...HOUSEHOLD_ROWS].sort());
+      // The count reads the same rows as the list.
+      expect(trail.total).toBe(HOUSEHOLD_ROWS.length);
+    }
+    expect(args["auditLog.count"]!.map(whereOf)).toEqual(args["auditLog.findMany"]!.map(whereOf));
+  });
+
+  it("shows family rows without money.view, and still reads no package without it", async () => {
+    showMoney = false;
+    const trail = await trailOf(USER);
+    expect(trail.rows.map((entry) => entry.id).sort()).toEqual([...HOUSEHOLD_ROWS].sort());
+    expect(calls).not.toContain("tuitionPackage.findMany");
+  });
+
+  it("still reads the trail when the Family table is not there yet", async () => {
+    plan["family.findMany"] = Object.assign(new Error('relation "Family" does not exist'), { code: "P2021" });
+    plan["auditLog.findMany"] = [ROWS[0]];
+
+    const record = (await loadStudent360("sp_1", NOW))!;
+    expect(record.families.ok).toBe(false);
+    if (!record.audit.ok) throw new Error("expected an audit section");
+    expect(record.audit.data.rows.map((entry) => entry.id)).toEqual(["console_chat"]);
+  });
+
+  const MEERA = { ...USER, id: "user_2", email: "meera.sharma@gmail.com", username: "meera", firstName: "Meera" };
+  const RAJ = { ...USER, id: "user_3", email: "raj.sharma@gmail.com", username: "raj", firstName: "Raj" };
+  const at = (iso: string) => new Date(iso);
+  const idsOf = (trail: { rows: Array<{ id: string }> }) => trail.rows.map((entry) => entry.id).sort();
+
+  function answer(rows: Array<Record<string, unknown>>) {
+    plan["auditLog.findMany"] = (callArgs: unknown) => rows.filter((entry) => matchesWhere(entry, whereOf(callArgs)));
+    plan["auditLog.count"] = (callArgs: unknown) => rows.filter((entry) => matchesWhere(entry, whereOf(callArgs))).length;
+  }
+
+  it("names an entityId in every branch, so an AuditLog index finds the family rows and the family filter only narrows them", async () => {
+    // A metadata filter on its own is served by no index: Postgres read the
+    // whole of AuditLog for it, on every record of anyone in a family.
+    plan["family.findMany"] = [{ ...HOUSEHOLD, consents: [{ id: "con_1", createdAt: at("2026-04-10T10:00:00.000Z") }] }];
+    await trailOf(USER);
+
+    const branches = whereOf(args["auditLog.findMany"]![0]).OR as Array<Record<string, unknown>>;
+    expect(branches.length).toBeGreaterThan(4);
+    expect(branches.filter((branch) => !("entityId" in branch))).toEqual([]);
+    // The one with no id to name, for consent.record rows written before they
+    // named their consent, is held to a two-minute window on the
+    // (entityType, entityId, createdAt) index.
+    const unnamed = branches.filter((branch) => branch.entityId === null);
+    expect(unnamed).toHaveLength(1);
+    expect(unnamed[0]).toMatchObject({ entityType: "ConsentRecord", createdAt: { gte: expect.any(Date), lte: expect.any(Date) } });
+    const window = unnamed[0]!.createdAt as { gte: Date; lte: Date };
+    expect(window.lte.getTime() - window.gte.getTime()).toBeLessThanOrEqual(2 * 60_000);
+    expect(whereOf(args["auditLog.count"]![0])).toEqual(whereOf(args["auditLog.findMany"]![0]));
+  });
+
+  it("shows a parent the student removed the household's changes up to the day they left, and their own removal after it", async () => {
+    // Aarav removed Raj (fm_3) from his account page on 1 May.
+    answer([
+      row("before", { action: "family.primary.set", entityType: "Family", entityId: "fam_1", metadata: { familyId: "fam_1" }, createdAt: at("2026-04-01T00:00:00.000Z") }),
+      // removeLinkedParent stamps leftAt, then writes this row a few milliseconds later.
+      row("raj_removed", {
+        action: "family.parent_removed",
+        entityType: "FamilyMember",
+        entityId: "fm_3",
+        metadata: { familyId: "fam_1" },
+        createdAt: at("2026-05-01T00:00:00.040Z"),
+        actor: { firstName: "Aarav", lastName: "Sharma", username: "aarav" },
+      }),
+      row("after", {
+        action: "family.parent_permissions_changed",
+        entityType: "User",
+        entityId: "user_2",
+        metadata: { familyId: "fam_1", reason: "Both students asked us on the phone." },
+        createdAt: at("2026-06-01T00:00:00.000Z"),
+      }),
+      row("after_member", { action: "family.parent_removed", entityType: "FamilyMember", entityId: "fm_2", metadata: { familyId: "fam_1" }, createdAt: at("2026-06-02T00:00:00.000Z") }),
+      row("raj_own", { action: "student.update", entityType: "User", entityId: "user_3", createdAt: at("2026-07-01T00:00:00.000Z") }),
+    ]);
+
+    const raj = await trailOf(RAJ);
+    expect(idsOf(raj)).toEqual(["before", "raj_own", "raj_removed"]);
+    expect(raj.total).toBe(3);
+    // Somebody still in the family sees all of it, and none of Raj's own account.
+    expect(idsOf(await trailOf(USER))).toEqual(["after", "after_member", "before", "raj_removed"]);
+  });
+
+  it("shows a student added by mistake and taken out only what happened to the household before they left", async () => {
+    const KABIR = { ...USER, id: "user_6", email: "kabir.rao@gmail.com", username: "kabir", firstName: "Kabir", lastName: "Rao" };
+    const kabir = {
+      ...FAMILY.members[0]!,
+      id: "fm_6",
+      userId: KABIR.id,
+      joinedAt: at("2026-04-20T00:00:00.000Z"),
+      leftAt: at("2026-04-21T00:00:00.000Z") as Date | null,
+      user: { ...FAMILY.members[0]!.user, id: KABIR.id, firstName: "Kabir", lastName: "Rao", username: "kabir" },
+    };
+    plan["family.findMany"] = [{ ...HOUSEHOLD, members: [...HOUSEHOLD.members, kabir] }];
+    answer([
+      row("primary", { action: "family.primary.set", entityType: "Family", entityId: "fam_1", metadata: { familyId: "fam_1" }, createdAt: at("2026-04-01T00:00:00.000Z") }),
+      row("added", { action: "family.member.add", entityType: "User", entityId: "user_6", metadata: { familyId: "fam_1" }, createdAt: at("2026-04-20T00:00:00.000Z") }),
+      row("ended", {
+        action: "family.member.end",
+        entityType: "FamilyMember",
+        entityId: "fm_6",
+        metadata: { familyId: "fam_1", reason: "Added to the wrong family by mistake." },
+        createdAt: at("2026-04-21T00:00:00.030Z"),
+      }),
+      row("later_chat", { action: "family.parent_permissions_changed", entityType: "User", entityId: "user_2", metadata: { familyId: "fam_1", reason: "Both students asked us on the phone." }, createdAt: at("2026-06-01T00:00:00.000Z") }),
+      row("later_join", { action: "family.member.add", entityType: "User", entityId: "user_4", metadata: { familyId: "fam_1" }, createdAt: at("2026-07-01T00:00:00.000Z") }),
+    ]);
+
+    expect(idsOf(await trailOf(KABIR))).toEqual(["added", "ended", "primary"]);
+    // The household's own records keep Kabir's spell.
+    expect(idsOf(await trailOf(DIYA))).toEqual(["added", "ended", "later_chat", "later_join", "primary"]);
+  });
+
+  it("reads a member who left and came back as in the household, and one who left twice up to the last time", async () => {
+    const back = { ...FAMILY.members[2]!, id: "fm_5", joinedAt: at("2026-08-01T00:00:00.000Z"), leftAt: null as Date | null };
+    answer([
+      // Between Raj's two spells.
+      row("gap", { action: "family.primary.set", entityType: "Family", entityId: "fam_1", metadata: { familyId: "fam_1" }, createdAt: at("2026-06-01T00:00:00.000Z") }),
+      row("back", { action: "family.parent_permissions_changed", entityType: "User", entityId: "user_2", metadata: { familyId: "fam_1" }, createdAt: at("2026-08-15T00:00:00.000Z") }),
+      row("later", { action: "family.parent_removed", entityType: "FamilyMember", entityId: "fm_2", metadata: { familyId: "fam_1" }, createdAt: at("2026-10-01T00:00:00.000Z") }),
+    ]);
+
+    // In again since August: the first spell's leftAt is not where the record stops.
+    plan["family.findMany"] = [{ ...HOUSEHOLD, members: [...HOUSEHOLD.members, back] }];
+    expect(idsOf(await trailOf(RAJ))).toEqual(["back", "gap", "later"]);
+
+    // Left again on 1 September: up to then, like any member who left.
+    plan["family.findMany"] = [{ ...HOUSEHOLD, members: [...HOUSEHOLD.members, { ...back, leftAt: at("2026-09-01T00:00:00.000Z") }] }];
+    expect(idsOf(await trailOf(RAJ))).toEqual(["back", "gap"]);
+  });
+
+  it("finds the console's consent rows through the family's consents, and not another household's from the same minute", async () => {
+    const recorded = at("2026-04-10T10:00:00.000Z");
+    plan["family.findMany"] = (callArgs: unknown) => {
+      const userId = (whereOf(callArgs) as { members: { some: { userId: string } } }).members.some.userId;
+      return [
+        { ...HOUSEHOLD, consents: [{ id: "con_1", createdAt: recorded }] },
+        { ...OTHER, consents: [{ id: "con_2", createdAt: recorded }] },
+      ].filter((family) => family.members.some((member) => member.userId === userId));
+    };
+    answer([
+      // Written before consent.record named its consent: no entityId, matched by
+      // time to it, as both are written in one transaction.
+      row("recorded", {
+        action: "consent.record",
+        entityType: "ConsentRecord",
+        entityId: null,
+        metadata: { kind: "recording", familyId: "fam_1" },
+        createdAt: at("2026-04-10T10:00:00.006Z"),
+      }),
+      // A withdrawal written before it carried the family: found by the consent's id.
+      row("withdrawn", {
+        action: "consent.revoke",
+        entityType: "ConsentRecord",
+        entityId: "con_1",
+        metadata: { kind: "recording", reason: "The parent withdrew it by email." },
+        createdAt: at("2026-05-20T00:00:00.000Z"),
+      }),
+      row("other_recorded", {
+        action: "consent.record",
+        entityType: "ConsentRecord",
+        entityId: null,
+        metadata: { kind: "recording", familyId: "fam_2" },
+        createdAt: at("2026-04-10T10:00:00.009Z"),
+      }),
+      row("other_withdrawn", { action: "consent.revoke", entityType: "ConsentRecord", entityId: "con_2", metadata: { familyId: "fam_2" } }),
+    ]);
+
+    for (const student of [USER, DIYA]) {
+      expect(idsOf(await trailOf(student)), `${student.firstName}'s record`).toEqual(["recorded", "withdrawn"]);
+    }
+  });
+
+  it("shows a withdrawn parent invite on the record of each member of that family", async () => {
+    // As admin/families/actions.ts files it: on the student the invite was about.
+    answer([
+      row("invite_revoked", {
+        action: "family.invite_revoked",
+        entityType: "User",
+        entityId: "user_1",
+        metadata: { familyId: "fam_1", inviteId: "inv_1", reason: "Sent to the wrong address." },
+        beforeJson: { revokedAt: null },
+        afterJson: { revokedAt: "2026-11-01T00:00:00.000Z" },
+      }),
+      row("other_invite", { action: "family.invite_revoked", entityType: "User", entityId: "user_9", metadata: { familyId: "fam_2", inviteId: "inv_2" } }),
+    ]);
+
+    for (const member of [USER, DIYA, MEERA]) {
+      const trail = await trailOf(member);
+      expect(trail.rows.map((entry) => entry.id), `${member.firstName}'s record`).toEqual(["invite_revoked"]);
+      expect(trail.rows[0]).toMatchObject({ reason: "Sent to the wrong address.", changedFields: ["revokedAt"] });
+    }
   });
 });
 

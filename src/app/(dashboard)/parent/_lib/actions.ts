@@ -51,6 +51,11 @@ export async function sendParentMessageAction(form: FormData): Promise<ParentMes
   if (tooMany(user.id)) return { ok: false, error: "That is a lot of messages in a few minutes. Wait a little, then send again." };
 
   const { side, with: otherId, child, body } = parsed.data;
+  // Tutors answer through this same action (`side: "tutor"`), so the role gate
+  // is on the side, not the action: a tutor account never writes as a parent.
+  if (side === "parent" && user.accountType === "tutor") {
+    return { ok: false, error: "Sign in with your parent account to write as a parent." };
+  }
   const sent = await postParentMessage({ senderId: user.id, side, otherId, childId: child, body, now: new Date() });
   if (!sent.ok) return sent;
 

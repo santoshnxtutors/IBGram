@@ -38,6 +38,11 @@ const steps: Array<{ label: string; args: string[] }> = [
   ...(process.env.SANDBOX_TUTOR_PASSWORD
     ? [{ label: "sandbox tutor", args: ["tsx", "scripts/dev-sandbox-tutor.ts", "--write"] }]
     : []),
+  // The student e2e/student-auth.setup.ts signs in as, booked against the
+  // sandbox tutor, so it runs after it.
+  ...(process.env.SANDBOX_STUDENT_PASSWORD
+    ? [{ label: "sandbox student", args: ["tsx", "scripts/dev-sandbox-student.ts", "--write"] }]
+    : []),
   // The viewer e2e/admin-access.spec.ts signs in as.
   ...(process.env.E2E_VIEWER_USERNAME ? [{ label: "e2e viewer", args: ["tsx", "scripts/test-db/seed-viewer.ts"] }] : []),
 ];

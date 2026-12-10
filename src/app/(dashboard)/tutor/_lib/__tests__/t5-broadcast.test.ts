@@ -77,6 +77,15 @@ beforeEach(() => {
   db.$transaction.mockImplementation(async (work: (tx: typeof db) => unknown) => work(db));
 });
 
+describe("sendStudentBroadcast: the body ceiling", () => {
+  it("refuses a 4,001-character body before writing a thread", async () => {
+    const result = await sendStudentBroadcast({ ...DRAFT, body: "x".repeat(4001) });
+
+    expect(result).toEqual({ ok: false, error: expect.stringContaining("4,000") });
+    expect(db.thread.create).not.toHaveBeenCalled();
+  });
+});
+
 describe("sendStudentBroadcast: a student who blocked the tutor", () => {
   it("gets no seat and no notification, and the tutor still reads the full count", async () => {
     h.blockersAmong.mockResolvedValue(new Set(["s-2"]));

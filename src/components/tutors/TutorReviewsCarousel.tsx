@@ -99,6 +99,13 @@ export function TutorReviewsCarousel({ reviews, tutorFirstName }: { reviews: Pub
               &ldquo;{review.text}&rdquo;
             </p>
 
+            {review.reply && (
+              <div className="rounded-xl border-l-2 border-primary/40 bg-card/60 px-3 py-2">
+                <div className="text-xs font-bold text-foreground">Reply</div>
+                <p className="mt-1 text-sm text-muted-foreground leading-relaxed line-clamp-4">{review.reply}</p>
+              </div>
+            )}
+
             <div className="flex items-center gap-3 pt-3 border-t border-border/50">
               <div className="size-9 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-sm shrink-0">
                 {(review.name?.[0] ?? "•").toUpperCase()}

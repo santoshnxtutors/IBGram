@@ -14,13 +14,15 @@ vi.mock("server-only", () => ({}));
 
 const state = vi.hoisted(() => ({
   scopes: [] as Array<{ kind: string; refId: string }>,
+  /** Record reach; absent reads as "all". */
+  reach: undefined as unknown,
   macro: null as Record<string, unknown> | null,
 }));
 
 const db = vi.hoisted(() => ({
   macro: { findUnique: vi.fn(), update: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
   contactLead: { findMany: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
-  lead: { findUnique: vi.fn(), update: vi.fn() },
+  lead: { findUnique: vi.fn(), update: vi.fn(), findMany: vi.fn() },
   workItem: { create: vi.fn() },
   emailTemplate: { findFirst: vi.fn() },
 }));
@@ -36,7 +38,7 @@ vi.mock("@/lib/automation/actions", () => ({
   automationTemplateOptions: () => [{ key: "lead.followup", label: "Lead follow-up" }],
 }));
 vi.mock("../access", () => ({
-  getStaffContext: async () => ({ staffId: "staff-1", username: "asha", scopes: state.scopes }),
+  getStaffContext: async () => ({ staffId: "staff-1", username: "asha", scopes: state.scopes, reach: state.reach }),
   requireConfirmed: async () => ({ staffId: "staff-1", username: "asha", scopes: state.scopes }),
 }));
 vi.mock("../audit", () => ({
@@ -94,6 +96,8 @@ async function run(ids: string[]) {
 beforeEach(() => {
   vi.clearAllMocks();
   state.scopes = [];
+  state.reach = undefined;
+  db.lead.findMany.mockResolvedValue([]);
   db.macro.findUnique.mockImplementation(async () => state.macro);
   db.macro.update.mockResolvedValue({});
   db.contactLead.findMany.mockResolvedValue([]);
@@ -174,6 +178,23 @@ describe("jobs and ownership", () => {
     });
     expect(db.lead.update).toHaveBeenCalledWith({ where: { id: "lead-1" }, data: { ownerId: "staff-1" } });
     expect(db.contactLead.update).not.toHaveBeenCalled();
+  });
+
+  it("takes no lead and ties no job to one outside the runner's reach on the demand desk", async () => {
+    macro([{ type: "createJob", jobType: "call", title: "Call back", dueInMinutes: 60 }, { type: "assignToMe" }]);
+    state.reach = { mode: "own", staffIds: ["staff-1"], teamIds: [] };
+    // c1's lead is someone else's: the reach query finds only c2's.
+    db.lead.findMany.mockResolvedValue([{ sourceId: "c2" }]);
+
+    expect(await run(["c1", "c2"])).toMatchObject({ succeeded: 1, failed: 1 });
+    const [query] = db.lead.findMany.mock.calls[0]!;
+    expect(query.where).toEqual({
+      AND: [{ sourceType: "ContactLead", sourceId: { in: ["c1", "c2"] } }, { ownerId: { in: ["staff-1"] } }],
+    });
+    // Only c2 was taken and given a job.
+    expect(db.lead.update).toHaveBeenCalledTimes(1);
+    expect(db.workItem.create).toHaveBeenCalledTimes(1);
+    expect(db.workItem.create.mock.calls[0]![0].data.subjectId).toBe("c2");
   });
 
   it("fails the row when the enquiry is not on the demand desk, rather than pretending it took it", async () => {

@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { StaffContext } from "@/app/admin/_lib/access";
+import { REACH_ALL, type StaffContext } from "@/app/admin/_lib/access";
 import { recomputeQuality } from "@/app/admin/_lib/quality";
 import { columnReady, tableReady } from "@/lib/admin/schema-ready";
 import { prisma } from "@/lib/db";
@@ -28,6 +28,9 @@ export const QUALITY_SWEEPER: StaffContext = {
   level: "viewer",
   capabilities: new Set(),
   scopes: [],
+  roleId: null,
+  roleName: null,
+  reach: REACH_ALL,
   impersonating: null,
   ip: null,
   userAgent: null,

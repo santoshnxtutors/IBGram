@@ -160,7 +160,8 @@ export function DisputeForm({ row }: { row: DisputeRow }) {
 export type PreferencesValues = {
   method: string;
   minimum: string;
-  upiId: string;
+  /** The id on file, masked. The field starts empty; leaving it empty keeps this. */
+  upiMask: string | null;
 };
 
 /**
@@ -205,14 +206,21 @@ export function PreferencesForm({ values }: { values: PreferencesValues }) {
         </div>
 
         <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
-          <Label htmlFor="upiId" hint="Only used when you have picked UPI above.">
+          <Label
+            htmlFor="upiId"
+            hint={
+              values.upiMask
+                ? `On file: ${values.upiMask}. Leave empty to keep it. Only used when you have picked UPI above.`
+                : "Only used when you have picked UPI above."
+            }
+          >
             UPI id
           </Label>
           <input
             id="upiId"
             name="upiId"
-            defaultValue={values.upiId}
-            placeholder="name@bank"
+            defaultValue=""
+            placeholder={values.upiMask ? "Type a new UPI id to replace it" : "name@bank"}
             autoComplete="off"
             className={FIELD}
             style={FIELD_STYLE}

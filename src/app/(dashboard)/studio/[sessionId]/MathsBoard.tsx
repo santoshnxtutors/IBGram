@@ -137,7 +137,7 @@ export function MathsBoard({ room, canEdit }: { room: Room; canEdit: boolean }) 
       void room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify(next)), {
         reliable: true,
         topic: TOPIC,
-      });
+      }).catch(() => undefined);
     },
     [room, canEdit],
   );

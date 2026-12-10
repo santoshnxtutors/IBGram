@@ -111,6 +111,30 @@ describe("Join", () => {
   });
 });
 
+describe("the currency a class's fee is shown in", () => {
+  it("is the package's, else the tutor's, the one a package-less class is charged in", async () => {
+    const tutor = { displayName: "Priya Menon", avatarUrl: null, slug: "priya-menon", userId: "user_priya", currency: "AED" };
+    db.teachingSession.findMany.mockResolvedValue([
+      session({
+        id: "ts_package",
+        status: "scheduled",
+        packageId: "pkg_1",
+        package: { ratePerSession: new Prisma.Decimal("1500.00"), currency: "INR" },
+        tutor,
+      }),
+      // An admin cancel for the student's reason prices this at the tutor's
+      // hourly rate, in the tutor's currency (`valueOfSession`).
+      session({ id: "ts_hourly", status: "scheduled", cancellationFee: new Prisma.Decimal("75.00"), tutor }),
+    ]);
+
+    const byId = new Map((await loadStudentClasses(STUDENT)).classes.map((row) => [row.id, row]));
+
+    expect(byId.get("ts_package")?.currency).toBe("INR");
+    expect(byId.get("ts_hourly")?.currency).toBe("AED");
+    expect(db.teachingSession.findMany.mock.calls[0]![0].select.tutor.select.currency).toBe(true);
+  });
+});
+
 describe("Rate", () => {
   it("settles every prompt for a tutor this student has reviewed, demos included", async () => {
     db.tutorReview.findMany.mockResolvedValue([{ tutorId: "tutor_reviewed" }]);

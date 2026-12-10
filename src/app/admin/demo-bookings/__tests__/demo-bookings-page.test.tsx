@@ -193,6 +193,20 @@ describe("the lifecycle columns are read back", () => {
     expect(html).toContain("Cancelled: Fees unpaid");
   });
 
+  it("drops an old student cancel's fee from the reason without money.rates", async () => {
+    h.can.mockImplementation(async (capability: string) => capability !== "money.rates");
+    h.demoBookingFindMany.mockResolvedValue([
+      booking({
+        status: "cancelled",
+        cancelReason: "Cancelling now is inside the 24-hour notice period. You will be charged 50% of the class value: ₹750.00.",
+        cancelledAt: new Date(Date.now() - 60 * 60 * 1000),
+      }),
+    ]);
+    const html = await render();
+    expect(html).toContain("Cancelled: Cancelling now is inside the 24-hour notice period.");
+    expect(html).not.toContain("750");
+  });
+
   it("shows a reschedule as a move rather than a gap", async () => {
     h.demoBookingFindMany.mockResolvedValue([
       booking({ status: "rescheduled" }),

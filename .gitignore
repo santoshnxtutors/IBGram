@@ -226,3 +226,9 @@ __pycache__/
 /scripts/__tests__/tunnel-probe.test.ts
 /ownerdotask.md
 /afterdeployment.md
+
+# Studio board fonts, copied from node_modules by scripts/copy-excalidraw-fonts.mjs
+/public/excalidraw/
+
+# Internal plan for the admin access hierarchy (plans stay out of the public repo)
+/adminaccessplan.md

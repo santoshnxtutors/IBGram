@@ -240,7 +240,9 @@ export async function minorConsentFor(studentId: string, now: Date): Promise<Min
   const records: ConsentRecordRow[] = await prisma.consentRecord
     .findMany({
       where: { userId: studentId, kind: "parent-for-minor" },
-      select: { kind: true, granted: true, statement: true, createdAt: true, revokedAt: true },
+      // `grantedByUserId`: only a linked parent's (or staff-recorded) grant
+      // clears a paid package — `countsAsRecord` in src/lib/student/privacy.ts.
+      select: { kind: true, granted: true, statement: true, createdAt: true, revokedAt: true, grantedByUserId: true },
       orderBy: { createdAt: "desc" },
       take: 50,
     })

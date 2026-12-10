@@ -154,6 +154,7 @@ export type SessionRow = {
   packageId: string | null;
   meetLink: string | null;
 
+  /** Always null for a viewer without `money.rates`: the read never selects it. */
   cancellationFee: string | null;
   cancellationNote: string | null;
   /** "student" | "tutor" | "admin" | "system"; null before phase14 or when never cancelled. */

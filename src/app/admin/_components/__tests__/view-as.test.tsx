@@ -15,13 +15,15 @@ describe("ViewAs", () => {
     expect(render(null)).toBe("");
     expect(render(viewer("manager", "impersonate"))).toBe("");
     expect(render(viewer("lead"))).toBe("");
+    // The student and tutor screens show fees, so the server refuses without money.view.
+    expect(render(viewer("lead", "impersonate"))).toBe("");
   });
 
   it("offers View-as to an owner or lead holding impersonate, and Act-as only with the second grant", () => {
-    const readOnly = render(viewer("lead", "impersonate"));
+    const readOnly = render(viewer("lead", "impersonate", "money.view"));
     expect(readOnly).toContain("View as Asha");
     expect(readOnly).not.toContain("Act as");
 
-    expect(render(viewer("owner", "impersonate", "impersonate.write"))).toContain("Act as…");
+    expect(render(viewer("owner", "impersonate", "impersonate.write", "money.view"))).toContain("Act as…");
   });
 });

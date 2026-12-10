@@ -293,11 +293,31 @@ export async function saveResourceAction(form: FormData): Promise<Result> {
     return { ok: false, error: "That link does not look like a web address starting http:// or https://." };
   }
 
+  const assetId = input.kind === "file" ? (input.assetId ?? null) : null;
+
+  try {
+    // The id arrives from the form, so it proves nothing: the file must be one
+    // this tutor uploaded, or one staff attached to their profile. Otherwise a
+    // tutor could put any asset on the platform in front of their students.
+    if (assetId) {
+      const owned = await prisma.asset.findFirst({
+        where: {
+          id: assetId,
+          OR: [{ createdById: scope.userId }, { tutorAssets: { some: { tutorId: scope.tutorId } } }],
+        },
+        select: { id: true },
+      });
+      if (!owned) return { ok: false, error: "That file is not one of yours. Upload it with the file button." };
+    }
+  } catch (caught) {
+    return { ok: false, error: describe(caught) };
+  }
+
   const data = {
     title: input.title,
     description: input.description || null,
     kind: input.kind,
-    assetId: input.kind === "file" ? (input.assetId ?? null) : null,
+    assetId,
     url,
     subject: input.subject || null,
   };

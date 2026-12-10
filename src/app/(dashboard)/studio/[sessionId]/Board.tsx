@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { type Room, RoomEvent } from "livekit-client";
+import { ConnectionState, type Room, RoomEvent } from "livekit-client";
 
 /**
  * Excalidraw ships its own stylesheet and does NOT inject it.
@@ -25,6 +25,7 @@ import "@excalidraw/excalidraw/index.css";
 import {
   BOARD_TOPIC,
   type BoardElement,
+  type BoardView,
   MAX_MESSAGE_BYTES,
   PUBLISH_EVERY_MS,
   SNAPSHOT_INTERVAL_MS,
@@ -33,6 +34,7 @@ import {
   erased,
   forSnapshot,
   mayModerate,
+  outsideView,
   packFrames,
   parseBoardFrame,
   reconcile,
@@ -60,7 +62,12 @@ import { BoardPages } from "./BoardPages";
  */
 
 const Excalidraw = dynamic(
-  async () => (await import("@excalidraw/excalidraw")).Excalidraw,
+  async () => {
+    // Fonts from this origin (scripts/copy-excalidraw-fonts.mjs puts them there);
+    // esm.sh is only Excalidraw's fallback (see the CSP in next.config.ts). Set before the import.
+    (window as { EXCALIDRAW_ASSET_PATH?: string }).EXCALIDRAW_ASSET_PATH = "/excalidraw/";
+    return (await import("@excalidraw/excalidraw")).Excalidraw;
+  },
   {
     ssr: false,
     loading: () => (
@@ -85,6 +92,8 @@ const Excalidraw = dynamic(
 type BoardApi = {
   updateScene: (scene: { elements: readonly BoardElement[] }) => void;
   getSceneElements: () => readonly BoardElement[];
+  getAppState: () => BoardView;
+  scrollToContent: (target?: undefined, opts?: { fitToViewport?: boolean; viewportZoomFactor?: number }) => void;
 };
 
 type Props = {
@@ -268,13 +277,15 @@ export function Board({ room, roomId, canDraw, canPublish = false }: Props) {
          * peer's new edits, and advancing it would stop their next real diff
          * going out.
          */
+        // Not while the connection is down (LiveKit logs a refused send itself): the asker asks again.
+        if (room.state !== ConnectionState.Connected) return;
         for (const [page, scene] of pages) {
           for (const packet of packFrames(scene, MAX_MESSAGE_BYTES, page).frames) {
             void room.localParticipant.publishData(encoder.current.encode(packet), {
               reliable: true,
               topic: BOARD_TOPIC,
               destinationIdentities: [asker],
-            });
+            }).catch(() => undefined);
           }
         }
         return;
@@ -307,6 +318,12 @@ export function Board({ room, roomId, canDraw, canPublish = false }: Props) {
       // though they were our own edits.
       for (const element of incoming) sent.current.set(element.id, element.version);
       applying.current = false;
+      // A seat that only watches follows the work: when a stroke lands past the
+      // edge of this screen (a phone sees a third of a laptop's width), show the
+      // whole board. Strokes inside the view leave a student's own pan alone.
+      if (!canDraw && outsideView(incoming, api.getAppState())) {
+        api.scrollToContent(undefined, { fitToViewport: true, viewportZoomFactor: 0.9 });
+      }
     };
 
     room.on(RoomEvent.DataReceived, onData);
@@ -323,6 +340,8 @@ export function Board({ room, roomId, canDraw, canPublish = false }: Props) {
     publishTimer.current = undefined;
     lastPublish.current = Date.now();
 
+    // Held while the connection is down, and not counted as sent, so it goes out with the next diff.
+    if (room.state !== ConnectionState.Connected) return;
     const diff = changedSince(latest.current, sent.current);
     if (diff.length === 0) return;
     const { frames, oversized } = packFrames(diff, MAX_MESSAGE_BYTES, openId.current);
@@ -338,7 +357,7 @@ export function Board({ room, roomId, canDraw, canPublish = false }: Props) {
       void room.localParticipant.publishData(encoder.current.encode(frame), {
         reliable: true,
         topic: BOARD_TOPIC,
-      });
+      }).catch(() => undefined);
     }
     // All of it counts as sent, an element too big for any frame included:
     // left unsent, it would ride in every later diff and hold the rest back.
@@ -374,11 +393,26 @@ export function Board({ room, roomId, canDraw, canPublish = false }: Props) {
       applying.current = false;
       if (canDraw) publish();
     }
-    void room.localParticipant.publishData(
-      encoder.current.encode(JSON.stringify({ catchUp: true })),
-      { reliable: true, topic: BOARD_TOPIC },
-    );
   }, [api, room, canDraw, publish]);
+
+  // The ask itself, once the room is up: sent while it is still connecting, it is refused and lost.
+  const askedRoom = useRef(false);
+  useEffect(() => {
+    if (!api || askedRoom.current) return;
+    const ask = () => {
+      if (askedRoom.current || room.state !== ConnectionState.Connected) return;
+      askedRoom.current = true;
+      void room.localParticipant.publishData(
+        encoder.current.encode(JSON.stringify({ catchUp: true })),
+        { reliable: true, topic: BOARD_TOPIC },
+      ).catch(() => undefined);
+    };
+    ask();
+    room.on(RoomEvent.Connected, ask);
+    return () => {
+      room.off(RoomEvent.Connected, ask);
+    };
+  }, [api, room]);
 
   /**
    * Nobody answered, and this is the drawer: a reload with no other seat

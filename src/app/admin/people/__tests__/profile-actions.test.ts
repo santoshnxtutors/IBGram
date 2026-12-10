@@ -81,6 +81,7 @@ vi.mock("../../_lib/audit", () => ({
 
 const { sendSignInLinkAction, setPausedAction, updateProfileAction } = await import("../[staffId]/profile-actions");
 const { signInTokenHash } = await import("../set-password/token");
+const { SELF_EDIT_REFUSAL } = await import("../../_lib/access-rules");
 
 function person(id: string, overrides: Partial<Staff> = {}): Staff {
   return {
@@ -170,11 +171,15 @@ describe("updateProfileAction", () => {
     }
   });
 
-  it("refuses a peer or a senior, so a lead cannot edit another lead or themselves", async () => {
+  it("refuses a senior, and nobody edits their own profile here", async () => {
     h.actor = { staffId: "s-lead", username: "lead", level: "lead" };
     expect(await updateProfileAction(profile("s-lead", { jobTitle: "Head of everything" }))).toEqual({
       ok: false,
-      error: expect.stringMatching(/at or above your own level/),
+      error: SELF_EDIT_REFUSAL,
+    });
+    expect(await updateProfileAction(profile("s-owner", { jobTitle: "Head of everything" }))).toEqual({
+      ok: false,
+      error: "You can only manage people below your own level (L1).",
     });
   });
 
@@ -220,7 +225,7 @@ describe("setPausedAction", () => {
   it("refuses an owner pausing themselves, which would lock them out with nobody to resume them", async () => {
     expect(await setPausedAction(form({ staffId: "s-owner", paused: "true" }))).toEqual({
       ok: false,
-      error: "You cannot pause yourself. Ask another owner.",
+      error: SELF_EDIT_REFUSAL,
     });
     expect(h.tx.session.updateMany).not.toHaveBeenCalled();
     expect(h.audits).toEqual([]);

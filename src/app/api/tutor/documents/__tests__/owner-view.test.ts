@@ -27,8 +27,8 @@ vi.mock("@/lib/db", () => {
 });
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 vi.mock("@/app/admin/_lib/admin-auth", () => ({ getAdminSession: vi.fn(async () => null) }));
-vi.mock("@/app/admin/_lib/documents", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/app/admin/_lib/documents")>()),
+vi.mock("@/lib/documents/private-documents", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/documents/private-documents")>()),
   readDocument: h.readDocument,
 }));
 

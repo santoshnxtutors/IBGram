@@ -19,6 +19,9 @@ export function ViewAs({
   returnTo: string;
 }) {
   if (!ctx || (ctx.level !== "owner" && ctx.level !== "lead") || !ctx.capabilities.has("impersonate")) return null;
+  // startImpersonation refuses anyone who cannot see money: the student or tutor
+  // screens show fees, so the button is not offered either.
+  if (!ctx.capabilities.has("money.view")) return null;
   return (
     <ViewAsButton
       targetUserId={userId}

@@ -7,6 +7,7 @@ import { AdminEmptyState } from "../../_components/AdminPrimitives";
 import { can, isMissingTableError, requireCapability } from "../../_lib/access";
 import { EXPORT_APPROVAL_THRESHOLD } from "../../_lib/audit";
 import { logCursorToken, parseLogCursor } from "../../_lib/logs-admin";
+import { redactMoney } from "../../_lib/money-fields";
 import { Ledger, type LedgerColumn } from "../../_ui/ledger";
 import { Ref, StatusDot, Timestamp, type DotTone, type SpineState } from "../../_ui/marks";
 import { MetricRail, Panel } from "../../_ui/page-shell";
@@ -429,7 +430,7 @@ export default async function AutomationRunsPage({
   const matchWhere = runFilter(params.status, params.dry).where;
 
   const dayAgo = since24h();
-  const mayExport = await can("data.export");
+  const [mayExport, showMoney] = await Promise.all([can("data.export"), can("money.view")]);
 
   let rows: Row[] = [];
   let hasOlder = false;
@@ -489,7 +490,11 @@ export default async function AutomationRunsPage({
       prisma.automationRun.count({ where: { startedAt: { gte: dayAgo }, dryRun: true } }),
     ]);
 
-    rows = runRows.slice(0, RUN_PAGE) as Row[];
+    // A trace is whatever the engine wrote, and `logs.view` is not finance:
+    // without money.view any money key in it is dropped before render.
+    rows = runRows
+      .slice(0, RUN_PAGE)
+      .map((run) => (showMoney ? run : { ...run, steps: redactMoney(run.steps, run.subjectType) })) as Row[];
     hasOlder = runRows.length > RUN_PAGE;
     shownOf = total;
     matching = matchCount;

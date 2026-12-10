@@ -21,6 +21,7 @@ vi.mock("../pages-actions", () => ({
 }));
 
 const { BoardPages } = await import("../BoardPages");
+const { addPageAction, listTemplatesAction } = await import("../pages-actions");
 
 type Sender = { identity: string; attributes?: Record<string, string> };
 type Handler = (payload: Uint8Array, participant: Sender | undefined, kind: unknown, topic?: string) => void;
@@ -33,6 +34,7 @@ const room = {
   off: (_event: string, handler: Handler) => {
     handlers.delete(handler);
   },
+  state: "connected",
   localParticipant: { identity: "me", publishData },
 };
 
@@ -124,6 +126,59 @@ describe("the tutor's rail", () => {
     ]);
   });
 
+  it("drops a frame quietly when the connection has closed", async () => {
+    // Found 9 Dec: a send mid-reconnect rejected with "cannot negotiate on
+    // closed engine", unhandled, into the console. The catch-up resends it.
+    // A plain function, not vi.fn: a spy attaches its own handler to the
+    // promise it returns, so its rejection is never "unhandled".
+    let sends = 0;
+    const closed = {
+      ...room,
+      localParticipant: {
+        identity: "me",
+        publishData: () => {
+          sends += 1;
+          return Promise.reject(new Error("cannot negotiate on closed engine"));
+        },
+      },
+    };
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    try {
+      render(<BoardPages room={closed as never} roomId="room-1" canEdit elements={[]} onOpenPage={onOpenPage} />);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(sends).toBeGreaterThan(0);
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off("unhandledRejection", unhandled);
+    }
+  });
+
+  it("sends nothing until the room connects, then brings the class to page 1", async () => {
+    // Found 9 Dec in e2e: LiveKit logs a refused send to the console itself, so a catch is not enough.
+    const connected = new Set<() => void>();
+    const connecting = {
+      ...room,
+      state: "connecting",
+      on: (event: string, handler: Handler & (() => void)) => {
+        if (event === RoomEvent.Connected) connected.add(handler);
+        else room.on(event, handler);
+      },
+      off: (event: string, handler: Handler & (() => void)) => {
+        connected.delete(handler);
+        room.off(event, handler);
+      },
+    };
+    render(<BoardPages room={connecting as never} roomId="room-1" canEdit elements={[]} onOpenPage={onOpenPage} />);
+    expect(publishData).not.toHaveBeenCalled();
+
+    connecting.state = "connected";
+    await act(async () => {
+      for (const handler of connected) handler();
+    });
+    expect(published().map(({ body }) => body.open)).toEqual(["page-1"]);
+  });
+
   it("is announced by nobody but the tutor", () => {
     render(<BoardPages room={room as never} roomId="room-1" canEdit={false} canPublish elements={[]} onOpenPage={onOpenPage} />);
 
@@ -136,5 +191,19 @@ describe("the tutor's rail", () => {
     await deliver(pagesFrame(RAIL, "page-3"), TUTOR);
 
     expect(screen.getByRole("status").textContent).toBe("Page 1 of 3");
+  });
+
+  it("records a page inserted from a template with the template's tag, which the recap reads", async () => {
+    const tag = { subject: "Maths AA HL", reference: "5.6 Integration" };
+    vi.mocked(listTemplatesAction).mockResolvedValueOnce([{ id: "t-1", name: "Axis pair", tag, elements: [], savedAt: 1 }]);
+    render(<BoardPages room={room as never} roomId="room-1" canEdit elements={[]} onOpenPage={onOpenPage} />);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    fireEvent.keyDown(window, { key: "1", altKey: true });
+
+    expect(screen.getByRole("tab", { name: "Page 2, tagged Maths AA HL · 5.6 Integration" })).toBeTruthy();
+    expect(vi.mocked(addPageAction)).toHaveBeenCalledWith({ roomId: "room-1", pageId: expect.any(String), seq: 2, ...tag });
   });
 });

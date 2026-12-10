@@ -109,7 +109,6 @@ const SHARED = [
 const FILES = [...ROUTES, ...SHARED];
 
 const PROFILE = "app/(dashboard)/tutor/profile/page.tsx";
-const ACCOUNT = "components/dashboard/AccountSettings.tsx";
 
 /**
  * Where a rule is knowingly broken today, and why.
@@ -128,11 +127,8 @@ const KNOWN: Record<"hex" | "retired" | "shadcn" | "dark", Record<string, string
   retired: {},
   shadcn: {
     [PROFILE]: "SearchSelect is the kit's, shared with the marketing payment forms and the console, so it is not the profile's to fork.",
-    [ACCOUNT]: "The password and delete-account forms are shadcn, and are shared with the student Account page.",
   },
-  dark: {
-    [ACCOUNT]: "The password-changed banner in those shared forms carries one.",
-  },
+  dark: {},
 };
 
 function holds(rule: keyof typeof KNOWN, found: string[], message: string) {

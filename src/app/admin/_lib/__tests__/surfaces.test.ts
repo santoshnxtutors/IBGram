@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SURFACES, SURFACE_KEYS, getSurface } from "../surfaces";
+import { SURFACES, SURFACE_KEYS, getSurface, heldSortKeys } from "../surfaces";
 import { parseFilters, toPrismaWhere, filtersTouchPii } from "../../_ui/ledger-filters";
 import { parseMultiSort } from "../../_ui/ledger-state";
 
@@ -206,5 +206,23 @@ describe("sort compiled through a real surface", () => {
     // `message` and `ipAddress` are columns on ContactLead; neither is offered.
     expect(parseMultiSort({ sort: "message" }, leads.sortableKeys)).toEqual([]);
     expect(parseMultiSort({ sort: "ipAddress" }, leads.sortableKeys)).toEqual([]);
+  });
+});
+
+describe("money fields sit behind finance capabilities", () => {
+  const capabilityOf = (surface: string, key: string) =>
+    SURFACES[surface]!.filterFields.find((field) => field.key === key)?.capability;
+
+  it("marks the tutor rate money.rates, and a lead's value and a payment's amount money.view", () => {
+    expect(capabilityOf("tutors", "hourlyRate")).toBe("money.rates");
+    expect(capabilityOf("demand", "value")).toBe("money.view");
+    expect(capabilityOf("payments", "amount")).toBe("money.view");
+  });
+
+  it("drops a sort on a money column the viewer does not hold, and keeps it for one who does", () => {
+    const demand = SURFACES.demand!;
+    expect(heldSortKeys(demand, new Set(["leads.view"]))).not.toContain("value");
+    expect(heldSortKeys(demand, new Set(["leads.view", "money.view"]))).toContain("value");
+    expect(heldSortKeys(demand, new Set())).toContain("createdAt");
   });
 });

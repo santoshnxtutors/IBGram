@@ -2,6 +2,7 @@
 
 import { classAudience, emitLowBalance } from "@/lib/automation/emit";
 import { dispatchEvent } from "@/lib/notifications/event";
+import { PARENT_ROLES, normaliseRole } from "@/lib/student/family";
 import { cancelledByFromAdminReason, cancelledByFromAttendance } from "@/lib/admin/attribution";
 import { columnReady } from "@/lib/admin/schema-ready";
 import { syncDemoFromSession } from "@/lib/studio/demo-booking";
@@ -31,7 +32,7 @@ import { findConflicts, slotCovers } from "@/lib/sessions/conflicts";
 import { planEndsAt, planPackageSessions, stillFree } from "@/lib/sessions/schedule";
 import { fromZone, inZone, safeZone } from "@/lib/sessions/timezone";
 
-import { AccessDeniedError, isMissingTableError, requireCapability, requireConfirmed } from "./access";
+import { AccessDeniedError, can, isMissingTableError, requireCapability, requireConfirmed } from "./access";
 import { AuditRequiredError, mutateAs } from "./audit";
 import { closureProblem, loadHolidays } from "./holiday-reads";
 import { holidaysBlockingSession } from "@/lib/sessions/holidays";
@@ -196,6 +197,16 @@ const confirmCancelSchema = z.object({
     .regex(/^\d+(\.\d{1,2})?$/, "The quoted fee is not a figure. Reopen the dialog."),
   reason: reasonSchema,
 });
+
+/**
+ * A cancel from somebody without `money.rates`, who was never quoted. A fee
+ * they send is not even read: comparing it with the real one would answer
+ * "is the fee X?" for a viewer who may not know it.
+ */
+const unquotedCancelSchema = confirmCancelSchema.omit({ quotedAt: true, fee: true });
+
+/** Said when a quote is asked for without `money.rates`. */
+const FEES_ARE_FINANCE = "Only staff with finance access can see what cancelling a class would charge.";
 
 const attendanceStatusSchema = z
   .string({ message: "Mark both the tutor and the student." })
@@ -801,6 +812,8 @@ export async function quoteCancellationAction(
 
   try {
     await requireCapability("sessions.manage");
+    // The quote IS the fee, so it is finance.
+    if (!(await can("money.rates"))) return { ok: false, error: FEES_ARE_FINANCE };
 
     const found = await valueOfSession(parsed.data.sessionId);
     if (!found) return { ok: false, error: "That class no longer exists." };
@@ -852,20 +865,34 @@ export async function quoteCancellationAction(
  * longer reproduces means the session or the policy moved underneath it.
  */
 export async function cancelSessionAction(form: FormData): Promise<SessionActionResult> {
-  const parsed = confirmCancelSchema.safeParse({
+  /**
+   * Finance is shown the fee before it is charged; anybody else cancels
+   * without a figure. They cannot be quoted — quoting needs `money.rates` — so
+   * their fee is worked out by the same policy at this instant and is never
+   * echoed back: not in the result, and not in a "the fee has changed"
+   * refusal. The class still gets cancelled, as attendance still gets marked
+   * by people who never see what it posts.
+   *
+   * Fails closed and never throws out of here (a thrown action is an opaque
+   * digest): a failed read is treated as "no finance access", and
+   * `requireConfirmed` below, inside the try, reads the same staff context.
+   */
+  const seesFees = await can("money.rates").catch(() => false);
+  const raw = {
     sessionId: form.get("sessionId") ?? "",
     cancelledBy: form.get("cancelledBy") ?? "",
     quotedAt: form.get("quotedAt") ?? "",
     fee: form.get("fee") ?? "",
     reason: form.get("reason") ?? "",
-  });
+  };
+  const parsed = seesFees ? confirmCancelSchema.safeParse(raw) : unquotedCancelSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: firstProblem(parsed.error) };
-  const input = parsed.data;
+  const input: z.infer<typeof unquotedCancelSchema> & { quotedAt?: string; fee?: string } = parsed.data;
 
   try {
     const ctx = await requireConfirmed("sessions.manage", input.reason);
 
-    const quotedAt = new Date(input.quotedAt);
+    const quotedAt = input.quotedAt === undefined ? new Date() : new Date(input.quotedAt);
     if (Number.isNaN(quotedAt.getTime())) {
       return { ok: false, error: "That quote is unreadable. Reopen the dialog." };
     }
@@ -897,7 +924,7 @@ export async function cancelSessionAction(form: FormData): Promise<SessionAction
       policy,
     });
 
-    if (toStored(quote.fee) !== toStored(toMoney(input.fee))) {
+    if (input.fee !== undefined && toStored(quote.fee) !== toStored(toMoney(input.fee))) {
       return {
         ok: false,
         error: `The fee has changed since it was quoted (${toStored(quote.fee)} now, ${input.fee} on screen). Reopen the dialog.`,
@@ -919,7 +946,7 @@ export async function cancelSessionAction(form: FormData): Promise<SessionAction
       after: { status: nextStatus, cancellationFee: toStored(quote.fee) },
       metadata: {
         cancelledBy: input.cancelledBy,
-        quotedAt: input.quotedAt,
+        quotedAt: input.quotedAt ?? quotedAt.toISOString(),
         fee: toStored(quote.fee),
         currency: found.currency,
         consumesSession: quote.consumesSession,
@@ -957,6 +984,8 @@ export async function cancelSessionAction(form: FormData): Promise<SessionAction
         let consumedPrepaidSession = false;
 
         if (quote.consumesSession && found.session.packageId) {
+          // Locked before it is read, so a refund taking or giving back lessons cannot move it under this decision.
+          await tx.$queryRaw`SELECT id FROM "TuitionPackage" WHERE id = ${found.session.packageId} FOR UPDATE`;
           const pkg = await tx.tuitionPackage.findUnique({
             where: { id: found.session.packageId },
             select: { id: true, sessionsUsed: true, sessionsTotal: true, status: true },
@@ -1055,11 +1084,16 @@ export async function cancelSessionAction(form: FormData): Promise<SessionAction
     revalidatePath(SESSIONS);
     revalidatePath(ATTENDANCE);
     revalidatePath(TIMETABLE);
+    const done = nextStatus === "no_show" ? "Marked as a no-show" : "Cancelled";
     return {
       ok: true,
+      // The explanation gives the policy's percentage, never an amount, so it
+      // is said to everybody; the figure only to finance.
       message: quote.waived
-        ? `${nextStatus === "no_show" ? "Marked as a no-show" : "Cancelled"} with no charge. ${quote.explanation}`
-        : `${nextStatus === "no_show" ? "Marked as a no-show" : "Cancelled"} and charged ${toStored(quote.fee)} ${found.currency}. ${quote.explanation}`,
+        ? `${done} with no charge. ${quote.explanation}`
+        : seesFees
+          ? `${done} and charged ${toStored(quote.fee)} ${found.currency}. ${quote.explanation}`
+          : `${done}. ${quote.explanation}`,
     };
   } catch (caught) {
     return { ok: false, error: describe(caught) };
@@ -1363,9 +1397,10 @@ export async function markAttendanceAction(form: FormData): Promise<SessionActio
             where: {
               id: pkg.id,
               sessionsUsed: pkg.sessionsUsed,
+              // The total as read, too: the status below is worked out from it, and a refund moves it.
               ...(consumeDelta > 0
-                ? { status: "active", sessionsTotal: { gt: pkg.sessionsUsed } }
-                : {}),
+                ? { status: "active", sessionsTotal: { equals: pkg.sessionsTotal, gt: pkg.sessionsUsed } }
+                : { sessionsTotal: pkg.sessionsTotal }),
             },
             data: {
               sessionsUsed: nextUsed,
@@ -1380,7 +1415,7 @@ export async function markAttendanceAction(form: FormData): Promise<SessionActio
           if (applied.count === 0) {
             throw new SessionRefused(
               consumeDelta > 0
-                ? `This package has no sessions left (${pkg.sessionsUsed} of ${pkg.sessionsTotal} used), or somebody else just recorded one. Sell or extend the package before marking this class delivered.`
+                ? `This package had ${pkg.sessionsUsed} of ${pkg.sessionsTotal} sessions used when this page read it, and either none are left or it changed since (a session recorded, a top-up or a refund). Reload and check; if none are left, sell or extend the package before marking this class delivered.`
                 : "This package changed while you were looking at it — somebody else recorded a session. Reload and check before marking again.",
             );
           }
@@ -1428,14 +1463,15 @@ export async function markAttendanceAction(form: FormData): Promise<SessionActio
          * members; with none on file the student is told directly, because
          * silence is worse than telling the wrong one of two people. */
         if (outcome.notifyParent && outcome.parentMessage) {
-          const parents = await tx.familyMember.findMany({
+          const members = await tx.familyMember.findMany({
             where: {
               leftAt: null,
-              role: { in: ["parent", "guardian"] },
               family: { members: { some: { userId: session.studentId!, leftAt: null } } },
             },
-            select: { userId: true },
+            select: { userId: true, role: true },
           });
+          // `role` is free text and an import writes "Parent": read it as family.ts does.
+          const parents = members.filter((member) => PARENT_ROLES.includes(normaliseRole(member.role)));
           const recipients = [...new Set(parents.map((p) => p.userId))];
           if (recipients.length === 0) recipients.push(session.studentId!);
 
@@ -1477,11 +1513,12 @@ export async function markAttendanceAction(form: FormData): Promise<SessionActio
 
     revalidatePath(ATTENDANCE);
     revalidatePath(SESSIONS);
+    // What the tutor earns is a rate-derived figure: said only to finance.
+    // After the commit, so it must not throw: a failed read just leaves it out.
+    const sayEarnings = !outcome.tutorEarns.isZero() && (await can("money.rates").catch(() => false));
     return {
       ok: true,
-      message: `${outcome.explanation}${
-        outcome.tutorEarns.isZero() ? "" : ` Tutor earns ${toStored(outcome.tutorEarns)} ${currency}.`
-      }`,
+      message: `${outcome.explanation}${sayEarnings ? ` Tutor earns ${toStored(outcome.tutorEarns)} ${currency}.` : ""}`,
     };
   } catch (caught) {
     return { ok: false, error: describe(caught) };

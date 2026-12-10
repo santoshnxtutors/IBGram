@@ -326,7 +326,7 @@ export const BUILT_IN_TEMPLATES: readonly BuiltInTemplate[] = [
       v("number", "Invoice number", "IBG-2026-0042"),
       v("amount", "Amount due", "₹12,000.00"),
       v("dueOn", "Due date", "15 December 2026"),
-      v("ctaHref", "Link to pay or view", "https://www.ibgram.com/student/payments/"),
+      v("ctaHref", "Link to pay or view", "https://www.ibgram.com/student/payments/invoices/inv_123/"),
     ],
     render: (variables) =>
       automationEmail({
@@ -335,9 +335,11 @@ export const BUILT_IN_TEMPLATES: readonly BuiltInTemplate[] = [
         paragraphs: [
           `IB Gram has issued invoice ${str(variables, "number")} for ${str(variables, "amount")}.`,
           str(variables, "dueOn") ? `It is due on ${str(variables, "dueOn")}.` : "",
+          // Not "pay online": package, taxed and zero invoices have no Pay now.
+          "Open it to see how to pay it, or use Save as PDF to keep a copy.",
           "Reply to this email if anything on it looks wrong.",
         ].filter(Boolean),
-        cta: { href: str(variables, "ctaHref", "https://www.ibgram.com/student/payments/"), label: "View in your account" },
+        cta: { href: str(variables, "ctaHref", "https://www.ibgram.com/student/payments/"), label: "Open the invoice" },
       }),
   },
   {

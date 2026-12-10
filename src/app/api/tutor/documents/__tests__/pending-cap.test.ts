@@ -26,7 +26,7 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }
 vi.mock("@/app/admin/_lib/admin-auth", () => ({ getAdminSession: vi.fn(async () => null) }));
 
 const { POST } = await import("../route");
-const { PRIVATE_ROOT } = await import("@/app/admin/_lib/documents");
+const { PRIVATE_ROOT } = await import("@/lib/documents/private-root");
 
 const DIR = path.join(PRIVATE_ROOT, "tutor-verifications", "tutor-pending-cap-test");
 

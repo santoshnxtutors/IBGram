@@ -15,6 +15,8 @@ const db = vi.hoisted(() => ({
   events: [] as Row[],
 }));
 
+// Admission is its own gate with its own tests (admission.test.ts); every seat here is in.
+vi.mock("@/lib/studio/admission", () => ({ admittedTo: vi.fn(async () => true) }));
 vi.mock("@/lib/db", () => ({
   prisma: {
     studioParticipant: { findUnique: vi.fn(async () => db.seat) },
@@ -53,7 +55,8 @@ const drawing = [{ id: "el-1", version: 1, versionNonce: 1 }];
 
 beforeEach(() => {
   db.events = [];
-  db.seat = { userId: "student-1", role: "student", invisible: false, removed: false };
+  // Only the tutor draws, so only the tutor's seat writes stills.
+  db.seat = { userId: "tutor-1", role: "tutor", invisible: false, removed: false };
   db.room = { status: "live", session: { scheduledAt: new Date(), durationMinutes: 60 } };
 });
 
@@ -113,7 +116,7 @@ describe("a lesson's worth of stills", () => {
     expect(stills()[0]!.payload).toEqual({ count: 1, elements: drawing });
   });
 
-  it("never overwrites another participant's still: a student saving after the tutor adds a row", async () => {
+  it("refuses a student's still outright, so crafted elements never become the class record", async () => {
     db.events.push({
       id: "tutor-still",
       roomId: "room-1",
@@ -122,9 +125,12 @@ describe("a lesson's worth of stills", () => {
       at: new Date(Date.now() - 20_000),
       payload: { count: 1, elements: drawing },
     });
-    await snapshotBoardAction({ roomId: "room-1", elements: [...drawing, { id: "el-2", version: 1, versionNonce: 2 }] });
+    db.seat = { userId: "student-1", role: "student", invisible: false, removed: false };
+    await snapshotBoardAction({ roomId: "room-1", elements: [{ id: "forged", version: 1, versionNonce: 9 }] });
+    db.seat = { userId: "parent-1", role: "parent", invisible: false, removed: false };
+    await snapshotBoardAction({ roomId: "room-1", elements: [{ id: "forged", version: 1, versionNonce: 9 }] });
 
-    expect(stills()).toHaveLength(2);
+    expect(stills()).toHaveLength(1);
     expect(db.events.find((row) => row.id === "tutor-still")).toMatchObject({
       actorUserId: "tutor-1",
       payload: { count: 1, elements: drawing },
@@ -135,9 +141,9 @@ describe("a lesson's worth of stills", () => {
 describe("latestBoardAction", () => {
   it("hands the saved board to the tutor's seat, and to nobody else's", async () => {
     await snapshotBoardAction({ roomId: "room-1", elements: drawing });
-    expect(await latestBoardAction({ roomId: "room-1" })).toEqual([]);
-
-    db.seat = { userId: "student-1", role: "tutor", invisible: false, removed: false };
     expect(await latestBoardAction({ roomId: "room-1" })).toEqual(drawing);
+
+    db.seat = { userId: "student-1", role: "student", invisible: false, removed: false };
+    expect(await latestBoardAction({ roomId: "room-1" })).toEqual([]);
   });
 });

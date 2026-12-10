@@ -77,11 +77,17 @@ export type CancellationOutcome = {
   /** True when nothing is charged. Always `feeMinor === 0`. */
   waived: boolean;
   /**
-   * The sentence shown in the confirm dialog and stored on the session.
+   * The sentence shown in the confirm dialog.
    *
    * It always names the amount in `feeMinor`, so the two cannot drift.
    */
   reason: string;
+  /**
+   * `reason` without the amount: what is stored on the session. Staff without
+   * money access read that note, and the amount (half the class value at a 50%
+   * fee) is in `cancellationFee` already.
+   */
+  note: string;
   window: CancellationWindow;
   /** `₹0.00`, `AED 125.00` — formatted from `feeMinor`, in this same call. */
   feeLabel: string;
@@ -230,6 +236,9 @@ export function cancellationOutcome(input: {
    */
   if (hoursBefore >= policy.freeHours) {
     const feeMinor = 0;
+    const why =
+      `${noun} now is free: you are giving ${Math.floor(hoursBefore)} hours' notice, ` +
+      `and anything over ${policy.freeHours} hours costs nothing.`;
     return {
       feeMinor,
       waived: true,
@@ -239,16 +248,20 @@ export function cancellationOutcome(input: {
       hoursBefore,
       action,
       currency: policy.currency,
-      reason:
-        `${noun} now is free: you are giving ${Math.floor(hoursBefore)} hours' notice, ` +
-        `and anything over ${policy.freeHours} hours costs nothing. ` +
-        `You will be charged ${formatMinor(feeMinor, policy.currency)} and the session stays on your package.`,
+      reason: `${why} You will be charged ${formatMinor(feeMinor, policy.currency)} and the session stays on your package.`,
+      note: `${why} Nothing is charged and the session stays on your package.`,
     };
   }
 
   const feeMinor = percentOfMinor(policy.sessionValueMinor, policy.lateFeePercent);
   const started = hoursBefore < 0;
   const label = formatMinor(feeMinor, policy.currency);
+  const charge = started
+    ? `This class has already started, so ${noun.toLowerCase()} is charged at ` +
+      `${policy.lateFeePercent}% of its value`
+    : `${noun} now is inside the ${policy.freeHours}-hour notice period — ` +
+      `you are giving ${Math.max(0, Math.floor(hoursBefore))} hours. ` +
+      `You will be charged ${policy.lateFeePercent}% of the class value`;
 
   return {
     feeMinor,
@@ -262,11 +275,7 @@ export function cancellationOutcome(input: {
     hoursBefore,
     action,
     currency: policy.currency,
-    reason: started
-      ? `This class has already started, so ${noun.toLowerCase()} is charged at ` +
-        `${policy.lateFeePercent}% of its value: ${label}.`
-      : `${noun} now is inside the ${policy.freeHours}-hour notice period — ` +
-        `you are giving ${Math.max(0, Math.floor(hoursBefore))} hours. ` +
-        `You will be charged ${policy.lateFeePercent}% of the class value: ${label}.`,
+    reason: `${charge}: ${label}.`,
+    note: `${charge}.`,
   };
 }

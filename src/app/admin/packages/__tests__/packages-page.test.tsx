@@ -116,6 +116,7 @@ describe("the packages screen", () => {
     // at others.
     expect(html).toContain("17,500.70");
     expect(html).toContain("2,500.10");
+    expect(html).toContain('data-label="Rate"');
   });
 
   it("flags a low balance on the row, not just in a count", async () => {
@@ -155,6 +156,23 @@ describe("the packages screen", () => {
     expect(html).not.toContain("Run the expiry sweep");
     // And no pickers were queried for a screen that cannot write.
     expect(db.user.findMany).not.toHaveBeenCalled();
+  });
+
+  it("leaves the package price out for a money.view holder whose rates are blocked", async () => {
+    h.can.mockImplementation(async (capability: string) => capability !== "money.rates");
+    const { ratePerSession: _rate, ...unpriced } = pkg();
+    db.tuitionPackage.findMany.mockResolvedValue([unpriced]);
+
+    const html = await render({ sort: "ratePerSession" });
+    const listing = db.tuitionPackage.findMany.mock.calls.at(-1)![0];
+
+    expect(listing.select.ratePerSession).toBe(false);
+    expect(JSON.stringify(listing.orderBy)).not.toContain("ratePerSession");
+    expect(html).not.toContain("Not yet taught");
+    expect(html).not.toContain('data-label="Rate"');
+    // Selling a package sets its rate, so the form goes too.
+    expect(html).not.toContain("Sell a package");
+    expect(html).toContain("3 / 10");
   });
 
   it("offers the sweep with the number of rows it would touch", async () => {

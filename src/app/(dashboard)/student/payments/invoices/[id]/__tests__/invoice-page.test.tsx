@@ -41,6 +41,8 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@/lib/auth/server", () => ({ getServerUser: db.user }));
+// The Checkout island is its own file with its own server action; here only its presence matters.
+vi.mock("../../../_components/pay-invoice", () => ({ PayInvoiceButton: () => <button type="button">Pay now</button> }));
 vi.mock("@/lib/db", () => {
   const prisma = { invoice: { findFirst: db.invoiceFindFirst } };
   return { prisma, default: prisma };
@@ -55,6 +57,7 @@ function invoiceRow(over: Record<string, unknown> = {}) {
     id: "inv_1",
     number: "INV-2026-0041",
     kind: "package",
+    packageId: "pkg_1",
     status: "issued",
     amount: D("1200.00"),
     tax: D("216.00"),
@@ -113,10 +116,35 @@ describe("the student invoice document", () => {
   });
 
   it("names the tutor and the gateway reference when the row has them", async () => {
+    db.invoiceFindFirst.mockResolvedValue(invoiceRow({ status: "paid", paidAt: new Date("2026-03-02T06:00:00.000Z") }));
     const html = await markup();
 
     expect(html).toContain("Priya R");
     expect(html).toContain("order_Nq3k9");
+  });
+
+  it("offers Pay now on a Due invoice that can be paid online, and keeps an unpaid order's id off the document", async () => {
+    // A block of classes billed tax-free, with no package: what the card path takes.
+    db.invoiceFindFirst.mockResolvedValue(invoiceRow({ kind: "tuition", packageId: null, package: null, tax: D("0.00") }));
+    const html = await markup();
+
+    expect(html).toContain("Pay now");
+    expect(html).not.toContain("cannot be paid online");
+    expect(html).not.toContain("order_Nq3k9");
+  });
+
+  it("says how to pay a Due invoice that cannot be paid online, instead of a Pay now that would refuse", async () => {
+    // The default row: a package, with tax. startInvoicePayment refuses both.
+    const html = await markup();
+
+    expect(html).not.toContain("Pay now");
+    // No page holds IBGram's bank details, so the sentence sends the family to
+    // the team for them, rather than to a transfer with nowhere to send it.
+    expect(html.replace(/<[^>]+>/g, "")).toContain(
+      "This invoice cannot be paid online. Message the IBGram team for the bank account details, and quote INV-2026-0041 on the transfer.",
+    );
+    expect(html).toContain('href="/student/messages"');
+    expect(html).not.toContain("pay by bank transfer quoting");
   });
 
   it("omits those lines entirely rather than printing a dash for them", async () => {

@@ -256,10 +256,12 @@ function unique<T>(values: Array<T | null | undefined>): T[] {
   return [...new Set(values.filter((v): v is T => v !== null && v !== undefined && v !== ""))];
 }
 
-async function getTutorsFromDb(): Promise<AdminTutorRecord[] | null> {
+async function getTutorsFromDb(rates: boolean): Promise<AdminTutorRecord[] | null> {
   try {
     const rows = await prisma.tutor.findMany({
       where: { deletedAt: null },
+      // Not even read for a viewer without money.rates.
+      omit: { hourlyRate: !rates, currency: !rates },
       include: {
         profile: true,
         subjects: true,
@@ -320,8 +322,12 @@ async function getTutorsFromDb(): Promise<AdminTutorRecord[] | null> {
         rating: Number(tutor.rating ?? 0),
         reviews: tutor.reviewCount,
         experienceYears: tutor.experienceYears ?? null,
-        hourlyRate: tutor.hourlyRate != null ? Number(tutor.hourlyRate) : null,
-        currency: tutor.currency ?? "INR",
+        ...(rates
+          ? {
+              hourlyRate: tutor.hourlyRate != null ? Number(tutor.hourlyRate) : null,
+              currency: tutor.currency ?? "INR",
+            }
+          : {}),
         education: tutor.profile?.education ?? null,
         successRate: tutor.profile?.successRate ?? null,
         responseTime: tutor.profile?.responseTime ?? null,
@@ -339,10 +345,15 @@ async function getTutorsFromDb(): Promise<AdminTutorRecord[] | null> {
   }
 }
 
-export async function getTutors(): Promise<AdminTutorRecord[]> {
+/**
+ * `rates` — whether the caller may see tutor rates (`money.rates`). Off by
+ * default, so a caller that forgets to ask leaks nothing: without it the
+ * records carry no `hourlyRate` or `currency` key at all.
+ */
+export async function getTutors({ rates = false }: { rates?: boolean } = {}): Promise<AdminTutorRecord[]> {
   // DB-first — return Prisma tutors when ingested. Static fallback only when
   // the DB is empty or unreachable so dev still works before `db:import-current`.
-  const dbTutors = await getTutorsFromDb();
+  const dbTutors = await getTutorsFromDb(rates);
   if (dbTutors && dbTutors.length > 0) return dbTutors;
 
   return allTutors.map((tutor) => ({

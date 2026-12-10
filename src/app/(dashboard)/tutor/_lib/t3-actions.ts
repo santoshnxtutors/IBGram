@@ -17,6 +17,7 @@ import { activeCancellationPolicy } from "@/lib/settings/store";
 import { findConflicts, type SessionWindow } from "@/lib/sessions/conflicts";
 import { holidayKey, holidayProblem, startOfLocalDay, type Holiday } from "@/lib/sessions/holidays";
 import { fromZone, inZone, safeZone } from "@/lib/sessions/timezone";
+import { PARENT_ROLES, normaliseRole } from "@/lib/student/family";
 import { homeworkFolder, parseFiles, readFiles, type HomeworkFile } from "@/lib/tutor/homework";
 import { cloudinaryAccount } from "@/lib/integrations/runtime";
 import { loadRules } from "@/lib/money/commission-rules";
@@ -78,7 +79,11 @@ function describe(caught: unknown): string {
   if (isNotMigrated(caught)) {
     return "The teaching tables are not switched on in this environment yet — the migration has not run.";
   }
-  return caught instanceof Error ? caught.message : "Something went wrong.";
+  // Anything else is a database or code fault, and its message is a Prisma
+  // invocation with table names in it. The tutor gets a sentence; the log
+  // gets the detail.
+  console.error("[tutor t3]", caught);
+  return "Something went wrong and nothing was saved. Try again in a minute.";
 }
 
 const TUTOR_PATHS = [
@@ -247,13 +252,19 @@ const rescheduleSchema = z.object({
     .max(500, "Keep the reason under 500 characters."),
 });
 
-const cancelReasonSchema = z.enum(["tutor", "student"], {
-  message: "Say who cancelled: you, or the family.",
-});
+/**
+ * A cancel from the tutor's timetable is the tutor's cancellation.
+ *
+ * It used to be whatever the form said, so a tutor cancelling late could
+ * record it as the family's: the family paid the late fee, lost a prepaid
+ * lesson, and the tutor's reliability measure never heard of it. A family
+ * cancels from its own schedule page (`student/schedule/actions.ts`), which
+ * stamps "student" from the session there. Nothing a tutor sends picks it.
+ */
+const TUTOR_CANCEL = "tutor" as const;
 
 const cancelSchema = z.object({
   sessionId: idSchema,
-  cancelledBy: cancelReasonSchema,
   quotedAt: z.string({ message: "The quote is missing. Reopen the dialog." }).trim().min(1, "The quote is missing. Reopen the dialog."),
   fee: z
     .string({ message: "The quoted fee is missing. Reopen the dialog." })
@@ -887,6 +898,8 @@ async function applyMark(
       packageId: true,
       tutorId: true,
       studentId: true,
+      cancelledAt: true,
+      updatedAt: true,
       tutor: { select: { userId: true, hourlyRate: true, currency: true } },
       package: { select: { id: true, ratePerSession: true, currency: true, sessionsTotal: true, sessionsUsed: true, status: true } },
       attendance: { select: { userId: true, role: true, status: true } },
@@ -899,6 +912,20 @@ async function applyMark(
   if (!session.studentId) {
     return { ok: false, error: "This class has no student attached, so there is nobody to mark." };
   }
+  // A register is a record of what happened, so a class can be marked once it
+  // has started and not before: a "present" tapped tomorrow for next week's
+  // class burned a lesson and paid for an hour nobody had taught yet.
+  if (session.scheduledAt.getTime() > Date.now()) {
+    return { ok: false, error: "This class has not started yet. Mark it once it begins." };
+  }
+  // Cancelled as a booking (by you, the family or the office), not by the
+  // register: there was no class, and marking it would consume and pay for
+  // one. A class the register itself ended (tutor absent or excused) has
+  // marks and no `cancelledAt`, and stays correctable.
+  const priorStudent = session.attendance.find((m) => m.role === "student")?.status;
+  if (session.status === "cancelled" && (Boolean(session.cancelledAt) || !priorStudent)) {
+    return { ok: false, error: "This class was cancelled, so there is no register to mark." };
+  }
 
   const currency = session.package?.currency ?? session.tutor?.currency ?? "INR";
   const rate =
@@ -909,7 +936,7 @@ async function applyMark(
         : zero();
 
   const priorTutorMark = session.attendance.find((m) => m.role === "tutor")?.status;
-  const priorStudentMark = session.attendance.find((m) => m.role === "student")?.status;
+  const priorStudentMark = priorStudent;
   const tutorUserId = session.tutor?.userId ?? null;
 
   const change = attendanceChange({
@@ -934,11 +961,39 @@ async function applyMark(
     tutorId: session.tutorId,
     subject: session.subject,
     appliesTo: session.packageId ? "package" : "tuition",
-    on: now,
+    // The class's own date, as the console prices it: a correction rebuilds the
+    // mirror group, and pricing that at `now` under a newer rule left the tutor
+    // paid a residue for a class the correction said nobody taught.
+    on: session.scheduledAt,
   });
 
   const actor = await actorFields(scope);
   await prisma.$transaction(async (tx) => {
+    /* 0 ── the class, claimed FIRST and against the row as it was READ.
+     *
+     * The delta above was worked out from the marks in that read. If another
+     * mark landed since (a second tap, the bulk path, the console), applying
+     * this delta as well would consume the lesson and post the deferred-revenue
+     * group twice — the package compare-and-swap only catches that when this
+     * delta consumes. `updatedAt` moves on every write to the row, and the
+     * UPDATE takes the row lock before anything else is written, so the loser
+     * of a race waits, matches nothing, and unwinds. A moved class fails the
+     * same way. */
+    const claimed = await tx.teachingSession.updateMany({
+      where: { id: session.id, status: { not: "rescheduled" }, updatedAt: session.updatedAt },
+      data: {
+        // No `endedAt`: the Studio's end owns it, and marking time is not when the class ended.
+        status: change.outcome.sessionStatus,
+        ...(attribution ? { cancelledBy: attribution } : {}),
+        updatedAt: now,
+      },
+    });
+    if (claimed.count === 0) {
+      throw new Refused(
+        "This class changed while you were looking at it — it was moved, or marked from somewhere else. Reload and check before marking again.",
+      );
+    }
+
     /* 1 ── the marks. `upsert` on @@unique([sessionId, userId]), so two taps
      * produce one row: the guard is the constraint, not an if-then-insert. */
     const people: Array<{ userId: string; role: string; status: AttendanceStatus }> = [
@@ -961,19 +1016,6 @@ async function applyMark(
       });
     }
 
-    /* The status, claimed through the `where`: a class somebody moved while
-     * this was open must not be marked. */
-    const claimed = await tx.teachingSession.updateMany({
-      where: { id: session.id, status: { not: "rescheduled" } },
-      data: {
-        // No `endedAt`: the Studio's end owns it, and marking time is not when the class ended.
-        status: change.outcome.sessionStatus,
-        ...(attribution ? { cancelledBy: attribution } : {}),
-      },
-    });
-    if (claimed.count === 0) {
-      throw new Refused("This class was moved while you were looking at it. Reload and mark the one that replaced it.");
-    }
     // A demo is two rows. A class that ends cancelled or as a no-show closes
     // its booking too, or the demo desk keeps listing it as Confirmed and its
     // reminders still go out. A delivered demo is left for the desk to mark held.
@@ -1002,7 +1044,10 @@ async function applyMark(
         where: {
           id: pkg.id,
           sessionsUsed: pkg.sessionsUsed,
-          ...(change.consumeDelta > 0 ? { status: "active", sessionsTotal: { gt: pkg.sessionsUsed } } : {}),
+          // The total as read, too: the status below is worked out from it, and a refund moves it.
+          ...(change.consumeDelta > 0
+            ? { status: "active", sessionsTotal: { equals: pkg.sessionsTotal, gt: pkg.sessionsUsed } }
+            : { sessionsTotal: pkg.sessionsTotal }),
         },
         data: {
           sessionsUsed: nextUsed,
@@ -1017,7 +1062,7 @@ async function applyMark(
       if (applied.count === 0) {
         throw new Refused(
           change.consumeDelta > 0
-            ? `This family's package has no lessons left (${pkg.sessionsUsed} of ${pkg.sessionsTotal} used), or it changed while you were looking. Ask the office to renew it before marking this class.`
+            ? `This family's package had ${pkg.sessionsUsed} of ${pkg.sessionsTotal} lessons used when this page read it, and either none are left or it changed since. Reload and check; if none are left, ask the office to renew it before marking this class.`
             : "This family's package changed while you were looking at it. Reload and check before marking again.",
         );
       }
@@ -1049,14 +1094,15 @@ async function applyMark(
     /* 4 ── the family's notification, inside the transaction so nobody is told
      * about a class the ledger never recorded. */
     if (change.outcome.notifyParent && change.outcome.parentMessage) {
-      const parents = await tx.familyMember.findMany({
+      const members = await tx.familyMember.findMany({
         where: {
           leftAt: null,
-          role: { in: ["parent", "guardian"] },
           family: { members: { some: { userId: session.studentId!, leftAt: null } } },
         },
-        select: { userId: true },
+        select: { userId: true, role: true },
       });
+      // `role` is free text and an import writes "Parent": read it as family.ts does.
+      const parents = members.filter((member) => PARENT_ROLES.includes(normaliseRole(member.role)));
       const recipients = [...new Set(parents.map((parent) => parent.userId))];
       if (recipients.length === 0) recipients.push(session.studentId!);
 
@@ -1287,14 +1333,15 @@ export async function saveLessonNoteAction(form: FormData): Promise<Result> {
           .filter((line): line is string => line !== null)
           .join("\n");
 
-        const parents = await tx.familyMember.findMany({
+        const members = await tx.familyMember.findMany({
           where: {
             leftAt: null,
-            role: { in: ["parent", "guardian"] },
             family: { members: { some: { userId: session.studentId, leftAt: null } } },
           },
-          select: { userId: true },
+          select: { userId: true, role: true },
         });
+        // `role` is free text and an import writes "Parent": read it as family.ts does.
+        const parents = members.filter((member) => PARENT_ROLES.includes(normaliseRole(member.role)));
         const recipients = [...new Set(parents.map((parent) => parent.userId))];
         if (recipients.length === 0) recipients.push(session.studentId);
         // See `blockedBy`. The count below stays the same either way.
@@ -1525,6 +1572,11 @@ export async function rescheduleSessionAction(form: FormData): Promise<Result> {
         error: `${input.date} ${input.time} does not exist in ${zone} — that is the hour the clocks skip. Pick another time.`,
       };
     }
+    // A class moved into the past is a class nobody can attend, and one that
+    // can then be marked straight away.
+    if (at.getTime() <= Date.now()) {
+      return { ok: false, error: `${input.date} ${input.time} (${zone}) has already passed. Pick a time that is still to come.` };
+    }
 
     // Everything this tutor or this student has around the new time, so the
     // clash check sees both halves of a double booking.
@@ -1648,9 +1700,7 @@ export async function quoteSessionCancellationAction(
   | { ok: false; error: string }
 > {
   const sessionId = String(form.get("sessionId") ?? "").trim();
-  const reasonParsed = cancelReasonSchema.safeParse(form.get("cancelledBy") ?? "");
   if (!sessionId) return { ok: false, error: "Which class?" };
-  if (!reasonParsed.success) return { ok: false, error: firstProblem(reasonParsed.error) };
 
   const scope = await requireTutor();
   if (isResult(scope)) return scope;
@@ -1665,14 +1715,14 @@ export async function quoteSessionCancellationAction(
       scheduledAt: found.scheduledAt,
       sessionValue: found.value,
       now: quotedAt,
-      reason: reasonParsed.data,
+      reason: TUTOR_CANCEL,
       policy: await activeCancellationPolicy(),
     });
     const effect = payEffect({
       quote,
       sessionValue: found.value,
       currency: found.currency,
-      reason: reasonParsed.data,
+      reason: TUTOR_CANCEL,
     });
 
     return {
@@ -1755,7 +1805,6 @@ async function valueOfOwnedSession(
 export async function cancelSessionAction(form: FormData): Promise<Result> {
   const parsed = cancelSchema.safeParse({
     sessionId: form.get("sessionId") ?? "",
-    cancelledBy: form.get("cancelledBy") ?? "",
     quotedAt: form.get("quotedAt") ?? "",
     fee: form.get("fee") ?? "",
     reason: form.get("reason") ?? "",
@@ -1782,7 +1831,7 @@ export async function cancelSessionAction(form: FormData): Promise<Result> {
       scheduledAt: found.scheduledAt,
       sessionValue: found.value,
       now: quotedAt,
-      reason: input.cancelledBy,
+      reason: TUTOR_CANCEL,
       policy: await activeCancellationPolicy(),
     });
     if (toStored(quote.fee) !== toStored(toMoney(input.fee))) {
@@ -1806,10 +1855,9 @@ export async function cancelSessionAction(form: FormData): Promise<Result> {
           cancellationFee: toStored(quote.fee),
           cancelledAt: quotedAt,
           cancelledById: scope.userId,
-          // Whose cancellation it is, not who pressed the button: a tutor
-          // cancelling at the family's request is a family cancellation, and
-          // tutor quality counts only the tutor's own.
-          ...(attribute ? { cancelledBy: input.cancelledBy } : {}),
+          // Always the tutor's from here (see TUTOR_CANCEL). A family that wants
+          // to cancel does it from its own schedule, which records it as theirs.
+          ...(attribute ? { cancelledBy: TUTOR_CANCEL } : {}),
           cancellationNote: `${quote.explanation} — ${input.reason}`,
         },
       });
@@ -1820,6 +1868,8 @@ export async function cancelSessionAction(form: FormData): Promise<Result> {
 
       let consumedPrepaidSession = false;
       if (quote.consumesSession && found.packageId) {
+        // Locked before it is read, so a refund taking or giving back lessons cannot move it under this decision.
+        await tx.$queryRaw`SELECT id FROM "TuitionPackage" WHERE id = ${found.packageId} FOR UPDATE`;
         const pkg = await tx.tuitionPackage.findUnique({
           where: { id: found.packageId },
           select: { id: true, sessionsUsed: true, sessionsTotal: true, status: true },
@@ -1874,7 +1924,7 @@ export async function cancelSessionAction(form: FormData): Promise<Result> {
         before: { status: "scheduled" },
         after: { status: "cancelled", cancellationFee: toStored(quote.fee) },
         metadata: {
-          cancelledBy: input.cancelledBy,
+          cancelledBy: TUTOR_CANCEL,
           reason: input.reason,
           quotedAt: input.quotedAt,
           currency: found.currency,
@@ -1937,14 +1987,15 @@ export async function sendParentReportAction(form: FormData): Promise<Result> {
 
     const actor = await actorFields(scope);
     const notified = await prisma.$transaction(async (tx) => {
-      const parents = await tx.familyMember.findMany({
+      const members = await tx.familyMember.findMany({
         where: {
           leftAt: null,
-          role: { in: ["parent", "guardian"] },
           family: { members: { some: { userId: input.studentId, leftAt: null } } },
         },
-        select: { userId: true },
+        select: { userId: true, role: true },
       });
+      // `role` is free text and an import writes "Parent": read it as family.ts does.
+      const parents = members.filter((member) => PARENT_ROLES.includes(normaliseRole(member.role)));
       const recipients = [...new Set(parents.map((parent) => parent.userId))];
       if (recipients.length === 0) recipients.push(input.studentId);
       // See `blockedBy`: up to 6,000 characters of the tutor's words, so never

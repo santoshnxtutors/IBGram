@@ -25,7 +25,7 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
  */
 
 const db = vi.hoisted(() => ({
-  workItem: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
+  workItem: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn(), count: vi.fn() },
   lead: { updateMany: vi.fn() },
   staffMember: { findUnique: vi.fn(), update: vi.fn() },
 }));
@@ -91,7 +91,7 @@ const OPEN_ITEM = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  h.requireCapability.mockResolvedValue({ staffId: "me" });
+  h.requireCapability.mockResolvedValue({ staffId: "me", scopes: [] });
   h.mutateAs.mockImplementation(
     async (_ctx: unknown, input: { run: (tx: unknown) => Promise<unknown> }) => input.run(db),
   );
@@ -144,7 +144,7 @@ describe("createWorkItemAction", () => {
   });
 
   it("refuses the cutover sign-in that has no staff row, instead of breaking the foreign key", async () => {
-    h.requireCapability.mockResolvedValue({ staffId: "env:owner" });
+    h.requireCapability.mockResolvedValue({ staffId: "env:owner", scopes: [] });
     const result = await createWorkItemAction(form({ title: "X", type: "call" }));
     expect(result).toMatchObject({ ok: false });
     expect((result as { error: string }).error).toMatch(/no staff record/);
@@ -703,5 +703,77 @@ describe("setMyRoutingAction", () => {
     db.staffMember.findUnique.mockResolvedValue({ id: "me", status: "paused", onDutyUntil: null, queuePaused: false });
     await expect(setMyRoutingAction(form({ mode: "pause" }))).resolves.toMatchObject({ ok: false });
     expect(db.staffMember.update).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Record reach: an "own" or "team" person acts only on work they can see. Out
+ * of reach reads exactly like an item that does not exist.
+ */
+describe("record reach", () => {
+  const OWN = { mode: "own", staffIds: ["me"], teamIds: [] };
+  const TEAM = { mode: "team", staffIds: ["me", "mate"], teamIds: ["t-1"] };
+
+  beforeEach(() => {
+    db.workItem.count.mockReset();
+    h.requireCapability.mockResolvedValue({ staffId: "me", scopes: [], reach: OWN });
+  });
+
+  it("refuses every single-item write on work outside the reach, before reading it", async () => {
+    const writes = [
+      () => setOutcomeAction(form({ id: "w-9", outcome: "done" })),
+      () => undoOutcomeAction(form({ id: "w-9" })),
+      () => setNotesAction(form({ id: "w-9", notes: "x" })),
+      () => handOverWorkAction(form({ id: "w-9", assigneeId: "them" })),
+      () => needHelpAction(form({ id: "w-9" })),
+      () => answerProblemAction(form({ id: "w-9", reply: "Do this" })),
+    ];
+    for (const write of writes) {
+      // The item exists, but not inside the reach.
+      db.workItem.count.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
+      await expect(write()).resolves.toEqual({ ok: false, error: "That item no longer exists." });
+    }
+    expect(db.workItem.count.mock.calls[1]![0].where).toEqual({ AND: [{ id: "w-9" }, { assigneeId: { in: ["me"] } }] });
+    expect(db.workItem.findUnique).not.toHaveBeenCalled();
+    expect(db.workItem.update).not.toHaveBeenCalled();
+    expect(db.workItem.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("still acts on work inside the reach", async () => {
+    db.workItem.count.mockResolvedValue(1);
+    await expect(setOutcomeAction(form({ id: "w-1", outcome: "done" }))).resolves.toMatchObject({ ok: true });
+  });
+
+  it("closes in bulk only the ticked rows the reach covers", async () => {
+    await bulkOutcomeAction(form({ outcome: "done", ids: ["a", "b"] }));
+    expect(db.workItem.updateMany.mock.calls[0]![0].where).toEqual({
+      AND: [{ id: { in: ["a", "b"] }, status: "open" }, { assigneeId: { in: ["me"] } }],
+    });
+  });
+
+  it("covers only the leads and work a 'team' reach can see", async () => {
+    h.requireCapability.mockResolvedValue({ staffId: "me", scopes: [], reach: TEAM });
+    db.staffMember.findUnique.mockImplementation(async ({ where }: { where: { id: string } }) => ({
+      id: where.id,
+      status: "active",
+    }));
+
+    await moveAllWorkAction(form({ fromStaffId: "mate", toStaffId: "me" }));
+
+    for (const [args] of db.lead.updateMany.mock.calls) {
+      expect(args.where.AND[1]).toEqual({ OR: [{ ownerId: { in: ["me", "mate"] } }, { teamId: { in: ["t-1"] } }] });
+    }
+    for (const [args] of db.workItem.updateMany.mock.calls) {
+      expect(args.where.AND[1]).toEqual({ assigneeId: { in: ["me", "mate"] } });
+    }
+    expect(db.lead.updateMany).toHaveBeenCalledTimes(2);
+    expect(db.workItem.updateMany).toHaveBeenCalledTimes(2);
+  });
+
+  it("leaves the every-queue early return to someone who sees all records", async () => {
+    const result = await returnDueWorkAction();
+    expect(result).toMatchObject({ ok: false });
+    expect(h.runGiveBack).not.toHaveBeenCalled();
+    expect(h.mutateAs).not.toHaveBeenCalled();
   });
 });

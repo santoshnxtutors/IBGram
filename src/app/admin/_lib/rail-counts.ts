@@ -37,15 +37,17 @@ export const RAIL_COUNTERS: readonly Counter[] = [
     capability: "leads.manage",
     label: "open",
     personal: true,
-    // WorkItem [assigneeId, status, dueAt]; My work's "open" figure.
+    // WorkItem [assigneeId, status, dueAt]; My work's "open" figure. Their own
+    // rows, which every reach includes.
     count: (ctx) => prisma.workItem.count({ where: { assigneeId: ctx.staffId, status: "open" } }),
   },
   {
     href: "/admin/problems",
     capability: "people.edit",
     label: "waiting",
-    // WorkItem [needsHelp, status]; problemsQueue's predicate.
-    count: () => prisma.workItem.count({ where: { needsHelp: true, status: "open" } }),
+    // WorkItem [needsHelp, status]; problemsQueue's predicate, inside the viewer's reach.
+    count: (ctx) =>
+      prisma.workItem.count({ where: withScope({ needsHelp: true, status: "open" }, scopeWhere(ctx, "work")) }),
   },
   {
     href: "/admin/leads",

@@ -109,7 +109,8 @@ export function RefundRowActions({
   }
 
   const decidable = status === "requested" && mayApprove;
-  const settleable = (status === "approved" || status === "failed") && mayApprove;
+  // `processing` too: a send that stopped part way, or one Razorpay sent that was not recorded.
+  const settleable = (status === "approved" || status === "failed" || status === "processing") && mayApprove;
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -157,7 +158,7 @@ export function RefundRowActions({
             />
           )}
           <Quiet disabled={busy} onClick={() => void act(() => settleRefundAction({ refundId, reference }))}>
-            {status === "failed" ? "Retry settlement" : "Settle"}
+            {status === "failed" || status === "processing" ? "Retry settlement" : "Settle"}
           </Quiet>
         </>
       )}

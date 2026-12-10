@@ -17,7 +17,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { getServerUser } from "@/lib/auth/server";
+import { getStudentUser } from "@/lib/student/viewer";
 import { prisma } from "@/lib/db";
 import { CHANNELS } from "@/lib/notifications/types";
 import { isMissingSchema } from "@/lib/student/payments";
@@ -95,7 +95,7 @@ const NOT_MIGRATED =
  * words rather than failing a constraint.
  */
 export async function sendToSupport(input: { body: string }): Promise<S4Result> {
-  const user = await getServerUser();
+  const user = await getStudentUser();
   if (!user) return { ok: false, error: "Sign in to send a message." };
 
   const parsed = messageSchema.safeParse(input);
@@ -206,7 +206,7 @@ export async function saveEmailPreference(input: {
   eventType: string;
   channels: string[];
 }): Promise<S4Result> {
-  const user = await getServerUser();
+  const user = await getStudentUser();
   if (!user) return { ok: false, error: "Sign in to change this." };
 
   const parsed = preferenceSchema.safeParse(input);

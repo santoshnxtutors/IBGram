@@ -25,6 +25,8 @@
  * sent again, which is the only asymmetry in the file and is deliberate.
  */
 
+import { parseRate } from "@/lib/money/rate";
+
 export type ProposalState =
   | "sent"
   | "viewed"
@@ -230,9 +232,12 @@ export function draftProblem(draft: ProposalDraft): string | null {
   if (pitch.length < MIN_PITCH_CHARS) {
     return `Write a little more — at least ${MIN_PITCH_CHARS} characters, so the family knows how you would teach this.`;
   }
-  if (!draft.rate || !draft.rate.trim()) {
-    return "Add the hourly rate you are proposing.";
-  }
+  // The money rule every rate obeys (`parseRate`): positive, at most two
+  // decimals, under the ceiling. Checked here so a bad figure is a sentence,
+  // never a Postgres cast error on the INSERT.
+  const rate = parseRate(draft.rate);
+  if (!rate.ok) return rate.error;
+  if (rate.value === null) return "Add the hourly rate you are proposing.";
   if (draft.slots.length < SLOT_RANGE.min) {
     return `Offer at least ${SLOT_RANGE.min} times, so the family has a choice.`;
   }

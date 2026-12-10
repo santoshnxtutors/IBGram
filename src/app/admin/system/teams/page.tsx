@@ -2,6 +2,7 @@ import { AdminShell } from "../../_components/AdminShell";
 import { AdminPageHeader } from "../../_components/AdminPrimitives";
 import { MetricRail } from "../../_ui/page-shell";
 import { can, requireCapability } from "../../_lib/access";
+import { levelLabel } from "../../_lib/capabilities";
 import { listStaff, listTeams, type TeamSummary } from "../../_lib/staff";
 import {
   addTeamMemberAction,
@@ -27,7 +28,8 @@ export default async function TeamsPage() {
     staff = loadedStaff.map((person) => ({
       staffId: person.staffId,
       name: [person.firstName, person.lastName].filter(Boolean).join(" ") || person.username,
-      level: person.level,
+      // "L1 · Senior Admin": a bare "(lead)" in the Set lead picker read as "already a team lead".
+      level: levelLabel(person.level),
     }));
   } catch (error) {
     loadError = error instanceof Error ? error.message : "Could not load teams.";

@@ -11,6 +11,7 @@ import {
   recordConsentAction,
   removeFamilyMemberAction,
   revokeConsentAction,
+  setParentPermissionsAction,
   setPrimaryContactAction,
   type FamilyActionResult,
 } from "../_lib/family-actions";
@@ -30,10 +31,11 @@ import { ReasonDialog } from "../_ui/ReasonDialog";
  *      `import "server-only"`, so the role and consent lists cannot be imported
  *      here; the server passes them down rather than this file keeping a second
  *      copy that drifts from the one the server validates against.
- *   3. **Removing a member and withdrawing consent go through ReasonDialog.**
- *      Both are refused server-side without a reason of at least 8 characters,
- *      and the reason is written onto the audit row — so the dialog enforces the
- *      same floor rather than letting somebody meet a 422 they cannot read.
+ *   3. **Removing a member, withdrawing consent and switching a parent's chat
+ *      go through ReasonDialog.** Each is refused server-side without a reason
+ *      of at least 8 characters, and the reason is written onto the audit row —
+ *      so the dialog enforces the same floor rather than letting somebody meet
+ *      a 422 they cannot read.
  *   4. **Native `<details>` for every disclosure.** Same as the ledger toolbar:
  *      keyboard accessible, closes on Escape, and no state to drift.
  */
@@ -50,7 +52,19 @@ type MemberProp = {
   label: string;
   email: string | null;
   accountStatus: string | null;
+  /** The optional scopes a parent's grant holds; absent or null when not read. */
+  grants?: string[] | null;
 };
+
+/** `role` is free text; the server reads "Parent" from an import as a parent. */
+const roleKey = (role: string) => role.trim().toLowerCase();
+
+/** A parent's or guardian's chat with tutors, or null for anyone else and for a grant that was not read. */
+function chatOf(member: MemberProp): boolean | null {
+  const role = roleKey(member.role);
+  if ((role !== "parent" && role !== "guardian") || !Array.isArray(member.grants)) return null;
+  return member.grants.includes("chat");
+}
 
 type FamilyProp = {
   id: string;
@@ -70,7 +84,10 @@ type ConsentProp = {
   statement: string;
   createdAt: Date | string;
   revokedAt: Date | string | null;
+  /** Whose record it is on: "for <subject>". */
   subject: string;
+  /** Who put it on record; null when nobody is. Never the subject's name by default. */
+  grantedBy: string | null;
 };
 
 /* -------------------------------------------------------------------------- */
@@ -294,11 +311,15 @@ export function FamilyDetail({
   const [confirming, setConfirming] = useState<
     | { kind: "remove"; memberId: string; label: string }
     | { kind: "revoke"; consentId: string; label: string }
+    /** `on`: what the parent's chat is about to become. */
+    | { kind: "chat"; memberId: string; label: string; on: boolean }
     | null
   >(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
 
-  const roleName = (role: string) => roleOptions.find((option) => option.value === role)?.label ?? role;
+  const roleName = (role: string) => roleOptions.find((option) => option.value === roleKey(role))?.label ?? role;
+  /** A parent's chat is one setting for the household, so the dialog names who it covers. */
+  const students = family.current.filter((member) => roleKey(member.role) === "student").map((member) => member.label);
 
   async function act(work: () => Promise<FamilyActionResult>) {
     setBusy(true);
@@ -315,7 +336,14 @@ export function FamilyDetail({
     const outcome = await act(async () =>
       confirming.kind === "remove"
         ? removeFamilyMemberAction({ familyId: family.id, memberId: confirming.memberId, reason })
-        : revokeConsentAction({ consentId: confirming.consentId, reason }),
+        : confirming.kind === "chat"
+          ? setParentPermissionsAction({
+              familyId: family.id,
+              memberId: confirming.memberId,
+              permissions: { chat: confirming.on },
+              reason,
+            })
+          : revokeConsentAction({ consentId: confirming.consentId, reason }),
     );
     // Kept open on failure so the typed reason is not lost along with the
     // explanation of why it was refused.
@@ -397,10 +425,22 @@ export function FamilyDetail({
                     <p style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
                       {roleName(member.role)} · joined {when(member.joinedAt)}
                       {member.accountStatus === "invited" && " · invited, not signed in yet"}
+                      {chatOf(member) !== null && ` · chat with tutors ${chatOf(member) ? "on" : "off"}`}
                     </p>
                   </div>
                   {mayManage && (
                     <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      {chatOf(member) !== null && (
+                        <Quiet
+                          disabled={busy}
+                          onClick={() => {
+                            setDialogError(null);
+                            setConfirming({ kind: "chat", memberId: member.id, label: member.label, on: !chatOf(member) });
+                          }}
+                        >
+                          {`Turn chat ${chatOf(member) ? "off" : "on"} for every student in this family`}
+                        </Quiet>
+                      )}
                       {!member.isPrimary && (
                         <Quiet
                           disabled={busy}
@@ -473,7 +513,10 @@ export function FamilyDetail({
                 >
                   <div className="min-w-0 flex-1">
                     <p style={{ fontSize: "var(--ac-text-sm)", color: "var(--ac-ink)" }}>
-                      {consent.label} — {consent.granted ? "given" : "refused"} by {consent.subject}
+                      {/* The grantor, never the subject: a linked parent's grant
+                          is written on the child's record. */}
+                      {consent.label} — {consent.granted ? "given" : "refused"}{" "}
+                      {consent.grantedBy ? `by ${consent.grantedBy}` : "(grantor not recorded)"}, for {consent.subject}
                       {consent.revokedAt && (
                         <span className="ml-2 font-semibold" style={{ color: "var(--ac-danger)" }}>
                           withdrawn {when(consent.revokedAt)}
@@ -526,16 +569,36 @@ export function FamilyDetail({
       <ReasonDialog
         open={confirming !== null}
         title={
-          confirming?.kind === "remove"
-            ? `Remove ${confirming.label} from ${family.name}`
-            : `Withdraw ${confirming?.label ?? "consent"}`
+          confirming?.kind === "chat"
+            ? `Turn chat with tutors ${confirming.on ? "on" : "off"} for ${confirming.label}`
+            : confirming?.kind === "remove"
+              ? `Remove ${confirming.label} from ${family.name}`
+              : `Withdraw ${confirming?.label ?? "consent"}`
         }
         detail={
-          confirming?.kind === "remove"
-            ? "The membership is dated today rather than deleted, so past payments and demos still make sense. If they were the primary contact, the family will have no payer until you set one."
-            : "The record is kept and dated today. Withdrawing does not erase the fact that consent was once given."
+          confirming?.kind === "chat"
+            ? `This one setting covers every student in ${family.name}${
+                students.length > 0 ? ` (${students.join(", ")})` : ""
+              }. ${
+                // The grant opens both: each student's threads with tutors on
+                // the parent portal (src/lib/parent/portal.ts), and the
+                // parent's own threads with those tutors (parent-threads.ts).
+                confirming.on
+                  ? `With it on, ${confirming.label} can read the messages each of them exchanges with their tutors, and write to those tutors.`
+                  : `With it off, ${confirming.label} can no longer read their messages with tutors or write to those tutors.`
+              }`
+            : confirming?.kind === "remove"
+              ? "The membership is dated today rather than deleted, so past payments and demos still make sense. If they were the primary contact, the family will have no payer until you set one."
+              : "The record is kept and dated today. Withdrawing does not erase the fact that consent was once given."
         }
-        confirmLabel={confirming?.kind === "remove" ? "Remove from family" : "Withdraw consent"}
+        confirmLabel={
+          confirming?.kind === "chat"
+            ? `Turn chat ${confirming.on ? "on" : "off"}`
+            : confirming?.kind === "remove"
+              ? "Remove from family"
+              : "Withdraw consent"
+        }
+        tone={confirming?.kind === "chat" ? "normal" : "danger"}
         onCancel={() => {
           setConfirming(null);
           setDialogError(null);
@@ -705,6 +768,12 @@ function RecordConsentForm({
   const [granted, setGranted] = useState(true);
   /** "" means the whole family rather than one person. */
   const [subject, setSubject] = useState("");
+  // Checkout reads a parent's agreement only from the student's own record, so
+  // that kind is recorded for one student; the server refuses anything else.
+  const forStudent = kind === "parent-for-minor";
+  const choices = forStudent ? members.filter((member) => roleKey(member.role) === "student") : members;
+  /** A person picked under the other kind who is not a choice here reads as nobody. */
+  const picked = choices.some((member) => member.userId === subject) ? subject : "";
 
   return (
     <Disclosure summary="Record a consent">
@@ -722,21 +791,28 @@ function RecordConsentForm({
           ))}
         </select>
       </Field>
-      <Field label="Who consented">
+      <Field label={forStudent ? "Which student it is for" : "Who consented"}>
         <select
-          value={subject}
+          value={picked}
           onChange={(event) => setSubject(event.target.value)}
           className="w-full rounded-[var(--ac-radius-sm)] border px-3 py-2"
           style={FIELD_STYLE}
         >
-          <option value="">The family as a whole</option>
-          {members.map((member) => (
+          <option value="">{forStudent ? "Pick the student" : "The family as a whole"}</option>
+          {choices.map((member) => (
             <option key={member.userId} value={member.userId}>
               {member.label}
             </option>
           ))}
         </select>
       </Field>
+      {forStudent && (
+        <p style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
+          {choices.length > 0
+            ? "Checkout reads a parent's agreement only from the student's own record, so record it for the student it covers, not for the family or a parent."
+            : "Nobody in this family is a student yet. Add the student first: checkout reads a parent's agreement only from the student's own record."}
+        </p>
+      )}
       <Field label="The exact wording they agreed to">
         <textarea
           value={statement}
@@ -756,7 +832,7 @@ function RecordConsentForm({
         later. No IP address is stored, because the only one available is yours.
       </p>
       <Primary
-        disabled={busy || statement.trim().length < 12 || !kind}
+        disabled={busy || statement.trim().length < 12 || !kind || (forStudent && !picked)}
         onClick={async () => {
           const outcome = await onRun(async () =>
             recordConsentAction({
@@ -766,7 +842,7 @@ function RecordConsentForm({
               familyId,
               // Both are sent when a person is named: the record belongs to the
               // person AND is part of this household's file.
-              userId: subject || undefined,
+              userId: picked || undefined,
             }),
           );
           if (outcome.ok) setStatement("");

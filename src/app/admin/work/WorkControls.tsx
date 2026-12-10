@@ -540,9 +540,12 @@ export function ProblemAnswer({
 export function CoverControls({
   people,
   dueBack,
+  canReturnAll,
 }: {
   people: Array<{ id: string; label: string; openLeads: number; openWork: number }>;
   dueBack: number;
+  /** The early return sweeps every queue, so only someone who sees all records gets the button. */
+  canReturnAll: boolean;
 }) {
   const { result, setResult, pending, startTransition } = useAction();
 
@@ -596,16 +599,19 @@ export function CoverControls({
       </form>
 
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px" }}>
-        <button
-          type="button"
-          style={{ ...CONTROL, height: "30px" }}
-          disabled={pending}
-          onClick={() => startTransition(async () => setResult(await returnDueWorkAction()))}
-        >
-          Return everything past its date
-        </button>
+        {canReturnAll && (
+          <button
+            type="button"
+            style={{ ...CONTROL, height: "30px" }}
+            disabled={pending}
+            onClick={() => startTransition(async () => setResult(await returnDueWorkAction()))}
+          >
+            Return everything past its date
+          </button>
+        )}
         <span style={{ fontSize: "var(--ac-text-sm)", color: dueBack > 0 ? "var(--ac-warn)" : "var(--ac-ink-3)" }}>
           {dueBack > 0 ? `${dueBack} past their return date` : "Nothing is overdue for return"}
+          {!canReturnAll && " · returned on schedule"}
         </span>
         <Result result={result} />
       </div>

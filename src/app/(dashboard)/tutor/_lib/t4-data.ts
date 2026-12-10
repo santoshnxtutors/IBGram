@@ -3,6 +3,7 @@ import { getServerUser } from "@/lib/auth/server";
 import { loadRules } from "@/lib/money/commission-rules";
 import { toMoney, type Money } from "@/lib/money/decimal";
 import { buildPayout, inPeriod, type PayoutStatement } from "@/lib/money/payout";
+import { countForPayout } from "@/lib/student/invoice-payment";
 import {
   buildEarningsLedger,
   earningState,
@@ -15,6 +16,7 @@ import {
 import { coversLabel } from "@/lib/tutor/class-facts";
 import { collectionReliability, earningsHistory, type Billed } from "./t4-history";
 import { phase14Ready } from "./phase14";
+import { maskUpiId, readKey, readStoredUpi } from "./bank-details";
 
 /**
  * Everything the three T4 surfaces read. Server only — `@/lib/db` carries
@@ -27,7 +29,10 @@ import { phase14Ready } from "./phase14";
  * reads, in the same way.** `src/app/admin/_lib/payout-actions.ts` derives a
  * statement from exactly two things:
  *
- *   1. `Payment` rows with `status: "paid"` and `paidAt` in the period;
+ *   1. `Payment` rows with `status: "paid"` and `paidAt` in the period, at the
+ *      amounts `countForPayout` gives them (a held capture left out, a payment
+ *      that paid a taxed invoice without the tax, a refunded one at what is
+ *      left of it);
  *   2. `LedgerEntry` rows with `refType: "TuitionPackage"`, account
  *      `deferred_revenue`, `debit > 0` — one per package session delivered.
  *
@@ -239,7 +244,7 @@ export async function earningsFor(
 ): Promise<EarningSources> {
   const citySlug = await cityFor(tutorId);
 
-  const [payments, packages] = await Promise.all([
+  const [paid, packages] = await Promise.all([
     prisma.payment.findMany({
       // Not a payment that bought a package: its lessons are the deliveries
       // below, and counting both showed (and paid) every lesson twice.
@@ -259,19 +264,25 @@ export async function earningsFor(
   ]);
   const byPackage = new Map(packages.map((row) => [row.id, row]));
 
-  const deliveries = packages.length
-    ? await prisma.ledgerEntry.findMany({
-        where: {
-          refType: "TuitionPackage",
-          refId: { in: packages.map((row) => row.id) },
-          account: "deferred_revenue",
-          debit: { gt: 0 },
-          entryDate: { gte: from, lt: to },
-        },
-        orderBy: [{ entryDate: "asc" }, { id: "asc" }],
-        select: { refId: true, debit: true, entryDate: true, txnId: true, currency: true },
-      })
-    : [];
+  const [payments, deliveries] = await Promise.all([
+    // At the amounts the payout run pays: a capture held after its invoice
+    // closed left out, a payment that paid a taxed invoice without the tax, a
+    // refunded one at what is left of it. The run reads through the same function.
+    countForPayout(paid),
+    packages.length
+      ? prisma.ledgerEntry.findMany({
+          where: {
+            refType: "TuitionPackage",
+            refId: { in: packages.map((row) => row.id) },
+            account: "deferred_revenue",
+            debit: { gt: 0 },
+            entryDate: { gte: from, lt: to },
+          },
+          orderBy: [{ entryDate: "asc" }, { id: "asc" }],
+          select: { refId: true, debit: true, entryDate: true, txnId: true, currency: true },
+        })
+      : [],
+  ]);
 
   const sessionIds = deliveries
     .map((row) => sessionIdFromTxn(row.txnId))
@@ -707,8 +718,21 @@ export type PayoutPreferences = {
   method: string;
   /** Null means no minimum: pay whatever is owed. */
   minimum: Money | null;
-  upiId: string | null;
+  /** The UPI id on file, masked ("ab•••@okhdfc"). The id itself never leaves the server. */
+  upiMask: string | null;
 };
+
+/** The mask of a stored UPI id, plaintext (older rows) or encrypted. */
+function upiMaskOf(stored: string | null | undefined): string | null {
+  if (!stored?.trim()) return null;
+  try {
+    const key = stored.startsWith("v1:") ? readKey(process.env.BANK_DETAILS_KEY) : null;
+    const upi = readStoredUpi(stored, key);
+    return upi ? maskUpiId(upi) : null;
+  } catch {
+    return "on file";
+  }
+}
 
 /**
  * The tutor's payout preferences.
@@ -741,7 +765,7 @@ export async function loadPreferences(): Promise<Loaded<{ identity: TutorIdentit
         method: row?.payoutMethod ?? "bank",
         minimum:
           row?.payoutMinimum === null || row?.payoutMinimum === undefined ? null : toMoney(row.payoutMinimum),
-        upiId: row?.payoutUpiId ?? null,
+        upiMask: upiMaskOf(row?.payoutUpiId),
       },
     };
   } catch (caught) {

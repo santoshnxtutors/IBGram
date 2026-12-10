@@ -20,6 +20,8 @@ const h = vi.hoisted(() => ({
     session: { findUnique: vi.fn() },
     staffMember: { findUnique: vi.fn() },
     user: { findUnique: vi.fn() },
+    // The phase17 roles are seeded.
+    accessRole: { count: vi.fn(async () => 10) },
   },
   recordAccess: vi.fn(async () => true),
   staffContext: vi.fn(),
@@ -176,6 +178,44 @@ describe("viewAsSession — which tickets are honoured", () => {
     });
     await expect(viewAsSession()).resolves.toBeNull();
   });
+
+  it("refuses a lead holding impersonate without money.view: the dashboard shows the target's payments", async () => {
+    h.db.staffMember.findUnique.mockResolvedValue({ ...ownerStaff, level: "lead", role: { capabilities: ["impersonate"] } });
+    await expect(viewAsSession()).resolves.toBeNull();
+
+    // A block on money.view ends a running session on the next request.
+    h.db.staffMember.findUnique.mockResolvedValue({
+      ...ownerStaff,
+      level: "lead",
+      role: { capabilities: ["impersonate", "money.view"] },
+      grants: [{ capability: "money.view", expiresAt: null, effect: "deny" }],
+    });
+    await expect(viewAsSession()).resolves.toBeNull();
+  });
+
+  it("takes a lead's impersonate from their role, and still reads them before the role column exists", async () => {
+    h.db.staffMember.findUnique.mockResolvedValue({ ...ownerStaff, level: "lead", role: { capabilities: ["impersonate", "money.view"] } });
+    await expect(viewAsSession()).resolves.not.toBeNull();
+    expect(h.db.staffMember.findUnique.mock.calls[0]![0].select).toHaveProperty("role");
+
+    h.db.staffMember.findUnique.mockResolvedValue({ ...ownerStaff, level: "lead", role: { capabilities: ["people.view"] } });
+    await expect(viewAsSession()).resolves.toBeNull();
+
+    // Before phase17: read again without the role, and a named grant still counts.
+    h.db.staffMember.findUnique.mockClear();
+    h.db.staffMember.findUnique
+      .mockRejectedValueOnce(Object.assign(new Error("The column `StaffMember.roleId` does not exist"), { code: "P2022" }))
+      .mockResolvedValueOnce({
+        ...ownerStaff,
+        level: "lead",
+        grants: [
+          { capability: "impersonate", expiresAt: null },
+          { capability: "money.view", expiresAt: null },
+        ],
+      });
+    await expect(viewAsSession()).resolves.not.toBeNull();
+    expect(h.db.staffMember.findUnique.mock.calls[1]![0].select).not.toHaveProperty("role");
+  });
 });
 
 describe("viewAsSession — the write guard", () => {
@@ -213,7 +253,10 @@ describe("viewAsSession — the write guard", () => {
     h.db.staffMember.findUnique.mockResolvedValue({
       ...ownerStaff,
       level: "lead",
-      grants: [{ capability: "impersonate", expiresAt: null }],
+      grants: [
+        { capability: "impersonate", expiresAt: null },
+        { capability: "money.view", expiresAt: null },
+      ],
     });
 
     await expect(viewAsSession()).rejects.toBeInstanceOf(ImpersonationError);
@@ -228,7 +271,7 @@ describe("startImpersonation", () => {
     username: "owner",
     email: "owner@ibgram.com",
     level: "owner",
-    capabilities: new Set(["impersonate", "impersonate.write"]),
+    capabilities: new Set(["impersonate", "impersonate.write", "money.view"]),
     ip: null,
     userAgent: null,
   };
@@ -276,7 +319,7 @@ describe("startImpersonation", () => {
   });
 
   it("refuses writes without the second grant, and a sign-in with nothing to bind to", async () => {
-    h.staffContext.mockResolvedValue({ ...owner, level: "lead", capabilities: new Set(["impersonate"]) });
+    h.staffContext.mockResolvedValue({ ...owner, level: "lead", capabilities: new Set(["impersonate", "money.view"]) });
     await expect(
       startImpersonation({ targetUserId: "user-priya", reason: "Checking what they see here.", canWrite: true }),
     ).rejects.toThrow(/second grant/);
@@ -285,6 +328,14 @@ describe("startImpersonation", () => {
     await expect(
       startImpersonation({ targetUserId: "user-priya", reason: "Checking what they see here." }),
     ).rejects.toThrow(/staff record/);
+  });
+
+  it("refuses a lead holding impersonate without money.view, and mints no ticket", async () => {
+    h.staffContext.mockResolvedValue({ ...owner, level: "lead", capabilities: new Set(["impersonate"]) });
+    await expect(
+      startImpersonation({ targetUserId: "user-priya", reason: "Checking what they see here." }),
+    ).rejects.toThrow("View-as shows the person's payments and earnings, so it also needs See money (money.view).");
+    expect(h.recordAccess).not.toHaveBeenCalled();
   });
 
   it("does not trust a returnTo outside a student or tutor record", async () => {

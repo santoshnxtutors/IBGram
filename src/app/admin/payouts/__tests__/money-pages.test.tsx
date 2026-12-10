@@ -40,6 +40,9 @@ const db = vi.hoisted(() => ({
   // The statement's payee panel (payout-payee.ts): where the money goes.
   tutor: { findUnique: vi.fn(async () => null) },
   tutorBankAccount: { findUnique: vi.fn(async () => null) },
+  // paidPaymentsIn reads the payout holds on orphaned card payments.
+  auditLog: { findMany: vi.fn(async () => []) },
+  invoice: { findMany: vi.fn(async () => []) },
 }));
 
 vi.mock("@/lib/db", () => ({ prisma: db }));
@@ -49,6 +52,8 @@ vi.mock("@/app/admin/_components/AdminShell", () => ({
 vi.mock("@/app/admin/_lib/access", () => ({
   requireCapability: vi.fn(async () => ({ staffId: "staff-1", username: "asha" })),
   requireConfirmed: vi.fn(async () => ({ staffId: "staff-1", username: "asha" })),
+  // The commission page draws its write forms only for money.approve.
+  can: vi.fn(async () => true),
   AccessDeniedError: class extends Error {},
   isMissingTableError: (error: unknown) => (error as { code?: string })?.code === "P2021",
 }));

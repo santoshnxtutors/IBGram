@@ -261,7 +261,9 @@ describe("markAllNotificationsReadAction", () => {
 });
 
 describe("the capability both actions gate on", () => {
-  it("is the one every level holds, so nobody is locked out of their own inbox", async () => {
+  // A level grants nothing now; effectiveCapabilities(level) is the role the
+  // phase17 migration gives that level, which is what every existing person holds.
+  it("is in the role every level starts with, so nobody is locked out of their own inbox", async () => {
     const { effectiveCapabilities, STAFF_LEVELS } = await import("../capabilities");
 
     await markNotificationReadAction(form({ id: "n-1" }));

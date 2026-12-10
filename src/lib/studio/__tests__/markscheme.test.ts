@@ -41,6 +41,8 @@ const findUnique = vi.fn();
 const create = vi.fn();
 let currentUser: { id: string } | null = { id: "tutor-user" };
 
+// Admission is its own gate with its own tests (admission.test.ts); every seat here is in.
+vi.mock("@/lib/studio/admission", () => ({ admittedTo: vi.fn(async () => true) }));
 vi.mock("@/lib/db", () => ({
   prisma: {
     studioParticipant: { findUnique: (...args: unknown[]) => findUnique(...args) },

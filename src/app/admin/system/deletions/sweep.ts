@@ -5,7 +5,7 @@ import { Prisma } from "@prisma/client";
 import { tableReady } from "@/lib/admin/schema-ready";
 import { prisma } from "@/lib/db";
 
-import type { StaffContext } from "../../_lib/access";
+import { REACH_ALL, type StaffContext } from "../../_lib/access";
 import { eraseAccountAs, lapsesAt, RECOVERY_WINDOW_DAYS, SOFT_DELETE_ACTION } from "../../_lib/account-control";
 import { mutateAs } from "../../_lib/audit";
 
@@ -32,6 +32,9 @@ export const TUTOR_ERASE_SWEEPER: StaffContext = {
   level: "viewer",
   capabilities: new Set(),
   scopes: [],
+  roleId: null,
+  roleName: null,
+  reach: REACH_ALL,
   impersonating: null,
   ip: null,
   userAgent: null,

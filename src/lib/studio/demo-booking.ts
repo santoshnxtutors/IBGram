@@ -8,6 +8,7 @@ import { demoLoginDetails, esc } from "@/lib/emails";
 import { DEFAULT_TIMEZONE, inZone } from "@/lib/sessions/timezone";
 
 import { ensureStudioRoom } from "./provision";
+import { demoInvite } from "@/lib/booking/demo-calendar";
 
 /**
  * A confirmed demo is a Studio class.
@@ -191,11 +192,26 @@ export async function announceDemo(input: {
   // outside the dashboard, and sometimes a new account's first password.
   const credentials = input.credentials ?? null;
   const login = demoLoginDetails(credentials);
+  // The calendar entry, in both emails — the same file the booking sheet offers
+  // to download, so a family that closed the sheet still gets it.
+  const invite = {
+    filename: "ibgram-demo.ics",
+    contentType: "text/calendar; charset=utf-8; method=PUBLISH",
+    content: demoInvite({
+      uid: input.sessionId,
+      title: `IBGram demo: ${input.subject}`,
+      startsAt: input.startsAt,
+      minutes: input.minutes,
+      url: shared.url,
+      now: new Date(),
+    }),
+  };
   const [student, tutor] = await Promise.all([
     sendTemplatedEmail({
       eventType: "demo.confirmed",
       to: input.student.email,
       templateKey: "demo.booked",
+      attachments: [invite],
       mustShow: credentials ? esc(credentials.password) : undefined,
       variables: {
         ...shared,
@@ -212,6 +228,7 @@ export async function announceDemo(input: {
       eventType: "demo.confirmed",
       to: input.tutor.email,
       templateKey: "demo.booked",
+      attachments: [invite],
       variables: {
         ...shared,
         name: input.tutor.name,

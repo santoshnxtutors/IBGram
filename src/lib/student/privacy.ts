@@ -407,7 +407,31 @@ export type ConsentRecordRow = {
   statement: string;
   createdAt: Timestamp;
   revokedAt?: Timestamp | null;
+  /** `ConsentRecord.grantedByUserId`. A reader that does not select it gets no
+   *  parental grant at all — see `countsAsRecord`. */
+  grantedByUserId?: string | null;
 };
+
+/**
+ * Is this row evidence of anything?
+ *
+ * A `parent-for-minor` GRANT counts only when a parent (from their own linked
+ * account) or staff put it on record — `grantedByUserId`. A student ticking a
+ * box on their own account, or typing a guardian's email on the demo sheet, is
+ * the student's claim, not a parent's agreement; those rows stay on record but
+ * never satisfy a gate or read as "agreed". Refusals and withdrawals always
+ * count: a no is a no whoever wrote it down. So such a grant that staff have
+ * withdrawn counts once the withdrawal is in force at `at`, and reads as
+ * "withdrawn" — not before, or it would read as a live grant.
+ */
+export function countsAsRecord(row: ConsentRecordRow, kind: ConsentKind, at: number): boolean {
+  if (kind !== "parent-for-minor" || !row.granted) return true;
+  if (typeof row.grantedByUserId === "string" && row.grantedByUserId.trim() !== "") return true;
+  if (row.revokedAt === null || row.revokedAt === undefined) return false;
+  // Unreadable counts as in force, as it does in `consentState`.
+  const revokedAt = toEpoch(row.revokedAt);
+  return revokedAt === null || revokedAt <= at;
+}
 
 export type ConsentStatus = {
   kind: ConsentKind;
@@ -483,6 +507,7 @@ export function consentState(records: readonly ConsentRecordRow[] | null | undef
     if (createdAt > at) continue;
 
     const key = kind as ConsentKind;
+    if (!countsAsRecord(row, key, at)) continue;
     const held = latest.get(key);
     if (!held || createdAt > held.createdAt) {
       latest.set(key, { row, createdAt });
@@ -669,7 +694,7 @@ export function minorConsentOutcome(gate: MinorConsentGate): MinorConsentOutcome
         code: "CONSENT_WITHDRAWN",
         ask: "parent-consent",
         message:
-          "The parent or guardian agreement on this account was withdrawn, so an under-18 account cannot book. A parent can give it again on your account page.",
+          "The parent or guardian agreement on this account was withdrawn, so an under-18 account cannot book. A linked parent can give it again from their own login — your account page asks them.",
       };
     case "consent-refused":
       return {
@@ -685,7 +710,7 @@ export function minorConsentOutcome(gate: MinorConsentGate): MinorConsentOutcome
         code: "CONSENT_MISSING",
         ask: "parent-consent",
         message:
-          "This account is under 18, so a parent or guardian has to agree on the student's behalf before a booking is confirmed. They can do it on your account page.",
+          "This account is under 18, so a parent or guardian has to agree on the student's behalf before a booking is confirmed. A linked parent gives it from their own login — your account page asks them.",
       };
   }
 }

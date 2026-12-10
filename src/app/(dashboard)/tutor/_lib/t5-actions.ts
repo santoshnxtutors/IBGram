@@ -42,7 +42,7 @@ import { loadStanding } from "./t5-data";
 import { toStandingPanelMeasures, type StandingPanelMeasure } from "./t5-view";
 
 import { currentTutor, isMissingSchema, loadRoster, loadStudent, TUTOR_EVENTS } from "./t5-data";
-import { broadcastProblem, broadcastRecipients, type BroadcastFilter, type T5Result } from "./t5-view";
+import { BROADCAST_MAX_BODY, broadcastProblem, broadcastRecipients, type BroadcastFilter, type T5Result } from "./t5-view";
 
 /* -------------------------------------------------------------------------- */
 /* Shared plumbing                                                            */
@@ -158,7 +158,8 @@ const broadcastSchema = z.object({
   body: z
     .string({ message: "Write the message." })
     .trim()
-    .min(1, { message: "Write the message before sending it." }),
+    .min(1, { message: "Write the message before sending it." })
+    .max(BROADCAST_MAX_BODY, { message: `Keep the message under ${BROADCAST_MAX_BODY.toLocaleString("en-IN")} characters.` }),
   filter: z.enum(["all", "active", "subject"], {
     message: "Choose who this goes to: everyone, your active students, or one subject.",
   }),
@@ -434,7 +435,7 @@ export async function replyToMyReview(form: FormData): Promise<T5Result> {
     return {
       ok: true,
       message:
-        "Your reply is saved against the review and operations can see it. It does not appear on your public page yet — the public review card does not render replies.",
+        "Your reply is posted. It shows under the review on your public page whenever the review is published.",
     };
   } catch (caught) {
     return { ok: false, error: describe(caught) };

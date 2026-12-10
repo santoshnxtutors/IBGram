@@ -3,7 +3,7 @@ import { formatMoney, toMoney, toStored } from "@/lib/money/decimal";
 
 import { AdminShell } from "../../_components/AdminShell";
 import { AdminEmptyState, AdminPageHeader } from "../../_components/AdminPrimitives";
-import { isMissingTableError, requireCapability } from "../../_lib/access";
+import { can, isMissingTableError, requireCapability } from "../../_lib/access";
 import { APPLIES_TO, HOUSE_DEFAULT_PERCENTAGE, SCOPES } from "../../_lib/commission-admin";
 import { Ledger, type LedgerColumn } from "../../_ui/ledger";
 import { MetricRail, Panel, Section } from "../../_ui/page-shell";
@@ -110,9 +110,12 @@ const COLUMNS: Array<LedgerColumn<RuleRow>> = [
 ];
 
 export default async function AdminCommissionPage() {
-  // automation.manage, matching the routing console: changing what every
-  // future earning is priced at is a different power from reading money.
-  await requireCapability("automation.manage");
+  // Commission is finance: what IB Gram keeps from every earning. Reading the
+  // rates is money.view; changing them is money.approve, checked again in
+  // commission-admin.ts on every write — the forms are simply not drawn here
+  // for someone who would be refused.
+  await requireCapability("money.view");
+  const mayEdit = await can("money.approve");
 
   let rules: RuleRow[] = [];
   let loadError: string | null = null;
@@ -186,6 +189,7 @@ export default async function AdminCommissionPage() {
           </Section>
 
           <CommissionForms
+            mayEdit={mayEdit}
             scopes={SCOPES.map((scope) => ({ value: scope.value, label: scope.label, detail: scope.detail }))}
             appliesTo={APPLIES_TO.map((entry) => ({ value: entry.value, label: entry.label }))}
             rules={rules.map((rule) => ({

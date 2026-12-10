@@ -88,8 +88,21 @@ export function ClassRecordView({
         }
 
         if (key === "board") {
+          // The syllabus points the tutor tagged the pages with, when any were.
+          const tagged = byKey.get("board");
           return (
             <Section key={key} label={RECAP_HEADINGS.board}>
+              {tagged && !tagged.empty && (
+                <Panel className="mb-3 px-4 py-3.5">
+                  <ul className="flex flex-col gap-1.5">
+                    {tagged.lines.map((line, index) => (
+                      <li key={index} className="min-w-0" style={{ color: "var(--ac-ink)" }}>
+                        {line}
+                      </li>
+                    ))}
+                  </ul>
+                </Panel>
+              )}
               {!record.studioMigrated ? (
                 <NotMigrated what="The classroom board" />
               ) : record.boards.length === 0 ? (

@@ -14,6 +14,7 @@ import {
 
 import { can, canSeeContactDetails, isMissingTableError } from "./access";
 import { maskEmail, maskName, maskPhone } from "./masking";
+import { redactMoney } from "./money-fields";
 
 /**
  * One tutor, from every table that knows anything about them.
@@ -395,8 +396,12 @@ export type Tutor360 = {
   rating: number | null;
   reviewCount: number;
   experienceYears: number | null;
-  hourlyRate: number | null;
-  currency: string;
+  /**
+   * Finance (`money.rates`). Both keys are absent — not null — for a viewer
+   * without it: the columns are not even selected for them.
+   */
+  hourlyRate?: number | null;
+  currency?: string;
   avatarUrl: string | null;
   createdAt: Date;
   updatedAt: Date;
@@ -541,6 +546,10 @@ export async function loadTutor360(
   const id = tutorId?.trim();
   if (!id) return null;
 
+  // Before the identity query, because it decides that query's columns: the
+  // rate is not read at all for a viewer without `money.rates`.
+  const showRates = await can("money.rates");
+
   // The identity row on its own. Every relation is a separate query below, so
   // one failing include cannot take the other fourteen sections with it — which
   // is exactly what a single `findUnique({ include: ... })` would do.
@@ -560,8 +569,8 @@ export async function loadTutor360(
       experienceYears: true,
       rating: true,
       reviewCount: true,
-      hourlyRate: true,
-      currency: true,
+      hourlyRate: showRates,
+      currency: showRates,
       avatarUrl: true,
       verified: true,
       approved: true,
@@ -613,11 +622,13 @@ export async function loadTutor360(
     section("Students", () => loadStudents(row.id, showContact)),
     section("Sessions", () => loadSessions(userId, showContact, now)),
     section("The class register", () => loadClasses(row.id, showContact, now)),
-    section("Earnings", () => loadEarnings(row.id, row.currency, showContact, now, showMoney)),
+    // `money.view` implies `money.rates`, so whenever earnings are shown the
+    // tutor's own currency was read; the fallback only labels a hidden section.
+    section("Earnings", () => loadEarnings(row.id, row.currency ?? "INR", showContact, now, showMoney)),
     section("Payouts", () => loadPayouts(row.id, showMoney)),
     section("Threads", () => loadThreads(userId, showContact)),
     section("Activity", () => loadActivity([row.id, row.slug])),
-    section("The audit trail", () => loadAudit(row.id)),
+    section("The audit trail", () => loadAudit(row.id, showMoney)),
   ]);
 
   return {
@@ -634,8 +645,7 @@ export async function loadTutor360(
     rating: row.rating,
     reviewCount: row.reviewCount,
     experienceYears: row.experienceYears,
-    hourlyRate: decimal(row.hourlyRate),
-    currency: row.currency,
+    ...(showRates ? { hourlyRate: decimal(row.hourlyRate), currency: row.currency } : {}),
     avatarUrl: row.avatarUrl,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -1329,7 +1339,7 @@ async function loadThreads(userId: string | null, showContact: boolean): Promise
   };
 }
 
-async function loadAudit(tutorId: string): Promise<AuditSection> {
+async function loadAudit(tutorId: string, showMoney: boolean): Promise<AuditSection> {
   const [rows, total] = await Promise.all([
     prisma.auditLog.findMany({
       where: { entityType: "Tutor", entityId: tutorId },
@@ -1361,7 +1371,11 @@ async function loadAudit(tutorId: string): Promise<AuditSection> {
       actor: entry.actor?.username ?? metaString(entry.metadata, "actorUsername") ?? "system",
       reason: metaString(entry.metadata, "reason"),
       createdAt: entry.createdAt,
-      changedFields: changedFields(entry.beforeJson, entry.afterJson),
+      // Without money.view a rate or payout-UPI change is not even named: the
+      // summary lists only the fields money-fields.ts does not hold.
+      changedFields: showMoney
+        ? changedFields(entry.beforeJson, entry.afterJson)
+        : changedFields(redactMoney(entry.beforeJson, "Tutor"), redactMoney(entry.afterJson, "Tutor")),
     })),
     total,
   };

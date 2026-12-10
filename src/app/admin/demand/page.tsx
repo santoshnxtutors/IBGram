@@ -11,7 +11,7 @@ import {
 } from "../_lib/access";
 import { maskEmail, maskPhone } from "../_lib/masking";
 import { activeViewIdFrom, listViews, parseColumns, viewHref } from "../_lib/saved-views";
-import { getSurface } from "../_lib/surfaces";
+import { getSurface, heldSortKeys } from "../_lib/surfaces";
 import { scopeWhere, withScope } from "../_lib/scope";
 import { SavedViewTabs, type SavedViewTab } from "../_ui/SavedViewTabs";
 import { ColumnPickerButton } from "../_ui/ColumnPicker";
@@ -23,6 +23,7 @@ import { MetricRail } from "../_ui/page-shell";
 import { RevealField } from "../_ui/RevealField";
 import {
   FILTER_PARAM,
+  heldFields,
   parseFilters,
   serialiseFilters,
   toPrismaWhere,
@@ -67,8 +68,8 @@ const surface = getSurface(SURFACE);
 // request: this page cannot render without the allow-list.
 if (!surface) throw new Error('The "demand" surface is missing from _lib/surfaces.ts.');
 
+const DEMAND = surface;
 const FILTER_FIELDS = surface.filterFields;
-const SORTABLE_KEYS = surface.sortableKeys;
 const GROUPABLE_KEYS = surface.groupableKeys;
 
 const STAGE_TONE: Record<string, DotTone> = {
@@ -245,8 +246,9 @@ function buildColumns(
   showContact: boolean,
   now: Date,
   viewerStaffId: string | null,
+  showValue: boolean,
 ): Array<LedgerColumn<Row>> {
-  return [
+  const columns: Array<LedgerColumn<Row>> = [
     {
       key: "person",
       header: "Who",
@@ -391,6 +393,8 @@ function buildColumns(
       ),
     },
   ];
+  // Money: no column, no edit control, not even a header, without money.view.
+  return showValue ? columns : columns.filter((column) => column.key !== "value");
 }
 
 export default async function AdminDemandPage({
@@ -402,13 +406,25 @@ export default async function AdminDemandPage({
   const query = await searchParams;
   const now = new Date();
 
-  const filters = validateFilters(parseFilters(query[FILTER_PARAM]), FILTER_FIELDS);
-  // The viewer's territory (null for owners and global staff) narrows the
-  // queue, every count on the rail, and what "next" hands out.
+  /**
+   * A lead's value is money. Without `money.view` it is not selected, and it
+   * leaves the allow-lists too: a "value over 50,000" filter or a value sort
+   * would tell them the amount as surely as the column would.
+   */
+  const showValue = viewer.capabilities.has("money.view");
+  // Read off the field's own `capability`, so a money field added to the
+  // surface later is withheld here without anyone remembering to.
+  const filterFields = heldFields(FILTER_FIELDS, viewer.capabilities);
+  const sortableKeys = heldSortKeys(DEMAND, viewer.capabilities);
+
+  const filters = validateFilters(parseFilters(query[FILTER_PARAM]), FILTER_FIELDS, viewer.capabilities);
+  const filterWhere = toPrismaWhere(filters, filterFields);
+  // The viewer's territory and record reach (null for owners and global staff)
+  // narrow the queue, every count on the rail, and what "next" hands out.
   const scope = scopeWhere(viewer, "demand");
-  const where = withScope(toPrismaWhere(filters, FILTER_FIELDS), scope);
+  const where = withScope(filterWhere, scope);
   const activeViewId = activeViewIdFrom(query);
-  const sort = parseMultiSort(query, SORTABLE_KEYS);
+  const sort = parseMultiSort(query, sortableKeys);
   const group = parseGroup(query, GROUPABLE_KEYS);
   const page = parsePage(query);
 
@@ -450,7 +466,7 @@ export default async function AdminDemandPage({
           subject: true,
           curriculum: true,
           city: true,
-          value: true,
+          value: showValue,
           currency: true,
           slaDueAt: true,
           firstResponseAt: true,
@@ -520,10 +536,11 @@ export default async function AdminDemandPage({
    * `nextLeadId` is given the compiled filter, so "next" means next in THIS
    * queue. Without it, an operator working the "Breached, Gurgaon" view gets
    * handed a lead that view does not contain — which is browsing a table with
-   * extra steps, not working a queue.
+   * extra steps, not working a queue. It adds the viewer's own territory and
+   * reach itself, so the filter goes without them.
    */
   const [nextId, assignees, views, staffCtx] = await Promise.all([
-    nextLeadId(where).catch(() => null),
+    nextLeadId(filterWhere).catch(() => null),
     prisma.staffMember
       .findMany({
         where: { status: "active" },
@@ -589,11 +606,11 @@ export default async function AdminDemandPage({
    */
   const focusId = typeof query.focus === "string" ? query.focus : null;
   const barRow = rows.find((row) => row.id === focusId) ?? rows[0] ?? null;
-  const allColumns = buildColumns(showContact, now, viewer.staffId);
+  const allColumns = buildColumns(showContact, now, viewer.staffId, showValue);
   const columns = applyColumnPreference(allColumns, parseColumns(query.cols));
   const groupOptions = GROUPABLE_KEYS.map((key) => ({
     key,
-    label: FILTER_FIELDS.find((field) => field.key === key)?.label ?? key,
+    label: filterFields.find((field) => field.key === key)?.label ?? key,
   }));
   const filterParam = filters.length > 0 ? serialiseFilters(filters) : null;
 
@@ -649,7 +666,7 @@ export default async function AdminDemandPage({
                 leadId={barRow?.id ?? null}
                 leadLabel={barRow ? personName(barRow, showContact) : null}
               />
-              <FilterChips clauses={filters} fields={FILTER_FIELDS} basePath={BASE_PATH} query={query} />
+              <FilterChips clauses={filters} fields={filterFields} basePath={BASE_PATH} query={query} />
             </>
           }
           toolbar={
@@ -679,7 +696,7 @@ export default async function AdminDemandPage({
                 }}
               />
               <div className="flex flex-wrap items-center gap-2">
-                <FilterButton fields={FILTER_FIELDS} clauses={filters} basePath={BASE_PATH} query={query} />
+                <FilterButton fields={filterFields} clauses={filters} basePath={BASE_PATH} query={query} />
                 <GroupMenu options={groupOptions} current={group} basePath={BASE_PATH} query={query} />
                 <ColumnPickerButton
                   columns={allColumns.map((c) => ({ key: c.key, header: c.header, primary: c.primary }))}

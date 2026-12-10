@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parentInviteEmail } from "../parent-invite-email";
+import { guardianConsentEmail, parentInviteEmail } from "../parent-invite-email";
 
 /**
  * The student's name goes to an address the student types, so it is the one
@@ -27,5 +27,20 @@ describe("parentInviteEmail", () => {
 
   it("still carries the real accept link", () => {
     expect(email.html).toContain('href="https://www.ibgram.com/family/accept/t/"');
+  });
+});
+
+describe("guardianConsentEmail", () => {
+  it("does not tell the guardian a demo was booked: from a request, the tutor may still decline", () => {
+    const email = guardianConsentEmail({
+      link: "https://www.ibgram.com/family/consent/t/",
+      studentName: "Asha",
+      statement: "I agree to my child taking classes with IB Gram.",
+    });
+
+    for (const part of [email.subject, email.text, email.html]) {
+      expect(part).not.toMatch(/booked/i);
+      expect(part).toContain("Asha asked for a free");
+    }
   });
 });

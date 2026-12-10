@@ -32,7 +32,8 @@ type ContactProfile = {
   role: "student" | "tutor";
   id: string;
   name: string;
-  email: string;
+  /** Null when the viewer is the tutor: a student's address is not theirs to have. */
+  email: string | null;
   avatarUrl: string | null;
   headline: string | null;
   bio: string | null;
@@ -199,9 +200,11 @@ export function ContactPanel({ conversationId, onClose }: { conversationId: stri
             )}
 
             <div className="space-y-1.5">
-              <ContactLink href={`mailto:${profile.email}`} icon={<Mail className="size-4" />}>
-                <span className="min-w-0 truncate">{profile.email}</span>
-              </ContactLink>
+              {profile.email && (
+                <ContactLink href={`mailto:${profile.email}`} icon={<Mail className="size-4" />}>
+                  <span className="min-w-0 truncate">{profile.email}</span>
+                </ContactLink>
+              )}
               {profile.phone && (
                 <ContactLink href={`tel:${profile.phone}`} icon={<Phone className="size-4" />}>
                   {profile.phone}

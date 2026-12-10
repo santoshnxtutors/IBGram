@@ -26,7 +26,9 @@ export async function GET(request: NextRequest) {
   const ctx = await requireCapabilityForApi("people.view");
   if (isResponse(ctx)) return ctx;
 
-  const tutors = await getTutors();
+  // The rate is finance: without money.rates it is not read, and the keys are
+  // absent from every record rather than null.
+  const tutors = await getTutors({ rates: ctx.capabilities.has("money.rates") });
   if (isUnscoped(ctx.scopes)) return jsonNoStore({ tutors });
   const mine = new Set(
     (await prisma.tutor.findMany({ where: withScope({}, scopeWhere(ctx, "tutors")), select: { id: true } })).map((t) => t.id),
@@ -50,6 +52,12 @@ export async function POST(request: NextRequest) {
   }
 
   const { loginEmail, loginPhone, loginPassword, ...data } = parsed.data;
+  // The rate and its currency are finance (money.rates). Refused out loud
+  // rather than dropped, so nobody believes they priced a tutor they did not.
+  const mayRate = ctx.capabilities.has("money.rates");
+  if (!mayRate && (data.hourlyRate != null || data.currency)) {
+    return jsonNoStore({ error: RATE_REFUSAL }, { status: 403 });
+  }
   const slug = slugifyAdmin(data.slug || data.displayName);
   if (!slug) return jsonNoStore({ error: "Tutor slug is required." }, { status: 400 });
 
@@ -232,8 +240,16 @@ export async function POST(request: NextRequest) {
       to: loginEmail,
       variables: { name: tutor.displayName, email: loginEmail, password: loginPassword },
     }).catch(() => ({ ok: false }));
+    const { hourlyRate: _rate, currency: _currency, ...withoutRate } = tutor;
     return jsonNoStore(
-      { ok: true, id: tutor.id, slug: tutor.slug, tutor, revalidated, login: { email: loginEmail, emailed } },
+      {
+        ok: true,
+        id: tutor.id,
+        slug: tutor.slug,
+        tutor: mayRate ? tutor : withoutRate,
+        revalidated,
+        login: { email: loginEmail, emailed },
+      },
       { status: 201 },
     );
   } catch (error) {
@@ -241,6 +257,13 @@ export async function POST(request: NextRequest) {
     return jsonNoStore({ error: `Create failed: ${message.slice(0, 500)}` }, { status: 500 });
   }
 }
+
+/**
+ * What a tutors.edit holder without money.rates is told when a save names a
+ * rate. Not exported: a route file may export only its handlers.
+ */
+const RATE_REFUSAL =
+  "Only staff with finance access can set a tutor's rate or its currency. Save the other fields without them, or ask a Super Admin (L0) for finance access.";
 
 const createTutorSchema = z.object({
   slug: z.string().max(180).optional(),

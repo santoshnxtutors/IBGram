@@ -55,9 +55,13 @@ type Signup = {
     bio: string | null;
     about: string | null;
     experienceYears: number | null;
-    /** Prisma Decimal — an object, so every read goes through `Number(...)`. */
-    hourlyRate: unknown;
-    currency: string;
+    /**
+     * Prisma Decimal — an object, so every read goes through `Number(...)`.
+     * Absent, with `currency`, for a viewer without `money.rates`: neither is
+     * selected for them.
+     */
+    hourlyRate?: unknown;
+    currency?: string;
     avatarUrl: string | null;
     status: string;
     approved: boolean;
@@ -375,7 +379,9 @@ export default async function AdminTutorSignupsPage({
   // the only thing standing in the way, and hiding is a courtesy, never the
   // boundary. `requireCapability` calls notFound(), so refusal now looks like a
   // missing route and nothing — not a query, not a count — runs above it.
-  await requireCapability("people.view");
+  const viewer = await requireCapability("people.view");
+  // The rate a tutor asked for is finance: not read, and not shown, without it.
+  const showRates = viewer.capabilities.has("money.rates");
   const query = await searchParams;
 
   // Validated against the state vocabulary, so a crafted `?state=<anything>`
@@ -425,8 +431,8 @@ export default async function AdminTutorSignupsPage({
               bio: true,
               about: true,
               experienceYears: true,
-              hourlyRate: true,
-              currency: true,
+              hourlyRate: showRates,
+              currency: showRates,
               avatarUrl: true,
               status: true,
               approved: true,
@@ -583,7 +589,7 @@ export default async function AdminTutorSignupsPage({
           }
         >
           {open ? (
-            <SignupDetails row={open} showContact={showContact} />
+            <SignupDetails row={open} showContact={showContact} showRates={showRates} />
           ) : (
             <AdminEmptyState
               title="That signup is not in this view"
@@ -604,7 +610,15 @@ export default async function AdminTutorSignupsPage({
  * swallow the one place where label/value pairs are the honest layout. Same
  * tokens, same type scale, same hairline elevation as the rest of the console.
  */
-function SignupDetails({ row, showContact }: { row: Signup; showContact: boolean }) {
+function SignupDetails({
+  row,
+  showContact,
+  showRates,
+}: {
+  row: Signup;
+  showContact: boolean;
+  showRates: boolean;
+}) {
   const tutor = liveProfile(row);
   const meta = metaOf(tutor);
   const location = tutor?.locations[0];
@@ -726,20 +740,22 @@ function SignupDetails({ row, showContact }: { row: Signup; showContact: boolean
             <Fact label="Methodology" value={tutor.profile?.methodology} wide />
           </Group>
 
-          <Group title="Experience, fees and availability">
+          <Group title={showRates ? "Experience, fees and availability" : "Experience and availability"}>
             <Fact
               label="Experience"
               value={tutor.experienceYears != null ? `${tutor.experienceYears} years` : null}
             />
-            <Fact
-              label="Hourly rate"
-              // Decimal is an object, so it goes through Number() before Money.
-              value={
-                tutor.hourlyRate != null ? (
-                  <Money amount={Number(tutor.hourlyRate)} currency={tutor.currency} />
-                ) : null
-              }
-            />
+            {showRates && (
+              <Fact
+                label="Hourly rate"
+                // Decimal is an object, so it goes through Number() before Money.
+                value={
+                  tutor.hourlyRate != null ? (
+                    <Money amount={Number(tutor.hourlyRate)} currency={tutor.currency ?? "INR"} />
+                  ) : null
+                }
+              />
+            )}
             <Fact label="Success rate" value={tutor.profile?.successRate} />
             <Fact label="Response time" value={tutor.profile?.responseTime} />
             <Fact label="Availability" value={tutor.profile?.availabilityText} />

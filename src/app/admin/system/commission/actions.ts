@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { AccessDeniedError, isMissingTableError } from "../../_lib/access";
+import { AccessDeniedError, isMissingTableError, requireCapability } from "../../_lib/access";
 import { AuditRequiredError } from "../../_lib/audit";
 import {
   CommissionAdminError,
@@ -123,6 +123,9 @@ export type PreviewResult = { ok: true; preview: CommissionPreview } | { ok: fal
  */
 export async function previewCommissionAction(form: FormData): Promise<PreviewResult> {
   try {
+    // The answer is a rate, which is finance: the page needs money.view, so
+    // its preview does too, whatever `previewCommission` itself asks for.
+    await requireCapability("money.view");
     const onText = String(form.get("on") ?? "").trim();
     const on = onText ? new Date(onText) : new Date();
     if (Number.isNaN(on.getTime())) return { ok: false, error: "That is not a date." };

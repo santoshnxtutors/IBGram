@@ -32,7 +32,8 @@ type ApplicationItem = {
   currentRole: string | null;
   experienceYears: number | null;
   noticePeriod: string | null;
-  expectedCompensation: string | null;
+  /** Absent unless the page was told `payVisible`: expected pay is money. */
+  expectedCompensation?: string | null;
   linkedInUrl: string | null;
   portfolioUrl: string | null;
   resumeUrl: string | null;
@@ -93,10 +94,13 @@ function externalHref(value: string) {
 export function JobApplicationsClient({
   items,
   contactVisible,
+  payVisible,
 }: {
   items: ApplicationItem[];
   /** False: `email` and `phone` arrive masked and each gets a reason-gated reveal. */
   contactVisible: boolean;
+  /** False: the viewer lacks money.view, so there is no Compensation line at all. */
+  payVisible: boolean;
 }) {
   const router = useRouter();
   const { toast, busy, submit } = useCrudForm<ApplicationItem>("/admin/api/job-applications", router);
@@ -347,10 +351,12 @@ export function JobApplicationsClient({
                     <p>
                       <span className="font-black text-[var(--ac-ink-3)]">Notice:</span> {item.noticePeriod ?? "Not shared"}
                     </p>
-                    <p>
-                      <span className="font-black text-[var(--ac-ink-3)]">Compensation:</span>{" "}
-                      {item.expectedCompensation ?? "Not shared"}
-                    </p>
+                    {payVisible && (
+                      <p>
+                        <span className="font-black text-[var(--ac-ink-3)]">Compensation:</span>{" "}
+                        {item.expectedCompensation ?? "Not shared"}
+                      </p>
+                    )}
                     {item.linkedInUrl && (
                       <p>
                         <a

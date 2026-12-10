@@ -460,3 +460,36 @@ export function erased(elements: readonly BoardElement[]): BoardElement[] {
     element.isDeleted ? element : { ...element, isDeleted: true, version: element.version + 1 },
   );
 }
+
+/** What one screen shows of the board, in Excalidraw's own `appState` terms. */
+export type BoardView = { scrollX: number; scrollY: number; zoom: { value: number }; width: number; height: number };
+
+/**
+ * Does any live element reach past what this screen shows?
+ *
+ * A view-only seat cannot draw, and on a 360px phone it sees a third of the
+ * tutor's width: a stroke drawn on the right half arrived and was never seen.
+ * Linear and freehand elements are measured by their points, which can run
+ * left of or above their `x`/`y`.
+ */
+export function outsideView(elements: readonly BoardElement[], view: BoardView): boolean {
+  const zoom = view.zoom.value || 1;
+  const left = -view.scrollX;
+  const top = -view.scrollY;
+  const right = left + view.width / zoom;
+  const bottom = top + view.height / zoom;
+  return elements.some((element) => {
+    const x = Number(element.x);
+    const y = Number(element.y);
+    if (element.isDeleted || !Number.isFinite(x) || !Number.isFinite(y)) return false;
+    const xs = [x, x + (Number(element.width) || 0)];
+    const ys = [y, y + (Number(element.height) || 0)];
+    for (const point of Array.isArray(element.points) ? element.points : []) {
+      if (Array.isArray(point)) {
+        xs.push(x + (Number(point[0]) || 0));
+        ys.push(y + (Number(point[1]) || 0));
+      }
+    }
+    return Math.min(...xs) < left || Math.min(...ys) < top || Math.max(...xs) > right || Math.max(...ys) > bottom;
+  });
+}

@@ -26,6 +26,7 @@ import { getServerUser } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
 import { add, formatMoney, toMoney, zero } from "@/lib/money/decimal";
 import { CHANNELS, EVENTS, type Channel } from "@/lib/notifications/types";
+import { PARENT_ROLES, normaliseRole } from "@/lib/student/family";
 import { rosterFor, studentFor, type RosterEntry, type RosterStudent } from "@/lib/tutor/roster-scope";
 import { tutorStanding, type Standing } from "@/lib/tutor/standing";
 import { computeQualityScore, type QualityInputs, type Tally } from "@/lib/tutors/quality-score";
@@ -34,7 +35,7 @@ import { loadQualityInputs } from "@/lib/quality/inputs";
 import {
   attendanceTrack,
   averageMark,
-  hasParentContactConsent,
+  parentConsentFor,
   relationshipFor,
   weeklyDigest,
   PARENT_CONTACT_CONSENT_KINDS,
@@ -394,7 +395,7 @@ const loadRosterInternal = cache(async (): Promise<RosterInternal | null> => {
 
   // ---- the parents, and only the ones who consented ---------------------
   const studentIds = [...byStudent.keys()];
-  const parents = await loadParents(studentIds, flag);
+  const parents = await loadParents(studentIds, flag, now);
 
   // ---- hand it to the isolation rule ------------------------------------
   const source: RosterStudent[] = studentIds.map((id) => {
@@ -455,10 +456,24 @@ export async function loadRoster(): Promise<RosterLoad | null> {
 /**
  * The parent on each student's record, with the consent decision already made.
  *
- * `hasParentContactConsent` decides; `roster-scope` enforces. The contact is
- * handed over as `{ consent: boolean }` rather than pre-redacted, because the
- * redaction and the sentence that replaces it belong in one place and that
- * place is `parentFor()` in roster-scope, which has the tests.
+ * The consent must be the shown parent's own, never a co-parent's, and that
+ * rule is the filter in the loop below: only rows that parent put on record
+ * (`grantedByUserId`) or that sit on their own account, plus every refusal or
+ * withdrawal in force about this child that no guardian put on record, which
+ * can only close a contact. A row whose grantor is, or ever was, a parent or
+ * guardian member of any household this child is or was in is that guardian's
+ * own, and never applies to every guardian. Only a row with no grantor, an
+ * `env:<username>` grantor, or a grantor who was never such a guardian (staff:
+ * the admin console records a "no" on the child's account with the staff
+ * member as grantor) applies to all of them.
+ * `parentConsentFor` then keeps those about this student — on the child's
+ * account, or carrying this family's id, so a row on the parent's own account
+ * counts only with this family's id on it — and lets the newest decide. It
+ * knows nothing about guardians itself. `roster-scope` enforces the result.
+ * The contact is handed over as `{ consent: boolean }` rather than
+ * pre-redacted, because the redaction and the sentence that replaces it belong
+ * in one place and that place is `parentFor()` in roster-scope, which has the
+ * tests.
  *
  * There is no `User.phone` column in this schema, so a parent's phone number
  * is simply not available to show. Null rather than a number borrowed from the
@@ -468,68 +483,118 @@ export async function loadRoster(): Promise<RosterLoad | null> {
 async function loadParents(
   studentIds: string[],
   flag: { missing: boolean },
+  now: number,
 ): Promise<Map<string, RosterStudent["parent"]>> {
   const out = new Map<string, RosterStudent["parent"]>();
   if (studentIds.length === 0) return out;
 
+  // Every household each child is or was in. Only one they are still in shows
+  // a parent; all of them say whose a "no" is (the loop below).
   const memberships = await soft(
     () =>
       prisma.familyMember.findMany({
-        where: { userId: { in: studentIds }, leftAt: null },
-        select: { familyId: true, userId: true },
+        where: { userId: { in: studentIds } },
+        select: { familyId: true, userId: true, leftAt: true },
       }),
     [],
     flag,
   );
-  if (memberships.length === 0) return out;
+  const current = memberships.filter((m) => m.leftAt === null);
+  if (current.length === 0) return out;
 
-  const familyIds = [...new Set(memberships.map((m) => m.familyId))];
-  const guardians = await soft(
-    () =>
-      prisma.familyMember.findMany({
-        where: { familyId: { in: familyIds }, leftAt: null, role: { in: ["parent", "guardian"] } },
-        select: {
-          familyId: true,
-          user: { select: { id: true, firstName: true, lastName: true, email: true } },
-        },
-      }),
-    [],
-    flag,
-  );
+  const familyIds = [...new Set(current.map((m) => m.familyId))];
+  // Parents and guardians who have left (`leftAt` set) come too: never shown,
+  // but a "no" one of them put on record stays theirs. `role` is free text and
+  // an import writes "Parent", so it is read trimmed and lower-cased, as
+  // family.ts reads it, rather than matched exactly in the query.
+  const guardians = (
+    await soft(
+      () =>
+        prisma.familyMember.findMany({
+          where: { familyId: { in: memberships.map((m) => m.familyId) } },
+          orderBy: { joinedAt: "asc" },
+          select: {
+            familyId: true,
+            role: true,
+            leftAt: true,
+            user: { select: { id: true, firstName: true, lastName: true, email: true } },
+          },
+        }),
+      [],
+      flag,
+    )
+  ).filter((member) => PARENT_ROLES.includes(normaliseRole(member.role)));
   if (guardians.length === 0) return out;
 
+  // Consent about these students only — on the child's account or their
+  // family — never whatever the guardian agreed to elsewhere (`parentConsentFor`).
   const consents = await soft(
     () =>
       prisma.consentRecord.findMany({
         where: {
-          userId: { in: guardians.map((g) => g.user.id) },
           kind: { in: [...PARENT_CONTACT_CONSENT_KINDS] },
+          OR: [{ userId: { in: studentIds } }, { familyId: { in: familyIds } }],
         },
-        select: { userId: true, kind: true, granted: true, revokedAt: true },
+        select: {
+          userId: true,
+          familyId: true,
+          kind: true,
+          granted: true,
+          revokedAt: true,
+          grantedByUserId: true,
+          createdAt: true,
+        },
       }),
     [],
     flag,
   );
 
-  const consentByUser = new Map<string, Array<{ kind: string; granted: boolean; revokedAt: Date | null }>>();
-  for (const row of consents) {
-    if (!row.userId) continue;
-    consentByUser.set(row.userId, [...(consentByUser.get(row.userId) ?? []), row]);
-  }
-
-  const guardianByFamily = new Map<string, (typeof guardians)[number]>();
-  for (const guardian of guardians) {
-    if (!guardianByFamily.has(guardian.familyId)) guardianByFamily.set(guardian.familyId, guardian);
-  }
-
-  for (const membership of memberships) {
-    const guardian = guardianByFamily.get(membership.familyId);
-    if (!guardian) continue;
+  for (const membership of current) {
+    const scope = { studentId: membership.userId, familyId: membership.familyId };
+    const inFamily = guardians.filter((guardian) => guardian.familyId === scope.familyId && guardian.leftAt === null);
+    const households = memberships.filter((m) => m.userId === scope.studentId).map((m) => m.familyId);
+    // A "no" about this child that no guardian put on record is every
+    // guardian's. A row whose grantor is, or ever was, a parent or guardian
+    // member of any household this child is or was in is that guardian's own —
+    // a co-parent's, a departed parent's, a parent's in the child's other
+    // household — and never applies to every guardian. Only a row with no
+    // grantor, an `env:<username>` grantor, or a grantor who was never such a
+    // guardian (staff: the admin console records a refusal on the child with
+    // the staff member as grantor) applies to all. The "no" is a refusal on the
+    // child's account or the household, or a grant there whose withdrawal is in
+    // force, such as a guardian-email request staff withdrew. Never a live
+    // grant, so it can close a contact and never open one. A sibling's own
+    // rows are not about this child.
+    const noForAll = consents.filter(
+      (row) =>
+        (row.userId === scope.studentId || (row.userId === null && row.familyId === scope.familyId)) &&
+        (!row.granted || (row.revokedAt !== null && !(row.revokedAt.getTime() > now))) &&
+        !guardians.some((other) => other.user.id === row.grantedByUserId && households.includes(other.familyId)),
+    );
+    // The parent shown is a parent who agreed. Per guardian: the rows they put
+    // on record or that sit on their own account (a row there also needs this
+    // family's id, which `parentConsentFor` checks), plus that "no", and the
+    // newest decides. So a later refusal or withdrawal of their own, or one no
+    // guardian put on record, hides the contact again; another guardian's does
+    // not. A co-parent's grant, one left behind by a parent who has since left,
+    // or a household row naming nobody opens no one's contact.
+    const agreed = inFamily.find((guardian) =>
+      parentConsentFor(
+        [
+          ...consents.filter((row) => row.grantedByUserId === guardian.user.id || row.userId === guardian.user.id),
+          ...noForAll,
+        ],
+        scope,
+      ),
+    );
+    const guardian = agreed ?? inFamily[0];
+    // A student in two households keeps the one whose parent agreed.
+    if (!guardian || out.get(membership.userId)?.consent) continue;
     out.set(membership.userId, {
       name: nameOf(guardian.user),
       email: guardian.user.email,
       phone: null,
-      consent: hasParentContactConsent(consentByUser.get(guardian.user.id)),
+      consent: agreed !== undefined,
     });
   }
 
@@ -602,6 +667,22 @@ export async function loadStudent(studentId: string): Promise<StudentRecord | nu
   if (!scoped) return null;
   const entry = roster.rows.find((row) => row.id === scoped.id);
   if (!entry) return null;
+
+  // Decision 6: a parent's contact shown to a tutor is logged. Best-effort —
+  // a failed log row must not take the student's record down with it.
+  if (entry.parentContact) {
+    await prisma.auditLog
+      .create({
+        data: {
+          actorId: roster.viewer.userId,
+          action: "tutor.parent_contact_viewed",
+          entityType: "User",
+          entityId: scoped.id,
+          afterJson: { tutorId: roster.viewer.tutorId },
+        },
+      })
+      .catch(() => undefined);
+  }
 
   const flag = { missing: roster.missing };
 

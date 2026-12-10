@@ -27,6 +27,7 @@ import {
   type BulkUndoRow,
 } from "./bulk";
 import {
+  heldFields,
   parseFilters,
   toPrismaWhere,
   validateFilters,
@@ -210,9 +211,13 @@ const ACTIONS: Record<string, BulkActionDef> = {
  * Reads `_lib/surfaces.ts` first so the set of rows a bulk action resolves is
  * the same set the table counted. Falls back to the action's own list only for
  * a surface the registry does not describe (today: reviews).
+ *
+ * Narrowed to what the actor may filter by: "select all where value > 50,000"
+ * would otherwise tell someone without money access which leads are worth
+ * that, through the count in the preview.
  */
-function fieldsFor(def: BulkActionDef): readonly FilterField[] {
-  return getSurface(def.surface)?.filterFields ?? def.filterFields;
+function fieldsFor(def: BulkActionDef, actor: StaffContext): FilterField[] {
+  return heldFields(getSurface(def.surface)?.filterFields ?? def.filterFields, actor.capabilities);
 }
 
 /** `Object.hasOwn`, because `ACTIONS["__proto__"]` is truthy on a plain object. */
@@ -259,8 +264,9 @@ function whereFor(
   filterText: string | null | undefined,
   actor: StaffContext,
 ): Record<string, unknown> {
-  const clauses = validateFilters(parseFilters(filterText ?? null), fieldsFor(def));
-  return scoped(def, toPrismaWhere(clauses, fieldsFor(def)), actor);
+  const fields = fieldsFor(def, actor);
+  const clauses = validateFilters(parseFilters(filterText ?? null), fields);
+  return scoped(def, toPrismaWhere(clauses, fields), actor);
 }
 
 /**
@@ -505,12 +511,13 @@ export async function previewBulkAction(input: {
     const actor = await requireConfirmed(def.capability, input.reason ?? "");
     const value = requireValue(def, input.value);
 
-    const clauses = validateFilters(parseFilters(input.filters ?? null), fieldsFor(def));
+    const fields = fieldsFor(def, actor);
+    const clauses = validateFilters(parseFilters(input.filters ?? null), fields);
     const preview = await previewBulk({
       surface: def.surface,
       selection: input.selection,
       filters: clauses,
-      fields: fieldsFor(def),
+      fields,
       countMatching: (where) => readDelegate(def.model).count({ where: scoped(def, where, actor) }),
     });
 
@@ -552,7 +559,7 @@ export async function runBulkAction(input: {
       targets,
       apply: applyFor(def, value),
       capability: def.capability,
-      filters: validateFilters(parseFilters(input.filters ?? null), fieldsFor(def)),
+      filters: validateFilters(parseFilters(input.filters ?? null), fieldsFor(def, actor)),
     });
 
     const { failures, moreFailures } = trimFailures(report.rows);

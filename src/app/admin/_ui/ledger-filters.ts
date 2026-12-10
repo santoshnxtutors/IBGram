@@ -16,6 +16,8 @@
  * and the report builder, so all five agree on what a filter means.
  */
 
+import type { Capability } from "../_lib/capabilities";
+
 export type FilterOperator =
   | "is"
   | "not"
@@ -58,6 +60,13 @@ export type FilterField = {
    * claiming a NOT NULL column is nullable is what breaks.
    */
   nullable?: boolean;
+  /**
+   * What a viewer must hold to filter or sort by this field at all — set on
+   * money columns. Without it the field is left out of the sheet and the chips
+   * and a clause naming it is dropped, because `?f=hourlyRate:gt:500` answers
+   * "what is this tutor's rate" as surely as a Rate column would.
+   */
+  capability?: Capability;
 };
 
 export type FilterClause = {
@@ -216,12 +225,26 @@ export function parseFilters(raw: string | string[] | undefined | null): FilterC
   return clauses;
 }
 
-/** Drops clauses naming a field the surface does not expose, or an operator it forbids. */
+/**
+ * The fields this viewer may use: one behind a capability they do not hold is
+ * left out. Pass the result to the sheet and the chips, so the field is not
+ * even named in the browser. `held` omitted means no viewer to judge, and every
+ * field stands — the behaviour callers had before fields carried capabilities.
+ */
+export function heldFields(fields: readonly FilterField[], held?: ReadonlySet<string>): FilterField[] {
+  return fields.filter((field) => !held || !field.capability || held.has(field.capability));
+}
+
+/**
+ * Drops clauses naming a field the surface does not expose, an operator it
+ * forbids, or — given the viewer's capabilities — a field they may not use.
+ */
 export function validateFilters(
   clauses: readonly FilterClause[],
   fields: readonly FilterField[],
+  held?: ReadonlySet<string>,
 ): FilterClause[] {
-  const byKey = new Map(fields.map((field) => [field.key, field]));
+  const byKey = new Map(heldFields(fields, held).map((field) => [field.key, field]));
   return clauses.filter((clause) => {
     const field = byKey.get(clause.key);
     if (!field) return false;

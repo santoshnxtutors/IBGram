@@ -18,6 +18,10 @@ export const dynamic = "force-dynamic";
 /** Thrown inside the transaction so a refused publish writes nothing at all. */
 class NotPublishableError extends Error {}
 
+/** The same words as the create route's; a route file may export only its handlers. */
+const RATE_REFUSAL =
+  "Only staff with finance access can set a tutor's rate or its currency. Save the other fields without them, or ask a Super Admin (L0) for finance access.";
+
 function normaliseSlug(value: string): string {
   return value
     .trim()
@@ -222,7 +226,20 @@ export async function PATCH(
   const { id } = await params;
   const hidden = await refuseOutOfScope(ctx, "tutor", id);
   if (hidden) return hidden;
-  const parsed = patchSchema.safeParse(await request.json().catch(() => ({})));
+  let body: unknown = await request.json().catch(() => ({}));
+  /**
+   * The rate and its currency are finance (money.rates). From anyone else a
+   * value is refused out loud — never compared with the stored one, which
+   * would make this route an oracle for it — and a null or blank, which would
+   * clear the rate, is dropped, so their save leaves it exactly as it was.
+   */
+  if (!ctx.capabilities.has("money.rates") && body && typeof body === "object") {
+    const { hourlyRate, currency, ...rest } = body as Record<string, unknown>;
+    const named = (value: unknown) => value !== undefined && value !== null && value !== "";
+    if (named(hourlyRate) || named(currency)) return jsonNoStore({ error: RATE_REFUSAL }, { status: 403 });
+    body = rest;
+  }
+  const parsed = patchSchema.safeParse(body);
   if (!parsed.success) {
     return jsonNoStore(
       { error: parsed.error.issues[0]?.message ?? "Invalid input" },

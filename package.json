@@ -8,8 +8,10 @@
     "authentication"
   ],
   "scripts": {
+    "predev": "node scripts/copy-excalidraw-fonts.mjs",
     "dev": "node scripts/dev.mjs",
     "dev:turbo": "next dev --turbopack",
+    "prebuild": "node scripts/copy-excalidraw-fonts.mjs",
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",

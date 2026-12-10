@@ -13,6 +13,7 @@ import { PRIVATE_ROOT } from "@/lib/documents/private-root";
 import { requireAdminRequest } from "../../../_lib/admin-auth";
 import { isResponse, requireCapabilityForApi, type StaffContext } from "../../../_lib/access";
 import { mutateAs } from "../../../_lib/audit";
+import { inTerritory } from "../../../_lib/record-scope";
 import { isPlaceholderStaffId } from "../../../_lib/work";
 
 export const dynamic = "force-dynamic";
@@ -115,8 +116,9 @@ export async function POST(request: NextRequest) {
     where: { id: workItemId },
     select: { id: true, assigneeId: true, handedFromId: true },
   });
-  // The same answer for "no such item" and "not yours to comment on".
-  if (!item || !mayComment(ctx, item)) {
+  // The same answer for "no such item", "not yours to comment on" and "outside
+  // your reach" (own/team): a supervisor's `people.edit` does not widen reach.
+  if (!item || !mayComment(ctx, item) || !(await inTerritory(ctx, "workItem", item.id))) {
     return jsonNoStore({ ok: false, error: "That item no longer exists." }, { status: 404 });
   }
 

@@ -48,7 +48,8 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }
 vi.mock("@/app/admin/_lib/admin-auth", () => ({ getAdminSession: vi.fn(async () => null) }));
 
 const { POST } = await import("../route");
-const { PRIVATE_ROOT, readDocument } = await import("@/app/admin/_lib/documents");
+const { PRIVATE_ROOT } = await import("@/lib/documents/private-root");
+const { readDocument } = await import("@/lib/documents/private-documents");
 
 /** A made-up id, so everything this file writes sits in one folder it removes. */
 const TUTOR_ID = "tutor-documents-route-test";

@@ -548,3 +548,38 @@ function show(node: Node): { text: string; precedence: number } {
     }
   }
 }
+
+/**
+ * The pages a lesson used, in rail order, each with its newest tag — read back
+ * from the room's `page.add` and `page.tag` events (oldest first).
+ *
+ * This is what the recap and the class record print as "on the board". Page 1
+ * is never `page.add`ed (both browsers build it), so it is listed whenever it
+ * is tagged or another page followed it. A tag for a page with no `page.add`
+ * still counts: the tag is the evidence the page existed. A cleared one does
+ * not: empty boxes are the tutor taking the tag back, not adding a page.
+ */
+export function lessonPagesFromEvents(
+  rows: readonly { kind: string; payload: unknown }[],
+): { pageId: string; tag: PageTag }[] {
+  const seqs = new Map<string, number>();
+  const tags = new Map<string, PageTag>();
+  for (const row of rows) {
+    const payload = (row.payload && typeof row.payload === "object" ? row.payload : {}) as Record<string, unknown>;
+    const id = typeof payload.pageId === "string" ? payload.pageId.slice(0, 64) : "";
+    if (!id) continue;
+    if (row.kind === "page.add" && !seqs.has(id)) {
+      seqs.set(id, typeof payload.seq === "number" && Number.isFinite(payload.seq) ? payload.seq : MAX_PAGES);
+    } else if (row.kind === "page.tag") {
+      tags.set(id, normaliseTag(payload));
+    }
+  }
+  for (const [id, tag] of tags) {
+    if (!seqs.has(id) && isTagged(tag)) seqs.set(id, id === FIRST_PAGE_ID ? 1 : MAX_PAGES);
+  }
+  if (seqs.size > 0 && !seqs.has(FIRST_PAGE_ID)) seqs.set(FIRST_PAGE_ID, 1);
+  return [...seqs]
+    .sort(([a, seqA], [b, seqB]) => seqA - seqB || (a < b ? -1 : a > b ? 1 : 0))
+    .slice(0, MAX_PAGES)
+    .map(([pageId]) => ({ pageId, tag: tags.get(pageId) ?? NO_TAG }));
+}

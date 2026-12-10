@@ -16,12 +16,14 @@ import Link from "next/link";
 import { NotMigrated, Panel, StatusDot, Timestamp, studentButton } from "@/components/student";
 import { recordParentConsent } from "@/lib/student/consent-actions";
 
+import { AskParentForConsent } from "./ask-parent";
 import { DownloadMyData } from "./download-data";
 import {
   MINOR_CONSENT_STATEMENT,
   STAFF_REVIEW_NOTICE,
   type ConsentKind,
   type ConsentState,
+  type ConsentStatus,
   type DataExportManifest,
   type DeletionItem,
   type DeletionPlan,
@@ -212,7 +214,9 @@ const CONSENT_STATE: Record<
   { tone: "ok" | "warn" | "idle" | "danger"; label: string }
 > = {
   granted: { tone: "ok", label: "You agreed" },
-  withdrawn: { tone: "idle", label: "You withdrew it" },
+  // Not "you withdrew it": only our office records a withdrawal, and for the
+  // parental agreement it is on the guardian's word, not the student's.
+  withdrawn: { tone: "idle", label: "Withdrawn" },
   refused: { tone: "idle", label: "You said no" },
   missing: { tone: "warn", label: "Never asked" },
 };
@@ -290,31 +294,21 @@ export function ConsentList({ state, migrated }: { state: ConsentState; migrated
       </Panel>
 
       <p className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
-        The parent or guardian agreement can be given above. Changing any of the others, or withdrawing one, is
-        recorded by our office so that the exact wording you were shown is kept with it — message us and we will
-        do it.
+        The parent or guardian agreement is given by a linked parent from their own login. Changing any of the
+        others, or withdrawing one, is recorded by our office so that the exact wording you were shown is kept with
+        it — message us and we will do it.
       </p>
     </div>
   );
 }
 
 /**
- * The one consent a family can give here, because it is the one that blocks
- * something: §S6 requires it before a booking completes for an under-18
- * account, and `minorConsentGate` refuses the booking until it is on record.
+ * The parent-or-guardian agreement, from the student's side: they can only ASK.
  *
- * Shown only when it is not already granted. A granted one has nothing to ask,
- * and a withdrawn or refused one is shown again on purpose — a parent who
- * changed their mind can agree, and the earlier answer stays on the record
- * because `ConsentRecord` rows are appended and never edited.
- *
- * The sentence rendered here is `MINOR_CONSENT_STATEMENT`, and the action
- * stores that same constant. Nothing retypes it: `ConsentRecord.statement`
- * only has value if it holds the words that were actually on screen.
- *
- * A plain form posting to a server action — no client component, no local
- * state. The confirmation is the list above changing to "You agreed" with the
- * date, which is both the feedback and the record.
+ * A grant has to come from a linked parent's own login (`recordParentConsent`
+ * checks the family), so a student ticking a box here would be the student
+ * agreeing on their own behalf — exactly what the gate exists to stop. Shown
+ * only while it is not granted.
  */
 function MinorConsentForm({ state }: { state: ConsentState }) {
   const parental = state.consents.find((c) => c.kind === "parent-for-minor");
@@ -325,13 +319,59 @@ function MinorConsentForm({ state }: { state: ConsentState }) {
       <p className="ac-section">A PARENT OR GUARDIAN AGREEING</p>
       <p className="mt-1.5 max-w-[62ch]" style={{ color: "var(--ac-ink-2)" }}>
         {parental.state === "withdrawn"
-          ? "This agreement was withdrawn. Bookings on an under-18 account need it, so a parent can give it again below."
+          ? "This agreement was withdrawn. Paid bookings on an under-18 account need it, so ask a linked parent to give it again."
           : parental.state === "refused"
-            ? "This was answered no. Bookings on an under-18 account need it, so a parent can change that answer below."
-            : "Only needed if the student is under 18. A parent or guardian should read this and tick the box themselves."}
+            ? "This was answered no. Paid bookings on an under-18 account need it; only a parent can change that answer."
+            : "Only needed if you are under 18. A parent or guardian linked to your account gives it from their own login — we send them the request."}
       </p>
+      <AskParentForConsent />
+    </Panel>
+  );
+}
 
+/**
+ * A linked parent giving the agreement for the child they are viewing.
+ *
+ * Posts the child's id; `recordParentConsent` re-checks that this viewer is an
+ * active parent or guardian of that child before writing anything, and writes
+ * it on the CHILD's record with this parent as the grantor.
+ */
+export function ChildConsentForm({
+  childId,
+  childName,
+  status,
+}: {
+  childId: string;
+  childName: string | null;
+  status: ConsentStatus | null;
+}) {
+  const who = childName ?? "this student";
+  if (status?.state === "granted") {
+    return (
+      <Panel className="px-4 py-4">
+        <p className="ac-section">YOUR AGREEMENT FOR {who.toUpperCase()}</p>
+        <p className="mt-1.5 max-w-[62ch]" style={{ color: "var(--ac-ink-2)" }}>
+          On record{status.grantedAt !== null && (
+            <>
+              {" "}
+              since <Timestamp value={status.grantedAt} />
+            </>
+          )}
+          . To withdraw it, message us and it is recorded with the date.
+        </p>
+      </Panel>
+    );
+  }
+
+  return (
+    <Panel className="px-4 py-4">
+      <p className="ac-section">AGREE FOR {who.toUpperCase()}</p>
+      <p className="mt-1.5 max-w-[62ch]" style={{ color: "var(--ac-ink-2)" }}>
+        Needed before a paid booking completes if {who} is under 18. Only you can give it — it is recorded on their
+        account with your name.
+      </p>
       <form action={recordParentConsent} className="mt-3.5 flex min-w-0 flex-col gap-3">
+        <input type="hidden" name="child" value={childId} />
         <label
           htmlFor="parent-consent-agreed"
           className="flex min-w-0 cursor-pointer items-start gap-3 rounded-[var(--ac-radius-sm)] border p-3"
@@ -355,7 +395,6 @@ function MinorConsentForm({ state }: { state: ConsentState }) {
           </button>
         </div>
       </form>
-
       <p className="mt-2.5 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
         We keep the wording above, the date, and the device it came from, so the agreement can be shown later.
       </p>

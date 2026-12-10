@@ -10,6 +10,7 @@ import {
 } from "@/lib/studio/provider";
 import { participantDisplayName } from "@/lib/studio/join";
 import { isStudioNotMigrated } from "@/lib/studio/provision";
+import { admittedTo } from "@/lib/studio/admission";
 import { liveRoom, participantOf } from "@/lib/studio/seat";
 import { claimsFor, isStudioRole, type JoinGrant, TOKEN_TTL_SECONDS } from "@/lib/studio/tokens";
 import {
@@ -228,12 +229,15 @@ export async function openBreakoutsAction({
 
   let roster;
   try {
-    roster = await prisma.studioParticipant.findMany({
-      where: { roomId, leftAt: null, invisible: false },
+    const seated = await prisma.studioParticipant.findMany({
+      where: { roomId, leftAt: null, invisible: false, removed: false, joinedAt: { not: null } },
       orderBy: { id: "asc" },
       select: { userId: true, role: true },
       take: BREAKOUT_EVENT_LIMIT,
     });
+    // Somebody still knocking is not in the class, so not in a group either.
+    const admitted = await Promise.all(seated.map((seat) => admittedTo(roomId, seat)));
+    roster = seated.filter((_, index) => admitted[index]);
   } catch (error) {
     if (isStudioNotMigrated(error)) return;
     throw error;

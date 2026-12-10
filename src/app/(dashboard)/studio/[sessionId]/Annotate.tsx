@@ -204,7 +204,7 @@ export function Annotate({ room, canAnnotate }: Props) {
       // channel the lesson's own signalling shares. The point cap above keeps
       // a stroke well inside it, so this is a guard, not a path.
       if (body.byteLength > MAX_MESSAGE_BYTES) return;
-      void room.localParticipant.publishData(body, { reliable: true, topic: TOPIC });
+      void room.localParticipant.publishData(body, { reliable: true, topic: TOPIC }).catch(() => undefined);
     },
     [room, canAnnotate],
   );

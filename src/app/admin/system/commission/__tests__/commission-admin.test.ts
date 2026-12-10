@@ -249,3 +249,18 @@ describe("toggleCommissionRuleAction", () => {
     });
   });
 });
+
+describe("previewCommissionAction's gate", () => {
+  it("asks for money.view, because the answer is a rate", async () => {
+    db.commissionRule.findMany.mockResolvedValue([rule()]);
+    await previewCommissionAction(form({ on: "2026-11-11" }));
+    expect(h.requireCapability).toHaveBeenCalledWith("money.view");
+  });
+
+  it("answers a refusal with a sentence, and resolves nothing", async () => {
+    h.requireCapability.mockRejectedValueOnce(Object.assign(new Error("not found"), { digest: "NEXT_HTTP_ERROR_FALLBACK;404" }));
+    const result = await previewCommissionAction(form({ on: "2026-11-11" }));
+    expect(result).toEqual({ ok: false, error: "You do not have access to change commission rules." });
+    expect(db.commissionRule.findMany).not.toHaveBeenCalled();
+  });
+});

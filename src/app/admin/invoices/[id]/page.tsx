@@ -7,6 +7,7 @@ import { invoiceTotal } from "@/lib/packages/invoice";
 import { AdminShell } from "../../_components/AdminShell";
 import { AdminEmptyState, AdminPageHeader } from "../../_components/AdminPrimitives";
 import { can, isMissingTableError, requireCapability } from "../../_lib/access";
+import { offlinePaymentChoices } from "../../_lib/invoice-actions";
 import { Ref } from "../../_ui/marks";
 import { InvoiceRowActions, PrintButton } from "../InvoiceActions";
 
@@ -113,6 +114,20 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
   const tax = toMoney(invoice.tax);
   const total = invoiceTotal(net, tax);
   const addressee = personName(invoice.student) ?? invoice.tutor?.displayName ?? "Not addressed";
+  const packageLabel = invoice.package
+    ? `${invoice.package.sessionsTotal} sessions${invoice.package.subject ? ` · ${invoice.package.subject}` : ""}`
+    : null;
+  // Settled by its package sale, never by a recorded payment (`markInvoicePaidOfflineAction`).
+  const forPackage = invoice.kind === "package" || invoice.package !== null;
+
+  // What Mark paid (offline) can choose from. A failure costs the picker, not the page.
+  const payments =
+    canWrite && invoice.status === "issued" && !forPackage
+      ? await offlinePaymentChoices(id).catch((error: unknown) => {
+          console.error(`[invoices] recorded payments for ${id} could not be loaded:`, error);
+          return undefined;
+        })
+      : undefined;
 
   return (
     <AdminShell>
@@ -127,7 +142,13 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
         <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "16px" }}>
           <PrintButton />
           {canWrite && (
-            <InvoiceRowActions invoiceId={invoice.id} number={invoice.number} status={invoice.status} />
+            <InvoiceRowActions
+              invoiceId={invoice.id}
+              number={invoice.number}
+              status={invoice.status}
+              payments={payments}
+              packageSale={forPackage ? packageLabel : undefined}
+            />
           )}
         </div>
       </div>
@@ -193,9 +214,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
           <div style={LABEL}>What this is for</div>
           <div style={{ ...ROW, borderBottom: "1px solid var(--ac-line)" }}>
             <span>
-              {invoice.package
-                ? `${invoice.package.sessionsTotal} sessions${invoice.package.subject ? ` · ${invoice.package.subject}` : ""}`
-                : `${invoice.kind} charge`}
+              {packageLabel ?? `${invoice.kind} charge`}
               {invoice.notes ? ` — ${invoice.notes}` : ""}
             </span>
             <span className="ac-num tabular-nums">{formatMoney(net, invoice.currency)}</span>

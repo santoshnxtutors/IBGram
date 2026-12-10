@@ -13,7 +13,7 @@ import {
   exportTouchesPii,
   fetchExportRows,
   fulfilExportRequest,
-  isExportSurface,
+  mayExport,
   type ExportFormat,
 } from "../../_lib/export";
 import { FILTER_PARAM, parseFilters, type FilterClause } from "../../_ui/ledger-filters";
@@ -92,8 +92,9 @@ export async function GET(request: NextRequest) {
   } else {
     surface = url.searchParams.get("surface") ?? "";
     // 404 rather than 400 for an unknown surface, so probing the parameter
-    // tells the caller nothing about which tables exist.
-    if (!isExportSurface(surface)) return jsonNoStore({ error: "Not found." }, { status: 404 });
+    // tells the caller nothing about which tables exist. A surface they may not
+    // export (payments without money.view) answers the same way.
+    if (!mayExport(surface, ctx)) return jsonNoStore({ error: "Not found." }, { status: 404 });
 
     if (!reason || reason.trim().length < MIN_REASON_LENGTH) {
       return jsonNoStore(

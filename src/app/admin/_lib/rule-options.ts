@@ -25,6 +25,8 @@
 
 import { WIRED_EVENTS, type Action, type ConditionOp, type SubjectType, type Trigger } from "@/lib/automation/types";
 
+import { isMoneyKey } from "./money-fields";
+
 /* -------------------------------------------------------------------------- */
 /* Option lists                                                               */
 /* -------------------------------------------------------------------------- */
@@ -247,6 +249,38 @@ export const SUBJECT_FIELDS: Record<SubjectType, readonly string[]> = {
     "updatedAt",
   ],
 };
+
+/**
+ * Whether a condition on `field` reads money: `Payment.amount`, `Lead.value`,
+ * `Tutor.hourlyRate`. An event rule names no subject until it fires, so there
+ * the field counts as money if it is money on any subject.
+ *
+ * A condition on money is a way to read it without `money.view`: "amount is
+ * more than 5000 → notify me", or a test against one payment, answers yes or no
+ * about a figure the person may not see. Every segment of a dotted path is
+ * checked, so `payload.amount` is caught too.
+ */
+export function isMoneyField(field: string, subject: SubjectType | null): boolean {
+  const subjects = subject ? [subject] : SUBJECT_OPTIONS.map((option) => option.value);
+  return field.split(".").some((part) => subjects.some((model) => isMoneyKey(part, model)));
+}
+
+/** The money fields a condition tree tests, each once. Empty: anyone who runs automation may write it. */
+export function moneyFieldsIn(node: unknown, subject: SubjectType | null): string[] {
+  const found = new Set<string>();
+  const walk = (current: unknown, depth: number) => {
+    // Same bound as `countLeaves`: a deliberately deep tree must not recurse
+    // until the stack gives out inside a server action.
+    if (depth > 20 || !current || typeof current !== "object" || Array.isArray(current)) return;
+    const record = current as Record<string, unknown>;
+    if (Array.isArray(record.all)) record.all.forEach((child) => walk(child, depth + 1));
+    else if (Array.isArray(record.any)) record.any.forEach((child) => walk(child, depth + 1));
+    else if (record.not !== undefined) walk(record.not, depth + 1);
+    else if (typeof record.field === "string" && isMoneyField(record.field, subject)) found.add(record.field);
+  };
+  walk(node, 0);
+  return [...found];
+}
 
 /**
  * Event keys worth suggesting — which is to say, the ones a rule already uses.

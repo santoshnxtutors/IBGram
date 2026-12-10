@@ -5,11 +5,13 @@ import {
   childSwitcher,
   inviteParent,
   membershipState,
+  normaliseRole,
   parentCanSee,
   parentScope,
   sameRecipient,
   sanitiseParentPermissions,
   PARENT_INVITE_TTL_MS,
+  PARENT_ROLES,
   PARENT_SCOPES,
   type FamilyMemberRow,
   type FamilyRow,
@@ -443,5 +445,23 @@ describe("childSwitcher", () => {
     expect(childSwitcher([famA], { userId: "  " }, NOW)).toEqual([]);
     expect(childSwitcher([], { userId: "par_1" }, NOW)).toEqual([]);
     expect(childSwitcher([famA], { userId: "stu_1" }, NOW)).toEqual([]);
+  });
+});
+
+/**
+ * The role reading every recipient query shares (tutor notices, class events,
+ * the parent audience, the console, the library route). `role` is free text,
+ * so an imported "Parent" is the same relationship as "parent".
+ */
+describe("PARENT_ROLES and normaliseRole", () => {
+  it("read an imported spelling as the same role, and widen nothing", () => {
+    expect(PARENT_ROLES).toEqual(["parent", "guardian"]);
+    for (const role of ["parent", "Parent", " parent", "GUARDIAN", "Guardian\t"]) {
+      expect(PARENT_ROLES.includes(normaliseRole(role))).toBe(true);
+    }
+    for (const role of ["grandparent", "student", "tutor", "", null, undefined]) {
+      expect(PARENT_ROLES.includes(normaliseRole(role))).toBe(false);
+    }
+    expect(normaliseRole(" Student ")).toBe("student");
   });
 });

@@ -60,6 +60,7 @@ export const ADMIN_ROUTES: string[] = [
   "/admin/quality/",
   "/admin/people/",
   "/admin/people/add/",
+  "/admin/people/hierarchy/",
   "/admin/seo/",
   "/admin/seo/canonicals/",
   // Phase 9 lane B. Renders with or without its nightly artefact — the
@@ -108,6 +109,7 @@ export const ADMIN_ROUTES: string[] = [
   "/admin/settings/",
   "/admin/system/reports/",
   "/admin/system/roles/",
+  "/admin/system/roles/new/",
   "/admin/system/routing/",
   "/admin/system/teams/",
   "/admin/student-signups/",

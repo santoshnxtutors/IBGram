@@ -95,12 +95,12 @@ export type StudentRef = {
 
 /** The roles that can look at another member's record. `guardian` is in the
  *  schema's own list of role values and behaves exactly like `parent`. */
-const PARENT_ROLES: readonly string[] = ["parent", "guardian"];
+export const PARENT_ROLES: readonly string[] = ["parent", "guardian"];
 
 /** Lower-cased and trimmed, because `role` is a free text column and "Parent"
  *  from a CSV import is the same relationship as "parent". The normalisation
  *  widens nothing: an unknown string is still unknown. */
-function normaliseRole(role: string | null | undefined): string {
+export function normaliseRole(role: string | null | undefined): string {
   return typeof role === "string" ? role.trim().toLowerCase() : "";
 }
 

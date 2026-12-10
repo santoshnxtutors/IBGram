@@ -295,7 +295,8 @@ export async function previewCommission(input: {
   appliesTo?: string;
   on?: Date;
 }): Promise<CommissionPreview> {
-  await requireCapability("automation.manage");
+  // The preview IS a rate, so it is money: same gate as the commission page.
+  await requireCapability("money.view");
 
   const on = input.on ?? new Date();
   const rules = await loadRules({ enabledOnly: true });

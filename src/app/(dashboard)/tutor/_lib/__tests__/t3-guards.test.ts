@@ -17,6 +17,7 @@ const db = vi.hoisted(() => {
     attendance: { upsert: vi.fn() },
     teachingSession: { updateMany: vi.fn() },
     tuitionPackage: {
+      findUnique: vi.fn(),
       // Evaluates the compare-and-swap's WHERE against the row, as Postgres would.
       updateMany: vi.fn(async ({ where }: { where: Record<string, unknown> }) => {
         const total = where.sessionsTotal as { gt: number } | undefined;
@@ -50,6 +51,8 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/studio/demo-booking", () => ({ syncDemoFromSession: vi.fn() }));
 vi.mock("@/lib/money/commission-rules", () => ({ loadRules: vi.fn(async () => []) }));
 vi.mock("@/lib/settings/store", () => ({ activeCancellationPolicy: vi.fn() }));
+vi.mock("../phase14", () => ({ phase14Ready: vi.fn(async () => true) }));
+vi.mock("@/lib/automation/emit", () => ({ emitLowBalance: vi.fn() }));
 vi.mock("../t3-data", async (original) => ({
   ...(await original<typeof import("../t3-data")>()),
   tutorScope: vi.fn(async () => ({
@@ -62,7 +65,13 @@ vi.mock("../t3-data", async (original) => ({
   })),
 }));
 
-const { markAttendanceAction, rescheduleSessionAction, sendParentReportAction } = await import("../t3-actions");
+const {
+  cancelSessionAction,
+  markAttendanceAction,
+  markGroupAttendanceAction,
+  rescheduleSessionAction,
+  sendParentReportAction,
+} = await import("../t3-actions");
 
 const form = (fields: Record<string, string>) => {
   const data = new FormData();
@@ -95,7 +104,7 @@ describe("attendance on a used-up package", () => {
     const result = await markAttendanceAction(form({ sessionId: "s-5", studentStatus: "present", tutorStatus: "present" }));
 
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toMatch(/no lessons left \(4 of 4 used\)/);
+    if (!result.ok) expect(result.error).toMatch(/had 4 of 4 lessons used when this page read it, and either none are left/);
     expect(db.tx.ledgerEntry.createMany).not.toHaveBeenCalled();
   });
 });
@@ -150,5 +159,168 @@ describe("a student who blocked the tutor", () => {
     );
     expect(rows.map((row) => row.userId)).not.toContain("u-1");
     expect(result).toEqual({ ok: true, message: "Report sent to 1 person." });
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+/* The register only records what happened, and only once                     */
+/* -------------------------------------------------------------------------- */
+
+const READ_AT = new Date("2026-12-01T10:00:00.000Z");
+
+function markable(over: Record<string, unknown> = {}) {
+  return {
+    id: "s-1",
+    status: "scheduled",
+    subject: "IB Physics HL",
+    scheduledAt: new Date(Date.now() - 30 * 60_000),
+    durationMinutes: 60,
+    packageId: "p-1",
+    tutorId: "t-1",
+    studentId: "u-1",
+    cancelledAt: null,
+    updatedAt: READ_AT,
+    tutor: { userId: "user-t", hourlyRate: "2500.00", currency: "INR" },
+    package: { id: "p-1", ratePerSession: "2000.00", currency: "INR", sessionsTotal: 4, sessionsUsed: 1, status: "active" },
+    attendance: [],
+    ...over,
+  };
+}
+
+describe("marking a class that has not happened", () => {
+  it("refuses a class that has not started, and writes nothing", async () => {
+    db.prisma.teachingSession.findFirst.mockResolvedValue(markable({ scheduledAt: new Date(Date.now() + 2 * 3_600_000) }));
+
+    const result = await markAttendanceAction(form({ sessionId: "s-1", studentStatus: "present", tutorStatus: "present" }));
+
+    expect(result).toEqual({ ok: false, error: "This class has not started yet. Mark it once it begins." });
+    expect(db.prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("refuses it through the group path too", async () => {
+    db.prisma.teachingSession.findMany.mockResolvedValue([
+      { id: "s-1", status: "scheduled", student: { firstName: "Asha", lastName: null, username: null }, attendance: [] },
+    ]);
+    db.prisma.teachingSession.findFirst.mockResolvedValue(markable({ scheduledAt: new Date(Date.now() + 3_600_000) }));
+
+    const result = await markGroupAttendanceAction(form({ sessionIds: "s-1", studentStatus: "present" }));
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/not started yet/);
+    expect(db.tx.ledgerEntry.createMany).not.toHaveBeenCalled();
+  });
+
+  it("refuses a class that was cancelled as a booking", async () => {
+    db.prisma.teachingSession.findFirst.mockResolvedValue(
+      markable({ status: "cancelled", cancelledAt: new Date(Date.now() - 3_600_000) }),
+    );
+
+    const result = await markAttendanceAction(form({ sessionId: "s-1", studentStatus: "present", tutorStatus: "present" }));
+
+    expect(result).toEqual({ ok: false, error: "This class was cancelled, so there is no register to mark." });
+    expect(db.prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("still lets the tutor correct a class the register itself ended (tutor marked absent)", async () => {
+    db.prisma.teachingSession.findFirst.mockResolvedValue(
+      markable({
+        status: "cancelled",
+        attendance: [
+          { userId: "u-1", role: "student", status: "present" },
+          { userId: "user-t", role: "tutor", status: "absent" },
+        ],
+      }),
+    );
+    db.tx.tuitionPackage.updateMany.mockResolvedValueOnce({ count: 1 });
+
+    const result = await markAttendanceAction(form({ sessionId: "s-1", studentStatus: "present", tutorStatus: "present" }));
+
+    expect(result.ok, result.ok ? "" : result.error).toBe(true);
+  });
+});
+
+describe("re-marking a class", () => {
+  it("consumes nothing and posts nothing when the marks have not changed", async () => {
+    db.prisma.teachingSession.findFirst.mockResolvedValue(
+      markable({
+        status: "completed",
+        attendance: [
+          { userId: "u-1", role: "student", status: "present" },
+          { userId: "user-t", role: "tutor", status: "present" },
+        ],
+      }),
+    );
+
+    const result = await markAttendanceAction(form({ sessionId: "s-1", studentStatus: "present", tutorStatus: "present" }));
+
+    expect(result).toEqual({ ok: true, message: "Already present — nothing changed." });
+    expect(db.tx.tuitionPackage.updateMany).not.toHaveBeenCalled();
+    expect(db.tx.ledgerEntry.createMany).not.toHaveBeenCalled();
+  });
+
+  it("does not apply its delta on top of a mark that landed after it read the class", async () => {
+    // The class as this request read it: nobody marked yet.
+    db.prisma.teachingSession.findFirst.mockResolvedValue(markable());
+    // Meanwhile a second tap committed, so the row's `updatedAt` has moved on.
+    const current = new Date(READ_AT.getTime() + 1_000);
+    db.tx.teachingSession.updateMany.mockImplementation(async ({ where }: { where: { updatedAt?: Date } }) => ({
+      count: where.updatedAt === undefined || where.updatedAt.getTime() === current.getTime() ? 1 : 0,
+    }));
+
+    const result = await markAttendanceAction(form({ sessionId: "s-1", studentStatus: "present", tutorStatus: "present" }));
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/changed while you were looking/);
+    expect(db.tx.tuitionPackage.updateMany).not.toHaveBeenCalled();
+    expect(db.tx.ledgerEntry.createMany).not.toHaveBeenCalled();
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+/* Cancelling and moving                                                       */
+/* -------------------------------------------------------------------------- */
+
+describe("a tutor cancelling late", () => {
+  it("is recorded as the tutor's cancellation whatever the form says, so the family is not charged", async () => {
+    const { activeCancellationPolicy } = await import("@/lib/settings/store");
+    vi.mocked(activeCancellationPolicy).mockResolvedValue({
+      freeHours: 24,
+      lateFeePercent: 50,
+      noShowFeePercent: 100,
+      consumesSession: true,
+    } as never);
+    db.prisma.teachingSession.findFirst.mockResolvedValue({
+      ...markable({ scheduledAt: new Date(Date.now() + 2 * 3_600_000), bookingId: null }),
+      package: { ratePerSession: "2000.00", currency: "INR" },
+    });
+
+    // The form claims the family cancelled, two hours out: under the old code
+    // that charged 1000.00 and burned a prepaid lesson.
+    const result = await cancelSessionAction(
+      form({ sessionId: "s-1", cancelledBy: "student", quotedAt: new Date().toISOString(), fee: "0.00", reason: "I am unwell today." }),
+    );
+
+    expect(result.ok, result.ok ? "" : result.error).toBe(true);
+    expect(db.tx.teachingSession.updateMany.mock.calls[0]?.[0]).toMatchObject({
+      data: { status: "cancelled", cancellationFee: "0.00", cancelledBy: "tutor" },
+    });
+    expect(db.tx.tuitionPackage.findUnique).not.toHaveBeenCalled();
+    expect(db.tx.ledgerEntry.createMany).not.toHaveBeenCalled();
+    expect(db.tx.auditLog.create.mock.calls[0]?.[0]).toMatchObject({ data: { metadata: { cancelledBy: "tutor" } } });
+  });
+});
+
+describe("moving a class", () => {
+  it("refuses a time that has already passed", async () => {
+    db.prisma.teachingSession.findFirst.mockResolvedValue({ ...markable({ scheduledAt: new Date(Date.now() + 86_400_000) }), mode: "online", bookingId: null, meetLink: null });
+    db.prisma.teachingSession.findMany.mockResolvedValue([]);
+
+    const result = await rescheduleSessionAction(
+      form({ sessionId: "s-1", date: "2020-01-10", time: "17:00", timezone: "Asia/Kolkata", reason: "Exam week moved." }),
+    );
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/already passed/);
+    expect(db.prisma.$transaction).not.toHaveBeenCalled();
   });
 });

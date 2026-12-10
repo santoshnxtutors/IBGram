@@ -71,7 +71,10 @@ export default async function AdminSessionPage({
   /** Only ever `?whispers=1`: somebody pressed "Read the whispers". */
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireCapability("sessions.manage");
+  const viewer = await requireCapability("sessions.manage");
+  // The fee is finance: without money.rates the read leaves it null and the
+  // page leaves the row out.
+  const seesFees = viewer.capabilities.has("money.rates");
   const { sessionId } = await params;
 
   const [{ detail, error }, mayMarkAttendance, maySeePeople, mayWatch, classroom] = await Promise.all([
@@ -126,6 +129,7 @@ export default async function AdminSessionPage({
           status={row.status}
           tutorZone={row.tutorZone}
           mayManage
+          seesFees={seesFees}
           href={`/admin/sessions/${row.id}`}
         />
       </div>
@@ -264,9 +268,11 @@ export default async function AdminSessionPage({
 
       <Section label="Cancellation and moves">
         <Panel>
-          <Fact label="Fee charged">
-            {row.cancellationFee === null ? "None" : `${row.cancellationFee} ${row.currency}`}
-          </Fact>
+          {seesFees ? (
+            <Fact label="Fee charged">
+              {row.cancellationFee === null ? "None" : `${row.cancellationFee} ${row.currency}`}
+            </Fact>
+          ) : null}
           <Fact label="Cancelled at">
             {detail.cancelledAt ? <Timestamp value={detail.cancelledAt} /> : "Not cancelled"}
           </Fact>

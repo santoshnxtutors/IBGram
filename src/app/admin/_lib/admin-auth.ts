@@ -554,19 +554,41 @@ async function verifyStaffCredentials(username: string, password: string): Promi
     const { prisma } = await import("@/lib/db");
     const { verifyPassword: verifyStaffPassword } = await import("./staff");
     const { effectiveCapabilities } = await import("./capabilities");
+    const { GRANT_SELECT, LEGACY_GRANT_SELECT, ROLE_SELECT, roleOf, withRoleFallback } = await import("./role-columns");
 
-    const user = await prisma.user.findFirst({
-      where: { OR: [{ username: identifier }, { email: identifier }], deletedAt: null },
-      select: {
-        id: true,
-        username: true,
-        email: true,
-        passwordHash: true,
-        staffMember: {
-          select: { level: true, status: true, grants: { select: { capability: true, expiresAt: true } } },
+    // With the role (phase17); before that migration, the same read without it,
+    // so nobody is locked out of signing in by a column that is not there yet.
+    const read = await withRoleFallback((withRoles) =>
+      prisma.user.findFirst({
+        where: { OR: [{ username: identifier }, { email: identifier }], deletedAt: null },
+        select: {
+          id: true,
+          username: true,
+          email: true,
+          passwordHash: true,
+          staffMember: {
+            select: {
+              level: true,
+              status: true,
+              ...(withRoles ? { role: ROLE_SELECT.role } : {}),
+              grants: { select: withRoles ? GRANT_SELECT : LEGACY_GRANT_SELECT },
+            },
+          },
         },
-      },
-    });
+      }),
+    );
+    const user = read.result as {
+      id: string;
+      username: string;
+      email: string;
+      passwordHash: string;
+      staffMember: {
+        level: string;
+        status: string;
+        role?: { capabilities: string[] } | null;
+        grants: Array<{ capability: string; expiresAt: Date | null; effect?: string | null }>;
+      } | null;
+    } | null;
 
     // A paused or offboarded person must not be able to sign in at all.
     if (!user?.staffMember || user.staffMember.status !== "active") {
@@ -578,7 +600,9 @@ async function verifyStaffCredentials(username: string, password: string): Promi
     if (!verifyStaffPassword(password, user.passwordHash)) return null;
 
     const level = user.staffMember.level as "owner" | "lead" | "manager" | "operator" | "viewer";
-    const capabilities = [...effectiveCapabilities(level, user.staffMember.grants)];
+    const capabilities = [
+      ...effectiveCapabilities(level, user.staffMember.grants, new Date(), roleOf(user.staffMember, read.rolesReady)),
+    ];
 
     return {
       identity: {

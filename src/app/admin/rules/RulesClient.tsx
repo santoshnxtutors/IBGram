@@ -27,6 +27,7 @@ import {
   SUGGESTED_EVENTS,
   TRIGGER_KINDS,
   describeRule,
+  isMoneyField,
 } from "../_lib/rule-options";
 
 /**
@@ -585,9 +586,12 @@ export function KillSwitchPanel({ on, reason, since }: { on: boolean; reason: st
 export function RuleBuilder({
   rules,
   staff,
+  showMoney,
 }: {
   rules: RuleSummary[];
   staff: Array<{ id: string; label: string }>;
+  /** False without money.view: money fields are not suggested, and the server refuses a test on one. */
+  showMoney: boolean;
 }) {
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [saveResult, setSaveResult] = useState<RuleActionResult | null>(null);
@@ -616,7 +620,7 @@ export function RuleBuilder({
     [draft],
   );
 
-  const fields = SUBJECT_FIELDS[draft.subject];
+  const fields = SUBJECT_FIELDS[draft.subject].filter((field) => showMoney || !isMoneyField(field, draft.subject));
   const editing = rules.find((rule) => rule.id === draft.id) ?? null;
 
   const save = () => {

@@ -358,13 +358,13 @@ export type CommandActionDef = Labelled & {
  * behind a reason dialog on its own screen, not behind a fuzzy match.
  */
 export const COMMAND_ACTIONS: CommandActionDef[] = [
-  { id: "add-account", label: "Add a student or tutor", href: "/admin/accounts", group: "People", capability: "people.add", keywords: "create new account signup" },
+  { id: "add-account", label: "Add a student or tutor", href: "/admin/accounts", group: "People", capability: "access.manage", keywords: "create new account signup" },
   { id: "new-tutor", label: "Create a tutor profile", href: "/admin/tutors/new", group: "People", capability: "tutors.edit", keywords: "new tutor add teacher" },
-  { id: "invite-staff", label: "Invite a staff member", href: "/admin/people/add", group: "People", capability: "access.manage", keywords: "admin grant level team" },
+  { id: "invite-staff", label: "Invite a staff member", href: "/admin/people/add", group: "People", capability: "people.add", keywords: "admin grant level team" },
   { id: "verify-tutor", label: "Verify tutor documents", href: "/admin/new-tutor-apps", group: "People", capability: "tutors.verify", keywords: "id proof degree onboarding check" },
   { id: "work-leads", label: "Work the lead queue", href: "/admin/leads", group: "Demand", capability: "leads.view", keywords: "enquiries follow up contact" },
   { id: "book-demo", label: "Schedule a demo class", href: "/admin/demo-bookings", group: "Demand", capability: "sessions.manage", keywords: "trial booking slot" },
-  { id: "post-job", label: "Post a job", href: "/admin/jobs", group: "Demand", capability: "leads.manage", keywords: "vacancy hiring role" },
+  { id: "post-job", label: "Post a job", href: "/admin/jobs", group: "Demand", capability: "content.edit", keywords: "vacancy hiring role" },
   { id: "moderate-reviews", label: "Moderate tutor reviews", href: "/admin/teacher-reviews", group: "Teaching", capability: "reviews.moderate", keywords: "ratings approve reject feedback" },
   { id: "record-payment", label: "Record a payment", href: "/admin/payments", group: "Money", capability: "payments.record", keywords: "razorpay invoice receipt mark paid" },
   { id: "write-post", label: "Write a blog post", href: "/admin/blog", group: "Content", capability: "content.edit", keywords: "article draft publish" },
@@ -373,7 +373,7 @@ export const COMMAND_ACTIONS: CommandActionDef[] = [
   { id: "upload-media", label: "Upload an image", href: "/admin/assets", group: "Content", capability: "media.manage", keywords: "media library file asset" },
   { id: "import-csv", label: "Import a CSV", href: "/admin/imports", group: "Content", capability: "content.edit", keywords: "bulk upload spreadsheet" },
   { id: "reveal-log", label: "See who read contact details", href: "/admin/logs/reveals", group: "Logs", capability: "logs.view", keywords: "pii unmask audit reveal" },
-  { id: "access-review", label: "Review who can do what", href: "/admin/system/roles", group: "System", capability: "access.manage", keywords: "capability matrix grants quarterly" },
+  { id: "access-review", label: "Roles & levels: who can do what", href: "/admin/system/roles", group: "System", capability: "access.manage", keywords: "capability matrix grants quarterly role level hierarchy l0 l1 l2 l3 super admin" },
 ];
 
 /** The actions this viewer holds the capability for. */

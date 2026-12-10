@@ -82,6 +82,18 @@ describe("railCounts", () => {
     );
   });
 
+  it("counts only the raised hands the viewer's reach covers", async () => {
+    db.results.set("workItem", 2);
+    await railCounts(ctx(["people.edit"], { reach: { mode: "team", staffIds: ["staff-1", "staff-2"], teamIds: [] } }));
+
+    expect(db.calls).toEqual([
+      {
+        model: "workItem",
+        where: { AND: [{ needsHelp: true, status: "open" }, { assigneeId: { in: ["staff-1", "staff-2"] } }] },
+      },
+    ]);
+  });
+
   it("leaves nothing-waiting items without a badge", async () => {
     expect(await railCounts(ctx(["leads.view", "people.edit"]))).toEqual({});
   });

@@ -22,9 +22,10 @@ import {
   type Trigger,
 } from "@/lib/automation/types";
 
-import { AccessDeniedError, isMissingTableError, requireCapability, requireConfirmed } from "./access";
+import { AccessDeniedError, isMissingTableError, requireCapability, requireConfirmed, type StaffContext } from "./access";
 import { AuditRequiredError, mutateAs } from "./audit";
-import { RULE_LIMITS, countLeaves } from "./rule-options";
+import { inTerritory } from "./record-scope";
+import { RULE_LIMITS, countLeaves, moneyFieldsIn } from "./rule-options";
 
 /**
  * Writing, arming and rehearsing automation rules.
@@ -183,6 +184,22 @@ function parseDraft(input: {
 }
 
 /**
+ * A condition on a money field needs `money.view`, on top of
+ * `automation.manage`: "amount is more than 5000 → notify me" reads an amount
+ * the person may not see, one yes-or-no at a time. `subject` is null for an
+ * event rule, which then counts a field as money if it is money anywhere.
+ */
+function moneyRefusal(ctx: StaffContext, conditions: unknown, subject: SubjectType | null, doing: string): string | null {
+  const fields = moneyFieldsIn(conditions, subject);
+  if (fields.length === 0 || ctx.capabilities.has("money.view")) return null;
+  return `${doing} a rule that tests ${fields.join(", ")} needs finance access, because the answer gives the amount away. Ask someone with finance access, or remove that test.`;
+}
+
+function subjectOf(trigger: Trigger): SubjectType | null {
+  return trigger.kind === "event" ? null : trigger.subject;
+}
+
+/**
  * Prisma's `InputJsonValue` cannot express these shapes.
  *
  * A condition leaf's `value` and an action's payload are `unknown` by design,
@@ -210,6 +227,8 @@ export async function createRuleAction(input: {
     const ctx = await requireCapability("automation.manage");
     const parsed = parseDraft(input);
     if (!parsed.ok) return parsed;
+    const refused = moneyRefusal(ctx, parsed.value.conditions, subjectOf(parsed.value.trigger), "Saving");
+    if (refused) return { ok: false, error: refused };
 
     await mutateAs(ctx, {
       action: "automation_rule.create",
@@ -265,6 +284,8 @@ export async function updateRuleAction(
     if (!id) return { ok: false, error: "Which rule?" };
     const parsed = parseDraft(input);
     if (!parsed.ok) return parsed;
+    const refused = moneyRefusal(ctx, parsed.value.conditions, subjectOf(parsed.value.trigger), "Saving");
+    if (refused) return { ok: false, error: refused };
 
     const before = await prisma.automationRule.findUnique({
       where: { id },
@@ -524,6 +545,22 @@ function rowsOf(type: SubjectType): RowReader {
 }
 
 /**
+ * The record-scope kind behind a subject table, so a test reads only a record
+ * the lists would show this person.
+ *
+ * ponytail: Payment and TuitionPackage have no record kind yet, so they are
+ * unchecked here (a money test on them is still refused by `moneyRefusal`).
+ * Add them when record-scope learns them.
+ */
+const SUBJECT_RECORD: Partial<Record<SubjectType, Parameters<typeof inTerritory>[1]>> = {
+  Lead: "demandLead",
+  Tutor: "tutor",
+  StudentProfile: "student",
+  DemoBooking: "demoBooking",
+  WorkItem: "workItem",
+};
+
+/**
  * Run a rule against one real record, taking no action.
  *
  * `dryRun: true` is passed regardless of what the rule is set to, so a test of
@@ -586,6 +623,16 @@ export async function testRuleAction(
         : rule.trigger.subject;
     if (!resolved) {
       return { ok: false, error: "Choose which kind of record that id belongs to." };
+    }
+    // Before the record is read: "did it match?" against one named payment is
+    // that payment's amount, answered for someone who may not see it.
+    const refused = moneyRefusal(ctx, rule.conditions, resolved, "Testing");
+    if (refused) return { ok: false, error: refused };
+    // Also before the read: a pasted id outside their territory or record
+    // reach is answered as if it did not exist, like every other named record.
+    const kind = SUBJECT_RECORD[resolved];
+    if (kind && !(await inTerritory(ctx, kind, trimmedId))) {
+      return { ok: false, error: `No ${resolved} has the id ${trimmedId}.` };
     }
 
     // The whole row, with no `select`. A condition may name any column, and a

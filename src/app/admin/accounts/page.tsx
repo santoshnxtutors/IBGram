@@ -62,8 +62,9 @@ type AssignmentRow = {
   subject: string | null;
   sessionsTotal: number;
   sessionsUsed: number;
-  ratePerSession: string;
-  currency: string;
+  /** Finance (`money.rates`): both absent for a viewer without it. */
+  ratePerSession?: string;
+  currency?: string;
   startsAt: Date;
   expiresAt: Date | null;
   assignedById: string | null;
@@ -183,6 +184,12 @@ function buildColumns(showContact: boolean): Array<LedgerColumn<Row>> {
  *
  * What it was guarding: a thousand student and tutor rows with their email
  * addresses printed in full. The addresses are masked now too.
+ *
+ * The register of logins is a read, so `people.view` is the page's gate. Each
+ * form on it is drawn only for somebody holding the capability its endpoint
+ * enforces — creating a login posts to /admin/api/accounts (`access.manage`),
+ * assigning and pairing to `students.edit` — so nobody is shown a form that is
+ * certain to be refused, and the safer gate stays the one that decides.
  */
 export default async function AdminAccountsPage({
   searchParams,
@@ -190,6 +197,10 @@ export default async function AdminAccountsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const ctx = await requireCapability("people.view");
+  const mayCreate = ctx.capabilities.has("access.manage");
+  const mayAssign = ctx.capabilities.has("students.edit");
+  // Package rates and tutor rates are finance: not read without it.
+  const showRates = ctx.capabilities.has("money.rates");
   const query = await searchParams;
 
   // The student whose assignments are on screen. A cuid, so the length cap is
@@ -300,22 +311,30 @@ export default async function AdminAccountsPage({
   let assignmentError: string | null = null;
 
   try {
-    const [tutorRows, packageRows, activeCount] = await Promise.all([
-      prisma.tutor.findMany({
-        where: { deletedAt: null },
-        orderBy: { displayName: "asc" },
-        take: 500,
-        select: {
-          id: true,
-          userId: true,
-          displayName: true,
-          status: true,
-          approved: true,
-          hourlyRate: true,
-          currency: true,
-          email: true,
-        },
-      }),
+    const [tutorRows, ratedIds, packageRows, activeCount] = await Promise.all([
+      // The assign form's tutors — only for somebody who can assign.
+      mayAssign
+        ? prisma.tutor.findMany({
+            where: { deletedAt: null },
+            orderBy: { displayName: "asc" },
+            take: 500,
+            select: {
+              id: true,
+              userId: true,
+              displayName: true,
+              status: true,
+              approved: true,
+              hourlyRate: showRates,
+              currency: showRates,
+              email: true,
+            },
+          })
+        : [],
+      // Without money.rates, "has a rate at all" — a status, not an amount —
+      // so the dropdown can still mark "no rate set" without reading one.
+      mayAssign && !showRates
+        ? prisma.tutor.findMany({ where: { deletedAt: null, hourlyRate: { not: null } }, select: { id: true } })
+        : [],
       selectedStudentId
         ? prisma.tuitionPackage.findMany({
             where: { studentId: selectedStudentId, status: "active" },
@@ -326,8 +345,8 @@ export default async function AdminAccountsPage({
               subject: true,
               sessionsTotal: true,
               sessionsUsed: true,
-              ratePerSession: true,
-              currency: true,
+              ratePerSession: showRates,
+              currency: showRates,
               startsAt: true,
               expiresAt: true,
               assignedById: true,
@@ -340,15 +359,21 @@ export default async function AdminAccountsPage({
       prisma.tuitionPackage.count({ where: { status: "active" } }),
     ]);
 
-    tutorOptions = tutorRows.map((row) => ({
+    const rated = new Set(ratedIds.map((row) => row.id));
+    tutorOptions = tutorRows.map(({ hourlyRate, currency, ...row }) => ({
       id: row.id,
       userId: row.userId,
       name: row.displayName,
       status: row.status,
       approved: row.approved,
-      // Decimal -> string once, here. Never Number(): these are rupee figures.
-      hourlyRate: row.hourlyRate === null ? null : row.hourlyRate.toString(),
-      currency: row.currency,
+      ...(showRates
+        ? {
+            rated: hourlyRate != null,
+            // Decimal -> string once, here. Never Number(): these are rupee figures.
+            hourlyRate: hourlyRate == null ? null : hourlyRate.toString(),
+            currency,
+          }
+        : { rated: rated.has(row.id) }),
       detail: showContact ? (row.email ?? "no email") : maskEmail(row.email ?? ""),
     }));
 
@@ -375,8 +400,7 @@ export default async function AdminAccountsPage({
       subject: row.subject,
       sessionsTotal: row.sessionsTotal,
       sessionsUsed: row.sessionsUsed,
-      ratePerSession: row.ratePerSession.toString(),
-      currency: row.currency,
+      ...(showRates ? { ratePerSession: row.ratePerSession.toString(), currency: row.currency } : {}),
       startsAt: row.startsAt,
       expiresAt: row.expiresAt,
       assignedById: row.assignedById,
@@ -417,8 +441,8 @@ export default async function AdminAccountsPage({
       <AdminPageHeader
         eyebrow="People"
         title="Accounts and assignments"
-        description="Assign a tutor to a student for a period — the subject, how many sessions, at what rate and until when, with a note saying why. Logins are created and paired further down."
-        actions={<AdminButtonLink href="#assign">Assign a tutor</AdminButtonLink>}
+        description={`Assign a tutor to a student for a period — the subject, how many sessions, ${showRates ? "at what rate " : ""}and until when, with a note saying why. Logins are created and paired further down.`}
+        actions={mayAssign ? <AdminButtonLink href="#assign">Assign a tutor</AdminButtonLink> : undefined}
       />
 
       <MetricRail
@@ -449,7 +473,7 @@ export default async function AdminAccountsPage({
           Hidden only when the package tables are not migrated here — a form
           whose server action is certain to refuse is worse than the sentence
           saying why. */}
-      {assignmentError === null ? (
+      {!mayAssign ? null : assignmentError === null ? (
         <AssignClient
           students={students}
           tutors={tutorOptions}
@@ -457,6 +481,7 @@ export default async function AdminAccountsPage({
           assignedById={ctx.userId}
           today={now.toISOString().slice(0, 10)}
           nowIso={now.toISOString()}
+          rates={showRates}
         />
       ) : (
         <p
@@ -500,8 +525,14 @@ export default async function AdminAccountsPage({
 
       {/* Hidden while the load failed: a create form that the POST is certain to
           refuse is a worse answer than the Ledger's error, which says why. */}
-      {loadError === null && (
-        <AccountsClient students={students} tutors={tutors} suggestedPassword={suggestPassword()} />
+      {loadError === null && (mayCreate || mayAssign) && (
+        <AccountsClient
+          students={students}
+          tutors={tutors}
+          mayCreate={mayCreate}
+          mayPair={mayAssign}
+          suggestedPassword={mayCreate ? suggestPassword() : ""}
+        />
       )}
     </AdminShell>
   );
@@ -559,9 +590,11 @@ function CurrentAssignments({
                       {row.tutorName ?? "Tutor profile removed"}
                       {row.subject ? ` — ${row.subject}` : ""}
                     </p>
-                    <p className="mt-0.5 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
-                      {row.currency} {row.ratePerSession} a session
-                    </p>
+                    {row.ratePerSession !== undefined && (
+                      <p className="mt-0.5 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+                        {row.currency} {row.ratePerSession} a session
+                      </p>
+                    )}
                   </div>
                   {/* The word carries the meaning; the dot only repeats it. */}
                   <StatusDot

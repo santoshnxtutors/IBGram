@@ -26,7 +26,13 @@ import { useActionState } from "react";
 import { InlineError, Panel, StatusDot, Toast, studentButton } from "@/components/student";
 import type { ParentInviteSummary } from "@/lib/student/account-loader";
 
-import { revokeParentInvite, sendParentInvite, type InviteResult } from "../actions";
+import {
+  removeLinkedParent,
+  revokeParentInvite,
+  sendParentInvite,
+  updateParentPermissions,
+  type InviteResult,
+} from "../actions";
 
 const FIELD =
   "min-h-11 w-full rounded-[var(--ac-radius-sm)] border px-3 outline-none focus:border-[var(--ac-azure-500)]";
@@ -160,5 +166,83 @@ export function PendingInvites({ invites, now }: { invites: readonly ParentInvit
       {result && !result.ok && <InlineError className="mb-3">{result.message}</InlineError>}
       {result?.ok && <Toast message={result.message} tone="ok" />}
     </Panel>
+  );
+}
+
+/**
+ * A linked parent's controls, for the student only: what they may see beyond
+ * the always-on scopes, and removing them. Both forms carry the household and
+ * the parent's ids; the actions re-check that the signer is that household's
+ * student before writing anything.
+ */
+export function ParentControls({
+  familyId,
+  parentId,
+  name,
+  grants,
+}: {
+  familyId: string;
+  parentId: string;
+  name: string;
+  grants: readonly string[];
+}) {
+  const [saved, save, saving] = useActionState<InviteResult | null, FormData>(
+    (previous, formData) => updateParentPermissions(previous, formData),
+    null,
+  );
+  const [removed, remove, removing] = useActionState<InviteResult | null, FormData>(
+    (previous, formData) => removeLinkedParent(previous, formData),
+    null,
+  );
+  const result = removed ?? saved;
+
+  return (
+    <details className="group mt-2 w-full min-w-0">
+      <summary
+        className="inline-flex min-h-11 cursor-pointer list-none items-center font-semibold"
+        style={{ color: "var(--ac-navy-500)" }}
+      >
+        <span className="group-open:hidden">Change what {name} sees</span>
+        <span className="hidden group-open:inline">Close</span>
+      </summary>
+      <div className="mt-2 flex min-w-0 flex-col gap-3 border-t pt-3" style={{ borderColor: "var(--ac-line)" }}>
+        <form action={save} className="flex min-w-0 flex-col gap-2">
+          <input type="hidden" name="familyId" value={familyId} />
+          <input type="hidden" name="parentId" value={parentId} />
+          <label className="flex min-h-11 items-center gap-3" style={{ color: "var(--ac-ink-2)" }}>
+            <input
+              name="chat"
+              type="checkbox"
+              defaultChecked={grants.includes("chat")}
+              className="size-5 shrink-0 rounded-[4px] border"
+              style={{ borderColor: "var(--ac-line-strong)", accentColor: "var(--ac-navy-500)" }}
+            />
+            <span className="min-w-0">Let them read my messages with tutors</span>
+          </label>
+          <p className="max-w-[58ch] text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+            Your timetable, attendance and invoices stay shared while they are linked.
+          </p>
+          <div>
+            <button type="submit" disabled={saving} {...studentButton("ghost")}>
+              {saving ? "Saving…" : "Save"}
+            </button>
+          </div>
+        </form>
+        <form
+          action={remove}
+          onSubmit={(event) => {
+            if (!window.confirm(`Remove ${name}? They will no longer see anything on your account.`)) event.preventDefault();
+          }}
+        >
+          <input type="hidden" name="familyId" value={familyId} />
+          <input type="hidden" name="parentId" value={parentId} />
+          <button type="submit" disabled={removing} {...studentButton("ghost")}>
+            {removing ? "Removing…" : `Remove ${name} from my account`}
+          </button>
+        </form>
+        {result && !result.ok && <InlineError>{result.message}</InlineError>}
+        {result?.ok && <Toast message={result.message} tone="ok" />}
+      </div>
+    </details>
   );
 }

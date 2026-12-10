@@ -298,4 +298,30 @@ describe("the payments ledger renders", () => {
     await render({ f: "customerPhone:contains:98" });
     expect(h.paymentFindMany).toHaveBeenCalledWith(expect.objectContaining({ where: undefined }));
   });
+  it("narrows to a month in India time, by paid date or created date for unpaid rows", async () => {
+    const html = await render({ month: "2026-12", status: "pending" });
+    const range = { gte: new Date("2026-11-30T18:30:00.000Z"), lt: new Date("2026-12-31T18:30:00.000Z") };
+    expect(h.paymentFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { OR: [{ paidAt: range }, { paidAt: null, createdAt: range }] } }),
+    );
+    expect(html).toContain("December 2026");
+    // The cards keep the month; the form keeps the status.
+    expect(html).toContain("/admin/payments?status=paid&amp;month=2026-12");
+    expect(html).toMatch(/type="hidden" name="status" value="pending"/);
+  });
+
+  it("takes an inclusive from/to range and ANDs it with a saved filter", async () => {
+    await render({ from: "2026-12-01", to: "2026-12-09", f: "status:is:failed" });
+    const range = { gte: new Date("2026-11-30T18:30:00.000Z"), lt: new Date("2026-12-09T18:30:00.000Z") };
+    expect(h.paymentFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { AND: [{ AND: [{ status: "failed" }] }, { OR: [{ paidAt: range }, { paidAt: null, createdAt: range }] }] },
+      }),
+    );
+  });
+
+  it("ignores a malformed month or date", async () => {
+    await render({ month: "2026-13", from: "yesterday" });
+    expect(h.paymentFindMany).toHaveBeenCalledWith(expect.objectContaining({ where: undefined }));
+  });
 });

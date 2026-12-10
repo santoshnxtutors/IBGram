@@ -39,7 +39,7 @@ import { markSeen, presenceOf } from "@/lib/chat/presence";
 import {
   LIST_MAX,
   PARTY,
-  displayName,
+  partyFor,
   messagePage,
   previewOf,
   threadTails,
@@ -163,8 +163,7 @@ export async function listThreadsForUser(userId: string) {
       unread,
       other: {
         id: other?.user.id ?? "",
-        name: other ? displayName(other.user) : "",
-        email: other?.user.email ?? "",
+        ...(other ? partyFor(viewerRole, other.user) : { name: "", email: "" }),
         avatarUrl:
           (viewerRole === "student" && other ? photos.get(other.userId) : null) ?? other?.user.avatarUrl ?? null,
       },
@@ -373,8 +372,7 @@ export async function getThreadForUser(userId: string, id: string, cursor: PageC
     hasOlder: page.hasOlder,
     other: {
       id: other?.user.id ?? "",
-      name: other ? displayName(other.user) : "",
-      email: other?.user.email ?? "",
+      ...(other ? partyFor(viewerRole, other.user) : { name: "", email: "" }),
       avatarUrl: photo ?? other?.user.avatarUrl ?? null,
       ...presenceOf(other?.user.id ?? "", key),
     },

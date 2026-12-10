@@ -429,3 +429,40 @@ describe("a misconfigured policy is refused, not applied", () => {
     expect(fromNumbers).toEqual(fromDates);
   });
 });
+
+describe("the note stored on the session", () => {
+  // Staff without money access read `cancellationNote`, and at a 50% fee the
+  // amount is half the class value. The amount lives in `cancellationFee`.
+  const MONEY = /[₹$€£]|\b[A-Z]{3}\s?\d|\d[\d,]*\.\d{2}/;
+
+  it("names no amount in any window, and otherwise says what the dialog said", () => {
+    const windows = new Set<string>();
+
+    for (const action of ["cancel", "reschedule"] as const) {
+      for (const percent of [0, 33, 50, 100]) {
+        for (const currency of ["INR", "AED"]) {
+          for (const hours of [72, 24, 6, 0.5, -2]) {
+            const outcome = cancellationOutcome({
+              startsAt: CLASS_AT,
+              now: hoursBefore(hours),
+              policy: { ...POLICY, lateFeePercent: percent, currency },
+              action,
+            });
+            windows.add(outcome.window);
+
+            expect(outcome.note, `${action} ${hours}h at ${percent}% in ${currency}`).not.toMatch(MONEY);
+            if (outcome.window === "free") {
+              expect(outcome.note).toMatch(/is free: you are giving \d+ hours' notice/);
+              expect(outcome.note).toContain("Nothing is charged");
+            } else {
+              // The dialog's sentence, short of the amount.
+              expect(outcome.reason).toBe(`${outcome.note.slice(0, -1)}: ${outcome.feeLabel}.`);
+            }
+          }
+        }
+      }
+    }
+
+    expect([...windows].sort()).toEqual(["free", "late", "started"]);
+  });
+});

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { dispatchEvent } from "@/lib/notifications/event";
 import { LOW_BALANCE_SESSIONS } from "@/lib/packages/balance";
 import { sessionsRemaining } from "@/lib/sessions/attendance";
+import { PARENT_ROLES, normaliseRole } from "@/lib/student/family";
 import { fireEvent } from "./run";
 import type { SubjectType } from "./types";
 
@@ -90,19 +91,20 @@ export async function emitLowBalance(
 export async function classAudience(session: { studentId: string | null; tutorId: string }): Promise<string[]> {
   const ids: Array<string | null | undefined> = [session.studentId];
   try {
-    const [tutor, parents] = await Promise.all([
+    const [tutor, members] = await Promise.all([
       prisma.tutor.findUnique({ where: { id: session.tutorId }, select: { userId: true } }),
       session.studentId
         ? prisma.familyMember.findMany({
             where: {
               leftAt: null,
-              role: { in: ["parent", "guardian"] },
               family: { members: { some: { userId: session.studentId, leftAt: null } } },
             },
-            select: { userId: true },
+            select: { userId: true, role: true },
           })
         : Promise.resolve([]),
     ]);
+    // `role` is free text and an import writes "Parent": read it as family.ts does.
+    const parents = members.filter((member) => PARENT_ROLES.includes(normaliseRole(member.role)));
     ids.push(tutor?.userId, ...parents.map((parent) => parent.userId));
   } catch (error) {
     console.error("[notifications] class audience lookup failed; naming the student only", error);

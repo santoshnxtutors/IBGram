@@ -32,6 +32,8 @@ vi.mock("@/lib/db", () => ({
     session: { findUnique: vi.fn(async () => h.sessionRow) },
     accessLog: { create: h.accessLog },
     staffMember: { updateMany: h.touch },
+    // The phase17 roles are seeded.
+    accessRole: { count: async () => 10 },
   },
 }));
 vi.mock("next/headers", () => ({
@@ -45,12 +47,19 @@ vi.mock("next/navigation", () => ({
 }));
 
 const { can, getStaffContext, requireCapability, requireCapabilityForApi } = await import("../access");
+const { DEFAULT_ROLE_FOR_LEVEL, defaultRoleCapabilities } = await import("../capabilities");
 
 let staffSeq = 0;
 
-/** A signed-in staff member at `level`; a fresh id each time so presence throttling never leaks between specs. */
-function signIn(level: string, extra: { grants?: Grant[]; scopes?: Scope[] } = {}) {
+/**
+ * A signed-in staff member at `level`; a fresh id each time so presence
+ * throttling never leaks between specs. They hold the role the phase17
+ * migration gives their level unless `role` names another (null: no role,
+ * which is that standard role too).
+ */
+function signIn(level: string, extra: { grants?: Grant[]; scopes?: Scope[]; role?: string | null } = {}) {
   staffSeq += 1;
+  const roleId = extra.role === undefined ? DEFAULT_ROLE_FOR_LEVEL[level as keyof typeof DEFAULT_ROLE_FOR_LEVEL] : extra.role;
   h.session = { username: "asha", role: "viewer", permissions: [], issuedAt: 1, expiresAt: 9_999_999_999_999 };
   h.user = {
     id: "user-1",
@@ -60,6 +69,7 @@ function signIn(level: string, extra: { grants?: Grant[]; scopes?: Scope[] } = {
       id: `staff-${staffSeq}`,
       level,
       status: "active",
+      role: roleId ? { id: roleId, name: roleId, capabilities: [...defaultRoleCapabilities(roleId)] } : null,
       grants: extra.grants ?? [],
       scopes: extra.scopes ?? [],
     },
@@ -86,17 +96,27 @@ describe("the level × capability × scope matrix", () => {
     }
   });
 
-  it("denies what a level's baseline does not include", async () => {
-    signIn("viewer");
+  it("denies what a person's role does not include", async () => {
+    signIn("operator", { role: "role_read_only" });
     expect(await can("leads.view")).toBe(true);
     expect(await can("leads.manage")).toBe(false);
     expect(await can("money.view")).toBe(false);
   });
 
+  it("treats a level as a ceiling, never a grant, and gives an L1 with no role the Senior Admin role", async () => {
+    signIn("operator", { role: "role_senior_admin" });
+    expect(await can("people.edit")).toBe(true);
+    expect(await can("automation.manage")).toBe(false);
+    signIn("lead", { role: null });
+    expect(await can("people.edit")).toBe(true);
+    // And the Senior Admin role no longer carries the money the old L1 baseline did.
+    expect(await can("money.view")).toBe(false);
+  });
+
   it("honours a live grant and ignores an expired one", async () => {
-    signIn("viewer", { grants: [{ capability: "money.view", expiresAt: new Date(Date.now() + 3_600_000) }] });
+    signIn("operator", { role: "role_read_only", grants: [{ capability: "money.view", expiresAt: new Date(Date.now() + 3_600_000) }] });
     expect(await can("money.view")).toBe(true);
-    signIn("viewer", { grants: [{ capability: "money.view", expiresAt: new Date(Date.now() - 1_000) }] });
+    signIn("operator", { role: "role_read_only", grants: [{ capability: "money.view", expiresAt: new Date(Date.now() - 1_000) }] });
     expect(await can("money.view")).toBe(false);
   });
 
@@ -172,12 +192,15 @@ describe("the API reason bar", () => {
 describe("what a request leaves behind", () => {
   it("marks the staff member as seen, at most once a minute", async () => {
     const staffId = signIn("operator");
+    // Only this person's writes: markSeen is fire-and-forget, so an earlier
+    // spec's can land while this one runs.
+    const touches = () =>
+      h.touch.mock.calls.filter((call) => (call as unknown as [{ where: { id: string } }])[0].where.id === staffId).length;
     await getStaffContext();
-    await vi.waitFor(() => expect(h.touch).toHaveBeenCalledTimes(1));
-    expect(h.touch.mock.calls[0]).toEqual([expect.objectContaining({ where: expect.objectContaining({ id: staffId }) })]);
+    await vi.waitFor(() => expect(touches()).toBe(1));
     await getStaffContext();
     await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(h.touch).toHaveBeenCalledTimes(1);
+    expect(touches()).toBe(1);
   });
 
   it("carries the proxy's request id, or mints one when it is missing or malformed", async () => {

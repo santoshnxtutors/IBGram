@@ -757,8 +757,20 @@ export async function main(argv = process.argv.slice(2)) {
 
 // Only when run as a command. Importing this file — the schedule test does,
 // to check its maths against reports.ts — must not touch the database.
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main()
+//
+// RETIRED as a cron job. Scheduled reports are sent by the app's own tick
+// (`/api/automation/tick` → `report-sender.ts`), which mails a link and a row
+// count and NO rows. A server crontab still running this would send every
+// report twice, one copy with masked rows the reports page says emails never
+// carry. So the command refuses unless forced for a one-off manual send.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && !process.argv.includes("--force-legacy")) {
+  console.error(
+    "[reports] run-due.mjs is retired: the app's scheduler sends due reports (link only, no rows). " +
+      "Remove this crontab line. Pass --force-legacy for a one-off manual send.",
+  );
+  process.exit(0);
+} else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main(process.argv.slice(2).filter((arg) => arg !== "--force-legacy"))
     .then((code) => process.exit(code))
     .catch((error) => {
       console.error("[reports] Unhandled failure:", error);

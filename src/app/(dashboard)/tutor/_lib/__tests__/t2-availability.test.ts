@@ -283,3 +283,30 @@ describe("sendProposalAction, against the tutor's closures", () => {
     expect(!result.ok && result.error).toContain("widen the grid");
   });
 });
+
+describe("sendProposalAction, the rate and the error it shows", () => {
+  const withRate = (rate: string) => {
+    const data = form([TUE_16_00, NEXT_TUE_16_00]);
+    data.set("rate", rate);
+    return data;
+  };
+
+  it.each(["-500", "0", "abc", "1e5", "2500.555", "999999.99"])("refuses %s before any SQL runs", async (rate) => {
+    const result = await sendProposalAction(withRate(rate));
+
+    expect(result.ok).toBe(false);
+    expect(db.$executeRaw).not.toHaveBeenCalled();
+  });
+
+  it("never hands the tutor a raw database error", async () => {
+    db.$executeRaw.mockRejectedValue(
+      new Error('Invalid `prisma.$executeRaw()` invocation: Raw query failed. Code: `22003`. Message: `numeric field overflow` on "TutorProposal"'),
+    );
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const result = await sendProposalAction(withRate("1500"));
+
+    expect(result).toEqual({ ok: false, error: "Something went wrong and nothing was saved. Try again in a minute." });
+    quiet.mockRestore();
+  });
+});

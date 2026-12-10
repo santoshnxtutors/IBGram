@@ -24,19 +24,22 @@ export const dynamic = "force-dynamic";
  * The write path was looser than the read path: /admin/tutors/[id] gates on tutors.edit, its own edit screen did not.
  */
 export default async function AdminTutorEdit({ params }: { params: Promise<{ id: string }> }) {
-  await requireCapability("tutors.edit");
+  const viewer = await requireCapability("tutors.edit");
+  // The rate is finance. Without money.rates it is not loaded, its fields are
+  // not drawn and the Fees panel is not on the page at all.
+  const rates = viewer.capabilities.has("money.rates");
 
   const { id } = await params;
   // Matched on the slug as well as the id. `AdminTutorEditor` redirects to
   // `/admin/tutors/<slug>/edit` after creating a tutor, so an id-only lookup
   // sent an operator who had just added somebody straight to a 404.
-  const tutor = (await getTutors()).find((item) => item.id === id || item.slug === id);
+  const tutor = (await getTutors({ rates })).find((item) => item.id === id || item.slug === id);
   if (!tutor) notFound();
 
   // Loaded separately from `getTutors`, which flattens the rate through
   // `Number()` and returns only the primary city's name. The editor needs the
   // exact decimal and the real flag.
-  const extras = await loadTutorEditorExtras(tutor.slug || tutor.id).catch(() => null);
+  const extras = await loadTutorEditorExtras(tutor.slug || tutor.id, { rates }).catch(() => null);
   const nowIso = new Date().toISOString();
 
   let reviews: Awaited<ReturnType<typeof prisma.tutorReview.findMany>> = [];
@@ -66,16 +69,18 @@ export default async function AdminTutorEdit({ params }: { params: Promise<{ id:
   return (
     <AdminShell>
       <AdminPageHeader eyebrow="Tutor editor" title={tutor.name} description="Edit tutor profile, verification, curriculum and location matching fields." />
-      <AdminTutorEditor tutor={tutor} />
+      <AdminTutorEditor tutor={tutor} rates={rates} />
 
       {extras && (
         <>
-          <TutorFeesPanel
-            tutorKey={extras.slug || extras.tutorId}
-            rate={extras.fees.hourlyRate}
-            currency={extras.fees.currency}
-            nowIso={nowIso}
-          />
+          {extras.fees && (
+            <TutorFeesPanel
+              tutorKey={extras.slug || extras.tutorId}
+              rate={extras.fees.hourlyRate}
+              currency={extras.fees.currency}
+              nowIso={nowIso}
+            />
+          )}
           <TutorPrimaryCityPanel
             tutorKey={extras.slug || extras.tutorId}
             locations={extras.locations}

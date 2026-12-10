@@ -3,6 +3,7 @@ import "server-only";
 import type { Prisma, StaffLevel } from "@prisma/client";
 
 import { prisma } from "@/lib/db";
+import { PARENT_ROLES, normaliseRole } from "@/lib/student/family";
 
 import { sendGuardedEmail } from "./send";
 import { loadTemplate, renderTemplate, templateKeyForEvent, type TemplateVariables } from "./templates";
@@ -281,17 +282,36 @@ async function resolveAudience(rule: RuleRow, named: string[]): Promise<Recipien
     }
 
     case "parent": {
-      const rows = await prisma.familyMember.findMany({
-        where: {
-          role: { in: ["parent", "guardian"] },
-          leftAt: null,
-          ...(narrow ? { userId: { in: named } } : {}),
-        },
-        orderBy: { joinedAt: "asc" },
+      // `role` is free text and an import writes "Parent", so it is read as
+      // family.ts reads it. A parent has a row in each child's household and
+      // is still one recipient.
+      if (narrow) {
+        // The people the event names: their rows, filtered here, so no
+        // full-table groupBy. The pool is cut after the filter, or another
+        // member's row could take a parent's place.
+        // ponytail: this read grows with the payload's ids (a broadcast names
+        // every recipient); move the role into the query if that gets large.
+        const rows = await prisma.familyMember.findMany({
+          where: { userId: { in: named }, leftAt: null },
+          orderBy: { joinedAt: "asc" },
+          select: { role: true, user: { select: { ...USER_SELECT, deletedAt: true } } },
+        });
+        const parents = rows.filter((row) => !row.user.deletedAt && PARENT_ROLES.includes(normaliseRole(row.role)));
+        return [...new Map(parents.map((row) => [row.user.id, userRecipient(row.user)] as const)).values()].slice(0, take);
+      }
+      // Everybody: the pool is cut in the query, so the role is matched there.
+      // Every stored spelling that reads as parent or guardian is asked for,
+      // and people are read rather than rows, so each takes one place.
+      const spellings = (await prisma.familyMember.groupBy({ by: ["role"] }))
+        .map((row) => row.role)
+        .filter((role) => PARENT_ROLES.includes(normaliseRole(role)));
+      const rows = await prisma.user.findMany({
+        where: { deletedAt: null, familyMemberships: { some: { role: { in: spellings }, leftAt: null } } },
+        orderBy: { createdAt: "asc" },
         take,
-        select: { user: { select: { ...USER_SELECT, deletedAt: true } } },
+        select: USER_SELECT,
       });
-      return rows.filter((row) => !row.user.deletedAt).map((row) => userRecipient(row.user));
+      return rows.map(userRecipient);
     }
 
     case "staff":

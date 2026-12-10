@@ -11,7 +11,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { getServerUser } from "@/lib/auth/server";
+import { getStudentUser } from "@/lib/student/viewer";
 import { prisma } from "@/lib/db";
 
 export type SecurityResult = { ok: true; message: string } | { ok: false; error: string };
@@ -22,7 +22,7 @@ const FAILED = "That did not work. Please try again in a moment.";
 
 /** Sign one device out. Revoked, not deleted: the row is the record of the sign-in. */
 export async function revokeStudentDevice(form: FormData): Promise<SecurityResult> {
-  const user = await getServerUser().catch(() => null);
+  const user = await getStudentUser().catch(() => null);
   if (!user) return { ok: false, error: SIGN_IN };
 
   const id = String(form.get("sessionId") ?? "").trim();
@@ -46,7 +46,7 @@ export async function revokeStudentDevice(form: FormData): Promise<SecurityResul
  * clears its cookie and hard-navigates to /login.
  */
 export async function signOutEverywhere(): Promise<SecurityResult> {
-  const user = await getServerUser().catch(() => null);
+  const user = await getStudentUser().catch(() => null);
   if (!user) return { ok: false, error: SIGN_IN };
 
   try {
@@ -74,7 +74,7 @@ const CAP = 2000;
  * out of the file is the figure that was paid.
  */
 export async function downloadMyStudentData(): Promise<SecurityResult> {
-  const user = await getServerUser().catch(() => null);
+  const user = await getStudentUser().catch(() => null);
   if (!user) return { ok: false, error: SIGN_IN };
   const userId = user.id;
 

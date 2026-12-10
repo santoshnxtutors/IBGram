@@ -28,6 +28,11 @@ const db = {
   tutorLocation: { findFirst: vi.fn() },
   user: { findMany: vi.fn() },
   commissionRule: { findMany: vi.fn() },
+  // What the payout run counts each payment at: no taxed invoice, no held capture here.
+  invoice: { findMany: vi.fn(async () => []) },
+  auditLog: { findMany: vi.fn(async () => []) },
+  // Nor a refund on any of them.
+  refund: { findMany: vi.fn(async () => []) },
 };
 
 vi.mock("@/lib/db", () => ({ prisma: db, default: db }));

@@ -17,7 +17,7 @@ import {
 } from "livekit-client";
 
 import { reconnectPlan } from "@/lib/student/preflight";
-import { degradeLevel, stepFor, type LineGrade } from "@/lib/studio/degradation";
+import { degradeLevel, stepFor, type Layer, type LineGrade } from "@/lib/studio/degradation";
 import { spotlightStage } from "@/lib/studio/moderation";
 import { sampleNetwork } from "@/lib/studio/network-stats";
 import { reloadIfDeployed, useReloadOnDeploy } from "@/lib/studio/poll";
@@ -91,6 +91,9 @@ type Props = {
   canPublish: boolean;
   canModerate: boolean;
   displayName: string;
+  /** The class's times, epoch ms, for the lesson clock. */
+  startsAt?: number;
+  endsAt?: number;
 };
 
 type Peer = {
@@ -102,6 +105,18 @@ type Peer = {
   speaking: boolean;
   muted: boolean;
   quality: ConnectionQuality;
+};
+
+/** The ladder's layers and LiveKit's simulcast qualities, both ways (`degradation.ts`). */
+const QUALITY_OF: Record<Layer, VideoQuality> = {
+  high: VideoQuality.HIGH,
+  medium: VideoQuality.MEDIUM,
+  low: VideoQuality.LOW,
+};
+const LAYER_OF: Partial<Record<VideoQuality, Layer>> = {
+  [VideoQuality.HIGH]: "high",
+  [VideoQuality.MEDIUM]: "medium",
+  [VideoQuality.LOW]: "low",
 };
 
 /** The main area. The board and the graph stay mounted once opened — see `opened`. */
@@ -196,6 +211,8 @@ export function Classroom({
   canPublish,
   canModerate,
   displayName,
+  startsAt,
+  endsAt,
 }: Props) {
   /**
    * The breakout this person has been moved into, or null for the class.
@@ -799,8 +816,8 @@ export function Classroom({
 
   /**
    * The low-bandwidth ladder, applied to what this person RECEIVES
-   * (`degradation.ts`): a weak line first takes remote cameras to their lowest
-   * layer, low-bandwidth mode then unsubscribes them so the SFU stops sending
+   * (`degradation.ts`): a fair line takes remote cameras to the middle layer
+   * and a poor one to the lowest, low-bandwidth mode then unsubscribes them so the SFU stops sending
    * them, and no step ever touches a microphone. Re-checked whenever a track
    * is published or subscribed, because a camera switched on mid-lesson, or
    * every camera after a rejoin, arrives auto-subscribed at full quality. A
@@ -816,11 +833,11 @@ export function Classroom({
           const publication = participant.getTrackPublication(source);
           if (!publication) continue;
           const step = stepFor(
-            { source, subscribed: publication.isDesired, lowLayer: publication.videoQuality === VideoQuality.LOW },
+            { source, subscribed: publication.isDesired, layer: (publication.videoQuality !== undefined && LAYER_OF[publication.videoQuality]) || "high" },
             level,
           );
           if (step?.subscribe !== undefined) publication.setSubscribed(step.subscribe);
-          if (step?.lowLayer !== undefined) publication.setVideoQuality(step.lowLayer ? VideoQuality.LOW : VideoQuality.HIGH);
+          if (step?.layer !== undefined) publication.setVideoQuality(QUALITY_OF[step.layer]);
         }
       }
     };
@@ -1269,11 +1286,15 @@ export function Classroom({
         </button>
       </div>
 
-      <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-3 lg:flex-row">
+      {/* Below `lg` this column scrolls and the stage keeps 55dvh: on a 360x740
+          phone the side panel, the hint and three rows of controls otherwise
+          left the stage ~80px, which the board's page rail used up, so a
+          student on a phone had a board of zero height. Controls stay pinned. */}
+      <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-3 overflow-y-auto lg:flex-row lg:overflow-visible">
         {/* ------------------------------------------------------- the stage */}
         <div
           ref={stageRef}
-          className="relative flex min-h-0 min-w-0 flex-1 flex-col gap-2"
+          className="relative flex min-h-[55dvh] min-w-0 flex-1 flex-col gap-2 lg:min-h-0"
           style={{ background: "var(--ac-canvas)" }}
         >
           {/**
@@ -1559,6 +1580,8 @@ export function Classroom({
         onToggleLowBandwidth={toggleLowBandwidth}
         onLeave={leave}
         onEndForAll={endForAll}
+        startsAt={startsAt}
+        endsAt={endsAt}
       />
     </main>
   );

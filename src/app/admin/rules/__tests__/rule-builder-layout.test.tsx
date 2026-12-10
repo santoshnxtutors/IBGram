@@ -28,7 +28,7 @@ vi.mock("@/app/admin/_lib/rule-actions", () => ({
 
 describe("the rule builder's condition row", () => {
   it("groups field, test and value in a grid that can narrow to a phone, with the × beside it", () => {
-    render(<RuleBuilder rules={[]} staff={[]} />);
+    render(<RuleBuilder rules={[]} staff={[]} showMoney={false} />);
 
     const remove = screen.getByRole("button", { name: "Remove this test" });
     const row = remove.parentElement!;
@@ -48,5 +48,23 @@ describe("the rule builder's condition row", () => {
     // The row itself declares no fixed tracks that could out-measure a phone.
     expect(row.style.display).toBe("flex");
     expect(row.style.gridTemplateColumns).toBe("");
+  });
+});
+
+describe("the rule builder's field suggestions", () => {
+  // A lead's `value` is money: suggesting it to someone without money.view
+  // offers them a condition the server will refuse.
+  const suggested = (container: HTMLElement) =>
+    [...container.querySelectorAll("datalist#fields-Lead option")].map((option) => option.getAttribute("value"));
+
+  it("leaves money fields out without money.view", () => {
+    const { container } = render(<RuleBuilder rules={[]} staff={[]} showMoney={false} />);
+    expect(suggested(container)).toContain("stage");
+    expect(suggested(container)).not.toContain("value");
+  });
+
+  it("offers them with money.view", () => {
+    const { container } = render(<RuleBuilder rules={[]} staff={[]} showMoney />);
+    expect(suggested(container)).toContain("value");
   });
 });

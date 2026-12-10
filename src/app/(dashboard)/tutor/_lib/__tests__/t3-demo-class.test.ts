@@ -100,6 +100,13 @@ beforeEach(() => {
 });
 
 describe("marking attendance on a demo", () => {
+  // A register is written once the class has started; the default row above is
+  // two hours out, which is where the cancel specs below need it.
+  beforeEach(async () => {
+    const row = await db.prisma.teachingSession.findFirst();
+    db.prisma.teachingSession.findFirst.mockReset().mockResolvedValue({ ...row, scheduledAt: new Date(Date.now() - 10 * 60_000) });
+  });
+
   it("records the booking as a no-show, in the same transaction, when the student did not join", async () => {
     const result = await mark("absent", "present");
 

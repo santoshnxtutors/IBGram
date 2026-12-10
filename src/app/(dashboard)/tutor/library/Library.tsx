@@ -724,9 +724,7 @@ function ResourceForm({ onDone }: { onDone: () => void }) {
             <input name="url" inputMode="url" placeholder="https://www.desmos.com/calculator" className={inputClass} />
           </Field>
         ) : (
-          <Field label="File" hint="Paste the id of a file already uploaded to your media library.">
-            <input name="assetId" className={inputClass} />
-          </Field>
+          <FileUpload />
         )}
 
         <div className="grid gap-3 sm:grid-cols-2">
@@ -750,6 +748,55 @@ function ResourceForm({ onDone }: { onDone: () => void }) {
         </div>
       </form>
     </Panel>
+  );
+}
+
+/**
+ * Uploads the chosen file to /api/tutor/resources/ (private storage, owned by
+ * this tutor) and hands the form its asset id. The file input has no `name`,
+ * so the bytes go once, through the route that checks size and type.
+ */
+function FileUpload() {
+  const [assetId, setAssetId] = useState("");
+  const [status, setStatus] = useState<{ tone: "ok" | "error" | "busy"; text: string } | null>(null);
+  const upload = async (file: File | undefined) => {
+    setAssetId("");
+    if (!file) return setStatus(null);
+    setStatus({ tone: "busy", text: "Uploading…" });
+    const body = new FormData();
+    body.set("file", file);
+    try {
+      const response = await fetch("/api/tutor/resources/", { method: "POST", body });
+      const result = (await response.json().catch(() => ({}))) as { assetId?: string; filename?: string; error?: string };
+      if (!response.ok || !result.assetId) {
+        return setStatus({ tone: "error", text: result.error ?? "That upload did not go through. Try again." });
+      }
+      setAssetId(result.assetId);
+      setStatus({ tone: "ok", text: `${result.filename ?? file.name} is ready to add.` });
+    } catch {
+      setStatus({ tone: "error", text: "That upload did not go through. Check your connection and try again." });
+    }
+  };
+
+  return (
+    <>
+      <Field label="File" hint="PDF, Word, JPG, PNG or WebP, up to 20MB. Only you and the students you attach it to can open it.">
+        <input
+          type="file"
+          accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp"
+          onChange={(event) => upload(event.target.files?.[0])}
+          className={inputClass}
+        />
+      </Field>
+      <input type="hidden" name="assetId" value={assetId} />
+      {status?.tone === "error" ? (
+        <InlineError>{status.text}</InlineError>
+      ) : status ? (
+        <p role="status" className="text-[length:var(--ac-text-xs)]" style={{ color: status.tone === "ok" ? "var(--ac-ok)" : "var(--ac-ink-3)" }}>
+          {status.text}
+        </p>
+      ) : null}
+    </>
   );
 }
 

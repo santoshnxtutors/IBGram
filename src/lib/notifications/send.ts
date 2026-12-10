@@ -1,7 +1,7 @@
 import "server-only";
 
 import { prisma } from "@/lib/db";
-import { sendMailWithId } from "@/lib/mail";
+import { sendMailWithId, type MailAttachment } from "@/lib/mail";
 import { escalationRecipients, raiseNotification } from "@/lib/notify";
 
 import {
@@ -60,6 +60,8 @@ export type GuardedEmailInput = {
    * Cut from the stored copy wherever they appear; see `redactForStorage`.
    */
   secrets?: readonly string[];
+  /** Files sent with the message (a calendar invite). Not kept in the stored copy. */
+  attachments?: readonly MailAttachment[];
 };
 
 /** What the stored copy says where a password was. */
@@ -298,6 +300,7 @@ export async function sendGuardedEmail(input: GuardedEmailInput): Promise<Guarde
       subject: input.subject,
       html: input.html,
       text: input.text,
+      attachments: input.attachments,
     });
 
     if (!delivered.ok) {

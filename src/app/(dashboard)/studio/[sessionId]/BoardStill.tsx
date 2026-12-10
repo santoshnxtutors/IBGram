@@ -24,14 +24,21 @@ import { loadBoardStillAction } from "./still-actions";
  * canvas chunk loads with it.
  */
 
-const BoardCanvas = dynamic(() => import("./BoardCanvas"), {
-  ssr: false,
-  loading: () => (
-    <p className="p-3 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
-      Opening the board…
-    </p>
-  ),
-});
+const BoardCanvas = dynamic(
+  () => {
+    // Fonts from this origin, as in Board.tsx. Set before Excalidraw loads.
+    (window as { EXCALIDRAW_ASSET_PATH?: string }).EXCALIDRAW_ASSET_PATH = "/excalidraw/";
+    return import("./BoardCanvas");
+  },
+  {
+    ssr: false,
+    loading: () => (
+      <p className="p-3 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+        Opening the board…
+      </p>
+    ),
+  },
+);
 
 const button = {
   className: "rounded-[var(--ac-radius-sm)] border px-3 py-2 text-[length:var(--ac-text-sm)] font-semibold",

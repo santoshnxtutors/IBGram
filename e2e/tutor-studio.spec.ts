@@ -69,7 +69,7 @@ async function openClassroom(page: import("@playwright/test").Page) {
     );
   }
 
-  await join.click();
+  await join.click({ timeout: 120_000 }); // the click waits for its navigation: a cold classroom route takes > 20s
   await page.waitForURL(/\/studio\/[^/]+\/?$/, { timeout: 120_000 });
 }
 
@@ -116,24 +116,27 @@ test.describe("the Studio", () => {
 
     // Graph — the expression field, backed by the safe parser.
     await page.getByRole("tab", { name: "Graph" }).click();
-    const expression = page.getByLabel(/expression to plot/i);
+    const expression = page.getByRole("textbox", { name: "Equation" });
     await expect(expression).toBeVisible({ timeout: 60_000 });
     await expression.fill("x^2 - 3x + 2");
     await page.getByRole("button", { name: /^plot$/i }).click();
-    await expect(page.getByText("x^2 - 3x + 2")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Remove x^2 - 3x + 2" })).toBeVisible();
 
-    // And it must REFUSE what is not maths, in words, without throwing.
+    // And it must REFUSE what is not maths, in words, without throwing: the
+    // preview says why as you type, and Plot stays off.
     await expression.fill("alert(1)");
-    await page.getByRole("button", { name: /^plot$/i }).click();
-    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(page.locator("#equation-preview").getByRole("alert")).toBeVisible();
+    await expect(page.getByRole("button", { name: /^plot$/i })).toBeDisabled();
 
     // Paper — the picker. 20 authored questions.
+    // Each by its own accessible name: views stay mounted once opened, so a
+    // first text match could be a word in a view that is hidden.
     await page.getByRole("tab", { name: "Paper" }).click();
-    await expect(page.getByText(/past paper|question|subject/i).first()).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole("region", { name: "Past-paper mode" })).toBeVisible({ timeout: 60_000 });
 
     // IA / EE — the criterion checklist.
     await page.getByRole("tab", { name: "IA / EE" }).click();
-    await expect(page.getByText(/focus and method|extended essay|criteri/i).first()).toBeVisible({
+    await expect(page.getByRole("progressbar", { name: "Criteria completed, weighted by marks" })).toBeVisible({
       timeout: 60_000,
     });
 
@@ -148,13 +151,14 @@ test.describe("the Studio", () => {
       await expect(page.getByRole("tab", { name: rail })).toBeVisible({ timeout: 60_000 });
     }
 
-    // Teach is where the lesson is written up: note, attendance, recap.
+    // Teach is where the lesson is written up: note, attendance, recap. By the
+    // field's own name: views stay mounted, so a first text match can be hidden.
     await page.getByRole("tab", { name: "Teach" }).click();
-    await expect(page.getByText(/topics|covered|homework/i).first()).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByLabel("What the lesson covered")).toBeVisible({ timeout: 60_000 });
 
     // Ops is the whisper channel — private to the tutor and operations.
     await page.getByRole("tab", { name: "Ops" }).click();
-    await expect(page.getByText(/whisper|operations|ops/i).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/whisper|operations|ops/i).filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 });
   });
 
   test("camera, microphone and screen share all respond", async ({ page }) => {

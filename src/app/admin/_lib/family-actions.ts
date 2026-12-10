@@ -12,8 +12,12 @@ import {
   inviteParent,
   recordConsent,
   revokeConsent,
+  setParentPermissions,
   setPrimaryContact,
 } from "./families";
+
+/** "Priya Menon", "Priya Menon and Raj Menon", "A, B and C". */
+const NAMES = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
 /**
  * Server actions behind the families screen.
@@ -116,7 +120,13 @@ export async function addFamilyMemberAction(input: {
       role: text(input?.role),
       makePrimary: input?.makePrimary === true,
     });
-    return `${result.label} is now in ${result.familyName}.`;
+    // `addMember` switched these parents' chat off, which nothing else on the
+    // screen shows the operator.
+    const off = result.permissionsOffFor;
+    const switched = off.length
+      ? ` Chat with tutors is now off for ${NAMES.format(off)}: it lets a parent read the messages every student in the family exchanges with their tutors, and write to those tutors, so it would have opened ${result.label}'s messages too. You can turn it back on from ${off.length === 1 ? "their row" : "their rows"}.`
+      : "";
+    return `${result.label} is now in ${result.familyName}.${switched}`;
   });
 }
 
@@ -148,6 +158,25 @@ export async function setPrimaryContactAction(input: {
       memberId: text(input?.memberId),
     });
     return `${result.label} is now the primary contact and pays for this family.`;
+  });
+}
+
+export async function setParentPermissionsAction(input: {
+  familyId: string;
+  memberId: string;
+  /** The optional scopes, as the student's controls send them: `{ chat: true }`. */
+  permissions: Record<string, boolean>;
+  reason: string;
+}): Promise<FamilyActionResult> {
+  return run(async () => {
+    const result = await setParentPermissions({
+      familyId: text(input?.familyId),
+      memberId: text(input?.memberId),
+      permissions: input?.permissions,
+      reason: text(input?.reason),
+    });
+    const students = result.students.length > 0 ? ` (${NAMES.format(result.students)})` : "";
+    return `Chat with tutors is now ${result.granted.includes("chat") ? "on" : "off"} for ${result.label}, for every student in ${result.familyName}${students}.`;
   });
 }
 

@@ -12,8 +12,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  *   1. Only a tutor staff have approved opens a chat, and nothing is written
  *      for anyone else.
  *   2. Every "not this student" is the same sentence, a block included.
- *   3. The private profile waits for a booking or a payment: a thread alone,
- *      which an approved tutor can still open by email, is not one.
+ *   3. The private profile waits for a booking or a payment: a thread alone
+ *      is not one. The student's email is never in it.
+ *   4. Approval is not enough: the tutor must already have this student — an
+ *      accepted demo, a package, a class, a booked proposal or a paid thread.
  */
 
 type Where = Record<string, unknown>;
@@ -27,8 +29,12 @@ const db = vi.hoisted(() => ({
   bookings: [] as Row[],
   profile: null as Row | null,
   upserts: 0,
+  classes: 0,
+  /** The one relationship source that has a row, if any (`tutorHasStudent`). */
+  linked: null as string | null,
 }));
 
+const related = (model: string) => (db.linked === model ? { id: `${model}-1` } : null);
 const matches = (row: Row, where: Where) => Object.entries(where).every(([key, value]) => row[key] === value);
 
 vi.mock("@/lib/db", () => {
@@ -54,8 +60,19 @@ vi.mock("@/lib/db", () => {
         return { id: "c-new", status: "active", ...create };
       },
       findUnique: async () => db.conversation,
+      findFirst: async () => related("conversation"),
     },
-    demoBooking: { findMany: async () => db.bookings },
+    demoBooking: { findMany: async () => db.bookings, findFirst: async () => related("demoBooking") },
+    teachingSession: {
+      findFirst: async () => related("teachingSession"),
+      create: async () => {
+        db.classes += 1;
+        return { id: "s-new" };
+      },
+    },
+    tuitionPackage: { findFirst: async () => related("tuitionPackage") },
+    demoRequest: { findFirst: async () => related("demoRequest") },
+    tutorProposal: { findFirst: async () => related("tutorProposal") },
     studentProfile: { findUnique: async () => db.profile },
     $transaction: async (work: (tx: unknown) => Promise<unknown>) => work(prisma),
   };
@@ -75,7 +92,7 @@ vi.mock("@/lib/chat/presence", () => ({ markSeen: vi.fn(), presenceOf: vi.fn() }
 vi.mock("@/lib/media-url", () => ({ normaliseImageUrl: (u: string | null) => u }));
 vi.mock("@/lib/uploads", () => ({ storeUpload: vi.fn() }));
 
-const { getConversationProfile, startConversationAsTutor } = await import("../service");
+const { getConversationProfile, startClass, startConversationAsTutor } = await import("../service");
 
 const TUTOR = "u-tutor";
 const CHILD = { id: "u-child", email: "child@example.com", accountType: "student", deletedAt: null };
@@ -88,6 +105,8 @@ beforeEach(() => {
   db.profile = null;
   db.conversation = null;
   db.upserts = 0;
+  db.linked = null;
+  db.classes = 0;
 });
 
 describe("startConversationAsTutor", () => {
@@ -109,6 +128,9 @@ describe("startConversationAsTutor", () => {
       await startConversationAsTutor(TUTOR, { email: "other@example.com" }),
       await startConversationAsTutor(TUTOR, { studentId: TUTOR }),
     ];
+    // A student with no link to this tutor, then a linked one who blocked them.
+    answers.push(await startConversationAsTutor(TUTOR, { email: CHILD.email }));
+    db.linked = "tuitionPackage";
     db.blocks = [{ blockerId: CHILD.id, blockedId: TUTOR }];
     answers.push(await startConversationAsTutor(TUTOR, { email: CHILD.email }));
 
@@ -117,7 +139,22 @@ describe("startConversationAsTutor", () => {
     expect(db.upserts).toBe(0);
   });
 
-  it("still lets an approved tutor add a student by email", async () => {
+  it("refuses a real student this tutor has never taught, and opens nothing", async () => {
+    expect(await startConversationAsTutor(TUTOR, { email: CHILD.email })).toHaveProperty("error");
+    expect(await startConversationAsTutor(TUTOR, { studentId: CHILD.id })).toHaveProperty("error");
+    expect(db.upserts).toBe(0);
+  });
+
+  it.each(["teachingSession", "tuitionPackage", "demoBooking", "demoRequest", "tutorProposal", "conversation"])(
+    "opens the chat when the tutor has the student through %s",
+    async (model) => {
+      db.linked = model;
+      expect(await startConversationAsTutor(TUTOR, { studentId: CHILD.id })).toEqual({ conversationId: "c-new" });
+    },
+  );
+
+  it("still lets an approved tutor add their own student by email", async () => {
+    db.linked = "demoBooking";
     expect(await startConversationAsTutor(TUTOR, { email: " Child@Example.com " })).toEqual({ conversationId: "c-new" });
     expect(db.upserts).toBe(1);
   });
@@ -152,7 +189,7 @@ describe("getConversationProfile, for the tutor", () => {
 
     const profile = await getConversationProfile(TUTOR, "c-1");
 
-    expect(profile).toMatchObject({ name: "Asha Rao", email: CHILD.email, phone: null, facts: [], subjects: [], goals: null });
+    expect(profile).toMatchObject({ name: "Asha Rao", email: null, phone: null, facts: [], subjects: [], goals: null });
     expect(JSON.stringify(profile)).not.toContain("Meera");
   });
 
@@ -164,5 +201,23 @@ describe("getConversationProfile, for the tutor", () => {
 
     expect(profile?.phone).toBe("+91 98765 43210");
     expect(profile?.facts).toContainEqual({ label: "Parent", value: "Meera Rao" });
+    // Even then, the platform is the channel: no address to take it elsewhere.
+    expect(profile?.email).toBeNull();
+    expect(JSON.stringify(profile)).not.toContain(CHILD.email);
+  });
+});
+
+describe("startClass", () => {
+  // A thread the tutor can reach — a free one, before any booking.
+  beforeEach(() => {
+    db.conversation = { id: "c-1", studentId: CHILD.id, tutorId: TUTOR, status: "active", permanent: false };
+  });
+
+  it("will not put a class on the timetable of a student the tutor does not have", async () => {
+    const result = await startClass(TUTOR, "c-1", { subject: "Physics", minutes: 60 });
+
+    expect(result).toHaveProperty("error");
+    expect(String((result as { error: string }).error)).toMatch(/once this student has booked you/);
+    expect(db.classes).toBe(0);
   });
 });

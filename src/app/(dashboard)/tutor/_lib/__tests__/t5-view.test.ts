@@ -4,6 +4,7 @@ import type { RosterEntry } from "@/lib/tutor/roster-scope";
 
 import {
   BROADCAST_MAX_RECIPIENTS,
+  BROADCAST_MAX_BODY,
   BROADCAST_MIN_BODY,
   MIN_RANK_PEERS,
   PARENT_CONTACT_CONSENT_KINDS,
@@ -13,11 +14,13 @@ import {
   broadcastRecipients,
   groupNotifications,
   hasParentContactConsent,
+  parentConsentFor,
   rankSentence,
   relationshipFor,
   supportWindowSentence,
   trackRatio,
   weeklyDigest,
+  type ConsentRow,
   type NotificationRow,
 } from "../t5-view";
 
@@ -43,6 +46,18 @@ function entry(over: Partial<RosterEntry> = {}): RosterEntry {
 /* -------------------------------------------------------------------------- */
 
 describe("parent contact consent", () => {
+  /** A day in October 2026, so the order of rows is plain to read. */
+  const oct = (day: number) => new Date(Date.UTC(2026, 9, day));
+  // "parent-for-minor" is the kind that is written; "parent-contact" is a
+  // recognised legacy kind that nothing writes today.
+  const consent = (over: Partial<ConsentRow> = {}): ConsentRow => ({
+    kind: "parent-for-minor",
+    granted: true,
+    revokedAt: null,
+    createdAt: oct(1),
+    ...over,
+  });
+
   it("is refused when there is no consent record at all", () => {
     expect(hasParentContactConsent([])).toBe(false);
     expect(hasParentContactConsent(null)).toBe(false);
@@ -50,24 +65,77 @@ describe("parent contact consent", () => {
   });
 
   it("accepts a granted, unrevoked record of a recognised kind", () => {
-    expect(hasParentContactConsent([{ kind: "parent-contact", granted: true, revokedAt: null }])).toBe(true);
-    expect(hasParentContactConsent([{ kind: "parent-for-minor", granted: true }])).toBe(true);
+    expect(hasParentContactConsent([consent()])).toBe(true);
+    expect(hasParentContactConsent([consent({ kind: "parent-contact" })])).toBe(true);
   });
 
   it("refuses a WITHDRAWN consent, which is still a row in the table", () => {
-    expect(
-      hasParentContactConsent([{ kind: "parent-contact", granted: true, revokedAt: new Date("2026-10-01") }]),
-    ).toBe(false);
+    expect(hasParentContactConsent([consent({ revokedAt: oct(2) })])).toBe(false);
   });
 
   it("refuses a record that was never granted", () => {
-    expect(hasParentContactConsent([{ kind: "parent-contact", granted: false, revokedAt: null }])).toBe(false);
+    expect(hasParentContactConsent([consent({ granted: false })])).toBe(false);
   });
 
   it("refuses consent to something else — processing and marketing are not permission to hand a tutor a phone number", () => {
-    expect(hasParentContactConsent([{ kind: "data-processing", granted: true, revokedAt: null }])).toBe(false);
-    expect(hasParentContactConsent([{ kind: "marketing", granted: true, revokedAt: null }])).toBe(false);
-    expect(hasParentContactConsent([{ kind: "recording", granted: true, revokedAt: null }])).toBe(false);
+    expect(hasParentContactConsent([consent({ kind: "data-processing" })])).toBe(false);
+    expect(hasParentContactConsent([consent({ kind: "marketing" })])).toBe(false);
+    expect(hasParentContactConsent([consent({ kind: "recording" })])).toBe(false);
+  });
+
+  it("lets the newest row decide, so a later refusal or withdrawal hides the contact again", () => {
+    // Review: any live grant counted. A refusal recorded after it, or staff
+    // withdrawing only the newer of two grants, left the contact on show while
+    // the family's own consent read "withdrawn".
+    expect(hasParentContactConsent([consent(), consent({ granted: false, createdAt: oct(5) })])).toBe(false);
+    expect(hasParentContactConsent([consent(), consent({ createdAt: oct(5), revokedAt: oct(6) })])).toBe(false);
+    // And agreeing again after a refusal works.
+    expect(hasParentContactConsent([consent({ granted: false }), consent({ createdAt: oct(5) })])).toBe(true);
+  });
+
+  it("breaks an exact tie towards the row that grants less, whatever the order", () => {
+    const pair = [consent(), consent({ granted: false })];
+    expect(hasParentContactConsent(pair)).toBe(false);
+    expect(hasParentContactConsent([...pair].reverse())).toBe(false);
+  });
+
+  describe("for one student (Decision 6)", () => {
+    const scope = { studentId: "stu_1", familyId: "fam_1" };
+    const row = (over: Record<string, unknown>) => ({
+      kind: "parent-for-minor",
+      granted: true,
+      revokedAt: null,
+      userId: null,
+      familyId: null,
+      grantedByUserId: null,
+      createdAt: oct(1),
+      ...over,
+    });
+
+    it("counts consent on this student's account or this family", () => {
+      // The parent's own grant on the child; an older console's row on the
+      // parent's account in this family, its grantor backfilled from the audit.
+      expect(parentConsentFor([row({ userId: "stu_1", grantedByUserId: "par_1" })], scope)).toBe(true);
+      expect(parentConsentFor([row({ familyId: "fam_1", userId: "par_1", grantedByUserId: "staff_1" })], scope)).toBe(true);
+    });
+
+    it("ignores what the guardian agreed to for another child or with no family on it", () => {
+      expect(parentConsentFor([row({ userId: "par_1", grantedByUserId: "staff_1" })], scope)).toBe(false);
+      expect(parentConsentFor([row({ userId: "par_1", familyId: "fam_other", grantedByUserId: "staff_1" })], scope)).toBe(false);
+      expect(parentConsentFor([row({ userId: "stu_other", grantedByUserId: "par_1" })], scope)).toBe(false);
+    });
+
+    it("does not take the student's own tick as the parent's agreement", () => {
+      expect(parentConsentFor([row({ userId: "stu_1" })], scope)).toBe(false);
+    });
+
+    it("counts such a grant once staff withdrew it, as the withdrawal it is (`countsAsRecord`)", () => {
+      // An agreement with no grantor on the parent's own account, in this
+      // family, withdrawn after the parent's own grant on the child's account.
+      const grant = row({ userId: "stu_1", grantedByUserId: "par_1" });
+      const withdrawnLater = row({ userId: "par_1", familyId: "fam_1", createdAt: oct(5), revokedAt: oct(6) });
+      expect(parentConsentFor([grant, withdrawnLater], scope)).toBe(false);
+    });
   });
 
   it("keeps the widening decision in one named constant", () => {
@@ -75,13 +143,9 @@ describe("parent contact consent", () => {
     expect(PARENT_CONTACT_CONSENT_KINDS).not.toContain("data-processing");
   });
 
-  it("takes one good record out of several bad ones", () => {
+  it("looks past rows of other kinds when it finds the newest", () => {
     expect(
-      hasParentContactConsent([
-        { kind: "marketing", granted: true, revokedAt: null },
-        { kind: "parent-contact", granted: false, revokedAt: null },
-        { kind: "parent-contact", granted: true, revokedAt: null },
-      ]),
+      hasParentContactConsent([consent(), consent({ kind: "marketing", granted: false, createdAt: oct(5) })]),
     ).toBe(true);
   });
 });
@@ -191,6 +255,12 @@ describe("broadcastProblem", () => {
 
   it("refuses a message shorter than the floor", () => {
     expect(broadcastProblem({ ...good, body: "ok" }, 3)).toContain(String(BROADCAST_MIN_BODY));
+  });
+
+  it("refuses a body longer than one chat message can hold", () => {
+    expect(BROADCAST_MAX_BODY).toBe(4000);
+    expect(broadcastProblem({ ...good, body: "x".repeat(BROADCAST_MAX_BODY) }, 3)).toBeNull();
+    expect(broadcastProblem({ ...good, body: "x".repeat(BROADCAST_MAX_BODY + 1) }, 3)).toMatch(/under 4,000/);
   });
 
   it("refuses a send to nobody", () => {

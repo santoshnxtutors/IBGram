@@ -15,7 +15,7 @@
  */
 import { buildPayout, type EarningLine } from "@/lib/money/payout";
 import type { CommissionRuleInput } from "@/lib/money/commission";
-import { formatMoney } from "@/lib/money/decimal";
+import { formatMoney, toMoney } from "@/lib/money/decimal";
 
 /**
  * Which day of the following month a period's payout actually transfers.
@@ -127,8 +127,10 @@ export function buildPayStrip(input: {
     currency,
   });
 
+  // Not one with nothing to pay: Mark paid refuses it, so nothing is on its
+  // way, and as the oldest it would hide a real one behind it.
   const approved = input.statements
-    .filter((row) => row.status === "approved")
+    .filter((row) => row.status === "approved" && toMoney(row.netAmount).greaterThan(0))
     .sort((a, b) => a.periodEnd.getTime() - b.periodEnd.getTime())[0];
 
   const next = approved

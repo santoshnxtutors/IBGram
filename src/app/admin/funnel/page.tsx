@@ -4,6 +4,7 @@ import { buildFunnel, formatRate, overallConversion, type StageCount } from "@/l
 import { AdminShell } from "../_components/AdminShell";
 import { AdminEmptyState, AdminPageHeader } from "../_components/AdminPrimitives";
 import { isMissingTableError, requireCapability } from "../_lib/access";
+import { scopeWhere, withScope } from "../_lib/scope";
 import { Ledger, type LedgerColumn } from "../_ui/ledger";
 import { MetricRail, Panel, Section } from "../_ui/page-shell";
 import { TrackMeter } from "../_ui/marks";
@@ -75,12 +76,6 @@ const BREAKDOWN_COLUMNS: Array<LedgerColumn<BreakdownRow>> = [
   },
 ];
 
-function decimalToNumber(value: unknown): number {
-  if (value === null || value === undefined) return 0;
-  const n = Number(value);
-  return Number.isFinite(n) ? n : 0;
-}
-
 /**
  * Owner ids turned into names, in one query.
  *
@@ -114,8 +109,11 @@ export default async function FunnelPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireCapability("leads.view");
+  const viewer = await requireCapability("leads.view");
   const query = await searchParams;
+  // The viewer's territory and reach, like the desk it reconciles to: the
+  // funnel counts the leads they can see, and its total is that ledger's.
+  const where = withScope({}, scopeWhere(viewer, "demand"));
 
   // `Object.hasOwn`-equivalent narrowing: the grouping key reaches a Prisma
   // `by` clause, so an unchecked value from the URL would be a column name
@@ -130,23 +128,21 @@ export default async function FunnelPage({
 
   try {
     const [byStage, byGroup, total] = await Promise.all([
-      prisma.lead.groupBy({ by: ["stage"], _count: { _all: true }, _sum: { value: true } }),
+      // Counts only. The page shows no money, so `Lead.value` is not summed:
+      // a total nobody renders is still an amount read without `money.view`.
+      prisma.lead.groupBy({ by: ["stage"], where, _count: { _all: true } }),
       /**
        * No `take`: Prisma requires `orderBy` alongside it, and ordering a
        * grouped count server-side would cut the tail before it is summed —
        * which is how a breakdown stops matching the ledger.
        */
-      prisma.lead.groupBy({ by: [by, "stage"], _count: { _all: true } }),
+      prisma.lead.groupBy({ by: [by, "stage"], where, _count: { _all: true } }),
       // Counted separately and compared, rather than assumed equal to the sum
       // of the groups. This is the reconciliation the phase asks for.
-      prisma.lead.count(),
+      prisma.lead.count({ where }),
     ]);
 
-    stageCounts = byStage.map((row) => ({
-      stage: row.stage,
-      count: row._count._all,
-      value: decimalToNumber(row._sum.value),
-    }));
+    stageCounts = byStage.map((row) => ({ stage: row.stage, count: row._count._all, value: 0 }));
     ledgerTotal = total;
 
     /**

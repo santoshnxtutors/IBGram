@@ -3,7 +3,8 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { buildResponseBands, formatShare } from "@/lib/leads/response-bands";
 
-import { can, isMissingTableError } from "../_lib/access";
+import { getStaffContext, isMissingTableError } from "../_lib/access";
+import { scopeWhere, withScope } from "../_lib/scope";
 
 /**
  * Response-time bands on the home page.
@@ -22,7 +23,11 @@ import { can, isMissingTableError } from "../_lib/access";
 export async function ResponseBands({ now = new Date() }: { now?: Date } = {}) {
   // `leads.view`, matching the pages these bands link into. Without it the
   // links would 404 and the figures would be a tease.
-  if (!(await can("leads.view"))) return null;
+  const viewer = await getStaffContext();
+  if (!viewer?.capabilities.has("leads.view")) return null;
+  // The viewer's territory and reach, as on the desk the bands link into: an
+  // "own" executive's bands are their own leads, not the floor's.
+  const scope = scopeWhere(viewer, "demand");
 
   let bands;
   try {
@@ -42,14 +47,19 @@ export async function ResponseBands({ now = new Date() }: { now?: Date } = {}) {
        * definition of "late", enforced in one place, is worth more here than a
        * second one that is independently correct.
        */
-      prisma.lead.count({ where: { firstResponseAt: { not: null }, slaBreachedAt: null, slaDueAt: { not: null } } }),
-      // Answered, but the breach sweep had already stamped it.
-      prisma.lead.count({ where: { firstResponseAt: { not: null }, slaBreachedAt: { not: null } } }),
       prisma.lead.count({
-        where: { ...open, firstResponseAt: null, slaBreachedAt: null, slaDueAt: { not: null, gt: now } },
+        where: withScope({ firstResponseAt: { not: null }, slaBreachedAt: null, slaDueAt: { not: null } }, scope),
       }),
-      prisma.lead.count({ where: { ...open, firstResponseAt: null, slaBreachedAt: { not: null } } }),
-      prisma.lead.count({ where: { ...open, slaDueAt: null } }),
+      // Answered, but the breach sweep had already stamped it.
+      prisma.lead.count({ where: withScope({ firstResponseAt: { not: null }, slaBreachedAt: { not: null } }, scope) }),
+      prisma.lead.count({
+        where: withScope(
+          { ...open, firstResponseAt: null, slaBreachedAt: null, slaDueAt: { not: null, gt: now } },
+          scope,
+        ),
+      }),
+      prisma.lead.count({ where: withScope({ ...open, firstResponseAt: null, slaBreachedAt: { not: null } }, scope) }),
+      prisma.lead.count({ where: withScope({ ...open, slaDueAt: null }, scope) }),
     ]);
 
     bands = buildResponseBands({ onTime, late, waiting, breached, unclocked });

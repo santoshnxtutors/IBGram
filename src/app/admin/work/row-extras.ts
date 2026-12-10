@@ -3,6 +3,9 @@ import "server-only";
 import { tableReady } from "@/lib/admin/schema-ready";
 import { prisma } from "@/lib/db";
 
+import type { StaffContext } from "../_lib/access";
+import { scopeWhere, withScope } from "../_lib/scope";
+
 /**
  * What a row on "My work today" carries besides the item itself: its comments
  * and proof, and — for an open call — the number to ring.
@@ -80,7 +83,12 @@ const unique = (values: Array<string | null>): string[] => [...new Set(values.fi
  * read contact details, masked behind an audited reveal for everyone else. A
  * call whose person has no number on file simply gets no call control.
  */
-export async function loadCallTargets(items: readonly CallItem[]): Promise<Map<string, CallTarget>> {
+export async function loadCallTargets(
+  items: readonly CallItem[],
+  // Leads are read inside the viewer's reach, as on the demand desk: a call on
+  // your list about a lead you cannot see gets no number either.
+  viewer: Pick<StaffContext, "scopes" | "staffId" | "reach">,
+): Promise<Map<string, CallTarget>> {
   const calls = items.filter((item) => item.type === "call" && item.status === "open");
   const targets = new Map<string, CallTarget>();
   if (calls.length === 0) return targets;
@@ -88,7 +96,10 @@ export async function loadCallTargets(items: readonly CallItem[]): Promise<Map<s
   const leadIdOf = (item: CallItem) => item.leadId ?? (item.subjectType === "Lead" ? item.subjectId : null);
   const leadIds = unique(calls.map(leadIdOf));
   const leads = leadIds.length
-    ? await prisma.lead.findMany({ where: { id: { in: leadIds } }, select: { id: true, sourceType: true, sourceId: true } })
+    ? await prisma.lead.findMany({
+        where: withScope({ id: { in: leadIds } }, scopeWhere(viewer, "demand")),
+        select: { id: true, sourceType: true, sourceId: true },
+      })
     : [];
   const leadById = new Map(leads.map((lead) => [lead.id, lead]));
 

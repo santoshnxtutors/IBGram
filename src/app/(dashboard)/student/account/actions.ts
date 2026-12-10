@@ -33,14 +33,19 @@
 
 import { randomBytes } from "node:crypto";
 
+import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 
-import { getServerUser } from "@/lib/auth/server";
+import { getStudentUser } from "@/lib/student/viewer";
 import { prisma } from "@/lib/db";
 import { sendGuardedEmail } from "@/lib/notifications/send";
+import { notifyUsers } from "@/lib/notify/user";
 import {
   OPTIONAL_PARENT_SCOPES,
   inviteParent,
+  normaliseRecipient,
+  normaliseRole,
+  sanitiseParentPermissions,
   type InviteParentError,
   type ParentPermissionMap,
 } from "@/lib/student/family";
@@ -139,7 +144,7 @@ async function householdFor(user: { id: string; firstName: string | null; lastNa
  * than not offering it.
  */
 export async function sendParentInvite(_previous: unknown, formData: FormData): Promise<InviteResult> {
-  const user = await getServerUser();
+  const user = await getStudentUser();
   if (!user?.id) return { ok: false, message: "Please sign in again." };
 
   const to = String(formData.get("to") ?? "");
@@ -181,6 +186,12 @@ export async function sendParentInvite(_previous: unknown, formData: FormData): 
 
     const familyId = await householdFor(self);
     if (!familyId) return { ok: false, message: "Only the student can invite a parent. Message us to add one." };
+    // The parent's place would cover every student in the household, as in `linkedParent`.
+    const household = await prisma.familyMember.findMany({
+      where: { familyId, leftAt: null },
+      select: { userId: true, role: true },
+    });
+    if (otherStudent(household, user.id)) return { ok: false, message: SHARED_HOUSEHOLD };
 
     const minted = inviteParent(
       {
@@ -284,7 +295,7 @@ export async function sendParentInvite(_previous: unknown, formData: FormData): 
  * sentence and is not this one.
  */
 export async function revokeParentInvite(_previous: unknown, formData: FormData): Promise<InviteResult> {
-  const user = await getServerUser();
+  const user = await getStudentUser();
   if (!user?.id) return { ok: false, message: "Please sign in again." };
 
   const id = String(formData.get("inviteId") ?? "").trim();
@@ -319,5 +330,209 @@ export async function revokeParentInvite(_previous: unknown, formData: FormData)
       return { ok: false, message: "Family invites are not switched on for this account yet." };
     }
     return { ok: false, message: "We could not withdraw that invite. Please try again." };
+  }
+}
+
+/* ---------------------------------------------- a parent already linked */
+
+const PARENT_ROLES = new Set(["parent", "guardian"]);
+
+const NOT_LINKED = "That parent is no longer linked to your account. Reload the page.";
+/** Said to inviting, changing and removing alike: each would decide for the other student too. */
+const SHARED_HOUSEHOLD =
+  "There is another student in your household, and any parent in it sees them too. Message us and we will do it for you.";
+
+/** Another student among these active members. `role` is free text ("Student" from an import). */
+function otherStudent(members: readonly { userId: string; role: string }[], studentId: string) {
+  return members.some((m) => m.userId !== studentId && m.role.trim().toLowerCase() === "student");
+}
+
+/**
+ * The linked parent's ACTIVE membership in a household where the signed-in
+ * account is the active student — or the sentence that refuses it. Both ids
+ * from the form are only the second half of that lookup, so a student cannot
+ * reach into another household, and a parent cannot edit their own (or a
+ * co-parent's) grant.
+ *
+ * Refused as well when another student is in the household. A parent's grant
+ * and their place are ONE row for the whole household (`childScopes` and
+ * `chatParents` apply it to every student in it), so a change made here would
+ * switch chat on or off, or end the parent's access, for a student who was
+ * never asked. The office makes that change; the panel does not offer it.
+ */
+async function linkedParent(studentId: string, form: FormData) {
+  const familyId = String(form.get("familyId") ?? "").trim();
+  const parentId = String(form.get("parentId") ?? "").trim();
+  if (!familyId || !parentId || parentId === studentId || familyId.length > 40 || parentId.length > 40) {
+    return NOT_LINKED;
+  }
+
+  // Every active member, not only the two named: the other students are the question.
+  const members = await prisma.familyMember.findMany({
+    where: { familyId, leftAt: null },
+    select: { id: true, familyId: true, userId: true, role: true, isPrimary: true, permissions: true },
+  });
+  const roleOf = (member: { role: string }) => member.role.trim().toLowerCase();
+  const isStudent = members.some((m) => m.userId === studentId && roleOf(m) === "student");
+  const parent = members.find((m) => m.userId === parentId && PARENT_ROLES.has(roleOf(m)));
+  // Membership first, so somebody outside the household learns nothing about who is in it.
+  if (!isStudent || !parent) return NOT_LINKED;
+  if (otherStudent(members, studentId)) return SHARED_HOUSEHOLD;
+  return parent;
+}
+
+/**
+ * Change what a linked parent may see. Only the optional scopes are the
+ * student's to set (`OPTIONAL_PARENT_SCOPES`); the always-on ones are not
+ * stored. Every parent page re-reads `FamilyMember.permissions` through
+ * `loadChildren`, so the change applies on the parent's next request.
+ */
+export async function updateParentPermissions(_previous: unknown, formData: FormData): Promise<InviteResult> {
+  const user = await getStudentUser();
+  if (!user?.id) return { ok: false, message: "Please sign in again." };
+
+  const permissions = sanitiseParentPermissions(
+    Object.fromEntries(OPTIONAL_PARENT_SCOPES.map((scope) => [scope, formData.get(scope) === "on"])),
+  );
+
+  try {
+    const parent = await linkedParent(user.id, formData);
+    if (typeof parent === "string") return { ok: false, message: parent };
+    const before = sanitiseParentPermissions(parent.permissions as Record<string, unknown> | null);
+    if (JSON.stringify(before) === JSON.stringify(permissions)) {
+      return { ok: true, message: "That is already their setting, so nothing changed." };
+    }
+
+    const refused = await prisma.$transaction(async (tx) => {
+      // The office's lock on this household (`addMember` in admin/_lib/families.ts):
+      // a student who joins at this moment is covered by the grant and was never asked.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`family:${parent.familyId}`}))`;
+      const present = await tx.familyMember.findMany({
+        where: { familyId: parent.familyId, leftAt: null },
+        select: { userId: true, role: true },
+      });
+      const students = present.filter((m) => normaliseRole(m.role) === "student").map((m) => m.userId);
+      // As `linkedParent` read it: this student, and no other.
+      if (!students.includes(user.id) || students.some((id) => id !== user.id)) {
+        return "The household changed while you were working on it. Reload and try again.";
+      }
+      // Only over the grant as read: a second press, or the office's change since, writes nothing.
+      const changed = await tx.familyMember.updateMany({
+        where: { id: parent.id, leftAt: null, permissions: { equals: parent.permissions ?? Prisma.AnyNull } },
+        data: { permissions },
+      });
+      if (changed.count === 0) return "Their settings changed while you were working on it. Reload and try again.";
+      await tx.auditLog.create({
+        data: {
+          actorId: user.id,
+          action: "family.parent_permissions_changed",
+          entityType: "FamilyMember",
+          entityId: parent.id,
+          beforeJson: { permissions: before },
+          afterJson: { permissions },
+          // Each member's record in the console finds family changes by it (student-360.ts).
+          metadata: { familyId: parent.familyId },
+        },
+      });
+      return null;
+    });
+    if (refused) return { ok: false, message: refused };
+    revalidatePath(PATH);
+    return { ok: true, message: "Saved. They see the change the next time they open a page." };
+  } catch (error) {
+    if (isMissingSchema(error)) return { ok: false, message: "Family settings are not switched on for this account yet." };
+    return { ok: false, message: "We could not save that. Please try again." };
+  }
+}
+
+/**
+ * Remove a linked parent. Dated, never deleted (`FamilyMember.leftAt`), so a
+ * payment they made stays explainable; `membershipState` treats `leftAt <= now`
+ * as ended, so their next request is refused.
+ *
+ * A parent who paid takes the payer flag and the household's pointer with them,
+ * as the office's `endMembership` does: a household whose payer has left reads
+ * as having no payer, not as having an absent one.
+ *
+ * Open links this student sent to the parent's address are withdrawn in the
+ * same write: accepting one would give them a new place. The parent is told
+ * in-app once the removal is saved.
+ */
+export async function removeLinkedParent(_previous: unknown, formData: FormData): Promise<InviteResult> {
+  const user = await getStudentUser();
+  if (!user?.id) return { ok: false, message: "Please sign in again." };
+
+  try {
+    const parent = await linkedParent(user.id, formData);
+    if (typeof parent === "string") return { ok: false, message: parent };
+
+    // ParentInvite is migrated apart from FamilyMember (the loader's
+    // `invitesMigrated`), so it is asked about here: inside the transaction a
+    // missing table aborts the removal itself. With no table there is no link
+    // to withdraw. Any other failure still throws.
+    const invitesReady = await prisma.parentInvite
+      .findFirst({ where: { studentId: user.id }, select: { id: true } })
+      .then(
+        () => true,
+        (error: unknown) => {
+          if (isMissingSchema(error)) return false;
+          throw error;
+        },
+      );
+
+    const leftAt = new Date();
+    const removed = await prisma.$transaction(async (tx) => {
+      const ended = await tx.familyMember.updateMany({
+        where: { id: parent.id, leftAt: null },
+        data: { leftAt, isPrimary: false },
+      });
+      if (ended.count === 0) return false;
+      await tx.family.updateMany({
+        where: { id: parent.familyId, primaryContactId: parent.userId },
+        data: { primaryContactId: null },
+      });
+      // Accept matches the link to the account's address, normalised the same way.
+      const account = await tx.user.findUnique({ where: { id: parent.userId }, select: { email: true } });
+      const address = normaliseRecipient("email", account?.email);
+      if (address && invitesReady) {
+        await tx.parentInvite.updateMany({
+          where: { studentId: user.id, to: address, acceptedAt: null, revokedAt: null },
+          data: { revokedAt: leftAt, revokedReason: "parent-removed-by-the-student" },
+        });
+      }
+      await tx.auditLog.create({
+        data: {
+          actorId: user.id,
+          action: "family.parent_removed",
+          entityType: "FamilyMember",
+          entityId: parent.id,
+          beforeJson: { leftAt: null, isPrimary: parent.isPrimary },
+          afterJson: { leftAt: leftAt.toISOString(), isPrimary: false },
+          metadata: { familyId: parent.familyId },
+        },
+      });
+      return true;
+    });
+    if (removed) {
+      const name = [user.firstName, user.lastName].filter(Boolean).join(" ").trim() || "Your child";
+      // After the commit, and never the reason a saved removal reads as failed.
+      await notifyUsers(
+        {
+          kind: "family.parent_removed",
+          title: `${name} removed you from their account`,
+          body: "You can no longer see anything on their account. If you think this is a mistake, talk to them or message us.",
+          href: "/parent/",
+          priority: "normal",
+          subjectType: "FamilyMember",
+          subjectId: parent.id,
+        },
+        [parent.userId],
+      ).catch(() => undefined);
+    }
+    revalidatePath(PATH);
+    return { ok: true, message: "Removed. They can no longer see anything on your account." };
+  } catch (error) {
+    if (isMissingSchema(error)) return { ok: false, message: "Family settings are not switched on for this account yet." };
+    return { ok: false, message: "We could not remove them. Please try again." };
   }
 }

@@ -97,10 +97,19 @@ function Panel({ title, detail, children }: { title: string; detail?: string; ch
 export function AccountsClient({
   students,
   tutors,
+  mayCreate,
+  mayPair,
   suggestedPassword,
 }: {
   students: Person[];
   tutors: Person[];
+  /**
+   * What this viewer may do here, decided on the server by the capability each
+   * endpoint enforces: creating a login is `access.manage`, pairing is
+   * `students.edit`. A form the server is certain to refuse is not drawn.
+   */
+  mayCreate: boolean;
+  mayPair: boolean;
   /**
    * Generated on the server. Seeding this from generatePassword() during the
    * first client render produced a different password than the server had put
@@ -164,158 +173,160 @@ export function AccountsClient({
     // `#add` is the target of the Add button in the page header, so the form is
     // one click from the top of a page whose table can run 50 rows deep.
     <div id="add" className="mt-6 space-y-4">
-      <Panel
-        title="Add a student or tutor"
-        detail="Creates a permanent login, emails them their details, and can pair them into a chat they can use straight away."
-      >
-        <div className="mb-5 flex flex-wrap gap-2">
-          {(["student", "tutor"] as const).map((choice) => (
-            <button
-              key={choice}
-              type="button"
-              onClick={() => setRole(choice)}
-              aria-pressed={role === choice}
-              className="rounded-[var(--ac-radius-sm)] border px-3 py-1.5 text-[length:var(--ac-text-sm)] font-semibold transition-colors"
-              style={
-                role === choice
-                  ? { borderColor: "var(--ac-azure-500)", background: "var(--ac-azure-50)", color: "var(--ac-navy-700)" }
-                  : { borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink-2)" }
-              }
-            >
-              Add {choice}
-            </button>
-          ))}
-        </div>
-
-        <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className={label} htmlFor="account-first-name">First name *</label>
-            <input id="account-first-name" className={field} style={fieldStyle} value={form.firstName} onChange={set("firstName")} required placeholder="Aarav" />
-          </div>
-          <div>
-            <label className={label} htmlFor="account-last-name">Last name</label>
-            <input id="account-last-name" className={field} style={fieldStyle} value={form.lastName} onChange={set("lastName")} placeholder="Sharma" />
-          </div>
-          <div>
-            <label className={label} htmlFor="account-email">Login email *</label>
-            <input id="account-email" className={field} style={fieldStyle} type="email" value={form.email} onChange={set("email")} required placeholder="name@email.com" />
-          </div>
-          <div>
-            <label className={label} htmlFor="account-phone">Phone{role === "student" ? " (adds a student profile)" : ""}</label>
-            <input id="account-phone" className={field} style={fieldStyle} value={form.phone} onChange={set("phone")} placeholder="+91 98765 43210" />
-          </div>
-
-          <div className="sm:col-span-2">
-            <label className={label} htmlFor="account-password">Password *</label>
-            <div className="flex gap-2">
-              <input id="account-password" className={field} style={fieldStyle} value={form.password} onChange={set("password")} required minLength={10} />
+      {mayCreate && (
+        <Panel
+          title="Add a student or tutor"
+          detail="Creates a permanent login, emails them their details, and can pair them into a chat they can use straight away."
+        >
+          <div className="mb-5 flex flex-wrap gap-2">
+            {(["student", "tutor"] as const).map((choice) => (
               <button
+                key={choice}
                 type="button"
-                onClick={() => setForm((f) => ({ ...f, password: generatePassword() }))}
-                className="h-9 shrink-0 rounded-[var(--ac-radius-sm)] border px-3 text-[length:var(--ac-text-sm)] font-semibold transition-colors"
-                style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" }}
+                onClick={() => setRole(choice)}
+                aria-pressed={role === choice}
+                className="rounded-[var(--ac-radius-sm)] border px-3 py-1.5 text-[length:var(--ac-text-sm)] font-semibold transition-colors"
+                style={
+                  role === choice
+                    ? { borderColor: "var(--ac-azure-500)", background: "var(--ac-azure-50)", color: "var(--ac-navy-700)" }
+                    : { borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink-2)" }
+                }
               >
-                New
+                Add {choice}
+              </button>
+            ))}
+          </div>
+
+          <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className={label} htmlFor="account-first-name">First name *</label>
+              <input id="account-first-name" className={field} style={fieldStyle} value={form.firstName} onChange={set("firstName")} required placeholder="Aarav" />
+            </div>
+            <div>
+              <label className={label} htmlFor="account-last-name">Last name</label>
+              <input id="account-last-name" className={field} style={fieldStyle} value={form.lastName} onChange={set("lastName")} placeholder="Sharma" />
+            </div>
+            <div>
+              <label className={label} htmlFor="account-email">Login email *</label>
+              <input id="account-email" className={field} style={fieldStyle} type="email" value={form.email} onChange={set("email")} required placeholder="name@email.com" />
+            </div>
+            <div>
+              <label className={label} htmlFor="account-phone">Phone{role === "student" ? " (adds a student profile)" : ""}</label>
+              <input id="account-phone" className={field} style={fieldStyle} value={form.phone} onChange={set("phone")} placeholder="+91 98765 43210" />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className={label} htmlFor="account-password">Password *</label>
+              <div className="flex gap-2">
+                <input id="account-password" className={field} style={fieldStyle} value={form.password} onChange={set("password")} required minLength={10} />
+                <button
+                  type="button"
+                  onClick={() => setForm((f) => ({ ...f, password: generatePassword() }))}
+                  className="h-9 shrink-0 rounded-[var(--ac-radius-sm)] border px-3 text-[length:var(--ac-text-sm)] font-semibold transition-colors"
+                  style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" }}
+                >
+                  New
+                </button>
+              </div>
+              <p className={hint}>At least 10 characters. They can change it from Settings after signing in.</p>
+            </div>
+
+            {role === "student" ? (
+              <>
+                <div>
+                  <label className={label} htmlFor="account-city">City</label>
+                  <input id="account-city" className={field} style={fieldStyle} value={form.city} onChange={set("city")} placeholder="Gurugram" />
+                </div>
+                <div>
+                  <label className={label} htmlFor="account-curriculum">Curriculum</label>
+                  <select id="account-curriculum" className={field} style={fieldStyle} value={form.curriculum} onChange={set("curriculum")}>
+                    <option style={optionStyle} value="IB">IB</option>
+                    <option style={optionStyle} value="IGCSE">IGCSE</option>
+                    <option style={optionStyle} value="Other">Other</option>
+                  </select>
+                </div>
+                <div>
+                  <label className={label} htmlFor="account-grade">Grade / year</label>
+                  <input id="account-grade" className={field} style={fieldStyle} value={form.grade} onChange={set("grade")} placeholder="IB DP Year 1" />
+                </div>
+                <div>
+                  <label className={label} htmlFor="account-school">School</label>
+                  <input id="account-school" className={field} style={fieldStyle} value={form.school} onChange={set("school")} placeholder="Pathways World School" />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className={label} htmlFor="account-subjects">Subjects (comma separated)</label>
+                  <input id="account-subjects" className={field} style={fieldStyle} value={form.subjects} onChange={set("subjects")} placeholder="Maths AA HL, Physics HL" />
+                </div>
+              </>
+            ) : (
+              <div className="sm:col-span-2">
+                <label className={label} htmlFor="account-headline">Headline</label>
+                <input id="account-headline" className={field} style={fieldStyle} value={form.headline} onChange={set("headline")} placeholder="IB DP Maths & Physics tutor, 8 years" />
+                <p className={hint}>
+                  A draft tutor profile is created too — finish it under Tutor Signups and publish when it is ready.
+                </p>
+              </div>
+            )}
+
+            <div className="sm:col-span-2">
+              <label className={label} htmlFor="account-pair">
+                Pair permanently with a {role === "student" ? "tutor" : "student"} (optional)
+              </label>
+              <select id="account-pair" className={field} style={fieldStyle} value={form.pairWithUserId} onChange={set("pairWithUserId")}>
+                <option style={optionStyle} value="">No pairing</option>
+                {counterparts.map((person) => (
+                  <option style={optionStyle} key={person.id} value={person.id}>
+                    {person.name} — {person.detail}
+                  </option>
+                ))}
+              </select>
+              <p className={hint}>Opens a permanent chat between the two, exactly like a paid booking does.</p>
+            </div>
+
+            <label className="flex items-center gap-2 text-[length:var(--ac-text-sm)] sm:col-span-2" style={{ color: "var(--ac-ink-2)" }}>
+              <input type="checkbox" checked={sendEmail} onChange={(e) => setSendEmail(e.target.checked)} className="size-4 accent-[var(--ac-navy-500)]" />
+              Email them their login details
+            </label>
+
+            {error && (
+              <p
+                role="alert"
+                className="rounded-[var(--ac-radius-sm)] border px-3 py-2 text-[length:var(--ac-text-sm)] font-semibold sm:col-span-2"
+                style={{ borderColor: "var(--ac-danger)", background: "var(--ac-danger-50)", color: "var(--ac-danger)" }}
+              >
+                {error}
+              </p>
+            )}
+
+            {done && (
+              <div
+                className="rounded-[var(--ac-radius-sm)] border px-3 py-2 text-[length:var(--ac-text-sm)] sm:col-span-2"
+                style={{ borderColor: "var(--ac-green-600)", background: "var(--ac-ok-50)", color: "var(--ac-ok)" }}
+              >
+                <p className="font-semibold">Account created for {done.email}.</p>
+                {/* The one place a password is printed: this operator just chose
+                    it, and it is the only copy if the email did not go out. */}
+                <p className="ac-data mt-1 text-[length:var(--ac-text-xs)]">Password: {done.password}</p>
+                <p className="mt-1 text-[length:var(--ac-text-xs)]">
+                  {done.emailed ? "Login details emailed." : "Email was not sent (SMTP is not configured) — share the password yourself."}
+                  {done.paired ? " Permanent chat opened." : ""}
+                </p>
+              </div>
+            )}
+
+            <div className="sm:col-span-2">
+              <button type="submit" disabled={busy} className={primary} style={primaryStyle}>
+                {busy ? "Creating…" : `Create ${role} account`}
               </button>
             </div>
-            <p className={hint}>At least 10 characters. They can change it from Settings after signing in.</p>
-          </div>
+          </form>
+        </Panel>
+      )}
 
-          {role === "student" ? (
-            <>
-              <div>
-                <label className={label} htmlFor="account-city">City</label>
-                <input id="account-city" className={field} style={fieldStyle} value={form.city} onChange={set("city")} placeholder="Gurugram" />
-              </div>
-              <div>
-                <label className={label} htmlFor="account-curriculum">Curriculum</label>
-                <select id="account-curriculum" className={field} style={fieldStyle} value={form.curriculum} onChange={set("curriculum")}>
-                  <option style={optionStyle} value="IB">IB</option>
-                  <option style={optionStyle} value="IGCSE">IGCSE</option>
-                  <option style={optionStyle} value="Other">Other</option>
-                </select>
-              </div>
-              <div>
-                <label className={label} htmlFor="account-grade">Grade / year</label>
-                <input id="account-grade" className={field} style={fieldStyle} value={form.grade} onChange={set("grade")} placeholder="IB DP Year 1" />
-              </div>
-              <div>
-                <label className={label} htmlFor="account-school">School</label>
-                <input id="account-school" className={field} style={fieldStyle} value={form.school} onChange={set("school")} placeholder="Pathways World School" />
-              </div>
-              <div className="sm:col-span-2">
-                <label className={label} htmlFor="account-subjects">Subjects (comma separated)</label>
-                <input id="account-subjects" className={field} style={fieldStyle} value={form.subjects} onChange={set("subjects")} placeholder="Maths AA HL, Physics HL" />
-              </div>
-            </>
-          ) : (
-            <div className="sm:col-span-2">
-              <label className={label} htmlFor="account-headline">Headline</label>
-              <input id="account-headline" className={field} style={fieldStyle} value={form.headline} onChange={set("headline")} placeholder="IB DP Maths & Physics tutor, 8 years" />
-              <p className={hint}>
-                A draft tutor profile is created too — finish it under Tutor Signups and publish when it is ready.
-              </p>
-            </div>
-          )}
-
-          <div className="sm:col-span-2">
-            <label className={label} htmlFor="account-pair">
-              Pair permanently with a {role === "student" ? "tutor" : "student"} (optional)
-            </label>
-            <select id="account-pair" className={field} style={fieldStyle} value={form.pairWithUserId} onChange={set("pairWithUserId")}>
-              <option style={optionStyle} value="">No pairing</option>
-              {counterparts.map((person) => (
-                <option style={optionStyle} key={person.id} value={person.id}>
-                  {person.name} — {person.detail}
-                </option>
-              ))}
-            </select>
-            <p className={hint}>Opens a permanent chat between the two, exactly like a paid booking does.</p>
-          </div>
-
-          <label className="flex items-center gap-2 text-[length:var(--ac-text-sm)] sm:col-span-2" style={{ color: "var(--ac-ink-2)" }}>
-            <input type="checkbox" checked={sendEmail} onChange={(e) => setSendEmail(e.target.checked)} className="size-4 accent-[var(--ac-navy-500)]" />
-            Email them their login details
-          </label>
-
-          {error && (
-            <p
-              role="alert"
-              className="rounded-[var(--ac-radius-sm)] border px-3 py-2 text-[length:var(--ac-text-sm)] font-semibold sm:col-span-2"
-              style={{ borderColor: "var(--ac-danger)", background: "var(--ac-danger-50)", color: "var(--ac-danger)" }}
-            >
-              {error}
-            </p>
-          )}
-
-          {done && (
-            <div
-              className="rounded-[var(--ac-radius-sm)] border px-3 py-2 text-[length:var(--ac-text-sm)] sm:col-span-2"
-              style={{ borderColor: "var(--ac-green-600)", background: "var(--ac-ok-50)", color: "var(--ac-ok)" }}
-            >
-              <p className="font-semibold">Account created for {done.email}.</p>
-              {/* The one place a password is printed: this operator just chose
-                  it, and it is the only copy if the email did not go out. */}
-              <p className="ac-data mt-1 text-[length:var(--ac-text-xs)]">Password: {done.password}</p>
-              <p className="mt-1 text-[length:var(--ac-text-xs)]">
-                {done.emailed ? "Login details emailed." : "Email was not sent (SMTP is not configured) — share the password yourself."}
-                {done.paired ? " Permanent chat opened." : ""}
-              </p>
-            </div>
-          )}
-
-          <div className="sm:col-span-2">
-            <button type="submit" disabled={busy} className={primary} style={primaryStyle}>
-              {busy ? "Creating…" : `Create ${role} account`}
-            </button>
-          </div>
-        </form>
-      </Panel>
-
-      <PairExisting students={students} tutors={tutors} />
+      {mayPair && <PairExisting students={students} tutors={tutors} />}
 
       <ReasonDialog
-        open={confirming}
+        open={mayCreate && confirming}
         title={`Create a ${role} login for ${[form.firstName, form.lastName].filter(Boolean).join(" ") || form.email || "this person"}`}
         detail={`They will be able to sign in immediately.${sendEmail ? " Their password is emailed to them." : " Their password is not emailed — you will need to pass it on."}`}
         confirmLabel="Create account"

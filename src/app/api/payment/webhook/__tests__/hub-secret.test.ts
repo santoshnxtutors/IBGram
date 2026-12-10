@@ -21,6 +21,7 @@ vi.mock("@/lib/integrations/inbox", () => ({
   settleInbound: async () => undefined,
 }));
 vi.mock("@/lib/integrations/store", () => ({ loadIntegration: h.loadIntegration }));
+vi.mock("@/lib/student/invoice-payment", () => ({ settleInvoicePayment: async () => "none" }));
 vi.mock("@/lib/razorpay", () => ({
   ORDER_ID_RE: /^order_[A-Za-z0-9]+$/,
   isValidWebhookSignature: h.isValid,

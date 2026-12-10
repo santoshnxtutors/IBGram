@@ -339,7 +339,7 @@ async function loadPhase8(
           startedAt: true,
           cancellationFee: true,
           cancellationNote: true,
-          tutor: { select: { displayName: true, avatarUrl: true, slug: true, userId: true } },
+          tutor: { select: { displayName: true, avatarUrl: true, slug: true, userId: true, currency: true } },
           package: { select: { ratePerSession: true, currency: true } },
           // `privateNote` is deliberately absent. See the file header.
           lessonNotes: {
@@ -459,7 +459,10 @@ async function loadPhase8(
         reviewed: row.reviews.length > 0 || reviewedTutors.has(row.tutorId),
         // The one Decimal conversion, here, once. Never `Number()`.
         sessionValue: row.package?.ratePerSession.toString() ?? null,
-        currency: row.package?.currency ?? "INR",
+        // The currency a fee on this class was priced in: the package's, else
+        // the tutor's, which is what the admin and tutor cancels charge a
+        // package-less class in (`valueOfSession`, `valueOfOwnedSession`).
+        currency: row.package?.currency ?? row.tutor.currency ?? "INR",
         packageId: row.packageId,
         cancellationFee: row.cancellationFee?.toString() ?? null,
         cancellationNote: row.cancellationNote,

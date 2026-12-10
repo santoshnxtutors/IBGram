@@ -194,3 +194,23 @@ describe("grouping the funnel by owner", () => {
     expect(h.groupBy.mock.calls[1]![0].by).toEqual(["city", "stage"]);
   });
 });
+
+describe("the funnel follows the viewer's reach", () => {
+  it("counts only the leads an 'own' viewer can see, and sums no money", async () => {
+    const { requireCapability } = await import("@/app/admin/_lib/access");
+    vi.mocked(requireCapability).mockResolvedValueOnce({
+      staffId: "viewer-1",
+      scopes: [],
+      reach: { mode: "own", staffIds: ["viewer-1"], teamIds: [] },
+    } as never);
+
+    await render({ by: "ownerId" });
+
+    const own = { ownerId: { in: ["viewer-1"] } };
+    // No `_sum: { value }`: the page shows counts, never an amount.
+    expect(h.groupBy.mock.calls[0]![0]).toEqual({ by: ["stage"], where: own, _count: { _all: true } });
+    expect(h.groupBy.mock.calls[1]![0].where).toEqual(own);
+    // The reconciliation total is the same reach's ledger, or it never agrees.
+    expect(h.count.mock.calls[0]![0]).toEqual({ where: own });
+  });
+});

@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { applyRevalidationTargets, jsonNoStore } from "@/lib/cache/revalidation";
 import { JOBS_CACHE_TAG, splitListText } from "@/lib/jobs";
 import { requireAdminRequest } from "../../../_lib/admin-auth";
-import { isResponse, requireCapabilityForApi } from "../../../_lib/access";
+import { isResponse, refusePublishWithoutRights, requireCapabilityForApi } from "../../../_lib/access";
 import { mutateAs, requireReason } from "../../../_lib/audit";
 
 export const dynamic = "force-dynamic";
@@ -51,15 +51,17 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
 
-  const ctx = await requireCapabilityForApi("leads.manage");
+  const ctx = await requireCapabilityForApi("content.edit");
   if (isResponse(ctx)) return ctx;
 
   const { id } = await params;
   const parsed = patchSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) return jsonNoStore({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
 
-  const existing = await prisma.job.findUnique({ where: { id }, select: { slug: true, publishedAt: true } });
+  const existing = await prisma.job.findUnique({ where: { id }, select: { slug: true, publishedAt: true, status: true } });
   if (!existing) return jsonNoStore({ error: "Job not found" }, { status: 404 });
+  const publishDenied = refusePublishWithoutRights(ctx, parsed.data.status, existing.status);
+  if (publishDenied) return publishDenied;
 
   const { responsibilities, requirements, niceToHave, benefits, publishedAt, closesAt, status, ...rest } = parsed.data;
   const updated = await mutateAs(ctx, {
@@ -91,14 +93,17 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   const session = requireAdminRequest(request);
   if (session instanceof Response) return session;
 
-  const ctx = await requireCapabilityForApi("leads.manage");
+  const ctx = await requireCapabilityForApi("content.edit");
   if (isResponse(ctx)) return ctx;
   const reason = await requireReason(request);
   if (isResponse(reason)) return reason;
 
   const { id } = await params;
-  const existing = await prisma.job.findUnique({ where: { id }, select: { slug: true } });
+  const existing = await prisma.job.findUnique({ where: { id }, select: { slug: true, status: true } });
   if (!existing) return jsonNoStore({ error: "Job not found" }, { status: 404 });
+  // Taking a live role off /jobs is a publishing decision too.
+  const liveDenied = refusePublishWithoutRights(ctx, null, existing.status);
+  if (liveDenied) return liveDenied;
 
   await mutateAs(ctx, {
     action: "job.delete",

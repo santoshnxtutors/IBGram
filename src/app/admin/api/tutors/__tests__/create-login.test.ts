@@ -105,4 +105,14 @@ describe("POST /admin/api/tutors", () => {
     expect((await response.json()).error).toMatch(/more than zero/);
     expect(h.writes).toEqual([]);
   });
+
+  it("refuses a rate or a currency from somebody without money.rates, and writes nothing", async () => {
+    for (const extra of [{ hourlyRate: 1500 }, { currency: "USD" }]) {
+      h.writes.length = 0;
+      const response = await create({ ...login, ...extra });
+      expect(response.status, JSON.stringify(extra)).toBe(403);
+      expect((await response.json()).error).toMatch(/finance access/i);
+      expect(h.writes).toEqual([]);
+    }
+  });
 });

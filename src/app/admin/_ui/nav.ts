@@ -64,7 +64,10 @@ export const NAV_GROUPS: NavGroup[] = [
     id: "people",
     label: "People",
     items: [
-      { label: "People & access", href: "/admin/people", capability: "people.view", keywords: "staff access roles levels grants permissions team users admins" },
+      { label: "People & access", href: "/admin/people", capability: "people.view", keywords: "staff access roles levels L0 L1 L2 L3 super admin role grants permissions team users admins" },
+      // Nested under People & access, so `isNavItemActive` lets the deeper
+      // href own this page rather than lighting both items.
+      { label: "Org chart", href: "/admin/people/hierarchy", capability: "people.view", keywords: "hierarchy org chart reporting line reports to manager team tree levels L0 L1 L2 L3 super admin role" },
       { label: "Tutors", href: "/admin/tutors", capability: "people.view", keywords: "teachers staff educators" },
       { label: "Tutor signups", href: "/admin/tutor-signups", capability: "people.view", keywords: "new tutor registrations" },
       { label: "Tutor applications", href: "/admin/tutor-applications", capability: "tutors.edit", keywords: "apply" },
@@ -304,8 +307,8 @@ export const NAV_GROUPS: NavGroup[] = [
     id: "system",
     label: "System",
     items: [
-      { label: "Roles & access review", href: "/admin/system/roles", capability: "access.manage", keywords: "capability matrix levels grants quarterly review who can what" },
-      { label: "Commission rules", href: "/admin/system/commission", capability: "automation.manage", keywords: "rate percentage flat fee global city tutor subject priority ladder effective take cut" },
+      { label: "Roles & levels", href: "/admin/system/roles", capability: "access.manage", keywords: "roles levels L0 L1 L2 L3 super admin role hierarchy org chart permissions capability matrix ceiling grants access review quarterly who can what" },
+      { label: "Commission rules", href: "/admin/system/commission", capability: "money.view", keywords: "rate percentage flat fee global city tutor subject priority ladder effective take cut" },
       { label: "Routing & SLA", href: "/admin/system/routing", capability: "automation.manage", keywords: "rules round robin least loaded skill match named escalation breach queue assign owner" },
       { label: "Scheduled reports", href: "/admin/system/reports", capability: "analytics.view", keywords: "report builder email schedule saved view daily weekly recurring" },
       { label: "Teams", href: "/admin/system/teams", capability: "people.view", keywords: "squads groups membership lead" },
@@ -378,7 +381,13 @@ export function isNavItemActive(item: NavItem, pathname: string): boolean {
     if (item.exact) return false;
     // "/admin" is every admin page's prefix, so it only ever matches exactly.
     if (candidate === "/admin") return false;
-    return current.startsWith(`${candidate}/`);
+    if (!current.startsWith(`${candidate}/`)) return false;
+    // A rail item nested below this one owns its own subtree: /admin/people
+    // keeps a person's page, /admin/people/hierarchy belongs to Org chart.
+    return !NAV_ITEMS.some((other) => {
+      const href = normalisePath(other.href);
+      return href.startsWith(`${candidate}/`) && (current === href || (!other.exact && current.startsWith(`${href}/`)));
+    });
   });
 }
 

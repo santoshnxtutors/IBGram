@@ -1,3 +1,4 @@
+import { BankKeyError, readKey, readStoredUpi } from "@/app/(dashboard)/tutor/_lib/bank-details";
 import { prisma } from "@/lib/db";
 import { isMissingColumnError, isMissingTableError } from "@/lib/db-errors";
 import { add, formatMoney, toMoney, zero, type Money } from "@/lib/money/decimal";
@@ -50,19 +51,31 @@ export type Payee = {
   unmigrated: string | null;
 };
 
-const MIGRATION_NOTE: Record<"bank" | "preferences", string> = {
+const MIGRATION_NOTE: Record<"bank" | "preferences" | "upiKey", string> = {
   bank: "Bank details are not switched on in this database yet (database/migrations/teacher/002-tutor-bank-account.sql).",
   preferences:
     "Payout preferences are not switched on in this database yet (database/migrations/teacher/003-tutor-payout-preferences.sql).",
+  upiKey:
+    "The tutor's UPI id is stored encrypted and this server cannot read it: BANK_DETAILS_KEY is missing or is not the key it was saved with.",
 };
+
+/**
+ * The UPI id as the tutor typed it. Saved encrypted since the payout-details
+ * change (`readStoredUpi`); older rows are plain text and read as they are.
+ * Throws `BankKeyError` when it is encrypted and this server cannot read it.
+ */
+function storedUpi(stored: string | null | undefined): string | null {
+  const raw = process.env.BANK_DETAILS_KEY;
+  return readStoredUpi(stored, raw ? readKey(raw) : null);
+}
 
 /** Why `method` cannot be used for this tutor, or null when it can. */
 export function destinationProblem(method: PayoutMethod, payee: Payee): string | null {
   if (method === "manual") return null;
   if (method === "upi") {
-    return payee.upiId
-      ? null
-      : "The tutor has no UPI id on file. They add one under Payouts; until then, pay by bank or record a manual payment.";
+    if (payee.upiId) return null;
+    if (payee.unmigrated === MIGRATION_NOTE.upiKey) return payee.unmigrated;
+    return "The tutor has no UPI id on file. They add one under Payouts; until then, pay by bank or record a manual payment.";
   }
   if (payee.bank) return null;
   // Only the bank table's absence explains a missing account; a missing
@@ -127,10 +140,18 @@ export async function loadPayee(tutorId: string): Promise<Payee> {
     unmigrated = MIGRATION_NOTE.bank;
   }
 
+  let upiId: string | null = null;
+  try {
+    upiId = storedUpi(tutor?.payoutUpiId);
+  } catch {
+    // Never ciphertext on screen, and never a guess: no UPI to pay to, and why.
+    unmigrated = MIGRATION_NOTE.upiKey;
+  }
+
   const method = tutor?.payoutMethod ?? "bank";
   return {
     method: isPayoutMethod(method) ? method : "bank",
-    upiId: tutor?.payoutUpiId?.trim() || null,
+    upiId,
     bank,
     minimum: tutor?.payoutMinimum === null || tutor?.payoutMinimum === undefined ? null : toMoney(tutor.payoutMinimum),
     currency: tutor?.currency || "INR",
@@ -250,8 +271,11 @@ export async function loadPayeeSecret(tutorId: string): Promise<{
   let upiId: string | null = null;
   try {
     const row = await prisma.tutor.findUnique({ where: { id: tutorId }, select: { payoutUpiId: true } });
-    upiId = row?.payoutUpiId?.trim() || null;
+    upiId = storedUpi(row?.payoutUpiId);
   } catch (caught) {
+    // A UPI id this server cannot decrypt is refused in words by the caller
+    // (`BankKeyError`), the same as an unreadable account number.
+    if (caught instanceof BankKeyError) throw caught;
     if (!isMissingColumnError(caught)) throw caught;
   }
 

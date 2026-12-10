@@ -116,7 +116,7 @@ export function Polls({ room, roomId, role, canModerate }: Props) {
           // nobody else; everything else is for the whole room.
           ...(to ? { destinationIdentities: [to] } : {}),
         },
-      );
+      ).catch(() => undefined);
     },
     [room],
   );

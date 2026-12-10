@@ -6,6 +6,7 @@ import {
   assignmentDraft,
   assignmentProblems,
   assignmentSummary,
+  type AssignmentDraft,
   type AssignmentTutor,
 } from "@/lib/admin/assignment";
 import { openConversation } from "@/lib/chat/service";
@@ -82,6 +83,24 @@ function text(form: FormData, key: string): string {
   return String(form.get(key) ?? "").trim();
 }
 
+/**
+ * A rate or pricing refusal, in words that carry no money.
+ *
+ * Both come from the pricing contract and can quote the tutor's rate or the
+ * package total ("INR 52,000 is above the per-order limit"), which a viewer
+ * without `money.rates` must not be shown — not even inside an error.
+ */
+function withoutMoney(problems: string[], draft: AssignmentDraft): string[] {
+  const tutor = draft.tutorName ?? "This tutor";
+  return problems.map((line) =>
+    line === draft.rateError
+      ? `${tutor}'s rate cannot be used for an assignment as it stands. Somebody with finance access has to set or fix it on their profile.`
+      : line === draft.quoteError
+        ? "This assignment cannot be priced as entered. Check the number of sessions, or ask somebody with finance access to look at the tutor's rate."
+        : line,
+  );
+}
+
 export async function assignTutorAction(form: FormData): Promise<AssignmentActionResult> {
   try {
     /**
@@ -94,6 +113,18 @@ export async function assignTutorAction(form: FormData): Promise<AssignmentActio
      */
     const note = text(form, "assignmentNote");
     const ctx = await requireConfirmed("students.edit", note);
+    // The rate is finance. Without money.rates an assignment is still made —
+    // at the tutor's own rate, priced here — but nothing it says back names a
+    // price, and setting one by hand is refused.
+    const mayRate = ctx.capabilities.has("money.rates");
+    if (!mayRate && text(form, "ratePerSession")) {
+      return {
+        ok: false,
+        error:
+          "Only staff with finance access can set the rate on an assignment. Leave it blank and the tutor's own rate is used.",
+        problems: [],
+      };
+    }
 
     const studentId = text(form, "studentId");
     const tutorId = text(form, "tutorId");
@@ -172,7 +203,8 @@ export async function assignTutorAction(form: FormData): Promise<AssignmentActio
       assignmentNote: note,
     });
 
-    const problems = assignmentProblems(draft);
+    const found = assignmentProblems(draft);
+    const problems = mayRate ? found : withoutMoney(found, draft);
     if (problems.length > 0) {
       return {
         ok: false,
@@ -268,7 +300,13 @@ export async function assignTutorAction(form: FormData): Promise<AssignmentActio
         : " Their chat could not be opened — use the pairing panel to try again."
       : ` ${tutor?.name ?? "The tutor"} has no login yet, so no chat was opened.`;
 
-    return { ok: true, message: `${summary}${chatLine}`, assignmentId: created.id, chatOpened };
+    // The summary names the rate and the total, so a viewer without
+    // money.rates is told what was assigned and not what it costs.
+    const told = mayRate
+      ? summary
+      : `${draft.tutorName ?? "The tutor"} assigned to ${draft.studentName ?? "the student"}: ` +
+        `${row.sessionsTotal} session${row.sessionsTotal === 1 ? "" : "s"} at their own rate.`;
+    return { ok: true, message: `${told}${chatLine}`, assignmentId: created.id, chatOpened };
   } catch (caught) {
     return { ok: false, error: describe(caught), problems: [] };
   }

@@ -62,6 +62,7 @@ const publishData = vi.fn(async () => {});
 const room = {
   on: () => room,
   off: () => room,
+  state: "connected",
   localParticipant: { publishData },
 };
 
@@ -107,6 +108,43 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.clearAllMocks();
+});
+
+describe("before the room has connected", () => {
+  it("sends nothing, then asks for the board and sends what was drawn once it connects", async () => {
+    // Found 9 Dec in e2e: LiveKit logs a send refused on a closed engine to the console itself.
+    cleanup();
+    publishData.mockClear();
+    const connected = new Set<() => void>();
+    const connecting = {
+      ...room,
+      state: "connecting",
+      on: (event: string, handler: () => void) => {
+        if (event === "connected") connected.add(handler);
+        return connecting;
+      },
+      off: (_event: string, handler: () => void) => {
+        connected.delete(handler);
+        return connecting;
+      },
+    };
+    render(<Board room={connecting as never} roomId="room-1" canDraw />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    await draw([stroke("early", 1)], 100);
+    expect(publishData).not.toHaveBeenCalled();
+
+    connecting.state = "connected";
+    await act(async () => {
+      for (const handler of connected) handler();
+    });
+    const bodies = publishData.mock.calls.map((call) => JSON.parse(new TextDecoder().decode((call as unknown as [Uint8Array])[0])));
+    expect(bodies).toEqual([{ catchUp: true }]);
+
+    await draw([stroke("early", 1), stroke("later", 1)], 100);
+    expect(frames()).toEqual([["early", "later"]]);
+  });
 });
 
 describe("while somebody draws", () => {

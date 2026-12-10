@@ -12,6 +12,13 @@ import type { MinorConsentOutcome } from "./privacy";
  *
  * A WITHDRAWN or REFUSED agreement is not overridable from the sheet: a parent
  * said no, and a tick typed by the student must not undo that.
+ *
+ * What the sheet's "record" step writes is a PENDING request, not an
+ * agreement: the student typed the address and ticked the box, so the guardian
+ * is emailed a single-use link (`guardian-consent.ts`) and the row only says
+ * they confirmed once they press it. The free demo still books meanwhile. The
+ * row carries no `grantedByUserId`, so neither pending nor confirmed ever
+ * clears the paid-package gate (`consentState` in privacy.ts).
  */
 
 export const guardianSchema = z.object({
@@ -54,4 +61,20 @@ export function demoConsentStep(
     return { kind: "ask", message: "Use your parent or guardian's own email address, not yours." };
   }
   return { kind: "record", guardianEmail: parsed.data.guardianEmail };
+}
+
+/** How long a guardian's confirmation link works, counted from the request. */
+export const GUARDIAN_LINK_TTL_MS = 7 * 24 * 60 * 60_000;
+
+export type GuardianLinkState = "pending" | "confirmed" | "expired" | "withdrawn";
+
+/** Where a guardian confirmation stands. Confirmed wins over everything else,
+ *  so a second press on a used link is answered "already confirmed". */
+export function guardianLinkState(
+  row: { createdAt: Date; confirmedAt: Date | null; revokedAt: Date | null },
+  now: Date,
+): GuardianLinkState {
+  if (row.confirmedAt) return "confirmed";
+  if (row.revokedAt) return "withdrawn";
+  return now.getTime() - row.createdAt.getTime() >= GUARDIAN_LINK_TTL_MS ? "expired" : "pending";
 }

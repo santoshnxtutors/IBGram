@@ -1,11 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { AlertTriangle, CheckCircle2, Trash2 } from "lucide-react";
+import { Field, InlineError, Panel, tutorButton, tutorField } from "@/components/tutor";
 import { changePassword, setPassword } from "@/lib/tutor/profile";
 import { useCurrentUser } from "@/lib/auth/useCurrentUser";
 
@@ -18,7 +15,7 @@ const REASONS = [
   "Other",
 ];
 
-const fieldCls = "h-11 rounded-xl";
+const heading = "text-[length:var(--ac-text-lg)] font-semibold";
 
 /**
  * Change password and permanently delete the account, for students and tutors.
@@ -27,6 +24,9 @@ const fieldCls = "h-11 rounded-xl";
  * a second "delete my account" is a second place for that flow to go wrong.
  * Both pages own their title and section label, so this renders the forms and
  * nothing around them — a heading here is a second title on the page.
+ *
+ * Built on the tutor primitives and the --ac tokens (light-only), which both
+ * portals load; the marketing site's shadcn kit does not belong in either.
  */
 export function AccountSettings({ showDelete = true }: { showDelete?: boolean } = {}) {
   return (
@@ -72,43 +72,45 @@ function ChangePasswordCard() {
   };
 
   return (
-    <Card className="border-border/50">
-      <CardHeader>
-        <CardTitle className="text-lg font-bold">{settingFirst ? "Set a password" : "Change password"}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {settingFirst && (
-          <p className="mb-4 text-sm text-muted-foreground">
-            You signed up with Google. Set a password to also log in with your email ({user?.email}) and password.
-          </p>
+    <Panel className="p-4 md:p-5">
+      <h3 className={heading} style={{ color: "var(--ac-ink)" }}>
+        {settingFirst ? "Set a password" : "Change password"}
+      </h3>
+      {settingFirst && (
+        <p className="mt-2 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+          You signed up with Google. Set a password to also log in with your email ({user?.email}) and password.
+        </p>
+      )}
+      {done && (
+        <div
+          role="status"
+          className="mt-4 flex items-center gap-2 rounded-[var(--ac-radius)] border px-4 py-3 text-[length:var(--ac-text-sm)] font-medium"
+          style={{ borderColor: "var(--ac-ok)", background: "var(--ac-ok-50)", color: "var(--ac-ok)" }}
+        >
+          <CheckCircle2 className="size-4 shrink-0" />
+          <span className="min-w-0">Password saved. You can now log in with your email and this password.</span>
+        </div>
+      )}
+      {error && <InlineError className="mt-4">{error}</InlineError>}
+      <form onSubmit={submit} className="mt-4 flex flex-col gap-4">
+        {!settingFirst && (
+          <Field id="current" label="Current password">
+            <input id="current" type="password" value={current} onChange={(e) => setCurrent(e.target.value)} {...tutorField()} autoComplete="current-password" required />
+          </Field>
         )}
-        {done && (
-          <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm font-medium text-emerald-800 dark:text-emerald-300">
-            <CheckCircle2 className="size-4" /> Password saved. You can now log in with your email and this password.
-          </div>
-        )}
-        {error && <div className="mb-4 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</div>}
-        <form onSubmit={submit} className="space-y-4">
-          {!settingFirst && (
-            <div className="space-y-1.5">
-              <Label htmlFor="current" className="text-xs">Current password</Label>
-              <Input id="current" type="password" value={current} onChange={(e) => setCurrent(e.target.value)} className={fieldCls} autoComplete="current-password" required />
-            </div>
-          )}
-          <div className="space-y-1.5">
-            <Label htmlFor="next" className="text-xs">New password</Label>
-            <Input id="next" type="password" value={next} onChange={(e) => setNext(e.target.value)} className={fieldCls} autoComplete="new-password" minLength={10} required />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="confirm" className="text-xs">Confirm new password</Label>
-            <Input id="confirm" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className={fieldCls} autoComplete="new-password" minLength={10} required />
-          </div>
-          <Button type="submit" disabled={busy} className="h-12 rounded-xl font-bold">
+        <Field id="next" label="New password">
+          <input id="next" type="password" value={next} onChange={(e) => setNext(e.target.value)} {...tutorField()} autoComplete="new-password" minLength={10} required />
+        </Field>
+        <Field id="confirm" label="Confirm new password">
+          <input id="confirm" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} {...tutorField()} autoComplete="new-password" minLength={10} required />
+        </Field>
+        <div>
+          <button type="submit" disabled={busy} {...tutorButton("primary", "min-h-11")}>
             {busy ? "Saving…" : settingFirst ? "Set password" : "Update password"}
-          </Button>
-        </form>
-      </CardContent>
-    </Card>
+          </button>
+        </div>
+      </form>
+    </Panel>
   );
 }
 
@@ -146,84 +148,83 @@ function DeleteAccountCard() {
     }
   };
 
+  const danger = { color: "var(--ac-danger)" } as const;
+
   return (
-    <Card id="delete-account" className="scroll-mt-20 border-destructive/30">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg font-bold text-destructive">
-          <Trash2 className="size-5" /> Delete account
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <p className="text-sm text-muted-foreground">
+    <div id="delete-account" className="scroll-mt-20">
+      <Panel className="p-4 md:p-5">
+        <h3 className={`${heading} flex items-center gap-2`} style={danger}>
+          <Trash2 className="size-5 shrink-0" /> Delete account
+        </h3>
+        <p className="mt-2 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
           Permanently delete your IB Gram account
           {isTutor ? ", your tutor profile and its public page on the Find a Tutor directory" : " and your student profile"}, together
           with all your demo requests and bookings. This cannot be undone.
         </p>
 
         {!open ? (
-          <Button variant="outline" onClick={() => setOpen(true)} className="h-11 rounded-xl border-destructive/40 font-bold text-destructive hover:bg-destructive/10 hover:text-destructive">
+          <button type="button" onClick={() => setOpen(true)} {...tutorButton("ghost", "mt-4 min-h-11")} style={{ ...tutorButton("ghost").style, ...danger, borderColor: "var(--ac-danger)" }}>
             Delete my account
-          </Button>
+          </button>
         ) : (
-          <div className="space-y-4 rounded-2xl border border-destructive/30 bg-destructive/5 p-4">
-            <div className="flex items-start gap-2 text-sm font-semibold text-destructive">
+          <div
+            className="mt-4 flex flex-col gap-4 rounded-[var(--ac-radius)] border p-4"
+            style={{ borderColor: "var(--ac-danger)", background: "var(--ac-danger-50)" }}
+          >
+            <div className="flex items-start gap-2 text-[length:var(--ac-text-sm)] font-semibold" style={danger}>
               <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-              Before you go: tell us why you are leaving, then confirm.
+              <span className="min-w-0">Before you go: tell us why you are leaving, then confirm.</span>
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="reason" className="text-xs">Why are you deleting your account? *</Label>
-              <select
-                id="reason"
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary"
-              >
+            <Field id="reason" label="Why are you deleting your account? *">
+              <select id="reason" value={reason} onChange={(e) => setReason(e.target.value)} {...tutorField()}>
                 <option value="">Choose a reason…</option>
                 {REASONS.map((r) => (
                   <option key={r} value={r}>{r}</option>
                 ))}
               </select>
-            </div>
+            </Field>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="feedback" className="text-xs">Anything we could have done better? (optional)</Label>
+            <Field id="feedback" label="Anything we could have done better? (optional)">
               <textarea
                 id="feedback"
                 value={feedback}
                 onChange={(e) => setFeedback(e.target.value)}
                 maxLength={1000}
-                className="min-h-[80px] w-full resize-none rounded-xl border border-border bg-background p-3 text-sm outline-none focus:border-primary"
+                {...tutorField("h-auto min-h-[80px] resize-none py-2")}
               />
-            </div>
+            </Field>
 
-            <label className="flex items-start gap-2.5 text-sm text-foreground">
-              <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} className="mt-1 size-4 accent-[var(--destructive)]" />
-              I understand my account{isTutor ? ", tutor profile" : ""} and bookings will be permanently deleted and cannot be recovered.
+            <label className="flex items-start gap-2.5 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink)" }}>
+              <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} className="mt-1 size-4 shrink-0" />
+              <span className="min-w-0">
+                I understand my account{isTutor ? ", tutor profile" : ""} and bookings will be permanently deleted and cannot be recovered.
+              </span>
             </label>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="typed" className="text-xs">Type <span className="font-black">DELETE</span> to confirm</Label>
-              <Input id="typed" value={typed} onChange={(e) => setTyped(e.target.value)} className={fieldCls} autoComplete="off" placeholder="DELETE" />
-            </div>
+            <Field id="typed" label="Type DELETE to confirm">
+              <input id="typed" value={typed} onChange={(e) => setTyped(e.target.value)} {...tutorField()} autoComplete="off" placeholder="DELETE" />
+            </Field>
 
-            {error && <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</div>}
+            {error && <InlineError>{error}</InlineError>}
 
             <div className="flex flex-wrap gap-2">
-              <Button
+              <button
+                type="button"
                 onClick={remove}
                 disabled={!ready || busy}
-                className="h-11 rounded-xl bg-destructive font-bold text-white hover:bg-destructive/90 disabled:opacity-50"
+                className={tutorButton("primary", "min-h-11 disabled:opacity-50").className}
+                style={{ background: "var(--ac-danger)", borderColor: "var(--ac-danger)", color: "var(--ac-ink-on-fill)" }}
               >
                 {busy ? "Deleting…" : "Permanently delete account"}
-              </Button>
-              <Button variant="ghost" onClick={() => setOpen(false)} disabled={busy} className="h-11 rounded-xl font-bold">
+              </button>
+              <button type="button" onClick={() => setOpen(false)} disabled={busy} {...tutorButton("ghost", "min-h-11")}>
                 Cancel
-              </Button>
+              </button>
             </div>
           </div>
         )}
-      </CardContent>
-    </Card>
+      </Panel>
+    </div>
   );
 }

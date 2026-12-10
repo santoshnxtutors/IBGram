@@ -112,9 +112,8 @@ export async function reportGradeAction({
  * history. It is the evidence that a lesson happened and what was taught,
  * which is what the event stream puts in place of a recording.
  *
- * Written by whichever participant is drawing. An observer cannot: their token
- * forbids publishing, so they never produce board changes, and the role check
- * below means a forged call from one cannot write either.
+ * Written by the tutor only — the one seat that draws. An observer's token
+ * forbids publishing, and the role check below refuses every other seat.
  */
 export async function snapshotBoardAction({
   roomId,
@@ -124,10 +123,11 @@ export async function snapshotBoardAction({
   elements: unknown[];
 }): Promise<void> {
   const participant = await participantOf(roomId);
-  // An observer may read the board and never write to it — the same rule the
-  // token enforces in the room, restated because this is a separate entry
-  // point and a server action is a public endpoint.
-  if (!participant || participant.invisible) return;
+  // Only the visible tutor draws (`canDraw` in Classroom.tsx), so only the
+  // tutor's still is evidence. A student or parent seat posting crafted
+  // elements would otherwise become the class record, the picture on a doubt
+  // in homework, and the board a tutor gets back when theirs comes back empty.
+  if (!participant || participant.invisible || participant.role !== "tutor") return;
 
   /**
    * A ceiling, because this is a public endpoint taking an array.
@@ -244,7 +244,10 @@ export async function recordChannelAction({
   // Allow-listed, because this string becomes `StudioEvent.kind` and the
   // timeline is read back by kind. An open column would let a caller write
   // rows that masquerade as a moderation action.
-  if (!(SIGNAL_KINDS as readonly string[]).includes(kind) && kind !== "chat") return;
+  // Chat is NOT here: it lives in the classroom Thread (`classroom-chat.ts`),
+  // where unsend and the thread view can see it. A `chat` event written here
+  // would be a second, uneditable record of words nobody sent through chat.
+  if (!(SIGNAL_KINDS as readonly string[]).includes(kind)) return;
 
   const participant = await participantOf(roomId);
   // An observer sends nothing. Their token forbids publishing and the SFU
@@ -259,7 +262,7 @@ export async function recordChannelAction({
   if (kind === "hand.clear" && (participant.role !== "tutor" || !whose)) return;
 
   const body = typeof text === "string" ? text.trim().slice(0, 1_000) : "";
-  if ((kind === "chat" || kind === "doubt.pin") && !body) return;
+  if (kind === "doubt.pin" && !body) return;
   const clientId = kind === "doubt.pin" && typeof id === "string" ? id.slice(0, 64) : "";
 
   // The lesson's record ends with the lesson.

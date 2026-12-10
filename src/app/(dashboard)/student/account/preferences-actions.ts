@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { columnReady } from "@/lib/admin/schema-ready";
-import { getServerUser } from "@/lib/auth/server";
+import { getStudentUser } from "@/lib/student/viewer";
 import { prisma } from "@/lib/db";
 import { LANGUAGE_CODES, languageLabel } from "@/lib/student/languages";
 
@@ -16,7 +16,7 @@ const languageSchema = z.object({
 
 /** The signed-in account's language. Never a child's: keyed to the session only. */
 export async function setPreferredLanguage(_previous: unknown, form: FormData): Promise<PreferenceResult> {
-  const user = await getServerUser().catch(() => null);
+  const user = await getStudentUser().catch(() => null);
   if (!user) return { ok: false, error: "Please sign in again." };
 
   const parsed = languageSchema.safeParse({ language: form.get("language") ?? "" });

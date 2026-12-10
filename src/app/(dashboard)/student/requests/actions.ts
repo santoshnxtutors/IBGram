@@ -22,7 +22,7 @@ import { revalidatePath } from "next/cache";
 import { Curriculum } from "@prisma/client";
 
 import { MODES, URGENCIES } from "@/app/(dashboard)/tutor/_lib/t2-data";
-import { getServerUser } from "@/lib/auth/server";
+import { getStudentUser } from "@/lib/student/viewer";
 import { prisma } from "@/lib/db";
 import { isMissingSchema } from "@/lib/student/payments";
 import { STATE_LABELS, canTransition, type ProposalState } from "@/lib/tutor/proposal-state";
@@ -92,7 +92,7 @@ const FAILED = "We could not save that. Please try again, or message the team.";
  * whether anything was posted.
  */
 export async function postStudentRequest(form: FormData): Promise<Reply> {
-  const user = await getServerUser();
+  const user = await getStudentUser();
   if (!user?.id) return { ok: false, error: "Please sign in again." };
   // The layout redirects a tutor away from this page; it does not guard the
   // endpoint, and a tutor's own name in the feed is the confusion this stops.
@@ -241,7 +241,7 @@ const EXPIRABLE = (Object.keys(STATE_LABELS) as ProposalState[]).filter(
  * again if the family ever asks again.
  */
 export async function closeStudentRequest(input: { requestId: string; outcome: string }): Promise<Reply> {
-  const user = await getServerUser();
+  const user = await getStudentUser();
   if (!user?.id) return { ok: false, error: "Please sign in again." };
   if (!OUTCOMES.has(input.outcome)) return { ok: false, error: "Say why you are closing it." };
 
