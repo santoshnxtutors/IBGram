@@ -25,14 +25,14 @@ export function WithdrawButton({ proposalId }: { proposalId: string }) {
 
   if (result?.ok) {
     return (
-      <p role="status" style={{ color: "var(--ac-ink-2)" }}>
+      <p role="status" className="text-[14px]" style={{ color: "var(--ac-ink-2)" }}>
         {result.message}
       </p>
     );
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+    <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row-reverse sm:items-center sm:gap-3">
       <button
         type="button"
         disabled={pending}
@@ -41,12 +41,12 @@ export function WithdrawButton({ proposalId }: { proposalId: string }) {
           form.set("proposalId", proposalId);
           start(async () => setResult(await withdrawProposalAction(form)));
         }}
-        {...tutorButton("ghost")}
+        {...tutorButton("ghost", "w-full sm:w-auto")}
       >
         {pending ? "Withdrawing…" : "Withdraw"}
       </button>
       {result && !result.ok && (
-        <span role="alert" style={{ color: "var(--ac-danger)" }}>
+        <span role="alert" className="text-[14px] font-medium" style={{ color: "var(--ac-danger)" }}>
           {result.error}
         </span>
       )}

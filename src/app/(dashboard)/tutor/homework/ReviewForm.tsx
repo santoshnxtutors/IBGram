@@ -47,7 +47,7 @@ export function ReviewForm({
   }
 
   return (
-    <form action={submit} className="mt-3 flex flex-col gap-3">
+    <form action={submit} className="mt-4 flex flex-col gap-3 border-t pt-4" style={{ borderColor: "var(--ac-line)" }}>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-[160px_minmax(0,1fr)]">
         <Field id={`mark-${submissionId}`} label="Mark">
           <input
@@ -74,7 +74,7 @@ export function ReviewForm({
 
       {error && <InlineError>{error}</InlineError>}
       {saved && (
-        <p role="status" className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ok)" }}>
+        <p role="status" className="text-[14px] font-semibold" style={{ color: "var(--tu-money)" }}>
           {saved}
         </p>
       )}

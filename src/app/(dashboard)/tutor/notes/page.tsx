@@ -11,6 +11,13 @@ import { loadNoteDesk, loadReportStudents, tutorScope, type NoteDesk as NoteDesk
 export const metadata: Metadata = { title: "Lesson notes" };
 export const dynamic = "force-dynamic";
 
+/**
+ * Coming back to this page within 30 seconds reuses the copy the browser already
+ * has instead of waiting on the server again. Anything the tutor changes runs a
+ * server action that calls revalidatePath, which drops the copy.
+ */
+export const unstable_dynamicStaleTime = 30;
+
 /** The recent end of the desk's sixty days, which is the part anybody reopens. */
 const RECORDS_SHOWN = 12;
 
@@ -54,10 +61,10 @@ export default async function TutorNotesPage() {
       : [];
 
   return (
-    <div className="flex flex-col gap-7">
+    <div className="flex flex-col gap-6 md:gap-8">
       <PageTitle
         title="Lesson notes"
-        lede="What was taught, what was set, and what you privately thought. The family sees the topics and the homework; the private note stays with you, and the weekly report is built from the rest."
+        lede="What you taught, what you set, and what you privately thought. The family sees the topics and the homework; the private note stays with you, and the weekly report is built from the rest."
       >
         <TeachingNav />
       </PageTitle>
@@ -74,7 +81,7 @@ export default async function TutorNotesPage() {
 
           {records.length > 0 && (
             <Section label="What we covered">
-              <p className="mb-2 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+              <p className="mb-3 max-w-[64ch] text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
                 Each class as it is kept instead of a recording: the boards the room saved, the questions your student
                 pinned, and your note. Your private note is not on it.
               </p>
@@ -83,17 +90,14 @@ export default async function TutorNotesPage() {
                   {records.map((row, index) => (
                     <li
                       key={row.session.id}
-                      className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-3 py-2.5 ${index > 0 ? "border-t" : ""}`}
+                      className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3.5 md:px-5 ${index > 0 ? "border-t" : ""}`}
                       style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}
                     >
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold" style={{ color: "var(--ac-ink)" }}>
                           {row.session.subject} · {row.session.studentName}
                         </span>
-                        <span
-                          className="ac-num block truncate text-[length:var(--ac-text-xs)] tabular-nums"
-                          style={{ color: "var(--ac-ink-3)" }}
-                        >
+                        <span className="tu-fig mt-0.5 block truncate text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
                           {row.session.date} {row.session.clock}
                         </span>
                       </span>

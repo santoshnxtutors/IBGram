@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { FileText } from "lucide-react";
 
 import { EmptyInvite, NotMigrated, PageTitle, Panel, Section, Spine } from "@/components/tutor";
 
@@ -10,46 +11,70 @@ import { MIGRATION_PENDING, tutorScope } from "../_lib/t3-data";
 export const metadata: Metadata = { title: "Homework" };
 export const dynamic = "force-dynamic";
 
+/**
+ * Coming back to this page within 30 seconds reuses the copy the browser already
+ * has instead of waiting on the server again. Anything the tutor changes runs a
+ * server action that calls revalidatePath, which drops the copy.
+ */
+export const unstable_dynamicStaleTime = 30;
+
 /** One piece of handed-in work: what was set, what came back, and the review. */
 function Work({ item }: { item: HandedIn }) {
   return (
-    <div className="px-3 py-3">
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+    <div className="px-4 py-3.5 md:px-5">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold" style={{ color: "var(--ac-ink)" }}>
             {item.subject} · {item.studentName}
           </span>
-          <span className="ac-num block text-[length:var(--ac-text-xs)] tabular-nums" style={{ color: "var(--ac-ink-3)" }}>
-            Set in the class on {item.setOn}
-            {item.due ? ` · due ${item.due}` : " · no due date"}
+          <span className="mt-0.5 block text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+            Set in the class on <span className="tu-fig">{item.setOn}</span>
+            {item.due ? (
+              <>
+                {" "}
+                · due <span className="tu-fig">{item.due}</span>
+              </>
+            ) : (
+              " · no due date"
+            )}
           </span>
         </span>
         <span
-          className="ac-num shrink-0 text-[length:var(--ac-text-sm)] tabular-nums"
-          style={{ color: item.late ? "var(--ac-warn)" : "var(--ac-ink-3)" }}
+          className="inline-flex min-h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold"
+          style={
+            item.late
+              ? { background: "var(--tu-attention-soft)", color: "var(--ac-ink)" }
+              : { background: "var(--ac-surface-2)", color: "var(--ac-ink-2)" }
+          }
         >
-          {item.late ? "Handed in late" : "Handed in"} · {item.submittedAt}
+          {item.late && <span aria-hidden className="size-1.5 rounded-full" style={{ background: "var(--tu-attention)" }} />}
+          {item.late ? "Handed in late" : "Handed in"} · <span className="tu-fig">{item.submittedAt}</span>
         </span>
       </div>
 
-      <p className="mt-1.5 whitespace-pre-line text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+      {/* What was set, in a sunk well, so the student's answer below reads as theirs. */}
+      <p
+        className="mt-3 whitespace-pre-line rounded-[var(--ac-radius-sm)] px-3 py-2 text-[13px]"
+        style={{ background: "var(--ac-surface-2)", color: "var(--ac-ink-2)" }}
+      >
         {item.homework}
       </p>
       {item.body && (
-        <p className="mt-2 whitespace-pre-line" style={{ color: "var(--ac-ink)" }}>
+        <p className="mt-3 whitespace-pre-line" style={{ color: "var(--ac-ink)" }}>
           {item.body}
         </p>
       )}
       {item.files.length > 0 && (
-        <ul className="mt-2 flex flex-col gap-1">
+        <ul className="mt-3 flex flex-col gap-1.5">
           {item.files.map((file) => (
-            <li key={file.url} className="min-w-0 truncate text-[length:var(--ac-text-sm)]">
+            <li key={file.url} className="flex min-w-0 items-center gap-2 text-[14px]">
+              <FileText className="size-4 shrink-0" aria-hidden style={{ color: "var(--ac-ink-3)" }} />
               <a
                 href={file.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="underline underline-offset-2"
-                style={{ color: "var(--ac-navy-500)" }}
+                className="min-w-0 truncate font-semibold underline underline-offset-2"
+                style={{ color: "var(--ac-navy-700)" }}
               >
                 {file.name}
               </a>
@@ -73,7 +98,7 @@ function WorkList({ items, state }: { items: HandedIn[]; state: "attention" | "d
             className={index > 0 ? "border-t" : undefined}
             style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}
           >
-            <Spine state={state}>
+            <Spine state={state} className="pl-0">
               <Work item={item} />
             </Spine>
           </li>
@@ -88,10 +113,10 @@ export default async function TutorHomeworkPage() {
   const handedIn = scope ? await loadHandedIn(scope) : null;
 
   return (
-    <div className="flex flex-col gap-7">
+    <div className="flex flex-col gap-6 md:gap-8">
       <PageTitle
         title="Homework"
-        lede="What your students handed in. Give a mark, a line of feedback, or both — the student is told, and sees it under the homework on their Classes page."
+        lede="What your students handed in. Give a mark, a line of feedback, or both — the student is told and sees it under the homework on their Classes page."
       >
         <TeachingNav />
       </PageTitle>

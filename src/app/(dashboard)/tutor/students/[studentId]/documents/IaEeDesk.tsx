@@ -4,13 +4,10 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { EmptyInvite, InlineError, Panel, Section, Timestamp, tutorButton } from "@/components/tutor";
+import { EmptyInvite, InlineError, Panel, Section, Timestamp, tutorButton, tutorField } from "@/components/tutor";
 
 import { createIaEeDocumentAction, restoreIaEeRevisionAction, saveIaEeDocumentAction } from "../../../_lib/iaee-actions";
 import type { IaEeView } from "../../../_lib/iaee-data";
-
-const FIELD = "min-h-11 w-full rounded-[var(--ac-radius-sm)] border px-3 text-[length:var(--ac-text-base)]";
-const FIELD_STYLE = { borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" };
 
 type Answer = { ok: true; message: string; id?: string } | { ok: false; error: string };
 
@@ -61,10 +58,14 @@ export function IaEeDesk({ view }: { view: IaEeView }) {
   const open = view.open;
 
   return (
-    <div className="flex flex-col gap-7">
+    <div className="flex flex-col gap-6 md:gap-8">
       {error && <InlineError>{error}</InlineError>}
       {message && (
-        <p role="status" style={{ color: "var(--ac-ok)" }}>
+        <p
+          role="status"
+          className="rounded-[var(--ac-radius-sm)] px-3 py-2 text-[14px]"
+          style={{ background: "var(--tu-money-soft)", color: "var(--tu-money)" }}
+        >
           {message}
         </p>
       )}
@@ -74,35 +75,53 @@ export function IaEeDesk({ view }: { view: IaEeView }) {
           {view.documents.length > 0 && (
             <Panel>
               <ul>
-                {view.documents.map((doc, index) => (
-                  <li
-                    key={doc.id}
-                    className={`flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-2.5 ${index > 0 ? "border-t" : ""}`}
-                    style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}
-                  >
-                    <Link
-                      href={`${base}?doc=${doc.id}`}
-                      aria-current={open?.id === doc.id ? "page" : undefined}
-                      className="min-w-0 truncate font-semibold"
-                      style={{ color: open?.id === doc.id ? "var(--ac-ink)" : "var(--ac-azure-600)" }}
+                {view.documents.map((doc, index) => {
+                  const current = open?.id === doc.id;
+                  return (
+                    <li
+                      key={doc.id}
+                      className={index > 0 ? "border-t" : ""}
+                      style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}
                     >
-                      {doc.title}
-                    </Link>
-                    <span className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
-                      Updated <Timestamp value={doc.updatedAt} />
-                    </span>
-                  </li>
-                ))}
+                      {/* The whole row is the target; the open document sits
+                          on the sunk surface with a navy edge. */}
+                      <Link
+                        href={`${base}?doc=${doc.id}`}
+                        aria-current={current ? "page" : undefined}
+                        className="tu-row-link flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-0.5 px-4 py-3 md:px-5"
+                        style={
+                          current
+                            ? { background: "var(--ac-surface-2)", boxShadow: "inset 3px 0 0 var(--ac-navy-900)" }
+                            : undefined
+                        }
+                      >
+                        <span
+                          className="min-w-0 truncate font-semibold"
+                          style={{ color: current ? "var(--ac-navy-900)" : "var(--ac-navy-700)" }}
+                        >
+                          {doc.title}
+                        </span>
+                        <span className="shrink-0 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+                          Updated <Timestamp value={doc.updatedAt} className="tu-fig" />
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
             </Panel>
           )}
           {view.writable ? (
-            <form onSubmit={create} className="flex flex-col gap-2 sm:flex-row sm:items-end">
-              <label className="flex min-w-0 flex-1 flex-col gap-1">
+            <form onSubmit={create} className="tu-panel flex flex-col gap-3 p-4 sm:flex-row sm:items-end md:px-5">
+              <label className="flex min-w-0 flex-1 flex-col gap-1.5">
                 <span className="ac-section">New document title</span>
-                <input name="title" required maxLength={200} placeholder="e.g. Physics IA draft" className={FIELD} style={FIELD_STYLE} />
+                <input name="title" required maxLength={200} placeholder="e.g. Physics IA draft" {...tutorField()} />
               </label>
-              <button type="submit" disabled={pending} {...tutorButton(view.documents.length ? "ghost" : "primary")}>
+              <button
+                type="submit"
+                disabled={pending}
+                {...tutorButton(view.documents.length ? "ghost" : "primary", "w-full sm:w-auto")}
+              >
                 Start a document
               </button>
             </form>
@@ -118,27 +137,33 @@ export function IaEeDesk({ view }: { view: IaEeView }) {
 
       {open && (
         <Section label="Draft">
-          <form key={`${open.id}:${open.version}`} onSubmit={save} className="flex flex-col gap-3">
+          <form key={`${open.id}:${open.version}`} onSubmit={save} className="tu-panel flex flex-col gap-4 p-4 md:p-5">
             <input type="hidden" name="documentId" value={open.id} />
             <input type="hidden" name="version" value={open.version} />
-            <label className="flex flex-col gap-1">
+            <label className="flex flex-col gap-1.5">
               <span className="ac-section">Title</span>
-              <input name="title" required maxLength={200} defaultValue={open.title} readOnly={!view.writable} className={FIELD} style={FIELD_STYLE} />
+              <input
+                name="title"
+                required
+                maxLength={200}
+                defaultValue={open.title}
+                readOnly={!view.writable}
+                {...tutorField()}
+              />
             </label>
-            <label className="flex flex-col gap-1">
+            <label className="flex flex-col gap-1.5">
               <span className="ac-section">Text — leave a blank line between paragraphs</span>
               <textarea
                 name="text"
                 rows={18}
                 defaultValue={open.text}
                 readOnly={!view.writable}
-                className={`${FIELD} py-2 leading-relaxed`}
-                style={FIELD_STYLE}
+                {...tutorField("h-auto py-2.5 leading-relaxed")}
               />
             </label>
             {view.writable && (
-              <div>
-                <button type="submit" disabled={pending} {...tutorButton("primary")}>
+              <div className="flex sm:justify-end">
+                <button type="submit" disabled={pending} {...tutorButton("primary", "w-full sm:w-auto")}>
                   {pending ? "Saving…" : "Save draft"}
                 </button>
               </div>
@@ -150,21 +175,26 @@ export function IaEeDesk({ view }: { view: IaEeView }) {
       {open && (
         <Section label={`History · ${open.revisions.length}`}>
           {open.revisions.length === 0 ? (
-            <p style={{ color: "var(--ac-ink-2)" }}>No saved drafts yet. Each save adds one here.</p>
+            <p className="tu-panel px-4 py-4 md:px-5" style={{ color: "var(--ac-ink-2)" }}>
+              No saved drafts yet. Each save adds one here.
+            </p>
           ) : (
             <Panel>
               <ul>
                 {open.revisions.map((rev, index) => (
                   <li
                     key={rev.id}
-                    className={`flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 py-3 ${index > 0 ? "border-t" : ""}`}
+                    className={`flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 py-3.5 md:px-5 ${index > 0 ? "border-t" : ""}`}
                     style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}
                   >
                     <span className="min-w-0 flex-1 basis-[60%]">
-                      <span className="block text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
-                        {rev.author} · <Timestamp value={rev.createdAt} />
+                      <span className="block text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+                        <span className="font-semibold" style={{ color: "var(--ac-ink-2)" }}>
+                          {rev.author}
+                        </span>{" "}
+                        · <Timestamp value={rev.createdAt} className="tu-fig" />
                       </span>
-                      <span className="mt-0.5 block break-words text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+                      <span className="mt-1 block break-words text-[14px]" style={{ color: "var(--ac-ink-2)" }}>
                         {rev.preview || "(empty)"}
                       </span>
                     </span>
@@ -174,7 +204,7 @@ export function IaEeDesk({ view }: { view: IaEeView }) {
                         disabled={pending}
                         onClick={() => restore(rev.id)}
                         aria-label={`Restore the draft saved by ${rev.author}`}
-                        {...tutorButton("ghost")}
+                        {...tutorButton("ghost", "w-full sm:w-auto")}
                       >
                         Restore
                       </button>

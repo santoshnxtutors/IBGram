@@ -46,7 +46,7 @@ describe("tutorField", () => {
   it("carries the house colours and keeps the browser's focus outline", () => {
     const { className, style } = tutorField();
 
-    expect(style).toEqual({ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" });
+    expect(style).toEqual({ borderColor: "var(--tu-line-input, var(--ac-line-strong))", background: "var(--ac-surface)", color: "var(--ac-ink)" });
     // Outside the tutor shell nothing replaces the outline, so resetting it
     // here would leave a field with no visible focus at all.
     expect(className).not.toMatch(/\boutline-(none|hidden)\b/);

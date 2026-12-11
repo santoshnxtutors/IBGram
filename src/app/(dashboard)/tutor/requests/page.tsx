@@ -11,6 +11,13 @@ import { RequestList, type RequestCard } from "./RequestFeed";
 export const metadata: Metadata = { title: "Requests in my subjects" };
 export const dynamic = "force-dynamic";
 
+/**
+ * Coming back to this page within 30 seconds reuses the copy the browser already
+ * has instead of waiting on the server again. Anything the tutor changes runs a
+ * server action that calls revalidatePath, which drops the copy.
+ */
+export const unstable_dynamicStaleTime = 30;
+
 /** What each wholesale block is called, and the one place that lifts it. */
 const BLOCKED: Record<NonNullable<MatchBlock>, { title: string; href: string; cta: string }> = {
   unverified: { title: "Verification comes first", href: "/tutor/profile", cta: "Open my profile" },

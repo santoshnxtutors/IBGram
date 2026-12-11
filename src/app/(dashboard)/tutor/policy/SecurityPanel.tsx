@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { Download, Laptop, LogOut } from "lucide-react";
 
-import { EmptyInvite, InlineError, Panel, Section, Spine, StatusDot, tutorButton } from "@/components/tutor";
+import { EmptyInvite, InlineError, Panel, Section, Spine, tutorButton } from "@/components/tutor";
 
 import { downloadMyData, revokeDevice } from "../_lib/t5-actions";
 
@@ -85,18 +85,22 @@ export function SecurityPanel({ devices }: { devices: Device[] }) {
   };
 
   return (
-    <div className="flex flex-col gap-7">
+    <div className="flex min-w-0 flex-col">
       <Section
         label={`Where you are signed in · ${devices.filter((d) => !d.revoked).length}`}
         action={
           <button type="button" disabled={pending} onClick={download} {...tutorButton("ghost")}>
-            <Download className="size-4" /> Download my data
+            <Download aria-hidden className="size-4" /> Download my data
           </button>
         }
       >
         {error && <InlineError>{error}</InlineError>}
         {note && !error && (
-          <p role="status" className="mb-3 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ok)" }}>
+          <p
+            role="status"
+            className="mb-3 rounded-[var(--ac-radius)] px-4 py-3 text-[14px] font-semibold"
+            style={{ background: "var(--tu-money-soft)", color: "var(--tu-money)" }}
+          >
             {note}
           </p>
         )}
@@ -112,26 +116,33 @@ export function SecurityPanel({ devices }: { devices: Device[] }) {
               {devices.map((device, index) => (
                 <li key={device.id} className={index > 0 ? "border-t" : ""} style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}>
                   <Spine state={device.revoked ? "idle" : "active"}>
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-                      <Laptop className="size-4 shrink-0" style={{ color: "var(--ac-ink-3)" }} />
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 md:px-5">
+                      <Laptop aria-hidden className="size-4 shrink-0" style={{ color: "var(--ac-ink-3)" }} />
                       <span className="min-w-0 flex-1 basis-[55%]">
                         <span className="block truncate font-semibold" style={{ color: "var(--ac-ink)" }}>
                           {describeAgent(device.userAgent)}
                         </span>
-                        <span className="block truncate text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
-                          {device.ipAddress ?? "address not recorded"} · signed in{" "}
-                          {new Date(device.createdAt).toLocaleDateString("en-IN", {
-                            day: "numeric",
-                            month: "short",
-                            year: "numeric",
-                          })}
+                        <span className="block truncate text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+                          <span className="tu-fig">{device.ipAddress ?? "address not recorded"}</span> · signed in{" "}
+                          <span className="tu-fig">
+                            {new Date(device.createdAt).toLocaleDateString("en-IN", {
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                            })}
+                          </span>
                         </span>
                       </span>
                       {device.revoked ? (
-                        <StatusDot tone="idle" label="signed out" />
+                        <span
+                          className="inline-flex min-h-6 items-center whitespace-nowrap rounded-full px-2.5 text-[12px] font-semibold"
+                          style={{ background: "var(--ac-surface-2)", color: "var(--ac-ink-2)" }}
+                        >
+                          Signed out
+                        </span>
                       ) : (
                         <button type="button" disabled={pending} onClick={() => signOut(device.id)} {...tutorButton("ghost")}>
-                          <LogOut className="size-4" /> Sign out
+                          <LogOut aria-hidden className="size-4" /> Sign out
                         </button>
                       )}
                     </div>
@@ -142,7 +153,7 @@ export function SecurityPanel({ devices }: { devices: Device[] }) {
           </Panel>
         )}
 
-        <p className="mt-2 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+        <p className="mt-2 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
           Signing a device out does not delete the record of it. A security log that erases itself when you use it is
           not a security log.
         </p>

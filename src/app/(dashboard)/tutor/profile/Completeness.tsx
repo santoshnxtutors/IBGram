@@ -92,39 +92,43 @@ export function Completeness(props: Props) {
   const tone = verdict.canPublish ? "ok" : verdict.percent >= PUBLISH_THRESHOLD / 2 ? "info" : "warn";
 
   return (
-    <div className="flex flex-col gap-2.5">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+    <div className="tu-panel flex flex-col gap-3 px-4 py-4 md:px-6 md:py-5">
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <span className="flex items-baseline gap-2">
-          <span className="ac-num text-[length:var(--ac-text-lg)] font-semibold" style={{ color: "var(--ac-ink)" }}>
+          <span className="tu-fig-xl" style={{ color: "var(--ac-navy-900)" }}>
             {verdict.percent}%
           </span>
-          <span className="ac-section">complete</span>
+          <span className="text-[14px] font-semibold" style={{ color: "var(--ac-ink-2)" }}>
+            complete
+          </span>
         </span>
-        <StatusDot
-          tone={verdict.canPublish ? "ok" : "warn"}
-          label={verdict.canPublish ? "Ready to publish" : `${PUBLISH_THRESHOLD}% needed to publish`}
-        />
+        <span className="text-[14px]">
+          <StatusDot
+            tone={verdict.canPublish ? "ok" : "warn"}
+            label={verdict.canPublish ? "Ready to publish" : `${PUBLISH_THRESHOLD}% needed to publish`}
+          />
+        </span>
       </div>
 
       <TrackMeter value={verdict.percent} max={100} tone={tone} />
 
-      <p className="max-w-[62ch]" style={{ color: "var(--ac-ink-2)" }}>
-        {verdict.summary}
-        {next?.hint && <> {next.hint}</>}
-      </p>
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <p className="max-w-[64ch] text-[14px]" style={{ color: "var(--ac-ink-2)" }}>
+          {verdict.summary}
+          {next?.hint && <> {next.hint}</>}
+        </p>
 
-      {props.published && props.slug && (
-        <p>
+        {props.published && props.slug && (
           <Link
             href={`/tutor-profile/${props.slug}/`}
             target="_blank"
             rel="noreferrer"
-            {...tutorButton("ghost")}
+            {...tutorButton("ghost", "shrink-0 self-start md:self-auto")}
           >
             Preview as a visitor
           </Link>
-        </p>
-      )}
+        )}
+      </div>
     </div>
   );
 }

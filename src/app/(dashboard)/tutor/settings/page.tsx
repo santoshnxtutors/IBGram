@@ -27,7 +27,7 @@ export default async function TutorSettingsPage() {
   const notice = deletionNotice(deletion.scheduledFor, new Date());
 
   return (
-    <div className="flex flex-col gap-7">
+    <div className="flex flex-col gap-6 md:gap-8">
       <PageTitle
         title="Settings"
         lede="Whether students can find you, where your payouts go, and how you sign in."

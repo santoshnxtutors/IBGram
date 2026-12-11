@@ -47,6 +47,7 @@
 @import "./admin/_ui/tokens.css";
 /* The student dashboard's own layer ("Open Book"); every rule in it is scoped to .student-ui. */
 @import "../components/student/theme.css";
+@import "../components/tutor/theme.css";
 
 /* Load-bearing, do not delete: this repoints Tailwind v4's built-in `dark` variant off its
    `prefers-color-scheme` default and onto a `.dark` class that is never set. That is what keeps
@@ -157,14 +158,14 @@
 
 /* Multicolour edtech accents: cards in a grid take turns re-pointing --primary, so their icons,
    chips, numbers and links cycle blue / orange / green / purple / pink / teal. Every shade is
-   ~7:1 on white, so it stays readable for colour-blind readers too. Admin and the student
-   dashboard excluded: one accent per surface there (docs/designstudent.md §4.4).
+   ~7:1 on white, so it stays readable for colour-blind readers too. Admin and the student and
+   tutor dashboards excluded: one accent per surface there (docs/designstudent.md §4.4).
    ponytail: matches cards by tag or rounded+border classes; give a grid an explicit class if one misfires. */
-.grid > :is(article, li, a, div[class*="rounded"][class*="border"]):not(.admin-ui *, .student-ui *):nth-child(6n + 2) { --primary: #9a3412; }
-.grid > :is(article, li, a, div[class*="rounded"][class*="border"]):not(.admin-ui *, .student-ui *):nth-child(6n + 3) { --primary: #166534; }
-.grid > :is(article, li, a, div[class*="rounded"][class*="border"]):not(.admin-ui *, .student-ui *):nth-child(6n + 4) { --primary: #7e22ce; }
-.grid > :is(article, li, a, div[class*="rounded"][class*="border"]):not(.admin-ui *, .student-ui *):nth-child(6n + 5) { --primary: #9d174d; }
-.grid > :is(article, li, a, div[class*="rounded"][class*="border"]):not(.admin-ui *, .student-ui *):nth-child(6n + 6) { --primary: #115e59; }
+.grid > :is(article, li, a, div[class*="rounded"][class*="border"]):not(.admin-ui *, .student-ui *, .tutor-ui *):nth-child(6n + 2) { --primary: #9a3412; }
+.grid > :is(article, li, a, div[class*="rounded"][class*="border"]):not(.admin-ui *, .student-ui *, .tutor-ui *):nth-child(6n + 3) { --primary: #166534; }
+.grid > :is(article, li, a, div[class*="rounded"][class*="border"]):not(.admin-ui *, .student-ui *, .tutor-ui *):nth-child(6n + 4) { --primary: #7e22ce; }
+.grid > :is(article, li, a, div[class*="rounded"][class*="border"]):not(.admin-ui *, .student-ui *, .tutor-ui *):nth-child(6n + 5) { --primary: #9d174d; }
+.grid > :is(article, li, a, div[class*="rounded"][class*="border"]):not(.admin-ui *, .student-ui *, .tutor-ui *):nth-child(6n + 6) { --primary: #115e59; }
 
 /* Reading comfort on the public site: body text 1px larger (headings use text-xl and up, so they
    keep their size), slightly heavier with a soft ink edge, and underlined in-text links so they
@@ -446,8 +447,8 @@ header.sticky {
 /* ----------------------------------------------------------------------------
    Tutor dashboard — teacherplan.md §4.1/§4.2.
    Same tokens as the console (imported at the top of this file), one size up:
-   14px body, because a tutor is a professional using this several times a day,
-   not an operator scanning a 13px ledger. Light only.
+   15px body (designteacher.md §4.2): a tutor reads this between classes, often
+   on a phone; 14px was the console's size, not a reader's. Light only.
 
    Deliberately NOT scoped the way `.admin-ui` is scoped, because the tutor
    surface renders shared components (threads, settings, the profile form)
@@ -456,8 +457,8 @@ header.sticky {
    -------------------------------------------------------------------------- */
 .tutor-ui {
   font-family: var(--ac-font-ui);
-  font-size: var(--ac-text-base);
-  line-height: 1.43;
+  font-size: 0.9375rem;
+  line-height: 1.375rem;
   font-weight: 450;
   color: var(--ac-ink);
   letter-spacing: normal;

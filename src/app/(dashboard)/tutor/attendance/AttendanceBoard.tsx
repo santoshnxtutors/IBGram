@@ -39,11 +39,12 @@ import type { AttendanceQueue, TimetableClass } from "../_lib/t3-data";
  * as a courtesy, not as the safety mechanism.
  */
 
-const MARKS: Array<{ status: AttendanceStatus; tone: string; fill: string }> = [
-  { status: "present", tone: "var(--ac-ok)", fill: "var(--ac-ok-50)" },
-  { status: "late", tone: "var(--ac-warn)", fill: "var(--ac-warn-50)" },
-  { status: "absent", tone: "var(--ac-danger)", fill: "var(--ac-danger-50)" },
-  { status: "excused", tone: "var(--ac-ink-2)", fill: "var(--ac-surface-2)" },
+/** Each mark's dot. The word carries the meaning; the dot only helps the eye find it. */
+const MARKS: Array<{ status: AttendanceStatus; dot: string }> = [
+  { status: "present", dot: "var(--tu-money-fill)" },
+  { status: "late", dot: "var(--tu-attention)" },
+  { status: "absent", dot: "var(--ac-danger)" },
+  { status: "excused", dot: "var(--ac-ink-3)" },
 ];
 
 const DOT_TONE: Record<AttendanceStatus, "ok" | "warn" | "danger" | "idle"> = {
@@ -57,8 +58,8 @@ function Outcome({ message, bad }: { message: string; bad: boolean }) {
   return (
     <p
       role="status"
-      className="mt-2 text-[length:var(--ac-text-sm)]"
-      style={{ color: bad ? "var(--ac-danger)" : "var(--ac-ok)" }}
+      className="mt-2.5 text-[13px] font-semibold"
+      style={{ color: bad ? "var(--ac-danger)" : "var(--tu-money)" }}
     >
       {message}
     </p>
@@ -78,7 +79,7 @@ function MarkButtons({
   idPrefix: string;
 }) {
   return (
-    <div className="mt-2.5 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+    <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
       {MARKS.map((mark) => {
         const busy = busyWith === mark.status;
         return (
@@ -90,11 +91,16 @@ function MarkButtons({
             onClick={() => onMark(mark.status)}
             aria-busy={busy}
             className={cn(
-              "inline-flex min-h-11 items-center justify-center rounded-[var(--ac-radius-sm)] border px-2 text-[length:var(--ac-text-sm)] font-semibold transition-colors",
-              disabled && !busy && "opacity-50",
+              "tu-btn inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--ac-radius-sm)] border px-3 text-[14px] font-semibold",
+              disabled && !busy && "opacity-55",
             )}
-            style={{ borderColor: mark.tone, background: busy ? mark.tone : mark.fill, color: busy ? "var(--ac-ink-on-fill)" : mark.tone }}
+            style={
+              busy
+                ? { borderColor: "var(--ac-navy-900)", background: "var(--ac-navy-900)", color: "var(--ac-ink-on-fill)" }
+                : { borderColor: "var(--tu-line-input)", background: "var(--ac-surface)", color: "var(--ac-ink)" }
+            }
           >
+            {!busy && <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: mark.dot }} />}
             {busy ? "Saving…" : ATTENDANCE_LABELS[mark.status]}
           </button>
         );
@@ -125,12 +131,12 @@ function ClassRow({ klass, onDone }: { klass: TimetableClass; onDone: () => void
   }
 
   return (
-    <div className="px-3 py-3">
+    <div className="px-4 py-3.5 md:px-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <span className="min-w-0 flex-1 truncate font-semibold" style={{ color: "var(--ac-ink)" }}>
           {klass.studentName}
         </span>
-        <span className="ac-num shrink-0 tabular-nums text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+        <span className="tu-fig shrink-0 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
           {klass.clock}
         </span>
       </div>
@@ -141,10 +147,10 @@ function ClassRow({ klass, onDone }: { klass: TimetableClass; onDone: () => void
         type="button"
         disabled={pending}
         onClick={() => submit("excused", "absent")}
-        className="mt-2 inline-flex min-h-9 items-center gap-1.5 text-[length:var(--ac-text-xs)] font-semibold underline underline-offset-2"
-        style={{ color: "var(--ac-ink-3)" }}
+        className="mt-1.5 inline-flex min-h-11 items-center gap-1.5 text-[13px] font-semibold underline underline-offset-2"
+        style={{ color: "var(--ac-ink-2)" }}
       >
-        <UserX className="size-3.5" aria-hidden /> I could not attend this class
+        <UserX className="size-4" aria-hidden /> I could not attend this class
       </button>
 
       {outcome && <Outcome message={outcome.message} bad={outcome.bad} />}
@@ -188,22 +194,22 @@ function GroupBlock({
   }
 
   return (
-    <Panel className="mb-4">
+    <Panel>
       <header
-        className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b px-3 py-2.5"
+        className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b px-4 py-3 md:px-5"
         style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface-2)" }}
       >
-        <span className="min-w-0 flex-1 truncate font-semibold" style={{ color: "var(--ac-ink)" }}>
+        <span className="min-w-0 flex-1 truncate font-semibold" style={{ color: "var(--ac-navy-900)" }}>
           {group.subject}
         </span>
-        <span className="ac-num shrink-0 tabular-nums text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-2)" }}>
+        <span className="tu-fig shrink-0 text-[13px]" style={{ color: "var(--ac-ink-2)" }}>
           {group.date} · {group.clock}
           {isGroup ? ` · ${group.classes.length} students` : ""}
         </span>
       </header>
 
       {isGroup && (
-        <div className="border-b px-3 py-3" style={{ borderColor: "var(--ac-line)" }}>
+        <div className="border-b px-4 py-3.5 md:px-5" style={{ borderColor: "var(--ac-line)" }}>
           <p className="ac-section">Whole group</p>
           <MarkButtons
             busyWith={busyWith}
@@ -211,7 +217,7 @@ function GroupBlock({
             onMark={markAll}
             idPrefix={`group-${group.key.replace(/\W+/g, "-")}`}
           />
-          <p className="mt-2 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+          <p className="mt-2.5 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
             Present: {describeBulkPlan(planBulkAttendance(targets, "present"), "present").toLowerCase()} Anyone
             different, mark them below afterwards — the later mark wins and nothing is counted twice.
           </p>
@@ -222,7 +228,7 @@ function GroupBlock({
       <ul>
         {group.classes.map((klass, index) => (
           <li key={klass.id} className={index > 0 ? "border-t" : undefined} style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}>
-            <Spine state="attention">
+            <Spine state="attention" className="pl-0">
               <ClassRow klass={klass} onDone={onDone} />
             </Spine>
           </li>
@@ -237,14 +243,14 @@ function MarkedRow({ klass, onDone }: { klass: TimetableClass; onDone: () => voi
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="px-3 py-3">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+    <div className="px-4 py-3.5 md:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold" style={{ color: "var(--ac-ink)" }}>
             {klass.studentName}
           </span>
-          <span className="block truncate text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
-            {klass.subject} · {klass.date} {klass.clock}
+          <span className="mt-0.5 block truncate text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+            {klass.subject} · <span className="tu-fig">{klass.date} {klass.clock}</span>
           </span>
         </span>
         <span className="flex shrink-0 items-center gap-3">
@@ -261,7 +267,11 @@ function MarkedRow({ klass, onDone }: { klass: TimetableClass; onDone: () => voi
           </button>
         </span>
       </div>
-      {open && <ClassRow klass={klass} onDone={onDone} />}
+      {open && (
+        <div className="-mx-4 -mb-3.5 mt-3.5 border-t md:-mx-5" style={{ borderColor: "var(--ac-line)" }}>
+          <ClassRow klass={klass} onDone={onDone} />
+        </div>
+      )}
     </div>
   );
 }
@@ -271,11 +281,11 @@ export function AttendanceBoard({ queue }: { queue: AttendanceQueue }) {
   const refresh = () => router.refresh();
 
   return (
-    <div className="flex flex-col gap-7">
+    <div className="flex flex-col gap-6 md:gap-8">
       <Section
         label={`To mark${queue.due.length > 0 ? ` · ${queue.due.length}` : ""}`}
         action={
-          <span className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+          <span className="text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
             Times in {queue.zone}
           </span>
         }
@@ -293,7 +303,11 @@ export function AttendanceBoard({ queue }: { queue: AttendanceQueue }) {
             family&rsquo;s remaining sessions, your pending earnings and their notification together.
           </EmptyInvite>
         ) : (
-          queue.due.map((group) => <GroupBlock key={group.key} group={group} onDone={refresh} />)
+          <div className="flex flex-col gap-3">
+            {queue.due.map((group) => (
+              <GroupBlock key={group.key} group={group} onDone={refresh} />
+            ))}
+          </div>
         )}
       </Section>
 
@@ -312,7 +326,10 @@ export function AttendanceBoard({ queue }: { queue: AttendanceQueue }) {
                   className={index > 0 ? "border-t" : undefined}
                   style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}
                 >
-                  <Spine state={klass.studentMark === "present" || klass.studentMark === "late" ? "done" : "danger"}>
+                  <Spine
+                    state={klass.studentMark === "present" || klass.studentMark === "late" ? "done" : "danger"}
+                    className="pl-0"
+                  >
                     <MarkedRow klass={klass} onDone={refresh} />
                   </Spine>
                 </li>

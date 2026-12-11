@@ -1,0 +1,271 @@
+/* ----------------------------------------------------------------------------
+   Tutor dashboard — "Navy Desk" (docs/designteacher.md §4). Imported by
+   src/app/globals.css after the student layer; every rule is scoped to
+   .tutor-ui.
+
+   A tutor's day is a timetable with money attached, so the look is a desk
+   planner: a navy rail for structure, white paper panels for the work, IBM
+   Plex Mono for every time and amount so figures line up like a ledger, and
+   orange only as a marker on what needs the tutor (a dot, a count chip, the
+   rail's active bar), never as words and never as a button.
+
+   It re-points the console tokens inside .tutor-ui, so every tutor component
+   that reads var(--ac-*) changes with no edit, and adds --tu-* tokens for the
+   roles the console never had. Ratios were computed with the WCAG formula.
+   -------------------------------------------------------------------------- */
+
+.tutor-ui {
+  /* Re-pointed console tokens */
+  --ac-canvas: #f4f6fa;          /* cool desk grey; ink-3 on it 5.0:1 */
+  --ac-surface: #ffffff;
+  --ac-surface-2: #eef2f8;       /* sunk wells, table heads, selected rows */
+  --ac-line: #e2e8f1;            /* decorative panel edges */
+  --ac-line-strong: #c9d3e1;     /* dividers that must be seen */
+  --ac-radius: 12px;             /* panels */
+  --ac-radius-sm: 8px;           /* buttons, inputs, chips */
+
+  /* The rail */
+  --tu-rail: #0f2350;
+  --tu-rail-2: #132b5e;          /* the rail's footer band and wells */
+  --tu-rail-ink: #ffffff;        /* 15.3:1 */
+  --tu-rail-ink-2: #b4c3e3;      /*  8.6:1, inactive items */
+  --tu-rail-label: #9fb2da;      /*  7.2:1, group labels */
+  --tu-rail-line: rgba(255, 255, 255, 0.1);
+  --tu-rail-hover: rgba(255, 255, 255, 0.06);
+  --tu-rail-active: rgba(255, 255, 255, 0.1);
+  --tu-rail-marker: #f6871f;     /* 3px active bar, non-text, 6.1:1 on the rail */
+  --tu-logo-ib: #f6871f;         /* the wordmark's "IB" on navy, 6.1:1 */
+
+  /* Roles */
+  --tu-attention: #f6871f;       /* dots and count chips: FILL ONLY, numerals are ink (7.2:1) */
+  --tu-attention-soft: #fef1e3;  /* row tint; ink on it 16.2:1 */
+  --tu-money: #13733a;           /* money earned, as text, 5.9:1 */
+  --tu-money-soft: #e7f6ed;      /* done fills; ink on it 15.6:1 */
+  --tu-money-fill: #17a64a;      /* bars only */
+  --tu-live: #2b9be0;            /* live-class edge, non-text 3.1:1 */
+  --tu-live-ink: #17699e;        /* the word "Live", 5.9:1 */
+  --tu-now: #0b1530;             /* the now line */
+  --tu-line-input: #7a88a3;      /* inputs, toggles, ghost buttons: 3.6:1 (WCAG 1.4.11) */
+
+  --tu-shadow-1: 0 1px 2px rgba(11, 21, 48, 0.06);
+  --tu-shadow-2: 0 1px 3px rgba(11, 21, 48, 0.06), 0 8px 24px rgba(11, 21, 48, 0.08);
+  --tu-shadow-sheet: 0 -12px 40px -12px rgba(11, 21, 48, 0.3);
+
+  --tu-dur: 160ms;
+  --tu-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  background: var(--ac-canvas);
+}
+
+/* ------------------------------------------------------------------ type */
+
+/* Page h1: Plus Jakarta Sans, 22/28 on a phone, 24/30 from md. */
+.tutor-ui .ac-title {
+  font-family: var(--ac-font-display);
+  font-size: 1.375rem;
+  line-height: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ac-navy-900);
+}
+
+@media (min-width: 768px) {
+  .tutor-ui .ac-title {
+    font-size: 1.5rem;
+    line-height: 1.875rem;
+  }
+}
+
+/* Section headings: 16/24, bold, sentence case. */
+.tu-section {
+  font-family: var(--ac-font-display);
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 700;
+  color: var(--ac-navy-900);
+}
+
+/* Small labels (field labels, cell heads): readable, sentence case, not 11px capitals. */
+.tutor-ui .ac-section {
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--ac-ink-2);
+}
+
+/* Eyebrow: only above a figure group, where it names a real category. */
+.tutor-ui .tu-eyebrow {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ac-ink-3);
+}
+
+/* Every time, amount and count: IBM Plex Mono, tabular. */
+.tutor-ui .ac-num,
+.tutor-ui .tu-fig,
+.tutor-ui .tu-fig-xl {
+  font-family: var(--ac-font-data);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.tutor-ui .tu-fig-xl {
+  font-size: 1.75rem;
+  line-height: 2rem;
+  letter-spacing: -0.02em;
+}
+
+/* "Hide amounts" — for screen-sharing. Blurs every money figure on the page. */
+.tutor-ui[data-hide-amounts] .tu-money,
+.tutor-ui[data-hide-amounts] [data-money] {
+  filter: blur(7px);
+  user-select: none;
+}
+
+/* ------------------------------------------------------------------ buttons */
+
+/* tutorButton() sets its colours inline (it also renders in the student and
+   parent shells), so hover layers a tint on top instead of swapping them. */
+.tu-btn {
+  transition: box-shadow var(--tu-dur, 160ms) ease, filter var(--tu-dur, 160ms) ease;
+}
+
+.tu-btn:not(:disabled):hover {
+  box-shadow: inset 0 0 0 999px rgba(11, 21, 48, 0.05);
+}
+
+.tu-btn:not(:disabled):active {
+  box-shadow: inset 0 0 0 999px rgba(11, 21, 48, 0.1);
+}
+
+/* ------------------------------------------------------------------ surfaces */
+
+.tutor-ui .tu-panel {
+  background: var(--ac-surface);
+  border: 1px solid var(--ac-line);
+  border-radius: var(--ac-radius);
+  box-shadow: var(--tu-shadow-1);
+}
+
+/* Interactive rows and cards: a quiet hover, no lift. */
+.tutor-ui .tu-row-link {
+  transition: background-color var(--tu-dur) var(--tu-ease);
+}
+
+.tutor-ui .tu-row-link:hover {
+  background: var(--ac-surface-2);
+}
+
+/* The rail's own focus ring: a navy ring is invisible on navy. */
+.tutor-ui .tu-rail :is(a, button, summary):focus-visible {
+  box-shadow: 0 0 0 2px var(--tu-rail), 0 0 0 4px #ffffff;
+}
+
+.tutor-ui .tu-rail .tu-rail-link:hover {
+  background: var(--tu-rail-hover);
+  color: var(--tu-rail-ink);
+}
+
+/* The skip link: off-screen until focused. */
+.tutor-ui .tu-skip {
+  position: absolute;
+  left: 12px;
+  top: -64px;
+  z-index: 60;
+  padding: 10px 16px;
+  border-radius: var(--ac-radius-sm);
+  background: var(--ac-navy-900);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.tutor-ui .tu-skip:focus-visible {
+  top: 12px;
+}
+
+/* Horizontal scrollers keep the scroll, lose the bar. */
+.tutor-ui .tu-scroll-x {
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+
+.tutor-ui .tu-scroll-x::-webkit-scrollbar {
+  display: none;
+}
+
+/* Nothing hides under the bottom tabs on a phone. */
+html:has(.tutor-ui) {
+  scroll-padding-bottom: 88px;
+}
+
+@media (min-width: 768px) {
+  html:has(.tutor-ui) {
+    scroll-padding-bottom: 24px;
+  }
+}
+
+/* ------------------------------------------------------------------ the Day Ribbon */
+
+/* Hour ticks: hairlines, one per hour, drawn as a repeating gradient sized by --tu-hours. */
+.tutor-ui .tu-ribbon-track {
+  background-image: linear-gradient(to right, var(--ac-line) 1px, transparent 1px);
+  background-size: calc(100% / var(--tu-hours, 13)) 100%;
+}
+
+/* Cancelled classes: a 45° hatch, so the state is never colour alone. */
+.tutor-ui .tu-hatch {
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--ac-surface-2) 0 6px,
+    #ffffff 6px 12px
+  );
+}
+
+/* ------------------------------------------------------------------ motion */
+
+@keyframes tu-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+@keyframes tu-sheet {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes tu-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* A live class's dot breathes, slowly. */
+.tutor-ui .tu-live-dot {
+  animation: tu-pulse 2s ease-in-out infinite;
+}
+
+/* The mobile "More" sheet: a native <details>, opened upwards. */
+.tutor-ui .tu-more[open] > .tu-more-backdrop {
+  animation: tu-fade 180ms var(--tu-ease) both;
+}
+
+.tutor-ui .tu-more[open] > .tu-more-sheet {
+  animation: tu-sheet 200ms var(--tu-ease) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tutor-ui .tu-live-dot,
+  .tutor-ui .tu-more[open] > .tu-more-sheet,
+  .tutor-ui .tu-more[open] > .tu-more-backdrop {
+    animation: none;
+  }
+
+  .tutor-ui .tu-row-link {
+    transition: none;
+  }
+}

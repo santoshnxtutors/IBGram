@@ -36,9 +36,13 @@ export function ApplyButton({
 
   if (gaps.length > 0) {
     return (
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-1" style={{ color: "var(--ac-ink-2)" }}>
-        Add {gaps.join(" and ")} before applying.
-        <Link href="/tutor/profile" className="font-semibold underline underline-offset-2" style={{ color: "var(--ac-navy-500)" }}>
+      <p className="min-w-0 text-[14px] sm:max-w-[44ch] sm:text-right" style={{ color: "var(--ac-ink-2)" }}>
+        Add {gaps.join(" and ")} before applying.{" "}
+        <Link
+          href="/tutor/profile"
+          className="font-semibold underline underline-offset-2"
+          style={{ color: "var(--ac-navy-700)" }}
+        >
           Open my profile
         </Link>
       </p>
@@ -47,14 +51,18 @@ export function ApplyButton({
 
   if (result?.ok) {
     return (
-      <p role="status" style={{ color: "var(--ac-ok)" }}>
+      <p
+        role="status"
+        className="rounded-[var(--ac-radius-sm)] px-3 py-2 text-[14px]"
+        style={{ background: "var(--tu-money-soft)", color: "var(--tu-money)" }}
+      >
         {result.message}
       </p>
     );
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+    <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row-reverse sm:items-center sm:gap-3">
       <button
         type="button"
         disabled={pending}
@@ -63,13 +71,13 @@ export function ApplyButton({
           form.set("jobId", jobId);
           start(async () => setResult(await applyToRoleAction(form)));
         }}
-        {...tutorButton("primary")}
+        {...tutorButton("primary", "w-full sm:w-auto")}
       >
         {pending ? "Applying…" : "Apply"}
         <span className="sr-only"> for {title}</span>
       </button>
       {result && !result.ok && (
-        <span role="alert" style={{ color: "var(--ac-danger)" }}>
+        <span role="alert" className="text-[14px] font-medium" style={{ color: "var(--ac-danger)" }}>
           {result.error}
         </span>
       )}

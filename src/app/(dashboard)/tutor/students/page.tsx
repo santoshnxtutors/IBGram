@@ -8,7 +8,6 @@ import {
   PageTitle,
   Panel,
   Section,
-  Spine,
   StatusDot,
   TrackMeter,
   tutorButton,
@@ -21,6 +20,13 @@ import { trackRatio } from "../_lib/t5-view";
 import { BroadcastComposer } from "./BroadcastComposer";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * Coming back to this page within 30 seconds reuses the copy the browser already
+ * has instead of waiting on the server again. Anything the tutor changes runs a
+ * server action that calls revalidatePath, which drops the copy.
+ */
+export const unstable_dynamicStaleTime = 30;
 
 /**
  * One grid template, used by the header strip and by every row.
@@ -71,7 +77,7 @@ export default async function TutorStudentsPage() {
 
   if (!roster) {
     return (
-      <div className="flex flex-col gap-7">
+      <div className="flex flex-col gap-6 md:gap-8">
         <PageTitle title="Your students" lede="Everyone you teach, and everyone you have taught." />
         <EmptyInvite
           title="Create your tutor profile first"
@@ -107,17 +113,17 @@ export default async function TutorStudentsPage() {
   ];
 
   return (
-    <div className="flex flex-col gap-7">
+    <div className="flex flex-col gap-6 md:gap-8">
       <PageTitle
         title="Your students"
         lede="Built from your own classes — who you teach, how they are doing, and when you next meet."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Link href="/tutor/standing" {...tutorButton("ghost")}>
-              <Gauge className="size-4" /> Your standing
+              <Gauge aria-hidden className="size-4" /> Your standing
             </Link>
             <Link href="/tutor/messages" {...tutorButton("ghost")}>
-              <MessageSquare className="size-4" /> Messages
+              <MessageSquare aria-hidden className="size-4" /> Messages
             </Link>
           </div>
         }
@@ -149,12 +155,14 @@ export default async function TutorStudentsPage() {
           </EmptyInvite>
         ) : (
           <Panel>
-            {/* The same `pl-3` the Spine adds to every row, and the same
-                trailing slot, so the header columns sit exactly over the
-                figures they name. */}
-            <div className="hidden border-b pl-3 xl:flex" style={{ borderColor: "var(--ac-line)" }}>
+            {/* The same padding and the same trailing slot as every row, so
+                the header columns sit exactly over the figures they name. */}
+            <div
+              className="hidden border-b xl:flex"
+              style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface-2)" }}
+            >
               <div
-                className={`min-w-0 flex-1 px-4 py-2 text-[length:var(--ac-text-xs)] font-semibold uppercase tracking-wide ${COLS}`}
+                className={`min-w-0 flex-1 px-5 py-2.5 text-[13px] font-semibold ${COLS}`}
                 style={{ color: "var(--ac-ink-3)" }}
               >
                 <span>Student</span>
@@ -170,23 +178,23 @@ export default async function TutorStudentsPage() {
             <ul>
               {rows.map((row, index) => (
                 <li key={row.id} className={index > 0 ? "border-t" : ""} style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}>
-                  <Spine state={row.status === "active" ? "active" : "idle"} className="flex items-center">
+                  <div className="flex items-center">
                     <Link
                       href={`/tutor/students/${row.id}`}
-                      className={`block min-w-0 flex-1 px-4 py-3 ${COLS}`}
+                      className={`tu-row-link block min-w-0 flex-1 px-4 py-3.5 md:px-5 ${COLS}`}
                       aria-label={`Open ${row.displayName}'s record`}
                     >
                       <span className="min-w-0">
-                        <span className="block truncate font-semibold" style={{ color: "var(--ac-ink)" }}>
+                        <span className="block truncate text-[16px] font-semibold" style={{ color: "var(--ac-navy-900)" }}>
                           {row.displayName}
                         </span>
-                        <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+                        <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
                           <span className="truncate">{row.subject ?? "Tuition"}</span>
                           <StatusDot tone={row.status === "active" ? "ok" : "idle"} label={row.status === "active" ? "active" : "past"} />
                           {/* The period the package runs for, from the package
                               itself. Only when there is one — a student who is
                               simply booking classes has no period to state. */}
-                          {periodOf(row.pack) && <span className="truncate">{periodOf(row.pack)}</span>}
+                          {periodOf(row.pack) && <span className="tu-fig truncate">{periodOf(row.pack)}</span>}
                           {/* Last message lives on the name line rather than
                               in a seventh column: it is context for the
                               person, not a figure to compare across rows. */}
@@ -198,10 +206,16 @@ export default async function TutorStudentsPage() {
                               beside it are all "—" and six dashes do not
                               explain themselves. */}
                           {!row.lastSessionAt && !row.nextSessionAt && (
-                            <span className="truncate" style={{ color: "var(--ac-warn)" }}>
-                              {row.assignedAt
-                                ? `assigned ${day(row.assignedAt)} · no class booked yet`
-                                : "no class booked yet"}
+                            <span
+                              className="inline-flex min-h-6 min-w-0 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold"
+                              style={{ background: "var(--tu-attention-soft)", color: "var(--ac-ink)" }}
+                            >
+                              <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: "var(--tu-attention)" }} />
+                              <span className="truncate">
+                                {row.assignedAt
+                                  ? `assigned ${day(row.assignedAt)} · no class booked yet`
+                                  : "no class booked yet"}
+                              </span>
                             </span>
                           )}
                         </span>
@@ -210,7 +224,7 @@ export default async function TutorStudentsPage() {
                       {/* Below 1280px the six columns become one wrapped line of
                           labelled facts: readable at 360px and beside the side
                           rail on a tablet, no sideways scroll, nothing clipped. */}
-                      <span className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[length:var(--ac-text-xs)] xl:hidden" style={{ color: "var(--ac-ink-2)" }}>
+                      <span className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] xl:hidden" style={{ color: "var(--ac-ink-2)" }}>
                         <span>Attendance {pct(trackRatio(row.attendance))}</span>
                         <span>Mark {row.mark ? `${row.mark.value}/5` : "—"}</span>
                         <span className="t5-sessions">
@@ -222,7 +236,9 @@ export default async function TutorStudentsPage() {
                             only layout, and "last class" is a roster fact §T5
                             requires — a tablet user would otherwise never see it. */}
                         <span>Last {day(row.lastSessionAt)}</span>
-                        <span>Next {day(row.nextSessionAt)}</span>
+                        <span className="font-semibold" style={{ color: "var(--ac-navy-900)" }}>
+                          Next {day(row.nextSessionAt)}
+                        </span>
                       </span>
 
                       <span className="hidden xl:block">
@@ -230,11 +246,11 @@ export default async function TutorStudentsPage() {
                           value={trackRatio(row.attendance) ?? 0}
                           tone={(trackRatio(row.attendance) ?? 1) < 0.8 ? "warn" : "ok"}
                         />
-                        <span className="ac-num mt-1 block text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+                        <span className="tu-fig mt-1 block text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
                           {row.attendance.of ? `${row.attendance.n}/${row.attendance.of}` : "—"}
                         </span>
                       </span>
-                      <span className="ac-num hidden xl:block" style={{ color: "var(--ac-ink-2)" }}>
+                      <span className="tu-fig hidden xl:block" style={{ color: "var(--ac-ink-2)" }}>
                         {row.mark ? `${row.mark.value}/5` : "—"}
                       </span>
                       {/* Used of total, with what is left under it: together
@@ -247,24 +263,24 @@ export default async function TutorStudentsPage() {
                       <span className="hidden xl:block">
                         {row.pack ? (
                           <>
-                            <span className="t5-sessions-count ac-num block" style={{ color: "var(--ac-ink-2)" }}>
+                            <span className="t5-sessions-count tu-fig block" style={{ color: "var(--ac-ink-2)" }}>
                               {row.pack.used}/{row.pack.total}
                             </span>
-                            <span className="ac-num block text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+                            <span className="tu-fig block text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
                               {row.pack.left} left
                               {row.pack.count > 1 ? ` · ${row.pack.count} packages` : ""}
                             </span>
                           </>
                         ) : (
-                          <span className="ac-num block" style={{ color: "var(--ac-ink-3)" }}>
+                          <span className="block text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
                             no package
                           </span>
                         )}
                       </span>
-                      <span className="ac-num hidden xl:block" style={{ color: "var(--ac-ink-3)" }}>
+                      <span className="tu-fig hidden xl:block" style={{ color: "var(--ac-ink-3)" }}>
                         {day(row.lastSessionAt)}
                       </span>
-                      <span className="ac-num hidden xl:block" style={{ color: "var(--ac-ink-2)" }}>
+                      <span className="tu-fig hidden font-semibold xl:block" style={{ color: "var(--ac-navy-900)" }}>
                         {day(row.nextSessionAt)}
                       </span>
                     </Link>
@@ -283,7 +299,7 @@ export default async function TutorStudentsPage() {
                     ) : (
                       <span aria-hidden className={TRAIL} />
                     )}
-                  </Spine>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -291,7 +307,7 @@ export default async function TutorStudentsPage() {
         )}
       </Section>
 
-      <p className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+      <p className="max-w-[72ch] text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
         “Your mark” is the average of the 1–5 reads you recorded on your own lesson notes. It is not an IB band and it
         is not shown to the student.
       </p>

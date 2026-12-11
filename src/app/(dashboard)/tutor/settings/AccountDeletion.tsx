@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
-import { EmptyInvite, InlineError, Panel, tutorButton } from "@/components/tutor";
+import { EmptyInvite, InlineError, Panel, tutorButton, tutorField } from "@/components/tutor";
 
 import { cancelTutorDeletionAction, scheduleTutorDeletionAction } from "../_lib/deletion-actions";
 
@@ -15,9 +15,6 @@ const REASONS = [
   "Something did not work for me",
   "Other",
 ];
-
-const FIELD = "min-h-11 w-full rounded-[var(--ac-radius-sm)] border px-3 text-[length:var(--ac-text-base)]";
-const FIELD_STYLE = { borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" };
 
 function useCancelDeletion() {
   const router = useRouter();
@@ -73,7 +70,7 @@ export function DeletionPanel({ migrated, sentence }: { migrated: boolean; sente
 
   if (sentence) {
     return (
-      <Panel className="flex flex-col gap-3 px-4 py-3.5">
+      <Panel className="flex flex-col gap-4 px-4 py-5 md:px-6">
         <p style={{ color: "var(--ac-ink-2)" }}>{sentence}</p>
         {cancelError && <InlineError>{cancelError}</InlineError>}
         <div>
@@ -99,24 +96,28 @@ export function DeletionPanel({ migrated, sentence }: { migrated: boolean; sente
   };
 
   return (
-    <Panel className="flex flex-col gap-3 px-4 py-3.5">
-      <p style={{ color: "var(--ac-ink-2)" }}>
+    <Panel className="flex flex-col gap-4 px-4 py-5 md:px-6">
+      <p className="max-w-[68ch]" style={{ color: "var(--ac-ink-2)" }}>
         Deleting your account removes your tutor profile, its public page and your records 30 days after you ask. Until
         then everything keeps working and you can cancel from any page. Other devices are signed out straight away.
       </p>
-      {message && <p role="status" style={{ color: "var(--ac-ok)" }}>{message}</p>}
+      {message && (
+        <p role="status" className="font-semibold" style={{ color: "var(--tu-money)" }}>
+          {message}
+        </p>
+      )}
 
       {!open ? (
         <div>
-          <button type="button" onClick={() => setOpen(true)} {...tutorButton("ghost")}>
+          <button type="button" onClick={() => setOpen(true)} {...tutorButton("danger")}>
             Delete my account
           </button>
         </div>
       ) : (
-        <form onSubmit={submit} className="flex flex-col gap-3">
-          <label className="flex flex-col gap-1">
+        <form onSubmit={submit} className="flex flex-col gap-4 border-t pt-4" style={{ borderColor: "var(--ac-line)" }}>
+          <label className="flex min-w-0 flex-col gap-1.5">
             <span className="ac-section">Why are you leaving?</span>
-            <select name="reason" required defaultValue="" className={FIELD} style={FIELD_STYLE}>
+            <select name="reason" required defaultValue="" {...tutorField("md:max-w-md")}>
               <option value="" disabled>
                 Choose a reason…
               </option>
@@ -127,21 +128,21 @@ export function DeletionPanel({ migrated, sentence }: { migrated: boolean; sente
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-1">
+          <label className="flex min-w-0 flex-col gap-1.5">
             <span className="ac-section">Anything we could have done better? (optional)</span>
-            <textarea name="feedback" maxLength={1000} rows={3} className={`${FIELD} py-2`} style={FIELD_STYLE} />
+            <textarea name="feedback" maxLength={1000} rows={3} {...tutorField("h-auto py-2.5")} />
           </label>
-          <label className="flex flex-col gap-1">
+          <label className="flex min-w-0 flex-col gap-1.5">
             <span className="ac-section">Type DELETE to confirm</span>
-            <input name="confirm" autoComplete="off" required className={FIELD} style={FIELD_STYLE} />
+            <input name="confirm" autoComplete="off" required {...tutorField("md:max-w-xs")} />
           </label>
           {error && <InlineError>{error}</InlineError>}
-          <div className="flex flex-wrap gap-2">
-            <button type="submit" disabled={pending} {...tutorButton("primary")}>
-              {pending ? "Scheduling…" : "Schedule deletion in 30 days"}
-            </button>
-            <button type="button" onClick={() => setOpen(false)} disabled={pending} {...tutorButton("ghost")}>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button type="button" onClick={() => setOpen(false)} disabled={pending} {...tutorButton("ghost", "w-full sm:w-auto")}>
               Keep my account
+            </button>
+            <button type="submit" disabled={pending} {...tutorButton("danger", "w-full sm:w-auto")}>
+              {pending ? "Scheduling…" : "Schedule deletion in 30 days"}
             </button>
           </div>
         </form>

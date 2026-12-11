@@ -1,19 +1,29 @@
 import Link from "next/link";
+import { ExternalLink } from "lucide-react";
 
-import { EmptyInvite, NotMigrated, PageTitle, tutorButton } from "@/components/tutor";
+import { EmptyInvite, GroupNav, NotMigrated, PageTitle, tutorButton } from "@/components/tutor";
 
 import { loadReviews } from "../_lib/t5-data";
 import { ReviewsClient } from "./ReviewsClient";
 
 export const dynamic = "force-dynamic";
 
+/**
+ * Coming back to this page within 30 seconds reuses the copy the browser already
+ * has instead of waiting on the server again. Anything the tutor changes runs a
+ * server action that calls revalidatePath, which drops the copy.
+ */
+export const unstable_dynamicStaleTime = 30;
+
 export default async function TutorReviewsPage() {
   const load = await loadReviews();
 
   if (!load) {
     return (
-      <div className="flex flex-col gap-7">
-        <PageTitle title="Reviews from your students" lede="What families said, and what you can do about it." />
+      <div className="flex flex-col gap-6 md:gap-8">
+        <PageTitle title="Reviews from your students" lede="What families said, and what you can do about it.">
+          <GroupNav group="profile" label="Profile sections" />
+        </PageTitle>
         <EmptyInvite
           title="Create your tutor profile first"
           action={
@@ -29,16 +39,18 @@ export default async function TutorReviewsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-7">
+    <div className="flex flex-col gap-6 md:gap-8">
       <PageTitle
         title="Reviews from your students"
-        lede="Published reviews show on your public profile and in the tutor directory. You can reply to any of them, ask for one after a class that went well, and dispute one that is not fair."
+        lede="Published reviews show on your public profile and in the tutor directory. Reply to any of them, ask for one after a class that went well, and dispute one that is not fair."
         actions={
           <Link href={`/tutor-profile/${load.viewer.tutorId}/`} target="_blank" {...tutorButton("ghost")}>
-            See my public page
+            See my public page <ExternalLink aria-hidden className="size-4" />
           </Link>
         }
-      />
+      >
+        <GroupNav group="profile" label="Profile sections" />
+      </PageTitle>
 
       {load.missing && <NotMigrated what="the reviews and teaching tables" />}
 

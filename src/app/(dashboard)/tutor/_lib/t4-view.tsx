@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { EmptyInvite, Panel, Ref, Spine, StatusDot, type DotTone, type SpineState } from "@/components/tutor";
+import { EmptyInvite, Panel, Ref } from "@/components/tutor";
 import { formatMoney, type Money } from "@/lib/money/decimal";
 import { displayCommission, rateChangeBetween } from "@/lib/tutor/commission-display";
 import { LEDGER_STATE_LABELS, type LedgerRow, type LedgerState, type LedgerTotals } from "@/lib/tutor/earnings-ledger";
@@ -21,32 +21,37 @@ import { DisputeForm } from "./t4-islands";
  * That mark does `Number(amount)` on its way to `Intl`, which is correct for
  * the console but puts a float in the path of every figure on this lane's
  * pages, and this lane's rule is that there is no float anywhere.
+ *
+ * Every amount carries `data-money`, so the "Hide amounts" switch blurs it.
  */
-
-/** One shared grid template, used by the header strip AND by every row. */
-const LEDGER_COLS = "lg:grid-cols-[100px_minmax(0,1fr)_104px_116px_104px_120px]";
 
 /**
- * The restack happens at `lg`, not at `md`.
+ * The ledger is a real `<table>` from `lg` up and a stack of labelled rows
+ * below it — and the two switch at the SAME breakpoint: the label that only a
+ * phone needs hides at `lg` exactly where the table head appears.
  *
- * The tutor shell puts a 240px side rail beside the content from 768px up, so
- * at exactly 768px a row has about 500px to live in — less than this table's
- * fixed columns add up to. Restacking at `md` would therefore produce the one
- * thing the brief rules out: a dashboard that scrolls sideways on a tablet.
+ * `lg`, not `sm`, for the ledger: the tutor shell puts a 248px rail beside the
+ * content from 768px, so at 768 a six-column ledger has about 450px to live in
+ * and would scroll sideways. The four-column roll-ups fit, and switch at `sm`.
  */
-const SPINE: Record<LedgerState, SpineState> = {
-  pending: "idle",
-  approved: "active",
-  "in-payout": "active",
-  paid: "done",
+const HEAD_CELL = "px-3 py-2.5 text-[13px] font-semibold";
+const HEAD_STYLE = { color: "var(--ac-ink-3)" };
+
+/** A state as a word on a soft chip. Green only for money that has landed. */
+const CHIP: Record<LedgerState, { background: string; color: string }> = {
+  pending: { background: "var(--ac-surface-2)", color: "var(--ac-ink-2)" },
+  approved: { background: "var(--ac-navy-50)", color: "var(--ac-navy-700)" },
+  "in-payout": { background: "var(--ac-navy-50)", color: "var(--ac-navy-700)" },
+  paid: { background: "var(--tu-money-soft)", color: "var(--tu-money)" },
 };
 
-const DOT: Record<LedgerState, DotTone> = {
-  pending: "idle",
-  approved: "info",
-  "in-payout": "info",
-  paid: "ok",
-};
+export function Chip({ children, style }: { children: ReactNode; style: { background: string; color: string } }) {
+  return (
+    <span className="inline-flex min-h-6 items-center rounded-full px-2.5 text-[12px] font-semibold" style={style}>
+      {children}
+    </span>
+  );
+}
 
 export function shortDate(at: Date): string {
   return at.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
@@ -64,21 +69,21 @@ export function periodLabel(start: Date, end: Date): string {
   return `${shortDate(start)} – ${longDate(last)}`;
 }
 
-/** A labelled figure, used only below `lg` where the table is stacked. */
-function Stacked({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+/** The label a figure carries on a phone. Hidden exactly where the table head appears. */
+function Stacked({ label, at }: { label: ReactNode; at: "sm" | "lg" }) {
   return (
-    <span className={`t4-stacked flex items-baseline justify-between gap-3 lg:hidden ${className ?? ""}`}>
-      <span className="ac-section">{label}</span>
-      <span className="ac-num tabular-nums">{children}</span>
+    <span
+      className={`t4-stacked text-[13px] font-semibold ${at === "sm" ? "sm:hidden" : "lg:hidden"}`}
+      style={{ color: "var(--ac-ink-3)" }}
+    >
+      {label}
     </span>
   );
 }
 
-export function Cell({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <span className={`t4-cell ac-num hidden tabular-nums lg:block lg:text-right ${className ?? ""}`}>{children}</span>
-  );
-}
+/** A ledger figure cell: label and figure on one line on a phone, label above it on a tablet, a column from `lg`. */
+const LEDGER_FIG_TD = "t4-cell block min-w-0 lg:table-cell lg:px-3 lg:py-3 lg:text-right lg:align-top";
+const LEDGER_FIG_BOX = "flex items-baseline justify-between gap-3 sm:flex-col sm:items-start sm:justify-start sm:gap-0.5 lg:block";
 
 /**
  * One line of a tutor's pay, with the working shown.
@@ -88,6 +93,9 @@ export function Cell({ children, className }: { children: ReactNode; className?:
  * the figure people dispute. The row id underneath is the ledger coordinate:
  * a `Payment.id` for tuition, or the `txnId` of the balanced group that
  * `recordSessionDelivered` wrote for a package session.
+ *
+ * A `<tbody>` per line, holding the figures row and the working row, so the
+ * line, its reference and its query form stay one element (`.t4-lines`).
  */
 export function LedgerRowView({
   row,
@@ -104,97 +112,131 @@ export function LedgerRowView({
   const source = row.subject ?? (duration ? "Class" : "Payment");
 
   return (
-    <Spine
-      state={SPINE[row.state]}
-      className={`t4-lines grid grid-cols-1 gap-x-4 gap-y-2 px-3 py-3 lg:items-start ${LEDGER_COLS}`}
-    >
-      <span className="font-semibold lg:pt-px" style={{ color: "var(--ac-ink)" }}>
-        <span className="lg:hidden">{longDate(row.earnedAt)}</span>
-        <span className="hidden lg:inline">{shortDate(row.earnedAt)}</span>
-      </span>
-
-      <span className="min-w-0">
-        <span className="block truncate font-semibold" style={{ color: "var(--ac-ink)" }}>
-          {row.studentName}
-        </span>
-        <span className="block truncate text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
-          {[source, duration].filter(Boolean).join(" · ")}
-        </span>
-        {row.covers && (
-          <span className="block truncate text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
-            {row.covers}
+    <tbody className="t4-lines block border-t first-of-type:border-t-0 lg:table-row-group" style={{ borderColor: "var(--ac-line)" }}>
+      <tr className="grid grid-cols-1 gap-x-4 gap-y-2 px-4 pt-3.5 sm:grid-cols-3 lg:table-row lg:p-0">
+        <td className="block sm:col-span-3 lg:table-cell lg:whitespace-nowrap lg:py-3 lg:pl-4 lg:pr-3 lg:align-top">
+          <span className="tu-fig text-[13px] lg:text-[14px]" style={{ color: "var(--ac-ink-2)" }}>
+            <span className="lg:hidden">{longDate(row.earnedAt)}</span>
+            <span className="hidden lg:inline">{shortDate(row.earnedAt)}</span>
           </span>
-        )}
-      </span>
+        </td>
 
-      <Stacked label="Gross">{formatMoney(row.gross, currency)}</Stacked>
-      <Cell>{formatMoney(row.gross, currency)}</Cell>
-
-      <Stacked label={`IB Gram fee · ${rate.rate}`}>−{formatMoney(row.commission, currency)}</Stacked>
-      <span className="t4-cell hidden lg:block lg:text-right">
-        <span className="ac-num block tabular-nums" style={{ color: "var(--ac-ink-2)" }}>
-          −{formatMoney(row.commission, currency)}
-        </span>
-        <span className="block text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
-          {rate.rate} · {rate.source}
-        </span>
-      </span>
-
-      <Stacked label="You keep">{formatMoney(row.net, currency)}</Stacked>
-      <Cell className="font-semibold">{formatMoney(row.net, currency)}</Cell>
-
-      <span className="t4-cell-status flex flex-wrap items-center justify-between gap-2 lg:block lg:text-right">
-        <StatusDot tone={DOT[row.state]} label={LEDGER_STATE_LABELS[row.state]} />
-        {/* Recorded from the Studio join, never deducted: finance reviews the
-            draft statement that covers it. Words beside the dot, not colour alone. */}
-        {row.lateStartMinutes ? (
-          <span className="block lg:mt-1">
-            <StatusDot tone="warn" label={`Started ${row.lateStartMinutes} min late · under review`} />
+        <td className="block min-w-0 sm:col-span-3 lg:table-cell lg:px-3 lg:py-3 lg:align-top">
+          <span className="block break-words font-semibold" style={{ color: "var(--ac-ink)" }}>
+            {row.studentName}
           </span>
-        ) : null}
-      </span>
+          <span className="block break-words text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+            {[source, duration].filter(Boolean).join(" · ")}
+          </span>
+          {row.covers && (
+            <span className="block break-words text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+              {row.covers}
+            </span>
+          )}
+        </td>
+
+        <td className={LEDGER_FIG_TD}>
+          <span className={LEDGER_FIG_BOX}>
+            <Stacked label="Gross" at="lg" />
+            <span className="tu-fig whitespace-nowrap" data-money="">
+              {formatMoney(row.gross, currency)}
+            </span>
+          </span>
+        </td>
+
+        <td className={LEDGER_FIG_TD}>
+          <span className={LEDGER_FIG_BOX}>
+            <Stacked label="IB Gram fee" at="lg" />
+            <span className="min-w-0 text-right sm:text-left lg:text-right">
+              <span className="tu-fig block whitespace-nowrap" style={{ color: "var(--ac-ink-2)" }} data-money="">
+                −{formatMoney(row.commission, currency)}
+              </span>
+              <span className="block text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+                {rate.rate} · {rate.source}
+              </span>
+            </span>
+          </span>
+        </td>
+
+        <td className={LEDGER_FIG_TD}>
+          <span className={LEDGER_FIG_BOX}>
+            <Stacked label="You keep" at="lg" />
+            <span className="tu-fig whitespace-nowrap font-semibold" style={{ color: "var(--ac-navy-900)" }} data-money="">
+              {formatMoney(row.net, currency)}
+            </span>
+          </span>
+        </td>
+
+        <td className="t4-cell-status block sm:col-span-3 lg:table-cell lg:py-3 lg:pl-3 lg:pr-4 lg:align-top">
+          <span className="flex flex-wrap items-center gap-2 lg:justify-end">
+            <Chip style={CHIP[row.state]}>{LEDGER_STATE_LABELS[row.state]}</Chip>
+            {/* Recorded from the Studio join, never deducted: finance reviews the
+                draft statement that covers it. Words on the chip, not colour alone. */}
+            {row.lateStartMinutes ? (
+              <Chip style={{ background: "var(--tu-attention-soft)", color: "var(--ac-ink)" }}>
+                Started {row.lateStartMinutes} min late · under review
+              </Chip>
+            ) : null}
+          </span>
+        </td>
+      </tr>
 
       {/* The working, and the way out of it. Full width under the row at every
           size: a dispute form squeezed into a 100px column is a dispute
           nobody raises. */}
-      <span className="t4-working flex min-w-0 flex-col gap-2 lg:col-span-6">
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
-          <span className="lg:hidden">{rate.explanation}</span>
-          <Ref value={row.id} />
-        </span>
-        {showDispute && (
-          <DisputeForm
-            row={{
-              rowId: row.id,
-              earnedAt: longDate(row.earnedAt),
-              student: row.studentName,
-              subject: row.subject ?? "",
-              gross: formatMoney(row.gross, currency),
-              commission: formatMoney(row.commission, currency),
-              net: formatMoney(row.net, currency),
-              rate: `${rate.rate} (${rate.source})`,
-            }}
-          />
-        )}
-      </span>
-    </Spine>
+      <tr className="block lg:table-row">
+        <td colSpan={6} className="t4-working block px-4 pb-3.5 pt-2 lg:table-cell lg:pb-3 lg:pt-0">
+          <span className="flex min-w-0 flex-col gap-1.5">
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+              <span className="lg:hidden">{rate.explanation}</span>
+              <Ref value={row.id} className="text-[12px]" />
+            </span>
+            {showDispute && (
+              <DisputeForm
+                row={{
+                  rowId: row.id,
+                  earnedAt: longDate(row.earnedAt),
+                  student: row.studentName,
+                  subject: row.subject ?? "",
+                  gross: formatMoney(row.gross, currency),
+                  commission: formatMoney(row.commission, currency),
+                  net: formatMoney(row.net, currency),
+                  rate: `${rate.rate} (${rate.source})`,
+                }}
+              />
+            )}
+          </span>
+        </td>
+      </tr>
+    </tbody>
   );
 }
 
-/** The header strip. Same template as the rows, or the columns do not line up. */
+/** The column heads. Hidden below `lg`, where every figure carries its own label. */
 export function LedgerHeader() {
   return (
-    <div
-      className={`t4-lines-head hidden border-b px-3 py-2 lg:grid lg:items-center lg:gap-x-4 ${LEDGER_COLS}`}
-      style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface-2)" }}
-    >
-      <span className="ac-section">Date</span>
-      <span className="ac-section">Session</span>
-      <span className="ac-section text-right">Gross</span>
-      <span className="ac-section text-right">IB Gram fee</span>
-      <span className="ac-section text-right">You keep</span>
-      <span className="ac-section text-right">Status</span>
-    </div>
+    <thead className="hidden lg:table-header-group" style={{ background: "var(--ac-surface-2)" }}>
+      <tr className="border-b" style={{ borderColor: "var(--ac-line)" }}>
+        <th scope="col" className={`${HEAD_CELL} pl-4 text-left`} style={HEAD_STYLE}>
+          Date
+        </th>
+        <th scope="col" className={`${HEAD_CELL} text-left`} style={HEAD_STYLE}>
+          Session
+        </th>
+        <th scope="col" className={`${HEAD_CELL} text-right`} style={HEAD_STYLE}>
+          Gross
+        </th>
+        <th scope="col" className={`${HEAD_CELL} text-right`} style={HEAD_STYLE}>
+          IB Gram fee
+        </th>
+        <th scope="col" className={`${HEAD_CELL} text-right`} style={HEAD_STYLE}>
+          You keep
+        </th>
+        <th scope="col" className={`${HEAD_CELL} pr-4 text-right`} style={HEAD_STYLE}>
+          Status
+        </th>
+      </tr>
+    </thead>
   );
 }
 
@@ -231,17 +273,22 @@ export function RateChangeNote({ rows, currency }: { rows: readonly LedgerRow[];
 
   return (
     <p
-      // Text-safe tokens only. The fill-only --ac-orange-500 / --ac-green-600
-      // fail AA as text, and the sentence carries the direction in words
-      // anyway, so the colour is never the only thing saying which way it went.
-      className="border-b px-3 py-2.5"
+      // Ink on a soft tint. Orange is a fill here (the dot), never the words,
+      // and the sentence carries the direction itself, so colour is never the
+      // only thing saying which way the rate went.
+      className="flex items-baseline gap-2.5 border-b px-4 py-3 text-[14px]"
       style={{
         borderColor: "var(--ac-line)",
-        background: up ? "var(--ac-warn-50)" : "var(--ac-ok-50)",
-        color: up ? "var(--ac-warn)" : "var(--ac-ok)",
+        background: up ? "var(--tu-attention-soft)" : "var(--ac-surface-2)",
+        color: "var(--ac-ink)",
       }}
     >
-      <strong className="font-semibold">{monthLabel(current)}:</strong> {change.sentence}
+      {up && (
+        <span aria-hidden className="size-2 shrink-0 translate-y-[-1px] rounded-full" style={{ background: "var(--tu-attention)" }} />
+      )}
+      <span className="min-w-0">
+        <strong className="font-semibold">{monthLabel(current)}:</strong> {change.sentence}
+      </span>
     </p>
   );
 }
@@ -277,18 +324,12 @@ export function LedgerTable({
   return (
     <Panel>
       {showDispute && <RateChangeNote rows={rows} currency={currency} />}
-      <LedgerHeader />
-      <ul>
-        {rows.map((row, index) => (
-          <li
-            key={row.id}
-            className={index > 0 ? "border-t" : undefined}
-            style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}
-          >
-            <LedgerRowView row={row} currency={currency} showDispute={showDispute} />
-          </li>
+      <table className="t4-ledger block w-full border-collapse lg:table">
+        <LedgerHeader />
+        {rows.map((row) => (
+          <LedgerRowView key={row.id} row={row} currency={currency} showDispute={showDispute} />
         ))}
-      </ul>
+      </table>
     </Panel>
   );
 }
@@ -313,15 +354,19 @@ export function TotalsStrip({
   return (
     // `t4-totals` is a hook, not a style: `e2e/tutor-earnings.spec.ts` adds up
     // the rendered lines and compares them against this strip, and it has to
-    // find the strip without guessing at a position in the DOM.
+    // find the strip without guessing at a position in the DOM. It reads the
+    // three `.ac-num` figures in order — gross, fee, what you keep — so the
+    // line count is a `tu-fig`, never an `ac-num`.
     <div
-      className={`t4-totals grid grid-cols-2 gap-x-4 gap-y-2 px-3 py-3 sm:grid-cols-4 ${className ?? ""}`}
+      className={`t4-totals grid grid-cols-2 gap-x-4 gap-y-3 px-4 py-3.5 sm:grid-cols-4 sm:items-end ${className ?? ""}`}
       style={{ background: "var(--ac-surface-2)" }}
     >
       <span className="min-w-0">
-        <span className="ac-section block">{label ?? "Total"}</span>
-        <span className="block text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
-          {totals.sessions} {totals.sessions === 1 ? "line" : "lines"}
+        <span className="ac-section block" style={{ color: "var(--ac-ink)" }}>
+          {label ?? "Total"}
+        </span>
+        <span className="block text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+          <span className="tu-fig">{totals.sessions}</span> {totals.sessions === 1 ? "line" : "lines"}
         </span>
       </span>
       <Figure label="Gross">{formatMoney(totals.gross, currency)}</Figure>
@@ -337,7 +382,13 @@ function Figure({ label, children, strong }: { label: string; children: ReactNod
   return (
     <span className="min-w-0 sm:text-right">
       <span className="ac-section block">{label}</span>
-      <span className={`ac-num block tabular-nums ${strong ? "font-semibold" : ""}`}>{children}</span>
+      <span
+        className={`ac-num tu-fig block whitespace-nowrap ${strong ? "text-[17px] font-semibold" : ""}`}
+        style={{ color: strong ? "var(--ac-navy-900)" : "var(--ac-ink)" }}
+        data-money=""
+      >
+        {children}
+      </span>
     </span>
   );
 }
@@ -360,40 +411,70 @@ export function RollUpTable({
     );
   }
 
+  // A figure cell: labelled on a phone, a right-aligned column from `sm`, the
+  // same breakpoint at which the head appears.
+  const fig = "block sm:table-cell sm:whitespace-nowrap sm:px-3 sm:py-2.5 sm:text-right sm:align-top";
+  const box = "flex items-baseline justify-between gap-3 sm:block";
+
   return (
     <Panel>
-      <div
-        className="hidden border-b px-3 py-2 sm:grid sm:grid-cols-[minmax(0,1fr)_64px_112px_112px] sm:items-center sm:gap-x-4"
-        style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface-2)" }}
-      >
-        <span className="ac-section">{heading}</span>
-        <span className="ac-section text-right">Lines</span>
-        <span className="ac-section text-right">IB Gram fee</span>
-        <span className="ac-section text-right">You keep</span>
-      </div>
-      <ul>
-        {rows.map((row, index) => (
-          <li
-            key={row.key}
-            className={`grid grid-cols-1 gap-x-4 gap-y-1 px-3 py-2.5 sm:grid-cols-[minmax(0,1fr)_64px_112px_112px] sm:items-center ${index > 0 ? "border-t" : ""}`}
-            style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}
-          >
-            <span className="min-w-0 truncate font-semibold" style={{ color: "var(--ac-ink)" }}>
-              {row.label}
-            </span>
-            <Stacked label="Lines">{row.totals.sessions}</Stacked>
-            <span className="ac-num hidden tabular-nums sm:block sm:text-right">{row.totals.sessions}</span>
-            <Stacked label="IB Gram fee">−{formatMoney(row.totals.commission, currency)}</Stacked>
-            <span className="ac-num hidden tabular-nums sm:block sm:text-right" style={{ color: "var(--ac-ink-2)" }}>
-              −{formatMoney(row.totals.commission, currency)}
-            </span>
-            <Stacked label="You keep">{formatMoney(row.totals.net, currency)}</Stacked>
-            <span className="ac-num hidden font-semibold tabular-nums sm:block sm:text-right">
-              {formatMoney(row.totals.net, currency)}
-            </span>
-          </li>
-        ))}
-      </ul>
+      <table className="block w-full border-collapse sm:table">
+        <thead className="hidden sm:table-header-group" style={{ background: "var(--ac-surface-2)" }}>
+          <tr className="border-b" style={{ borderColor: "var(--ac-line)" }}>
+            <th scope="col" className={`${HEAD_CELL} pl-4 text-left`} style={HEAD_STYLE}>
+              {heading}
+            </th>
+            <th scope="col" className={`${HEAD_CELL} text-right`} style={HEAD_STYLE}>
+              Lines
+            </th>
+            <th scope="col" className={`${HEAD_CELL} text-right`} style={HEAD_STYLE}>
+              IB Gram fee
+            </th>
+            <th scope="col" className={`${HEAD_CELL} pr-4 text-right`} style={HEAD_STYLE}>
+              You keep
+            </th>
+          </tr>
+        </thead>
+        <tbody className="block sm:table-row-group">
+          {rows.map((row) => (
+            <tr
+              key={row.key}
+              className="grid grid-cols-1 gap-y-1 border-t px-4 py-3 first:border-t-0 sm:table-row sm:p-0"
+              style={{ borderColor: "var(--ac-line)" }}
+            >
+              <th
+                scope="row"
+                className="block min-w-0 break-words text-left font-semibold sm:table-cell sm:py-2.5 sm:pl-4 sm:pr-3 sm:align-top"
+                style={{ color: "var(--ac-ink)" }}
+              >
+                {row.label}
+              </th>
+              <td className={fig}>
+                <span className={box}>
+                  <Stacked label="Lines" at="sm" />
+                  <span className="tu-fig">{row.totals.sessions}</span>
+                </span>
+              </td>
+              <td className={fig}>
+                <span className={box}>
+                  <Stacked label="IB Gram fee" at="sm" />
+                  <span className="tu-fig" style={{ color: "var(--ac-ink-2)" }} data-money="">
+                    −{formatMoney(row.totals.commission, currency)}
+                  </span>
+                </span>
+              </td>
+              <td className={`${fig} sm:pr-4`}>
+                <span className={box}>
+                  <Stacked label="You keep" at="sm" />
+                  <span className="tu-fig font-semibold" style={{ color: "var(--ac-navy-900)" }} data-money="">
+                    {formatMoney(row.totals.net, currency)}
+                  </span>
+                </span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </Panel>
   );
 }
@@ -415,20 +496,21 @@ export function PrintRules() {
         body:has(.t4-print) main { padding: 0 !important; max-width: none !important; }
         body:has(.t4-print) * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 
-        /* The lines table is laid out for a 1024px viewport, and a sheet of A4
-           is about 794 CSS pixels wide — so without this the statement prints
-           as the stacked phone layout, four pages long. The same six columns,
-           narrower, and the stacked duplicates hidden. */
-        .t4-print .t4-lines,
-        .t4-print .t4-lines-head {
-          display: grid !important;
-          grid-template-columns: 72px minmax(0, 1fr) 84px 96px 84px 92px;
-          align-items: start;
-        }
+        /* The ledger is a table from 1024px, and a sheet of A4 is about 794
+           CSS pixels wide — so without this the statement prints as the
+           stacked phone layout, four pages long. The same table, with the
+           phone-only labels hidden. */
+        .t4-print .t4-ledger { display: table !important; width: 100%; border-collapse: collapse; }
+        .t4-print .t4-ledger thead { display: table-header-group !important; }
+        .t4-print .t4-ledger tbody { display: table-row-group !important; }
+        .t4-print .t4-ledger tr { display: table-row !important; }
+        .t4-print .t4-ledger :is(th, td) { display: table-cell !important; padding: 6px 8px; vertical-align: top; }
         .t4-print .t4-stacked { display: none !important; }
-        .t4-print .t4-cell { display: block !important; text-align: right; }
-        .t4-print .t4-working { grid-column: 1 / -1; }
-        .t4-print .t4-cell-status { display: block !important; text-align: right; }
+        .t4-print .t4-cell,
+        .t4-print .t4-cell *,
+        .t4-print .t4-cell-status { text-align: right !important; }
+        .t4-print .t4-cell > span,
+        .t4-print .t4-cell-status > span { display: block !important; }
         /* A line must not be split across two sheets: half a figure on page 2
            is exactly the kind of thing an accountant queries. */
         .t4-print .t4-lines { break-inside: avoid; }
@@ -443,7 +525,9 @@ export function PrintRules() {
 export function DocFact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
-      <dt className="ac-section">{label}</dt>
+      <dt className="text-[13px] font-semibold" style={{ color: "var(--ac-ink-3)" }}>
+        {label}
+      </dt>
       <dd className="mt-0.5 min-w-0 break-words" style={{ color: "var(--ac-ink)" }}>
         {children}
       </dd>
@@ -469,11 +553,16 @@ export function DocTotals({
     <dl className="ml-auto w-full max-w-sm">
       <Line label="Gross earnings">{formatMoney(gross, currency)}</Line>
       <Line label="Less IB Gram commission">−{formatMoney(commission, currency)}</Line>
-      <div className="mt-1 flex items-baseline justify-between gap-4 border-t pt-2" style={{ borderColor: "var(--ac-ink)" }}>
+      <div
+        className="mt-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t-2 pt-3"
+        style={{ borderColor: "var(--ac-navy-900)" }}
+      >
         <dt className="font-semibold" style={{ color: "var(--ac-ink)" }}>
           {netLabel}
         </dt>
-        <dd className="ac-num text-[length:var(--ac-text-lg)] font-semibold tabular-nums">{formatMoney(net, currency)}</dd>
+        <dd className="tu-fig-xl" style={{ color: "var(--ac-navy-900)" }} data-money="">
+          {formatMoney(net, currency)}
+        </dd>
       </div>
     </dl>
   );
@@ -481,9 +570,11 @@ export function DocTotals({
 
 function Line({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex items-baseline justify-between gap-4 py-1">
+    <div className="flex items-baseline justify-between gap-4 py-1.5">
       <dt style={{ color: "var(--ac-ink-2)" }}>{label}</dt>
-      <dd className="ac-num tabular-nums">{children}</dd>
+      <dd className="tu-fig whitespace-nowrap" style={{ color: "var(--ac-ink)" }} data-money="">
+        {children}
+      </dd>
     </div>
   );
 }
@@ -537,11 +628,15 @@ export function StatementDocument({
   children?: ReactNode;
 }) {
   const invoice = variant === "invoice";
+  const paid = paidOn !== "—";
 
   return (
-    <article className="t4-print flex min-w-0 flex-col gap-6">
-      <header className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4 border-b pb-5" style={{ borderColor: "var(--ac-ink)" }}>
-        <div className="min-w-0">
+    <article className="t4-print tu-panel flex min-w-0 flex-col gap-6 p-5 md:gap-8 md:p-8 print:border-0 print:p-0 print:shadow-none">
+      <header
+        className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4 border-b-2 pb-5"
+        style={{ borderColor: "var(--ac-navy-900)" }}
+      >
+        <div className="min-w-0 flex-1 basis-[280px]">
           <p className="ac-title">{invoice ? "Self-billing invoice" : "Payout statement"}</p>
           <p className="mt-1 max-w-[52ch]" style={{ color: "var(--ac-ink-2)" }}>
             {invoice
@@ -549,20 +644,40 @@ export function StatementDocument({
               : "What IB Gram owed you for this period, and the lines it was worked out from."}
           </p>
         </div>
-        <dl className="grid shrink-0 grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-1 sm:text-right">
+        <dl className="grid min-w-0 shrink-0 grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-1 sm:text-right">
           <DocFact label={invoice ? "Invoice number" : "Statement"}>
-            <span className="ac-data">{number}</span>
+            <span className="tu-fig break-all text-[14px]">{number}</span>
           </DocFact>
-          <DocFact label={invoice ? "Issued" : "Period"}>{invoice ? issuedOn : period}</DocFact>
+          <DocFact label={invoice ? "Issued" : "Period"}>
+            <span className="tu-fig text-[14px]">{invoice ? issuedOn : period}</span>
+          </DocFact>
+          {!invoice && (
+            <div className="col-span-2 sm:col-span-1">
+              <dt className="sr-only">Status</dt>
+              <dd>
+                <Chip
+                  style={
+                    paid
+                      ? { background: "var(--tu-money-soft)", color: "var(--tu-money)" }
+                      : { background: "var(--ac-navy-50)", color: "var(--ac-navy-700)" }
+                  }
+                >
+                  {paid ? `Paid ${paidOn}` : "Approved, awaiting transfer"}
+                </Chip>
+              </dd>
+            </div>
+          )}
         </dl>
       </header>
 
-      <dl className="grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-4">
+      <dl className="grid grid-cols-1 gap-x-8 gap-y-4 min-[420px]:grid-cols-2 lg:grid-cols-4">
         <DocFact label="Tutor">{tutorName}</DocFact>
-        <DocFact label="Period">{period}</DocFact>
+        <DocFact label="Period">
+          <span className="tu-fig text-[14px]">{period}</span>
+        </DocFact>
         <DocFact label="Paid by">{method}</DocFact>
         <DocFact label="Bank reference">
-          {reference ? <span className="ac-data">{reference}</span> : "—"}
+          {reference ? <span className="tu-fig break-all text-[14px]">{reference}</span> : "—"}
         </DocFact>
       </dl>
 
@@ -581,8 +696,8 @@ export function StatementDocument({
         </div>
       )}
 
-      <section className="min-w-0">
-        <h2 className="ac-section mb-2.5">{rows.length === 1 ? "The line behind it" : "The lines behind it"}</h2>
+      <section className="flex min-w-0 flex-col gap-3">
+        <h2 className="tu-section">{rows.length === 1 ? "The line behind it" : "The lines behind it"}</h2>
         <LedgerTable
           rows={rows}
           currency={currency}
@@ -596,7 +711,7 @@ export function StatementDocument({
         />
       </section>
 
-      <section className="flex flex-col gap-4 border-t pt-5" style={{ borderColor: "var(--ac-line)" }}>
+      <section className="flex flex-col gap-3">
         <DocTotals
           gross={gross}
           commission={commission}
@@ -604,10 +719,10 @@ export function StatementDocument({
           currency={currency}
           netLabel={invoice ? "Invoice total" : "Paid to you"}
         />
-        <p className="ml-auto w-full max-w-sm text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+        <p className="ml-auto w-full max-w-sm text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
           {invoice
             ? "Self-billed by IB Gram. No tax has been deducted or added by IB Gram; declaring this income is yours to do."
-            : paidOn !== "—"
+            : paid
               ? `Transferred on ${paidOn}.`
               : "Approved. The transfer has not been made yet."}
         </p>

@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { EyeOff, Lock, PencilLine } from "lucide-react";
+import { Check, EyeOff, Lock, PencilLine } from "lucide-react";
 
-import { EmptyInvite, InlineError, Panel, Section, Skeleton, Spine, StatusDot, tutorButton } from "@/components/tutor";
+import { EmptyInvite, InlineError, Panel, Section, Skeleton, Spine, tutorButton, tutorField } from "@/components/tutor";
 import { type LessonTemplate, applyTemplate, durationWarning } from "@/lib/tutor/templates";
 
 import { HomeworkFiles } from "../homework/HomeworkFiles";
@@ -33,8 +33,8 @@ import type { NoteDesk as NoteDeskData, NoteRow } from "../_lib/t3-data";
  * which is the same as not writing them.
  */
 
-const area = "w-full rounded-[var(--ac-radius-sm)] border px-2.5 py-2 text-[length:var(--ac-text-sm)]";
-const areaStyle = { borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" };
+/** A status chip: a soft fill with matching readable text. */
+const chip = "inline-flex min-h-6 items-center gap-1 rounded-full px-2.5 text-[12px] font-semibold";
 
 type ClassLibrary = Awaited<ReturnType<typeof classLibraryAction>>;
 type TrackedHomework = Awaited<ReturnType<typeof noteHomeworkAction>>;
@@ -80,7 +80,7 @@ function FromLibrary({
   // A sentence rather than an alert: the note itself can still be written.
   if (!library.ok) {
     return (
-      <p className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+      <p className="text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
         {library.error}
       </p>
     );
@@ -92,13 +92,10 @@ function FromLibrary({
   );
 
   return (
-    <div
-      className="flex flex-col gap-3 rounded-[var(--ac-radius-sm)] border p-3"
-      style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface-2)" }}
-    >
+    <div className="flex flex-col gap-3 rounded-[var(--ac-radius-sm)] p-3 md:p-4" style={{ background: "var(--ac-surface-2)" }}>
       {templates.length === 0 ? (
         // No link to the library: leaving this page mid-note loses what is typed.
-        <p className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+        <p className="text-[13px]" style={{ color: "var(--ac-ink-2)" }}>
           No lesson plans yet. Write one once in your library and it is one tap away here, in every note.
         </p>
       ) : (
@@ -118,21 +115,22 @@ function FromLibrary({
                 return (
                   <li
                     key={plan.id}
-                    className={index > 0 ? "flex flex-wrap items-start justify-between gap-2 border-t py-2" : "flex flex-wrap items-start justify-between gap-2 py-2"}
+                    className={index > 0 ? "flex flex-wrap items-center justify-between gap-2 border-t py-2.5" : "flex flex-wrap items-center justify-between gap-2 py-2.5"}
                     style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}
                   >
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[length:var(--ac-text-sm)] font-semibold" style={{ color: "var(--ac-ink)" }}>
+                      <span className="block font-semibold" style={{ color: "var(--ac-ink)" }}>
                         {plan.name}
                       </span>
-                      <span className="block text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+                      <span className="block text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
                         {[plan.subject, plan.durationMinutes ? `${plan.durationMinutes} min` : null]
                           .filter(Boolean)
                           .join(" · ") || "No subject or length set"}
                       </span>
                       {warning && (
-                        <span className="mt-0.5 block text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-warn)" }}>
-                          {warning}
+                        <span className="mt-1 flex items-center gap-1.5 text-[13px]" style={{ color: "var(--ac-ink)" }}>
+                          <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: "var(--tu-attention)" }} />
+                          <span>{warning}</span>
                         </span>
                       )}
                     </span>
@@ -153,7 +151,7 @@ function FromLibrary({
           )}
 
           {applied && (
-            <p role="status" className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-2)" }}>
+            <p role="status" className="text-[13px]" style={{ color: "var(--ac-ink-2)" }}>
               &ldquo;{applied}&rdquo; is in the boxes below — edit it before saving. Your private notes on the plan are
               never copied.
             </p>
@@ -263,11 +261,11 @@ function NoteForm({ row, onSaved }: { row: NoteRow; onSaved: () => void }) {
   }
 
   return (
-    <form action={submit} className="mt-3 flex flex-col gap-3">
+    <form action={submit} className="mt-4 flex flex-col gap-4">
       <FromLibrary session={row.session} onApply={applyPlan} />
 
       <div>
-        <label htmlFor={`topics-${id}`} className="ac-section mb-1 block">
+        <label htmlFor={`topics-${id}`} className="ac-section mb-1.5 block">
           What the lesson covered — the family sees this
         </label>
         <textarea
@@ -280,8 +278,7 @@ function NoteForm({ row, onSaved }: { row: NoteRow; onSaved: () => void }) {
           rows={3}
           defaultValue={row.note?.topicsCovered ?? ""}
           placeholder="Projectile motion — resolved the components, worked through two past-paper questions."
-          className={area}
-          style={areaStyle}
+          {...tutorField("h-auto py-2")}
         />
       </div>
 
@@ -294,7 +291,7 @@ function NoteForm({ row, onSaved }: { row: NoteRow; onSaved: () => void }) {
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_170px]">
         <div className="min-w-0">
-          <label htmlFor={`homework-${id}`} className="ac-section mb-1 block">
+          <label htmlFor={`homework-${id}`} className="ac-section mb-1.5 block">
             Homework — the family sees this
           </label>
           <textarea
@@ -305,14 +302,13 @@ function NoteForm({ row, onSaved }: { row: NoteRow; onSaved: () => void }) {
             rows={2}
             defaultValue={row.note?.homework ?? ""}
             placeholder="Paper 2, questions 4 to 7."
-            className={area}
-            style={areaStyle}
+            {...tutorField("h-auto py-2")}
           />
         </div>
         <div className="min-w-0">
           {tracked?.ok ? (
             <>
-              <label htmlFor={`due-${id}`} className="ac-section mb-1 block">
+              <label htmlFor={`due-${id}`} className="ac-section mb-1.5 block">
                 Due by
               </label>
               <input
@@ -320,8 +316,7 @@ function NoteForm({ row, onSaved }: { row: NoteRow; onSaved: () => void }) {
                 name="homeworkDue"
                 type="date"
                 defaultValue={tracked.homework?.due ?? ""}
-                className={`${area} min-h-11`}
-                style={areaStyle}
+                {...tutorField("tu-fig")}
               />
             </>
           ) : tracked === null ? (
@@ -344,7 +339,7 @@ function NoteForm({ row, onSaved }: { row: NoteRow; onSaved: () => void }) {
       )}
 
       {tracked?.ok && (tracked.homework?.handedIn ?? 0) > 0 && (
-        <p className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+        <p className="text-[14px]" style={{ color: "var(--ac-ink-2)" }}>
           Your student has handed this homework in, so it stays on the note.{" "}
           {/* A new tab: the form is uncontrolled and leaving it loses the note. */}
           <a
@@ -352,7 +347,7 @@ function NoteForm({ row, onSaved }: { row: NoteRow; onSaved: () => void }) {
             target="_blank"
             rel="noopener noreferrer"
             className="font-semibold underline underline-offset-2"
-            style={{ color: "var(--ac-navy-500)" }}
+            style={{ color: "var(--ac-navy-700)" }}
           >
             Mark it<span className="sr-only"> (opens in a new tab)</span>
           </a>
@@ -360,7 +355,7 @@ function NoteForm({ row, onSaved }: { row: NoteRow; onSaved: () => void }) {
       )}
 
       <fieldset>
-        <legend className="ac-section mb-1">How the lesson went, out of 5 — only you see this</legend>
+        <legend className="ac-section mb-1.5">How the lesson went, out of 5 — only you see this</legend>
         <div className="grid grid-cols-6 gap-1.5">
           {[1, 2, 3, 4, 5].map((value) => (
             <button
@@ -368,11 +363,11 @@ function NoteForm({ row, onSaved }: { row: NoteRow; onSaved: () => void }) {
               type="button"
               onClick={() => setRating(value)}
               aria-pressed={rating === value}
-              className="ac-num inline-flex min-h-11 items-center justify-center rounded-[var(--ac-radius-sm)] border font-semibold tabular-nums"
+              className="tu-btn tu-fig inline-flex min-h-11 items-center justify-center rounded-[var(--ac-radius-sm)] border font-semibold"
               style={
                 rating === value
-                  ? { borderColor: "var(--ac-navy-500)", background: "var(--ac-navy-500)", color: "var(--ac-ink-on-fill)" }
-                  : { borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" }
+                  ? { borderColor: "var(--ac-navy-900)", background: "var(--ac-navy-900)", color: "var(--ac-ink-on-fill)" }
+                  : { borderColor: "var(--tu-line-input)", background: "var(--ac-surface)", color: "var(--ac-ink)" }
               }
             >
               {value}
@@ -382,17 +377,21 @@ function NoteForm({ row, onSaved }: { row: NoteRow; onSaved: () => void }) {
             type="button"
             onClick={() => setRating(null)}
             aria-pressed={rating === null}
-            className="inline-flex min-h-11 items-center justify-center rounded-[var(--ac-radius-sm)] border text-[length:var(--ac-text-xs)] font-semibold"
-            style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface)", color: "var(--ac-ink-3)" }}
+            className="tu-btn inline-flex min-h-11 items-center justify-center rounded-[var(--ac-radius-sm)] border text-[13px] font-semibold"
+            style={
+              rating === null
+                ? { borderColor: "var(--ac-navy-900)", background: "var(--ac-navy-50)", color: "var(--ac-navy-900)" }
+                : { borderColor: "var(--tu-line-input)", background: "var(--ac-surface)", color: "var(--ac-ink-2)" }
+            }
           >
             None
           </button>
         </div>
       </fieldset>
 
-      <div className="rounded-[var(--ac-radius-sm)] border p-2.5" style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface-2)" }}>
-        <label htmlFor={`private-${id}`} className="ac-section mb-1 flex items-center gap-1.5">
-          <Lock className="size-3.5" aria-hidden /> Private note — the family never sees this
+      <div className="rounded-[var(--ac-radius-sm)] p-3" style={{ background: "var(--ac-surface-2)" }}>
+        <label htmlFor={`private-${id}`} className="ac-section mb-1.5 flex items-center gap-1.5">
+          <Lock className="size-4" aria-hidden /> Private note — the family never sees this
         </label>
         <textarea
           id={`private-${id}`}
@@ -401,12 +400,11 @@ function NoteForm({ row, onSaved }: { row: NoteRow; onSaved: () => void }) {
           rows={2}
           defaultValue={row.note?.privateNote ?? ""}
           placeholder="Struggling with algebra rather than with the physics. Worth raising with the parents gently."
-          className={area}
-          style={{ ...areaStyle, background: "var(--ac-surface)" }}
+          {...tutorField("h-auto py-2")}
         />
       </div>
 
-      <label className="flex min-h-11 items-center gap-2.5 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink)" }}>
+      <label className="flex min-h-11 items-center gap-2.5" style={{ color: "var(--ac-ink)" }}>
         <input
           type="checkbox"
           name="sharedWithParent"
@@ -431,22 +429,24 @@ function NoteBlock({ row, startOpen, onSaved }: { row: NoteRow; startOpen: boole
   const [open, setOpen] = useState(startOpen);
 
   return (
-    <div className="px-3 py-3">
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1.5">
+    <div className="px-4 py-3.5 md:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold" style={{ color: "var(--ac-ink)" }}>
             {row.session.subject} · {row.session.studentName}
           </span>
-          <span className="ac-num block truncate text-[length:var(--ac-text-xs)] tabular-nums" style={{ color: "var(--ac-ink-3)" }}>
+          <span className="tu-fig mt-0.5 block truncate text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
             {row.session.date} {row.session.clock}
           </span>
         </span>
-        <span className="flex shrink-0 items-center gap-3">
+        <span className="flex shrink-0 flex-wrap items-center gap-3">
           {row.note &&
             (row.note.sharedWithParent ? (
-              <StatusDot tone="ok" label="Shared" />
+              <span className={chip} style={{ background: "var(--tu-money-soft)", color: "var(--tu-money)" }}>
+                <Check className="size-3.5" aria-hidden /> Shared
+              </span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+              <span className={chip} style={{ background: "var(--ac-surface-2)", color: "var(--ac-ink-2)" }}>
                 <EyeOff className="size-3.5" aria-hidden /> Not shared
               </span>
             ))}
@@ -457,7 +457,7 @@ function NoteBlock({ row, startOpen, onSaved }: { row: NoteRow; startOpen: boole
       </div>
 
       {!open && row.note && (
-        <p className="mt-1.5 line-clamp-2 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+        <p className="mt-2 line-clamp-2 text-[14px]" style={{ color: "var(--ac-ink-2)" }}>
           {row.note.topicsCovered}
         </p>
       )}
@@ -472,7 +472,7 @@ export function NoteDesk({ desk }: { desk: NoteDeskData }) {
   const refresh = () => router.refresh();
 
   return (
-    <div className="flex flex-col gap-7">
+    <div className="flex flex-col gap-6 md:gap-8">
       <Section
         label={`To write up${desk.awaiting.length > 0 ? ` · ${desk.awaiting.length}` : ""}`}
         action={
@@ -495,7 +495,7 @@ export function NoteDesk({ desk }: { desk: NoteDeskData }) {
                   className={index > 0 ? "border-t" : undefined}
                   style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}
                 >
-                  <Spine state="attention">
+                  <Spine state="attention" className="pl-0">
                     <NoteBlock row={row} startOpen={index === 0} onSaved={refresh} />
                   </Spine>
                 </li>
@@ -520,7 +520,7 @@ export function NoteDesk({ desk }: { desk: NoteDeskData }) {
                   className={index > 0 ? "border-t" : undefined}
                   style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}
                 >
-                  <Spine state={row.note?.sharedWithParent ? "done" : "idle"}>
+                  <Spine state={row.note?.sharedWithParent ? "done" : "idle"} className="pl-0">
                     <NoteBlock row={row} startOpen={false} onSaved={refresh} />
                   </Spine>
                 </li>

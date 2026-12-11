@@ -36,19 +36,21 @@ export function SubjectLevels({
   return (
     <fieldset className="min-w-0 space-y-2">
       <legend className="ac-section">Level for each subject</legend>
-      <p style={{ color: "var(--ac-ink-3)" }}>Needed to publish. Type your own or pick a suggestion.</p>
+      <p className="text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+        Needed to publish. Type your own or pick a suggestion.
+      </p>
       <datalist id={listId}>
         {SUGGESTIONS[curriculum].map((option) => (
           <option key={option} value={option} />
         ))}
       </datalist>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {subjects.map((name) => {
           const key = `${curriculum}:${name}`;
           const id = `level-${curriculum.toLowerCase()}-${idPart(name)}`;
           return (
-            <div key={key} className="flex min-w-0 flex-col gap-1">
-              <label htmlFor={id} style={{ color: "var(--ac-ink-2)" }}>
+            <div key={key} className="flex min-w-0 flex-col gap-1.5">
+              <label htmlFor={id} className="text-[14px] font-semibold" style={{ color: "var(--ac-ink-2)" }}>
                 {name}
               </label>
               <input

@@ -1,19 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import {
-  EmptyInvite,
-  NotMigrated,
-  Panel,
-  Section,
-  Spine,
-  StatusDot,
-  Timestamp,
-  formatRelative,
-  tutorButton,
-  type SpineState,
-  type DotTone,
-} from "@/components/tutor";
+import { EmptyInvite, NotMigrated, Section, Timestamp, formatRelative, tutorButton } from "@/components/tutor";
 import { isTerminal, type ProposalState } from "@/lib/tutor/proposal-state";
 
 import { NoTutorYet, WorkFrame } from "../_lib/t2-chrome";
@@ -23,112 +11,147 @@ import { WithdrawButton } from "./WithdrawButton";
 export const metadata: Metadata = { title: "Proposals sent" };
 export const dynamic = "force-dynamic";
 
-const TONE: Record<ProposalState, { dot: DotTone; spine: SpineState }> = {
-  sent: { dot: "info", spine: "active" },
-  viewed: { dot: "info", spine: "active" },
-  replied: { dot: "warn", spine: "attention" },
-  booked: { dot: "ok", spine: "done" },
-  declined: { dot: "danger", spine: "danger" },
-  withdrawn: { dot: "idle", spine: "idle" },
-  expired: { dot: "idle", spine: "idle" },
+/**
+ * Coming back to this page within 30 seconds reuses the copy the browser already
+ * has instead of waiting on the server again. Anything the tutor changes runs a
+ * server action that calls revalidatePath, which drops the copy.
+ */
+export const unstable_dynamicStaleTime = 30;
+
+const CHIP = "inline-flex min-h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[12px] font-semibold";
+
+/**
+ * Each state's chip. A reply waiting on the tutor is the one orange marker;
+ * booked reads as money in, declined as a stop, the rest stay quiet.
+ */
+const TONE: Record<ProposalState, { background: string; color: string; dot?: string }> = {
+  sent: { background: "var(--ac-surface-2)", color: "var(--ac-ink-2)" },
+  viewed: { background: "var(--ac-surface-2)", color: "var(--ac-ink-2)" },
+  replied: { background: "var(--tu-attention-soft)", color: "var(--ac-ink)", dot: "var(--tu-attention)" },
+  booked: { background: "var(--tu-money-soft)", color: "var(--tu-money)" },
+  declined: { background: "var(--ac-danger-50)", color: "var(--ac-danger)" },
+  withdrawn: { background: "var(--ac-surface-2)", color: "var(--ac-ink-3)" },
+  expired: { background: "var(--ac-surface-2)", color: "var(--ac-ink-3)" },
 };
+
+/** A sunk well inside the card for the two blocks that carry the family's side. */
+const WELL = "mt-3 rounded-[var(--ac-radius-sm)] px-3 py-2.5";
 
 /**
  * One proposal.
  *
- * The decline reason gets its own boxed block rather than a grey aside,
- * because it is the only feedback this whole flow produces: without it the
- * screen says "no" seven times and teaches nothing. It is quoted verbatim —
- * summarising a family's words would be inventing them.
+ * The decline reason gets its own block rather than a grey aside, because it
+ * is the only feedback this whole flow produces: without it the screen says
+ * "no" seven times and teaches nothing. It is quoted verbatim — summarising a
+ * family's words would be inventing them.
  */
 function ProposalRow({ view, now }: { view: ProposalView; now: Date }) {
   const state = view.proposal.state;
-  const tone = TONE[state];
+  const { dot, ...chip } = TONE[state];
 
   return (
-    <li className="border-b px-4 py-4 last:border-b-0" style={{ borderColor: "var(--ac-line)" }}>
-      <Spine state={tone.spine}>
-        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-          <p className="min-w-0 font-semibold" style={{ color: "var(--ac-ink)" }}>
+    <li className="tu-panel min-w-0 px-4 py-4 md:px-5">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0">
+          <p className="text-[16px] font-semibold" style={{ color: "var(--ac-navy-900)" }}>
             {view.subjectName}
-            <span className="font-normal" style={{ color: "var(--ac-ink-3)" }}>
-              {" "}
-              · {view.grade}
-              {view.areaName ? ` · ${view.areaName}` : ""}
-            </span>
           </p>
-          <span className="shrink-0">
-            <StatusDot tone={tone.dot} label={view.stateLabel} />
-          </span>
+          <p className="mt-0.5 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+            {view.grade}
+            {view.areaName ? ` · ${view.areaName}` : ""}
+          </p>
         </div>
+        <span className={CHIP} style={chip}>
+          {dot && <span aria-hidden className="size-1.5 rounded-full" style={{ background: dot }} />}
+          {view.stateLabel}
+        </span>
+      </div>
 
-        <p className="mt-1 flex flex-wrap gap-x-2 gap-y-1" style={{ color: "var(--ac-ink-2)" }}>
-          <span>Sent {formatRelative(view.sentAt, now)}</span>
-          {view.viewedAt && <span>· opened {formatRelative(view.viewedAt, now)}</span>}
-          {view.repliedAt && <span>· replied {formatRelative(view.repliedAt, now)}</span>}
-          {/* A fixed-scale string from Decimal(12,2). Rendered, never re-parsed. */}
-          {view.rate && (
-            <span>
-              · {view.currency} {view.rate}/hr
+      <p className="mt-3 flex flex-wrap gap-x-2 gap-y-1 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+        <span>
+          Sent <span className="tu-fig">{formatRelative(view.sentAt, now)}</span>
+        </span>
+        {view.viewedAt && (
+          <span>
+            · opened <span className="tu-fig">{formatRelative(view.viewedAt, now)}</span>
+          </span>
+        )}
+        {view.repliedAt && (
+          <span>
+            · replied <span className="tu-fig">{formatRelative(view.repliedAt, now)}</span>
+          </span>
+        )}
+        {/* A fixed-scale string from Decimal(12,2). Rendered, never re-parsed. */}
+        {view.rate && (
+          <span>
+            ·{" "}
+            <span className="tu-fig font-semibold" style={{ color: "var(--ac-ink)" }} data-money="">
+              {view.currency} {view.rate}
             </span>
-          )}
-        </p>
+            /hr
+          </span>
+        )}
+      </p>
 
-        {view.slots.length > 0 && (
-          <p className="mt-0.5 flex flex-wrap gap-x-2 gap-y-1" style={{ color: "var(--ac-ink-3)" }}>
-            {view.slots.map((slot, index) => (
-              <span key={index}>
-                {index > 0 && "· "}
-                <Timestamp value={slot} />
-              </span>
-            ))}
+      {view.slots.length > 0 && (
+        <p className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+          <span>Times offered:</span>
+          {view.slots.map((slot, index) => (
+            <span key={index}>
+              {index > 0 && "· "}
+              <Timestamp value={slot} className="tu-fig" />
+            </span>
+          ))}
+        </p>
+      )}
+
+      {state === "declined" && (
+        <div className={WELL} style={{ background: "var(--ac-danger-50)" }}>
+          <p className="ac-section">Why they said no</p>
+          <p className="mt-1 max-w-[64ch]" style={{ color: "var(--ac-ink)" }}>
+            “{view.proposal.declineReason}”
           </p>
-        )}
+        </div>
+      )}
 
-        {state === "declined" && (
-          <div
-            className="mt-2.5 rounded-[var(--ac-radius-sm)] border px-3 py-2.5"
-            style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface-2)" }}
-          >
-            <p className="ac-section">Why they said no</p>
-            <p className="mt-1 max-w-[62ch]" style={{ color: "var(--ac-ink)" }}>
-              “{view.proposal.declineReason}”
-            </p>
-          </div>
-        )}
-
-        {/* Null on every state but booked: booking is the family's acceptance,
-            and until then they are masked everywhere a tutor looks. */}
-        {view.contact && (
-          <div
-            className="mt-2.5 rounded-[var(--ac-radius-sm)] border px-3 py-2.5"
-            style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface-2)" }}
-          >
-            <p className="ac-section">How to reach them</p>
-            <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1" style={{ color: "var(--ac-ink)" }}>
-              <span className="font-semibold">{view.contact.name}</span>
-              <a href={`mailto:${view.contact.email}`} className="underline underline-offset-2">
-                {view.contact.email}
+      {/* Null on every state but booked: booking is the family's acceptance,
+          and until then they are masked everywhere a tutor looks. */}
+      {view.contact && (
+        <div className={WELL} style={{ background: "var(--tu-money-soft)" }}>
+          <p className="ac-section">How to reach them</p>
+          <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+            <span className="font-semibold" style={{ color: "var(--ac-ink)" }}>
+              {view.contact.name}
+            </span>
+            <a
+              href={`mailto:${view.contact.email}`}
+              className="min-w-0 break-all font-medium underline underline-offset-2"
+              style={{ color: "var(--ac-navy-700)" }}
+            >
+              {view.contact.email}
+            </a>
+            {view.contact.phone && (
+              <a
+                href={`tel:${view.contact.phone.replace(/[^\d+]/g, "")}`}
+                className="tu-fig font-medium underline underline-offset-2"
+                style={{ color: "var(--ac-navy-700)" }}
+              >
+                {view.contact.phone}
               </a>
-              {view.contact.phone && (
-                <a href={`tel:${view.contact.phone.replace(/[^\d+]/g, "")}`} className="underline underline-offset-2">
-                  {view.contact.phone}
-                </a>
-              )}
-            </p>
-          </div>
-        )}
+            )}
+          </p>
+        </div>
+      )}
 
-        <p className="mt-1.5 max-w-[62ch]" style={{ color: "var(--ac-ink-3)" }}>
-          {view.pitch}
-        </p>
+      <p className="mt-3 max-w-[64ch]" style={{ color: "var(--ac-ink-2)" }}>
+        {view.pitch}
+      </p>
 
-        {!isTerminal(state) && (
-          <div className="mt-2.5">
-            <WithdrawButton proposalId={view.proposal.id} />
-          </div>
-        )}
-      </Spine>
+      {!isTerminal(state) && (
+        <div className="mt-4 flex sm:justify-end">
+          <WithdrawButton proposalId={view.proposal.id} />
+        </div>
+      )}
     </li>
   );
 }
@@ -190,25 +213,21 @@ export default async function TutorProposalsPage() {
     <>
       {live.length > 0 && (
         <Section label={`Still in play · ${live.length}`}>
-          <Panel>
-            <ul>
-              {live.map((view) => (
-                <ProposalRow key={view.proposal.id} view={view} now={now} />
-              ))}
-            </ul>
-          </Panel>
+          <ul className="flex flex-col gap-3">
+            {live.map((view) => (
+              <ProposalRow key={view.proposal.id} view={view} now={now} />
+            ))}
+          </ul>
         </Section>
       )}
 
       {answered.length > 0 && (
         <Section label={`Answered · ${answered.length}`}>
-          <Panel>
-            <ul>
-              {answered.map((view) => (
-                <ProposalRow key={view.proposal.id} view={view} now={now} />
-              ))}
-            </ul>
-          </Panel>
+          <ul className="flex flex-col gap-3">
+            {answered.map((view) => (
+              <ProposalRow key={view.proposal.id} view={view} now={now} />
+            ))}
+          </ul>
         </Section>
       )}
     </>,

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, FileText } from "lucide-react";
 
-import { NotMigrated, PageTitle, tutorButton } from "@/components/tutor";
+import { GroupNav, NotMigrated, PageTitle, tutorButton } from "@/components/tutor";
 
 import { isProblem, loadStatement, selfBillNumber } from "../../_lib/t4-data";
 import { PrintButton } from "../../_lib/t4-islands";
@@ -11,6 +11,13 @@ import { PrintRules, StatementDocument, longDate, periodLabel } from "../../_lib
 
 export const metadata: Metadata = { title: "Payout statement" };
 export const dynamic = "force-dynamic";
+
+/**
+ * Coming back to this page within 30 seconds reuses the copy the browser already
+ * has instead of waiting on the server again. Anything the tutor changes runs a
+ * server action that calls revalidatePath, which drops the copy.
+ */
+export const unstable_dynamicStaleTime = 30;
 
 const METHODS: Record<string, string> = { bank: "Bank transfer", upi: "UPI", manual: "By hand" };
 
@@ -34,8 +41,10 @@ export default async function TutorStatementPage({ params }: { params: Promise<{
   if (isProblem(result)) {
     if (result.problem === "not-migrated") {
       return (
-        <div className="flex flex-col gap-7">
-          <PageTitle title="Payout statement" />
+        <div className="flex flex-col gap-6 md:gap-8">
+          <PageTitle title="Payout statement">
+            <GroupNav group="earnings" label="Earnings sections" />
+          </PageTitle>
           <NotMigrated what={result.what} />
         </div>
       );
@@ -49,7 +58,7 @@ export default async function TutorStatementPage({ params }: { params: Promise<{
   const currency = payout.currency || ledger.currency;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 md:gap-8">
       <PrintRules />
 
       <div className="t4-print-hide">
@@ -67,7 +76,9 @@ export default async function TutorStatementPage({ params }: { params: Promise<{
               </Link>
             </>
           }
-        />
+        >
+          <GroupNav group="earnings" label="Earnings sections" />
+        </PageTitle>
       </div>
 
       <StatementDocument
@@ -86,13 +97,21 @@ export default async function TutorStatementPage({ params }: { params: Promise<{
         currency={currency}
         problems={problems}
       >
-        <p className="t4-print-hide max-w-[62ch]" style={{ color: "var(--ac-ink-2)" }}>
-          Something here not right? Open <strong>Query this line</strong> on the line itself from your{" "}
-          <Link href="/tutor/earnings" className="font-semibold underline underline-offset-2">
+        <p
+          className="t4-print-hide max-w-[68ch] rounded-[var(--ac-radius-sm)] px-4 py-3 text-[14px]"
+          style={{ background: "var(--ac-surface-2)", color: "var(--ac-ink-2)" }}
+        >
+          Something here not right? Open <strong style={{ color: "var(--ac-ink)" }}>Query this line</strong> on the
+          line itself from your{" "}
+          <Link
+            href="/tutor/earnings"
+            className="font-semibold underline underline-offset-2"
+            style={{ color: "var(--ac-navy-700)" }}
+          >
             earnings page
           </Link>
           . That sends finance the line and its figures as a thread in your messages. The self-billing invoice for
-          this period is <span className="ac-data">{selfBillNumber(payout)}</span>.
+          this period is <span className="tu-fig">{selfBillNumber(payout)}</span>.
         </p>
       </StatementDocument>
     </div>

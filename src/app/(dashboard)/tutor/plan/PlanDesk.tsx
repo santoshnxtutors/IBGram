@@ -34,9 +34,9 @@
 
 import { useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
-import { Check, Sparkles } from "lucide-react";
+import { Check } from "lucide-react";
 
-import { Panel, Section, tutorButton } from "@/components/tutor";
+import { Panel, Section, tutorButton, tutorField } from "@/components/tutor";
 import { PRO_FEATURE_COPY, rupees } from "@/components/teacher-pro/pricing";
 import {
   ALWAYS_FREE,
@@ -218,7 +218,7 @@ function earnedProgress(view: PlanView): string | null {
 function Tick({ children }: { children: ReactNode }) {
   return (
     <li className="flex items-start gap-2.5">
-      <Check aria-hidden className="mt-0.5 size-4 shrink-0" style={{ color: "var(--ac-navy-500)" }} />
+      <Check aria-hidden className="mt-0.5 size-4 shrink-0" style={{ color: "var(--tu-money)" }} />
       <span className="min-w-0">{children}</span>
     </li>
   );
@@ -228,8 +228,8 @@ function Tick({ children }: { children: ReactNode }) {
 function Chip({ children }: { children: ReactNode }) {
   return (
     <span
-      className="rounded-full border px-2 py-0.5 text-[length:var(--ac-text-xs)] font-semibold"
-      style={{ borderColor: "var(--ac-navy-500)", color: "var(--ac-navy-700)", background: "var(--ac-navy-50)" }}
+      className="inline-flex min-h-6 items-center whitespace-nowrap rounded-full px-2.5 text-[12px] font-semibold"
+      style={{ color: "var(--ac-navy-900)", background: "var(--ac-navy-50)" }}
     >
       {children}
     </span>
@@ -261,8 +261,8 @@ function CancelControls({ view }: { view: PlanView }) {
   const note = answer && (
     <p
       role={answer.ok ? "status" : "alert"}
-      className="mt-2.5 text-[length:var(--ac-text-sm)] font-semibold"
-      style={{ color: answer.ok ? "var(--ac-ok)" : "var(--ac-danger)" }}
+      className="mt-2.5 text-[14px] font-semibold"
+      style={{ color: answer.ok ? "var(--tu-money)" : "var(--ac-danger)" }}
     >
       {answer.ok ? answer.message : answer.error}
     </p>
@@ -270,8 +270,8 @@ function CancelControls({ view }: { view: PlanView }) {
 
   if (view.endingAt) {
     return (
-      <div className="mt-3.5">
-        <p className="max-w-[62ch] text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+      <div className="mt-1 border-t pt-4" style={{ borderColor: "var(--ac-line)" }}>
+        <p className="max-w-[62ch] text-[14px]" style={{ color: "var(--ac-ink-2)" }}>
           Changed your mind? Undoing the cancellation costs nothing, and the term you have already paid for
           runs to {view.endingAt} either way.
         </p>
@@ -294,14 +294,14 @@ function CancelControls({ view }: { view: PlanView }) {
   }
 
   return (
-    <details className="mt-3.5">
+    <details className="mt-1 border-t pt-2" style={{ borderColor: "var(--ac-line)" }}>
       <summary
-        className="inline-flex min-h-9 cursor-pointer list-none items-center text-[length:var(--ac-text-sm)] font-semibold underline underline-offset-2"
+        className="inline-flex min-h-11 cursor-pointer list-none items-center text-[14px] font-semibold underline underline-offset-2 md:min-h-9"
         style={{ color: "var(--ac-ink-2)" }}
       >
         Cancel {PRO.label}
       </summary>
-      <div className="mt-2 max-w-[62ch] text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+      <div className="mt-2 max-w-[62ch] text-[14px]" style={{ color: "var(--ac-ink-2)" }}>
         <p>
           You keep {PRO.label} until {view.renewsOn ?? "the end of the term you paid for"}, and nothing is taken away
           before then. Nothing you have made is deleted afterwards either — the free plan simply stops you adding past{" "}
@@ -331,8 +331,7 @@ function CancelControls({ view }: { view: PlanView }) {
               name="reason"
               rows={2}
               maxLength={300}
-              className="mt-1.5 block w-full min-w-0 rounded-[var(--ac-radius-sm)] border p-2.5"
-              style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" }}
+              {...tutorField("mt-1.5 block h-auto min-w-0 py-2.5")}
               placeholder="It helps us more than you would think. Leave it blank if you would rather not."
             />
           </label>
@@ -402,18 +401,23 @@ export function PlanDesk({ view }: { view: PlanView }) {
   }
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6 md:gap-8">
       {/* ------------------------------------------------------------------ */}
       {/* What you have, in a sentence                                       */}
       {/* ------------------------------------------------------------------ */}
       <Panel>
-        <div className="px-4 py-4 md:px-5">
-          <p className="text-[17px] font-semibold leading-snug" style={{ color: "var(--ac-ink)" }}>
+        <div className="flex flex-col gap-3 px-4 py-5 md:px-6">
+          <p className="flex flex-wrap items-center gap-2">
+            <span className="ac-section">Current plan</span>
+            <Chip>{isPro ? PRO.label : FREE.label}</Chip>
+          </p>
+
+          <p className="max-w-[62ch] text-[18px] font-semibold leading-snug" style={{ color: "var(--ac-navy-900)" }}>
             {planSentence(view)}
           </p>
 
           {!isPro && (
-            <p className="mt-2 max-w-[62ch]" style={{ color: "var(--ac-ink-2)" }}>
+            <p className="max-w-[62ch]" style={{ color: "var(--ac-ink-2)" }}>
               {PRO.label} adds the licensed material and the heavier tools. Your teaching, your students and your money
               are not part of it and never will be.
             </p>
@@ -421,8 +425,8 @@ export function PlanDesk({ view }: { view: PlanView }) {
 
           {view.inGrace && (
             <p
-              className="mt-3 rounded-[var(--ac-radius-sm)] border px-3 py-2.5 text-[length:var(--ac-text-sm)]"
-              style={{ borderColor: "var(--ac-warn)", background: "var(--ac-warn-50)", color: "var(--ac-ink)" }}
+              className="max-w-[72ch] rounded-[var(--ac-radius-sm)] border px-3 py-2.5 text-[14px]"
+              style={{ borderColor: "var(--tu-attention)", background: "var(--tu-attention-soft)", color: "var(--ac-ink)" }}
             >
               A payment did not go through. {PRO.label} stays on
               {view.renewsOn ? ` until ${view.renewsOn}` : " for now"}, so nothing is locked in the middle of a lesson,
@@ -439,17 +443,17 @@ export function PlanDesk({ view }: { view: PlanView }) {
       {/* ------------------------------------------------------------------ */}
       <Section label="What stays free, forever">
         <Panel>
-          <div className="px-4 py-4 md:px-5">
+          <div className="px-4 py-5 md:px-6">
             <p className="max-w-[70ch]" style={{ color: "var(--ac-ink-2)" }}>
               None of this is behind the plan, on a trial window, or counted by seat. It is the whole of what you teach
               with, and it does not change if you never pay IBGram a rupee.
             </p>
-            <ul className="mt-4 grid gap-2.5 text-[length:var(--ac-text-sm)] sm:grid-cols-2" style={{ color: "var(--ac-ink)" }}>
+            <ul className="mt-4 grid gap-2.5 text-[14px] sm:grid-cols-2" style={{ color: "var(--ac-ink)" }}>
               {ALWAYS_FREE.map((item) => (
                 <Tick key={item}>{item}</Tick>
               ))}
             </ul>
-            <p className="mt-4 max-w-[70ch] text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+            <p className="mt-4 max-w-[70ch] text-[14px]" style={{ color: "var(--ac-ink-3)" }}>
               That list is not generosity. Attendance, notes, parent reports, earnings and payouts are how you keep a
               student and how IBGram earns its commission — charging you for them would be charging you for the
               privilege of earning us money.
@@ -472,17 +476,17 @@ export function PlanDesk({ view }: { view: PlanView }) {
                   className={index > 0 ? "border-t" : ""}
                   style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}
                 >
-                  <div className="px-4 py-3.5 md:px-5">
+                  <div className="px-4 py-4 md:px-6">
                     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                       <span className="font-semibold" style={{ color: "var(--ac-ink)" }}>
                         {copy.name}
                       </span>
                       {!copy.shipped && <Chip>Being built</Chip>}
                     </div>
-                    <p className="mt-1 max-w-[70ch] text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+                    <p className="mt-1 max-w-[70ch] text-[14px]" style={{ color: "var(--ac-ink-2)" }}>
                       {copy.detail}
                     </p>
-                    <dl className="mt-2.5 grid gap-x-6 gap-y-1 text-[length:var(--ac-text-sm)] sm:grid-cols-2">
+                    <dl className="mt-2.5 grid gap-x-6 gap-y-1 text-[14px] sm:grid-cols-2">
                       <div className="flex gap-2">
                         <dt className="shrink-0 font-semibold" style={{ color: "var(--ac-ink-3)" }}>
                           {FREE.label}:
@@ -510,11 +514,11 @@ export function PlanDesk({ view }: { view: PlanView }) {
       <Section label={`Three terms, or teach ${EARNED_PRO_MIN_CLASSES} classes`}>
         <div className="grid gap-4 lg:grid-cols-2">
           <Panel>
-            <div className="flex h-full flex-col px-4 py-4 md:px-5">
-              <h3 className="font-semibold" style={{ color: "var(--ac-ink)" }}>
+            <div className="flex h-full flex-col px-4 py-5 md:px-6">
+              <h3 className="text-[16px] font-bold" style={{ color: "var(--ac-navy-900)" }}>
                 Buy a term
               </h3>
-              <p className="mt-1 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+              <p className="mt-1 text-[14px]" style={{ color: "var(--ac-ink-2)" }}>
                 Paid once, up front. There is no monthly plan — {PRICE.half.label} is the shortest term, and every
                 saving below is measured against its rate rather than an invented list price.
               </p>
@@ -531,8 +535,9 @@ export function PlanDesk({ view }: { view: PlanView }) {
                         key={interval}
                         className="flex min-h-11 cursor-pointer items-start gap-3 rounded-[var(--ac-radius-sm)] border px-3 py-2.5"
                         style={{
-                          borderColor: picked ? "var(--ac-navy-500)" : "var(--ac-line-strong)",
+                          borderColor: picked ? "var(--ac-navy-900)" : "var(--ac-line-strong)",
                           background: picked ? "var(--ac-navy-50)" : "var(--ac-surface)",
+                          boxShadow: picked ? "inset 0 0 0 1px var(--ac-navy-900)" : undefined,
                         }}
                       >
                         <input
@@ -544,28 +549,28 @@ export function PlanDesk({ view }: { view: PlanView }) {
                             setTerm(interval);
                             setCheckoutError(null);
                           }}
-                          className="mt-1 size-4 shrink-0"
+                          className="mt-1 size-4 shrink-0 accent-[var(--ac-navy-900)]"
                         />
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                             <span className="font-semibold" style={{ color: "var(--ac-ink)" }}>
                               {price.label}
                             </span>
-                            <span className="ac-num font-semibold" style={{ color: "var(--ac-ink)" }}>
+                            <span className="tu-fig font-semibold" style={{ color: "var(--ac-ink)" }}>
                               {rupees(price.amount)}
                             </span>
                             {interval === RECOMMENDED && <Chip>Most tutors pick this</Chip>}
                             {interval === BEST_VALUE && <Chip>Lowest per month</Chip>}
                           </span>
                           <span
-                            className="mt-0.5 block text-[length:var(--ac-text-sm)]"
+                            className="mt-0.5 block text-[14px]"
                             style={{ color: "var(--ac-ink-2)" }}
                           >
-                            <span className="ac-num">{rupees(perMonth(interval))}</span> a month
+                            <span className="tu-fig">{rupees(perMonth(interval))}</span> a month
                             {saving > 0 ? (
                               <>
                                 {" · "}
-                                <span className="ac-num">{rupees(saving)}</span> less than the {PRICE.half.label} rate
+                                <span className="tu-fig">{rupees(saving)}</span> less than the {PRICE.half.label} rate
                                 over {price.months} months
                               </>
                             ) : null}
@@ -584,7 +589,7 @@ export function PlanDesk({ view }: { view: PlanView }) {
               */}
               <div className="mt-4">
                 {isPro ? (
-                  <p className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+                  <p className="text-[14px]" style={{ color: "var(--ac-ink-2)" }}>
                     You already have {PRO.label}, so there is nothing to buy here. The terms are listed in case you want
                     one later.
                   </p>
@@ -597,10 +602,10 @@ export function PlanDesk({ view }: { view: PlanView }) {
                    * not happened and that a failed capture never will.
                    */
                   <div role="status">
-                    <p className="font-semibold" style={{ color: "var(--ac-ok)" }}>
+                    <p className="font-semibold" style={{ color: "var(--tu-money)" }}>
                       Payment received — thank you.
                     </p>
-                    <p className="mt-1 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+                    <p className="mt-1 text-[14px]" style={{ color: "var(--ac-ink-2)" }}>
                       {PRO.label} switches on as soon as Razorpay confirms the payment to IBGram, which is usually a few
                       seconds. Nothing else is needed from you, and your receipt comes from Razorpay by email.
                     </p>
@@ -627,11 +632,11 @@ export function PlanDesk({ view }: { view: PlanView }) {
                         "Opening secure checkout…"
                       ) : (
                         <>
-                          Subscribe — {chosen.label}, <span className="ac-num">{rupees(chosen.amount)}</span>
+                          Subscribe — {chosen.label}, <span className="tu-fig">{rupees(chosen.amount)}</span>
                         </>
                       )}
                     </button>
-                    <p className="mt-2 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+                    <p className="mt-2 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
                       Paid once, by card, UPI or netbanking through Razorpay. IBGram never sees your card details, and
                       there is no card left on file to renew against — a term that ends is a term you choose to buy
                       again.
@@ -641,8 +646,8 @@ export function PlanDesk({ view }: { view: PlanView }) {
                     {checkoutError && (
                       <p
                         role="alert"
-                        className="mt-2 rounded-[var(--ac-radius-sm)] border px-3 py-2 text-[length:var(--ac-text-sm)] font-semibold"
-                        style={{ borderColor: "var(--ac-danger)", background: "var(--ac-surface-2)", color: "var(--ac-danger)" }}
+                        className="mt-2 rounded-[var(--ac-radius-sm)] border px-3 py-2 text-[14px] font-semibold"
+                        style={{ borderColor: "var(--ac-danger)", background: "var(--ac-danger-50)", color: "var(--ac-danger)" }}
                       >
                         {checkoutError}
                       </p>
@@ -654,12 +659,11 @@ export function PlanDesk({ view }: { view: PlanView }) {
           </Panel>
 
           <Panel>
-            <div className="flex h-full flex-col px-4 py-4 md:px-5">
-              <h3 className="flex flex-wrap items-center gap-2 font-semibold" style={{ color: "var(--ac-ink)" }}>
-                <Sparkles aria-hidden className="size-4 shrink-0" style={{ color: "var(--ac-navy-500)" }} />
+            <div className="flex h-full flex-col px-4 py-5 md:px-6">
+              <h3 className="text-[16px] font-bold" style={{ color: "var(--ac-navy-900)" }}>
                 Teach {EARNED_PRO_MIN_CLASSES} classes and pay nothing
               </h3>
-              <p className="mt-1 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+              <p className="mt-1 text-[14px]" style={{ color: "var(--ac-ink-2)" }}>
                 Nothing to claim and nothing to apply for. At the start of each month IBGram counts the paid classes you
                 taught in the one before; at {EARNED_PRO_MIN_CLASSES} or more, {PRO.label} is on your account for that
                 month. A tutor who teaches regularly can expect never to pay for this.
@@ -675,7 +679,7 @@ export function PlanDesk({ view }: { view: PlanView }) {
               )}
 
               <ul
-                className="mt-3.5 flex flex-col gap-2.5 text-[length:var(--ac-text-sm)]"
+                className="mt-3.5 flex flex-col gap-2.5 text-[14px]"
                 style={{ color: "var(--ac-ink-2)" }}
               >
                 <Tick>Fall below it and you are back on {FREE.label} — which is still the whole teaching set.</Tick>

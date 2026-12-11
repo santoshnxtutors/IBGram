@@ -1,4 +1,4 @@
-import { MetricRail, PageTitle, Section, Skeleton } from "@/components/tutor";
+import { GroupNav, PageTitle, Section, Skeleton } from "@/components/tutor";
 
 /**
  * The shape of the earnings page, while its five queries run.
@@ -9,9 +9,11 @@ import { MetricRail, PageTitle, Section, Skeleton } from "@/components/tutor";
  */
 export default function Loading() {
   return (
-    <div className="flex flex-col gap-7">
-      <PageTitle title="Earnings" lede="Loading your lines, the fee applied to each one, and your statements." />
-      <MetricRail metrics={[]} loading />
+    <div className="flex flex-col gap-6 md:gap-8">
+      <PageTitle title="Earnings" lede="Loading your lines, the fee applied to each one, and your statements.">
+        <GroupNav group="earnings" label="Earnings sections" />
+      </PageTitle>
+      <Skeleton lines={1} height={120} label="Loading your totals" />
       <Section label="Every line">
         <Skeleton lines={5} height={96} label="Loading your earnings" />
       </Section>

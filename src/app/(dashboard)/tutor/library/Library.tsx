@@ -2,8 +2,9 @@
 
 import { cloneElement, useId, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
+import { FileText, Link2, Lock } from "lucide-react";
 
-import { InlineError, Panel, tutorButton } from "@/components/tutor";
+import { EmptyInvite, InlineError, Panel, Section, tutorButton, tutorField } from "@/components/tutor";
 import type { LessonTemplate } from "@/lib/tutor/templates";
 import { applyTemplate, durationWarning } from "@/lib/tutor/templates";
 import type { TutorResource } from "@/lib/tutor/resources";
@@ -47,14 +48,14 @@ type Props = {
 
 type Result = { ok: true; message: string } | { ok: false; error: string };
 
-const panelLabel = "text-[length:var(--ac-text-xs)] font-semibold uppercase tracking-[.06em]";
-
 export function Library({ templates, grouped }: Props) {
   const [tab, setTab] = useState<"plans" | "resources">("plans");
 
   return (
-    <div className="flex flex-col gap-5">
-      <div role="tablist" aria-label="Library" className="flex gap-1">
+    <div className="flex flex-col gap-6">
+      {/* Underlined tabs, not a second sunk track: the Teaching strip above is
+          the page's nav, and these are only two views of one page. */}
+      <div role="tablist" aria-label="Library" className="flex min-w-0 gap-2 border-b" style={{ borderColor: "var(--ac-line-strong)" }}>
         {(["plans", "resources"] as const).map((key) => (
           <button
             key={key}
@@ -62,14 +63,26 @@ export function Library({ templates, grouped }: Props) {
             type="button"
             aria-selected={tab === key}
             onClick={() => setTab(key)}
-            className="inline-flex min-h-11 items-center rounded-[var(--ac-radius-sm)] border px-3.5 text-[length:var(--ac-text-sm)] font-semibold transition-colors"
+            className="tu-row-link -mb-px inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-t-[var(--ac-radius-sm)] border-b-2 px-3 font-semibold"
             style={
               tab === key
-                ? { background: "var(--ac-navy-50)", borderColor: "var(--ac-navy-500)", color: "var(--ac-navy-700)" }
-                : { background: "var(--ac-surface)", borderColor: "var(--ac-line)", color: "var(--ac-ink-2)" }
+                ? { borderColor: "var(--ac-navy-900)", color: "var(--ac-navy-900)" }
+                : { borderColor: "transparent", color: "var(--ac-ink-2)" }
             }
           >
-            {key === "plans" ? `Lesson plans (${templates.length})` : "Resources"}
+            {key === "plans" ? (
+              <>
+                Lesson plans
+                <span
+                  className="tu-fig grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[12px] leading-none"
+                  style={{ background: "var(--ac-surface-2)", color: "var(--ac-ink-2)" }}
+                >
+                  {templates.length}
+                </span>
+              </>
+            ) : (
+              "Resources"
+            )}
           </button>
         ))}
       </div>
@@ -92,20 +105,20 @@ function Plans({ templates }: { templates: LessonTemplate[] }) {
           onDone={() => setEditing(null)}
         />
       ) : (
-        <button type="button" onClick={() => setEditing("new")} {...tutorButton("primary")}>
-          Write a new plan
-        </button>
+        <div>
+          <button type="button" onClick={() => setEditing("new")} {...tutorButton("primary")}>
+            Write a new plan
+          </button>
+        </div>
       )}
 
       {templates.length === 0 ? (
-        <Panel className="p-4">
-          <p className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
-            No plans yet. Write one once and it is one tap away in every lesson note after that — the picker puts the
-            ones you actually teach at the top.
-          </p>
-        </Panel>
+        <EmptyInvite title="No lesson plans yet">
+          Write one once and it is one tap away in every lesson note after that — the picker puts the ones you actually
+          teach at the top.
+        </EmptyInvite>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="tu-panel divide-y divide-[var(--ac-line)] overflow-hidden">
           {templates.map((template) => (
             <PlanRow key={template.id} template={template} onEdit={() => setEditing(template)} />
           ))}
@@ -183,62 +196,63 @@ function PlanRow({ template, onEdit }: { template: LessonTemplate; onEdit: () =>
   const taught = template.usageCount + (countedHere ? 1 : 0);
 
   return (
-    <li>
-      <Panel className="p-3">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <p className="text-[length:var(--ac-text-base)] font-semibold" style={{ color: "var(--ac-ink)" }}>
-              {template.name}
-            </p>
-            <p className="mt-0.5 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
-              {[
-                template.subject,
-                template.durationMinutes ? `${template.durationMinutes} min` : null,
-                // Said in words, not only as a number: "3" alone does not tell
-                // a tutor whether that is a lot.
-                taught === 0 ? "Not taught yet" : `Taught ${taught} ${taught === 1 ? "time" : "times"}`,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-            <p className="mt-1.5 line-clamp-2 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
-              {template.topics}
-            </p>
-          </div>
-
-          <div className="flex shrink-0 gap-1.5">
-            <button
-              type="button"
-              onClick={teach}
-              aria-expanded={teaching}
-              {...tutorButton("primary")}
-            >
-              Teach from this
-            </button>
-            <button type="button" onClick={onEdit} {...tutorButton("ghost")}>
-              Edit
-            </button>
-            <button type="button" onClick={retire} disabled={pending} {...tutorButton("ghost")}>
-              {pending ? "Retiring…" : "Retire"}
-            </button>
-          </div>
+    <li className="px-4 py-3.5 md:px-5">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold" style={{ color: "var(--ac-ink)" }}>
+            {template.name}
+          </p>
+          <p className="mt-0.5 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+            {[
+              template.subject,
+              template.durationMinutes ? `${template.durationMinutes} min` : null,
+              // Said in words, not only as a number: "3" alone does not tell
+              // a tutor whether that is a lot.
+              taught === 0 ? "Not taught yet" : `Taught ${taught} ${taught === 1 ? "time" : "times"}`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+          <p className="mt-1.5 line-clamp-2 text-[14px]" style={{ color: "var(--ac-ink-2)" }}>
+            {template.topics}
+          </p>
         </div>
 
-        {/* The private half, marked as private wherever it is shown. */}
-        {template.notes && (
-          <p
-            className="mt-2 rounded-[var(--ac-radius-sm)] border p-2 text-[length:var(--ac-text-xs)]"
-            style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface-2)", color: "var(--ac-ink-2)" }}
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={teach}
+            aria-expanded={teaching}
+            {...tutorButton("primary")}
           >
+            Teach from this
+          </button>
+          <button type="button" onClick={onEdit} {...tutorButton("ghost")}>
+            Edit
+          </button>
+          <button type="button" onClick={retire} disabled={pending} {...tutorButton("ghost")}>
+            {pending ? "Retiring…" : "Retire"}
+          </button>
+        </div>
+      </div>
+
+      {/* The private half, marked as private wherever it is shown. */}
+      {template.notes && (
+        <p
+          className="mt-3 flex items-start gap-2 rounded-[var(--ac-radius-sm)] px-3 py-2 text-[13px]"
+          style={{ background: "var(--ac-surface-2)", color: "var(--ac-ink-2)" }}
+        >
+          <Lock className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span className="min-w-0">
             <span className="font-semibold">Only you see this: </span>
             {template.notes}
-          </p>
-        )}
+          </span>
+        </p>
+      )}
 
-        {teaching && <TeachBlock template={template} onClose={() => setTeaching(false)} />}
+      {teaching && <TeachBlock template={template} onClose={() => setTeaching(false)} />}
 
-        {error && <InlineError>{error}</InlineError>}
-      </Panel>
+      {error && <InlineError className="mt-3">{error}</InlineError>}
     </li>
   );
 }
@@ -261,14 +275,11 @@ function TeachBlock({ template, onClose }: { template: LessonTemplate; onClose: 
   const applied = applyTemplate(template);
 
   return (
-    <div
-      className="mt-2 flex flex-col gap-3 rounded-[var(--ac-radius-sm)] border p-3"
-      style={{ borderColor: "var(--ac-navy-500)", background: "var(--ac-surface-2)" }}
-    >
+    <div className="mt-3 flex flex-col gap-3 rounded-[var(--ac-radius-sm)] p-3 md:p-4" style={{ background: "var(--ac-surface-2)" }}>
       {/* A caption, not a heading: the plans tab has no h3 above this row, so
           a heading element here would be an h1-to-h4 jump for anyone
           navigating by heading, and axe flags that. */}
-      <p className={panelLabel} style={{ color: "var(--ac-ink-2)" }}>
+      <p className="font-semibold" style={{ color: "var(--ac-navy-900)" }}>
         Ready for the lesson note
       </p>
 
@@ -276,7 +287,7 @@ function TeachBlock({ template, onClose }: { template: LessonTemplate; onClose: 
       {applied.homework && <CopyField label="Homework — the family sees this" value={applied.homework} rows={2} />}
 
       {template.notes && (
-        <p className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+        <p className="text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
           Your notes on teaching it are not here, and are never copied into a note or a parent report.
         </p>
       )}
@@ -316,8 +327,8 @@ function CopyField({ label, value, rows }: { label: string; value: string; rows:
   };
 
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-[length:var(--ac-text-xs)] font-semibold" style={{ color: "var(--ac-ink-2)" }}>
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="ac-section">
         {label}
       </label>
       <textarea
@@ -326,7 +337,7 @@ function CopyField({ label, value, rows }: { label: string; value: string; rows:
         rows={rows}
         value={value}
         onFocus={(event) => event.currentTarget.select()}
-        className={inputClass}
+        {...tutorField("h-auto py-2")}
       />
       <div>
         <button type="button" onClick={copy} {...tutorButton("ghost")}>
@@ -361,19 +372,17 @@ function PlanForm({ template, onDone }: { template: LessonTemplate | null; onDon
   };
 
   return (
-    <Panel className="p-4">
-      <form action={submit} className="flex flex-col gap-3">
-        <h3 className={panelLabel} style={{ color: "var(--ac-ink-3)" }}>
-          {template ? "Edit plan" : "New plan"}
-        </h3>
+    <Panel className="p-4 md:p-5">
+      <form action={submit} className="flex flex-col gap-4">
+        <h2 className="tu-section">{template ? "Edit plan" : "New plan"}</h2>
 
         <Field label="Name" hint="What you will look for in a hurry.">
-          <input name="name" defaultValue={template?.name ?? ""} required maxLength={80} className={inputClass} />
+          <input name="name" defaultValue={template?.name ?? ""} required maxLength={80} {...tutorField()} />
         </Field>
 
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Subject" hint="Optional.">
-            <input name="subject" defaultValue={template?.subject ?? ""} maxLength={80} className={inputClass} />
+            <input name="subject" defaultValue={template?.subject ?? ""} maxLength={80} {...tutorField()} />
           </Field>
           <Field label="Built for (minutes)" hint="Optional.">
             <input
@@ -381,35 +390,36 @@ function PlanForm({ template, onDone }: { template: LessonTemplate | null; onDon
               value={minutes}
               onChange={(event) => setMinutes(event.target.value)}
               inputMode="numeric"
-              className={`${inputClass} ac-num`}
+              {...tutorField("tu-fig")}
             />
           </Field>
         </div>
 
         {lengthNote && (
-          <p className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-warn)" }}>
-            In a 60-minute class: {lengthNote.toLowerCase()}
+          <p className="flex items-center gap-2 text-[13px]" style={{ color: "var(--ac-ink)" }}>
+            <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: "var(--tu-attention)" }} />
+            <span>In a 60-minute class: {lengthNote.toLowerCase()}</span>
           </p>
         )}
 
         <Field label="What it covers" hint="This is copied into your lesson note. The family sees it.">
-          <textarea name="topics" defaultValue={template?.topics ?? ""} required rows={4} className={inputClass} />
+          <textarea name="topics" defaultValue={template?.topics ?? ""} required rows={4} {...tutorField("h-auto py-2")} />
         </Field>
 
         <Field label="Homework" hint="Also copied into the note, and the family sees it.">
-          <textarea name="homework" defaultValue={template?.homework ?? ""} rows={2} className={inputClass} />
+          <textarea name="homework" defaultValue={template?.homework ?? ""} rows={2} {...tutorField("h-auto py-2")} />
         </Field>
 
         <Field
           label="Your notes on teaching it"
           hint="Only you ever see this. It is never copied into a lesson note or a parent report."
         >
-          <textarea name="notes" defaultValue={template?.notes ?? ""} rows={2} className={inputClass} />
+          <textarea name="notes" defaultValue={template?.notes ?? ""} rows={2} {...tutorField("h-auto py-2")} />
         </Field>
 
         {error && <InlineError>{error}</InlineError>}
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button type="submit" disabled={pending} {...tutorButton("primary")}>
             {pending ? "Saving…" : "Save plan"}
           </button>
@@ -428,34 +438,31 @@ function Resources({ grouped }: { grouped: Props["grouped"] }) {
   const [adding, setAdding] = useState(false);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
       {adding ? (
         <ResourceForm onDone={() => setAdding(false)} />
       ) : (
-        <button type="button" onClick={() => setAdding(true)} {...tutorButton("primary")}>
-          Add a file or a link
-        </button>
+        <div>
+          <button type="button" onClick={() => setAdding(true)} {...tutorButton("primary")}>
+            Add a file or a link
+          </button>
+        </div>
       )}
 
       {grouped.length === 0 ? (
-        <Panel className="p-4">
-          <p className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
-            Nothing here yet. Worksheets, past papers you made, a Desmos graph — anything you reach for more than once.
-            You can attach them to a class or to one student.
-          </p>
-        </Panel>
+        <EmptyInvite title="Nothing in your library yet">
+          Worksheets, past papers you made, a Desmos graph — anything you reach for more than once. You can attach them
+          to a class or to one student.
+        </EmptyInvite>
       ) : (
         grouped.map((group) => (
-          <section key={group.subject} className="flex flex-col gap-2">
-            <h3 className={panelLabel} style={{ color: "var(--ac-ink-3)" }}>
-              {group.subject}
-            </h3>
-            <ul className="flex flex-col gap-2">
+          <Section key={group.subject} label={group.subject}>
+            <ul className="tu-panel divide-y divide-[var(--ac-line)] overflow-hidden">
               {group.items.map((item) => (
                 <ResourceRow key={item.id} resource={item} />
               ))}
             </ul>
-          </section>
+          </Section>
         ))
       )}
     </div>
@@ -498,51 +505,56 @@ function ResourceRow({ resource }: { resource: TutorResource }) {
   };
 
   return (
-    <li>
-      <Panel className="p-3">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <p className="text-[length:var(--ac-text-sm)] font-semibold" style={{ color: "var(--ac-ink)" }}>
-              {resource.title}
+    <li className="px-4 py-3.5 md:px-5">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold" style={{ color: "var(--ac-ink)" }}>
+            {resource.title}
+          </p>
+          {resource.description && (
+            <p className="mt-0.5 text-[14px]" style={{ color: "var(--ac-ink-2)" }}>
+              {resource.description}
             </p>
-            {resource.description && (
-              <p className="mt-0.5 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-2)" }}>
-                {resource.description}
-              </p>
+          )}
+          {/* Kind is said in a word as well as shown by shape — colour and
+              position never carry meaning alone. */}
+          <p className="mt-1 flex items-center gap-1.5 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+            {resource.kind === "link" ? (
+              <Link2 className="size-4 shrink-0" aria-hidden />
+            ) : (
+              <FileText className="size-4 shrink-0" aria-hidden />
             )}
-            {/* Kind is said in a word as well as shown by shape — colour and
-                position never carry meaning alone. */}
-            <p className="mt-1 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+            <span className="min-w-0">
               {resource.kind === "link" ? "Link" : "File"}
               {resource.kind === "link" && !resource.url && " · the address is no longer usable"}
               {resource.kind === "file" && !resource.assetId && " · the file is no longer available"}
-            </p>
-          </div>
-
-          <div className="flex shrink-0 gap-1.5">
-            {resource.url && (
-              <a
-                href={resource.url}
-                target="_blank"
-                // noreferrer as well as noopener: the target page should not be
-                // told which dashboard URL the tutor came from.
-                rel="noopener noreferrer"
-                {...tutorButton("ghost")}
-              >
-                Open
-              </a>
-            )}
-            <button type="button" onClick={toggleAttach} aria-expanded={attaching} {...tutorButton("ghost")}>
-              Attach
-            </button>
-            <button type="button" onClick={retire} disabled={pending} {...tutorButton("ghost")}>
-              {pending ? "Removing…" : "Remove"}
-            </button>
-          </div>
+            </span>
+          </p>
         </div>
-        {attaching && <AttachPicker resource={resource} targets={targets} onClose={() => setAttaching(false)} />}
-        {error && <InlineError>{error}</InlineError>}
-      </Panel>
+
+        <div className="flex flex-wrap gap-2">
+          {resource.url && (
+            <a
+              href={resource.url}
+              target="_blank"
+              // noreferrer as well as noopener: the target page should not be
+              // told which dashboard URL the tutor came from.
+              rel="noopener noreferrer"
+              {...tutorButton("ghost")}
+            >
+              Open
+            </a>
+          )}
+          <button type="button" onClick={toggleAttach} aria-expanded={attaching} {...tutorButton("ghost")}>
+            Attach
+          </button>
+          <button type="button" onClick={retire} disabled={pending} {...tutorButton("ghost")}>
+            {pending ? "Removing…" : "Remove"}
+          </button>
+        </div>
+      </div>
+      {attaching && <AttachPicker resource={resource} targets={targets} onClose={() => setAttaching(false)} />}
+      {error && <InlineError className="mt-3">{error}</InlineError>}
     </li>
   );
 }
@@ -577,17 +589,17 @@ function AttachPicker({
 
   if (targets === null) {
     return (
-      <p role="status" className="mt-2 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+      <p role="status" className="mt-3 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
         Finding your classes and students…
       </p>
     );
   }
-  if (!targets.ok) return <InlineError className="mt-2">{targets.error}</InlineError>;
+  if (!targets.ok) return <InlineError className="mt-3">{targets.error}</InlineError>;
 
   const { classes, students } = targets.targets;
   if (classes.length === 0 && students.length === 0) {
     return (
-      <p className="mt-2 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+      <p className="mt-3 text-[13px]" style={{ color: "var(--ac-ink-2)" }}>
         Nothing to attach it to yet. Classes booked for the next two weeks, and the students you are teaching now,
         appear here.
       </p>
@@ -616,13 +628,13 @@ function AttachPicker({
   return (
     <form
       action={submit}
-      className="mt-2 flex flex-col gap-2 rounded-[var(--ac-radius-sm)] border p-3"
-      style={{ borderColor: "var(--ac-navy-500)", background: "var(--ac-surface-2)" }}
+      className="mt-3 flex flex-col gap-2.5 rounded-[var(--ac-radius-sm)] p-3 md:p-4"
+      style={{ background: "var(--ac-surface-2)" }}
     >
-      <label htmlFor={selectId} className="text-[length:var(--ac-text-xs)] font-semibold" style={{ color: "var(--ac-ink-2)" }}>
+      <label htmlFor={selectId} className="ac-section">
         Attach “{resource.title}” to
       </label>
-      <select id={selectId} name="target" defaultValue="" aria-describedby={hintId} className={inputClass}>
+      <select id={selectId} name="target" defaultValue="" aria-describedby={hintId} {...tutorField()}>
         <option value="" disabled>
           Choose a class or a student
         </option>
@@ -645,14 +657,14 @@ function AttachPicker({
           </optgroup>
         )}
       </select>
-      <p id={hintId} className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+      <p id={hintId} className="text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
         A class keeps it with that lesson; a student has it whichever class they open. Take it back from the
         student&rsquo;s page on your roster.
       </p>
 
       {error && <InlineError>{error}</InlineError>}
       {done && (
-        <p role="status" className="text-[length:var(--ac-text-sm)] font-semibold" style={{ color: "var(--ac-ok)" }}>
+        <p role="status" className="text-[14px] font-semibold" style={{ color: "var(--tu-money)" }}>
           {done}
         </p>
       )}
@@ -684,22 +696,20 @@ function ResourceForm({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <Panel className="p-4">
-      <form action={submit} className="flex flex-col gap-3">
-        <h3 className={panelLabel} style={{ color: "var(--ac-ink-3)" }}>
-          New resource
-        </h3>
+    <Panel className="p-4 md:p-5">
+      <form action={submit} className="flex flex-col gap-4">
+        <h2 className="tu-section">New resource</h2>
 
-        <fieldset className="flex gap-2">
+        <fieldset className="flex flex-wrap gap-2">
           <legend className="sr-only">Is this a file or a link?</legend>
           {(["link", "file"] as const).map((option) => (
             <label
               key={option}
-              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[var(--ac-radius-sm)] border px-3 text-[length:var(--ac-text-sm)]"
+              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[var(--ac-radius-sm)] border px-4 text-[14px] font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--ac-navy-700)] md:min-h-10"
               style={{
-                borderColor: kind === option ? "var(--ac-navy-500)" : "var(--ac-line)",
+                borderColor: kind === option ? "var(--ac-navy-900)" : "var(--tu-line-input)",
                 background: kind === option ? "var(--ac-navy-50)" : "var(--ac-surface)",
-                color: kind === option ? "var(--ac-navy-700)" : "var(--ac-ink-2)",
+                color: kind === option ? "var(--ac-navy-900)" : "var(--ac-ink-2)",
               }}
             >
               <input
@@ -716,12 +726,12 @@ function ResourceForm({ onDone }: { onDone: () => void }) {
         </fieldset>
 
         <Field label="Title" hint="What you will recognise it by.">
-          <input name="title" required maxLength={140} className={inputClass} />
+          <input name="title" required maxLength={140} {...tutorField()} />
         </Field>
 
         {kind === "link" ? (
           <Field label="Address" hint="Must start http:// or https://.">
-            <input name="url" inputMode="url" placeholder="https://www.desmos.com/calculator" className={inputClass} />
+            <input name="url" inputMode="url" placeholder="https://www.desmos.com/calculator" {...tutorField()} />
           </Field>
         ) : (
           <FileUpload />
@@ -729,16 +739,16 @@ function ResourceForm({ onDone }: { onDone: () => void }) {
 
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Subject" hint="Optional — it files it in your library.">
-            <input name="subject" maxLength={80} className={inputClass} />
+            <input name="subject" maxLength={80} {...tutorField()} />
           </Field>
           <Field label="Description" hint="Optional.">
-            <input name="description" maxLength={1000} className={inputClass} />
+            <input name="description" maxLength={1000} {...tutorField()} />
           </Field>
         </div>
 
         {error && <InlineError>{error}</InlineError>}
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button type="submit" disabled={pending} {...tutorButton("primary")}>
             {pending ? "Saving…" : "Add to library"}
           </button>
@@ -785,14 +795,18 @@ function FileUpload() {
           type="file"
           accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp"
           onChange={(event) => upload(event.target.files?.[0])}
-          className={inputClass}
+          {...tutorField("h-auto py-2")}
         />
       </Field>
       <input type="hidden" name="assetId" value={assetId} />
       {status?.tone === "error" ? (
         <InlineError>{status.text}</InlineError>
       ) : status ? (
-        <p role="status" className="text-[length:var(--ac-text-xs)]" style={{ color: status.tone === "ok" ? "var(--ac-ok)" : "var(--ac-ink-3)" }}>
+        <p
+          role="status"
+          className="text-[13px] font-semibold"
+          style={{ color: status.tone === "ok" ? "var(--tu-money)" : "var(--ac-ink-3)" }}
+        >
           {status.text}
         </p>
       ) : null}
@@ -801,10 +815,6 @@ function FileUpload() {
 }
 
 /* ------------------------------------------------------------------ shared */
-
-const inputClass =
-  "w-full min-h-11 rounded-[var(--ac-radius-sm)] border px-3 py-2 text-[length:var(--ac-text-sm)] " +
-  "border-[var(--ac-line-strong)] bg-[var(--ac-surface)] text-[var(--ac-ink)]";
 
 /**
  * A label and its hint, tied to the control by `htmlFor`/`id`.
@@ -826,13 +836,13 @@ function Field({
   const hintId = `${id}-hint`;
 
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-[length:var(--ac-text-xs)] font-semibold" style={{ color: "var(--ac-ink-2)" }}>
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <label htmlFor={id} className="ac-section">
         {label}
       </label>
       {cloneElement(children, { id, "aria-describedby": hint ? hintId : undefined })}
       {hint && (
-        <p id={hintId} className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+        <p id={hintId} className="text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
           {hint}
         </p>
       )}

@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Send, Sparkles } from "lucide-react";
+import { FileText, Send } from "lucide-react";
 
-import { EmptyInvite, InlineError, Section, tutorButton } from "@/components/tutor";
+import { EmptyInvite, InlineError, Section, tutorButton, tutorField } from "@/components/tutor";
 
 import { draftParentReportAction, sendParentReportAction } from "../_lib/t3-actions";
 
@@ -65,23 +65,19 @@ export function ParentReport({ students }: { students: Array<{ id: string; name:
     });
   }
 
-  const field = "min-h-11 w-full rounded-[var(--ac-radius-sm)] border px-2.5 text-[length:var(--ac-text-sm)]";
-  const fieldStyle = { borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" };
-
   return (
     <Section label="Weekly parent report">
-      <div className="rounded-[var(--ac-radius)] border p-3" style={{ borderColor: "var(--ac-line)" }}>
+      <div className="tu-panel p-4 md:p-5">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_180px_auto] sm:items-end">
           <div className="min-w-0">
-            <label htmlFor="report-student" className="ac-section mb-1 block">
+            <label htmlFor="report-student" className="ac-section mb-1.5 block">
               Student
             </label>
             <select
               id="report-student"
               value={studentId}
               onChange={(event) => setStudentId(event.target.value)}
-              className={field}
-              style={fieldStyle}
+              {...tutorField()}
             >
               {students.map((student) => (
                 <option key={student.id} value={student.id}>
@@ -91,7 +87,7 @@ export function ParentReport({ students }: { students: Array<{ id: string; name:
             </select>
           </div>
           <div className="min-w-0">
-            <label htmlFor="report-week" className="ac-section mb-1 block">
+            <label htmlFor="report-week" className="ac-section mb-1.5 block">
               Week beginning
             </label>
             <input
@@ -99,25 +95,24 @@ export function ParentReport({ students }: { students: Array<{ id: string; name:
               type="date"
               value={weekStart}
               onChange={(event) => setWeekStart(event.target.value)}
-              className={field}
-              style={fieldStyle}
+              {...tutorField("tu-fig")}
             />
           </div>
           <button type="button" onClick={draft} disabled={pending} {...tutorButton("ghost", "min-h-11")}>
-            <Sparkles className="size-4" aria-hidden /> {pending && !body ? "Building…" : "Build the draft"}
+            <FileText className="size-4" aria-hidden /> {pending && !body ? "Building…" : "Build the draft"}
           </button>
         </div>
 
         {error && <InlineError className="mt-3">{error}</InlineError>}
         {sent && (
-          <p role="status" className="mt-3 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ok)" }}>
+          <p role="status" className="mt-3 text-[14px] font-semibold" style={{ color: "var(--tu-money)" }}>
             {sent}
           </p>
         )}
 
         {body ? (
-          <form action={send} className="mt-3">
-            <label htmlFor="report-body" className="ac-section mb-1 block">
+          <form action={send} className="mt-4 border-t pt-4" style={{ borderColor: "var(--ac-line)" }}>
+            <label htmlFor="report-body" className="ac-section mb-1.5 block">
               Edit before you send — this is what the family reads
             </label>
             <textarea
@@ -129,10 +124,9 @@ export function ParentReport({ students }: { students: Array<{ id: string; name:
               rows={12}
               value={body}
               onChange={(event) => setBody(event.target.value)}
-              className="w-full rounded-[var(--ac-radius-sm)] border px-2.5 py-2 font-[var(--ac-font-data)] text-[length:var(--ac-text-sm)]"
-              style={fieldStyle}
+              {...tutorField("h-auto py-2.5 leading-relaxed")}
             />
-            <p className="mt-1.5 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+            <p className="mt-1.5 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
               Built from the attendance you marked and the notes you wrote. Your private notes are not in it and cannot
               be.
             </p>
@@ -146,7 +140,7 @@ export function ParentReport({ students }: { students: Array<{ id: string; name:
             </div>
           </form>
         ) : (
-          <p className="mt-3 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+          <p className="mt-3 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
             Pick a student and a week, and the report writes itself from what you have already recorded. Nothing is
             sent until you have read it.
           </p>

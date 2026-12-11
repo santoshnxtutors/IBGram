@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { InlineError, Panel, Skeleton, StatusDot, tutorButton } from "@/components/tutor";
+import { InlineError, Panel, Skeleton, tutorButton } from "@/components/tutor";
 import { fetchTutorOverview, setTutorHidden, type TutorPublicState } from "@/lib/tutor/overview";
 
 import { loadMyPageTraffic } from "./page-traffic";
@@ -77,20 +77,27 @@ export function Visibility() {
     }
   };
 
+  // A soft wash with readable words; orange is only ever the dot.
   const headline =
     state === "pending"
-      ? { tone: "info" as const, label: "Waiting for approval" }
+      ? { label: "Waiting for approval", background: "var(--ac-navy-50)", color: "var(--ac-navy-900)", dot: null }
       : state === "offline"
-        ? { tone: "idle" as const, label: "Not listed yet" }
+        ? { label: "Not listed yet", background: "var(--ac-surface-2)", color: "var(--ac-ink-2)", dot: null }
         : hidden
-          ? { tone: "warn" as const, label: "Paused — not listed" }
-          : { tone: "ok" as const, label: "Live on IB Gram" };
+          ? { label: "Paused — not listed", background: "var(--tu-attention-soft)", color: "var(--ac-ink)", dot: "var(--tu-attention)" }
+          : { label: "Live on IB Gram", background: "var(--tu-money-soft)", color: "var(--tu-money)", dot: "var(--tu-money-fill)" };
 
   return (
     <Panel>
-      <div className="flex flex-col gap-3.5 px-4 py-4">
+      <div className="flex flex-col gap-4 px-4 py-5 md:px-6">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
-          <StatusDot tone={headline.tone} label={headline.label} />
+          <span
+            className="inline-flex min-h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold"
+            style={{ background: headline.background, color: headline.color }}
+          >
+            {headline.dot && <span aria-hidden className="size-2 rounded-full" style={{ background: headline.dot }} />}
+            {headline.label}
+          </span>
           {canToggle && (
             <button type="button" onClick={toggle} disabled={busy} {...tutorButton(hidden ? "primary" : "ghost")}>
               {busy ? "Saving…" : hidden ? "Go live again" : "Pause my profile"}
@@ -109,7 +116,7 @@ export function Visibility() {
         </p>
 
         {!hidden && canToggle && (
-          <p className="max-w-[62ch]" style={{ color: "var(--ac-ink-3)" }}>
+          <p className="max-w-[62ch] text-[14px]" style={{ color: "var(--ac-ink-3)" }}>
             {EFFECT.pausing}
           </p>
         )}
@@ -120,8 +127,8 @@ export function Visibility() {
               href={`/tutor-profile/${slug}/`}
               target="_blank"
               rel="noreferrer"
-              className="font-semibold underline underline-offset-2"
-              style={{ color: "var(--ac-navy-500)" }}
+              className="inline-flex min-h-6 items-center self-start font-semibold underline underline-offset-2"
+              style={{ color: "var(--ac-navy-700)" }}
             >
               See your public page as a visitor
             </a>
@@ -145,7 +152,7 @@ function Traffic({ traffic }: { traffic: PageTraffic | null }) {
 
   if (traffic.state === "unavailable") {
     return (
-      <p className="max-w-[62ch]" style={{ color: "var(--ac-ink-3)" }}>
+      <p className="max-w-[62ch] text-[14px]" style={{ color: "var(--ac-ink-3)" }}>
         Google search figures for your page are not available right now. Check back later.
       </p>
     );
@@ -153,7 +160,7 @@ function Traffic({ traffic }: { traffic: PageTraffic | null }) {
 
   if (traffic.state === "none") {
     return (
-      <p className="max-w-[62ch]" style={{ color: "var(--ac-ink-3)" }}>
+      <p className="max-w-[62ch] text-[14px]" style={{ color: "var(--ac-ink-3)" }}>
         Your page did not appear in Google search ({traffic.rangeLabel}). New pages usually take a few weeks to
         start showing.
       </p>
@@ -169,18 +176,18 @@ function Traffic({ traffic }: { traffic: PageTraffic | null }) {
   // Label and value pairs on the panel itself, as Bank details does: a
   // bordered rail in here would be a box inside a box.
   return (
-    <div className="flex flex-col gap-1.5">
-      <dl className="flex flex-wrap gap-x-8 gap-y-2.5">
+    <div className="flex flex-col gap-2 border-t pt-4" style={{ borderColor: "var(--ac-line)" }}>
+      <dl className="flex flex-wrap gap-x-10 gap-y-3">
         {figures.map(([label, value]) => (
           <div key={label} className="min-w-0">
             <dt className="ac-section">{label}</dt>
-            <dd className="ac-num mt-0.5 font-semibold" style={{ color: "var(--ac-ink)" }}>
+            <dd className="tu-fig mt-0.5 text-[20px] leading-7" style={{ color: "var(--ac-navy-900)" }}>
               {value}
             </dd>
           </div>
         ))}
       </dl>
-      <p style={{ color: "var(--ac-ink-3)" }}>
+      <p className="text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
         Google search, {traffic.rangeLabel}. Position 1 is the top result.
       </p>
     </div>

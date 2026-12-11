@@ -30,7 +30,7 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 
-import { EmptyInvite, Panel, Section, Spine, StatusDot, tutorButton } from "@/components/tutor";
+import { EmptyInvite, Section, tutorButton, tutorField } from "@/components/tutor";
 import { draftProblem, MIN_PITCH_CHARS, SLOT_RANGE } from "@/lib/tutor/proposal-state";
 
 import type { T2Result } from "../_lib/t2-rules";
@@ -61,10 +61,11 @@ export type RequestCard = {
   blockedReason: string | null;
 };
 
-const URGENCY: Record<RequestCard["urgency"], { label: string; tone: "danger" | "warn" | "info" }> = {
-  immediate: { label: "Needs someone now", tone: "danger" },
-  "this-week": { label: "This week", tone: "warn" },
-  flexible: { label: "Flexible", tone: "info" },
+/** "Needs someone now" is the one a tutor should see first: an orange chip, ink words. */
+const URGENCY: Record<RequestCard["urgency"], string> = {
+  immediate: "Needs someone now",
+  "this-week": "This week",
+  flexible: "Flexible",
 };
 
 const MODE_LABEL: Record<RequestCard["mode"], string> = {
@@ -73,12 +74,7 @@ const MODE_LABEL: Record<RequestCard["mode"], string> = {
   hybrid: "Online or at home",
 };
 
-const FIELD = "w-full rounded-[var(--ac-radius-sm)] border px-2.5 py-2 text-[length:var(--ac-text-sm)]";
-const FIELD_STYLE = {
-  borderColor: "var(--ac-line-strong)",
-  background: "var(--ac-surface)",
-  color: "var(--ac-ink)",
-} as const;
+const CHIP = "inline-flex min-h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[12px] font-semibold";
 
 /**
  * Three slot inputs, of which two must be filled.
@@ -155,24 +151,27 @@ function Composer({ request }: { request: RequestCard }) {
 
   if (result?.ok) {
     return (
-      <p role="status" className="mt-2.5" style={{ color: "var(--ac-ok)" }}>
+      <p
+        role="status"
+        className="mt-4 rounded-[var(--ac-radius-sm)] px-3 py-2 text-[14px]"
+        style={{ background: "var(--tu-money-soft)", color: "var(--tu-money)" }}
+      >
         {result.message}
       </p>
     );
   }
 
   return (
-    <details className="mt-2.5">
-      <summary
-        className="inline-flex min-h-9 cursor-pointer list-none items-center rounded-[var(--ac-radius-sm)] border px-3 font-semibold"
-        style={{ background: "var(--ac-navy-500)", borderColor: "var(--ac-navy-500)", color: "var(--ac-ink-on-fill)" }}
-      >
+    <details className="mt-4">
+      {/* Right-aligned on a wide screen, full width on a phone; the form it
+          opens always runs the full width of the card. */}
+      <summary {...tutorButton("primary", "flex w-full cursor-pointer select-none sm:ml-auto sm:w-fit")}>
         Send a proposal
       </summary>
 
-      <div className="mt-3 flex flex-col gap-3">
-        <div>
-          <label className="ac-section block pb-1" htmlFor={`pitch-${request.id}`}>
+      <div className="mt-4 flex flex-col gap-4 border-t pt-4" style={{ borderColor: "var(--ac-line)" }}>
+        <div className="flex flex-col gap-1.5">
+          <label className="ac-section" htmlFor={`pitch-${request.id}`}>
             How you would teach this
           </label>
           <textarea
@@ -181,16 +180,18 @@ function Composer({ request }: { request: RequestCard }) {
             value={pitch}
             onChange={(event) => setPitch(event.target.value)}
             placeholder="What you would start with, and why that works for this grade."
-            className={FIELD}
-            style={FIELD_STYLE}
+            {...tutorField("h-auto py-2.5")}
           />
-          <p className="mt-1" style={{ color: "var(--ac-ink-3)" }}>
-            {pitch.trim().length} / {MIN_PITCH_CHARS} characters minimum
+          <p className="text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+            <span className="tu-fig">
+              {pitch.trim().length} / {MIN_PITCH_CHARS}
+            </span>{" "}
+            characters minimum
           </p>
         </div>
 
         <div>
-          <label className="ac-section block pb-1" htmlFor={`rate-${request.id}`}>
+          <label className="ac-section block pb-1.5" htmlFor={`rate-${request.id}`}>
             Your hourly rate
           </label>
           {/* inputMode, not type="number": a rate typed into a number input
@@ -202,8 +203,7 @@ function Composer({ request }: { request: RequestCard }) {
             value={rate}
             onChange={(event) => setRate(event.target.value)}
             placeholder="1500"
-            className={`${FIELD} max-w-[12rem]`}
-            style={FIELD_STYLE}
+            {...tutorField("tu-fig sm:max-w-[12rem]")}
             // Described by the sentence below, so the cut is read out when
             // focus lands on the box and not only when it changes.
             aria-describedby={keeps ? `keeps-${request.id}` : undefined}
@@ -215,20 +215,20 @@ function Composer({ request }: { request: RequestCard }) {
           <p
             id={`keeps-${request.id}`}
             role="status"
-            className={keeps ? "mt-1" : undefined}
-            style={{ color: "var(--ac-ink-3)" }}
+            className={keeps ? "mt-1.5 text-[13px]" : undefined}
+            style={{ color: "var(--ac-ink-2)" }}
           >
             {keeps}
           </p>
         </div>
 
         <fieldset className="min-w-0">
-          <legend className="ac-section pb-1">
+          <legend className="ac-section mb-1.5">
             Offer {SLOT_RANGE.min} or {SLOT_RANGE.max} times
           </legend>
-          <div className="flex flex-col gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {slots.map((slot, index) => (
-              <div key={index}>
+              <div key={index} className="min-w-0">
                 <label className="sr-only" htmlFor={`slot-${request.id}-${index}`}>
                   Option {index + 1}
                 </label>
@@ -239,30 +239,29 @@ function Composer({ request }: { request: RequestCard }) {
                   onChange={(event) =>
                     setSlots((current) => current.map((value, at) => (at === index ? event.target.value : value)))
                   }
-                  className={`${FIELD} max-w-[16rem]`}
-                  style={FIELD_STYLE}
+                  {...tutorField("tu-fig")}
                 />
               </div>
             ))}
           </div>
-          <p className="mt-1" style={{ color: "var(--ac-ink-3)" }}>
+          <p className="mt-1.5 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
             These are checked against your availability grid before they reach the family.
           </p>
         </fieldset>
 
         {touched && problem && (
-          <p role="alert" style={{ color: "var(--ac-danger)" }}>
+          <p role="alert" className="text-[14px] font-medium" style={{ color: "var(--ac-danger)" }}>
             {problem}
           </p>
         )}
         {result && !result.ok && (
-          <p role="alert" style={{ color: "var(--ac-danger)" }}>
+          <p role="alert" className="text-[14px] font-medium" style={{ color: "var(--ac-danger)" }}>
             {result.error}
           </p>
         )}
 
-        <div>
-          <button type="button" disabled={pending} onClick={send} {...tutorButton("primary")}>
+        <div className="flex sm:justify-end">
+          <button type="button" disabled={pending} onClick={send} {...tutorButton("primary", "w-full sm:w-auto")}>
             {pending ? "Sending…" : "Send proposal"}
           </button>
         </div>
@@ -272,42 +271,59 @@ function Composer({ request }: { request: RequestCard }) {
 }
 
 function RequestRow({ request }: { request: RequestCard }) {
-  const urgency = URGENCY[request.urgency];
+  const urgent = request.urgency === "immediate";
 
   return (
-    <li className="border-b px-4 py-4 last:border-b-0" style={{ borderColor: "var(--ac-line)" }}>
-      <Spine state={request.urgency === "immediate" ? "attention" : "active"}>
-        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-          <p className="min-w-0 font-semibold" style={{ color: "var(--ac-ink)" }}>
+    <li className="tu-panel min-w-0 px-4 py-4 md:px-5">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0">
+          <p className="text-[16px] font-semibold" style={{ color: "var(--ac-navy-900)" }}>
             {request.subjectName}
-            <span className="font-normal" style={{ color: "var(--ac-ink-3)" }}>
-              {" "}
-              · {request.curriculum} · {request.grade}
-            </span>
           </p>
-          <span className="shrink-0">
-            <StatusDot tone={urgency.tone} label={urgency.label} />
-          </span>
+          <p className="mt-0.5 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+            {request.curriculum} · {request.grade}
+          </p>
         </div>
+        <span
+          className={CHIP}
+          style={
+            urgent
+              ? { background: "var(--tu-attention-soft)", color: "var(--ac-ink)" }
+              : { background: "var(--ac-surface-2)", color: "var(--ac-ink-2)" }
+          }
+        >
+          {urgent && <span aria-hidden className="size-1.5 rounded-full" style={{ background: "var(--tu-attention)" }} />}
+          {URGENCY[request.urgency]}
+        </span>
+      </div>
 
-        <p className="mt-1 flex flex-wrap gap-x-2 gap-y-1" style={{ color: "var(--ac-ink-2)" }}>
-          <span>{MODE_LABEL[request.mode]}</span>
-          {request.areaName && <span>· {request.areaName}</span>}
-          {request.budgetBand && <span>· Budget {request.budgetBand}</span>}
-        </p>
-
-        <p className="mt-0.5" style={{ color: "var(--ac-ink-3)" }}>
-          {request.studentInitial} · asked {request.askedAgo}
-        </p>
-
-        {request.blockedReason ? (
-          <p className="mt-2.5" style={{ color: "var(--ac-ink-3)" }}>
-            {request.blockedReason}
-          </p>
-        ) : (
-          <Composer request={request} />
+      <p className="mt-3 flex flex-wrap gap-x-2 gap-y-1 text-[14px]" style={{ color: "var(--ac-ink-2)" }}>
+        <span>{MODE_LABEL[request.mode]}</span>
+        {request.areaName && <span>· {request.areaName}</span>}
+        {request.budgetBand && (
+          <span>
+            · Budget{" "}
+            <span className="tu-fig" data-money="">
+              {request.budgetBand}
+            </span>
+          </span>
         )}
-      </Spine>
+      </p>
+
+      <p className="mt-1 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+        {request.studentInitial} · asked <span className="tu-fig">{request.askedAgo}</span>
+      </p>
+
+      {request.blockedReason ? (
+        <p
+          className="mt-4 rounded-[var(--ac-radius-sm)] px-3 py-2 text-[14px]"
+          style={{ background: "var(--ac-surface-2)", color: "var(--ac-ink-2)" }}
+        >
+          {request.blockedReason}
+        </p>
+      ) : (
+        <Composer request={request} />
+      )}
     </li>
   );
 }
@@ -324,13 +340,11 @@ export function RequestList({ requests }: { requests: RequestCard[] }) {
 
   return (
     <Section label={`${requests.length} open ${requests.length === 1 ? "request" : "requests"}`}>
-      <Panel>
-        <ul>
-          {requests.map((request) => (
-            <RequestRow key={request.id} request={request} />
-          ))}
-        </ul>
-      </Panel>
+      <ul className="flex flex-col gap-3">
+        {requests.map((request) => (
+          <RequestRow key={request.id} request={request} />
+        ))}
+      </ul>
     </Section>
   );
 }

@@ -13,11 +13,11 @@
 export type TutorDestination = { name: string; href: string };
 
 /**
- * The rail, mirroring `TUTOR_NAV` in `src/components/tutor/shell.tsx` — the
- * nine §7 T0 pages plus Verification, which T1 added. Mirrored rather than
- * imported: `shell.tsx` is a `"use client"` module that value-imports
- * `lucide-react` and the dashboard shell, and pulling that into the Playwright
- * process to read ten strings is a lot of surface for no gain.
+ * The rail's destinations, mirroring the GROUPS table in
+ * `src/components/tutor/nav.ts`: the seven groups, plus Reviews, Standing and
+ * Verification, which sit inside "Your profile" and must stay reachable in two
+ * taps from a phone. Mirrored rather than imported, so a destination that
+ * disappears from the table fails the suite instead of shrinking it.
  *
  * The names are the visible labels; the hrefs are what the sweep navigates and
  * what the two-taps assertion looks for in the rendered chrome.
@@ -31,7 +31,7 @@ export const TUTOR_NAV: TutorDestination[] = [
   { name: "Earnings", href: "/tutor/earnings/" },
   { name: "Reviews", href: "/tutor/reviews/" },
   { name: "Standing", href: "/tutor/standing/" },
-  { name: "Profile", href: "/tutor/profile/" },
+  { name: "Your profile", href: "/tutor/profile/" },
   { name: "Verification", href: "/tutor/verification/" },
 ];
 

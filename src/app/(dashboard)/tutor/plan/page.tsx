@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { EmptyInvite, PageTitle } from "@/components/tutor";
+import { EmptyInvite, GroupNav, PageTitle } from "@/components/tutor";
 import { prisma } from "@/lib/db";
 import { entitlementOf } from "@/lib/tutor/subscription";
 
@@ -10,6 +10,13 @@ import { loadSubscriptionRow } from "../_lib/subscription-data";
 
 export const metadata: Metadata = { title: "Your plan" };
 export const dynamic = "force-dynamic";
+
+/**
+ * Coming back to this page within 30 seconds reuses the copy the browser already
+ * has instead of waiting on the server again. Anything the tutor changes runs a
+ * server action that calls revalidatePath, which drops the copy.
+ */
+export const unstable_dynamicStaleTime = 30;
 
 /**
  * The tutor's plan page.
@@ -110,8 +117,10 @@ export default async function TutorPlanPage() {
 
   if (!scope) {
     return (
-      <div className="flex flex-col gap-7">
-        <PageTitle title="Your plan" lede="What you have, what it costs, and the way to never pay for it." />
+      <div className="flex flex-col gap-6 md:gap-8">
+        <PageTitle title="Your plan" lede="What you have, what it costs, and the way to never pay for it.">
+          <GroupNav group="profile" label="Profile sections" />
+        </PageTitle>
         <EmptyInvite title="Your tutor profile is not set up yet">
           A plan belongs to a tutor profile. Everything on the free plan — the timetable, attendance, notes, parent
           reports, earnings and the Studio — is waiting as soon as yours exists.
@@ -151,11 +160,13 @@ export default async function TutorPlanPage() {
   };
 
   return (
-    <div className="flex flex-col gap-7">
+    <div className="flex flex-col gap-6 md:gap-8">
       <PageTitle
         title="Your plan"
         lede="Everything you teach with is free and stays free. One rule decides it: IBGram never charges you for the part of the product that earns IBGram money."
-      />
+      >
+        <GroupNav group="profile" label="Profile sections" />
+      </PageTitle>
       <PlanDesk view={view} />
     </div>
   );

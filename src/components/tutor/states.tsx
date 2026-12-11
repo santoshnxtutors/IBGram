@@ -32,7 +32,7 @@ export function Skeleton({
         <span
           key={index}
           aria-hidden
-          className="block w-full animate-pulse rounded-[var(--ac-radius-sm)]"
+          className="block w-full animate-pulse rounded-[var(--ac-radius)]"
           style={{ height, background: "var(--ac-surface-2)" }}
         />
       ))}
@@ -57,16 +57,16 @@ export function EmptyInvite({
 }) {
   return (
     <div
-      className={cn("rounded-[var(--ac-radius)] border border-dashed px-5 py-6", className)}
-      style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)" }}
+      className={cn("rounded-[var(--ac-radius)] border px-5 py-6 md:px-6", className)}
+      style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface)", boxShadow: "var(--tu-shadow-1, none)" }}
     >
-      <p className="font-semibold" style={{ color: "var(--ac-ink)" }}>
+      <p className="text-[16px] font-bold" style={{ color: "var(--ac-navy-900)", fontFamily: "var(--ac-font-display)" }}>
         {title}
       </p>
       <p className="mt-1 max-w-[58ch]" style={{ color: "var(--ac-ink-2)" }}>
         {children}
       </p>
-      {action && <div className="mt-3.5 flex flex-wrap gap-2">{action}</div>}
+      {action && <div className="mt-4 flex flex-wrap gap-2">{action}</div>}
     </div>
   );
 }

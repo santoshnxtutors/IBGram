@@ -290,7 +290,8 @@ test.describe("tutor earnings", () => {
     await open(page, "/tutor/payouts/", /Statements/);
     await skipIfUnavailable(page, /Statements is not switched on yet/i);
 
-    const statements = page.locator('a[href^="/tutor/payouts/"]');
+    // A statement's own link, not the rail's or the sub-nav's link to this list.
+    const statements = page.locator('main a[href^="/tutor/payouts/"]:not([href="/tutor/payouts/"])');
     if ((await statements.count()) === 0) {
       /**
        * Deliberately NOT seeded here, and deliberately not faked.

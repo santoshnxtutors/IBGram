@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ExternalLink } from "lucide-react";
+import { ArrowRight, CheckCircle2, ExternalLink } from "lucide-react";
 
 import {
   EmptyInvite,
@@ -11,7 +11,6 @@ import {
   NotMigrated,
   PageTitle,
   Panel,
-  PayStrip,
   Section,
   SplitColumns,
   StandingPanel,
@@ -21,7 +20,10 @@ import {
   type StandingMeasure,
   type TodayClass,
 } from "@/components/tutor";
+import { DayRibbon, ribbonSummary } from "@/components/tutor/day-ribbon";
+import { HideAmounts } from "@/components/tutor/hide-amounts";
 import { useCurrentUser } from "@/lib/auth/useCurrentUser";
+import { isValidTimeZone } from "@/lib/sessions/timezone";
 import { NotShownNotice, useViewingAs } from "@/components/dashboard/ViewingAs";
 import { fetchMyBookings, type Booking } from "@/lib/bookings/api";
 import { fetchTutorOverview, type TutorOverview } from "@/lib/tutor/overview";
@@ -131,12 +133,6 @@ export function TutorToday({
 
   const metrics: Metric[] = [
     {
-      id: "today",
-      label: "Today",
-      value: today.length,
-      hint: today.length === 1 ? "class" : "classes",
-    },
-    {
       id: "week",
       label: "Next 7 days",
       value: classes.weekCount,
@@ -166,7 +162,7 @@ export function TutorToday({
     },
     {
       id: "requests",
-      label: "New requests",
+      label: "Demo requests",
       // "—" until the bookings arrive: a confident 0 reads as "nothing waiting".
       value: bookings ? requests : "—",
       hint: requests > 0 ? "waiting on you" : bookings ? "nothing waiting" : undefined,
@@ -251,17 +247,34 @@ export function TutorToday({
    */
   const standingShown = standingLive ?? standing;
 
+  const dateLine = new Date(now).toLocaleDateString("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    ...(classes.zone && isValidTimeZone(classes.zone) ? { timeZone: classes.zone } : {}),
+  });
+
   return (
-    <div className="flex flex-col gap-7">
+    <div className="flex flex-col gap-6 md:gap-8">
       <PageTitle
         title={firstName ? `Good to see you, ${firstName}` : "Today"}
-        lede="Your classes today, what you have earned, and what students see when they find you."
+        lede={
+          <>
+            <span className="font-semibold" style={{ color: "var(--ac-ink)" }} suppressHydrationWarning>
+              {dateLine}
+            </span>
+            {!classes.pending && <span suppressHydrationWarning> · {ribbonSummary(today, now, classes.zone)}</span>}
+          </>
+        }
         actions={
-          tutor && (
-            <Link href={`/tutor-profile/${tutor.slug}/`} target="_blank" {...tutorButton("ghost")}>
-              <ExternalLink className="size-4" /> My public page
-            </Link>
-          )
+          <>
+            <HideAmounts />
+            {tutor && (
+              <Link href={`/tutor-profile/${tutor.slug}/`} target="_blank" {...tutorButton("ghost")}>
+                <ExternalLink className="size-4" aria-hidden /> My public page
+              </Link>
+            )}
+          </>
         }
       />
 
@@ -281,95 +294,178 @@ export function TutorToday({
         </EmptyInvite>
       )}
 
-      <MetricRail metrics={metrics} />
-
-      {/* A strip we could not build renders its dashes and its sentence, never
-          a skeleton: on an environment whose money tables are not migrated a
-          spinner is indistinguishable from a hang. */}
-      <PayStrip
-        earned={pay?.earned ?? "—"}
-        pending={pay?.pending ?? "—"}
-        next={pay?.next ?? "—"}
-        nextDetail={
-          pay?.nextDetail ??
-          "We cannot work out your pay on this environment yet. Your classes and students are unaffected."
-        }
-      />
-
       <SplitColumns
         work={
-          <div className="flex min-w-0 flex-col gap-7">
+          <>
             <Section
-              label={new Date(now).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}
+              label="Today's classes"
               action={
-                <Link href="/tutor/schedule" className="font-semibold underline underline-offset-2" style={{ color: "var(--ac-navy-500)" }}>
-                  All classes
+                <Link href="/tutor/schedule/" className="text-[14px] font-semibold underline-offset-4 hover:underline" style={{ color: "var(--ac-navy-700)" }}>
+                  Full timetable
                 </Link>
               }
             >
               {classes.pending ? (
                 <NotMigrated what="Your classes" />
               ) : (
-                <TodayColumn
-                  classes={today}
-                  now={now}
-                  zone={classes.zone}
-                  supply={
-                    work?.blocked ? (
-                      <EmptyInvite
-                        title="No classes today"
-                        action={
-                          <Link href="/tutor/requests" {...tutorButton("primary")}>
-                            See why
-                          </Link>
-                        }
-                      >
-                        {work.blocked}
-                      </EmptyInvite>
-                    ) : work && work.supply.length > 0 ? (
-                      <WorkSupply items={work.supply} />
-                    ) : undefined
-                  }
-                />
+                <div className="flex flex-col gap-3">
+                  {today.length > 0 && (
+                    <div className="tu-panel hidden px-5 pb-3 pt-4 md:block">
+                      <DayRibbon classes={today} now={now} zone={classes.zone} />
+                    </div>
+                  )}
+                  <TodayColumn
+                    classes={today}
+                    now={now}
+                    zone={classes.zone}
+                    supply={
+                      work?.blocked ? (
+                        <EmptyInvite
+                          title="No classes today"
+                          action={
+                            <Link href="/tutor/requests" {...tutorButton("primary")}>
+                              See why
+                            </Link>
+                          }
+                        >
+                          {work.blocked}
+                        </EmptyInvite>
+                      ) : work && work.supply.length > 0 ? (
+                        <WorkSupply items={work.supply} />
+                      ) : undefined
+                    }
+                  />
+                </div>
               )}
             </Section>
+
             <Section label="Needs you">
               <NeedsYou items={work?.needsYou ?? null} />
             </Section>
-          </div>
+
+            <Section label="This week">
+              <MetricRail metrics={metrics} />
+            </Section>
+          </>
         }
         status={
-          viewing && !standingLive ? (
-            <NotShownNotice what="Standing" />
-          ) : (
-            <StandingPanel measures={standingShown} loading={!standingLive && !overview} />
-          )
+          <>
+            <Section
+              label="This month's pay"
+              action={
+                <Link href="/tutor/earnings/" className="text-[14px] font-semibold underline-offset-4 hover:underline" style={{ color: "var(--ac-navy-700)" }}>
+                  Earnings
+                </Link>
+              }
+            >
+              {/* A strip we could not build renders its dashes and its sentence,
+                  never a skeleton: on an environment whose money tables are not
+                  migrated a spinner is indistinguishable from a hang. */}
+              <PayLedger
+                earned={pay?.earned ?? "—"}
+                pending={pay?.pending ?? "—"}
+                next={pay?.next ?? "—"}
+                nextDetail={
+                  pay?.nextDetail ??
+                  "We cannot work out your pay on this environment yet. Your classes and students are unaffected."
+                }
+              />
+            </Section>
+            {viewing && !standingLive ? (
+              <NotShownNotice what="Standing" />
+            ) : (
+              <StandingPanel
+                measures={standingShown}
+                loading={!standingLive && !overview}
+                action={
+                  <Link href="/tutor/standing/" className="text-[14px] font-semibold underline-offset-4 hover:underline" style={{ color: "var(--ac-navy-700)" }}>
+                    What moves it
+                  </Link>
+                }
+              />
+            )}
+          </>
         }
       />
     </div>
   );
 }
 
-/** An empty day as the work supply (§4.3): the first few requests this tutor may pitch for. */
+/**
+ * The month's money as a ledger: three lines, label left, amount right in
+ * Plex Mono, each with what it means. Figures arrive formatted from the
+ * server and are rendered, never re-parsed.
+ */
+function PayLedger({
+  earned,
+  pending,
+  next,
+  nextDetail,
+}: {
+  earned: ReactNode;
+  pending: ReactNode;
+  next: ReactNode;
+  nextDetail: ReactNode;
+}) {
+  const rows: Array<{ label: string; value: ReactNode; meaning: ReactNode; strong?: boolean }> = [
+    { label: "Earned", value: earned, meaning: "Classes taught and confirmed this month", strong: true },
+    { label: "Pending", value: pending, meaning: "Taught, not yet paid out" },
+    { label: "Next payout", value: next, meaning: nextDetail },
+  ];
+  return (
+    <Link href="/tutor/earnings/" className="tu-panel tu-row-link block">
+      <dl>
+        {rows.map((row, index) => (
+          <div
+            key={row.label}
+            className={index > 0 ? "border-t px-5 py-3.5" : "px-5 py-4"}
+            style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}
+          >
+            <div className="flex items-baseline justify-between gap-4">
+              <dt className="text-[14px] font-medium" style={{ color: "var(--ac-ink-2)" }}>
+                {row.label}
+              </dt>
+              <dd
+                data-money=""
+                className={row.strong ? "tu-fig-xl min-w-0 truncate" : "tu-fig min-w-0 truncate text-[17px]"}
+                style={{ color: row.strong ? "var(--tu-money)" : "var(--ac-navy-900)" }}
+              >
+                {row.value}
+              </dd>
+            </div>
+            <p className="mt-0.5 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+              {row.meaning}
+            </p>
+          </div>
+        ))}
+      </dl>
+    </Link>
+  );
+}
+
+/** An empty day as the work supply: the first few requests this tutor may pitch for. */
 function WorkSupply({ items }: { items: SupplyItem[] }) {
   return (
     <Panel>
-      <p className="border-b px-4 py-3 font-semibold" style={{ borderColor: "var(--ac-line)", color: "var(--ac-ink)" }}>
-        No classes today. Families are asking in your subjects:
-      </p>
+      <div className="border-b px-5 py-4" style={{ borderColor: "var(--ac-line)" }}>
+        <p className="tu-section">No classes today</p>
+        <p className="mt-0.5" style={{ color: "var(--ac-ink-2)" }}>
+          Families are asking for a tutor in your subjects.
+        </p>
+      </div>
       <ul>
         {items.map((item) => (
-          <li key={item.id} className="border-b px-4 py-3" style={{ borderColor: "var(--ac-line)" }}>
+          <li key={item.id} className="border-b px-5 py-3" style={{ borderColor: "var(--ac-line)" }}>
             <span className="block min-w-0 truncate font-semibold" style={{ color: "var(--ac-ink)" }}>
               {item.title}
             </span>
-            <span className="block min-w-0 truncate text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+            <span className="block min-w-0 truncate text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
               {[item.detail, `asked ${item.askedAgo}`].filter(Boolean).join(" · ")}
             </span>
           </li>
         ))}
       </ul>
-      <div className="px-4 py-3">
+      <div className="px-5 py-4">
         <Link href="/tutor/requests" {...tutorButton("primary")}>
           See open requests
         </Link>
@@ -378,38 +474,53 @@ function WorkSupply({ items }: { items: SupplyItem[] }) {
   );
 }
 
-/** What is waiting on the tutor, each line a link to the page that clears it (§4.6). */
+/** The verb on each "Needs you" line: what clearing it takes. */
+const VERB: Record<NeedsYouItem["key"], string> = {
+  demos: "Answer",
+  registers: "Mark",
+  notes: "Write",
+  homework: "Mark",
+  verification: "Finish",
+};
+
+/** What is waiting on the tutor, each line a link to the page that clears it. */
 function NeedsYou({ items }: { items: NeedsYouItem[] | null }) {
   if (!items) {
     return (
-      <p style={{ color: "var(--ac-ink-2)" }}>
+      <p className="tu-panel px-5 py-4" style={{ color: "var(--ac-ink-2)" }}>
         We could not check this just now. Registers, notes and homework are each on their own page.
       </p>
     );
   }
   if (items.length === 0) {
     return (
-      <p style={{ color: "var(--ac-ink-2)" }}>
-        Nothing is waiting on you: registers marked, notes written, and no family waiting for an answer.
-      </p>
+      <div className="tu-panel flex items-center gap-3 px-5 py-4">
+        <CheckCircle2 className="size-5 shrink-0" style={{ color: "var(--tu-money)" }} aria-hidden />
+        <p className="min-w-0" style={{ color: "var(--ac-ink-2)" }}>
+          <span className="font-semibold" style={{ color: "var(--ac-ink)" }}>
+            Nothing waiting. Nice.
+          </span>{" "}
+          Registers marked, notes written, and no family waiting for an answer.
+        </p>
+      </div>
     );
   }
   return (
-    <Panel>
-      <ul>
-        {items.map((item) => (
-          <li key={item.key} className="border-b last:border-b-0" style={{ borderColor: "var(--ac-line)" }}>
-            <Link href={item.href} className="flex min-h-11 items-center gap-3 px-4 py-2.5">
-              <span className="ac-num w-8 shrink-0 text-right font-semibold tabular-nums" style={{ color: "var(--ac-ink)" }}>
-                {item.count}
-              </span>
-              <span className="min-w-0 flex-1" style={{ color: "var(--ac-ink-2)" }}>
-                {item.label}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </Panel>
+    <ul className="tu-panel">
+      {items.map((item) => (
+        <li key={item.key} className="border-b last:border-b-0" style={{ borderColor: "var(--ac-line)" }}>
+          <Link href={`${item.href}/`} className="tu-row-link flex min-h-[52px] items-center gap-3 px-5 py-2.5">
+            <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: "var(--tu-attention)" }} />
+            <span className="min-w-0 flex-1" style={{ color: "var(--ac-ink)" }}>
+              <span className="tu-fig font-semibold">{item.count}</span> {item.label}
+            </span>
+            <span className="inline-flex shrink-0 items-center gap-1 text-[14px] font-semibold" style={{ color: "var(--ac-navy-700)" }}>
+              {VERB[item.key]}
+              <ArrowRight className="size-4" aria-hidden />
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }

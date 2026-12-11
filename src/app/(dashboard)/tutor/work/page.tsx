@@ -12,6 +12,13 @@ export const metadata: Metadata = { title: "Waiting on you" };
 export const dynamic = "force-dynamic";
 
 /**
+ * Coming back to this page within 30 seconds reuses the copy the browser already
+ * has instead of waiting on the server again. Anything the tutor changes runs a
+ * server action that calls revalidatePath, which drops the copy.
+ */
+export const unstable_dynamicStaleTime = 30;
+
+/**
  * Waiting on you (teacherplan.md §T2).
  *
  * Duty and demo requests. The other three work surfaces are lists of their

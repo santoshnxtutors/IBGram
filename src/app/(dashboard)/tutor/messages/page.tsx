@@ -35,7 +35,7 @@ export default async function TutorMessagesPage({
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 md:gap-8">
       <PageTitle
         title="Messages"
         lede="Your students and their parents, IB Gram operations, and everything the platform has told you."

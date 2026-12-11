@@ -15,7 +15,7 @@
 
 import { useState, useTransition } from "react";
 
-import { Panel, Section, Spine, StatusDot, Timestamp, tutorButton } from "@/components/tutor";
+import { Panel, Section, Timestamp, tutorButton, tutorField } from "@/components/tutor";
 import type { T2Result } from "../_lib/t2-rules";
 import { answerDemoAction, scheduleDemoAskAction, setDutyAction } from "../_lib/t2-actions";
 
@@ -43,16 +43,37 @@ function Result({ result }: { result: T2Result | null }) {
   return (
     <p
       role={bad ? "alert" : "status"}
-      className="mt-2 rounded-[var(--ac-radius-sm)] px-3 py-2"
+      className="mt-3 rounded-[var(--ac-radius-sm)] px-3 py-2 text-[14px]"
       style={{
-        background: bad ? "var(--ac-danger-50)" : "var(--ac-surface-2)",
-        color: bad ? "var(--ac-danger)" : "var(--ac-ink-2)",
+        background: bad ? "var(--ac-danger-50)" : "var(--tu-money-soft)",
+        color: bad ? "var(--ac-danger)" : "var(--tu-money)",
       }}
     >
       {bad ? result.error : result.message}
     </p>
   );
 }
+
+/**
+ * The row's marker: orange while a family is waiting on an answer, red once
+ * the time they asked for has gone. The tint behind a waiting row is the same
+ * signal at a glance; the words in the row say it for anyone who cannot see
+ * colour.
+ */
+function WaitingDot({ stale }: { stale: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className="mt-[7px] size-2 shrink-0 rounded-full"
+      style={{ background: stale ? "var(--ac-danger)" : "var(--tu-attention)" }}
+    />
+  );
+}
+
+const rowStyle = (stale: boolean) => ({
+  borderColor: "var(--ac-line)",
+  background: stale ? "var(--ac-surface)" : "var(--tu-attention-soft)",
+});
 
 /* ────────────────────────────────────────────────────────────────────────── */
 
@@ -69,11 +90,11 @@ export function DutyStrip({ duty }: { duty: boolean | null }) {
 
   if (duty === null) {
     return (
-      <Panel className="px-4 py-3.5">
-        <p className="font-semibold" style={{ color: "var(--ac-ink)" }}>
+      <Panel className="px-4 py-4 md:px-5">
+        <p className="text-[16px] font-semibold" style={{ color: "var(--ac-navy-900)" }}>
           Taking new students
         </p>
-        <p className="mt-1" style={{ color: "var(--ac-ink-2)" }}>
+        <p className="mt-1 max-w-[64ch]" style={{ color: "var(--ac-ink-2)" }}>
           The switch that stops new requests reaching you is not switched on here yet — the database migration for it
           has not run. Until then every matching request still comes to you.
         </p>
@@ -84,13 +105,18 @@ export function DutyStrip({ duty }: { duty: boolean | null }) {
   const next = !duty;
 
   return (
-    <Panel className="px-4 py-3.5">
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+    <Panel className="px-4 py-4 md:px-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
         <div className="min-w-0 flex-1">
-          <p className="font-semibold" style={{ color: "var(--ac-ink)" }}>
-            <StatusDot tone={duty ? "ok" : "warn"} label={duty ? "Taking new students" : "Full — no new requests"} />
+          <p className="flex items-center gap-2 text-[16px] font-semibold" style={{ color: "var(--ac-navy-900)" }}>
+            <span
+              aria-hidden
+              className="size-2 shrink-0 rounded-full"
+              style={{ background: duty ? "var(--tu-money-fill)" : "var(--tu-attention)" }}
+            />
+            {duty ? "Taking new students" : "Full — no new requests"}
           </p>
-          <p className="mt-1 max-w-[58ch]" style={{ color: "var(--ac-ink-2)" }}>
+          <p className="mt-1 max-w-[64ch]" style={{ color: "var(--ac-ink-2)" }}>
             {duty
               ? "Matching requests reach you. Mark yourself full when your timetable is — your current students, your public profile and your search ranking are all unaffected."
               : "New requests are going to other tutors. Your profile is still live and your current students are unaffected."}
@@ -104,7 +130,7 @@ export function DutyStrip({ duty }: { duty: boolean | null }) {
             form.set("accepting", String(next));
             start(async () => setResult(await setDutyAction(form)));
           }}
-          {...tutorButton(next ? "primary" : "ghost", "shrink-0")}
+          {...tutorButton(next ? "primary" : "ghost", "w-full shrink-0 sm:w-auto")}
         >
           {pending ? "Saving…" : next ? "Start taking students" : "Mark me full"}
         </button>
@@ -116,14 +142,8 @@ export function DutyStrip({ duty }: { duty: boolean | null }) {
 
 /* ────────────────────────────────────────────────────────────────────────── */
 
-const FIELD =
-  "min-h-9 w-full rounded-[var(--ac-radius-sm)] border px-2.5 text-[length:var(--ac-text-sm)]";
-
-const FIELD_STYLE = {
-  borderColor: "var(--ac-line-strong)",
-  background: "var(--ac-surface)",
-  color: "var(--ac-ink)",
-} as const;
+/** A `<details>` toggle dressed as a ghost button: full width on a phone. */
+const disclosure = () => tutorButton("ghost", "w-full cursor-pointer select-none sm:w-auto");
 
 /**
  * One demo, one row, three answers.
@@ -147,109 +167,104 @@ function DemoRow({ demo }: { demo: DemoCard }) {
   };
 
   return (
-    <li className="border-b px-4 py-3.5 last:border-b-0" style={{ borderColor: "var(--ac-line)" }}>
-      <Spine state={demo.stale ? "danger" : "attention"}>
-        {/* The {" "}s are for the row's TEXT: a flex gap spaces the words on
-            screen only, so without them the row reads "Chemistry SLwith Aarav"
-            to anything that reads text. Whitespace between flex items is not
-            rendered, so the layout is unchanged. */}
-        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-          <p className="min-w-0 font-semibold" style={{ color: "var(--ac-ink)" }}>
-            {demo.subject}
-          </p>{" "}
-          <span style={{ color: "var(--ac-ink-3)" }}>with {demo.studentName}</span>
-        </div>
+    <li className="border-b px-4 py-4 last:border-b-0 md:px-5" style={rowStyle(demo.stale)}>
+      <div className="flex min-w-0 gap-3">
+        <WaitingDot stale={demo.stale} />
+        <div className="min-w-0 flex-1">
+          {/* The {" "}s are for the row's TEXT: a flex gap spaces the words on
+              screen only, so without them the row reads "Chemistry SLwith Aarav"
+              to anything that reads text. Whitespace between flex items is not
+              rendered, so the layout is unchanged. */}
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <p className="min-w-0 text-[16px] font-semibold" style={{ color: "var(--ac-navy-900)" }}>
+              {demo.subject}
+            </p>{" "}
+            <span className="min-w-0" style={{ color: "var(--ac-ink-2)" }}>
+              with {demo.studentName}
+            </span>
+          </div>
 
-        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-          <Timestamp value={demo.scheduledAt} />{" "}
-          <span style={{ color: "var(--ac-ink-3)" }}>· asked {demo.askedAgo}</span>
-        </p>
-
-        {demo.stale && (
-          <p className="mt-1" style={{ color: "var(--ac-danger)" }}>
-            The time they asked for has passed. Offer another one rather than accepting.
+          <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+            <Timestamp value={demo.scheduledAt} className="tu-fig font-semibold" />{" "}
+            <span>
+              · asked <span className="tu-fig">{demo.askedAgo}</span>
+            </span>
           </p>
-        )}
 
-        {demo.notes && (
-          <p className="mt-1.5 max-w-[62ch]" style={{ color: "var(--ac-ink-2)" }}>
-            “{demo.notes}”
-          </p>
-        )}
+          {demo.stale && (
+            <p className="mt-2 text-[14px] font-medium" style={{ color: "var(--ac-danger)" }}>
+              The time they asked for has passed. Offer another one rather than accepting.
+            </p>
+          )}
 
-        <div className="mt-2.5 flex flex-wrap items-start gap-2">
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() => run({ choice: "accept" })}
-            {...tutorButton("primary")}
-          >
-            Accept
-          </button>
+          {demo.notes && (
+            <p className="mt-2 max-w-[64ch]" style={{ color: "var(--ac-ink-2)" }}>
+              “{demo.notes}”
+            </p>
+          )}
 
-          <details className="min-w-0">
-            <summary
-              className="inline-flex min-h-9 cursor-pointer list-none items-center rounded-[var(--ac-radius-sm)] border px-3 font-semibold"
-              style={{ borderColor: "var(--ac-line-strong)", color: "var(--ac-ink)" }}
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-start">
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => run({ choice: "accept" })}
+              {...tutorButton("primary", "w-full sm:w-auto")}
             >
-              Another time
-            </summary>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <label className="sr-only" htmlFor={`at-${demo.id}`}>
-                New time for {demo.subject}
-              </label>
-              <input
-                id={`at-${demo.id}`}
-                type="datetime-local"
-                value={at}
-                onChange={(event) => setAt(event.target.value)}
-                className={`${FIELD} max-w-[15rem]`}
-                style={FIELD_STYLE}
-              />
-              <button
-                type="button"
-                disabled={pending}
-                onClick={() => run({ choice: "propose", at })}
-                {...tutorButton("ghost")}
-              >
-                Offer it
-              </button>
-            </div>
-          </details>
+              Accept
+            </button>
 
-          <details className="min-w-0 flex-1">
-            <summary
-              className="inline-flex min-h-9 cursor-pointer list-none items-center rounded-[var(--ac-radius-sm)] border px-3 font-semibold"
-              style={{ borderColor: "var(--ac-line-strong)", color: "var(--ac-ink)" }}
-            >
-              Decline
-            </summary>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <label className="sr-only" htmlFor={`why-${demo.id}`}>
-                Why you are declining {demo.subject}
-              </label>
-              <input
-                id={`why-${demo.id}`}
-                value={reason}
-                onChange={(event) => setReason(event.target.value)}
-                placeholder="Clashes with another class"
-                className={`${FIELD} max-w-[20rem]`}
-                style={FIELD_STYLE}
-              />
-              <button
-                type="button"
-                disabled={pending}
-                onClick={() => run({ choice: "decline", reason })}
-                {...tutorButton("ghost")}
-              >
-                Decline
-              </button>
-            </div>
-          </details>
+            <details className="min-w-0">
+              <summary {...disclosure()}>Another time</summary>
+              <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
+                <label className="sr-only" htmlFor={`at-${demo.id}`}>
+                  New time for {demo.subject}
+                </label>
+                <input
+                  id={`at-${demo.id}`}
+                  type="datetime-local"
+                  value={at}
+                  onChange={(event) => setAt(event.target.value)}
+                  {...tutorField("tu-fig sm:w-[15rem]")}
+                />
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => run({ choice: "propose", at })}
+                  {...tutorButton("ghost", "w-full sm:w-auto")}
+                >
+                  Offer it
+                </button>
+              </div>
+            </details>
+
+            <details className="min-w-0 sm:flex-1">
+              <summary {...disclosure()}>Decline</summary>
+              <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
+                <label className="sr-only" htmlFor={`why-${demo.id}`}>
+                  Why you are declining {demo.subject}
+                </label>
+                <input
+                  id={`why-${demo.id}`}
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                  placeholder="Clashes with another class"
+                  {...tutorField("sm:max-w-[20rem]")}
+                />
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => run({ choice: "decline", reason })}
+                  {...tutorButton("danger", "w-full sm:w-auto")}
+                >
+                  Decline
+                </button>
+              </div>
+            </details>
+          </div>
+
+          <Result result={result} />
         </div>
-
-        <Result result={result} />
-      </Spine>
+      </div>
     </li>
   );
 }
@@ -309,61 +324,76 @@ function DemoAskRow({ ask }: { ask: DemoAsk }) {
   };
 
   return (
-    <li className="border-b px-4 py-3.5 last:border-b-0" style={{ borderColor: "var(--ac-line)" }}>
-      <Spine state={ask.stale ? "danger" : "attention"}>
-        {/* Real spaces between the flex items, as in DemoRow. */}
-        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-          <p className="min-w-0 font-semibold" style={{ color: "var(--ac-ink)" }}>
-            {ask.subject}
-          </p>{" "}
-          <span style={{ color: "var(--ac-ink-3)" }}>with {ask.studentName}</span>
-        </div>
+    <li className="border-b px-4 py-4 last:border-b-0 md:px-5" style={rowStyle(ask.stale)}>
+      <div className="flex min-w-0 gap-3">
+        <WaitingDot stale={ask.stale} />
+        <div className="min-w-0 flex-1">
+          {/* Real spaces between the flex items, as in DemoRow. */}
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <p className="min-w-0 text-[16px] font-semibold" style={{ color: "var(--ac-navy-900)" }}>
+              {ask.subject}
+            </p>{" "}
+            <span className="min-w-0" style={{ color: "var(--ac-ink-2)" }}>
+              with {ask.studentName}
+            </span>
+          </div>
 
-        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span style={{ color: "var(--ac-ink-2)" }}>They asked for</span>{" "}
-          <Timestamp value={ask.preferredAt} />{" "}
-          <span style={{ color: "var(--ac-ink-3)" }}>· {ask.askedAgo}</span>
-        </p>
-
-        <p className="mt-1 max-w-[62ch]" style={{ color: "var(--ac-ink-2)" }}>
-          {ask.stale
-            ? "This never reached your queue, and the time they asked for has passed. Offer them another one."
-            : "This never reached your queue — it came in before your login was linked. Put it on and you can accept it."}
-        </p>
-
-        {ask.notes && (
-          <p className="mt-1.5 max-w-[62ch]" style={{ color: "var(--ac-ink-2)" }}>
-            “{ask.notes}”
+          <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+            <span>They asked for</span> <Timestamp value={ask.preferredAt} className="tu-fig font-semibold" />{" "}
+            <span>
+              · <span className="tu-fig">{ask.askedAgo}</span>
+            </span>
           </p>
-        )}
 
-        <div className="mt-2.5 flex flex-wrap items-center gap-2">
-          {ask.stale ? (
-            <>
-              <label className="sr-only" htmlFor={`ask-at-${ask.id}`}>
-                New time for {ask.subject} with {ask.studentName}
-              </label>
-              <input
-                id={`ask-at-${ask.id}`}
-                type="datetime-local"
-                value={at}
-                onChange={(event) => setAt(event.target.value)}
-                className={`${FIELD} max-w-[15rem]`}
-                style={FIELD_STYLE}
-              />
-              <button type="button" disabled={pending} onClick={() => run(at)} {...tutorButton("primary")}>
-                {pending ? "Saving…" : "Offer this time"}
-              </button>
-            </>
-          ) : (
-            <button type="button" disabled={pending} onClick={() => run("")} {...tutorButton("primary")}>
-              {pending ? "Saving…" : "Put it on my queue"}
-            </button>
+          <p className="mt-2 max-w-[64ch]" style={{ color: ask.stale ? "var(--ac-danger)" : "var(--ac-ink-2)" }}>
+            {ask.stale
+              ? "This never reached your queue, and the time they asked for has passed. Offer them another one."
+              : "This never reached your queue — it came in before your login was linked. Put it on and you can accept it."}
+          </p>
+
+          {ask.notes && (
+            <p className="mt-2 max-w-[64ch]" style={{ color: "var(--ac-ink-2)" }}>
+              “{ask.notes}”
+            </p>
           )}
-        </div>
 
-        <Result result={result} />
-      </Spine>
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+            {ask.stale ? (
+              <>
+                <label className="sr-only" htmlFor={`ask-at-${ask.id}`}>
+                  New time for {ask.subject} with {ask.studentName}
+                </label>
+                <input
+                  id={`ask-at-${ask.id}`}
+                  type="datetime-local"
+                  value={at}
+                  onChange={(event) => setAt(event.target.value)}
+                  {...tutorField("tu-fig sm:w-[15rem]")}
+                />
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => run(at)}
+                  {...tutorButton("primary", "w-full sm:w-auto")}
+                >
+                  {pending ? "Saving…" : "Offer this time"}
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => run("")}
+                {...tutorButton("primary", "w-full sm:w-auto")}
+              >
+                {pending ? "Saving…" : "Put it on my queue"}
+              </button>
+            )}
+          </div>
+
+          <Result result={result} />
+        </div>
+      </div>
     </li>
   );
 }

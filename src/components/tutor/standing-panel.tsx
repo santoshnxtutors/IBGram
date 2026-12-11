@@ -53,12 +53,12 @@ function Row({ measure, divided }: { measure: StandingMeasure; divided: boolean 
     (missing ? "—" : measure.kind === "band" ? `Band ${Math.round(raw as number)}` : `${Math.round(raw as number)}%`);
 
   return (
-    <li className={cn("py-3", divided && "border-t")} style={divided ? { borderColor: "var(--ac-line)" } : undefined}>
+    <li className={cn("px-4 py-3.5 md:px-5", divided && "border-t")} style={divided ? { borderColor: "var(--ac-line)" } : undefined}>
       <div className="flex items-baseline justify-between gap-3">
         <span className="min-w-0 truncate font-medium" style={{ color: "var(--ac-ink)" }}>
           {measure.label}
         </span>
-        <span className="ac-num shrink-0 font-semibold tabular-nums" style={{ color: missing ? "var(--ac-ink-3)" : "var(--ac-ink)" }}>
+        <span className="tu-fig shrink-0 font-semibold" style={{ color: missing ? "var(--ac-ink-3)" : "var(--ac-ink)" }}>
           {display}
         </span>
       </div>
@@ -73,7 +73,7 @@ function Row({ measure, divided }: { measure: StandingMeasure; divided: boolean 
         )}
       </div>
 
-      <p className="mt-1.5 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+      <p className="mt-1.5 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
         {measure.note ?? NO_DATA}
       </p>
     </li>
@@ -104,12 +104,12 @@ export function StandingPanel({
       {loading ? (
         <Skeleton lines={4} height={62} label="Loading your standing" />
       ) : rows.length === 0 ? (
-        <p style={{ color: "var(--ac-ink-2)" }}>
+        <p className="tu-panel px-5 py-4" style={{ color: "var(--ac-ink-2)" }}>
           Your standing appears here after your first few classes. It is published, not secret — you will always see
           what moves it.
         </p>
       ) : (
-        <ul className="flex flex-col">
+        <ul className="tu-panel flex flex-col">
           {rows.map((measure, index) => (
             <Row key={measure.id} measure={measure} divided={index > 0} />
           ))}

@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { Megaphone, Send } from "lucide-react";
+import { ChevronDown, Megaphone, Send } from "lucide-react";
 
-import { InlineError, Panel, Section, tutorButton } from "@/components/tutor";
+import { InlineError, Panel, Section, tutorButton, tutorField } from "@/components/tutor";
 
 import { sendStudentBroadcast } from "../_lib/t5-actions";
 import { BROADCAST_MAX_BODY, BROADCAST_MIN_BODY, type BroadcastFilter } from "../_lib/t5-view";
@@ -62,17 +62,22 @@ export function BroadcastComposer({
       <Panel>
         <details className="group">
           <summary
-            className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 py-2.5 font-semibold"
-            style={{ color: "var(--ac-ink-2)" }}
+            className="tu-row-link flex min-h-12 cursor-pointer select-none items-center gap-3 px-4 py-3 font-semibold md:px-5"
+            style={{ color: "var(--ac-navy-900)" }}
           >
-            <Megaphone className="size-4 shrink-0" />
-            Write one message to several students
-            <span className="ml-auto text-[length:var(--ac-text-xs)] font-normal" style={{ color: "var(--ac-ink-3)" }}>
-              {activeCount} active
+            <Megaphone aria-hidden className="size-4 shrink-0" style={{ color: "var(--ac-navy-700)" }} />
+            <span className="min-w-0 flex-1">Write one message to several students</span>
+            <span className="hidden shrink-0 text-[13px] font-normal sm:inline" style={{ color: "var(--ac-ink-3)" }}>
+              <span className="tu-fig">{activeCount}</span> active
             </span>
+            <ChevronDown
+              aria-hidden
+              className="size-4 shrink-0 transition-transform group-open:rotate-180"
+              style={{ color: "var(--ac-ink-3)" }}
+            />
           </summary>
 
-          <div className="border-t px-4 py-4" style={{ borderColor: "var(--ac-line)" }}>
+          <div className="border-t px-4 py-4 md:px-5 md:py-5" style={{ borderColor: "var(--ac-line)" }}>
             <fieldset className="flex flex-wrap items-center gap-2" disabled={pending}>
               <legend className="ac-section mb-2">Who it goes to</legend>
               {(
@@ -87,11 +92,11 @@ export function BroadcastComposer({
                   type="button"
                   aria-pressed={filter === option.key}
                   onClick={() => setFilter(option.key)}
-                  className="min-h-9 rounded-[var(--ac-radius-sm)] border px-3 text-[length:var(--ac-text-sm)] font-semibold"
+                  className="tu-btn min-h-11 rounded-[var(--ac-radius-sm)] border px-3.5 text-[14px] font-semibold disabled:opacity-55 md:min-h-10"
                   style={
                     filter === option.key
-                      ? { borderColor: "var(--ac-navy-500)", background: "var(--ac-navy-500)", color: "var(--ac-ink-on-fill)" }
-                      : { borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink-2)" }
+                      ? { borderColor: "var(--ac-navy-900)", background: "var(--ac-navy-900)", color: "var(--ac-ink-on-fill)" }
+                      : { borderColor: "var(--tu-line-input)", background: "var(--ac-surface)", color: "var(--ac-ink-2)" }
                   }
                 >
                   {option.label}
@@ -103,8 +108,7 @@ export function BroadcastComposer({
                   aria-label="Subject"
                   value={subjectName}
                   onChange={(event) => setSubjectName(event.target.value)}
-                  className="min-h-9 rounded-[var(--ac-radius-sm)] border px-2 text-[length:var(--ac-text-sm)]"
-                  style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" }}
+                  {...tutorField("sm:w-auto")}
                 >
                   {subjects.length === 0 && <option value="">No subjects yet</option>}
                   {subjects.map((name) => (
@@ -126,8 +130,7 @@ export function BroadcastComposer({
               disabled={pending}
               onChange={(event) => setSubject(event.target.value)}
               placeholder="Homework for this week"
-              className="mt-1 min-h-11 w-full rounded-[var(--ac-radius-sm)] border px-3"
-              style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" }}
+              {...tutorField("mt-1.5")}
             />
 
             <label htmlFor="broadcast-body" className="ac-section mt-4 block">
@@ -141,28 +144,31 @@ export function BroadcastComposer({
               disabled={pending}
               onChange={(event) => setBody(event.target.value)}
               placeholder="Past paper 2 is attached in your class folder. Bring your working on Thursday."
-              className="mt-1 w-full rounded-[var(--ac-radius-sm)] border px-3 py-2"
-              style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" }}
+              {...tutorField("mt-1.5 h-auto py-2.5")}
             />
-            <p className="mt-1 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+            <p className="mt-1.5 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
               {body.trim().length < BROADCAST_MIN_BODY
                 ? `${BROADCAST_MIN_BODY - body.trim().length} more characters.`
                 : "This lands in each student's messages, and emails whoever has email switched on."}
             </p>
 
-            {result && !result.ok && <InlineError>{result.text}</InlineError>}
+            {result && !result.ok && <InlineError className="mt-3">{result.text}</InlineError>}
             {result?.ok && (
-              <p role="status" className="mt-3 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ok)" }}>
+              <p
+                role="status"
+                className="mt-3 rounded-[var(--ac-radius-sm)] px-3 py-2 text-[14px]"
+                style={{ background: "var(--tu-money-soft)", color: "var(--tu-money)" }}
+              >
                 {result.text}
               </p>
             )}
 
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <button type="button" disabled={pending} onClick={send} {...tutorButton("primary")}>
-                <Send className="size-4" />
+            <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+              <button type="button" disabled={pending} onClick={send} {...tutorButton("primary", "w-full sm:w-auto")}>
+                <Send aria-hidden className="size-4" />
                 {pending ? "Sending…" : audience === null ? "Send" : `Send to ${audience}`}
               </button>
-              <span className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+              <span className="min-w-0 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
                 There is no undo. Email goes out through the platform&rsquo;s volume guard, which will refuse anything over
                 its ceiling rather than send it quietly.
               </span>

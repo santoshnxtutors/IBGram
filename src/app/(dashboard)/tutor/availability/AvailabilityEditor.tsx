@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarClock, CalendarOff, Plus, Trash2 } from "lucide-react";
 
-import { EmptyInvite, InlineError, NotMigrated, Panel, Section, tutorButton } from "@/components/tutor";
+import { EmptyInvite, InlineError, NotMigrated, Panel, Section, tutorButton, tutorField } from "@/components/tutor";
 import type { AvailabilityException } from "@/lib/tutor/availability";
 
 import { removeAvailabilityExceptionAction, saveAvailabilityExceptionAction } from "../_lib/exception-actions";
@@ -48,13 +48,18 @@ const ZONES = [
   "America/New_York",
 ];
 
-const field =
-  "min-h-11 w-full rounded-[var(--ac-radius-sm)] border px-2.5 text-[length:var(--ac-text-sm)]";
-const fieldStyle = { borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" };
+/** A form opened in place: a sunk well, not a card in a card. */
+const well = "rounded-[var(--ac-radius-sm)] p-3 md:p-4";
+
+/** A remove control as quiet text, at a 44px target. */
+const removeButton = "inline-flex min-h-11 shrink-0 items-center gap-1.5 px-1 text-[14px] font-semibold disabled:opacity-55";
+
+/** A row in a list: one rhythm for every list on this page. */
+const listRow = "flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3 md:px-5";
 
 function Label({ children, htmlFor }: { children: React.ReactNode; htmlFor: string }) {
   return (
-    <label htmlFor={htmlFor} className="ac-section mb-1 block">
+    <label htmlFor={htmlFor} className="ac-section mb-1.5 block">
       {children}
     </label>
   );
@@ -88,26 +93,26 @@ function AddSlotForm({
   const id = `slot-${dayOfWeek}`;
 
   return (
-    <form action={submit} className="border-t px-3 py-3" style={{ borderColor: "var(--ac-line)" }}>
-      <div className="grid grid-cols-2 gap-x-3 gap-y-3 sm:grid-cols-4">
+    <form action={submit} className={`mt-3 ${well}`} style={{ background: "var(--ac-surface-2)" }}>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="min-w-0">
           <Label htmlFor={`${id}-start`}>From</Label>
-          <input id={`${id}-start`} name="startTime" type="time" required defaultValue="16:00" className={field} style={fieldStyle} />
+          <input id={`${id}-start`} name="startTime" type="time" required defaultValue="16:00" {...tutorField()} />
         </div>
         <div className="min-w-0">
           <Label htmlFor={`${id}-end`}>To</Label>
-          <input id={`${id}-end`} name="endTime" type="time" required defaultValue="18:00" className={field} style={fieldStyle} />
+          <input id={`${id}-end`} name="endTime" type="time" required defaultValue="18:00" {...tutorField()} />
         </div>
-        <div className="min-w-0">
+        <div className="col-span-2 min-w-0 sm:col-span-1">
           <Label htmlFor={`${id}-mode`}>How</Label>
-          <select id={`${id}-mode`} name="mode" defaultValue="online" className={field} style={fieldStyle}>
+          <select id={`${id}-mode`} name="mode" defaultValue="online" {...tutorField()}>
             <option value="online">Online</option>
             <option value="in-person">In person</option>
           </select>
         </div>
-        <div className="min-w-0">
+        <div className="col-span-2 min-w-0 sm:col-span-1">
           <Label htmlFor={`${id}-zone`}>Your timezone</Label>
-          <select id={`${id}-zone`} name="timezone" defaultValue={zone} className={field} style={fieldStyle}>
+          <select id={`${id}-zone`} name="timezone" defaultValue={zone} {...tutorField()}>
             {[...new Set([zone, ...ZONES])].map((option) => (
               <option key={option} value={option}>
                 {option.replace("_", " ")}
@@ -115,17 +120,17 @@ function AddSlotForm({
             ))}
           </select>
         </div>
-        <div className="min-w-0 col-span-2 sm:col-span-2">
+        <div className="col-span-2 min-w-0">
           <Label htmlFor={`${id}-from`}>Starts applying (optional)</Label>
-          <input id={`${id}-from`} name="effectiveFrom" type="date" className={field} style={fieldStyle} />
+          <input id={`${id}-from`} name="effectiveFrom" type="date" {...tutorField()} />
         </div>
-        <div className="min-w-0 col-span-2 sm:col-span-2">
+        <div className="col-span-2 min-w-0">
           <Label htmlFor={`${id}-to`}>Stops applying (optional)</Label>
-          <input id={`${id}-to`} name="effectiveTo" type="date" className={field} style={fieldStyle} />
+          <input id={`${id}-to`} name="effectiveTo" type="date" {...tutorField()} />
         </div>
       </div>
 
-      <p className="mt-2 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+      <p className="mt-3 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
         These are {DAYS[dayOfWeek]} hours <strong>where you are</strong>. A student in Dubai sees them converted to
         their own clock.
       </p>
@@ -163,61 +168,58 @@ function DayCard({ day, board, onChanged }: { day: number; board: AvailabilityBo
   }
 
   return (
-    <Panel>
-      <header
-        className="flex items-center justify-between gap-3 border-b px-3 py-2.5"
-        style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface-2)" }}
-      >
-        <h3 className="font-semibold" style={{ color: "var(--ac-ink)" }}>
+    <div className="px-4 py-3.5 md:px-5">
+      {/* Day | its hours | Add on a desk; on a phone the hours drop under the day. */}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 md:grid-cols-[112px_minmax(0,1fr)_auto]">
+        <h3 className="flex min-h-11 items-center font-semibold md:min-h-10" style={{ color: "var(--ac-navy-900)" }}>
           {DAYS[day]}
         </h3>
+
+        <div className="order-last col-span-2 min-w-0 md:order-none md:col-span-1">
+          {slots.length === 0 && !adding ? (
+            <p className="flex min-h-10 items-center text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+              Not teaching on {DAYS[day]}s. Nobody can book this day.
+            </p>
+          ) : (
+            <ul className="flex flex-col">
+              {slots.map((slot) => (
+                <li key={slot.id} className="flex flex-wrap items-center justify-between gap-x-3">
+                  <span className="min-w-0 flex-1 py-1.5">
+                    <span className="tu-fig block font-semibold" style={{ color: "var(--ac-ink)" }}>
+                      {slot.startTime}–{slot.endTime}
+                    </span>
+                    <span className="block truncate text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+                      {slot.mode === "online" ? "Online" : "In person"} · {slot.timezone.replace("_", " ")}
+                      {slot.effectiveFrom ? ` · from ${slot.effectiveFrom}` : ""}
+                      {slot.effectiveTo ? ` · until ${slot.effectiveTo}` : ""}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => retire(slot.id)}
+                    className={removeButton}
+                    style={{ color: "var(--ac-danger)" }}
+                  >
+                    <Trash2 className="size-4" aria-hidden /> Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
         <button
           type="button"
           onClick={() => setAdding((was) => !was)}
           aria-expanded={adding}
           {...tutorButton("ghost")}
         >
-          <Plus className="size-4" aria-hidden /> Add hours
+          <Plus className="size-4" aria-hidden /> Add hours<span className="sr-only"> on {DAYS[day]}</span>
         </button>
-      </header>
+      </div>
 
-      {slots.length === 0 && !adding ? (
-        <p className="px-3 py-3 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
-          Not teaching on {DAYS[day]}s. Nobody can book this day.
-        </p>
-      ) : (
-        <ul>
-          {slots.map((slot) => (
-            <li
-              key={slot.id}
-              className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b px-3 py-2.5 last:border-b-0"
-              style={{ borderColor: "var(--ac-line)" }}
-            >
-              <span className="min-w-0 flex-1">
-                <span className="ac-num block tabular-nums font-semibold" style={{ color: "var(--ac-ink)" }}>
-                  {slot.startTime}–{slot.endTime}
-                </span>
-                <span className="block truncate text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
-                  {slot.mode === "online" ? "Online" : "In person"} · {slot.timezone.replace("_", " ")}
-                  {slot.effectiveFrom ? ` · from ${slot.effectiveFrom}` : ""}
-                  {slot.effectiveTo ? ` · until ${slot.effectiveTo}` : ""}
-                </span>
-              </span>
-              <button
-                type="button"
-                disabled={pending}
-                onClick={() => retire(slot.id)}
-                className="inline-flex min-h-9 shrink-0 items-center gap-1.5 text-[length:var(--ac-text-sm)] font-semibold"
-                style={{ color: "var(--ac-danger)" }}
-              >
-                <Trash2 className="size-4" aria-hidden /> Remove
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {error && <InlineError className="mx-3 mb-3">{error}</InlineError>}
+      {error && <InlineError className="mt-3">{error}</InlineError>}
 
       {adding && (
         <AddSlotForm
@@ -230,7 +232,7 @@ function DayCard({ day, board, onChanged }: { day: number; board: AvailabilityBo
           onCancel={() => setAdding(false)}
         />
       )}
-    </Panel>
+    </div>
   );
 }
 
@@ -264,21 +266,20 @@ function ChangeForm({
   onCancel: () => void;
 }) {
   return (
-    <form action={onSubmit} className="mb-3 rounded-[var(--ac-radius)] border p-3" style={{ borderColor: "var(--ac-line-strong)" }}>
-      <div className="grid grid-cols-2 gap-x-3 gap-y-3">
-        <div className="min-w-0">
+    <form action={onSubmit} className={`mb-3 ${well}`} style={{ background: "var(--ac-surface-2)" }}>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <div className="col-span-2 min-w-0 sm:col-span-1">
           <Label htmlFor="change-date">Date</Label>
-          <input id="change-date" name="date" type="date" required className={field} style={fieldStyle} />
+          <input id="change-date" name="date" type="date" required {...tutorField()} />
         </div>
-        <div className="min-w-0">
+        <div className="col-span-2 min-w-0 sm:col-span-1">
           <Label htmlFor="change-kind">That day</Label>
           <select
             id="change-kind"
             name="kind"
             value={kind}
             onChange={(event) => onKind(event.target.value === "closed" ? "closed" : "open")}
-            className={field}
-            style={fieldStyle}
+            {...tutorField()}
           >
             <option value="open">Teaching different hours</option>
             <option value="closed">Not available</option>
@@ -286,15 +287,15 @@ function ChangeForm({
         </div>
         <div className="min-w-0">
           <Label htmlFor="change-from">{kind === "open" ? "From" : "From (optional)"}</Label>
-          <input id="change-from" name="startTime" type="time" required={kind === "open"} className={field} style={fieldStyle} />
+          <input id="change-from" name="startTime" type="time" required={kind === "open"} {...tutorField()} />
         </div>
         <div className="min-w-0">
           <Label htmlFor="change-to">{kind === "open" ? "To" : "To (optional)"}</Label>
-          <input id="change-to" name="endTime" type="time" required={kind === "open"} className={field} style={fieldStyle} />
+          <input id="change-to" name="endTime" type="time" required={kind === "open"} {...tutorField()} />
         </div>
-        <div className="min-w-0">
+        <div className="col-span-2 min-w-0 sm:col-span-1">
           <Label htmlFor="change-zone">Timezone</Label>
-          <select id="change-zone" name="timezone" defaultValue={zone} className={field} style={fieldStyle}>
+          <select id="change-zone" name="timezone" defaultValue={zone} {...tutorField()}>
             {[...new Set([zone, ...ZONES])].map((option) => (
               <option key={option} value={option}>
                 {option.replace("_", " ")}
@@ -302,13 +303,13 @@ function ChangeForm({
             ))}
           </select>
         </div>
-        <div className="min-w-0">
+        <div className="col-span-2 min-w-0 sm:col-span-1">
           <Label htmlFor="change-note">Note (optional)</Label>
-          <input id="change-note" name="note" maxLength={120} placeholder="Mock exam week" className={field} style={fieldStyle} />
+          <input id="change-note" name="note" maxLength={120} placeholder="Mock exam week" {...tutorField()} />
         </div>
       </div>
 
-      <p className="mt-2 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+      <p className="mt-3 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
         {CHANGE_HELP[kind]}
       </p>
 
@@ -391,14 +392,14 @@ function DayChanges({ board, onChanged }: { board: AvailabilityBoard; onChanged:
             {board.changes.map((change, index) => (
               <li
                 key={change.id}
-                className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2.5 ${index > 0 ? "border-t" : ""}`}
+                className={`${listRow} ${index > 0 ? "border-t" : ""}`}
                 style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}
               >
                 <span className="min-w-0 flex-1">
-                  <span className="ac-num block truncate font-semibold tabular-nums" style={{ color: "var(--ac-ink)" }}>
+                  <span className="tu-fig block truncate font-semibold" style={{ color: "var(--ac-ink)" }}>
                     {change.date}
                   </span>
-                  <span className="block truncate text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+                  <span className="block truncate text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
                     {describeChange(change)}
                     {change.note ? ` · ${change.note}` : ""}
                   </span>
@@ -407,7 +408,7 @@ function DayChanges({ board, onChanged }: { board: AvailabilityBoard; onChanged:
                   type="button"
                   disabled={pending}
                   onClick={() => remove(change.id)}
-                  className="inline-flex min-h-9 shrink-0 items-center gap-1.5 text-[length:var(--ac-text-sm)] font-semibold"
+                  className={removeButton}
                   style={{ color: "var(--ac-danger)" }}
                 >
                   <Trash2 className="size-4" aria-hidden /> Remove
@@ -460,31 +461,31 @@ function TimeOff({ board, onChanged }: { board: AvailabilityBoard; onChanged: ()
       }
     >
       {open && (
-        <form action={submit} className="mb-3 rounded-[var(--ac-radius)] border p-3" style={{ borderColor: "var(--ac-line-strong)" }}>
-          <div className="grid grid-cols-2 gap-x-3 gap-y-3">
+        <form action={submit} className={`mb-3 ${well}`} style={{ background: "var(--ac-surface-2)" }}>
+          <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2 min-w-0">
               <Label htmlFor="off-name">What is it?</Label>
-              <input id="off-name" name="name" required maxLength={120} placeholder="Away for Eid" className={field} style={fieldStyle} />
+              <input id="off-name" name="name" required maxLength={120} placeholder="Away for Eid" {...tutorField()} />
             </div>
-            <div className="min-w-0">
+            <div className="col-span-2 min-w-0 sm:col-span-1">
               <Label htmlFor="off-start">First day</Label>
-              <input id="off-start" name="startDate" type="date" required className={field} style={fieldStyle} />
+              <input id="off-start" name="startDate" type="date" required {...tutorField()} />
             </div>
-            <div className="min-w-0">
+            <div className="col-span-2 min-w-0 sm:col-span-1">
               <Label htmlFor="off-end">Last day</Label>
-              <input id="off-end" name="endDate" type="date" required className={field} style={fieldStyle} />
+              <input id="off-end" name="endDate" type="date" required {...tutorField()} />
             </div>
             <div className="min-w-0">
               <Label htmlFor="off-from">From (optional)</Label>
-              <input id="off-from" name="startTime" type="time" className={field} style={fieldStyle} />
+              <input id="off-from" name="startTime" type="time" {...tutorField()} />
             </div>
             <div className="min-w-0">
               <Label htmlFor="off-to">To (optional)</Label>
-              <input id="off-to" name="endTime" type="time" className={field} style={fieldStyle} />
+              <input id="off-to" name="endTime" type="time" {...tutorField()} />
             </div>
             <div className="col-span-2 min-w-0">
               <Label htmlFor="off-zone">Timezone</Label>
-              <select id="off-zone" name="timezone" defaultValue={board.zone} className={field} style={fieldStyle}>
+              <select id="off-zone" name="timezone" defaultValue={board.zone} {...tutorField()}>
                 {[...new Set([board.zone, ...ZONES])].map((option) => (
                   <option key={option} value={option}>
                     {option.replace("_", " ")}
@@ -494,7 +495,7 @@ function TimeOff({ board, onChanged }: { board: AvailabilityBoard; onChanged: ()
             </div>
           </div>
 
-          <p className="mt-2 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+          <p className="mt-3 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
             Leave both times blank for whole days. Fill them in for a morning off — a whole day booked for a Tuesday
             morning would block that afternoon&rsquo;s classes too.
           </p>
@@ -526,14 +527,14 @@ function TimeOff({ board, onChanged }: { board: AvailabilityBoard; onChanged: ()
             {live.map((entry, index) => (
               <li
                 key={entry.id}
-                className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2.5 ${index > 0 ? "border-t" : ""}`}
+                className={`${listRow} ${index > 0 ? "border-t" : ""}`}
                 style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}
               >
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold" style={{ color: "var(--ac-ink)" }}>
                     {entry.name}
                   </span>
-                  <span className="ac-num block truncate text-[length:var(--ac-text-xs)] tabular-nums" style={{ color: "var(--ac-ink-3)" }}>
+                  <span className="tu-fig block truncate text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
                     {entry.startDate === entry.endDate ? entry.startDate : `${entry.startDate} → ${entry.endDate}`}
                     {entry.startTime && entry.endTime ? ` · ${entry.startTime}–${entry.endTime}` : " · all day"}
                     {entry.scope === "platform" ? " · IB Gram closed" : ""}
@@ -544,13 +545,16 @@ function TimeOff({ board, onChanged }: { board: AvailabilityBoard; onChanged: ()
                     type="button"
                     disabled={pending}
                     onClick={() => lift(entry.id)}
-                    className="inline-flex min-h-9 shrink-0 items-center gap-1.5 text-[length:var(--ac-text-sm)] font-semibold"
+                    className={removeButton}
                     style={{ color: "var(--ac-danger)" }}
                   >
                     <Trash2 className="size-4" aria-hidden /> Cancel
                   </button>
                 ) : (
-                  <span className="shrink-0 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+                  <span
+                    className="inline-flex min-h-6 shrink-0 items-center rounded-full px-2.5 text-[12px] font-semibold"
+                    style={{ background: "var(--ac-surface-2)", color: "var(--ac-ink-2)" }}
+                  >
                     Set by IB Gram
                   </span>
                 )}
@@ -570,7 +574,7 @@ function Preview({ board }: { board: AvailabilityBoard }) {
     <Section
       label="What a student can book, next two weeks"
       action={
-        <span className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+        <span className="text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
           {board.zone.replace("_", " ")}
         </span>
       }
@@ -587,13 +591,16 @@ function Preview({ board }: { board: AvailabilityBoard }) {
             {board.preview.map((day, index) => (
               <li
                 key={day.date}
-                className={`flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-3 py-2 ${index > 0 ? "border-t" : ""}`}
+                className={`flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-2.5 md:px-5 ${index > 0 ? "border-t" : ""}`}
                 style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}
               >
-                <span className="ac-num shrink-0 tabular-nums" style={{ color: "var(--ac-ink-2)" }}>
+                <span className="tu-fig shrink-0 text-[14px]" style={{ color: "var(--ac-ink-2)" }}>
                   {day.date}
                 </span>
-                <span className="ac-num min-w-0 flex-1 text-right tabular-nums" style={{ color: day.windows.length ? "var(--ac-ink)" : "var(--ac-ink-3)" }}>
+                <span
+                  className="tu-fig min-w-0 flex-1 text-right text-[14px]"
+                  style={{ color: day.windows.length ? "var(--ac-ink)" : "var(--ac-ink-3)" }}
+                >
                   {day.windows.length === 0
                     ? "—"
                     : day.windows.map((window) => `${window.start}–${window.end}`).join("  ·  ")}
@@ -612,13 +619,17 @@ export function AvailabilityEditor({ board }: { board: AvailabilityBoard }) {
   const refresh = () => router.refresh();
 
   return (
-    <div className="flex flex-col gap-7">
+    <div className="flex flex-col gap-6 md:gap-8">
       <Section label="Your teaching week">
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-          {DAYS.map((_, day) => (
-            <DayCard key={day} day={day} board={board} onChanged={refresh} />
-          ))}
-        </div>
+        <Panel>
+          <ul>
+            {DAYS.map((_, day) => (
+              <li key={day} className={day > 0 ? "border-t" : undefined} style={day > 0 ? { borderColor: "var(--ac-line)" } : undefined}>
+                <DayCard day={day} board={board} onChanged={refresh} />
+              </li>
+            ))}
+          </ul>
+        </Panel>
       </Section>
 
       <DayChanges board={board} onChanged={refresh} />

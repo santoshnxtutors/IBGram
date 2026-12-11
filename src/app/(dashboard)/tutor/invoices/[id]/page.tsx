@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Receipt } from "lucide-react";
 
-import { NotMigrated, PageTitle, tutorButton } from "@/components/tutor";
+import { GroupNav, NotMigrated, PageTitle, tutorButton } from "@/components/tutor";
 
 import { isProblem, loadStatement, selfBillNumber } from "../../_lib/t4-data";
 import { PrintButton } from "../../_lib/t4-islands";
@@ -11,6 +11,13 @@ import { PrintRules, StatementDocument, longDate, periodLabel } from "../../_lib
 
 export const metadata: Metadata = { title: "Self-billing invoice" };
 export const dynamic = "force-dynamic";
+
+/**
+ * Coming back to this page within 30 seconds reuses the copy the browser already
+ * has instead of waiting on the server again. Anything the tutor changes runs a
+ * server action that calls revalidatePath, which drops the copy.
+ */
+export const unstable_dynamicStaleTime = 30;
 
 const METHODS: Record<string, string> = { bank: "Bank transfer", upi: "UPI", manual: "By hand" };
 
@@ -29,8 +36,10 @@ export default async function TutorInvoicePage({ params }: { params: Promise<{ i
   if (isProblem(result)) {
     if (result.problem === "not-migrated") {
       return (
-        <div className="flex flex-col gap-7">
-          <PageTitle title="Self-billing invoice" />
+        <div className="flex flex-col gap-6 md:gap-8">
+          <PageTitle title="Self-billing invoice">
+            <GroupNav group="earnings" label="Earnings sections" />
+          </PageTitle>
           <NotMigrated what={result.what} />
         </div>
       );
@@ -41,7 +50,7 @@ export default async function TutorInvoicePage({ params }: { params: Promise<{ i
   const { payout, ledger, identity, problems } = result;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 md:gap-8">
       <PrintRules />
 
       <div className="t4-print-hide">
@@ -59,7 +68,9 @@ export default async function TutorInvoicePage({ params }: { params: Promise<{ i
               </Link>
             </>
           }
-        />
+        >
+          <GroupNav group="earnings" label="Earnings sections" />
+        </PageTitle>
       </div>
 
       <StatementDocument

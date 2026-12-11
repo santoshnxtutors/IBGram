@@ -2,16 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 
-import {
-  EmptyInvite,
-  Panel,
-  Section,
-  Spine,
-  StatusDot,
-  Timestamp,
-  formatRelative,
-  tutorButton,
-} from "@/components/tutor";
+import { EmptyInvite, Panel, Section, Timestamp, formatRelative, tutorButton } from "@/components/tutor";
 import { getTutorJobDirectoryLinks } from "@/lib/tutor-jobs-seo";
 
 import { NoTutorYet, WorkFrame } from "../_lib/t2-chrome";
@@ -20,6 +11,13 @@ import { ApplyButton } from "./ApplyButton";
 
 export const metadata: Metadata = { title: "Open roles" };
 export const dynamic = "force-dynamic";
+
+/**
+ * Coming back to this page within 30 seconds reuses the copy the browser already
+ * has instead of waiting on the server again. Anything the tutor changes runs a
+ * server action that calls revalidatePath, which drops the copy.
+ */
+export const unstable_dynamicStaleTime = 30;
 
 /**
  * The job board, inside the dashboard (teacherplan.md §T2).
@@ -50,7 +48,7 @@ export default async function TutorJobsPage() {
       lede="Roles we are hiring for right now. You are already signed up, so applying is one tap — we send the profile you have."
       actions={
         <Link href="/jobs/" target="_blank" {...tutorButton("ghost")}>
-          <ExternalLink className="size-4" /> Public listing
+          <ExternalLink aria-hidden className="size-4" /> Public listing
         </Link>
       }
     >
@@ -61,84 +59,80 @@ export default async function TutorJobsPage() {
         </EmptyInvite>
       ) : (
         <Section label={`${roles.length} open ${roles.length === 1 ? "role" : "roles"}`}>
-          <Panel>
-            <ul>
-              {roles.map((role) => (
-                <li
-                  key={role.id}
-                  className="border-b px-4 py-4 last:border-b-0"
-                  style={{ borderColor: "var(--ac-line)" }}
-                >
-                  <Spine state={role.appliedAt ? "done" : "active"}>
-                    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-                      <p className="min-w-0 font-semibold" style={{ color: "var(--ac-ink)" }}>
-                        {role.title}
-                      </p>
-                      {role.appliedAt && (
-                        <span className="shrink-0">
-                          <StatusDot tone="ok" label={`Applied ${formatRelative(role.appliedAt, now)}`} />
-                        </span>
-                      )}
-                    </div>
-
-                    <p className="mt-1 flex flex-wrap gap-x-2 gap-y-1" style={{ color: "var(--ac-ink-2)" }}>
+          <ul className="flex flex-col gap-3">
+            {roles.map((role) => (
+              <li key={role.id} className="tu-panel min-w-0 px-4 py-4 md:px-5">
+                <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                  <div className="min-w-0">
+                    <p className="text-[16px] font-semibold" style={{ color: "var(--ac-navy-900)" }}>
+                      {role.title}
+                    </p>
+                    <p className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
                       <span>{role.department}</span>
                       <span>· {role.location}</span>
                       <span>· {role.employmentType}</span>
                       {role.workMode && <span>· {role.workMode}</span>}
                     </p>
+                  </div>
+                  {role.appliedAt && (
+                    <span
+                      className="inline-flex min-h-6 shrink-0 items-center whitespace-nowrap rounded-full px-2.5 text-[12px] font-semibold"
+                      style={{ background: "var(--tu-money-soft)", color: "var(--tu-money)" }}
+                    >
+                      Applied {formatRelative(role.appliedAt, now)}
+                    </span>
+                  )}
+                </div>
 
-                    {role.summary && (
-                      <p className="mt-1.5 max-w-[62ch]" style={{ color: "var(--ac-ink-2)" }}>
-                        {role.summary}
-                      </p>
-                    )}
+                {role.summary && (
+                  <p className="mt-3 max-w-[64ch]" style={{ color: "var(--ac-ink-2)" }}>
+                    {role.summary}
+                  </p>
+                )}
 
+                <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+                    {role.appliedAt ? (
+                      <p style={{ color: "var(--ac-ink-2)" }}>Your application is with our team. Nothing else to send.</p>
+                    ) : null}
                     {role.closesAt && (
-                      <p className="mt-0.5" style={{ color: "var(--ac-ink-3)" }}>
-                        Closes <Timestamp value={role.closesAt} />
+                      <p>
+                        Closes <Timestamp value={role.closesAt} className="tu-fig" />
                       </p>
                     )}
-
-                    <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
-                      {role.appliedAt ? (
-                        <p style={{ color: "var(--ac-ink-2)" }}>
-                          Your application is with our team. Nothing else to send.
-                        </p>
-                      ) : (
-                        <ApplyButton jobId={role.id} title={role.title} gaps={ctx.applyGaps} />
-                      )}
-                      <Link
-                        href={`/jobs/${role.slug}/`}
-                        target="_blank"
-                        className="font-semibold underline underline-offset-2"
-                        style={{ color: "var(--ac-navy-500)" }}
-                      >
-                        Read the full role
-                      </Link>
-                    </div>
-                  </Spine>
-                </li>
-              ))}
-            </ul>
-          </Panel>
+                  </div>
+                  {/* Primary first on a phone, rightmost on a wide screen. */}
+                  <div className="flex min-w-0 flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
+                    <Link href={`/jobs/${role.slug}/`} target="_blank" {...tutorButton("ghost", "w-full sm:w-auto")}>
+                      Read the full role <ExternalLink aria-hidden className="size-4" />
+                    </Link>
+                    {!role.appliedAt && <ApplyButton jobId={role.id} title={role.title} gaps={ctx.applyGaps} />}
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
         </Section>
       )}
 
       {guides.length > 0 && (
         <Section label="What tutoring with us pays, by board and mode">
-          <Panel className="p-2">
-            <ul className="grid gap-1 sm:grid-cols-2">
-              {guides.map((guide) => (
-                <li key={guide.href} className="min-w-0">
+          <Panel>
+            <ul className="grid grid-cols-1 sm:grid-cols-2">
+              {guides.map((guide, index) => (
+                <li
+                  key={guide.href}
+                  className={`min-w-0 border-t ${index === 0 ? "border-t-0" : ""} ${index === 1 ? "sm:border-t-0" : ""} sm:odd:border-r`}
+                  style={{ borderColor: "var(--ac-line)" }}
+                >
                   <Link
                     href={guide.href}
                     target="_blank"
-                    className="flex min-h-11 items-center gap-2 rounded-[var(--ac-radius-sm)] px-3 py-2"
-                    style={{ color: "var(--ac-ink-2)" }}
+                    className="tu-row-link flex min-h-12 items-center gap-2 px-4 py-2.5 font-medium md:px-5"
+                    style={{ color: "var(--ac-navy-700)" }}
                   >
                     <span className="min-w-0 flex-1 truncate">{guide.label}</span>
-                    <ExternalLink className="size-3.5 shrink-0" />
+                    <ExternalLink aria-hidden className="size-4 shrink-0" />
                   </Link>
                 </li>
               ))}

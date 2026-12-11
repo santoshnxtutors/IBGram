@@ -62,14 +62,14 @@ export function ProgressSharing({
               return (
                 <li
                   key={row.subject}
-                  className={`px-4 py-3.5 ${index > 0 ? "border-t" : ""}`}
+                  className={`px-4 py-4 md:px-5 ${index > 0 ? "border-t" : ""}`}
                   style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}
                 >
                   <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                    <span className="min-w-0 truncate font-semibold" style={{ color: "var(--ac-ink)" }}>
+                    <span className="min-w-0 truncate font-semibold" style={{ color: "var(--ac-navy-900)" }}>
                       {row.subject}
                     </span>
-                    <span className="ac-num text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+                    <span className="tu-fig text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
                       {row.classes} {row.classes === 1 ? "class" : "classes"}
                       {row.mark ? ` · your mark ${row.mark.value}/5` : ""}
                     </span>
@@ -79,26 +79,26 @@ export function ProgressSharing({
                     <span className="min-w-0 flex-1">
                       <TrackMeter value={ratio ?? 0} tone={(ratio ?? 1) < 0.8 ? "warn" : "ok"} />
                     </span>
-                    <span className="ac-num shrink-0 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+                    <span className="tu-fig shrink-0 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
                       {row.attendance.of ? `${Math.round((ratio ?? 0) * 100)}% attendance` : "not marked"}
                     </span>
                   </div>
 
-                  <div className="mt-3 flex flex-wrap items-center gap-3">
+                  <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
                     <button
                       type="button"
                       disabled={!writable || pending || row.shareable === 0}
                       onClick={() => toggle(row.subject, !allShared)}
-                      {...tutorButton(allShared ? "ghost" : "primary")}
+                      {...tutorButton(allShared ? "ghost" : "primary", "w-full sm:w-auto")}
                     >
-                      <Share2 className="size-4" />
+                      <Share2 aria-hidden className="size-4" />
                       {busy === row.subject && pending
                         ? "Saving…"
                         : allShared
                           ? "Stop sharing with the parent"
                           : "Share with the parent"}
                     </button>
-                    <span className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+                    <span className="min-w-0 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
                       {row.shareable === 0
                         ? "No lesson notes in this subject yet."
                         : !writable
@@ -113,9 +113,13 @@ export function ProgressSharing({
         </Panel>
       )}
 
-      {result && !result.ok && <InlineError>{result.text}</InlineError>}
+      {result && !result.ok && <InlineError className="mt-3">{result.text}</InlineError>}
       {result?.ok && (
-        <p role="status" className="mt-3 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ok)" }}>
+        <p
+          role="status"
+          className="mt-3 rounded-[var(--ac-radius-sm)] px-3 py-2 text-[14px]"
+          style={{ background: "var(--tu-money-soft)", color: "var(--tu-money)" }}
+        >
           {result.text}
         </p>
       )}

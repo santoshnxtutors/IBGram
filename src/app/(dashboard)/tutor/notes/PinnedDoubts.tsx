@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { tutorButton } from "@/components/tutor";
+
 /**
  * The doubts a student pinned in class, offered to the tutor as homework.
  *
@@ -77,21 +79,19 @@ export function PinnedDoubts({
   };
 
   return (
-    <div
-      className="rounded-[var(--ac-radius-sm)] border p-3"
-      style={{ borderColor: "var(--ac-warn)", background: "var(--ac-warn-50)" }}
-    >
-      <p className="text-[length:var(--ac-text-sm)] font-semibold" style={{ color: "var(--ac-ink)" }}>
+    <div className="rounded-[var(--ac-radius-sm)] p-3 md:p-4" style={{ background: "var(--tu-attention-soft)" }}>
+      <p className="flex items-center gap-2 font-semibold" style={{ color: "var(--ac-ink)" }}>
+        <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: "var(--tu-attention)" }} />
         {doubts.length === 1
           ? "Your student pinned a doubt in class"
           : `Your student pinned ${doubts.length} doubts in class`}
       </p>
 
-      <ul className="mt-2 flex flex-col gap-1.5">
+      <ul className="mt-2 flex flex-col gap-2">
         {doubts.map((doubt) => (
-          <li key={doubt.id} className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+          <li key={doubt.id} className="min-w-0 text-[14px]" style={{ color: "var(--ac-ink-2)" }}>
             <span style={{ color: "var(--ac-ink)" }}>“{doubt.text}”</span>
-            <span className="ml-2 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+            <span className="tu-fig ml-2 text-[13px]" style={{ color: "var(--ac-ink-2)" }}>
               {doubt.at}
             </span>
             {doubt.boardSnapshotId && doubt.sessionId && (
@@ -106,8 +106,8 @@ export function PinnedDoubts({
                 href={`/tutor/notes/${doubt.sessionId}/#doubt-${doubt.id}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="ml-2 text-[length:var(--ac-text-xs)] font-semibold underline underline-offset-2"
-                style={{ color: "var(--ac-navy-500)" }}
+                className="ml-2 text-[13px] font-semibold underline underline-offset-2"
+                style={{ color: "var(--ac-navy-700)" }}
               >
                 See the board when this was pinned<span className="sr-only"> (opens in a new tab)</span>
               </a>
@@ -116,21 +116,11 @@ export function PinnedDoubts({
         ))}
       </ul>
 
-      <button
-        type="button"
-        onClick={add}
-        className="mt-3 rounded-[var(--ac-radius-sm)] border px-3 py-2 text-[length:var(--ac-text-sm)] font-semibold"
-        style={{
-          borderColor: "var(--ac-line-strong)",
-          background: "var(--ac-surface)",
-          color: "var(--ac-ink)",
-          minHeight: 44,
-        }}
-      >
+      <button type="button" onClick={add} {...tutorButton("ghost", "mt-3")}>
         {added ? "Added — edit it before saving" : "Add to homework"}
       </button>
 
-      <p className="mt-2 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+      <p className="mt-2 text-[13px]" style={{ color: "var(--ac-ink-2)" }}>
         In the student&rsquo;s own words, so they recognise it. Edit freely — nothing is sent until
         you save the note.
       </p>

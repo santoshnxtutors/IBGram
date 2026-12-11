@@ -31,6 +31,13 @@ import { loadTodayWork } from "./_lib/t3-today";
 export const dynamic = "force-dynamic";
 
 /**
+ * Coming back to this page within 30 seconds reuses the copy the browser already
+ * has instead of waiting on the server again. Anything the tutor changes runs a
+ * server action that calls revalidatePath, which drops the copy.
+ */
+export const unstable_dynamicStaleTime = 30;
+
+/**
  * An empty load, not a fabricated one: the column renders its own "nothing
  * today" state when the classes could not be read.
  */

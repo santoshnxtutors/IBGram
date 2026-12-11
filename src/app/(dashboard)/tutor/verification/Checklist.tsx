@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 
 import { useViewingAs } from "@/components/dashboard/ViewingAs";
-import { InlineError, Spine, StatusDot, Timestamp, TrackMeter, tutorButton } from "@/components/tutor";
+import { InlineError, Spine, Timestamp, TrackMeter, tutorButton } from "@/components/tutor";
 import type { RequirementState, RequirementVerdict } from "@/lib/tutor/verification-state";
 
 /**
@@ -19,14 +19,34 @@ import type { RequirementState, RequirementVerdict } from "@/lib/tutor/verificat
  * pure and is imported as a TYPE regardless, which is erased.
  */
 
-/** The five states, in the tutor's words, with the mark that carries each. */
-const STATE: Record<RequirementState, { label: string; tone: "idle" | "info" | "ok" | "warn" | "danger"; spine: "idle" | "active" | "attention" | "danger" | "done" }> = {
+type ChipTone = "idle" | "review" | "done" | "needs";
+
+/** The five states, in the tutor's words, with the chip and the edge that carry each. */
+const STATE: Record<RequirementState, { label: string; tone: ChipTone; spine: "idle" | "active" | "attention" | "danger" | "done" }> = {
   "not-started": { label: "Not started", tone: "idle", spine: "idle" },
-  submitted: { label: "Submitted", tone: "info", spine: "active" },
-  "under-review": { label: "Under review", tone: "info", spine: "active" },
-  verified: { label: "Verified", tone: "ok", spine: "done" },
-  "needs-attention": { label: "Needs attention", tone: "danger", spine: "danger" },
+  submitted: { label: "Submitted", tone: "review", spine: "active" },
+  "under-review": { label: "Under review", tone: "review", spine: "active" },
+  verified: { label: "Verified", tone: "done", spine: "done" },
+  "needs-attention": { label: "Needs attention", tone: "needs", spine: "danger" },
 };
+
+/** A soft wash with readable words on it. Orange is only ever the dot. */
+const CHIP: Record<ChipTone, { background: string; color: string; dot?: string }> = {
+  idle: { background: "var(--ac-surface-2)", color: "var(--ac-ink-2)" },
+  review: { background: "var(--ac-navy-50)", color: "var(--ac-navy-900)" },
+  done: { background: "var(--tu-money-soft)", color: "var(--tu-money)" },
+  needs: { background: "var(--tu-attention-soft)", color: "var(--ac-ink)", dot: "var(--tu-attention)" },
+};
+
+function StateChip({ tone, label }: { tone: ChipTone; label: string }) {
+  const { dot, ...style } = CHIP[tone];
+  return (
+    <span className="inline-flex min-h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[12px] font-semibold" style={style}>
+      {dot && <span aria-hidden className="size-1.5 rounded-full" style={{ background: dot }} />}
+      {label}
+    </span>
+  );
+}
 
 /** Where a requirement is actually filled in, when it is not a document. */
 const DESTINATION: Record<string, { href: string; verb: string; what: string }> = {
@@ -56,9 +76,19 @@ export function VerificationProgress({
   tone: "info" | "ok" | "warn";
 }) {
   return (
-    <div className="flex flex-col gap-2">
+    <div className="tu-panel flex flex-col gap-3 px-4 py-4 md:px-6 md:py-5">
+      <p className="flex items-baseline gap-2">
+        <span className="tu-fig-xl" style={{ color: "var(--ac-navy-900)" }}>
+          {done}/{total}
+        </span>
+        <span className="text-[14px] font-semibold" style={{ color: "var(--ac-ink-2)" }}>
+          done
+        </span>
+      </p>
       <TrackMeter value={done} max={total} tone={tone} />
-      <p style={{ color: "var(--ac-ink-2)" }}>{summary}</p>
+      <p className="max-w-[64ch] text-[14px]" style={{ color: "var(--ac-ink-2)" }}>
+        {summary}
+      </p>
     </div>
   );
 }
@@ -81,36 +111,58 @@ export function RequirementRow({
   return (
     <li className="border-b last:border-b-0" style={{ borderColor: "var(--ac-line)" }}>
       <Spine state={state.spine}>
-        <div className="flex min-w-0 flex-col gap-2 px-4 py-3.5">
-          <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-1">
-            <p className="min-w-0 font-semibold" style={{ color: "var(--ac-ink)" }}>
-              {item.label}
-            </p>
-            <span className="shrink-0">
-              <StatusDot tone={state.tone} label={state.label} />
-            </span>
+        <div className="flex min-w-0 flex-col gap-3 px-4 py-4 md:flex-row md:items-start md:justify-between md:gap-6 md:px-5">
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+              <p className="min-w-0 font-semibold" style={{ color: "var(--ac-ink)" }}>
+                {item.label}
+              </p>
+              <StateChip tone={state.tone} label={state.label} />
+            </div>
+
+            {/* The rejection reason, in the reviewer's own words. This sentence is
+                the whole point of the page: a red row with nothing to read is the
+                silence the phase exists to end. */}
+            {item.reason ? (
+              <p
+                className="rounded-[var(--ac-radius-sm)] border px-3 py-2 text-[14px]"
+                style={{ borderColor: "var(--ac-danger)", background: "var(--ac-danger-50)", color: "var(--ac-danger)" }}
+              >
+                {item.reason}
+              </p>
+            ) : (
+              hint && (
+                <p className="min-w-0 text-[14px]" style={{ color: "var(--ac-ink-2)" }}>
+                  {hint}
+                </p>
+              )
+            )}
+
+            {latest && (
+              <p className="flex min-w-0 flex-wrap items-center gap-x-2 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+                {viewing ? (
+                  <span className="min-w-0 truncate">{latest.filename} (not opened while viewing as another user)</span>
+                ) : (
+                  <a
+                    href={`/api/tutor/documents/?id=${encodeURIComponent(latest.id)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="min-w-0 truncate underline underline-offset-2"
+                    style={{ color: "var(--ac-navy-700)" }}
+                  >
+                    {latest.filename}
+                  </a>
+                )}
+                <span aria-hidden>·</span>
+                <span className="tu-fig">
+                  <Timestamp value={latest.createdAt} />
+                </span>
+              </p>
+            )}
           </div>
 
-          {/* The rejection reason, in the reviewer's own words. This sentence is
-              the whole point of the page: a red row with nothing to read is the
-              silence the phase exists to end. */}
-          {item.reason ? (
-            <p
-              className="rounded-[var(--ac-radius-sm)] border px-3 py-2"
-              style={{ borderColor: "var(--ac-danger)", background: "var(--ac-danger-50)", color: "var(--ac-danger)" }}
-            >
-              {item.reason}
-            </p>
-          ) : (
-            hint && (
-              <p className="min-w-0" style={{ color: "var(--ac-ink-2)" }}>
-                {hint}
-              </p>
-            )
-          )}
-
           {item.state !== "verified" && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <div className="flex min-w-0 shrink-0 flex-col items-start gap-2 md:max-w-[280px] md:items-end md:text-right">
               {isDocument ? (
                 <DocumentControl kind={item.key} hasFile={Boolean(latest)} needsFix={item.state === "needs-attention"} />
               ) : destination ? (
@@ -120,28 +172,11 @@ export function RequirementRow({
               ) : null}
 
               {item.awaitingReviewer && !item.reason && (
-                <span style={{ color: "var(--ac-ink-3)" }}>With our team — nothing for you to do.</span>
+                <span className="text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+                  With our team — nothing for you to do.
+                </span>
               )}
             </div>
-          )}
-
-          {latest && (
-            <p className="flex min-w-0 flex-wrap items-center gap-x-2" style={{ color: "var(--ac-ink-3)" }}>
-              {viewing ? (
-                <span className="min-w-0 truncate">{latest.filename} (not opened while viewing as another user)</span>
-              ) : (
-                <a
-                  href={`/api/tutor/documents/?id=${encodeURIComponent(latest.id)}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="min-w-0 truncate underline"
-                >
-                  {latest.filename}
-                </a>
-              )}
-              <span aria-hidden>·</span>
-              <Timestamp value={latest.createdAt} />
-            </p>
           )}
         </div>
       </Spine>
@@ -191,8 +226,8 @@ function DocumentControl({ kind, hasFile, needsFix }: { kind: string; hasFile: b
   };
 
   return (
-    <span className="flex min-w-0 flex-col gap-2">
-      <span className="flex flex-wrap items-center gap-2">
+    <span className="flex min-w-0 flex-col items-start gap-2 md:items-end">
+      <span className="flex flex-wrap items-center gap-x-3 gap-y-2 md:flex-row-reverse">
         {/* Hidden from assistive technology on purpose: the BUTTON beside it
             is the control, and it already announces "Upload" or "Replace
             this document". An `sr-only` input stays in the accessibility
@@ -212,7 +247,9 @@ function DocumentControl({ kind, hasFile, needsFix }: { kind: string; hasFile: b
         <button type="button" disabled={busy} onClick={() => input.current?.click()} {...tutorButton(needsFix ? "primary" : "ghost")}>
           {busy ? "Uploading…" : hasFile ? "Replace this document" : "Upload"}
         </button>
-        <span style={{ color: "var(--ac-ink-3)" }}>JPG, PNG or PDF.</span>
+        <span className="text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+          JPG, PNG or PDF.
+        </span>
       </span>
       {error && <InlineError>{error}</InlineError>}
     </span>

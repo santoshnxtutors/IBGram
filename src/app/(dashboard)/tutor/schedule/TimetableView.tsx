@@ -3,9 +3,9 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, CalendarClock, ExternalLink, Video, XCircle } from "lucide-react";
+import { AlertTriangle, CalendarClock, ChevronLeft, ChevronRight, ExternalLink, Video, XCircle } from "lucide-react";
 
-import { EmptyInvite, InlineError, Panel, Section, Spine, StatusDot, tutorButton } from "@/components/tutor";
+import { EmptyInvite, InlineError, Panel, Section, Spine, StatusDot, tutorButton, tutorField } from "@/components/tutor";
 import { cancelledByLabel } from "@/lib/tutor/class-facts";
 
 import { cancelSessionAction, quoteSessionCancellationAction, rescheduleSessionAction } from "../_lib/t3-actions";
@@ -57,8 +57,8 @@ function spineOf(klass: TimetableClass) {
   return "active" as const;
 }
 
-const field = "min-h-11 w-full rounded-[var(--ac-radius-sm)] border px-2.5 text-[length:var(--ac-text-sm)]";
-const fieldStyle = { borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" };
+/** The well a Move or Cancel form opens in, under its class: sunk, not a card in a card. */
+const well = "mt-3 rounded-[var(--ac-radius-sm)] p-3 md:p-4";
 
 /* -------------------------------------------------------------------------- */
 /* Move                                                                       */
@@ -80,29 +80,29 @@ function MoveForm({ klass, zone, onDone }: { klass: TimetableClass; zone: string
   }
 
   return (
-    <form action={submit} className="mt-3 rounded-[var(--ac-radius)] border p-3" style={{ borderColor: "var(--ac-line-strong)" }}>
-      <div className="grid grid-cols-2 gap-x-3 gap-y-3">
+    <form action={submit} className={well} style={{ background: "var(--ac-surface-2)" }}>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="min-w-0">
-          <label htmlFor={`move-date-${klass.id}`} className="ac-section mb-1 block">
+          <label htmlFor={`move-date-${klass.id}`} className="ac-section mb-1.5 block">
             New date
           </label>
-          <input id={`move-date-${klass.id}`} name="date" type="date" required defaultValue={klass.date} className={field} style={fieldStyle} />
+          <input id={`move-date-${klass.id}`} name="date" type="date" required defaultValue={klass.date} {...tutorField("tu-fig")} />
         </div>
         <div className="min-w-0">
-          <label htmlFor={`move-time-${klass.id}`} className="ac-section mb-1 block">
+          <label htmlFor={`move-time-${klass.id}`} className="ac-section mb-1.5 block">
             New time
           </label>
-          <input id={`move-time-${klass.id}`} name="time" type="time" required defaultValue={klass.clock.split("–")[0]} className={field} style={fieldStyle} />
+          <input id={`move-time-${klass.id}`} name="time" type="time" required defaultValue={klass.clock.split("–")[0]} {...tutorField("tu-fig")} />
         </div>
-        <div className="col-span-2 min-w-0">
-          <label htmlFor={`move-why-${klass.id}`} className="ac-section mb-1 block">
+        <div className="min-w-0 sm:col-span-2">
+          <label htmlFor={`move-why-${klass.id}`} className="ac-section mb-1.5 block">
             Why it is moving — the family sees this
           </label>
-          <input id={`move-why-${klass.id}`} name="reason" required minLength={5} maxLength={500} placeholder="Clashes with a school exam" className={field} style={fieldStyle} />
+          <input id={`move-why-${klass.id}`} name="reason" required minLength={5} maxLength={500} placeholder="Clashes with a school exam" {...tutorField()} />
         </div>
       </div>
 
-      <p className="mt-2 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+      <p className="mt-2 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
         Times are in {zone.replace("_", " ")}. The old slot frees up at once and the family is told straight away. No
         fee either way — moving a class is not cancelling it.
       </p>
@@ -157,15 +157,15 @@ function CancelForm({ klass, onDone }: { klass: TimetableClass; onDone: () => vo
   }
 
   return (
-    <div className="mt-3 rounded-[var(--ac-radius)] border p-3" style={{ borderColor: "var(--ac-danger)" }}>
+    <div className={well} style={{ background: "var(--ac-danger-50)" }}>
       {/* A cancel from here is always yours. The family cancels from their own
           schedule, which is what keeps a late-notice charge theirs to accept. */}
-      <p className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+      <p className="text-[14px]" style={{ color: "var(--ac-ink)" }}>
         This records the class as cancelled by you. If the family asked to cancel, they do it from their own schedule.
         If you were ready and nobody joined, close this and mark attendance instead.
       </p>
       {!quote && (
-        <div className="mt-2">
+        <div className="mt-3">
           <button type="button" disabled={pending} onClick={ask} {...tutorButton()}>
             See what cancelling costs
           </button>
@@ -173,7 +173,7 @@ function CancelForm({ klass, onDone }: { klass: TimetableClass; onDone: () => vo
       )}
 
       {pending && !quote && asked && (
-        <p className="mt-3 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }} role="status">
+        <p className="mt-3 text-[13px]" style={{ color: "var(--ac-ink-2)" }} role="status">
           Working out what this costs…
         </p>
       )}
@@ -183,16 +183,16 @@ function CancelForm({ klass, onDone }: { klass: TimetableClass; onDone: () => vo
           {/* The pay effect, BEFORE the button — the whole point of the step. */}
           <ul
             className="rounded-[var(--ac-radius-sm)] border px-3 py-2.5"
-            style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface-2)" }}
+            style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface)" }}
           >
             {quote.lines.map((line) => (
-              <li key={line} className="py-0.5 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink)" }}>
+              <li key={line} className="py-0.5 text-[14px]" style={{ color: "var(--ac-ink)" }}>
                 {line}
               </li>
             ))}
           </ul>
 
-          <label htmlFor={`cancel-why-${klass.id}`} className="ac-section mb-1 mt-3 block">
+          <label htmlFor={`cancel-why-${klass.id}`} className="ac-section mb-1.5 mt-3 block">
             Why — the family sees this
           </label>
           <input
@@ -202,8 +202,7 @@ function CancelForm({ klass, onDone }: { klass: TimetableClass; onDone: () => vo
             minLength={5}
             maxLength={500}
             placeholder="Unwell, cannot teach today"
-            className={field}
-            style={fieldStyle}
+            {...tutorField()}
           />
 
           {error && <InlineError className="mt-3">{error}</InlineError>}
@@ -247,23 +246,26 @@ function ClassBlock({ klass, zone, onChanged }: { klass: TimetableClass; zone: s
   const changeable = klass.status === "scheduled";
 
   return (
-    <div className="px-3 py-3">
+    <div className="px-4 py-3.5 md:px-5">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1.5">
         <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-baseline gap-x-2">
-            <span className="ac-num shrink-0 tabular-nums font-semibold" style={{ color: "var(--ac-ink)" }}>
+          <span className="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
+            <span className="tu-fig shrink-0 font-semibold" style={{ color: "var(--ac-navy-900)" }}>
               {klass.clock}
             </span>
             <span className="min-w-0 truncate font-semibold" style={{ color: "var(--ac-ink)" }}>
               {klass.subject}
             </span>
           </span>
-          <span className="mt-0.5 block truncate text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
-            {klass.studentName} · {klass.mode === "online" ? "Online" : "In person"} · {klass.currency} {klass.value}
+          <span className="mt-0.5 block truncate text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+            {klass.studentName} · {klass.mode === "online" ? "Online" : "In person"} ·{" "}
+            <span className="tu-fig" data-money="">
+              {klass.currency} {klass.value}
+            </span>
             {klass.hasNote ? " · note written" : ""}
           </span>
           {klass.theirTime && (
-            <span className="mt-0.5 block truncate text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-2)" }}>
+            <span className="tu-fig mt-0.5 block truncate text-[13px]" style={{ color: "var(--ac-ink-2)" }}>
               {klass.theirTime}
             </span>
           )}
@@ -277,7 +279,7 @@ function ClassBlock({ klass, zone, onChanged }: { klass: TimetableClass; zone: s
       {klass.clashes.length > 0 && (
         <p
           role="alert"
-          className="mt-2 flex items-start gap-1.5 rounded-[var(--ac-radius-sm)] px-2 py-1.5 text-[length:var(--ac-text-sm)]"
+          className="mt-2.5 flex items-start gap-2 rounded-[var(--ac-radius-sm)] px-3 py-2 text-[13px]"
           style={{ background: "var(--ac-danger-50)", color: "var(--ac-danger)" }}
         >
           <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -285,7 +287,7 @@ function ClassBlock({ klass, zone, onChanged }: { klass: TimetableClass; zone: s
         </p>
       )}
 
-      <div className="mt-2.5 flex flex-wrap gap-2">
+      <div className="mt-3 flex flex-wrap gap-2">
         {/**
          * The IB Gram classroom is the primary action; Meet is the fallback.
          *
@@ -390,14 +392,14 @@ function MonthGrid({ timetable, onDate }: { timetable: Timetable; onDate: (date:
     <Panel>
       <div className="grid grid-cols-7 border-b" style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface-2)" }}>
         {["S", "M", "T", "W", "T", "F", "S"].map((letter, index) => (
-          <span key={index} className="ac-section py-1.5 text-center">
+          <span key={index} className="py-2 text-center text-[13px] font-semibold" style={{ color: "var(--ac-ink-3)" }}>
             {letter}
           </span>
         ))}
       </div>
       <div className="grid grid-cols-7">
         {Array.from({ length: leading }, (_, index) => (
-          <span key={`pad-${index}`} aria-hidden className="min-h-[58px] border-b border-r" style={{ borderColor: "var(--ac-line)" }} />
+          <span key={`pad-${index}`} aria-hidden className="min-h-16 border-b border-r" style={{ borderColor: "var(--ac-line)" }} />
         ))}
         {Array.from({ length: daysInMonth }, (_, index) => {
           const date = `${first.slice(0, 7)}-${String(index + 1).padStart(2, "0")}`;
@@ -406,15 +408,15 @@ function MonthGrid({ timetable, onDate }: { timetable: Timetable; onDate: (date:
             <Link
               key={date}
               href={onDate(date)}
-              className="flex min-h-[58px] flex-col items-center gap-1 border-b border-r py-1.5 transition-colors"
+              className="tu-row-link flex min-h-16 min-w-0 flex-col items-center gap-1.5 border-b border-r py-2"
               style={{ borderColor: "var(--ac-line)", color: "var(--ac-ink)" }}
             >
-              <span className="ac-num tabular-nums text-[length:var(--ac-text-sm)]">{index + 1}</span>
+              <span className="tu-fig text-[13px]">{index + 1}</span>
               {entry ? (
                 <span
-                  className="ac-num rounded-full px-1.5 text-[11px] font-semibold leading-[17px]"
+                  className="tu-fig grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[12px] font-semibold leading-none"
                   style={{
-                    background: entry.clash ? "var(--ac-danger)" : "var(--ac-navy-500)",
+                    background: entry.clash ? "var(--ac-danger)" : "var(--ac-navy-900)",
                     color: "var(--ac-ink-on-fill)",
                   }}
                 >
@@ -452,38 +454,41 @@ export function TimetableView({ timetable, view, on }: { timetable: Timetable; v
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <nav aria-label="Range" className="flex gap-1">
-          {(["day", "week", "month"] as View[]).map((option) => (
-            <Link
-              key={option}
-              href={hrefFor({ view: option })}
-              aria-current={view === option ? "page" : undefined}
-              className="inline-flex min-h-11 items-center rounded-[var(--ac-radius-sm)] border px-3.5 text-[length:var(--ac-text-sm)] font-semibold capitalize"
-              style={
-                view === option
-                  ? { background: "var(--ac-navy-500)", borderColor: "var(--ac-navy-500)", color: "var(--ac-ink-on-fill)" }
-                  : { background: "var(--ac-surface)", borderColor: "var(--ac-line)", color: "var(--ac-ink-2)" }
-              }
-            >
-              {option}
-            </Link>
-          ))}
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        {/* The same sunk track as the sub-nav, so a view reads as a tab, not a button. */}
+        <nav aria-label="Range" className="min-w-0">
+          <div className="flex gap-1 rounded-[calc(var(--ac-radius-sm)+4px)] p-1" style={{ background: "var(--ac-surface-2)" }}>
+            {(["day", "week", "month"] as View[]).map((option) => (
+              <Link
+                key={option}
+                href={hrefFor({ view: option })}
+                aria-current={view === option ? "page" : undefined}
+                className="tu-row-link inline-flex min-h-10 items-center justify-center rounded-[var(--ac-radius-sm)] px-4 text-[14px] font-semibold capitalize"
+                style={
+                  view === option
+                    ? { background: "var(--ac-surface)", color: "var(--ac-navy-900)", boxShadow: "var(--tu-shadow-1), inset 0 -2px 0 var(--ac-navy-900)" }
+                    : { color: "var(--ac-ink-2)" }
+                }
+              >
+                {option}
+              </Link>
+            ))}
+          </div>
         </nav>
 
-        <p className="ac-num tabular-nums text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
-          {timetable.from === timetable.to ? timetable.from : `${timetable.from} → ${timetable.to}`}
-          <span className="ml-2" style={{ color: "var(--ac-ink-3)" }}>
-            {timetable.zone.replace("_", " ")}
+        <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-[13px]" style={{ color: "var(--ac-ink-2)" }}>
+          <span className="tu-fig">
+            {timetable.from === timetable.to ? timetable.from : `${timetable.from} → ${timetable.to}`}
           </span>
+          <span style={{ color: "var(--ac-ink-3)" }}>{timetable.zone.replace("_", " ")}</span>
         </p>
       </div>
 
       {timetable.clashing.length > 0 && (
         <p
           role="alert"
-          className="flex items-start gap-2 rounded-[var(--ac-radius)] border px-3 py-2.5 text-[length:var(--ac-text-sm)]"
+          className="flex items-start gap-2 rounded-[var(--ac-radius)] border px-4 py-3"
           style={{ borderColor: "var(--ac-danger)", background: "var(--ac-danger-50)", color: "var(--ac-danger)" }}
         >
           <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -510,7 +515,15 @@ export function TimetableView({ timetable, view, on }: { timetable: Timetable; v
         </EmptyInvite>
       ) : (
         [...days.entries()].map(([date, classes]) => (
-          <Section key={date} label={date}>
+          <Section
+            key={date}
+            label={<span className="tu-fig">{date}</span>}
+            action={
+              <span className="tu-fig text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+                {classes.length} {classes.length === 1 ? "class" : "classes"}
+              </span>
+            }
+          >
             <Panel>
               <ul>
                 {classes.map((klass, index) => (
@@ -519,7 +532,7 @@ export function TimetableView({ timetable, view, on }: { timetable: Timetable; v
                     className={index > 0 ? "border-t" : undefined}
                     style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}
                   >
-                    <Spine state={spineOf(klass)}>
+                    <Spine state={spineOf(klass)} className="pl-0">
                       <ClassBlock klass={klass} zone={timetable.zone} onChanged={refresh} />
                     </Spine>
                   </li>
@@ -532,13 +545,13 @@ export function TimetableView({ timetable, view, on }: { timetable: Timetable; v
 
       <nav aria-label="Move the range" className="flex flex-wrap justify-between gap-2">
         <Link href={hrefFor({ on: shift(on, view, -1) })} {...tutorButton()}>
-          ← Previous {view}
+          <ChevronLeft className="size-4" aria-hidden /> Previous {view}
         </Link>
         <Link href={hrefFor({ on: today() })} {...tutorButton()}>
           Today
         </Link>
         <Link href={hrefFor({ on: shift(on, view, 1) })} {...tutorButton()}>
-          Next {view} →
+          Next {view} <ChevronRight className="size-4" aria-hidden />
         </Link>
       </nav>
     </div>

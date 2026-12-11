@@ -13,6 +13,13 @@ import { loadTimetable, tutorScope } from "../_lib/t3-data";
 export const metadata: Metadata = { title: "Timetable" };
 export const dynamic = "force-dynamic";
 
+/**
+ * Coming back to this page within 30 seconds reuses the copy the browser already
+ * has instead of waiting on the server again. Anything the tutor changes runs a
+ * server action that calls revalidatePath, which drops the copy.
+ */
+export const unstable_dynamicStaleTime = 30;
+
 const DAY_MS = 86_400_000;
 
 /**
@@ -72,10 +79,10 @@ export default async function TutorSchedulePage({
   const timetable = scope && range ? await loadTimetable(scope, range.from, range.to) : null;
 
   return (
-    <div className="flex flex-col gap-7">
+    <div className="flex flex-col gap-6 md:gap-8">
       <PageTitle
         title="Timetable"
-        lede="Every class you are teaching, with anything that overlaps called out. Move or cancel from the class itself — what a cancellation does to your pay is shown before you confirm it."
+        lede="Every class you teach, with overlaps called out. Move or cancel from the class itself — you see what a cancellation does to your pay before you confirm it."
         actions={
           <Link href="/tutor/availability" {...tutorButton("ghost")}>
             Set availability
@@ -103,8 +110,7 @@ export default async function TutorSchedulePage({
         Demo requests kept where they already were. They are not part of the
         timetable — a request is not yet a class — but accepting one is what
         puts the class on the timetable with its classroom and opens the chat,
-        and moving it somewhere else
-        would break a flow that works.
+        and this panel also keeps past and cancelled demos with their actions.
       */}
       <Section label="Demo requests">
         <NotWhileViewing what="Demo classes">

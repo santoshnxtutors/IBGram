@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { Check } from "lucide-react";
 
-import { EmptyInvite, InlineError, Panel, StatusDot, Timestamp, tutorButton } from "@/components/tutor";
+import { EmptyInvite, Field, InlineError, Panel, Timestamp, tutorButton, tutorField } from "@/components/tutor";
 import { saveBankDetails } from "../_lib/t1-actions";
 
 /**
@@ -25,10 +26,6 @@ type Account = {
   bankName: string | null;
   addedAt: Date | string | null;
 };
-
-const FIELD =
-  "h-11 w-full rounded-[var(--ac-radius-sm)] border px-3 text-[length:var(--ac-text-base)] outline-none";
-const FIELD_STYLE = { borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" };
 
 export function BankDetails({ account, migrated }: { account: Account | null; migrated: boolean }) {
   const [onFile, setOnFile] = useState<Account | null>(account);
@@ -84,22 +81,28 @@ export function BankDetails({ account, migrated }: { account: Account | null; mi
   if (onFile && !editing) {
     return (
       <Panel>
-        <div className="flex flex-col gap-3 px-4 py-4">
+        <div className="flex flex-col gap-4 px-4 py-5 md:px-6">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <StatusDot tone="ok" label={saved ? "Saved — your details are encrypted" : "On file"} />
+            <span
+              className="inline-flex min-h-6 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold"
+              style={{ background: "var(--tu-money-soft)", color: "var(--tu-money)" }}
+            >
+              <Check aria-hidden className="size-4" />
+              {saved ? "Saved — your details are encrypted" : "On file"}
+            </span>
             <button type="button" onClick={() => setEditing(true)} {...tutorButton()}>
               Replace these details
             </button>
           </div>
 
-          <dl className="grid grid-cols-1 gap-x-8 gap-y-2.5 sm:grid-cols-2">
+          <dl className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
             <Pair label="Account holder" value={onFile.accountName} />
-            <Pair label="Account number" value={<span className="ac-num">{onFile.accountMask}</span>} />
-            <Pair label="IFSC" value={<span className="ac-num">{onFile.ifsc}</span>} />
+            <Pair label="Account number" value={<span className="tu-fig">{onFile.accountMask}</span>} />
+            <Pair label="IFSC" value={<span className="tu-fig">{onFile.ifsc}</span>} />
             <Pair label="Bank" value={onFile.bankName ?? "—"} />
           </dl>
 
-          <p style={{ color: "var(--ac-ink-3)" }}>
+          <p className="text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
             Added <Timestamp value={onFile.addedAt} />. We show only the last digits — the full number is encrypted
             and is not readable from this dashboard by you or by anyone at IB Gram.
           </p>
@@ -110,16 +113,16 @@ export function BankDetails({ account, migrated }: { account: Account | null; mi
 
   return (
     <Panel>
-      <form onSubmit={submit} className="flex flex-col gap-4 px-4 py-4">
-        <p style={{ color: "var(--ac-ink-2)" }}>
+      <form onSubmit={submit} className="flex flex-col gap-5 px-4 py-5 md:px-6">
+        <p className="max-w-[64ch] text-[14px]" style={{ color: "var(--ac-ink-2)" }}>
           {onFile
             ? "Type the new details in full. We do not prefill this form — what is on file is encrypted, so there is nothing to show you."
             : "We need these before your first payout. They are encrypted the moment you save them and are never displayed again."}
         </p>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <Field id="accountName" label="Account holder's name" hint="Exactly as your bank has it.">
-            <input id="accountName" name="accountName" required autoComplete="off" className={FIELD} style={FIELD_STYLE} />
+            <input id="accountName" name="accountName" required autoComplete="off" {...tutorField()} />
           </Field>
           <Field id="accountNumber" label="Account number" hint="Digits only.">
             <input
@@ -128,8 +131,7 @@ export function BankDetails({ account, migrated }: { account: Account | null; mi
               required
               inputMode="numeric"
               autoComplete="off"
-              className={`${FIELD} ac-num`}
-              style={FIELD_STYLE}
+              {...tutorField("tu-fig")}
             />
           </Field>
           <Field id="ifsc" label="IFSC" hint="11 characters, like HDFC0001234.">
@@ -140,26 +142,26 @@ export function BankDetails({ account, migrated }: { account: Account | null; mi
               autoCapitalize="characters"
               autoComplete="off"
               maxLength={11}
-              className={`${FIELD} ac-num uppercase`}
-              style={FIELD_STYLE}
+              {...tutorField("tu-fig uppercase")}
             />
           </Field>
           <Field id="bankName" label="Bank name" hint="Optional — it helps us spot a typo in the IFSC.">
-            <input id="bankName" name="bankName" autoComplete="off" className={FIELD} style={FIELD_STYLE} />
+            <input id="bankName" name="bankName" autoComplete="off" {...tutorField()} />
           </Field>
         </div>
 
         {error && <InlineError>{error}</InlineError>}
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="submit" disabled={busy} {...tutorButton("primary")}>
-            {busy ? "Saving…" : onFile ? "Replace details" : "Save bank details"}
-          </button>
+        {/* The save sits on the right on a desktop and fills the row on a phone. */}
+        <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end" style={{ borderColor: "var(--ac-line)" }}>
           {onFile && (
-            <button type="button" onClick={() => setEditing(false)} {...tutorButton()}>
+            <button type="button" onClick={() => setEditing(false)} {...tutorButton("ghost", "w-full sm:w-auto")}>
               Cancel
             </button>
           )}
+          <button type="submit" disabled={busy} {...tutorButton("primary", "w-full sm:w-auto")}>
+            {busy ? "Saving…" : onFile ? "Replace details" : "Save bank details"}
+          </button>
         </div>
       </form>
     </Panel>
@@ -173,28 +175,6 @@ function Pair({ label, value }: { label: string; value: React.ReactNode }) {
       <dd className="mt-0.5 min-w-0 truncate font-semibold" style={{ color: "var(--ac-ink)" }}>
         {value}
       </dd>
-    </div>
-  );
-}
-
-function Field({
-  id,
-  label,
-  hint,
-  children,
-}: {
-  id: string;
-  label: string;
-  hint: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex min-w-0 flex-col gap-1.5">
-      <label htmlFor={id} className="ac-section">
-        {label}
-      </label>
-      {children}
-      <span style={{ color: "var(--ac-ink-3)" }}>{hint}</span>
     </div>
   );
 }

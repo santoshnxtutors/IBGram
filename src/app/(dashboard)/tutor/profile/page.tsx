@@ -4,11 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { SearchSelect, type Option } from "@/components/ui/search-select";
 import { CURRENCIES } from "@/lib/payment-options";
-import { AlertCircle, BadgeCheck, Camera, CheckCircle2, Clock, ExternalLink, EyeOff, Lock, MessageCircle, Plus, Search, ShieldCheck, Trash2, X } from "lucide-react";
+import { AlertCircle, BadgeCheck, Camera, Check, CheckCircle2, Clock, ExternalLink, EyeOff, Lock, MessageCircle, Plus, Search, ShieldCheck, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PersonAvatar } from "@/components/tutors/PersonAvatar";
 import { NotWhileViewing } from "@/components/dashboard/ViewingAs";
-import { InlineError, PageTitle, Panel, Skeleton, tutorButton } from "@/components/tutor";
+import { GroupNav, InlineError, PageTitle, Panel, Skeleton, tutorButton } from "@/components/tutor";
 import { Field, tutorField } from "@/components/tutor/chrome";
 import { Completeness } from "./Completeness";
 import { SubjectLevels } from "./SubjectLevels";
@@ -81,10 +81,13 @@ const splitList = (value: string) => value.split(",").map((s) => s.trim()).filte
 const toggle = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
 const textareaField = (minHeight: string) => tutorField(`h-auto resize-none py-2.5 ${minHeight}`);
 
-/** The three status washes. Each colour is the text-safe one on its own wash. */
+/**
+ * The three status washes. Each text colour is the readable one on its own
+ * wash: orange is the edge and the tint, never the words.
+ */
 const TONE = {
-  warn: { borderColor: "var(--ac-warn)", background: "var(--ac-warn-50)", color: "var(--ac-warn)" },
-  ok: { borderColor: "var(--ac-ok)", background: "var(--ac-ok-50)", color: "var(--ac-ok)" },
+  warn: { borderColor: "var(--tu-attention)", background: "var(--tu-attention-soft)", color: "var(--ac-ink)" },
+  ok: { borderColor: "var(--tu-money)", background: "var(--tu-money-soft)", color: "var(--tu-money)" },
   danger: { borderColor: "var(--ac-danger)", background: "var(--ac-danger-50)", color: "var(--ac-danger)" },
 } as const;
 
@@ -95,9 +98,12 @@ const TONE = {
  * so a chosen chip is not told apart by its fill alone.
  */
 const CHIP =
-  "inline-flex min-h-11 cursor-pointer items-center rounded-full border px-4 font-semibold capitalize transition-colors has-[:focus-visible]:[box-shadow:var(--ac-focus)]";
-const CHIP_ON = { borderColor: "var(--ac-navy-500)", background: "var(--ac-navy-50)", color: "var(--ac-navy-700)" };
-const CHIP_OFF = { borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink-2)" };
+  "inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border px-4 text-[14px] font-semibold capitalize transition-colors has-[:focus-visible]:[box-shadow:var(--ac-focus)]";
+const CHIP_ON = { borderColor: "var(--ac-navy-900)", background: "var(--ac-navy-50)", color: "var(--ac-navy-900)" };
+const CHIP_OFF = { borderColor: "var(--tu-line-input)", background: "var(--ac-surface)", color: "var(--ac-ink-2)" };
+
+/** A two-column form grid on tablet and up; one column on a phone. */
+const GRID = "grid grid-cols-1 gap-4 md:grid-cols-2";
 
 function StatusBanner({ status, slug }: { status: TutorProfileStatus; slug?: string }) {
   if (status === "none") return null;
@@ -108,11 +114,12 @@ function StatusBanner({ status, slug }: { status: TutorProfileStatus; slug?: str
   } as const;
   const { icon: Icon, tone, text } = map[status];
   return (
-    <div className="flex flex-wrap items-start gap-2.5 rounded-[var(--ac-radius)] border px-4 py-3 font-medium" style={tone}>
-      <Icon className="mt-0.5 size-4 shrink-0" /> <span className="flex-1">{text}</span>
+    <div className="flex flex-wrap items-start gap-x-3 gap-y-2 rounded-[var(--ac-radius)] border px-4 py-3 font-medium" style={tone}>
+      <Icon aria-hidden className="mt-0.5 size-4 shrink-0" />
+      <span className="min-w-0 flex-1">{text}</span>
       {status === "approved" && slug && (
-        <a href={`/tutor-profile/${slug}/`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-bold underline underline-offset-4">
-          View public profile <ExternalLink className="size-3.5" />
+        <a href={`/tutor-profile/${slug}/`} target="_blank" rel="noreferrer" className="inline-flex min-h-6 items-center gap-1 font-semibold underline underline-offset-4">
+          View public profile <ExternalLink aria-hidden className="size-4" />
         </a>
       )}
     </div>
@@ -127,7 +134,7 @@ function Chips<T extends string>({ options, value, onChange }: { options: readon
         return (
           <label key={option} className={CHIP} style={on ? CHIP_ON : CHIP_OFF}>
             <input type="checkbox" className="sr-only" checked={on} onChange={() => onChange(toggle(value, option))} />
-            {on && <span aria-hidden className="mr-1.5">✓</span>}
+            {on && <Check aria-hidden className="size-4" />}
             {option}
           </label>
         );
@@ -136,26 +143,30 @@ function Chips<T extends string>({ options, value, onChange }: { options: readon
   );
 }
 
+/**
+ * One numbered sheet of the form: a 16px heading, one plain sentence, then the
+ * fields. The number is wayfinding on a nine-part form, not decoration.
+ */
 function Section({ step, title, description, children }: { step: number; title: string; description?: string; children: React.ReactNode }) {
   return (
     <Panel>
-      <div className="border-b px-5 py-4" style={{ borderColor: "var(--ac-line)" }}>
-        <h2 className="flex items-center gap-2.5 text-[length:var(--ac-text-lg)] font-semibold" style={{ color: "var(--ac-navy-900)" }}>
+      <div className="border-b px-4 py-4 md:px-6" style={{ borderColor: "var(--ac-line)" }}>
+        <h2 className="tu-section flex items-center gap-2.5 text-[length:var(--ac-text-lg)]">
           <span
-            className="ac-num grid size-6 shrink-0 place-items-center rounded-full text-[length:var(--ac-text-xs)] font-semibold"
-            style={{ background: "var(--ac-navy-50)", color: "var(--ac-navy-700)" }}
+            className="tu-fig grid size-6 shrink-0 place-items-center rounded-full text-[length:var(--ac-text-xs)] font-semibold"
+            style={{ background: "var(--ac-navy-50)", color: "var(--ac-navy-900)" }}
           >
             {step}
           </span>
           {title}
         </h2>
         {description && (
-          <p className="mt-1" style={{ color: "var(--ac-ink-2)" }}>
+          <p className="mt-1 max-w-[64ch] text-[14px]" style={{ color: "var(--ac-ink-2)" }}>
             {description}
           </p>
         )}
       </div>
-      <div className="px-5 py-5">{children}</div>
+      <div className="px-4 py-5 md:px-6">{children}</div>
     </Panel>
   );
 }
@@ -331,7 +342,7 @@ function TutorProfileForm() {
     }
   };
 
-  if (loading) return <Skeleton lines={4} height={120} className="mx-auto max-w-3xl" label="Loading your profile" />;
+  if (loading) return <Skeleton lines={4} height={120} label="Loading your profile" />;
 
   const isNew = view?.status === "none";
   const profileWords = [form.displayName, form.headline, form.bio, form.about, ...form.ibSubjects, ...form.igcseSubjects]
@@ -348,7 +359,7 @@ function TutorProfileForm() {
   const removeRow = (key: "qualifications" | "faqs", i: number) => set(key, rowList(key).filter((_, j) => j !== i) as never);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 pb-10">
+    <div className="flex flex-col gap-6 md:gap-8">
       <PageTitle
         title={isNew ? "Build your public profile" : "Your public profile"}
         lede={
@@ -357,69 +368,73 @@ function TutorProfileForm() {
             : "This is what students see. Changes to a published profile go live within a few minutes."
         }
       >
-        {/* Live, not on save: a tutor writing their introduction watches the
-            number move rather than finding out after a reload. */}
-        <Completeness
-          ibSubjects={form.ibSubjects}
-          igcseSubjects={form.igcseSubjects}
-          subjectLevels={form.subjectLevels ?? {}}
-          curricula={curricula}
-          city={form.city}
-          areas={lists.areas}
-          sectors={lists.sectors}
-          societies={lists.societies}
-          modes={form.teachingModes}
-          languages={form.languages}
-          rate={rate}
-          experience={experience}
-          education={form.education}
-          bio={form.bio}
-          about={form.about}
-          avatarUrl={form.avatarUrl}
-          slug={view?.profile?.slug ?? ""}
-          published={view?.status === "approved"}
-        />
+        <GroupNav group="profile" label="Profile sections" />
       </PageTitle>
+
+      {/* Live, not on save: a tutor writing their introduction watches the
+          number move rather than finding out after a reload. */}
+      <Completeness
+        ibSubjects={form.ibSubjects}
+        igcseSubjects={form.igcseSubjects}
+        subjectLevels={form.subjectLevels ?? {}}
+        curricula={curricula}
+        city={form.city}
+        areas={lists.areas}
+        sectors={lists.sectors}
+        societies={lists.societies}
+        modes={form.teachingModes}
+        languages={form.languages}
+        rate={rate}
+        experience={experience}
+        education={form.education}
+        bio={form.bio}
+        about={form.about}
+        avatarUrl={form.avatarUrl}
+        slug={view?.profile?.slug ?? ""}
+        published={view?.status === "approved"}
+      />
 
       {view && <StatusBanner status={view.status} slug={view.profile?.slug} />}
       {saved && (
         <div role="status" className="flex items-center gap-2 rounded-[var(--ac-radius)] border px-4 py-3 font-medium" style={TONE.ok}>
-          <CheckCircle2 className="size-4" /> Saved. {view?.status === "approved" ? "Your changes are live." : "Sent for admin review."}
+          <CheckCircle2 aria-hidden className="size-4 shrink-0" /> Saved. {view?.status === "approved" ? "Your changes are live." : "Sent for admin review."}
         </div>
       )}
       {error && <InlineError>{error}</InlineError>}
 
-      <form onSubmit={submit} className="space-y-6">
+      <form onSubmit={submit} className="flex flex-col gap-6">
         <Section step={1} title="Profile photo" description="A clear, friendly headshot. Shown on your tutor card and profile page.">
           <div className="flex flex-wrap items-center gap-5">
             <PersonAvatar src={form.avatarUrl ?? user?.avatarUrl} name={form.displayName || "Tutor"} className="size-24 text-2xl" />
-            <div className="space-y-2">
+            <div className="flex min-w-0 flex-col items-start gap-2">
               <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-hidden="true" tabIndex={-1} onChange={(e) => onPhoto(e.target.files?.[0])} />
-              <button type="button" disabled={uploading} onClick={() => fileRef.current?.click()} {...tutorButton("ghost", "min-h-11")}>
-                <Camera className="size-4" /> {uploading ? "Uploading…" : form.avatarUrl ? "Change photo" : "Upload photo"}
+              <button type="button" disabled={uploading} onClick={() => fileRef.current?.click()} {...tutorButton("ghost")}>
+                <Camera aria-hidden className="size-4" /> {uploading ? "Uploading…" : form.avatarUrl ? "Change photo" : "Upload photo"}
               </button>
-              <p style={{ color: "var(--ac-ink-3)" }}>JPG, PNG or WebP, up to 5 MB.</p>
+              <p className="text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+                JPG, PNG or WebP, up to 5 MB.
+              </p>
             </div>
           </div>
         </Section>
 
         <Section step={2} title="Contact details" description="Both are required to create your profile.">
-          <div className="mb-5 rounded-[var(--ac-radius)] border border-[var(--ac-line)] bg-[var(--ac-ok-50)] p-4">
-            <div className="flex items-start gap-3">
-              <span className="grid size-10 shrink-0 place-items-center rounded-[var(--ac-radius-sm)] bg-[var(--ac-surface)] text-[var(--ac-ok)]">
-                <ShieldCheck className="size-5" />
-              </span>
-              <div className="min-w-0">
-                <p className="font-semibold text-[var(--ac-ink)]">Your contact details stay private</p>
-                <ul className="mt-1.5 space-y-1 text-[var(--ac-ink-2)]">
-                  <li className="flex gap-2"><Lock className="mt-0.5 size-3.5 shrink-0 text-[var(--ac-ok)]" /> Never shown on your public profile or tutor card.</li>
-                  <li className="flex gap-2"><EyeOff className="mt-0.5 size-3.5 shrink-0 text-[var(--ac-ok)]" /> Students and parents cannot see them.</li>
-                  <li className="flex gap-2"><MessageCircle className="mt-0.5 size-3.5 shrink-0 text-[var(--ac-ok)]" /> Only the IB Gram team uses them, to send you students and updates.</li>
-                </ul>
-              </div>
+          <div className="mb-5 flex items-start gap-3 rounded-[var(--ac-radius)] p-4" style={{ background: "var(--ac-surface-2)" }}>
+            <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0" style={{ color: "var(--ac-navy-900)" }} />
+            <div className="min-w-0">
+              <p className="font-semibold" style={{ color: "var(--ac-ink)" }}>
+                Your contact details stay private
+              </p>
+              <ul className="mt-1.5 flex flex-col gap-1 text-[14px]" style={{ color: "var(--ac-ink-2)" }}>
+                <li className="flex gap-2"><Lock aria-hidden className="mt-0.5 size-4 shrink-0" style={{ color: "var(--ac-ink-3)" }} /> Never shown on your public profile or tutor card.</li>
+                <li className="flex gap-2"><EyeOff aria-hidden className="mt-0.5 size-4 shrink-0" style={{ color: "var(--ac-ink-3)" }} /> Students and parents cannot see them.</li>
+                <li className="flex gap-2"><MessageCircle aria-hidden className="mt-0.5 size-4 shrink-0" style={{ color: "var(--ac-ink-3)" }} /> Only the IB Gram team uses them, to send you students and updates.</li>
+              </ul>
             </div>
           </div>
-          <div className="grid gap-5">
+          {/* Side by side only once each half can hold the country picker and
+              the number on one line. */}
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <Field id="phone" label="WhatsApp number *">
               <div className="flex flex-col gap-2 sm:flex-row">
                 <select aria-label="Country code" value={waCountry} onChange={(e) => setWaCountry(e.target.value)} {...tutorField("sm:w-52 sm:shrink-0")}>
@@ -445,8 +460,8 @@ function TutorProfileForm() {
           </div>
         </Section>
 
-        <Section step={3} title="Basic details">
-          <div className="grid gap-5">
+        <Section step={3} title="Basic details" description="Your name, your link, and the words a parent reads first.">
+          <div className={GRID}>
             <Field id="displayName" label="Full name *">
               <input id="displayName" value={form.displayName} onChange={(e) => set("displayName", e.target.value)} {...tutorField()} required minLength={2} />
             </Field>
@@ -458,9 +473,9 @@ function TutorProfileForm() {
               {/* No overflow clip on the group: the input sits flush with its
                   edges, so clipping would hide the input's focus ring. The
                   prefix rounds its own corners instead. */}
-              <div className="flex min-w-0 items-stretch rounded-[var(--ac-radius-sm)] border border-[var(--ac-line-strong)] bg-[var(--ac-surface)]">
-                <span className="flex shrink-0 items-center rounded-l-[var(--ac-radius-sm)] border-r border-[var(--ac-line)] bg-[var(--ac-surface-2)] px-3 font-semibold text-[var(--ac-ink-3)]">
-                  <span className="hidden sm:inline">ibgram.com</span>/tutor-profile/
+              <div className="flex min-w-0 items-stretch rounded-[var(--ac-radius-sm)] border border-[var(--tu-line-input)] bg-[var(--ac-surface)]">
+                <span className="flex shrink-0 items-center rounded-l-[var(--ac-radius-sm)] border-r border-[var(--ac-line)] bg-[var(--ac-surface-2)] px-3 text-[14px] font-semibold text-[var(--ac-ink-3)]">
+                  <span className="hidden xl:inline">ibgram.com</span>/tutor-profile/
                 </span>
                 <input
                   id="slug"
@@ -471,42 +486,45 @@ function TutorProfileForm() {
                 />
               </div>
             </Field>
-            <Field id="headline" label="Headline">
+            <Field id="headline" label="Headline" className="md:col-span-2">
               <input id="headline" value={form.headline} onChange={(e) => set("headline", e.target.value)} placeholder="e.g. IB DP Maths & Physics specialist · 10+ yrs" {...tutorField()} />
             </Field>
-            <Field id="bio" label="Professional biography (short, shown on your tutor card)">
+            <Field id="bio" label="Professional biography (short, shown on your tutor card)" className="md:col-span-2">
               <textarea id="bio" value={form.bio} onChange={(e) => set("bio", e.target.value)} maxLength={600} {...textareaField("min-h-24")} placeholder="One or two lines about how you help students." />
             </Field>
-            <Field id="about" label="About (long, shown on your profile page)">
+            <Field id="about" label="About (long, shown on your profile page)" className="md:col-span-2">
               <textarea id="about" value={form.about} onChange={(e) => set("about", e.target.value)} maxLength={5000} {...textareaField("min-h-36")} placeholder="Your experience, the students you help and the results they get." />
             </Field>
             {/* Same count as the sitemap gate in getPublicTutorProfileSitemapEntries (35 words). */}
-            <div className="rounded-[var(--ac-radius)] border px-4 py-3" style={profileWords >= 35 ? TONE.ok : TONE.warn}>
-              <div className="flex items-center justify-between gap-3 font-semibold">
-                <span>{profileWords >= 35 ? "Your profile text is long enough to appear on Google." : "Write a little more so your profile can appear on Google."}</span>
-                <span className="ac-num shrink-0">{Math.min(profileWords, 35)}/35 words</span>
+            <div className="rounded-[var(--ac-radius)] border px-4 py-3 md:col-span-2" style={profileWords >= 35 ? TONE.ok : TONE.warn}>
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[14px] font-semibold">
+                <span className="min-w-0">{profileWords >= 35 ? "Your profile text is long enough to appear on Google." : "Write a little more so your profile can appear on Google."}</span>
+                <span className="tu-fig shrink-0">{Math.min(profileWords, 35)}/35 words</span>
               </div>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--ac-line-strong)]">
-                <div className="h-full rounded-full bg-current transition-all" style={{ width: `${Math.min(100, (profileWords / 35) * 100)}%` }} />
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--ac-surface)]">
+                <div
+                  className="h-full rounded-full transition-all"
+                  style={{ width: `${Math.min(100, (profileWords / 35) * 100)}%`, background: profileWords >= 35 ? "var(--tu-money-fill)" : "var(--tu-attention)" }}
+                />
               </div>
             </div>
           </div>
         </Section>
 
         <Section step={4} title="Curriculum & subjects" description="Choose what you teach, then search and pick your subjects.">
-          <div className="space-y-5">
+          <div className="flex flex-col gap-5">
             <div className="flex flex-wrap gap-2">
               {([["ib", "IB"], ["igcse", "IGCSE / Cambridge"]] as const).map(([key, label]) => (
                 <label key={key} className={CHIP} style={curricula[key] ? CHIP_ON : CHIP_OFF}>
                   <input type="checkbox" className="sr-only" checked={curricula[key]} onChange={(e) => setCurricula((c) => ({ ...c, [key]: e.target.checked }))} />
-                  {curricula[key] && <span aria-hidden className="mr-1.5">✓</span>}
+                  {curricula[key] && <Check aria-hidden className="size-4" />}
                   {label}
                 </label>
               ))}
             </div>
 
             {curricula.ib && (
-              <div className="space-y-4 rounded-[var(--ac-radius)] border border-[var(--ac-line)] p-4">
+              <div className="flex flex-col gap-4 rounded-[var(--ac-radius)] border border-[var(--ac-line)] p-4">
                 <div className="space-y-1.5">
                   <span className="ac-section block">IB programmes</span>
                   <Chips options={PROGRAMMES} value={form.ibProgrammes} onChange={(v) => set("ibProgrammes", v)} />
@@ -529,8 +547,8 @@ function TutorProfileForm() {
           </div>
         </Section>
 
-        <Section step={5} title="Experience, fees & availability">
-          <div className="grid gap-5 sm:grid-cols-2">
+        <Section step={5} title="Experience, fees & availability" description="What you charge and when you teach. Families compare these first.">
+          <div className={GRID}>
             <Field id="exp" label="Experience (years)">
               <input id="exp" type="number" min="0" max="60" value={experience} onChange={(e) => setExperience(e.target.value)} {...tutorField()} />
             </Field>
@@ -573,14 +591,14 @@ function TutorProfileForm() {
             <Field id="responseTime" label="Response time">
               <input id="responseTime" value={form.responseTime} onChange={(e) => set("responseTime", e.target.value)} placeholder="e.g. Within 2 hours" {...tutorField()} />
             </Field>
-            <Field id="availability" label="Availability" className="sm:col-span-2">
+            <Field id="availability" label="Availability" className="md:col-span-2">
               <input id="availability" value={form.availabilityText} onChange={(e) => set("availabilityText", e.target.value)} placeholder="e.g. Mon–Sat, 4–9 pm IST" {...tutorField()} />
             </Field>
           </div>
         </Section>
 
-        <Section step={6} title="Teaching style">
-          <div className="space-y-5">
+        <Section step={6} title="Teaching style" description="How you teach, what you are known for, and the languages you teach in.">
+          <div className="flex flex-col gap-5">
             <div className="space-y-1.5">
               <span className="ac-section block">Teaching modes *</span>
               <Chips options={MODES} value={form.teachingModes} onChange={(v) => set("teachingModes", v)} />
@@ -599,8 +617,8 @@ function TutorProfileForm() {
           </div>
         </Section>
 
-        <Section step={7} title="Location & coverage">
-          <div className="grid gap-5 sm:grid-cols-2">
+        <Section step={7} title="Location & coverage" description="Where you teach in person, and the countries you cover online.">
+          <div className={GRID}>
             <Field id="country" label="Country *">
               <select
                 id="country"
@@ -654,19 +672,19 @@ function TutorProfileForm() {
             <Field id="societies" label="Societies (comma separated)">
               {listInput("societies", "DLF The Crest, M3M Golf Estate")}
             </Field>
-            <Field id="travelNotes" label="Travel notes (home tutoring)" className="sm:col-span-2">
+            <Field id="travelNotes" label="Travel notes (home tutoring)" className="md:col-span-2">
               <input id="travelNotes" value={form.travelNotes} onChange={(e) => set("travelNotes", e.target.value)} placeholder="e.g. Travels up to 8 km from Sector 56" {...tutorField()} />
             </Field>
-            <div className="space-y-2 sm:col-span-2">
+            <div className="flex flex-col gap-2 md:col-span-2">
               <span className="ac-section block">Countries covered (online lessons, shown on your card)</span>
-              <label className="flex items-center gap-2">
-                <input type="checkbox" checked={allCountries} onChange={(e) => set("countriesCovered", e.target.checked ? [ALL_COUNTRIES] : [])} className="size-4 accent-[var(--ac-navy-500)]" />
+              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 md:min-h-9">
+                <input type="checkbox" checked={allCountries} onChange={(e) => set("countriesCovered", e.target.checked ? [ALL_COUNTRIES] : [])} className="size-4 accent-[var(--ac-navy-900)]" />
                 All countries (worldwide online)
               </label>
               {!allCountries && (
                 <>
                   <div className="relative">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--ac-ink-3)]" />
+                    <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--ac-ink-3)]" />
                     {/* Native datalist: type to search, pick a match and it is added. */}
                     <input
                       aria-label="Search and add a country"
@@ -695,11 +713,11 @@ function TutorProfileForm() {
                       {form.countriesCovered.map((code) => {
                         const name = getCountryByCode(code)?.name ?? code.toUpperCase();
                         return (
-                          <span key={code} className="inline-flex items-center gap-1 rounded-full bg-[var(--ac-navy-50)] px-3 py-1 font-semibold text-[var(--ac-navy-700)]">
+                          <span key={code} className="inline-flex min-h-9 items-center gap-1 rounded-full bg-[var(--ac-navy-50)] pl-3 pr-1 text-[14px] font-semibold text-[var(--ac-navy-900)]">
                             {name}
                             {/* Named, because a row of buttons all called "Remove" tells a screen reader nothing. */}
-                            <button type="button" aria-label={`Remove ${name}`} onClick={() => set("countriesCovered", form.countriesCovered.filter((c) => c !== code))}>
-                              <X className="size-3" />
+                            <button type="button" aria-label={`Remove ${name}`} onClick={() => set("countriesCovered", form.countriesCovered.filter((c) => c !== code))} className="grid size-7 place-items-center rounded-full hover:bg-[var(--ac-surface)]">
+                              <X aria-hidden className="size-4" />
                             </button>
                           </span>
                         );
@@ -712,27 +730,27 @@ function TutorProfileForm() {
           </div>
         </Section>
 
-        <Section step={8} title="Education & qualifications">
-          <div className="space-y-5">
+        <Section step={8} title="Education & qualifications" description="Degrees, certificates and examiner roles. Each one shows as a card on your profile.">
+          <div className="flex flex-col gap-5">
             <Field id="education" label="Education background" hint="One qualification per line. Each line shows as its own card at the top of your profile.">
               <textarea id="education" value={form.education} onChange={(e) => set("education", e.target.value)} maxLength={2000} {...textareaField("min-h-24")} placeholder={"M.Sc. Physics, Delhi University\nB.Ed., Jamia Millia Islamia"} />
             </Field>
-            <div className="space-y-3">
+            <div className="flex flex-col items-start gap-3">
               <p className="ac-section">Qualifications & background (cards on your profile)</p>
               {form.qualifications.map((q, i) => (
-                <div key={i} className="grid gap-2 rounded-[var(--ac-radius)] border border-[var(--ac-line)] p-3 sm:grid-cols-[1fr_auto]">
-                  <div className="space-y-2">
+                <div key={i} className="grid w-full gap-2 rounded-[var(--ac-radius)] border border-[var(--ac-line)] p-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+                  <div className="flex min-w-0 flex-col gap-2">
                     <input aria-label="Qualification title" value={q.title} onChange={(e) => updateRow("qualifications", i, "title", e.target.value)} placeholder="e.g. IB Mathematics Examiner" {...tutorField()} />
                     <textarea aria-label="Qualification description" value={q.description} maxLength={600} onChange={(e) => updateRow("qualifications", i, "description", e.target.value)} placeholder="One or two lines of detail (optional)" {...textareaField("min-h-16")} />
                   </div>
-                  <button type="button" aria-label="Remove qualification" onClick={() => removeRow("qualifications", i)} {...tutorButton("ghost", "min-h-11 self-start")}>
-                    <Trash2 className="size-4" />
+                  <button type="button" aria-label="Remove qualification" onClick={() => removeRow("qualifications", i)} {...tutorButton("ghost", "self-start")}>
+                    <Trash2 aria-hidden className="size-4" />
                   </button>
                 </div>
               ))}
               {form.qualifications.length < 10 && (
                 <button type="button" onClick={() => set("qualifications", [...form.qualifications, { title: "", description: "" }])} {...tutorButton()}>
-                  <Plus className="size-4" /> Add qualification
+                  <Plus aria-hidden className="size-4" /> Add qualification
                 </button>
               )}
             </div>
@@ -740,29 +758,36 @@ function TutorProfileForm() {
         </Section>
 
         <Section step={9} title="FAQs" description="Questions parents and students often ask you. Shown on your profile page.">
-          <div className="space-y-3">
+          <div className="flex flex-col items-start gap-3">
             {form.faqs.map((f, i) => (
-              <div key={i} className="grid gap-2 rounded-[var(--ac-radius)] border border-[var(--ac-line)] p-3 sm:grid-cols-[1fr_auto]">
-                <div className="space-y-2">
+              <div key={i} className="grid w-full gap-2 rounded-[var(--ac-radius)] border border-[var(--ac-line)] p-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+                <div className="flex min-w-0 flex-col gap-2">
                   <input aria-label="Question" value={f.question} onChange={(e) => updateRow("faqs", i, "question", e.target.value)} placeholder="e.g. Do you help with the Maths IA?" {...tutorField()} />
                   <textarea aria-label="Answer" value={f.answer} maxLength={2000} onChange={(e) => updateRow("faqs", i, "answer", e.target.value)} placeholder="Your answer" {...textareaField("min-h-16")} />
                 </div>
-                <button type="button" aria-label="Remove FAQ" onClick={() => removeRow("faqs", i)} {...tutorButton("ghost", "min-h-11 self-start")}>
-                  <Trash2 className="size-4" />
+                <button type="button" aria-label="Remove FAQ" onClick={() => removeRow("faqs", i)} {...tutorButton("ghost", "self-start")}>
+                  <Trash2 aria-hidden className="size-4" />
                 </button>
               </div>
             ))}
+            {form.faqs.length === 0 && (
+              <p className="text-[14px]" style={{ color: "var(--ac-ink-3)" }}>
+                No questions yet. Two or three short answers save a parent a message.
+              </p>
+            )}
             {form.faqs.length < 12 && (
               <button type="button" onClick={() => set("faqs", [...form.faqs, { question: "", answer: "" }])} {...tutorButton()}>
-                <Plus className="size-4" /> Add FAQ
+                <Plus aria-hidden className="size-4" /> Add FAQ
               </button>
             )}
           </div>
         </Section>
 
-        <div className="flex flex-col gap-2 border-t border-[var(--ac-line)] pt-6 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-[var(--ac-ink-3)]">Fields marked * are required.</p>
-          <button type="submit" disabled={saving || uploading} {...tutorButton("primary", "min-h-11 w-full sm:w-auto sm:px-8")}>
+        <div className="tu-panel flex flex-col gap-3 px-4 py-4 md:flex-row md:items-center md:justify-between md:px-6">
+          <p className="text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+            Fields marked * are required.
+          </p>
+          <button type="submit" disabled={saving || uploading} {...tutorButton("primary", "w-full md:w-auto md:px-8")}>
             {saving ? "Saving…" : isNew ? "Create profile & submit for review" : "Save changes"}
           </button>
         </div>

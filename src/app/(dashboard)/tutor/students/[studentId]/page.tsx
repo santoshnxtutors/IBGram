@@ -9,7 +9,6 @@ import {
   PageTitle,
   Panel,
   Section,
-  Spine,
   SplitColumns,
   StatusDot,
   tutorButton,
@@ -27,10 +26,25 @@ import { ProgressSharing } from "./ProgressSharing";
 
 export const dynamic = "force-dynamic";
 
+/**
+ * Coming back to this page within 30 seconds reuses the copy the browser already
+ * has instead of waiting on the server again. Anything the tutor changes runs a
+ * server action that calls revalidatePath, which drops the copy.
+ */
+export const unstable_dynamicStaleTime = 30;
+
 const when = (date: Date | null) =>
   date ? date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—";
 
 const pct = (ratio: number | null) => (ratio === null ? "—" : `${Math.round(ratio * 100)}%`);
+
+const CHIP = "inline-flex min-h-6 shrink-0 items-center whitespace-nowrap rounded-full px-2.5 text-[12px] font-semibold";
+
+/** Rows in a panel: the same padding and hairline everywhere on this page. */
+const row = (index: number) => ({
+  className: `px-4 py-3.5 md:px-5 ${index > 0 ? "border-t" : ""}`,
+  style: index > 0 ? { borderColor: "var(--ac-line)" } : undefined,
+});
 
 const ATTENDANCE_TONE: Record<string, "ok" | "warn" | "danger" | "idle"> = {
   present: "ok",
@@ -80,7 +94,7 @@ export default async function TutorStudentRecordPage({ params }: { params: Promi
   ];
 
   return (
-    <div className="flex flex-col gap-7">
+    <div className="flex flex-col gap-6 md:gap-8">
       <PageTitle
         title={entry.displayName}
         lede={
@@ -91,7 +105,7 @@ export default async function TutorStudentRecordPage({ params }: { params: Promi
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Link href="/tutor/students" {...tutorButton("ghost")}>
-              <ArrowLeft className="size-4" /> Roster
+              <ArrowLeft aria-hidden className="size-4" /> Roster
             </Link>
             {/* The IA / EE drafts the Studio opens in class, editable between lessons. */}
             <Link href={`/tutor/students/${entry.id}/documents`} {...tutorButton("ghost")}>
@@ -105,31 +119,47 @@ export default async function TutorStudentRecordPage({ params }: { params: Promi
                 href={threadHref("/tutor/messages", entry.conversationId)}
                 {...tutorButton(writable ? "primary" : "ghost")}
               >
-                <MessageSquare className="size-4" /> Message
+                <MessageSquare aria-hidden className="size-4" /> Message
               </Link>
             )}
           </div>
         }
       >
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <StatusDot tone={entry.status === "active" ? "ok" : "idle"} label={entry.status === "active" ? "Active student" : "Past student"} />
-          <span className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
-            Last class {when(entry.lastSessionAt)}
+        <div className="-mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+          <span
+            className={CHIP}
+            style={
+              entry.status === "active"
+                ? { background: "var(--tu-money-soft)", color: "var(--tu-money)" }
+                : { background: "var(--ac-surface-2)", color: "var(--ac-ink-2)" }
+            }
+          >
+            {entry.status === "active" ? "Active student" : "Past student"}
+          </span>
+          <span>
+            Last class <span className="tu-fig">{when(entry.lastSessionAt)}</span>
           </span>
           {/* The fact and the date only. `TuitionPackage.assignmentNote` is
               the operator's own reasoning and is not shown to the tutor. */}
           {entry.assignedAt && (
-            <span className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
-              Assigned to you by IB Gram on {when(entry.assignedAt)}
+            <span>
+              Assigned to you by IB Gram on <span className="tu-fig">{when(entry.assignedAt)}</span>
             </span>
           )}
           {/* The period the package runs for, from the package row. Stated in
               full so an assignment that has not started yet reads as one. */}
           {entry.pack && (
-            <span className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
-              {entry.pack.expiresAt
-                ? `Package runs ${when(entry.pack.startsAt)} to ${when(entry.pack.expiresAt)}`
-                : `Package started ${when(entry.pack.startsAt)}, no end date set`}
+            <span>
+              {entry.pack.expiresAt ? (
+                <>
+                  Package runs <span className="tu-fig">{when(entry.pack.startsAt)}</span> to{" "}
+                  <span className="tu-fig">{when(entry.pack.expiresAt)}</span>
+                </>
+              ) : (
+                <>
+                  Package started <span className="tu-fig">{when(entry.pack.startsAt)}</span>, no end date set
+                </>
+              )}
             </span>
           )}
         </div>
@@ -152,66 +182,48 @@ export default async function TutorStudentRecordPage({ params }: { params: Promi
                 <Panel>
                   <ul>
                     {sessions.map((session, index) => (
-                      <li
-                        key={session.id}
-                        className={index > 0 ? "border-t" : ""}
-                        style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}
-                      >
-                        <Spine
-                          state={
-                            session.status === "cancelled" || session.status === "no_show"
-                              ? "danger"
-                              : session.topics
-                                ? "done"
-                                : session.status === "completed"
-                                  ? "attention"
-                                  : "idle"
-                          }
-                        >
-                          <div className="px-4 py-3">
-                            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                              <span className="ac-num font-semibold" style={{ color: "var(--ac-ink)" }}>
-                                {when(session.scheduledAt)}
-                              </span>
-                              <span className="flex flex-wrap items-center gap-3 text-[length:var(--ac-text-xs)]">
-                                <span style={{ color: "var(--ac-ink-3)" }}>{session.subject}</span>
-                                {session.attendance ? (
-                                  <StatusDot tone={ATTENDANCE_TONE[session.attendance] ?? "idle"} label={session.attendance} />
-                                ) : session.status === "completed" ? (
-                                  <StatusDot tone="warn" label="register not marked" />
-                                ) : (
-                                  <StatusDot tone="idle" label={session.status} />
-                                )}
-                                {session.sharedWithParent && <StatusDot tone="info" label="shared with parent" />}
-                              </span>
-                            </div>
+                      <li key={session.id} {...row(index)}>
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                          <span className="tu-fig font-semibold" style={{ color: "var(--ac-navy-900)" }}>
+                            {when(session.scheduledAt)}
+                          </span>
+                          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
+                            <span style={{ color: "var(--ac-ink-3)" }}>{session.subject}</span>
+                            {session.attendance ? (
+                              <StatusDot tone={ATTENDANCE_TONE[session.attendance] ?? "idle"} label={session.attendance} />
+                            ) : session.status === "completed" ? (
+                              <StatusDot tone="warn" label="register not marked" />
+                            ) : (
+                              <StatusDot tone="idle" label={session.status} />
+                            )}
+                            {session.sharedWithParent && <StatusDot tone="info" label="shared with parent" />}
+                          </span>
+                        </div>
 
-                            {session.topics && (
-                              <p className="mt-1.5" style={{ color: "var(--ac-ink-2)" }}>
-                                {session.topics}
-                              </p>
-                            )}
-                            {session.homework && (
-                              <p className="mt-1 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
-                                <span className="font-semibold">Homework:</span> {session.homework}
-                              </p>
-                            )}
-                            {session.privateNote && (
-                              <p
-                                className="mt-1.5 border-l-2 pl-2 text-[length:var(--ac-text-xs)]"
-                                style={{ borderColor: "var(--ac-line-strong)", color: "var(--ac-ink-3)" }}
-                              >
-                                Private — the family never sees this: {session.privateNote}
-                              </p>
-                            )}
-                            {!session.topics && session.status === "completed" && (
-                              <p className="mt-1.5 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
-                                No lesson note. One written in the last two minutes of class is worth ten written that
-                                evening.
-                              </p>
-                            )}
-                          </div>
-                        </Spine>
+                        {session.topics && (
+                          <p className="mt-1.5" style={{ color: "var(--ac-ink-2)" }}>
+                            {session.topics}
+                          </p>
+                        )}
+                        {session.homework && (
+                          <p className="mt-1 text-[14px]" style={{ color: "var(--ac-ink-2)" }}>
+                            <span className="font-semibold">Homework:</span> {session.homework}
+                          </p>
+                        )}
+                        {session.privateNote && (
+                          <p
+                            className="mt-2 border-l-2 pl-2.5 text-[13px]"
+                            style={{ borderColor: "var(--ac-line-strong)", color: "var(--ac-ink-3)" }}
+                          >
+                            Private — the family never sees this: {session.privateNote}
+                          </p>
+                        )}
+                        {!session.topics && session.status === "completed" && (
+                          <p className="mt-1.5 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+                            No lesson note. One written in the last two minutes of class is worth ten written that
+                            evening.
+                          </p>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -226,31 +238,35 @@ export default async function TutorStudentRecordPage({ params }: { params: Promi
           <>
             <Section label="Parent">
               <Panel>
-                <div className="px-4 py-3.5">
+                <div className="px-4 py-4 md:px-5">
                   {entry.parentContact ? (
                     <>
-                      <p className="font-semibold" style={{ color: "var(--ac-ink)" }}>
+                      <p className="font-semibold" style={{ color: "var(--ac-navy-900)" }}>
                         {entry.parentContact.name ?? "Parent"}
                       </p>
                       {entry.parentContact.email && (
                         <a
                           href={`mailto:${entry.parentContact.email}`}
-                          className="mt-1 block break-all text-[length:var(--ac-text-sm)]"
-                          style={{ color: "var(--ac-azure-600)" }}
+                          className="mt-1 block break-all text-[14px] font-medium underline-offset-2 hover:underline"
+                          style={{ color: "var(--ac-navy-700)" }}
                         >
                           {entry.parentContact.email}
                         </a>
                       )}
                       {entry.parentContact.phone ? (
-                        <a href={`tel:${entry.parentContact.phone}`} className="mt-0.5 block text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-azure-600)" }}>
+                        <a
+                          href={`tel:${entry.parentContact.phone}`}
+                          className="tu-fig mt-0.5 block text-[14px] font-medium underline-offset-2 hover:underline"
+                          style={{ color: "var(--ac-navy-700)" }}
+                        >
                           {entry.parentContact.phone}
                         </a>
                       ) : (
-                        <p className="mt-1 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+                        <p className="mt-1 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
                           No phone number is held for this parent.
                         </p>
                       )}
-                      <p className="mt-2 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+                      <p className="mt-3 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
                         Shown because this parent agreed to be contacted by their tutor. They can withdraw that at any
                         time and it disappears from here.
                       </p>
@@ -290,7 +306,7 @@ export default async function TutorStudentRecordPage({ params }: { params: Promi
                 </EmptyInvite>
               ) : (
                 <Panel>
-                  <div className="px-4">
+                  <div className="px-4 md:px-5">
                     <AttachedResources
                       items={resources.map(
                         ({ resource, session }): Attachment => ({
@@ -316,18 +332,23 @@ export default async function TutorStudentRecordPage({ params }: { params: Promi
                 <Panel>
                   <ul>
                     {reviews.map((review, index) => (
-                      <li
-                        key={review.id}
-                        className={`px-4 py-3 ${index > 0 ? "border-t" : ""}`}
-                        style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}
-                      >
-                        <div className="flex items-center justify-between gap-3 text-[length:var(--ac-text-xs)]">
-                          <span className="ac-num font-semibold" style={{ color: "var(--ac-ink)" }}>
+                      <li key={review.id} {...row(index)}>
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="tu-fig font-semibold" style={{ color: "var(--ac-navy-900)" }}>
                             {review.rating}/5
                           </span>
-                          <StatusDot tone={review.status === "published" ? "ok" : "warn"} label={review.status} />
+                          <span
+                            className={CHIP}
+                            style={
+                              review.status === "published"
+                                ? { background: "var(--tu-money-soft)", color: "var(--tu-money)" }
+                                : { background: "var(--ac-surface-2)", color: "var(--ac-ink-2)" }
+                            }
+                          >
+                            {review.status}
+                          </span>
                         </div>
-                        <p className="mt-1 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+                        <p className="mt-1 text-[14px]" style={{ color: "var(--ac-ink-2)" }}>
                           {review.quote}
                         </p>
                       </li>
@@ -346,20 +367,23 @@ export default async function TutorStudentRecordPage({ params }: { params: Promi
               ) : (
                 <Panel>
                   <ul>
-                    {payments.map((payment, index) => (
-                      <li
-                        key={payment.id}
-                        className={`flex items-baseline justify-between gap-3 px-4 py-2.5 ${index > 0 ? "border-t" : ""}`}
-                        style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}
-                      >
-                        <span className="ac-num font-semibold" style={{ color: "var(--ac-ink)" }}>
-                          {payment.amountDisplay}
-                        </span>
-                        <span className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
-                          {when(payment.paidAt)}
-                        </span>
-                      </li>
-                    ))}
+                    {payments.map((payment, index) => {
+                      const line = row(index);
+                      return (
+                        <li
+                          key={payment.id}
+                          className={`flex items-baseline justify-between gap-3 ${line.className}`}
+                          style={line.style}
+                        >
+                          <span className="tu-fig min-w-0 truncate font-semibold" style={{ color: "var(--ac-navy-900)" }} data-money="">
+                            {payment.amountDisplay}
+                          </span>
+                          <span className="tu-fig shrink-0 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+                            {when(payment.paidAt)}
+                          </span>
+                        </li>
+                      );
+                    })}
                   </ul>
                 </Panel>
               )}

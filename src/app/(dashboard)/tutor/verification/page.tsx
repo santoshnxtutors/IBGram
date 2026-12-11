@@ -1,13 +1,14 @@
 import Link from "next/link";
+import { BadgeCheck } from "lucide-react";
 
 import {
   EmptyInvite,
+  GroupNav,
   NotMigrated,
   PageTitle,
   Panel,
   Section,
   SplitColumns,
-  StatusDot,
   tutorButton,
 } from "@/components/tutor";
 import { loadVerification } from "../_lib/t1-actions";
@@ -15,6 +16,13 @@ import { loadVerification } from "../_lib/t1-actions";
 import { RequirementRow, VerificationProgress } from "./Checklist";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * Coming back to this page within 30 seconds reuses the copy the browser already
+ * has instead of waiting on the server again. Anything the tutor changes runs a
+ * server action that calls revalidatePath, which drops the copy.
+ */
+export const unstable_dynamicStaleTime = 30;
 
 /**
  * "Am I verified, and if not, what is stopping me?" — answered in full, once.
@@ -30,8 +38,10 @@ export default async function TutorVerificationPage() {
 
   if (!tutor || !verdict) {
     return (
-      <div className="flex flex-col gap-7">
-        <PageTitle title="Verification" lede="What our team still needs from you, and where each item stands." />
+      <div className="flex flex-col gap-6 md:gap-8">
+        <PageTitle title="Verification" lede="What our team still needs from you, and where each item stands.">
+          <GroupNav group="profile" label="Profile sections" />
+        </PageTitle>
         <EmptyInvite
           title="Your tutor profile comes first"
           action={
@@ -51,41 +61,36 @@ export default async function TutorVerificationPage() {
   const waiting = verdict.requirements.filter((item) => item.awaitingReviewer);
 
   return (
-    <div className="flex flex-col gap-7">
+    <div className="flex flex-col gap-6 md:gap-8">
       <PageTitle
         title="Verification"
         lede="What our team still needs from you, and exactly where each item stands. Nothing here waits silently."
         actions={
           tutor.verified ? (
             <span
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-[var(--ac-radius-sm)] border px-3 font-semibold"
-              style={{ borderColor: "var(--ac-ok)", background: "var(--ac-ok-50)", color: "var(--ac-ok)" }}
+              className="inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold"
+              style={{ background: "var(--tu-money-soft)", color: "var(--tu-money)" }}
             >
-              <StatusDot tone="ok" label="Verified" />
+              <BadgeCheck aria-hidden className="size-4" /> Verified
             </span>
           ) : null
         }
       >
-        <VerificationProgress
-          done={verdict.verifiedCount}
-          total={verdict.requirements.length}
-          summary={verdict.summary}
-          tone={attention.length > 0 ? "warn" : verdict.complete ? "ok" : "info"}
-        />
+        <GroupNav group="profile" label="Profile sections" />
       </PageTitle>
+
+      <VerificationProgress
+        done={verdict.verifiedCount}
+        total={verdict.requirements.length}
+        summary={verdict.summary}
+        tone={attention.length > 0 ? "warn" : verdict.complete ? "ok" : "info"}
+      />
 
       {!migrated && <NotMigrated what="Document review" />}
 
       <SplitColumns
         work={
-          <Section
-            label="Your requirements"
-            action={
-              <span style={{ color: "var(--ac-ink-3)" }}>
-                {verdict.verifiedCount} of {verdict.requirements.length} done
-              </span>
-            }
-          >
+          <Section label="Your requirements">
             <Panel>
               <ul className="flex flex-col">
                 {verdict.requirements.map((item) => (
@@ -102,10 +107,7 @@ export default async function TutorVerificationPage() {
         status={
           <>
             <Section label="What happens next">
-              <div
-                className="rounded-[var(--ac-radius)] border px-4 py-3.5"
-                style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface)", color: "var(--ac-ink-2)" }}
-              >
+              <div className="tu-panel px-4 py-4 text-[14px] md:px-5" style={{ color: "var(--ac-ink-2)" }}>
                 {attention.length > 0 ? (
                   <p>
                     {attention.length === 1 ? "One item needs" : `${attention.length} items need`} something from you.
@@ -131,10 +133,7 @@ export default async function TutorVerificationPage() {
             </Section>
 
             <Section label="Why we ask">
-              <ul
-                className="flex flex-col gap-2.5 rounded-[var(--ac-radius)] border px-4 py-3.5"
-                style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface)", color: "var(--ac-ink-2)" }}
-              >
+              <ul className="tu-panel flex list-disc flex-col gap-2.5 py-4 pl-9 pr-4 text-[14px] md:pr-5" style={{ color: "var(--ac-ink-2)" }}>
                 <li>Families are trusting you with a child&rsquo;s exam year. The badge is how they know we checked.</li>
                 <li>Your documents are never public. They are served only to you and our reviewers, and every view is logged.</li>
                 <li>Bank details are encrypted when you save them and are never shown again, to anyone.</li>

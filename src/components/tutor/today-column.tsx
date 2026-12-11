@@ -155,9 +155,9 @@ export function ClassRow({
   const href = klass.href ?? `/tutor/schedule`;
 
   return (
-    <Spine state={SPINE[state]} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 pr-1 sm:flex-nowrap">
+    <Spine state={SPINE[state]} className="flex min-h-[68px] flex-wrap items-center gap-x-4 gap-y-2 py-3 pl-4 pr-4 sm:flex-nowrap md:pl-5 md:pr-5">
       <span
-        className="ac-num w-12 shrink-0 font-semibold tabular-nums"
+        className="tu-fig w-14 shrink-0 text-[16px] font-semibold"
         style={{ color: state === "cancelled" ? "var(--ac-ink-3)" : "var(--ac-ink)" }}
       >
         {hhmm(klass.startsAt, zone)}
@@ -167,21 +167,28 @@ export function ClassRow({
         <span className="block truncate font-semibold" style={{ color: "var(--ac-ink)" }}>
           {who}
         </span>
-        <span className="block truncate text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+        <span className="block truncate text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
           {[klass.subject, mins ? `${mins}m` : null, klass.mode].filter(Boolean).join(" · ")}
         </span>
         {klass.theirTime && (
-          <span className="block truncate text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-2)" }}>
+          <span className="block truncate text-[13px]" style={{ color: "var(--ac-ink-2)" }}>
             {klass.theirTime}
           </span>
         )}
       </span>
 
       <span className="ml-auto flex shrink-0 items-center gap-3">
-        {state === "scheduled" && <Countdown to={klass.startsAt} now={now} className="text-[length:var(--ac-text-xs)]" />}
+        {state === "scheduled" && <Countdown to={klass.startsAt} now={now} className="tu-fig text-[13px]" />}
 
         {state === "done" || state === "cancelled" ? (
-          <span className="text-[length:var(--ac-text-xs)] font-semibold" style={{ color: "var(--ac-ink-3)" }}>
+          <span
+            className="inline-flex min-h-7 items-center rounded-full px-2.5 text-[13px] font-semibold"
+            style={
+              state === "done"
+                ? { background: "var(--tu-money-soft)", color: "var(--tu-money)" }
+                : { background: "var(--ac-surface-2)", color: "var(--ac-ink-3)" }
+            }
+          >
             {LABEL[state]}
           </span>
         ) : state === "scheduled" ? (
@@ -271,7 +278,7 @@ export function TodayColumn({
   });
 
   return (
-    <ul className={cn("flex flex-col", className)}>
+    <ul className={cn("tu-panel flex flex-col", className)}>
       {ordered.map((klass, index) => (
         <li key={klass.id} className={cn(index > 0 && "border-t")} style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}>
           <ClassRow klass={klass} now={now} zone={zone} />

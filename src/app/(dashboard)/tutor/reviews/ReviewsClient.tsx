@@ -12,8 +12,8 @@ import {
   Rating,
   Section,
   Spine,
-  StatusDot,
   tutorButton,
+  tutorField,
   type Metric,
 } from "@/components/tutor";
 
@@ -41,6 +41,28 @@ const FILTERS = [
 ] as const;
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+
+/** A review's state as a chip: a soft wash with readable words, never orange text. */
+function StatusChip({ row }: { row: Row }) {
+  const chip =
+    row.status === "published"
+      ? { label: "Published", background: "var(--tu-money-soft)", color: "var(--tu-money)" }
+      : row.rejectionReason
+        ? { label: "Not published", background: "var(--ac-danger-50)", color: "var(--ac-danger)" }
+        : {
+            label: row.status === "review" ? "Being checked" : row.status.charAt(0).toUpperCase() + row.status.slice(1),
+            background: "var(--tu-attention-soft)",
+            color: "var(--ac-ink)",
+          };
+  return (
+    <span
+      className="inline-flex min-h-6 items-center whitespace-nowrap rounded-full px-2.5 text-[12px] font-semibold"
+      style={{ background: chip.background, color: chip.color }}
+    >
+      {chip.label}
+    </span>
+  );
+}
 
 export function ReviewsClient({
   slug,
@@ -114,7 +136,7 @@ export function ReviewsClient({
   };
 
   return (
-    <div className="flex flex-col gap-7">
+    <div className="flex flex-col gap-6 md:gap-8">
       <MetricRail metrics={metrics} />
 
       <Section label="Collect reviews">
@@ -123,7 +145,11 @@ export function ReviewsClient({
 
       {result && !result.ok && <InlineError>{result.text}</InlineError>}
       {result?.ok && (
-        <p role="status" className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ok)" }}>
+        <p
+          role="status"
+          className="rounded-[var(--ac-radius)] px-4 py-3 text-[14px] font-semibold"
+          style={{ background: "var(--tu-money-soft)", color: "var(--tu-money)" }}
+        >
           {result.text}
         </p>
       )}
@@ -140,26 +166,26 @@ export function ReviewsClient({
               {askable.map((item, index) => (
                 <li
                   key={item.id}
-                  className={`flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 ${index > 0 ? "border-t" : ""}`}
+                  className={`flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between md:px-5 ${index > 0 ? "border-t" : ""}`}
                   style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}
                 >
-                  <span className="min-w-0 flex-1 basis-[55%]">
+                  <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold" style={{ color: "var(--ac-ink)" }}>
                       {item.studentName}
                     </span>
-                    <span className="block text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
-                      {item.subject} · {day(item.scheduledAt)}
+                    <span className="block text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+                      {item.subject} · <span className="tu-fig">{day(item.scheduledAt)}</span>
                     </span>
                   </span>
-                  <button type="button" disabled={pending} onClick={() => ask(item.id)} {...tutorButton("primary")}>
-                    <Send className="size-4" /> Ask for a review
+                  <button type="button" disabled={pending} onClick={() => ask(item.id)} {...tutorButton("primary", "w-full sm:w-auto")}>
+                    <Send aria-hidden className="size-4" /> Ask for a review
                   </button>
                 </li>
               ))}
             </ul>
           </Panel>
         )}
-        <p className="mt-2 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+        <p className="mt-2 max-w-[72ch] text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
           Asking records an invitation. It does not email the family on the spot — invitations go out on the platform&rsquo;s
           guarded mail run, so nobody can be nagged by a fast finger here.
         </p>
@@ -171,8 +197,8 @@ export function ReviewsClient({
           <div
             role="radiogroup"
             aria-label="Filter reviews"
-            className="inline-flex overflow-hidden rounded-[var(--ac-radius-sm)] border"
-            style={{ borderColor: "var(--ac-line-strong)" }}
+            className="inline-flex gap-1 rounded-[calc(var(--ac-radius-sm)+4px)] p-1"
+            style={{ background: "var(--ac-surface-2)" }}
           >
             {FILTERS.map((item) => (
               <button
@@ -181,11 +207,11 @@ export function ReviewsClient({
                 role="radio"
                 aria-checked={filter === item.key}
                 onClick={() => setFilter(item.key)}
-                className="min-h-9 px-3 text-[length:var(--ac-text-sm)] font-semibold"
+                className="tu-row-link min-h-10 rounded-[var(--ac-radius-sm)] px-3.5 text-[14px] font-semibold md:min-h-8"
                 style={
                   filter === item.key
-                    ? { background: "var(--ac-navy-500)", color: "var(--ac-ink-on-fill)" }
-                    : { background: "var(--ac-surface)", color: "var(--ac-ink-2)" }
+                    ? { background: "var(--ac-surface)", color: "var(--ac-navy-900)", boxShadow: "var(--tu-shadow-1), inset 0 -2px 0 var(--ac-navy-900)" }
+                    : { color: "var(--ac-ink-2)" }
                 }
               >
                 {item.label}
@@ -206,41 +232,41 @@ export function ReviewsClient({
               {shown.map((row, index) => (
                 <li key={row.id} className={index > 0 ? "border-t" : ""} style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}>
                   <Spine state={row.status === "published" ? "done" : row.rejectionReason ? "danger" : "attention"}>
-                    <div className="px-4 py-3.5">
-                      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1.5">
+                    <div className="px-4 py-4 md:px-5">
+                      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
                         <span className="min-w-0">
                           <span className="block truncate font-semibold" style={{ color: "var(--ac-ink)" }}>
                             {row.authorName}
                           </span>
-                          <span className="block truncate text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
-                            {[row.authorRole, row.location].filter(Boolean).join(" · ") || "Student"} · {day(row.createdAt)}
+                          <span className="block truncate text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+                            {[row.authorRole, row.location].filter(Boolean).join(" · ") || "Student"} ·{" "}
+                            <span className="tu-fig">{day(row.createdAt)}</span>
                           </span>
                         </span>
-                        <span className="flex shrink-0 items-center gap-3 text-[length:var(--ac-text-xs)]">
+                        <span className="flex shrink-0 items-center gap-3">
                           <Rating value={row.rating} />
-                          <StatusDot
-                            tone={row.status === "published" ? "ok" : row.rejectionReason ? "danger" : "warn"}
-                            label={row.status === "review" ? "being checked" : row.status}
-                          />
+                          <StatusChip row={row} />
                         </span>
                       </div>
 
-                      <p className="mt-2" style={{ color: "var(--ac-ink-2)" }}>
+                      <p className="mt-2.5 max-w-[72ch]" style={{ color: "var(--ac-ink)" }}>
                         {row.quote}
                       </p>
 
                       {row.rejectionReason && (
-                        <p className="mt-2 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-danger)" }}>
+                        <p className="mt-2 text-[14px]" style={{ color: "var(--ac-danger)" }}>
                           Not published: {row.rejectionReason}
                         </p>
                       )}
 
                       {row.replyBody ? (
                         <p
-                          className="mt-3 border-l-2 pl-3 text-[length:var(--ac-text-sm)]"
-                          style={{ borderColor: "var(--ac-line-strong)", color: "var(--ac-ink-2)" }}
+                          className="mt-3 max-w-[72ch] rounded-[var(--ac-radius-sm)] px-3 py-2.5 text-[14px]"
+                          style={{ background: "var(--ac-surface-2)", color: "var(--ac-ink-2)" }}
                         >
-                          <span className="font-semibold">Your reply: </span>
+                          <span className="font-semibold" style={{ color: "var(--ac-ink)" }}>
+                            Your reply:{" "}
+                          </span>
                           {row.replyBody}
                         </p>
                       ) : (
@@ -253,7 +279,7 @@ export function ReviewsClient({
                             }}
                             {...tutorButton("ghost")}
                           >
-                            <MessageSquareReply className="size-4" /> Reply
+                            <MessageSquareReply aria-hidden className="size-4" /> Reply
                           </button>
                           <button
                             type="button"
@@ -263,13 +289,13 @@ export function ReviewsClient({
                             }}
                             {...tutorButton("ghost")}
                           >
-                            <Flag className="size-4" /> This is not fair
+                            <Flag aria-hidden className="size-4" /> This is not fair
                           </button>
                         </div>
                       )}
 
                       {open?.id === row.id && (
-                        <div className="mt-3">
+                        <div className="mt-3 flex max-w-[72ch] flex-col gap-1.5">
                           <label htmlFor={`review-${row.id}`} className="ac-section block">
                             {open.mode === "reply" ? "Your reply" : "What is wrong with it"}
                           </label>
@@ -284,14 +310,13 @@ export function ReviewsClient({
                                 ? "Thank you — glad the past-paper work helped."
                                 : "This review names a class I never taught, and the student id does not match anyone on my roster."
                             }
-                            className="mt-1 w-full rounded-[var(--ac-radius-sm)] border px-3 py-2"
-                            style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" }}
+                            {...tutorField("h-auto py-2.5")}
                           />
-                          <div className="mt-2 flex flex-wrap items-center gap-3">
+                          <div className="mt-1 flex flex-wrap items-center gap-3">
                             <button type="button" disabled={pending} onClick={submit} {...tutorButton("primary")}>
                               {pending ? "Saving…" : open.mode === "reply" ? "Post reply" : "Raise with operations"}
                             </button>
-                            <span className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+                            <span className="min-w-0 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
                               {open.mode === "reply"
                                 ? "A reply cannot be edited here afterwards — operations can change it if you need."
                                 : "This opens a thread with operations in your messages, with the review attached."}

@@ -6,7 +6,7 @@ import { Bell, CheckCheck, LifeBuoy, MessageSquare, Users } from "lucide-react";
 
 import { DashboardThreads } from "@/components/threads/DashboardThreads";
 import { NotWhileViewing } from "@/components/dashboard/ViewingAs";
-import { EmptyInvite, InlineError, Panel, Section, Spine, StatusDot, Timestamp, tutorButton } from "@/components/tutor";
+import { EmptyInvite, InlineError, Panel, Section, Timestamp, tutorButton } from "@/components/tutor";
 import { CHANNELS, CHANNEL_LABELS, type Channel } from "@/lib/notifications/types";
 
 import { markNotificationsRead, saveNotificationPreference } from "../_lib/t5-actions";
@@ -51,11 +51,14 @@ export function MessagesTabs({
 
   return (
     <div className="flex flex-col gap-5">
+      {/* The sub-nav's sunk track, so the tabs read like every other tutor
+          sub-nav. It wraps rather than scrolls: at 360px the three tabs share
+          the row and grow to fill it. */}
       <div
         role="tablist"
         aria-label="Messages and notifications"
-        className="inline-flex self-start overflow-hidden rounded-[var(--ac-radius-sm)] border"
-        style={{ borderColor: "var(--ac-line-strong)" }}
+        className="flex min-w-0 flex-wrap gap-1 self-stretch rounded-[calc(var(--ac-radius-sm)+4px)] p-1 sm:self-start"
+        style={{ background: "var(--ac-surface-2)" }}
       >
         {(
           [
@@ -70,19 +73,19 @@ export function MessagesTabs({
             role="tab"
             aria-selected={tab === item.key}
             onClick={() => setTab(item.key)}
-            className="flex min-h-11 items-center gap-2 px-4 text-[length:var(--ac-text-sm)] font-semibold"
+            className="tu-row-link inline-flex min-h-11 flex-auto items-center justify-center gap-2 whitespace-nowrap rounded-[var(--ac-radius-sm)] px-3 text-[14px] font-semibold sm:flex-none sm:px-3.5 md:min-h-10"
             style={
               tab === item.key
-                ? { background: "var(--ac-navy-500)", color: "var(--ac-ink-on-fill)" }
-                : { background: "var(--ac-surface)", color: "var(--ac-ink-2)" }
+                ? { background: "var(--ac-surface)", color: "var(--ac-navy-900)", boxShadow: "var(--tu-shadow-1), inset 0 -2px 0 var(--ac-navy-900)" }
+                : { color: "var(--ac-ink-2)" }
             }
           >
-            <item.icon className="size-4" />
+            <item.icon aria-hidden className="hidden size-4 shrink-0 sm:block" />
             {item.label}
             {item.badge > 0 && (
               <span
-                className="ac-num rounded-full px-1.5 text-[length:var(--ac-text-xs)] font-bold"
-                style={{ background: "var(--ac-orange-500)", color: "var(--ac-ink-on-fill)" }}
+                className="tu-fig grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[12px] leading-none"
+                style={{ background: "var(--tu-attention)", color: "var(--ac-ink)" }}
               >
                 {item.badge}
               </span>
@@ -93,12 +96,9 @@ export function MessagesTabs({
 
       {tab === "threads" ? (
         <>
-          <p
-            className="flex items-start gap-2 rounded-[var(--ac-radius-sm)] border px-3 py-2.5 text-[length:var(--ac-text-sm)]"
-            style={{ borderColor: "var(--ac-line)", color: "var(--ac-ink-2)" }}
-          >
-            <LifeBuoy className="mt-0.5 size-4 shrink-0" style={{ color: "var(--ac-azure-600)" }} />
-            <span>{supportWindow}</span>
+          <p className="tu-panel flex items-start gap-2.5 px-4 py-3 text-[14px] md:px-5" style={{ color: "var(--ac-ink-2)" }}>
+            <LifeBuoy aria-hidden className="mt-0.5 size-4 shrink-0" style={{ color: "var(--ac-navy-700)" }} />
+            <span className="min-w-0">{supportWindow}</span>
           </p>
           <NotWhileViewing what="Chat conversations and contacts">
             <DashboardThreads />
@@ -173,13 +173,13 @@ function NotificationCentre({
   };
 
   return (
-    <div className="flex flex-col gap-7">
+    <div className="flex flex-col gap-6 md:gap-8">
       <Section
         label={`Recent · ${rows.length}`}
         action={
           unread > 0 ? (
             <button type="button" disabled={pending} onClick={() => markRead()} {...tutorButton("ghost")}>
-              <CheckCheck className="size-4" /> Mark all read
+              <CheckCheck aria-hidden className="size-4" /> Mark all read
             </button>
           ) : null
         }
@@ -190,15 +190,23 @@ function NotificationCentre({
             below — this list keeps everything either way.
           </EmptyInvite>
         ) : (
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-3">
             {groups.map((group) => (
               <Panel key={group.key}>
                 <div
-                  className="flex items-center justify-between gap-3 border-b px-4 py-2"
-                  style={{ borderColor: "var(--ac-line)" }}
+                  className="flex min-h-10 items-center justify-between gap-3 border-b px-4 py-2 md:px-5"
+                  style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface-2)" }}
                 >
                   <span className="ac-section">{group.label}</span>
-                  {group.unread > 0 && <StatusDot tone="warn" label={`${group.unread} unread`} />}
+                  {group.unread > 0 && (
+                    <span
+                      className="inline-flex min-h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[12px] font-semibold"
+                      style={{ background: "var(--tu-attention-soft)", color: "var(--ac-ink)" }}
+                    >
+                      <span aria-hidden className="size-1.5 rounded-full" style={{ background: "var(--tu-attention)" }} />
+                      <span className="tu-fig">{group.unread}</span> unread
+                    </span>
+                  )}
                 </div>
                 <ul>
                   {group.items.map((item, index) => (
@@ -207,12 +215,33 @@ function NotificationCentre({
                       className={index > 0 ? "border-t" : ""}
                       style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}
                     >
-                      <Spine state={item.readAt ? "idle" : item.priority === "urgent" ? "danger" : "attention"}>
-                        <div className="flex flex-wrap items-start gap-x-4 gap-y-2 px-4 py-3">
-                          <span className="min-w-0 flex-1 basis-[60%]">
-                            <span className="block font-semibold" style={{ color: "var(--ac-ink)" }}>
+                      {/* Unread is an orange dot (red when urgent) and a soft
+                          tint; read rows go quiet. The "Mark read" button says
+                          the same thing in words. */}
+                      <div
+                        className="flex flex-wrap items-start gap-x-4 gap-y-2 px-4 py-3.5 md:px-5"
+                        style={item.readAt ? undefined : { background: "var(--tu-attention-soft)" }}
+                      >
+                        <span className="flex min-w-0 flex-1 basis-[60%] gap-3">
+                          <span
+                            aria-hidden
+                            className="mt-[7px] size-2 shrink-0 rounded-full"
+                            style={{
+                              background: item.readAt
+                                ? "transparent"
+                                : item.priority === "urgent"
+                                  ? "var(--ac-danger)"
+                                  : "var(--tu-attention)",
+                            }}
+                          />
+                          <span className="min-w-0">
+                            <span className="block font-semibold" style={{ color: "var(--ac-navy-900)" }}>
                               {item.href ? (
-                                <Link href={item.href} onClick={() => markRead(item.id)}>
+                                <Link
+                                  href={item.href}
+                                  onClick={() => markRead(item.id)}
+                                  className="underline-offset-2 hover:underline"
+                                >
                                   {item.title}
                                 </Link>
                               ) : (
@@ -220,27 +249,27 @@ function NotificationCentre({
                               )}
                             </span>
                             {item.body && (
-                              <span className="mt-0.5 block text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+                              <span className="mt-0.5 block text-[14px]" style={{ color: "var(--ac-ink-2)" }}>
                                 {item.body}
                               </span>
                             )}
-                            <span className="mt-1 block text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+                            <span className="mt-1 block text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
                               {item.actorName ? <>From {item.actorName} · </> : null}
-                              <Timestamp value={item.createdAt} />
+                              <Timestamp value={item.createdAt} className="tu-fig" />
                             </span>
                           </span>
-                          {!item.readAt && (
-                            <button
-                              type="button"
-                              disabled={pending}
-                              onClick={() => markRead(item.id)}
-                              {...tutorButton("ghost")}
-                            >
-                              Mark read
-                            </button>
-                          )}
-                        </div>
-                      </Spine>
+                        </span>
+                        {!item.readAt && (
+                          <button
+                            type="button"
+                            disabled={pending}
+                            onClick={() => markRead(item.id)}
+                            {...tutorButton("ghost", "w-full sm:w-auto")}
+                          >
+                            Mark read
+                          </button>
+                        )}
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -251,17 +280,24 @@ function NotificationCentre({
       </Section>
 
       <Section label="What reaches you, and where">
-        {error && <InlineError>{error}</InlineError>}
+        {error && <InlineError className="mb-3">{error}</InlineError>}
         {note && !error && (
-          <p role="status" className="mb-3 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ok)" }}>
+          <p
+            role="status"
+            className="mb-3 rounded-[var(--ac-radius-sm)] px-3 py-2 text-[14px]"
+            style={{ background: "var(--tu-money-soft)", color: "var(--tu-money)" }}
+          >
             {note}
           </p>
         )}
 
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3">
           {byGroup.map(([group, groupEvents]) => (
             <Panel key={group}>
-              <div className="border-b px-4 py-2" style={{ borderColor: "var(--ac-line)" }}>
+              <div
+                className="flex min-h-10 items-center border-b px-4 py-2 md:px-5"
+                style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface-2)" }}
+              >
                 <span className="ac-section">{group}</span>
               </div>
               <ul>
@@ -270,14 +306,14 @@ function NotificationCentre({
                   return (
                     <li
                       key={event.type}
-                      className={`flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 ${index > 0 ? "border-t" : ""}`}
+                      className={`flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 md:px-5 ${index > 0 ? "border-t" : ""}`}
                       style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}
                     >
                       <span className="min-w-0 flex-1 basis-[55%]">
-                        <span className="block font-medium" style={{ color: "var(--ac-ink)" }}>
+                        <span className="block font-semibold" style={{ color: "var(--ac-ink)" }}>
                           {event.label}
                         </span>
-                        <span className="block text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+                        <span className="mt-0.5 block text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
                           {!event.wired
                             ? "Nothing raises this event yet, so choosing a channel will not produce a message."
                             : chosen === undefined
@@ -300,11 +336,11 @@ function NotificationCentre({
                               aria-label={`${CHANNEL_LABELS[channel]} for ${event.label}`}
                               disabled={pending}
                               onClick={() => toggleChannel(event.type, channel)}
-                              className="min-h-9 rounded-[var(--ac-radius-sm)] border px-2.5 text-[length:var(--ac-text-xs)] font-semibold"
+                              className="tu-btn min-h-11 rounded-[var(--ac-radius-sm)] border px-3 text-[13px] font-semibold disabled:opacity-55 md:min-h-9"
                               style={
                                 on
-                                  ? { borderColor: "var(--ac-navy-500)", background: "var(--ac-navy-500)", color: "var(--ac-ink-on-fill)" }
-                                  : { borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink-3)" }
+                                  ? { borderColor: "var(--ac-navy-900)", background: "var(--ac-navy-900)", color: "var(--ac-ink-on-fill)" }
+                                  : { borderColor: "var(--tu-line-input)", background: "var(--ac-surface)", color: "var(--ac-ink-2)" }
                               }
                             >
                               {CHANNEL_LABELS[channel]}
@@ -320,7 +356,7 @@ function NotificationCentre({
           ))}
         </div>
 
-        <p className="mt-3 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+        <p className="mt-3 max-w-[72ch] text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
           Turning everything off for one event is a real setting we keep — it is not the same as never having chosen.
           Choosing the digest for any notification puts you on the Monday email: last week’s classes, earnings, new requests and what still needs you. It does not repeat each notification.
         </p>

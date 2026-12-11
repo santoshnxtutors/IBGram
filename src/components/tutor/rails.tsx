@@ -1,7 +1,8 @@
 /**
- * Tutor dashboard — the metric rail and the pay strip (teacherplan.md §4.4).
+ * Tutor dashboard — the metric rail and the pay strip (designteacher.md §6).
  *
- * One band of label/value cells divided by hairlines, not five cards. At 360px
+ * One sheet of label/figure cells divided by hairlines, not five cards; the
+ * figures are IBM Plex Mono so they line up like a ledger. At 360px
  * it folds to two columns rather than scrolling sideways, because nothing on
  * this dashboard is allowed to scroll sideways.
  */
@@ -13,28 +14,35 @@ import { Skeleton } from "./states";
 
 export type Metric = {
   id: string;
-  /** 11px uppercase. Two words at most — this is a column head, not a sentence. */
+  /** A short, sentence-case column head. */
   label: string;
   value: ReactNode;
   /** One short qualifier under the figure. */
   hint?: ReactNode;
   href?: string;
-  /** `attention` tints the figure with the text-safe orange. Never colour alone. */
+  /** `attention` puts an orange dot beside the figure. The figure stays ink. */
   tone?: "default" | "attention";
 };
 
-function Cell({ metric }: { metric: Metric }) {
+function Cell({ metric, money }: { metric: Metric; money?: boolean }) {
   const body = (
     <>
-      <span className="ac-section block truncate">{metric.label}</span>
+      {/* ac-section / ac-num stay as hooks: the e2e specs read figures by them. */}
+      <span className="ac-section block truncate" style={{ color: "var(--ac-ink-3)", fontWeight: 500 }}>
+        {metric.label}
+      </span>
       <span
-        className="ac-num mt-1 block text-[length:var(--ac-text-metric)] font-semibold leading-tight"
-        style={{ color: metric.tone === "attention" ? "var(--ac-warn)" : "var(--ac-ink)" }}
+        className="ac-num tu-fig-xl mt-1.5 flex items-center gap-2 truncate"
+        style={{ color: "var(--ac-navy-900)" }}
+        data-money={money ? "" : undefined}
       >
+        {metric.tone === "attention" && (
+          <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: "var(--tu-attention)" }} />
+        )}
         {metric.value}
       </span>
       {metric.hint && (
-        <span className="mt-0.5 block truncate text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+        <span className="mt-1 block truncate text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
           {metric.hint}
         </span>
       )}
@@ -43,9 +51,9 @@ function Cell({ metric }: { metric: Metric }) {
 
   // The whole cell is the target when there is somewhere to go — a tutor on a
   // phone should not have to hit a word.
-  const shared = "block min-w-0 px-4 py-3.5";
+  const shared = "block h-full min-w-0 px-4 py-4 md:px-5";
   return metric.href ? (
-    <Link href={metric.href} className={cn(shared, "transition-colors hover:bg-[var(--ac-surface-2)]")}>
+    <Link href={metric.href} className={cn(shared, "tu-row-link")}>
       {body}
     </Link>
   ) : (
@@ -58,18 +66,21 @@ export function MetricRail({
   metrics,
   loading,
   className,
+  money,
 }: {
   metrics: Metric[];
   loading?: boolean;
   className?: string;
+  /** Every figure is an amount: the "Hide amounts" switch blurs them. */
+  money?: boolean;
 }) {
-  if (loading) return <Skeleton lines={1} height={78} className={className} label="Loading your numbers" />;
+  if (loading) return <Skeleton lines={1} height={96} className={className} label="Loading your numbers" />;
   if (!metrics.length) return null;
 
   return (
     <div
       className={cn("overflow-hidden rounded-[var(--ac-radius)] border", className)}
-      style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface)" }}
+      style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface)", boxShadow: "var(--tu-shadow-1)" }}
     >
       {/* Hairlines on the top and left of each cell, with the grid pulled 1px
           up and left so the outer ones vanish under the container's own
@@ -84,7 +95,7 @@ export function MetricRail({
       >
         {metrics.map((metric) => (
           <div key={metric.id} className="min-w-0 border-l border-t" style={{ borderColor: "var(--ac-line)" }}>
-            <Cell metric={metric} />
+            <Cell metric={metric} money={money} />
           </div>
         ))}
       </div>
@@ -116,14 +127,16 @@ export function PayStrip({
   href?: string;
   className?: string;
 }) {
-  if (loading) return <Skeleton lines={1} height={78} className={className} label="Loading your pay" />;
+  if (loading) return <Skeleton lines={1} height={96} className={className} label="Loading your pay" />;
 
   return (
     <MetricRail
+      money
       className={className}
       metrics={[
         { id: "earned", label: "Earned this month", value: earned, href },
-        { id: "pending", label: "Pending", value: pending, href, tone: "attention" },
+        // Ink, not orange: pending money is on its way, not something to fix.
+        { id: "pending", label: "Pending", value: pending, hint: "Taught, not yet paid out", href },
         { id: "next", label: "Next payout", value: next, hint: nextDetail, href },
       ]}
     />

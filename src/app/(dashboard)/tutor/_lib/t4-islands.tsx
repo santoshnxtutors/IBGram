@@ -2,9 +2,9 @@
 
 import { useActionState } from "react";
 import Link from "next/link";
-import { Printer } from "lucide-react";
+import { MessageSquare, Printer } from "lucide-react";
 
-import { tutorButton } from "@/components/tutor";
+import { tutorButton, tutorField } from "@/components/tutor";
 
 import { raiseDisputeAction, savePayoutPreferencesAction } from "./t4-actions";
 
@@ -23,16 +23,15 @@ import { raiseDisputeAction, savePayoutPreferencesAction } from "./t4-actions";
 type DisputeResult = Awaited<ReturnType<typeof raiseDisputeAction>>;
 type PreferencesResult = Awaited<ReturnType<typeof savePayoutPreferencesAction>>;
 
-const FIELD =
-  "min-h-11 w-full rounded-[var(--ac-radius-sm)] border px-3 text-[length:var(--ac-text-sm)]";
-const FIELD_STYLE = { borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" };
+/** The house field: 44px tall, a border dark enough to find, 16px on a phone so iOS does not zoom. */
+const FIELD = tutorField();
 
 function Label({ htmlFor, children, hint }: { htmlFor: string; children: React.ReactNode; hint?: string }) {
   return (
     <label htmlFor={htmlFor} className="flex flex-col gap-1.5">
       <span className="ac-section">{children}</span>
       {hint && (
-        <span className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+        <span className="text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
           {hint}
         </span>
       )}
@@ -53,16 +52,16 @@ function Outcome({ result }: { result: DisputeResult | PreferencesResult | null 
   return (
     <p
       role={good ? "status" : "alert"}
-      className="rounded-[var(--ac-radius-sm)] border px-3 py-2 text-[length:var(--ac-text-sm)]"
+      className="rounded-[var(--ac-radius-sm)] border px-3 py-2.5 text-[14px]"
       style={{
-        borderColor: good ? "var(--ac-ok)" : "var(--ac-danger)",
-        background: good ? "var(--ac-ok-50)" : "var(--ac-danger-50)",
-        color: good ? "var(--ac-ok)" : "var(--ac-danger)",
+        borderColor: good ? "var(--ac-line-strong)" : "var(--ac-danger)",
+        background: good ? "var(--ac-surface-2)" : "var(--ac-danger-50)",
+        color: good ? "var(--ac-ink)" : "var(--ac-danger)",
       }}
     >
       {good ? result.message : result.error}{" "}
       {good && "href" in result && result.href ? (
-        <Link href={result.href} className="font-semibold underline underline-offset-2">
+        <Link href={result.href} className="font-semibold underline underline-offset-2" style={{ color: "var(--ac-navy-700)" }}>
           Open the thread
         </Link>
       ) : null}
@@ -99,14 +98,19 @@ export function DisputeForm({ row }: { row: DisputeRow }) {
   return (
     <details className="group min-w-0">
       <summary
-        className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-[var(--ac-radius-sm)] px-2 text-[length:var(--ac-text-sm)] font-semibold"
-        style={{ color: "var(--ac-ink-2)" }}
+        className="-ml-2 inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-[var(--ac-radius-sm)] px-2 text-[14px] font-semibold underline-offset-2 hover:underline md:min-h-9 [&::-webkit-details-marker]:hidden"
+        style={{ color: "var(--ac-navy-700)" }}
       >
+        <MessageSquare className="size-4" aria-hidden />
         <span className="group-open:hidden">Query this line</span>
         <span className="hidden group-open:inline">Close</span>
       </summary>
 
-      <form action={submit} className="mt-3 flex flex-col gap-3 border-t pt-3" style={{ borderColor: "var(--ac-line)" }}>
+      <form
+        action={submit}
+        className="mt-2 flex max-w-[640px] flex-col gap-3 rounded-[var(--ac-radius-sm)] border p-4"
+        style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface-2)" }}
+      >
         <input type="hidden" name="rowId" value={row.rowId} />
         <input type="hidden" name="earnedAt" value={row.earnedAt} />
         <input type="hidden" name="student" value={row.student} />
@@ -124,8 +128,7 @@ export function DisputeForm({ row }: { row: DisputeRow }) {
           maxLength={300}
           defaultValue=""
           placeholder="The amount is lower than I expected"
-          className={FIELD}
-          style={FIELD_STYLE}
+          {...FIELD}
         />
 
         <Label htmlFor={`detail-${row.rowId}`} hint="Finance sees this line's date, student, subject and every figure on it.">
@@ -138,15 +141,14 @@ export function DisputeForm({ row }: { row: DisputeRow }) {
           minLength={15}
           maxLength={4000}
           rows={4}
-          className="w-full rounded-[var(--ac-radius-sm)] border p-3 text-[length:var(--ac-text-sm)]"
-          style={FIELD_STYLE}
+          {...tutorField("h-auto py-2.5")}
         />
 
         <div className="flex flex-wrap items-center gap-2">
           <button type="submit" disabled={pending} {...tutorButton("primary")}>
             {pending ? "Sending…" : "Send to finance"}
           </button>
-          <span className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+          <span className="text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
             Opens a thread in your messages.
           </span>
         </div>
@@ -183,7 +185,7 @@ export function PreferencesForm({ values }: { values: PreferencesValues }) {
       <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-1.5">
           <Label htmlFor="method">Pay me by</Label>
-          <select id="method" name="method" defaultValue={values.method} className={FIELD} style={FIELD_STYLE}>
+          <select id="method" name="method" defaultValue={values.method} {...FIELD}>
             <option value="bank">Bank transfer</option>
             <option value="upi">UPI</option>
           </select>
@@ -200,8 +202,8 @@ export function PreferencesForm({ values }: { values: PreferencesValues }) {
             inputMode="decimal"
             defaultValue={values.minimum}
             placeholder="2000"
-            className={FIELD}
-            style={FIELD_STYLE}
+            {...FIELD}
+            className={`tu-fig ${FIELD.className}`}
           />
         </div>
 
@@ -222,8 +224,7 @@ export function PreferencesForm({ values }: { values: PreferencesValues }) {
             defaultValue=""
             placeholder={values.upiMask ? "Type a new UPI id to replace it" : "name@bank"}
             autoComplete="off"
-            className={FIELD}
-            style={FIELD_STYLE}
+            {...FIELD}
           />
         </div>
       </div>

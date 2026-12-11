@@ -54,13 +54,13 @@ function AttachedRow({ item, divided }: { item: Attachment; divided: boolean }) 
   };
 
   return (
-    <li className={divided ? "border-t py-2.5" : "py-2.5"} style={divided ? { borderColor: "var(--ac-line)" } : undefined}>
-      <div className="flex flex-wrap items-start justify-between gap-2">
+    <li className={divided ? "border-t py-3" : "py-3"} style={divided ? { borderColor: "var(--ac-line)" } : undefined}>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1">
-          <p className="text-[length:var(--ac-text-sm)] font-semibold" style={{ color: "var(--ac-ink)" }}>
+          <p className="font-semibold" style={{ color: "var(--ac-ink)" }}>
             {item.resource.title}
           </p>
-          <p className="mt-0.5 text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+          <p className="mt-0.5 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
             {[item.resource.kind === "link" ? "Link" : "File", item.on].filter(Boolean).join(" · ")}
           </p>
         </div>
@@ -68,11 +68,11 @@ function AttachedRow({ item, divided }: { item: Attachment; divided: boolean }) 
         {detached ? (
           // Marked rather than removed: the page is not re-read after a
           // detach, and a row that silently disappears answers nothing.
-          <p role="status" className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-2)" }}>
+          <p role="status" className="text-[13px] font-semibold" style={{ color: "var(--ac-ink-2)" }}>
             Detached — they no longer see it.
           </p>
         ) : (
-          <div className="flex shrink-0 gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {item.resource.url && (
               <a href={item.resource.url} target="_blank" rel="noopener noreferrer" {...tutorButton("ghost")}>
                 Open

@@ -10,11 +10,18 @@ import { SecurityPanel } from "./SecurityPanel";
 export const metadata: Metadata = { title: "IB Gram Tutor Policy" };
 export const dynamic = "force-dynamic";
 
+/**
+ * Coming back to this page within 30 seconds reuses the copy the browser already
+ * has instead of waiting on the server again. Anything the tutor changes runs a
+ * server action that calls revalidatePath, which drops the copy.
+ */
+export const unstable_dynamicStaleTime = 30;
+
 export default async function TutorPolicyPage() {
   const [viewer, devices] = await Promise.all([currentTutor(), loadDevices()]);
 
   return (
-    <div className="flex flex-col gap-7">
+    <div className="flex flex-col gap-6 md:gap-8">
       <PageTitle
         title="Policy, security and your data"
         lede="Payouts, conduct and cancellations — plus where you are signed in, a copy of everything we hold on you, and exactly what closing your account does."
@@ -36,7 +43,7 @@ export default async function TutorPolicyPage() {
 
       <Section label="Closing your account">
         <Panel>
-          <div className="flex flex-col gap-3 px-4 py-4">
+          <div className="flex flex-col gap-3 px-4 py-5 md:px-6">
             <p style={{ color: "var(--ac-ink-2)" }}>
               Closing your account deletes your tutor profile outright. It is not hidden and it is not archived:
             </p>
@@ -44,7 +51,12 @@ export default async function TutorPolicyPage() {
               <li>
                 Your public page{" "}
                 {viewer ? (
-                  <Link href={`/tutor-profile/${viewer.tutorId}/`} target="_blank" style={{ color: "var(--ac-azure-600)" }}>
+                  <Link
+                    href={`/tutor-profile/${viewer.tutorId}/`}
+                    target="_blank"
+                    className="break-all font-semibold underline underline-offset-2"
+                    style={{ color: "var(--ac-navy-700)" }}
+                  >
                     /tutor-profile/{viewer.tutorId}/
                   </Link>
                 ) : (
@@ -59,11 +71,11 @@ export default async function TutorPolicyPage() {
                 profile you can open.
               </li>
             </ul>
-            <p className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+            <p className="max-w-[68ch] text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
               There is no undo and no backup to restore from. If you only want to stop getting students for a while,
               hide your profile on Settings instead — that keeps everything and you can switch it back on.
             </p>
-            <div className="flex flex-wrap gap-2">
+            <div className="mt-1 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
               <Link href="/tutor/settings" {...tutorButton("primary")}>
                 Hide my profile instead
               </Link>
