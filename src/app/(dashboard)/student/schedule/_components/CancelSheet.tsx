@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 
-import { InlineError, Money, Spine, StatusDot, studentButton } from "@/components/student";
+import { InlineError, Money, Sheet, Spine, StatusDot, studentButton } from "@/components/student";
 import {
   cancellationOutcome,
   minorFromAmount,
@@ -44,7 +44,7 @@ import { whenLabel } from "./when";
 
 type Policy = { freeHours: number; lateFeePercent: number; consumesSession: boolean };
 
-/** §10: the sheet slides up over 220ms and away over 120ms; under reduced motion it only fades. */
+/** §10: the sheet leaves over 120ms (the kit `Sheet` plays it); under reduced motion it only fades. */
 const OUT_MS = 120;
 
 export function CancelSheet({
@@ -65,7 +65,6 @@ export function CancelSheet({
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const first = useRef<HTMLButtonElement>(null);
 
   /**
    * Frozen at open. See (2) in the header.
@@ -107,29 +106,18 @@ export function CancelSheet({
 
   /**
    * Leaving plays the 120ms exit before the caller unmounts the sheet. Every
-   * way out goes through here: Escape, the scrim, "Keep the class", and done.
+   * way out goes through here: Escape, the backdrop, "Keep the class", and done.
+   *
+   * Focus is the native dialog's: it starts on "Keep the class" (the
+   * `data-autofocus` below) once, when the sheet opens, and stays trapped
+   * inside it. The board ticks once a minute and hands down a new `onClose`
+   * each time; nothing here re-runs on that, so a note being typed keeps focus.
    */
   const [leaving, setLeaving] = useState(false);
   const leave = useCallback((then: () => void) => {
     setLeaving(true);
     setTimeout(then, OUT_MS);
   }, []);
-
-  // The sheet takes focus once, when it opens, so a keyboard user is not left
-  // tabbing through the page behind it. Not on every render: the board ticks
-  // once a minute and hands down a new `onClose` each time, which would pull
-  // focus out of the note being typed.
-  useEffect(() => {
-    first.current?.focus();
-  }, []);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") leave(onClose);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [leave, onClose]);
 
   const when = whenLabel(klass.scheduledAt, zone, quotedAt);
   const moving = action === "reschedule";
@@ -201,195 +189,178 @@ export function CancelSheet({
   };
 
   return (
-    <div
-      className={`fixed inset-0 z-50 flex items-end justify-center animate-[st-fade_220ms_var(--st-ease)_backwards] transition-opacity duration-120 sm:items-center ${
-        leaving ? "opacity-0" : ""
-      }`}
-      style={{ background: "var(--ac-scrim)" }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) leave(onClose);
-      }}
+    <Sheet
+      labelledBy="cancel-sheet-title"
+      onClose={() => leave(onClose)}
+      leaving={leaving}
+      className="sm:max-w-lg"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="cancel-sheet-title"
-        className={`max-h-[90vh] w-full max-w-[32rem] overflow-y-auto rounded-t-[var(--ac-radius)] border px-4 pb-6 pt-5 animate-[st-sheet_220ms_var(--st-ease)_backwards] transition-[opacity,translate] duration-120 motion-reduce:animate-[st-fade_220ms_var(--st-ease)_backwards] sm:rounded-[var(--ac-radius)] sm:px-6 ${
-          leaving ? "translate-y-4 opacity-0 motion-reduce:translate-y-0" : ""
-        }`}
-        style={{
-          borderColor: "var(--ac-line)",
-          background: "var(--ac-surface)",
-          boxShadow: "var(--st-shadow-2)",
-        }}
-      >
-        <Spine state={outcome && !outcome.waived ? "attention" : "active"}>
-          <p className="ac-section ac-num">{when}</p>
-          <h2
-            id="cancel-sheet-title"
-            className="st-display mt-1 text-[1.375rem] font-bold leading-tight"
-            style={{ color: "var(--ac-navy-900)" }}
-          >
-            {title}
-          </h2>
-          <p className="mt-1 min-w-0 break-words" style={{ color: "var(--ac-ink-2)" }}>
-            {klass.subject} · {klass.tutorName}
-          </p>
-        </Spine>
+      <Spine state={outcome && !outcome.waived ? "attention" : "active"}>
+        <p className="ac-section ac-num">{when}</p>
+        <h2
+          id="cancel-sheet-title"
+          className="st-display mt-1 text-[1.375rem] font-bold leading-tight"
+          style={{ color: "var(--ac-navy-900)" }}
+        >
+          {title}
+        </h2>
+        <p className="mt-1 min-w-0 break-words" style={{ color: "var(--ac-ink-2)" }}>
+          {klass.subject} · {klass.tutorName}
+        </p>
+      </Spine>
 
-        <div className="mt-5 rounded-[var(--ac-radius-sm)] p-4" style={{ background: "var(--ac-surface-2)" }}>
-          {outcome ? (
-            <>
-              <StatusDot tone={outcome.waived ? "ok" : "warn"} label={outcome.waived ? "No charge" : "You will be charged"} />
-              <p
-                className="st-display mt-1.5 text-[1.75rem] font-bold leading-none"
-                style={{ color: "var(--ac-navy-900)" }}
-              >
-                {/*
-                 * `feeLabel`, not `Money`. The label is built from `feeMinor`
-                 * inside `cancellationOutcome`, so the figure on screen and the
-                 * figure in the ledger cannot drift apart. Formatting it again
-                 * here would be the second opinion that module exists to stop.
-                 */}
-                {outcome.feeLabel}
-              </p>
-              <p className="ac-num mt-2.5" style={{ color: "var(--ac-ink-2)" }}>
-                {direct
-                  ? outcome.reason
-                  : moving
-                  ? `Nothing is charged now. If this class is moved inside the ${policy.freeHours}-hour notice period, this is the fee that applies. ${outcome.reason}`
-                  : outcome.reason}
-              </p>
-              {outcome.consumesSession && !moving && (
-                <p className="mt-2 font-semibold" style={{ color: "var(--ac-ink)" }}>
-                  This class also comes off your package.
-                </p>
-              )}
-              {klass.sessionValue !== null && !outcome.waived && (
-                <p className="ac-num mt-2 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
-                  The class is worth{" "}
-                  <Money amount={klass.sessionValue} currency={klass.currency} /> and the late fee is{" "}
-                  {policy.lateFeePercent}% of that.
-                </p>
-              )}
-            </>
-          ) : (
-            <>
-              <StatusDot tone="idle" label="No price on record" />
-              <p className="mt-1.5" style={{ color: "var(--ac-ink-2)" }}>
-                This class is not drawn from a package, so there is no price on record for it and we will not
-                guess one. Nothing is charged by this button. If anything is owed, the team will say so in
-                writing first.
-              </p>
-            </>
-          )}
-        </div>
-
-        {selfServe && slots === undefined && (
-          <p role="status" className="mt-4" style={{ color: "var(--ac-ink-2)" }}>
-            Finding your tutor&rsquo;s free times…
-          </p>
-        )}
-        {selfServe && Array.isArray(slots) && slots.length === 0 && (
-          <p className="mt-4" style={{ color: "var(--ac-ink-2)" }}>
-            Your tutor has no free time in the next two weeks. Ask to move it below and they will offer one.
-          </p>
-        )}
-        {slotError && (
-          <p className="mt-4" style={{ color: "var(--ac-ink-2)" }}>
-            {slotError} You can still ask to move it below.
-          </p>
-        )}
-        {direct && (
-          <fieldset className="mt-4">
-            <legend className="text-[length:var(--ac-text-sm)] font-semibold" style={{ color: "var(--ac-ink-2)" }}>
-              Pick a new time (shown in your time zone)
-            </legend>
-            <div className="mt-2 grid max-h-[40vh] grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2">
-              {slots.map((iso) => {
-                const label = whenLabel(new Date(iso), zone, quotedAt);
-                const picked = chosen === iso;
-                return (
-                  <label
-                    key={iso}
-                    className="ac-num flex min-h-11 cursor-pointer items-center gap-2.5 rounded-[var(--ac-radius-sm)] border px-3"
-                    style={{
-                      borderColor: picked ? "var(--ac-navy-500)" : "var(--st-line-input)",
-                      background: picked ? "var(--ac-surface-2)" : "var(--ac-surface)",
-                      boxShadow: picked ? "inset 0 0 0 1px var(--ac-navy-500)" : undefined,
-                      color: "var(--ac-ink)",
-                    }}
-                  >
-                    <input
-                      type="radio"
-                      name="reschedule-slot"
-                      value={iso}
-                      checked={picked}
-                      onChange={() => setChosen(iso)}
-                    />
-                    <span className="min-w-0 truncate">{label}</span>
-                  </label>
-                );
-              })}
-            </div>
-          </fieldset>
-        )}
-
-        <label className="mt-5 block">
-          <span className="text-[length:var(--ac-text-sm)] font-semibold" style={{ color: "var(--ac-ink-2)" }}>
-            {moving && !direct ? "When would suit you? (optional)" : "Tell your tutor why (optional)"}
-          </span>
-          <textarea
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            rows={3}
-            maxLength={500}
-            className="mt-1.5 w-full rounded-[var(--ac-radius-sm)] border px-3 py-2.5 max-md:text-[16px]"
-            style={{
-              borderColor: "var(--st-line-input)",
-              background: "var(--ac-surface)",
-              color: "var(--ac-ink)",
-            }}
-            placeholder={moving ? "Any afternoon after 5pm would work." : "Something came up at school."}
-          />
-        </label>
-
-        {error && (
-          <div className="mt-3">
-            <InlineError>{error}</InlineError>
-          </div>
-        )}
-
-        <div className="mt-5 flex flex-col gap-2 sm:flex-row-reverse">
-          <button
-            type="button"
-            onClick={confirm}
-            disabled={pending || (selfServe && slots === undefined) || (direct && !chosen)}
-            {...studentButton("primary", "w-full sm:w-auto")}
-          >
-            {pending
-              ? "Working…"
-              : direct
-                ? outcome && !outcome.waived
-                  ? `Move it — ${outcome.feeLabel}`
-                  : "Move it"
+      <div className="mt-5 rounded-[var(--ac-radius-sm)] p-4" style={{ background: "var(--ac-surface-2)" }}>
+        {outcome ? (
+          <>
+            <StatusDot tone={outcome.waived ? "ok" : "warn"} label={outcome.waived ? "No charge" : "You will be charged"} />
+            <p
+              className="st-display mt-1.5 text-[1.75rem] font-bold leading-none"
+              style={{ color: "var(--ac-navy-900)" }}
+            >
+              {/*
+               * `feeLabel`, not `Money`. The label is built from `feeMinor`
+               * inside `cancellationOutcome`, so the figure on screen and the
+               * figure in the ledger cannot drift apart. Formatting it again
+               * here would be the second opinion that module exists to stop.
+               */}
+              {outcome.feeLabel}
+            </p>
+            <p className="ac-num mt-2.5" style={{ color: "var(--ac-ink-2)" }}>
+              {direct
+                ? outcome.reason
                 : moving
-                ? "Ask to move it"
-                : outcome
-                  ? `Cancel it — ${outcome.feeLabel}`
-                  : "Cancel it"}
-          </button>
-          <button
-            ref={first}
-            type="button"
-            onClick={() => leave(onClose)}
-            disabled={pending}
-            {...studentButton("ghost", "w-full sm:w-auto")}
-          >
-            Keep the class
-          </button>
-        </div>
+                ? `Nothing is charged now. If this class is moved inside the ${policy.freeHours}-hour notice period, this is the fee that applies. ${outcome.reason}`
+                : outcome.reason}
+            </p>
+            {outcome.consumesSession && !moving && (
+              <p className="mt-2 font-semibold" style={{ color: "var(--ac-ink)" }}>
+                This class also comes off your package.
+              </p>
+            )}
+            {klass.sessionValue !== null && !outcome.waived && (
+              <p className="ac-num mt-2 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+                The class is worth{" "}
+                <Money amount={klass.sessionValue} currency={klass.currency} /> and the late fee is{" "}
+                {policy.lateFeePercent}% of that.
+              </p>
+            )}
+          </>
+        ) : (
+          <>
+            <StatusDot tone="idle" label="No price on record" />
+            <p className="mt-1.5" style={{ color: "var(--ac-ink-2)" }}>
+              This class is not drawn from a package, so there is no price on record for it and we will not
+              guess one. Nothing is charged by this button. If anything is owed, the team will say so in
+              writing first.
+            </p>
+          </>
+        )}
       </div>
-    </div>
+
+      {selfServe && slots === undefined && (
+        <p role="status" className="mt-4" style={{ color: "var(--ac-ink-2)" }}>
+          Finding your tutor&rsquo;s free times…
+        </p>
+      )}
+      {selfServe && Array.isArray(slots) && slots.length === 0 && (
+        <p className="mt-4" style={{ color: "var(--ac-ink-2)" }}>
+          Your tutor has no free time in the next two weeks. Ask to move it below and they will offer one.
+        </p>
+      )}
+      {slotError && (
+        <p className="mt-4" style={{ color: "var(--ac-ink-2)" }}>
+          {slotError} You can still ask to move it below.
+        </p>
+      )}
+      {direct && (
+        <fieldset className="mt-4">
+          <legend className="text-[length:var(--ac-text-sm)] font-semibold" style={{ color: "var(--ac-ink-2)" }}>
+            Pick a new time (shown in your time zone)
+          </legend>
+          <div className="mt-2 grid max-h-[40vh] grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2">
+            {slots.map((iso) => {
+              const label = whenLabel(new Date(iso), zone, quotedAt);
+              const picked = chosen === iso;
+              return (
+                <label
+                  key={iso}
+                  className="ac-num flex min-h-11 cursor-pointer items-center gap-2.5 rounded-[var(--ac-radius-sm)] border px-3"
+                  style={{
+                    borderColor: picked ? "var(--ac-navy-500)" : "var(--st-line-input)",
+                    background: picked ? "var(--ac-surface-2)" : "var(--ac-surface)",
+                    boxShadow: picked ? "inset 0 0 0 1px var(--ac-navy-500)" : undefined,
+                    color: "var(--ac-ink)",
+                  }}
+                >
+                  <input
+                    type="radio"
+                    name="reschedule-slot"
+                    value={iso}
+                    checked={picked}
+                    onChange={() => setChosen(iso)}
+                  />
+                  <span className="min-w-0 truncate">{label}</span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+      )}
+
+      <label className="mt-5 block">
+        <span className="text-[length:var(--ac-text-sm)] font-semibold" style={{ color: "var(--ac-ink-2)" }}>
+          {moving && !direct ? "When would suit you? (optional)" : "Tell your tutor why (optional)"}
+        </span>
+        <textarea
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          rows={3}
+          maxLength={500}
+          className="mt-1.5 w-full rounded-[var(--ac-radius-sm)] border px-3 py-2.5 max-md:text-[16px]"
+          style={{
+            borderColor: "var(--st-line-input)",
+            background: "var(--ac-surface)",
+            color: "var(--ac-ink)",
+          }}
+          placeholder={moving ? "Any afternoon after 5pm would work." : "Something came up at school."}
+        />
+      </label>
+
+      {error && (
+        <div className="mt-3">
+          <InlineError>{error}</InlineError>
+        </div>
+      )}
+
+      <div className="mt-5 flex flex-col gap-2 sm:flex-row-reverse">
+        <button
+          type="button"
+          onClick={confirm}
+          disabled={pending || (selfServe && slots === undefined) || (direct && !chosen)}
+          {...studentButton("primary", "w-full sm:w-auto")}
+        >
+          {pending
+            ? "Working…"
+            : direct
+              ? outcome && !outcome.waived
+                ? `Move it — ${outcome.feeLabel}`
+                : "Move it"
+              : moving
+              ? "Ask to move it"
+              : outcome
+                ? `Cancel it — ${outcome.feeLabel}`
+                : "Cancel it"}
+        </button>
+        <button
+          data-autofocus
+          type="button"
+          onClick={() => leave(onClose)}
+          disabled={pending}
+          {...studentButton("ghost", "w-full sm:w-auto")}
+        >
+          Keep the class
+        </button>
+      </div>
+    </Sheet>
   );
 }

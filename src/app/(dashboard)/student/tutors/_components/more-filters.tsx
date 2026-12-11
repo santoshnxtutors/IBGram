@@ -12,10 +12,8 @@
 import { useRef, type ReactNode } from "react";
 import { SlidersHorizontal } from "lucide-react";
 
-import { studentButton } from "@/components/student";
+import { SHEET_CARD, SHEET_CARD_STYLE, SHEET_DIALOG, studentButton } from "@/components/student";
 import { cn } from "@/lib/utils";
-
-import { SHEET_CARD, SHEET_CARD_STYLE, SHEET_DIALOG } from "./book-demo";
 
 export function MoreFilters({
   set,

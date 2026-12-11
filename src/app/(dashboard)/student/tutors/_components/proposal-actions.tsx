@@ -25,7 +25,7 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
-import { Money, ProposalCard, StatusDot, Toast, studentButton } from "@/components/student";
+import { Money, ProposalCard, Sheet, StatusDot, Toast, studentButton } from "@/components/student";
 import { threadHref } from "@/components/threads/deep-link";
 import {
   STATE_LABELS,
@@ -38,7 +38,7 @@ import {
   type StudentProposal,
 } from "@/lib/student/proposals";
 
-import { BookDemoSheet, Sheet, type BookTarget } from "./book-demo";
+import { BookDemoSheet, type BookTarget } from "./book-demo";
 import { requestATutorChange, respondToProposal } from "../actions";
 import { WhenLocal } from "./viewer-clock";
 

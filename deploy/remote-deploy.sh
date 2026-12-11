@@ -40,6 +40,7 @@ init() {
   LEGACY="node_modules src backend shared authentication database scripts package.json package-lock.json next.config.ts tsconfig.json .npmrc ecosystem.config.js"
   failed_release="" # a new release that can still be thrown away
   temp_names=""     # PM2 apps started only for a health check
+  standby_secs=0    # how long the new release took to pass on the standby ports
   probe_body="$(mktemp)"
 }
 
@@ -464,12 +465,15 @@ standby_check() {
   port_free "$sb_next" && port_free "$sb_back" ||
     die "standby port $sb_next or $sb_back is held by something outside PM2."
   say "Health-checking the new release on standby ports $sb_next and $sb_back..."
+  local t0=$SECONDS
   pm2_start "$target" standby
   if ! wait_healthy "$sb_back" "$sb_next"; then
     say "The new release failed its health check. The old release is still serving."
     show_logs $temp_names
     return 1
   fi
+  standby_secs=$((SECONDS - t0))
+  say "Passed on the standby ports after ${standby_secs}s."
 }
 
 # restart_from DIR: replace each live app (DEPLOY_SLOTS=1) by DIR's, one at a
@@ -499,9 +503,15 @@ switch_main() {
 
   critical
   set_ports "$target" main
-  # The same code just passed the standby check, so 30 s is plenty; longer only
-  # extends the outage before the rollback below.
-  if restart_from "$target" 30; then
+  # The same code just passed the standby check, so it usually answers in about
+  # 5 s and 30 s is plenty: longer only extends the outage before the rollback
+  # below. A busy box slows both boots alike (11 Dec: 41 s on standby, then no
+  # answer in 30 s here, and 43 s for the old release to come back), so allow
+  # twice the standby time, within HEALTH_TIMEOUT.
+  local boot_wait=$((standby_secs * 2))
+  [ "$boot_wait" -ge 30 ] || boot_wait=30
+  [ "$boot_wait" -le "$HEALTH_TIMEOUT" ] || boot_wait=$HEALTH_TIMEOUT
+  if restart_from "$target" "$boot_wait"; then
     pm2_delete $temp_names
     temp_names=""
     drop_others $(apps_of "$target" main | cut -d' ' -f1)

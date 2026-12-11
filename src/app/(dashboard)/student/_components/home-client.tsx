@@ -618,17 +618,20 @@ export function StudentHomeClient({
           {loading ? (
             <Skeleton lines={2} height={64} label="Loading what needs you" />
           ) : (
-            <WorkColumn
-              items={workItems}
-              empty={null}
-              footer={
-                workItems.length > 0 && (
-                  <Link href="/student/schedule" {...studentButton("quiet")}>
-                    See everything in Classes
-                  </Link>
-                )
-              }
-            />
+            // §10: the queue rises 60ms after the hero, which mounts in the same render.
+            <div className="st-rise [animation-delay:60ms]">
+              <WorkColumn
+                items={workItems}
+                empty={null}
+                footer={
+                  workItems.length > 0 && (
+                    <Link href="/student/schedule" {...studentButton("quiet")}>
+                      See everything in Classes
+                    </Link>
+                  )
+                }
+              />
+            </div>
           )}
           {!loading && renewal && work.some((item) => item.id === "pay-sessions") && (
             <div id="home-renew" className="mt-4 min-w-0 scroll-mt-20">

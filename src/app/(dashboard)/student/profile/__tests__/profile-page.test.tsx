@@ -7,7 +7,8 @@ import { fireEvent, render, screen } from "@testing-library/react";
  *
  *   1. A failed read says so in §9's words, offers Try again, and shows no
  *      form — a blank form saved over a real profile would erase it.
- *   2. A save is confirmed by a toast.
+ *   2. A save is confirmed by a toast, and "Browse tutors" appears beside
+ *      Save. The first save says the team will be in touch.
  *   3. A refused save is said beside the Save button, where the press was.
  */
 
@@ -84,7 +85,26 @@ describe("the profile page", () => {
     fireEvent.submit((await screen.findByRole("button", { name: "Save changes" })).closest("form")!);
 
     expect(await screen.findByText("Profile saved.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Browse tutors" })).toHaveAttribute("href", "/student/tutors/");
     expect(h.saveMyStudentProfile).toHaveBeenCalledWith(expect.objectContaining({ city: "Dubai", subjects: ["Physics"] }));
+  });
+
+  it("says the team will be in touch after the first save, and only then", async () => {
+    h.fetchMyStudentProfile.mockResolvedValue({ profile: null });
+    h.saveMyStudentProfile.mockResolvedValue({ profile: PROFILE });
+
+    render(<Page />);
+    const save = await screen.findByRole("button", { name: "Save profile" });
+    expect(screen.queryByRole("link", { name: "Browse tutors" })).toBeNull();
+
+    fireEvent.change(screen.getByLabelText(/Subjects you need help with/), { target: { value: "Physics" } });
+    fireEvent.submit(save.closest("form")!);
+
+    expect(await screen.findByText("Saved. Our team will contact you to match a tutor.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Browse tutors" })).toHaveAttribute("href", "/student/tutors/");
+
+    fireEvent.submit(screen.getByRole("button", { name: "Save changes" }).closest("form")!);
+    expect(await screen.findByText("Profile saved.")).toBeInTheDocument();
   });
 
   it("says why a save was refused beside the Save button", async () => {

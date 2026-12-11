@@ -26,9 +26,9 @@
  * F11). It docks to the bottom on a phone and sits centred on a desktop.
  */
 
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useState } from "react";
 
-import { InlineError, Toast, studentButton } from "@/components/student";
+import { InlineError, Sheet, Toast, studentButton } from "@/components/student";
 import { createBooking } from "@/lib/bookings/api";
 import { MINOR_CONSENT_STATEMENT } from "@/lib/student/privacy";
 import type { AvailabilitySlot } from "@/lib/student/tutor-filters";
@@ -48,83 +48,6 @@ const fieldStyle = {
 } as const;
 
 const LABEL = "block font-semibold";
-
-/** A sheet's two layers, shared with "More filters": docked to the bottom on a phone, centred above. */
-export const SHEET_DIALOG =
-  "m-0 mt-auto max-h-[92dvh] w-full max-w-full border-0 bg-transparent p-0 backdrop:bg-[rgba(11,21,48,0.55)] sm:m-auto sm:max-w-md";
-export const SHEET_CARD =
-  "st-rise max-h-[92dvh] overflow-y-auto rounded-t-[var(--ac-radius)] px-5 pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:rounded-[var(--ac-radius)] sm:p-6";
-export const SHEET_CARD_STYLE = {
-  background: "var(--ac-surface)",
-  color: "var(--ac-ink)",
-  boxShadow: "var(--st-shadow-sheet)",
-} as const;
-
-/**
- * A modal sheet: a native `<dialog>` shown with `showModal()`.
- *
- * Mounted only while open, so opening is the mount and closing is the parent
- * unmounting it. `close()` in the cleanup is what hands focus back to the
- * button that opened it. Escape and a tap on the backdrop call `onClose`.
- *
- * `[data-autofocus]` names the control to start on: React's `autoFocus` fires
- * before `showModal()`, while the dialog is still closed, so it would land on
- * nothing and the browser would pick the first control instead.
- */
-export function Sheet({
-  labelledBy,
-  onClose,
-  children,
-}: {
-  labelledBy: string;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  // Where the press began. A drag that starts in a field and ends on the
-  // backdrop also clicks the dialog itself, and must not throw away the form.
-  const pressedBackdrop = useRef(false);
-
-  useLayoutEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (!dialog.open) {
-      // jsdom has no showModal; a real browser always does.
-      if (typeof dialog.showModal === "function") dialog.showModal();
-      else dialog.setAttribute("open", "");
-    }
-    dialog.querySelector<HTMLElement>("[data-autofocus]")?.focus();
-    return () => {
-      if (dialog.open && typeof dialog.close === "function") dialog.close();
-    };
-  }, []);
-
-  return (
-    <dialog
-      ref={ref}
-      aria-labelledby={labelledBy}
-      // Escape and the cleanup both end in `close`. StrictMode's dev remount
-      // reopens the dialog before that event lands, so only a dialog that is
-      // still shut counts as closed.
-      onClose={(event) => {
-        if (!event.currentTarget.open) onClose();
-      }}
-      // The card fills the dialog box, so a press that lands on the box
-      // itself landed on the backdrop.
-      onPointerDown={(event) => {
-        pressedBackdrop.current = event.target === event.currentTarget;
-      }}
-      onClick={(event) => {
-        if (pressedBackdrop.current && event.target === event.currentTarget) onClose();
-      }}
-      className={SHEET_DIALOG}
-    >
-      <div className={SHEET_CARD} style={SHEET_CARD_STYLE}>
-        {children}
-      </div>
-    </dialog>
-  );
-}
 
 export type BookTarget = {
   tutorId: string;

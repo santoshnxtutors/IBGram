@@ -246,8 +246,9 @@ html:has(.student-ui) {
   100% { box-shadow: 0 0 0 0 rgba(246, 135, 31, 0); }
 }
 
+/* §10 page load: fade up 8px over 200ms. Home starts its queue 60ms after the hero. */
 .student-ui .st-rise {
-  animation: st-rise 320ms var(--st-ease) both;
+  animation: st-rise 200ms var(--st-ease) both;
 }
 
 .student-ui .st-grow {

@@ -240,7 +240,8 @@ function StudentProfileForm() {
   // Bumped by Try again; the effect re-runs the read.
   const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+  // The toast's words after a save, and the cue for "Browse tutors" beside Save.
+  const [saved, setSaved] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -290,7 +291,7 @@ function StudentProfileForm() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    setSaved(false);
+    setSaved(null);
     const subjectList = subjects
       .split(",")
       .map((s) => s.trim())
@@ -300,8 +301,9 @@ function StudentProfileForm() {
     setSaving(true);
     try {
       await saveMyStudentProfile({ ...form, subjects: subjectList });
+      // The first save is the one the team acts on; later ones are edits.
+      setSaved(isNew ? "Saved. Our team will contact you to match a tutor." : "Profile saved.");
       setIsNew(false);
-      setSaved(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save your profile.");
     } finally {
@@ -515,15 +517,21 @@ function StudentProfileForm() {
 
         {/* On a phone the Save stays in reach, in a bar above the bottom tabs;
             at the end of the form it settles into place, below the last field. */}
-        <div className="sticky bottom-[calc(var(--student-tabs-h)+env(safe-area-inset-bottom))] z-10 -mx-4 border-t border-[var(--ac-line)] bg-[var(--ac-surface)] px-4 py-3 md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
-          {error && <InlineError className="mb-3">{error}</InlineError>}
-          <button type="submit" disabled={saving} {...studentButton("primary", "w-full sm:w-auto sm:px-8")}>
+        <div className="sticky bottom-[calc(var(--student-tabs-h)+env(safe-area-inset-bottom))] z-10 -mx-4 flex flex-wrap gap-3 border-t border-[var(--ac-line)] bg-[var(--ac-surface)] px-4 py-3 md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
+          {error && <InlineError className="basis-full">{error}</InlineError>}
+          <button type="submit" disabled={saving} {...studentButton("primary", "flex-1 sm:flex-none sm:px-8")}>
             {saving ? "Saving…" : isNew ? "Save profile" : "Save changes"}
           </button>
+          {/* The next step once the profile is in, as the old banner had it. */}
+          {saved && (
+            <Link href="/student/tutors/" {...studentButton("ghost", "flex-1 sm:flex-none")}>
+              Browse tutors
+            </Link>
+          )}
         </div>
       </form>
 
-      {saved && <Toast message="Profile saved." onDone={() => setSaved(false)} />}
+      {saved && <Toast message={saved} />}
     </div>
   );
 }
