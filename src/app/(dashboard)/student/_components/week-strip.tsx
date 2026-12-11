@@ -89,11 +89,8 @@ export function WeekStrip({ days }: { days: readonly WeekDay[] }) {
           const hidden = day.classes.length - shown.length;
 
           return (
-            <li
-              key={day.date}
-              className="min-w-0 rounded-[var(--ac-radius-sm)] px-0.5 py-2 text-center"
-              style={day.isToday ? { background: "var(--ac-surface-2)" } : undefined}
-            >
+            // Today is the navy circle and its navy letter; no tinted column behind it.
+            <li key={day.date} className="min-w-0 px-0.5 py-2 text-center">
               <span aria-hidden className="block">
                 <span
                   className="block text-[length:var(--ac-text-xs)] font-semibold uppercase"

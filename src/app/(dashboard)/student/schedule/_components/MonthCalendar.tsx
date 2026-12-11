@@ -112,13 +112,10 @@ export function MonthCalendar({
                   color: day.inMonth ? "var(--ac-ink)" : "var(--ac-ink-3)",
                 }}
               >
+                {/* Today is bold navy, and says "today" in its name; no ring round it. */}
                 <span
-                  className="ac-num grid size-7 place-items-center rounded-full text-[length:var(--ac-text-sm)]"
-                  style={
-                    isToday
-                      ? { fontWeight: 700, color: "var(--ac-navy-900)", boxShadow: "inset 0 0 0 1.5px var(--ac-navy-500)" }
-                      : undefined
-                  }
+                  className="ac-num grid size-7 place-items-center text-[length:var(--ac-text-sm)]"
+                  style={isToday ? { fontWeight: 700, color: "var(--ac-navy-900)" } : undefined}
                 >
                   {Number(day.isoDate.slice(8))}
                 </span>

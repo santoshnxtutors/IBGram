@@ -283,9 +283,10 @@ const quietOnDark =
   "inline-flex min-h-11 items-center font-semibold underline decoration-[1.5px] underline-offset-[4px] text-[var(--st-hero-ink)] hover:text-[var(--st-hero-ink-2)]";
 
 /**
- * The no-class state: the white card variant of the same slot (§6.3), so the
- * top of Home keeps its shape and label whether or not there is a class.
- * Finding a tutor leads; asking us to find one is the other way in.
+ * The no-class state, in the same navy ticket as a booked class: the top of
+ * Home keeps its colour, shape and label either way, and matches the navy
+ * skeleton it loads under. Finding a tutor leads; asking us to find one is the
+ * quiet second way in.
  */
 export function NoNextClass({
   href = "/student/tutors",
@@ -301,31 +302,21 @@ export function NoNextClass({
   className?: string;
 }) {
   return (
-    <section
-      aria-label="Your next class"
-      data-state="idle"
-      className={cn("st-card st-rise relative isolate overflow-hidden p-5 sm:p-6", className)}
-    >
-      <BookMotif className="-right-4 -top-3 w-52" style={{ stroke: "var(--ac-azure-500)", opacity: 0.12 }} />
-      <p className="st-eyebrow">Up next</p>
-      <h2
-        className="st-display mt-3 text-[1.625rem] font-bold leading-tight sm:text-[2rem]"
-        style={{ color: "var(--ac-navy-900)" }}
-      >
-        {title}
-      </h2>
-      <p className="mt-2 max-w-[52ch]" style={{ color: "var(--ac-ink-2)" }}>
+    <Ticket state="idle" className={className}>
+      <Eyebrow state="idle">Up next</Eyebrow>
+      <h2 className="st-display mt-3 text-[1.625rem] font-bold leading-tight sm:text-[2rem]">{title}</h2>
+      <p className="mt-2 max-w-[52ch]" style={{ color: "var(--st-hero-ink-2)" }}>
         {children}
       </p>
-      <div className="mt-5 flex flex-wrap gap-3">
-        <Link href={href} {...studentButton("primary")}>
+      <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
+        <Link href={href} {...studentButton("go")}>
           {action}
         </Link>
-        <Link href="/student/requests" {...studentButton("ghost")}>
+        <Link href="/student/requests" className={quietOnDark}>
           Ask for a tutor
         </Link>
       </div>
-    </section>
+    </Ticket>
   );
 }
 

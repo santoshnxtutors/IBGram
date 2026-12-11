@@ -249,5 +249,8 @@ describe("with no next class", () => {
     );
     // §4.3: the same slot, so the top of Home does not jump between states.
     expect(container.querySelector("section")).toHaveAttribute("aria-label", "Your next class");
+    // And the same navy as a booked class and as the skeleton it loads under.
+    expect(container.querySelector("section")).toHaveClass("st-on-dark");
+    expect(section.getByRole("link", { name: "Ask for a tutor" })).toHaveAttribute("href", "/student/requests");
   });
 });
