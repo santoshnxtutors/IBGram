@@ -33,6 +33,15 @@ import { StudentHomeClient } from "./_components/home-client";
  */
 export const dynamic = "force-dynamic";
 
+/**
+ * Coming back to this tab within 30 seconds reuses the copy the browser already
+ * has instead of waiting on the server again. Anything the student changes runs
+ * a server action that calls revalidatePath, which drops the copy.
+ * A reused copy's clock starts up to 30 seconds behind and catches up on its
+ * next minute tick.
+ */
+export const unstable_dynamicStaleTime = 30;
+
 export default async function StudentHomePage() {
   const user = await getServerUser();
   // Signed out is the dashboard layout's job; this is the belt to its braces,

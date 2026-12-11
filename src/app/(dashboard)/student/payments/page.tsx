@@ -84,6 +84,13 @@ import { refundPolicy } from "./policy";
  */
 export const dynamic = "force-dynamic";
 
+/**
+ * Coming back to this tab within 30 seconds reuses the copy the browser already
+ * has instead of waiting on the server again. Anything the student changes runs
+ * a server action that calls revalidatePath, which drops the copy.
+ */
+export const unstable_dynamicStaleTime = 30;
+
 /** An invoice's state as a word and a dot. The word carries it; the dot is the glance. */
 const INVOICE_STATUS: Record<string, { word: string; tone: DotTone }> = {
   paid: { word: "Paid", tone: "ok" },
@@ -219,7 +226,20 @@ export default async function StudentPaymentsPage({
   if (!user) redirect("/login");
 
   const params = await searchParams;
-  const children = await loadChildren(user.id);
+  /**
+   * The usual visit, the viewer's own page and not a return from Checkout,
+   * reads the money alongside the households instead of after them. Whose
+   * money it is cannot depend on the households then: given no children,
+   * `childView` refuses every id but the viewer's own.
+   */
+  const ownVisit =
+    typeof params.paid !== "string" &&
+    typeof params.invoicePaid !== "string" &&
+    !childView(user.id, params.child, [], VIEW_SCOPES.money).refused;
+  const [children, ownMoney] = await Promise.all([
+    loadChildren(user.id),
+    ownVisit ? Promise.all([loadStudentMoney(user.id), loadStudentPackageTerms(user.id)]) : null,
+  ]);
   const { child, refused } = childView(user.id, params.child, children, VIEW_SCOPES.money);
 
   if (refused) {
@@ -264,10 +284,9 @@ export default async function StudentPaymentsPage({
   const paid = await settleReturn(invoiceOrder ?? (typeof params.paid === "string" ? params.paid : null), user.id);
   const banner = paid && (invoiceOrder ? INVOICE_BACK : RENEWAL_BACK)[paid];
 
-  const [money, terms] = await Promise.all([
-    loadStudentMoney(studentId),
-    loadStudentPackageTerms(studentId),
-  ]);
+  // Already read above on the usual visit, where `studentId` is the viewer.
+  const [money, terms] =
+    ownMoney ?? (await Promise.all([loadStudentMoney(studentId), loadStudentPackageTerms(studentId)]));
 
   /**
    * One clock for the page, taken by the loader at the moment it read the

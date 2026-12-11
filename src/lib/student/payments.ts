@@ -505,7 +505,9 @@ export async function loadStudentPackageTerms(
     }));
 
     /**
-     * Its own catch, not a member of a `Promise.all`.
+     * The support threads and the `Refund` rows both hang off the packages and
+     * not off each other, so the two are read together. The thread read keeps
+     * its own catch, so a missing table there cannot reject the pair.
      *
      * `Thread` is Phase 7's table and may not be migrated where `TuitionPackage`
      * is. If it is missing, the right outcome is a page that shows the packages
@@ -513,32 +515,37 @@ export async function loadStudentPackageTerms(
      * not switched on because a messaging table is behind.
      */
     let refundDeskReady = true;
-    const requests = packages.length
-      ? await prisma.thread
-          .findMany({
-            where: {
-              kind: "support",
-              contextType: "TuitionPackage",
-              contextId: { in: packages.map((row) => row.id) },
-              participants: { some: { userId: studentId, leftAt: null } },
-            },
-            /**
-             * Active first, then earliest — the same tie-break
-             * `supportThreadFor` documents and the same one
-             * `requestPackageRefund` posts into, so the state this page shows
-             * and the thread the button writes to are always the same row.
-             * ("active" sorts before "closed", which is why one clause does
-             * both.)
-             */
-            orderBy: [{ status: "asc" }, { createdAt: "asc" }],
-            select: { id: true, contextId: true, createdAt: true, firstStaffReplyAt: true, status: true },
-          })
-          .catch((error: unknown) => {
-            if (!isMissingSchema(error)) throw error;
-            refundDeskReady = false;
-            return [];
-          })
-      : [];
+    const [requests, refunds] = await Promise.all([
+      packages.length
+        ? prisma.thread
+            .findMany({
+              where: {
+                kind: "support",
+                contextType: "TuitionPackage",
+                contextId: { in: packages.map((row) => row.id) },
+                participants: { some: { userId: studentId, leftAt: null } },
+              },
+              /**
+               * Active first, then earliest — the same tie-break
+               * `supportThreadFor` documents and the same one
+               * `requestPackageRefund` posts into, so the state this page shows
+               * and the thread the button writes to are always the same row.
+               * ("active" sorts before "closed", which is why one clause does
+               * both.)
+               */
+              orderBy: [{ status: "asc" }, { createdAt: "asc" }],
+              select: { id: true, contextId: true, createdAt: true, firstStaffReplyAt: true, status: true },
+            })
+            .catch((error: unknown) => {
+              if (!isMissingSchema(error)) throw error;
+              refundDeskReady = false;
+              return [];
+            })
+        : [],
+      // The Refund row on each package's payment: the approval queue's record,
+      // and the state the family is actually waiting on.
+      refundsFor(packages.flatMap((row) => (row.paymentId ? [row.paymentId] : []))),
+    ]);
 
     // One request per package: the first row for each id wins, which the sort
     // above has already made the right one.
@@ -554,9 +561,6 @@ export async function loadStudentPackageTerms(
       });
     }
 
-    // The Refund row on each package's payment: the approval queue's record,
-    // and the state the family is actually waiting on.
-    const refunds = await refundsFor(packages.flatMap((row) => (row.paymentId ? [row.paymentId] : [])));
     for (const pkg of packages) {
       const refund = pkg.paymentId ? refunds.get(pkg.paymentId) : undefined;
       if (!refund) continue;

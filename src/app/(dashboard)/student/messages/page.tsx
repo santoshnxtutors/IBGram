@@ -27,6 +27,13 @@ import { MessagesSurface } from "./_components/MessagesSurface";
 export const metadata: Metadata = { title: "Messages" };
 export const dynamic = "force-dynamic";
 
+/**
+ * Coming back to this tab within 30 seconds reuses the copy the browser already
+ * has instead of waiting on the server again. Anything the student changes runs
+ * a server action that calls revalidatePath, which drops the copy.
+ */
+export const unstable_dynamicStaleTime = 30;
+
 export default async function StudentMessagesPage() {
   const user = await getServerUser();
   if (!user) redirect("/login");

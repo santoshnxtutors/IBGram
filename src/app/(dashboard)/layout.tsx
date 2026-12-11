@@ -53,12 +53,17 @@ export default async function DashboardLayout({
    * portal has a child to show, by the portal's own rule (`loadChildren`).
    * Tutors never get the student rail, so they skip the read. A failed read
    * hides the link rather than failing every dashboard page over it.
+   *
+   * Started here and awaited below together with the maintenance and view-as
+   * reads: none of the three needs another's answer, and awaiting them one by
+   * one held every fresh dashboard load for three database round trips before
+   * anything could paint.
    */
-  const parentView =
+  const parentViewRead =
     user.accountType !== "tutor" &&
-    (await loadChildren(user.id)
+    loadChildren(user.id)
       .then((children) => children.some((child) => child.studentId !== user.id))
-      .catch(() => false));
+      .catch(() => false);
 
   /**
    * Maintenance mode, and the reason it is enforced HERE and nowhere else.
@@ -84,9 +89,12 @@ export default async function DashboardLayout({
    * of this notice promises booked classes are unaffected, and it used to be
    * printed over the top of one in progress.
    */
-  const maintenance = await maintenanceState();
-  // Null unless this request is honoured as a view-as one (cached with the lookup above).
-  const viewing = await viewAsSession();
+  const [parentView, maintenance, viewing] = await Promise.all([
+    parentViewRead,
+    maintenanceState(),
+    // Null unless this request is honoured as a view-as one (cached with the lookup above).
+    viewAsSession(),
+  ]);
 
   return (
     <ViewingAsProvider user={viewing?.user ?? null}>

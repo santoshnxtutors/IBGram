@@ -253,7 +253,9 @@ function Ticket({
       aria-label="Your next class"
       data-state={state}
       className={cn(
-        "st-on-dark st-rise relative isolate overflow-hidden rounded-[var(--ac-radius)] p-5 sm:p-6",
+        // No entrance fade: it replaces a navy skeleton of the same size, and
+        // fading in from transparent flashed the canvas between the two.
+        "st-on-dark relative isolate overflow-hidden rounded-[var(--ac-radius)] p-5 sm:p-6",
         className,
       )}
       style={{ background: "var(--st-hero)", color: "var(--st-hero-ink)", boxShadow: "var(--st-shadow-hero)" }}

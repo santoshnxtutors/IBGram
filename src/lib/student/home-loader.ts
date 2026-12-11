@@ -11,10 +11,10 @@ import { attainmentBands, type AttainmentBand } from "@/lib/student/week";
  * What student Home reads from the database (studentplan.md Phase S1, §4.4).
  *
  * The shape and every rule here is `src/lib/student/payments.ts`: one
- * `Promise.all`, a P2021/P2022 guard matched on the CODE, and a degraded
- * result rather than a 500. Two things are deliberately different, and both
- * are because Home reads four tables from four different migrations instead of
- * three from one:
+ * `Promise.all` per round trip, a P2021/P2022 guard matched on the CODE, and
+ * a degraded result rather than a 500. Two things are deliberately different,
+ * and both are because Home reads four tables from four different migrations
+ * instead of three from one:
  *
  *   1. **Each source degrades on its own.** `notifications`, `classes`,
  *      `attendance` and `packages` are each `null` when their table is not
@@ -471,22 +471,28 @@ export async function loadStudentHome(
     ),
   ];
 
-  const topics =
+  // The second round trip. The syllabus needs the notes, the actor names need
+  // the notification ids and the photos need the booked tutors' logins: each
+  // only from the reads above, never from one another, so the three run
+  // together instead of one after the other.
+  const [topicRows, actors, photos] = await Promise.all([
     notes === null || subjectSlugs.length === 0
-      ? notes === null
-        ? null
-        : []
-      : ((await optional(() =>
+      ? null
+      : optional(() =>
           prisma.syllabusTopic.findMany({
             where: { subjectSlug: { in: subjectSlugs }, active: true },
             orderBy: { position: "asc" },
             select: { subjectName: true, topic: true },
           }),
-        )) ?? []);
+        ),
+    notifications ? actorNamesFor(notifications.map((row) => row.id)) : new Map<string, string>(),
+    bookedTutors?.length ? tutorPhotos(bookedTutors.map((row) => row.tutorId)) : null,
+  ]);
+  // Null only when the notes table is missing; [] when there was nothing to
+  // look up or the syllabus table is missing.
+  const topics = notes === null ? null : (topicRows ?? []);
 
   const reviewedTutors = new Set((myReviews ?? []).map((review) => review.tutorId));
-  const actors = notifications ? await actorNamesFor(notifications.map((row) => row.id)) : new Map<string, string>();
-  const photos = bookedTutors?.length ? await tutorPhotos(bookedTutors.map((row) => row.tutorId)) : null;
 
   return {
     now,

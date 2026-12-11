@@ -24,6 +24,13 @@ import { BUDGET_BANDS, loadRequestDesk, type MyRequest } from "./request-desk";
 export const metadata: Metadata = { title: "Ask for a tutor" };
 export const dynamic = "force-dynamic";
 
+/**
+ * Coming back to this tab within 30 seconds reuses the copy the browser already
+ * has instead of waiting on the server again. Anything the student changes runs
+ * a server action that calls revalidatePath, which drops the copy.
+ */
+export const unstable_dynamicStaleTime = 30;
+
 const CURRICULUM_LABEL: Record<string, string> = { IB: "IB", IGCSE: "IGCSE", BOTH: "IB and IGCSE" };
 
 const MODE_LABEL: Record<string, string> = {

@@ -88,6 +88,15 @@ import { ResourcesList } from "./_components/ResourcesList";
 
 export const dynamic = "force-dynamic";
 
+/**
+ * Coming back to this tab within 30 seconds reuses the copy the browser already
+ * has instead of waiting on the server again. Anything the student changes runs
+ * a server action that calls revalidatePath, which drops the copy.
+ * A reused copy's clock starts up to 30 seconds behind and catches up on its
+ * next minute tick.
+ */
+export const unstable_dynamicStaleTime = 30;
+
 /** The two sections drawn here after the board, so the board's jump bar reaches them too. */
 const PAGE_LINKS = [
   { id: "where-you-are", label: "Where you are" },
@@ -120,7 +129,19 @@ export default async function StudentClassesPage({
         }
       : null;
 
-  const [children, policy] = await Promise.all([loadChildren(user.id), activeCancellationPolicy()]);
+  /**
+   * The viewer's own page (no `?child=`, or their own id) is known before the
+   * family rows arrive: `childView` answers it without reading them, and with
+   * an empty list it refuses everything else. So the own page's classes are
+   * read beside the family read rather than after it. A child's still wait
+   * for `childView` below, so a refusal reads nothing.
+   */
+  const ownPage = !childView(user.id, asked, [], VIEW_SCOPES.classes).refused;
+  const [children, policy, ownReads] = await Promise.all([
+    loadChildren(user.id),
+    activeCancellationPolicy(),
+    ownPage ? Promise.all([loadStudentClasses(user.id, month), loadAttainment(user.id)]) : null,
+  ]);
   const { child, refused } = childView(user.id, asked, children, VIEW_SCOPES.classes);
 
   if (refused) {
@@ -151,11 +172,15 @@ export default async function StudentClassesPage({
   }
 
   // Whose classes are on screen: the child the family rules just allowed, or
-  // the viewer. Every query in the loader is keyed to this one id.
-  const [data, attainment] = await Promise.all([
-    loadStudentClasses(child?.studentId ?? user.id, month),
-    loadAttainment(child?.studentId ?? user.id),
-  ]);
+  // the viewer. Every query in the loader is keyed to this one id; the own
+  // page's were already read under `user.id` above.
+  const [data, attainment] =
+    !child && ownReads
+      ? ownReads
+      : await Promise.all([
+          loadStudentClasses(child?.studentId ?? user.id, month),
+          loadAttainment(child?.studentId ?? user.id),
+        ]);
 
   if (child) {
     const childName = child.name ?? "your child";

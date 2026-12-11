@@ -64,6 +64,13 @@ import { SecurityPanel } from "./_components/security-panel";
 export const dynamic = "force-dynamic";
 
 /**
+ * Coming back to this tab within 30 seconds reuses the copy the browser already
+ * has instead of waiting on the server again. Anything the student changes runs
+ * a server action that calls revalidatePath, which drops the copy.
+ */
+export const unstable_dynamicStaleTime = 30;
+
+/**
  * The sections, in the order people look for them (docs/designstudent.md §7):
  * who you are and how you sign in first, deleting the account last. `chip` is
  * the short form for the phone's jump bar.

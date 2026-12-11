@@ -418,7 +418,29 @@ async function loadPhase8(
     ]);
 
     const homeworkMarks = latestHomeworkMark(events);
-    const cancelledBy = await cancelledByOf(sessions.filter((row) => row.status === "cancelled").map((row) => row.id));
+
+    /**
+     * The two follow-up reads, keyed on the session rows above and run side by
+     * side because neither needs the other: who cancelled, and one batched
+     * Studio read for the doubts behind the homework.
+     *
+     * The Studio read is asked only about classes whose homework holds a
+     * doubt-shaped line, behind the share gate: the same test the `homework`
+     * field below applies (the latest note, once the tutor has shared it), so
+     * an unshared note contributes no ids and no snapshot. A student whose
+     * tutor never accepted a doubt makes no Studio query at all.
+     */
+    const [cancelledBy, doubtsBySession] = await Promise.all([
+      cancelledByOf(sessions.filter((row) => row.status === "cancelled").map((row) => row.id)),
+      doubtsForSessions(
+        sessions
+          .filter((row) => {
+            const note = row.lessonNotes[0];
+            return note?.sharedWithParent === true && note.homework?.includes(DOUBT_MARK);
+          })
+          .map((row) => row.id),
+      ),
+    ]);
 
     const classes: StudentClass[] = sessions.map((row) => {
       const note = row.lessonNotes[0] ?? null;
@@ -495,16 +517,11 @@ async function loadPhase8(
       }));
 
     /**
-     * One batched read for the whole page, after the classes rather than
-     * beside them: it is keyed on the session ids the query above returned.
-     *
-     * Only the classes whose homework holds a doubt-shaped line, which is also
-     * the share gate — `homework` is already null for a note the tutor has not
-     * shared, so an unshared note contributes no ids and no snapshot. A
-     * student whose tutor never accepted a doubt makes no Studio query at all.
+     * The doubts read above, matched to the homework lines they became. These
+     * are the classes it was asked about, now through the shaped rows, whose
+     * `homework` is already null for a note the tutor has not shared.
      */
     const withHomework = classes.filter((row) => row.homework?.includes(DOUBT_MARK));
-    const doubtsBySession = await doubtsForSessions(withHomework.map((row) => row.id));
     const homeworkDoubts: StudentHomeworkDoubt[] = withHomework.flatMap((row) =>
       doubtsInHomework(row.homework, doubtsBySession.get(row.id) ?? []).map((doubt) => ({
         ...doubt,
