@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useId, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
+import { ArrowRight, MoreHorizontal } from "lucide-react";
 
 import { BoardStill } from "@/app/(dashboard)/studio/[sessionId]/BoardStill";
 import {
@@ -31,13 +32,20 @@ import {
 } from "@/lib/student/attendance";
 import { formatMinor, minorFromAmount, type CancellationAction } from "@/lib/student/cancellation";
 import type { StudentClass, StudentHomeworkDoubt } from "@/lib/student/classes-loader";
-import { formatClassTime, viewerTimeZone } from "@/lib/student/timezone";
+import {
+  addLocalDays,
+  formatClassTime,
+  localParts,
+  startOfLocalWeek,
+  viewerTimeZone,
+} from "@/lib/student/timezone";
 import type { MyHomework } from "@/lib/tutor/homework";
 
 import { reportNobodyJoinedAction, setHomeworkDoneAction } from "../actions";
 import { CancelSheet } from "./CancelSheet";
 import { HandIn } from "./HandIn";
 import { loadMyHomeworkAction } from "./homework-actions";
+import { longDate } from "./month";
 import { MonthCalendar } from "./MonthCalendar";
 import { endOf, joinable, nobodyJoined, statusOf } from "./row-state";
 import { dayInline, When, whenLabel } from "./when";
@@ -83,9 +91,6 @@ const GRID_WEEKS = 8;
 
 /** Past classes listed before "Show all". */
 const PAST_SHOWN = 5;
-
-/** The "Next 7 days" homework group. */
-const WEEK_MS = 7 * 24 * 60 * 60_000;
 
 type Policy = { freeHours: number; lateFeePercent: number; consumesSession: boolean };
 
@@ -145,6 +150,7 @@ export function ClassesBoard({
   rateId,
   month = null,
   pageLinks = [],
+  arrival = null,
 }: {
   classes: StudentClass[];
   attendance: AttendanceRecord[];
@@ -160,11 +166,29 @@ export function ClassesBoard({
   month?: string | null;
   /** The sections the page draws after this board, so the jump bar reaches them too. */
   pageLinks?: JumpLink[];
+  /** `?class=<id>&do=reschedule|cancel`: Home's Reschedule and "Can't make it" (decision W3). */
+  arrival?: { classId: string; action: CancellationAction | null } | null;
 }) {
   const [now, setNow] = useState(serverNow);
   const [zone, setZone] = useState<string | null>(null);
   const [view, setView] = useState<"list" | "month">(month ? "month" : "list");
-  const [sheet, setSheet] = useState<{ klass: StudentClass; action: CancellationAction } | null>(null);
+
+  /**
+   * Home's Reschedule and "Can't make it" open that class's sheet here, once,
+   * when the class is still upcoming: the only rows that offer either. Any
+   * other arrival brings the row into view instead, if it is on the page.
+   * Decided at mount, against the instant the rows were read.
+   */
+  const [arrived] = useState(() => {
+    if (!arrival) return null;
+    const row = arrival.action
+      ? classes.find((one) => one.id === arrival.classId && one.status !== "rescheduled" && !isPast(one, serverNow))
+      : undefined;
+    return { classId: arrival.classId, sheet: row && arrival.action ? { klass: row, action: arrival.action } : null };
+  });
+  const [sheet, setSheet] = useState<{ klass: StudentClass; action: CancellationAction } | null>(
+    arrived?.sheet ?? null,
+  );
   const [toast, setToast] = useState<{ message: string; tone: ToastTone } | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [tracked, setTracked] = useState<Awaited<ReturnType<typeof loadMyHomeworkAction>> | null>(null);
@@ -195,6 +219,26 @@ export function ClassesBoard({
   }, []);
 
   /**
+   * The arrival, finished once the zone is known (the rows and the sheet are
+   * drawn from then on): scroll to the row when no sheet opened, then drop the
+   * two params without a navigation, so a refresh does not open it again.
+   */
+  useEffect(() => {
+    if (zone === null || !arrived) return;
+    if (!arrived.sheet) {
+      const row = document.getElementById(`class-${arrived.classId}`);
+      // Older past classes sit folded under "Show all"; unfold them first.
+      const folded = row?.closest("details");
+      if (folded) folded.open = true;
+      row?.scrollIntoView?.({ block: "center" });
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.delete("class");
+    url.searchParams.delete("do");
+    window.history.replaceState(null, "", url);
+  }, [zone, arrived]);
+
+  /**
    * The tracked half of the homework: due dates, files, what was handed in.
    *
    * The same `.then()` shape as the zone, for the same reasons. Read again
@@ -209,7 +253,12 @@ export function ClassesBoard({
         if (live) setTracked(result);
       },
       () => {
-        if (live) setTracked({ ok: false, error: "Due dates and handed-in work did not load." });
+        if (live) {
+          setTracked({
+            ok: false,
+            error: "Couldn’t load your due dates and handed-in work. Check your connection and try again.",
+          });
+        }
       },
     );
     return () => {
@@ -310,6 +359,7 @@ export function ClassesBoard({
     row.kind === "session" && row.status !== "cancelled" ? (
       <Link href={`/student/schedule/${row.id}/`} {...studentButton("quiet")}>
         What we covered
+        <ArrowRight aria-hidden className="size-4" />
       </Link>
     ) : null;
 
@@ -332,9 +382,10 @@ export function ClassesBoard({
     const canJoin = joinable(row, now);
     const empty = nobodyJoined(row, now);
     const minutesIn = Math.floor((now - row.scheduledAt.getTime()) / 60_000);
+    const time = formatClassTime(row.scheduledAt, zone, now);
 
     return (
-      <li key={`${row.kind}-${row.id}`}>
+      <li key={`${row.kind}-${row.id}`} id={`class-${row.id}`}>
         <ClassRow
           when={<When at={row.scheduledAt} zone={zone} now={now} />}
           subject={row.subject}
@@ -350,7 +401,8 @@ export function ClassesBoard({
             .filter(Boolean)
             .join(" · ")}
           action={
-            <div className="flex min-w-0 flex-col items-start gap-1 sm:items-end">
+            // A phone shows the one action and a "⋯" for the rest; a wider screen shows them all.
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 sm:flex-col sm:items-end">
               {canJoin ? (
                 <Link
                   href={`/studio/${row.studioSessionId}/`}
@@ -374,22 +426,13 @@ export function ClassesBoard({
                   No class link yet
                 </span>
               ) : null}
-              <div className="flex flex-wrap items-center gap-x-4">
-                <button
-                  type="button"
-                  onClick={() => setSheet({ klass: row, action: "reschedule" })}
-                  {...studentButton("quiet")}
-                >
-                  Reschedule
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSheet({ klass: row, action: "cancel" })}
-                  {...studentButton("quiet")}
-                >
-                  Can&rsquo;t make it
-                </button>
-              </div>
+              <RowMenu
+                label={`Reschedule or cancel ${row.subject}, ${dayInline(time.day)} at ${time.time}`}
+                items={[
+                  { label: "Reschedule", onSelect: () => setSheet({ klass: row, action: "reschedule" }) },
+                  { label: "Can’t make it", onSelect: () => setSheet({ klass: row, action: "cancel" }) },
+                ]}
+              />
             </div>
           }
         />
@@ -397,7 +440,7 @@ export function ClassesBoard({
         {empty && (
           <div className="mb-4 ml-3 rounded-[var(--ac-radius-sm)] p-3.5" style={{ background: "var(--ac-warn-50)" }}>
             <StatusDot tone="warn" label="Nobody has joined" />
-            <p className="mt-1.5" style={{ color: "var(--ac-ink-2)" }}>
+            <p className="ac-num mt-1.5" style={{ color: "var(--ac-ink-2)" }}>
               {empty === "known"
                 ? `Your tutor has not joined the classroom. This class started ${minutesIn} minutes ago.`
                 : `This class started ${minutesIn} minutes ago. We cannot see who is in the meeting, so tell us if you are on your own.`}
@@ -434,9 +477,9 @@ export function ClassesBoard({
     const moved = movedLateFee(row);
 
     return (
-      <li key={`${row.kind}-${row.id}`}>
+      <li key={`${row.kind}-${row.id}`} id={`class-${row.id}`}>
         <ClassRow
-          when={whenLabel(row.scheduledAt, zone, now)}
+          when={<When at={row.scheduledAt} zone={zone} now={now} />}
           subject={row.subject}
           tutorName={row.tutorName}
           tutorPhotoUrl={row.tutorPhotoUrl}
@@ -486,26 +529,26 @@ export function ClassesBoard({
   };
 
   /**
-   * Homework with its state, grouped the way a week is planned: what is late,
-   * what is close, what can wait, what has no date, what is done. Pure
-   * presentation over rows already loaded; dated groups run soonest first.
+   * Homework with its state, grouped the way a week is planned (Google
+   * Classroom's model, §7): what is late, what is due this week, what can
+   * wait, what has no date, what is done. Pure presentation over rows already
+   * loaded; dated groups run soonest first.
+   *
+   * "This week" is the viewer's calendar week, Monday to Sunday in their own
+   * zone — the week the attendance grid and the month view use — so the word
+   * is true on a Saturday as well as on a Monday.
    */
   const states = homework.map((row) => ({ row, ...homeworkState(row) }));
   const byDue = (a: (typeof states)[number], b: (typeof states)[number]) =>
     (a.due?.getTime() ?? 0) - (b.due?.getTime() ?? 0);
+  const sunday = zone === null ? null : addLocalDays(startOfLocalWeek(now, zone), 6);
+  const thisWeek = (due: Date) => zone !== null && sunday !== null && localParts(due, zone).isoDate <= sunday;
+  const open = states.filter((s) => !s.done && !s.overdue);
   const groups = [
     { key: "overdue", label: "Overdue", items: states.filter((s) => s.overdue).sort(byDue) },
-    {
-      key: "soon",
-      label: "Next 7 days",
-      items: states.filter((s) => !s.done && !s.overdue && s.due && s.due.getTime() - now <= WEEK_MS).sort(byDue),
-    },
-    {
-      key: "later",
-      label: "Later",
-      items: states.filter((s) => !s.done && s.due && s.due.getTime() - now > WEEK_MS).sort(byDue),
-    },
-    { key: "undated", label: "No due date", items: states.filter((s) => !s.done && !s.due) },
+    { key: "week", label: "This week", items: open.filter((s) => s.due && thisWeek(s.due)).sort(byDue) },
+    { key: "later", label: "Later", items: open.filter((s) => s.due && !thisWeek(s.due)).sort(byDue) },
+    { key: "undated", label: "No due date", items: open.filter((s) => !s.due) },
     { key: "done", label: "Done", items: states.filter((s) => s.done) },
   ].filter((group) => group.items.length > 0);
 
@@ -545,32 +588,33 @@ export function ClassesBoard({
               </button>
             )
           }
-        />
-        {(item || boards.length > 0) && (
-          // Indented to the row's text, past the spine. The boards are siblings
-          // of the hand-in form, never inside it (see HandIn).
-          <div className="flex min-w-0 flex-col gap-3 pb-4 pl-3">
-            {item && (
-              <HandIn
-                homework={item}
-                zone={zone}
-                now={now}
-                onDone={(message) => {
-                  setToast({ message, tone: "ok" });
-                  setTrackedVersion((version) => version + 1);
-                }}
-              />
-            )}
-            {boards.map((doubt) => (
-              <div key={doubt.id} className="flex min-w-0 flex-col gap-1.5">
-                <p className="min-w-0 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
-                  You pinned &ldquo;{doubt.text}&rdquo; in class. The board is saved as it was then.
-                </p>
-                <BoardStill sessionId={row.id} snapshotId={doubt.boardSnapshotId!} label="Show the board" />
-              </div>
-            ))}
-          </div>
-        )}
+        >
+          {(item || boards.length > 0) && (
+            // Inside the row, under its spine. The boards are siblings of the
+            // hand-in form, never inside it (see HandIn).
+            <div className="flex min-w-0 flex-col gap-3">
+              {item && (
+                <HandIn
+                  homework={item}
+                  zone={zone}
+                  now={now}
+                  onDone={(message) => {
+                    setToast({ message, tone: "ok" });
+                    setTrackedVersion((version) => version + 1);
+                  }}
+                />
+              )}
+              {boards.map((doubt) => (
+                <div key={doubt.id} className="flex min-w-0 flex-col gap-1.5">
+                  <p className="min-w-0 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+                    You pinned &ldquo;{doubt.text}&rdquo; in class. The board is saved as it was then.
+                  </p>
+                  <BoardStill sessionId={row.id} snapshotId={doubt.boardSnapshotId!} label="Show the board" />
+                </div>
+              ))}
+            </div>
+          )}
+        </HomeworkRow>
       </li>
     );
   };
@@ -666,15 +710,9 @@ export function ClassesBoard({
           <EmptyInvite
             title="No homework right now"
             action={
-              upcoming.length > 0 ? (
-                <a href="#upcoming" {...studentButton("ghost")}>
-                  Open timetable
-                </a>
-              ) : (
-                <Link href="/student/tutors" {...studentButton("ghost")}>
-                  Book a class
-                </Link>
-              )
+              <a href="#upcoming" {...studentButton("ghost")}>
+                Open timetable
+              </a>
             }
           >
             When a tutor sets some after class, it lands here with a due date.
@@ -733,7 +771,7 @@ export function ClassesBoard({
               // Native disclosure: every row is already on the page, this only folds the older ones away.
               <details className="group border-t border-[var(--ac-line)]">
                 <summary
-                  className="flex min-h-12 cursor-pointer items-center font-semibold underline decoration-[1.5px] underline-offset-4"
+                  className="ac-num flex min-h-12 cursor-pointer items-center font-semibold underline decoration-[1.5px] underline-offset-4"
                   style={{ color: "var(--ac-navy-500)" }}
                 >
                   <span className="group-open:hidden">Show all {past.length}</span>
@@ -789,7 +827,7 @@ export function ClassesBoard({
                       </p>
                     </div>
                     <TrackMeter className="mt-2.5" value={summary.rate} />
-                    <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[length:var(--ac-text-sm)]">
+                    <div className="ac-num mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[length:var(--ac-text-sm)]">
                       <StatusDot tone="ok" label={`${summary.present} attended`} />
                       {summary.late > 0 && <StatusDot tone="warn" label={`${summary.late} late`} />}
                       {summary.absent > 0 && <StatusDot tone="danger" label={`${summary.absent} absent`} />}
@@ -823,6 +861,49 @@ export function ClassesBoard({
   );
 }
 
+/**
+ * Reschedule and "Can't make it" for one upcoming class: beside its action on
+ * a wider screen, behind a "⋯" on a phone, so each row there shows one action
+ * (§7). One set of buttons either way; the breakpoint decides where they show.
+ */
+function RowMenu({ label, items }: { label: string; items: Array<{ label: string; onSelect: () => void }> }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        aria-label={label}
+        onClick={() => setOpen((was) => !was)}
+        {...studentButton("ghost", "w-11 px-0 sm:hidden")}
+      >
+        <MoreHorizontal aria-hidden className="size-5" />
+      </button>
+      <div
+        id={id}
+        className={`${open ? "flex" : "hidden"} basis-full flex-wrap items-center gap-x-4 sm:flex sm:basis-auto`}
+      >
+        {items.map((item) => (
+          <button
+            key={item.label}
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              item.onSelect();
+            }}
+            {...studentButton("quiet")}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
 /** A day's mark as a cell: the same fills as the legend's dots, so the two read together. */
 const CELL: Record<AttendanceStatus, { fill: string; edge: string }> = {
   present: { fill: "var(--st-done)", edge: "var(--st-done)" },
@@ -833,13 +914,14 @@ const CELL: Record<AttendanceStatus, { fill: string; edge: string }> = {
 
 /**
  * The cell grid — eight weeks, one column a week (oldest on the left), Monday
- * at the top, in the viewer's own zone.
+ * at the top, in the viewer's own zone. 14px cells, 2px apart (§7).
  *
- * Colour never carries the meaning on its own: every cell has a word in its
- * `title`, the statuses differ in shape as well as hue (filled, outlined), and
- * the `StatusDot` legend beside the grid names each one in text with its count.
- * A reader who sees no colour at all still gets the counts from that legend,
- * which is why the picture itself is hidden from screen readers.
+ * Colour never carries the meaning on its own: every marked cell says its day
+ * and its word — present, late, absent, excused — in its `title` and in
+ * screen-reader text, the statuses differ in shape as well as hue (filled,
+ * outlined), and the `StatusDot` legend beside the grid counts each one in
+ * words. Days with no class are only spacing, so they are hidden from screen
+ * readers rather than read out fifty times.
  */
 function Grid({
   rows,
@@ -853,25 +935,31 @@ function Grid({
   const grid = useMemo(() => attendanceGrid(rows, GRID_WEEKS, now, zone), [rows, now, zone]);
 
   return (
-    <div aria-hidden className="shrink-0" title={`${grid.from} to ${grid.to}`}>
+    <div className="shrink-0">
       <p className="mb-1.5 text-[length:var(--ac-text-xs)] font-semibold" style={{ color: "var(--ac-ink-3)" }}>
         Last {GRID_WEEKS} weeks
       </p>
-      <div className="flex gap-[3px]">
+      <div className="flex gap-0.5">
         {grid.weeks.map((week) => (
-          <div key={week[0]!.isoDate} className="flex flex-col gap-[3px]">
-            {week.map((cell) => (
-              <span
-                key={cell.isoDate}
-                title={cell.status ? `${cell.isoDate}: ${ATTENDANCE_WORD[cell.status]}` : `${cell.isoDate}: no class`}
-                className="block size-3.5 rounded-[4px] border"
-                style={{
-                  borderColor: cell.status ? CELL[cell.status].edge : "var(--ac-line)",
-                  background: cell.status ? CELL[cell.status].fill : "transparent",
-                  opacity: cell.past ? 1 : 0.45,
-                }}
-              />
-            ))}
+          <div key={week[0]!.isoDate} className="flex flex-col gap-0.5">
+            {week.map((cell) => {
+              const said = `${longDate(cell.isoDate)}: ${cell.status ?? "no class"}`;
+              return (
+                <span
+                  key={cell.isoDate}
+                  title={said}
+                  aria-hidden={cell.status ? undefined : true}
+                  className="block size-3.5 rounded-[4px] border"
+                  style={{
+                    borderColor: cell.status ? CELL[cell.status].edge : "var(--ac-line)",
+                    background: cell.status ? CELL[cell.status].fill : "transparent",
+                    opacity: cell.past ? 1 : 0.45,
+                  }}
+                >
+                  {cell.status && <span className="sr-only">{said}</span>}
+                </span>
+              );
+            })}
           </div>
         ))}
       </div>

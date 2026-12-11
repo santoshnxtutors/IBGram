@@ -89,11 +89,15 @@ export function WorkColumn({
    */
   empty = "Nothing needs you right now.",
   cap = WORK_CAP,
+  footer,
   className,
 }: {
   items: WorkItem[];
+  /** `null` for the bare "You're all caught up." (Home, §6.3). */
   empty?: ReactNode;
   cap?: number;
+  /** A link under the rows, such as "See everything in Classes". */
+  footer?: ReactNode;
   className?: string;
 }) {
   const shown = items.slice(0, Math.max(0, cap));
@@ -115,9 +119,11 @@ export function WorkColumn({
             <p className="font-bold" style={{ color: "var(--ac-ink)" }}>
               You&apos;re all caught up.
             </p>
-            <p className="mt-0.5 min-w-0" style={{ color: "var(--ac-ink-2)" }}>
-              {empty}
-            </p>
+            {empty && (
+              <p className="mt-0.5 min-w-0" style={{ color: "var(--ac-ink-2)" }}>
+                {empty}
+              </p>
+            )}
           </div>
         </div>
       </div>
@@ -140,6 +146,11 @@ export function WorkColumn({
         <p className="border-t py-3 text-[length:var(--ac-text-sm)]" style={{ borderColor: "var(--ac-line)", color: "var(--ac-ink-3)" }}>
           {hidden} more {hidden === 1 ? "item needs" : "items need"} you. The most urgent are shown first.
         </p>
+      )}
+      {footer && (
+        <div className="border-t py-1.5" style={{ borderColor: "var(--ac-line)" }}>
+          {footer}
+        </div>
       )}
     </div>
   );

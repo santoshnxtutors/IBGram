@@ -1,9 +1,9 @@
+import Form from "next/form";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowUpRight, BadgeCheck, CalendarClock, ChevronDown, Heart, HeartOff, SlidersHorizontal, Users } from "lucide-react";
+import { ArrowUpRight, BadgeCheck, CalendarClock, Heart, HeartOff, Inbox, Users } from "lucide-react";
 
 import {
-  BandStrip,
   EmptyInvite,
   JumpBar,
   Money,
@@ -25,6 +25,7 @@ import { loadStudentTutors, type MyTutor, type StudentTutors } from "@/lib/stude
 import type { AttainmentBand as Band } from "@/lib/student/week";
 
 import { BookButton, type BookTarget } from "./_components/book-demo";
+import { MoreFilters } from "./_components/more-filters";
 import { ProposalInbox } from "./_components/proposal-inbox";
 import { MyTutorActions, ProposalList } from "./_components/proposal-actions";
 import { SearchLogger } from "./_components/search-logger";
@@ -66,11 +67,21 @@ import { WhenLocal, ZoneField } from "./_components/viewer-clock";
  * Putting the state in the query string rather than in `useState` is what
  * delivers §S3's "done when": a shortlist and a comparison that *"survive a
  * reload and are shareable to a parent by link"*. It also makes the filter
- * panel a plain `<form method="get">` — no controlled inputs, no submit
- * handler, and no client bundle for the part of the page that is a form.
+ * panel a GET form with no controlled inputs. It is `next/form`, so a search
+ * navigates in place instead of reloading, and without JavaScript it is an
+ * ordinary GET.
+ *
+ * ## Every search lands on the results
+ *
+ * A search used to reload the page at the top, under the header and three
+ * sections, so the student had to scroll back down to see what it found.
+ * Every control that changes the results — the form, its sheet, "Clear
+ * filters" — now ends its URL in `#find`; a shortlist toggle ends in the card
+ * it toggled. The router scrolls there once the new results are on screen.
  *
  * The interactive leaves — book, the reply set, the viewer's clock, the jump
- * bar and the search log — are the only components that ship JavaScript.
+ * bar, the filter sheet and the search log — are the only components that
+ * ship JavaScript.
  *
  * ## Nothing on this page is invented
  *
@@ -90,6 +101,9 @@ const MODE_LABEL: Record<string, string> = {
 
 /** The facets kept inside "More filters". The rest sit in the open. */
 const MORE_FACETS = ["grade", "city", "area", "language", "min", "max", "day", "from", "to"] as const;
+
+/** The page itself, with the trailing slash the app redirects to anyway. */
+const PAGE = "/student/tutors/";
 
 /** A facet's real options, in the order the directory ranks them. */
 function options(
@@ -206,42 +220,34 @@ function MyTutorCard({
     <li className="st-card flex min-w-0 flex-col gap-4 p-5">
       <PersonFace name={tutor.displayName} photoUrl={tutor.photoUrl} detail={history} size={56} />
 
-      {tutor.subject && (
+      {(tutor.subject || band) && (
         <p className="flex min-w-0 flex-wrap gap-2">
-          <span className={CHIP} style={CHIP_STYLE}>
-            {tutor.subject}
-          </span>
+          {tutor.subject && (
+            <span className={CHIP} style={CHIP_STYLE}>
+              {tutor.subject}
+            </span>
+          )}
+          {/* The working band in that subject. The topic count is what makes it more than a mood. */}
+          {band && (
+            <span className={`ac-num ${CHIP}`} style={CHIP_STYLE}>
+              Band {Math.min(7, Math.round(band.band))}
+              {topics && ` · ${topics}`}
+            </span>
+          )}
         </p>
       )}
 
-      <dl className="flex min-w-0 flex-col gap-2.5">
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <dt
-            className="inline-flex items-center gap-2 text-[length:var(--ac-text-sm)]"
-            style={{ color: "var(--ac-ink-3)" }}
-          >
-            <CalendarClock aria-hidden className="size-4 shrink-0" />
-            Next class
-          </dt>
-          <dd className="ac-num min-w-0 font-semibold" style={{ color: next ? "var(--ac-ink)" : "var(--ac-ink-3)" }}>
-            {next ? <WhenLocal at={next} now={now} sentence /> : "Not booked yet"}
-          </dd>
-        </div>
-        {band && (
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <dt className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
-              Working band
-            </dt>
-            <dd className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-              <BandStrip band={band.band} label={tutor.subject ?? undefined} />
-              {topics && (
-                <span className="ac-num text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
-                  {topics}
-                </span>
-              )}
-            </dd>
-          </div>
-        )}
+      <dl className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <dt
+          className="inline-flex items-center gap-2 text-[length:var(--ac-text-sm)]"
+          style={{ color: "var(--ac-ink-3)" }}
+        >
+          <CalendarClock aria-hidden className="size-4 shrink-0" />
+          Next class
+        </dt>
+        <dd className="ac-num min-w-0 font-semibold" style={{ color: next ? "var(--ac-ink)" : "var(--ac-ink-3)" }}>
+          {next ? <WhenLocal at={next} now={now} sentence /> : "Not booked yet"}
+        </dd>
       </dl>
 
       {tutor.lastMessage && (
@@ -268,7 +274,7 @@ function MyTutorCard({
   );
 }
 
-/** Add to or take off the shortlist: a heart, with its word from 640px and always for screen readers. */
+/** Add to or take off the shortlist: a heart and its word, so the state is never the fill alone. */
 function ShortlistControl({
   name,
   shortlisted,
@@ -286,7 +292,7 @@ function ShortlistControl({
     return (
       <Link href={href} {...look}>
         <Heart aria-hidden className="size-4" fill="currentColor" style={{ color: "var(--ac-navy-500)" }} />
-        <span className="sr-only sm:not-sr-only">Shortlisted</span>
+        Shortlisted
         <span className="sr-only"> — remove {name}</span>
       </Link>
     );
@@ -299,7 +305,7 @@ function ShortlistControl({
         className={`${look.className} cursor-not-allowed opacity-55`}
       >
         <HeartOff aria-hidden className="size-4" />
-        <span className="sr-only sm:not-sr-only">Shortlist full</span>
+        Shortlist full
         <span className="sr-only">. It holds {SHORTLIST_CAP} tutors; remove one to add {name}.</span>
       </span>
     );
@@ -308,7 +314,7 @@ function ShortlistControl({
   return (
     <Link href={href} {...look}>
       <Heart aria-hidden className="size-4" />
-      <span className="sr-only sm:not-sr-only">Shortlist</span>
+      Shortlist
       <span className="sr-only"> {name}</span>
     </Link>
   );
@@ -354,8 +360,9 @@ function DirectoryCard({
 
   return (
     <article className="st-card flex h-full min-w-0 flex-col gap-3.5 p-4 sm:p-5">
-      <div className="flex min-w-0 items-start justify-between gap-3">
-        <h3 className="min-w-0">
+      {/* On a narrow card the heart drops under the name rather than squeezing it. */}
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+        <h3 className="min-w-0 flex-[1_1_14rem]">
           <a
             href={`/tutor-profile/${tutor.slug}/`}
             target="_blank"
@@ -487,7 +494,7 @@ export default async function StudentTutorsPage({
   const areaOptions = options(data.directory, (tutor) => tutor.areaSlugs, data.labels.areas);
   const languageOptions = options(data.directory, (tutor) => tutor.languages);
   const pickedDays = values(raw, "day");
-  // Open "More filters" when one of its facets is set, so a reload shows why the list is narrow.
+  // Counted on the "More filters" button, so a reload shows why the list is narrow.
   const moreSet = MORE_FACETS.filter((key) => values(raw, key).length > 0).length;
   const filters = parseFilters(raw);
   const result = filterTutors(data.directory, filters, now);
@@ -504,21 +511,27 @@ export default async function StudentTutorsPage({
   const live = data.proposals.filter((proposal) => !isTerminal(effectiveState(proposal, now)));
   const facets = activeFacetCount(raw);
 
-  // Rendered only when there is something in it. A family who has never
-  // posted a request has nothing to be told here, and the demo section below
-  // already carries the empty state.
-  const showPitches = inbox.state === "not-migrated" || pitches.length > 0;
-  const waiting = livePitches.length > 0;
+  // No filters, the shortlist kept: "Clear filters" is not "forget who I picked".
+  const keep = shortlistIds.length > 0 ? `?${new URLSearchParams({ shortlist: shortlistIds.join(",") })}` : "";
+  const clearHref = `${PAGE}${keep}#find`;
+  // A new URL means new defaults. Remounting the form is what puts them in the
+  // fields: a select keeps its old pick through an in-place navigation.
+  const formKey = JSON.stringify(raw);
+
+  // "Waiting on you" while something is, or while there is nothing at all.
+  // Once every pitch has been answered, nothing is waiting, so it says so.
+  const waiting = livePitches.length > 0 || pitches.length === 0;
 
   const jump: JumpLink[] = [
     { id: "your-tutors", label: "Your tutors" },
-    ...(showPitches
-      ? [{ id: "waiting", label: waiting ? "Waiting on you" : "Proposals", count: livePitches.length, attention: waiting }]
-      : []),
+    {
+      id: "waiting",
+      label: waiting ? "Waiting on you" : "Proposals",
+      count: livePitches.length,
+      attention: livePitches.length > 0,
+    },
     { id: "demos", label: "Demos", count: live.length },
-    ...(comparison.tutors.length > 0
-      ? [{ id: "shortlist", label: "Shortlist", count: comparison.tutors.length }]
-      : []),
+    { id: "shortlist", label: "Shortlist", count: comparison.tutors.length },
     { id: "find", label: "Find a tutor" },
   ];
 
@@ -581,19 +594,30 @@ export default async function StudentTutorsPage({
             * requests below: a pitch, a rate and two or three times the tutor
             * actually offered.
             */}
-          {showPitches && (
-            <Section
-              id="waiting"
-              label={waiting ? "Waiting on you" : "Proposals from tutors"}
-              count={livePitches.length}
-            >
-              {inbox.state === "not-migrated" ? (
-                <NotMigrated what="Tutor proposals" />
-              ) : (
-                <ProposalInbox proposals={pitches} photos={photos} now={now} />
-              )}
-            </Section>
-          )}
+          <Section
+            id="waiting"
+            label={waiting ? "Waiting on you" : "Proposals from tutors"}
+            count={livePitches.length}
+          >
+            {inbox.state === "not-migrated" ? (
+              <NotMigrated what="Tutor proposals" />
+            ) : pitches.length === 0 ? (
+              <EmptyInvite
+                title="No proposals yet"
+                icon={<Inbox className="size-5" />}
+                action={
+                  <Link href="/student/requests" {...studentButton("ghost")}>
+                    Ask for a tutor
+                  </Link>
+                }
+              >
+                When you ask for a tutor, verified tutors who teach the subject reply here with a pitch, their
+                rate and times you can book.
+              </EmptyInvite>
+            ) : (
+              <ProposalInbox proposals={pitches} photos={photos} now={now} />
+            )}
+          </Section>
 
           <Section
             id="demos"
@@ -633,105 +657,122 @@ export default async function StudentTutorsPage({
             )}
           </Section>
 
-          {comparison.tutors.length > 0 && (
-            <Section
-              id="shortlist"
-              label="Shortlist"
-              count={comparison.tutors.length}
-              action={
-                share ? (
-                  <a href={share} target="_blank" rel="noreferrer" {...studentButton("ghost")}>
-                    Share the top two
+          <Section
+            id="shortlist"
+            label="Shortlist"
+            count={comparison.tutors.length}
+            action={
+              share ? (
+                <a href={share} target="_blank" rel="noreferrer" {...studentButton("ghost")}>
+                  Share the top two
+                </a>
+              ) : undefined
+            }
+          >
+            {comparison.tutors.length === 0 ? (
+              <EmptyInvite
+                title="Nobody on your shortlist yet"
+                icon={<Heart className="size-5" />}
+                action={
+                  <a href="#find" {...studentButton("ghost")}>
+                    Find a tutor
                   </a>
-                ) : undefined
-              }
-            >
-              <Panel>
-                {/* Scrolls sideways inside the card on a phone, with the row names pinned. */}
-                <div className="st-scroll-x" role="region" aria-label="Shortlist comparison" tabIndex={0}>
-                  <table className="w-full min-w-[34rem] border-collapse text-left">
-                    <caption className="sr-only">
-                      Your shortlisted tutors compared on the eight things parents ask about.
-                    </caption>
-                    <thead>
-                      <tr className="border-b border-[var(--ac-line)]">
-                        <th
-                          scope="col"
-                          className="sticky left-0 z-10 w-36 bg-[var(--ac-surface)] px-4 py-3.5 align-bottom text-[length:var(--ac-text-sm)] font-semibold"
-                          style={{ color: "var(--ac-ink-3)" }}
-                        >
-                          Comparing
-                        </th>
-                        {comparison.tutors.map((tutor) => (
-                          <th key={tutor.tutorId} scope="col" className="min-w-44 px-4 py-3.5 align-bottom">
-                            <TutorChip name={tutor.displayName} photoUrl={tutor.photoUrl} className="min-w-0" />
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {comparison.rows.map((row) => (
-                        <tr key={row.key} className="border-b border-[var(--ac-line)] last:border-b-0">
+                }
+              >
+                Shortlist up to {SHORTLIST_CAP} tutors below to compare them here, side by side. The link to
+                this page keeps your shortlist, so you can send it to a parent.
+              </EmptyInvite>
+            ) : (
+              <>
+                <Panel>
+                  {/* Scrolls sideways inside the card on a phone, with the row names pinned. */}
+                  <div className="st-scroll-x" role="region" aria-label="Shortlist comparison" tabIndex={0}>
+                    <table className="w-full min-w-[34rem] border-collapse text-left">
+                      <caption className="sr-only">
+                        Your shortlisted tutors compared on the eight things parents ask about.
+                      </caption>
+                      <thead>
+                        <tr className="border-b border-[var(--ac-line)]">
                           <th
-                            scope="row"
-                            className="sticky left-0 z-10 bg-[var(--ac-surface)] px-4 py-3 align-top text-[length:var(--ac-text-sm)] font-semibold"
-                            style={{ color: "var(--ac-ink-2)" }}
+                            scope="col"
+                            className="sticky left-0 z-10 w-36 bg-[var(--ac-surface)] px-4 py-3.5 align-bottom text-[length:var(--ac-text-sm)] font-semibold"
+                            style={{ color: "var(--ac-ink-3)" }}
                           >
-                            {row.label}
+                            Comparing
                           </th>
-                          {row.cells.map((cell) => (
-                            <td
-                              key={cell.tutorId}
-                              className="ac-num min-w-0 px-4 py-3 align-top"
-                              style={{ color: cell.value ? "var(--ac-ink)" : "var(--ac-ink-3)" }}
-                            >
-                              {/* A tutor who has not told us is "Not stated", never a guess. */}
-                              {cell.value ?? "Not stated"}
-                            </td>
+                          {comparison.tutors.map((tutor) => (
+                            <th key={tutor.tutorId} scope="col" className="min-w-44 px-4 py-3.5 align-bottom">
+                              <TutorChip name={tutor.displayName} photoUrl={tutor.photoUrl} className="min-w-0" />
+                            </th>
                           ))}
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {comparison.rows.map((row) => (
+                          <tr key={row.key} className="border-b border-[var(--ac-line)] last:border-b-0">
+                            <th
+                              scope="row"
+                              className="sticky left-0 z-10 bg-[var(--ac-surface)] px-4 py-3 align-top text-[length:var(--ac-text-sm)] font-semibold"
+                              style={{ color: "var(--ac-ink-2)" }}
+                            >
+                              {row.label}
+                            </th>
+                            {row.cells.map((cell) => (
+                              <td
+                                key={cell.tutorId}
+                                className="ac-num min-w-0 px-4 py-3 align-top"
+                                style={{ color: cell.value ? "var(--ac-ink)" : "var(--ac-ink-3)" }}
+                              >
+                                {/* A tutor who has not told us is "Not stated", never a guess. */}
+                                {cell.value ?? "Not stated"}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </Panel>
+
+                <div className="mt-3 flex flex-wrap items-center gap-x-5">
+                  {comparison.tutors.map((tutor) => (
+                    <Link
+                      key={tutor.tutorId}
+                      href={`${toggleShortlistHref(raw, PAGE, tutor.tutorId)}#shortlist`}
+                      {...studentButton("quiet")}
+                    >
+                      Remove {tutor.displayName.split(" ")[0]}
+                    </Link>
+                  ))}
                 </div>
-              </Panel>
 
-              <div className="mt-3 flex flex-wrap items-center gap-x-5">
-                {comparison.tutors.map((tutor) => (
-                  <Link
-                    key={tutor.tutorId}
-                    href={toggleShortlistHref(raw, "/student/tutors", tutor.tutorId)}
-                    {...studentButton("quiet")}
-                  >
-                    Remove {tutor.displayName.split(" ")[0]}
-                  </Link>
-                ))}
-              </div>
-
-              {comparison.missingIds.length > 0 && (
-                <p className="mt-2 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-warn)" }}>
-                  {comparison.missingIds.length === 1 ? "One tutor" : `${comparison.missingIds.length} tutors`} on
-                  this shortlist is no longer listed. That is why there {comparison.tutors.length === 1 ? "is" : "are"}{" "}
-                  {comparison.tutors.length} column{comparison.tutors.length === 1 ? "" : "s"} and not more.
-                </p>
-              )}
-            </Section>
-          )}
+                {comparison.missingIds.length > 0 && (
+                  <p className="mt-2 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-warn)" }}>
+                    {comparison.missingIds.length === 1 ? "One tutor" : `${comparison.missingIds.length} tutors`} on
+                    this shortlist {comparison.missingIds.length === 1 ? "is" : "are"} no longer listed. That is why
+                    there{" "}
+                    {comparison.tutors.length === 1 ? "is" : "are"} {comparison.tutors.length} column
+                    {comparison.tutors.length === 1 ? "" : "s"} and not more.
+                  </p>
+                )}
+              </>
+            )}
+          </Section>
 
           <Section
             id="find"
             label="Find a tutor"
             action={
-              facets > 0 || shortlistIds.length > 0 ? (
-                <Link href="/student/tutors" {...studentButton("quiet")}>
-                  Clear {facets > 0 ? plural(facets, "filter", "filters") : "all"}
+              facets > 0 ? (
+                <Link href={clearHref} {...studentButton("quiet")}>
+                  Clear {plural(facets, "filter", "filters")}
                 </Link>
               ) : undefined
             }
           >
             <Panel className="p-4 sm:p-5">
-              {/* A GET form: the URL is the state, so this needs no JavaScript. */}
-              <form method="get" action="/student/tutors" className="flex flex-col gap-4">
+              {/* A GET form: the URL is the state. `#find` brings the student back to the results. */}
+              <Form key={formKey} action={`${PAGE}#find`} className="flex flex-col gap-4">
                 {shortlistIds.map((id) => (
                   <input key={id} type="hidden" name="shortlist" value={id} readOnly />
                 ))}
@@ -770,66 +811,47 @@ export default async function StudentTutorsPage({
                   />
                 </div>
 
-                <div className="flex min-w-0 flex-wrap items-start gap-3">
-                  <details className="group min-w-0 flex-[1_1_16rem]" open={moreSet > 0}>
-                    <summary {...studentButton("ghost", "cursor-pointer list-none [&::-webkit-details-marker]:hidden")}>
-                      <SlidersHorizontal aria-hidden className="size-4 shrink-0" />
-                      More filters
-                      {moreSet > 0 && (
-                        <span
-                          className="ac-num grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[length:var(--ac-text-xs)] font-bold"
-                          style={{ background: "var(--ac-surface-2)", color: "var(--ac-navy-700)" }}
-                        >
-                          {moreSet}
-                          <span className="sr-only"> set</span>
-                        </span>
-                      )}
-                      <ChevronDown aria-hidden className="size-4 shrink-0 transition-transform group-open:rotate-180" />
-                    </summary>
+                <div className="flex min-w-0 flex-wrap items-center gap-3">
+                  {/* The other seven facets, in a sheet that stays inside this form. */}
+                  <MoreFilters set={moreSet} className="flex-1 sm:flex-none">
+                    <Facet id="grade" label="Grade or year" any="Any grade" picked={values(raw, "grade")[0]} options={gradeOptions} />
+                    <Facet id="city" label="City" any="Any city" picked={values(raw, "city")[0]} options={cityOptions} />
+                    <Facet id="area" label="Area" any="Any area" picked={values(raw, "area")[0]} options={areaOptions} />
+                    <Facet id="language" label="Language" any="Any language" picked={values(raw, "language")[0]} options={languageOptions} />
+                    <TextFacet id="min" label="Lowest rate per hour" placeholder="e.g. 1,000" initial={value(raw, "min") ?? ""} />
+                    <TextFacet id="max" label="Highest rate per hour" placeholder="e.g. 3,000" initial={value(raw, "max") ?? ""} />
 
-                    <div
-                      className="mt-3 grid min-w-0 gap-4 rounded-[var(--ac-radius-sm)] p-4 sm:grid-cols-2 xl:grid-cols-3"
-                      style={{ background: "var(--ac-surface-2)" }}
-                    >
-                      <Facet id="grade" label="Grade or year" any="Any grade" picked={values(raw, "grade")[0]} options={gradeOptions} />
-                      <Facet id="city" label="City" any="Any city" picked={values(raw, "city")[0]} options={cityOptions} />
-                      <Facet id="area" label="Area" any="Any area" picked={values(raw, "area")[0]} options={areaOptions} />
-                      <Facet id="language" label="Language" any="Any language" picked={values(raw, "language")[0]} options={languageOptions} />
-                      <TextFacet id="min" label="Lowest rate per hour" placeholder="e.g. 1,000" initial={value(raw, "min") ?? ""} />
-                      <TextFacet id="max" label="Highest rate per hour" placeholder="e.g. 3,000" initial={value(raw, "max") ?? ""} />
+                    <fieldset className="min-w-0 sm:col-span-2">
+                      <legend className="ac-section">Free on (in your time zone)</legend>
+                      <div className="mt-1.5 flex flex-wrap gap-2">
+                        {DAYS.map((day) => (
+                          <label
+                            key={day.value}
+                            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-[var(--ac-line-strong)] bg-[var(--ac-surface)] px-3.5 font-semibold has-[:checked]:border-[var(--ac-navy-500)] has-[:checked]:bg-[var(--ac-navy-50)]"
+                            style={{ color: "var(--ac-ink)" }}
+                          >
+                            <input
+                              type="checkbox"
+                              name="day"
+                              value={day.value}
+                              defaultChecked={pickedDays.includes(String(day.value))}
+                              className="size-4"
+                              style={{ accentColor: "var(--ac-navy-500)" }}
+                            />
+                            {day.label}
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
+                    <TextFacet id="from" label="Free from" type="time" initial={value(raw, "from") ?? ""} />
+                    <TextFacet id="to" label="Free until" type="time" initial={value(raw, "to") ?? ""} />
+                  </MoreFilters>
 
-                      <fieldset className="min-w-0 sm:col-span-2 xl:col-span-3">
-                        <legend className="ac-section">Free on (in your time zone)</legend>
-                        <div className="mt-1.5 flex flex-wrap gap-2">
-                          {DAYS.map((day) => (
-                            <label
-                              key={day.value}
-                              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-[var(--ac-line-strong)] bg-[var(--ac-surface)] px-3.5 font-semibold has-[:checked]:border-[var(--ac-navy-500)] has-[:checked]:bg-[var(--ac-navy-50)]"
-                              style={{ color: "var(--ac-ink)" }}
-                            >
-                              <input
-                                type="checkbox"
-                                name="day"
-                                value={day.value}
-                                defaultChecked={pickedDays.includes(String(day.value))}
-                                className="size-4"
-                                style={{ accentColor: "var(--ac-navy-500)" }}
-                              />
-                              {day.label}
-                            </label>
-                          ))}
-                        </div>
-                      </fieldset>
-                      <TextFacet id="from" label="Free from" type="time" initial={value(raw, "from") ?? ""} />
-                      <TextFacet id="to" label="Free until" type="time" initial={value(raw, "to") ?? ""} />
-                    </div>
-                  </details>
-
-                  <button type="submit" {...studentButton("primary", "w-full sm:w-auto")}>
+                  <button type="submit" {...studentButton("primary", "flex-1 sm:flex-none")}>
                     Show tutors
                   </button>
                 </div>
-              </form>
+              </Form>
             </Panel>
 
             <div className="mt-5">
@@ -844,7 +866,7 @@ export default async function StudentTutorsPage({
                   <EmptyInvite
                     title="No tutor matches every filter"
                     action={
-                      <Link href="/student/tutors" {...studentButton("primary")}>
+                      <Link href={clearHref} {...studentButton("primary")}>
                         Clear all filters
                       </Link>
                     }
@@ -874,13 +896,14 @@ export default async function StudentTutorsPage({
                   </p>
                   <ul className="grid gap-4 xl:grid-cols-2">
                     {found.map((tutor) => (
-                      <li key={tutor.tutorId} className="min-w-0">
+                      // The heart lands back on its own card, not at the top of the list.
+                      <li key={tutor.tutorId} id={`tutor-${tutor.tutorId}`} className="min-w-0 scroll-mt-28">
                         <DirectoryCard
                           tutor={tutor}
                           subjects={tutor.subjectSlugs.map((slug) => data.labels.subjects[slug] ?? slug)}
                           shortlisted={shortlistIds.includes(tutor.tutorId)}
                           shortlistFull={shortlistIds.length >= SHORTLIST_CAP}
-                          href={toggleShortlistHref(raw, "/student/tutors", tutor.tutorId)}
+                          href={`${toggleShortlistHref(raw, PAGE, tutor.tutorId)}#tutor-${tutor.tutorId}`}
                           target={targets[tutor.tutorId]!}
                         />
                       </li>

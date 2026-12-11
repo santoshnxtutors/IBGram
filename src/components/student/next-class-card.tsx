@@ -23,7 +23,7 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 import { JOIN_WINDOW_MS } from "@/components/tutor";
@@ -213,9 +213,31 @@ const STATE_DOT: Record<SpineState, string> = {
 };
 
 /**
- * The navy ticket both the class and the invitation sit in, so the slot at the
- * top of Home keeps its shape whether or not there is a class: never an empty
- * rectangle. `data-state` carries the class's state for styling and tests.
+ * An open book in line strokes: the logo's object, drawn faint in the
+ * ticket's corner (§6.3). Decoration only, so `aria-hidden`.
+ */
+function BookMotif({ className, style }: { className?: string; style?: CSSProperties }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 120 80"
+      fill="none"
+      strokeWidth={3}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={cn("pointer-events-none absolute -z-10", className)}
+      style={style}
+    >
+      <path d="M60 18C48 10 30 8 10 10v56c20-2 38 0 50 8 12-8 30-10 50-8V10c-20-2-38 0-50 8Z" />
+      <path d="M60 18v56" />
+      <path d="M20 22c12-1 24 1 32 5M20 34c12-1 24 1 32 5M20 46c12-1 24 1 32 5M68 27c8-4 20-6 32-5M68 39c8-4 20-6 32-5M68 51c8-4 20-6 32-5" />
+    </svg>
+  );
+}
+
+/**
+ * The navy ticket the class sits in. `data-state` carries the class's state
+ * for styling and tests.
  */
 function Ticket({
   state,
@@ -242,6 +264,7 @@ function Ticket({
         className="pointer-events-none absolute -right-20 -top-24 -z-10 size-72 rounded-full"
         style={{ background: "radial-gradient(closest-side, var(--st-hero-glow), transparent)" }}
       />
+      <BookMotif className="-right-4 -top-3 w-52" style={{ stroke: "var(--ac-azure-500)", opacity: 0.08 }} />
       {children}
     </section>
   );
@@ -260,14 +283,14 @@ const quietOnDark =
   "inline-flex min-h-11 items-center font-semibold underline decoration-[1.5px] underline-offset-[4px] text-[var(--st-hero-ink)] hover:text-[var(--st-hero-ink-2)]";
 
 /**
- * The no-class state. One sentence and one action — and the action is finding
- * a tutor, because that is the only thing a student with no classes can do
- * that leads anywhere.
+ * The no-class state: the white card variant of the same slot (§6.3), so the
+ * top of Home keeps its shape and label whether or not there is a class.
+ * Finding a tutor leads; asking us to find one is the other way in.
  */
 export function NoNextClass({
   href = "/student/tutors",
   action = "Find a tutor",
-  title = "No classes booked yet",
+  title = "No class booked yet",
   children = "Pick a subject, compare verified IB and IGCSE tutors, and book a free demo. No card needed.",
   className,
 }: {
@@ -278,16 +301,31 @@ export function NoNextClass({
   className?: string;
 }) {
   return (
-    <Ticket state="idle" className={className}>
-      <Eyebrow state="idle">Up next</Eyebrow>
-      <h2 className="st-display mt-3 text-[1.625rem] font-bold leading-tight sm:text-[2rem]">{title}</h2>
-      <p className="mt-2 max-w-[52ch]" style={{ color: "var(--st-hero-ink-2)" }}>
+    <section
+      aria-label="Your next class"
+      data-state="idle"
+      className={cn("st-card st-rise relative isolate overflow-hidden p-5 sm:p-6", className)}
+    >
+      <BookMotif className="-right-4 -top-3 w-52" style={{ stroke: "var(--ac-azure-500)", opacity: 0.12 }} />
+      <p className="st-eyebrow">Up next</p>
+      <h2
+        className="st-display mt-3 text-[1.625rem] font-bold leading-tight sm:text-[2rem]"
+        style={{ color: "var(--ac-navy-900)" }}
+      >
+        {title}
+      </h2>
+      <p className="mt-2 max-w-[52ch]" style={{ color: "var(--ac-ink-2)" }}>
         {children}
       </p>
-      <Link href={href} {...studentButton("go", "mt-5")}>
-        {action}
-      </Link>
-    </Ticket>
+      <div className="mt-5 flex flex-wrap gap-3">
+        <Link href={href} {...studentButton("primary")}>
+          {action}
+        </Link>
+        <Link href="/student/requests" {...studentButton("ghost")}>
+          Ask for a tutor
+        </Link>
+      </div>
+    </section>
   );
 }
 
@@ -382,7 +420,7 @@ export function NextClassCard({
              * followed by Enter.
              */}
             {joinable && klass.joinUrl ? (
-              <Link href={klass.joinUrl} {...studentButton("go", "st-pulse min-h-12 px-6 text-[1.0625rem]")}>
+              <Link href={klass.joinUrl} {...studentButton("go", "st-pulse min-h-13 w-full px-6 text-[1.0625rem] sm:w-auto")}>
                 Join class
               </Link>
             ) : (
@@ -391,7 +429,7 @@ export function NextClassCard({
                 disabled
                 {...studentButton(
                   "onDark",
-                  "min-h-12 px-6 bg-[rgba(255,255,255,0.08)] text-[var(--st-hero-ink-2)] disabled:opacity-100",
+                  "min-h-13 w-full px-6 bg-[rgba(255,255,255,0.12)] text-[var(--st-hero-ink-2)] disabled:opacity-100 sm:w-auto",
                 )}
               >
                 Join class

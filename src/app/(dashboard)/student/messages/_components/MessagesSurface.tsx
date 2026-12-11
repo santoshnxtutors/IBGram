@@ -64,7 +64,8 @@ const KIND_WORDS = { phone: "a phone number", email: "an email address" } as con
 function ContactSafety({ flagged }: { flagged: StudentSupport["flagged"] }) {
   return (
     <div className="flex flex-col gap-3">
-      {/* One slim line, not a panel: the rule, and what we do about it. */}
+      {/* One slim line, not a panel: the rule, and what we do about it. The
+          flagged list below says what was seen and that nothing was removed. */}
       <p
         className="flex items-start gap-2.5 rounded-[var(--ac-radius-sm)] px-3.5 py-2.5 text-[length:var(--ac-text-sm)]"
         style={{ background: "var(--ac-surface-2)", color: "var(--ac-ink-2)" }}
@@ -74,8 +75,7 @@ function ContactSafety({ flagged }: { flagged: StudentSupport["flagged"] }) {
           <strong className="font-semibold" style={{ color: "var(--ac-ink)" }}>
             Keep your classes on IBGram.
           </strong>{" "}
-          A phone number or email in a tutor chat is flagged for our safety team, never hidden or edited. A
-          tutor asking to move to WhatsApp is worth telling us about.
+          Phone numbers and emails in tutor chats are flagged for our safety team.
         </span>
       </p>
 
@@ -172,7 +172,7 @@ export function MessagesSurface({
               // The lift is a class, not an inline style, so the focus ring can replace it.
               className={`flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-[10px] px-2 transition-[background-color,box-shadow,color] duration-150 ${
                 active
-                  ? "font-bold shadow-[0_1px_2px_rgba(15,35,80,0.08),0_2px_8px_-2px_rgba(15,35,80,0.14)]"
+                  ? "font-bold shadow-[var(--st-shadow-1)]"
                   : "font-semibold hover:bg-[var(--ac-surface)]"
               }`}
               style={

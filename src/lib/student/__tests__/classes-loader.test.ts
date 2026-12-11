@@ -26,6 +26,7 @@ const db = {
   eventLog: { findMany: vi.fn() },
   resourceLink: { findMany: vi.fn() },
   demoBooking: { findMany: vi.fn() },
+  tutor: { findMany: vi.fn() },
   tutorReview: { findMany: vi.fn() },
   studioRoom: { findMany: vi.fn() },
   studioEvent: { findMany: vi.fn() },
@@ -169,6 +170,27 @@ describe("Rate", () => {
 
     expect(db.tutorReview.findMany).toHaveBeenCalledTimes(1);
     expect(db.tutorReview.findMany.mock.calls[0]?.[0]).toMatchObject({ where: { authorUserId: STUDENT } });
+  });
+});
+
+describe("a demo tutor's photo", () => {
+  it("is the photo on their tutor profile, not the Google picture on their login", async () => {
+    // A demo names the tutor's login, whose picture Google rewrites on every
+    // sign-in. Messages already shows the profile photo; Classes must match.
+    db.demoBooking.findMany.mockResolvedValue([
+      { ...demo("demo_profile", { id: "tutor_1", slug: "arjun" }), tutorId: "user_arjun", tutor: { ...demo("x", null).tutor, avatarUrl: "https://lh3.googleusercontent.com/robot" } },
+      { ...demo("demo_google_only", null), tutorId: "user_new", tutor: { ...demo("x", null).tutor, avatarUrl: "https://lh3.googleusercontent.com/new" } },
+    ]);
+    db.tutor.findMany.mockResolvedValue([{ userId: "user_arjun", avatarUrl: "/uploads/tutors/arjun.jpeg" }]);
+
+    const { classes } = await loadStudentClasses(STUDENT);
+    const photo = Object.fromEntries(classes.map((row) => [row.id, row.tutorPhotoUrl]));
+
+    expect(photo).toEqual({
+      demo_profile: "/api/media/tutors/arjun.jpeg",
+      // No profile photo yet: the login's own picture is better than none.
+      demo_google_only: "https://lh3.googleusercontent.com/new",
+    });
   });
 });
 

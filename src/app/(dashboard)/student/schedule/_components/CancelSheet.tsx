@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import { InlineError, Money, Spine, StatusDot, studentButton } from "@/components/student";
 import {
@@ -43,6 +43,9 @@ import { whenLabel } from "./when";
  */
 
 type Policy = { freeHours: number; lateFeePercent: number; consumesSession: boolean };
+
+/** §10: the sheet slides up over 220ms and away over 120ms; under reduced motion it only fades. */
+const OUT_MS = 120;
 
 export function CancelSheet({
   klass,
@@ -102,16 +105,31 @@ export function CancelSheet({
     }
   }, [klass.sessionValue, klass.scheduledAt, klass.currency, quotedAt, action, policy]);
 
-  // Escape closes, and the sheet takes focus when it opens, so a keyboard user
-  // is not left tabbing through the page behind it.
+  /**
+   * Leaving plays the 120ms exit before the caller unmounts the sheet. Every
+   * way out goes through here: Escape, the scrim, "Keep the class", and done.
+   */
+  const [leaving, setLeaving] = useState(false);
+  const leave = useCallback((then: () => void) => {
+    setLeaving(true);
+    setTimeout(then, OUT_MS);
+  }, []);
+
+  // The sheet takes focus once, when it opens, so a keyboard user is not left
+  // tabbing through the page behind it. Not on every render: the board ticks
+  // once a minute and hands down a new `onClose` each time, which would pull
+  // focus out of the note being typed.
   useEffect(() => {
     first.current?.focus();
+  }, []);
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") leave(onClose);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [leave, onClose]);
 
   const when = whenLabel(klass.scheduledAt, zone, quotedAt);
   const moving = action === "reschedule";
@@ -171,7 +189,7 @@ export function CancelSheet({
           ? await requestRescheduleAction(form)
           : await cancelClassAction(form);
       if (result.ok) {
-        onDone(result.message);
+        leave(() => onDone(result.message));
         return;
       }
       setError(
@@ -184,17 +202,21 @@ export function CancelSheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
+      className={`fixed inset-0 z-50 flex items-end justify-center animate-[st-fade_220ms_var(--st-ease)_backwards] transition-opacity duration-120 sm:items-center ${
+        leaving ? "opacity-0" : ""
+      }`}
       style={{ background: "var(--ac-scrim)" }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) leave(onClose);
       }}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="cancel-sheet-title"
-        className="max-h-[90vh] w-full max-w-[32rem] overflow-y-auto rounded-t-[var(--ac-radius)] border px-4 pb-6 pt-5 sm:rounded-[var(--ac-radius)] sm:px-6"
+        className={`max-h-[90vh] w-full max-w-[32rem] overflow-y-auto rounded-t-[var(--ac-radius)] border px-4 pb-6 pt-5 animate-[st-sheet_220ms_var(--st-ease)_backwards] transition-[opacity,translate] duration-120 motion-reduce:animate-[st-fade_220ms_var(--st-ease)_backwards] sm:rounded-[var(--ac-radius)] sm:px-6 ${
+          leaving ? "translate-y-4 opacity-0 motion-reduce:translate-y-0" : ""
+        }`}
         style={{
           borderColor: "var(--ac-line)",
           background: "var(--ac-surface)",
@@ -231,7 +253,7 @@ export function CancelSheet({
                  */}
                 {outcome.feeLabel}
               </p>
-              <p className="mt-2.5" style={{ color: "var(--ac-ink-2)" }}>
+              <p className="ac-num mt-2.5" style={{ color: "var(--ac-ink-2)" }}>
                 {direct
                   ? outcome.reason
                   : moving
@@ -244,7 +266,7 @@ export function CancelSheet({
                 </p>
               )}
               {klass.sessionValue !== null && !outcome.waived && (
-                <p className="mt-2 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+                <p className="ac-num mt-2 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
                   The class is worth{" "}
                   <Money amount={klass.sessionValue} currency={klass.currency} /> and the late fee is{" "}
                   {policy.lateFeePercent}% of that.
@@ -360,7 +382,7 @@ export function CancelSheet({
           <button
             ref={first}
             type="button"
-            onClick={onClose}
+            onClick={() => leave(onClose)}
             disabled={pending}
             {...studentButton("ghost", "w-full sm:w-auto")}
           >

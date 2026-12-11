@@ -25,6 +25,13 @@ export const dynamic = "force-dynamic";
 
 const BACK = { href: "/student/schedule/", label: "Back to Classes" };
 
+/**
+ * The reading layout (docs/designstudent.md §7), the same measure the IA / EE
+ * draft is set in: 68 characters at 18px. Labels and small print keep their
+ * own sizes; the record's own words take these.
+ */
+const READING = "max-w-[68ch] text-[1.125rem] leading-[1.75]";
+
 export default async function StudentClassRecordPage({
   params,
 }: {
@@ -39,7 +46,7 @@ export default async function StudentClassRecordPage({
   if (record.state === "not-found") notFound();
   if (record.state === "not-migrated") {
     return (
-      <div className="flex max-w-3xl flex-col gap-7">
+      <div className={`flex flex-col gap-7 ${READING}`}>
         <PageTitle
           title="What we covered"
           actions={
@@ -54,7 +61,7 @@ export default async function StudentClassRecordPage({
   }
 
   return (
-    <div className="max-w-3xl">
+    <div className={READING}>
       <ClassRecordView record={record} back={BACK} />
     </div>
   );

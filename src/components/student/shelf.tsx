@@ -11,8 +11,8 @@
  * a baseline, values in text ink beside them, never colour alone. A screen
  * reader gets a real table instead of the picture.
  *
- * Under 384px of width (a phone) the spines lie down as horizontal bars, one
- * row per subject, so long IB subject names still fit.
+ * Under 640px (a phone) the spines lie down as horizontal bars, one row per
+ * subject, so long IB subject names still fit.
  */
 import Link from "next/link";
 
@@ -106,7 +106,7 @@ export function Shelf({
   const rows = subjects.slice(0, 8);
 
   return (
-    <div className={cn("@container relative min-w-0", className)}>
+    <div className={cn("relative min-w-0", className)}>
       {/**
        * What a screen reader reads instead of the picture.
        *
@@ -150,176 +150,147 @@ export function Shelf({
         </table>
       </div>
 
-      {/* ---- Wide: spines standing on a shelf. ---- */}
-      <div aria-hidden className="hidden @sm:block">
-        <div className="st-scroll-x -mx-1 px-1 pt-9">
-          <ul
-            className="flex min-w-max items-end gap-2 border-b-2 pb-0 @lg:gap-3"
-            style={{ borderColor: "var(--ac-navy-900)" }}
-          >
-            {rows.map((row, index) => {
-              const d = describe(row);
-              return (
-                <li key={row.subject} className="w-[4.25rem] shrink-0 @lg:w-[4.5rem]">
-                  <Link
-                    href={href}
-                    tabIndex={-1}
-                    className="group relative flex flex-col items-center"
-                  >
-                    {/* The tooltip: the full name and both facts. */}
-                    <span
-                      className="pointer-events-none absolute bottom-[calc(100%+6px)] left-1/2 z-10 hidden w-max max-w-[14rem] -translate-x-1/2 rounded-[10px] px-3 py-2 text-left text-[length:var(--ac-text-xs)] font-semibold leading-snug group-hover:block"
-                      style={{
-                        background: "var(--st-hero)",
-                        color: "var(--st-hero-ink)",
-                        boxShadow: "var(--st-shadow-2)",
-                      }}
-                    >
-                      {sentence(row, unavailable)}
-                    </span>
-
-                    <span
-                      className="st-display mb-1.5 text-[1.375rem] font-bold leading-none"
-                      style={{
-                        color: d.band
-                          ? "var(--ac-navy-900)"
-                          : "var(--ac-ink-3)",
-                      }}
-                    >
-                      {d.band ?? "—"}
-                    </span>
-
-                    {/* The spine. Rounded top, square foot on the shelf. */}
-                    <span
-                      className="relative block h-[7.5rem] w-12 overflow-hidden rounded-t-[12px] rounded-b-[3px] transition-transform duration-200 group-hover:-translate-y-0.5"
-                      style={
-                        d.kind === "ungraded"
-                          ? {
-                              border: "2px dashed var(--ac-line-strong)",
-                              background: "var(--ac-surface)",
-                            }
-                          : {
-                              background:
-                                d.kind === "unmapped"
-                                  ? HATCH
-                                  : "var(--st-progress-track)",
-                            }
-                      }
-                    >
-                      {d.kind === "covered" && (
-                        <span
-                          className="st-grow absolute inset-x-0 bottom-0 block rounded-t-[8px]"
-                          style={{
-                            height: `${Math.max(d.pct, 4)}%`,
-                            background: "var(--st-progress)",
-                            animationDelay: `${index * 60}ms`,
-                          }}
-                        />
-                      )}
-                      {/* Two hairlines near the top: the bands on a book's spine. */}
-                      <span
-                        className="absolute inset-x-2 top-3 block h-px"
-                        style={{ background: "rgba(255,255,255,0.55)" }}
-                      />
-                      <span
-                        className="absolute inset-x-2 top-[18px] block h-px"
-                        style={{ background: "rgba(255,255,255,0.55)" }}
-                      />
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-          <ul className="mt-2.5 flex min-w-max gap-2 @lg:gap-3">
-            {rows.map((row) => {
-              const d = describe(row);
-              return (
-                <li
-                  key={row.subject}
-                  className="w-[4.25rem] shrink-0 text-center @lg:w-[4.5rem]"
+      {/**
+       * From 640px: spines standing on a shelf. Each column is ONE link (band,
+       * spine and name), so the whole column is the target, and hovering or
+       * focusing it shows the tooltip. Columns share the width, 44 to 80px
+       * each, so six IB subjects fit a side panel without scrolling sideways.
+       */}
+      <ul className="hidden auto-cols-[minmax(2.75rem,5rem)] grid-flow-col justify-start pt-2 sm:grid">
+        {rows.map((row, index) => {
+          const d = describe(row);
+          const label = sentence(row, unavailable);
+          // The tooltip opens inwards at either end of the shelf.
+          const anchor =
+            index === 0 ? "left-0" : index === rows.length - 1 ? "right-0" : "left-1/2 -translate-x-1/2";
+          return (
+            <li key={row.subject} className="min-w-0">
+              <Link
+                href={href}
+                aria-label={label}
+                className="group relative flex h-full flex-col items-center rounded-[10px] px-1 pb-1"
+              >
+                <span
+                  aria-hidden
+                  className={cn(
+                    "pointer-events-none absolute bottom-[calc(100%+4px)] z-10 hidden w-max max-w-[13rem] rounded-[10px] px-3 py-2 text-left text-[length:var(--ac-text-xs)] font-semibold leading-snug group-hover:block group-focus-visible:block",
+                    anchor,
+                  )}
+                  style={{ background: "var(--st-hero)", color: "var(--st-hero-ink)", boxShadow: "var(--st-shadow-2)" }}
                 >
-                  <span
-                    className="line-clamp-2 text-[length:var(--ac-text-xs)] font-bold leading-tight"
-                    style={{ color: "var(--ac-ink)" }}
-                  >
-                    {shortSubject(row.subject)}
-                  </span>
-                  <span
-                    className="ac-num mt-1 block text-[11px] leading-tight"
-                    style={{ color: "var(--ac-ink-3)" }}
-                  >
-                    {d.kind === "ungraded" && unavailable
-                      ? "Not yet"
-                      : d.kind === "covered"
-                        ? d.caption
-                        : d.kind === "unmapped"
-                          ? "Not mapped"
-                          : "Not graded"}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      </div>
+                  {label}
+                </span>
 
-      {/* ---- Narrow: the spines lie down. ---- */}
-      <ul aria-hidden className="flex flex-col gap-4 @sm:hidden">
+                <span
+                  aria-hidden
+                  className="st-display mb-1.5 text-[1.25rem] font-bold leading-none"
+                  style={{ color: d.band ? "var(--ac-navy-900)" : "var(--ac-ink-3)" }}
+                >
+                  {d.band ?? "—"}
+                </span>
+
+                {/* The spine: 56px at most, 120px tall, a rounded top and a flat foot. */}
+                <span
+                  aria-hidden
+                  className="relative block h-[7.5rem] w-full max-w-14 overflow-hidden rounded-t-[8px] transition-transform duration-200 group-hover:-translate-y-0.5"
+                  style={
+                    d.kind === "ungraded"
+                      ? { border: "2px dashed var(--ac-line-strong)", borderBottom: "none", background: "var(--ac-surface)" }
+                      : { background: d.kind === "unmapped" ? HATCH : "var(--st-progress-track)" }
+                  }
+                >
+                  {d.kind === "covered" && (
+                    <span
+                      className="st-grow absolute inset-x-0 bottom-0 block rounded-t-[6px]"
+                      style={{
+                        height: `${Math.max(d.pct, 4)}%`,
+                        background: "var(--st-progress)",
+                        animationDelay: `${index * 40}ms`,
+                      }}
+                    />
+                  )}
+                  {/* Two hairlines near the top: the bands on a book's spine. */}
+                  <span className="absolute inset-x-2 top-3 block h-px" style={{ background: "rgba(255,255,255,0.55)" }} />
+                  <span
+                    className="absolute inset-x-2 top-[18px] block h-px"
+                    style={{ background: "rgba(255,255,255,0.55)" }}
+                  />
+                </span>
+
+                {/* This column's stretch of the shelf: one 2px ink line under every spine. */}
+                <span aria-hidden className="-mx-1 block h-0.5 self-stretch" style={{ background: "var(--ac-navy-900)" }} />
+
+                <span
+                  aria-hidden
+                  className="mt-2 line-clamp-2 w-full text-center text-[length:var(--ac-text-sm)] font-semibold leading-tight [overflow-wrap:anywhere]"
+                  style={{ color: "var(--ac-ink)" }}
+                >
+                  {shortSubject(row.subject)}
+                </span>
+                <span
+                  aria-hidden
+                  className="ac-num mt-1 block text-center text-[length:var(--ac-text-xs)] leading-tight"
+                  style={{ color: "var(--ac-ink-3)" }}
+                >
+                  {d.kind === "covered"
+                    ? `${row.topicsCovered}/${row.topicsTotal}`
+                    : d.kind === "unmapped"
+                      ? "not mapped yet"
+                      : unavailable
+                        ? "not yet"
+                        : "not graded"}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+
+      {/* ---- Under 640px: the spines lie down, one row per subject. ---- */}
+      <ul className="flex flex-col gap-2 sm:hidden">
         {rows.map((row) => {
           const d = describe(row);
           return (
             <li key={row.subject}>
-              <Link href={href} tabIndex={-1} className="block">
-                <span className="flex items-baseline justify-between gap-3">
-                  <span
-                    className="min-w-0 truncate font-semibold"
-                    style={{ color: "var(--ac-ink)" }}
-                  >
+              <Link href={href} aria-label={sentence(row, unavailable)} className="block rounded-[10px] py-1.5">
+                <span aria-hidden className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 font-semibold" style={{ color: "var(--ac-ink)" }}>
                     {row.subject}
                   </span>
                   <span
-                    className="shrink-0 text-[length:var(--ac-text-sm)] font-bold"
-                    style={{
-                      color: d.band ? "var(--ac-navy-900)" : "var(--ac-ink-3)",
-                    }}
+                    className="ac-num shrink-0 text-[length:var(--ac-text-sm)] font-bold"
+                    style={{ color: d.band ? "var(--ac-navy-900)" : "var(--ac-ink-3)" }}
                   >
                     {d.band
-                      ? `Band ${d.band}`
+                      ? `Band ${d.band}${d.kind === "covered" ? ` · ${row.topicsCovered}/${row.topicsTotal}` : ""}`
                       : unavailable
                         ? "Not available yet"
                         : "Not graded yet"}
                   </span>
                 </span>
                 <span
+                  aria-hidden
                   className="mt-2 block h-2.5 w-full overflow-hidden rounded-full"
                   style={
                     d.kind === "ungraded"
                       ? { border: "1.5px dashed var(--ac-line-strong)" }
-                      : {
-                          background:
-                            d.kind === "unmapped"
-                              ? HATCH
-                              : "var(--st-progress-track)",
-                        }
+                      : { background: d.kind === "unmapped" ? HATCH : "var(--st-progress-track)" }
                   }
                 >
                   {d.kind === "covered" && (
                     <span
                       className="block h-full rounded-full"
-                      style={{
-                        width: `${Math.max(d.pct, 3)}%`,
-                        background: "var(--st-progress)",
-                      }}
+                      style={{ width: `${Math.max(d.pct, 3)}%`, background: "var(--st-progress)" }}
                     />
                   )}
                 </span>
-                {d.kind !== "ungraded" && (
+                {d.kind === "unmapped" && (
                   <span
-                    className="ac-num mt-1 block text-[length:var(--ac-text-xs)]"
+                    aria-hidden
+                    className="mt-1 block text-[length:var(--ac-text-xs)]"
                     style={{ color: "var(--ac-ink-3)" }}
                   >
-                    {d.caption}
+                    Topics not mapped yet
                   </span>
                 )}
               </Link>
@@ -328,14 +299,14 @@ export function Shelf({
         })}
       </ul>
 
-      {/* One real link for keyboards: the pictures above are pointer shortcuts. */}
+      {/* The caveat, always on screen, and a plain link to the detail. */}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <p
           className="max-w-[46ch] text-[length:var(--ac-text-xs)]"
           style={{ color: "var(--ac-ink-3)" }}
         >
-          Band is worked out from your tutors&apos; lesson ratings and the
-          topics covered. It is not a predicted grade.
+          Band is worked out from your tutors&apos; lesson ratings and topics
+          covered. It is not a predicted grade.
         </p>
         {linkLabel && (
           <Link

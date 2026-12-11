@@ -27,6 +27,8 @@ import { fetchMyStudentProfile, type StudentProfileView } from "@/lib/student/pr
 export function ProfileStrength() {
   const [profile, setProfile] = useState<StudentProfileView | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
+  // Bumped by Try again; the effect re-runs the read.
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let live = true;
@@ -43,7 +45,7 @@ export function ProfileStrength() {
     return () => {
       live = false;
     };
-  }, []);
+  }, [attempt]);
 
   if (state === "loading") {
     return <Skeleton lines={1} height={44} className="mt-5" label="Loading your profile" />;
@@ -51,8 +53,14 @@ export function ProfileStrength() {
 
   if (state === "failed") {
     return (
-      <InlineError className="mt-5">
-        Your profile could not be loaded. Your sign-in and password settings below still work.
+      <InlineError
+        className="mt-5"
+        onRetry={() => {
+          setState("loading");
+          setAttempt((n) => n + 1);
+        }}
+      >
+        Couldn’t load your profile strength. Check your connection and try again.
       </InlineError>
     );
   }
@@ -94,7 +102,7 @@ export function ProfileStrength() {
                 <Circle aria-hidden className="size-5 shrink-0" style={{ color: "var(--ac-ink-3)" }} />
                 <Link
                   href={`/student/profile#${field.field}`}
-                  className="min-w-0 font-semibold underline underline-offset-4"
+                  className="inline-flex min-h-11 min-w-0 items-center font-semibold underline underline-offset-4"
                   style={{ color: "var(--ac-navy-500)" }}
                 >
                   Add {field.label.toLowerCase()}

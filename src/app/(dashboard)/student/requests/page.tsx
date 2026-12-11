@@ -187,7 +187,7 @@ export default async function StudentRequestsPage() {
     <div className="flex flex-col gap-8">
       {title}
 
-      <Section label="New request">
+      <Section id="new-request" label="New request">
         {desk.subjects.length === 0 ? (
           <EmptyInvite
             title="No verified tutor is taking requests yet"
@@ -221,8 +221,15 @@ export default async function StudentRequestsPage() {
 
       <Section label="Your requests" count={desk.requests.length}>
         {desk.requests.length === 0 ? (
-          // The form above is the action, so this card carries none of its own.
-          <EmptyInvite title="No open requests">
+          // The button takes a phone user back up to the form.
+          <EmptyInvite
+            title="No open requests."
+            action={
+              <a href="#new-request" {...studentButton("ghost")}>
+                Ask for a tutor
+              </a>
+            }
+          >
             Tell us the subject and level, and we&apos;ll suggest tutors.
           </EmptyInvite>
         ) : (

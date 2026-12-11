@@ -194,7 +194,10 @@ export default async function StudentAccountPage({
                     {fullName || "Your name is not set"}
                   </p>
                   {/* Wraps rather than truncates: a long address is still the whole address. */}
-                  <p className="mt-0.5 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+                  <p
+                    className="mt-0.5 text-[length:var(--ac-text-sm)] [overflow-wrap:anywhere]"
+                    style={{ color: "var(--ac-ink-3)" }}
+                  >
                     {user.email}
                   </p>
                 </div>

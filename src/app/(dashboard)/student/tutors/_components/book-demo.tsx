@@ -49,6 +49,17 @@ const fieldStyle = {
 
 const LABEL = "block font-semibold";
 
+/** A sheet's two layers, shared with "More filters": docked to the bottom on a phone, centred above. */
+export const SHEET_DIALOG =
+  "m-0 mt-auto max-h-[92dvh] w-full max-w-full border-0 bg-transparent p-0 backdrop:bg-[rgba(11,21,48,0.55)] sm:m-auto sm:max-w-md";
+export const SHEET_CARD =
+  "st-rise max-h-[92dvh] overflow-y-auto rounded-t-[var(--ac-radius)] px-5 pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:rounded-[var(--ac-radius)] sm:p-6";
+export const SHEET_CARD_STYLE = {
+  background: "var(--ac-surface)",
+  color: "var(--ac-ink)",
+  boxShadow: "var(--st-shadow-sheet)",
+} as const;
+
 /**
  * A modal sheet: a native `<dialog>` shown with `showModal()`.
  *
@@ -106,12 +117,9 @@ export function Sheet({
       onClick={(event) => {
         if (pressedBackdrop.current && event.target === event.currentTarget) onClose();
       }}
-      className="m-0 mt-auto max-h-[92dvh] w-full max-w-full border-0 bg-transparent p-0 backdrop:bg-[rgba(11,21,48,0.55)] sm:m-auto sm:max-w-md"
+      className={SHEET_DIALOG}
     >
-      <div
-        className="st-rise max-h-[92dvh] overflow-y-auto rounded-t-[var(--ac-radius)] px-5 pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:rounded-[var(--ac-radius)] sm:p-6"
-        style={{ background: "var(--ac-surface)", color: "var(--ac-ink)", boxShadow: "var(--st-shadow-sheet)" }}
-      >
+      <div className={SHEET_CARD} style={SHEET_CARD_STYLE}>
         {children}
       </div>
     </dialog>

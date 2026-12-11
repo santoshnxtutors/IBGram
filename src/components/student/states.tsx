@@ -24,11 +24,14 @@ export function Skeleton({
   height = 56,
   className,
   label = "Loading",
+  hero = false,
 }: {
   lines?: number;
   height?: number;
   className?: string;
   label?: string;
+  /** Navy, for the Up next ticket's slot, so the page does not flash white to navy (§9). */
+  hero?: boolean;
 }) {
   return (
     <div className={cn("flex flex-col gap-2.5", className)} role="status" aria-live="polite" aria-busy="true">
@@ -38,7 +41,7 @@ export function Skeleton({
           key={index}
           aria-hidden
           className="block w-full animate-pulse rounded-[var(--ac-radius)]"
-          style={{ height, background: "var(--ac-surface-2)" }}
+          style={{ height, background: hero ? "var(--st-hero)" : "var(--ac-surface-2)" }}
         />
       ))}
     </div>

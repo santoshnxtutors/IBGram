@@ -104,7 +104,9 @@ const CLASS_TONE: Record<ClassRowStatus, { spine: SpineState; dot: DotTone; word
 };
 
 /**
- * One class in a list — upcoming or past, the same row either way.
+ * One class in a list — upcoming or past, the same card row either way
+ * (docs/designstudent.md §7): the time block on the left, the subject and the
+ * tutor in the middle, the action on the right — under them on a phone.
  *
  * `when` is pre-formatted by the caller because only the caller knows the
  * viewer's timezone, and a row that formats its own date is a row that
@@ -120,6 +122,7 @@ export function ClassRow({
   action,
   href,
 }: {
+  /** The time block: the day in words, then the time, large and tabular. */
   when: ReactNode;
   subject: string;
   tutorName: string;
@@ -134,31 +137,40 @@ export function ClassRow({
   const tone = CLASS_TONE[status];
 
   const body = (
-    <>
-      <div className="min-w-0 flex-1">
-        <p className="st-eyebrow">{when}</p>
-        <p className="mt-1 min-w-0 truncate font-semibold" style={{ color: "var(--ac-ink)" }}>
-          {subject}
-        </p>
-        <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
-          <TutorChip name={tutorName} photoUrl={tutorPhotoUrl} className="min-w-0" />
-          <StatusDot tone={tone.dot} label={tone.word} />
-        </div>
-        {detail && (
-          <p className="mt-1.5 min-w-0 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
-            {detail}
+    <div className="flex min-w-0 flex-1 items-start gap-3 sm:gap-4">
+      <div className="ac-num w-[5.5rem] shrink-0">{when}</div>
+      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <div className="min-w-0 flex-1 basis-56">
+          {/* Wraps, never truncates: "Mathematics: Analysis and Approaches HL" is the row. */}
+          <p className="min-w-0 break-words font-semibold" style={{ color: "var(--ac-ink)" }}>
+            {subject}
           </p>
-        )}
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <TutorChip name={tutorName} photoUrl={tutorPhotoUrl} className="min-w-0" />
+            {/* A word chip, so the status is never the colour alone. */}
+            <span
+              className="inline-flex h-7 items-center rounded-full px-3 text-[0.8125rem] font-semibold"
+              style={{ background: "var(--ac-surface-2)" }}
+            >
+              <StatusDot tone={tone.dot} label={tone.word} />
+            </span>
+          </div>
+          {detail && (
+            <p className="ac-num mt-1.5 min-w-0 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+              {detail}
+            </p>
+          )}
+        </div>
+        {action && <div className="min-w-0 max-w-full">{action}</div>}
       </div>
-      {action && <div className="shrink-0">{action}</div>}
-    </>
+    </div>
   );
 
   return (
     <RowShell state={tone.spine}>
       {href ? (
         // The row is the target, and the action inside it keeps its own.
-        <Link href={href} className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+        <Link href={href} className="flex min-w-0 flex-1">
           {body}
         </Link>
       ) : (
@@ -185,6 +197,7 @@ export function HomeworkRow({
   done,
   attachments,
   action,
+  children,
 }: {
   title: ReactNode;
   subject?: string;
@@ -194,6 +207,8 @@ export function HomeworkRow({
   done?: boolean;
   attachments?: number;
   action?: ReactNode;
+  /** Under the line, inside the row's spine: its files, the hand-in drop zone. */
+  children?: ReactNode;
 }) {
   const state: SpineState = done ? "done" : overdue ? "attention" : "active";
 
@@ -201,7 +216,7 @@ export function HomeworkRow({
     <RowShell state={state}>
       <div className="min-w-0 flex-1">
         <p
-          className="min-w-0 font-semibold"
+          className="min-w-0 whitespace-pre-line break-words font-semibold"
           style={{
             color: "var(--ac-ink)",
             // Struck through once done, so a long list reads at a glance.
@@ -210,7 +225,7 @@ export function HomeworkRow({
         >
           {title}
         </p>
-        <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[length:var(--ac-text-sm)]">
+        <div className="ac-num mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[length:var(--ac-text-sm)]">
           {subject && <span style={{ color: "var(--ac-ink-3)" }}>{subject}</span>}
           {due && (
             <span style={{ color: overdue && !done ? "var(--ac-warn)" : "var(--ac-ink-3)" }}>
@@ -225,6 +240,7 @@ export function HomeworkRow({
         </div>
       </div>
       {action && <div className="shrink-0">{action}</div>}
+      {children && <div className="min-w-0 basis-full">{children}</div>}
     </RowShell>
   );
 }
@@ -276,7 +292,9 @@ export function InvoiceRow({
       <div className="min-w-0 flex-1">
         <Ref value={reference} />
         <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[length:var(--ac-text-sm)]">
-          <span style={{ color: "var(--ac-ink-3)" }}>{when}</span>
+          <span className="ac-num" style={{ color: "var(--ac-ink-3)" }}>
+            {when}
+          </span>
           <StatusDot tone={tone.dot} label={tone.word} />
         </div>
         {detail && (
@@ -319,6 +337,7 @@ export function PackageCard({
   used: number;
   /** Pre-formatted. Absent for a package that does not expire. */
   expires?: ReactNode;
+  /** Per session, and labelled so: beside the subject a bare figure reads as the package's price. */
   price?: number | string | null;
   currency?: string;
   action?: ReactNode;
@@ -336,13 +355,19 @@ export function PackageCard({
   return (
     <CardShell state={state} className={className}>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <div className="min-w-0 flex-1">
-          <p className="st-eyebrow">Package</p>
-          <h3 className="mt-1 min-w-0 truncate font-semibold" style={{ color: "var(--ac-ink)" }}>
-            {subject}
-          </h3>
-        </div>
-        {price != null && <Money amount={price} currency={currency} className="shrink-0 font-semibold" />}
+        {/* Wraps rather than truncates: two Maths packages differ only at the end of the name. */}
+        <h3 className="min-w-0 flex-1 font-semibold" style={{ color: "var(--ac-ink)" }}>
+          {subject}
+        </h3>
+        {price != null && (
+          <p className="shrink-0">
+            <Money amount={price} currency={currency} className="font-semibold" />
+            <span className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+              {" "}
+              / session
+            </span>
+          </p>
+        )}
       </div>
 
       <p className="st-display mt-3 text-[1.75rem] font-bold leading-none" style={{ color: "var(--ac-navy-900)" }}>
@@ -352,15 +377,16 @@ export function PackageCard({
           of {safeTotal} left
         </span>
       </p>
+      {/* Azure while there are sessions to use (§4.4: azure is progress, green is done). */}
       <TrackMeter
         className="mt-2"
         value={left}
         max={safeTotal || 1}
-        tone={left === 0 ? "danger" : low ? "warn" : "ok"}
+        tone={left === 0 ? "danger" : low ? "warn" : "info"}
       />
 
       {expires && (
-        <p className="mt-2.5 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+        <p className="ac-num mt-2.5 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
           Valid until {expires}
         </p>
       )}
@@ -406,22 +432,21 @@ export function ProposalCard({
 }) {
   return (
     <CardShell state="attention" className={className}>
+      {/* No eyebrow: §4.2 keeps capitals for the hero alone, and the section heading says what this is. */}
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1">
-          <p className="st-eyebrow">Proposed tutor</p>
-          <div className="mt-1.5">
-            <TutorChip name={tutorName} subject={subject} photoUrl={tutorPhotoUrl} />
-          </div>
+          <TutorChip name={tutorName} subject={subject} photoUrl={tutorPhotoUrl} />
         </div>
-        <div className="shrink-0 text-right">
+        <div className="flex shrink-0 flex-col items-end gap-1.5">
+          {/* A chip, like the offered times the caller sets beside the pitch (§7). */}
           {rate != null && (
-            <p>
-              <Money amount={rate} currency={currency} className="font-semibold" />
-              <span className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
-                {" "}
-                / hour
-              </span>
-            </p>
+            <span
+              className="ac-num inline-flex min-h-7 items-center gap-1 whitespace-nowrap rounded-full px-3 text-[length:var(--ac-text-sm)] font-semibold"
+              style={{ background: "var(--ac-surface-2)", color: "var(--ac-navy-700)" }}
+            >
+              <Money amount={rate} currency={currency} />
+              <span>/ hour</span>
+            </span>
           )}
           {when && (
             <p className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>

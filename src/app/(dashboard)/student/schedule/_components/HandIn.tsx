@@ -21,6 +21,24 @@ import { dayInline } from "./when";
 
 const quiet = { color: "var(--ac-ink-3)" };
 
+/**
+ * The drop zone (docs/designstudent.md §7): the picker's own file input, drawn
+ * as a large dashed box. A browser takes a file dropped anywhere on a file
+ * input by itself, so this needs no drag script, and a tap still opens the
+ * picker on a phone. Styled from here because the picker is shared with the
+ * tutor's note desk.
+ */
+const DROP_ZONE = [
+  "[&_input[type=file]]:block [&_input[type=file]]:min-h-24 [&_input[type=file]]:w-full",
+  "[&_input[type=file]]:cursor-pointer [&_input[type=file]]:rounded-[var(--ac-radius-sm)] [&_input[type=file]]:p-4",
+  "[&_input[type=file]]:border-2 [&_input[type=file]]:border-dashed [&_input[type=file]]:border-[var(--st-line-input)]",
+  "[&_input[type=file]]:bg-[var(--ac-surface)] [&_input[type=file]:hover]:border-[var(--ac-navy-500)]",
+  "[&_input[type=file]:disabled]:cursor-not-allowed [&_input[type=file]:disabled]:opacity-55",
+  "[&_input[type=file]]:file:mr-3 [&_input[type=file]]:file:min-h-11 [&_input[type=file]]:file:rounded-[var(--ac-radius-sm)]",
+  "[&_input[type=file]]:file:border [&_input[type=file]]:file:border-[var(--ac-line-strong)] [&_input[type=file]]:file:px-4",
+  "[&_input[type=file]]:file:bg-[var(--ac-surface-2)] [&_input[type=file]]:file:font-semibold [&_input[type=file]]:file:text-[var(--ac-ink)]",
+].join(" ");
+
 function FileLinks({ files }: { files: HomeworkFile[] }) {
   return (
     <ul className="flex flex-col">
@@ -135,14 +153,16 @@ export function HandIn({
               style={{ borderColor: "var(--st-line-input)", background: "var(--ac-surface)", color: "var(--ac-ink)" }}
             />
           </div>
-          <HomeworkFiles
-            id={`work-${homework.id}`}
-            name="files"
-            label="Your work — photos of the pages, or a file"
-            initial={handedIn?.files ?? []}
-            target={{ homeworkId: homework.id }}
-            onBusyChange={setUploading}
-          />
+          <div className={`min-w-0 ${DROP_ZONE}`}>
+            <HomeworkFiles
+              id={`work-${homework.id}`}
+              name="files"
+              label="Your work — drop photos of the pages or a file in the box, or choose them"
+              initial={handedIn?.files ?? []}
+              target={{ homeworkId: homework.id }}
+              onBusyChange={setUploading}
+            />
+          </div>
           {error && (
             <p role="alert" style={{ color: "var(--ac-danger)" }}>
               {error}

@@ -5,8 +5,10 @@ import {
   addCivilDays,
   attainmentBands,
   attendanceRate,
+  civilDayGap,
   classTone,
   sessionsRemaining,
+  weekCounts,
   weekStrip,
   type PackageLike,
   type WeekClassInput,
@@ -148,6 +150,40 @@ describe("weekStrip", () => {
   it("refuses a non-finite now rather than starting the week in 1970", () => {
     expect(() => weekStrip([], Number.NaN, "UTC")).toThrow(RangeError);
     expect(() => weekStrip([], new Date(Number.NaN), "UTC")).toThrow(RangeError);
+  });
+});
+
+describe("homework due in the week (W1)", () => {
+  it("flags the viewer's calendar day it is due, not the UTC one", () => {
+    // 20:00 UTC on 4 March is 01:30 on 5 March in India.
+    const days = weekStrip([], "2026-03-04T06:00:00Z", IST, ["2026-03-04T20:00:00Z", null, "not a date"]);
+    expect(days.find((day) => day.date === "2026-03-05")!.due).toBe(1);
+    expect(days.reduce((sum, day) => sum + day.due, 0)).toBe(1);
+  });
+
+  it("counts the week's classes without the cancelled or the moved, and the homework due", () => {
+    const classes: WeekClassInput[] = [
+      { id: "a", scheduledAt: "2026-03-05T10:00:00Z", status: "scheduled" },
+      { id: "b", scheduledAt: "2026-03-05T12:00:00Z", status: "cancelled" },
+      { id: "c", scheduledAt: "2026-03-06T10:00:00Z", status: "rescheduled" },
+      { id: "d", scheduledAt: "2026-03-07T10:00:00Z", status: "completed" },
+    ];
+    const days = weekStrip(classes, "2026-03-04T06:00:00Z", IST, ["2026-03-06T10:00:00Z"]);
+    expect(weekCounts(days)).toEqual({ classes: 2, due: 1 });
+  });
+});
+
+describe("civilDayGap", () => {
+  it("counts calendar days in the zone: 11pm tonight is today, 1am is tomorrow", () => {
+    const now = "2026-03-04T06:00:00Z"; // 11:30 in India
+    expect(civilDayGap("2026-03-04T17:29:00Z", now, IST)).toBe(0); // 22:59
+    expect(civilDayGap("2026-03-04T19:30:00Z", now, IST)).toBe(1); // 01:00 on the 5th
+    expect(civilDayGap("2026-03-03T06:00:00Z", now, IST)).toBe(-1);
+  });
+
+  it("is not thrown by a 23-hour day", () => {
+    // From 6 March into 9 March across New York's spring-forward night.
+    expect(civilDayGap("2026-03-09T16:00:00Z", "2026-03-06T16:00:00Z", NY)).toBe(3);
   });
 });
 

@@ -14,6 +14,7 @@ import {
 } from "@/components/student";
 import { getServerUser } from "@/lib/auth/server";
 import { activeCancellationPolicy } from "@/lib/settings/store";
+import type { CancellationAction } from "@/lib/student/cancellation";
 import { loadStudentClasses, monthWindow } from "@/lib/student/classes-loader";
 import { loadAttainment } from "@/lib/student/home-loader";
 import { canOpen, childView, loadChildren, VIEW_SCOPES } from "@/lib/student/payments";
@@ -96,13 +97,28 @@ const PAGE_LINKS = [
 export default async function StudentClassesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ rate?: string; child?: string | string[]; month?: string | string[] }>;
+  searchParams: Promise<{
+    rate?: string;
+    child?: string | string[];
+    month?: string | string[];
+    class?: string | string[];
+    do?: string | string[];
+  }>;
 }) {
   const user = await getServerUser();
   if (!user) redirect("/login");
 
-  const { rate, child: asked, month: monthParam } = await searchParams;
+  const { rate, child: asked, month: monthParam, class: classParam, do: doParam } = await searchParams;
   const month = typeof monthParam === "string" && monthWindow(monthParam) ? monthParam : null;
+  // Home's Reschedule / "Can't make it" (W3). The board checks the class is
+  // this student's and still upcoming before it opens anything.
+  const arrival =
+    typeof classParam === "string" && classParam
+      ? {
+          classId: classParam,
+          action: doParam === "reschedule" || doParam === "cancel" ? (doParam as CancellationAction) : null,
+        }
+      : null;
 
   const [children, policy] = await Promise.all([loadChildren(user.id), activeCancellationPolicy()]);
   const { child, refused } = childView(user.id, asked, children, VIEW_SCOPES.classes);
@@ -245,6 +261,7 @@ export default async function StudentClassesPage({
         rateId={typeof rate === "string" && rate ? rate : null}
         month={month}
         pageLinks={PAGE_LINKS}
+        arrival={arrival}
       />
 
       {/* Always drawn, so Home's shelf link (#where-you-are) always lands. */}
@@ -293,7 +310,7 @@ export default async function StudentClassesPage({
               </Link>
             }
           >
-            Worksheets, past papers and links they attach after a class appear here, grouped by subject.
+            Files they attach after a class appear here.
           </EmptyInvite>
         ) : (
           <ResourcesList rows={data.resources} />

@@ -13,6 +13,7 @@ import {
   type HomeworkDoubt,
 } from "@/lib/studio/doubts";
 import { columnReady } from "@/lib/admin/schema-ready";
+import { tutorPhotos } from "@/lib/chat/shape";
 import { prisma } from "@/lib/db";
 
 /**
@@ -265,7 +266,7 @@ async function reviewedTutorIds(studentId: string): Promise<ReadonlySet<string>>
  * Rows arrive newest first, so the first one seen for a note is the one that
  * stands and the rest are history.
  */
-function latestHomeworkMark(
+export function latestHomeworkMark(
   rows: Array<{ type: string; subjectId: string | null; createdAt: Date }>,
 ): Map<string, Date | null> {
   const held = new Map<string, Date | null>();
@@ -545,6 +546,7 @@ async function loadDemos(
           status: true,
           notes: true,
           meetLink: true,
+          tutorId: true,
           tutor: {
             select: {
               firstName: true,
@@ -560,6 +562,10 @@ async function loadDemos(
       reviewed,
     ]);
 
+    // A demo names the tutor's login, whose picture is their Google photo; the
+    // profile photo wins, as it does in Messages and on every other class row.
+    const photos = await tutorPhotos(rows.map((row) => row.tutorId));
+
     return rows.map((row) => ({
       id: row.id,
       kind: "demo" as const,
@@ -568,7 +574,7 @@ async function loadDemos(
       subject: row.subject,
       tutorName:
         [row.tutor.firstName, row.tutor.lastName].filter(Boolean).join(" ") || "Your tutor",
-      tutorPhotoUrl: row.tutor.avatarUrl,
+      tutorPhotoUrl: photos.get(row.tutorId) ?? row.tutor.avatarUrl,
       tutorSlug: row.tutor.tutorProfile?.slug ?? null,
       scheduledAt: row.scheduledAt,
       // `DemoBooking` has no duration column. A demo is a 60-minute class in

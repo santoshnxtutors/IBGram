@@ -9,11 +9,11 @@ import { renderToStaticMarkup } from "react-dom/server";
  * family could find it and no tutor's feed ever had a request in it. The
  * first test fails if the link goes again.
  *
- * It is a task inside Tutors, not a destination of its own: the rail holds
- * the seven, a phone gets four tabs plus "More", and
- * `e2e/student-shell.spec.ts` pins both.
+ * It is a task inside Tutors, not a destination of its own: the Tutors page
+ * header carries it as its primary action (docs/designstudent.md §5.1), a
+ * phone has it behind "More", and `e2e/student-shell.spec.ts` pins the tabs.
  * The second test holds the rail to one current link on the request page —
- * two lit links is as wrong as none.
+ * Tutors, whose task it is. Two lit links is as wrong as none.
  */
 const nav = vi.hoisted(() => ({ pathname: "/student/", child: null as string | null }));
 
@@ -42,11 +42,11 @@ beforeEach(() => {
 });
 
 describe("Ask for a tutor", () => {
-  it("is linked on the rail and in More on a phone, without becoming a destination of its own", () => {
+  it("is linked in More on a phone, without becoming a destination of its own", () => {
     const html = renderToStaticMarkup(<StudentShell name="Aarav">page</StudentShell>);
 
-    // Once under Tutors on the rail, once next to Tutors behind "More".
-    expect(html.match(/href="\/student\/requests"/g)).toHaveLength(2);
+    // Behind "More" only: on a wide screen the Tutors page header carries it.
+    expect(html.match(/href="\/student\/requests"/g)).toHaveLength(1);
     expect(STUDENT_NAV.map((item) => item.name)).toEqual([
       "Home",
       "Classes",
@@ -60,7 +60,7 @@ describe("Ask for a tutor", () => {
     expect(STUDENT_TABS.map((tab) => tab.name)).toEqual(["Home", "Classes", "Tutors", "Messages"]);
   });
 
-  it("is the one current link on the rail when the family is on the request page", () => {
+  it("lights Tutors, and only Tutors, on the rail when the family is on the request page", () => {
     // `trailingSlash` is on, so this is how the pathname really arrives.
     nav.pathname = "/student/requests/";
 
@@ -68,7 +68,7 @@ describe("Ask for a tutor", () => {
     const current = html.match(/<a [^>]*aria-current="page"[^>]*>/g) ?? [];
 
     expect(current).toHaveLength(1);
-    expect(current[0]).toContain('href="/student/requests"');
+    expect(current[0]).toContain('href="/student/tutors"');
   });
 });
 

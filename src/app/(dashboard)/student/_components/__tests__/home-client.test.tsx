@@ -67,6 +67,8 @@ const HOME: StudentHomeData = {
   packages: [],
   attainment: [],
   outstandingInvoices: 0,
+  tutorPhotos: {},
+  homework: null,
 };
 
 /** The chat list as /api/chat/conversations/ returns it, newest first: Priya's thread is on top. Meera has none. */
@@ -99,19 +101,51 @@ beforeEach(() => {
 });
 
 describe("Home — the layout", () => {
-  it("greets the student and lays out the four blocks", async () => {
+  it("greets the student and lays out the five blocks", async () => {
     render(<StudentHomeClient firstName="Aarav" home={HOME} />);
 
     expect(screen.getByRole("heading", { level: 1, name: "Hello, Aarav" })).toBeInTheDocument();
-    for (const name of ["This week", "Needs you", "Your tutors", "Your subjects"]) {
+    expect(await screen.findByRole("region", { name: "Your next class" })).toBeInTheDocument();
+    for (const name of ["Needs you", "This week", "Your subjects", "Your tutors"]) {
       expect(await screen.findByRole("heading", { level: 2, name: new RegExp(`^${name}`) })).toBeInTheDocument();
     }
   });
 
-  it("sums up the week and the to-do list in one plain sentence", async () => {
+  it("counts the week's classes in a header chip that opens the timetable", async () => {
     render(<StudentHomeClient firstName="Aarav" home={HOME} />);
     // Three classes are booked two days after NOW.
-    expect(await screen.findByText(/^3 classes in the next seven days, and /)).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "3 classes this week" })).toHaveAttribute("href", "/student/schedule");
+  });
+
+  it("opens the next class's own sheet on Classes from Reschedule and Can't make it (W3)", async () => {
+    render(<StudentHomeClient firstName="Aarav" home={HOME} />);
+    expect(await screen.findByRole("link", { name: "Reschedule" })).toHaveAttribute(
+      "href",
+      "/student/schedule/?class=b-1&do=reschedule",
+    );
+    expect(screen.getByRole("link", { name: "Can't make it" })).toHaveAttribute(
+      "href",
+      "/student/schedule/?class=b-1&do=cancel",
+    );
+  });
+
+  it("puts open homework in Needs you, due date in the student's own days (W1)", async () => {
+    const homework = [{ id: "hw-1", subject: "Physics HL", title: "Worksheet 3", dueAt: "2026-12-01T12:00:00.000Z" }];
+    render(<StudentHomeClient firstName="Aarav" home={{ ...HOME, homework }} />);
+
+    const row = (await screen.findByText("Physics HL: Worksheet 3")).closest("li")!;
+    expect(row).toHaveTextContent("Due tomorrow");
+    expect(row.querySelector("a")).toHaveAttribute("href", "/student/schedule/#homework");
+  });
+
+  it("offers both ways in when nothing is booked: find a tutor, or ask us", async () => {
+    h.bookings.mockResolvedValue({ bookings: [] });
+    render(<StudentHomeClient firstName="Aarav" home={HOME} />);
+
+    const slot = await screen.findByRole("region", { name: "Your next class" });
+    expect(slot).toHaveTextContent("No class booked yet");
+    expect(screen.getByRole("link", { name: "Find a tutor" })).toHaveAttribute("href", "/student/tutors");
+    expect(screen.getByRole("link", { name: "Ask for a tutor" })).toHaveAttribute("href", "/student/requests");
   });
 
   it("invites a student with no subjects to add them, rather than drawing an empty shelf", async () => {
@@ -125,19 +159,30 @@ describe("Home — the layout", () => {
     await screen.findAllByRole("link", { name: "Message" });
     expect(screen.queryByText("attendance")).toBeNull();
     expect(screen.queryByText(/sessions left/)).toBeNull();
-    // An empty profile is a real 0%: there is somewhere to go and fill it in.
-    expect(screen.getByRole("link", { name: "0% profile complete" })).toHaveAttribute("href", "/student/profile");
   });
 
-  it("drops the profile chip when the profile could not be read, rather than calling it 0%", async () => {
-    h.profile.mockRejectedValue(new Error("profile service down"));
+  it("keeps unread and profile strength off the chips: the bell and Account have them", async () => {
     render(<StudentHomeClient firstName="Aarav" home={HOME} />);
     await screen.findAllByRole("link", { name: "Message" });
+    // Rohan's thread has two unread; the chip row still holds only the week.
+    expect(screen.queryByText(/unread message/)).toBeNull();
     expect(screen.queryByText("profile complete")).toBeNull();
   });
 });
 
 describe("Home — Your tutors", () => {
+  it("shows each tutor's profile photo, not the Google picture on their login", async () => {
+    // A booking carries the login's picture; the profile photo is the one the
+    // tutor chose for students, and Messages already shows it.
+    h.bookings.mockResolvedValue({
+      bookings: [booking("b-1", { ...PRIYA, avatarUrl: "https://lh3.googleusercontent.com/robot" })],
+    });
+    render(<StudentHomeClient firstName="Aarav" home={{ ...HOME, tutorPhotos: { [PRIYA.id]: "/api/media/tutors/priya.jpeg" } }} />);
+
+    const row = (await screen.findByRole("link", { name: "Message" })).closest("li")!;
+    expect(row.querySelector("img")).toHaveAttribute("src", "/api/media/tutors/priya.jpeg");
+  });
+
   it("opens each tutor's own thread from Message, not whichever thread is newest", async () => {
     render(<StudentHomeClient firstName="Aarav" home={HOME} />);
 
@@ -149,5 +194,10 @@ describe("Home — Your tutors", () => {
     render(<StudentHomeClient firstName="Aarav" home={HOME} />);
 
     expect(await messageHref("Meera Shah")).toBe("/student/messages");
+  });
+
+  it("ends the row with a way to find another tutor", async () => {
+    render(<StudentHomeClient firstName="Aarav" home={HOME} />);
+    expect(await screen.findByRole("link", { name: "Find another tutor" })).toHaveAttribute("href", "/student/tutors");
   });
 });

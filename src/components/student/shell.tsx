@@ -39,7 +39,6 @@ import {
   LogOut,
   MessageSquare,
   MoreHorizontal,
-  Plus,
   Receipt,
   UserPlus,
   UserRound,
@@ -62,7 +61,10 @@ export type StudentDestination = {
   badge?: boolean;
   /** What is inside, in a few words. */
   hint?: string;
-  /** A task inside this destination, linked under it on the rail. */
+  /**
+   * A task inside this destination. Its page lights the destination on the
+   * rail; the link to it lives in the destination's page header and in "More".
+   */
   task?: StudentDestination;
   /** Announced but not built yet: a "Soon" tag beside the name. */
   soon?: boolean;
@@ -107,12 +109,18 @@ const MORE_SHEET: StudentDestination[] = [
   { name: "IA / EE documents", href: "/student/schedule/documents", icon: FileText },
 ];
 
-/** Not destinations. Reached from the rail footer and from "More". */
-const STUDENT_SECONDARY: StudentDestination[] = [
-  // Phase 14: the read-only portal for a parent or guardian linked to a child.
-  { name: "Parent view", href: "/parent", icon: UsersRound },
-  { name: "Help & support", href: "/contact-us", icon: LifeBuoy },
-];
+/** Phase 14: the read-only portal for a parent or guardian linked to a child. */
+const PARENT_VIEW: StudentDestination = { name: "Parent view", href: "/parent", icon: UsersRound };
+const HELP: StudentDestination = { name: "Help & support", href: "/contact-us", icon: LifeBuoy };
+
+/**
+ * Not destinations. Reached from the rail footer and from "More". Parent view
+ * is listed only for someone the parent portal has a child to show (W2);
+ * everyone else would open it onto "No child is linked to this account yet".
+ */
+function secondaryLinks(parentView: boolean): StudentDestination[] {
+  return parentView ? [PARENT_VIEW, HELP] : [HELP];
+}
 
 /**
  * Exact match for the root, so `/student/schedule` does not light Home too.
@@ -224,15 +232,28 @@ function useNavHref(): (href: string) => string {
   return (href) => (child && CHILD_AWARE.has(href) ? `${href}?child=${encodeURIComponent(child)}` : href);
 }
 
-/** The 240px rail. Hidden under 768px, where the bottom tabs take over. */
+/** The student's initials on the hero navy: the avatar in the rail card and the page header. */
+function Initials({ name }: { name: string }) {
+  return (
+    <span
+      aria-hidden
+      className="grid size-9 shrink-0 place-items-center rounded-full text-[13px] font-bold"
+      style={{ background: "var(--st-hero)", color: "var(--st-hero-ink)" }}
+    >
+      {initialsOf(name)}
+    </span>
+  );
+}
+
+/** The 248px rail. Hidden under 768px, where the bottom tabs take over. */
 export function StudentSideRail({
   name,
   unread,
-  bell,
+  parentView = false,
 }: {
   name: string;
   unread: number;
-  bell?: { data: ShellNotifications | null; zone: string | null };
+  parentView?: boolean;
 }) {
   const pathname = usePathname();
   const hrefFor = useNavHref();
@@ -240,24 +261,19 @@ export function StudentSideRail({
   return (
     <nav
       aria-label="Student"
-      className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r md:flex"
+      className="fixed inset-y-0 left-0 z-30 hidden w-62 flex-col border-r md:flex"
       style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface)" }}
     >
-      <div className="flex h-16 shrink-0 items-center gap-2 px-5">
+      <div className="flex h-16 shrink-0 items-center px-5">
         <Wordmark />
-        {bell && (
-          <div className="ml-auto">
-            <ShellBell data={bell.data} zone={bell.zone} align="left" panelId="student-notifications-rail" />
-          </div>
-        )}
       </div>
 
       <div className="ac-scroll min-h-0 flex-1 overflow-y-auto px-3 pb-3 pt-2">
         <ul className="flex flex-col gap-1">
           {STUDENT_NAV.map((item) => {
-            const active = isStudentActive(item.href, pathname);
-            const task = item.task;
-            const taskActive = task ? isStudentActive(task.href, pathname) : false;
+            // The request form is Tutors' task, so its page lights Tutors.
+            const active =
+              isStudentActive(item.href, pathname) || (item.task ? isStudentActive(item.task.href, pathname) : false);
             return (
               <li key={item.href}>
                 <Link
@@ -280,21 +296,6 @@ export function StudentSideRail({
                   {item.soon && <SoonTag />}
                   {item.badge && <Badge count={unread} />}
                 </Link>
-                {task && (
-                  <Link
-                    href={task.href}
-                    aria-current={taskActive ? "page" : undefined}
-                    className="ml-8 mt-0.5 flex min-h-10 items-center gap-2 rounded-[var(--ac-radius-sm)] px-3 text-[length:var(--ac-text-sm)] font-semibold transition-colors hover:bg-[var(--ac-surface-2)]"
-                    style={
-                      taskActive
-                        ? { background: "var(--ac-surface-2)", color: "var(--ac-navy-900)" }
-                        : { color: "var(--ac-navy-500)" }
-                    }
-                  >
-                    <Plus aria-hidden className="size-4 shrink-0" />
-                    <span className="min-w-0 truncate">{task.name}</span>
-                  </Link>
-                )}
               </li>
             );
           })}
@@ -302,7 +303,7 @@ export function StudentSideRail({
       </div>
 
       <div className="shrink-0 border-t p-3" style={{ borderColor: "var(--ac-line)" }}>
-        {STUDENT_SECONDARY.map((item) => (
+        {secondaryLinks(parentView).map((item) => (
           <Link
             key={item.href}
             href={hrefFor(item.href)}
@@ -313,29 +314,56 @@ export function StudentSideRail({
           </Link>
         ))}
 
+        {/* The person, then the way out: the card opens Account, Log out sits under it. */}
         <div
-          className="mt-2 flex items-center gap-3 rounded-[var(--ac-radius)] border p-2.5"
+          className="mt-2 rounded-[var(--ac-radius)] border p-1"
           style={{ borderColor: "var(--ac-line)", background: "var(--ac-canvas)" }}
         >
-          <span
-            aria-hidden
-            className="grid size-9 shrink-0 place-items-center rounded-full text-[13px] font-bold"
-            style={{ background: "var(--st-hero)", color: "var(--st-hero-ink)" }}
+          <Link
+            href={hrefFor("/student/account")}
+            className="flex min-h-12 items-center gap-3 rounded-[var(--ac-radius-sm)] px-2 transition-colors hover:bg-[var(--ac-surface-2)]"
           >
-            {initialsOf(name)}
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate font-bold" style={{ color: "var(--ac-ink)" }}>
-              {name}
+            <Initials name={name} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-bold" style={{ color: "var(--ac-ink)" }}>
+                {name}
+              </span>
+              <span className="block text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+                Your account
+              </span>
             </span>
-            <span className="block text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
-              Student
-            </span>
-          </span>
+          </Link>
+          <SignOut />
         </div>
-        <SignOut className="mt-1" />
       </div>
     </nav>
+  );
+}
+
+/**
+ * The desktop page header: the bell and the avatar, top right, where students
+ * expect them from every other app (§5.1). Not sticky, so it never fights the
+ * jump bars for the top of the screen. Under 768px the mobile bar has the bell.
+ */
+function StudentPageHeader({
+  name,
+  bell,
+}: {
+  name: string;
+  bell: { data: ShellNotifications | null; zone: string | null };
+}) {
+  const hrefFor = useNavHref();
+  return (
+    <div className={cn(COLUMN, "hidden h-14 items-center justify-end gap-2 md:flex")}>
+      <ShellBell data={bell.data} zone={bell.zone} panelId="student-notifications-header" />
+      <Link
+        href={hrefFor("/student/account")}
+        aria-label={`Your account, ${name}`}
+        className="grid size-11 place-items-center rounded-full transition-colors hover:bg-[var(--ac-surface-2)]"
+      >
+        <Initials name={name} />
+      </Link>
+    </div>
   );
 }
 
@@ -345,7 +373,15 @@ function closeDetails(node: HTMLElement | null) {
 }
 
 /** Four tabs and "More", fixed to the bottom, clear of the home indicator. */
-export function StudentBottomTabs({ unread, name }: { unread: number; name?: string }) {
+export function StudentBottomTabs({
+  unread,
+  name,
+  parentView = false,
+}: {
+  unread: number;
+  name?: string;
+  parentView?: boolean;
+}) {
   const pathname = usePathname();
   const hrefFor = useNavHref();
   const moreActive = MORE_DESTINATIONS.some((item) => isStudentActive(item.href, pathname)) ||
@@ -475,7 +511,7 @@ export function StudentBottomTabs({ unread, name }: { unread: number; name?: str
                 )}
               </ul>
               <div className="mt-2 border-t pt-2" style={{ borderColor: "var(--ac-line)" }}>
-                {STUDENT_SECONDARY.map((item) => (
+                {secondaryLinks(parentView).map((item) => (
                   <Link
                     key={item.href}
                     href={hrefFor(item.href)}
@@ -524,10 +560,28 @@ function StudentMobileBar({ bell }: { bell: { data: ShellNotifications | null; z
 }
 
 /**
- * The frame. `name` comes from the server layout, so the rail has a name on
- * the first paint instead of flashing a placeholder.
+ * The width ladder: 920px, then 1100px from 1280px, then 1280px from 1600px —
+ * the column grows so the gap beside it stays a margin, not an empty field.
+ * Prose keeps its own measure (60ch) inside it. The page header shares it, so
+ * the bell sits over the content's right edge.
  */
-export function StudentShell({ name, children }: { name: string; children: ReactNode }) {
+const COLUMN =
+  "w-full max-w-[920px] px-4 md:px-8 min-[1280px]:mx-auto min-[1280px]:max-w-[1100px] min-[1600px]:max-w-[1280px]";
+
+/**
+ * The frame. `name` comes from the server layout, so the rail has a name on
+ * the first paint instead of flashing a placeholder; so does `parentView`
+ * (W2), which only the server can read.
+ */
+export function StudentShell({
+  name,
+  parentView = false,
+  children,
+}: {
+  name: string;
+  parentView?: boolean;
+  children: ReactNode;
+}) {
   const unread = useUnreadCount();
   // One read for both bells: only one of the two is visible at any width.
   const bell = useShellNotifications();
@@ -537,14 +591,11 @@ export function StudentShell({ name, children }: { name: string; children: React
       <a href="#main" className="st-skip">
         Skip to content
       </a>
-      <StudentSideRail name={name} unread={unread} bell={bell} />
-      <div className="md:pl-60">
+      <StudentSideRail name={name} unread={unread} parentView={parentView} />
+      <div className="md:pl-62">
         <StudentMobileBar bell={bell} />
+        <StudentPageHeader name={name} bell={bell} />
         {/**
-         * The width ladder: 920px, then 1100px from 1280px, then 1280px from
-         * 1600px — the column grows so the gap beside it stays a margin, not
-         * an empty field. Prose keeps its own measure (60ch) inside it.
-         *
          * `overflow-x-clip` contains the absolutely-positioned sr-only file
          * inputs the profile form uses, which otherwise stretch the page at
          * 360px. Clip, not hidden: `hidden` makes `main` a scroll container,
@@ -558,13 +609,13 @@ export function StudentShell({ name, children }: { name: string; children: React
         <main
           id="main"
           tabIndex={-1}
-          className="w-full max-w-[920px] overflow-x-clip px-4 pt-5 outline-none md:px-8 md:pt-8 min-[1280px]:mx-auto min-[1280px]:max-w-[1100px] min-[1600px]:max-w-[1280px]"
+          className={cn(COLUMN, "overflow-x-clip pt-5 outline-none md:pt-2")}
           style={{ paddingBottom: "calc(var(--student-tabs-h) + env(safe-area-inset-bottom) + 2.5rem)" }}
         >
           {children}
         </main>
       </div>
-      <StudentBottomTabs unread={unread} name={name} />
+      <StudentBottomTabs unread={unread} name={name} parentView={parentView} />
     </div>
   );
 }

@@ -95,14 +95,14 @@ export default async function StudentIaEePage({ searchParams }: { searchParams: 
                       </span>
                       {kind && (
                         <span
-                          className="shrink-0 rounded-full px-2.5 py-0.5 text-[length:var(--ac-text-xs)] font-bold"
+                          className="inline-flex h-7 shrink-0 items-center rounded-full px-3 text-[0.8125rem] font-bold"
                           style={{ background: "var(--ac-surface-2)", color: "var(--ac-navy-700)" }}
                         >
                           {kind}
                         </span>
                       )}
                     </span>
-                    <span className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+                    <span className="ac-num text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
                       With {item.tutorName} · last revised <Timestamp value={item.updatedAt} />
                     </span>
                   </Link>
@@ -146,7 +146,7 @@ export default async function StudentIaEePage({ searchParams }: { searchParams: 
                   {open.revisions.map((rev) => (
                     <li key={rev.id} className="px-4 py-3">
                       <span
-                        className="block text-[length:var(--ac-text-xs)] font-semibold"
+                        className="ac-num block text-[length:var(--ac-text-xs)] font-semibold"
                         style={{ color: "var(--ac-ink-3)" }}
                       >
                         {rev.author} · <Timestamp value={rev.createdAt} />

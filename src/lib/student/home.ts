@@ -31,7 +31,7 @@
 import { threadHref } from "@/components/threads/deep-link";
 import type { Booking, DemoRequest } from "@/lib/bookings/api";
 import type { StudentProfileView } from "@/lib/student/profile";
-import { sessionsRemaining, type PackageLike } from "@/lib/student/week";
+import { civilDayGap, sessionsRemaining, type PackageLike } from "@/lib/student/week";
 
 const ms = (iso: string): number => {
   const at = Date.parse(iso);
@@ -135,7 +135,7 @@ export function profileCompleteness(fields: ProfileField[]): number {
  */
 export type NeedsYouItem = {
   id: string;
-  kind: "confirm-demo" | "reply" | "rate" | "profile" | "pay";
+  kind: "confirm-demo" | "homework" | "reply" | "rate" | "profile" | "pay";
   title: string;
   detail?: string;
   /** Where the action goes. */
@@ -156,18 +156,47 @@ export type NeedsYouItem = {
  *      not be able to attend.
  *   2. **A demo with no time.** Somebody is waiting on the student and the
  *      class cannot happen until they answer.
- *   3. **An unanswered message.** A tutor asked something.
- *   4. **An unrated class.** Perishable — a student will not remember a lesson
+ *   3. **Homework (W1).** It has a date, and a tutor checks it next class.
+ *   4. **An unanswered message.** A tutor asked something.
+ *   5. **An unrated class.** Perishable — a student will not remember a lesson
  *      from three weeks ago, and the review is a live SEO asset.
- *   5. **A blank profile field.** Improves matching, blocks nothing.
+ *   6. **A blank profile field.** Improves matching, blocks nothing.
  */
 const RANK: Record<NeedsYouItem["kind"], number> = {
   pay: 0,
   "confirm-demo": 1,
-  reply: 2,
-  rate: 3,
-  profile: 4,
+  homework: 2,
+  reply: 3,
+  rate: 4,
+  profile: 5,
 };
+
+/** Open homework, as the home loader hands it over: due soonest first, at most five. */
+export type HomeworkDueLike = {
+  id: string;
+  subject: string;
+  title: string;
+  /** ISO 8601, or null for no deadline. */
+  dueAt: string | null;
+};
+
+/**
+ * "Due tomorrow", "Due Friday", "Due 22 Dec", or "Overdue" with the date it
+ * was due. Calendar days in the viewer's zone, so 11pm tonight is "today".
+ * Overdue is the same rule Classes uses: not done and the deadline has passed.
+ */
+export function dueWords(dueAt: string | null, now: number, zone: string): { text: string; overdue: boolean } {
+  const at = dueAt === null ? NaN : Date.parse(dueAt);
+  if (!Number.isFinite(at)) return { text: "No due date", overdue: false };
+  const date = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat("en-GB", { timeZone: zone, ...options }).format(at);
+  if (at <= now) return { text: `Overdue, was due ${date({ day: "numeric", month: "short" })}`, overdue: true };
+  const gap = civilDayGap(at, now, zone);
+  if (gap === 0) return { text: "Due today", overdue: false };
+  if (gap === 1) return { text: "Due tomorrow", overdue: false };
+  if (gap > 1 && gap < 7) return { text: `Due ${date({ weekday: "long" })}`, overdue: false };
+  return { text: `Due ${date({ day: "numeric", month: "short" })}`, overdue: false };
+}
 
 /**
  * How few sessions left counts as "top up now".
@@ -236,6 +265,13 @@ export function needsYou(input: {
   invoiceId?: string | null;
   /** Whether that invoice has Pay now on its page (`payableOnline`). Unknown reads as no. */
   invoicePayable?: boolean | null;
+  /**
+   * Open homework (W1). Optional like `classes`: a caller that has not read
+   * it (the digest counts homework its own way) gets no homework rows.
+   */
+  homework?: readonly HomeworkDueLike[] | null;
+  /** The viewer's zone, for "Due tomorrow". UTC until the page knows it. */
+  zone?: string | null;
   now: number;
 }): NeedsYouItem[] {
   const items: NeedsYouItem[] = [];
@@ -335,6 +371,23 @@ export function needsYou(input: {
       detail: request.subject,
       href: "/student/schedule",
       action: "Choose a slot",
+    });
+  }
+
+  /**
+   * Homework not handed in and not marked done, due soonest first — the
+   * loader has already applied Classes' rules, so this only words it. Each
+   * row opens Classes' homework list, where it is handed in.
+   */
+  for (const row of input.homework ?? []) {
+    const due = dueWords(row.dueAt, input.now, input.zone ?? "UTC");
+    items.push({
+      id: `homework-${row.id}`,
+      kind: "homework",
+      title: `${row.subject}: ${row.title}`,
+      detail: due.text,
+      href: "/student/schedule/#homework",
+      action: "Hand in",
     });
   }
 

@@ -182,6 +182,16 @@ describe("the request form", () => {
 });
 
 describe("the family's own requests", () => {
+  it("says there are none in the plan's words, with a button back up to the form", async () => {
+    // React writes an apostrophe as &#x27;.
+    const html = (await markup()).replace(/&#x27;/g, "'");
+
+    expect(html).toContain("No open requests.");
+    expect(html).toContain("Tell us the subject and level, and we'll suggest tutors.");
+    expect(html).toContain('id="new-request"');
+    expect(html).toMatch(/<a href="#new-request"[^>]*>Ask for a tutor<\/a>/);
+  });
+
   it("says what happened to each one in words", async () => {
     db.requests.mockResolvedValue([
       request({ id: "r-open" }),

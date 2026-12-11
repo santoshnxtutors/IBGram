@@ -1,9 +1,11 @@
-import { StatusDot, type DotTone } from "@/components/student";
-import type { ClassTone, WeekDay } from "@/lib/student/week";
+import { Flag } from "lucide-react";
+
+import { weekCounts, type ClassTone, type WeekDay } from "@/lib/student/week";
 
 /**
- * The §4.4 "this week" strip: seven days starting today, each class a dot
- * coloured by status (studentplan.md Phase S1).
+ * The "this week" strip: seven days starting today, each class a short bar
+ * coloured by status, and a flag on a day homework is due
+ * (docs/designstudent.md §6.3, studentplan.md Phase S1).
  *
  * Presentational and pure — `weekStrip()` has already done the timezone work
  * and the bucketing, so this file contains no date arithmetic at all and
@@ -16,12 +18,12 @@ import type { ClassTone, WeekDay } from "@/lib/student/week";
  * each dot, so the word arrives three other ways and the dot is never the only
  * carrier:
  *
- *   - a `title` on every dot — "Mathematics · 16:30 · Scheduled";
+ *   - a `title` on every bar — "Mathematics · 16:30 · Scheduled";
  *   - one `sr-only` sentence per day, which is what a screen reader reads
  *     (the visual column is `aria-hidden`, so nothing is announced twice);
- *   - a legend underneath, built from `StatusDot`, which ships the dot WITH
- *     its word. Only the tones actually in this week appear, so it explains
- *     what is on screen rather than listing five states for a quiet week.
+ *   - a legend underneath, each bar WITH its word. Only the tones actually in
+ *     this week appear, so it explains what is on screen rather than listing
+ *     five states for a quiet week.
  *
  * ## Why it cannot scroll sideways
  *
@@ -31,16 +33,26 @@ import type { ClassTone, WeekDay } from "@/lib/student/week";
  */
 
 /** Azure in progress, orange needs you, green settled, danger cancelled (§4.5). */
-const TONES: Record<ClassTone, { fill: string; dot: DotTone; label: string }> = {
-  progress: { fill: "var(--st-progress)", dot: "info", label: "Scheduled" },
-  attention: { fill: "var(--ac-orange-500)", dot: "warn", label: "Needs you" },
-  settled: { fill: "var(--ac-green-600)", dot: "ok", label: "Done" },
-  danger: { fill: "var(--ac-danger)", dot: "danger", label: "Cancelled" },
-  // The honest fifth. A status this page has never heard of gets a grey dot
+const TONES: Record<ClassTone, { fill: string; label: string }> = {
+  progress: { fill: "var(--st-progress)", label: "Scheduled" },
+  attention: { fill: "var(--ac-orange-500)", label: "Needs you" },
+  settled: { fill: "var(--ac-green-600)", label: "Done" },
+  danger: { fill: "var(--ac-danger)", label: "Cancelled" },
+  // The honest fifth. A status this page has never heard of gets a grey bar
   // and the word "Not confirmed" rather than being guessed into one of the
   // four — a cancelled class shown azure is a student turning up to nothing.
-  muted: { fill: "var(--ac-ink-3)", dot: "idle", label: "Not confirmed" },
+  muted: { fill: "var(--ac-ink-3)", label: "Not confirmed" },
 };
+
+/** A class, 6 × 16px: rounded, standing on the day's baseline. */
+function Bar({ fill, title }: { fill: string; title?: string }) {
+  return <span title={title} className="block h-4 w-1.5 shrink-0 rounded-full" style={{ background: fill }} />;
+}
+
+/** The homework-due mark. Navy, not orange: it is a glyph on white and has to clear 3:1. */
+function DueFlag() {
+  return <Flag aria-hidden className="size-3.5" style={{ color: "var(--ac-navy-700)" }} />;
+}
 
 /**
  * The student's word for a status.
@@ -61,18 +73,19 @@ const WORDS: Record<string, string> = {
 
 const word = (status: string): string => WORDS[status] ?? "Class";
 
-/** At most three dots in a 51px column; the rest are counted. */
-const DOT_CAP = 3;
+/** At most three bars in a 51px column; the rest are counted. */
+const BAR_CAP = 3;
 
 export function WeekStrip({ days }: { days: readonly WeekDay[] }) {
   const tones = new Set<ClassTone>();
   for (const day of days) for (const klass of day.classes) tones.add(klass.tone);
+  const totals = weekCounts(days);
 
   return (
     <div>
       <ul className="grid grid-cols-7 gap-0.5">
         {days.map((day) => {
-          const shown = day.classes.slice(0, DOT_CAP);
+          const shown = day.classes.slice(0, BAR_CAP);
           const hidden = day.classes.length - shown.length;
 
           return (
@@ -98,7 +111,7 @@ export function WeekStrip({ days }: { days: readonly WeekDay[] }) {
                 >
                   {day.dayOfMonth}
                 </span>
-                <span className="mt-2 flex h-4 items-center justify-center gap-[3px]">
+                <span className="mt-2 flex h-4 items-end justify-center gap-[3px]">
                   {day.classes.length === 0 ? (
                     <span
                       className="block h-[2px] w-2.5 rounded-full"
@@ -106,11 +119,10 @@ export function WeekStrip({ days }: { days: readonly WeekDay[] }) {
                     />
                   ) : (
                     shown.map((klass) => (
-                      <span
+                      <Bar
                         key={klass.id}
                         title={`${klass.subject} · ${klass.time} · ${word(klass.status)}`}
-                        className="block size-2 shrink-0 rounded-full"
-                        style={{ background: TONES[klass.tone].fill }}
+                        fill={TONES[klass.tone].fill}
                       />
                     ))
                   )}
@@ -123,6 +135,7 @@ export function WeekStrip({ days }: { days: readonly WeekDay[] }) {
                     </span>
                   )}
                 </span>
+                <span className="mt-1.5 flex h-4 items-center justify-center">{day.due > 0 && <DueFlag />}</span>
               </span>
 
               {/* What a screen reader actually reads for this column. */}
@@ -134,24 +147,39 @@ export function WeekStrip({ days }: { days: readonly WeekDay[] }) {
                   : day.classes
                       .map((klass) => `${klass.subject} at ${klass.time}, ${word(klass.status)}`)
                       .join("; ") + "."}
+                {day.due > 0 ? ` Homework due: ${day.due}.` : ""}
               </span>
             </li>
           );
         })}
       </ul>
 
-      {tones.size > 0 && (
+      {(tones.size > 0 || totals.due > 0) && (
         <div
           className="mt-4 flex flex-wrap gap-x-4 gap-y-1 border-t pt-3 text-[length:var(--ac-text-sm)]"
-          style={{ borderColor: "var(--ac-line)" }}
+          style={{ borderColor: "var(--ac-line)", color: "var(--ac-ink-2)" }}
         >
           {(Object.keys(TONES) as ClassTone[])
             .filter((tone) => tones.has(tone))
             .map((tone) => (
-              <StatusDot key={tone} tone={TONES[tone].dot} label={TONES[tone].label} />
+              <span key={tone} className="inline-flex items-center gap-1.5">
+                <Bar fill={TONES[tone].fill} />
+                {TONES[tone].label}
+              </span>
             ))}
+          {totals.due > 0 && (
+            <span className="inline-flex items-center gap-1.5">
+              <DueFlag />
+              Homework due
+            </span>
+          )}
         </div>
       )}
+
+      <p className="ac-num mt-2 text-[length:var(--ac-text-sm)] font-semibold" style={{ color: "var(--ac-ink)" }}>
+        {totals.classes} {totals.classes === 1 ? "class" : "classes"}
+        {totals.due > 0 ? ` · ${totals.due} due` : ""}
+      </p>
     </div>
   );
 }

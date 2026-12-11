@@ -35,7 +35,16 @@ function trim(pathname: string): string {
   return pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
 }
 
-export function DashboardFrame({ name, children }: { name: string; children: ReactNode }) {
+export function DashboardFrame({
+  name,
+  parentView = false,
+  children,
+}: {
+  name: string;
+  /** The student rail's "Parent view" link: only for someone with a linked child. */
+  parentView?: boolean;
+  children: ReactNode;
+}) {
   const path = trim(usePathname());
 
   /**
@@ -48,7 +57,7 @@ export function DashboardFrame({ name, children }: { name: string; children: Rea
    *      roles — the role comes from the participant row, not from the URL. A
    *      tutor navigation rail would be wrong for half the people in the room,
    *      and a student one wrong for the other half.
-   *   2. **Width is the scarce resource in there.** A 240px rail takes it from
+   *   2. **Width is the scarce resource in there.** A navigation rail takes it from
    *      the video, the board and the past paper, and a nav link is the one
    *      thing nobody wants mid-lesson. Leaving the room is what the Leave
    *      button is for, and it writes attendance on the way out — which a
@@ -70,5 +79,9 @@ export function DashboardFrame({ name, children }: { name: string; children: Rea
    * one or it quietly gets the student rail — `__tests__/dashboard-frame.test.tsx`
    * fails until it has one.
    */
-  return <StudentShell name={name}>{children}</StudentShell>;
+  return (
+    <StudentShell name={name} parentView={parentView}>
+      {children}
+    </StudentShell>
+  );
 }

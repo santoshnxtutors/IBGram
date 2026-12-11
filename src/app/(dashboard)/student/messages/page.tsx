@@ -45,7 +45,7 @@ export default async function StudentMessagesPage() {
     <div className="flex min-w-0 flex-col gap-6">
       <PageTitle
         title="Messages"
-        lede="Your tutors, the IBGram team, and what we email you about. Photos, files and voice notes all work."
+        lede="Your tutors, the IBGram team, and what we email you about."
       />
       <MessagesSurface support={support} settings={settings} events={STUDENT_EVENTS} />
     </div>

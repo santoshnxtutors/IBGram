@@ -38,7 +38,7 @@ export const dynamic = "force-dynamic";
  * `visibility`, not `display`, on the ancestors: the sheet is nested several
  * levels inside the student shell, and hiding a parent with display would take
  * the sheet down with it. Lifting the sheet to the page box with absolute
- * positioning is also what drops the shell's 15rem rail gutter, which is on a
+ * positioning is also what drops the shell's rail gutter, which is on a
  * wrapper the sheet cannot reach from the inside.
  *
  * The `:has` guard is the part that is easy to leave out. React may keep a
@@ -176,7 +176,7 @@ export default async function StudentInvoicePage({ params }: { params: Promise<{
       <div className="s5-invoice-noprint">
         <PageTitle
           title={`Invoice ${invoice.number}`}
-          lede="Save it as a PDF for a reimbursement claim or your own records. Your browser's print window writes the file."
+          lede="Save as PDF for a reimbursement claim or your records. It opens your browser's print window."
           actions={
             <>
               {payableOnline(invoice) && <PayInvoiceButton invoiceId={invoice.id} tone="go" />}

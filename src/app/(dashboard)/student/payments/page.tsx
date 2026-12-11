@@ -380,7 +380,7 @@ export default async function StudentPaymentsPage({
         title="Payments"
         lede={
           child
-            ? `What ${childName} has bought, what's left and what's owed. You can renew from here, on your own card.`
+            ? `What ${childName} has bought, what's left and what's owed. Renew on your own card.`
             : "What you've bought, what's left and what's owed. Every invoice saves as a PDF."
         }
         actions={
@@ -423,7 +423,7 @@ export default async function StudentPaymentsPage({
           {/**
            * The Balance card: the two figures this page is opened for, and the
            * one orange button. Two columns only where each half has room —
-           * the rail takes 240px from 768px up.
+           * the rail takes 248px from 768px up.
            */}
           <section id="balance" aria-labelledby="balance-heading" className="scroll-mt-28">
             <h2 id="balance-heading" className="sr-only">
@@ -443,7 +443,7 @@ export default async function StudentPaymentsPage({
                   )}
                 </p>
                 {sessionsTotal > 0 && <TrackMeter className="mt-4" value={money.sessionsLeft} max={sessionsTotal} />}
-                <p className="mt-3 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+                <p className="ac-num mt-3 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
                   {active.length === 0
                     ? "No active package yet."
                     : money.sessionsLeft === 0
@@ -485,7 +485,7 @@ export default async function StudentPaymentsPage({
                         </span>
                       ))}
                     </p>
-                    <p className="mt-3 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+                    <p className="ac-num mt-3 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
                       {unpaid.length === 1 ? "1 invoice" : `${unpaid.length} invoices`}
                       {nextDue && ` · ${unpaid.length === 1 ? "due" : "next due"} ${day(nextDue)}`}
                     </p>
@@ -711,13 +711,13 @@ export default async function StudentPaymentsPage({
                           <td className="col-start-1 row-start-1 min-w-0 lg:table-cell lg:py-4 lg:pl-5 lg:pr-3 lg:align-middle">
                             <Ref value={row.number} />
                             {detail && (
-                              <p className="mt-1 min-w-0 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+                              <p className="ac-num mt-1 min-w-0 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
                                 {detail}
                               </p>
                             )}
                           </td>
                           <td
-                            className="col-start-1 row-start-2 self-center whitespace-nowrap text-[length:var(--ac-text-sm)] lg:table-cell lg:px-3 lg:py-4 lg:align-middle"
+                            className="ac-num col-start-1 row-start-2 self-center whitespace-nowrap text-[length:var(--ac-text-sm)] lg:table-cell lg:px-3 lg:py-4 lg:align-middle"
                             style={{ color: "var(--ac-ink-2)" }}
                           >
                             {day(row.status === "paid" ? row.paidAt : row.issuedAt) ?? day(row.issuedAt)}
@@ -788,7 +788,7 @@ export default async function StudentPaymentsPage({
                 <ul className="mt-3 divide-y divide-[var(--ac-line)]">
                   {unpaid.map((row) => (
                     <li key={row.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
-                      <span className="min-w-0 flex-1" style={{ color: "var(--ac-ink)" }}>
+                      <span className="ac-num min-w-0 flex-1" style={{ color: "var(--ac-ink)" }}>
                         {row.number}
                         {row.dueAt && (
                           <span className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>

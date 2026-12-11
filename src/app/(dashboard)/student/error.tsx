@@ -2,20 +2,21 @@
 
 import Link from "next/link";
 
-import { InlineError, PageTitle, studentButton } from "@/components/student";
+import { PageTitle, studentButton } from "@/components/student";
 
 /**
  * Any student page that throws. The error's message is never shown: it can
  * carry query text or internals, and the student cannot act on it anyway.
+ *
+ * The words are §9's fetch-failed row, split across the h1 and the lede so
+ * they are not said twice; `role="alert"` announces them when the page swaps.
  */
 export default function StudentError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      <PageTitle title="This page didn’t load" />
-      <InlineError>
-        Something went wrong on our side while loading it. Nothing you did caused it, and nothing you have saved is
-        lost.
-      </InlineError>
+      <div role="alert" className="min-w-0">
+        <PageTitle title="Couldn’t load this page" lede="Check your connection and try again." />
+      </div>
       <div className="flex flex-wrap gap-3">
         <button type="button" onClick={reset} {...studentButton("primary")}>
           Try again

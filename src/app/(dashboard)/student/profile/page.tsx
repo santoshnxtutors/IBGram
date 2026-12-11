@@ -24,18 +24,18 @@
  * Three cards — Photo, Contact, What you study — and one Save. On a phone the
  * Save sits in a bar above the bottom tabs, so a long form never hides it.
  *
- * The save confirmation is deliberately NOT a `Toast`: it carries a link to
- * the tutor list, and `Toast`'s own contract is that it never holds
- * information that exists only inside it. A four-second confirmation with the
- * next step in it is a confirmation a parent misses.
+ * "Saved" is a `Toast` (docs/designstudent.md §7). It holds nothing that is
+ * only in the toast: the saved values are the ones still in the form. A
+ * failed save is the opposite case, so it is an `InlineError` in the Save
+ * bar, beside the press — at the top of a long form it was off screen.
  */
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Camera, Check, CheckCircle2, Trash2 } from "lucide-react";
+import { Camera, Check, Trash2 } from "lucide-react";
 
-import { InlineError, PageTitle, Panel, Section, Skeleton, studentButton } from "@/components/student";
+import { InlineError, PageTitle, Panel, Section, Skeleton, Toast, studentButton } from "@/components/student";
 import { NotWhileViewing } from "@/components/dashboard/ViewingAs";
 import { useCurrentUser } from "@/lib/auth/useCurrentUser";
 import {
@@ -235,6 +235,10 @@ function StudentProfileForm() {
   const [subjects, setSubjects] = useState("");
   const [isNew, setIsNew] = useState(true);
   const [loading, setLoading] = useState(true);
+  // The read failed. No form then: saving a blank one would overwrite the real profile.
+  const [loadFailed, setLoadFailed] = useState(false);
+  // Bumped by Try again; the effect re-runs the read.
+  const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -253,16 +257,32 @@ function StudentProfileForm() {
   }, [loading]);
 
   useEffect(() => {
+    let live = true;
     fetchMyStudentProfile()
       .then(({ profile }) => {
-        if (!profile) return;
-        setForm(profile);
-        setSubjects(profile.subjects.join(", "));
-        setIsNew(false);
+        if (!live) return;
+        if (profile) {
+          setForm(profile);
+          setSubjects(profile.subjects.join(", "));
+          setIsNew(false);
+        }
+        setLoading(false);
       })
-      .catch(() => setError("Could not load your profile."))
-      .finally(() => setLoading(false));
-  }, []);
+      .catch(() => {
+        if (!live) return;
+        setLoadFailed(true);
+        setLoading(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [attempt]);
+
+  const retry = () => {
+    setLoadFailed(false);
+    setLoading(true);
+    setAttempt((n) => n + 1);
+  };
 
   const set = <K extends keyof StudentProfileInput>(key: K, value: StudentProfileInput[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
@@ -282,7 +302,6 @@ function StudentProfileForm() {
       await saveMyStudentProfile({ ...form, subjects: subjectList });
       setIsNew(false);
       setSaved(true);
-      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save your profile.");
     } finally {
@@ -293,7 +312,7 @@ function StudentProfileForm() {
   const title = (
     <PageTitle
       title="Your profile"
-      lede="What you study, where you are, and what you are aiming for. Tutors matched to you see this."
+      lede="What you study, where you are, and what you're aiming for. Tutors matched to you see this."
       actions={
         <Link href="/student/account" {...studentButton("ghost")}>
           Account settings
@@ -311,27 +330,18 @@ function StudentProfileForm() {
     );
   }
 
+  if (loadFailed) {
+    return (
+      <div className="flex min-w-0 max-w-[920px] flex-col gap-7">
+        {title}
+        <InlineError onRetry={retry}>Couldn’t load your profile. Check your connection and try again.</InlineError>
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-w-0 max-w-[920px] flex-col gap-7">
       {title}
-
-      {saved && (
-        <div
-          role="status"
-          className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[var(--ac-radius)] px-4 py-3 sm:px-5"
-          style={{ background: "var(--ac-ok-50)" }}
-        >
-          {/* A glyph and a word, not colour alone (§4.1). */}
-          <CheckCircle2 aria-hidden className="size-5 shrink-0" style={{ color: "var(--ac-ok)" }} />
-          <p className="min-w-0 flex-1 font-semibold" style={{ color: "var(--ac-ok)" }}>
-            Saved. Our team will contact you to match a tutor.
-          </p>
-          <Link href="/student/tutors" {...studentButton("quiet")}>
-            Browse tutors now
-          </Link>
-        </div>
-      )}
-      {error && <InlineError>{error}</InlineError>}
 
       <PhotoPanel />
 
@@ -506,11 +516,14 @@ function StudentProfileForm() {
         {/* On a phone the Save stays in reach, in a bar above the bottom tabs;
             at the end of the form it settles into place, below the last field. */}
         <div className="sticky bottom-[calc(var(--student-tabs-h)+env(safe-area-inset-bottom))] z-10 -mx-4 border-t border-[var(--ac-line)] bg-[var(--ac-surface)] px-4 py-3 md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
+          {error && <InlineError className="mb-3">{error}</InlineError>}
           <button type="submit" disabled={saving} {...studentButton("primary", "w-full sm:w-auto sm:px-8")}>
             {saving ? "Saving…" : isNew ? "Save profile" : "Save changes"}
           </button>
         </div>
       </form>
+
+      {saved && <Toast message="Profile saved." onDone={() => setSaved(false)} />}
     </div>
   );
 }

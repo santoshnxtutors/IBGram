@@ -8,6 +8,7 @@ import { ImpersonationBanner } from "@/app/admin/_components/ImpersonationBanner
 import { viewAsSession } from "@/app/admin/_lib/impersonation";
 import { getServerUser } from "@/lib/auth/server";
 import { loginPath, PATHNAME_HEADER } from "@/lib/return-to";
+import { loadChildren } from "@/lib/student/payments";
 import { maintenanceState } from "@/lib/settings/store";
 
 import { MaintenanceGate } from "./MaintenanceGate";
@@ -48,6 +49,18 @@ export default async function DashboardLayout({
   const name = [user.firstName, user.lastName].filter(Boolean).join(" ") || user.email || "Tutor";
 
   /**
+   * W2: the student rail lists "Parent view" only for someone the parent
+   * portal has a child to show, by the portal's own rule (`loadChildren`).
+   * Tutors never get the student rail, so they skip the read. A failed read
+   * hides the link rather than failing every dashboard page over it.
+   */
+  const parentView =
+    user.accountType !== "tutor" &&
+    (await loadChildren(user.id)
+      .then((children) => children.some((child) => child.studentId !== user.id))
+      .catch(() => false));
+
+  /**
    * Maintenance mode, and the reason it is enforced HERE and nowhere else.
    *
    * `/admin` is a different route tree, so turning this on cannot reach the
@@ -77,7 +90,7 @@ export default async function DashboardLayout({
 
   return (
     <ViewingAsProvider user={viewing?.user ?? null}>
-      <DashboardFrame name={name}>
+      <DashboardFrame name={name} parentView={parentView}>
         <ImpersonationBanner surface="dashboard" />
         {maintenance.on ? (
           <MaintenanceGate

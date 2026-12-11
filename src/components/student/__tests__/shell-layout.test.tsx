@@ -60,6 +60,32 @@ describe("the student shell", () => {
     }
   });
 
+  it("puts the account in the page header, top right, and on the rail's name card", () => {
+    render(<StudentShell name="Aarav Mehta">page</StudentShell>);
+    expect(screen.getByRole("link", { name: "Your account, Aarav Mehta" })).toHaveAttribute("href", "/student/account");
+    const card = within(rail()).getByRole("link", { name: /^Aarav Mehta/ });
+    expect(card).toHaveAttribute("href", "/student/account");
+    expect(card).toHaveTextContent("Your account");
+    // The bell left the rail for the header (the mock renders the bell as nothing).
+    expect(within(rail()).queryByRole("button", { name: /notification/i })).toBeNull();
+  });
+
+  it("lists Parent view only for a parent the portal has a child to show (W2)", () => {
+    const { unmount } = render(<StudentShell name="Aarav Mehta">page</StudentShell>);
+    expect(screen.queryAllByRole("link", { name: "Parent view", hidden: true })).toHaveLength(0);
+    unmount();
+
+    render(
+      <StudentShell name="Neha Mehta" parentView>
+        page
+      </StudentShell>,
+    );
+    // Once on the rail, once behind "More".
+    const links = screen.getAllByRole("link", { name: "Parent view", hidden: true });
+    expect(links).toHaveLength(2);
+    for (const link of links) expect(link).toHaveAttribute("href", "/parent");
+  });
+
   it("says how many messages are unread in words, not just a number", () => {
     render(<StudentShell name="Aarav Mehta">page</StudentShell>);
     expect(within(rail()).getByRole("link", { name: /^Messages/ })).toHaveTextContent("3 unread");

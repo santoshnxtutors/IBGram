@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 
 import { WORK_CAP } from "@/components/student/work-column";
 import type { DemoRequest } from "@/lib/bookings/api";
-import { needsYou } from "@/lib/student/home";
+import { dueWords, needsYou } from "@/lib/student/home";
 import type { StudentProfileView } from "@/lib/student/profile";
 
 const NOW = Date.parse("2026-03-04T10:00:00Z");
@@ -133,5 +133,47 @@ describe("needsYou", () => {
       ref: "goals",
     });
     expect(items.find((item) => item.kind === "rate")?.ref).toBe("c1");
+  });
+});
+
+describe("homework in Needs you (W1)", () => {
+  const IST = "Asia/Kolkata";
+  const base = { requests: [], profile: FULL, unread: 0, now: NOW, zone: IST };
+
+  it("ranks after money and demo times, before messages, and keeps the loader's due order", () => {
+    const items = needsYou({
+      ...base,
+      unread: 1,
+      requests: [demo("r-1")],
+      outstandingInvoices: 1,
+      homework: [
+        { id: "h-1", subject: "Physics HL", title: "Worksheet 3", dueAt: "2026-03-05T10:00:00Z" },
+        { id: "h-2", subject: "Chemistry SL", title: "Lab write-up", dueAt: null },
+      ],
+    });
+    expect(items.map((item) => item.kind)).toEqual(["pay", "confirm-demo", "homework", "homework", "reply"]);
+    expect(items[2]).toMatchObject({
+      id: "homework-h-1",
+      title: "Physics HL: Worksheet 3",
+      detail: "Due tomorrow",
+      href: "/student/schedule/#homework",
+      action: "Hand in",
+    });
+    expect(items[3]!.detail).toBe("No due date");
+  });
+
+  it("says Overdue, with the date it was due, once the deadline has passed", () => {
+    expect(dueWords("2026-03-02T10:00:00Z", NOW, IST)).toEqual({ text: "Overdue, was due 2 Mar", overdue: true });
+  });
+
+  it("words the deadline in the student's own days", () => {
+    // NOW is 15:30 on Wednesday 4 March in India.
+    expect(dueWords("2026-03-04T17:00:00Z", NOW, IST).text).toBe("Due today"); // 22:30
+    expect(dueWords("2026-03-06T10:00:00Z", NOW, IST).text).toBe("Due Friday");
+    expect(dueWords("2026-03-20T10:00:00Z", NOW, IST).text).toBe("Due 20 Mar");
+  });
+
+  it("adds no homework rows for a caller that did not read any, like the digest", () => {
+    expect(needsYou({ ...base }).some((item) => item.kind === "homework")).toBe(false);
   });
 });

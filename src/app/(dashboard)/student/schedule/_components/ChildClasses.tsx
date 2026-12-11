@@ -24,7 +24,7 @@ import type { StudentClass } from "@/lib/student/classes-loader";
 import { viewerTimeZone } from "@/lib/student/timezone";
 
 import { endOf, statusOf } from "./row-state";
-import { When, whenLabel } from "./when";
+import { When } from "./when";
 
 /**
  * A parent's view of a child's classes (`/student/schedule?child=`): the
@@ -177,7 +177,7 @@ export function ChildClasses({
                 return (
                   <li key={`${row.kind}-${row.id}`}>
                     <ClassRow
-                      when={whenLabel(row.scheduledAt, zone, now)}
+                      when={<When at={row.scheduledAt} zone={zone} now={now} />}
                       subject={row.subject}
                       tutorName={row.tutorName}
                       tutorPhotoUrl={row.tutorPhotoUrl}

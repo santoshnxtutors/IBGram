@@ -3,8 +3,8 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 /**
- * The "Open Book" kit, rendered: the Shelf, the header chips, the jump bar, a
- * face that loses its photo, and the work list. Each test pins something a
+ * The "Open Book" kit, rendered: the header chips, the jump bar, a face that
+ * loses its photo, and the work list (the Shelf has its own file). Each test pins something a
  * student or parent would see go wrong — a "0 of 0 topics", a broken-image
  * glyph, a count with no words, a list that hides what it cut.
  */
@@ -16,83 +16,10 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-const { Shelf, shortSubject } = await import("../shelf");
 const { StatChips } = await import("../stats");
 const { JumpBar } = await import("../jump-bar");
 const { PersonFace } = await import("../marks");
 const { WorkColumn } = await import("../work-column");
-
-describe("the Shelf", () => {
-  const table = () => screen.getByRole("table", { name: /your subjects/i });
-  const row = (name: RegExp) => within(table()).getByRole("row", { name });
-
-  it("gives a screen reader the band and the topics, never a bare picture", () => {
-    render(
-      <Shelf
-        href="/student/schedule/#where-you-are"
-        subjects={[
-          { subject: "Physics HL", band: 6, topicsCovered: 14, topicsTotal: 19 },
-          { subject: "Chemistry SL", band: 4, topicsCovered: 3, topicsTotal: 0 },
-          { subject: "Economics HL", band: null },
-        ]}
-      />,
-    );
-
-    expect(within(row(/physics hl/i)).getByText("6 of 7")).toBeInTheDocument();
-    expect(within(row(/physics hl/i)).getByText("14 of 19")).toBeInTheDocument();
-    expect(within(row(/economics hl/i)).getByText("Not graded yet")).toBeInTheDocument();
-  });
-
-  it("never says 0 of 0 topics for a subject with no syllabus map", () => {
-    render(<Shelf href="#x" subjects={[{ subject: "Chemistry SL", band: 4, topicsCovered: 3, topicsTotal: 0 }]} />);
-
-    expect(within(row(/chemistry sl/i)).getByText("4 of 7")).toBeInTheDocument();
-    expect(screen.queryByText(/\b0 of 0\b|\b\d+\/0\b/)).toBeNull();
-    expect(screen.getAllByText(/topics not mapped yet|not mapped/i).length).toBeGreaterThan(0);
-  });
-
-  it("says 'not available yet' rather than 'not graded' when the tables are off", () => {
-    render(<Shelf href="#x" unavailable subjects={[{ subject: "Physics HL", band: null }]} />);
-    expect(within(row(/physics hl/i)).getByText("Not available yet")).toBeInTheDocument();
-  });
-
-  it("clamps a band to the IB scale", () => {
-    render(<Shelf href="#x" subjects={[{ subject: "Physics HL", band: 9, topicsCovered: 1, topicsTotal: 2 }]} />);
-    expect(within(row(/physics hl/i)).getByText("7 of 7")).toBeInTheDocument();
-  });
-
-  it("shows at most eight subjects", () => {
-    const many = Array.from({ length: 11 }, (_, index) => ({ subject: `Subject ${index + 1}`, band: null }));
-    render(<Shelf href="#x" subjects={many} />);
-    // One header row plus eight.
-    expect(within(table()).getAllByRole("row")).toHaveLength(9);
-  });
-
-  it("says what a band is, and is not", () => {
-    render(<Shelf href="#x" subjects={[{ subject: "Physics HL", band: 5, topicsCovered: 2, topicsTotal: 4 }]} />);
-    expect(screen.getByText(/not a predicted grade/i)).toBeInTheDocument();
-  });
-
-  it("has one keyboard link, which a page can drop when the detail is right below", () => {
-    const subjects = [{ subject: "Physics HL", band: 5, topicsCovered: 2, topicsTotal: 4 }];
-    const { unmount } = render(<Shelf href="/student/schedule/#where-you-are" subjects={subjects} />);
-    expect(screen.getByRole("link", { name: "See every subject" })).toHaveAttribute(
-      "href",
-      "/student/schedule/#where-you-are",
-    );
-    unmount();
-
-    render(<Shelf href="#subject-detail" linkLabel={null} subjects={subjects} />);
-    expect(screen.queryByRole("link", { name: "See every subject" })).toBeNull();
-  });
-
-  it("shortens long IB names for the spine, and only for the spine", () => {
-    expect(shortSubject("Mathematics: Analysis and Approaches HL")).toBe("Maths AA HL");
-    expect(shortSubject("English Language and Literature SL")).toBe("English Lang & Lit SL");
-    expect(shortSubject("Theory of Knowledge")).toBe("TOK");
-    expect(shortSubject("Physics HL")).toBe("Physics HL");
-  });
-});
 
 describe("the header chips", () => {
   it("reads as a figure and its words, and links where there is somewhere to go", () => {

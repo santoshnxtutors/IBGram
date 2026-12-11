@@ -3,12 +3,14 @@
 /**
  * Student Home, the interactive half (studentplan.md §4.3, §4.4, §4.5, S1).
  *
- * The layout (docs/designstudent.md §6), in reading order — which is also the
- * order on a phone, where it is one column:
+ * The layout (docs/designstudent.md §6): five blocks under the greeting and
+ * its chips. On a phone they stack in reading order — up next, needs you,
+ * this week, your subjects, your tutors. From 768px of content width they
+ * are placed on a 12-column grid:
  *
- *     greeting + chips  →  next class | this week  →  needs you | your tutors  →  the shelf
- *
- * From 768px of content width the pairs sit side by side (7 + 5 columns).
+ *     up next (8)    | this week (4)
+ *     needs you (7)  | your subjects (5)
+ *     your tutors (12)
  *
  * ## Why this is still a client component
  *
@@ -36,6 +38,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { Plus } from "lucide-react";
 
 import {
   EmptyInvite,
@@ -45,11 +48,11 @@ import {
   NotMigrated,
   PageTitle,
   Panel,
+  PersonFace,
   Section,
   Shelf,
   Skeleton,
   StatChips,
-  TutorChip,
   WorkColumn,
   studentButton,
   type NextClass,
@@ -67,20 +70,14 @@ import {
 /** `import type` only — `home-loader.ts` imports `server-only` (see S0 note). */
 import type { HomeAttainment, StudentHomeData } from "@/lib/student/home-loader";
 import type { HomeInline } from "@/lib/student/home-inline";
-import {
-  WEEK_MS,
-  needsYou,
-  nextBooking,
-  profileChecklist,
-  profileCompleteness,
-  studentCounts,
-} from "@/lib/student/home";
+import { needsYou, nextBooking } from "@/lib/student/home";
 import { fetchMyStudentProfile, type StudentProfileView } from "@/lib/student/profile";
 import { NotShownNotice, useViewingAs } from "@/components/dashboard/ViewingAs";
 import {
   attendanceRate,
   sessionsRemaining,
   viewerZone,
+  weekCounts,
   weekStrip,
   type WeekClassInput,
 } from "@/lib/student/week";
@@ -242,12 +239,6 @@ export function StudentHomeClient({
   const data = state?.data ?? NOTHING;
 
   const next = useMemo(() => nextBooking(data.bookings, now), [data.bookings, now]);
-  const counts = useMemo(
-    () => studentCounts(data.bookings, data.unread, now),
-    [data.bookings, data.unread, now],
-  );
-  const checklist = useMemo(() => profileChecklist(data.profile), [data.profile]);
-  const completeness = profileCompleteness(checklist);
 
   /**
    * `home.packages` is passed through, not re-derived: `needsYou` ranks a
@@ -272,8 +263,23 @@ export function StudentHomeClient({
         classes: home.classes,
         invoiceId: inline?.invoiceId,
         invoicePayable: inline?.invoicePayable,
+        // W1: open homework, worded in the viewer's own calendar days.
+        homework: home.homework,
+        zone,
       }).filter((item) => !resolved.has(item.id) && !(viewing && item.kind === "profile")),
-    [data, home.packages, home.outstandingInvoices, home.classes, inline?.invoiceId, inline?.invoicePayable, resolved, now, viewing],
+    [
+      data,
+      home.packages,
+      home.outstandingInvoices,
+      home.classes,
+      home.homework,
+      inline?.invoiceId,
+      inline?.invoicePayable,
+      resolved,
+      now,
+      zone,
+      viewing,
+    ],
   );
 
   /**
@@ -311,24 +317,17 @@ export function StudentHomeClient({
     ];
   }, [home.classes, data.bookings]);
 
-  const days = useMemo(() => (zone ? weekStrip(classes, now, zone) : null), [classes, now, zone]);
+  const dueDates = useMemo(() => (home.homework ?? []).map((row) => row.dueAt), [home.homework]);
+  const days = useMemo(
+    () => (zone ? weekStrip(classes, now, zone, dueDates) : null),
+    [classes, now, zone, dueDates],
+  );
 
   /**
-   * Classes in the next seven days, over the merged set.
-   *
-   * `studentCounts().thisWeek` applies the same rule to bookings alone, which
-   * would disagree with the strip directly below the rail the moment a real
-   * `TeachingSession` exists. One rule, one set, one number.
+   * The week's totals, read off the strip itself: the header chip and the
+   * strip's own line are one rule over one set, so they cannot disagree.
    */
-  const thisWeek = useMemo(
-    () =>
-      classes.filter((row) => {
-        if (row.status === "cancelled") return false;
-        const at = ms(row.scheduledAt);
-        return Number.isFinite(at) && at > now && at <= now + WEEK_MS;
-      }).length,
-    [classes, now],
-  );
+  const week = useMemo(() => (days ? weekCounts(days) : null), [days]);
 
   /**
    * Both of these return null when there is nothing recorded, and null is
@@ -356,7 +355,7 @@ export function StudentHomeClient({
           startsAt: next.scheduledAt,
           subject: next.subject,
           tutorName: next.tutor.name,
-          tutorPhotoUrl: next.tutor.avatarUrl,
+          tutorPhotoUrl: home.tutorPhotos[next.tutor.id] ?? next.tutor.avatarUrl,
           confirmed: next.status === "confirmed",
           cancelled: next.status === "cancelled",
           joinUrl: next.meetLink,
@@ -388,7 +387,7 @@ export function StudentHomeClient({
     if (!fromBooking) return fromSession;
     if (!fromSession) return fromBooking;
     return ms(fromSession.startsAt) <= ms(fromBooking.startsAt) ? fromSession : fromBooking;
-  }, [next, home.classes, now]);
+  }, [next, home.classes, home.tutorPhotos, now]);
 
   const pitches = inline?.proposals ?? [];
   const renewal = inline?.renewal ?? null;
@@ -533,28 +532,28 @@ export function StudentHomeClient({
   );
 
   /**
-   * The header's chips. A chip is left out when there is no real figure behind
-   * it, never shown as 0: "0% attendance" and "not recorded yet" mean opposite
-   * things, and the one a parent acts on is the wrong one.
+   * The header's three chips (§6.3): classes this week, sessions left and
+   * attendance. Unread lives on the bell and the Messages badge, profile
+   * strength on Account. A chip is left out when there is no real figure
+   * behind it, never shown as 0: "0% attendance" and "not recorded yet" mean
+   * opposite things, and the one a parent acts on is the wrong one. The week
+   * waits for the bookings, which half its classes come from.
    */
   const chips: StatChip[] = [
+    ...(week && !loading && !viewing
+      ? [
+          {
+            id: "week",
+            value: week.classes,
+            label: week.classes === 1 ? "class this week" : "classes this week",
+            href: "/student/schedule",
+          },
+        ]
+      : []),
     ...(sessions
       ? [{ id: "sessions", value: sessions.remaining, label: `of ${sessions.total} sessions left`, href: "/student/payments" }]
       : []),
     ...(attendance === null ? [] : [{ id: "attendance", value: `${attendance}%`, label: "attendance" }]),
-    ...(loading || viewing
-      ? []
-      : [
-          ...(counts.unread > 0
-            ? [{ id: "unread", value: counts.unread, label: counts.unread === 1 ? "unread message" : "unread messages", href: "/student/messages" }]
-            : []),
-          ...(counts.completed > 0
-            ? [{ id: "done", value: counts.completed, label: counts.completed === 1 ? "class done" : "classes done", href: "/student/schedule" }]
-            : []),
-          ...(data.profile && completeness < 100
-            ? [{ id: "profile", value: `${completeness}%`, label: "profile complete", href: "/student/profile" }]
-            : []),
-        ]),
   ];
 
   /** Today, in the viewer's own zone — so it waits for the zone, like everything else that depends on it. */
@@ -562,25 +561,13 @@ export function StudentHomeClient({
     ? new Intl.DateTimeFormat("en-GB", { timeZone: zone, weekday: "long", day: "numeric", month: "long" }).format(now)
     : null;
 
-  /** One plain sentence: the week ahead, and what is waiting. */
-  const summary =
-    loading || viewing
-      ? "What happens next, and anything that needs you."
-      : `${
-          thisWeek === 0
-            ? "Nothing booked in the next seven days"
-            : `${thisWeek} ${thisWeek === 1 ? "class" : "classes"} in the next seven days`
-        }, and ${
-          workItems.length === 0
-            ? "nothing needs you"
-            : workItems.length === 1
-              ? "one thing needs you"
-              : `${workItems.length} things need you`
-        }.`;
+
+  /** The shelf is left out only for staff viewing an account with no subjects, where it could say nothing. */
+  const showShelf = !(viewing && shelf.length === 0);
 
   return (
     <div className="@container flex flex-col gap-7 sm:gap-8">
-      <PageTitle eyebrow={today} title={firstName ? `Hello, ${firstName}` : "Your classes"} lede={summary}>
+      <PageTitle eyebrow={today} title={firstName ? `Hello, ${firstName}` : "Your classes"}>
         {chips.length > 0 && <StatChips items={chips} />}
       </PageTitle>
 
@@ -594,17 +581,23 @@ export function StudentHomeClient({
         </InlineError>
       )}
 
-      {/* 1 — what happens next, and the week around it. */}
-      <div className="grid gap-5 @3xl:grid-cols-12 @3xl:gap-6">
-        <div className="min-w-0 @3xl:col-span-7">
+      {/**
+       * One grid, five blocks. The DOM order is the phone's reading order, and
+       * from 768px of content each block is PLACED into its desktop row, so a
+       * screen reader and a keyboard meet them in the same order everywhere.
+       */}
+      <div className="grid gap-7 @3xl:grid-cols-12 @3xl:gap-6">
+        {/* Up next. */}
+        <div className="min-w-0 @3xl:col-span-8 @3xl:col-start-1 @3xl:row-start-1">
           {loading ? (
-            <Skeleton lines={1} height={248} label="Loading your next class" />
+            <Skeleton hero lines={1} height={248} label="Loading your next class" />
           ) : heroClass ? (
             <NextClassCard
               klass={heroClass}
               now={now}
-              rescheduleHref="/student/schedule"
-              cancelHref="/student/schedule"
+              // W3: straight into that class's sheet on Classes.
+              rescheduleHref={`/student/schedule/?class=${encodeURIComponent(heroClass.id)}&do=reschedule`}
+              cancelHref={`/student/schedule/?class=${encodeURIComponent(heroClass.id)}&do=cancel`}
               className="h-full"
             />
           ) : (
@@ -612,35 +605,28 @@ export function StudentHomeClient({
           )}
         </div>
 
-        <section aria-labelledby="home-week" className="st-card flex min-w-0 flex-col p-5 @3xl:col-span-5">
-          <div className="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-x-4">
-            <h2 id="home-week" className="st-h2">
-              This week
-            </h2>
-            <Link href="/student/schedule" {...studentButton("quiet")}>
-              Timetable
-            </Link>
-          </div>
-          {loading || days === null ? (
-            <Skeleton lines={1} height={96} label="Loading your week" />
-          ) : (
-            <WeekStrip days={days} />
-          )}
-        </section>
-      </div>
-
-      {/* 2 — what is waiting, and who is teaching. */}
-      <div className="grid items-start gap-7 @3xl:grid-cols-12 @3xl:gap-6">
-        <Section label="Needs you" count={loading ? undefined : workItems.length} className="@3xl:col-span-7">
+        {/* Needs you: the queue, then anything it opens in place. */}
+        <Section
+          label="Needs you"
+          count={loading ? undefined : workItems.length}
+          className={
+            showShelf
+              ? "@3xl:col-span-7 @3xl:col-start-1 @3xl:row-start-2 @3xl:self-start"
+              : "@3xl:col-span-12 @3xl:row-start-2"
+          }
+        >
           {loading ? (
             <Skeleton lines={2} height={64} label="Loading what needs you" />
           ) : (
             <WorkColumn
               items={workItems}
-              empty={
-                heroClass
-                  ? "Your next class is in the card above."
-                  : "When a tutor replies, a class needs confirming or a package runs low, it shows up here."
+              empty={null}
+              footer={
+                workItems.length > 0 && (
+                  <Link href="/student/schedule" {...studentButton("quiet")}>
+                    See everything in Classes
+                  </Link>
+                )
               }
             />
           )}
@@ -661,39 +647,95 @@ export function StudentHomeClient({
           )}
         </Section>
 
-        {/* Tutors is a tab now, but Home is where a student sees who teaches them at a glance. */}
-        <Section
-          label="Your tutors"
-          className="@3xl:col-span-5"
-          action={
-            <Link href="/student/tutors" {...studentButton("quiet")}>
-              Find a tutor
-            </Link>
-          }
+        {/* This week. */}
+        <section
+          aria-labelledby="home-week"
+          className="st-card flex min-w-0 flex-col p-5 @3xl:col-span-4 @3xl:col-start-9 @3xl:row-start-1"
         >
+          <h2 id="home-week" className="st-h2 mb-3">
+            This week
+          </h2>
+          {loading || days === null ? (
+            <Skeleton lines={1} height={96} label="Loading your week" />
+          ) : (
+            <WeekStrip days={days} />
+          )}
+          <Link href="/student/schedule" {...studentButton("quiet", "mt-auto self-start")}>
+            Open timetable
+          </Link>
+        </section>
+
+        {/**
+         * Your subjects: the shelf.
+         *
+         * `attainmentBands()` alone decides whether a subject gets a band; the
+         * shelf renders what came back and says "Not graded yet" for the rest.
+         * `home.attainment === null` is a different sentence — the tables are not
+         * switched on here, so we cannot tell, rather than they have not been
+         * graded.
+         */}
+        {showShelf && (
+          <Section
+            label="Your subjects"
+            id="home-subjects"
+            className="@3xl:col-span-5 @3xl:col-start-8 @3xl:row-start-2 @3xl:self-start"
+          >
+            {loading ? (
+              <Skeleton lines={1} height={200} label="Loading your subjects" />
+            ) : shelf.length > 0 ? (
+              <Panel className="p-5">
+                <Shelf subjects={shelf} href="/student/schedule/#where-you-are" unavailable={home.attainment === null} />
+              </Panel>
+            ) : (
+              <EmptyInvite
+                title="Add the subjects you're studying"
+                action={
+                  <Link href="/student/profile" {...studentButton("primary")}>
+                    Add subjects
+                  </Link>
+                }
+              >
+                Each subject becomes a book on this shelf, and fills up as your tutors cover its topics.
+              </EmptyInvite>
+            )}
+          </Section>
+        )}
+
+        {/* Your tutors: cards, sideways on a phone, and one more way to find a tutor at the end. */}
+        <Section label="Your tutors" className="@3xl:col-span-12 @3xl:row-start-3">
           {loading ? (
-            <Skeleton lines={2} height={52} label="Loading your tutors" />
-          ) : counts.tutors > 0 ? (
-            <Panel className="px-4 sm:px-5">
-              <ul className="divide-y divide-[var(--ac-line)]">
-                {tutors.map((booking) => (
-                  <li key={booking.tutor.id} className="flex items-center justify-between gap-3 py-3.5">
-                    <TutorChip
+            <Skeleton lines={1} height={76} label="Loading your tutors" />
+          ) : tutors.length > 0 ? (
+            <ul className="st-scroll-x -mx-4 flex gap-3 overflow-x-auto px-4 pb-1 @3xl:mx-0 @3xl:grid @3xl:grid-cols-3 @3xl:overflow-visible @3xl:px-0">
+              {tutors.map((booking) => (
+                <li key={booking.tutor.id} className="st-card flex w-[17.5rem] shrink-0 items-center gap-3 p-4 @3xl:w-auto">
+                  <span className="min-w-0 flex-1">
+                    <PersonFace
                       name={booking.tutor.name}
-                      subject={booking.subject}
-                      photoUrl={booking.tutor.avatarUrl}
-                      className="min-w-0 flex-1"
+                      detail={booking.subject}
+                      photoUrl={home.tutorPhotos[booking.tutor.id] ?? booking.tutor.avatarUrl}
+                      size={44}
                     />
-                    <Link
-                      href={threadHref("/student/messages", data.threads.get(booking.tutor.id))}
-                      {...studentButton("ghost", "shrink-0 px-3.5")}
-                    >
-                      Message
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </Panel>
+                  </span>
+                  <Link
+                    href={threadHref("/student/messages", data.threads.get(booking.tutor.id))}
+                    {...studentButton("ghost", "shrink-0 px-3.5")}
+                  >
+                    Message
+                  </Link>
+                </li>
+              ))}
+              <li className="flex w-[17.5rem] shrink-0 @3xl:w-auto">
+                <Link
+                  href="/student/tutors"
+                  className="flex min-h-19 w-full items-center justify-center gap-2 rounded-[var(--ac-radius)] border-2 border-dashed p-4 font-semibold transition-colors hover:bg-[var(--ac-surface-2)]"
+                  style={{ borderColor: "var(--ac-line-strong)", color: "var(--ac-navy-500)" }}
+                >
+                  <Plus aria-hidden className="size-5 shrink-0" />
+                  Find another tutor
+                </Link>
+              </li>
+            </ul>
           ) : (
             <Panel className="p-5">
               <p style={{ color: "var(--ac-ink-2)" }}>
@@ -703,38 +745,6 @@ export function StudentHomeClient({
           )}
         </Section>
       </div>
-
-      {/**
-       * 3 — the shelf.
-       *
-       * `attainmentBands()` alone decides whether a subject gets a band; the
-       * shelf renders what came back and says "Not graded yet" for the rest.
-       * `home.attainment === null` is a different sentence — the tables are not
-       * switched on here, so we cannot tell, rather than they have not been
-       * graded.
-       */}
-      {!(viewing && shelf.length === 0) && (
-        <Section label="Your subjects" id="home-subjects">
-          {loading ? (
-            <Skeleton lines={1} height={200} label="Loading your subjects" />
-          ) : shelf.length > 0 ? (
-            <Panel className="p-5 sm:p-6">
-              <Shelf subjects={shelf} href="/student/schedule/#where-you-are" unavailable={home.attainment === null} />
-            </Panel>
-          ) : (
-            <EmptyInvite
-              title="Add the subjects you're studying"
-              action={
-                <Link href="/student/profile" {...studentButton("primary")}>
-                  Add subjects
-                </Link>
-              }
-            >
-              Each subject becomes a book on this shelf, and fills up as your tutors cover its topics.
-            </EmptyInvite>
-          )}
-        </Section>
-      )}
 
       {/**
        * The whole-page floor: none of the four tables exists on this

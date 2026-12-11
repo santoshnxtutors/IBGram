@@ -1,6 +1,8 @@
 import "server-only";
 
+import { tutorPhotos } from "@/lib/chat/shape";
 import { prisma } from "@/lib/db";
+import { HOMEWORK_DONE, HOMEWORK_UNDONE, latestHomeworkMark } from "@/lib/student/classes-loader";
 import { actorNamesFor } from "@/lib/student/notification-actors";
 import { isMissingSchema } from "@/lib/student/payments";
 import { attainmentBands, type AttainmentBand } from "@/lib/student/week";
@@ -104,6 +106,23 @@ export type HomeClass = {
   reviewed: boolean;
 };
 
+/**
+ * One piece of open homework (W1), for "Needs you" and the week strip.
+ *
+ * Open by Classes' own rules: a tracked `Homework` row on a lesson note the
+ * family can see, not handed in, and not marked done (the latest
+ * `homework.done`/`homework.undone` event on its note). The words are the
+ * note's, as Classes shows them.
+ */
+export type HomeHomework = {
+  id: string;
+  subject: string;
+  /** The first line of what the tutor set, cut to a row's length. */
+  title: string;
+  /** ISO 8601, or null for no deadline. */
+  dueAt: string | null;
+};
+
 /** Exactly what `sessionsRemaining()` reads, and nothing else. */
 export type HomePackage = { sessionsTotal: number; sessionsUsed: number; status: string };
 
@@ -161,9 +180,22 @@ export type StudentHomeData = {
    * shown nothing owed when they click through.
    */
   outstandingInvoices: number | null;
+  /**
+   * Each booked tutor's profile photo, keyed by their login (user id).
+   *
+   * A booking carries the tutor's ACCOUNT picture, which Google sign-in
+   * rewrites on every login; the photo they chose for students is on their
+   * tutor profile. The profile photo wins, as it already does in Messages,
+   * so one tutor never shows two different faces on two pages.
+   */
+  tutorPhotos: Record<string, string>;
+  /** Open homework, due soonest first, at most five. `null` when `Homework` is not migrated. */
+  homework: HomeHomework[] | null;
 };
 
 const EMPTY: Omit<StudentHomeData, "now"> = {
+  tutorPhotos: {},
+  homework: null,
   attainment: null,
   outstandingInvoices: null,
   migrated: false,
@@ -189,6 +221,9 @@ const NOTIFICATION_TAKE = 50;
 const CLASS_TAKE = 100;
 const ATTENDANCE_TAKE = 200;
 const PACKAGE_TAKE = 20;
+/** Read wider than the five shown, so rows marked done or doubled up per class can drop out. */
+const HOMEWORK_TAKE = 30;
+const HOMEWORK_SHOWN = 5;
 
 /**
  * Lesson notes read for the attainment band.
@@ -241,7 +276,18 @@ export async function loadStudentHome(
   const from = new Date(now - WINDOW_BACK_MS);
   const to = new Date(now + WINDOW_FORWARD_MS);
 
-  const [notifications, classes, attendance, packages, notes, outstandingInvoices, myReviews] = await Promise.all([
+  const [
+    notifications,
+    classes,
+    attendance,
+    packages,
+    notes,
+    outstandingInvoices,
+    myReviews,
+    bookedTutors,
+    homeworkRows,
+    homeworkMarks,
+  ] = await Promise.all([
     /**
      * The newest 50, not "unread first".
      *
@@ -364,6 +410,48 @@ export async function loadStudentHome(
      * prompt becomes noise that is ignored.
      */
     optional(() => prisma.tutorReview.findMany({ where: { authorUserId: studentId }, select: { tutorId: true } })),
+    /** The tutors this student has booked: `tutorPhotos` below needs their logins. */
+    optional(() =>
+      prisma.demoBooking.findMany({ where: { studentId }, distinct: ["tutorId"], select: { tutorId: true } }),
+    ),
+    /**
+     * W1: homework still open, by Classes' rules — on a shared note that has
+     * words, and nothing handed in. `@@index([studentId, dueAt])` serves it.
+     */
+    optional(() =>
+      prisma.homework.findMany({
+        where: {
+          studentId,
+          lessonNote: { sharedWithParent: true, homework: { not: null } },
+          submissions: { none: { studentId } },
+        },
+        orderBy: [{ dueAt: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],
+        take: HOMEWORK_TAKE,
+        select: {
+          id: true,
+          sessionId: true,
+          lessonNoteId: true,
+          dueAt: true,
+          createdAt: true,
+          session: { select: { subject: true } },
+          lessonNote: { select: { homework: true } },
+        },
+      }),
+    ),
+    // The student's own done/undone ticks, the same read Classes makes.
+    optional(() =>
+      prisma.eventLog.findMany({
+        where: {
+          actorType: "user",
+          actorId: studentId,
+          type: { in: [HOMEWORK_DONE, HOMEWORK_UNDONE] },
+          subjectType: "LessonNote",
+        },
+        orderBy: { createdAt: "desc" },
+        take: 200,
+        select: { type: true, subjectId: true, createdAt: true },
+      }),
+    ),
   ]);
 
   /**
@@ -398,6 +486,7 @@ export async function loadStudentHome(
 
   const reviewedTutors = new Set((myReviews ?? []).map((review) => review.tutorId));
   const actors = notifications ? await actorNamesFor(notifications.map((row) => row.id)) : new Map<string, string>();
+  const photos = bookedTutors?.length ? await tutorPhotos(bookedTutors.map((row) => row.tutorId)) : null;
 
   return {
     now,
@@ -453,6 +542,8 @@ export async function loadStudentHome(
      * judgement lives in one place and is not second-guessed here.
      */
     outstandingInvoices,
+    tutorPhotos: Object.fromEntries(photos ?? []),
+    homework: homeworkRows === null ? null : openHomework(homeworkRows, latestHomeworkMark(homeworkMarks ?? [])),
     attainment:
       notes === null || topics === null
         ? null
@@ -465,6 +556,44 @@ export async function loadStudentHome(
             topics.map((row) => ({ subject: row.subjectName, topic: row.topic })),
           ),
   };
+}
+
+/**
+ * The homework rows Home lists, from the rows read above.
+ *
+ * One per class, the oldest — the row Classes shows beside a note — and none
+ * whose note was last marked done. Then due soonest (no deadline last), five.
+ */
+function openHomework(
+  rows: Array<{
+    id: string;
+    sessionId: string;
+    lessonNoteId: string | null;
+    dueAt: Date | null;
+    createdAt: Date;
+    session: { subject: string } | null;
+    lessonNote: { homework: string | null } | null;
+  }>,
+  marks: Map<string, Date | null>,
+): HomeHomework[] {
+  const bySession = new Map<string, (typeof rows)[number]>();
+  for (const row of rows) {
+    const held = bySession.get(row.sessionId);
+    if (!held || row.createdAt < held.createdAt) bySession.set(row.sessionId, row);
+  }
+  const due = (row: (typeof rows)[number]) => row.dueAt?.getTime() ?? Number.POSITIVE_INFINITY;
+  return [...bySession.values()]
+    .filter((row) => !(row.lessonNoteId && marks.get(row.lessonNoteId)))
+    .map((row) => ({ row, words: row.lessonNote?.homework?.split("\n")[0]?.trim() ?? "" }))
+    .filter(({ words }) => words.length > 0)
+    .sort((a, b) => due(a.row) - due(b.row))
+    .slice(0, HOMEWORK_SHOWN)
+    .map(({ row, words }) => ({
+      id: row.id,
+      subject: row.session?.subject ?? "Homework",
+      title: words.length > 80 ? `${words.slice(0, 79).trimEnd()}…` : words,
+      dueAt: row.dueAt ? row.dueAt.toISOString() : null,
+    }));
 }
 
 /**

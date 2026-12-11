@@ -252,7 +252,7 @@ html:has(.student-ui) {
 
 .student-ui .st-grow {
   transform-origin: bottom;
-  animation: st-grow 520ms var(--st-ease) both;
+  animation: st-grow 400ms var(--st-ease) both;
 }
 
 .student-ui .st-pulse {

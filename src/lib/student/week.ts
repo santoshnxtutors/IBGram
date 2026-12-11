@@ -112,6 +112,21 @@ const toMs = (value: Date | string | number): number => {
   return Date.parse(value);
 };
 
+/**
+ * Whole calendar days from `now` to `at` in `timeZone`: 0 today, 1 tomorrow,
+ * -1 yesterday. Counted on civil dates, never by dividing milliseconds, for
+ * the DST reason `addCivilDays` gives. NaN when either instant will not parse.
+ */
+export function civilDayGap(at: Date | string | number, now: Date | string | number, timeZone: string): number {
+  const atMs = toMs(at);
+  const nowMs = toMs(now);
+  if (!Number.isFinite(atMs) || !Number.isFinite(nowMs)) return NaN;
+  const zone = safeZone(timeZone);
+  const day = civilNoonUtc(inZone(new Date(atMs), zone).date);
+  const today = civilNoonUtc(inZone(new Date(nowMs), zone).date);
+  return day === null || today === null ? NaN : Math.round((day - today) / DAY_MS);
+}
+
 /* --------------------------------------------------------------- the strip */
 
 /**
@@ -174,6 +189,8 @@ export type WeekDay = {
   isToday: boolean;
   /** Earliest first. */
   classes: WeekClass[];
+  /** Homework due on this day (W1). */
+  due: number;
 };
 
 export const WEEK_DAYS = 7;
@@ -201,6 +218,8 @@ export function weekStrip(
   classes: readonly WeekClassInput[],
   now: number | Date,
   timeZone: string = viewerZone(),
+  /** Homework due dates (W1), bucketed into days the same way as the classes. */
+  due: readonly (Date | string | number | null)[] = [],
 ): WeekDay[] {
   const nowMs = toMs(now);
   if (!Number.isFinite(nowMs)) {
@@ -229,6 +248,14 @@ export function weekStrip(
     byDate.set(local.date, bucket);
   }
 
+  const dueByDate = new Map<string, number>();
+  for (const value of due) {
+    const at = value === null ? NaN : toMs(value);
+    if (!Number.isFinite(at)) continue;
+    const date = inZone(new Date(at), zone).date;
+    dueByDate.set(date, (dueByDate.get(date) ?? 0) + 1);
+  }
+
   const days: WeekDay[] = [];
   for (let offset = 0; offset < WEEK_DAYS; offset += 1) {
     const date = addCivilDays(today, offset);
@@ -246,9 +273,25 @@ export function weekStrip(
       dayOfMonth: new Date(noon).getUTCDate(),
       isToday: offset === 0,
       classes: (byDate.get(date) ?? []).sort((a, b) => a.at - b.at),
+      due: dueByDate.get(date) ?? 0,
     });
   }
   return days;
+}
+
+/**
+ * The strip's own totals: classes (a cancelled one, and the old row of a moved
+ * one, are not classes you will have) and homework due. Home's "this week"
+ * chip reads the same figure, so the two cannot disagree.
+ */
+export function weekCounts(days: readonly WeekDay[]): { classes: number; due: number } {
+  let classes = 0;
+  let due = 0;
+  for (const day of days) {
+    classes += day.classes.filter((row) => row.status !== "cancelled" && row.status !== "rescheduled").length;
+    due += day.due;
+  }
+  return { classes, due };
 }
 
 /* ------------------------------------------------------------- attendance */
