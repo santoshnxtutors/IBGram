@@ -1,12 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 
-import { Sheet } from "../sheet";
+import { SHEET_OUT_MS, Sheet, useSheetExit } from "../sheet";
 
 /**
  * The student sheet (designstudent.md §8, §10): a native `<dialog>` that
  * starts on its `data-autofocus` control, hands Escape and backdrop presses
- * to its owner, and plays the exit while `leaving`.
+ * to its owner, and plays the exit while `leaving`; `useSheetExit` times it.
  */
 
 function renderSheet(onClose = vi.fn(), leaving = false) {
@@ -66,5 +66,52 @@ describe("Sheet", () => {
     );
 
     expect(card).toHaveClass("opacity-0", "translate-y-4");
+  });
+});
+
+function ExitHarness({ onClose, then }: { onClose: () => void; then?: () => void }) {
+  const { leaving, leave } = useSheetExit(onClose);
+  return (
+    <button type="button" data-leaving={leaving} onClick={() => leave(then)}>
+      Go
+    </button>
+  );
+}
+
+describe("useSheetExit", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("plays the exit, closes after it, then is ready to play it again", () => {
+    vi.useFakeTimers();
+    const onClose = vi.fn();
+    render(<ExitHarness onClose={onClose} />);
+    const go = screen.getByRole("button", { name: "Go" });
+
+    fireEvent.click(go);
+    expect(go).toHaveAttribute("data-leaving", "true");
+    expect(onClose).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(SHEET_OUT_MS);
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(go).toHaveAttribute("data-leaving", "false");
+  });
+
+  it("calls `then` instead of onClose when it is given one", () => {
+    vi.useFakeTimers();
+    const onClose = vi.fn();
+    const then = vi.fn();
+    render(<ExitHarness onClose={onClose} then={then} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Go" }));
+    act(() => {
+      vi.advanceTimersByTime(SHEET_OUT_MS);
+    });
+
+    expect(then).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

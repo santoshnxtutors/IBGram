@@ -12,7 +12,15 @@
 import { useRef, type ReactNode } from "react";
 import { SlidersHorizontal } from "lucide-react";
 
-import { SHEET_CARD, SHEET_CARD_STYLE, SHEET_DIALOG, studentButton } from "@/components/student";
+import {
+  SHEET_CARD,
+  SHEET_CARD_LEAVING,
+  SHEET_CARD_STYLE,
+  SHEET_DIALOG,
+  SHEET_DIALOG_LEAVING,
+  studentButton,
+  useSheetExit,
+} from "@/components/student";
 import { cn } from "@/lib/utils";
 
 export function MoreFilters({
@@ -29,6 +37,8 @@ export function MoreFilters({
   // Where the press began. A drag from a field out onto the backdrop must not close the sheet.
   const pressedBackdrop = useRef(false);
   const close = () => ref.current?.close();
+  // Escape, the backdrop and Close play the 120ms exit; "Show tutors" does not wait.
+  const { leaving, leave } = useSheetExit(close);
 
   return (
     <>
@@ -58,11 +68,15 @@ export function MoreFilters({
           pressedBackdrop.current = event.target === event.currentTarget;
         }}
         onClick={(event) => {
-          if (pressedBackdrop.current && event.target === event.currentTarget) close();
+          if (pressedBackdrop.current && event.target === event.currentTarget) leave();
         }}
-        className={cn(SHEET_DIALOG, "sm:max-w-2xl")}
+        onCancel={(event) => {
+          event.preventDefault();
+          leave();
+        }}
+        className={cn(SHEET_DIALOG, "sm:max-w-2xl", leaving && SHEET_DIALOG_LEAVING)}
       >
-        <div className={SHEET_CARD} style={SHEET_CARD_STYLE}>
+        <div className={cn(SHEET_CARD, leaving && SHEET_CARD_LEAVING)} style={SHEET_CARD_STYLE}>
           <div className="flex items-start justify-between gap-3">
             <h2
               id="more-filters-title"
@@ -71,7 +85,7 @@ export function MoreFilters({
             >
               More filters
             </h2>
-            <button type="button" onClick={close} {...studentButton("ghost", "shrink-0 px-3")}>
+            <button type="button" onClick={() => leave()} {...studentButton("ghost", "shrink-0 px-3")}>
               Close
             </button>
           </div>

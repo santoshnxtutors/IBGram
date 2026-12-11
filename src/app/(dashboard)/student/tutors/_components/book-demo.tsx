@@ -28,7 +28,7 @@
 
 import { useState } from "react";
 
-import { InlineError, Sheet, Toast, studentButton } from "@/components/student";
+import { InlineError, Sheet, Toast, studentButton, useSheetExit } from "@/components/student";
 import { createBooking } from "@/lib/bookings/api";
 import { MINOR_CONSENT_STATEMENT } from "@/lib/student/privacy";
 import type { AvailabilitySlot } from "@/lib/student/tutor-filters";
@@ -134,6 +134,7 @@ export function BookDemoSheet({
   onClose: () => void;
   onBooked: (message: string) => void;
 }) {
+  const { leaving, leave } = useSheetExit(onClose);
   const [subject, setSubject] = useState(target.defaultSubject ?? target.subjects[0] ?? "");
   const [when, setWhen] = useState("");
   const [notes, setNotes] = useState("");
@@ -203,7 +204,7 @@ export function BookDemoSheet({
   };
 
   return (
-    <Sheet labelledBy="book-demo-title" onClose={onClose}>
+    <Sheet labelledBy="book-demo-title" onClose={() => leave()} leaving={leaving}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h2
@@ -217,7 +218,7 @@ export function BookDemoSheet({
             with {target.tutorName}
           </p>
         </div>
-        <button type="button" onClick={onClose} {...studentButton("ghost", "shrink-0 px-3")}>
+        <button type="button" onClick={() => leave()} {...studentButton("ghost", "shrink-0 px-3")}>
           {booked ? "Done" : "Close"}
         </button>
       </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -23,6 +23,32 @@ export const SHEET_CARD_STYLE = {
   boxShadow: "var(--st-shadow-sheet)",
 } as const;
 
+/** The exit: 120ms, by the transitions SHEET_DIALOG and SHEET_CARD already carry. */
+export const SHEET_OUT_MS = 120;
+export const SHEET_DIALOG_LEAVING = "backdrop:opacity-0";
+export const SHEET_CARD_LEAVING = "translate-y-4 opacity-0 motion-reduce:translate-y-0";
+
+/**
+ * The exit: `leave()` plays it, then calls `onClose`; `leave(then)` calls
+ * `then` instead (CancelSheet's "done"). It resets afterwards, for a dialog
+ * that is closed rather than unmounted (More filters). Call it as
+ * `() => leave()` from a click, or the event would be taken for `then`.
+ */
+export function useSheetExit(onClose: () => void) {
+  const [leaving, setLeaving] = useState(false);
+  const leave = useCallback(
+    (then: () => void = onClose) => {
+      setLeaving(true);
+      setTimeout(() => {
+        then();
+        setLeaving(false);
+      }, SHEET_OUT_MS);
+    },
+    [onClose],
+  );
+  return { leaving, leave };
+}
+
 /**
  * A modal sheet: a native `<dialog>` shown with `showModal()`, which gives the
  * focus trap, Escape and the inert page behind it for free.
@@ -31,7 +57,7 @@ export const SHEET_CARD_STYLE = {
  * unmounting it. `close()` in the cleanup is what hands focus back to the
  * button that opened it. Escape and a tap on the backdrop call `onClose`;
  * Escape does not shut the dialog itself, so an owner that plays the exit
- * (`leaving`, then unmount 120ms later, as CancelSheet does) gets to.
+ * (`useSheetExit`: `leaving`, then unmount 120ms later) gets to.
  *
  * `[data-autofocus]` names the control to start on: React's `autoFocus` fires
  * before `showModal()`, while the dialog is still closed, so it would land on
@@ -94,12 +120,9 @@ export function Sheet({
       onClick={(event) => {
         if (pressedBackdrop.current && event.target === event.currentTarget) onClose();
       }}
-      className={cn(SHEET_DIALOG, leaving && "backdrop:opacity-0", className)}
+      className={cn(SHEET_DIALOG, leaving && SHEET_DIALOG_LEAVING, className)}
     >
-      <div
-        className={cn(SHEET_CARD, leaving && "translate-y-4 opacity-0 motion-reduce:translate-y-0")}
-        style={SHEET_CARD_STYLE}
-      >
+      <div className={cn(SHEET_CARD, leaving && SHEET_CARD_LEAVING)} style={SHEET_CARD_STYLE}>
         {children}
       </div>
     </dialog>

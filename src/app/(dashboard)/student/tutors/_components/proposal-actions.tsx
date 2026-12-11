@@ -25,7 +25,7 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
-import { Money, ProposalCard, Sheet, StatusDot, Toast, studentButton } from "@/components/student";
+import { Money, ProposalCard, Sheet, StatusDot, Toast, studentButton, useSheetExit } from "@/components/student";
 import { threadHref } from "@/components/threads/deep-link";
 import {
   STATE_LABELS,
@@ -82,9 +82,10 @@ function ReasonSheet({
   onClose: () => void;
 }) {
   const [picked, setPicked] = useState<DeclineReasonCode | null>(null);
+  const { leaving, leave } = useSheetExit(onClose);
 
   return (
-    <Sheet labelledBy="reason-title" onClose={onClose}>
+    <Sheet labelledBy="reason-title" onClose={() => leave()} leaving={leaving}>
       <h2
         id="reason-title"
         className="st-display text-[1.375rem] font-bold leading-tight"
@@ -132,7 +133,7 @@ function ReasonSheet({
         >
           {busy ? "Sending…" : "Send"}
         </button>
-        <button type="button" onClick={onClose} {...studentButton("ghost")}>
+        <button type="button" onClick={() => leave()} {...studentButton("ghost")}>
           Cancel
         </button>
       </div>

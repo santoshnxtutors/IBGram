@@ -14,7 +14,16 @@ export { PageTitle, Section, Panel, SplitColumns, studentButton, ParentBand } fr
 export { MetricRail, StatChips, type Metric, type StatChip } from "./stats";
 export { Shelf, type ShelfSubject } from "./shelf";
 export { JumpBar, type JumpLink } from "./jump-bar";
-export { Sheet, SHEET_DIALOG, SHEET_CARD, SHEET_CARD_STYLE } from "./sheet";
+export {
+  Sheet,
+  useSheetExit,
+  SHEET_DIALOG,
+  SHEET_CARD,
+  SHEET_CARD_STYLE,
+  SHEET_OUT_MS,
+  SHEET_DIALOG_LEAVING,
+  SHEET_CARD_LEAVING,
+} from "./sheet";
 export { WorkColumn, WORK_CAP, type WorkItem } from "./work-column";
 export {
   StudentShell,

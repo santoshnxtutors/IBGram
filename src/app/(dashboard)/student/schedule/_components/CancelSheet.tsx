@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 
-import { InlineError, Money, Sheet, Spine, StatusDot, studentButton } from "@/components/student";
+import { InlineError, Money, Sheet, Spine, StatusDot, studentButton, useSheetExit } from "@/components/student";
 import {
   cancellationOutcome,
   minorFromAmount,
@@ -43,9 +43,6 @@ import { whenLabel } from "./when";
  */
 
 type Policy = { freeHours: number; lateFeePercent: number; consumesSession: boolean };
-
-/** §10: the sheet leaves over 120ms (the kit `Sheet` plays it); under reduced motion it only fades. */
-const OUT_MS = 120;
 
 export function CancelSheet({
   klass,
@@ -113,11 +110,7 @@ export function CancelSheet({
    * inside it. The board ticks once a minute and hands down a new `onClose`
    * each time; nothing here re-runs on that, so a note being typed keeps focus.
    */
-  const [leaving, setLeaving] = useState(false);
-  const leave = useCallback((then: () => void) => {
-    setLeaving(true);
-    setTimeout(then, OUT_MS);
-  }, []);
+  const { leaving, leave } = useSheetExit(onClose);
 
   const when = whenLabel(klass.scheduledAt, zone, quotedAt);
   const moving = action === "reschedule";
@@ -191,7 +184,7 @@ export function CancelSheet({
   return (
     <Sheet
       labelledBy="cancel-sheet-title"
-      onClose={() => leave(onClose)}
+      onClose={() => leave()}
       leaving={leaving}
       className="sm:max-w-lg"
     >
@@ -354,7 +347,7 @@ export function CancelSheet({
         <button
           data-autofocus
           type="button"
-          onClick={() => leave(onClose)}
+          onClick={() => leave()}
           disabled={pending}
           {...studentButton("ghost", "w-full sm:w-auto")}
         >
