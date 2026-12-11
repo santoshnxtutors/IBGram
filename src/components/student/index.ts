@@ -11,7 +11,9 @@
 
 // Structure
 export { PageTitle, Section, Panel, SplitColumns, studentButton, ParentBand } from "./chrome";
-export { MetricRail, type Metric } from "@/components/tutor";
+export { MetricRail, StatChips, type Metric, type StatChip } from "./stats";
+export { Shelf, type ShelfSubject } from "./shelf";
+export { JumpBar, type JumpLink } from "./jump-bar";
 export { WorkColumn, WORK_CAP, type WorkItem } from "./work-column";
 export {
   StudentShell,
@@ -35,6 +37,7 @@ export {
   Timestamp,
   Delta,
   PersonChip,
+  PersonFace,
   TutorChip,
   Countdown,
   formatMoney,

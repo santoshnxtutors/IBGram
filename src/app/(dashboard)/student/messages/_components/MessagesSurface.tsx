@@ -15,8 +15,8 @@
  * upload.
  */
 
-import { useState } from "react";
-import { Bell, Headset, MessageSquare, ShieldAlert } from "lucide-react";
+import { useRef, useState, type KeyboardEvent } from "react";
+import { AlertTriangle, Bell, Headset, Info, MessageSquare } from "lucide-react";
 
 import { Panel } from "@/components/student";
 import { NotWhileViewing } from "@/components/dashboard/ViewingAs";
@@ -64,29 +64,25 @@ const KIND_WORDS = { phone: "a phone number", email: "an email address" } as con
 function ContactSafety({ flagged }: { flagged: StudentSupport["flagged"] }) {
   return (
     <div className="flex flex-col gap-3">
-      <Panel className="px-4 py-3">
-        <p className="flex items-start gap-2 font-semibold" style={{ color: "var(--ac-ink)" }}>
-          <ShieldAlert
-            aria-hidden
-            className="mt-0.5 size-4 shrink-0"
-            style={{ color: "var(--ac-azure-600)" }}
-          />
-          <span className="min-w-0">Keep your classes on IBGram</span>
-        </p>
-        <p className="mt-1" style={{ color: "var(--ac-ink-2)" }}>
-          A phone number or an email address in a tutor conversation is flagged for our safety
-          team. Nothing is hidden or edited — we simply look. If a class is arranged off the
-          platform we cannot see it, cannot refund it and cannot help if it goes wrong, and a tutor
-          asking you to move to WhatsApp is something to tell us about on the IBGram team tab.
-        </p>
-      </Panel>
+      {/* One slim line, not a panel: the rule, and what we do about it. */}
+      <p
+        className="flex items-start gap-2.5 rounded-[var(--ac-radius-sm)] px-3.5 py-2.5 text-[length:var(--ac-text-sm)]"
+        style={{ background: "var(--ac-surface-2)", color: "var(--ac-ink-2)" }}
+      >
+        <Info aria-hidden className="mt-0.5 size-4 shrink-0" style={{ color: "var(--ac-navy-500)" }} />
+        <span className="min-w-0">
+          <strong className="font-semibold" style={{ color: "var(--ac-ink)" }}>
+            Keep your classes on IBGram.
+          </strong>{" "}
+          A phone number or email in a tutor chat is flagged for our safety team, never hidden or edited. A
+          tutor asking to move to WhatsApp is worth telling us about.
+        </span>
+      </p>
 
       {flagged.length > 0 && (
-        <Panel className="px-4 py-3">
+        <Panel className="px-4 py-3.5">
           <p className="flex items-start gap-2 font-semibold" style={{ color: "var(--ac-warn)" }}>
-            <span aria-hidden className="mt-0.5 shrink-0 font-bold">
-              !
-            </span>
+            <AlertTriangle aria-hidden className="mt-1 size-4 shrink-0" />
             <span className="min-w-0">
               Contact details have been shared in{" "}
               {flagged.length === 1 ? "one conversation" : `${flagged.length} conversations`}
@@ -122,14 +118,40 @@ export function MessagesSurface({
 }) {
   const [tab, setTab] = useState<Tab>("tutors");
   const arrived = support.support?.arrived ?? 0;
+  const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
+
+  /**
+   * The ARIA tabs pattern: one tab in the Tab order (the selected one), and
+   * the arrow keys, Home and End move between them, selecting as they go.
+   */
+  const onTabKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    const at = TABS.findIndex((item) => item.key === tab);
+    const next =
+      event.key === "ArrowRight"
+        ? (at + 1) % TABS.length
+        : event.key === "ArrowLeft"
+          ? (at - 1 + TABS.length) % TABS.length
+          : event.key === "Home"
+            ? 0
+            : event.key === "End"
+              ? TABS.length - 1
+              : null;
+    if (next === null) return;
+    event.preventDefault();
+    const key = TABS[next].key;
+    setTab(key);
+    tabRefs.current[key]?.focus();
+  };
 
   return (
     <div className="flex min-w-0 flex-col gap-5">
+      {/* A segmented control: a sunk track, the chosen segment lifted out of it in white. */}
       <div
         role="tablist"
         aria-label="Messages, support and email settings"
-        className="grid w-full grid-cols-3 overflow-hidden rounded-[var(--ac-radius-sm)] border sm:max-w-lg"
-        style={{ borderColor: "var(--ac-line-strong)" }}
+        onKeyDown={onTabKey}
+        className="grid w-full grid-cols-3 gap-1 rounded-[var(--ac-radius-sm)] p-1 sm:max-w-md"
+        style={{ background: "var(--ac-surface-2)" }}
       >
         {TABS.map((item) => {
           const active = tab === item.key;
@@ -137,25 +159,35 @@ export function MessagesSurface({
           return (
             <button
               key={item.key}
+              ref={(node) => {
+                tabRefs.current[item.key] = node;
+              }}
               type="button"
               role="tab"
               id={`tab-${item.key}`}
               aria-selected={active}
               aria-controls={`panel-${item.key}`}
+              tabIndex={active ? 0 : -1}
               onClick={() => setTab(item.key)}
-              className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 px-2 font-semibold"
+              // The lift is a class, not an inline style, so the focus ring can replace it.
+              className={`flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-[10px] px-2 transition-[background-color,box-shadow,color] duration-150 ${
+                active
+                  ? "font-bold shadow-[0_1px_2px_rgba(15,35,80,0.08),0_2px_8px_-2px_rgba(15,35,80,0.14)]"
+                  : "font-semibold hover:bg-[var(--ac-surface)]"
+              }`}
               style={
                 active
-                  ? { background: "var(--ac-navy-500)", color: "var(--ac-ink-on-fill)" }
-                  : { background: "var(--ac-surface)", color: "var(--ac-ink-2)" }
+                  ? { background: "var(--ac-surface)", color: "var(--ac-navy-900)" }
+                  : { color: "var(--ac-ink-2)" }
               }
             >
               <item.icon aria-hidden className="size-4 shrink-0" />
               <span className="min-w-0 truncate">{item.label}</span>
               {badge > 0 && (
+                // Navy with white type (15.3:1). White on orange is 2.5:1 and never used.
                 <span
-                  className="ac-num shrink-0 rounded-full px-1.5 text-[length:var(--ac-text-xs)] font-bold"
-                  style={{ background: "var(--ac-orange-500)", color: "var(--ac-ink-on-fill)" }}
+                  className="ac-num grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-1.5 text-[length:var(--ac-text-xs)] font-bold"
+                  style={{ background: "var(--st-badge)", color: "var(--ac-ink-on-fill)" }}
                 >
                   {badge}
                   <span className="sr-only"> new</span>

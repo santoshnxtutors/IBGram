@@ -17,6 +17,8 @@
  */
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { CheckCircle2, Circle } from "lucide-react";
 
 import { InlineError, Skeleton, TrackMeter } from "@/components/student";
 import { profileChecklist, profileCompleteness } from "@/lib/student/home";
@@ -44,12 +46,12 @@ export function ProfileStrength() {
   }, []);
 
   if (state === "loading") {
-    return <Skeleton lines={1} height={44} className="mt-4" label="Loading your profile" />;
+    return <Skeleton lines={1} height={44} className="mt-5" label="Loading your profile" />;
   }
 
   if (state === "failed") {
     return (
-      <InlineError className="mt-4">
+      <InlineError className="mt-5">
         Your profile could not be loaded. Your sign-in and password settings below still work.
       </InlineError>
     );
@@ -60,21 +62,48 @@ export function ProfileStrength() {
   const missing = checklist.filter((field) => !field.done);
 
   return (
-    <div className="mt-4 border-t pt-4" style={{ borderColor: "var(--ac-line)" }}>
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
-        <p className="ac-section">PROFILE STRENGTH</p>
-        <p className="ac-num tabular-nums font-semibold">{completeness}%</p>
+    <div className="mt-5 border-t pt-5" style={{ borderColor: "var(--ac-line)" }}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <p className="font-semibold" style={{ color: "var(--ac-ink)" }}>
+          Profile strength
+        </p>
+        <p className="ac-num font-bold" style={{ color: "var(--ac-navy-900)" }}>
+          {completeness}%
+        </p>
       </div>
-      <TrackMeter
-        className="mt-2"
-        value={completeness}
-        tone={completeness === 100 ? "ok" : completeness >= 60 ? "info" : "warn"}
-      />
-      <p className="mt-2.5" style={{ color: "var(--ac-ink-2)" }}>
+      <TrackMeter className="mt-2.5" value={completeness} tone={completeness === 100 ? "ok" : "info"} />
+      <p className="mt-3 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
         {missing.length === 0
           ? "Everything is filled in. Tutors matched to you see the full picture."
-          : `Still to add: ${missing.map((field) => field.label.toLowerCase()).join(", ")}.`}
+          : "Tutors matched to you see this. Each gap takes a minute to fill."}
       </p>
+      {/* A tick or an open ring and a word: never colour alone. Each gap links to its own field. */}
+      <ul className="mt-2 grid gap-x-6 sm:grid-cols-2">
+        {checklist.map((field) => (
+          <li key={field.field} className="flex min-h-11 min-w-0 items-center gap-2.5">
+            {field.done ? (
+              <>
+                <CheckCircle2 aria-hidden className="size-5 shrink-0" style={{ color: "var(--ac-ok)" }} />
+                <span className="min-w-0" style={{ color: "var(--ac-ink-2)" }}>
+                  {field.label}
+                  <span className="sr-only"> — done</span>
+                </span>
+              </>
+            ) : (
+              <>
+                <Circle aria-hidden className="size-5 shrink-0" style={{ color: "var(--ac-ink-3)" }} />
+                <Link
+                  href={`/student/profile#${field.field}`}
+                  className="min-w-0 font-semibold underline underline-offset-4"
+                  style={{ color: "var(--ac-navy-500)" }}
+                >
+                  Add {field.label.toLowerCase()}
+                </Link>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

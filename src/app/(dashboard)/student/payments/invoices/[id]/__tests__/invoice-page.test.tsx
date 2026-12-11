@@ -190,7 +190,8 @@ describe("when the document cannot be shown", () => {
 
     const html = await markup();
 
-    expect(html).toContain("Invoices is not switched on yet");
+    // The kit's NotMigrated wording ("… aren’t available yet"), not a fixed sentence of this page's.
+    expect(html).toContain("Invoices aren’t available yet");
     // A zero IS a figure. An invoice sheet totalling ₹0.00 because a migration
     // is behind is worse than no sheet.
     expect(html).not.toContain("s5-invoice-sheet");

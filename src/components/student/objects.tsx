@@ -44,7 +44,7 @@ function RowShell({
   className?: string;
 }) {
   return (
-    <Spine state={state} className={cn("py-3.5 pr-1", className)}>
+    <Spine state={state} className={cn("py-4 pr-1", className)}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">{children}</div>
     </Spine>
   );
@@ -80,11 +80,8 @@ function CardShell({
   className?: string;
 }) {
   return (
-    <div
-      className={cn("rounded-[var(--ac-radius)] border", className)}
-      style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface)" }}
-    >
-      <Spine state={state} className="p-4">
+    <div className={cn("st-card", className)}>
+      <Spine state={state} className="p-4 sm:p-5">
         {children}
       </Spine>
     </div>
@@ -139,7 +136,7 @@ export function ClassRow({
   const body = (
     <>
       <div className="min-w-0 flex-1">
-        <p className="ac-section">{when}</p>
+        <p className="st-eyebrow">{when}</p>
         <p className="mt-1 min-w-0 truncate font-semibold" style={{ color: "var(--ac-ink)" }}>
           {subject}
         </p>
@@ -340,7 +337,7 @@ export function PackageCard({
     <CardShell state={state} className={className}>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1">
-          <p className="ac-section">PACKAGE</p>
+          <p className="st-eyebrow">Package</p>
           <h3 className="mt-1 min-w-0 truncate font-semibold" style={{ color: "var(--ac-ink)" }}>
             {subject}
           </h3>
@@ -348,7 +345,7 @@ export function PackageCard({
         {price != null && <Money amount={price} currency={currency} className="shrink-0 font-semibold" />}
       </div>
 
-      <p className="ac-num mt-3 tabular-nums text-[length:var(--ac-text-metric)] font-semibold leading-none">
+      <p className="st-display mt-3 text-[1.75rem] font-bold leading-none" style={{ color: "var(--ac-navy-900)" }}>
         {left}
         <span className="text-[length:var(--ac-text-sm)] font-medium" style={{ color: "var(--ac-ink-3)" }}>
           {" "}
@@ -411,7 +408,7 @@ export function ProposalCard({
     <CardShell state="attention" className={className}>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1">
-          <p className="ac-section">PROPOSED TUTOR</p>
+          <p className="st-eyebrow">Proposed tutor</p>
           <div className="mt-1.5">
             <TutorChip name={tutorName} subject={subject} photoUrl={tutorPhotoUrl} />
           </div>
@@ -434,10 +431,11 @@ export function ProposalCard({
         </div>
       </div>
 
+      {/* A div, not a p: callers pass block content here (a "Read more" disclosure). */}
       {message && (
-        <p className="mt-3 max-w-[62ch]" style={{ color: "var(--ac-ink-2)" }}>
+        <div className="mt-3 max-w-[62ch]" style={{ color: "var(--ac-ink-2)" }}>
           {message}
-        </p>
+        </div>
       )}
       {actions && <div className="mt-3.5 flex flex-wrap items-center gap-2">{actions}</div>}
     </CardShell>

@@ -22,7 +22,7 @@ const FIELD =
   "min-h-11 w-full rounded-[var(--ac-radius-sm)] border px-3 outline-none focus:border-[var(--ac-azure-500)]";
 
 const fieldStyle = {
-  borderColor: "var(--ac-line-strong)",
+  borderColor: "var(--st-line-input)",
   background: "var(--ac-surface)",
   color: "var(--ac-ink)",
 } as const;
@@ -56,7 +56,7 @@ export function ContactWindowForm({ saved, hasProfile }: { saved: ContactWindow 
 
   if (!hasProfile) {
     return (
-      <Panel className="px-4 py-4">
+      <Panel className="p-5">
         <p className="font-semibold" style={{ color: "var(--ac-ink)" }}>
           Add your phone number first
         </p>
@@ -77,7 +77,7 @@ export function ContactWindowForm({ saved, hasProfile }: { saved: ContactWindow 
   const zones = [...new Set([shown, ...CONTACT_ZONES])].filter(Boolean);
 
   return (
-    <Panel className="px-4 py-4">
+    <Panel className="p-5">
       <p className="max-w-[62ch]" style={{ color: "var(--ac-ink-2)" }}>
         Our team sometimes phones about classes and payments. Choose the hours that suit you and we will keep to
         them, in your time zone rather than ours.

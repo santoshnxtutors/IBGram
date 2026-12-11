@@ -13,6 +13,16 @@ export const dynamic = "force-dynamic";
 const BASE = "/student/schedule/documents/";
 
 /**
+ * "IA" or "EE" when the title says which. A document has no type of its own,
+ * so a title that names neither gets no chip rather than a guessed one.
+ */
+function kindOf(title: string): "IA" | "EE" | null {
+  if (/\bEE\b/.test(title) || /extended essay/i.test(title)) return "EE";
+  if (/\bIA\b/.test(title) || /internal assessment/i.test(title)) return "IA";
+  return null;
+}
+
+/**
  * The IA / EE drafts a student writes with their tutor, readable between
  * lessons — the same documents the Studio opens in class. Read-only: the tutor
  * edits from their roster, the student in class. Whose documents comes from the
@@ -46,84 +56,114 @@ export default async function StudentIaEePage({ searchParams }: { searchParams: 
     <div className="flex flex-col gap-7">
       <PageTitle
         title="IA / EE documents"
-        lede="Read your drafts between lessons. Your tutor keeps every saved version, listed under the draft."
+        lede="Read your drafts between lessons. Every version your tutor saves is kept."
         actions={back}
       />
 
-      <Section label={`Documents · ${view.documents.length}`}>
+      <Section label="Your documents" count={view.documents.length}>
         {view.documents.length === 0 ? (
-          <EmptyInvite title="No IA / EE documents yet">
+          <EmptyInvite
+            title="No IA / EE documents yet"
+            action={
+              <Link href="/student/messages" {...studentButton("ghost")}>
+                Message a tutor
+              </Link>
+            }
+          >
             When you and your tutor start an IA or EE draft in class, it appears here.
           </EmptyInvite>
         ) : (
-          <Panel>
-            <ul aria-label="Your IA / EE documents">
-              {view.documents.map((item, index) => (
-                <li
-                  key={item.id}
-                  className={`flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-2.5 ${index > 0 ? "border-t" : ""}`}
-                  style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}
-                >
+          <ul aria-label="Your IA / EE documents" className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {view.documents.map((item) => {
+              const current = open?.id === item.id;
+              const kind = kindOf(item.title);
+              return (
+                <li key={item.id} className="min-w-0">
                   <Link
                     href={`${BASE}?doc=${encodeURIComponent(item.id)}`}
-                    aria-current={open?.id === item.id ? "page" : undefined}
-                    className="min-w-0 max-w-full truncate font-semibold"
-                    style={{ color: open?.id === item.id ? "var(--ac-ink)" : "var(--ac-azure-600)" }}
+                    aria-current={current ? "page" : undefined}
+                    className="st-card st-card-link flex h-full min-w-0 flex-col gap-2 p-4"
+                    style={
+                      current
+                        ? { borderColor: "var(--ac-navy-500)", boxShadow: "inset 0 0 0 1px var(--ac-navy-500), var(--st-shadow-1)" }
+                        : undefined
+                    }
                   >
-                    {item.title || "Untitled document"}
+                    <span className="flex min-w-0 items-start justify-between gap-3">
+                      <span className="min-w-0 break-words font-semibold" style={{ color: "var(--ac-ink)" }}>
+                        {item.title || "Untitled document"}
+                      </span>
+                      {kind && (
+                        <span
+                          className="shrink-0 rounded-full px-2.5 py-0.5 text-[length:var(--ac-text-xs)] font-bold"
+                          style={{ background: "var(--ac-surface-2)", color: "var(--ac-navy-700)" }}
+                        >
+                          {kind}
+                        </span>
+                      )}
+                    </span>
+                    <span className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+                      With {item.tutorName} · last revised <Timestamp value={item.updatedAt} />
+                    </span>
                   </Link>
-                  <span className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
-                    With {item.tutorName} · updated <Timestamp value={item.updatedAt} />
-                  </span>
                 </li>
-              ))}
-            </ul>
-          </Panel>
+              );
+            })}
+          </ul>
         )}
       </Section>
 
       {open && (
-        <Section label={`Draft · ${open.title || "Untitled document"}`}>
-          <Panel className="px-4 py-4">
-            {open.text.trim() ? (
-              <div
-                className="whitespace-pre-wrap break-words leading-relaxed"
-                style={{ color: "var(--ac-ink)" }}
-              >
-                {open.text}
-              </div>
-            ) : (
-              <p style={{ color: "var(--ac-ink-2)" }}>Nothing written yet.</p>
-            )}
-          </Panel>
-        </Section>
-      )}
-
-      {open && (
-        <Section label={`History · ${open.revisions.length}`}>
-          {open.revisions.length === 0 ? (
-            <p style={{ color: "var(--ac-ink-2)" }}>No saved versions yet.</p>
-          ) : (
-            <Panel>
-              <ol aria-label="Saved versions, newest first">
-                {open.revisions.map((rev, index) => (
-                  <li
-                    key={rev.id}
-                    className={`px-4 py-3 ${index > 0 ? "border-t" : ""}`}
-                    style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}
-                  >
-                    <span className="block text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
-                      {rev.author} · <Timestamp value={rev.createdAt} />
-                    </span>
-                    <span className="mt-0.5 block break-words text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
-                      {rev.preview || "(empty)"}
-                    </span>
-                  </li>
-                ))}
-              </ol>
+        <div className="grid min-w-0 gap-7 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+          <Section id="draft" label={open.title || "Untitled document"}>
+            <Panel className="px-5 py-6 sm:px-8 sm:py-8">
+              <p className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+                Draft with {open.tutorName}. Read-only here: you and your tutor edit it together in class.
+              </p>
+              {open.text.trim() ? (
+                <div
+                  className="mt-5 max-w-[68ch] whitespace-pre-wrap break-words text-[1.125rem] leading-[1.75]"
+                  style={{ color: "var(--ac-ink)" }}
+                >
+                  {open.text}
+                </div>
+              ) : (
+                <p className="mt-5" style={{ color: "var(--ac-ink-2)" }}>
+                  Nothing written yet.
+                </p>
+              )}
             </Panel>
-          )}
-        </Section>
+          </Section>
+
+          <Section id="history" label="Saved versions" count={open.revisions.length}>
+            {open.revisions.length === 0 ? (
+              <Panel className="p-4">
+                <p style={{ color: "var(--ac-ink-2)" }}>No saved versions yet.</p>
+              </Panel>
+            ) : (
+              <Panel>
+                <ol aria-label="Saved versions, newest first" className="divide-y divide-[var(--ac-line)]">
+                  {open.revisions.map((rev) => (
+                    <li key={rev.id} className="px-4 py-3">
+                      <span
+                        className="block text-[length:var(--ac-text-xs)] font-semibold"
+                        style={{ color: "var(--ac-ink-3)" }}
+                      >
+                        {rev.author} · <Timestamp value={rev.createdAt} />
+                      </span>
+                      <span
+                        className="mt-1 line-clamp-3 block break-words text-[length:var(--ac-text-sm)]"
+                        style={{ color: "var(--ac-ink-2)" }}
+                      >
+                        {rev.preview || "Nothing written in this version."}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </Panel>
+            )}
+          </Section>
+        </div>
       )}
     </div>
   );

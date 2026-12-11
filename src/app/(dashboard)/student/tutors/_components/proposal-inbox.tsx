@@ -26,6 +26,12 @@
  * `<details>` opens with the keyboard, needs no state, and traps nothing. The
  * forms are uncontrolled and read with `FormData` — a controlled textarea here
  * would re-render the whole list on every keystroke.
+ *
+ * ## The times appear once
+ *
+ * While a proposal can be booked, each offered time IS a Book button, named
+ * with the time it books. Once it cannot, the same times show as chips, so the
+ * family can still see what was offered.
  */
 
 import { useState } from "react";
@@ -56,18 +62,20 @@ const STATE_TONE: Record<ProposalState, "idle" | "info" | "ok" | "warn" | "dange
   expired: "idle",
 };
 
-const FIELD =
-  "mt-1.5 w-full min-w-0 rounded-[var(--ac-radius-sm)] border px-3 py-2 outline-none focus:border-[var(--ac-azure-500)]";
+/** The edge colour comes from theme.css (3:1 for inputs), so it is not set here. */
+const FIELD = "mt-1.5 block w-full min-w-0 rounded-[var(--ac-radius-sm)] border px-3 py-2.5 outline-none";
 
 const FIELD_STYLE = {
-  borderColor: "var(--ac-line-strong)",
   background: "var(--ac-surface)",
   color: "var(--ac-ink)",
 };
 
+/** The well an open Reply or Decline panel sits in. */
+const PANEL = "mt-2 min-w-0 rounded-[var(--ac-radius-sm)] p-4";
+
 /** A `<summary>` styled as a button. `list-none` kills the disclosure triangle. */
-function Disclosure({ label, tone = "ghost" }: { label: string; tone?: "ghost" | "quiet" }) {
-  const button = studentButton(tone);
+function Disclosure({ label }: { label: string }) {
+  const button = studentButton("ghost");
   return (
     <summary
       className={`${button.className} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}
@@ -78,7 +86,58 @@ function Disclosure({ label, tone = "ghost" }: { label: string; tone?: "ghost" |
   );
 }
 
-export function ProposalInbox({ proposals, now }: { proposals: TutorPitch[]; now: number }) {
+/**
+ * Past this many characters a pitch is cut to three lines with "Read more".
+ *
+ * ponytail: a length, not a measured overflow, so a pitch just past it on a
+ * wide screen offers a "Read more" that reveals little. Measure with a
+ * ResizeObserver if that ever reads as broken.
+ */
+const CLAMP_AT = 160;
+
+/**
+ * The pitch, three lines at most until asked for the rest.
+ *
+ * A button rather than a `<details>`: the card sets its message inside a
+ * `<p>`, where only phrasing content is valid, and the clamp is visual only —
+ * a screen reader reads the whole pitch either way.
+ */
+function Pitch({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > CLAMP_AT;
+
+  return (
+    <span className="block min-w-0">
+      <span
+        className={`block whitespace-pre-line ${long && !open ? "line-clamp-3" : ""}`}
+        style={{ color: "var(--ac-ink)" }}
+      >
+        {text}
+      </span>
+      {long && (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+          {...studentButton("quiet")}
+        >
+          {open ? "Show less" : "Read more"}
+        </button>
+      )}
+    </span>
+  );
+}
+
+export function ProposalInbox({
+  proposals,
+  photos,
+  now,
+}: {
+  proposals: TutorPitch[];
+  /** Tutor photos by tutor id, from the directory. Initials where there is none. */
+  photos?: Record<string, string | null>;
+  now: number;
+}) {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<{ message: string; ok: boolean } | null>(null);
 
@@ -117,25 +176,34 @@ export function ProposalInbox({ proposals, now }: { proposals: TutorPitch[]; now
           ),
         ];
 
+        const bookable = allowed("book") && slots.length > 0;
+        const first = pitch.tutorName.split(" ")[0] || pitch.tutorName;
+
         return (
           <ProposalCard
             key={pitch.id}
             tutorName={pitch.tutorName}
+            tutorPhotoUrl={photos?.[pitch.tutorId]}
             subject={pitch.request.subject ?? undefined}
             rate={pitch.rate}
             currency={pitch.currency}
             when={<StatusDot tone={STATE_TONE[state]} label={STATE_LABELS[state]} />}
             message={
-              <span className="flex flex-col gap-1.5">
-                <span className="min-w-0">{pitch.pitch}</span>
+              <span className="flex min-w-0 flex-col gap-2.5">
+                <Pitch text={pitch.pitch} />
 
-                {slots.length > 0 && (
-                  <span className="min-w-0" style={{ color: "var(--ac-ink-3)" }}>
-                    Offered:{" "}
-                    {slots.map((slot, index) => (
-                      <span key={slot.toISOString()}>
-                        {index > 0 && " · "}
-                        <WhenLocal at={slot.toISOString()} now={now} />
+                {!bookable && slots.length > 0 && (
+                  <span className="flex min-w-0 flex-wrap items-center gap-2">
+                    <span className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+                      Times offered
+                    </span>
+                    {slots.map((slot) => (
+                      <span
+                        key={slot.toISOString()}
+                        className="ac-num inline-flex min-h-7 items-center rounded-full px-3 text-[length:var(--ac-text-sm)] font-semibold"
+                        style={{ background: "var(--ac-surface-2)", color: "var(--ac-navy-700)" }}
+                      >
+                        <WhenLocal at={slot.toISOString()} now={now} sentence />
                       </span>
                     ))}
                   </span>
@@ -143,13 +211,13 @@ export function ProposalInbox({ proposals, now }: { proposals: TutorPitch[]; now
 
                 {/* Quoted back, because this is what the tutor was told. */}
                 {state === "declined" && pitch.declineReason && (
-                  <span style={{ color: "var(--ac-ink-3)" }}>
+                  <span className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
                     You declined this: {pitch.declineReason.toLowerCase()}.
                   </span>
                 )}
 
                 {blocked.map((reason) => (
-                  <span key={reason} style={{ color: "var(--ac-ink-3)" }}>
+                  <span key={reason} className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
                     {reason}
                   </span>
                 ))}
@@ -157,110 +225,117 @@ export function ProposalInbox({ proposals, now }: { proposals: TutorPitch[]; now
             }
             actions={
               isTerminal(state) ? null : (
-                <div className="flex w-full flex-col gap-2.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {allowed("book") &&
-                      slots.map((slot) => (
-                        <button
-                          key={slot.toISOString()}
-                          type="button"
-                          disabled={busy}
-                          onClick={() =>
-                            void run(null, pitch.id, "book", { slot: slot.toISOString() })
-                          }
-                          {...studentButton("primary")}
+                <div className="flex w-full min-w-0 flex-col gap-3">
+                  {bookable && (
+                    <div className="min-w-0">
+                      <p className="text-[length:var(--ac-text-sm)] font-semibold" style={{ color: "var(--ac-ink-2)" }}>
+                        Pick a time to book
+                      </p>
+                      <div className="mt-2 flex min-w-0 flex-wrap gap-2">
+                        {slots.map((slot) => (
+                          <button
+                            key={slot.toISOString()}
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void run(null, pitch.id, "book", { slot: slot.toISOString() })}
+                            {...studentButton("primary", "ac-num max-w-full whitespace-normal text-left")}
+                          >
+                            Book <WhenLocal at={slot.toISOString()} now={now} sentence />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex min-w-0 flex-wrap items-start gap-2">
+                    {allowed("reply") && (
+                      <details className="min-w-0 open:basis-full">
+                        <Disclosure label="Reply" />
+                        <form
+                          className={PANEL}
+                          style={{ background: "var(--ac-surface-2)" }}
+                          onSubmit={(event) => {
+                            event.preventDefault();
+                            const panel = event.currentTarget.closest("details");
+                            const message = String(new FormData(event.currentTarget).get("message") ?? "");
+                            void run(panel, pitch.id, "reply", { message });
+                          }}
                         >
-                          Book <WhenLocal at={slot.toISOString()} now={now} />
-                        </button>
-                      ))}
+                          <label htmlFor={`reply-${pitch.id}`} className="block font-semibold">
+                            Your message
+                          </label>
+                          <textarea
+                            id={`reply-${pitch.id}`}
+                            name="message"
+                            rows={3}
+                            required
+                            placeholder={`Ask ${first} for a different time, or anything else you need to know.`}
+                            className={FIELD}
+                            style={FIELD_STYLE}
+                          />
+                          <p className="mt-1.5 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+                            This goes to {pitch.tutorName} as a message, and their answer arrives in your
+                            messages.
+                          </p>
+                          <button type="submit" disabled={busy} {...studentButton("primary", "mt-3")}>
+                            {busy ? "Sending…" : "Send"}
+                          </button>
+                        </form>
+                      </details>
+                    )}
+
+                    {allowed("decline") && (
+                      <details className="min-w-0 open:basis-full">
+                        <Disclosure label="Decline" />
+                        <form
+                          className={PANEL}
+                          style={{ background: "var(--ac-surface-2)" }}
+                          onSubmit={(event) => {
+                            event.preventDefault();
+                            const panel = event.currentTarget.closest("details");
+                            const reasonCode = String(new FormData(event.currentTarget).get("reason") ?? "");
+                            void run(panel, pitch.id, "decline", { reasonCode });
+                          }}
+                        >
+                          <fieldset className="min-w-0">
+                            <legend className="font-semibold">Tell us why</legend>
+                            <ul className="mt-1 divide-y divide-[var(--ac-line-strong)]">
+                              {declineReasons().map((reason) => (
+                                <li key={reason.code}>
+                                  <label className="flex min-h-11 min-w-0 cursor-pointer items-start gap-3 py-2.5">
+                                    <input
+                                      type="radio"
+                                      name="reason"
+                                      value={reason.code}
+                                      required
+                                      className="mt-1 size-4 shrink-0"
+                                      style={{ accentColor: "var(--ac-navy-500)" }}
+                                    />
+                                    <span className="min-w-0">
+                                      <span className="block font-semibold">{reason.label}</span>
+                                      <span
+                                        className="block text-[length:var(--ac-text-sm)]"
+                                        style={{ color: "var(--ac-ink-3)" }}
+                                      >
+                                        {reason.hint}
+                                      </span>
+                                    </span>
+                                  </label>
+                                </li>
+                              ))}
+                            </ul>
+                          </fieldset>
+                          <p className="mt-1.5 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+                            {pitch.tutorName} is told you declined and sees the reason, so the next proposal
+                            fits better. Your request stays open for other tutors.
+                          </p>
+                          <button type="submit" disabled={busy} {...studentButton("primary", "mt-3")}>
+                            {busy ? "Sending…" : "Decline"}
+                          </button>
+                        </form>
+                      </details>
+                    )}
                   </div>
-
-                  {allowed("reply") && (
-                    <details className="min-w-0">
-                      <Disclosure label="Reply" tone="quiet" />
-                      <form
-                        className="mt-2"
-                        onSubmit={(event) => {
-                          event.preventDefault();
-                          const panel = event.currentTarget.closest("details");
-                          const message = String(new FormData(event.currentTarget).get("message") ?? "");
-                          void run(panel, pitch.id, "reply", { message });
-                        }}
-                      >
-                        <label htmlFor={`reply-${pitch.id}`} className="ac-section">
-                          YOUR MESSAGE
-                        </label>
-                        <textarea
-                          id={`reply-${pitch.id}`}
-                          name="message"
-                          rows={3}
-                          required
-                          placeholder={`Ask ${pitch.tutorName.split(" ")[0]} for a different time, or anything else you need to know.`}
-                          className={FIELD}
-                          style={FIELD_STYLE}
-                        />
-                        <p className="mt-1 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
-                          This goes to {pitch.tutorName} as a message, and their answer comes back in
-                          your messages.
-                        </p>
-                        <button type="submit" disabled={busy} {...studentButton("ghost", "mt-2")}>
-                          {busy ? "Sending…" : "Send"}
-                        </button>
-                      </form>
-                    </details>
-                  )}
-
-                  {allowed("decline") && (
-                    <details className="min-w-0">
-                      <Disclosure label="Decline" tone="quiet" />
-                      <form
-                        className="mt-2"
-                        onSubmit={(event) => {
-                          event.preventDefault();
-                          const panel = event.currentTarget.closest("details");
-                          const reasonCode = String(new FormData(event.currentTarget).get("reason") ?? "");
-                          void run(panel, pitch.id, "decline", { reasonCode });
-                        }}
-                      >
-                        <fieldset className="min-w-0">
-                          <legend className="ac-section">WHY?</legend>
-                          <ul className="mt-1 divide-y" style={{ borderColor: "var(--ac-line)" }}>
-                            {declineReasons().map((reason) => (
-                              <li key={reason.code}>
-                                <label className="flex min-h-11 min-w-0 cursor-pointer items-start gap-3 py-2">
-                                  <input
-                                    type="radio"
-                                    name="reason"
-                                    value={reason.code}
-                                    required
-                                    className="mt-1 size-4 shrink-0"
-                                  />
-                                  <span className="min-w-0">
-                                    <span className="block font-semibold" style={{ color: "var(--ac-ink)" }}>
-                                      {reason.label}
-                                    </span>
-                                    <span
-                                      className="block text-[length:var(--ac-text-sm)]"
-                                      style={{ color: "var(--ac-ink-3)" }}
-                                    >
-                                      {reason.hint}
-                                    </span>
-                                  </span>
-                                </label>
-                              </li>
-                            ))}
-                          </ul>
-                        </fieldset>
-                        <p className="mt-1 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
-                          {pitch.tutorName} is told you declined and sees the reason, so the next pitch is
-                          a better one. Your request stays open for other tutors.
-                        </p>
-                        <button type="submit" disabled={busy} {...studentButton("ghost", "mt-2")}>
-                          {busy ? "Sending…" : "Decline"}
-                        </button>
-                      </form>
-                    </details>
-                  )}
                 </div>
               )
             }

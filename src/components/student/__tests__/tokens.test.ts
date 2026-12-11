@@ -213,9 +213,9 @@ describe("the student surface's colours", () => {
 });
 
 describe("the student type scale", () => {
-  it("defines the §4.2 sizes: 15px body, 22px title", () => {
-    expect(TOKENS_CSS).toMatch(/--ac-text-student:\s*0\.9375rem/);
-    expect(TOKENS_CSS).toMatch(/--ac-text-student-title:\s*1\.375rem/);
+  it("defines the student sizes (docs/designstudent.md §4.2): 16px body, 30px title", () => {
+    expect(TOKENS_CSS).toMatch(/--ac-text-student:\s*1rem/);
+    expect(TOKENS_CSS).toMatch(/--ac-text-student-title:\s*1\.875rem/);
   });
 
   it("is a step above the tutor surface and two above the console", () => {
@@ -223,7 +223,7 @@ describe("the student type scale", () => {
       const match = TOKENS_CSS.match(new RegExp(`${token}:\\s*([0-9.]+)rem`));
       return match ? Number(match[1]) : NaN;
     };
-    // console 13px < tutor 14px < student 15px. Collapsing these is the
+    // console 13px < tutor 14px < student 16px. Collapsing these is the
     // "tidy-up" this test exists to fail.
     expect(size("--ac-text-sm")).toBeLessThan(size("--ac-text-base"));
     expect(size("--ac-text-base")).toBeLessThan(size("--ac-text-student"));
@@ -240,7 +240,7 @@ describe("the student type scale", () => {
 
 describe("the bottom tab bar's height", () => {
   it("is one token, read by the bar, the page and the toast", () => {
-    expect(GLOBALS_CSS).toMatch(/--student-tabs-h:\s*56px/);
+    expect(GLOBALS_CSS).toMatch(/--student-tabs-h:\s*64px/);
 
     const sources = componentSources();
     const readers = sources.filter((file) => file.code.includes("var(--student-tabs-h)"));
@@ -254,7 +254,7 @@ describe("the bottom tab bar's height", () => {
   });
 
   it("collapses above 768px, where the bar is gone", () => {
-    // Without this the desktop page carries 56px of padding for a bar that is
+    // Without this the desktop page carries 64px of padding for a bar that is
     // not rendered, and the toast floats above nothing.
     const media = GLOBALS_CSS.slice(GLOBALS_CSS.indexOf(".student-ui {"));
     expect(media).toMatch(/@media \(min-width:\s*768px\)[\s\S]*?--student-tabs-h:\s*0px/);

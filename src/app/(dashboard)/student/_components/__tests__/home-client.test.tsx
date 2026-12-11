@@ -17,7 +17,7 @@ import type { StudentHomeData } from "@/lib/student/home-loader";
  *
  * The data sources are mocked; what is under test is the link each row gets.
  */
-const h = vi.hoisted(() => ({ bookings: vi.fn(), fetch: vi.fn() }));
+const h = vi.hoisted(() => ({ bookings: vi.fn(), fetch: vi.fn(), profile: vi.fn() }));
 
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
@@ -30,7 +30,7 @@ vi.mock("@/lib/bookings/api", () => ({
   fetchMyBookings: h.bookings,
   fetchMyDemoRequests: async () => ({ requests: [] }),
 }));
-vi.mock("@/lib/student/profile", () => ({ fetchMyStudentProfile: async () => ({ profile: null }) }));
+vi.mock("@/lib/student/profile", () => ({ fetchMyStudentProfile: h.profile }));
 // The bell marks notifications read through a server action that reaches Prisma.
 vi.mock("../notification-bell", () => ({ NotificationBell: () => null }));
 
@@ -92,9 +92,49 @@ async function messageHref(tutorName: string): Promise<string> {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  h.profile.mockResolvedValue({ profile: null });
   h.bookings.mockResolvedValue({ bookings: [booking("b-1", PRIYA), booking("b-2", ROHAN), booking("b-3", MEERA)] });
   h.fetch.mockResolvedValue({ ok: true, json: async () => ({ conversations: CONVERSATIONS }) });
   vi.stubGlobal("fetch", h.fetch);
+});
+
+describe("Home — the layout", () => {
+  it("greets the student and lays out the four blocks", async () => {
+    render(<StudentHomeClient firstName="Aarav" home={HOME} />);
+
+    expect(screen.getByRole("heading", { level: 1, name: "Hello, Aarav" })).toBeInTheDocument();
+    for (const name of ["This week", "Needs you", "Your tutors", "Your subjects"]) {
+      expect(await screen.findByRole("heading", { level: 2, name: new RegExp(`^${name}`) })).toBeInTheDocument();
+    }
+  });
+
+  it("sums up the week and the to-do list in one plain sentence", async () => {
+    render(<StudentHomeClient firstName="Aarav" home={HOME} />);
+    // Three classes are booked two days after NOW.
+    expect(await screen.findByText(/^3 classes in the next seven days, and /)).toBeInTheDocument();
+  });
+
+  it("invites a student with no subjects to add them, rather than drawing an empty shelf", async () => {
+    render(<StudentHomeClient firstName="Aarav" home={HOME} />);
+    expect(await screen.findByText("Add the subjects you're studying")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add subjects" })).toHaveAttribute("href", "/student/profile");
+  });
+
+  it("never shows a made-up zero for attendance or sessions it has no record of", async () => {
+    render(<StudentHomeClient firstName="Aarav" home={HOME} />);
+    await screen.findAllByRole("link", { name: "Message" });
+    expect(screen.queryByText("attendance")).toBeNull();
+    expect(screen.queryByText(/sessions left/)).toBeNull();
+    // An empty profile is a real 0%: there is somewhere to go and fill it in.
+    expect(screen.getByRole("link", { name: "0% profile complete" })).toHaveAttribute("href", "/student/profile");
+  });
+
+  it("drops the profile chip when the profile could not be read, rather than calling it 0%", async () => {
+    h.profile.mockRejectedValue(new Error("profile service down"));
+    render(<StudentHomeClient firstName="Aarav" home={HOME} />);
+    await screen.findAllByRole("link", { name: "Message" });
+    expect(screen.queryByText("profile complete")).toBeNull();
+  });
 });
 
 describe("Home — Your tutors", () => {

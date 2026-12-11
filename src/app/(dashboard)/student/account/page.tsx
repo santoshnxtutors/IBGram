@@ -1,10 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { NotMigrated, PageTitle, Panel, ParentBand, Section, studentButton } from "@/components/student";
+import { JumpBar, NotMigrated, PageTitle, Panel, ParentBand, Section, studentButton } from "@/components/student";
 import { AccountSettings } from "@/components/dashboard/AccountSettings";
 import { NotWhileViewing } from "@/components/dashboard/ViewingAs";
-import { PersonAvatar } from "@/components/tutors/PersonAvatar";
 import { getServerUser } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
 import { loginPath } from "@/lib/return-to";
@@ -13,6 +12,7 @@ import { loadStudentAccount, loadStudentDevices } from "@/lib/student/account-lo
 import type { ContactWindow } from "@/lib/student/contact-window";
 import { isMissingSchema } from "@/lib/student/payments";
 
+import { Avatar } from "./_components/avatar";
 import { ContactWindowForm } from "./_components/contact-window";
 import { ChildSwitcher, FamilyPanel } from "./_components/family-panel";
 import { DeletionForm } from "./_components/deletion-panel";
@@ -62,6 +62,23 @@ import { SecurityPanel } from "./_components/security-panel";
  * onto the same account with different names.
  */
 export const dynamic = "force-dynamic";
+
+/**
+ * The sections, in the order people look for them (docs/designstudent.md §7):
+ * who you are and how you sign in first, deleting the account last. `chip` is
+ * the short form for the phone's jump bar.
+ */
+const SECTIONS = [
+  { id: "you", label: "You", chip: "You" },
+  { id: "security", label: "Sign-in and security", chip: "Sign-in" },
+  { id: "family", label: "Parent and family", chip: "Family" },
+  { id: "alerts", label: "Alerts and reminders", chip: "Alerts" },
+  { id: "language", label: "Language", chip: "Language" },
+  { id: "calling", label: "When we may call", chip: "Calls" },
+  { id: "your-data", label: "A copy of your data", chip: "Your data" },
+  { id: "agreements", label: "What you have agreed to", chip: "Agreements" },
+  { id: "delete-account", label: "Delete account", chip: "Delete account" },
+] as const;
 
 /**
  * The viewer's own calling window, and whether they have a profile to keep it
@@ -138,122 +155,159 @@ export default async function StudentAccountPage({
 
       <PageTitle title="Account" lede="Who you are, who can see your record, and what we hold about you." />
 
-      <Section
-        label="You"
-        action={
-          <Link href="/student/profile" {...studentButton("ghost")}>
-            Edit profile
-          </Link>
-        }
-      >
-        <Panel className="p-4">
-          <div className="flex flex-wrap items-center gap-4">
-            <PersonAvatar
-              src={user.avatarUrl}
-              name={fullName || user.email || "Student"}
-              className="size-14 shrink-0 text-xl"
-            />
-            <div className="min-w-0 flex-1">
-              <p className="min-w-0 truncate font-semibold" style={{ color: "var(--ac-ink)" }}>
-                {fullName || "Your name is not set"}
-              </p>
-              <p className="min-w-0 truncate text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
-                {user.email}
-              </p>
+      {/* Below 1024px the sections are chips that stick under the top bar;
+          from 1024px they are a list that stays beside the page. */}
+      <JumpBar links={SECTIONS.map(({ id, chip }) => ({ id, label: chip }))} className="lg:hidden" />
+
+      <div className="grid min-w-0 gap-8 lg:grid-cols-[11rem_minmax(0,1fr)]">
+        <nav aria-label="Account sections" className="hidden lg:sticky lg:top-8 lg:block lg:self-start">
+          <ul className="flex flex-col gap-0.5">
+            {SECTIONS.map((section) => (
+              <li key={section.id}>
+                <a
+                  href={`#${section.id}`}
+                  className="flex min-h-11 items-center rounded-[var(--ac-radius-sm)] px-3 text-[length:var(--ac-text-sm)] font-semibold transition-colors hover:bg-[var(--ac-surface)]"
+                  style={{ color: section.id === "delete-account" ? "var(--ac-danger)" : "var(--ac-ink-2)" }}
+                >
+                  {section.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        <div className="flex min-w-0 flex-col gap-10">
+          <Section
+            id="you"
+            label="You"
+            action={
+              <Link href="/student/profile" {...studentButton("ghost")}>
+                Edit profile
+              </Link>
+            }
+          >
+            <Panel className="p-5 sm:p-6">
+              <div className="flex min-w-0 items-center gap-4">
+                <Avatar src={user.avatarUrl} name={fullName || user.email || "Student"} className="size-14 text-lg" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[length:var(--ac-text-lg)] font-bold" style={{ color: "var(--ac-ink)" }}>
+                    {fullName || "Your name is not set"}
+                  </p>
+                  {/* Wraps rather than truncates: a long address is still the whole address. */}
+                  <p className="mt-0.5 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+                    {user.email}
+                  </p>
+                </div>
+              </div>
+              <NotWhileViewing what="Profile strength">
+                <ProfileStrength />
+              </NotWhileViewing>
+            </Panel>
+          </Section>
+
+          {/* The new-device alert links here. Always the viewer's own devices. */}
+          <Section id="security" label="Sign-in and security">
+            <div className="flex flex-col gap-5">
+              {devices ? (
+                <SecurityPanel
+                  devices={devices.map((device) => ({ ...device, createdAt: device.createdAt.toISOString() }))}
+                />
+              ) : (
+                <NotMigrated what="Your signed-in devices" />
+              )}
+              {/* Deleting is the 30-day form at the foot of the page; this keeps the password card. */}
+              <NotWhileViewing what="Password settings">
+                <AccountSettings showDelete={false} />
+              </NotWhileViewing>
             </div>
-          </div>
-          <NotWhileViewing what="Profile strength">
-            <ProfileStrength />
-          </NotWhileViewing>
-        </Panel>
-      </Section>
+          </Section>
 
-      <Section label="Parent and family">
-        <FamilyPanel
-          migrated={account.migrated}
-          invitesMigrated={account.invitesMigrated}
-          households={account.households}
-          invites={account.invites}
-          options={account.children}
-          viewingAs={account.viewingAs}
-          scope={account.scope}
-          refusedChild={account.refusedChild}
-          now={now.getTime()}
-        />
-        {account.viewingAs && (
-          <div className="mt-4">
-            <ChildConsentForm
-              childId={account.viewingAs.studentId}
-              childName={account.viewingAs.childName}
-              status={account.childConsent}
+          <Section id="family" label="Parent and family">
+            <FamilyPanel
+              migrated={account.migrated}
+              invitesMigrated={account.invitesMigrated}
+              households={account.households}
+              invites={account.invites}
+              options={account.children}
+              viewingAs={account.viewingAs}
+              scope={account.scope}
+              refusedChild={account.refusedChild}
+              now={now.getTime()}
             />
-          </div>
-        )}
-      </Section>
-
-      <Section label="Alerts and reminders">
-        <Panel className="px-4 py-4">
-          <p className="max-w-[62ch]" style={{ color: "var(--ac-ink-2)" }}>
-            How we reach you about classes, homework and payments is set with your messages, beside the threads
-            the alerts are about.
-          </p>
-          <div className="mt-3.5">
-            <Link href="/student/messages" {...studentButton("ghost")}>
-              Messages and alerts
-            </Link>
-          </div>
-        </Panel>
-      </Section>
-
-      <Section label="Language">
-        <LanguageForm migrated={extras.migrated} current={extras.preferredLanguage} />
-      </Section>
-
-      <Section label="When we may call">
-        {contact.migrated ? (
-          <ContactWindowForm saved={contact.saved} hasProfile={contact.hasProfile} />
-        ) : (
-          <NotMigrated what="Calling preferences" />
-        )}
-      </Section>
-
-      <Section label="A copy of your data">
-        <ExportManifest manifest={account.dataExport} />
-      </Section>
-
-      <Section label="What you have agreed to">
-        <ConsentList state={account.consents} migrated={account.consentsMigrated} />
-      </Section>
-
-      {/* The plan sits directly above the form that acts on it. A student who
-          reads what is kept only after confirming has not been told. */}
-      <Section label="Before you delete your account">
-        <div className="flex min-w-0 flex-col gap-4">
-          <DeletionPlanList plan={account.deletion} scheduled={extras.migrated} />
-          <DeletionForm
-            migrated={extras.migrated}
-            scheduledLabel={extras.deletionScheduledFor ? deletionDateLabel(extras.deletionScheduledFor, extras.timeZone) : null}
-          />
-        </div>
-      </Section>
-
-      {/* The new-device alert links here. Always the viewer's own devices. */}
-      <div id="security" className="scroll-mt-20">
-        <Section label="Sign-in and security">
-          <div className="flex flex-col gap-5">
-            {devices ? (
-              <SecurityPanel
-                devices={devices.map((device) => ({ ...device, createdAt: device.createdAt.toISOString() }))}
-              />
-            ) : (
-              <NotMigrated what="Your signed-in devices" />
+            {account.viewingAs && (
+              <div className="mt-4">
+                <ChildConsentForm
+                  childId={account.viewingAs.studentId}
+                  childName={account.viewingAs.childName}
+                  status={account.childConsent}
+                />
+              </div>
             )}
-            {/* Deleting is the 30-day form above; this keeps the password card. */}
-            <NotWhileViewing what="Password settings">
-              <AccountSettings showDelete={false} />
-            </NotWhileViewing>
-          </div>
-        </Section>
+          </Section>
+
+          <Section id="alerts" label="Alerts and reminders">
+            <Panel className="p-5">
+              <p className="max-w-[62ch]" style={{ color: "var(--ac-ink-2)" }}>
+                How we reach you about classes, homework and payments is set in Messages, beside the conversations
+                the alerts are about.
+              </p>
+              <div className="mt-4">
+                <Link href="/student/messages" {...studentButton("ghost")}>
+                  Messages and alerts
+                </Link>
+              </div>
+            </Panel>
+          </Section>
+
+          <Section id="language" label="Language">
+            <LanguageForm migrated={extras.migrated} current={extras.preferredLanguage} />
+          </Section>
+
+          <Section id="calling" label="When we may call">
+            {contact.migrated ? (
+              <ContactWindowForm saved={contact.saved} hasProfile={contact.hasProfile} />
+            ) : (
+              <NotMigrated what="Calling preferences" />
+            )}
+          </Section>
+
+          <Section id="your-data" label="A copy of your data">
+            <ExportManifest manifest={account.dataExport} />
+          </Section>
+
+          <Section id="agreements" label="What you have agreed to">
+            <ConsentList state={account.consents} migrated={account.consentsMigrated} />
+          </Section>
+
+          {/**
+           * Last, and edged in red: the one thing on this page that cannot be
+           * taken back once its window closes. The plan sits directly above
+           * the form that acts on it — a student who reads what is kept only
+           * after confirming has not been told.
+           */}
+          <section
+            id="delete-account"
+            aria-labelledby="delete-account-heading"
+            className="min-w-0 scroll-mt-28 rounded-[var(--ac-radius)] border p-5 sm:p-6"
+            style={{ borderColor: "var(--ac-danger)", background: "var(--ac-surface)", boxShadow: "var(--st-shadow-1)" }}
+          >
+            <h2 id="delete-account-heading" className="st-h2" style={{ color: "var(--ac-danger)" }}>
+              Danger zone
+            </h2>
+            <p className="mt-1 max-w-[62ch]" style={{ color: "var(--ac-ink-2)" }}>
+              Deleting your account. Read what goes and what is kept before you confirm.
+            </p>
+            <div className="mt-5 flex min-w-0 flex-col gap-6">
+              <DeletionPlanList plan={account.deletion} scheduled={extras.migrated} />
+              <DeletionForm
+                migrated={extras.migrated}
+                scheduledLabel={
+                  extras.deletionScheduledFor ? deletionDateLabel(extras.deletionScheduledFor, extras.timeZone) : null
+                }
+              />
+            </div>
+          </section>
+        </div>
       </div>
     </div>
   );

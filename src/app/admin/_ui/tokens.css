@@ -80,8 +80,8 @@
      eight hours a day on a monitor. Defined here rather than inside
      `.student-ui` so `src/components/student/__tests__/tokens.test.ts` can
      read every token from one file. */
-  --ac-text-student: 0.9375rem; /* 15px — student body */
-  --ac-text-student-title: 1.375rem; /* 22px — student Title */
+  --ac-text-student: 1rem; /* 16px — student body (docs/designstudent.md §4.2) */
+  --ac-text-student-title: 1.875rem; /* 30px — student Title, 26px under 768px */
 
   /* --- density ---------------------------------------------------------- */
   --ac-row-h: 38px;

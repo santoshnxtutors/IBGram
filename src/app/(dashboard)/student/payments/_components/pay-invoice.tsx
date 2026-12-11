@@ -29,7 +29,16 @@ type RazorpayCheckout = new (options: {
   modal?: { ondismiss?: () => void };
 }) => { open: () => void; on: (event: string, handler: () => void) => void };
 
-export function PayInvoiceButton({ invoiceId, child }: { invoiceId: string; child?: string | null }) {
+export function PayInvoiceButton({
+  invoiceId,
+  child,
+  tone = "primary",
+}: {
+  invoiceId: string;
+  child?: string | null;
+  /** `go` (orange) only where it is the one time-critical action on the screen. */
+  tone?: "go" | "primary";
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -74,10 +83,11 @@ export function PayInvoiceButton({ invoiceId, child }: { invoiceId: string; chil
   return (
     <>
       <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="afterInteractive" />
-      <button type="button" onClick={pay} disabled={busy} {...studentButton("primary")}>
+      <button type="button" onClick={pay} disabled={busy} {...studentButton(tone)}>
         {busy ? "Opening…" : "Pay now"}
       </button>
-      {error && <InlineError className="mt-2.5">{error}</InlineError>}
+      {/* Full width, so in a row of buttons it drops under them rather than squeezing beside. */}
+      {error && <InlineError className="mt-2.5 w-full">{error}</InlineError>}
     </>
   );
 }

@@ -29,7 +29,7 @@ import { cn } from "@/lib/utils";
 import { JOIN_WINDOW_MS } from "@/components/tutor";
 
 import { studentButton } from "./chrome";
-import { Spine, TutorChip, formatRelative, type SpineState } from "./marks";
+import { TutorChip, formatRelative, type SpineState } from "./marks";
 
 export { JOIN_WINDOW_MS };
 
@@ -203,35 +203,61 @@ function durationWord(klass: NextClass): string {
 
 /* ------------------------------------------------------------------- shell */
 
+/** The state's mark beside the eyebrow. Colour is never the only signal: the action row says it in words. */
+const STATE_DOT: Record<SpineState, string> = {
+  idle: "var(--st-hero-ink-2)",
+  active: "var(--ac-azure-500)",
+  attention: "var(--st-go)",
+  danger: "var(--ac-danger)",
+  done: "var(--st-done)",
+};
+
 /**
- * The hairline card both the class and the invitation sit in, so the slot at
- * the top of Home keeps its shape whether or not there is a class. §4.3: "With
- * no next class, the same slot becomes a single invitation with one action.
- * Never an empty rectangle."
+ * The navy ticket both the class and the invitation sit in, so the slot at the
+ * top of Home keeps its shape whether or not there is a class: never an empty
+ * rectangle. `data-state` carries the class's state for styling and tests.
  */
-function Frame({
+function Ticket({
   state,
-  label,
   children,
   className,
 }: {
   state: SpineState;
-  label: string;
   children: ReactNode;
   className?: string;
 }) {
   return (
     <section
-      className={cn("rounded-[var(--ac-radius)] border", className)}
-      style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface)" }}
-      aria-label={label}
+      aria-label="Your next class"
+      data-state={state}
+      className={cn(
+        "st-on-dark st-rise relative isolate overflow-hidden rounded-[var(--ac-radius)] p-5 sm:p-6",
+        className,
+      )}
+      style={{ background: "var(--st-hero)", color: "var(--st-hero-ink)", boxShadow: "var(--st-shadow-hero)" }}
     >
-      <Spine state={state} className="p-4 sm:p-5">
-        {children}
-      </Spine>
+      {/* A soft light in one corner, so the navy reads as a surface rather than a hole. */}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute -right-20 -top-24 -z-10 size-72 rounded-full"
+        style={{ background: "radial-gradient(closest-side, var(--st-hero-glow), transparent)" }}
+      />
+      {children}
     </section>
   );
 }
+
+function Eyebrow({ state, children }: { state: SpineState; children: ReactNode }) {
+  return (
+    <p className="st-eyebrow flex min-w-0 items-center gap-2" style={{ color: "var(--st-hero-ink-2)" }}>
+      <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: STATE_DOT[state] }} />
+      <span className="min-w-0 truncate">{children}</span>
+    </p>
+  );
+}
+
+const quietOnDark =
+  "inline-flex min-h-11 items-center font-semibold underline decoration-[1.5px] underline-offset-[4px] text-[var(--st-hero-ink)] hover:text-[var(--st-hero-ink-2)]";
 
 /**
  * The no-class state. One sentence and one action — and the action is finding
@@ -243,23 +269,25 @@ export function NoNextClass({
   action = "Find a tutor",
   title = "No classes booked yet",
   children = "Pick a subject, compare verified IB and IGCSE tutors, and book a free demo. No card needed.",
+  className,
 }: {
   href?: string;
   action?: string;
   title?: ReactNode;
   children?: ReactNode;
+  className?: string;
 }) {
   return (
-    <Frame state="idle" label="Your next class">
-      <p className="ac-section">WHAT HAPPENS NEXT</p>
-      <h2 className="ac-title mt-2">{title}</h2>
-      <p className="mt-1.5 max-w-[56ch]" style={{ color: "var(--ac-ink-2)" }}>
+    <Ticket state="idle" className={className}>
+      <Eyebrow state="idle">Up next</Eyebrow>
+      <h2 className="st-display mt-3 text-[1.625rem] font-bold leading-tight sm:text-[2rem]">{title}</h2>
+      <p className="mt-2 max-w-[52ch]" style={{ color: "var(--st-hero-ink-2)" }}>
         {children}
       </p>
-      <Link href={href} {...studentButton("primary", "mt-4")}>
+      <Link href={href} {...studentButton("go", "mt-5")}>
         {action}
       </Link>
-    </Frame>
+    </Ticket>
   );
 }
 
@@ -289,47 +317,60 @@ export function NextClassCard({
   const untilStart = at ? start - now : Number.POSITIVE_INFINITY;
   const showCountdown = at !== null && untilStart > 0 && untilStart <= COUNTDOWN_WINDOW_MS;
 
+  const spine = SPINE[state];
+  const live = state !== "cancelled" && state !== "ended";
+
   return (
-    <Frame state={SPINE[state]} label="Your next class" className={className}>
+    <Ticket state={spine} className={className}>
       {/* When, and how long until. */}
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <p className="ac-section min-w-0">
-          {at ? (
-            <>
-              {dayLabel(at, new Date(now), timeZone)} · {clockLabel(at, timeZone)} {zoneLabel(at, timeZone)}
-            </>
-          ) : (
-            "TIME TO BE CONFIRMED"
-          )}
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <Eyebrow state={spine}>Up next{at ? ` · ${dayLabel(at, new Date(now), timeZone)}` : ""}</Eyebrow>
         {showCountdown && at && (
           <span
-            className="ac-num shrink-0 tabular-nums text-[length:var(--ac-text-xs)] font-semibold"
-            style={{ color: "var(--ac-ink-3)" }}
+            className="ac-num shrink-0 rounded-full px-3 py-1 text-[length:var(--ac-text-sm)] font-bold tabular-nums"
+            style={{ background: "rgba(255, 255, 255, 0.12)", color: "var(--st-hero-ink)" }}
           >
             {formatRelative(at, new Date(now))}
           </span>
         )}
       </div>
 
-      <h2 className="ac-title mt-2.5 min-w-0">{klass.subject}</h2>
-
-      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-5 gap-y-1">
-        <TutorChip name={klass.tutorName} photoUrl={klass.tutorPhotoUrl} className="min-w-0" />
-        <p className="shrink-0" style={{ color: "var(--ac-ink-3)" }}>
-          {klass.mode ? `${MODE_WORD[klass.mode]} · ` : ""}
-          {durationWord(klass)}
-        </p>
+      <div className="mt-4 grid gap-x-8 gap-y-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+        <div className="min-w-0">
+          {at ? (
+            <p className="st-display flex flex-wrap items-baseline gap-x-2 leading-none">
+              <span
+                className={cn("text-[2.5rem] font-bold sm:text-[3rem]", state === "cancelled" && "line-through decoration-2")}
+              >
+                {clockLabel(at, timeZone)}
+              </span>
+              <span className="text-[1rem] font-semibold" style={{ color: "var(--st-hero-ink-2)" }}>
+                {zoneLabel(at, timeZone)}
+              </span>
+            </p>
+          ) : (
+            <p className="st-display text-[1.75rem] font-bold leading-tight">Time to be confirmed</p>
+          )}
+          <h2 className="st-display mt-3 min-w-0 text-[1.375rem] font-bold leading-snug sm:text-[1.5rem]">
+            {klass.subject}
+          </h2>
+          <p className="mt-1" style={{ color: "var(--st-hero-ink-2)" }}>
+            {klass.mode ? `${MODE_WORD[klass.mode]} · ` : ""}
+            {durationWord(klass)}
+          </p>
+        </div>
+        <TutorChip name={klass.tutorName} photoUrl={klass.tutorPhotoUrl} onDark className="min-w-0" />
       </div>
 
       {/* The action. Exactly one primary on this card, always. */}
-      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+      <div
+        className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3 border-t pt-4"
+        style={{ borderColor: "var(--st-hero-line)" }}
+      >
         {state === "cancelled" ? (
-          <p className="font-semibold" style={{ color: "var(--ac-danger)" }}>
-            This class was cancelled. Nothing was charged.
-          </p>
+          <p className="font-semibold">This class was cancelled. Nothing was charged.</p>
         ) : state === "ended" ? (
-          <p style={{ color: "var(--ac-ink-2)" }}>This class has finished.</p>
+          <p style={{ color: "var(--st-hero-ink-2)" }}>This class has finished.</p>
         ) : (
           <>
             {/**
@@ -341,16 +382,23 @@ export function NextClassCard({
              * followed by Enter.
              */}
             {joinable && klass.joinUrl ? (
-              <Link href={klass.joinUrl} {...studentButton("primary")}>
+              <Link href={klass.joinUrl} {...studentButton("go", "st-pulse min-h-12 px-6 text-[1.0625rem]")}>
                 Join class
               </Link>
             ) : (
-              <button type="button" disabled {...studentButton("primary")}>
+              <button
+                type="button"
+                disabled
+                {...studentButton(
+                  "onDark",
+                  "min-h-12 px-6 bg-[rgba(255,255,255,0.08)] text-[var(--st-hero-ink-2)] disabled:opacity-100",
+                )}
+              >
                 Join class
               </button>
             )}
 
-            <p className="min-w-0" style={{ color: "var(--ac-ink-3)" }}>
+            <p className="min-w-0" style={{ color: "var(--st-hero-ink-2)" }}>
               {state === "unconfirmed"
                 ? "Waiting for your tutor to confirm the time."
                 : joinable && !klass.joinUrl
@@ -361,27 +409,22 @@ export function NextClassCard({
             </p>
           </>
         )}
-      </div>
 
-      {(rescheduleHref || cancelHref) && state !== "cancelled" && state !== "ended" && (
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-          {rescheduleHref && (
-            <Link href={rescheduleHref} {...studentButton("quiet")}>
-              Reschedule
-            </Link>
-          )}
-          {rescheduleHref && cancelHref && (
-            <span aria-hidden style={{ color: "var(--ac-ink-3)" }}>
-              ·
-            </span>
-          )}
-          {cancelHref && (
-            <Link href={cancelHref} {...studentButton("quiet")}>
-              Can&apos;t make it
-            </Link>
-          )}
-        </div>
-      )}
-    </Frame>
+        {live && (rescheduleHref || cancelHref) && (
+          <div className="flex flex-wrap items-center gap-x-4 sm:ml-auto">
+            {rescheduleHref && (
+              <Link href={rescheduleHref} className={quietOnDark}>
+                Reschedule
+              </Link>
+            )}
+            {cancelHref && (
+              <Link href={cancelHref} className={quietOnDark}>
+                Can&apos;t make it
+              </Link>
+            )}
+          </div>
+        )}
+      </div>
+    </Ticket>
   );
 }

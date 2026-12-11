@@ -45,6 +45,8 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "./admin/_ui/tokens.css";
+/* The student dashboard's own layer ("Open Book"); every rule in it is scoped to .student-ui. */
+@import "../components/student/theme.css";
 
 /* Load-bearing, do not delete: this repoints Tailwind v4's built-in `dark` variant off its
    `prefers-color-scheme` default and onto a `.dark` class that is never set. That is what keeps
@@ -155,13 +157,14 @@
 
 /* Multicolour edtech accents: cards in a grid take turns re-pointing --primary, so their icons,
    chips, numbers and links cycle blue / orange / green / purple / pink / teal. Every shade is
-   ~7:1 on white, so it stays readable for colour-blind readers too. Admin excluded.
+   ~7:1 on white, so it stays readable for colour-blind readers too. Admin and the student
+   dashboard excluded: one accent per surface there (docs/designstudent.md §4.4).
    ponytail: matches cards by tag or rounded+border classes; give a grid an explicit class if one misfires. */
-.grid > :is(article, li, a, div[class*="rounded"][class*="border"]):not(.admin-ui *):nth-child(6n + 2) { --primary: #9a3412; }
-.grid > :is(article, li, a, div[class*="rounded"][class*="border"]):not(.admin-ui *):nth-child(6n + 3) { --primary: #166534; }
-.grid > :is(article, li, a, div[class*="rounded"][class*="border"]):not(.admin-ui *):nth-child(6n + 4) { --primary: #7e22ce; }
-.grid > :is(article, li, a, div[class*="rounded"][class*="border"]):not(.admin-ui *):nth-child(6n + 5) { --primary: #9d174d; }
-.grid > :is(article, li, a, div[class*="rounded"][class*="border"]):not(.admin-ui *):nth-child(6n + 6) { --primary: #115e59; }
+.grid > :is(article, li, a, div[class*="rounded"][class*="border"]):not(.admin-ui *, .student-ui *):nth-child(6n + 2) { --primary: #9a3412; }
+.grid > :is(article, li, a, div[class*="rounded"][class*="border"]):not(.admin-ui *, .student-ui *):nth-child(6n + 3) { --primary: #166534; }
+.grid > :is(article, li, a, div[class*="rounded"][class*="border"]):not(.admin-ui *, .student-ui *):nth-child(6n + 4) { --primary: #7e22ce; }
+.grid > :is(article, li, a, div[class*="rounded"][class*="border"]):not(.admin-ui *, .student-ui *):nth-child(6n + 5) { --primary: #9d174d; }
+.grid > :is(article, li, a, div[class*="rounded"][class*="border"]):not(.admin-ui *, .student-ui *):nth-child(6n + 6) { --primary: #115e59; }
 
 /* Reading comfort on the public site: body text 1px larger (headings use text-xl and up, so they
    keep their size), slightly heavier with a soft ink edge, and underlined in-text links so they
@@ -498,12 +501,14 @@ header.sticky {
      and the Toast clears it — three things that silently drift apart when the
      number is typed three times. It collapses to 0 above 768px where the bar
      is gone, so one expression stays correct at every width. */
-  --student-tabs-h: 56px;
+  --student-tabs-h: 64px;
 
-  font-family: var(--ac-font-ui);
+  /* Plus Jakarta Sans, not the console's Inter: the student surface is its
+     own room (docs/designstudent.md §4.2). */
+  font-family: var(--st-font-body);
   font-size: var(--ac-text-student);
-  line-height: 1.47;
-  font-weight: 450;
+  line-height: 1.55;
+  font-weight: 500;
   color: var(--ac-ink);
   letter-spacing: normal;
   text-shadow: none;
@@ -520,13 +525,8 @@ header.sticky {
   }
 }
 
-/* The §4.2 title: Plus Jakarta Sans 600 at 22px, one step above the console's
-   20px, because on this surface the title competes with a hero card. */
-.student-ui .ac-title {
-  font-size: var(--ac-text-student-title);
-  line-height: 1.27;
-  color: var(--ac-navy-700);
-}
+/* The title's face, size and colour live in src/components/student/theme.css
+   (the "Open Book" layer), which reads --ac-text-student-title from 768px up. */
 
 /* One focus treatment, everywhere inside the shell. */
 .student-ui :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {

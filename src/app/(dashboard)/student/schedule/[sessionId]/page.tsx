@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { ClassRecordView } from "@/app/(dashboard)/studio/[sessionId]/ClassRecord";
-import { NotMigrated } from "@/components/student";
+import { NotMigrated, PageTitle, studentButton } from "@/components/student";
 import { getServerUser } from "@/lib/auth/server";
 import { loadClassRecord } from "@/lib/student/class-record";
 
@@ -12,10 +13,17 @@ import { loadClassRecord } from "@/lib/student/class-record";
  *
  * Scoped by the loader to the signed-in student's own classes, so another
  * family's class id is a 404 here, not a refusal that confirms it exists.
+ *
+ * Set in a reading column: this is a page a student reads top to bottom the
+ * night before a test, and full-width lines on a laptop are hard to follow.
+ * The record itself, and its footnote that classes are not recorded, is the
+ * shared `ClassRecordView` the tutor's notes page mounts too.
  */
 
 export const metadata: Metadata = { title: "What we covered" };
 export const dynamic = "force-dynamic";
+
+const BACK = { href: "/student/schedule/", label: "Back to Classes" };
 
 export default async function StudentClassRecordPage({
   params,
@@ -29,7 +37,25 @@ export default async function StudentClassRecordPage({
   const record = await loadClassRecord(sessionId, user.id, "student");
 
   if (record.state === "not-found") notFound();
-  if (record.state === "not-migrated") return <NotMigrated what="Class records" />;
+  if (record.state === "not-migrated") {
+    return (
+      <div className="flex max-w-3xl flex-col gap-7">
+        <PageTitle
+          title="What we covered"
+          actions={
+            <Link href={BACK.href} {...studentButton("ghost")}>
+              {BACK.label}
+            </Link>
+          }
+        />
+        <NotMigrated what="Class records" />
+      </div>
+    );
+  }
 
-  return <ClassRecordView record={record} back={{ href: "/student/schedule/", label: "Back to Classes" }} />;
+  return (
+    <div className="max-w-3xl">
+      <ClassRecordView record={record} back={BACK} />
+    </div>
+  );
 }

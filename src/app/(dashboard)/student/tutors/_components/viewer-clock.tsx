@@ -53,20 +53,30 @@ export function WhenLocal({
   at,
   now,
   full = false,
+  sentence = false,
 }: {
   at: string;
   now: number;
   /** `WED 4 MAR · 4:30 PM GST` rather than the short eyebrow. */
   full?: boolean;
+  /**
+   * `Wed 4 Mar · 4:30 PM GST`: the day in sentence case, for a time inside a
+   * sentence or a button. The capitals are an eyebrow's, and the parent
+   * pages still use them that way, so this is opt-in.
+   */
+  sentence?: boolean;
 }) {
   const zone = useViewerZone();
   const when = new Date(at);
   if (Number.isNaN(when.getTime())) return null;
 
   const parts = formatClassTime(when, zone, now);
+  const label = sentence
+    ? parts.label.replace(parts.day, parts.day.toLowerCase().replace(/\b[a-z]/g, (letter) => letter.toUpperCase()))
+    : parts.label;
   return (
     <time dateTime={at} title={parts.full} className="whitespace-nowrap">
-      {full ? parts.full : parts.label}
+      {full ? parts.full : label}
     </time>
   );
 }

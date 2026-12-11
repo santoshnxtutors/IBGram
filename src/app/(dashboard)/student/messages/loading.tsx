@@ -1,13 +1,14 @@
-import { PageTitle, Section, Skeleton } from "@/components/student";
+import { PageTitle, Skeleton } from "@/components/student";
 
-/** Messages while its queries run, at the real row height so the page does not jump. */
+/** Messages while its queries run: the tabs, the notice and the threads, at their real heights. */
 export default function Loading() {
   return (
-    <div className="flex flex-col gap-7">
+    <div className="flex min-w-0 flex-col gap-6">
       <PageTitle title="Messages" lede="Loading your conversations." />
-      <Section label="Your messages">
-        <Skeleton lines={5} height={64} label="Loading your messages" />
-      </Section>
+      <div className="flex min-w-0 flex-col gap-5">
+        <Skeleton lines={1} height={52} className="w-full sm:max-w-md" label="Loading your conversations" />
+        <Skeleton lines={4} height={64} label="Loading your conversations" />
+      </div>
     </div>
   );
 }

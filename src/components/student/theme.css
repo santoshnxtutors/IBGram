@@ -1,0 +1,281 @@
+/* ----------------------------------------------------------------------------
+   Student dashboard — "Open Book" (docs/designstudent.md §4). Imported by
+   src/app/globals.css, so it is compiled with the rest of the site's CSS.
+
+   The student surface used to run on the admin console's own look: 8px
+   corners, 11px UPPERCASE labels, hairline boxes on a grey-blue canvas. This
+   layer gives it its own: an azure-tinted page, navy ink, rounder cards with a
+   soft lift, a display face for titles, and orange kept for the one thing to
+   do right now.
+
+   It works by RE-POINTING the console tokens inside `.student-ui` (the same
+   trick the admin console uses to bridge the shadcn tokens), so every student
+   component that already reads `var(--ac-*)` changes with no edit, and by
+   adding `--st-*` tokens for roles the console never had.
+
+   Every text/background ratio below was computed with the WCAG formula. Fill
+   tokens (`--st-go`, `--st-done`) are never text — tokens.test.ts and
+   surface-rules.test.ts enforce that on the components.
+   -------------------------------------------------------------------------- */
+
+.student-ui {
+  /* Re-pointed console tokens */
+  --ac-canvas: #f4f8fe;          /* azure-tinted paper; ink-3 on it 5.0:1 */
+  --ac-surface: #ffffff;
+  --ac-surface-2: #eef4fc;       /* selected rows, wells, active nav pill */
+  --ac-line: #e3eaf3;            /* decorative card edges only */
+  --ac-line-strong: #c5d0df;     /* ghost-button and divider edges */
+  --ac-radius: 16px;             /* cards */
+  --ac-radius-sm: 12px;          /* buttons, inputs, chips with text */
+
+  /* The Up Next ticket */
+  --st-hero: #0f2350;            /* navy-900 */
+  --st-hero-ink: #ffffff;        /* 15.3:1 on the hero */
+  --st-hero-ink-2: #c7dcf5;      /* 10.9:1 on the hero */
+  --st-hero-line: rgba(255, 255, 255, 0.16);
+  --st-hero-glow: rgba(43, 155, 224, 0.32);
+
+  /* The wordmark's "IB": the site's #e8780c, a shade darker so the 24px bold
+     logo clears 3:1 (large text) on white — 3.28:1. */
+  --st-logo-ib: #dd7006;
+
+  /* Roles */
+  --st-go: #f6871f;              /* Join / Pay fill ONLY; label is --st-go-ink */
+  --st-go-hover: #ec7a10;
+  --st-go-ink: #0b1530;          /* 7.2:1 on --st-go */
+  --st-progress: #17699e;        /* meters and shelf spines, 5.9:1 on white */
+  --st-progress-track: #e4eef9;  /* fill vs track 5.2:1 */
+  --st-done: #17a64a;            /* done fills, never text */
+  --st-line-input: #7a88a3;      /* inputs and checkboxes, 3.6:1 (WCAG 1.4.11) */
+  --st-badge: #0f2350;           /* unread badges; white on it 15.3:1 */
+
+  --st-shadow-1: 0 1px 2px rgba(15, 35, 80, 0.05), 0 6px 16px -8px rgba(15, 35, 80, 0.1);
+  --st-shadow-2: 0 2px 4px rgba(15, 35, 80, 0.06), 0 14px 30px -10px rgba(15, 35, 80, 0.18);
+  --st-shadow-hero: 0 22px 44px -22px rgba(15, 35, 80, 0.6);
+  --st-shadow-sheet: 0 -12px 40px -12px rgba(15, 35, 80, 0.28);
+
+  --st-font-display: var(--font-student-display), var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  --st-font-body: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+
+  --st-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* ------------------------------------------------------------------ type */
+
+.student-ui .ac-title {
+  font-family: var(--st-font-display);
+  font-weight: 700;
+  font-size: 1.625rem; /* 26px on a phone */
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--ac-navy-900);
+}
+
+@media (min-width: 768px) {
+  .student-ui .ac-title {
+    font-size: var(--ac-text-student-title); /* 30px */
+  }
+}
+
+/* Small labels: sentence case and readable, not 11px capitals. */
+.student-ui .ac-section {
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  text-transform: none;
+  color: var(--ac-ink-2);
+}
+
+/* Section headings (the student `Section` renders these). */
+.student-ui .st-h2 {
+  font-family: var(--st-font-display);
+  font-size: 1.1875rem; /* 19px */
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ac-navy-900);
+}
+
+@media (min-width: 768px) {
+  .student-ui .st-h2 {
+    font-size: 1.25rem; /* 20px */
+  }
+}
+
+/* An eyebrow names a real category ("UP NEXT · TODAY"); nothing else is capitals. */
+.student-ui .st-eyebrow {
+  font-size: 0.75rem;
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ac-ink-3);
+}
+
+.student-ui .st-display {
+  font-family: var(--st-font-display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.student-ui .ac-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------------- surfaces */
+
+.student-ui .st-card {
+  background: var(--ac-surface);
+  border: 1px solid var(--ac-line);
+  border-radius: var(--ac-radius);
+  box-shadow: var(--st-shadow-1);
+}
+
+.student-ui a.st-card,
+.student-ui .st-card-link {
+  transition: box-shadow 160ms var(--st-ease), border-color 160ms var(--st-ease), transform 160ms var(--st-ease);
+}
+
+.student-ui a.st-card:hover,
+.student-ui .st-card-link:hover {
+  box-shadow: var(--st-shadow-2);
+  border-color: var(--ac-line-strong);
+}
+
+/* The state spine: a 4px rounded edge, inset so it reads as a marker, not a border. */
+.student-ui .ac-spine::before {
+  width: 4px;
+  inset-block: 10px;
+  border-radius: 4px;
+}
+
+/* Inputs get a 3:1 edge, so their boundary is visible (WCAG 1.4.11). */
+.student-ui :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), select, textarea) {
+  border-color: var(--st-line-input);
+}
+
+/* ------------------------------------------------------------------ chrome */
+
+/* The skip link: invisible until a keyboard user lands on it. */
+.student-ui .st-skip {
+  position: absolute;
+  left: 12px;
+  top: -64px;
+  z-index: 60;
+  padding: 10px 16px;
+  border-radius: var(--ac-radius-sm);
+  background: var(--st-hero);
+  color: var(--st-hero-ink);
+  font-weight: 700;
+  transition: top 120ms var(--st-ease);
+}
+
+.student-ui .st-skip:focus-visible {
+  top: 12px;
+}
+
+/* Focus on navy surfaces: a navy ring would vanish, so it is white there. */
+.student-ui .st-on-dark :is(a, button, summary):focus-visible {
+  box-shadow: 0 0 0 2px var(--st-hero), 0 0 0 4px #ffffff;
+}
+
+/*
+ * Keep a focused control clear of the bottom tabs and the sticky top bar
+ * (WCAG 2.4.11). Literal values: `--student-tabs-h` lives on `.student-ui`,
+ * so `html` cannot read it.
+ */
+html:has(.student-ui) {
+  scroll-padding-top: 64px;
+  scroll-padding-bottom: 88px;
+}
+
+@media (min-width: 768px) {
+  html:has(.student-ui) {
+    scroll-padding-top: 16px;
+    scroll-padding-bottom: 24px;
+  }
+}
+
+/* The "More" sheet: a native <details> in the tab bar, opened upwards. */
+.student-ui .st-more[open] > .st-more-backdrop {
+  animation: st-fade 180ms var(--st-ease) both;
+}
+
+.student-ui .st-more[open] > .st-more-sheet {
+  animation: st-sheet 220ms var(--st-ease) both;
+}
+
+/* Horizontal scrollers (stat chips, tutor cards, jump bars) hide the bar but keep the scroll. */
+.student-ui .st-scroll-x {
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+}
+
+.student-ui .st-scroll-x::-webkit-scrollbar {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ motion */
+
+@keyframes st-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes st-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes st-sheet {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes st-grow {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+@keyframes st-ring {
+  0% { box-shadow: 0 0 0 0 rgba(246, 135, 31, 0.55); }
+  70% { box-shadow: 0 0 0 10px rgba(246, 135, 31, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(246, 135, 31, 0); }
+}
+
+.student-ui .st-rise {
+  animation: st-rise 320ms var(--st-ease) both;
+}
+
+.student-ui .st-grow {
+  transform-origin: bottom;
+  animation: st-grow 520ms var(--st-ease) both;
+}
+
+.student-ui .st-pulse {
+  animation: st-ring 2.4s var(--st-ease) infinite;
+}
+
+/* The pulse animates box-shadow, which is also the focus ring: stop it on focus. */
+.student-ui .st-pulse:is(:focus-visible, :hover) {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .student-ui .st-rise,
+  .student-ui .st-grow,
+  .student-ui .st-pulse,
+  .student-ui .st-more[open] > .st-more-sheet,
+  .student-ui .st-more[open] > .st-more-backdrop {
+    animation: none;
+  }
+
+  .student-ui a.st-card,
+  .student-ui .st-card-link,
+  .student-ui .st-skip {
+    transition: none;
+  }
+}

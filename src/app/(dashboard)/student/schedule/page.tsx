@@ -1,7 +1,17 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { AttainmentBand, NotMigrated, PageTitle, Panel, ParentBand, Section, studentButton } from "@/components/student";
+import {
+  AttainmentBand,
+  EmptyInvite,
+  NotMigrated,
+  PageTitle,
+  Panel,
+  ParentBand,
+  Section,
+  Shelf,
+  studentButton,
+} from "@/components/student";
 import { getServerUser } from "@/lib/auth/server";
 import { activeCancellationPolicy } from "@/lib/settings/store";
 import { loadStudentClasses, monthWindow } from "@/lib/student/classes-loader";
@@ -77,6 +87,12 @@ import { ResourcesList } from "./_components/ResourcesList";
 
 export const dynamic = "force-dynamic";
 
+/** The two sections drawn here after the board, so the board's jump bar reaches them too. */
+const PAGE_LINKS = [
+  { id: "where-you-are", label: "Where you are" },
+  { id: "resources", label: "Resources" },
+];
+
 export default async function StudentClassesPage({
   searchParams,
 }: {
@@ -100,7 +116,7 @@ export default async function StudentClassesPage({
     return (
       <div className="flex flex-col gap-7">
         <PageTitle title="Classes" />
-        <Panel className="px-4 py-4">
+        <Panel className="p-4 sm:p-5">
           <p className="font-semibold" style={{ color: "var(--ac-ink)" }}>
             That is not one of your children
           </p>
@@ -177,24 +193,25 @@ export default async function StudentClassesPage({
     <div className="flex flex-col gap-7">
       <PageTitle
         title="Classes"
-        lede="Everything booked, everything that has happened, and what was covered in each one."
+        lede="Your timetable, your homework, and what you covered in each class."
         actions={
-          <div className="flex flex-wrap gap-2">
+          <>
             <Link href="/student/schedule/documents/" {...studentButton("ghost")}>
               IA / EE documents
             </Link>
-            <Link href="/student/tutors" {...studentButton("ghost")}>
+            <Link href="/student/tutors" {...studentButton("primary")}>
               Book a class
             </Link>
-          </div>
+          </>
         }
       />
 
-      {/* A parent's way in to each child's classes. Only children the family
+      {/* A parent's way in to each child's classes, above their own, because
+          that is what a parent opened this page for. Only children the family
           rules let this viewer see are listed. */}
       {viewable.length > 0 && (
         <Section label="Your children">
-          <Panel className="px-4 py-4">
+          <Panel className="p-4 sm:p-5">
             <p className="min-w-0" style={{ color: "var(--ac-ink-2)" }}>
               You are a parent or guardian in their household, so you can see their timetable, what was covered and
               whether they turned up.
@@ -227,41 +244,65 @@ export default async function StudentClassesPage({
         serverNow={serverNow}
         rateId={typeof rate === "string" && rate ? rate : null}
         month={month}
+        pageLinks={PAGE_LINKS}
       />
 
-      {attainment && attainment.length > 0 && (
-        <Section label="Where you are, per subject">
-          <Panel className="px-4 py-2">
-            {attainment.map((band) => (
-              <AttainmentBand
-                key={band.subject}
-                subject={band.subject}
-                band={band.band}
-                topicsCovered={band.topicsCovered}
-                topicsTotal={band.topicsTotal}
-              />
-            ))}
+      {/* Always drawn, so Home's shelf link (#where-you-are) always lands. */}
+      <Section id="where-you-are" label="Where you are, per subject">
+        {attainment === null ? (
+          <NotMigrated what="Your subjects" />
+        ) : attainment.length === 0 ? (
+          <EmptyInvite title="No subjects to show yet">
+            Your subjects fill in as your tutors log topics after each class.
+          </EmptyInvite>
+        ) : (
+          // One visual language for attainment: the shelf for the glance, the
+          // band rows under it for every subject in full (the shelf shows eight).
+          <Panel>
+            <div className="p-4 sm:p-5">
+              <Shelf subjects={attainment} href="#subject-detail" linkLabel={null} />
+            </div>
+            <div
+              id="subject-detail"
+              className="scroll-mt-28 border-t px-4 py-2 sm:px-5"
+              style={{ borderColor: "var(--ac-line)" }}
+            >
+              {attainment.map((band) => (
+                <AttainmentBand
+                  key={band.subject}
+                  subject={band.subject}
+                  band={band.band}
+                  topicsCovered={band.topicsCovered}
+                  topicsTotal={band.topicsTotal}
+                />
+              ))}
+            </div>
           </Panel>
-        </Section>
-      )}
+        )}
+      </Section>
 
-      <Section label="Resources">
+      <Section id="resources" label="Resources" count={data.migrated ? data.resources.length : undefined}>
         {!data.migrated ? (
           <NotMigrated what="Resources" />
         ) : data.resources.length === 0 ? (
-          <Panel className="px-4 py-4">
-            <p style={{ color: "var(--ac-ink-2)" }}>
-              Worksheets, past papers and links your tutor shares will appear here, grouped by subject.
-            </p>
-          </Panel>
+          <EmptyInvite
+            title="Your tutors haven't shared anything yet"
+            action={
+              <Link href="/student/messages" {...studentButton("ghost")}>
+                Message a tutor
+              </Link>
+            }
+          >
+            Worksheets, past papers and links they attach after a class appear here, grouped by subject.
+          </EmptyInvite>
         ) : (
           <ResourcesList rows={data.resources} />
         )}
       </Section>
 
-      <p className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
-        Classes are not recorded. There is no replay coming — what is kept instead is the board pages, the
-        topics covered, the homework and the notes above, which is what you revise from.
+      <p className="max-w-[70ch] text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+        Classes are not recorded. What is kept instead is the board, the topics covered, the homework and your
+        tutor&rsquo;s notes. Open &ldquo;What we covered&rdquo; on any past class to revise from it.
       </p>
     </div>
   );

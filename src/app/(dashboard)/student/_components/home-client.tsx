@@ -3,9 +3,12 @@
 /**
  * Student Home, the interactive half (studentplan.md §4.3, §4.4, §4.5, S1).
  *
- * The structure is the plan's, in the plan's order:
+ * The layout (docs/designstudent.md §6), in reading order — which is also the
+ * order on a phone, where it is one column:
  *
- *     next class card  →  metric rail  →  needs you  →  this week  →  progress
+ *     greeting + chips  →  next class | this week  →  needs you | your tutors  →  the shelf
+ *
+ * From 768px of content width the pairs sit side by side (7 + 5 columns).
  *
  * ## Why this is still a client component
  *
@@ -35,21 +38,23 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 
 import {
+  EmptyInvite,
   InlineError,
-  MetricRail,
   NextClassCard,
   NoNextClass,
   NotMigrated,
   PageTitle,
   Panel,
   Section,
+  Shelf,
   Skeleton,
-  TrackMeter,
+  StatChips,
   TutorChip,
   WorkColumn,
   studentButton,
-  type Metric,
   type NextClass,
+  type ShelfSubject,
+  type StatChip,
   type WorkItem,
 } from "@/components/student";
 import { threadHref } from "@/components/threads/deep-link";
@@ -385,65 +390,6 @@ export function StudentHomeClient({
     return ms(fromSession.startsAt) <= ms(fromBooking.startsAt) ? fromSession : fromBooking;
   }, [next, home.classes, now]);
 
-  /**
-   * §4.4's four cells: THIS WEEK · SESSIONS LEFT · ATTENDANCE · UNREAD.
-   *
-   * Sessions left and attendance are OMITTED when there is no real figure
-   * behind them, never shown as 0 — and "Classes done" takes the empty slot so
-   * that a new student still gets a rail rather than two lonely cells. The old
-   * "Your tutors" cell is gone: the section at the foot of this page already
-   * names them, and §4.4 does not include it.
-   */
-  const metrics: Metric[] = [
-    {
-      id: "week",
-      label: "This week",
-      value: thisWeek,
-      hint: thisWeek === 1 ? "class" : "classes",
-      href: "/student/schedule",
-    },
-    ...(sessions
-      ? [
-          {
-            id: "sessions",
-            label: "Sessions left",
-            value: sessions.remaining,
-            hint: `of ${sessions.total} bought`,
-            href: "/student/payments",
-            tone: sessions.remaining <= 2 ? ("attention" as const) : ("default" as const),
-          },
-        ]
-      : []),
-    ...(attendance === null
-      ? []
-      : [
-          {
-            id: "attendance",
-            label: "Attendance",
-            value: `${attendance}%`,
-            hint: "of classes attended",
-          },
-        ]),
-    ...(sessions || attendance !== null
-      ? []
-      : [
-          {
-            id: "completed",
-            label: "Classes done",
-            value: viewing ? "—" : counts.completed,
-            hint: viewing ? "not shown" : counts.completed ? "so far" : "none yet",
-            href: "/student/schedule",
-          },
-        ]),
-    {
-      id: "unread",
-      label: "Unread",
-      value: viewing ? "—" : counts.unread,
-      href: "/student/messages",
-      tone: counts.unread > 0 ? "attention" : "default",
-    },
-  ];
-
   const pitches = inline?.proposals ?? [];
   const renewal = inline?.renewal ?? null;
 
@@ -556,11 +502,6 @@ export function StudentHomeClient({
     return map;
   }, [home.attainment]);
 
-  const graded = useMemo(
-    () => new Set((home.attainment ?? []).map((band) => normaliseSubject(band.subject))),
-    [home.attainment],
-  );
-
   const subjectRows = useMemo(() => {
     const listed = subjects.map((subject) => ({
       subject,
@@ -574,12 +515,74 @@ export function StudentHomeClient({
     return [...listed, ...extra].sort((a, b) => Number(Boolean(b.band)) - Number(Boolean(a.band)));
   }, [subjects, bandBySubject, home.attainment]);
 
+  /** The shelf: one spine per subject, filled to topics covered, with the band on top. */
+  const shelf = useMemo<ShelfSubject[]>(
+    () =>
+      subjectRows.map((row) => ({
+        subject: row.subject,
+        band: row.band?.band ?? null,
+        topicsCovered: row.band?.topicsCovered,
+        topicsTotal: row.band?.topicsTotal,
+      })),
+    [subjectRows],
+  );
+
+  const tutors = useMemo(
+    () => [...new Map(data.bookings.map((booking) => [booking.tutor.id, booking])).values()].slice(0, 4),
+    [data.bookings],
+  );
+
+  /**
+   * The header's chips. A chip is left out when there is no real figure behind
+   * it, never shown as 0: "0% attendance" and "not recorded yet" mean opposite
+   * things, and the one a parent acts on is the wrong one.
+   */
+  const chips: StatChip[] = [
+    ...(sessions
+      ? [{ id: "sessions", value: sessions.remaining, label: `of ${sessions.total} sessions left`, href: "/student/payments" }]
+      : []),
+    ...(attendance === null ? [] : [{ id: "attendance", value: `${attendance}%`, label: "attendance" }]),
+    ...(loading || viewing
+      ? []
+      : [
+          ...(counts.unread > 0
+            ? [{ id: "unread", value: counts.unread, label: counts.unread === 1 ? "unread message" : "unread messages", href: "/student/messages" }]
+            : []),
+          ...(counts.completed > 0
+            ? [{ id: "done", value: counts.completed, label: counts.completed === 1 ? "class done" : "classes done", href: "/student/schedule" }]
+            : []),
+          ...(data.profile && completeness < 100
+            ? [{ id: "profile", value: `${completeness}%`, label: "profile complete", href: "/student/profile" }]
+            : []),
+        ]),
+  ];
+
+  /** Today, in the viewer's own zone — so it waits for the zone, like everything else that depends on it. */
+  const today = zone
+    ? new Intl.DateTimeFormat("en-GB", { timeZone: zone, weekday: "long", day: "numeric", month: "long" }).format(now)
+    : null;
+
+  /** One plain sentence: the week ahead, and what is waiting. */
+  const summary =
+    loading || viewing
+      ? "What happens next, and anything that needs you."
+      : `${
+          thisWeek === 0
+            ? "Nothing booked in the next seven days"
+            : `${thisWeek} ${thisWeek === 1 ? "class" : "classes"} in the next seven days`
+        }, and ${
+          workItems.length === 0
+            ? "nothing needs you"
+            : workItems.length === 1
+              ? "one thing needs you"
+              : `${workItems.length} things need you`
+        }.`;
+
   return (
-    <div className="flex flex-col gap-7">
-      <PageTitle
-        title={firstName ? `Hello, ${firstName}` : "Your classes"}
-        lede="What happens next, and anything that needs you."
-      />
+    <div className="@container flex flex-col gap-7 sm:gap-8">
+      <PageTitle eyebrow={today} title={firstName ? `Hello, ${firstName}` : "Your classes"} lede={summary}>
+        {chips.length > 0 && <StatChips items={chips} />}
+      </PageTitle>
 
       {viewing && <NotShownNotice what="Demo requests and bookings, the profile and unread messages" />}
 
@@ -591,327 +594,152 @@ export function StudentHomeClient({
         </InlineError>
       )}
 
-      {/* 1 — the hero. Same slot whether or not there is a class. */}
-      {loading ? (
-        <Skeleton lines={1} height={168} label="Loading your next class" />
-      ) : heroClass ? (
-        <NextClassCard
-          klass={heroClass}
-          now={now}
-          rescheduleHref="/student/schedule"
-          cancelHref="/student/schedule"
-        />
-      ) : (
-        <NoNextClass />
-      )}
-
-      {/* 2 — the rail. One band, not four cards. */}
-      <MetricRail metrics={metrics} loading={loading} />
-
-      {/* 3 — the work column. */}
-      <Section label="Needs you">
-        {loading ? (
-          <Skeleton lines={2} height={64} label="Loading what needs you" />
-        ) : (
-          <WorkColumn
-            items={workItems}
-            empty={
-              heroClass
-                ? "Nothing needs you. Your next class is in the card above."
-                : "Nothing needs you right now."
-            }
-          />
-        )}
-        {!loading && renewal && work.some((item) => item.id === "pay-sessions") && (
-          <div id="home-renew" className="mt-4 min-w-0 scroll-mt-20">
-            <Panel className="p-4">
-              <p className="mb-2 font-semibold" style={{ color: "var(--ac-ink)" }}>
-                Renew {renewal.pkg.subject}
-              </p>
-              <RenewButton pkg={renewal.pkg} quote={renewal.quote} emphasis />
-            </Panel>
-          </div>
-        )}
-        {pitches.length > 0 && (
-          <div id="home-proposals" className="mt-4 min-w-0 scroll-mt-20">
-            <ProposalInbox proposals={pitches} now={inline?.now ?? home.now} />
-          </div>
-        )}
-      </Section>
-
-      {/* 4 — this week. */}
-      <Section
-        label="This week"
-        action={
-          <Link href="/student/schedule" {...studentButton("ghost")}>
-            Open timetable
-          </Link>
-        }
-      >
-        {loading || days === null ? (
-          <Skeleton lines={1} height={104} label="Loading your week" />
-        ) : (
-          <Panel>
-            <WeekStrip days={days} />
-          </Panel>
-        )}
-      </Section>
-
-      {/* 5 — progress. */}
-      <Section
-        label="Your progress"
-        action={
-          <Link href="/student/account" {...studentButton("ghost")}>
-            Edit profile
-          </Link>
-        }
-      >
-        <Panel className="p-4">
-          {/**
-           * Attendance.
-           *
-           * Three states, and the difference between them is the whole point
-           * of this block: the table is not migrated, there is nothing to
-           * measure yet, or there is a real percentage. None of them is "0%".
-           */}
-          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
-            <p className="font-semibold" style={{ color: "var(--ac-ink)" }}>
-              Attendance
-            </p>
-            {attendance !== null && (
-              <p className="ac-num tabular-nums text-[length:var(--ac-text-metric)] font-semibold leading-none">
-                {attendance}%
-              </p>
-            )}
-          </div>
-          {home.attendance === null ? (
-            <p className="mt-1.5" style={{ color: "var(--ac-ink-2)" }}>
-              Attendance is not switched on yet on this environment. Nothing is lost — it will fill in once
-              the migration for it runs.
-            </p>
-          ) : attendance === null ? (
-            <p className="mt-1.5" style={{ color: "var(--ac-ink-2)" }}>
-              Not recorded yet. Your tutor marks each class as it happens, and the figure appears here after
-              your first one.
-            </p>
+      {/* 1 — what happens next, and the week around it. */}
+      <div className="grid gap-5 @3xl:grid-cols-12 @3xl:gap-6">
+        <div className="min-w-0 @3xl:col-span-7">
+          {loading ? (
+            <Skeleton lines={1} height={248} label="Loading your next class" />
+          ) : heroClass ? (
+            <NextClassCard
+              klass={heroClass}
+              now={now}
+              rescheduleHref="/student/schedule"
+              cancelHref="/student/schedule"
+              className="h-full"
+            />
           ) : (
-            <TrackMeter
-              className="mt-2.5"
-              value={attendance}
-              tone={attendance >= 90 ? "ok" : attendance >= 75 ? "info" : "warn"}
+            <NoNextClass className="h-full" />
+          )}
+        </div>
+
+        <section aria-labelledby="home-week" className="st-card flex min-w-0 flex-col p-5 @3xl:col-span-5">
+          <div className="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-x-4">
+            <h2 id="home-week" className="st-h2">
+              This week
+            </h2>
+            <Link href="/student/schedule" {...studentButton("quiet")}>
+              Timetable
+            </Link>
+          </div>
+          {loading || days === null ? (
+            <Skeleton lines={1} height={96} label="Loading your week" />
+          ) : (
+            <WeekStrip days={days} />
+          )}
+        </section>
+      </div>
+
+      {/* 2 — what is waiting, and who is teaching. */}
+      <div className="grid items-start gap-7 @3xl:grid-cols-12 @3xl:gap-6">
+        <Section label="Needs you" count={loading ? undefined : workItems.length} className="@3xl:col-span-7">
+          {loading ? (
+            <Skeleton lines={2} height={64} label="Loading what needs you" />
+          ) : (
+            <WorkColumn
+              items={workItems}
+              empty={
+                heroClass
+                  ? "Your next class is in the card above."
+                  : "When a tutor replies, a class needs confirming or a package runs low, it shows up here."
+              }
             />
           )}
-
-          {/* Sessions remaining. */}
-          <div className="mt-5 border-t pt-4" style={{ borderColor: "var(--ac-line)" }}>
-            <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
-              <p className="font-semibold" style={{ color: "var(--ac-ink)" }}>
-                Sessions left
-              </p>
-              {sessions && (
-                <p className="ac-num tabular-nums text-[length:var(--ac-text-metric)] font-semibold leading-none">
-                  {sessions.remaining}
-                  <span className="text-[length:var(--ac-text-sm)] font-semibold" style={{ color: "var(--ac-ink-3)" }}>
-                    {" "}
-                    of {sessions.total}
-                  </span>
+          {!loading && renewal && work.some((item) => item.id === "pay-sessions") && (
+            <div id="home-renew" className="mt-4 min-w-0 scroll-mt-20">
+              <Panel className="p-5">
+                <p className="mb-3 font-bold" style={{ color: "var(--ac-ink)" }}>
+                  Renew {renewal.pkg.subject}
                 </p>
-              )}
+                <RenewButton pkg={renewal.pkg} quote={renewal.quote} emphasis />
+              </Panel>
             </div>
-            {home.packages === null ? (
-              <p className="mt-1.5" style={{ color: "var(--ac-ink-2)" }}>
-                Packages are not switched on yet on this environment.
-              </p>
-            ) : sessions === null ? (
-              <p className="mt-1.5" style={{ color: "var(--ac-ink-2)" }}>
-                No active package. A package is a block of sessions bought up front — it is cheaper per class
-                and you never arrange payment again mid-term.{" "}
-                <Link
-                  href="/student/payments"
-                  className="font-semibold underline underline-offset-2"
-                  style={{ color: "var(--ac-navy-500)" }}
-                >
-                  See the options
-                </Link>
-                .
-              </p>
-            ) : (
-              <TrackMeter
-                className="mt-2.5"
-                value={sessions.total - sessions.remaining}
-                max={sessions.total}
-                tone={sessions.remaining <= 2 ? "warn" : "info"}
-              />
-            )}
-          </div>
-
-          {/* Profile strength. Read from the profile in the browser, so left out under view-as. */}
-          <div hidden={viewing} className="mt-5 border-t pt-4" style={{ borderColor: "var(--ac-line)" }}>
-            <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
-              <p className="font-semibold" style={{ color: "var(--ac-ink)" }}>
-                Profile strength
-              </p>
-              <p className="ac-num tabular-nums text-[length:var(--ac-text-metric)] font-semibold leading-none">
-                {completeness}%
-              </p>
+          )}
+          {pitches.length > 0 && (
+            <div id="home-proposals" className="mt-4 min-w-0 scroll-mt-20">
+              <ProposalInbox proposals={pitches} now={inline?.now ?? home.now} />
             </div>
-            <TrackMeter
-              className="mt-2.5"
-              value={completeness}
-              tone={completeness === 100 ? "ok" : completeness >= 60 ? "info" : "warn"}
-            />
-            <ul className="mt-3 flex flex-col gap-1.5">
-              {checklist.map((field) => (
-                <li key={field.field} className="flex items-center gap-2 text-[length:var(--ac-text-sm)]">
-                  <span
-                    aria-hidden
-                    className="grid size-4 shrink-0 place-items-center rounded-full text-[10px] font-bold"
-                    style={{
-                      background: field.done ? "var(--ac-ok-50)" : "var(--ac-surface-2)",
-                      color: field.done ? "var(--ac-ok)" : "var(--ac-ink-3)",
-                    }}
-                  >
-                    {field.done ? "✓" : ""}
-                  </span>
-                  <span style={{ color: field.done ? "var(--ac-ink-3)" : "var(--ac-ink)" }}>
-                    {field.label}
-                    <span className="sr-only">{field.done ? " — done" : " — still needed"}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
+          )}
+        </Section>
 
-          {/**
-           * §4.5's signature row.
-           *
-           * `attainmentBands()` is the only thing that decides whether a
-           * subject gets a band. It omits any subject with fewer than three
-           * rated notes, and any subject with no syllabus to measure coverage
-           * against — because "band 5, 14 of 0 topics" is not a softer version
-           * of the truth, it is a different claim.
-           *
-           * That judgement is NOT repeated here. This renders what came back
-           * and says "Not graded yet" for everything else, so there is exactly
-           * one place that can decide a student has been graded.
-           *
-           * `home.attainment === null` is a third state and a different
-           * sentence: the lesson-note or syllabus table is absent on this
-           * environment, so we cannot tell them rather than they have not been
-           * graded. A parent reads those differently and only one is
-           * actionable.
-           */}
-          <div className="mt-5 border-t pt-4" style={{ borderColor: "var(--ac-line)" }}>
-            <p className="ac-section">ATTAINMENT BY SUBJECT</p>
-            {subjects.length > 0 ? (
-              <>
-                <p className="mt-1.5" style={{ color: "var(--ac-ink-2)" }}>
-                  {graded.size > 0
-                    ? "Your band comes from your tutor\u2019s lesson notes, one topic at a time."
-                    : "Your band fills in from your tutor\u2019s lesson notes, one topic at a time. It appears here after your first graded class."}
-                </p>
-                <ul className="mt-2 divide-y" style={{ borderColor: "var(--ac-line)" }}>
-                  {subjectRows.slice(0, 6).map((row) => (
-                    <li
-                      key={row.subject}
-                      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5"
+        {/* Tutors is a tab now, but Home is where a student sees who teaches them at a glance. */}
+        <Section
+          label="Your tutors"
+          className="@3xl:col-span-5"
+          action={
+            <Link href="/student/tutors" {...studentButton("quiet")}>
+              Find a tutor
+            </Link>
+          }
+        >
+          {loading ? (
+            <Skeleton lines={2} height={52} label="Loading your tutors" />
+          ) : counts.tutors > 0 ? (
+            <Panel className="px-4 sm:px-5">
+              <ul className="divide-y divide-[var(--ac-line)]">
+                {tutors.map((booking) => (
+                  <li key={booking.tutor.id} className="flex items-center justify-between gap-3 py-3.5">
+                    <TutorChip
+                      name={booking.tutor.name}
+                      subject={booking.subject}
+                      photoUrl={booking.tutor.avatarUrl}
+                      className="min-w-0 flex-1"
+                    />
+                    <Link
+                      href={threadHref("/student/messages", data.threads.get(booking.tutor.id))}
+                      {...studentButton("ghost", "shrink-0 px-3.5")}
                     >
-                      <span className="min-w-0 font-semibold" style={{ color: "var(--ac-ink)" }}>
-                        {row.subject}
-                      </span>
-                      {row.band ? (
-                        <span className="flex shrink-0 items-center gap-2.5">
-                          {/* The strip: seven cells, filled to the band. A
-                              figure alone is a number; the strip is where it
-                              sits on the scale, which is the question a parent
-                              is actually asking. */}
-                          <span className="flex gap-0.5" aria-hidden>
-                            {[1, 2, 3, 4, 5, 6, 7].map((step) => (
-                              <span
-                                key={step}
-                                className="h-2.5 w-2.5 rounded-[2px]"
-                                style={{
-                                  background:
-                                    step <= row.band!.band ? "var(--ac-navy-500)" : "var(--ac-line)",
-                                }}
-                              />
-                            ))}
-                          </span>
-                          <span className="font-semibold tabular-nums" style={{ color: "var(--ac-ink)" }}>
-                            {row.band.band}
-                            <span className="sr-only">
-                              {" "}
-                              out of 7, from {row.band.notes} graded{" "}
-                              {row.band.notes === 1 ? "lesson" : "lessons"}
-                            </span>
-                          </span>
-                          <span
-                            className="shrink-0 text-[length:var(--ac-text-sm)] tabular-nums"
-                            style={{ color: "var(--ac-ink-3)" }}
-                          >
-                            {row.band.topicsCovered}/{row.band.topicsTotal} topics
-                          </span>
-                        </span>
-                      ) : (
-                        /* NOT `band={0}` — that renders a strip and announces
-                           "band 0 of 7". Zero is a grade. This is the truth. */
-                        <span className="shrink-0 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
-                          {home.attainment === null ? "Not available yet" : "Not graded yet"}
-                        </span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ) : (
-              <p className="mt-1.5" style={{ color: "var(--ac-ink-2)" }}>
-                Add the subjects you need help with and your progress in each will show here.
+                      Message
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          ) : (
+            <Panel className="p-5">
+              <p style={{ color: "var(--ac-ink-2)" }}>
+                Once you book a class, your tutors appear here with a one-tap way to message them.
               </p>
-            )}
-          </div>
-        </Panel>
-      </Section>
+            </Panel>
+          )}
+        </Section>
+      </div>
 
-      {/* Tutors is not a tab on a phone, so Home is one of its two doors. */}
-      <Section label="Your tutors" action={<Link href="/student/tutors" {...studentButton("ghost")}>Find a tutor</Link>}>
-        {loading ? (
-          <Skeleton lines={2} height={52} label="Loading your tutors" />
-        ) : counts.tutors > 0 ? (
-          <Panel className="px-4">
-            <ul className="divide-y" style={{ borderColor: "var(--ac-line)" }}>
-              {[...new Map(data.bookings.map((b) => [b.tutor.id, b])).values()].slice(0, 4).map((booking) => (
-                <li key={booking.tutor.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
-                  <TutorChip
-                    name={booking.tutor.name}
-                    subject={booking.subject}
-                    photoUrl={booking.tutor.avatarUrl}
-                    className="min-w-0 flex-1"
-                  />
-                  <Link
-                    href={threadHref("/student/messages", data.threads.get(booking.tutor.id))}
-                    {...studentButton("ghost", "shrink-0")}
-                  >
-                    Message
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </Panel>
-        ) : (
-          <Panel className="px-4 py-4">
-            <p style={{ color: "var(--ac-ink-2)" }}>
-              You have not booked a class yet. Compare verified IB and IGCSE tutors and book a free demo — no
-              card needed.
-            </p>
-          </Panel>
-        )}
-      </Section>
+      {/**
+       * 3 — the shelf.
+       *
+       * `attainmentBands()` alone decides whether a subject gets a band; the
+       * shelf renders what came back and says "Not graded yet" for the rest.
+       * `home.attainment === null` is a different sentence — the tables are not
+       * switched on here, so we cannot tell, rather than they have not been
+       * graded.
+       */}
+      {!(viewing && shelf.length === 0) && (
+        <Section label="Your subjects" id="home-subjects">
+          {loading ? (
+            <Skeleton lines={1} height={200} label="Loading your subjects" />
+          ) : shelf.length > 0 ? (
+            <Panel className="p-5 sm:p-6">
+              <Shelf subjects={shelf} href="/student/schedule/#where-you-are" unavailable={home.attainment === null} />
+            </Panel>
+          ) : (
+            <EmptyInvite
+              title="Add the subjects you're studying"
+              action={
+                <Link href="/student/profile" {...studentButton("primary")}>
+                  Add subjects
+                </Link>
+              }
+            >
+              Each subject becomes a book on this shelf, and fills up as your tutors cover its topics.
+            </EmptyInvite>
+          )}
+        </Section>
+      )}
 
       {/**
        * The whole-page floor: none of the four tables exists on this
-       * environment. Said once, at the foot, rather than four times inside the
-       * blocks above — and only here, because the booking-driven half of this
-       * page still works and still answers "what now".
+       * environment. Said once, at the foot, rather than inside every block
+       * above — the booking-driven half of this page still answers "what now".
        */}
       {!home.migrated && <NotMigrated what="Your classes, attendance and packages" />}
     </div>

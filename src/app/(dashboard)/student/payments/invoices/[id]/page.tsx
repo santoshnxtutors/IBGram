@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
-import { NotMigrated, PageTitle, Ref, studentButton } from "@/components/student";
+import { NotMigrated, PageTitle, Ref, StatusDot, studentButton, type DotTone } from "@/components/student";
 import { getServerUser } from "@/lib/auth/server";
 import { formatMoney } from "@/lib/money/decimal";
 import { loadStudentInvoice, payableOnline } from "@/lib/student/payments";
@@ -81,10 +81,10 @@ const onDate = (value: Date | null): string =>
       }).format(value)
     : "—";
 
-const STATUS_WORD: Record<string, string> = {
-  paid: "Paid",
-  issued: "Due",
-  void: "Voided",
+const STATUS_WORD: Record<string, { word: string; tone: DotTone }> = {
+  paid: { word: "Paid", tone: "ok" },
+  issued: { word: "Due", tone: "info" },
+  void: { word: "Voided", tone: "idle" },
 };
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
@@ -167,6 +167,7 @@ export default async function StudentInvoicePage({ params }: { params: Promise<{
 
   const { invoice } = result;
   const billedTo = [user.firstName, user.lastName].filter(Boolean).join(" ").trim() || user.email;
+  const status = STATUS_WORD[invoice.status];
 
   return (
     <div className="flex flex-col gap-6">
@@ -175,10 +176,10 @@ export default async function StudentInvoicePage({ params }: { params: Promise<{
       <div className="s5-invoice-noprint">
         <PageTitle
           title={`Invoice ${invoice.number}`}
-          lede="Save this as a PDF for a reimbursement claim or your own records — your browser's print dialogue writes the file."
+          lede="Save it as a PDF for a reimbursement claim or your own records. Your browser's print window writes the file."
           actions={
             <>
-              {payableOnline(invoice) && <PayInvoiceButton invoiceId={invoice.id} />}
+              {payableOnline(invoice) && <PayInvoiceButton invoiceId={invoice.id} tone="go" />}
               <PrintButton />
               <Link href="/student/payments/" {...studentButton("ghost")}>
                 <ArrowLeft className="size-4" aria-hidden /> All payments
@@ -204,8 +205,8 @@ export default async function StudentInvoicePage({ params }: { params: Promise<{
       </div>
 
       <article
-        className="s5-invoice-sheet flex min-w-0 max-w-[46rem] flex-col gap-6 rounded-[var(--ac-radius)] border p-6"
-        style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface)", color: "var(--ac-ink)" }}
+        className="s5-invoice-sheet st-card flex min-w-0 max-w-[46rem] flex-col gap-6 p-5 sm:p-8"
+        style={{ color: "var(--ac-ink)" }}
       >
         <header
           className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4 border-b pb-5"
@@ -221,7 +222,7 @@ export default async function StudentInvoicePage({ params }: { params: Promise<{
             <Fact label="Invoice number">
               <Ref value={invoice.number} />
             </Fact>
-            <Fact label="Status">{STATUS_WORD[invoice.status] ?? invoice.status}</Fact>
+            <Fact label="Status">{status ? <StatusDot tone={status.tone} label={status.word} /> : invoice.status}</Fact>
           </dl>
         </header>
 

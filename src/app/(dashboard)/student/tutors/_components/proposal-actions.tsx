@@ -23,9 +23,9 @@
  */
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
-import { Money, Panel, ProposalCard, StatusDot, Toast, studentButton } from "@/components/student";
+import { Money, ProposalCard, StatusDot, Toast, studentButton } from "@/components/student";
 import { threadHref } from "@/components/threads/deep-link";
 import {
   STATE_LABELS,
@@ -38,7 +38,7 @@ import {
   type StudentProposal,
 } from "@/lib/student/proposals";
 
-import { BookDemoSheet, type BookTarget } from "./book-demo";
+import { BookDemoSheet, Sheet, type BookTarget } from "./book-demo";
 import { requestATutorChange, respondToProposal } from "../actions";
 import { WhenLocal } from "./viewer-clock";
 
@@ -84,81 +84,59 @@ function ReasonSheet({
   const [picked, setPicked] = useState<DeclineReasonCode | null>(null);
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto p-0 sm:items-center sm:p-4"
-      style={{ background: "color-mix(in srgb, var(--ac-ink) 55%, transparent)" }}
-      onClick={onClose}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="reason-title"
-        tabIndex={-1}
-        className="w-full sm:max-w-md"
-        onClick={(event) => event.stopPropagation()}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") onClose();
-        }}
+    <Sheet labelledBy="reason-title" onClose={onClose}>
+      <h2
+        id="reason-title"
+        className="st-display text-[1.375rem] font-bold leading-tight"
+        style={{ color: "var(--ac-navy-900)" }}
       >
-        <Panel className="rounded-b-none p-5 sm:rounded-[var(--ac-radius)]">
-          <h2
-            id="reason-title"
-            className="text-[length:var(--ac-text-student-title)] font-semibold"
-            style={{ color: "var(--ac-navy-700)" }}
-          >
-            {title}
-          </h2>
-          <p className="mt-1" style={{ color: "var(--ac-ink-2)" }}>
-            {lede}
-          </p>
+        {title}
+      </h2>
+      <p className="mt-1.5" style={{ color: "var(--ac-ink-2)" }}>
+        {lede}
+      </p>
 
-          <fieldset className="mt-4">
-            <legend className="ac-section">WHY?</legend>
-            <ul className="mt-1.5 divide-y" style={{ borderColor: "var(--ac-line)" }}>
-              {declineReasons().map((reason) => (
-                <li key={reason.code}>
-                  <label className="flex min-h-11 min-w-0 cursor-pointer items-start gap-3 py-2.5">
-                    <input
-                      type="radio"
-                      name="decline-reason"
-                      value={reason.code}
-                      checked={picked === reason.code}
-                      onChange={() => setPicked(reason.code)}
-                      className="mt-1 size-4 shrink-0"
-                    />
-                    <span className="min-w-0">
-                      <span className="block font-semibold" style={{ color: "var(--ac-ink)" }}>
-                        {reason.label}
-                      </span>
-                      <span
-                        className="block text-[length:var(--ac-text-sm)]"
-                        style={{ color: "var(--ac-ink-3)" }}
-                      >
-                        {reason.hint}
-                      </span>
-                    </span>
-                  </label>
-                </li>
-              ))}
-            </ul>
-          </fieldset>
+      <fieldset className="mt-5 min-w-0">
+        <legend className="font-semibold">Tell us why</legend>
+        <ul className="mt-1.5 divide-y divide-[var(--ac-line)]">
+          {declineReasons().map((reason) => (
+            <li key={reason.code}>
+              <label className="flex min-h-11 min-w-0 cursor-pointer items-start gap-3 py-3">
+                <input
+                  type="radio"
+                  name="decline-reason"
+                  value={reason.code}
+                  checked={picked === reason.code}
+                  onChange={() => setPicked(reason.code)}
+                  className="mt-1 size-4 shrink-0"
+                  style={{ accentColor: "var(--ac-navy-500)" }}
+                />
+                <span className="min-w-0">
+                  <span className="block font-semibold">{reason.label}</span>
+                  <span className="block text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+                    {reason.hint}
+                  </span>
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      </fieldset>
 
-          <div className="mt-4 flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={busy || picked === null}
-              onClick={() => picked && onPick(picked)}
-              {...studentButton("primary")}
-            >
-              {busy ? "Sending…" : "Send"}
-            </button>
-            <button type="button" onClick={onClose} {...studentButton("ghost")}>
-              Cancel
-            </button>
-          </div>
-        </Panel>
+      <div className="mt-5 flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={busy || picked === null}
+          onClick={() => picked && onPick(picked)}
+          {...studentButton("primary")}
+        >
+          {busy ? "Sending…" : "Send"}
+        </button>
+        <button type="button" onClick={onClose} {...studentButton("ghost")}>
+          Cancel
+        </button>
       </div>
-    </div>
+    </Sheet>
   );
 }
 
@@ -170,6 +148,7 @@ export function ProposalList({
   proposals,
   targets,
   threads,
+  photos,
   now,
 }: {
   proposals: StudentProposal[];
@@ -181,6 +160,8 @@ export function ProposalList({
    * the reason `MyTutorActions` gives below.
    */
   threads: Record<string, string | null>;
+  /** Tutor photos by tutor id, from the directory. Initials where there is none. */
+  photos?: Record<string, string | null>;
   now: number;
 }) {
   const [asking, setAsking] = useState<Pending>(null);
@@ -217,8 +198,9 @@ export function ProposalList({
         const control = (action: StudentAction) => {
           const entry = actions.find((candidate) => candidate.action === action);
           if (!entry) return null;
-          // Quiet for the request-scoped verbs, ghost for the proposal ones.
-          const tone = action === "decline" ? "ghost" : action === "book" ? "ghost" : "quiet";
+          // Buttons for the three proposal verbs, text links for the four
+          // that act on the whole request.
+          const tone = action === "book" ? "primary" : action === "reply" || action === "decline" ? "ghost" : "quiet";
 
           if (!entry.allowed) {
             return (
@@ -242,7 +224,7 @@ export function ProposalList({
               <Link
                 key={action}
                 href={threadHref("/student/messages", threads[proposal.tutorId])}
-                {...studentButton("quiet")}
+                {...studentButton(tone)}
               >
                 {LABEL[action]}
               </Link>
@@ -286,36 +268,37 @@ export function ProposalList({
           <ProposalCard
             key={proposal.id}
             tutorName={proposal.tutorName}
+            tutorPhotoUrl={photos?.[proposal.tutorId]}
             subject={proposal.request.subject ?? undefined}
             when={<StatusDot tone={STATE_TONE[state]} label={STATE_LABELS[state]} />}
             message={
-              <span className="flex flex-col gap-1">
+              <span className="flex min-w-0 flex-col gap-1.5">
                 {slotIso && (
-                  <span className="min-w-0">
-                    You asked for <WhenLocal at={slotIso} now={now} />.
+                  <span className="min-w-0" style={{ color: "var(--ac-ink)" }}>
+                    You asked for <WhenLocal at={slotIso} now={now} sentence />.
                   </span>
                 )}
                 {blocked.map((reason) => (
-                  <span key={reason} style={{ color: "var(--ac-ink-3)" }}>
+                  <span key={reason} className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
                     {reason}
                   </span>
                 ))}
               </span>
             }
             actions={
-              <>
-                <span className="flex flex-wrap items-center gap-2">
+              <div className="flex w-full min-w-0 flex-col gap-3">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
                   {(["book", "reply", "decline"] as const).map(control)}
-                </span>
-                <span
-                  className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 border-t pt-2"
-                  style={{ borderColor: "var(--ac-line)" }}
-                >
+                </div>
+                <div className="flex min-w-0 flex-wrap items-center gap-x-5 border-t border-[var(--ac-line)] pt-2">
+                  <span className="w-full pt-1 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+                    For the whole request
+                  </span>
                   {(["keep-looking", "open-to-others", "found-elsewhere", "withdraw"] as const).map(
                     control,
                   )}
-                </span>
-              </>
+                </div>
+              </div>
             }
           />
         );
@@ -368,12 +351,12 @@ export function ProposalList({
 /* --------------------------------------------------------------- my tutors */
 
 /**
- * *Message* / *Book* / *Request a change* on a tutor the student works with.
+ * *Message* / *Book a demo* / *Request a change* on a tutor the student works with.
  *
  * Message opens the thread with this tutor on §S4's page, not the inbox: a
  * student with three tutors who lands on whichever thread is newest has to
- * find the right one again, and the loader already knows which it is. Book
- * reuses the same sheet the directory uses. "Request a change" is §S3's
+ * find the right one again, and the loader already knows which it is. Book a
+ * demo reuses the same sheet the directory uses. "Request a change" is §S3's
  * *"one click into the admin demand console as a lead with a reason"*, which
  * is the same hand-off as a decline with no proposal to close.
  */
@@ -385,6 +368,7 @@ export function MyTutorActions({
   target,
   rate,
   currency,
+  children,
 }: {
   tutorId: string;
   tutorName: string;
@@ -400,6 +384,8 @@ export function MyTutorActions({
   target?: BookTarget;
   rate?: string | null;
   currency?: string;
+  /** A second button, set right after Message ("Buy lessons" on the Tutors page). */
+  children?: ReactNode;
 }) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -407,23 +393,28 @@ export function MyTutorActions({
   const [toast, setToast] = useState<{ message: string; ok: boolean } | null>(null);
 
   return (
-    <span className="flex flex-wrap items-center justify-end gap-2">
+    <div className="flex min-w-0 flex-col gap-1.5">
       {rate && (
-        <span className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+        <span className="ac-num text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
           <Money amount={rate} currency={currency ?? "INR"} /> / hour
         </span>
       )}
-      <Link href={threadHref("/student/messages", conversationId)} {...studentButton("ghost")}>
-        Message
-      </Link>
-      {target && (
-        <button type="button" onClick={() => setBooking(target)} {...studentButton("ghost")}>
-          Book
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <Link href={threadHref("/student/messages", conversationId)} {...studentButton("primary")}>
+          Message
+        </Link>
+        {children}
+      </div>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-5">
+        {target && (
+          <button type="button" onClick={() => setBooking(target)} {...studentButton("quiet")}>
+            Book a demo
+          </button>
+        )}
+        <button type="button" onClick={() => setAsking(true)} {...studentButton("quiet")}>
+          Request a change
         </button>
-      )}
-      <button type="button" onClick={() => setAsking(true)} {...studentButton("quiet")}>
-        Request a change
-      </button>
+      </div>
 
       {asking && (
         <ReasonSheet
@@ -460,6 +451,6 @@ export function MyTutorActions({
           onDone={() => setToast(null)}
         />
       )}
-    </span>
+    </div>
   );
 }

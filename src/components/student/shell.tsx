@@ -1,42 +1,45 @@
 "use client";
 
 /**
- * Student dashboard — the shell (studentplan.md §4.6).
+ * Student dashboard — the shell (docs/designstudent.md §5).
  *
- * Bottom tabs under 768px, a 240px rail at and above it, content capped at
- * 920px and **left-aligned** — the plan is explicit that it is "not centred in
- * a wide empty field", which is what a `mx-auto` here would produce on a
- * 27-inch monitor.
+ * A white rail at and above 768px; five bottom tabs below it — Home, Classes,
+ * Tutors, Messages and More. Content is capped and grows with the screen
+ * (920 → 1100 → 1280px) so a 27-inch monitor never shows a thin column lost
+ * in an empty field.
  *
- * ## Why six destinations and five tabs
+ * ## Why Tutors is a tab now and Payments is not
  *
- * §5: "Six destinations. A student should never need to learn a seventh." The
- * bottom bar carries five of them, and Tutors is reached from Home and from
- * Classes — §4.6 says so directly. Five tabs at 360px gives each one 72px,
- * which fits a 20px icon and an 11px label without truncating; six gives 60px
- * and "Payments" becomes "Paym…".
+ * A 15-year-old picks a tutor and answers tutor proposals far more often than
+ * they pay — usually a parent pays. Payment due dates still reach Home through
+ * "Needs you", so nothing time-critical hides behind "More".
  *
- * Everything that is not a destination — Help, the public site, Log out —
- * lives behind "More", a native `<details>`, which is keyboard-reachable and
- * screen-reader correct without a line of state. So does "Ask for a tutor",
- * which is a task inside Tutors (§5: "find a tutor · proposals") rather than a
- * seventh destination; on the rail it hangs under Tutors.
+ * ## "More"
+ *
+ * A native `<details>` in the tab bar, so it is keyboard- and screen-reader
+ * correct without state, and opens upwards as a sheet. It holds Resources,
+ * Payments, Account, the request form, IA / EE documents, help, the public
+ * site and sign-out.
  *
  * NOTE: this file is `"use client"`. It must never value-import a module that
  * imports `server-only` — `import type` only. A value import here takes down
  * every page in the (dashboard) route group with a 500.
  */
 
-import type { ComponentType, ReactNode } from "react";
+import type { ComponentType, KeyboardEvent, ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   CalendarDays,
   ExternalLink,
+  FileText,
   Home,
+  Library,
   LifeBuoy,
   LogOut,
   MessageSquare,
+  MoreHorizontal,
+  Plus,
   Receipt,
   UserPlus,
   UserRound,
@@ -48,6 +51,7 @@ import { cn } from "@/lib/utils";
 import { logoutCurrentUser } from "@/lib/auth/useCurrentUser";
 import { useUnreadCount } from "@/components/dashboard/Sidebar";
 
+import { studentDisplay } from "./fonts";
 import { ShellBell, useShellNotifications, type ShellNotifications } from "./shell-bell";
 
 export type StudentDestination = {
@@ -56,10 +60,12 @@ export type StudentDestination = {
   icon: ComponentType<{ className?: string }>;
   /** Shows the unread-message count. */
   badge?: boolean;
-  /** The §5 sub-destinations, for the rail's second line. */
+  /** What is inside, in a few words. */
   hint?: string;
   /** A task inside this destination, linked under it on the rail. */
   task?: StudentDestination;
+  /** Announced but not built yet: a "Soon" tag beside the name. */
+  soon?: boolean;
 };
 
 /**
@@ -69,33 +75,37 @@ export type StudentDestination = {
 const ASK_FOR_A_TUTOR: StudentDestination = { name: "Ask for a tutor", href: "/student/requests", icon: UserPlus };
 
 /**
- * The §5 six, in order. Every href is a route that exists.
+ * The seven destinations, in order. Every href is a route that exists.
  *
- * `/student/schedule` rather than `/student/classes`: the route has existed
- * under that path since the first version of this dashboard and is linked from
- * emails, from the tutor side and from the marketing site. The LABEL is what a
- * student reads, and this plan renames the label, not the URL — a rename would
- * buy nothing and break live links.
+ * `/student/schedule` rather than `/student/classes`: the route is linked from
+ * emails, the tutor side and the marketing site. The LABEL is what a student
+ * reads; the URL stays.
  */
 export const STUDENT_NAV: StudentDestination[] = [
   { name: "Home", href: "/student", icon: Home, hint: "What happens next" },
-  { name: "Classes", href: "/student/schedule", icon: CalendarDays, hint: "Upcoming, past, homework" },
+  { name: "Classes", href: "/student/schedule", icon: CalendarDays, hint: "Upcoming, homework, progress" },
+  // Test papers, mocks and AI practice tests are being built; the page says so.
+  { name: "Resources", href: "/student/resources", icon: Library, hint: "Papers, mocks, AI tests", soon: true },
   { name: "Tutors", href: "/student/tutors", icon: Users, hint: "Yours, and finding more", task: ASK_FOR_A_TUTOR },
   { name: "Messages", href: "/student/messages", icon: MessageSquare, badge: true, hint: "Tutors and support" },
   { name: "Payments", href: "/student/payments", icon: Receipt, hint: "Packages and invoices" },
   { name: "Account", href: "/student/account", icon: UserRound, hint: "Profile, family, privacy" },
 ];
 
-/**
- * The five tabs. §4.6 names them: "Home · Classes · Messages · Payments ·
- * Account. Tutors is reached from Home and from Classes."
- *
- * Built by filtering rather than by `slice`, so reordering the rail cannot
- * silently change which five a phone gets.
- */
-export const STUDENT_TABS: StudentDestination[] = STUDENT_NAV.filter(
-  (item) => item.href !== "/student/tutors",
+/** The four destinations that get a bottom tab; "More" is the fifth. */
+export const STUDENT_TABS: StudentDestination[] = STUDENT_NAV.filter((item) =>
+  ["/student", "/student/schedule", "/student/tutors", "/student/messages"].includes(item.href),
 );
+
+/** The destinations that live behind "More" on a phone. */
+const MORE_DESTINATIONS: StudentDestination[] = STUDENT_NAV.filter((item) => !STUDENT_TABS.includes(item));
+
+/** Everything in the "More" sheet above its footer: those, the request form, and IA / EE documents. */
+const MORE_SHEET: StudentDestination[] = [
+  ...MORE_DESTINATIONS,
+  ASK_FOR_A_TUTOR,
+  { name: "IA / EE documents", href: "/student/schedule/documents", icon: FileText },
+];
 
 /** Not destinations. Reached from the rail footer and from "More". */
 const STUDENT_SECONDARY: StudentDestination[] = [
@@ -108,9 +118,7 @@ const STUDENT_SECONDARY: StudentDestination[] = [
  * Exact match for the root, so `/student/schedule` does not light Home too.
  *
  * The trailing slash is trimmed first because this app is configured with
- * `trailingSlash`, so every pathname arrives as `/student/payments/` — a bare
- * `pathname === href` test therefore matches nothing at all, and the whole bar
- * renders unlit on every page.
+ * `trailingSlash`, so every pathname arrives as `/student/payments/`.
  */
 export function isStudentActive(href: string, pathname: string): boolean {
   const path = pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
@@ -118,38 +126,39 @@ export function isStudentActive(href: string, pathname: string): boolean {
   return path === href || path.startsWith(`${href}/`);
 }
 
-function Badge({ count }: { count: number }) {
+/**
+ * The unread count. Navy with white numerals — 15:1. The old badge was white
+ * on the brand orange, 2.5:1, which fails WCAG at any size.
+ */
+function Badge({ count, className }: { count: number; className?: string }) {
   if (count <= 0) return null;
   return (
     <span
-      className="ac-num grid min-w-[18px] shrink-0 place-items-center rounded-full px-1 text-[10px] font-semibold leading-[18px]"
-      style={{ background: "var(--ac-orange-500)", color: "#fff" }}
+      className={cn(
+        "ac-num grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-1.5 text-[11px] font-bold leading-none",
+        className,
+      )}
+      style={{ background: "var(--st-badge)", color: "var(--ac-ink-on-fill)" }}
     >
       {count > 9 ? "9+" : count}
+      <span className="sr-only"> unread</span>
     </span>
   );
 }
 
-/**
- * A task under its destination on the rail. Indented to the label's edge so it
- * reads as part of Tutors, and lit on its own page with `aria-current` — the
- * parent stays unlit there, so the rail never has two current links.
- */
-function TaskLink({ task, active }: { task: StudentDestination; active: boolean }) {
+/** "Soon", beside a destination that is announced but not built yet. Heard as "coming soon". */
+function SoonTag() {
   return (
-    <Link
-      href={task.href}
-      aria-current={active ? "page" : undefined}
-      className="ml-7 mt-0.5 flex items-center gap-2 rounded-[var(--ac-radius-sm)] px-3 py-2 text-[length:var(--ac-text-sm)] font-semibold"
-      style={
-        active
-          ? { background: "var(--ac-surface-2)", color: "var(--ac-navy-500)" }
-          : { color: "var(--ac-ink-2)" }
-      }
-    >
-      <task.icon className="size-4 shrink-0" />
-      <span className="min-w-0 truncate">{task.name}</span>
-    </Link>
+    <>
+      <span
+        aria-hidden
+        className="shrink-0 rounded-full px-2 py-0.5 text-[length:var(--ac-text-xs)] font-bold leading-tight"
+        style={{ background: "var(--ac-surface-2)", color: "var(--ac-navy-700)" }}
+      >
+        Soon
+      </span>
+      <span className="sr-only">, coming soon</span>
+    </>
   );
 }
 
@@ -162,34 +171,51 @@ function SignOut({ className }: { className?: string }) {
         window.location.href = "/";
       }}
       className={cn(
-        "flex w-full items-center gap-3 rounded-[var(--ac-radius-sm)] px-3 py-2.5 text-left font-medium",
+        "flex min-h-11 w-full items-center gap-3 rounded-[var(--ac-radius-sm)] px-3 text-left font-semibold transition-colors hover:bg-[var(--ac-surface-2)]",
         className,
       )}
       style={{ color: "var(--ac-ink-2)" }}
     >
-      <LogOut className="size-4 shrink-0" /> Log out
+      <LogOut className="size-5 shrink-0" /> Log out
     </button>
   );
 }
 
+/**
+ * The IBGram wordmark, as the public site sets it: "IB" in the brand orange,
+ * "Gram" in the brand blue, bold and tight.
+ *
+ * The orange is a shade under the site's #e8780c: at 24px bold this is large
+ * text, which needs 3:1, and #e8780c is 2.95:1 on white. `--st-logo-ib` is
+ * 3.28:1 and reads as the same colour.
+ */
 function Wordmark({ className }: { className?: string }) {
   return (
-    <Link href="/student/" className={cn("font-bold tracking-tight", className)} style={{ color: "var(--ac-navy-700)" }}>
-      {/* --ac-warn, never --ac-orange-500: the brand orange is a FILL token and
-          is roughly 2.3:1 on white, which is unreadable as text. */}
-      <span style={{ color: "var(--ac-warn)" }}>IB</span>Gram
+    <Link
+      href="/student/"
+      aria-label="IBGram, student home"
+      className={cn("inline-flex items-center text-2xl font-bold leading-none tracking-tight", className)}
+      style={{ color: "var(--ac-navy-500)" }}
+    >
+      <span style={{ color: "var(--st-logo-ib)" }}>IB</span>Gram
     </Link>
   );
 }
 
-/** The 240px rail. Hidden under 768px, where the bottom tabs take over. */
+function initialsOf(name: string): string {
+  return (
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? "")
+      .join("") || "?"
+  );
+}
+
 /**
  * The pages that honour `?child=` — a parent viewing one child's account.
- *
- * Without this, a parent who opened their child's Classes and then tapped
- * Payments landed on their OWN payments: the rail links were bare hrefs and the
- * child silently dropped. Only these three read `?child=`, so only these carry
- * it; a page that ignores the parameter must not be handed one.
+ * Only these carry it; a page that ignores the parameter must not be handed one.
  */
 const CHILD_AWARE = new Set(["/student/schedule", "/student/payments", "/student/account"]);
 
@@ -198,6 +224,7 @@ function useNavHref(): (href: string) => string {
   return (href) => (child && CHILD_AWARE.has(href) ? `${href}?child=${encodeURIComponent(child)}` : href);
 }
 
+/** The 240px rail. Hidden under 768px, where the bottom tabs take over. */
 export function StudentSideRail({
   name,
   unread,
@@ -216,11 +243,8 @@ export function StudentSideRail({
       className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r md:flex"
       style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface)" }}
     >
-      <div
-        className="flex h-[var(--ac-bar-h)] shrink-0 items-center border-b px-5"
-        style={{ borderColor: "var(--ac-line)" }}
-      >
-        <Wordmark className="text-lg" />
+      <div className="flex h-16 shrink-0 items-center gap-2 px-5">
+        <Wordmark />
         {bell && (
           <div className="ml-auto">
             <ShellBell data={bell.data} zone={bell.zone} align="left" panelId="student-notifications-rail" />
@@ -228,45 +252,49 @@ export function StudentSideRail({
         )}
       </div>
 
-      <div className="ac-scroll min-h-0 flex-1 overflow-y-auto p-3">
-        <p className="ac-section truncate px-3 pb-2 pt-1">{name}</p>
-        <ul className="flex flex-col gap-0.5">
+      <div className="ac-scroll min-h-0 flex-1 overflow-y-auto px-3 pb-3 pt-2">
+        <ul className="flex flex-col gap-1">
           {STUDENT_NAV.map((item) => {
             const active = isStudentActive(item.href, pathname);
             const task = item.task;
+            const taskActive = task ? isStudentActive(task.href, pathname) : false;
             return (
               <li key={item.href}>
                 <Link
                   href={hrefFor(item.href)}
                   aria-current={active ? "page" : undefined}
-                  className="flex items-start gap-3 rounded-[var(--ac-radius-sm)] px-3 py-2.5"
+                  className={cn(
+                    "group flex min-h-11 items-center gap-3 rounded-[var(--ac-radius-sm)] px-3 transition-colors",
+                    !active && "hover:bg-[var(--ac-surface-2)]",
+                  )}
                   style={
                     active
-                      ? { background: "var(--ac-navy-500)", color: "var(--ac-ink-on-fill)" }
+                      ? { background: "var(--ac-surface-2)", color: "var(--ac-navy-900)" }
                       : { color: "var(--ac-ink-2)" }
                   }
                 >
-                  <item.icon className="mt-0.5 size-4 shrink-0" />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-2">
-                      <span className="min-w-0 flex-1 truncate font-semibold">{item.name}</span>
-                      {item.badge && <Badge count={unread} />}
-                    </span>
-                    {/* The sub-destinations from §5, so the rail answers "is
-                        what I want in here?" without a click. Dimmed on the
-                        active row against the navy fill, not hidden — hiding
-                        it makes the active row jump in height. */}
-                    {item.hint && (
-                      <span
-                        className="mt-0.5 block truncate text-[length:var(--ac-text-xs)]"
-                        style={{ color: active ? "rgba(255,255,255,0.78)" : "var(--ac-ink-3)" }}
-                      >
-                        {item.hint}
-                      </span>
-                    )}
-                  </span>
+                  <item.icon
+                    className={cn("size-5 shrink-0", active ? "text-[var(--ac-navy-500)]" : "text-[var(--ac-ink-3)]")}
+                  />
+                  <span className={cn("min-w-0 flex-1 truncate", active ? "font-bold" : "font-semibold")}>{item.name}</span>
+                  {item.soon && <SoonTag />}
+                  {item.badge && <Badge count={unread} />}
                 </Link>
-                {task && <TaskLink task={task} active={isStudentActive(task.href, pathname)} />}
+                {task && (
+                  <Link
+                    href={task.href}
+                    aria-current={taskActive ? "page" : undefined}
+                    className="ml-8 mt-0.5 flex min-h-10 items-center gap-2 rounded-[var(--ac-radius-sm)] px-3 text-[length:var(--ac-text-sm)] font-semibold transition-colors hover:bg-[var(--ac-surface-2)]"
+                    style={
+                      taskActive
+                        ? { background: "var(--ac-surface-2)", color: "var(--ac-navy-900)" }
+                        : { color: "var(--ac-navy-500)" }
+                    }
+                  >
+                    <Plus aria-hidden className="size-4 shrink-0" />
+                    <span className="min-w-0 truncate">{task.name}</span>
+                  </Link>
+                )}
               </li>
             );
           })}
@@ -278,22 +306,62 @@ export function StudentSideRail({
           <Link
             key={item.href}
             href={hrefFor(item.href)}
-            className="flex items-center gap-3 rounded-[var(--ac-radius-sm)] px-3 py-2.5 font-medium"
+            className="flex min-h-11 items-center gap-3 rounded-[var(--ac-radius-sm)] px-3 font-semibold transition-colors hover:bg-[var(--ac-surface-2)]"
             style={{ color: "var(--ac-ink-2)" }}
           >
-            <item.icon className="size-4 shrink-0" /> {item.name}
+            <item.icon className="size-5 shrink-0" /> {item.name}
           </Link>
         ))}
-        <SignOut />
+
+        <div
+          className="mt-2 flex items-center gap-3 rounded-[var(--ac-radius)] border p-2.5"
+          style={{ borderColor: "var(--ac-line)", background: "var(--ac-canvas)" }}
+        >
+          <span
+            aria-hidden
+            className="grid size-9 shrink-0 place-items-center rounded-full text-[13px] font-bold"
+            style={{ background: "var(--st-hero)", color: "var(--st-hero-ink)" }}
+          >
+            {initialsOf(name)}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-bold" style={{ color: "var(--ac-ink)" }}>
+              {name}
+            </span>
+            <span className="block text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+              Student
+            </span>
+          </span>
+        </div>
+        <SignOut className="mt-1" />
       </div>
     </nav>
   );
 }
 
-/** Five tabs, fixed to the bottom, clear of the home indicator. */
-export function StudentBottomTabs({ unread }: { unread: number }) {
+/** Close the nearest `<details>` — after a link in it is followed, or on Escape. */
+function closeDetails(node: HTMLElement | null) {
+  node?.closest("details")?.removeAttribute("open");
+}
+
+/** Four tabs and "More", fixed to the bottom, clear of the home indicator. */
+export function StudentBottomTabs({ unread, name }: { unread: number; name?: string }) {
   const pathname = usePathname();
   const hrefFor = useNavHref();
+  const moreActive = MORE_DESTINATIONS.some((item) => isStudentActive(item.href, pathname)) ||
+    isStudentActive(ASK_FOR_A_TUTOR.href, pathname);
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDetailsElement>) => {
+    if (event.key !== "Escape") return;
+    const details = event.currentTarget;
+    if (!details.open) return;
+    details.removeAttribute("open");
+    details.querySelector("summary")?.focus();
+  };
+
+  const tabClass = "relative flex w-full flex-col items-center justify-center gap-1 px-1 pt-1.5";
+  const sheetLink =
+    "flex min-h-12 items-center gap-3 rounded-[var(--ac-radius-sm)] px-3 font-semibold transition-colors hover:bg-[var(--ac-surface-2)]";
 
   return (
     <nav
@@ -303,6 +371,7 @@ export function StudentBottomTabs({ unread }: { unread: number }) {
         borderColor: "var(--ac-line)",
         background: "var(--ac-surface)",
         paddingBottom: "env(safe-area-inset-bottom)",
+        boxShadow: "0 -4px 16px -8px rgba(15, 35, 80, 0.12)",
       }}
     >
       <ul className="grid grid-cols-5">
@@ -315,109 +384,141 @@ export function StudentBottomTabs({ unread }: { unread: number }) {
                 aria-current={active ? "page" : undefined}
                 // The tab height is the token the Toast and the page padding
                 // both read, so the three cannot drift apart.
-                className="relative flex flex-col items-center justify-center gap-1 px-1 pt-1"
+                className={tabClass}
                 style={{
                   minHeight: "var(--student-tabs-h)",
-                  color: active ? "var(--ac-navy-500)" : "var(--ac-ink-3)",
+                  color: active ? "var(--ac-navy-900)" : "var(--ac-ink-3)",
                 }}
               >
-                {active && (
-                  <span
-                    aria-hidden
-                    className="absolute inset-x-3 top-0 h-[2px] rounded-full"
-                    style={{ background: "var(--ac-navy-500)" }}
-                  />
-                )}
-                <span className="relative">
-                  <item.icon className="size-5" />
-                  {item.badge && unread > 0 && (
-                    <span
-                      aria-hidden
-                      className="absolute -right-1.5 -top-1 size-2 rounded-full"
-                      style={{ background: "var(--ac-orange-500)" }}
-                    />
-                  )}
+                <span
+                  className="relative grid h-8 w-14 place-items-center rounded-full transition-colors"
+                  style={active ? { background: "var(--ac-surface-2)", color: "var(--ac-navy-500)" } : undefined}
+                >
+                  <item.icon className="size-[22px]" />
+                  {item.badge && <Badge count={unread} className="absolute -top-1 right-1.5 h-[18px] min-w-[18px] px-1" />}
                 </span>
-                <span className="w-full truncate text-center text-[11px] font-semibold leading-none">
+                <span className={cn("w-full truncate text-center text-[12px] leading-none", active ? "font-bold" : "font-semibold")}>
                   {item.name}
                 </span>
               </Link>
             </li>
           );
         })}
+
+        <li className="min-w-0">
+          <details className="st-more" onKeyDown={onKeyDown}>
+            <summary
+              className={cn(tabClass, "cursor-pointer list-none")}
+              style={{
+                minHeight: "var(--student-tabs-h)",
+                color: moreActive ? "var(--ac-navy-900)" : "var(--ac-ink-3)",
+              }}
+            >
+              <span
+                className="grid h-8 w-14 place-items-center rounded-full"
+                style={moreActive ? { background: "var(--ac-surface-2)", color: "var(--ac-navy-500)" } : undefined}
+              >
+                <MoreHorizontal className="size-[22px]" />
+              </span>
+              <span className={cn("w-full truncate text-center text-[12px] leading-none", moreActive ? "font-bold" : "font-semibold")}>
+                More
+              </span>
+            </summary>
+
+            {/* Tapping outside the sheet closes it. */}
+            <div
+              aria-hidden
+              className="st-more-backdrop fixed inset-0 z-40"
+              style={{ background: "var(--ac-scrim)" }}
+              onClick={(event) => closeDetails(event.currentTarget)}
+            />
+
+            <div
+              className="st-more-sheet fixed inset-x-0 z-50 max-h-[72vh] overflow-y-auto rounded-t-[24px] border-t px-3 pb-3 pt-2"
+              style={{
+                bottom: "calc(var(--student-tabs-h) + env(safe-area-inset-bottom))",
+                borderColor: "var(--ac-line)",
+                background: "var(--ac-surface)",
+                boxShadow: "var(--st-shadow-sheet)",
+              }}
+            >
+              <span aria-hidden className="mx-auto mb-2 block h-1 w-10 rounded-full" style={{ background: "var(--ac-line-strong)" }} />
+              {name && (
+                <p className="px-3 pb-2 pt-1 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+                  Signed in as <span className="font-bold" style={{ color: "var(--ac-ink)" }}>{name}</span>
+                </p>
+              )}
+              <ul className="flex flex-col gap-0.5">
+                {MORE_SHEET.map(
+                  (item) => {
+                    const active = isStudentActive(item.href, pathname);
+                    return (
+                      <li key={item.href}>
+                        <Link
+                          href={hrefFor(item.href)}
+                          aria-current={active ? "page" : undefined}
+                          onClick={(event) => closeDetails(event.currentTarget)}
+                          className={sheetLink}
+                          style={
+                            active
+                              ? { background: "var(--ac-surface-2)", color: "var(--ac-navy-900)" }
+                              : { color: "var(--ac-ink)" }
+                          }
+                        >
+                          <item.icon className="size-5 shrink-0 text-[var(--ac-navy-500)]" />
+                          <span className="min-w-0 flex-1 truncate">{item.name}</span>
+                          {item.soon && <SoonTag />}
+                        </Link>
+                      </li>
+                    );
+                  },
+                )}
+              </ul>
+              <div className="mt-2 border-t pt-2" style={{ borderColor: "var(--ac-line)" }}>
+                {STUDENT_SECONDARY.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={hrefFor(item.href)}
+                    onClick={(event) => closeDetails(event.currentTarget)}
+                    className={sheetLink}
+                    style={{ color: "var(--ac-ink-2)" }}
+                  >
+                    <item.icon className="size-5 shrink-0" /> {item.name}
+                  </Link>
+                ))}
+                <Link
+                  href="/?site=1"
+                  prefetch={false}
+                  onClick={(event) => closeDetails(event.currentTarget)}
+                  className={sheetLink}
+                  style={{ color: "var(--ac-ink-2)" }}
+                >
+                  <ExternalLink className="size-5 shrink-0" /> Back to the site
+                </Link>
+                <SignOut className="min-h-12" />
+              </div>
+            </div>
+          </details>
+        </li>
       </ul>
     </nav>
   );
 }
 
-/**
- * The mobile top bar. Holds the one destination that is not a tab — Tutors —
- * and its task, plus help, the public site and sign-out.
- */
-function StudentMobileBar({
-  name,
-  bell,
-}: {
-  name: string;
-  bell: { data: ShellNotifications | null; zone: string | null };
-}) {
-  const hrefFor = useNavHref();
-  const close = (event: { currentTarget: HTMLElement }) =>
-    event.currentTarget.closest("details")?.removeAttribute("open");
-
-  const extras: StudentDestination[] = [
-    { name: "Tutors", href: "/student/tutors", icon: Users },
-    ASK_FOR_A_TUTOR,
-    ...STUDENT_SECONDARY,
-  ];
-
+/** The mobile top bar: the wordmark and the bell. Everything else is in the tabs. */
+function StudentMobileBar({ bell }: { bell: { data: ShellNotifications | null; zone: string | null } }) {
   return (
+    // Solid, not frosted: a backdrop filter would make this bar the containing
+    // block for the bell's full-screen click-catcher, and tapping outside the
+    // open panel would stop closing it.
     <div
       className="sticky top-0 z-30 flex h-[var(--ac-bar-h)] items-center gap-3 border-b px-4 md:hidden"
       style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface)" }}
     >
-      <Wordmark className="text-base" />
-      <span className="ac-section min-w-0 flex-1 truncate">{name}</span>
-      <ShellBell data={bell.data} zone={bell.zone} panelId="student-notifications-bar" />
-
-      <details className="relative shrink-0">
-        <summary
-          className="flex min-h-9 cursor-pointer list-none items-center rounded-[var(--ac-radius-sm)] border px-3 font-semibold"
-          style={{ borderColor: "var(--ac-line-strong)", color: "var(--ac-ink-2)" }}
-        >
-          More
-        </summary>
-        <div
-          className="absolute right-0 top-[calc(100%+6px)] z-50 w-56 rounded-[var(--ac-radius)] border p-1.5"
-          style={{
-            borderColor: "var(--ac-line)",
-            background: "var(--ac-surface)",
-            boxShadow: "var(--ac-shadow-overlay)",
-          }}
-        >
-          {extras.map((item) => (
-            <Link
-              key={item.href}
-              href={hrefFor(item.href)}
-              onClick={close}
-              className="flex items-center gap-3 rounded-[var(--ac-radius-sm)] px-3 py-2.5 font-medium"
-              style={{ color: "var(--ac-ink-2)" }}
-            >
-              <item.icon className="size-4 shrink-0" /> {item.name}
-            </Link>
-          ))}
-          <Link
-            href="/?site=1"
-            prefetch={false}
-            onClick={close}
-            className="flex items-center gap-3 rounded-[var(--ac-radius-sm)] px-3 py-2.5 font-medium"
-            style={{ color: "var(--ac-ink-2)" }}
-          >
-            <ExternalLink className="size-4 shrink-0" /> Back to the site
-          </Link>
-          <SignOut />
-        </div>
-      </details>
+      <Wordmark />
+      <div className="ml-auto">
+        <ShellBell data={bell.data} zone={bell.zone} panelId="student-notifications-bar" />
+      </div>
     </div>
   );
 }
@@ -432,53 +533,38 @@ export function StudentShell({ name, children }: { name: string; children: React
   const bell = useShellNotifications();
 
   return (
-    <div className="student-ui min-h-screen" style={{ background: "var(--ac-canvas)" }}>
+    <div className={cn("student-ui min-h-screen", studentDisplay.variable)} style={{ background: "var(--ac-canvas)" }}>
+      <a href="#main" className="st-skip">
+        Skip to content
+      </a>
       <StudentSideRail name={name} unread={unread} bell={bell} />
       <div className="md:pl-60">
-        <StudentMobileBar name={name} bell={bell} />
+        <StudentMobileBar bell={bell} />
         {/**
-         * The width ladder: 920px, then 1100px, then 1280px.
+         * The width ladder: 920px, then 1100px from 1280px, then 1280px from
+         * 1600px — the column grows so the gap beside it stays a margin, not
+         * an empty field. Prose keeps its own measure (60ch) inside it.
          *
-         * §4.6 says "capped at 920px and left-aligned — not centred in a wide
-         * empty field". That is exactly right at the 1440px the design was
-         * drawn for: 240px of rail plus 920px of content leaves about 280px,
-         * which reads as a margin.
-         *
-         * It is wrong at 1900px, and it was wrong in both directions before
-         * this. Left-aligned it left ~770px of empty canvas down one side,
-         * which reads as a page that failed to load. Centring it only split
-         * the same emptiness into two ~385px gutters, which reads as a column
-         * that is too narrow — because it was.
-         *
-         * The fix is not to move the 920px column around a space it cannot
-         * fill. It is to let the column GROW, so the gap shrinks to something
-         * that genuinely is a margin: at 1900px the content is 1280px wide
-         * and the gutters are about 190px each.
-         *
-         * Why 1280 and not more: the work column, the metric rail and the
-         * class rows all read fine wider, but prose does not — so `PageTitle`
-         * already caps its lede at 62ch and keeps its own measure whatever
-         * this does. Below 1280px nothing changes at all and the plan's
-         * layout is exactly as specified.
-         *
-         * `overflow-x-hidden` contains the absolutely-positioned sr-only file
-         * inputs the profile form uses, which otherwise stretch the page and
-         * leave a blank strip to scroll through at 360px.
+         * `overflow-x-clip` contains the absolutely-positioned sr-only file
+         * inputs the profile form uses, which otherwise stretch the page at
+         * 360px. Clip, not hidden: `hidden` makes `main` a scroll container,
+         * and then nothing inside it can stick — the jump bars, the Account
+         * side list and the Profile save bar all stop following the page.
          *
          * The bottom padding is the tab height plus the home indicator plus
-         * breathing room, read from the same token the bar sets its height
-         * from, so the last row of any page is never under the bar. That token
-         * collapses to 0 above 768px, where the bar is gone, so this one
-         * expression is correct at every width without a second class.
+         * breathing room, from the same token the bar sets its height from,
+         * so the last row of any page is never under the bar.
          */}
         <main
-          className="w-full max-w-[920px] overflow-x-hidden px-4 pt-5 md:px-8 min-[1280px]:mx-auto min-[1280px]:max-w-[1100px] min-[1600px]:max-w-[1280px]"
-          style={{ paddingBottom: "calc(var(--student-tabs-h) + env(safe-area-inset-bottom) + 2rem)" }}
+          id="main"
+          tabIndex={-1}
+          className="w-full max-w-[920px] overflow-x-clip px-4 pt-5 outline-none md:px-8 md:pt-8 min-[1280px]:mx-auto min-[1280px]:max-w-[1100px] min-[1600px]:max-w-[1280px]"
+          style={{ paddingBottom: "calc(var(--student-tabs-h) + env(safe-area-inset-bottom) + 2.5rem)" }}
         >
           {children}
         </main>
       </div>
-      <StudentBottomTabs unread={unread} />
+      <StudentBottomTabs unread={unread} name={name} />
     </div>
   );
 }

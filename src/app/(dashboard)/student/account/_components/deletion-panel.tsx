@@ -8,6 +8,7 @@
  * arrive pre-formatted from the server so SSR and hydration agree.
  */
 
+import Link from "next/link";
 import { useActionState, useState, useTransition } from "react";
 
 import { InlineError, Panel, Toast, studentButton } from "@/components/student";
@@ -17,7 +18,7 @@ import { cancelStudentDeletion, scheduleStudentDeletion, type DeletionResult } f
 const FIELD =
   "min-h-11 w-full rounded-[var(--ac-radius-sm)] border px-3 outline-none focus:border-[var(--ac-azure-500)]";
 const fieldStyle = {
-  borderColor: "var(--ac-line-strong)",
+  borderColor: "var(--st-line-input)",
   background: "var(--ac-surface)",
   color: "var(--ac-ink)",
 } as const;
@@ -70,6 +71,10 @@ export function DeletionBanner({ onLabel, daysLeft }: { onLabel: string; daysLef
   );
 }
 
+/** Rules the form off from the plan above it; it sits inside the Danger zone card, so no card of its own. */
+const BLOCK = "min-w-0 border-t pt-5";
+const blockStyle = { borderColor: "var(--ac-line)" } as const;
+
 /** The Account page's delete control: the request, or the pending state. */
 export function DeletionForm({
   migrated,
@@ -87,19 +92,26 @@ export function DeletionForm({
 
   if (!migrated) {
     return (
-      <Panel className="px-4 py-4">
-        <p style={{ color: "var(--ac-ink-2)" }}>
-          Deleting your account is not switched on here yet. Message the IBGram team and they will handle it in
-          writing.
+      <div className={BLOCK} style={blockStyle}>
+        <p className="max-w-[62ch]" style={{ color: "var(--ac-ink-2)" }}>
+          You can&apos;t delete your account from this page yet.{" "}
+          <Link
+            href="/student/messages"
+            className="font-semibold underline underline-offset-2"
+            style={{ color: "var(--ac-navy-500)" }}
+          >
+            Message the IBGram team
+          </Link>{" "}
+          and they&apos;ll do it for you, and confirm it in writing.
         </p>
-      </Panel>
+      </div>
     );
   }
 
   if (scheduledLabel) {
     return (
-      <Panel className="px-4 py-4">
-        <p className="font-semibold" style={{ color: "var(--ac-warn)" }}>
+      <div className={BLOCK} style={blockStyle}>
+        <p className="font-semibold" style={{ color: "var(--ac-danger)" }}>
           Deletion scheduled for {scheduledLabel}
         </p>
         <p className="mt-1 max-w-[62ch]" style={{ color: "var(--ac-ink-2)" }}>
@@ -108,12 +120,12 @@ export function DeletionForm({
         <div className="mt-3">
           <CancelButton tone="ghost" />
         </div>
-      </Panel>
+      </div>
     );
   }
 
   return (
-    <Panel className="px-4 py-4">
+    <div className={BLOCK} style={blockStyle}>
       <details className="min-w-0">
         <summary
           className="flex min-h-11 cursor-pointer items-center font-semibold underline underline-offset-[3px]"
@@ -160,6 +172,6 @@ export function DeletionForm({
       </details>
       {result && !result.ok && <InlineError className="mt-3">{result.error}</InlineError>}
       {result?.ok && <Toast message={result.message} tone="ok" />}
-    </Panel>
+    </div>
   );
 }

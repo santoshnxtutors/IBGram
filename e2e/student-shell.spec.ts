@@ -32,18 +32,24 @@ import { expect, test, type Page } from "@playwright/test";
  * it gets believed.
  */
 
-/** The §5 six. Every one is a destination a student is expected to learn. */
+/** The seven. Every one is a destination a student is expected to learn. */
 const DESTINATIONS = [
   { path: "/student/", name: "Home", heading: /hello|your classes/i },
   { path: "/student/schedule/", name: "Classes", heading: /classes/i },
+  { path: "/student/resources/", name: "Resources", heading: /resources/i },
   { path: "/student/tutors/", name: "Tutors", heading: /tutors/i },
   { path: "/student/messages/", name: "Messages", heading: /messages/i },
   { path: "/student/payments/", name: "Payments", heading: /payments/i },
   { path: "/student/account/", name: "Account", heading: /account/i },
 ] as const;
 
-/** The five that get a bottom tab. Tutors is reached from Home and Classes. */
-const TABS = DESTINATIONS.filter((destination) => destination.name !== "Tutors");
+/**
+ * The four that get a bottom tab; "More" is the fifth slot and holds
+ * Resources, Payments and Account (docs/designstudent.md §5).
+ */
+const TABS = DESTINATIONS.filter((destination) =>
+  ["Home", "Classes", "Tutors", "Messages"].includes(destination.name),
+);
 
 const VIEWPORTS = [
   { label: "360 (phone)", width: 360, height: 740 },
@@ -132,17 +138,18 @@ test.describe("the student shell", () => {
     }
   });
 
-  test("Tutors is reachable on a phone, though it has no tab", async ({ page }) => {
-    // §4.6 drops Tutors from the bottom five. If "More" does not hold it, the
-    // destination is simply unreachable on a phone — which is the bug that
-    // rule invites and the reason this test exists.
+  test("Resources, Payments and Account are reachable on a phone, though they have no tab", async ({ page }) => {
+    // None of them has a bottom tab. If "More" does not hold them, they are simply
+    // unreachable on a phone — the bug that rule invites and the reason this
+    // test exists.
     await page.setViewportSize({ width: 360, height: 740 });
     await openStudent(page, "/student/");
 
     await page.getByRole("group").filter({ hasText: /more/i }).first().click();
-    await expect(page.getByRole("link", { name: "Tutors", exact: true })).toBeVisible({
-      timeout: 15_000,
-    });
+    // By prefix: Resources is named "Resources, coming soon" until it is built.
+    for (const name of ["Resources", "Payments", "Account"]) {
+      await expect(page.getByRole("link", { name: new RegExp(`^${name}\\b`) })).toBeVisible({ timeout: 15_000 });
+    }
   });
 
   test("the keyboard reaches every control on Home", async ({ page }) => {

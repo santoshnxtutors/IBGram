@@ -18,6 +18,8 @@ export default defineConfig({
       // before a single assertion ran. Stubbing it once here beats a
       // vi.mock('server-only') line rediscovered in each new test file.
       'server-only': path.resolve(__dirname, './vitest.server-only-stub.ts'),
+      // A build-time transform with nothing behind it under vitest; see the stub.
+      'next/font/google': path.resolve(__dirname, './vitest.next-font-stub.ts'),
       '@': path.resolve(__dirname, './src'),
       '@ibgram/authentication': path.resolve(__dirname, './authentication/src/index.ts'),
       '@ibgram/shared': path.resolve(__dirname, './shared/src/index.ts')

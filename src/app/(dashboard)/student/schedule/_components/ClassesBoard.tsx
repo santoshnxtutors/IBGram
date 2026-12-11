@@ -9,7 +9,7 @@ import {
   EmptyInvite,
   HomeworkRow,
   InlineError,
-  MetricRail,
+  JumpBar,
   NotMigrated,
   Panel,
   ReviewPrompt,
@@ -19,7 +19,7 @@ import {
   Toast,
   TrackMeter,
   studentButton,
-  type Metric,
+  type JumpLink,
   type ToastTone,
 } from "@/components/student";
 import {
@@ -40,9 +40,13 @@ import { HandIn } from "./HandIn";
 import { loadMyHomeworkAction } from "./homework-actions";
 import { MonthCalendar } from "./MonthCalendar";
 import { endOf, joinable, nobodyJoined, statusOf } from "./row-state";
+import { dayInline, When, whenLabel } from "./when";
 
 /**
- * Classes — everything that needs a clock or a timezone (studentplan.md §S2).
+ * Classes — everything that needs a clock or a timezone (studentplan.md §S2),
+ * laid out as docs/designstudent.md §7 orders it: a jump bar, then Upcoming,
+ * Homework, Past and Attendance. The page adds "Where you are" and Resources
+ * after these, and passes their ids in so the jump bar can reach them.
  *
  * The page is a server component and reads the database; this is the part that
  * cannot be, and the reason is narrow: **the viewer's timezone only exists in
@@ -74,8 +78,14 @@ import { endOf, joinable, nobodyJoined, statusOf } from "./row-state";
 /** One tick a minute. A join window does not need a second hand. */
 const TICK_MS = 60_000;
 
-/** Eight weeks of the attendance grid: a term's worth, and seven dots wide. */
+/** Eight weeks of the attendance grid: a term's worth. */
 const GRID_WEEKS = 8;
+
+/** Past classes listed before "Show all". */
+const PAST_SHOWN = 5;
+
+/** The "Next 7 days" homework group. */
+const WEEK_MS = 7 * 24 * 60 * 60_000;
 
 type Policy = { freeHours: number; lateFeePercent: number; consumesSession: boolean };
 
@@ -84,13 +94,6 @@ const ATTENDANCE_WORD: Record<AttendanceStatus, string> = {
   late: "Attended, arrived late",
   absent: "Marked absent",
   excused: "Excused — not counted towards your attendance",
-};
-
-const ATTENDANCE_TONE: Record<AttendanceStatus, "ok" | "warn" | "danger" | "idle"> = {
-  present: "ok",
-  late: "warn",
-  absent: "danger",
-  excused: "idle",
 };
 
 /** `TeachingSession.cancelledBy`, as the family reads it. */
@@ -141,6 +144,7 @@ export function ClassesBoard({
   serverNow,
   rateId,
   month = null,
+  pageLinks = [],
 }: {
   classes: StudentClass[];
   attendance: AttendanceRecord[];
@@ -154,6 +158,8 @@ export function ClassesBoard({
   rateId: string | null;
   /** `?month=YYYY-MM`: the month the calendar opens on, which also opens it. */
   month?: string | null;
+  /** The sections the page draws after this board, so the jump bar reaches them too. */
+  pageLinks?: JumpLink[];
 }) {
   const [now, setNow] = useState(serverNow);
   const [zone, setZone] = useState<string | null>(null);
@@ -308,6 +314,13 @@ export function ClassesBoard({
     ) : null;
 
   /**
+   * The class a student can walk into right now gets the page's one orange
+   * button. A second class open at the same moment (rare: an overlap) gets a
+   * navy one, so the screen never has two things shouting "now".
+   */
+  const joinNow = upcoming.find((row) => joinable(row, now)) ?? null;
+
+  /**
    * One upcoming class and everything a student can do about it.
    *
    * A function rather than a component because the list and the month view
@@ -318,12 +331,12 @@ export function ClassesBoard({
     const status = statusOf(row, now);
     const canJoin = joinable(row, now);
     const empty = nobodyJoined(row, now);
-    const when = formatClassTime(row.scheduledAt, zone, now);
+    const minutesIn = Math.floor((now - row.scheduledAt.getTime()) / 60_000);
 
     return (
       <li key={`${row.kind}-${row.id}`}>
         <ClassRow
-          when={when.label}
+          when={<When at={row.scheduledAt} zone={zone} now={now} />}
           subject={row.subject}
           tutorName={row.tutorName}
           tutorPhotoUrl={row.tutorPhotoUrl}
@@ -337,9 +350,12 @@ export function ClassesBoard({
             .filter(Boolean)
             .join(" · ")}
           action={
-            <div className="flex min-w-0 flex-col items-stretch gap-1">
+            <div className="flex min-w-0 flex-col items-start gap-1 sm:items-end">
               {canJoin ? (
-                <Link href={`/studio/${row.studioSessionId}/`} {...studentButton("primary")}>
+                <Link
+                  href={`/studio/${row.studioSessionId}/`}
+                  {...studentButton(row === joinNow ? "go" : "primary")}
+                >
                   Join class
                 </Link>
               ) : row.studioSessionId ? (
@@ -358,7 +374,7 @@ export function ClassesBoard({
                   No class link yet
                 </span>
               ) : null}
-              <div className="flex flex-wrap items-center gap-x-3">
+              <div className="flex flex-wrap items-center gap-x-4">
                 <button
                   type="button"
                   onClick={() => setSheet({ klass: row, action: "reschedule" })}
@@ -379,21 +395,14 @@ export function ClassesBoard({
         />
 
         {empty && (
-          <div
-            className="mb-3.5 rounded-[var(--ac-radius-sm)] border p-3"
-            style={{ borderColor: "var(--ac-line)", background: "var(--ac-warn-50)" }}
-          >
+          <div className="mb-4 ml-3 rounded-[var(--ac-radius-sm)] p-3.5" style={{ background: "var(--ac-warn-50)" }}>
             <StatusDot tone="warn" label="Nobody has joined" />
             <p className="mt-1.5" style={{ color: "var(--ac-ink-2)" }}>
               {empty === "known"
-                ? `Your tutor has not joined the classroom. This class started ${Math.floor(
-                    (now - row.scheduledAt.getTime()) / 60_000,
-                  )} minutes ago.`
-                : `This class started ${Math.floor(
-                    (now - row.scheduledAt.getTime()) / 60_000,
-                  )} minutes ago. We cannot see who is in the meeting, so tell us if you are on your own.`}
+                ? `Your tutor has not joined the classroom. This class started ${minutesIn} minutes ago.`
+                : `This class started ${minutesIn} minutes ago. We cannot see who is in the meeting, so tell us if you are on your own.`}
             </p>
-            <div className="mt-2.5 flex flex-wrap gap-2">
+            <div className="mt-3 flex flex-wrap gap-2">
               <Link href="/student/messages" {...studentButton("ghost")}>
                 Message tutor
               </Link>
@@ -414,97 +423,206 @@ export function ClassesBoard({
     );
   };
 
-  /** A finished class in the month view: what happened, and its record. */
-  const pastDayItem = (row: StudentClass, zone: string) => (
-    <li key={`${row.kind}-${row.id}`}>
-      <ClassRow
-        when={formatClassTime(row.scheduledAt, zone, now).label}
-        subject={row.subject}
-        tutorName={row.tutorName}
-        tutorPhotoUrl={row.tutorPhotoUrl}
-        status={statusOf(row, now)}
-        action={recordLink(row) ?? undefined}
-      />
-    </li>
-  );
+  /** One finished class: what happened, what it cost if anything, and its record. */
+  const pastItem = (row: StudentClass, zone: string) => {
+    const status = statusOf(row, now);
+    const covered = row.topicsCovered?.trim();
+    const rate = Boolean(!row.reviewed && row.tutorSlug && status === "attended");
+    const record = recordLink(row);
+    // The admin's no-show charge is stored the same way as a cancel's.
+    const fee = row.status === "cancelled" || row.status === "no_show" ? feeCharged(row) : null;
+    const moved = movedLateFee(row);
 
-  const metrics: Metric[] = [];
-  metrics.push({
-    id: "upcoming",
-    label: "Upcoming",
-    value: upcoming.length,
-    hint: upcoming.length === 1 ? "class booked" : "classes booked",
-  });
+    return (
+      <li key={`${row.kind}-${row.id}`}>
+        <ClassRow
+          when={whenLabel(row.scheduledAt, zone, now)}
+          subject={row.subject}
+          tutorName={row.tutorName}
+          tutorPhotoUrl={row.tutorPhotoUrl}
+          status={status}
+          detail={
+            <span className="flex flex-col gap-1">
+              {/* "Attended" is already the row's status word; the others add something. */}
+              {row.attendance && row.attendance !== "present" && (
+                <span style={{ color: "var(--ac-ink-2)" }}>{ATTENDANCE_WORD[row.attendance]}</span>
+              )}
+              {covered ? (
+                <span style={{ color: "var(--ac-ink-2)" }}>
+                  <strong style={{ color: "var(--ac-ink)" }}>Covered:</strong> {covered}
+                </span>
+              ) : row.noteWithheld ? (
+                <span>Your tutor has written a note for this class but not shared it yet.</span>
+              ) : row.kind === "session" && migrated ? (
+                <span>No lesson note for this class yet.</span>
+              ) : null}
+              {row.homework && <span>Homework was set — it&rsquo;s in your Homework list.</span>}
+              {row.status === "cancelled" && row.cancelledBy && CANCELLED_BY[row.cancelledBy] && (
+                <span>{CANCELLED_BY[row.cancelledBy]}</span>
+              )}
+              {row.status === "cancelled" && row.cancellationNote && <span>{row.cancellationNote}</span>}
+              {fee && <span>Fee: {fee}</span>}
+              {moved && <span>{moved}</span>}
+              {status === "unconfirmed" && (
+                <span>Nobody has confirmed what happened in this class. Tell us if it did not go ahead.</span>
+              )}
+            </span>
+          }
+          action={
+            rate || record ? (
+              <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 sm:flex-col sm:items-end">
+                {rate && (
+                  <Link href={`/review/${row.tutorSlug}/`} {...studentButton("ghost")}>
+                    Rate
+                  </Link>
+                )}
+                {record}
+              </div>
+            ) : undefined
+          }
+        />
+      </li>
+    );
+  };
+
   /**
-   * Attendance appears only when somebody has recorded some.
-   *
-   * `attendanceSummary` returns null for "nothing to report", and that null is
-   * carried through to an absent metric rather than a 0% or a 100%. It is the
-   * one number on this page a parent would act on, so a plausible wrong one is
-   * worse than none.
+   * Homework with its state, grouped the way a week is planned: what is late,
+   * what is close, what can wait, what has no date, what is done. Pure
+   * presentation over rows already loaded; dated groups run soonest first.
    */
-  if (overall) {
-    metrics.push({
-      id: "attendance",
-      label: "Attendance",
-      value: `${overall.rate}%`,
-      hint: `of ${overall.counted} ${overall.counted === 1 ? "class" : "classes"}`,
-    });
-  }
+  const states = homework.map((row) => ({ row, ...homeworkState(row) }));
+  const byDue = (a: (typeof states)[number], b: (typeof states)[number]) =>
+    (a.due?.getTime() ?? 0) - (b.due?.getTime() ?? 0);
+  const groups = [
+    { key: "overdue", label: "Overdue", items: states.filter((s) => s.overdue).sort(byDue) },
+    {
+      key: "soon",
+      label: "Next 7 days",
+      items: states.filter((s) => !s.done && !s.overdue && s.due && s.due.getTime() - now <= WEEK_MS).sort(byDue),
+    },
+    {
+      key: "later",
+      label: "Later",
+      items: states.filter((s) => !s.done && s.due && s.due.getTime() - now > WEEK_MS).sort(byDue),
+    },
+    { key: "undated", label: "No due date", items: states.filter((s) => !s.done && !s.due) },
+    { key: "done", label: "Done", items: states.filter((s) => s.done) },
+  ].filter((group) => group.items.length > 0);
+
   /**
-   * Only once the tracked rows are in. Before that, work already handed in
-   * would be counted as still to do — a number that is wrong for a moment
-   * and then changes under the student.
+   * Counted only once the tracked rows are in. Before that, work already
+   * handed in would be counted as still to do — a number that is wrong for a
+   * moment and then changes under the student.
    */
-  if (homework.length > 0 && tracked?.ok) {
-    const states = homework.map(homeworkState);
-    const open = states.filter((state) => !state.done).length;
-    const overdue = states.filter((state) => state.overdue).length;
-    metrics.push({
-      id: "homework",
-      label: "Homework",
-      value: open,
-      hint: overdue > 0 ? `still to do · ${overdue} overdue` : "still to do",
-      tone: open > 0 ? "attention" : "default",
-    });
-  }
+  const openHomework = tracked?.ok ? states.filter((s) => !s.done).length : undefined;
+  const overdueHomework = tracked?.ok ? states.filter((s) => s.overdue).length : 0;
+
+  const homeworkItem = ({ row, item, markedDone, done, due, overdue }: (typeof states)[number], zone: string) => {
+    const boards = boardsBySession.get(row.id) ?? [];
+    return (
+      <li key={`hw-${row.id}`}>
+        <HomeworkRow
+          title={row.homework}
+          subject={`${row.subject} · set ${dayInline(formatClassTime(row.scheduledAt, zone, now).day)}`}
+          due={due ? whenLabel(due, zone, now) : undefined}
+          overdue={overdue}
+          done={done}
+          action={
+            // Handed-in work is settled by the hand-in; its state is shown under the row.
+            item?.submission ? undefined : (
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() =>
+                  run(
+                    { lessonNoteId: row.lessonNoteId ?? "", done: markedDone ? "false" : "true" },
+                    setHomeworkDoneAction,
+                  )
+                }
+                {...studentButton(markedDone ? "quiet" : "ghost")}
+              >
+                {markedDone ? "Not done after all" : "Mark done"}
+              </button>
+            )
+          }
+        />
+        {(item || boards.length > 0) && (
+          // Indented to the row's text, past the spine. The boards are siblings
+          // of the hand-in form, never inside it (see HandIn).
+          <div className="flex min-w-0 flex-col gap-3 pb-4 pl-3">
+            {item && (
+              <HandIn
+                homework={item}
+                zone={zone}
+                now={now}
+                onDone={(message) => {
+                  setToast({ message, tone: "ok" });
+                  setTrackedVersion((version) => version + 1);
+                }}
+              />
+            )}
+            {boards.map((doubt) => (
+              <div key={doubt.id} className="flex min-w-0 flex-col gap-1.5">
+                <p className="min-w-0 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+                  You pinned &ldquo;{doubt.text}&rdquo; in class. The board is saved as it was then.
+                </p>
+                <BoardStill sessionId={row.id} snapshotId={doubt.boardSnapshotId!} label="Show the board" />
+              </div>
+            ))}
+          </div>
+        )}
+      </li>
+    );
+  };
+
+  const links: JumpLink[] = [
+    { id: "upcoming", label: view === "month" ? "Calendar" : "Upcoming" },
+    { id: "homework", label: "Homework", count: openHomework, attention: overdueHomework > 0 },
+    { id: "past", label: "Past" },
+    { id: "attendance", label: "Attendance" },
+    ...pageLinks,
+  ];
+
+  const list = "divide-y divide-[var(--ac-line)]";
 
   return (
     <>
-      <MetricRail metrics={metrics} />
+      <JumpBar links={links} />
 
       {failure && <InlineError>{failure}</InlineError>}
 
       <Section
-        label={view === "month" ? "Calendar" : `Upcoming${upcoming.length ? ` · ${upcoming.length}` : ""}`}
+        id="upcoming"
+        label={view === "month" ? "Calendar" : "Upcoming"}
+        count={view === "list" ? upcoming.length : undefined}
         action={
-          <div className="flex flex-wrap items-center gap-2">
-            <div role="group" aria-label="Show classes as" className="flex gap-1">
-              {(["list", "month"] as const).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  aria-pressed={view === option}
-                  onClick={() => setView(option)}
-                  className="inline-flex min-h-11 items-center rounded-[var(--ac-radius-sm)] border px-3.5 text-[length:var(--ac-text-sm)] font-semibold"
-                  style={
-                    view === option
-                      ? { background: "var(--ac-navy-500)", borderColor: "var(--ac-navy-500)", color: "var(--ac-ink-on-fill)" }
-                      : { background: "var(--ac-surface)", borderColor: "var(--ac-line)", color: "var(--ac-ink-2)" }
-                  }
-                >
-                  {option === "list" ? "List" : "Month"}
-                </button>
-              ))}
-            </div>
-            <Link href="/student/tutors" {...studentButton("ghost")}>
-              Book a class
-            </Link>
+          <div
+            role="group"
+            aria-label="Show classes as"
+            className="inline-flex rounded-[var(--ac-radius-sm)] p-1"
+            style={{ background: "var(--ac-surface-2)" }}
+          >
+            {(["list", "month"] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={view === option}
+                onClick={() => setView(option)}
+                className="inline-flex min-h-11 min-w-[4.5rem] items-center justify-center rounded-[10px] px-4 text-[length:var(--ac-text-sm)] font-semibold transition-colors"
+                style={
+                  view === option
+                    ? { background: "var(--ac-navy-500)", color: "var(--ac-ink-on-fill)" }
+                    : { color: "var(--ac-ink-2)" }
+                }
+              >
+                {option === "list" ? "List" : "Month"}
+              </button>
+            ))}
           </div>
         }
       >
         {zone === null ? (
-          <Skeleton lines={2} height={96} label="Working out your local times" />
+          <Skeleton lines={2} height={104} label="Working out your local times" />
         ) : view === "month" ? (
           <MonthCalendar
             key={month ?? "current"}
@@ -513,18 +631,18 @@ export function ClassesBoard({
             zone={zone}
             month={month}
             renderDay={(rows) => (
-              <Panel className="px-4">
-                <ul className="divide-y" style={{ borderColor: "var(--ac-line)" }}>
-                  {rows.map((row) => (isPast(row, now) ? pastDayItem(row, zone) : upcomingItem(row, zone)))}
+              <Panel className="px-4 sm:px-5">
+                <ul className={list}>
+                  {rows.map((row) => (isPast(row, now) ? pastItem(row, zone) : upcomingItem(row, zone)))}
                 </ul>
               </Panel>
             )}
           />
         ) : upcoming.length === 0 ? (
           <EmptyInvite
-            title="Nothing booked yet"
+            title="No class booked yet"
             action={
-              <Link href="/student/tutors" {...studentButton("primary")}>
+              <Link href="/student/tutors" {...studentButton("ghost")}>
                 Find a tutor
               </Link>
             }
@@ -533,240 +651,156 @@ export function ClassesBoard({
             afterwards.
           </EmptyInvite>
         ) : (
-          <Panel className="px-4">
-            <ul className="divide-y" style={{ borderColor: "var(--ac-line)" }}>
-              {upcoming.map((row) => upcomingItem(row, zone))}
-            </ul>
+          <Panel className="px-4 sm:px-5">
+            <ul className={list}>{upcoming.map((row) => upcomingItem(row, zone))}</ul>
           </Panel>
         )}
       </Section>
 
-      <Section label={`Past${past.length ? ` · ${past.length}` : ""}`}>
+      <Section id="homework" label="Homework" count={openHomework}>
+        {!migrated ? (
+          <NotMigrated what="Homework" />
+        ) : zone === null || (homework.length > 0 && tracked === null) ? (
+          <Skeleton lines={2} height={80} label="Loading your homework" />
+        ) : homework.length === 0 ? (
+          <EmptyInvite
+            title="No homework right now"
+            action={
+              upcoming.length > 0 ? (
+                <a href="#upcoming" {...studentButton("ghost")}>
+                  Open timetable
+                </a>
+              ) : (
+                <Link href="/student/tutors" {...studentButton("ghost")}>
+                  Book a class
+                </Link>
+              )
+            }
+          >
+            When a tutor sets some after class, it lands here with a due date.
+          </EmptyInvite>
+        ) : (
+          <div className="flex min-w-0 flex-col gap-5">
+            {tracked && !tracked.ok && (
+              <InlineError onRetry={() => setTrackedVersion((version) => version + 1)}>
+                {tracked.error} Your homework is listed without its due dates and anything you handed in.
+              </InlineError>
+            )}
+            {groups.map((group) => (
+              <div key={group.key} className="min-w-0">
+                <h3 className="mb-2 flex items-center gap-2 font-semibold" style={{ color: "var(--ac-ink)" }}>
+                  {group.label}
+                  <span className="ac-num text-[length:var(--ac-text-sm)] font-medium" style={{ color: "var(--ac-ink-3)" }}>
+                    {group.items.length}
+                  </span>
+                </h3>
+                <Panel className="px-4 sm:px-5">
+                  <ul className={list}>{group.items.map((state) => homeworkItem(state, zone))}</ul>
+                </Panel>
+              </div>
+            ))}
+            <p className="max-w-[70ch] text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+              A due date is the one your tutor set when they wrote up the class. Homework set without one has no
+              deadline, so it never shows as overdue. Work you hand in here goes to your tutor to mark.
+            </p>
+          </div>
+        )}
+      </Section>
+
+      <Section id="past" label="Past" count={past.length}>
         {zone === null ? (
           <Skeleton lines={2} height={96} label="Loading your past classes" />
         ) : past.length === 0 ? (
-          <Panel className="px-4 py-4">
-            <p style={{ color: "var(--ac-ink-2)" }}>
-              Classes you have finished will be listed here with what was covered.
-            </p>
-          </Panel>
+          <EmptyInvite title="No finished classes yet">
+            Your finished classes will appear here, with what you covered.
+          </EmptyInvite>
         ) : (
-          <Panel className="px-4">
-            <ul className="divide-y" style={{ borderColor: "var(--ac-line)" }}>
+          <Panel className="px-4 sm:px-5">
+            <ul className={list}>
               {toRate && (
                 <li>
                   <ReviewPrompt
                     tutorName={toRate.tutorName}
                     subject={toRate.subject}
-                    when={formatClassTime(toRate.scheduledAt, zone, now).day.toLowerCase()}
+                    when={dayInline(formatClassTime(toRate.scheduledAt, zone, now).day)}
                     href={`/review/${toRate.tutorSlug}/`}
                   />
                 </li>
               )}
-              {past.map((row) => {
-                const when = formatClassTime(row.scheduledAt, zone, now);
-                const covered = row.topicsCovered?.trim();
-                const rate = Boolean(!row.reviewed && row.tutorSlug && statusOf(row, now) === "attended");
-                const record = recordLink(row);
-                // The admin's no-show charge is stored the same way as a cancel's.
-                const fee = row.status === "cancelled" || row.status === "no_show" ? feeCharged(row) : null;
-                const moved = movedLateFee(row);
-
-                return (
-                  <li key={`${row.kind}-${row.id}`}>
-                    <ClassRow
-                      when={when.label}
-                      subject={row.subject}
-                      tutorName={row.tutorName}
-                      tutorPhotoUrl={row.tutorPhotoUrl}
-                      status={statusOf(row, now)}
-                      detail={
-                        <span className="flex flex-col gap-1">
-                          {row.attendance && (
-                            <span style={{ color: "var(--ac-ink-2)" }}>
-                              {ATTENDANCE_WORD[row.attendance]}
-                            </span>
-                          )}
-                          {covered ? (
-                            <span style={{ color: "var(--ac-ink-2)" }}>
-                              <strong style={{ color: "var(--ac-ink)" }}>Covered:</strong> {covered}
-                            </span>
-                          ) : row.noteWithheld ? (
-                            <span>Your tutor has written a note for this class but not shared it yet.</span>
-                          ) : row.kind === "session" && migrated ? (
-                            <span>No lesson note for this class yet.</span>
-                          ) : null}
-                          {row.homework && <span>Homework was set — it is in the list below.</span>}
-                          {row.status === "cancelled" && row.cancelledBy && CANCELLED_BY[row.cancelledBy] && (
-                            <span>{CANCELLED_BY[row.cancelledBy]}</span>
-                          )}
-                          {row.status === "cancelled" && row.cancellationNote && (
-                            <span>{row.cancellationNote}</span>
-                          )}
-                          {fee && <span>Fee: {fee}</span>}
-                          {moved && <span>{moved}</span>}
-                          {statusOf(row, now) === "unconfirmed" && (
-                            <span>
-                              Nobody has confirmed what happened in this class. Tell us if it did not go
-                              ahead.
-                            </span>
-                          )}
-                        </span>
-                      }
-                      action={
-                        rate || record ? (
-                          <div className="flex min-w-0 flex-col items-stretch gap-1 sm:items-end">
-                            {rate && (
-                              <Link href={`/review/${row.tutorSlug}/`} {...studentButton("ghost")}>
-                                Rate
-                              </Link>
-                            )}
-                            {record}
-                          </div>
-                        ) : undefined
-                      }
-                    />
-                  </li>
-                );
-              })}
+              {past.slice(0, PAST_SHOWN).map((row) => pastItem(row, zone))}
             </ul>
+            {past.length > PAST_SHOWN && (
+              // Native disclosure: every row is already on the page, this only folds the older ones away.
+              <details className="group border-t border-[var(--ac-line)]">
+                <summary
+                  className="flex min-h-12 cursor-pointer items-center font-semibold underline decoration-[1.5px] underline-offset-4"
+                  style={{ color: "var(--ac-navy-500)" }}
+                >
+                  <span className="group-open:hidden">Show all {past.length}</span>
+                  <span className="hidden group-open:inline">Show fewer</span>
+                </summary>
+                <ul className={`${list} border-t border-[var(--ac-line)]`}>
+                  {past.slice(PAST_SHOWN).map((row) => pastItem(row, zone))}
+                </ul>
+              </details>
+            )}
           </Panel>
         )}
       </Section>
 
-      <Section label="Attendance">
+      <Section
+        id="attendance"
+        label="Attendance"
+        action={
+          // The overall figure earns its place only when there is more than one subject to sum.
+          overall && subjects.length > 1 ? (
+            <p className="ac-num text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+              <span className="st-display text-[1.125rem] font-bold" style={{ color: "var(--ac-navy-900)" }}>
+                {overall.rate}%
+              </span>{" "}
+              overall, of {overall.counted} {overall.counted === 1 ? "class" : "classes"}
+            </p>
+          ) : undefined
+        }
+      >
         {!migrated ? (
           <NotMigrated what="Attendance" />
         ) : zone === null ? (
           <Skeleton lines={2} height={96} label="Loading your attendance" />
         ) : subjects.length === 0 ? (
-          <Panel className="px-4 py-4">
-            <p style={{ color: "var(--ac-ink-2)" }}>
-              Nothing has been marked yet. Your tutor marks each class as it finishes, and operations can
-              correct a mark — so this is a record, not a guess. No percentage is shown until there is one.
-            </p>
-          </Panel>
+          <EmptyInvite title="Nothing has been marked yet">
+            Your tutor marks each class when it ends. No percentage is shown until there is a record to count.
+          </EmptyInvite>
         ) : (
-          <Panel className="px-4 py-1">
-            <ul className="divide-y" style={{ borderColor: "var(--ac-line)" }}>
+          <Panel className="px-4 sm:px-5">
+            <ul className={list}>
               {subjects.map(({ subject, summary }) => (
-                <li key={subject} className="py-4">
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                    <p className="min-w-0 flex-1 truncate font-semibold" style={{ color: "var(--ac-ink)" }}>
-                      {subject}
-                    </p>
-                    <p className="ac-num shrink-0 tabular-nums font-semibold" style={{ color: "var(--ac-ink)" }}>
-                      {summary.rate}%
-                      <span className="font-medium" style={{ color: "var(--ac-ink-3)" }}>
-                        {" "}
+                <li key={subject} className="flex flex-col gap-4 py-4 sm:flex-row sm:items-end sm:gap-8">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline justify-between gap-4">
+                      <p className="min-w-0 flex-1 break-words font-semibold" style={{ color: "var(--ac-ink)" }}>
+                        {subject}
+                      </p>
+                      <p className="ac-num shrink-0 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+                        <span className="st-display text-[1.25rem] font-bold" style={{ color: "var(--ac-navy-900)" }}>
+                          {summary.rate}%
+                        </span>{" "}
                         of {summary.counted} {summary.counted === 1 ? "class" : "classes"}
-                      </span>
-                    </p>
-                  </div>
-                  <TrackMeter
-                    className="mt-2"
-                    value={summary.rate}
-                    tone={summary.rate >= 90 ? "ok" : summary.rate >= 75 ? "warn" : "danger"}
-                  />
-                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-                    <StatusDot tone="ok" label={`${summary.present} attended`} />
-                    {summary.late > 0 && <StatusDot tone="warn" label={`${summary.late} late`} />}
-                    {summary.absent > 0 && <StatusDot tone="danger" label={`${summary.absent} absent`} />}
-                    {summary.excused > 0 && <StatusDot tone="idle" label={`${summary.excused} excused`} />}
+                      </p>
+                    </div>
+                    <TrackMeter className="mt-2.5" value={summary.rate} />
+                    <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[length:var(--ac-text-sm)]">
+                      <StatusDot tone="ok" label={`${summary.present} attended`} />
+                      {summary.late > 0 && <StatusDot tone="warn" label={`${summary.late} late`} />}
+                      {summary.absent > 0 && <StatusDot tone="danger" label={`${summary.absent} absent`} />}
+                      {summary.excused > 0 && <StatusDot tone="idle" label={`${summary.excused} excused`} />}
+                    </div>
                   </div>
                   <Grid rows={attendance.filter((row) => row.subject === subject)} now={now} zone={zone} />
                 </li>
               ))}
             </ul>
           </Panel>
-        )}
-      </Section>
-
-      <Section label={`Homework${homework.length ? ` · ${homework.length}` : ""}`}>
-        {!migrated ? (
-          <NotMigrated what="Homework" />
-        ) : zone === null || (homework.length > 0 && tracked === null) ? (
-          <Skeleton lines={2} height={80} label="Loading your homework" />
-        ) : homework.length === 0 ? (
-          <Panel className="px-4 py-4">
-            <p style={{ color: "var(--ac-ink-2)" }}>
-              Nothing set. Homework appears here as soon as your tutor writes it into the lesson note for a
-              class.
-            </p>
-          </Panel>
-        ) : (
-          <>
-            {tracked && !tracked.ok && (
-              <InlineError onRetry={() => setTrackedVersion((version) => version + 1)}>
-                {tracked.error} Your homework is listed without its due dates and anything you handed in.
-              </InlineError>
-            )}
-            <Panel className="px-4">
-              <ul className="divide-y" style={{ borderColor: "var(--ac-line)" }}>
-                {homework.map((row) => {
-                  const { item, markedDone, done, due, overdue } = homeworkState(row);
-                  const set = formatClassTime(row.scheduledAt, zone, now);
-
-                  return (
-                    <li key={`hw-${row.id}`}>
-                      <HomeworkRow
-                        title={row.homework}
-                        subject={`${row.subject} · set in your class on ${set.day.toLowerCase()}`}
-                        due={due ? formatClassTime(due, zone, now).label : undefined}
-                        overdue={overdue}
-                        done={done}
-                        action={
-                          // Handed-in work is settled by the hand-in; its state is shown under the row.
-                          item?.submission ? undefined : (
-                            <button
-                              type="button"
-                              disabled={pending}
-                              onClick={() =>
-                                run(
-                                  { lessonNoteId: row.lessonNoteId ?? "", done: markedDone ? "false" : "true" },
-                                  setHomeworkDoneAction,
-                                )
-                              }
-                              {...studentButton(markedDone ? "ghost" : "primary")}
-                            >
-                              {markedDone ? "Not done after all" : "Mark done"}
-                            </button>
-                          )
-                        }
-                      />
-                      {item && (
-                        <HandIn
-                          homework={item}
-                          zone={zone}
-                          now={now}
-                          onDone={(message) => {
-                            setToast({ message, tone: "ok" });
-                            setTrackedVersion((version) => version + 1);
-                          }}
-                        />
-                      )}
-                      {(boardsBySession.get(row.id) ?? []).map((doubt) => (
-                        <div key={doubt.id} className="mb-3.5 flex min-w-0 flex-col gap-1.5">
-                          <p className="min-w-0 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
-                            You pinned &ldquo;{doubt.text}&rdquo; in class. The board is saved as it was then.
-                          </p>
-                          <BoardStill
-                            sessionId={row.id}
-                            snapshotId={doubt.boardSnapshotId!}
-                            label="Show the board"
-                          />
-                        </div>
-                      ))}
-                    </li>
-                  );
-                })}
-              </ul>
-            </Panel>
-            <p className="mt-2 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
-              A due date is the one your tutor set when they wrote up the class. Homework set without one has no
-              deadline, so it never shows as overdue. Work you hand in here goes to your tutor to mark.
-            </p>
-          </>
         )}
       </Section>
 
@@ -784,21 +818,28 @@ export function ClassesBoard({
         />
       )}
 
-      {toast && (
-        <Toast message={toast.message} tone={toast.tone} onDone={() => setToast(null)} />
-      )}
+      {toast && <Toast message={toast.message} tone={toast.tone} onDone={() => setToast(null)} />}
     </>
   );
 }
 
+/** A day's mark as a cell: the same fills as the legend's dots, so the two read together. */
+const CELL: Record<AttendanceStatus, { fill: string; edge: string }> = {
+  present: { fill: "var(--st-done)", edge: "var(--st-done)" },
+  late: { fill: "var(--st-go)", edge: "var(--st-go)" },
+  absent: { fill: "var(--ac-danger)", edge: "var(--ac-danger)" },
+  excused: { fill: "var(--ac-surface-2)", edge: "var(--ac-line-strong)" },
+};
+
 /**
- * The dot grid — eight weeks, Monday to Sunday, in the viewer's own zone.
+ * The cell grid — eight weeks, one column a week (oldest on the left), Monday
+ * at the top, in the viewer's own zone.
  *
  * Colour never carries the meaning on its own: every cell has a word in its
- * `title` and its `aria-label`, the four statuses differ in shape as well as
- * hue (filled, ringed, outlined), and the `StatusDot` legend above the grid
- * names each one in text. A reader who sees no colour at all still gets the
- * counts from that legend.
+ * `title`, the statuses differ in shape as well as hue (filled, outlined), and
+ * the `StatusDot` legend beside the grid names each one in text with its count.
+ * A reader who sees no colour at all still gets the counts from that legend,
+ * which is why the picture itself is hidden from screen readers.
  */
 function Grid({
   rows,
@@ -811,39 +852,29 @@ function Grid({
 }) {
   const grid = useMemo(() => attendanceGrid(rows, GRID_WEEKS, now, zone), [rows, now, zone]);
 
-  const fill: Record<AttendanceStatus, string> = {
-    present: "var(--ac-green-600)",
-    late: "var(--ac-orange-500)",
-    absent: "var(--ac-danger)",
-    excused: "var(--ac-surface-2)",
-  };
-
   return (
-    <div className="mt-3 flex flex-col gap-1" aria-hidden title={`${grid.from} to ${grid.to}`}>
-      {grid.weeks.map((week) => (
-        <div key={week[0]!.isoDate} className="flex gap-1">
-          {week.map((cell) => (
-            <span
-              key={cell.isoDate}
-              title={
-                cell.status
-                  ? `${cell.isoDate}: ${ATTENDANCE_WORD[cell.status]}`
-                  : `${cell.isoDate}: no class`
-              }
-              className="h-3.5 min-w-0 flex-1 rounded-[2px] border"
-              style={{
-                borderColor: cell.status
-                  ? ATTENDANCE_TONE[cell.status] === "idle"
-                    ? "var(--ac-line-strong)"
-                    : fill[cell.status]
-                  : "var(--ac-line)",
-                background: cell.status ? fill[cell.status] : "transparent",
-                opacity: cell.past ? 1 : 0.45,
-              }}
-            />
-          ))}
-        </div>
-      ))}
+    <div aria-hidden className="shrink-0" title={`${grid.from} to ${grid.to}`}>
+      <p className="mb-1.5 text-[length:var(--ac-text-xs)] font-semibold" style={{ color: "var(--ac-ink-3)" }}>
+        Last {GRID_WEEKS} weeks
+      </p>
+      <div className="flex gap-[3px]">
+        {grid.weeks.map((week) => (
+          <div key={week[0]!.isoDate} className="flex flex-col gap-[3px]">
+            {week.map((cell) => (
+              <span
+                key={cell.isoDate}
+                title={cell.status ? `${cell.isoDate}: ${ATTENDANCE_WORD[cell.status]}` : `${cell.isoDate}: no class`}
+                className="block size-3.5 rounded-[4px] border"
+                style={{
+                  borderColor: cell.status ? CELL[cell.status].edge : "var(--ac-line)",
+                  background: cell.status ? CELL[cell.status].fill : "transparent",
+                  opacity: cell.past ? 1 : 0.45,
+                }}
+              />
+            ))}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

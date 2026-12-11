@@ -18,6 +18,7 @@
  */
 
 import { useMemo, useState, useTransition } from "react";
+import { Check } from "lucide-react";
 
 import { InlineError, NotMigrated, Panel, Section, Toast } from "@/components/student";
 import { CHANNELS, CHANNEL_LABELS, type Channel } from "@/lib/notifications/types";
@@ -83,19 +84,19 @@ export function EmailPreferences({
       <div className="flex flex-col gap-4">
         {byGroup.map(([group, groupEvents]) => (
           <Panel key={group}>
-            <div className="border-b px-4 py-2" style={{ borderColor: "var(--ac-line)" }}>
-              <span className="ac-section">{group}</span>
-            </div>
-            <ul className="divide-y" style={{ borderColor: "var(--ac-line)" }}>
+            <h3 className="border-b px-4 py-3 font-bold sm:px-5" style={{ borderColor: "var(--ac-line)", color: "var(--ac-navy-900)" }}>
+              {group}
+            </h3>
+            <ul className="divide-y divide-[var(--ac-line)]">
               {groupEvents.map((event) => {
                 const picked = chosen[event.type];
                 return (
                   <li
                     key={event.type}
-                    className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3"
+                    className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-5"
                   >
                     <span className="min-w-0 flex-1 basis-[55%]">
-                      <span className="block truncate font-semibold" style={{ color: "var(--ac-ink)" }}>
+                      <span className="block font-semibold" style={{ color: "var(--ac-ink)" }}>
                         {event.label}
                       </span>
                       <span
@@ -127,7 +128,7 @@ export function EmailPreferences({
                             aria-label={`${CHANNEL_LABELS[channel]} for ${event.label}`}
                             disabled={pending}
                             onClick={() => toggle(event, channel)}
-                            className="min-h-11 rounded-[var(--ac-radius-sm)] border px-3 text-[length:var(--ac-text-sm)] font-semibold disabled:opacity-55"
+                            className="inline-flex min-h-11 items-center gap-1.5 rounded-[var(--ac-radius-sm)] border px-3 text-[length:var(--ac-text-sm)] font-semibold disabled:opacity-55"
                             style={
                               on
                                 ? {
@@ -142,8 +143,9 @@ export function EmailPreferences({
                                   }
                             }
                           >
-                            {/* The state is in `aria-checked` and in the line
-                                above, never in the colour alone. */}
+                            {/* The state is in `aria-checked`, in the tick and in
+                                the line above, never in the colour alone. */}
+                            {on && <Check aria-hidden className="size-4 shrink-0" />}
                             {CHANNEL_LABELS[channel]}
                             <span className="sr-only">{on ? " — on" : " — off"}</span>
                           </button>

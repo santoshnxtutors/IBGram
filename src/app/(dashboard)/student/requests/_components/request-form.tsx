@@ -23,11 +23,10 @@ import { postStudentRequest } from "../actions";
 export type Choice = { value: string; label: string };
 export type SubjectOption = Choice & { curriculum: string };
 
-const FIELD =
-  "mt-1.5 block w-full min-w-0 rounded-[var(--ac-radius-sm)] border px-3 py-2 outline-none focus:border-[var(--ac-azure-500)]";
+/** The edge colour comes from theme.css (3:1 for inputs), so only the fill is set here. */
+const FIELD = "mt-1.5 block min-h-11 w-full min-w-0 rounded-[var(--ac-radius-sm)] border px-3 py-2 outline-none";
 
 const FIELD_STYLE = {
-  borderColor: "var(--ac-line-strong)",
   background: "var(--ac-surface)",
   color: "var(--ac-ink)",
 };
@@ -35,10 +34,10 @@ const FIELD_STYLE = {
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="block min-w-0">
-      <span className="ac-section">{label}</span>
+      <span className="block font-semibold">{label}</span>
       {children}
       {hint && (
-        <span className="mt-1 block text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+        <span className="mt-1.5 block text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
           {hint}
         </span>
       )}
@@ -92,7 +91,7 @@ export function RequestForm({
   }
 
   return (
-    <form onSubmit={submit} className="grid min-w-0 gap-4 sm:grid-cols-2">
+    <form onSubmit={submit} className="grid min-w-0 gap-5 sm:grid-cols-2">
       <Field label="Curriculum">
         <select
           name="curriculum"
@@ -200,16 +199,16 @@ export function RequestForm({
         </select>
       </Field>
 
-      <div className="min-w-0 sm:col-span-2">
-        <button type="submit" disabled={busy} {...studentButton("primary")}>
+      <div className="flex min-w-0 flex-col gap-3 border-t border-[var(--ac-line)] pt-5 sm:col-span-2 sm:flex-row sm:items-center sm:gap-5">
+        <button type="submit" disabled={busy} {...studentButton("primary", "w-full shrink-0 sm:w-auto")}>
           {busy ? "Posting…" : "Post request"}
         </button>
-        <p className="mt-2 max-w-[62ch] text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+        <p className="min-w-0 max-w-[62ch] text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
           Tutors see the subject, grade, lessons, area, how soon and budget, with your first initial. Your name,
           email and phone reach a tutor only when you book their proposal.
         </p>
-        {error && <InlineError className="mt-2.5">{error}</InlineError>}
       </div>
+      {error && <InlineError className="min-w-0 sm:col-span-2">{error}</InlineError>}
 
       {posted && <Toast message={posted} onDone={() => setPosted(null)} />}
     </form>

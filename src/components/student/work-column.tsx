@@ -60,7 +60,7 @@ export type WorkItem = {
 function Row({ item }: { item: WorkItem }) {
   return (
     <li>
-      <Spine state={item.tone ?? "attention"} className="py-3.5 pr-1">
+      <Spine state={item.tone ?? "attention"} className="py-4 pr-1">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
           <div className="min-w-0 flex-1">
             <p className="min-w-0 font-semibold" style={{ color: "var(--ac-ink)" }}>
@@ -101,33 +101,32 @@ export function WorkColumn({
 
   if (shown.length === 0) {
     return (
-      <div
-        className={cn("rounded-[var(--ac-radius)] border px-4 py-5", className)}
-        style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface)" }}
-      >
-        <div className="flex items-start gap-3">
+      <div className={cn("st-card px-5 py-5", className)}>
+        <div className="flex items-start gap-3.5">
           {/* A tick, not an empty box. The state IS good news. */}
           <span
             aria-hidden
-            className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-[13px] font-bold"
+            className="grid size-9 shrink-0 place-items-center rounded-full text-[16px] font-bold"
             style={{ background: "var(--ac-ok-50)", color: "var(--ac-ok)" }}
           >
             ✓
           </span>
-          <p className="min-w-0" style={{ color: "var(--ac-ink-2)" }}>
-            {empty}
-          </p>
+          <div className="min-w-0 pt-1.5">
+            <p className="font-bold" style={{ color: "var(--ac-ink)" }}>
+              You&apos;re all caught up.
+            </p>
+            <p className="mt-0.5 min-w-0" style={{ color: "var(--ac-ink-2)" }}>
+              {empty}
+            </p>
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div
-      className={cn("overflow-hidden rounded-[var(--ac-radius)] border px-4", className)}
-      style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface)" }}
-    >
-      <ul className="divide-y" style={{ borderColor: "var(--ac-line)" }}>
+    <div className={cn("st-card px-4 sm:px-5", className)}>
+      <ul className="divide-y divide-[var(--ac-line)]">
         {shown.map((item) => (
           <Row key={item.id} item={item} />
         ))}

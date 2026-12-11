@@ -32,7 +32,7 @@ import type { ClassTone, WeekDay } from "@/lib/student/week";
 
 /** Azure in progress, orange needs you, green settled, danger cancelled (§4.5). */
 const TONES: Record<ClassTone, { fill: string; dot: DotTone; label: string }> = {
-  progress: { fill: "var(--ac-azure-500)", dot: "info", label: "Scheduled" },
+  progress: { fill: "var(--st-progress)", dot: "info", label: "Scheduled" },
   attention: { fill: "var(--ac-orange-500)", dot: "warn", label: "Needs you" },
   settled: { fill: "var(--ac-green-600)", dot: "ok", label: "Done" },
   danger: { fill: "var(--ac-danger)", dot: "danger", label: "Cancelled" },
@@ -69,27 +69,36 @@ export function WeekStrip({ days }: { days: readonly WeekDay[] }) {
   for (const day of days) for (const klass of day.classes) tones.add(klass.tone);
 
   return (
-    <div className="px-2 py-3">
-      <ul className="grid grid-cols-7">
+    <div>
+      <ul className="grid grid-cols-7 gap-0.5">
         {days.map((day) => {
           const shown = day.classes.slice(0, DOT_CAP);
           const hidden = day.classes.length - shown.length;
 
           return (
-            <li key={day.date} className="min-w-0 px-0.5 text-center">
+            <li
+              key={day.date}
+              className="min-w-0 rounded-[var(--ac-radius-sm)] px-0.5 py-2 text-center"
+              style={day.isToday ? { background: "var(--ac-surface-2)" } : undefined}
+            >
               <span aria-hidden className="block">
-                <span className="ac-section block">{day.letter}</span>
                 <span
-                  className="ac-num mx-auto mt-1 flex size-7 items-center justify-center rounded-full tabular-nums font-semibold"
+                  className="block text-[length:var(--ac-text-xs)] font-semibold uppercase"
+                  style={{ color: day.isToday ? "var(--ac-navy-700)" : "var(--ac-ink-3)" }}
+                >
+                  {day.letter}
+                </span>
+                <span
+                  className="ac-num mx-auto mt-1 flex size-8 items-center justify-center rounded-full tabular-nums font-bold"
                   style={
                     day.isToday
-                      ? { background: "var(--ac-navy-500)", color: "var(--ac-ink-on-fill)" }
-                      : { color: "var(--ac-ink-2)" }
+                      ? { background: "var(--st-hero)", color: "var(--st-hero-ink)" }
+                      : { color: "var(--ac-ink)" }
                   }
                 >
                   {day.dayOfMonth}
                 </span>
-                <span className="mt-1.5 flex h-4 items-center justify-center gap-[3px]">
+                <span className="mt-2 flex h-4 items-center justify-center gap-[3px]">
                   {day.classes.length === 0 ? (
                     <span
                       className="block h-[2px] w-2.5 rounded-full"
@@ -100,7 +109,7 @@ export function WeekStrip({ days }: { days: readonly WeekDay[] }) {
                       <span
                         key={klass.id}
                         title={`${klass.subject} · ${klass.time} · ${word(klass.status)}`}
-                        className="block size-[7px] shrink-0 rounded-full"
+                        className="block size-2 shrink-0 rounded-full"
                         style={{ background: TONES[klass.tone].fill }}
                       />
                     ))
@@ -133,7 +142,7 @@ export function WeekStrip({ days }: { days: readonly WeekDay[] }) {
 
       {tones.size > 0 && (
         <div
-          className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t pt-2.5 text-[length:var(--ac-text-sm)]"
+          className="mt-4 flex flex-wrap gap-x-4 gap-y-1 border-t pt-3 text-[length:var(--ac-text-sm)]"
           style={{ borderColor: "var(--ac-line)" }}
         >
           {(Object.keys(TONES) as ClassTone[])

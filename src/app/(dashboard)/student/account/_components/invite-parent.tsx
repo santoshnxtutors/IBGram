@@ -38,7 +38,7 @@ const FIELD =
   "min-h-11 w-full rounded-[var(--ac-radius-sm)] border px-3 outline-none focus:border-[var(--ac-azure-500)]";
 
 const fieldStyle = {
-  borderColor: "var(--ac-line-strong)",
+  borderColor: "var(--st-line-input)",
   background: "var(--ac-surface)",
   color: "var(--ac-ink)",
 } as const;
@@ -126,17 +126,17 @@ export function PendingInvites({ invites, now }: { invites: readonly ParentInvit
   if (invites.length === 0) return null;
 
   return (
-    <Panel className="px-4 py-1">
-      <ul className="divide-y" style={{ borderColor: "var(--ac-line)" }}>
+    <Panel className="px-4 py-1 sm:px-5">
+      <ul className="divide-y divide-[var(--ac-line)]">
         <li className="py-3">
-          <p className="ac-section">INVITES YOU HAVE SENT</p>
+          <p className="ac-section">Invites you have sent</p>
         </li>
         {invites.map((invite) => {
           const state = STATE[invite.state];
           return (
             <li key={invite.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
               <div className="min-w-0 flex-1">
-                <p className="min-w-0 truncate font-semibold" style={{ color: "var(--ac-ink)" }}>
+                <p className="min-w-0 font-semibold" style={{ color: "var(--ac-ink)" }}>
                   {invite.to}
                 </p>
                 <p className="mt-0.5 min-w-0 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
@@ -236,7 +236,8 @@ export function ParentControls({
         >
           <input type="hidden" name="familyId" value={familyId} />
           <input type="hidden" name="parentId" value={parentId} />
-          <button type="submit" disabled={removing} {...studentButton("ghost")}>
+          {/* A long name wraps inside the button rather than pushing past a 360px screen. */}
+          <button type="submit" disabled={removing} {...studentButton("ghost", "whitespace-normal py-2 text-left")}>
             {removing ? "Removing…" : `Remove ${name} from my account`}
           </button>
         </form>

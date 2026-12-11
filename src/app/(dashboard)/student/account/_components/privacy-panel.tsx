@@ -12,6 +12,7 @@
  * Server components. No clock is read below; `now` was fixed by the page.
  */
 import Link from "next/link";
+import { AlertTriangle } from "lucide-react";
 
 import { NotMigrated, Panel, StatusDot, Timestamp, studentButton } from "@/components/student";
 import { recordParentConsent } from "@/lib/student/consent-actions";
@@ -42,8 +43,8 @@ import {
 export function ExportManifest({ manifest }: { manifest: DataExportManifest }) {
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <Panel className="px-4 py-1">
-        <ul className="divide-y" style={{ borderColor: "var(--ac-line)" }}>
+      <Panel className="px-4 py-1 sm:px-5">
+        <ul className="divide-y divide-[var(--ac-line)]">
           {manifest.sections.map((section) => (
             <li key={section.key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
               <p className="min-w-0 flex-1 truncate font-semibold" style={{ color: "var(--ac-ink)" }}>
@@ -65,10 +66,12 @@ export function ExportManifest({ manifest }: { manifest: DataExportManifest }) {
         </ul>
       </Panel>
 
-      <Panel className="px-4 py-1">
-        <ul className="divide-y" style={{ borderColor: "var(--ac-line)" }}>
-          <li className="py-3">
-            <p className="ac-section">NOT IN THE DOWNLOAD</p>
+      <Panel className="px-4 py-1 sm:px-5">
+        <ul className="divide-y divide-[var(--ac-line)]">
+          <li className="py-3.5">
+            <h3 className="font-bold" style={{ color: "var(--ac-navy-900)" }}>
+              Not in the download
+            </h3>
           </li>
           {manifest.excluded.map((item) => (
             <li key={item.key} className="py-3">
@@ -104,19 +107,19 @@ const DISPOSITION: Record<
   { heading: string; lede: string; tone: "danger" | "info" | "idle"; dot: string }
 > = {
   erased: {
-    heading: "GONE COMPLETELY",
+    heading: "Gone completely",
     lede: "Deleted outright. Not archived, not recoverable.",
     tone: "danger",
     dot: "Erased",
   },
   anonymised: {
-    heading: "KEPT WITH YOUR NAME REMOVED",
+    heading: "Kept with your name removed",
     lede: "The record stays, the link to you is cut.",
     tone: "info",
     dot: "Unlinked",
   },
   retained: {
-    heading: "KEPT IN FULL",
+    heading: "Kept in full",
     lede: "Kept, including the name it was issued to, for the reason given.",
     tone: "idle",
     dot: "Kept",
@@ -137,18 +140,26 @@ const ORDER: readonly DeletionItem["disposition"][] = ["erased", "anonymised", "
  * self-service delete on this page, and the window is not promised.
  */
 export function DeletionPlanList({ plan, scheduled = false }: { plan: DeletionPlan; scheduled?: boolean }) {
+  // Inside the Danger zone card on the Account page, so groups are ruled
+  // lists rather than cards of their own: no boxes inside boxes.
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <Panel className="px-4 py-4">
-        <p className="font-semibold" style={{ color: "var(--ac-warn)" }}>
-          {scheduled ? `You have ${plan.windowDays} days to change your mind` : "Deleting cannot be undone"}
-        </p>
-        <p className="mt-1 max-w-[62ch]" style={{ color: "var(--ac-ink-2)" }}>
-          {scheduled
-            ? `When you confirm below, your account is erased ${plan.windowDays} days later. Until then you can sign in and cancel, and nothing is lost. Download a copy of your data first if you want one.`
-            : "Once an account is erased it is gone. Download a copy of your data first if you want one."}
-        </p>
-      </Panel>
+    <div className="flex min-w-0 flex-col gap-6">
+      <div
+        className="flex items-start gap-3 rounded-[var(--ac-radius-sm)] px-4 py-3.5"
+        style={{ background: "var(--ac-danger-50)" }}
+      >
+        <AlertTriangle aria-hidden className="mt-0.5 size-5 shrink-0" style={{ color: "var(--ac-danger)" }} />
+        <div className="min-w-0">
+          <p className="font-semibold" style={{ color: "var(--ac-ink)" }}>
+            {scheduled ? `You have ${plan.windowDays} days to change your mind` : "Deleting cannot be undone"}
+          </p>
+          <p className="mt-1 max-w-[62ch]" style={{ color: "var(--ac-ink-2)" }}>
+            {scheduled
+              ? `When you confirm below, your account is erased ${plan.windowDays} days later. Until then you can sign in and cancel, and nothing is lost. Download a copy of your data first if you want one.`
+              : "Once an account is erased it is gone. Download a copy of your data first if you want one."}
+          </p>
+        </div>
+      </div>
 
       {ORDER.map((disposition) => {
         const items = plan.items.filter((item) => item.disposition === disposition);
@@ -156,15 +167,20 @@ export function DeletionPlanList({ plan, scheduled = false }: { plan: DeletionPl
         const group = DISPOSITION[disposition];
 
         return (
-          <Panel key={disposition} className="px-4 py-1">
-            <ul className="divide-y" style={{ borderColor: "var(--ac-line)" }}>
-              <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
-                <p className="ac-section min-w-0">{group.heading}</p>
-                {/* A word with the dot, never colour alone (§4.1). */}
-                <span className="shrink-0 text-[length:var(--ac-text-sm)]">
-                  <StatusDot tone={group.tone} label={group.dot} />
-                </span>
-              </li>
+          <div key={disposition} className="min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+              <h3 className="min-w-0 font-bold" style={{ color: "var(--ac-ink)" }}>
+                {group.heading}
+              </h3>
+              {/* A word with the dot, never colour alone (§4.1). */}
+              <span className="shrink-0 text-[length:var(--ac-text-sm)]">
+                <StatusDot tone={group.tone} label={group.dot} />
+              </span>
+            </div>
+            <p className="mt-0.5 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+              {group.lede}
+            </p>
+            <ul className="mt-2 divide-y divide-[var(--ac-line)] border-t" style={{ borderColor: "var(--ac-line)" }}>
               {items.map((item) => (
                 <li key={item.key} className="py-3">
                   <p className="min-w-0 font-semibold" style={{ color: "var(--ac-ink)" }}>
@@ -177,11 +193,8 @@ export function DeletionPlanList({ plan, scheduled = false }: { plan: DeletionPl
                   )}
                 </li>
               ))}
-              <li className="py-3 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
-                {group.lede}
-              </li>
             </ul>
-          </Panel>
+          </div>
         );
       })}
     </div>
@@ -234,8 +247,8 @@ export function ConsentList({ state, migrated }: { state: ConsentState; migrated
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <Panel className="px-4 py-1">
-        <ul className="divide-y" style={{ borderColor: "var(--ac-line)" }}>
+      <Panel className="px-4 py-1 sm:px-5">
+        <ul className="divide-y divide-[var(--ac-line)]">
           {state.consents.map((consent) => {
             const copy = CONSENT_LABEL[consent.kind];
             const mark = CONSENT_STATE[consent.state];
@@ -274,7 +287,7 @@ export function ConsentList({ state, migrated }: { state: ConsentState; migrated
       <MinorConsentForm state={state} />
 
       {state.unrecognised.length > 0 && (
-        <Panel className="px-4 py-4">
+        <Panel className="p-5">
           <p className="font-semibold" style={{ color: "var(--ac-ink)" }}>
             Something else is on record
           </p>
@@ -286,8 +299,8 @@ export function ConsentList({ state, migrated }: { state: ConsentState; migrated
         </Panel>
       )}
 
-      <Panel className="px-4 py-4">
-        <p className="ac-section">STAFF READING A CONVERSATION</p>
+      <Panel className="p-5">
+        <p className="ac-section">Staff reading a conversation</p>
         <p className="mt-1.5 max-w-[62ch]" style={{ color: "var(--ac-ink-2)" }}>
           {STAFF_REVIEW_NOTICE}
         </p>
@@ -315,8 +328,8 @@ function MinorConsentForm({ state }: { state: ConsentState }) {
   if (!parental || parental.state === "granted") return null;
 
   return (
-    <Panel className="px-4 py-4">
-      <p className="ac-section">A PARENT OR GUARDIAN AGREEING</p>
+    <Panel className="p-5">
+      <p className="ac-section">A parent or guardian agreeing</p>
       <p className="mt-1.5 max-w-[62ch]" style={{ color: "var(--ac-ink-2)" }}>
         {parental.state === "withdrawn"
           ? "This agreement was withdrawn. Paid bookings on an under-18 account need it, so ask a linked parent to give it again."
@@ -348,8 +361,8 @@ export function ChildConsentForm({
   const who = childName ?? "this student";
   if (status?.state === "granted") {
     return (
-      <Panel className="px-4 py-4">
-        <p className="ac-section">YOUR AGREEMENT FOR {who.toUpperCase()}</p>
+      <Panel className="p-5">
+        <p className="ac-section">Your agreement for {who}</p>
         <p className="mt-1.5 max-w-[62ch]" style={{ color: "var(--ac-ink-2)" }}>
           On record{status.grantedAt !== null && (
             <>
@@ -364,8 +377,8 @@ export function ChildConsentForm({
   }
 
   return (
-    <Panel className="px-4 py-4">
-      <p className="ac-section">AGREE FOR {who.toUpperCase()}</p>
+    <Panel className="p-5">
+      <p className="ac-section">Agree for {who}</p>
       <p className="mt-1.5 max-w-[62ch]" style={{ color: "var(--ac-ink-2)" }}>
         Needed before a paid booking completes if {who} is under 18. Only you can give it — it is recorded on their
         account with your name.

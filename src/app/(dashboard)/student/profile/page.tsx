@@ -21,6 +21,9 @@
  *     and `text-muted-foreground` throughout — theme colours from a different
  *     design system. Tokens now.
  *
+ * Three cards — Photo, Contact, What you study — and one Save. On a phone the
+ * Save sits in a bar above the bottom tabs, so a long form never hides it.
+ *
  * The save confirmation is deliberately NOT a `Toast`: it carries a link to
  * the tutor list, and `Toast`'s own contract is that it never holds
  * information that exists only inside it. A four-second confirmation with the
@@ -30,11 +33,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Camera, CheckCircle2, Trash2 } from "lucide-react";
+import { Camera, Check, CheckCircle2, Trash2 } from "lucide-react";
 
 import { InlineError, PageTitle, Panel, Section, Skeleton, studentButton } from "@/components/student";
 import { NotWhileViewing } from "@/components/dashboard/ViewingAs";
-import { PersonAvatar } from "@/components/tutors/PersonAvatar";
 import { useCurrentUser } from "@/lib/auth/useCurrentUser";
 import {
   fetchMyStudentProfile,
@@ -44,6 +46,8 @@ import {
   type StudentProfileInput,
 } from "@/lib/student/profile";
 import { cn } from "@/lib/utils";
+
+import { Avatar } from "../account/_components/avatar";
 
 const GRADES: Record<StudentProfileInput["curriculum"], string[]> = {
   IB: [
@@ -85,6 +89,9 @@ const EMPTY: StudentProfileInput = {
  * rule that cannot tell them apart should be satisfied rather than argued
  * with — the border utility says the same thing and is unambiguous.
  *
+ * The bottom scroll margin is for phones only: it keeps a focused field clear
+ * of the Save bar that sits above the bottom tabs (WCAG 2.4.11).
+ *
  * NOTE for whoever edits this comment: do NOT write an example Tailwind class
  * here with a placeholder inside the brackets. Tailwind v4 scans the raw file
  * including comments, so an ellipsis inside an arbitrary value is extracted
@@ -94,9 +101,9 @@ const EMPTY: StudentProfileInput = {
  * how this file broke the build once.
  */
 const CONTROL =
-  "min-h-11 w-full min-w-0 rounded-[var(--ac-radius-sm)] border border-[var(--ac-line-strong)] bg-[var(--ac-surface)] px-3 outline-none focus:border-[var(--ac-azure-500)]";
+  "min-h-11 w-full min-w-0 scroll-mb-20 rounded-[var(--ac-radius-sm)] border border-[var(--st-line-input)] bg-[var(--ac-surface)] px-3 outline-none focus:border-[var(--ac-azure-500)] md:scroll-mb-0";
 
-/** A labelled control. `label` is the §4.2 section style: 11px, uppercase. */
+/** A labelled control: the label in ink, the hint under the control. */
 function Field({
   label,
   htmlFor,
@@ -113,11 +120,13 @@ function Field({
   return (
     <div className={cn("min-w-0 space-y-1.5", className)}>
       {htmlFor ? (
-        <label htmlFor={htmlFor} className="ac-section block">
+        <label htmlFor={htmlFor} className="block font-semibold" style={{ color: "var(--ac-ink)" }}>
           {label}
         </label>
       ) : (
-        <span className="ac-section block">{label}</span>
+        <span className="block font-semibold" style={{ color: "var(--ac-ink)" }}>
+          {label}
+        </span>
       )}
       {children}
       {hint && (
@@ -169,9 +178,9 @@ function PhotoPanel() {
 
   return (
     <Section label="Photo">
-      <Panel className="p-4">
+      <Panel className="p-5 sm:p-6">
         <div className="flex flex-wrap items-center gap-5">
-          <PersonAvatar src={user?.avatarUrl} name={name} className="size-20 shrink-0 text-xl" />
+          <Avatar src={user?.avatarUrl} name={name} className="size-20 shrink-0 text-xl" />
           <div className="min-w-0 flex-1 space-y-2.5">
             <input
               ref={fileRef}
@@ -234,6 +243,15 @@ function StudentProfileForm() {
     if (user && user.accountType === "tutor") router.replace("/tutor/profile");
   }, [user, router]);
 
+  // "Add your phone" on Account links to /student/profile#phone. The form is
+  // not on the page until it has loaded, so the browser's own jump finds
+  // nothing; this does it once the fields exist.
+  useEffect(() => {
+    if (loading) return;
+    const id = window.location.hash.slice(1);
+    if (id) document.getElementById(id)?.focus();
+  }, [loading]);
+
   useEffect(() => {
     fetchMyStudentProfile()
       .then(({ profile }) => {
@@ -272,33 +290,46 @@ function StudentProfileForm() {
     }
   };
 
-  if (loading) return <Skeleton lines={4} height={72} label="Loading your profile" />;
+  const title = (
+    <PageTitle
+      title="Your profile"
+      lede="What you study, where you are, and what you are aiming for. Tutors matched to you see this."
+      actions={
+        <Link href="/student/account" {...studentButton("ghost")}>
+          Account settings
+        </Link>
+      }
+    />
+  );
+
+  if (loading) {
+    return (
+      <div className="flex min-w-0 max-w-[920px] flex-col gap-7">
+        {title}
+        <Skeleton lines={3} height={160} label="Loading your profile" />
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-w-0 max-w-[920px] flex-col gap-7">
-      <PageTitle
-        title="Your profile"
-        lede="What you study, where you are, and what you are aiming for. Tutors matched to you see this."
-        actions={
-          <Link href="/student/account" {...studentButton("ghost")}>
-            Account settings
-          </Link>
-        }
-      />
+      {title}
 
       {saved && (
-        <Panel className="px-4 py-3.5">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2" role="status">
-            {/* A glyph and a word, not colour alone (§4.1). */}
-            <CheckCircle2 aria-hidden className="size-4 shrink-0" style={{ color: "var(--ac-ok)" }} />
-            <p className="min-w-0 flex-1 font-semibold" style={{ color: "var(--ac-ok)" }}>
-              Saved. Our team will contact you to match a tutor.
-            </p>
-            <Link href="/student/tutors" {...studentButton("quiet")}>
-              Browse tutors now
-            </Link>
-          </div>
-        </Panel>
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[var(--ac-radius)] px-4 py-3 sm:px-5"
+          style={{ background: "var(--ac-ok-50)" }}
+        >
+          {/* A glyph and a word, not colour alone (§4.1). */}
+          <CheckCircle2 aria-hidden className="size-5 shrink-0" style={{ color: "var(--ac-ok)" }} />
+          <p className="min-w-0 flex-1 font-semibold" style={{ color: "var(--ac-ok)" }}>
+            Saved. Our team will contact you to match a tutor.
+          </p>
+          <Link href="/student/tutors" {...studentButton("quiet")}>
+            Browse tutors now
+          </Link>
+        </div>
       )}
       {error && <InlineError>{error}</InlineError>}
 
@@ -306,7 +337,7 @@ function StudentProfileForm() {
 
       <form onSubmit={submit} className="flex min-w-0 flex-col gap-7">
         <Section label="Contact">
-          <Panel className="grid gap-5 p-4 sm:grid-cols-2">
+          <Panel className="grid gap-5 p-5 sm:grid-cols-2 sm:p-6">
             <Field label="Phone / WhatsApp *" htmlFor="phone">
               <input
                 id="phone"
@@ -368,7 +399,7 @@ function StudentProfileForm() {
         </Section>
 
         <Section label="What you study">
-          <Panel className="grid gap-5 p-4 sm:grid-cols-2">
+          <Panel className="grid gap-5 p-5 sm:grid-cols-2 sm:p-6">
             <Field label="Curriculum *" htmlFor="curriculum">
               <select
                 id="curriculum"
@@ -423,7 +454,7 @@ function StudentProfileForm() {
                   return (
                     <label
                       key={mode}
-                      className="inline-flex min-h-11 cursor-pointer items-center rounded-full border px-4 font-semibold capitalize transition-colors"
+                      className="inline-flex min-h-11 cursor-pointer items-center rounded-full border px-4 font-semibold capitalize transition-colors has-[:focus-visible]:[box-shadow:var(--ac-focus)]"
                       style={
                         on
                           ? {
@@ -450,8 +481,9 @@ function StudentProfileForm() {
                         }
                       />
                       {/* A tick, so the chosen chip is not identified by its
-                          fill alone (§4.1). */}
-                      {on && <span aria-hidden className="mr-1.5">✓</span>}
+                          fill alone (§4.1). The ring is the chip's, because
+                          the checkbox it wraps is visually hidden. */}
+                      {on && <Check aria-hidden className="mr-1.5 size-4 shrink-0" />}
                       {mode}
                     </label>
                   );
@@ -471,7 +503,9 @@ function StudentProfileForm() {
           </Panel>
         </Section>
 
-        <div>
+        {/* On a phone the Save stays in reach, in a bar above the bottom tabs;
+            at the end of the form it settles into place, below the last field. */}
+        <div className="sticky bottom-[calc(var(--student-tabs-h)+env(safe-area-inset-bottom))] z-10 -mx-4 border-t border-[var(--ac-line)] bg-[var(--ac-surface)] px-4 py-3 md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
           <button type="submit" disabled={saving} {...studentButton("primary", "w-full sm:w-auto sm:px-8")}>
             {saving ? "Saving…" : isNew ? "Save profile" : "Save changes"}
           </button>

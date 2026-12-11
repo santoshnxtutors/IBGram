@@ -158,7 +158,7 @@ function parentAccess(household: Household): "manage" | "ask-us" | null {
  */
 function ScopeList({ scope, childName }: { scope: ParentScope; childName: string | null }) {
   return (
-    <ul className="divide-y" style={{ borderColor: "var(--ac-line)" }}>
+    <ul className="divide-y divide-[var(--ac-line)]">
       {scope.verdicts.map((verdict) => (
         <li key={verdict.scope} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-3">
           <div className="min-w-0 flex-1">
@@ -264,7 +264,7 @@ export function FamilyPanel({
 
   if (refusedChild) {
     return (
-      <Panel className="px-4 py-4">
+      <Panel className="p-5">
         <p className="font-semibold" style={{ color: "var(--ac-ink)" }}>
           That is not one of your children
         </p>
@@ -284,7 +284,7 @@ export function FamilyPanel({
   if (households.length === 0) {
     return (
       <div className="flex min-w-0 flex-col gap-4">
-        <Panel className="px-4 py-4">
+        <Panel className="p-5">
           <p className="font-semibold" style={{ color: "var(--ac-ink)" }}>
             No parent is linked to your account
           </p>
@@ -325,10 +325,12 @@ export function FamilyPanel({
       {households.map((household) => {
         const access = parentAccess(household);
         return (
-          <Panel key={household.familyId} className="px-4 py-1">
-            <ul className="divide-y" style={{ borderColor: "var(--ac-line)" }}>
-              <li className="py-3">
-                <p className="ac-section">{household.familyName || "YOUR HOUSEHOLD"}</p>
+          <Panel key={household.familyId} className="px-4 py-1 sm:px-5">
+            <ul className="divide-y divide-[var(--ac-line)]">
+              <li className="py-3.5">
+                <h3 className="font-bold" style={{ color: "var(--ac-navy-900)" }}>
+                  {household.familyName || "Your household"}
+                </h3>
               </li>
               {household.members.map((member) => (
                 <MemberRow
@@ -349,7 +351,7 @@ export function FamilyPanel({
       })}
 
       {options.length > 0 && !viewingAs && (
-        <Panel className="px-4 py-4">
+        <Panel className="p-5">
           <p className="font-semibold" style={{ color: "var(--ac-ink)" }}>
             You are a parent in this household
           </p>
@@ -371,7 +373,7 @@ export function FamilyPanel({
       )}
 
       {viewingAs && scope && (
-        <Panel className="px-4 py-1">
+        <Panel className="px-4 py-1 sm:px-5">
           <ScopeList scope={scope} childName={viewingAs.childName} />
           <ChildPages studentId={viewingAs.studentId} scope={scope} />
         </Panel>
@@ -385,7 +387,7 @@ export function FamilyPanel({
               led by a form nobody is looking for — and the control costs
               nothing until it is opened. */}
           {!sharedHousehold && (
-            <Panel className="px-4 py-4">
+            <Panel className="p-5">
               <details className="group min-w-0">
                 <summary
                   className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 font-semibold"

@@ -9,8 +9,9 @@ import { renderToStaticMarkup } from "react-dom/server";
  * family could find it and no tutor's feed ever had a request in it. The
  * first test fails if the link goes again.
  *
- * It is a task inside Tutors, not a seventh destination: §5 holds the six, the
- * phone bar has room for five tabs, and `e2e/student-shell.spec.ts` pins both.
+ * It is a task inside Tutors, not a destination of its own: the rail holds
+ * the seven, a phone gets four tabs plus "More", and
+ * `e2e/student-shell.spec.ts` pins both.
  * The second test holds the rail to one current link on the request page —
  * two lit links is as wrong as none.
  */
@@ -41,13 +42,22 @@ beforeEach(() => {
 });
 
 describe("Ask for a tutor", () => {
-  it("is linked on the rail and in More on a phone, without becoming a seventh destination", () => {
+  it("is linked on the rail and in More on a phone, without becoming a destination of its own", () => {
     const html = renderToStaticMarkup(<StudentShell name="Aarav">page</StudentShell>);
 
     // Once under Tutors on the rail, once next to Tutors behind "More".
     expect(html.match(/href="\/student\/requests"/g)).toHaveLength(2);
-    expect(STUDENT_NAV).toHaveLength(6);
-    expect(STUDENT_TABS).toHaveLength(5);
+    expect(STUDENT_NAV.map((item) => item.name)).toEqual([
+      "Home",
+      "Classes",
+      "Resources",
+      "Tutors",
+      "Messages",
+      "Payments",
+      "Account",
+    ]);
+    // Home, Classes, Tutors, Messages — "More" is the fifth slot, not a destination.
+    expect(STUDENT_TABS.map((tab) => tab.name)).toEqual(["Home", "Classes", "Tutors", "Messages"]);
   });
 
   it("is the one current link on the rail when the family is on the request page", () => {

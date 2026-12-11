@@ -3,6 +3,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { Panel, studentButton } from "@/components/student";
 import type { StudentClass } from "@/lib/student/classes-loader";
@@ -60,61 +61,70 @@ export function MonthCalendar({
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-3">
+    <div className="flex min-w-0 flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
-        <Link href={hrefFor(-1)} scroll={false} aria-label="Previous month" {...studentButton("ghost")}>
-          ←
+        <Link href={hrefFor(-1)} scroll={false} aria-label="Previous month" {...studentButton("ghost", "w-11 px-0")}>
+          <ChevronLeft aria-hidden className="size-5" />
         </Link>
-        <p className="min-w-0 flex-1 text-center font-semibold" style={{ color: "var(--ac-ink)" }} aria-live="polite">
+        <p
+          className="st-display min-w-0 flex-1 text-center text-[1.125rem] font-bold"
+          style={{ color: "var(--ac-navy-900)" }}
+          aria-live="polite"
+        >
           {monthLabel(month)}
         </p>
-        <Link href={hrefFor(1)} scroll={false} aria-label="Next month" {...studentButton("ghost")}>
-          →
+        <Link href={hrefFor(1)} scroll={false} aria-label="Next month" {...studentButton("ghost", "w-11 px-0")}>
+          <ChevronRight aria-hidden className="size-5" />
         </Link>
       </div>
 
       <Panel>
-        <div
-          aria-hidden
-          className="grid grid-cols-7 border-b"
-          style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface-2)" }}
-        >
+        <div aria-hidden className="grid grid-cols-7 border-b" style={{ borderColor: "var(--ac-line)" }}>
           {WEEKDAYS.map((letter, index) => (
-            <span key={index} className="ac-section py-1.5 text-center">
+            <span
+              key={index}
+              className="py-2 text-center text-[length:var(--ac-text-xs)] font-semibold"
+              style={{ color: "var(--ac-ink-3)" }}
+            >
               {letter}
             </span>
           ))}
         </div>
-        <div className="grid grid-cols-7">
+        {/* A 1px gap over a line-coloured ground draws the grid lines, so no cell edge doubles up. */}
+        <div className="grid grid-cols-7 gap-px" style={{ background: "var(--ac-line)" }}>
           {weeks.flat().map((day) => {
             const count = day.classes.length;
             const selected = day.isoDate === picked;
+            const isToday = day.isoDate === today;
             return (
               <button
                 key={day.isoDate}
                 type="button"
                 onClick={() => setPicked(day.isoDate)}
                 aria-pressed={selected}
-                aria-label={`${longDate(day.isoDate)}${day.isoDate === today ? ", today" : ""}: ${
+                aria-label={`${longDate(day.isoDate)}${isToday ? ", today" : ""}: ${
                   count === 0 ? "no classes" : count === 1 ? "1 class" : `${count} classes`
                 }`}
-                className="flex min-h-[52px] min-w-0 flex-col items-center gap-1 border-b border-r py-1.5"
+                className="flex min-h-14 min-w-0 flex-col items-center gap-1 py-1.5"
                 style={{
-                  borderColor: "var(--ac-line)",
-                  background: selected ? "var(--ac-surface-2)" : "transparent",
+                  background: selected ? "var(--ac-surface-2)" : day.inMonth ? "var(--ac-surface)" : "var(--ac-canvas)",
                   boxShadow: selected ? "inset 0 0 0 2px var(--ac-navy-500)" : undefined,
                   color: day.inMonth ? "var(--ac-ink)" : "var(--ac-ink-3)",
                 }}
               >
                 <span
-                  className="ac-num tabular-nums text-[length:var(--ac-text-sm)]"
-                  style={{ fontWeight: day.isoDate === today ? 700 : 400 }}
+                  className="ac-num grid size-7 place-items-center rounded-full text-[length:var(--ac-text-sm)]"
+                  style={
+                    isToday
+                      ? { fontWeight: 700, color: "var(--ac-navy-900)", boxShadow: "inset 0 0 0 1.5px var(--ac-navy-500)" }
+                      : undefined
+                  }
                 >
                   {Number(day.isoDate.slice(8))}
                 </span>
                 {count > 0 && (
                   <span
-                    className="ac-num rounded-full px-1.5 text-[11px] font-semibold leading-[17px]"
+                    className="ac-num min-w-5 rounded-full px-1.5 text-center text-[length:var(--ac-text-xs)] font-semibold leading-[18px]"
                     style={{ background: "var(--ac-navy-500)", color: "var(--ac-ink-on-fill)" }}
                   >
                     {count}
@@ -127,7 +137,7 @@ export function MonthCalendar({
       </Panel>
 
       <div className="flex min-w-0 flex-col gap-2">
-        <p className="ac-section">
+        <p className="font-semibold" style={{ color: "var(--ac-ink)" }}>
           {longDate(picked)}
           {picked === today ? " · Today" : ""}
         </p>

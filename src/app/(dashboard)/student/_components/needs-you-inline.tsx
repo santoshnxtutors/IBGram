@@ -63,7 +63,7 @@ export function RateInline({
   return (
     <form onSubmit={submit} aria-label={`Rate your class with ${tutorName}`}>
       <fieldset>
-        <legend className="ac-section">YOUR RATING</legend>
+        <legend className="ac-section">Your rating</legend>
         <div className="mt-1.5 flex gap-1">
           {[1, 2, 3, 4, 5].map((value) => (
             <button
@@ -81,11 +81,11 @@ export function RateInline({
         </div>
       </fieldset>
       <label className="mt-3 block">
-        <span className="ac-section">YOUR NAME</span>
+        <span className="ac-section">Your name</span>
         <input value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={120} className={fieldClass} style={fieldStyle} />
       </label>
       <label className="mt-3 block">
-        <span className="ac-section">WHAT WAS THE CLASS LIKE?</span>
+        <span className="ac-section">What was the class like?</span>
         <textarea
           value={quote}
           onChange={(e) => setQuote(e.target.value)}
@@ -114,9 +114,9 @@ export const INLINE_PROFILE_FIELDS = ["phone", "subjects", "goals"] as const;
 type InlineField = (typeof INLINE_PROFILE_FIELDS)[number];
 
 const PROFILE_LABEL: Record<InlineField, string> = {
-  phone: "CONTACT NUMBER",
-  subjects: "SUBJECTS (COMMA SEPARATED)",
-  goals: "YOUR GOALS",
+  phone: "Contact number",
+  subjects: "Subjects (separate them with commas)",
+  goals: "Your goals",
 };
 
 export function ProfileInline({

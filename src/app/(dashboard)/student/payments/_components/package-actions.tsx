@@ -368,7 +368,7 @@ function RefundRequest({
 
           {quote.eligible && !deskReady && (
             <p className="mt-2.5 min-w-0 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
-              Refund requests are not switched on here yet.{" "}
+              You can&apos;t send a refund request from this page yet.{" "}
               <Link
                 href="/student/messages"
                 className="font-semibold underline underline-offset-2"
@@ -383,7 +383,7 @@ function RefundRequest({
           {quote.eligible && deskReady ? (
             <form onSubmit={submit} className="mt-3 min-w-0">
               <label className="block min-w-0">
-                <span className="ac-section">WHY YOU ARE ASKING (REQUIRED)</span>
+                <span className="ac-section">Why you are asking (required)</span>
                 <textarea
                   name="note"
                   rows={3}
@@ -392,7 +392,7 @@ function RefundRequest({
                   maxLength={1000}
                   className="mt-1.5 block w-full min-w-0 rounded-[var(--ac-radius-sm)] border p-2.5"
                   style={{
-                    borderColor: "var(--ac-line-strong)",
+                    borderColor: "var(--st-line-input)",
                     background: "var(--ac-surface)",
                     color: "var(--ac-ink)",
                   }}

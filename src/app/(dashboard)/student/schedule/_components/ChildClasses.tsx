@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import {
   ClassRow,
+  EmptyInvite,
   MetricRail,
   NotMigrated,
   Panel,
@@ -20,9 +21,10 @@ import {
   type AttendanceStatus,
 } from "@/lib/student/attendance";
 import type { StudentClass } from "@/lib/student/classes-loader";
-import { formatClassTime, viewerTimeZone } from "@/lib/student/timezone";
+import { viewerTimeZone } from "@/lib/student/timezone";
 
 import { endOf, statusOf } from "./row-state";
+import { When, whenLabel } from "./when";
 
 /**
  * A parent's view of a child's classes (`/student/schedule?child=`): the
@@ -118,24 +120,26 @@ export function ChildClasses({
     });
   }
 
+  const list = "divide-y divide-[var(--ac-line)]";
+
   return (
     <>
       <MetricRail metrics={metrics} />
 
-      <Section label={`Upcoming${upcoming.length ? ` · ${upcoming.length}` : ""}`}>
+      <Section label="Upcoming" count={upcoming.length}>
         {zone === null ? (
-          <Skeleton lines={2} height={96} label="Working out your local times" />
+          <Skeleton lines={2} height={104} label="Working out your local times" />
         ) : upcoming.length === 0 ? (
-          <Panel className="px-4 py-4">
-            <p style={{ color: "var(--ac-ink-2)" }}>Nothing is booked for {childName} right now.</p>
-          </Panel>
+          <EmptyInvite title="Nothing booked right now">
+            When a class is booked for {childName}, it appears here with its time in your time zone.
+          </EmptyInvite>
         ) : (
-          <Panel className="px-4">
-            <ul className="divide-y" style={{ borderColor: "var(--ac-line)" }}>
+          <Panel className="px-4 sm:px-5">
+            <ul className={list}>
               {upcoming.map((row) => (
                 <li key={`${row.kind}-${row.id}`}>
                   <ClassRow
-                    when={formatClassTime(row.scheduledAt, zone, now).label}
+                    when={<When at={row.scheduledAt} zone={zone} now={now} />}
                     subject={row.subject}
                     tutorName={row.tutorName}
                     tutorPhotoUrl={row.tutorPhotoUrl}
@@ -155,18 +159,16 @@ export function ChildClasses({
         )}
       </Section>
 
-      <Section label={`Past${past.length ? ` · ${past.length}` : ""}`}>
+      <Section label="Past" count={past.length}>
         {zone === null ? (
           <Skeleton lines={2} height={96} label="Loading past classes" />
         ) : past.length === 0 ? (
-          <Panel className="px-4 py-4">
-            <p style={{ color: "var(--ac-ink-2)" }}>
-              Classes {childName} has finished will be listed here with what was covered.
-            </p>
-          </Panel>
+          <EmptyInvite title="No finished classes yet">
+            Classes {childName} has finished will appear here, with what was covered.
+          </EmptyInvite>
         ) : (
-          <Panel className="px-4">
-            <ul className="divide-y" style={{ borderColor: "var(--ac-line)" }}>
+          <Panel className="px-4 sm:px-5">
+            <ul className={list}>
               {past.map((row) => {
                 // Both come off the lesson note only when the tutor shared it
                 // with the family; the loader leaves them null otherwise.
@@ -175,7 +177,7 @@ export function ChildClasses({
                 return (
                   <li key={`${row.kind}-${row.id}`}>
                     <ClassRow
-                      when={formatClassTime(row.scheduledAt, zone, now).label}
+                      when={whenLabel(row.scheduledAt, zone, now)}
                       subject={row.subject}
                       tutorName={row.tutorName}
                       tutorPhotoUrl={row.tutorPhotoUrl}
@@ -212,35 +214,27 @@ export function ChildClasses({
         {!migrated ? (
           <NotMigrated what="Attendance" />
         ) : subjects.length === 0 ? (
-          <Panel className="px-4 py-4">
-            <p style={{ color: "var(--ac-ink-2)" }}>
-              Nothing has been marked yet. The tutor marks each class as it finishes, so no percentage is shown
-              until there is a record to show.
-            </p>
-          </Panel>
+          <EmptyInvite title="Nothing has been marked yet">
+            The tutor marks each class when it ends, so no percentage is shown until there is a record to count.
+          </EmptyInvite>
         ) : (
-          <Panel className="px-4 py-1">
-            <ul className="divide-y" style={{ borderColor: "var(--ac-line)" }}>
+          <Panel className="px-4 sm:px-5">
+            <ul className={list}>
               {subjects.map(({ subject, summary }) => (
                 <li key={subject} className="py-4">
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                    <p className="min-w-0 flex-1 truncate font-semibold" style={{ color: "var(--ac-ink)" }}>
+                  <div className="flex items-baseline justify-between gap-4">
+                    <p className="min-w-0 flex-1 break-words font-semibold" style={{ color: "var(--ac-ink)" }}>
                       {subject}
                     </p>
-                    <p className="ac-num shrink-0 tabular-nums font-semibold" style={{ color: "var(--ac-ink)" }}>
-                      {summary.rate}%
-                      <span className="font-medium" style={{ color: "var(--ac-ink-3)" }}>
-                        {" "}
-                        of {summary.counted} {summary.counted === 1 ? "class" : "classes"}
-                      </span>
+                    <p className="ac-num shrink-0 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+                      <span className="st-display text-[1.25rem] font-bold" style={{ color: "var(--ac-navy-900)" }}>
+                        {summary.rate}%
+                      </span>{" "}
+                      of {summary.counted} {summary.counted === 1 ? "class" : "classes"}
                     </p>
                   </div>
-                  <TrackMeter
-                    className="mt-2"
-                    value={summary.rate}
-                    tone={summary.rate >= 90 ? "ok" : summary.rate >= 75 ? "warn" : "danger"}
-                  />
-                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <TrackMeter className="mt-2.5" value={summary.rate} />
+                  <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[length:var(--ac-text-sm)]">
                     <StatusDot tone="ok" label={`${summary.present} attended`} />
                     {summary.late > 0 && <StatusDot tone="warn" label={`${summary.late} late`} />}
                     {summary.absent > 0 && <StatusDot tone="danger" label={`${summary.absent} absent`} />}

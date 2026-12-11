@@ -144,7 +144,7 @@ export function NotificationBell({
         )}
         <span className="sr-only">
           {rows === null
-            ? "Notifications are not switched on yet"
+            ? "Notifications are not available yet"
             : count > 0
               ? `Notifications, ${count} unread`
               : "Notifications"}
@@ -171,7 +171,7 @@ export function NotificationBell({
               className="flex items-center justify-between gap-3 border-b px-3 py-1.5"
               style={{ borderColor: "var(--ac-line)" }}
             >
-              <h2 className="ac-section">NOTIFICATIONS</h2>
+              <h2 className="st-h2 text-[1rem]">Notifications</h2>
               {unreadIds.length > 0 && (
                 <button
                   type="button"
@@ -188,8 +188,8 @@ export function NotificationBell({
               // Not `<NotMigrated />`: that is a bordered box and this is
               // already inside one — §4 forbids the card-in-a-card. Same words.
               <p className="px-3 py-4" style={{ color: "var(--ac-ink-2)" }}>
-                Notifications are not switched on yet. The database migration for them has not run on this
-                environment — nothing is lost, and they will appear here once it does.
+                Notifications aren&apos;t available yet. Class reminders, replies from your tutor and payment
+                receipts will arrive here once they&apos;re switched on.
               </p>
             ) : !zone ? (
               <div className="p-3">

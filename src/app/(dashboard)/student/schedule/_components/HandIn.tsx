@@ -8,6 +8,7 @@ import { formatClassTime } from "@/lib/student/timezone";
 import type { HomeworkFile, MyHomework } from "@/lib/tutor/homework";
 
 import { handInHomeworkAction } from "./homework-actions";
+import { dayInline } from "./when";
 
 /**
  * Under one tracked homework: the tutor's files, what was handed in, the
@@ -22,14 +23,14 @@ const quiet = { color: "var(--ac-ink-3)" };
 
 function FileLinks({ files }: { files: HomeworkFile[] }) {
   return (
-    <ul className="flex flex-col gap-1">
+    <ul className="flex flex-col">
       {files.map((file) => (
-        <li key={file.url} className="min-w-0 truncate">
+        <li key={file.url} className="min-w-0">
           <a
             href={file.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="underline underline-offset-2"
+            className="inline-flex min-h-11 max-w-full items-center break-all font-semibold underline decoration-[1.5px] underline-offset-4"
             style={{ color: "var(--ac-navy-500)" }}
           >
             {file.name}
@@ -71,13 +72,16 @@ export function HandIn({
     });
   }
 
-  const when = handedIn ? formatClassTime(handedIn.submittedAt, zone, now).label : null;
+  const submitted = handedIn ? formatClassTime(handedIn.submittedAt, zone, now) : null;
+  const when = submitted ? `${dayInline(submitted.day)}, ${submitted.time} ${submitted.zoneLabel}` : null;
 
   return (
-    <div className="mb-3.5 flex min-w-0 flex-col gap-2 text-[length:var(--ac-text-sm)]">
+    <div className="flex min-w-0 flex-col gap-2.5">
       {homework.files.length > 0 && (
         <div className="min-w-0">
-          <p style={quiet}>From your tutor:</p>
+          <p className="text-[length:var(--ac-text-sm)] font-semibold" style={{ color: "var(--ac-ink-2)" }}>
+            Files from your tutor
+          </p>
           <FileLinks files={homework.files} />
         </div>
       )}
@@ -87,16 +91,18 @@ export function HandIn({
           <div className="flex min-w-0 flex-col gap-1">
             <StatusDot tone="ok" label={handedIn.mark ? `Marked: ${handedIn.mark}` : "Marked"} />
             {handedIn.feedback && (
-              <p className="whitespace-pre-line" style={{ color: "var(--ac-ink-2)" }}>
+              <p className="max-w-[68ch] whitespace-pre-line" style={{ color: "var(--ac-ink-2)" }}>
                 {handedIn.feedback}
               </p>
             )}
-            <p style={quiet}>You handed it in {when}.</p>
+            <p className="text-[length:var(--ac-text-sm)]" style={quiet}>
+              You handed it in {when}.
+            </p>
           </div>
         ) : (
           <div className="flex min-w-0 flex-col gap-1">
             <StatusDot tone="info" label="Waiting for your tutor's mark" />
-            <p style={quiet}>
+            <p className="text-[length:var(--ac-text-sm)]" style={quiet}>
               You handed it in {when}.
               {/* A review of an earlier version stays readable, and is labelled as such. */}
               {(handedIn.mark || handedIn.feedback) &&
@@ -106,19 +112,27 @@ export function HandIn({
         ))}
 
       {open ? (
-        <form action={submit} className="flex min-w-0 flex-col gap-2.5">
+        <form
+          action={submit}
+          className="flex min-w-0 flex-col gap-3 rounded-[var(--ac-radius-sm)] p-3.5"
+          style={{ background: "var(--ac-surface-2)" }}
+        >
           <div className="flex min-w-0 flex-col gap-1.5">
-            <label htmlFor={`answer-${homework.id}`} className="ac-section">
+            <label
+              htmlFor={`answer-${homework.id}`}
+              className="text-[length:var(--ac-text-sm)] font-semibold"
+              style={{ color: "var(--ac-ink-2)" }}
+            >
               Your answer — optional if you attach your work
             </label>
             <textarea
               id={`answer-${homework.id}`}
               name="body"
               maxLength={4000}
-              rows={3}
+              rows={4}
               defaultValue={handedIn?.body ?? ""}
-              className="w-full rounded-[var(--ac-radius-sm)] border px-2.5 py-2 max-md:text-[16px]"
-              style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" }}
+              className="w-full rounded-[var(--ac-radius-sm)] border px-3 py-2.5 leading-relaxed max-md:text-[16px]"
+              style={{ borderColor: "var(--st-line-input)", background: "var(--ac-surface)", color: "var(--ac-ink)" }}
             />
           </div>
           <HomeworkFiles

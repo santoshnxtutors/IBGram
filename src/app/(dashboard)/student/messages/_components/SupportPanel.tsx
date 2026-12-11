@@ -20,7 +20,7 @@
  */
 
 import { useState, useTransition } from "react";
-import { Headset, Paperclip, Send } from "lucide-react";
+import { AlertTriangle, Headset, Paperclip, Send } from "lucide-react";
 
 import {
   EmptyInvite,
@@ -198,7 +198,7 @@ export function SupportPanel({ data }: { data: StudentSupport }) {
         placeholder="A class, an invoice, a tutor, anything at all."
         className="min-w-0 rounded-[var(--ac-radius-sm)] border px-3 py-2.5"
         style={{
-          borderColor: "var(--ac-line-strong)",
+          borderColor: "var(--st-line-input)",
           background: "var(--ac-surface)",
           color: "var(--ac-ink)",
         }}
@@ -208,7 +208,7 @@ export function SupportPanel({ data }: { data: StudentSupport }) {
         // The reason, never a silently greyed box. The string is the shared
         // contract's, so this page cannot drift from the rule that produced it.
         <p className="flex items-start gap-2" style={{ color: "var(--ac-warn)" }}>
-          <span aria-hidden>!</span>
+          <AlertTriangle aria-hidden className="mt-1 size-4 shrink-0" />
           <span className="min-w-0">{refusal}</span>
         </p>
       ) : (
@@ -237,7 +237,7 @@ export function SupportPanel({ data }: { data: StudentSupport }) {
       {error && <InlineError className="mb-3">{error}</InlineError>}
 
       {data.closedSupport && (
-        <Panel className="mb-4 px-4 py-3">
+        <Panel className="mb-4 px-4 py-3.5">
           <p className="font-semibold" style={{ color: "var(--ac-ink)" }}>
             Your last conversation was marked resolved
           </p>

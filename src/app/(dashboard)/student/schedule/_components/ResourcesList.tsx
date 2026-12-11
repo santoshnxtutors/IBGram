@@ -36,8 +36,8 @@ export function ResourcesList({ rows }: { rows: ResourceRow[] }) {
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <label className="flex flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-4">
+      <label className="flex max-w-md flex-col gap-1.5">
         <span className="text-[length:var(--ac-text-sm)] font-semibold" style={{ color: "var(--ac-ink-2)" }}>
           Search resources
         </span>
@@ -47,8 +47,8 @@ export function ResourcesList({ rows }: { rows: ResourceRow[] }) {
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Title or subject"
           maxLength={100}
-          className="min-h-11 w-full rounded-[var(--ac-radius-sm)] border px-3"
-          style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" }}
+          className="min-h-11 w-full rounded-[var(--ac-radius-sm)] border px-3.5"
+          style={{ borderColor: "var(--st-line-input)", background: "var(--ac-surface)", color: "var(--ac-ink)" }}
         />
       </label>
 
@@ -64,35 +64,41 @@ export function ResourcesList({ rows }: { rows: ResourceRow[] }) {
           No resource has &ldquo;{query.trim()}&rdquo; in its title or subject.
         </EmptyInvite>
       ) : (
-        <Panel className="px-4">
-          <ul className="divide-y" style={{ borderColor: "var(--ac-line)" }}>
-            {[...bySubject.entries()].map(([subject, group]) => (
-              <li key={subject} className="py-3.5">
-                <p className="ac-section">{subject}</p>
-                <ul className="mt-1.5 flex flex-col gap-1.5">
-                  {group.map((row) => (
-                    <li key={row.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-                      <span className="min-w-0 flex-1 truncate" style={{ color: "var(--ac-ink)" }}>
-                        {row.title}
+        <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+          {[...bySubject.entries()].map(([subject, group]) => (
+            <Panel key={subject} className="px-4 pt-4 sm:px-5">
+              <h3 className="flex items-baseline gap-2 font-semibold" style={{ color: "var(--ac-ink)" }}>
+                <span className="min-w-0 break-words">{subject}</span>
+                <span className="ac-num text-[length:var(--ac-text-sm)] font-medium" style={{ color: "var(--ac-ink-3)" }}>
+                  {group.length}
+                </span>
+              </h3>
+              <ul className="mt-1 divide-y divide-[var(--ac-line)]">
+                {group.map((row) => (
+                  <li key={row.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
+                    <span className="min-w-0 flex-1 break-words" style={{ color: "var(--ac-ink)" }}>
+                      {row.title}
+                    </span>
+                    {row.url ? (
+                      <a href={row.url} target="_blank" rel="noopener noreferrer" {...studentButton("quiet", "shrink-0")}>
+                        {row.kind === "link" ? "Open" : "Download"}
+                      </a>
+                    ) : (
+                      // A file whose asset row has gone keeps its name and loses its link:
+                      // a "Download" that 404s the night before a test is worse than saying so.
+                      <span
+                        className="inline-flex min-h-11 shrink-0 items-center text-[length:var(--ac-text-sm)]"
+                        style={{ color: "var(--ac-ink-3)" }}
+                      >
+                        No longer available
                       </span>
-                      {row.url ? (
-                        <a href={row.url} target="_blank" rel="noopener noreferrer" {...studentButton("quiet", "shrink-0")}>
-                          {row.kind === "link" ? "Open" : "Download"}
-                        </a>
-                      ) : (
-                        // A file whose asset row has gone keeps its name and loses its link:
-                        // a "Download" that 404s the night before a test is worse than saying so.
-                        <span className="shrink-0 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
-                          No longer available
-                        </span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ul>
-        </Panel>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          ))}
+        </div>
       )}
     </div>
   );

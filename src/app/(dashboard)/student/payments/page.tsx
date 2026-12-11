@@ -1,20 +1,24 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { AlertCircle, CheckCircle2, Clock3, type LucideIcon } from "lucide-react";
 
 import {
   EmptyInvite,
   InvoiceRow,
-  MetricRail,
   Money,
   NotMigrated,
   PackageCard,
   PageTitle,
   Panel,
   ParentBand,
+  Ref,
   Section,
+  StatusDot,
+  TrackMeter,
+  formatMoney,
   studentButton,
+  type DotTone,
   type InvoiceStatus,
-  type Metric,
 } from "@/components/student";
 import { getServerUser } from "@/lib/auth/server";
 import { fulfilPackage } from "@/lib/booking/checkout-loader";
@@ -80,11 +84,12 @@ import { refundPolicy } from "./policy";
  */
 export const dynamic = "force-dynamic";
 
-const INVOICE_STATUS: Record<string, InvoiceStatus> = {
-  paid: "paid",
-  issued: "due",
+/** An invoice's state as a word and a dot. The word carries it; the dot is the glance. */
+const INVOICE_STATUS: Record<string, { word: string; tone: DotTone }> = {
+  paid: { word: "Paid", tone: "ok" },
+  issued: { word: "Due", tone: "info" },
   // Voided: cancelled, not refunded. A refund is a payment's state, not an invoice's.
-  void: "cancelled",
+  void: { word: "Cancelled", tone: "idle" },
 };
 
 const PAYMENT_STATUS: Record<string, InvoiceStatus> = {
@@ -124,10 +129,47 @@ const INVOICE_BACK: Record<keyof typeof RENEWAL_BACK, readonly [string, string]>
   failed: ["The payment did not go through", "Nothing was charged. Press Pay now on the invoice to try again."],
 };
 
+/** The look of the banner back from Checkout. Its words stay in the two tables above. */
+const BACK_LOOK: Record<keyof typeof RENEWAL_BACK, { icon: LucideIcon; tint: string; mark: string }> = {
+  paid: { icon: CheckCircle2, tint: "var(--ac-ok-50)", mark: "var(--ac-ok)" },
+  pending: { icon: Clock3, tint: "var(--ac-surface-2)", mark: "var(--ac-navy-500)" },
+  failed: { icon: AlertCircle, tint: "var(--ac-danger-50)", mark: "var(--ac-danger)" },
+};
+
+/** Payment history rows shown before "Show all". */
+const HISTORY_SHOWN = 5;
+
 const day = (value: Date | null) =>
   value
     ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(value)
     : null;
+
+/**
+ * A big money figure: the digits in the display face, the currency sign
+ * smaller beside them, as on a statement. Same digits `Money` prints.
+ */
+function Figure({ amount, currency }: { amount: number; currency: string }) {
+  const text = formatMoney(amount, currency);
+  const sign = /^[^\d-]*/.exec(text)?.[0] ?? "";
+  return (
+    <span className="whitespace-nowrap">
+      {sign && <span className="mr-1 text-[0.55em] font-semibold">{sign.trim()}</span>}
+      {text.slice(sign.length)}
+    </span>
+  );
+}
+
+/** A status as a word chip: never colour alone. */
+function StatusChip({ word, tone }: { word: string; tone: DotTone }) {
+  return (
+    <span
+      className="inline-flex min-h-7 items-center rounded-full px-2.5 text-[length:var(--ac-text-sm)] font-semibold"
+      style={{ background: "var(--ac-surface-2)" }}
+    >
+      <StatusDot tone={tone} label={word} />
+    </span>
+  );
+}
 
 /**
  * What renewing this package would cost, or null.
@@ -241,38 +283,85 @@ export default async function StudentPaymentsPage({
   const requestByPackage = new Map(terms.requests.map((row) => [row.packageId, row]));
 
   const active = money.packages.filter((row) => row.status === "active");
-  const spent = money.payments.filter((row) => row.status === "paid" || row.status === "success");
   const unpaid = money.invoices.filter((row) => row.status === "issued");
 
-  const metrics: Metric[] = [
-    {
-      id: "sessions",
-      label: "Sessions left",
-      value: money.sessionsLeft,
-      hint: active.length ? `across ${active.length} ${active.length === 1 ? "package" : "packages"}` : "no active package",
-      tone: money.sessionsLeft === 0 && active.length > 0 ? "attention" : "default",
-    },
-    {
-      id: "outstanding",
-      label: "To pay",
-      value: money.outstanding,
-      hint: money.outstanding === 1 ? "invoice" : "invoices",
-      tone: money.outstanding > 0 ? "attention" : "default",
-    },
-    { id: "receipts", label: "Payments made", value: spent.length },
-  ];
+  // The Balance card's figures, from the rows already on the page.
+  const sessionsTotal = active.reduce((sum, row) => sum + Math.max(0, row.sessionsTotal), 0);
+  const firstEnd = active
+    .map((row) => row.expiresAt)
+    .filter((value): value is Date => value !== null)
+    .sort((a, b) => a.getTime() - b.getTime())[0];
+  // Owed per currency: two currencies are never added into one figure.
+  const owed = new Map<string, number>();
+  for (const row of unpaid) {
+    const value = Number(row.total);
+    if (Number.isFinite(value)) owed.set(row.currency, (owed.get(row.currency) ?? 0) + value);
+  }
+  const byDue = [...unpaid].sort(
+    (a, b) => (a.dueAt?.getTime() ?? Number.MAX_SAFE_INTEGER) - (b.dueAt?.getTime() ?? Number.MAX_SAFE_INTEGER),
+  );
+  /**
+   * The one orange Pay now on the page: the invoice due soonest that can be
+   * paid online. It sits in the Balance card, so its row below does not repeat
+   * it — every payable invoice still has exactly one Pay now.
+   */
+  const featured = byDue.find((row) => payableOnline(row)) ?? null;
+  const nextDue = byDue[0]?.dueAt ?? null;
+
+  const historyRow = (row: (typeof money.payments)[number]) => (
+    <li key={row.id}>
+      <InvoiceRow
+        reference={row.orderId}
+        when={day(row.paidAt ?? row.createdAt)}
+        amount={row.amount}
+        currency={row.currency}
+        status={PAYMENT_STATUS[row.status] ?? "due"}
+        detail={
+          [
+            row.paidFor && `For ${row.paidFor}`,
+            row.bought,
+            row.tutorName,
+            row.note,
+            row.method,
+            row.refund && (REFUND_WORDS[row.refund.status] ?? `Refund ${row.refund.status}`),
+          ]
+            .filter(Boolean)
+            .join(" · ") || undefined
+        }
+        action={
+          /**
+           * The result page re-reads the real status from Razorpay and
+           * renders the downloadable invoice. It needs no session, so this is
+           * also the link to forward to whoever paid.
+           */
+          <a href={`/payment/?order_id=${row.orderId}`} {...studentButton("ghost")}>
+            {ORDER_ACTION[row.status] ?? "Details"}
+          </a>
+        }
+      />
+    </li>
+  );
+
+  const BackIcon = paid ? BACK_LOOK[paid].icon : null;
 
   return (
-    <div className="flex flex-col gap-7">
-      {banner && (
-        <Panel className="px-4 py-4">
-          <p role="status" className="font-semibold" style={{ color: "var(--ac-ink)" }}>
-            {banner[0]}
-          </p>
-          <p className="mt-1 max-w-[58ch]" style={{ color: "var(--ac-ink-2)" }}>
-            {banner[1]}
-          </p>
-        </Panel>
+    <div className="flex flex-col gap-8">
+      {banner && paid && BackIcon && (
+        <div
+          role="status"
+          className="flex items-start gap-3 rounded-[var(--ac-radius)] px-4 py-4 sm:px-5"
+          style={{ background: BACK_LOOK[paid].tint }}
+        >
+          <BackIcon aria-hidden className="mt-0.5 size-5 shrink-0" style={{ color: BACK_LOOK[paid].mark }} />
+          <div className="min-w-0">
+            <p className="font-semibold" style={{ color: "var(--ac-ink)" }}>
+              {banner[0]}
+            </p>
+            <p className="mt-1 max-w-[58ch]" style={{ color: "var(--ac-ink-2)" }}>
+              {banner[1]}
+            </p>
+          </div>
+        </div>
       )}
       {/* Whose money is on screen, before anything else on it. Renders nothing
           when the viewer is looking at their own. */}
@@ -291,8 +380,8 @@ export default async function StudentPaymentsPage({
         title="Payments"
         lede={
           child
-            ? `What ${childName} has bought, what is left and what is owed — and you can renew from here, on your own card.`
-            : "What you have bought, what is left, and every invoice — all of it downloadable."
+            ? `What ${childName} has bought, what's left and what's owed. You can renew from here, on your own card.`
+            : "What you've bought, what's left and what's owed. Every invoice saves as a PDF."
         }
         actions={
           child && canOpen(child, VIEW_SCOPES.classes) ? (
@@ -307,7 +396,7 @@ export default async function StudentPaymentsPage({
           rules give this viewer the money scope on are listed. */}
       {!child && payable.length > 0 && (
         <Section label="Paying for a child">
-          <Panel className="px-4 py-4">
+          <Panel className="p-5">
             <p className="min-w-0" style={{ color: "var(--ac-ink-2)" }}>
               You are a parent or guardian in their household, so you can see their packages and renew them
               from your own login — your card, their sessions.
@@ -331,12 +420,104 @@ export default async function StudentPaymentsPage({
         <NotMigrated what="Payments" />
       ) : (
         <>
-          <MetricRail metrics={metrics} />
+          {/**
+           * The Balance card: the two figures this page is opened for, and the
+           * one orange button. Two columns only where each half has room —
+           * the rail takes 240px from 768px up.
+           */}
+          <section id="balance" aria-labelledby="balance-heading" className="scroll-mt-28">
+            <h2 id="balance-heading" className="sr-only">
+              Balance
+            </h2>
+            <Panel className="grid sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
+              <div className="min-w-0 p-5 sm:p-6">
+                <p className="font-semibold" style={{ color: "var(--ac-ink-2)" }}>
+                  Sessions left
+                </p>
+                <p className="st-display mt-1.5 flex flex-wrap items-baseline gap-x-2 leading-none" style={{ color: "var(--ac-navy-900)" }}>
+                  <span className="text-[2.5rem] font-bold sm:text-[2.75rem]">{money.sessionsLeft}</span>
+                  {sessionsTotal > 0 && (
+                    <span className="text-[length:var(--ac-text-lg)] font-semibold" style={{ color: "var(--ac-ink-3)" }}>
+                      of {sessionsTotal}
+                    </span>
+                  )}
+                </p>
+                {sessionsTotal > 0 && <TrackMeter className="mt-4" value={money.sessionsLeft} max={sessionsTotal} />}
+                <p className="mt-3 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+                  {active.length === 0
+                    ? "No active package yet."
+                    : money.sessionsLeft === 0
+                      ? "None left. Renew below so your classes carry on."
+                      : active.length === 1
+                        ? firstEnd
+                          ? `On one package. Use them by ${day(firstEnd)}.`
+                          : "On one package."
+                        : `Across ${active.length} packages.${firstEnd ? ` The first ends ${day(firstEnd)}.` : ""}`}
+                </p>
+              </div>
+
+              <div
+                className="min-w-0 border-t p-5 sm:border-l sm:border-t-0 sm:p-6 md:border-l-0 md:border-t lg:border-l lg:border-t-0"
+                style={{ borderColor: "var(--ac-line)" }}
+              >
+                <p className="font-semibold" style={{ color: "var(--ac-ink-2)" }}>
+                  To pay
+                </p>
+                {owed.size === 0 ? (
+                  <>
+                    <p className="st-display mt-1.5 text-[2rem] font-bold leading-none" style={{ color: "var(--ac-navy-900)" }}>
+                      Nothing due
+                    </p>
+                    <p className="mt-3 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+                      {money.invoices.length > 0 ? "Every invoice is paid." : "Invoices appear here when they are issued."}
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p
+                      className="st-display mt-1.5 text-[2.5rem] font-bold leading-none sm:text-[2.75rem]"
+                      style={{ color: "var(--ac-navy-900)" }}
+                    >
+                      {[...owed].map(([currency, amount], index) => (
+                        <span key={currency}>
+                          {index > 0 && " + "}
+                          <Figure amount={amount} currency={currency} />
+                        </span>
+                      ))}
+                    </p>
+                    <p className="mt-3 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+                      {unpaid.length === 1 ? "1 invoice" : `${unpaid.length} invoices`}
+                      {nextDue && ` · ${unpaid.length === 1 ? "due" : "next due"} ${day(nextDue)}`}
+                    </p>
+                    {featured ? (
+                      <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+                        <PayInvoiceButton invoiceId={featured.id} child={child?.studentId ?? null} tone="go" />
+                        <p className="min-w-0 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+                          Pays {featured.number}
+                          {unpaid.length > 1 && (
+                            <>
+                              {" · "}
+                              <Money amount={featured.total} currency={featured.currency} className="font-semibold" />
+                            </>
+                          )}
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="mt-4 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+                        Paid by bank transfer. The invoice below says how.
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
+            </Panel>
+          </section>
 
           <Section
+            id="packages"
             label={child ? `${childName}'s packages` : "Your packages"}
             action={
-              child ? undefined : (
+              child || active.length === 0 ? undefined : (
                 <Link href="/student/tutors" {...studentButton("ghost")}>
                   Buy more sessions
                 </Link>
@@ -355,11 +536,11 @@ export default async function StudentPaymentsPage({
                 }
               >
                 {child
-                  ? `When ${childName} has a package, you can see what is left on it and renew it from here.`
-                  : "A package is a block of sessions bought up front — it is cheaper per class and it means you never arrange payment again mid-term. Pick a tutor and the package options appear with their prices."}
+                  ? `When ${childName} has a package, you can see what's left on it and renew it from here.`
+                  : "A package is a block of sessions paid up front: cheaper per class, and no arranging payment mid-term. Pick a tutor to see their packages and prices."}
               </EmptyInvite>
             ) : (
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
                 {active.map((row) => {
                   const term = termsById.get(row.id);
                   const request = requestByPackage.get(row.id) ?? null;
@@ -459,46 +640,103 @@ export default async function StudentPaymentsPage({
             )}
           </Section>
 
-          <Section label="Invoices">
+          <Section id="invoices" label="Invoices">
             {money.invoices.length === 0 ? (
-              <Panel className="px-4 py-4">
-                <p style={{ color: "var(--ac-ink-2)" }}>
-                  No invoices yet. One is issued for every package and every block of classes, and it stays
-                  here for as long as your account exists.
-                </p>
-              </Panel>
+              <EmptyInvite
+                title="No invoices yet."
+                action={
+                  child ? undefined : (
+                    <Link href="/student/tutors" {...studentButton("ghost")}>
+                      See packages
+                    </Link>
+                  )
+                }
+              >
+                You get one for every package and every block of classes, and it stays here for as long as the
+                account exists.
+              </EmptyInvite>
             ) : (
-              <Panel className="px-4">
-                <ul className="divide-y" style={{ borderColor: "var(--ac-line)" }}>
-                  {money.invoices.map((row) => (
-                    <li key={row.id}>
-                      <InvoiceRow
-                        reference={row.number}
-                        when={day(row.status === "paid" ? row.paidAt : row.issuedAt) ?? day(row.issuedAt)}
-                        amount={row.total}
-                        currency={row.currency}
-                        status={INVOICE_STATUS[row.status] ?? "due"}
-                        detail={
-                          [row.tutorName, row.status === "issued" && row.dueAt ? `Due ${day(row.dueAt)}` : null]
-                            .filter(Boolean)
-                            .join(" · ") || undefined
-                        }
-                        action={
-                          /**
-                           * The document is a page, not a stored file, so every
-                           * invoice in the student's own list opens and prints.
-                           * Not in a parent's view of it: that route is scoped
-                           * to the account the invoice is addressed to, and a
-                           * link that 404s is worse than none. A parent's own
-                           * receipt is the payment row below.
-                           */
-                          <div className="flex min-w-0 flex-col items-end gap-2">
-                            {row.status === "issued" &&
-                              (payableOnline(row) ? (
-                                <PayInvoiceButton invoiceId={row.id} child={child?.studentId ?? null} />
-                              ) : (
+              /**
+               * One table, not a table plus a card list: on a phone each row
+               * reflows into a card (a grid), from 1024px it is a table with a
+               * header row. One copy of every figure and every button, so
+               * nothing is in the page twice with half of it hidden.
+               */
+              <Panel>
+                <table className="block w-full border-collapse text-left lg:table">
+                  <thead className="sr-only lg:not-sr-only lg:table-header-group">
+                    <tr className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+                      <th scope="col" className="pb-2.5 pl-5 pr-3 pt-4 font-semibold">
+                        Invoice
+                      </th>
+                      <th scope="col" className="px-3 pb-2.5 pt-4 font-semibold">
+                        Date
+                      </th>
+                      <th scope="col" className="px-3 pb-2.5 pt-4 font-semibold">
+                        Status
+                      </th>
+                      <th scope="col" className="px-3 pb-2.5 pt-4 text-right font-semibold">
+                        Amount
+                      </th>
+                      <th scope="col" className="pb-2.5 pl-3 pr-5 pt-4">
+                        <span className="sr-only">Actions</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="block lg:table-row-group">
+                    {money.invoices.map((row) => {
+                      const status = INVOICE_STATUS[row.status] ?? INVOICE_STATUS.issued;
+                      const detail = [row.tutorName, row.status === "issued" && row.dueAt ? `Due ${day(row.dueAt)}` : null]
+                        .filter(Boolean)
+                        .join(" · ");
+                      const owesOnline = row.status === "issued" && payableOnline(row);
+                      const transferOnly = row.status === "issued" && !owesOnline;
+                      // The featured invoice's Pay now is in the Balance card above.
+                      const payHere = owesOnline && row.id !== featured?.id;
+                      /**
+                       * The document is a page, not a stored file, so every
+                       * invoice in the student's own list opens and prints. Not in
+                       * a parent's view of it: that route is scoped to the account
+                       * the invoice is addressed to, and a link that 404s is worse
+                       * than none. A parent's own receipt is the payment row below.
+                       */
+                      const showDocument = !child;
+
+                      return (
+                        <tr
+                          key={row.id}
+                          className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 border-t px-4 py-4 first:border-t-0 sm:px-5 lg:table-row lg:p-0 lg:first:border-t"
+                          style={{ borderColor: "var(--ac-line)" }}
+                        >
+                          <td className="col-start-1 row-start-1 min-w-0 lg:table-cell lg:py-4 lg:pl-5 lg:pr-3 lg:align-middle">
+                            <Ref value={row.number} />
+                            {detail && (
+                              <p className="mt-1 min-w-0 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
+                                {detail}
+                              </p>
+                            )}
+                          </td>
+                          <td
+                            className="col-start-1 row-start-2 self-center whitespace-nowrap text-[length:var(--ac-text-sm)] lg:table-cell lg:px-3 lg:py-4 lg:align-middle"
+                            style={{ color: "var(--ac-ink-2)" }}
+                          >
+                            {day(row.status === "paid" ? row.paidAt : row.issuedAt) ?? day(row.issuedAt)}
+                          </td>
+                          <td className="col-start-2 row-start-2 justify-self-end lg:table-cell lg:px-3 lg:py-4 lg:align-middle">
+                            <StatusChip word={status.word} tone={status.tone} />
+                          </td>
+                          <td className="col-start-2 row-start-1 whitespace-nowrap text-right lg:table-cell lg:px-3 lg:py-4 lg:align-middle">
+                            <Money amount={row.total} currency={row.currency} className="font-semibold" />
+                          </td>
+                          <td
+                            className={`col-span-2 row-start-3 lg:table-cell lg:py-3 lg:pl-3 lg:pr-5 lg:align-middle ${
+                              transferOnly || payHere || showDocument ? "" : "hidden"
+                            }`}
+                          >
+                            <div className="flex min-w-0 flex-wrap items-center gap-2 lg:justify-end">
+                              {transferOnly && (
                                 <p
-                                  className="max-w-[30ch] text-right text-[length:var(--ac-text-sm)]"
+                                  className="min-w-0 basis-full text-[length:var(--ac-text-sm)] lg:ml-auto lg:max-w-[30ch] lg:text-right"
                                   style={{ color: "var(--ac-ink-2)" }}
                                 >
                                   {/* No page holds our bank details, so the team gives them. */}
@@ -512,18 +750,20 @@ export default async function StudentPaymentsPage({
                                   </Link>{" "}
                                   for the bank account details, and quote {row.number} on the transfer.
                                 </p>
-                              ))}
-                            {!child && (
-                              <Link href={`/student/payments/invoices/${row.id}/`} {...studentButton("ghost")}>
-                                Invoice
-                              </Link>
-                            )}
-                          </div>
-                        }
-                      />
-                    </li>
-                  ))}
-                </ul>
+                              )}
+                              {payHere && <PayInvoiceButton invoiceId={row.id} child={child?.studentId ?? null} />}
+                              {showDocument && (
+                                <Link href={`/student/payments/invoices/${row.id}/`} {...studentButton("ghost")}>
+                                  Invoice<span className="sr-only"> {row.number}</span>
+                                </Link>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </Panel>
             )}
           </Section>
@@ -538,17 +778,17 @@ export default async function StudentPaymentsPage({
            */}
           {!child && unpaid.length > 0 && (
             <Section label="If someone else is paying">
-              <Panel className="px-4 py-4">
-                <p className="min-w-0" style={{ color: "var(--ac-ink-2)" }}>
+              <Panel className="p-5">
+                <p className="min-w-0 max-w-[68ch]" style={{ color: "var(--ac-ink-2)" }}>
                   Where an invoice has a Pay now button above, you can pay it online, or a parent or guardian
                   linked to your account can pay it from their own login, with the receipt going to them. Paying
                   by bank transfer? Ask the team for the account details first. Quote the invoice number so it is
                   matched to your account.
                 </p>
-                <ul className="mt-3 divide-y" style={{ borderColor: "var(--ac-line)" }}>
+                <ul className="mt-3 divide-y divide-[var(--ac-line)]">
                   {unpaid.map((row) => (
                     <li key={row.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
-                      <span className="min-w-0 flex-1 truncate" style={{ color: "var(--ac-ink)" }}>
+                      <span className="min-w-0 flex-1" style={{ color: "var(--ac-ink)" }}>
                         {row.number}
                         {row.dueAt && (
                           <span className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
@@ -568,51 +808,27 @@ export default async function StudentPaymentsPage({
             </Section>
           )}
 
-          <Section label="Payment history">
+          <Section id="history" label="Payment history" count={money.payments.length}>
             {money.payments.length === 0 ? (
-              <Panel className="px-4 py-4">
-                <p style={{ color: "var(--ac-ink-2)" }}>
-                  Nothing has been charged to this account.
-                </p>
-              </Panel>
+              <EmptyInvite title="No payments yet">Payments you make will be listed here.</EmptyInvite>
             ) : (
-              <Panel className="px-4">
-                <ul className="divide-y" style={{ borderColor: "var(--ac-line)" }}>
-                  {money.payments.map((row) => (
-                    <li key={row.id}>
-                      <InvoiceRow
-                        reference={row.orderId}
-                        when={day(row.paidAt ?? row.createdAt)}
-                        amount={row.amount}
-                        currency={row.currency}
-                        status={PAYMENT_STATUS[row.status] ?? "due"}
-                        detail={
-                          [
-                            row.paidFor && `For ${row.paidFor}`,
-                            row.bought,
-                            row.tutorName,
-                            row.note,
-                            row.method,
-                            row.refund && (REFUND_WORDS[row.refund.status] ?? `Refund ${row.refund.status}`),
-                          ]
-                            .filter(Boolean)
-                            .join(" · ") || undefined
-                        }
-                        action={
-                          /**
-                           * The result page re-reads the real status from
-                           * Razorpay and renders the downloadable invoice. It
-                           * needs no session, so this is also the link to
-                           * forward to whoever paid.
-                           */
-                          <a href={`/payment/?order_id=${row.orderId}`} {...studentButton("ghost")}>
-                            {ORDER_ACTION[row.status] ?? "Details"}
-                          </a>
-                        }
-                      />
-                    </li>
-                  ))}
-                </ul>
+              <Panel className="px-4 sm:px-5">
+                <ul className="divide-y divide-[var(--ac-line)]">{money.payments.slice(0, HISTORY_SHOWN).map(historyRow)}</ul>
+                {/* The newest five, then the rest behind a native disclosure: no state, and it opens without script. */}
+                {money.payments.length > HISTORY_SHOWN && (
+                  <details className="group border-t" style={{ borderColor: "var(--ac-line)" }}>
+                    <summary
+                      className="flex min-h-11 cursor-pointer items-center font-semibold underline underline-offset-4"
+                      style={{ color: "var(--ac-navy-500)" }}
+                    >
+                      <span className="group-open:hidden">Show all {money.payments.length}</span>
+                      <span className="hidden group-open:inline">Show fewer</span>
+                    </summary>
+                    <ul className="divide-y divide-[var(--ac-line)] border-t" style={{ borderColor: "var(--ac-line)" }}>
+                      {money.payments.slice(HISTORY_SHOWN).map(historyRow)}
+                    </ul>
+                  </details>
+                )}
               </Panel>
             )}
           </Section>

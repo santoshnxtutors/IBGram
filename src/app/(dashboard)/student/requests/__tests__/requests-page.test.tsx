@@ -228,9 +228,10 @@ describe("when requests cannot be shown", () => {
 
     const html = await markup();
 
-    expect(html).toContain("Requests is not switched on yet");
-    // "Nothing asked yet" would be a claim about a table nobody could read.
-    expect(html).not.toContain("Nothing asked yet");
+    // The shared NotMigrated wording, in the family's words (designstudent.md §9).
+    expect(html).toContain("Requests aren’t available yet");
+    // "No open requests" would be a claim about a table nobody could read.
+    expect(html).not.toContain("No open requests");
     expect(html).not.toContain('name="subjectSlug"');
   });
 

@@ -36,30 +36,30 @@ export function CloseRequest({ requestId, open }: { requestId: string; open: boo
   return (
     <>
       {open && (
-        <details className="mt-2 min-w-0">
-          <summary
-            className="flex min-h-11 cursor-pointer list-none items-center text-[length:var(--ac-text-sm)] font-semibold underline underline-offset-[3px] [&::-webkit-details-marker]:hidden"
-            style={{ color: "var(--ac-navy-500)" }}
-          >
+        <details className="min-w-0 border-t border-[var(--ac-line)] pt-1">
+          <summary {...studentButton("quiet", "cursor-pointer list-none [&::-webkit-details-marker]:hidden")}>
             Close this request
           </summary>
-          <p className="mt-1 max-w-[62ch] text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
-            Tutors stop seeing it, and any proposal still waiting on you for it closes too.
-          </p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void close("found-elsewhere")}
-              {...studentButton("ghost")}
-            >
-              I found a tutor elsewhere
-            </button>
-            <button type="button" disabled={busy} onClick={() => void close("withdrawn")} {...studentButton("ghost")}>
-              We no longer need one
-            </button>
+          <div className="mt-1 min-w-0 rounded-[var(--ac-radius-sm)] p-4" style={{ background: "var(--ac-surface-2)" }}>
+            <p className="max-w-[62ch] text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+              Tutors stop seeing it, and any proposal still waiting on you for it closes too. This can&apos;t be
+              undone.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void close("found-elsewhere")}
+                {...studentButton("ghost")}
+              >
+                I found a tutor elsewhere
+              </button>
+              <button type="button" disabled={busy} onClick={() => void close("withdrawn")} {...studentButton("ghost")}>
+                We no longer need one
+              </button>
+            </div>
+            {error && <InlineError className="mt-3">{error}</InlineError>}
           </div>
-          {error && <InlineError className="mt-2">{error}</InlineError>}
         </details>
       )}
       {done && <Toast message={done} onDone={() => setDone(null)} />}

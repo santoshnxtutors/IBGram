@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 
-import { InlineError, Money, Spine, studentButton } from "@/components/student";
+import { InlineError, Money, Spine, StatusDot, studentButton } from "@/components/student";
 import {
   cancellationOutcome,
   minorFromAmount,
@@ -10,7 +10,6 @@ import {
   type CancellationOutcome,
 } from "@/lib/student/cancellation";
 import type { StudentClass } from "@/lib/student/classes-loader";
-import { formatClassTime } from "@/lib/student/timezone";
 
 import {
   cancelClassAction,
@@ -18,6 +17,7 @@ import {
   requestRescheduleAction,
   rescheduleClassAction,
 } from "../actions";
+import { whenLabel } from "./when";
 
 /**
  * "Can't make it" and "Reschedule" — the fee, before the button.
@@ -113,7 +113,7 @@ export function CancelSheet({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const when = formatClassTime(klass.scheduledAt, zone, quotedAt);
+  const when = whenLabel(klass.scheduledAt, zone, quotedAt);
   const moving = action === "reschedule";
 
   /**
@@ -194,37 +194,34 @@ export function CancelSheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby="cancel-sheet-title"
-        className="max-h-[90vh] w-full max-w-[32rem] overflow-y-auto rounded-t-[var(--ac-radius)] border px-4 pb-5 pt-4 sm:rounded-[var(--ac-radius)]"
+        className="max-h-[90vh] w-full max-w-[32rem] overflow-y-auto rounded-t-[var(--ac-radius)] border px-4 pb-6 pt-5 sm:rounded-[var(--ac-radius)] sm:px-6"
         style={{
           borderColor: "var(--ac-line)",
           background: "var(--ac-surface)",
-          boxShadow: "var(--ac-shadow-overlay)",
+          boxShadow: "var(--st-shadow-2)",
         }}
       >
         <Spine state={outcome && !outcome.waived ? "attention" : "active"}>
-          <p className="ac-section">{when.label}</p>
+          <p className="ac-section ac-num">{when}</p>
           <h2
             id="cancel-sheet-title"
-            className="mt-1 text-[length:var(--ac-text-student-title)] font-semibold"
-            style={{ color: "var(--ac-navy-700)" }}
+            className="st-display mt-1 text-[1.375rem] font-bold leading-tight"
+            style={{ color: "var(--ac-navy-900)" }}
           >
             {title}
           </h2>
-          <p className="mt-0.5 min-w-0 truncate" style={{ color: "var(--ac-ink-2)" }}>
+          <p className="mt-1 min-w-0 break-words" style={{ color: "var(--ac-ink-2)" }}>
             {klass.subject} · {klass.tutorName}
           </p>
         </Spine>
 
-        <div
-          className="mt-4 rounded-[var(--ac-radius-sm)] border p-3.5"
-          style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface-2)" }}
-        >
+        <div className="mt-5 rounded-[var(--ac-radius-sm)] p-4" style={{ background: "var(--ac-surface-2)" }}>
           {outcome ? (
             <>
-              <p className="ac-section">{outcome.waived ? "NO CHARGE" : "YOU WILL BE CHARGED"}</p>
+              <StatusDot tone={outcome.waived ? "ok" : "warn"} label={outcome.waived ? "No charge" : "You will be charged"} />
               <p
-                className="ac-num mt-1 tabular-nums text-[length:var(--ac-text-metric)] font-semibold leading-none"
-                style={{ color: outcome.waived ? "var(--ac-ok)" : "var(--ac-warn)" }}
+                className="st-display mt-1.5 text-[1.75rem] font-bold leading-none"
+                style={{ color: "var(--ac-navy-900)" }}
               >
                 {/*
                  * `feeLabel`, not `Money`. The label is built from `feeMinor`
@@ -242,7 +239,7 @@ export function CancelSheet({
                   : outcome.reason}
               </p>
               {outcome.consumesSession && !moving && (
-                <p className="mt-2 font-semibold" style={{ color: "var(--ac-warn)" }}>
+                <p className="mt-2 font-semibold" style={{ color: "var(--ac-ink)" }}>
                   This class also comes off your package.
                 </p>
               )}
@@ -256,7 +253,7 @@ export function CancelSheet({
             </>
           ) : (
             <>
-              <p className="ac-section">FEE NOT PRICED</p>
+              <StatusDot tone="idle" label="No price on record" />
               <p className="mt-1.5" style={{ color: "var(--ac-ink-2)" }}>
                 This class is not drawn from a package, so there is no price on record for it and we will not
                 guess one. Nothing is charged by this button. If anything is owed, the team will say so in
@@ -283,18 +280,21 @@ export function CancelSheet({
         )}
         {direct && (
           <fieldset className="mt-4">
-            <legend className="ac-section">PICK A NEW TIME (YOUR TIME)</legend>
-            <div className="mt-1.5 grid max-h-[40vh] grid-cols-1 gap-1.5 overflow-y-auto sm:grid-cols-2">
+            <legend className="text-[length:var(--ac-text-sm)] font-semibold" style={{ color: "var(--ac-ink-2)" }}>
+              Pick a new time (shown in your time zone)
+            </legend>
+            <div className="mt-2 grid max-h-[40vh] grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2">
               {slots.map((iso) => {
-                const label = formatClassTime(new Date(iso), zone, quotedAt).label;
+                const label = whenLabel(new Date(iso), zone, quotedAt);
                 const picked = chosen === iso;
                 return (
                   <label
                     key={iso}
-                    className="flex min-h-11 cursor-pointer items-center gap-2 rounded-[var(--ac-radius-sm)] border px-3"
+                    className="ac-num flex min-h-11 cursor-pointer items-center gap-2.5 rounded-[var(--ac-radius-sm)] border px-3"
                     style={{
-                      borderColor: picked ? "var(--ac-navy-500)" : "var(--ac-line-strong)",
+                      borderColor: picked ? "var(--ac-navy-500)" : "var(--st-line-input)",
                       background: picked ? "var(--ac-surface-2)" : "var(--ac-surface)",
+                      boxShadow: picked ? "inset 0 0 0 1px var(--ac-navy-500)" : undefined,
                       color: "var(--ac-ink)",
                     }}
                   >
@@ -313,18 +313,18 @@ export function CancelSheet({
           </fieldset>
         )}
 
-        <label className="mt-4 block">
-          <span className="ac-section">
-            {moving && !direct ? "WHEN WOULD SUIT YOU? (OPTIONAL)" : "TELL YOUR TUTOR WHY (OPTIONAL)"}
+        <label className="mt-5 block">
+          <span className="text-[length:var(--ac-text-sm)] font-semibold" style={{ color: "var(--ac-ink-2)" }}>
+            {moving && !direct ? "When would suit you? (optional)" : "Tell your tutor why (optional)"}
           </span>
           <textarea
             value={note}
             onChange={(e) => setNote(e.target.value)}
             rows={3}
             maxLength={500}
-            className="mt-1.5 w-full rounded-[var(--ac-radius-sm)] border px-3 py-2"
+            className="mt-1.5 w-full rounded-[var(--ac-radius-sm)] border px-3 py-2.5 max-md:text-[16px]"
             style={{
-              borderColor: "var(--ac-line-strong)",
+              borderColor: "var(--st-line-input)",
               background: "var(--ac-surface)",
               color: "var(--ac-ink)",
             }}
@@ -338,7 +338,7 @@ export function CancelSheet({
           </div>
         )}
 
-        <div className="mt-4 flex flex-col gap-2 sm:flex-row-reverse">
+        <div className="mt-5 flex flex-col gap-2 sm:flex-row-reverse">
           <button
             type="button"
             onClick={confirm}
