@@ -356,7 +356,7 @@ export function BulkBar({
               </>
             )}
 
-            <div className="sm:ml-auto" />
+            {!record && <div className="sm:ml-auto" />}
 
             {actions.length === 0 && macros.length === 0 ? (
               <p style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
@@ -379,7 +379,10 @@ export function BulkBar({
                   // opening upward (`bottom-full`) was clipped away entirely
                   // and the bulk actions could not be clicked at all. Below the
                   // bar the table provides the room.
-                  className="absolute right-0 top-full z-40 mt-1 max-h-72 w-64 overflow-auto rounded-[var(--ac-radius-sm)] border py-1"
+                  // On a record the bar sits at the LEFT of a narrow drawer, so
+                  // a right-anchored menu ran off the drawer's left edge and its
+                  // labels were cut off. There it opens rightward instead.
+                  className={`absolute ${record ? "left-0" : "right-0"} top-full z-40 mt-1 max-h-72 w-64 max-w-[calc(100vw-2rem)] overflow-auto rounded-[var(--ac-radius-sm)] border py-1`}
                   style={{
                     background: "var(--ac-surface)",
                     borderColor: "var(--ac-line-strong)",

@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { AC_MENU, SearchSelect } from "@/components/ui/search-select";
+
 import { ReasonDialog } from "../_ui/ReasonDialog";
 import { grantProAction, revokeProAction } from "./actions";
 
@@ -131,24 +133,26 @@ export function GrantPanel({ tutors }: { tutors: TutorOption[] }) {
           alignItems: "end",
         }}
       >
-        <label>
+        {/* A div, not a <label>: the picker's menu renders inside its wrapper,
+            and a click on the menu's padding would reach the label and toggle
+            the picker shut. */}
+        <div>
           <span style={LABEL}>Tutor</span>
-          <select
+          <SearchSelect
+            label="Tutor"
             value={tutorId}
-            onChange={(event) => {
-              setTutorId(event.target.value);
+            onChange={(next) => {
+              setTutorId(next);
               setError(null);
             }}
+            options={tutors.map((tutor) => ({ value: tutor.id, label: tutor.name }))}
+            placeholder="Choose a tutor…"
+            searchPlaceholder={`Search ${tutors.length} tutors by name`}
+            className=""
             style={{ ...CONTROL, width: "100%" }}
-          >
-            <option value="">Choose a tutor…</option>
-            {tutors.map((tutor) => (
-              <option key={tutor.id} value={tutor.id}>
-                {tutor.name}
-              </option>
-            ))}
-          </select>
-        </label>
+            menuClassName={AC_MENU}
+          />
+        </div>
 
         <label>
           <span style={LABEL}>Ends on — blank means it never expires</span>

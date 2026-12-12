@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 
+import { AC_MENU, SearchSelect } from "@/components/ui/search-select";
 import { ATTENDANCE_LABELS, ATTENDANCE_STATUSES } from "@/lib/sessions/attendance";
 
 import {
@@ -91,6 +92,9 @@ const LABEL: React.CSSProperties = {
   color: "var(--ac-ink-2)",
 };
 
+/** People as picker options. A searchable picker, not a <select>: the tutor list runs past a hundred. */
+const picks = (people: PersonPick[]) => people.map((person) => ({ value: person.id, label: person.name }));
+
 function Result({ result }: { result: SessionActionResult | null }) {
   if (!result) return null;
   return (
@@ -138,23 +142,29 @@ export function SessionFilterBar({
       action={basePath}
       style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px" }}
     >
-      <select name="tutor" defaultValue={filters.tutorId} aria-label="Tutor" style={FIELD}>
-        <option value="">Every tutor</option>
-        {tutors.map((tutor) => (
-          <option key={tutor.id} value={tutor.id}>
-            {tutor.name}
-          </option>
-        ))}
-      </select>
+      <SearchSelect
+        name="tutor"
+        label="Tutor"
+        defaultValue={filters.tutorId}
+        options={[{ value: "", label: "Every tutor", pinned: true }, ...picks(tutors)]}
+        placeholder="Every tutor"
+        searchPlaceholder={`Search ${tutors.length} tutors by name`}
+        className="w-full"
+        style={FIELD}
+        menuClassName={AC_MENU}
+      />
 
-      <select name="student" defaultValue={filters.studentId} aria-label="Student" style={FIELD}>
-        <option value="">Every student</option>
-        {students.map((student) => (
-          <option key={student.id} value={student.id}>
-            {student.name}
-          </option>
-        ))}
-      </select>
+      <SearchSelect
+        name="student"
+        label="Student"
+        defaultValue={filters.studentId}
+        options={[{ value: "", label: "Every student", pinned: true }, ...picks(students)]}
+        placeholder="Every student"
+        searchPlaceholder={`Search ${students.length} students by name`}
+        className="w-full"
+        style={FIELD}
+        menuClassName={AC_MENU}
+      />
 
       <select name="status" defaultValue={filters.status ?? ""} aria-label="Status" style={FIELD}>
         <option value="">Any status</option>
@@ -220,32 +230,40 @@ export function SessionCreateForm({
 
       {open ? (
         <form
-          action={(form) => startTransition(async () => setResult(await createSessionAction(form)))}
+          action={(form) => {
+            // The picker posts a hidden input, which `required` cannot guard.
+            if (!form.get("tutorId")) return setResult({ ok: false, error: "Pick a tutor." });
+            startTransition(async () => setResult(await createSessionAction(form)));
+          }}
           style={{ marginTop: "10px", display: "flex", flexWrap: "wrap", gap: "10px", alignItems: "flex-end" }}
         >
-          <label style={LABEL}>
+          <div style={LABEL}>
             Tutor
-            <select name="tutorId" required style={FIELD}>
-              <option value="">Pick a tutor</option>
-              {tutors.map((tutor) => (
-                <option key={tutor.id} value={tutor.id}>
-                  {tutor.name}
-                </option>
-              ))}
-            </select>
-          </label>
+            <SearchSelect
+              name="tutorId"
+              label="Tutor"
+              options={picks(tutors)}
+              placeholder="Pick a tutor"
+              searchPlaceholder={`Search ${tutors.length} tutors by name`}
+              className="w-full"
+              style={FIELD}
+              menuClassName={AC_MENU}
+            />
+          </div>
 
-          <label style={LABEL}>
+          <div style={LABEL}>
             Student
-            <select name="studentId" style={FIELD}>
-              <option value="">No student yet</option>
-              {students.map((student) => (
-                <option key={student.id} value={student.id}>
-                  {student.name}
-                </option>
-              ))}
-            </select>
-          </label>
+            <SearchSelect
+              name="studentId"
+              label="Student"
+              options={[{ value: "", label: "No student yet", pinned: true }, ...picks(students)]}
+              placeholder="No student yet"
+              searchPlaceholder={`Search ${students.length} students by name`}
+              className="w-full"
+              style={FIELD}
+              menuClassName={AC_MENU}
+            />
+          </div>
 
           <label style={LABEL}>
             Subject

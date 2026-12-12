@@ -67,12 +67,33 @@ const KNOWN_PLACES: Record<string, { city: string; state: string; country: [name
   fujairah: { city: "Fujairah", state: "Fujairah", country: ["United Arab Emirates", "AE"], timezone: "Asia/Dubai" },
   "umm-al-quwain": { city: "Umm Al Quwain", state: "Umm Al Quwain", country: ["United Arab Emirates", "AE"], timezone: "Asia/Dubai" },
   "al-ain": { city: "Al Ain", state: "Abu Dhabi", country: ["United Arab Emirates", "AE"], timezone: "Asia/Dubai" },
+  riyadh: { city: "Riyadh", state: "Riyadh", country: ["Saudi Arabia", "SA"], timezone: "Asia/Riyadh" },
+  jeddah: { city: "Jeddah", state: "Makkah", country: ["Saudi Arabia", "SA"], timezone: "Asia/Riyadh" },
+  dammam: { city: "Dammam", state: "Eastern Province", country: ["Saudi Arabia", "SA"], timezone: "Asia/Riyadh" },
+  "al-khobar": { city: "Al Khobar", state: "Eastern Province", country: ["Saudi Arabia", "SA"], timezone: "Asia/Riyadh" },
+  khobar: { city: "Al Khobar", state: "Eastern Province", country: ["Saudi Arabia", "SA"], timezone: "Asia/Riyadh" },
+  doha: { city: "Doha", state: "Doha", country: ["Qatar", "QA"], timezone: "Asia/Qatar" },
+  muscat: { city: "Muscat", state: "Muscat", country: ["Oman", "OM"], timezone: "Asia/Muscat" },
+  "kuwait-city": { city: "Kuwait City", state: "Al Asimah", country: ["Kuwait", "KW"], timezone: "Asia/Kuwait" },
+  manama: { city: "Manama", state: "Capital", country: ["Bahrain", "BH"], timezone: "Asia/Bahrain" },
+  singapore: { city: "Singapore", state: "Singapore", country: ["Singapore", "SG"], timezone: "Asia/Singapore" },
 };
 
+/** Title-cased from what the admin typed: "new  delhi" -> "New Delhi". */
+function cityName(input: string): string {
+  return input
+    .trim()
+    .split(/\s+/)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
 /**
- * Finds the City row for `input`, creating it (with its Country and State) when the place is
- * in KNOWN_PLACES. Returns null when the place is unknown — callers must treat that as an
- * error, not as "skip the location work".
+ * Finds the City row for `input`, creating it (with its Country and State) when it does not
+ * exist yet. A place in KNOWN_PLACES gets its real country, state and timezone; any other
+ * place is created as an Indian city under an "Other" state, because almost every tutor is
+ * in India and refusing the save ("city does not exist") stopped admins adding tutors in
+ * any city nobody had seeded. Returns null only when the input has no letters or digits.
  */
 export async function resolveCityForTutor(tx: Tx, input: string | null | undefined): Promise<ResolvedCity | null> {
   const requested = citySlugify(input || "gurugram");
@@ -89,12 +110,20 @@ export async function resolveCityForTutor(tx: Tx, input: string | null | undefin
   });
   if (existing) return existing;
 
-  const place = KNOWN_PLACES[slug];
-  if (!place) return null;
+  // ponytail: unknown places default to India/"Other"; fix the state in Locations if it matters.
+  const place = KNOWN_PLACES[slug] ?? {
+    city: cityName(input || slug),
+    state: "Other",
+    country: ["India", "IN"] as [string, string],
+    timezone: "Asia/Kolkata",
+  };
 
   const [countryName, countryCode] = place.country;
   const country =
-    (await tx.country.findUnique({ where: { code: countryCode }, select: { id: true } })) ??
+    (await tx.country.findFirst({
+      where: { OR: [{ code: countryCode }, { slug: citySlugify(countryName) }] },
+      select: { id: true },
+    })) ??
     (await tx.country.create({
       data: { name: countryName, code: countryCode, slug: citySlugify(countryName) },
       select: { id: true },

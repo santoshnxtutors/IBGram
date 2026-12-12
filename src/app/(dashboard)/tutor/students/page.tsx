@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Gauge, MessageSquare } from "lucide-react";
+import { CalendarPlus, Gauge, MessageSquare } from "lucide-react";
 
 import {
   EmptyInvite,
@@ -45,14 +45,14 @@ export const unstable_dynamicStaleTime = 30;
 const COLS = "xl:grid xl:grid-cols-[minmax(0,1fr)_92px_84px_100px_118px_118px] xl:items-center xl:gap-x-4";
 
 /**
- * The slot after each row that holds its Message button.
+ * The slot after each row that holds its Schedule and Message buttons.
  *
  * Outside the row's own link, because a link inside a link is invalid HTML: the
  * parser splits the two apart and hydration fails. Every row and the header
- * strip reserve it, with or without a thread, so the six columns stay level
- * down the whole table.
+ * strip reserve the same width at `xl`, with or without the buttons, so the six
+ * columns stay level down the whole table.
  */
-const TRAIL = "mr-3 w-11 shrink-0";
+const TRAIL = "mr-3 flex shrink-0 items-center justify-end gap-2 xl:w-[156px]";
 
 const day = (date: Date | null) =>
   date ? date.toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "—";
@@ -119,6 +119,9 @@ export default async function TutorStudentsPage() {
         lede="Built from your own classes — who you teach, how they are doing, and when you next meet."
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <Link href="/tutor/schedule?book=open#schedule-class" {...tutorButton("primary")}>
+              <CalendarPlus aria-hidden className="size-4" /> Schedule a class
+            </Link>
             <Link href="/tutor/standing" {...tutorButton("ghost")}>
               <Gauge aria-hidden className="size-4" /> Your standing
             </Link>
@@ -284,21 +287,34 @@ export default async function TutorStudentsPage() {
                         {day(row.nextSessionAt)}
                       </span>
                     </Link>
-                    {/* Straight into the thread with this student. No thread
-                        means no button: sending "Message Asha" to an inbox with
-                        no Asha in it is a button that lies. */}
-                    {row.conversationId ? (
-                      <Link
-                        href={threadHref("/tutor/messages", row.conversationId)}
-                        aria-label={`Message ${row.displayName}`}
-                        title={`Message ${row.displayName}`}
-                        {...tutorButton("ghost", `${TRAIL} h-11 px-0`)}
-                      >
-                        <MessageSquare aria-hidden className="size-4" />
-                      </Link>
-                    ) : (
-                      <span aria-hidden className={TRAIL} />
-                    )}
+                    <div className={TRAIL}>
+                      {/* Book a class with this student: the timetable's form,
+                          opened on them. Only while they are a current student. */}
+                      {row.status === "active" && (
+                        <Link
+                          href={`/tutor/schedule?book=${encodeURIComponent(row.id)}#schedule-class`}
+                          aria-label={`Schedule a class with ${row.displayName}`}
+                          title={`Schedule a class with ${row.displayName}`}
+                          {...tutorButton(!row.nextSessionAt ? "primary" : "ghost", "px-3")}
+                        >
+                          <CalendarPlus aria-hidden className="size-4" />
+                          <span className="hidden sm:inline">Schedule</span>
+                        </Link>
+                      )}
+                      {/* Straight into the thread with this student. No thread
+                          means no button: sending "Message Asha" to an inbox with
+                          no Asha in it is a button that lies. */}
+                      {row.conversationId && (
+                        <Link
+                          href={threadHref("/tutor/messages", row.conversationId)}
+                          aria-label={`Message ${row.displayName}`}
+                          title={`Message ${row.displayName}`}
+                          {...tutorButton("ghost", "w-11 px-0")}
+                        >
+                          <MessageSquare aria-hidden className="size-4" />
+                        </Link>
+                      )}
+                    </div>
                   </div>
                 </li>
               ))}

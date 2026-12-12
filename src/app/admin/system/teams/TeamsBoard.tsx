@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { AC_MENU, SearchSelect } from "@/components/ui/search-select";
+
 import type { ActionResult } from "../../_lib/staff-actions";
 import { ReasonDialog } from "../../_ui/ReasonDialog";
 
@@ -183,34 +185,31 @@ export function TeamsBoard({
 
                 {editable && (
                   <div className="mt-2 flex flex-wrap items-end gap-2">
-                    <label className="min-w-[150px] flex-1">
+                    <div className="min-w-[150px] flex-1">
                       <span className={labelClass}>Set lead</span>
-                      <select
+                      <SearchSelect
+                        label="Set lead"
                         value={team.leadId ?? ""}
-                        onChange={(event) =>
+                        onChange={(staffId) => {
+                          // A native select only fired on a change; re-picking the lead is not one.
+                          if (staffId === (team.leadId ?? "")) return;
                           ask({
                             title: `Set the lead of ${team.name}`,
-                            detail: event.target.value
-                              ? `${staff.find((p) => p.staffId === event.target.value)?.name} becomes the lead.`
+                            detail: staffId
+                              ? `${staff.find((p) => p.staffId === staffId)?.name} becomes the lead.`
                               : "The team is left with no lead.",
                             confirmLabel: "Set lead",
                             tone: "normal",
-                            run: (reason) =>
-                              actions.setLead(
-                                form({ teamId: team.teamId, staffId: event.target.value, reason }),
-                              ),
-                          })
-                        }
+                            run: (reason) => actions.setLead(form({ teamId: team.teamId, staffId, reason })),
+                          });
+                        }}
+                        options={[...personOptions(staff), { value: "", label: "Nobody", pinned: true }]}
+                        placeholder="Nobody"
+                        searchPlaceholder={`Search ${staff.length} people by name`}
                         className={inputClass}
-                      >
-                        <option value="">Nobody</option>
-                        {staff.map((person) => (
-                          <option key={person.staffId} value={person.staffId}>
-                            {person.name} ({person.level})
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                        menuClassName={AC_MENU}
+                      />
+                    </div>
                   </div>
                 )}
 
@@ -260,23 +259,19 @@ export function TeamsBoard({
 
                 {editable && notOnTeam.length > 0 && (
                   <div className="mt-3 flex flex-wrap items-end gap-2">
-                    <label className="min-w-[150px] flex-1">
+                    <div className="min-w-[150px] flex-1">
                       <span className={labelClass}>Add someone</span>
-                      <select
+                      <SearchSelect
+                        label="Add someone"
                         value={picks[team.teamId] ?? ""}
-                        onChange={(event) =>
-                          setPicks((current) => ({ ...current, [team.teamId]: event.target.value }))
-                        }
+                        onChange={(staffId) => setPicks((current) => ({ ...current, [team.teamId]: staffId }))}
+                        options={personOptions(notOnTeam)}
+                        placeholder="Choose a person…"
+                        searchPlaceholder={`Search ${notOnTeam.length} people by name`}
                         className={inputClass}
-                      >
-                        <option value="">Choose a person…</option>
-                        {notOnTeam.map((person) => (
-                          <option key={person.staffId} value={person.staffId}>
-                            {person.name} ({person.level})
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                        menuClassName={AC_MENU}
+                      />
+                    </div>
                     <button
                       type="button"
                       disabled={!picks[team.teamId]}
@@ -323,6 +318,10 @@ export function TeamsBoard({
     </div>
   );
 }
+
+/** The level goes under the name, so search matches it too ("Senior Admin"). */
+const personOptions = (people: Array<{ staffId: string; name: string; level: string }>) =>
+  people.map((person) => ({ value: person.staffId, label: person.name, hint: person.level }));
 
 const inputClass =
   "w-full rounded-[var(--ac-radius-sm)] border px-3 py-2 text-[length:var(--ac-text-sm)] border-[var(--ac-line-strong)] bg-[var(--ac-surface)] text-[var(--ac-ink)]";

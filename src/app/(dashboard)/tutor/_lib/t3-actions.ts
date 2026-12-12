@@ -7,6 +7,9 @@ import { z } from "zod";
 
 import { blockersAmong } from "@/lib/chat/safety";
 import { prisma } from "@/lib/db";
+import { sendTemplatedEmail } from "@/lib/email-templates/send";
+import { ensureStudioRoom } from "@/lib/studio/provision";
+import { tutorHasStudent } from "@/lib/tutor/relationship";
 import { commissionFor } from "@/lib/money/commission";
 import { toMoney, toStored, zero } from "@/lib/money/decimal";
 import { recordCancellationFee, recordSessionDelivered, toStoredEntries, type EntryDraft } from "@/lib/money/ledger";
@@ -1680,6 +1683,266 @@ export async function rescheduleSessionAction(form: FormData): Promise<Result> {
 
     refreshTutorSurfaces();
     return { ok: true, message: `Moved to ${inZone(at, zone).label} (${zone}). The family has been told. Reference ${moved}.` };
+  } catch (caught) {
+    return { ok: false, error: describe(caught) };
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Schedule                                                                   */
+/* -------------------------------------------------------------------------- */
+
+const scheduleSchema = z.object({
+  studentId: z.string({ message: "Pick the student." }).trim().min(1, "Pick the student."),
+  subject: z
+    .string({ message: "What are you teaching?" })
+    .trim()
+    .min(2, "Say what you are teaching, in at least 2 characters.")
+    .max(120, "Keep the subject under 120 characters."),
+  date: dateSchema,
+  time: timeSchema,
+  timezone: zoneSchema,
+  durationMinutes: z
+    .string({ message: "How long is the class?" })
+    .trim()
+    .regex(/^\d{1,3}$/, "Give the length in whole minutes.")
+    .transform(Number)
+    .refine((value) => value >= 15 && value <= 240, "A class is between 15 and 240 minutes."),
+  weeks: z
+    .string({ message: "How many weeks?" })
+    .trim()
+    .regex(/^\d{1,2}$/, "Give the number of weeks as a whole number.")
+    .transform(Number)
+    .refine((value) => value >= 1 && value <= 26, "Repeat for 1 to 26 weeks."),
+});
+
+const DAY_MS = 86_400_000;
+
+/** `date` plus `days` calendar days, as YYYY-MM-DD. Calendar arithmetic, so no zone is involved. */
+function plusDays(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00.000Z`) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+/**
+ * The tutor books a class — or the same slot every week — for one of their students.
+ *
+ * Before this a tutor had no way to put a class on the timetable from the
+ * dashboard: an assigned student sat on the roster as "no class booked yet"
+ * with nothing to press, and the only route was a "start a class" card buried
+ * in the chat. The rules are the ones every other booking path keeps:
+ *
+ *  - only a student this tutor already has (`tutorHasStudent`): an assignment,
+ *    a package, an accepted demo or a permanent chat;
+ *  - classes come off the student's live package with this tutor, and never
+ *    more than it has left or past the day it ends — teaching a lesson nobody
+ *    paid for is how a tutor goes unpaid;
+ *  - no clash with the tutor's or the student's other classes, checked for
+ *    every week, and the whole series is refused if any week clashes;
+ *  - the student hears on the bell and by email; the room is opened at once.
+ */
+export async function scheduleClassAction(form: FormData): Promise<Result> {
+  const parsed = scheduleSchema.safeParse({
+    studentId: form.get("studentId") ?? "",
+    subject: form.get("subject") ?? "",
+    date: form.get("date") ?? "",
+    time: form.get("time") ?? "",
+    timezone: form.get("timezone") ?? "",
+    durationMinutes: form.get("durationMinutes") ?? "60",
+    weeks: form.get("weeks") ?? "1",
+  });
+  if (!parsed.success) return { ok: false, error: firstProblem(parsed.error) };
+  const input = parsed.data;
+
+  const scope = await requireTutor();
+  if (isResult(scope)) return scope;
+  const zone = safeZone(input.timezone);
+
+  try {
+    if (!(await tutorHasStudent({ id: scope.tutorId, userId: scope.userId }, input.studentId))) {
+      return {
+        ok: false,
+        error: "You can schedule classes only for your own students — one IB Gram assigned you, or who booked you.",
+      };
+    }
+
+    const student = await prisma.user.findFirst({
+      where: { id: input.studentId, deletedAt: null },
+      select: { id: true, email: true, firstName: true, lastName: true },
+    });
+    if (!student) return { ok: false, error: "That student's account is no longer open." };
+    const studentName = [student.firstName, student.lastName].filter(Boolean).join(" ").trim() || "your student";
+
+    // Every week of the series, as UTC instants from the tutor's wall clock.
+    const instants: Date[] = [];
+    for (let week = 0; week < input.weeks; week += 1) {
+      const date = plusDays(input.date, week * 7);
+      const at = fromZone({ date, time: input.time }, zone);
+      if (!at) {
+        return { ok: false, error: `${date} ${input.time} does not exist in ${zone} — the clocks skip that hour. Pick another time.` };
+      }
+      instants.push(at);
+    }
+    const first = instants[0]!;
+    const last = instants[instants.length - 1]!;
+    if (first.getTime() <= Date.now()) {
+      return { ok: false, error: `${input.date} ${input.time} (${zone}) has already passed. Pick a time that is still to come.` };
+    }
+
+    /**
+     * The package these classes come off: the oldest live one with this
+     * student, so the one running out first is used first.
+     */
+    const now = new Date();
+    const pack = await prisma.tuitionPackage.findFirst({
+      where: {
+        tutorId: scope.tutorId,
+        studentId: student.id,
+        status: "active",
+        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+      },
+      orderBy: { startsAt: "asc" },
+      select: { id: true, sessionsTotal: true, sessionsUsed: true, expiresAt: true },
+    });
+    if (pack) {
+      const booked = await prisma.teachingSession.count({ where: { packageId: pack.id, status: "scheduled" } });
+      const free = Math.max(0, pack.sessionsTotal - pack.sessionsUsed - booked);
+      if (free === 0) {
+        return {
+          ok: false,
+          error: `Every session on ${studentName}'s package is already taught or booked (${pack.sessionsTotal} in all). Ask IB Gram to top it up before booking more.`,
+        };
+      }
+      if (instants.length > free) {
+        return {
+          ok: false,
+          error: `${studentName}'s package has ${free} session${free === 1 ? "" : "s"} left to book. Repeat for ${free} week${free === 1 ? "" : "s"} or fewer.`,
+        };
+      }
+      if (pack.expiresAt && last.getTime() >= pack.expiresAt.getTime()) {
+        return {
+          ok: false,
+          error: `${studentName}'s package ends on ${inZone(pack.expiresAt, zone).label}, and the last class would be after that. Book fewer weeks.`,
+        };
+      }
+    }
+
+    // Everything the tutor or the student has around the series, so the clash
+    // check sees both halves of a double booking in every week.
+    const window = 12 * 3_600_000;
+    const neighbours = await prisma.teachingSession.findMany({
+      where: {
+        scheduledAt: { gte: new Date(first.getTime() - window), lt: new Date(last.getTime() + window) },
+        OR: [{ tutorId: scope.tutorId }, { studentId: student.id }],
+      },
+      select: { id: true, scheduledAt: true, durationMinutes: true, status: true, tutorId: true, studentId: true, subject: true },
+      take: 1000,
+    });
+    const clashes: string[] = [];
+    instants.forEach((at, index) => {
+      const conflicts = findConflicts(
+        { id: `new-${index}`, scheduledAt: at, durationMinutes: input.durationMinutes, tutorId: scope.tutorId, studentId: student.id },
+        neighbours,
+      );
+      for (const conflict of conflicts) {
+        // As on Move: the student's classes with other tutors are not named.
+        const other = neighbours.find((row) => row.id === conflict.with.id);
+        clashes.push(
+          other?.tutorId === scope.tutorId
+            ? `${inZone(at, zone).label}: you already teach ${other.subject} at ${inZone(conflict.with.scheduledAt, zone).time}.`
+            : `${inZone(at, zone).label}: ${studentName} already has a class then.`,
+        );
+      }
+    });
+    if (clashes.length > 0) {
+      const shown = [...new Set(clashes)];
+      return {
+        ok: false,
+        error: `That time is not free. ${shown.slice(0, 3).join(" ")}${shown.length > 3 ? ` And ${shown.length - 3} more.` : ""}`,
+      };
+    }
+
+    // A student who blocked this tutor does not get classes put on their timetable by them.
+    if (await blockedBy(scope, student.id)) {
+      return { ok: false, error: "You cannot book classes for this student. Contact IB Gram support if you think this is wrong." };
+    }
+    const actor = await actorFields(scope);
+    const firstLabel = inZone(first, zone).label;
+    const series =
+      instants.length === 1
+        ? `${input.subject} on ${firstLabel} (${zone.replace("_", " ")}), ${input.durationMinutes} minutes`
+        : `${instants.length} weekly ${input.subject} classes, ${input.durationMinutes} minutes each, from ${firstLabel} (${zone.replace("_", " ")})`;
+
+    const ids = await prisma.$transaction(async (tx) => {
+      const created: string[] = [];
+      for (const at of instants) {
+        const row = await tx.teachingSession.create({
+          data: {
+            tutorId: scope.tutorId,
+            studentId: student.id,
+            packageId: pack?.id ?? null,
+            subject: input.subject,
+            scheduledAt: at,
+            durationMinutes: input.durationMinutes,
+            mode: "online",
+            status: "scheduled",
+            createdById: scope.userId,
+          },
+          select: { id: true },
+        });
+        created.push(row.id);
+      }
+
+      await tx.notification.create({
+        data: {
+          userId: student.id,
+          ...actor,
+          kind: "session.scheduled",
+          title: instants.length === 1 ? `${input.subject} — class booked` : `${input.subject} — ${instants.length} classes booked`,
+          body: `${scope.displayName} booked ${series}.`,
+          href: "/student/schedule",
+          priority: "urgent",
+          subjectType: "TeachingSession",
+          subjectId: created[0]!,
+        },
+      });
+
+      await auditRow(tx, {
+        actorId: scope.userId,
+        action: "session.scheduled_by_tutor",
+        entityType: "TeachingSession",
+        entityId: created[0]!,
+        after: { studentId: student.id, packageId: pack?.id ?? null, sessionIds: created, firstAt: first.toISOString() },
+        metadata: { typedAs: `${input.date} ${input.time}`, typedIn: zone, weeks: input.weeks },
+      });
+      return created;
+    });
+
+    // The classroom now rather than on first join, as the chat's "start a class"
+    // does. A failure here is not fatal: the join path opens it again.
+    await Promise.all(ids.map((id) => ensureStudioRoom(id).catch(() => undefined)));
+
+    const base = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.ibgram.com").replace(/\/$/, "");
+    const sent = await sendTemplatedEmail({
+      eventType: "class.scheduled",
+      templateKey: "automation.generic",
+      to: student.email,
+      variables: {
+        heading: instants.length === 1 ? `Your ${input.subject} class is booked` : `Your ${input.subject} classes are booked`,
+        name: studentName,
+        body: `${scope.displayName} booked ${series}. Join from your timetable when it is time — the classroom opens 10 minutes before the start.`,
+        ctaHref: `${base}/student/schedule/`,
+        ctaLabel: "Open my timetable",
+      },
+    });
+
+    refreshTutorSurfaces();
+    revalidatePath("/tutor/students");
+    revalidatePath("/student/schedule");
+    revalidatePath("/student");
+    const told = sent.ok
+      ? `${studentName} has been told on their timetable and by email.`
+      : `It is on ${studentName}'s timetable and bell; the email did not go (${sent.detail}).`;
+    return { ok: true, message: `Booked ${series}. ${told}` };
   } catch (caught) {
     return { ok: false, error: describe(caught) };
   }

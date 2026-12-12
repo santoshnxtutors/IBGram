@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Save } from "lucide-react";
 
+import { AC_MENU, SearchSelect } from "@/components/ui/search-select";
+
 import { Ref } from "../_ui/marks";
 
 export type TutorOption = {
@@ -98,6 +100,11 @@ export function TutorVisibilityClient({
     setPrimedFor({ path: activePagePath, placements });
     setSelectedIds(slotsFor(placements, activePagePath));
   }
+
+  const tutorOptions = [
+    ...tutors.map((tutor) => ({ value: tutor.id, label: tutor.name, hint: tutor.slug })),
+    { value: "", label: "No tutor selected", pinned: true },
+  ];
 
   const updateSlot = (index: number, tutorId: string) => {
     setSelectedIds((prev) => {
@@ -202,20 +209,21 @@ export function TutorVisibilityClient({
             <span className="ac-num w-7 shrink-0 font-semibold" style={{ color: "var(--ac-ink-3)" }}>
               #{index + 1}
             </span>
-            <select
-              value={selectedIds[index] ?? ""}
-              onChange={(event) => updateSlot(index, event.target.value)}
-              aria-label={`Tutor in slot ${index + 1}`}
-              className={FIELD_CLASS}
-              style={{ ...FIELD_STYLE, background: "var(--ac-surface-2)" }}
-            >
-              <option value="">No tutor selected</option>
-              {tutors.map((tutor) => (
-                <option key={tutor.id} value={tutor.id}>
-                  {tutor.name} ({tutor.slug})
-                </option>
-              ))}
-            </select>
+            {/* min-w-0 flex-1: SearchSelect wraps its trigger in a div, which
+                is the flex item here and has to take the row's free width. */}
+            <div className="min-w-0 flex-1">
+              <SearchSelect
+                label={`Tutor in slot ${index + 1}`}
+                value={selectedIds[index] ?? ""}
+                onChange={(tutorId) => updateSlot(index, tutorId)}
+                options={tutorOptions}
+                placeholder="No tutor selected"
+                searchPlaceholder={`Search ${tutors.length} tutors by name or slug`}
+                className={FIELD_CLASS}
+                style={{ ...FIELD_STYLE, background: "var(--ac-surface-2)" }}
+                menuClassName={AC_MENU}
+              />
+            </div>
             <button
               type="button"
               onClick={() => moveSlot(index, -1)}

@@ -10,6 +10,7 @@ import {
   type AssignmentTutor,
 } from "@/lib/admin/assignment";
 import { PAID_PLANS } from "@/lib/booking/plans";
+import { AC_MENU, SearchSelect } from "@/components/ui/search-select";
 
 import { assignTutorAction } from "./actions";
 
@@ -70,13 +71,14 @@ const primaryStyle = { background: "var(--ac-navy-500)", color: "var(--ac-ink-on
 
 const CUSTOM = "custom";
 
-function tutorLabel(tutor: AssignTutorOption): string {
-  const bits: string[] = [tutor.name];
+/** The line under the tutor's name in the picker: rate, and why they may not be assignable. */
+function tutorHint(tutor: AssignTutorOption): string | undefined {
+  const bits: string[] = [];
   if (!tutor.rated) bits.push("no rate set");
   else if (tutor.hourlyRate) bits.push(`${tutor.currency} ${tutor.hourlyRate}/session`);
   if (tutor.status !== "active") bits.push(tutor.status);
   else if (!tutor.approved) bits.push("not approved");
-  return bits.join(" — ");
+  return bits.join(" — ") || undefined;
 }
 
 export function AssignClient({
@@ -246,22 +248,18 @@ export function AssignClient({
           <label className={labelClass} htmlFor="assign-student">
             Student *
           </label>
-          <select
+          <SearchSelect
             id="assign-student"
+            label="Student"
+            value={studentId}
+            onChange={chooseStudent}
+            options={students.map((person) => ({ value: person.id, label: person.name, hint: person.detail }))}
+            placeholder="Choose a student"
+            searchPlaceholder={`Search ${students.length} students by name or email`}
             className={field}
             style={fieldStyle}
-            value={studentId}
-            onChange={(event) => chooseStudent(event.target.value)}
-          >
-            <option style={optionStyle} value="">
-              Choose a student
-            </option>
-            {students.map((person) => (
-              <option style={optionStyle} key={person.id} value={person.id}>
-                {person.name} — {person.detail}
-              </option>
-            ))}
-          </select>
+            menuClassName={AC_MENU}
+          />
           <p className={hint} style={{ color: "var(--ac-ink-3)" }}>
             Their current assignments appear below once you choose.
           </p>
@@ -271,22 +269,18 @@ export function AssignClient({
           <label className={labelClass} htmlFor="assign-tutor">
             Tutor *
           </label>
-          <select
+          <SearchSelect
             id="assign-tutor"
+            label="Tutor"
+            value={tutorId}
+            onChange={setTutorId}
+            options={tutors.map((option) => ({ value: option.id, label: option.name, hint: tutorHint(option) }))}
+            placeholder="Choose a tutor"
+            searchPlaceholder={`Search ${tutors.length} tutors by name`}
             className={field}
             style={fieldStyle}
-            value={tutorId}
-            onChange={(event) => setTutorId(event.target.value)}
-          >
-            <option style={optionStyle} value="">
-              Choose a tutor
-            </option>
-            {tutors.map((option) => (
-              <option style={optionStyle} key={option.id} value={option.id}>
-                {tutorLabel(option)}
-              </option>
-            ))}
-          </select>
+            menuClassName={AC_MENU}
+          />
           <p className={hint} style={{ color: "var(--ac-ink-3)" }}>
             The rate comes from the tutor&apos;s own profile. A tutor with no rate cannot be
             assigned.

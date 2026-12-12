@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import { AC_MENU, SearchSelect } from "@/components/ui/search-select";
 import { backoff } from "@/lib/threads/stream";
 
 import {
@@ -184,19 +185,17 @@ export function TeamThreadStarters({ staff }: { staff: PersonOption[] }) {
         <span style={{ fontSize: "var(--ac-text-sm)", fontWeight: 600, color: "var(--ac-ink-2)" }}>
           Direct thread
         </span>
-        <select
+        <SearchSelect
+          label="Colleague"
           value={direct}
-          onChange={(event) => setDirect(event.target.value)}
-          aria-label="Colleague"
+          onChange={setDirect}
+          options={staff.map((person) => ({ value: person.userId, label: person.name, hint: person.kind }))}
+          placeholder="Pick a colleague"
+          searchPlaceholder={`Search ${staff.length} people by name`}
+          className="w-full"
           style={{ ...FIELD, height: "32px" }}
-        >
-          <option value="">Pick a colleague</option>
-          {staff.map((person) => (
-            <option key={person.userId} value={person.userId}>
-              {person.name} · {person.kind}
-            </option>
-          ))}
-        </select>
+          menuClassName={AC_MENU}
+        />
         <button
           type="button"
           style={{ ...BUTTON, opacity: direct && !pending ? 1 : 0.5 }}

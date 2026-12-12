@@ -442,7 +442,12 @@ export default async function AdminAccountsPage({
         eyebrow="People"
         title="Accounts and assignments"
         description={`Assign a tutor to a student for a period — the subject, how many sessions, ${showRates ? "at what rate " : ""}and until when, with a note saying why. Logins are created and paired further down.`}
-        actions={mayAssign ? <AdminButtonLink href="#assign">Assign a tutor</AdminButtonLink> : undefined}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <AdminButtonLink href="/admin/assignments">See all pairs</AdminButtonLink>
+            {mayAssign && <AdminButtonLink href="#assign">Assign a tutor</AdminButtonLink>}
+          </div>
+        }
       />
 
       <MetricRail

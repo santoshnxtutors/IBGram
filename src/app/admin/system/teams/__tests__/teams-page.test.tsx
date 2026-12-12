@@ -1,4 +1,4 @@
-import { renderToString } from "react-dom/server";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 /**
@@ -36,11 +36,28 @@ const TeamsPage = (await import("../page")).default;
 
 describe("the teams page", () => {
   it("labels people in the lead and member pickers by level name", async () => {
-    const html = renderToString(await TeamsPage()).replace(/<!-- -->/g, "");
+    render(await TeamsPage());
 
-    expect(html).toContain(">Asha (L1 · Senior Admin)</option>");
-    expect(html).toContain(">Ravi (L3 · Executive)</option>");
-    expect(html).not.toContain("(lead)");
-    expect(html).not.toContain("(operator)");
+    for (const picker of ["Set lead", "Add someone"]) {
+      fireEvent.click(screen.getByRole("button", { name: picker }));
+      const list = screen.getByRole("listbox", { name: picker });
+
+      expect(list).toHaveTextContent("AshaL1 · Senior Admin");
+      expect(list).toHaveTextContent("RaviL3 · Executive");
+      expect(list.textContent).not.toMatch(/\blead\b|operator/);
+    }
+  });
+
+  it("keeps Nobody pickable as the lead, and searches people by name", async () => {
+    render(await TeamsPage());
+
+    fireEvent.click(screen.getByRole("button", { name: "Set lead" }));
+    expect(screen.getByRole("option", { name: "Nobody" })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "rav" } });
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
+      "RaviL3 · Executive",
+      "Nobody",
+    ]);
   });
 });

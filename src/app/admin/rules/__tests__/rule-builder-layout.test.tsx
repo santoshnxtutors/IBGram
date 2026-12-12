@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { RuleBuilder } from "../RulesClient";
@@ -66,5 +66,33 @@ describe("the rule builder's field suggestions", () => {
   it("offers them with money.view", () => {
     const { container } = render(<RuleBuilder rules={[]} staff={[]} showMoney />);
     expect(suggested(container)).toContain("value");
+  });
+});
+
+describe("the rule builder's people pickers", () => {
+  it("searches staff, and keeps the blank choice pickable where it means something", () => {
+    render(
+      <RuleBuilder
+        rules={[]}
+        staff={[
+          { id: "s-asha", label: "Asha Rao" },
+          { id: "s-ravi", label: "Ravi Kumar" },
+        ]}
+        showMoney={false}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText("Action 1"), { target: { value: "create-job" } });
+
+    const trigger = screen.getByRole("button", { name: "Assign to" });
+    expect(trigger).toHaveTextContent("Nobody yet");
+
+    fireEvent.click(trigger);
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "rav" } });
+    fireEvent.click(screen.getByRole("option", { name: "Ravi Kumar" }));
+    expect(trigger).toHaveTextContent("Ravi Kumar");
+
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole("option", { name: "Nobody yet" }));
+    expect(trigger).toHaveTextContent("Nobody yet");
   });
 });

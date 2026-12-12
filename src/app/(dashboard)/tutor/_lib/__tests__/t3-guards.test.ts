@@ -15,7 +15,7 @@ const db = vi.hoisted(() => {
   const pkg = { id: "p-1", ratePerSession: "2000.00", currency: "INR", sessionsTotal: 4, sessionsUsed: 4, status: "active" };
   const tx = {
     attendance: { upsert: vi.fn() },
-    teachingSession: { updateMany: vi.fn() },
+    teachingSession: { updateMany: vi.fn(), create: vi.fn() },
     tuitionPackage: {
       findUnique: vi.fn(),
       // Evaluates the compare-and-swap's WHERE against the row, as Postgres would.
@@ -38,12 +38,20 @@ const db = vi.hoisted(() => {
     pkg,
     tx,
     blockers: new Set<string>(),
+    hasStudent: true,
+    sendEmail: vi.fn(async () => ({ ok: true, messageId: "m-1", status: "sent" })),
     prisma: {
-      teachingSession: { findFirst: vi.fn(), findMany: vi.fn() },
+      teachingSession: { findFirst: vi.fn(), findMany: vi.fn(), count: vi.fn() },
+      user: { findFirst: vi.fn() },
+      tuitionPackage: { findFirst: vi.fn() },
       $transaction: vi.fn(async (run: (client: typeof tx) => unknown) => run(tx)),
     },
   };
 });
+
+vi.mock("@/lib/tutor/relationship", () => ({ tutorHasStudent: vi.fn(async () => db.hasStudent) }));
+vi.mock("@/lib/studio/provision", () => ({ ensureStudioRoom: vi.fn(async () => ({ ok: true })) }));
+vi.mock("@/lib/email-templates/send", () => ({ sendTemplatedEmail: db.sendEmail }));
 
 vi.mock("@/lib/db", () => ({ prisma: db.prisma, default: db.prisma }));
 vi.mock("@/lib/chat/safety", () => ({ blockersAmong: vi.fn(async () => db.blockers) }));
@@ -70,6 +78,7 @@ const {
   markAttendanceAction,
   markGroupAttendanceAction,
   rescheduleSessionAction,
+  scheduleClassAction,
   sendParentReportAction,
 } = await import("../t3-actions");
 
@@ -82,6 +91,7 @@ const form = (fields: Record<string, string>) => {
 beforeEach(() => {
   vi.clearAllMocks();
   db.blockers = new Set();
+  db.hasStudent = true;
   db.tx.teachingSession.updateMany.mockResolvedValue({ count: 1 });
 });
 
@@ -322,5 +332,58 @@ describe("moving a class", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error).toMatch(/already passed/);
     expect(db.prisma.$transaction).not.toHaveBeenCalled();
+  });
+});
+
+describe("the tutor scheduling a class", () => {
+  const ask = (weeks: string) =>
+    form({
+      studentId: "u-1",
+      subject: "IB Maths AA HL",
+      date: "2027-01-11",
+      time: "17:00",
+      timezone: "Asia/Kolkata",
+      durationMinutes: "60",
+      weeks,
+    });
+
+  beforeEach(() => {
+    db.prisma.user.findFirst.mockResolvedValue({ id: "u-1", email: "asha@example.com", firstName: "Asha", lastName: null });
+    db.prisma.tuitionPackage.findFirst.mockResolvedValue({ id: "p-8", sessionsTotal: 8, sessionsUsed: 0, expiresAt: null });
+    db.prisma.teachingSession.count.mockResolvedValue(6);
+    db.prisma.teachingSession.findMany.mockResolvedValue([]);
+    let n = 0;
+    db.tx.teachingSession.create.mockImplementation(async () => ({ id: `new-${++n}` }));
+  });
+
+  it("refuses a student who is not theirs, and writes nothing", async () => {
+    db.hasStudent = false;
+    const result = await scheduleClassAction(ask("1"));
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/only for your own students/);
+    expect(db.prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("never books more weeks than the package has left (8 total, 6 already booked)", async () => {
+    const result = await scheduleClassAction(ask("3"));
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/has 2 sessions left to book/);
+    expect(db.prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("books the same slot each week off the package, and emails the student", async () => {
+    db.prisma.teachingSession.count.mockResolvedValue(0);
+    const result = await scheduleClassAction(ask("3"));
+
+    expect(result.ok).toBe(true);
+    const made = db.tx.teachingSession.create.mock.calls.map(([arg]) => (arg as { data: { scheduledAt: Date; packageId: string } }).data);
+    // 17:00 in Kolkata is 11:30 UTC, seven days apart.
+    expect(made.map((row) => row.scheduledAt.toISOString())).toEqual([
+      "2027-01-11T11:30:00.000Z",
+      "2027-01-18T11:30:00.000Z",
+      "2027-01-25T11:30:00.000Z",
+    ]);
+    expect(made.every((row) => row.packageId === "p-8")).toBe(true);
+    expect(db.sendEmail).toHaveBeenCalledWith(expect.objectContaining({ to: "asha@example.com", eventType: "class.scheduled" }));
   });
 });

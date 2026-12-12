@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, FileText, MessageSquare } from "lucide-react";
+import { ArrowLeft, CalendarPlus, FileText, MessageSquare } from "lucide-react";
 
 import {
   EmptyInvite,
@@ -111,6 +111,14 @@ export default async function TutorStudentRecordPage({ params }: { params: Promi
             <Link href={`/tutor/students/${entry.id}/documents`} {...tutorButton("ghost")}>
               <FileText className="size-4" aria-hidden /> IA / EE documents
             </Link>
+            {writable && (
+              <Link
+                href={`/tutor/schedule?book=${encodeURIComponent(entry.id)}#schedule-class`}
+                {...tutorButton(entry.nextSessionAt ? "ghost" : "primary")}
+              >
+                <CalendarPlus aria-hidden className="size-4" /> Schedule a class
+              </Link>
+            )}
             {/* Straight into the thread with this student, as on the roster.
                 The bare inbox opens whichever thread is newest, which can be
                 another family's, so no thread means no button. */}

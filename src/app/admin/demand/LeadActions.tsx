@@ -2,6 +2,8 @@
 
 import { useState, useTransition } from "react";
 
+import { AC_MENU, SearchSelect } from "@/components/ui/search-select";
+
 import {
   assignLeadAction,
   claimLeadAction,
@@ -331,27 +333,23 @@ export function NextItemBar({
       )}
 
       {leadId && assignees.length > 0 && (
-        <select
-          aria-label={leadLabel ? `Hand ${leadLabel} to` : "Hand this lead to"}
-          defaultValue=""
+        <SearchSelect
+          label={leadLabel ? `Hand ${leadLabel} to` : "Hand this lead to"}
           disabled={pending}
+          className="w-full"
           style={{ ...CONTROL, height: "30px" }}
-          onChange={(event) => {
-            const ownerId = event.target.value;
+          menuClassName={AC_MENU}
+          options={assignees.map((person) => ({ value: person.id, label: person.label }))}
+          placeholder={leadLabel ? `Hand ${leadLabel} over to…` : "Hand over to…"}
+          searchPlaceholder={`Search ${assignees.length} people by name`}
+          onChange={(ownerId) => {
             if (!ownerId) return;
             const form = new FormData();
             form.append("id", leadId);
             form.append("ownerId", ownerId);
             startTransition(async () => setResult(await assignLeadAction(form)));
           }}
-        >
-          <option value="">{leadLabel ? `Hand ${leadLabel} over to…` : "Hand over to…"}</option>
-          {assignees.map((person) => (
-            <option key={person.id} value={person.id}>
-              {person.label}
-            </option>
-          ))}
-        </select>
+        />
       )}
 
       {result && (

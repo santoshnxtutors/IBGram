@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { ChevronDown, Search } from "lucide-react";
 
 export type Option = { value: string; label: string; hint?: string; pinned?: boolean };
@@ -8,6 +8,9 @@ export type Option = { value: string; label: string; hint?: string; pinned?: boo
 const trigger =
   "h-12 w-full rounded-xl border border-border bg-background px-4 font-semibold outline-none transition focus:border-primary";
 const menu = "border-border bg-card text-foreground";
+
+/** The menu panel on the admin console and the dashboards, which use the `--ac-*` tokens. */
+export const AC_MENU = "border-[var(--ac-line)] bg-[var(--ac-surface)] text-[var(--ac-ink)]";
 const optionClass = "block w-full px-4 py-2.5 text-left text-sm font-semibold transition hover:bg-primary/10";
 
 /** Viewport coordinates for the open menu. */
@@ -73,26 +76,40 @@ function stickyHeaderBottom(): number {
 export function SearchSelect({
   name,
   label,
-  value,
+  value: controlled,
+  defaultValue = "",
   onChange,
   options,
   placeholder = "Select",
   searchPlaceholder,
   className,
+  style,
   menuClassName,
+  id,
+  disabled,
 }: {
-  name: string;
+  /** The form field the choice is posted as. Optional for a picker that only drives `onChange`. */
+  name?: string;
   label: string;
-  value: string;
-  onChange: (value: string) => void;
+  /** Controlled. Leave out and pass `defaultValue` to let the picker hold its own choice, like a native select. */
+  value?: string;
+  defaultValue?: string;
+  onChange?: (value: string) => void;
   options: Option[];
   placeholder?: string;
   searchPlaceholder: string;
   /** Trigger button styling; defaults to the public-site field look. */
   className?: string;
+  /** Trigger inline style, so a field helper returning `{ className, style }` can be spread on as on a select. */
+  style?: CSSProperties;
   /** Panel background/text; override wherever the theme tokens are not in play. */
   menuClassName?: string;
+  /** Put on the trigger, so a `<label htmlFor>` names it. */
+  id?: string;
+  disabled?: boolean;
 }) {
+  const [own, setOwn] = useState(defaultValue);
+  const value = controlled ?? own;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const box = useRef<HTMLDivElement>(null);
@@ -172,21 +189,25 @@ export function SearchSelect({
   }, [open]);
 
   function pick(next: string) {
-    onChange(next);
+    setOwn(next);
+    onChange?.(next);
     setOpen(false);
     setQuery("");
   }
 
   return (
     <div ref={box} className="relative">
-      <input type="hidden" name={name} value={value} />
+      {name && <input type="hidden" name={name} value={value} />}
       <button
         type="button"
+        id={id}
         aria-label={label}
         aria-haspopup="listbox"
         aria-expanded={open}
+        disabled={disabled}
+        style={style}
         onClick={() => setOpen((isOpen) => !isOpen)}
-        className={`${className ?? trigger} flex items-center justify-between gap-2 text-left`}
+        className={`${className ?? trigger} flex items-center justify-between gap-2 text-left disabled:cursor-not-allowed disabled:opacity-55`}
       >
         <span className={`truncate ${selected ? "" : "opacity-60"}`} suppressHydrationWarning>
           {selected?.label ?? placeholder}

@@ -251,7 +251,10 @@ export function TodayColumn({
             title="No classes today"
             action={
               <>
-                <Link href="/tutor/requests" {...tutorButton("primary")}>
+                <Link href="/tutor/schedule?book=open#schedule-class" {...tutorButton("primary")}>
+                  Schedule a class
+                </Link>
+                <Link href="/tutor/requests" {...tutorButton("ghost")}>
                   See open requests
                 </Link>
                 <Link href="/tutor/profile" {...tutorButton("ghost")}>
@@ -260,8 +263,8 @@ export function TodayColumn({
               </>
             }
           >
-            A free day is a good day to pick up work. Families asking for a tutor in your subjects are on your requests
-            page, and a complete profile is the single biggest reason a student picks one tutor over another.
+            Book a class with one of your students — once, or the same time every week. Families asking for a tutor in
+            your subjects are on your requests page, and a complete profile is the biggest reason a student picks you.
           </EmptyInvite>
         )}
       </div>

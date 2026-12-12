@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
+import { AC_MENU, SearchSelect } from "@/components/ui/search-select";
 import {
   MODERATION_SHAPE,
   type ModerationAction,
@@ -171,13 +172,22 @@ export function ModerationControls({
         )}
 
         {needsTarget && (
-          <label style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-2)" }}>
+          <div
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              fontSize: "var(--ac-text-xs)",
+              color: "var(--ac-ink-2)",
+            }}
+          >
             Who
-            <select
+            <SearchSelect
+              label="Who"
               value={target}
-              onChange={(event) => setTarget(event.target.value)}
+              onChange={setTarget}
+              className="w-full"
               style={{
-                marginLeft: 6,
                 minHeight: 36,
                 padding: "0 8px",
                 border: "1px solid var(--ac-line-strong)",
@@ -185,15 +195,15 @@ export function ModerationControls({
                 background: "var(--ac-surface)",
                 color: "var(--ac-ink)",
               }}
-            >
-              {people.length === 0 && <option value="">Nobody is in this room</option>}
-              {people.map((person) => (
-                <option key={person.userId} value={person.userId}>
-                  {person.role} · {person.userId.slice(0, 10)}…
-                </option>
-              ))}
-            </select>
-          </label>
+              menuClassName={AC_MENU}
+              options={people.map((person) => ({
+                value: person.userId,
+                label: `${person.role} · ${person.userId.slice(0, 10)}…`,
+              }))}
+              placeholder={people.length === 0 ? "Nobody is in this room" : "Pick someone"}
+              searchPlaceholder={`Search ${people.length} people in this room`}
+            />
+          </div>
         )}
       </div>
 

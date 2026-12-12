@@ -11,6 +11,7 @@ import {
 } from "@/lib/admin/assignment";
 import { openConversation } from "@/lib/chat/service";
 import { prisma } from "@/lib/db";
+import { sendTemplatedEmail } from "@/lib/email-templates/send";
 
 import { AccessDeniedError, isMissingTableError, requireConfirmed } from "../_lib/access";
 import { AuditRequiredError, mutateAs } from "../_lib/audit";
@@ -101,6 +102,109 @@ function withoutMoney(problems: string[], draft: AssignmentDraft): string[] {
   );
 }
 
+/**
+ * Tell both sides, by email and on their bell.
+ *
+ * An assignment used to reach nobody: the tutor found the student only by
+ * opening their roster, and the student never heard who their tutor was. Sent
+ * after the assignment is on disk, and never throws — a bounced email must not
+ * undo a recorded assignment. Returns the sentence the operator is shown, so a
+ * send that did not go is said rather than assumed.
+ */
+async function tellBothSides(input: {
+  studentId: string;
+  studentName: string;
+  tutorName: string;
+  tutorUserId: string | null;
+  tutorEmail: string | null;
+  subject: string | null;
+  sessions: number;
+  startsAt: Date;
+  expiresAt: Date | null;
+}): Promise<string> {
+  const base = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.ibgram.com").replace(/\/$/, "");
+  const day = (date: Date) =>
+    date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
+  const period = input.expiresAt ? `from ${day(input.startsAt)} to ${day(input.expiresAt)}` : `from ${day(input.startsAt)}`;
+  const what = `${input.sessions} ${input.subject ?? "tuition"} session${input.sessions === 1 ? "" : "s"}, ${period}`;
+
+  const [student, tutorUser] = await Promise.all([
+    prisma.user.findUnique({ where: { id: input.studentId }, select: { email: true } }).catch(() => null),
+    input.tutorUserId
+      ? prisma.user.findUnique({ where: { id: input.tutorUserId }, select: { email: true } }).catch(() => null)
+      : null,
+  ]);
+  // The login address first: it is the inbox the tutor signs in with and reads.
+  const tutorEmail = tutorUser?.email || input.tutorEmail;
+
+  const [toStudent, toTutor] = await Promise.all([
+    student?.email
+      ? sendTemplatedEmail({
+          eventType: "package.assigned",
+          templateKey: "automation.generic",
+          to: student.email,
+          variables: {
+            heading: `${input.tutorName} is your IB Gram tutor`,
+            name: input.studentName,
+            body:
+              `${input.tutorName} will teach you ${what}. Your tutor will schedule your classes — each one appears on ` +
+              `your timetable and you get an email when it is booked. You can message your tutor now.`,
+            ctaHref: `${base}/student/messages/`,
+            ctaLabel: "Message your tutor",
+          },
+        })
+      : null,
+    tutorEmail
+      ? sendTemplatedEmail({
+          eventType: "package.assigned",
+          templateKey: "automation.generic",
+          to: tutorEmail,
+          variables: {
+            heading: `New student: ${input.studentName}`,
+            name: input.tutorName,
+            body:
+              `IB Gram has assigned ${input.studentName} to you: ${what}. Schedule the first class from your ` +
+              `dashboard — pick a date and a time, and repeat it weekly if you teach at the same time each week.`,
+            ctaHref: `${base}/tutor/schedule/?book=${encodeURIComponent(input.studentId)}`,
+            ctaLabel: "Schedule the first class",
+          },
+        })
+      : null,
+  ]);
+
+  // The bell, for whoever is already signed in. Best effort, like the emails.
+  await prisma.notification
+    .createMany({
+      data: [
+        {
+          userId: input.studentId,
+          kind: "package.assigned",
+          title: `${input.tutorName} is your tutor`,
+          body: `${what}. Your tutor will schedule your classes.`,
+          href: "/student/messages",
+        },
+        ...(input.tutorUserId
+          ? [
+              {
+                userId: input.tutorUserId,
+                kind: "package.assigned",
+                title: `New student: ${input.studentName}`,
+                body: `${what}. Schedule the first class.`,
+                href: `/tutor/schedule?book=${encodeURIComponent(input.studentId)}`,
+                priority: "urgent",
+              },
+            ]
+          : []),
+      ],
+    })
+    .catch((caught: unknown) => console.error("[assign] could not raise the notifications:", caught));
+
+  const said = (who: string, sent: Awaited<ReturnType<typeof sendTemplatedEmail>> | null) =>
+    !sent ? `${who} has no email address, so no email went.` : sent.ok ? null : `The email to ${who} did not go (${sent.detail}).`;
+  const problems = [said(input.studentName, toStudent), said(input.tutorName, toTutor)].filter(Boolean);
+  return problems.length ? ` ${problems.join(" ")}` : " Both of them have been emailed.";
+}
+
 export async function assignTutorAction(form: FormData): Promise<AssignmentActionResult> {
   try {
     /**
@@ -149,6 +253,7 @@ export async function assignTutorAction(form: FormData): Promise<AssignmentActio
               id: true,
               userId: true,
               displayName: true,
+              email: true,
               status: true,
               approved: true,
               hourlyRate: true,
@@ -292,6 +397,25 @@ export async function assignTutorAction(form: FormData): Promise<AssignmentActio
       }
     }
 
+    // Never fails the assignment: it is already recorded, and saying "could not
+    // record" now would have the operator assign the tutor a second time.
+    const emailLine = row.studentId
+      ? await tellBothSides({
+          studentId: row.studentId,
+          studentName: draft.studentName ?? "Your student",
+          tutorName: draft.tutorName ?? tutorRow?.displayName ?? "Your tutor",
+          tutorUserId: tutor?.userId ?? null,
+          tutorEmail: tutorRow?.email ?? null,
+          subject: row.subject,
+          sessions: row.sessionsTotal,
+          startsAt: row.startsAt,
+          expiresAt: row.expiresAt,
+        }).catch((caught: unknown) => {
+          console.error("[assign] could not email the assignment:", caught);
+          return " The emails to the student and the tutor could not be sent.";
+        })
+      : "";
+
     revalidatePath(PATH);
 
     const chatLine = tutor?.userId
@@ -306,7 +430,7 @@ export async function assignTutorAction(form: FormData): Promise<AssignmentActio
       ? summary
       : `${draft.tutorName ?? "The tutor"} assigned to ${draft.studentName ?? "the student"}: ` +
         `${row.sessionsTotal} session${row.sessionsTotal === 1 ? "" : "s"} at their own rate.`;
-    return { ok: true, message: `${told}${chatLine}`, assignmentId: created.id, chatOpened };
+    return { ok: true, message: `${told}${chatLine}${emailLine}`, assignmentId: created.id, chatOpened };
   } catch (caught) {
     return { ok: false, error: describe(caught), problems: [] };
   }

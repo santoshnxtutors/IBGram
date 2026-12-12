@@ -96,6 +96,12 @@ export const NAV_GROUPS: NavGroup[] = [
         capability: "people.view",
         keywords: "assign tutor student package add create account new login",
       },
+      {
+        label: "Student–tutor pairs",
+        href: "/admin/assignments",
+        capability: "people.view",
+        keywords: "assigned pairs who teaches whom matched roster paid package permanent chat no class booked",
+      },
       { label: "Tutor visibility", href: "/admin/tutor-visibility", capability: "tutors.edit", keywords: "publish hide pause" },
     ],
   },

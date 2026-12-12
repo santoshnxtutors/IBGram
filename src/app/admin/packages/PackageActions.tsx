@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { AC_MENU, SearchSelect } from "@/components/ui/search-select";
+
 import {
   CONTROL,
   FIELD,
@@ -17,6 +19,13 @@ import {
   extendPackageAction,
   transferPackageAction,
 } from "../_lib/package-actions";
+
+/**
+ * A person picker sized like the fields beside it. A fixed width because a
+ * native select took the width of its longest name; the trigger would
+ * otherwise grow and shrink with whoever is picked.
+ */
+const PICKER: React.CSSProperties = { ...FIELD, width: "12rem" };
 
 /**
  * The controls that make the packages screen a desk rather than a report.
@@ -141,32 +150,28 @@ export function PackageRowActions({
               The old package is kept and points at its replacement.
             </span>
             <span style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
-              <select
-                aria-label={`Move ${label}'s package to student`}
-                style={FIELD}
+              <SearchSelect
+                label={`Move ${label}'s package to student`}
                 value={toStudentId}
-                onChange={(event) => setToStudentId(event.target.value)}
-              >
-                <option value="">Same student</option>
-                {students.map((person) => (
-                  <option key={person.id} value={person.id}>
-                    {person.label}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label={`Move ${label}'s package to tutor`}
-                style={FIELD}
+                onChange={setToStudentId}
+                options={[...students.map((person) => ({ value: person.id, label: person.label })), { value: "", label: "Same student", pinned: true }]}
+                placeholder="Same student"
+                searchPlaceholder={`Search ${students.length} students by name`}
+                className=""
+                style={PICKER}
+                menuClassName={AC_MENU}
+              />
+              <SearchSelect
+                label={`Move ${label}'s package to tutor`}
                 value={toTutorId}
-                onChange={(event) => setToTutorId(event.target.value)}
-              >
-                <option value="">Same tutor</option>
-                {tutors.map((person) => (
-                  <option key={person.id} value={person.id}>
-                    {person.label}
-                  </option>
-                ))}
-              </select>
+                onChange={setToTutorId}
+                options={[...tutors.map((person) => ({ value: person.id, label: person.label })), { value: "", label: "Same tutor", pinned: true }]}
+                placeholder="Same tutor"
+                searchPlaceholder={`Search ${tutors.length} tutors by name`}
+                className=""
+                style={PICKER}
+                menuClassName={AC_MENU}
+              />
               <button
                 type="button"
                 style={CONTROL}
@@ -291,22 +296,28 @@ export function NewPackageForm({ students, tutors }: { students: Person[]; tutor
         </span>
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-          <select aria-label="Student" style={FIELD} value={fields.studentId} onChange={set("studentId")}>
-            <option value="">Student…</option>
-            {students.map((person) => (
-              <option key={person.id} value={person.id}>
-                {person.label}
-              </option>
-            ))}
-          </select>
-          <select aria-label="Tutor" style={FIELD} value={fields.tutorId} onChange={set("tutorId")}>
-            <option value="">Tutor (optional)…</option>
-            {tutors.map((person) => (
-              <option key={person.id} value={person.id}>
-                {person.label}
-              </option>
-            ))}
-          </select>
+          <SearchSelect
+            label="Student"
+            value={fields.studentId}
+            onChange={(studentId) => setFields((current) => ({ ...current, studentId }))}
+            options={students.map((person) => ({ value: person.id, label: person.label }))}
+            placeholder="Student…"
+            searchPlaceholder={`Search ${students.length} students by name`}
+            className=""
+            style={PICKER}
+            menuClassName={AC_MENU}
+          />
+          <SearchSelect
+            label="Tutor"
+            value={fields.tutorId}
+            onChange={(tutorId) => setFields((current) => ({ ...current, tutorId }))}
+            options={[...tutors.map((person) => ({ value: person.id, label: person.label })), { value: "", label: "No tutor", pinned: true }]}
+            placeholder="Tutor (optional)…"
+            searchPlaceholder={`Search ${tutors.length} tutors by name`}
+            className=""
+            style={PICKER}
+            menuClassName={AC_MENU}
+          />
           <input
             aria-label="Subject"
             placeholder="Subject"

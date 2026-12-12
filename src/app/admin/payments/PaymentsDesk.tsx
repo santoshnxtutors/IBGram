@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { AC_MENU, SearchSelect } from "@/components/ui/search-select";
+
 import {
   markPaidAction,
   recordManualPaymentAction,
@@ -220,16 +222,25 @@ export function RecordPaymentPanel({
           <Field label="Payer's phone">
             <input value={form.customerPhone} onChange={set("customerPhone")} className="w-full rounded-[var(--ac-radius-sm)] border px-3 py-2" style={FIELD} />
           </Field>
-          <Field label="Tutor (optional)">
-            <select value={form.tutorId} onChange={set("tutorId")} className="w-full rounded-[var(--ac-radius-sm)] border px-3 py-2" style={FIELD}>
-              <option value="">Not for a specific tutor</option>
-              {tutors.map((tutor) => (
-                <option key={tutor.value} value={tutor.value}>
-                  {tutor.label}
-                </option>
-              ))}
-            </select>
-          </Field>
+          {/* A div, not Field's <label>: the picker's menu renders inside its
+              wrapper, and a click on the menu's padding would reach the label
+              and toggle the picker shut. */}
+          <div>
+            <span className="mb-1 block font-semibold" style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-2)" }}>
+              Tutor (optional)
+            </span>
+            <SearchSelect
+              label="Tutor (optional)"
+              value={form.tutorId}
+              onChange={(tutorId) => setForm((current) => ({ ...current, tutorId }))}
+              options={[...tutors, { value: "", label: "Not for a specific tutor", pinned: true }]}
+              placeholder="Not for a specific tutor"
+              searchPlaceholder={`Search ${tutors.length} tutors by name`}
+              className="w-full rounded-[var(--ac-radius-sm)] border px-3 py-2"
+              style={FIELD}
+              menuClassName={AC_MENU}
+            />
+          </div>
           <Field label="What was bought (optional)">
             <input value={form.note} onChange={set("note")} placeholder="10 IB Physics HL sessions" className="w-full rounded-[var(--ac-radius-sm)] border px-3 py-2" style={FIELD} />
           </Field>

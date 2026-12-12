@@ -2,6 +2,8 @@
 
 import { useState, useTransition } from "react";
 
+import { AC_MENU, SearchSelect } from "@/components/ui/search-select";
+
 import {
   createRuleAction,
   previewRoutingAction,
@@ -114,6 +116,7 @@ export function RoutingForms({
   const [strategy, setStrategy] = useState(strategies[0]?.value ?? "least-loaded");
   // Held for the same reason: a support conversation has no facets to match.
   const [surface, setSurface] = useState("leads");
+  const people = staff.map((s) => ({ value: s.id, label: s.label }));
 
   return (
     <>
@@ -165,12 +168,17 @@ export function RoutingForms({
             {strategy === "named" ? (
               <div>
                 <label style={LABEL} htmlFor="rule-staff">Person</label>
-                <select id="rule-staff" name="targetStaffId" style={FIELD}>
-                  <option value="">Choose…</option>
-                  {staff.map((s) => (
-                    <option key={s.id} value={s.id}>{s.label}</option>
-                  ))}
-                </select>
+                <SearchSelect
+                  id="rule-staff"
+                  name="targetStaffId"
+                  label="Person"
+                  options={people}
+                  placeholder="Choose…"
+                  searchPlaceholder={`Search ${staff.length} people by name`}
+                  className="w-full"
+                  style={FIELD}
+                  menuClassName={AC_MENU}
+                />
               </div>
             ) : (
               <div>
@@ -276,12 +284,17 @@ export function RoutingForms({
             </div>
             <div>
               <label style={LABEL} htmlFor="policy-escalate">Escalates to</label>
-              <select id="policy-escalate" name="escalateToId" style={FIELD}>
-                <option value="">Every lead</option>
-                {staff.map((s) => (
-                  <option key={s.id} value={s.id}>{s.label}</option>
-                ))}
-              </select>
+              <SearchSelect
+                id="policy-escalate"
+                name="escalateToId"
+                label="Escalates to"
+                options={[...people, { value: "", label: "Every lead", pinned: true }]}
+                placeholder="Every lead"
+                searchPlaceholder={`Search ${staff.length} people by name`}
+                className="w-full"
+                style={FIELD}
+                menuClassName={AC_MENU}
+              />
             </div>
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "16px", marginTop: "14px", fontSize: "var(--ac-text-sm)", color: "var(--ac-ink-2)" }}>

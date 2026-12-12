@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { FileText, Send } from "lucide-react";
 
 import { EmptyInvite, InlineError, Section, tutorButton, tutorField } from "@/components/tutor";
+import { AC_MENU, SearchSelect } from "@/components/ui/search-select";
 
 import { draftParentReportAction, sendParentReportAction } from "../_lib/t3-actions";
 
@@ -73,18 +74,17 @@ export function ParentReport({ students }: { students: Array<{ id: string; name:
             <label htmlFor="report-student" className="ac-section mb-1.5 block">
               Student
             </label>
-            <select
+            <SearchSelect
               id="report-student"
+              label="Student"
               value={studentId}
-              onChange={(event) => setStudentId(event.target.value)}
+              onChange={setStudentId}
+              options={students.map((student) => ({ value: student.id, label: student.name }))}
+              placeholder="Choose a student"
+              searchPlaceholder={`Search ${students.length} student${students.length === 1 ? "" : "s"} by name`}
               {...tutorField()}
-            >
-              {students.map((student) => (
-                <option key={student.id} value={student.id}>
-                  {student.name}
-                </option>
-              ))}
-            </select>
+              menuClassName={AC_MENU}
+            />
           </div>
           <div className="min-w-0">
             <label htmlFor="report-week" className="ac-section mb-1.5 block">

@@ -163,6 +163,10 @@ export const EVENTS: readonly EventDefinition[] = [
 
   // --- classes ------------------------------------------------------------
   { type: "class.reminder", label: "Class reminder", group: "Classes", audiences: ["student", "tutor", "parent"] },
+  // Sent directly by the tutor's "Schedule a class" (tutor/_lib/t3-actions.ts) and by
+  // the admin assignment (admin/accounts/actions.ts), not through a rule.
+  { type: "class.scheduled", label: "Class scheduled by the tutor", group: "Classes", audiences: ["student"], transactional: true, directSend: "IB Gram already emails the student when their tutor schedules a class, so a rule here would send a second copy." },
+  { type: "package.assigned", label: "Tutor assigned to a student", group: "Classes", audiences: ["student", "tutor"], transactional: true, directSend: "IB Gram already emails the student and the tutor when an assignment is made, so a rule here would send a second copy." },
   // class.cancelled / class.rescheduled / attendance.marked: dispatched by the
   // admin session actions (session-actions.ts) after their write commits.
   { type: "class.cancelled", label: "Class cancelled", group: "Classes", audiences: ["student", "tutor", "parent"], wired: true },

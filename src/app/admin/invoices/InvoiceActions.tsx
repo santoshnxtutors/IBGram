@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { AC_MENU, SearchSelect } from "@/components/ui/search-select";
+
 import {
   CONTROL,
   FIELD,
@@ -16,6 +18,13 @@ import {
   markInvoicePaidOfflineAction,
   voidInvoiceAction,
 } from "../_lib/invoice-actions";
+
+/**
+ * A person picker sized like the fields beside it. A fixed width because a
+ * native select took the width of its longest name; the trigger would
+ * otherwise grow and shrink with whoever is picked.
+ */
+const PICKER: React.CSSProperties = { ...FIELD, width: "12rem" };
 
 /**
  * Issue, void, mark paid offline, raise, print.
@@ -255,22 +264,28 @@ export function NewInvoiceForm({
               </option>
             ))}
           </select>
-          <select aria-label="Student" style={FIELD} value={fields.studentId} onChange={set("studentId")}>
-            <option value="">Student…</option>
-            {students.map((person) => (
-              <option key={person.id} value={person.id}>
-                {person.label}
-              </option>
-            ))}
-          </select>
-          <select aria-label="Tutor" style={FIELD} value={fields.tutorId} onChange={set("tutorId")}>
-            <option value="">Tutor…</option>
-            {tutors.map((person) => (
-              <option key={person.id} value={person.id}>
-                {person.label}
-              </option>
-            ))}
-          </select>
+          <SearchSelect
+            label="Student"
+            value={fields.studentId}
+            onChange={(studentId) => setFields((current) => ({ ...current, studentId }))}
+            options={[...students.map((person) => ({ value: person.id, label: person.label })), { value: "", label: "No student", pinned: true }]}
+            placeholder="Student…"
+            searchPlaceholder={`Search ${students.length} students by name`}
+            className=""
+            style={PICKER}
+            menuClassName={AC_MENU}
+          />
+          <SearchSelect
+            label="Tutor"
+            value={fields.tutorId}
+            onChange={(tutorId) => setFields((current) => ({ ...current, tutorId }))}
+            options={[...tutors.map((person) => ({ value: person.id, label: person.label })), { value: "", label: "No tutor", pinned: true }]}
+            placeholder="Tutor…"
+            searchPlaceholder={`Search ${tutors.length} tutors by name`}
+            className=""
+            style={PICKER}
+            menuClassName={AC_MENU}
+          />
           <select aria-label="Package" style={FIELD} value={fields.packageId} onChange={set("packageId")}>
             <option value="">No package</option>
             {packages.map((row) => (

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { SearchSelect, type Option } from "@/components/ui/search-select";
+import { AC_MENU, SearchSelect, type Option } from "@/components/ui/search-select";
 import { CURRENCIES } from "@/lib/payment-options";
 import { AlertCircle, BadgeCheck, Camera, Check, CheckCircle2, Clock, ExternalLink, EyeOff, Lock, MessageCircle, Plus, Search, ShieldCheck, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -437,11 +437,17 @@ function TutorProfileForm() {
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <Field id="phone" label="WhatsApp number *">
               <div className="flex flex-col gap-2 sm:flex-row">
-                <select aria-label="Country code" value={waCountry} onChange={(e) => setWaCountry(e.target.value)} {...tutorField("sm:w-52 sm:shrink-0")}>
-                  {COUNTRIES.map((c) => (
-                    <option key={c.code} value={c.code}>{`${c.name} (+${DIAL_CODES[c.code]})`}</option>
-                  ))}
-                </select>
+                <div className="sm:w-52 sm:shrink-0">
+                  <SearchSelect
+                    label="Country code"
+                    value={waCountry}
+                    onChange={setWaCountry}
+                    options={COUNTRIES.map((c) => ({ value: c.code, label: `${c.name} (+${DIAL_CODES[c.code]})` }))}
+                    searchPlaceholder="Search country or code"
+                    {...tutorField()}
+                    menuClassName={AC_MENU}
+                  />
+                </div>
                 <input
                   id="phone"
                   type="tel"
@@ -620,19 +626,19 @@ function TutorProfileForm() {
         <Section step={7} title="Location & coverage" description="Where you teach in person, and the countries you cover online.">
           <div className={GRID}>
             <Field id="country" label="Country *">
-              <select
+              <SearchSelect
                 id="country"
+                label="Country"
                 value={form.country}
-                onChange={(e) => {
-                  const c = getCountryByCode(e.target.value);
-                  setForm((f) => ({ ...f, country: e.target.value, countryName: c?.name ?? e.target.value.toUpperCase(), state: "", city: "" }));
+                onChange={(code) => {
+                  const c = getCountryByCode(code);
+                  setForm((f) => ({ ...f, country: code, countryName: c?.name ?? code.toUpperCase(), state: "", city: "" }));
                 }}
+                options={COUNTRIES.map((c) => ({ value: c.code, label: c.name }))}
+                searchPlaceholder={`Search ${COUNTRIES.length} countries`}
                 {...tutorField()}
-              >
-                {COUNTRIES.map((c) => (
-                  <option key={c.code} value={c.code}>{c.name}</option>
-                ))}
-              </select>
+                menuClassName={AC_MENU}
+              />
             </Field>
             <Field id="state" label="State / region *">
               <input id="state" list="state-options" value={form.state} onChange={(e) => set("state", e.target.value)} placeholder="Haryana" {...tutorField()} required minLength={2} />

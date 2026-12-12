@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
 
+import { AC_MENU, SearchSelect } from "@/components/ui/search-select";
 import { PRIORITIES, WORK_OUTCOMES, WORK_TYPES } from "@/lib/work/queue";
 
 import {
@@ -63,6 +64,10 @@ const FIELD: React.CSSProperties = {
   fontSize: "var(--ac-text-sm)",
   padding: "0 8px",
 };
+
+/** Staff as picker options. A searchable picker, not a <select>: the staff list is long. */
+const picks = (people: Array<{ id: string; label: string }>) =>
+  people.map((person) => ({ value: person.id, label: person.label }));
 
 function Result({ result }: { result: WorkActionResult | null }) {
   if (!result) return null;
@@ -206,24 +211,20 @@ export function WorkRowActions({
       )}
 
       {!closed && assignees.length > 0 && (
-        <select
-          aria-label="Hand this to"
-          defaultValue=""
-          style={CONTROL}
+        <SearchSelect
+          label="Hand this to"
           disabled={pending}
-          onChange={(event) => {
-            const assigneeId = event.target.value;
+          className="w-full"
+          style={CONTROL}
+          menuClassName={AC_MENU}
+          options={picks(assignees)}
+          placeholder="Hand to…"
+          searchPlaceholder={`Search ${assignees.length} people by name`}
+          onChange={(assigneeId) => {
             if (!assigneeId) return;
             run(handOverWorkAction, { id, assigneeId });
           }}
-        >
-          <option value="">Hand to…</option>
-          {assignees.map((person) => (
-            <option key={person.id} value={person.id}>
-              {person.label}
-            </option>
-          ))}
-        </select>
+        />
       )}
 
       <button type="button" style={CONTROL} disabled={pending} onClick={() => setPanel(panel === "notes" ? "none" : "notes")}>
@@ -376,6 +377,8 @@ export function BulkCheckbox({ id, label }: { id: string; label: string }) {
 export function AddWorkForm({ assignees }: { assignees: Array<{ id: string; label: string }> }) {
   const { result, setResult, pending, startTransition } = useAction();
   const [open, setOpen] = useState(false);
+  // Held here because `form.reset()` cannot clear the picker's hidden input.
+  const [assigneeId, setAssigneeId] = useState("");
 
   if (!open) {
     return (
@@ -399,7 +402,10 @@ export function AddWorkForm({ assignees }: { assignees: Array<{ id: string; labe
           setResult(next);
           // Cleared only on success, so a refused submission keeps what was
           // typed instead of making the operator type it again.
-          if (next.ok) element.reset();
+          if (next.ok) {
+            element.reset();
+            setAssigneeId("");
+          }
         });
       }}
       style={{
@@ -449,17 +455,21 @@ export function AddWorkForm({ assignees }: { assignees: Array<{ id: string; labe
       </label>
 
       {assignees.length > 0 && (
-        <label style={{ display: "grid", gap: "4px" }}>
+        <div style={{ display: "grid", gap: "4px" }}>
           <span className="ac-section">Who</span>
-          <select name="assigneeId" defaultValue="" style={FIELD}>
-            <option value="">Me</option>
-            {assignees.map((person) => (
-              <option key={person.id} value={person.id}>
-                {person.label}
-              </option>
-            ))}
-          </select>
-        </label>
+          <SearchSelect
+            name="assigneeId"
+            label="Who"
+            value={assigneeId}
+            onChange={setAssigneeId}
+            className="w-full"
+            style={FIELD}
+            menuClassName={AC_MENU}
+            options={[{ value: "", label: "Me", pinned: true }, ...picks(assignees)]}
+            placeholder="Me"
+            searchPlaceholder={`Search ${assignees.length} people by name`}
+          />
+        </div>
       )}
 
       <button type="submit" style={PRIMARY} disabled={pending}>
@@ -506,24 +516,20 @@ export function ProblemAnswer({
         Take
       </button>
       {assignees.length > 0 && (
-        <select
-          aria-label="Assign this problem to"
-          defaultValue=""
-          style={CONTROL}
+        <SearchSelect
+          label="Assign this problem to"
           disabled={pending}
-          onChange={(event) => {
-            const assigneeId = event.target.value;
+          className="w-full"
+          style={CONTROL}
+          menuClassName={AC_MENU}
+          options={picks(assignees)}
+          placeholder="Assign to…"
+          searchPlaceholder={`Search ${assignees.length} people by name`}
+          onChange={(assigneeId) => {
             if (!assigneeId) return;
             run(answerProblemAction, { id, reply, assigneeId });
           }}
-        >
-          <option value="">Assign to…</option>
-          {assignees.map((person) => (
-            <option key={person.id} value={person.id}>
-              {person.label}
-            </option>
-          ))}
-        </select>
+        />
       )}
       <Result result={result} />
     </span>
@@ -569,29 +575,39 @@ export function CoverControls({
         }}
         style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", gap: "8px" }}
       >
-        <label style={{ display: "grid", gap: "4px" }}>
+        {/* Not `required`: the pickers post hidden inputs, so the action's
+            "Whose queue?" / "Choose a person." is what catches an empty one. */}
+        <div style={{ display: "grid", gap: "4px" }}>
           <span className="ac-section">Move everything from</span>
-          <select name="fromStaffId" required defaultValue="" style={FIELD}>
-            <option value="">Choose a person…</option>
-            {people.map((person) => (
-              <option key={person.id} value={person.id}>
-                {person.label} — {person.openLeads} leads, {person.openWork} items
-              </option>
-            ))}
-          </select>
-        </label>
+          <SearchSelect
+            name="fromStaffId"
+            label="Move everything from"
+            className="w-full"
+            style={FIELD}
+            menuClassName={AC_MENU}
+            options={people.map((person) => ({
+              value: person.id,
+              label: person.label,
+              hint: `${person.openLeads} leads, ${person.openWork} items`,
+            }))}
+            placeholder="Choose a person…"
+            searchPlaceholder={`Search ${people.length} people by name`}
+          />
+        </div>
 
-        <label style={{ display: "grid", gap: "4px" }}>
+        <div style={{ display: "grid", gap: "4px" }}>
           <span className="ac-section">To</span>
-          <select name="toStaffId" required defaultValue="" style={FIELD}>
-            <option value="">Choose a person…</option>
-            {people.map((person) => (
-              <option key={person.id} value={person.id}>
-                {person.label}
-              </option>
-            ))}
-          </select>
-        </label>
+          <SearchSelect
+            name="toStaffId"
+            label="To"
+            className="w-full"
+            style={FIELD}
+            menuClassName={AC_MENU}
+            options={picks(people)}
+            placeholder="Choose a person…"
+            searchPlaceholder={`Search ${people.length} people by name`}
+          />
+        </div>
 
         <button type="submit" style={PRIMARY} disabled={pending}>
           Cover for 7 days

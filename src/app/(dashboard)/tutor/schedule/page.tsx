@@ -1,14 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CalendarPlus } from "lucide-react";
 
 import { BookingsPanel } from "@/components/dashboard/BookingsPanel";
 import { NotWhileViewing } from "@/components/dashboard/ViewingAs";
 import { EmptyInvite, NotMigrated, PageTitle, Section, tutorButton } from "@/components/tutor";
 import { startOfLocalDay } from "@/lib/sessions/holidays";
+import { inZone } from "@/lib/sessions/timezone";
 
+import { ScheduleClass, type BookableStudent } from "./ScheduleClass";
 import { TimetableView, type View } from "./TimetableView";
 import { TeachingNav } from "../_lib/teaching-nav";
 import { loadTimetable, tutorScope } from "../_lib/t3-data";
+import { loadRoster } from "../_lib/t5-data";
 
 export const metadata: Metadata = { title: "Timetable" };
 export const dynamic = "force-dynamic";
@@ -76,17 +80,34 @@ export default async function TutorSchedulePage({
 
   const scope = await tutorScope();
   const range = scope ? rangeFor(view, on, scope.timezone) : null;
-  const timetable = scope && range ? await loadTimetable(scope, range.from, range.to) : null;
+  const [timetable, roster] = await Promise.all([
+    scope && range ? loadTimetable(scope, range.from, range.to) : null,
+    scope ? loadRoster() : null,
+  ]);
+
+  // `?book=<studentId>` (from the roster, a student's record or the assignment
+  // email) opens the form on that student; `?book=open` just opens it.
+  const book = one(params.book);
+  const students: BookableStudent[] = (roster?.rows ?? [])
+    .filter((row) => row.status === "active" || row.id === book)
+    .map((row) => ({ id: row.id, name: row.displayName, subject: row.subject, left: row.pack?.left ?? null }));
+  const today = scope ? inZone(new Date(), scope.timezone).date : on;
+  const tomorrow = new Date(Date.parse(`${today}T00:00:00.000Z`) + DAY_MS).toISOString().slice(0, 10);
 
   return (
     <div className="flex flex-col gap-6 md:gap-8">
       <PageTitle
         title="Timetable"
-        lede="Every class you teach, with overlaps called out. Move or cancel from the class itself — you see what a cancellation does to your pay before you confirm it."
+        lede="Every class you teach, with overlaps called out. Book a class below; move or cancel from the class itself — you see what a cancellation does to your pay before you confirm it."
         actions={
-          <Link href="/tutor/availability" {...tutorButton("ghost")}>
-            Set availability
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href="/tutor/schedule?book=open#schedule-class" {...tutorButton("primary")}>
+              <CalendarPlus aria-hidden className="size-4" /> Schedule a class
+            </Link>
+            <Link href="/tutor/availability" {...tutorButton("ghost")}>
+              Set availability
+            </Link>
+          </div>
         }
       >
         <TeachingNav />
@@ -103,7 +124,18 @@ export default async function TutorSchedulePage({
           Pick a day from the calendar and the timetable will load.
         </EmptyInvite>
       ) : (
-        <TimetableView timetable={timetable} view={view} on={on} />
+        <>
+          <ScheduleClass
+            // Remounts on a new deep link, so the form opens on the student it names.
+            key={book}
+            students={students}
+            zone={scope.timezone}
+            defaultDate={tomorrow}
+            initialStudentId={book && book !== "open" ? book : null}
+            defaultOpen={Boolean(book)}
+          />
+          <TimetableView timetable={timetable} view={view} on={on} />
+        </>
       )}
 
       {/*

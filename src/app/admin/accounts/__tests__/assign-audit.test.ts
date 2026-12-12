@@ -38,6 +38,7 @@ const db = vi.hoisted(() => {
 vi.mock("@/lib/db", () => ({ prisma: db }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/chat/service", () => ({ openConversation: vi.fn() }));
+vi.mock("@/lib/email-templates/send", () => ({ sendTemplatedEmail: vi.fn(async () => ({ ok: true, messageId: "m-1", status: "sent" })) }));
 vi.mock("@/app/admin/_lib/access", () => ({
   requireConfirmed: vi.fn(async () => ({
     staffId: "staff-1",

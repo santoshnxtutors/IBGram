@@ -505,13 +505,18 @@ export function TimetableView({ timetable, view, on }: { timetable: Timetable; v
         <EmptyInvite
           title="Nothing booked in this range"
           action={
-            <Link href="/tutor/availability" {...tutorButton("primary")}>
-              Set your availability
-            </Link>
+            <div className="flex flex-wrap gap-2">
+              <Link href="/tutor/schedule?book=open#schedule-class" {...tutorButton("primary")}>
+                Schedule a class
+              </Link>
+              <Link href="/tutor/availability" {...tutorButton("ghost")}>
+                Set your availability
+              </Link>
+            </div>
           }
         >
-          An empty week usually means students cannot see when you are free. Set your teaching hours and they can book
-          themselves in, without anybody at IB Gram arranging it.
+          Book a class with one of your students from <strong>Schedule a class</strong> above — once, or the same time
+          every week. Setting your teaching hours also lets families book themselves in.
         </EmptyInvite>
       ) : (
         [...days.entries()].map(([date, classes]) => (

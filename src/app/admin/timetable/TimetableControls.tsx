@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 
+import { AC_MENU, SearchSelect } from "@/components/ui/search-select";
 import { HOLIDAY_SCOPES, HOLIDAY_SCOPE_LABELS } from "@/lib/sessions/holidays";
 
 import { liftHolidayAction, saveHolidayAction } from "../_lib/holiday-actions";
@@ -59,6 +60,9 @@ const LABEL: React.CSSProperties = {
   color: "var(--ac-ink-2)",
 };
 
+/** People as picker options. A searchable picker, not a <select>: the tutor list runs past a hundred. */
+const picks = (people: PersonPick[]) => people.map((person) => ({ value: person.id, label: person.name }));
+
 function Result({ result }: { result: SessionActionResult | null }) {
   if (!result) return null;
   return (
@@ -92,17 +96,20 @@ export function TimetablePicker({
       action={basePath}
       style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", gap: "8px" }}
     >
-      <label style={LABEL}>
+      <div style={LABEL}>
         Tutor
-        <select name="tutor" defaultValue={tutorId} style={FIELD}>
-          <option value="">Pick a tutor</option>
-          {tutors.map((tutor) => (
-            <option key={tutor.id} value={tutor.id}>
-              {tutor.name}
-            </option>
-          ))}
-        </select>
-      </label>
+        <SearchSelect
+          name="tutor"
+          label="Tutor"
+          defaultValue={tutorId}
+          options={picks(tutors)}
+          placeholder="Pick a tutor"
+          searchPlaceholder={`Search ${tutors.length} tutors by name`}
+          className="w-full"
+          style={FIELD}
+          menuClassName={AC_MENU}
+        />
+      </div>
 
       <label style={LABEL}>
         Week containing
@@ -327,31 +334,36 @@ export function HolidayForm({
           along on the payload. The action clears it server-side as well —
           a disabled control is not a guarantee, it is a convenience. */}
       {scope === "tutor" ? (
-        <label style={LABEL}>
+        <div style={LABEL}>
           Which tutor
-          <select name="tutorId" defaultValue={tutorId} style={FIELD}>
-            <option value="">Pick a tutor</option>
-            {tutors.map((tutor) => (
-              <option key={tutor.id} value={tutor.id}>
-                {tutor.name}
-              </option>
-            ))}
-          </select>
-        </label>
+          <SearchSelect
+            name="tutorId"
+            label="Which tutor"
+            defaultValue={tutorId}
+            options={picks(tutors)}
+            placeholder="Pick a tutor"
+            searchPlaceholder={`Search ${tutors.length} tutors by name`}
+            className="w-full"
+            style={FIELD}
+            menuClassName={AC_MENU}
+          />
+        </div>
       ) : null}
 
       {scope === "student" ? (
-        <label style={LABEL}>
+        <div style={LABEL}>
           Which student
-          <select name="studentId" defaultValue="" style={FIELD}>
-            <option value="">Pick a student</option>
-            {students.map((student) => (
-              <option key={student.id} value={student.id}>
-                {student.name}
-              </option>
-            ))}
-          </select>
-        </label>
+          <SearchSelect
+            name="studentId"
+            label="Which student"
+            options={picks(students)}
+            placeholder="Pick a student"
+            searchPlaceholder={`Search ${students.length} students by name`}
+            className="w-full"
+            style={FIELD}
+            menuClassName={AC_MENU}
+          />
+        </div>
       ) : null}
 
       <label style={LABEL}>

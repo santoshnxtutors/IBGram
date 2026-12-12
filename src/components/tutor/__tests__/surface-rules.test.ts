@@ -127,6 +127,9 @@ const KNOWN: Record<"hex" | "retired" | "shadcn" | "dark", Record<string, string
   retired: {},
   shadcn: {
     [PROFILE]: "SearchSelect is the kit's, shared with the marketing payment forms and the console, so it is not the profile's to fork.",
+    // The same picker, for the same reason: every long list is searchable (owner, 12 Dec 2026).
+    "app/(dashboard)/tutor/schedule/ScheduleClass.tsx": "SearchSelect, the shared searchable picker, for the student list.",
+    "app/(dashboard)/tutor/notes/ParentReport.tsx": "SearchSelect, the shared searchable picker, for the student list.",
   },
   dark: {},
 };

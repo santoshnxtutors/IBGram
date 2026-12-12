@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
+import { AC_MENU, SearchSelect } from "@/components/ui/search-select";
+
 import { ReasonDialog } from "../_ui/ReasonDialog";
 
 /**
@@ -272,14 +274,21 @@ export function AccountsClient({
               <label className={label} htmlFor="account-pair">
                 Pair permanently with a {role === "student" ? "tutor" : "student"} (optional)
               </label>
-              <select id="account-pair" className={field} style={fieldStyle} value={form.pairWithUserId} onChange={set("pairWithUserId")}>
-                <option style={optionStyle} value="">No pairing</option>
-                {counterparts.map((person) => (
-                  <option style={optionStyle} key={person.id} value={person.id}>
-                    {person.name} — {person.detail}
-                  </option>
-                ))}
-              </select>
+              <SearchSelect
+                id="account-pair"
+                label={`Pair permanently with a ${role === "student" ? "tutor" : "student"}`}
+                value={form.pairWithUserId}
+                onChange={(next) => setForm((f) => ({ ...f, pairWithUserId: next }))}
+                options={[
+                  ...counterparts.map((person) => ({ value: person.id, label: person.name, hint: person.detail })),
+                  { value: "", label: "No pairing", pinned: true },
+                ]}
+                placeholder="No pairing"
+                searchPlaceholder={`Search ${counterparts.length} ${role === "student" ? "tutors" : "students"} by name or email`}
+                className={field}
+                style={fieldStyle}
+                menuClassName={AC_MENU}
+              />
               <p className={hint}>Opens a permanent chat between the two, exactly like a paid booking does.</p>
             </div>
 
@@ -376,25 +385,33 @@ function PairExisting({ students, tutors }: { students: Person[]; tutors: Person
       <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
         <div>
           <label className={label} htmlFor="pair-student">Student</label>
-          <select id="pair-student" className={field} style={fieldStyle} value={studentId} onChange={(e) => setStudentId(e.target.value)} required>
-            <option style={optionStyle} value="">Choose a student</option>
-            {students.map((person) => (
-              <option style={optionStyle} key={person.id} value={person.id}>
-                {person.name} — {person.detail}
-              </option>
-            ))}
-          </select>
+          <SearchSelect
+            id="pair-student"
+            label="Student"
+            value={studentId}
+            onChange={setStudentId}
+            options={students.map((person) => ({ value: person.id, label: person.name, hint: person.detail }))}
+            placeholder="Choose a student"
+            searchPlaceholder={`Search ${students.length} students by name or email`}
+            className={field}
+            style={fieldStyle}
+            menuClassName={AC_MENU}
+          />
         </div>
         <div>
           <label className={label} htmlFor="pair-tutor">Tutor</label>
-          <select id="pair-tutor" className={field} style={fieldStyle} value={tutorId} onChange={(e) => setTutorId(e.target.value)} required>
-            <option style={optionStyle} value="">Choose a tutor</option>
-            {tutors.map((person) => (
-              <option style={optionStyle} key={person.id} value={person.id}>
-                {person.name} — {person.detail}
-              </option>
-            ))}
-          </select>
+          <SearchSelect
+            id="pair-tutor"
+            label="Tutor"
+            value={tutorId}
+            onChange={setTutorId}
+            options={tutors.map((person) => ({ value: person.id, label: person.name, hint: person.detail }))}
+            placeholder="Choose a tutor"
+            searchPlaceholder={`Search ${tutors.length} tutors by name or email`}
+            className={field}
+            style={fieldStyle}
+            menuClassName={AC_MENU}
+          />
         </div>
 
         <label className="flex items-center gap-2 text-[length:var(--ac-text-sm)] sm:col-span-2" style={{ color: "var(--ac-ink-2)" }}>

@@ -17,6 +17,7 @@ import {
   type JumpLink,
 } from "@/components/student";
 import { getServerUser } from "@/lib/auth/server";
+import { AC_MENU, SearchSelect } from "@/components/ui/search-select";
 import { filterTutors, shortlistCompare, type FilterableTutor } from "@/lib/student/tutor-filters";
 import { effectiveState, isTerminal } from "@/lib/student/proposals";
 import { liveProposals, loadProposalInbox } from "@/lib/student/proposal-inbox";
@@ -154,14 +155,18 @@ function Facet({
       <label htmlFor={id} className="ac-section block">
         {label}
       </label>
-      <select id={id} name={id} defaultValue={picked ?? ""} className={FIELD_CLASS} style={FIELD_STYLE}>
-        <option value="">{any}</option>
-        {list.map((entry) => (
-          <option key={entry.value} value={entry.value}>
-            {entry.label}
-          </option>
-        ))}
-      </select>
+      <SearchSelect
+        id={id}
+        name={id}
+        label={label}
+        defaultValue={picked ?? ""}
+        options={[...list, { value: "", label: any, pinned: true }]}
+        placeholder={any}
+        searchPlaceholder={`Search ${label.toLowerCase()}`}
+        className={FIELD_CLASS}
+        style={FIELD_STYLE}
+        menuClassName={AC_MENU}
+      />
     </div>
   );
 }

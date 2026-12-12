@@ -127,6 +127,8 @@ describe("TodayColumn", () => {
     // The requests feed, not the timetable it used to point at (gap 122).
     expect(screen.getByRole("link", { name: /open requests/i })).toHaveAttribute("href", "/tutor/requests");
     expect(screen.getByRole("link", { name: /profile/i })).toHaveAttribute("href", "/tutor/profile");
+    // And how to book one with a student they already have.
+    expect(screen.getByRole("link", { name: /schedule a class/i })).toHaveAttribute("href", "/tutor/schedule?book=open#schedule-class");
   });
 
   it("puts one class on the tutor's clock and the student's at once", () => {

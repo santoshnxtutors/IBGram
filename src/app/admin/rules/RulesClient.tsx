@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 
+import { AC_MENU, SearchSelect } from "@/components/ui/search-select";
 import type { Action, ConditionOp, SubjectType, Trigger } from "@/lib/automation/types";
 
 import {
@@ -96,6 +97,42 @@ const GHOST: React.CSSProperties = {
   color: "var(--ac-ink-2)",
   border: "1px solid var(--ac-line-strong)",
 };
+
+/**
+ * Every "who" field in a step. `none` names the blank choice where blank means
+ * something (the owner, nobody) and so has to stay pickable; without it the
+ * blank is only the prompt.
+ */
+function StaffPicker({
+  label,
+  staff,
+  value,
+  onChange,
+  placeholder,
+  none,
+}: {
+  label: string;
+  staff: Array<{ id: string; label: string }>;
+  value: string;
+  onChange: (staffId: string) => void;
+  placeholder?: string;
+  none?: string;
+}) {
+  const people = staff.map((person) => ({ value: person.id, label: person.label }));
+  return (
+    <SearchSelect
+      label={label}
+      value={value}
+      onChange={onChange}
+      options={none ? [...people, { value: "", label: none, pinned: true }] : people}
+      placeholder={none ?? placeholder}
+      searchPlaceholder={`Search ${staff.length} people by name`}
+      className="w-full"
+      style={FIELD}
+      menuClassName={AC_MENU}
+    />
+  );
+}
 
 /**
  * A condition test: field, test and value in their own auto-fit grid, then the ×.
@@ -1095,18 +1132,13 @@ export function RuleBuilder({
                   {action.strategy === "named" && (
                     <div>
                       <label style={LABEL}>Who</label>
-                      <select aria-label="Who"
-                        style={FIELD}
+                      <StaffPicker
+                        label="Who"
+                        staff={staff}
                         value={action.staffId}
-                        onChange={(event) => setAction({ staffId: event.target.value })}
-                      >
-                        <option value="">Choose…</option>
-                        {staff.map((person) => (
-                          <option key={person.id} value={person.id}>
-                            {person.label}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(staffId) => setAction({ staffId })}
+                        placeholder="Choose…"
+                      />
                     </div>
                   )}
                 </>
@@ -1138,18 +1170,13 @@ export function RuleBuilder({
                   </div>
                   <div>
                     <label style={LABEL}>Who (blank: the record&apos;s owner)</label>
-                    <select aria-label="Who (blank: the record's owner)"
-                      style={FIELD}
+                    <StaffPicker
+                      label="Who (blank: the record's owner)"
+                      staff={staff}
                       value={action.staffId}
-                      onChange={(event) => setAction({ staffId: event.target.value })}
-                    >
-                      <option value="">The owner</option>
-                      {staff.map((person) => (
-                        <option key={person.id} value={person.id}>
-                          {person.label}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(staffId) => setAction({ staffId })}
+                      none="The owner"
+                    />
                   </div>
                   <div style={{ gridColumn: "1 / -1" }}>
                     <label style={LABEL}>Body</label>
@@ -1191,18 +1218,13 @@ export function RuleBuilder({
                   {action.to === "staff" && (
                     <div>
                       <label style={LABEL}>Who</label>
-                      <select aria-label="Who"
-                        style={FIELD}
+                      <StaffPicker
+                        label="Who"
+                        staff={staff}
                         value={action.staffId}
-                        onChange={(event) => setAction({ staffId: event.target.value })}
-                      >
-                        <option value="">The owner</option>
-                        {staff.map((person) => (
-                          <option key={person.id} value={person.id}>
-                            {person.label}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(staffId) => setAction({ staffId })}
+                        none="The owner"
+                      />
                     </div>
                   )}
                 </>
@@ -1265,18 +1287,13 @@ export function RuleBuilder({
                   </div>
                   <div>
                     <label style={LABEL}>Assign to</label>
-                    <select aria-label="Assign to"
-                      style={FIELD}
+                    <StaffPicker
+                      label="Assign to"
+                      staff={staff}
                       value={action.staffId}
-                      onChange={(event) => setAction({ staffId: event.target.value })}
-                    >
-                      <option value="">Nobody yet</option>
-                      {staff.map((person) => (
-                        <option key={person.id} value={person.id}>
-                          {person.label}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(staffId) => setAction({ staffId })}
+                      none="Nobody yet"
+                    />
                   </div>
                 </>
               )}

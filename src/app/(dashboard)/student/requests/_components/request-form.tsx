@@ -17,6 +17,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 
 import { InlineError, Toast, studentButton } from "@/components/student";
+import { AC_MENU, SearchSelect } from "@/components/ui/search-select";
 
 import { postStudentRequest } from "../actions";
 
@@ -31,9 +32,20 @@ const FIELD_STYLE = {
   color: "var(--ac-ink)",
 };
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+function Field({
+  label,
+  hint,
+  children,
+  as: Tag = "label",
+}: {
+  label: string;
+  hint?: string;
+  children: ReactNode;
+  /** "div" around a picker: a wrapping label re-clicks the picker's button on any click inside its open menu. */
+  as?: "label" | "div";
+}) {
   return (
-    <label className="block min-w-0">
+    <Tag className="block min-w-0">
       <span className="block font-semibold">{label}</span>
       {children}
       {hint && (
@@ -41,7 +53,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
           {hint}
         </span>
       )}
-    </label>
+    </Tag>
   );
 }
 
@@ -153,17 +165,18 @@ export function RequestForm({
 
       {inPerson && (
         <>
-          <Field label="City">
-            <select name="citySlug" required defaultValue={defaults.citySlug} className={FIELD} style={FIELD_STYLE}>
-              <option value="" disabled>
-                Choose a city
-              </option>
-              {cities.map((choice) => (
-                <option key={choice.value} value={choice.value}>
-                  {choice.label}
-                </option>
-              ))}
-            </select>
+          <Field label="City" as="div">
+            <SearchSelect
+              name="citySlug"
+              label="City"
+              defaultValue={defaults.citySlug}
+              options={cities}
+              placeholder="Choose a city"
+              searchPlaceholder={`Search ${cities.length} cities`}
+              className={FIELD}
+              style={FIELD_STYLE}
+              menuClassName={AC_MENU}
+            />
           </Field>
 
           <Field label="Area" hint="Your locality, not your address. Every matching tutor sees it before you pick one.">
