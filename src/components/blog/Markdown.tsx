@@ -77,7 +77,8 @@ function tokenize(md: string): Token[] {
       for (li++; li < lines.length && !/^:::\s*$/.test(lines[li].trim()); li++) {
         const v = lines[li].trim();
         if (!v) continue;
-        if (v.includes("|")) rows.push(v.split("|").map((c) => c.trim()));
+        // splitRow drops edge pipes: "| A | 40 |" would otherwise start with an empty cell and lose its label.
+        if (v.includes("|")) rows.push(splitRow(v));
         else note = v;
       }
       tokens.push({ type: "data", kind: m[1].toLowerCase() as DataFigureKind, title: m[2].trim(), rows, note });

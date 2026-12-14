@@ -1,5 +1,7 @@
 import "server-only";
 
+import fs from "node:fs";
+import path from "node:path";
 import { prisma } from "@/lib/db";
 import { cachedQuery, SCHEDULED_DATA_REVALIDATE, TAGGED_DATA_REVALIDATE } from "@/lib/cache/cached-query";
 import { isStaticSafeSlug, normalizeSlug } from "@/lib/seo/slug-utils";
@@ -162,12 +164,13 @@ const CARD_SELECT = {
 } as const;
 
 /** Published posts as cards, newest first. Used by every listing and carousel. */
-export const getBlogCardPosts = cachedQuery(
+const getDbBlogCardPosts = cachedQuery(
   async (): Promise<PublicBlogCard[]> => {
     const rows = await prisma.blogPost.findMany({
       where: { status: "published" },
       orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
-      take: 200,
+      // 118 general + 235 UAE posts: a 200 cap silently dropped the oldest from /blog/ and every listing.
+      take: 1000,
       select: CARD_SELECT,
     });
     const now = Date.now();
@@ -183,6 +186,14 @@ export const getBlogCardPosts = cachedQuery(
   { tags: [BLOG_CACHE_TAG], revalidate: SCHEDULED_DATA_REVALIDATE },
   [],
 );
+
+export async function getBlogCardPosts(): Promise<PublicBlogCard[]> {
+  const cards = await getDbBlogCardPosts();
+  const preview = localPreviewPosts()
+    .filter((p) => !cards.some((c) => c.slug === p.slug))
+    .map(({ body: _body, ...card }) => card);
+  return preview.length ? [...preview, ...cards] : cards;
+}
 
 export const getPublishedBlogPosts = cachedQuery(
   async (): Promise<PublicBlogPost[]> => {
@@ -204,7 +215,7 @@ export const getPublishedBlogPosts = cachedQuery(
 );
 
 /** Single published post by slug (for the /blog/[slug] detail page). */
-export const getBlogPostBySlug = cachedQuery(
+const getDbBlogPostBySlug = cachedQuery(
   async (slug: string): Promise<PublicBlogPost | null> => {
     let row = await prisma.blogPost.findUnique({
       where: { slug },
@@ -220,7 +231,7 @@ export const getBlogPostBySlug = cachedQuery(
       const slugs = await prisma.blogPost.findMany({
         where: { status: "published" },
         select: { slug: true },
-        take: 500,
+        take: 3000,
       });
       const match = slugs.find((c) => normalizeSlug(c.slug) === slug);
       row = match
@@ -238,6 +249,63 @@ export const getBlogPostBySlug = cachedQuery(
   { tags: [BLOG_CACHE_TAG], revalidate: SCHEDULED_DATA_REVALIDATE },
   null,
 );
+
+export async function getBlogPostBySlug(slug: string): Promise<PublicBlogPost | null> {
+  return (await getDbBlogPostBySlug(slug)) ?? localPreviewPosts().find((p) => p.slug === slug) ?? null;
+}
+
+/**
+ * Development only: the UAE posts in scripts/uae-blogs/posts/ that write.ts has not
+ * put in the database, so localhost shows them before they go live. Read on every
+ * call, outside the cache, so an edited file shows on reload. Production never
+ * reads these files. They render noindex.
+ */
+function localPreviewPosts(): PublicBlogPost[] {
+  if (process.env.NODE_ENV !== "development") return [];
+  const dir = path.join(/* turbopackIgnore: true */ process.cwd(), "scripts", "uae-blogs", "posts");
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir).flatMap((file): PublicBlogPost[] => {
+    if (!file.endsWith(".md")) return [];
+    const m = fs
+      .readFileSync(path.join(/* turbopackIgnore: true */ dir, file), "utf8")
+      .replace(/\r\n/g, "\n")
+      .match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
+    if (!m) return [];
+    let head: Pick<PublicBlogPost, "slug" | "title" | "excerpt" | "metaTitle" | "metaDescription" | "metaKeywords" | "tags">;
+    try {
+      head = JSON.parse(m[1]);
+    } catch {
+      return []; // a writer is mid-save
+    }
+    const body = m[2].trim();
+    return [
+      {
+        id: `preview-${head.slug}`,
+        slug: head.slug,
+        country: "uae",
+        city: null,
+        title: head.title,
+        excerpt: head.excerpt,
+        body,
+        authorName: "IB Gram Editorial",
+        categoryName: null,
+        categorySlug: null,
+        tags: head.tags ?? [],
+        metaTitle: head.metaTitle,
+        metaDescription: head.metaDescription,
+        metaKeywords: head.metaKeywords ?? [],
+        readingTimeMinutes: estimateReadingTime(body),
+        publishedAt: null,
+        updatedAt: new Date().toISOString(),
+        indexFlag: "noindex",
+        // The image the published UAE posts carry; write.ts links the same Asset.
+        featuredImageUrl: "/api/media/blog/mw4hxtuz-929c5ebc-IBGram_UAE.png",
+        featuredImageAlt: "IB Gram UAE online tutoring",
+        ogImageUrl: null,
+      },
+    ];
+  });
+}
 
 // Special tags an admin sets to surface a post on a home page.
 export const HOME_TAG_IB = "home-ib";
@@ -310,12 +378,16 @@ export const getBlogPostsByCountry = cachedQuery(
       where: { status: "published", country: key },
       orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
       take,
-      include: { category: true, featuredImage: true },
+      // Body never read: landing pages list these, they never render one, and a
+      // 20,000-word body per row is what pushed a cached blog query over Next's
+      // 2MB unstable_cache ceiling once already. The /uae/ pages ask for all 235.
+      select: CARD_SELECT,
     });
-    // Body dropped: landing pages list these, they never render one, and a
-    // 20,000-word body per row is what pushed a cached blog query over Next's
-    // 2MB unstable_cache ceiling once already.
-    return rows.map((r) => ({ ...toPublic(r), body: "" })).filter(isLivePost);
+    const now = Date.now();
+    return rows
+      .filter((r) => !r.publishedAt || new Date(r.publishedAt).getTime() <= now)
+      .map((r) => toPublic({ ...r, body: "" }))
+      .filter(isLivePost);
   },
   ["blog-by-country"],
   { tags: [BLOG_CACHE_TAG], revalidate: TAGGED_DATA_REVALIDATE },
@@ -327,7 +399,7 @@ export async function getPublishedBlogSlugs(): Promise<string[][]> {
     const rows = await prisma.blogPost.findMany({
       where: { status: "published" },
       select: { slug: true, country: true },
-      take: 500,
+      take: 3000,
     });
     // A slug accidentally set to a title containing ":" or spaces would
     // prerender to an illegal filename and crash `actions/upload-artifact`
@@ -349,7 +421,7 @@ export async function getBlogSitemapEntries(): Promise<Array<{ slug: string; pat
     const rows = await prisma.blogPost.findMany({
       where: { status: "published", indexFlag: { not: "noindex" } },
       select: { slug: true, country: true, updatedAt: true, publishedAt: true },
-      take: 500,
+      take: 3000,
     });
     const now = Date.now();
     return rows

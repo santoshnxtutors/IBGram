@@ -87,7 +87,8 @@ export default async function BlogListingPage() {
             </p>
           </div>
         ) : (
-          <BlogListClient posts={posts} categories={categories} />
+          // Meta fields stay on the server: about 40% of each card, and every card ships in the client payload.
+          <BlogListClient posts={posts.map(({ metaTitle: _t, metaDescription: _d, metaKeywords: _k, ...card }) => card)} categories={categories} />
         )}
 
         {/* BlogListClient is a client component that renders PAGE_SIZE=9 posts and reveals

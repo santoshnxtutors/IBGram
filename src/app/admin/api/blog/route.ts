@@ -51,7 +51,8 @@ export async function GET(request: NextRequest) {
   if (isResponse(ctx)) return ctx;
   const items = await prisma.blogPost.findMany({
     orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
-    take: 200,
+    // Drafts (null publishedAt) sort first; 200 hid every post past the 200th from the only way into the editor.
+    take: 1000,
     include: { category: true },
   });
   return jsonNoStore({ items });

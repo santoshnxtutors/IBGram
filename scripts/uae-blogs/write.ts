@@ -1,87 +1,158 @@
 /**
- * Writes agent-authored UAE blog posts into the database as DRAFTS.
+ * Writes the gated UAE posts in scripts/uae-blogs/posts/<slug>.md into the database.
  *
- *   npx tsx scripts/uae-blogs/write.ts            dry run, reports what would change
- *   npx tsx scripts/uae-blogs/write.ts --write    upserts
+ *   npx tsx --env-file=.env scripts/uae-blogs/write.ts                     dry run
+ *   npx tsx --env-file=.env scripts/uae-blogs/write.ts --write             upsert as drafts
+ *   npx tsx --env-file=.env scripts/uae-blogs/write.ts --write --publish   upsert and publish
+ *   add --force to overwrite rows that are no longer drafts (admin edits are lost)
  *
- * Drafts on purpose: status stays `draft` so nothing is public until a human
- * publishes it from admin. THIS TALKS TO THE LIVE DATABASE.
+ * THIS TALKS TO THE LIVE DATABASE. The posts use the :::quiz and :::checklist blocks, so the
+ * renderer that knows them must be deployed BEFORE --publish, or live pages show the raw syntax.
  *
- * Agents write one JSON file per post into tmp/uae-blogs/agent-out/<slug>.json.
+ * What gets written:
+ * - only a file the gate passed, unchanged since the gate read it (same hash), whose filename
+ *   is a plan.json slug and whose header slug matches it;
+ * - --publish publishes only posts whose /blog/uae/ links all resolve to a live or
+ *   co-published post; the rest are written as drafts and listed, so no link 404s;
+ * - a row that is no longer a draft (published, in review, archived) keeps its content and
+ *   status unless --force; --force never changes its status. publishedAt is never moved.
  */
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PrismaClient } from "@prisma/client";
 
-const AGENT_OUT = join(import.meta.dirname, "..", "..", "tmp", "uae-blogs", "agent-out");
+const HERE = import.meta.dirname;
+const POSTS = join(HERE, "posts");
 const WRITE = process.argv.includes("--write");
-/** Without this, posts land as drafts and a human publishes them from admin. */
 const PUBLISH = process.argv.includes("--publish");
+const FORCE = process.argv.includes("--force");
 const db = new PrismaClient();
 
-type BlogDraft = {
+/** The image every older UAE post carries (alt "IB Gram UAE online tutoring"); the new posts reuse it. */
+const UAE_IMAGE = "mw4hxtuz-929c5ebc-IBGram_UAE.png";
+
+type Post = {
   slug: string;
   title: string;
   excerpt: string;
-  body: string;
   metaTitle: string;
   metaDescription: string;
   metaKeywords: string[];
   tags: string[];
+  body: string;
 };
 
-function load(): BlogDraft[] {
-  if (!existsSync(AGENT_OUT)) return [];
-  return readdirSync(AGENT_OUT)
-    .filter((f) => f.endsWith(".json"))
-    .map((f) => JSON.parse(readFileSync(join(AGENT_OUT, f), "utf8")) as BlogDraft);
+const planSlugs = new Set((JSON.parse(readFileSync(join(HERE, "plan.json"), "utf8")) as { slug: string }[]).map((p) => p.slug));
+const oldSlugs = (JSON.parse(readFileSync(join(HERE, "existing.json"), "utf8")) as { slug: string }[]).map((e) => e.slug);
+
+/** The gate is the source of truth: slug -> hash of the exact text it passed. */
+function gatePasses(): Map<string, string> {
+  const out = execFileSync("npx", ["tsx", JSON.stringify(join(HERE, "check.ts")), "--all", "--hashes"], {
+    encoding: "utf8",
+    shell: true,
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  return new Map([...out.matchAll(/^PASS (\S+) ([0-9a-f]{64})$/gm)].map((m) => [m[1], m[2]]));
+}
+
+/** Read after the gate, and keep a file only if it is byte-for-byte what the gate passed. */
+function load(passes: Map<string, string>): { posts: Post[]; skipped: string[] } {
+  const posts: Post[] = [];
+  const skipped: string[] = [];
+  for (const f of readdirSync(POSTS).filter((f) => f.endsWith(".md"))) {
+    const slug = f.replace(/\.md$/, "");
+    const raw = readFileSync(join(POSTS, f), "utf8").replace(/\r\n/g, "\n");
+    const hash = createHash("sha256").update(raw).digest("hex");
+    const m = raw.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
+    const reason = !planSlugs.has(slug)
+      ? "not in plan.json"
+      : !passes.has(slug)
+        ? "fails the gate"
+        : passes.get(slug) !== hash
+          ? "changed after the gate ran"
+          : !m
+            ? "no header"
+            : null;
+    if (reason) {
+      skipped.push(`${slug} (${reason})`);
+      continue;
+    }
+    const post = { ...JSON.parse(m![1]), body: m![2].trim() } as Post;
+    if (post.slug !== slug) skipped.push(`${slug} (header slug ${post.slug})`);
+    else posts.push(post);
+  }
+  return { posts, skipped };
+}
+
+/** Drop any post that links a /blog/uae/ post which is neither live nor in the set, until nothing changes. */
+function publishable(posts: Post[], live: Set<string>): Set<string> {
+  const set = new Set(posts.map((p) => p.slug));
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const p of posts) {
+      if (!set.has(p.slug)) continue;
+      const targets = [...p.body.matchAll(/\]\(\/blog\/uae\/([^/)\s#?]+)\/[^)]*\)/g)].map((m) => m[1]);
+      if (targets.some((t) => !set.has(t) && !live.has(t))) {
+        set.delete(p.slug);
+        changed = true;
+      }
+    }
+  }
+  return set;
 }
 
 async function main(): Promise<void> {
-  const drafts = load();
-  if (drafts.length === 0) {
-    console.log("nothing in tmp/uae-blogs/agent-out yet");
-    return;
-  }
+  const { posts, skipped } = load(gatePasses());
+  const image = await db.asset.findFirst({ where: { url: { endsWith: UAE_IMAGE } }, select: { id: true } });
+  if (!image) throw new Error(`no Asset row for ${UAE_IMAGE}, the older UAE posts' image: nothing written`);
+  const livePublished = await db.blogPost.findMany({ where: { status: "published", country: "uae" }, select: { slug: true } });
+  const live = new Set([...oldSlugs, ...livePublished.map((r) => r.slug)]);
+  const toPublish = PUBLISH ? publishable(posts, live) : new Set<string>();
+  const held = PUBLISH ? posts.filter((p) => !toPublish.has(p.slug)).map((p) => p.slug) : [];
 
-  let created = 0;
-  let updated = 0;
-  for (const d of drafts) {
-    const words = d.body.trim().split(/\s+/).filter(Boolean).length;
-    const existing = await db.blogPost.findUnique({ where: { slug: d.slug }, select: { id: true } });
-    console.log(`${existing ? "update" : "create"}  ${String(words).padStart(5)}w  ${d.slug}`);
-    if (!WRITE) {
-      if (existing) updated += 1;
-      else created += 1;
+  const tally = { create: 0, update: 0, publish: 0, kept: 0 };
+  for (const p of posts) {
+    const words = p.body.split(/\s+/).filter(Boolean).length;
+    const existing = await db.blogPost.findUnique({ where: { slug: p.slug }, select: { id: true, status: true, publishedAt: true } });
+    const isDraft = !existing || existing.status === "draft";
+    if (existing && !isDraft && !FORCE) {
+      tally.kept++;
+      console.log(`kept    ${existing.status.padEnd(9)} ${p.slug} (not a draft; --force overwrites)`);
       continue;
     }
+    const publish = isDraft && toPublish.has(p.slug);
+    console.log(`${existing ? "update" : "create"}  ${String(words).padStart(5)}w ${publish ? "publish " : "draft   "} ${p.slug}`);
+    if (existing) tally.update++;
+    else tally.create++;
+    if (publish) tally.publish++;
+    if (!WRITE) continue;
     const data = {
-      title: d.title,
-      excerpt: d.excerpt,
-      body: d.body,
+      title: p.title,
+      excerpt: p.excerpt,
+      body: p.body,
       country: "uae",
-      metaTitle: d.metaTitle,
-      metaDescription: d.metaDescription,
-      metaKeywords: d.metaKeywords ?? [],
-      tags: d.tags ?? [],
-      authorName: "IB Gram",
+      metaTitle: p.metaTitle,
+      metaDescription: p.metaDescription,
+      metaKeywords: p.metaKeywords,
+      tags: p.tags,
+      // null, not "IB Gram Editorial": the page shows that byline anyway, and a non-null name
+      // becomes a schema.org Person. Null keeps the editorial byline an Organization.
+      authorName: null,
+      featuredImageId: image.id,
       readingTimeMinutes: Math.max(1, Math.round(words / 200)),
-      status: (PUBLISH ? "published" : "draft") as "published" | "draft",
-      // publishedAt drives both the public visibility filter and the sitemap's
-      // lastmod, so a published post needs one or it stays invisible.
-      ...(PUBLISH ? { publishedAt: new Date() } : {}),
+      ...(publish ? { status: "published" as const, publishedAt: existing?.publishedAt ?? new Date() } : {}),
     };
-    if (existing) {
-      await db.blogPost.update({ where: { id: existing.id }, data });
-      updated++;
-    } else {
-      await db.blogPost.create({ data: { slug: d.slug, ...data } });
-      created++;
-    }
+    if (existing) await db.blogPost.update({ where: { id: existing.id }, data });
+    else await db.blogPost.create({ data: { slug: p.slug, status: "draft", ...data } });
   }
-
-  console.log(`\n${WRITE ? "WROTE" : "DRY RUN"}: ${created} to create, ${updated} to update`);
-  if (!WRITE) console.log("re-run with --write to apply");
+  console.log(
+    `\n${WRITE ? "WROTE" : "DRY RUN"}: ${tally.create} to create, ${tally.update} to update, ${tally.publish} to publish, ${tally.kept} kept as they are`,
+  );
+  if (held.length) console.log(`drafts only, they link a /blog/uae/ post that is not live: ${held.join(" ")}`);
+  if (skipped.length) console.log(`not written: ${skipped.join(", ")}`);
+  if (!WRITE) console.log("re-run with --write (drafts) or --write --publish");
 }
 
 main()

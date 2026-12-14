@@ -16,7 +16,8 @@ export default async function AdminBlogPage() {
   try {
     items = await prisma.blogPost.findMany({
       orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
-      take: 200,
+      // Drafts (null publishedAt) sort first; 200 hid every post past the 200th from the only way into the editor.
+      take: 1000,
     });
   } catch (err) {
     dbError = err instanceof Error ? err.message : String(err);

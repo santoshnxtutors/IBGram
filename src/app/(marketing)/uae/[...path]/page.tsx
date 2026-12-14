@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { CountryLanding, type LandingDirectory } from "@/components/country-seo/CountryLanding";
 import { getPublicHomepageReviews } from "@/lib/cms/public-reviews";
 import { getBlogPostsByCountry } from "@/lib/cms/blog";
+import { rankRelatedPosts } from "@/lib/cms/blog-related";
 import { blogPath } from "@/lib/cms/blog-path";
 import {
   buildUaeSeoMetadata,
@@ -87,11 +88,15 @@ export default async function UaeHubChildPage({ params }: PageProps) {
   const page = await getUaeSeoPage(slug);
   if (!page) notFound();
 
-  const [reviews, { tutors }, posts] = await Promise.all([
+  const [reviews, { tutors }, allPosts] = await Promise.all([
     getPublicHomepageReviews(),
     getUaePageTutors(showsIgcseTutors(slug)),
-    getBlogPostsByCountry("uae", 6),
+    // The country query, not getBlogCardPosts: its 6-hour cache keeps these 2,654 pages on a 6-hour
+    // regeneration; the 1-hour card cache would lower every page to hourly.
+    getBlogPostsByCountry("uae", 1000),
   ]);
+  // Each page links the UAE guides closest to its own subject and place, not the same six newest everywhere.
+  const posts = rankRelatedPosts(allPosts, `${page.path} ${page.primaryKeyword}`, 6);
 
   return (
     <CountryLanding

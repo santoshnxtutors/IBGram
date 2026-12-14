@@ -1,5 +1,6 @@
 import React from "react";
 import { isRichFigureKind, RichFigure, RICH_FIGURE_KINDS } from "./RichFigures";
+import { Checklist, Quiz } from "./InteractiveFigures";
 
 /**
  * Inline animated SVG figures for blog bodies, referenced from markdown as
@@ -174,7 +175,7 @@ export function isKnownFigure(name: string): boolean {
 
 /* Data figures: written in the post body as `:::bars <title>` + `label | value` rows + `:::`. */
 
-const DATA_FIGURE_KINDS = ["bars", "steps", "stats", "timeline", ...RICH_FIGURE_KINDS] as const;
+const DATA_FIGURE_KINDS = ["bars", "steps", "stats", "timeline", ...RICH_FIGURE_KINDS, "quiz", "checklist"] as const;
 export type DataFigureKind = (typeof DATA_FIGURE_KINDS)[number];
 
 export function isDataFigureKind(kind: string): kind is DataFigureKind {
@@ -195,6 +196,13 @@ export function DataFigure({
   note?: string;
 }) {
   if (!rows.length) return null;
+  if (kind === "quiz" || kind === "checklist") {
+    return (
+      <Frame title={title}>
+        {kind === "quiz" ? <Quiz rows={rows} note={note} /> : <Checklist title={title} rows={rows} />}
+      </Frame>
+    );
+  }
   if (isRichFigureKind(kind)) {
     return (
       <Frame title={title}>

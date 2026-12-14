@@ -9,6 +9,7 @@ import { headingId, Markdown } from "@/components/blog/Markdown";
 import { absoluteUrl, normalizeSlug, SITE_URL } from "@/lib/seo/slug-utils";
 import { blogPath, getBlogPostBySlug, getPublishedBlogSlugs, getBlogCardPosts, parseBlogPath } from "@/lib/cms/blog";
 import { prerenderSlice } from "@/lib/seo/prerender";
+import { CountryBlogHub, countryName } from "@/components/blog/CountryBlogHub";
 import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 
 export const revalidate = 600;
@@ -30,6 +31,14 @@ function formatDate(iso: string | null): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
   return d.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+}
+
+/** /blog/<country>/ lists that country's guides; null when the segment is not a country with posts. */
+async function countryHubPosts(segments: string[]) {
+  if (segments.length !== 1) return null;
+  const key = segments[0].toLowerCase();
+  const posts = (await getBlogCardPosts()).filter((p) => p.country === key);
+  return posts.length ? { country: key, posts } : null;
 }
 
 /** Markdown inline syntax stripped, for schema text. */
@@ -57,6 +66,25 @@ function extractFaqs(body: string): Array<{ question: string; answer: string }> 
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug: segments } = await params;
+  const hub = await countryHubPosts(segments ?? []);
+  if (hub) {
+    const name = countryName(hub.country);
+    const title = `IB and IGCSE Guides for ${name} Families`;
+    const description = resolveMetaDescription(
+      `${hub.posts.length} in-depth guides for ${name} students and parents: IB and IGCSE subjects, coursework, exams, schools, university applications and online tutoring.`,
+    );
+    const url = absoluteUrl(`/blog/${hub.country}/`);
+    const images = [absoluteUrl("/images/ib-gram-city-og.png")];
+    return {
+      title: resolvePageTitle(title),
+      description,
+      alternates: { canonical: url },
+      robots: { index: true, follow: true },
+      openGraph: { type: "website", url, title, description, siteName: "IB Gram", images },
+      // Without it X shows the root layout's generic title: Next fills twitter from openGraph only when the layout sets none.
+      twitter: { card: "summary_large_image", title, description, images },
+    };
+  }
   const parsed = parseBlogPath(segments ?? []);
   const post = parsed ? await getBlogPostBySlug(parsed.slug) : null;
   if (!post) return { title: "Article not found", robots: { index: false, follow: false } };
@@ -97,6 +125,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function BlogPostPage({ params }: Props) {
   const { slug: segments } = await params;
+  const hub = await countryHubPosts(segments ?? []);
+  if (hub) return <CountryBlogHub country={hub.country} posts={hub.posts} />;
   const parsed = parseBlogPath(segments ?? []);
   if (!parsed) notFound();
   const { slug } = parsed;
@@ -120,7 +150,10 @@ export default async function BlogPostPage({ params }: Props) {
     itemListElement: [
       { "@type": "ListItem", position: 1, name: "Home", item: absoluteUrl("/") },
       { "@type": "ListItem", position: 2, name: "Blog", item: absoluteUrl("/blog/") },
-      { "@type": "ListItem", position: 3, name: post.title, item: url },
+      ...(post.country
+        ? [{ "@type": "ListItem", position: 3, name: `${countryName(post.country)} guides`, item: absoluteUrl(`/blog/${post.country}/`) }]
+        : []),
+      { "@type": "ListItem", position: post.country ? 4 : 3, name: post.title, item: url },
     ],
   };
 
@@ -175,7 +208,10 @@ export default async function BlogPostPage({ params }: Props) {
   const all = await getBlogCardPosts();
   const topicTags = post.tags.filter((t) => !t.startsWith("home-"));
   const relevance = (p: (typeof all)[number]) =>
-    p.tags.filter((t) => topicTags.includes(t)).length + (p.categorySlug && p.categorySlug === post.categorySlug ? 1 : 0);
+    p.tags.filter((t) => topicTags.includes(t)).length +
+    (p.categorySlug && p.categorySlug === post.categorySlug ? 1 : 0) +
+    // A UAE reader is better served by another UAE guide than by a Gurgaon one with the same tags.
+    (post.country && p.country === post.country ? 2 : 0);
   const related = all
     .filter((p) => p.slug !== post.slug)
     .map((p) => ({ p, score: relevance(p) }))
@@ -194,10 +230,10 @@ export default async function BlogPostPage({ params }: Props) {
 
       <article className="container mx-auto max-w-3xl px-4 pt-8 md:px-6 md:pt-10">
         <Link
-          href="/blog/"
+          href={post.country ? `/blog/${post.country}/` : "/blog/"}
           className="mb-8 inline-flex items-center gap-2 text-sm font-bold text-muted-foreground transition-colors hover:text-primary"
         >
-          <ArrowLeft className="size-4" /> All articles
+          <ArrowLeft className="size-4" /> {post.country ? `All ${countryName(post.country)} guides` : "All articles"}
         </Link>
 
         {post.categoryName && (

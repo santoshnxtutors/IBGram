@@ -21,7 +21,7 @@ export function BlogListClient({
   posts,
   categories,
 }: {
-  posts: PublicBlogCard[];
+  posts: Omit<PublicBlogCard, "metaTitle" | "metaDescription" | "metaKeywords">[];
   categories: PublicBlogCategory[];
 }) {
   const [activeCategory, setActiveCategory] = useState<string>("all");

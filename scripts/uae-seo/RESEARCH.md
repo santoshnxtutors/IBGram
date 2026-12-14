@@ -80,7 +80,7 @@ page needs our pricing, point to the free trial and the consultation instead.
 
 - Dubai private schools: **KHDA** (Knowledge and Human Development Authority). Abu Dhabi and
   Al Ain: **ADEK** (Department of Education and Knowledge). Sharjah: **SPEA** (Sharjah Private
-  Education Authority). Ajman, RAK, Fujairah, UAQ: federal **Ministry of Education**.
+  Education Authority). Ras Al Khaimah: its own **Department of Knowledge** (u.ae, line 119). Ajman, Fujairah, UAQ: federal **Ministry of Education**.
 - The UAE private-tutoring permit is issued through MoHRE and is **free of charge** — this is
   unanimous across every regulatory source fetched. Do not state a fee.
 - **Do not publish fine amounts.** Khaleej Times reported verbatim that the ministry "did not

@@ -136,6 +136,7 @@ export function getCorePublicSitemapEntries(): MetadataRoute.Sitemap {
     ["/admissions/success-stories/", "monthly", 0.66],
     ["/admissions/test-prep/", "monthly", 0.72],
     ["/blog/", "weekly", 0.7],
+    ["/blog/uae/", "weekly", 0.7],
     ["/contact-us/", "monthly", 0.7],
     ["/igcse/", "weekly", 0.9],
     ["/igcse-pages/", "weekly", 0.86],
