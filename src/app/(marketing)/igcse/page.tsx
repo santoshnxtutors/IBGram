@@ -1,23 +1,8 @@
 import { Metadata } from "next";
 import Link from "next/link";
-import {
-  ArrowRight,
-  BookOpen,
-  CalendarClock,
-  CheckCircle2,
-  Compass,
-  GraduationCap,
-  Laptop,
-  ShieldCheck,
-  Sparkles,
-  Star,
-  Target,
-  Users,
-} from "lucide-react";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { BookDemoButton } from "@/components/booking/BookDemoButton";
-import { BookDemoCta } from "@/components/booking/BookDemoCta";
-import { HeroFlagSlider } from "@/components/home/HeroFlagSlider";
+import { ArrowRight, BookOpen, CalendarClock, CheckCircle2, Laptop, Target, Users } from "lucide-react";
+import { Hero } from "@/components/home/Hero";
+import { ResourcesDeck, IGCSE_DECK } from "@/components/home/ResourcesDeck";
 import { IGCSETutors } from "./tutor";
 import { IGCSESubjectExplorer } from "./subject-explorer";
 import { absoluteUrl } from "@/lib/seo/slug-utils";
@@ -87,6 +72,13 @@ export const metadata: Metadata = withGscKeywords<Metadata>({
     images: [absoluteUrl("/images/ib-gram-city-og.png")],
   },
 });
+
+const HERO_ITEMS = [
+  { title: "Board and syllabus-aware matching", icon: Target, desc: "Cambridge or Edexcel, Core or Extended, matched to your school's registered syllabus code." },
+  { title: "Paper-level subject depth", icon: BookOpen, desc: "Maths 0580 and 0607, Physics 0625, Chemistry 0620, Biology 0610, English 0500, Economics 0455 and more." },
+  { title: "Lessons in your time zone", icon: CalendarClock, desc: "Online worldwide around school hours, with home and hybrid options where tutors are local." },
+  { title: "Parent communication", icon: Users, desc: "Clear updates on what was covered, what needs practice and the next step." },
+];
 
 const MATCHING_STEPS = [
   {
@@ -183,127 +175,37 @@ export default async function IGCSEPage() {
           absolute-URL normalisation as every other page, instead of a raw script tag. */}
       <JsonLd data={graphSchema} />
 
-      {/* ───── Hero ───── */}
-      <section className="relative overflow-hidden pt-4 pb-12 md:pt-6 md:pb-14 noise-overlay">
-        <div className="absolute inset-0 z-0">
-          <div className="absolute top-1/4 -right-1/4 h-[600px] w-[600px] rounded-full bg-primary/5 blur-[100px]" />
-          <div className="absolute bottom-1/4 -left-1/4 h-[400px] w-[400px] rounded-full bg-secondary/5 blur-[80px]" />
-        </div>
+      <Hero
+        badge="Cambridge IGCSE · Pearson Edexcel International GCSE"
+        title="Verified IGCSE tutors matched by subject, board and lesson mode"
+        intro="Find IGCSE tutoring that fits your child's exam route: Cambridge or Pearson Edexcel, Core or Extended, Grade 9 foundations or Grade 10 finals. IB Gram is an independent platform helping families across 15+ countries compare verified subject specialists by paper style, syllabus code and examiner familiarity. Online lessons run in your time zone, with home and hybrid options where tutors are local."
+        trustFocus="Cambridge and Edexcel IGCSE exams"
+        panelHeading="Support built around how IGCSE students are actually examined"
+        items={HERO_ITEMS}
+        defaultCurriculum="IGCSE"
+      />
 
-        {/* Same two-column shape as the IB hero on the homepage: left-aligned badge,
-            headline, intro and CTAs, with a "Why IB Gram?" panel on the right. */}
-        <div className="relative z-10 mx-auto w-full max-w-[1560px] px-4 sm:px-6 lg:pl-8 xl:pl-12 lg:pr-10">
-          <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-8">
-
-            {/* Left Column */}
-            <div className="space-y-7 md:space-y-8 lg:col-span-7">
-              <div>
-                <div className="flex flex-wrap items-center gap-4">
-                  <div className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary sm:px-4 sm:py-1.5 sm:text-xs md:text-sm">
-                    <GraduationCap className="size-3.5 sm:size-4" />
-                    <span>Cambridge IGCSE · Pearson Edexcel International GCSE</span>
-                  </div>
-                </div>
-
-                <h1 className="mt-3 max-w-5xl text-4xl font-extrabold leading-[1.06] tracking-tight text-foreground md:text-6xl lg:text-7xl">
-                  Verified IGCSE tutors matched by subject, board and lesson mode
-                </h1>
-
-                <p className="mt-4 max-w-none text-lg leading-relaxed text-muted-foreground lg:pr-4 md:text-xl">
-                  Find IGCSE tutoring that fits your child&apos;s exam route: Cambridge or Pearson Edexcel, Core or Extended, Grade 9 foundations or Grade 10 finals. IB Gram is an independent platform helping families across 15+ countries compare verified subject specialists by paper style, syllabus code and examiner familiarity. Online lessons run in your time zone, with home and hybrid options where tutors are local.
-                </p>
-
-                <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-semibold text-muted-foreground">
-                  <span className="flex items-center gap-2"><ShieldCheck className="size-4 text-primary" /> Verified tutor profiles</span>
-                  <span className="flex items-center gap-2"><Laptop className="size-4 text-primary" /> Home · Online · Hybrid</span>
-                  <span className="flex items-center gap-2"><CheckCircle2 className="size-4 text-primary" /> Subject-first matching</span>
-                </div>
-              </div>
-
-              <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
-                <BookDemoCta className={buttonVariants({
-                    size: "lg",
-                    className:
-                      "h-14 px-10 text-base md:text-lg rounded-xl bg-primary text-primary-foreground group hover:bg-primary/90 hover:shadow-lg hover:shadow-primary/20 transition-all font-bold",
-                  })} />
-                <BookDemoButton
-                  defaultCurriculum="IGCSE"
-                  className="inline-flex h-14 items-center justify-center gap-2 rounded-xl border border-border bg-background/50 px-8 text-base font-bold text-foreground transition-all hover:border-primary/50 hover:bg-muted/30 md:text-lg"
-                />
-              </div>
-
-              {/* Trust Indicators */}
-              <div className="flex flex-col gap-4 border-t border-border/50 pt-8 sm:flex-row sm:items-center sm:gap-5">
-                <HeroFlagSlider />
-                <div>
-                  <div className="flex items-center gap-1 text-secondary">
-                    {[1, 2, 3, 4, 5].map((i) => (
-                      <span key={i}>
-                        <Star className="size-4 fill-current" />
-                      </span>
-                    ))}
-                  </div>
-                  <p className="mt-1 text-sm font-medium leading-snug text-foreground">
-                    Trusted by families preparing for <strong className="font-semibold text-foreground">Cambridge and Edexcel IGCSE exams</strong> across Asia, the Middle East, Europe, North America and Oceania in <span className="font-bold text-primary">15+ countries</span>.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Right Column - Why IB Gram for IGCSE */}
-            <div className="relative lg:col-span-5">
-              <div className="space-y-6">
-                <div className="mb-8">
-                  <h2 className="mb-2 text-xs font-black uppercase tracking-[0.3em] text-primary/80">Why IB Gram?</h2>
-                  <p className="text-2xl font-black leading-tight text-foreground md:text-3xl">Support built around how IGCSE students are actually examined</p>
-                </div>
-
-                <div className="grid gap-4">
-                  {[
-                    { title: "Board and syllabus-aware matching", icon: Target, desc: "Cambridge or Edexcel, Core or Extended, matched to your school's registered syllabus code." },
-                    { title: "Paper-level subject depth", icon: BookOpen, desc: "Maths 0580 and 0607, Physics 0625, Chemistry 0620, Biology 0610, English 0500, Economics 0455 and more." },
-                    { title: "Lessons in your time zone", icon: CalendarClock, desc: "Online worldwide around school hours, with home and hybrid options where tutors are local." },
-                    { title: "Parent communication", icon: Users, desc: "Clear updates on what was covered, what needs practice and the next step." }
-                  ].map((item, i) => (
-                    <div
-                      key={i}
-                      className="group flex gap-4 rounded-2xl border border-border bg-card p-5 transition-all hover:border-primary/30 hover:bg-primary/5"
-                    >
-                      <div className="grid size-10 shrink-0 place-items-center rounded-xl border border-primary/10 bg-primary/5 text-primary transition-colors group-hover:bg-primary/10">
-                        <item.icon className="size-5" />
-                      </div>
-                      <div>
-                        <h3 className="mb-1 text-sm font-bold text-foreground transition-colors group-hover:text-primary">{item.title}</h3>
-                        <p className="text-xs leading-relaxed text-muted-foreground">{item.desc}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-          </div>
-        </div>
-      </section>
+      <ResourcesDeck
+        heading="IGCSE mock papers and practice tests"
+        intro="A practice library for Cambridge and Pearson Edexcel students is on the way: mock papers by syllabus code, AI-marked practice tests, topic question banks and revision planners, written by the tutors who teach these papers."
+        deck={IGCSE_DECK}
+      />
 
       <IGCSETrustSignals />
 
       {/* ───── Cambridge vs Edexcel deep-dive ───── */}
-      <section className="border-y border-border/50 bg-muted/5 py-12 md:py-16">
-        <div className="container mx-auto max-w-6xl px-4">
-          <div className="mb-10 max-w-3xl space-y-3">
-            <div className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-amber-800">
-              <Target className="size-4" />
-              <span>Board comparison</span>
-            </div>
-            <h2 className="text-3xl font-bold md:text-4xl">Cambridge IGCSE and Pearson Edexcel — explained for parents</h2>
-            <p className="leading-relaxed text-muted-foreground">
+      <section className="bg-background py-14 md:py-20">
+        <div className="mk-container relative">
+          <div className="mb-10 max-w-3xl space-y-4">
+            <p className="mk-eyebrow">Board comparison</p>
+            <h2 className="mk-title">Cambridge IGCSE and Pearson Edexcel — explained for parents</h2>
+            <p className="mk-intro">
               IGCSE support becomes genuinely useful only when it is tied to the exact exam path. Families using this page can compare board routes, syllabus codes, assessment style and the tutor matching that fits how your child currently learns.
             </p>
           </div>
 
           <div className="grid gap-6 md:grid-cols-2">
-            <div className="rounded-2xl border border-border/50 bg-card/40 p-6 md:p-8">
+            <div className="mk-card p-6 md:p-8">
               <div className="flex items-center gap-3 pb-4">
                 <div className="grid size-10 place-items-center rounded-xl bg-primary/15 text-primary font-black">C</div>
                 <h3 className="text-xl font-bold">Cambridge IGCSE</h3>
@@ -312,14 +214,14 @@ export default async function IGCSEPage() {
                 Widely used by international schools across India. Syllabus codes (Mathematics 0580 / 0607, Physics 0625, Chemistry 0620, Biology 0610, English 0500, Economics 0455 and so on) drive paper combinations, tier choices and assessment style. Cambridge runs both A*–G and 9–1 grade-scale syllabuses, and switching between scales after entry deadlines is not allowed — so confirming the school&apos;s registered syllabus early matters.
               </p>
               <ul className="mt-5 grid grid-cols-2 gap-2 text-xs font-bold">
-                <li className="rounded-lg border border-border/50 bg-background/50 p-2.5">A*–G & 9–1 scales</li>
-                <li className="rounded-lg border border-border/50 bg-background/50 p-2.5">Core / Extended tiers</li>
-                <li className="rounded-lg border border-border/50 bg-background/50 p-2.5">Zone restrictions</li>
-                <li className="rounded-lg border border-border/50 bg-background/50 p-2.5">Practical / ATP papers</li>
+                <li className="rounded-lg border border-border/80 bg-background px-3 py-2.5 font-semibold text-foreground/75">A*–G & 9–1 scales</li>
+                <li className="rounded-lg border border-border/80 bg-background px-3 py-2.5 font-semibold text-foreground/75">Core / Extended tiers</li>
+                <li className="rounded-lg border border-border/80 bg-background px-3 py-2.5 font-semibold text-foreground/75">Zone restrictions</li>
+                <li className="rounded-lg border border-border/80 bg-background px-3 py-2.5 font-semibold text-foreground/75">Practical / ATP papers</li>
               </ul>
             </div>
 
-            <div className="rounded-2xl border border-border/50 bg-card/40 p-6 md:p-8">
+            <div className="mk-card p-6 md:p-8">
               <div className="flex items-center gap-3 pb-4">
                 <div className="grid size-10 place-items-center rounded-xl bg-secondary/15 text-amber-800 font-black">P</div>
                 <h3 className="text-xl font-bold">Pearson Edexcel International GCSE (9–1)</h3>
@@ -328,10 +230,10 @@ export default async function IGCSEPage() {
                 The International GCSE (9–1) route from Pearson Edexcel. Specifications cover Mathematics A and B, Sciences (single and double), English Language A and B, Economics, Business, ICT, Computer Science and humanities. Many subjects offer a choice of linear or modular assessment, which can be useful for students who benefit from spaced paper windows. Sample assessment material and past papers are published per specification.
               </p>
               <ul className="mt-5 grid grid-cols-2 gap-2 text-xs font-bold">
-                <li className="rounded-lg border border-border/50 bg-background/50 p-2.5">9–1 grading scale</li>
-                <li className="rounded-lg border border-border/50 bg-background/50 p-2.5">Linear or modular paths</li>
-                <li className="rounded-lg border border-border/50 bg-background/50 p-2.5">Maths A &amp; B options</li>
-                <li className="rounded-lg border border-border/50 bg-background/50 p-2.5">Sample assessment material</li>
+                <li className="rounded-lg border border-border/80 bg-background px-3 py-2.5 font-semibold text-foreground/75">9–1 grading scale</li>
+                <li className="rounded-lg border border-border/80 bg-background px-3 py-2.5 font-semibold text-foreground/75">Linear or modular paths</li>
+                <li className="rounded-lg border border-border/80 bg-background px-3 py-2.5 font-semibold text-foreground/75">Maths A &amp; B options</li>
+                <li className="rounded-lg border border-border/80 bg-background px-3 py-2.5 font-semibold text-foreground/75">Sample assessment material</li>
               </ul>
             </div>
           </div>
@@ -346,22 +248,19 @@ export default async function IGCSEPage() {
       <IGCSELearningPlan />
 
       {/* ───── Subject directory ───── */}
-      <section className="bg-background py-12 md:py-16" id="subjects">
-        <div className="container mx-auto max-w-7xl px-4">
+      <section className="bg-background py-14 md:py-20" id="subjects">
+        <div className="mk-container relative">
           <IGCSESubjectExplorer />
         </div>
       </section>
 
       {/* ───── Subject deep-dive prose ───── */}
-      <section className="bg-muted/5 py-12 md:py-16">
-        <div className="container mx-auto max-w-6xl px-4">
-          <div className="mb-10 max-w-3xl space-y-3">
-            <div className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-primary">
-              <BookOpen className="size-4" />
-              <span>Subject support tracks</span>
-            </div>
-            <h2 className="text-3xl font-bold md:text-4xl">Subject-by-subject IGCSE tutoring focus</h2>
-            <p className="leading-relaxed text-muted-foreground">
+      <section className="bg-background py-14 md:py-20">
+        <div className="mk-container relative">
+          <div className="mb-10 max-w-3xl space-y-4">
+            <p className="mk-eyebrow">Subject support tracks</p>
+            <h2 className="mk-title">Subject-by-subject IGCSE tutoring focus</h2>
+            <p className="mk-intro">
               Each IGCSE subject has its own examiner habits, paper structure and pitfalls. Open a subject below for its Cambridge and Pearson Edexcel routes, syllabus codes, what a tutor prioritises and the tutors currently matched to it.
             </p>
           </div>
@@ -370,7 +269,7 @@ export default async function IGCSEPage() {
             {subjectGroups.map((group) => (
               <article
                 key={group.key}
-                className="rounded-2xl border border-border/50 bg-card/40 p-6 transition-all hover:border-primary/30 hover:bg-card/60"
+                className="mk-card mk-card-hover p-6"
               >
                 <div className="flex items-baseline justify-between gap-3">
                   <h3 className="text-lg font-bold text-foreground">{group.label}</h3>
@@ -383,7 +282,7 @@ export default async function IGCSEPage() {
                     <li key={entry.slug}>
                       <Link
                         href={igcseSubjectPath(entry.slug)}
-                        className="block rounded-full border border-border/50 bg-background/60 px-3 py-1 text-[12px] font-bold text-foreground/80 transition-colors hover:border-primary/30 hover:bg-primary/10 hover:text-primary"
+                        className="block rounded-md border border-border/80 bg-background px-2.5 py-1 text-[12px] font-semibold text-foreground/75 transition-colors hover:border-primary/30 hover:bg-primary/10 hover:text-primary"
                       >
                         {entry.shortLabel}
                       </Link>
@@ -397,23 +296,20 @@ export default async function IGCSEPage() {
       </section>
 
       {/* ───── Tutor matching process ───── */}
-      <section className="bg-background py-12 md:py-16">
-        <div className="container mx-auto max-w-6xl px-4">
-          <div className="mb-10 max-w-3xl space-y-3">
-            <div className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-amber-800">
-              <Compass className="size-4" />
-              <span>How matching works</span>
-            </div>
-            <h2 className="text-3xl font-bold md:text-4xl">From a vague tutor search to a clear shortlist in four steps</h2>
-            <p className="leading-relaxed text-muted-foreground">
+      <section className="bg-background py-14 md:py-20">
+        <div className="mk-container relative">
+          <div className="mb-10 max-w-3xl space-y-4">
+            <p className="mk-eyebrow">How matching works</p>
+            <h2 className="mk-title">From a vague tutor search to a clear shortlist in four steps</h2>
+            <p className="mk-intro">
               Most IGCSE families start with a general request — &ldquo;we need a Maths tutor&rdquo; — and want a short, comparable shortlist back, not a long list of generic profiles. This is how matching is reviewed at IB Gram.
             </p>
           </div>
 
           <ol className="grid gap-5 md:grid-cols-2">
             {MATCHING_STEPS.map((step, i) => (
-              <li key={step.title} className="flex gap-4 rounded-2xl border border-border/50 bg-card/30 p-6">
-                <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/15 text-base font-black text-primary">
+              <li key={step.title} className="mk-card flex gap-4 p-6">
+                <div className="grid size-9 shrink-0 place-items-center rounded-full bg-primary font-mono text-sm font-bold text-primary-foreground">
                   {i + 1}
                 </div>
                 <div>
@@ -427,22 +323,19 @@ export default async function IGCSEPage() {
       </section>
 
       {/* ───── Learning modes ───── */}
-      <section className="bg-background py-12 md:py-16">
-        <div className="container mx-auto max-w-6xl px-4">
-          <div className="mb-10 max-w-3xl space-y-3">
-            <div className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-amber-800">
-              <Laptop className="size-4" />
-              <span>Lesson modes</span>
-            </div>
-            <h2 className="text-3xl font-bold md:text-4xl">Home, online and hybrid IGCSE lessons</h2>
-            <p className="leading-relaxed text-muted-foreground">
+      <section className="bg-background py-14 md:py-20">
+        <div className="mk-container relative">
+          <div className="mb-10 max-w-3xl space-y-4">
+            <p className="mk-eyebrow">Lesson modes</p>
+            <h2 className="mk-title">Home, online and hybrid IGCSE lessons</h2>
+            <p className="mk-intro">
               Lessons run in three modes. The right answer for your child depends on subject specialist availability, not on where they happen to live. We explain that openly during matching.
             </p>
           </div>
 
           <div className="grid gap-5 md:grid-cols-3">
-            <div className="rounded-2xl border border-border/50 bg-card/40 p-6">
-              <div className="grid size-10 place-items-center rounded-xl bg-primary/15 text-primary">
+            <div className="mk-card mk-card-hover p-6">
+              <div className="mk-icon">
                 <Users className="size-5" />
               </div>
               <h3 className="mt-4 text-lg font-bold">Home tutoring</h3>
@@ -450,8 +343,8 @@ export default async function IGCSEPage() {
                 The default for younger learners and for subjects where a specialist is realistically nearby. Common across central Gurugram (Golf Course Road, DLF Phase 5), South Delhi and central Noida.
               </p>
             </div>
-            <div className="rounded-2xl border border-border/50 bg-card/40 p-6">
-              <div className="grid size-10 place-items-center rounded-xl bg-primary/15 text-primary">
+            <div className="mk-card mk-card-hover p-6">
+              <div className="mk-icon">
                 <Laptop className="size-5" />
               </div>
               <h3 className="mt-4 text-lg font-bold">Online tutoring</h3>
@@ -459,8 +352,8 @@ export default async function IGCSEPage() {
                 Best when the strongest subject specialist is not local — particularly Pearson Edexcel International GCSE Sciences, niche option topics and exam-board-specific Maths support. Stable shared whiteboard, structured weekly cadence.
               </p>
             </div>
-            <div className="rounded-2xl border border-border/50 bg-card/40 p-6">
-              <div className="grid size-10 place-items-center rounded-xl bg-primary/15 text-primary">
+            <div className="mk-card mk-card-hover p-6">
+              <div className="mk-icon">
                 <CalendarClock className="size-5" />
               </div>
               <h3 className="mt-4 text-lg font-bold">Hybrid</h3>
@@ -477,21 +370,18 @@ export default async function IGCSEPage() {
       <IGCSEReviews />
 
       {/* ───── Assessment & grading ───── */}
-      <section className="bg-muted/10 py-12 md:py-16" id="assessment">
-        <div className="container mx-auto max-w-6xl px-4">
-          <div className="mb-12 max-w-3xl space-y-3">
-            <div className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-primary">
-              <Sparkles className="size-4" />
-              <span>Assessment &amp; grading</span>
-            </div>
-            <h2 className="text-3xl font-bold md:text-4xl">Understanding IGCSE assessment without the jargon</h2>
-            <p className="leading-relaxed text-muted-foreground">
+      <section className="bg-background py-14 md:py-20" id="assessment">
+        <div className="mk-container relative">
+          <div className="mb-12 max-w-3xl space-y-4">
+            <p className="mk-eyebrow">Assessment &amp; grading</p>
+            <h2 className="mk-title">Understanding IGCSE assessment without the jargon</h2>
+            <p className="mk-intro">
               The most common parent question after &ldquo;which board&rdquo; is &ldquo;how is this graded&rdquo;. Here is a parent-friendly summary of the two systems and the practical implications for tutoring.
             </p>
           </div>
 
           <div className="grid gap-6 md:grid-cols-2">
-            <div className="rounded-2xl border border-border/50 bg-card/40 p-6 md:p-7">
+            <div className="mk-card p-6 md:p-7">
               <div className="flex items-center gap-3">
                 <div className="h-6 w-1.5 rounded-full bg-primary" />
                 <h3 className="text-lg font-bold">Cambridge IGCSE model</h3>
@@ -506,7 +396,7 @@ export default async function IGCSEPage() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-border/50 bg-card/40 p-6 md:p-7">
+            <div className="mk-card p-6 md:p-7">
               <div className="flex items-center gap-3">
                 <div className="h-6 w-1.5 rounded-full bg-secondary" />
                 <h3 className="text-lg font-bold">Pearson Edexcel model</h3>
@@ -525,15 +415,12 @@ export default async function IGCSEPage() {
       </section>
 
       {/* ───── Why IB Gram for IGCSE ───── */}
-      <section className="bg-background py-12 md:py-16">
-        <div className="container mx-auto max-w-6xl px-4">
-          <div className="mb-10 max-w-3xl space-y-3">
-            <div className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-amber-800">
-              <ShieldCheck className="size-4" />
-              <span>Why IB Gram</span>
-            </div>
-            <h2 className="text-3xl font-bold md:text-4xl">What makes IB Gram useful for IGCSE families</h2>
-            <p className="leading-relaxed text-muted-foreground">
+      <section className="bg-background py-14 md:py-20">
+        <div className="mk-container relative">
+          <div className="mb-10 max-w-3xl space-y-4">
+            <p className="mk-eyebrow">Why IB Gram</p>
+            <h2 className="mk-title">What makes IB Gram useful for IGCSE families</h2>
+            <p className="mk-intro">
               IB Gram is an independent tutoring platform — not an exam-board partner and not a school franchise. We focus on the parts of the decision parents actually care about and we keep the rest honest.
             </p>
           </div>
@@ -547,7 +434,7 @@ export default async function IGCSEPage() {
               { title: "Independent of schools", body: "IB Gram is not affiliated with any IGCSE school unless specifically stated. School names are used only to describe nearby support context, not affiliation." },
               { title: "Realistic outcome language", body: "We do not guarantee grades. Final outcomes depend on the student&apos;s engagement, the school&apos;s coverage and the external examiner. We help with the parts a tutor can genuinely move." },
             ].map((card) => (
-              <div key={card.title} className="rounded-2xl border border-border/50 bg-card/30 p-6">
+              <div key={card.title} className="mk-card mk-card-hover p-6">
                 <h3 className="text-base font-bold text-foreground">{card.title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{card.body}</p>
               </div>
@@ -565,30 +452,34 @@ export default async function IGCSEPage() {
       <IGCSEFaqs />
 
       {/* ───── Final CTA ───── */}
-      <section className="relative overflow-hidden py-12 md:py-16">
-        <div className="absolute inset-0 -z-10 bg-primary/10" />
-        <div className="container mx-auto max-w-4xl px-4 text-center">
-          <div className="glassmorphism space-y-6 rounded-[2.5rem] border-primary/20 p-8 md:p-12">
-            <h2 className="text-3xl font-bold md:text-4xl">Ready to build a clearer IGCSE plan?</h2>
-            <p className="mx-auto max-w-2xl text-base leading-relaxed text-muted-foreground md:text-lg">
-              Share the board (Cambridge or Edexcel), the subject and level, the current Grade 9 or Grade 10 stage, and your preferred lesson mode. The shortlist comes back tighter when this is clear.
-            </p>
-            <div className="flex flex-col justify-center gap-3 pt-2 sm:flex-row">
-              <Link href="/tutors">
-                <Button size="lg" className="group h-14 rounded-full px-10 text-base font-bold">
+      <section className="py-14 md:py-20">
+        <div className="mk-container relative">
+          <div className="relative overflow-hidden rounded-[2rem] bg-primary px-6 py-12 text-center text-primary-foreground shadow-[0_40px_80px_-40px_rgba(28,71,168,0.7)] md:px-14 md:py-16">
+            <div aria-hidden className="mk-playcard-navy pointer-events-none absolute inset-0" />
+            <div className="relative space-y-6">
+              <h2 className="mx-auto max-w-2xl text-3xl font-bold tracking-[-0.025em] text-balance md:text-[2.75rem] md:leading-[1.1]">Ready to build a clearer IGCSE plan?</h2>
+              <p className="mx-auto max-w-2xl text-base leading-relaxed text-white/80 md:text-lg">
+                Share the board (Cambridge or Edexcel), the subject and level, the current Grade 9 or Grade 10 stage, and your preferred lesson mode. The shortlist comes back tighter when this is clear.
+              </p>
+              <div className="flex flex-col justify-center gap-3 pt-2 sm:flex-row">
+                <Link
+                  href="/tutors"
+                  className="group inline-flex h-14 items-center justify-center rounded-xl bg-white px-8 text-base font-bold text-primary transition-all hover:-translate-y-px hover:shadow-[0_14px_30px_-12px_rgba(0,0,0,0.45)]"
+                >
                   View all IGCSE tutors <ArrowRight className="ml-2 size-5 transition-transform group-hover:translate-x-1" />
-                </Button>
-              </Link>
-              <Link href="/contact-us">
-                <Button size="lg" variant="outline" className="glassmorphism h-14 rounded-full px-10 text-base">
+                </Link>
+                <Link
+                  href="/contact-us/"
+                  className="inline-flex h-14 items-center justify-center rounded-xl border border-white/25 px-8 text-base font-bold text-white transition-colors hover:bg-white/10"
+                >
                   Speak with an academic advisor
-                </Button>
-              </Link>
-            </div>
-            <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 pt-2 text-xs font-semibold text-muted-foreground">
-              <span className="flex items-center gap-2"><CheckCircle2 className="size-4 text-primary" /> Board-aware matching</span>
-              <span className="flex items-center gap-2"><CheckCircle2 className="size-4 text-primary" /> Exam-paper focused</span>
-              <span className="flex items-center gap-2"><CheckCircle2 className="size-4 text-primary" /> Verified specialists</span>
+                </Link>
+              </div>
+              <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 pt-2 text-xs font-semibold text-white/75">
+                <span className="flex items-center gap-2"><CheckCircle2 className="size-4 text-secondary" /> Board-aware matching</span>
+                <span className="flex items-center gap-2"><CheckCircle2 className="size-4 text-secondary" /> Exam-paper focused</span>
+                <span className="flex items-center gap-2"><CheckCircle2 className="size-4 text-secondary" /> Verified specialists</span>
+              </div>
             </div>
           </div>
         </div>

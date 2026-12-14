@@ -26,7 +26,8 @@ import { useState } from "react";
 import { Lock, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SearchSelect, type Option } from "@/components/ui/search-select";
-import { CURRENCIES, DIAL_CODES, checkoutDisplayConfig, minorUnitFactor } from "@/lib/payment-options";
+import { CURRENCIES, DIAL_CODES, checkoutDisplayConfig, currencyForCountry, minorUnitFactor } from "@/lib/payment-options";
+import { useDetectedCountry } from "@/lib/use-detected-country";
 
 const currencyName = new Intl.DisplayNames(["en"], { type: "currency" });
 const regionName = new Intl.DisplayNames(["en"], { type: "region" });
@@ -67,6 +68,16 @@ const caption = "mb-2 block text-[11px] font-black uppercase tracking-[0.14em] t
 export function FreeAmountForm({ tutors, defaultTutorId }: { tutors: { id: string; name: string }[]; defaultTutorId?: string }) {
   const [currency, setCurrency] = useState("INR");
   const [country, setCountry] = useState("IN");
+  // Pre-select phone code and currency from the visitor's detected country, until they pick their own.
+  const detected = useDetectedCountry();
+  const [pickedCountry, setPickedCountry] = useState(false);
+  const [pickedCurrency, setPickedCurrency] = useState(false);
+  const [appliedFor, setAppliedFor] = useState<string | null>(null);
+  if (detected && detected !== appliedFor) {
+    setAppliedFor(detected);
+    if (!pickedCountry) setCountry(detected);
+    if (!pickedCurrency) setCurrency(currencyForCountry(detected));
+  }
   const [tutorId, setTutorId] = useState(defaultTutorId ?? "");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -178,7 +189,7 @@ export function FreeAmountForm({ tutors, defaultTutorId }: { tutors: { id: strin
                 name="country"
                 label="Country"
                 value={country}
-                onChange={setCountry}
+                onChange={(value) => { setPickedCountry(true); setCountry(value); }}
                 options={COUNTRY_OPTIONS}
                 searchPlaceholder="Search country or code"
               />
@@ -221,7 +232,7 @@ export function FreeAmountForm({ tutors, defaultTutorId }: { tutors: { id: strin
             name="currency"
             label="Currency"
             value={currency}
-            onChange={setCurrency}
+            onChange={(value) => { setPickedCurrency(true); setCurrency(value); }}
             options={CURRENCY_OPTIONS}
             searchPlaceholder="Search currency"
           />

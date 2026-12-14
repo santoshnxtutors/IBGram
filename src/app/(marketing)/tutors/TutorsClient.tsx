@@ -22,7 +22,7 @@ type AnyTutorId = string | number;
 const sameId = (a: AnyTutorId | null | undefined, b: AnyTutorId | null | undefined) =>
   a !== null && a !== undefined && b !== null && b !== undefined && String(a) === String(b);
 
-const INITIAL_VISIBLE_TUTORS = 8;
+const INITIAL_VISIBLE_TUTORS = 20;
 
 /**
  * What the directory reads: the card, the search box, the quick view and the
@@ -145,12 +145,12 @@ export default function TutorsClient({
   };
 
   return (
-    <div className="min-h-screen bg-background pt-8 pb-12 space-y-10">
-      <section className="container mx-auto px-4 md:px-6">
+    <div className="min-h-screen bg-background pt-8 pb-16 space-y-10">
+      <section className="mk-container">
         {/* The page-level <h1> lives in page.tsx; this is the search panel's own
             label, so the route keeps exactly one H1. */}
         <div className="mb-5 max-w-3xl">
-          <h2 className="text-xl font-black tracking-tight text-foreground md:text-2xl">
+          <h2 className="text-xl font-bold tracking-tight text-foreground md:text-2xl">
             Search the tutor directory
           </h2>
           <p className="mt-1.5 text-base leading-relaxed text-muted-foreground">
@@ -161,7 +161,7 @@ export default function TutorsClient({
         <motion.div
           initial={{ opacity: 0, scale: 0.98 }}
           animate={{ opacity: 1, scale: 1 }}
-          className="relative z-20 flex w-full max-w-3xl flex-row items-center gap-2 rounded-full border border-border/40 bg-card/30 p-2 shadow-2xl backdrop-blur-3xl"
+          className="relative z-20 flex w-full max-w-3xl flex-row items-center gap-2 rounded-full border border-border bg-card p-1.5 pl-2 shadow-[0_10px_30px_-12px_rgba(19,37,74,0.18)] transition-shadow focus-within:border-primary/40 focus-within:shadow-[0_0_0_4px_rgba(28,71,168,0.10),0_10px_30px_-12px_rgba(19,37,74,0.18)]"
         >
           <div className="relative flex h-12 min-w-0 flex-1 items-center lg:h-14">
             <label className="flex h-full w-full items-center">
@@ -174,7 +174,7 @@ export default function TutorsClient({
                   handleSearch(event.target.value);
                 }}
                 placeholder="Search by tutor name, city, country or subject"
-                className="h-full w-full rounded-full border-none bg-transparent px-5 text-sm font-bold text-foreground outline-none placeholder:font-semibold placeholder:text-muted-foreground focus:ring-0 md:px-6 md:text-base"
+                className="h-full w-full rounded-full border-none bg-transparent px-4 text-sm font-medium text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground focus:ring-0 md:px-5 md:text-base"
               />
             </label>
           </div>
@@ -182,19 +182,24 @@ export default function TutorsClient({
           <button
             onClick={() => handleSearch()}
             aria-label="Search tutors"
-            className="group flex size-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary transition-all hover:bg-primary/20 lg:size-14"
+            className="group flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm shadow-primary/30 transition-colors hover:bg-primary/90 lg:size-12"
           >
-            <Search className="size-5 transition-transform group-hover:scale-110 lg:size-6" strokeWidth={2.5} />
+            <Search className="size-5" strokeWidth={2.5} />
           </button>
         </motion.div>
       </section>
 
-      <section className="container mx-auto px-4 md:px-6">
-        <div className="mb-10 flex items-center justify-between border-b border-border/50 pb-4">
-          <h2 className="flex items-center gap-3 text-2xl font-black text-foreground">
-            <SlidersHorizontal className="size-6 text-primary" />
-            {displayTutors.length} Tutor Options Found
+      <section className="mk-container">
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-3 border-b border-border pb-4">
+          <h2 className="flex items-center gap-2.5 text-xl font-bold tracking-tight text-foreground md:text-2xl">
+            <SlidersHorizontal className="size-5 text-primary" />
+            {displayTutors.length} {displayTutors.length === 1 ? "tutor" : "tutors"} found
           </h2>
+          {displayTutors.length > 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Showing {Math.min(visibleTutorCount, displayTutors.length)} of {displayTutors.length}
+            </p>
+          ) : null}
         </div>
 
         {displayTutors.length === 0 && (
@@ -217,7 +222,7 @@ export default function TutorsClient({
           </div>
         )}
 
-        <motion.div layout className="flex flex-wrap gap-6 lg:gap-8">
+        <motion.div layout className="no-accent-cycle grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 lg:gap-6">
           <AnimatePresence mode="popLayout">
             {visibleTutors.map((tutor) => (
               <motion.div
@@ -225,11 +230,10 @@ export default function TutorsClient({
                 initial={{ opacity: 0, scale: 0.9, y: 20 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.9, y: 20 }}
-                className="w-full sm:w-[calc(50%-12px)] lg:w-[calc(33.33%-22px)] xl:w-[calc(25%-24px)]"
+                className="min-w-0"
               >
                 <TutorCard
                   tutor={tutor}
-                  variant="directory"
                   selectedForCompare={compareIds.some((item) => sameId(item, tutor.id))}
                   onCompareToggle={toggleCompare}
                   onOpen={(tutor) => setSelectedId(tutor.id)}
@@ -240,15 +244,15 @@ export default function TutorsClient({
         </motion.div>
 
         {displayTutors.length > visibleTutorCount && (
-          <div className="mt-2 flex justify-end">
+          <div className="mt-10 flex justify-center">
             <button
               onClick={(e) => {
                 e.stopPropagation();
                 setVisibleTutorCount((previous) => Math.min(previous + INITIAL_VISIBLE_TUTORS, displayTutors.length));
               }}
-              className="group flex items-center rounded-tl-[1.2rem] border-l border-t border-border/50 bg-muted/50 px-6 py-3 text-xs font-black text-primary transition-all hover:bg-primary/10 md:text-sm"
+              className="group inline-flex h-12 items-center rounded-full border border-primary/25 bg-card px-7 text-sm font-semibold text-primary shadow-sm transition-colors hover:border-primary/50 hover:bg-accent"
             >
-              View More Tutors <ArrowRight className="ml-2 size-4 transition-transform group-hover:translate-x-1" />
+              Show {Math.min(INITIAL_VISIBLE_TUTORS, displayTutors.length - visibleTutorCount)} more tutors <ArrowRight className="ml-2 size-4 transition-transform group-hover:translate-x-1" />
             </button>
           </div>
         )}

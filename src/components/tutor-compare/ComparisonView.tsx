@@ -34,7 +34,15 @@ const rows: CompareRow[] = [
         .join(" · "),
   },
   { label: "Experience", icon: Clock, getValue: (tutor) => tutor.experience },
-  { label: "Parent feedback", icon: Star, getValue: (tutor) => `${formatRating(tutor.rating)} from ${tutor.reviews} reviews` },
+  // A typed rating with no published reviews behind it read "4 from 0 reviews"; show it only with reviews.
+  {
+    label: "Parent feedback",
+    icon: Star,
+    getValue: (tutor) =>
+      tutor.rating > 0 && tutor.reviews > 0
+        ? `${formatRating(tutor.rating)} from ${tutor.reviews} ${tutor.reviews === 1 ? "review" : "reviews"}`
+        : "New on IB Gram",
+  },
   { label: "Success", icon: Trophy, getValue: (tutor) => tutor.successRate },
   { label: "Response", icon: MousePointer2, getValue: (tutor) => tutor.responseTime },
   { label: "Availability", icon: Calendar, getValue: (tutor) => tutor.availability },
@@ -74,33 +82,39 @@ export function ComparisonView({ tutors }: ComparisonViewProps) {
 
   return (
     <div className="mx-auto w-full max-w-5xl">
-      <section className="rounded-3xl border border-border/70 bg-card/40 p-4 shadow-sm md:p-6">
-        <div className="grid grid-cols-[1fr_auto_1fr] items-stretch gap-3 md:gap-6">
-          <TutorSummary tutor={comparedTutors[0]} />
-          <div className="flex items-center justify-center">
-            <div className="grid size-9 place-items-center rounded-full border border-border bg-background text-[11px] font-black uppercase tracking-widest text-muted-foreground">
-              vs
-            </div>
-          </div>
-          <TutorSummary tutor={comparedTutors[1]} />
-        </div>
+      {/* Who is being compared */}
+      <section className="no-accent-cycle relative grid grid-cols-2 gap-3 md:gap-5">
+        <TutorSummary tutor={comparedTutors[0]} />
+        <TutorSummary tutor={comparedTutors[1]} />
+        <span
+          aria-hidden
+          className="absolute left-1/2 top-1/2 grid size-10 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-border bg-background font-mono text-[11px] font-bold uppercase text-muted-foreground shadow-[0_4px_12px_-4px_rgba(11,21,48,0.2)] md:size-12 md:text-xs"
+        >
+          vs
+        </span>
       </section>
 
-      <section className="mt-6 overflow-hidden rounded-3xl border border-border/70 bg-background/55">
+      {/* Side-by-side facts */}
+      <section className="mt-6 overflow-hidden rounded-[1.25rem] border border-border bg-card shadow-[0_1px_2px_rgba(11,21,48,0.04)]">
+        <div className="hidden border-b border-border bg-muted/40 md:grid md:grid-cols-[200px_1fr_1fr] md:gap-6 md:px-6 md:py-3">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Compare</span>
+          {comparedTutors.map((tutor) => (
+            <span key={tutor.id} className="truncate text-sm font-bold text-foreground">{tutor.name}</span>
+          ))}
+        </div>
         {rows.map((row) => (
           <CompareRowItem key={row.label} row={row} tutors={comparedTutors} />
         ))}
       </section>
 
-      <section className="mt-8 rounded-3xl border border-border/70 bg-card/35 p-5 md:p-7">
-        <div className="max-w-2xl">
-          <h3 className="text-xl font-black tracking-tight md:text-2xl">Choose a trial</h3>
-          <p className="mt-2 text-sm font-medium leading-6 text-muted-foreground">
-            Book a free trial with the tutor you want to test first. The request will include the selected tutor name.
-          </p>
-        </div>
+      {/* Book */}
+      <section className="mt-8">
+        <h3 className="text-2xl font-bold tracking-[-0.02em] md:text-[1.75rem]">Choose a trial</h3>
+        <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-muted-foreground">
+          Book a free trial with the tutor you want to test first. The request will include the selected tutor name.
+        </p>
 
-        <div className="mt-5 grid gap-4 md:grid-cols-2">
+        <div className="no-accent-cycle mt-5 grid gap-4 md:grid-cols-2">
           {comparedTutors.map((tutor) => (
             <TrialCard
               key={tutor.id}
@@ -125,15 +139,17 @@ export function ComparisonView({ tutors }: ComparisonViewProps) {
 
 function TutorSummary({ tutor }: { tutor: Tutor }) {
   return (
-    <article className="flex min-w-0 flex-col items-center rounded-2xl border border-border/40 bg-background/55 px-3 py-5 text-center md:px-5 md:py-6">
+    <article className="flex min-w-0 flex-col items-center rounded-[1.25rem] border border-border bg-card px-3 py-5 text-center shadow-[0_1px_2px_rgba(11,21,48,0.04)] md:px-6 md:py-7">
       <TutorAvatar tutor={tutor} />
-      <h2 className="mt-4 max-w-full text-balance text-lg font-black leading-tight tracking-tight text-foreground md:text-2xl">
+      <h2 className="mt-3 line-clamp-2 max-w-full text-base font-bold leading-tight tracking-[-0.01em] text-foreground [overflow-wrap:anywhere] md:mt-4 md:text-2xl">
         {tutor.name}
       </h2>
-      <p className="mt-2 rounded-full border border-border bg-muted/35 px-3 py-1 text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">
-        {tutor.grade || tutor.curriculum}
-      </p>
-      <p className="mt-3 line-clamp-2 text-xs font-semibold leading-5 text-muted-foreground md:text-sm">
+      {tutor.grade || tutor.curriculum ? (
+        <p className="mt-2 max-w-full truncate rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-semibold text-primary md:text-xs">
+          {tutor.grade || tutor.curriculum}
+        </p>
+      ) : null}
+      <p className="mt-2 line-clamp-2 max-w-full text-xs leading-5 text-muted-foreground [overflow-wrap:anywhere] md:text-sm">
         {tutor.subject}
       </p>
     </article>
@@ -145,7 +161,7 @@ function TutorAvatar({ tutor }: { tutor: Tutor }) {
   const initial = tutor.name.trim().charAt(0).toUpperCase() || "T";
 
   return (
-    <div className="relative size-20 overflow-hidden rounded-2xl border border-border bg-muted md:size-24">
+    <div className="relative size-16 shrink-0 overflow-hidden rounded-2xl border border-border bg-muted md:size-24">
       {tutor.image && !failed ? (
         <Image
           src={tutor.image}
@@ -156,7 +172,7 @@ function TutorAvatar({ tutor }: { tutor: Tutor }) {
           onError={() => setFailed(true)}
         />
       ) : (
-        <div className="grid h-full w-full place-items-center text-2xl font-black text-muted-foreground">
+        <div className="grid h-full w-full place-items-center bg-accent text-2xl font-bold text-primary">
           {initial}
         </div>
       )}
@@ -166,15 +182,15 @@ function TutorAvatar({ tutor }: { tutor: Tutor }) {
 
 function CompareRowItem({ row, tutors }: { row: CompareRow; tutors: Tutor[] }) {
   return (
-    <div className="border-b border-border/50 p-4 last:border-b-0 md:grid md:grid-cols-[190px_1fr_1fr] md:gap-5 md:px-5 md:py-4">
-      <div className="mb-3 flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.16em] text-muted-foreground md:mb-0">
-        <row.icon className="size-3.5 shrink-0" />
+    <div className="border-b border-border/70 px-4 py-4 last:border-b-0 md:grid md:grid-cols-[200px_1fr_1fr] md:items-baseline md:gap-6 md:px-6">
+      <div className="mb-2.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground md:mb-0">
+        <row.icon className="size-3.5 shrink-0 text-primary" />
         <span>{row.label}</span>
       </div>
       <div className="grid grid-cols-2 gap-3 md:contents">
         {tutors.map((tutor) => (
-          <div key={tutor.id} className="min-w-0 rounded-2xl bg-card/35 p-3 text-sm font-bold leading-5 text-foreground md:rounded-none md:bg-transparent md:p-0">
-            <span className="mb-1 block truncate text-[11px] font-black uppercase tracking-[0.12em] text-muted-foreground md:hidden">
+          <div key={tutor.id} className="min-w-0 rounded-xl bg-muted/50 px-3 py-2.5 text-sm font-semibold leading-snug text-foreground [overflow-wrap:anywhere] md:rounded-none md:bg-transparent md:p-0 md:text-[15px]">
+            <span className="mb-1 block truncate text-[11px] font-medium text-muted-foreground md:hidden">
               {shortName(tutor.name)}
             </span>
             {cleanValue(row.getValue(tutor))}
@@ -195,32 +211,37 @@ function TrialCard({
   onProfile: () => void;
 }) {
   return (
-    <article className="rounded-2xl border border-border/70 bg-background/70 p-4 md:p-5">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h4 className="text-lg font-black leading-tight tracking-tight text-foreground">{tutor.name}</h4>
-          <p className="mt-1 text-sm font-semibold text-muted-foreground">
-            {tutor.subject} - {tutor.grade}
-          </p>
-        </div>
-        {tutor.availability ? (
-          <span className="hidden max-w-[180px] rounded-full border border-border bg-muted/30 px-3 py-1 text-xs font-bold leading-4 text-muted-foreground sm:block">
-            {tutor.availability}
-          </span>
-        ) : null}
-      </div>
-
-      {tutor.methodology ? (
-        <p className="mt-4 line-clamp-4 text-sm font-medium leading-6 text-muted-foreground">{tutor.methodology}</p>
+    <article className="flex flex-col rounded-[1.25rem] border border-border bg-card p-5 shadow-[0_1px_2px_rgba(11,21,48,0.04)] md:p-6">
+      <h4 className="text-lg font-bold leading-tight tracking-[-0.01em] text-foreground [overflow-wrap:anywhere]">{tutor.name}</h4>
+      <p className="mt-1 text-sm font-medium text-muted-foreground [overflow-wrap:anywhere]">
+        {[tutor.subject, tutor.grade].filter(Boolean).join(" · ")}
+      </p>
+      {tutor.availability ? (
+        <p className="mt-3 flex items-start gap-2 text-[13px] font-medium text-foreground/75">
+          <Calendar className="mt-0.5 size-3.5 shrink-0 text-primary" />
+          <span className="[overflow-wrap:anywhere]">{tutor.availability}</span>
+        </p>
       ) : null}
 
-      <div className="mt-5 grid gap-2 sm:grid-cols-[1fr_auto]">
-        <Button onClick={onTrial} className="h-11 rounded-xl font-black">
-          Book trial <ArrowRight className="ml-2 size-4" />
-        </Button>
-        <Button onClick={onProfile} variant="outline" className="h-11 rounded-xl px-5 font-black">
+      {tutor.methodology ? (
+        <p className="mt-4 line-clamp-4 text-sm leading-relaxed text-muted-foreground">{tutor.methodology}</p>
+      ) : null}
+
+      <div className="mt-auto grid grid-cols-[1fr_auto] gap-2 pt-5">
+        <button
+          type="button"
+          onClick={onTrial}
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground shadow-[0_8px_20px_-10px_rgba(28,71,168,0.6)] transition-all hover:-translate-y-px hover:bg-primary/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+        >
+          Book trial <ArrowRight className="size-4" />
+        </button>
+        <button
+          type="button"
+          onClick={onProfile}
+          className="inline-flex h-11 items-center justify-center rounded-xl border border-border bg-card px-4 text-sm font-bold text-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+        >
           View profile
-        </Button>
+        </button>
       </div>
     </article>
   );

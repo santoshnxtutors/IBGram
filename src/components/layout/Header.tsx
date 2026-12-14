@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { MapPin, ChevronDown, Menu, UserCircle, X, LogOut } from "lucide-react";
+import { MapPin, ChevronDown, ChevronRight, Menu, UserCircle, X, LogOut } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useCurrentUser, logoutCurrentUser } from "@/lib/auth/useCurrentUser";
 import {
@@ -104,6 +104,18 @@ export function Header() {
   }, []);
 
   useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setIsMobileMenuOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [isMobileMenuOpen]);
+
+  useEffect(() => {
     const load = () => {
       // Any detected or typed city, e.g. "New Delhi" or "Munich".
       const city = readSavedCityLabel();
@@ -134,8 +146,8 @@ export function Header() {
           {/* Curriculum Switcher for Small Screens (Mobile/Tablet) */}
           <div className="lg:hidden ml-2 sm:ml-4">
             <DropdownMenu>
-              <DropdownMenuTrigger aria-label="IB curriculum switcher" className="flex items-center gap-1 text-xs font-bold text-foreground focus:outline-none bg-muted/20 px-2.5 py-1 rounded-full hover:bg-muted/40 transition-colors">
-                <span>{isIgcse ? "IGCSE" : "IB"}</span> <ChevronDown className="size-3" />
+              <DropdownMenuTrigger aria-label="IB curriculum switcher" className="flex h-8 items-center gap-1 rounded-full border border-primary/25 bg-accent px-3 text-[13px] font-bold text-primary transition-colors hover:bg-primary/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+                <span>{isIgcse ? "IGCSE" : "IB"}</span> <ChevronDown className="size-3.5" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-32 border-border bg-background mt-2">
                 {isIgcse ? (
@@ -155,7 +167,7 @@ export function Header() {
             <MapPin className="size-4 text-primary" />
             <LocalizationModal>
               <div className="flex items-center gap-1 focus:outline-none hover:text-foreground">
-                <span className="font-semibold text-foreground/80">
+                <span className="font-semibold text-foreground">
                   {locationLabel ? locationLabel.city : "Select Location"}
                 </span>
                 <ChevronDown className="size-3" />
@@ -165,10 +177,10 @@ export function Header() {
         </div>
 
         {/* Center: Main Nav */}
-        <nav aria-label="Main Navigation" className="hidden lg:flex items-center gap-6 text-sm font-medium">
+        <nav aria-label="Main Navigation" className="hidden lg:flex items-center gap-6 text-[15px] font-semibold text-foreground/90">
           {/* Curriculum Switcher Dropdown */}
           <DropdownMenu>
-            <DropdownMenuTrigger aria-label="IB curriculum switcher" className="flex items-center gap-1 text-sm font-bold text-foreground focus:outline-none bg-muted/20 px-3 py-1.5 rounded-full hover:bg-muted/40 transition-colors">
+            <DropdownMenuTrigger aria-label="IB curriculum switcher" className="flex items-center gap-1 rounded-full border border-primary/25 bg-accent px-3 py-1.5 text-sm font-bold text-primary transition-colors hover:bg-primary/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
               <span>{isIgcse ? "IGCSE" : "IB"}</span> <ChevronDown className="size-4" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="center" className="w-40 border-border bg-background mt-2">
@@ -298,137 +310,148 @@ export function Header() {
       </div>
     </header>
 
-    {/* Mobile Menu Overlay — rendered OUTSIDE header to escape its stacking context */}
+    {/* Mobile menu, rendered OUTSIDE the header to escape its stacking context. Middle scrolls;
+        the account buttons stay pinned above the phone's safe area. */}
       {isMobileMenuOpen && (
         <div
-          className="fixed inset-0 z-[9999] flex flex-col p-6 lg:hidden bg-background"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Site menu"
+          className="fixed inset-0 z-[9999] flex h-dvh flex-col bg-background lg:hidden motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200"
         >
-          <div className="flex items-center justify-between mb-8">
-            <span className="text-2xl font-bold tracking-tight text-primary">
+          <div className="flex h-14 shrink-0 items-center justify-between border-b border-border/70 px-4">
+            <Link href="/" prefetch={false} onClick={() => setIsMobileMenuOpen(false)} className="text-2xl font-bold tracking-tight text-primary">
               <span className="text-secondary">IB</span>Gram
-            </span>
-            <Button 
-              variant="ghost" 
-              size="icon" 
-              aria-label="Close mobile menu"
+            </Link>
+            <button
+              type="button"
+              aria-label="Close menu"
               onClick={() => setIsMobileMenuOpen(false)}
+              className="grid size-10 place-items-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-accent"
             >
-              <X className="size-6" />
-            </Button>
+              <X className="size-5" />
+            </button>
           </div>
 
-          <div className="mb-8 px-4 flex items-center gap-2 text-base font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer">
-            <MapPin className="size-5 text-primary" />
-            <LocalizationModal>
-              <div className="flex items-center gap-1 focus:outline-none">
-                <span className="font-bold text-foreground/80">
-                  {locationLabel ? locationLabel.city : "Select Location"}
-                </span>
-                <ChevronDown className="size-4" />
-              </div>
-            </LocalizationModal>
-          </div>
-
-          <nav className="flex flex-col gap-4 text-lg font-bold">
-            <details className="group">
-              <summary className="px-4 py-3 hover:text-primary transition-colors border-l-4 border-transparent hover:border-primary cursor-pointer list-none flex items-center justify-between bg-muted/10 rounded-xl">
-                Programmes
-                <ChevronDown className="size-5 transition-transform group-open:rotate-180" />
-              </summary>
-              <div className="pl-6 pt-3 pb-1 flex flex-col gap-3">
-                <Link 
-                  href="/programmes" 
+          <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-5">
+            <div className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-muted/60 p-1" role="group" aria-label="Curriculum">
+              {[{ label: "IB", href: "/", active: !isIgcse }, { label: "IGCSE", href: "/igcse/", active: !!isIgcse }].map((c) => (
+                <Link
+                  key={c.label}
+                  href={c.href}
                   prefetch={false}
+                  aria-current={c.active ? "page" : undefined}
                   onClick={() => setIsMobileMenuOpen(false)}
-                  className="text-[15px] font-bold text-primary hover:text-primary transition-colors block py-1"
+                  className={`flex h-10 items-center justify-center rounded-lg text-sm font-bold transition-colors ${
+                    c.active ? "bg-card text-primary shadow-[0_1px_3px_rgba(11,21,48,0.12)]" : "text-foreground/60 hover:text-foreground"
+                  }`}
                 >
-                  All Programmes Hub
+                  {c.label}
                 </Link>
-                {PROGRAMS.map(prog => (
-                  <Link 
-                    key={prog.slug}
-                    href={`/programmes/${prog.slug}`} 
-                    prefetch={false}
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    className="text-[15px] font-medium text-muted-foreground hover:text-primary transition-colors block py-1"
-                  >
-                    {prog.name}
-                  </Link>
-                ))}
-              </div>
-            </details>
+              ))}
+            </div>
 
-            <details className="group">
-              <summary className="px-4 py-3 hover:text-primary transition-colors border-l-4 border-transparent hover:border-primary cursor-pointer list-none flex items-center justify-between bg-muted/10 rounded-xl">
-                Courses
-                <ChevronDown className="size-5 transition-transform group-open:rotate-180" />
-              </summary>
-              <div className="pl-6 pt-3 pb-1 flex flex-col gap-3">
-                {COURSE_GROUPS.map(course => (
-                  <Link 
-                    key={course.slug}
-                    href={`/courses/${isIgcse ? 'igcse' : 'ib'}/${course.slug}`} 
-                    prefetch={false}
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    className="text-[15px] font-medium text-muted-foreground hover:text-primary transition-colors block py-1"
-                  >
-                    {course.name}
-                  </Link>
-                ))}
-              </div>
-            </details>
-
-            <Link 
-              href="/tutors" 
-              prefetch={false}
-              onClick={() => setIsMobileMenuOpen(false)}
-              className="px-4 py-3 hover:text-primary transition-colors border-l-4 border-transparent hover:border-primary bg-muted/10 rounded-xl"
-            >
-              Tutors
-            </Link>
-            <Link 
-              href="/admissions" 
-              prefetch={false}
-              onClick={() => setIsMobileMenuOpen(false)}
-              className="px-4 py-3 hover:text-primary transition-colors border-l-4 border-transparent hover:border-primary bg-muted/10 rounded-xl shadow-sm"
-            >
-              Admissions & Test Prep
-            </Link>
-          </nav>
-
-          <div className="mt-auto pt-10 border-t border-border/50 flex flex-col gap-4">
-            {SHOW_ACCOUNT_CONTROLS && (user ? (
-              <>
-                <div className="flex items-center gap-3 px-1">
-                  {avatar("size-11 text-lg")}
-                  <div className="min-w-0">
-                    <p className="truncate font-bold text-foreground">{displayName}</p>
-                    {user.firstName && <p className="truncate text-sm text-muted-foreground">{user.email}</p>}
-                  </div>
+            <div className="mt-3 flex h-12 items-center gap-2 rounded-xl border border-border bg-card px-4 text-[15px]">
+              <MapPin className="size-4 shrink-0 text-primary" />
+              <LocalizationModal>
+                <div className="flex flex-1 items-center justify-between gap-1 focus:outline-none">
+                  <span className="truncate font-semibold text-foreground/85">
+                    {locationLabel ? locationLabel.city : "Select location"}
+                  </span>
+                  <ChevronDown className="size-4 text-muted-foreground" />
                 </div>
-                <Button
-                  variant="outline"
-                  onClick={() => { setIsMobileMenuOpen(false); handleLogout(); }}
-                  className="w-full py-6 text-lg rounded-2xl font-bold border-primary/20 hover:bg-primary/5"
-                >
-                  Log out
-                </Button>
-              </>
-            ) : (
-              <>
-                <Link href="/login" prefetch={false} onClick={() => setIsMobileMenuOpen(false)}>
-                  <Button className="w-full py-6 text-lg rounded-2xl font-bold bg-primary text-primary-foreground">
-                    Login
-                  </Button>
-                </Link>
-                <Link href="/signup" prefetch={false} onClick={() => setIsMobileMenuOpen(false)}>
-                  <Button variant="outline" className="w-full py-6 text-lg rounded-2xl font-bold border-primary/20 hover:bg-primary/5">
-                    Sign Up
-                  </Button>
-                </Link>
-              </>
-            ))}
+              </LocalizationModal>
+            </div>
+
+            <nav aria-label="Mobile navigation" className="mt-5 divide-y divide-border/70 overflow-hidden rounded-2xl border border-border bg-card">
+              <details className="group">
+                <summary className="flex h-14 w-full items-center justify-between gap-3 px-4 text-[16px] font-semibold text-foreground transition-colors hover:bg-accent/50 active:bg-accent cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                  Programmes
+                  <ChevronDown className="size-5 text-muted-foreground transition-transform duration-200 group-open:rotate-180" />
+                </summary>
+                <div className="grid gap-0.5 px-2 pb-3">
+                  <Link href="/programmes" prefetch={false} onClick={() => setIsMobileMenuOpen(false)} className="flex h-11 items-center rounded-lg px-3 text-[15px] font-medium text-foreground/75 transition-colors hover:bg-accent hover:text-primary active:bg-accent font-semibold text-primary">
+                    All programmes
+                  </Link>
+                  {PROGRAMS.map(prog => (
+                    <Link key={prog.slug} href={`/programmes/${prog.slug}`} prefetch={false} onClick={() => setIsMobileMenuOpen(false)} className="flex h-11 items-center rounded-lg px-3 text-[15px] font-medium text-foreground/75 transition-colors hover:bg-accent hover:text-primary active:bg-accent">
+                      {prog.name}
+                    </Link>
+                  ))}
+                </div>
+              </details>
+
+              <details className="group">
+                <summary className="flex h-14 w-full items-center justify-between gap-3 px-4 text-[16px] font-semibold text-foreground transition-colors hover:bg-accent/50 active:bg-accent cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                  Courses
+                  <ChevronDown className="size-5 text-muted-foreground transition-transform duration-200 group-open:rotate-180" />
+                </summary>
+                <div className="grid gap-0.5 px-2 pb-3">
+                  {COURSE_GROUPS.map(course => (
+                    <Link key={course.slug} href={`/courses/${isIgcse ? 'igcse' : 'ib'}/${course.slug}`} prefetch={false} onClick={() => setIsMobileMenuOpen(false)} className="flex h-11 items-center rounded-lg px-3 text-[15px] font-medium text-foreground/75 transition-colors hover:bg-accent hover:text-primary active:bg-accent">
+                      {course.name}
+                    </Link>
+                  ))}
+                </div>
+              </details>
+
+              <Link href="/tutors" prefetch={false} onClick={() => setIsMobileMenuOpen(false)} className="flex h-14 w-full items-center justify-between gap-3 px-4 text-[16px] font-semibold text-foreground transition-colors hover:bg-accent/50 active:bg-accent">
+                Tutors
+                <ChevronRight className="size-5 text-muted-foreground" />
+              </Link>
+              <Link href="/admissions" prefetch={false} onClick={() => setIsMobileMenuOpen(false)} className="flex h-14 w-full items-center justify-between gap-3 px-4 text-[16px] font-semibold text-foreground transition-colors hover:bg-accent/50 active:bg-accent">
+                Admissions &amp; Test Prep
+                <ChevronRight className="size-5 text-muted-foreground" />
+              </Link>
+              <Link href="/contact-us/" prefetch={false} onClick={() => setIsMobileMenuOpen(false)} className="flex h-14 w-full items-center justify-between gap-3 px-4 text-[16px] font-semibold text-foreground transition-colors hover:bg-accent/50 active:bg-accent">
+                Contact us
+                <ChevronRight className="size-5 text-muted-foreground" />
+              </Link>
+            </nav>
+
+            {SHOW_ACCOUNT_CONTROLS && user && (
+              <div className="mt-5 flex items-center gap-3 rounded-2xl border border-border bg-card p-4">
+                {avatar("size-11 text-lg")}
+                <div className="min-w-0">
+                  <p className="truncate font-bold text-foreground">{displayName}</p>
+                  {user.firstName && <p className="truncate text-sm text-muted-foreground">{user.email}</p>}
+                </div>
+              </div>
+            )}
           </div>
+
+          {SHOW_ACCOUNT_CONTROLS && (
+            <div className="shrink-0 border-t border-border/70 bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+              {user ? (
+                <button
+                  type="button"
+                  onClick={() => { setIsMobileMenuOpen(false); handleLogout(); }}
+                  className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-border bg-card text-base font-bold text-foreground transition-colors hover:bg-accent"
+                >
+                  <LogOut className="size-4" /> Log out
+                </button>
+              ) : (
+                <div className="grid grid-cols-2 gap-3">
+                  <Link
+                    href="/login"
+                    prefetch={false}
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="flex h-12 items-center justify-center rounded-xl border border-border bg-card text-base font-bold text-foreground transition-colors hover:bg-accent"
+                  >
+                    Login
+                  </Link>
+                  <Link
+                    href="/signup"
+                    prefetch={false}
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="flex h-12 items-center justify-center rounded-xl bg-primary text-base font-bold text-primary-foreground shadow-[0_10px_24px_-12px_rgba(28,71,168,0.6)] transition-colors hover:bg-primary/95"
+                  >
+                    Sign up
+                  </Link>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
     </>

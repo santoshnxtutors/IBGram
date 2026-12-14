@@ -1,4 +1,4 @@
-import { Globe2, Clock, GraduationCap, MapPin, Languages, CalendarCheck } from "lucide-react";
+import { Clock, GraduationCap, MapPin, Languages, CalendarCheck } from "lucide-react";
 
 const regions = [
   {
@@ -126,31 +126,21 @@ export function GlobalReach() {
     <section
       id="global-reach"
       aria-labelledby="global-reach-heading"
-      className="py-12 md:py-16 relative overflow-hidden bg-background scroll-mt-24"
+      className="relative scroll-mt-24 overflow-hidden bg-background py-14 md:py-20"
     >
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(globalReachJsonLd) }}
       />
 
-      {/* Background glow */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[900px] h-[500px] bg-primary/5 rounded-full blur-[140px] pointer-events-none" />
 
-      <div className="container mx-auto px-4 md:px-6 relative z-10">
+      <div className="mk-container relative z-10">
         <div className="ibg-rise">
-          <div className="flex items-center gap-2 mb-4 text-secondary">
-            <Globe2 className="size-4" />
-            <span className="text-[12px] font-black tracking-[0.2em] uppercase">
-              Worldwide coverage
-            </span>
-          </div>
-          <h2
-            id="global-reach-heading"
-            className="text-3xl md:text-5xl xl:text-[3.1rem] font-black text-foreground leading-[1.05] tracking-tight xl:whitespace-nowrap"
-          >
+          <p className="mk-eyebrow">Worldwide coverage</p>
+          <h2 id="global-reach-heading" className="mk-title mt-4">
             IB and IGCSE tutors for families in every time zone
           </h2>
-          <p className="mt-5 max-w-6xl text-muted-foreground text-base/relaxed md:text-lg/relaxed font-medium">
+          <p className="mk-intro mt-5 max-w-4xl">
             IB Gram is built for internationally mobile families. Whether the student is at an IB World School in Dubai, a Cambridge school in Singapore, a British international school in Geneva or an American curriculum school in Sao Paulo, the requirement is the same: a subject specialist who knows the syllabus, the assessment criteria and the deadlines. We match on that, then fit the schedule around the student&apos;s local week.
           </p>
         </div>
@@ -160,7 +150,7 @@ export function GlobalReach() {
           {regions.map((region, i) => (
             <article
               key={region.name}
-              className="ibg-rise rounded-2xl border border-border bg-card p-6 transition-colors hover:border-primary/25 hover:bg-primary/5"
+              className="ibg-rise mk-card mk-card-hover p-6"
               style={{ animationDelay: `${0.08 * (i + 1)}s` }}
             >
               <div className="flex items-center gap-2 mb-3">
@@ -178,15 +168,15 @@ export function GlobalReach() {
                   />
                 ))}
               </div>
-              <h3 className="text-lg font-black text-foreground">{region.name}</h3>
-              <p className="mt-2 text-muted-foreground text-sm/relaxed font-medium">
+              <h3 className="text-lg font-bold tracking-[-0.01em] text-foreground">{region.name}</h3>
+              <p className="mt-2 text-sm/relaxed text-muted-foreground">
                 {region.blurb}
               </p>
               <ul className="mt-4 flex flex-wrap gap-1.5">
                 {region.cities.map((city) => (
                   <li
                     key={city}
-                    className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-[12px] font-semibold text-foreground/75"
+                    className="inline-flex items-center gap-1 rounded-md border border-border/80 bg-background px-2.5 py-1 text-[12px] font-semibold text-foreground/75"
                   >
                     <MapPin className="size-3 text-secondary/70" />
                     {city}
@@ -198,16 +188,16 @@ export function GlobalReach() {
 
           {/* Coverage facts fill the sixth cell */}
           <div
-            className="ibg-rise rounded-2xl border border-primary/15 bg-primary/[0.04] p-6 space-y-5"
+            className="ibg-rise space-y-5 rounded-[1.25rem] bg-primary p-6 text-primary-foreground shadow-[0_24px_48px_-24px_rgba(28,71,168,0.6)]"
             style={{ animationDelay: "0.48s" }}
           >
             {coverage.map(({ icon: Icon, title, body }) => (
               <div key={title}>
                 <div className="flex items-center gap-2">
-                  <Icon className="size-4 text-primary shrink-0" />
-                  <h3 className="text-sm font-black text-foreground leading-tight">{title}</h3>
+                  <Icon className="size-4 shrink-0 text-secondary" />
+                  <h3 className="text-sm font-bold leading-tight text-white">{title}</h3>
                 </div>
-                <p className="mt-1.5 text-muted-foreground text-xs/relaxed font-medium">{body}</p>
+                <p className="mt-1.5 text-xs/relaxed text-white/75">{body}</p>
               </div>
             ))}
           </div>

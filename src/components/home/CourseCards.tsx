@@ -58,57 +58,49 @@ const COURSE_CARDS = [
 ];
 export function CourseCards() {
   return (
-    <section className="bg-background px-4 py-12 md:py-14" id="courses">
-      <div className="container mx-auto max-w-7xl px-4 sm:px-6">
-        <div className="mb-8 text-left">
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-[11px] font-black uppercase tracking-[0.2em] text-primary">
-            IB courses
-          </div>
-          <h2 className="mb-4 text-2xl font-black leading-none tracking-tight text-foreground md:text-5xl">
-            Explore IB subject tutoring
-          </h2>
-          <p className="max-w-3xl text-base font-medium leading-relaxed text-muted-foreground md:text-lg">
+    <section className="bg-background py-14 md:py-20" id="courses">
+      <div className="mk-container relative">
+        <div className="mb-10 max-w-3xl">
+          <p className="mk-eyebrow">IB courses</p>
+          <h2 className="mk-title mt-4">Explore IB subject tutoring</h2>
+          <p className="mk-intro mt-4">
             Every IB subject group we tutor, with the exact courses, levels and assessment components
             — papers, internal assessments and orals — that tutors are matched against before a
             session is booked.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
           {COURSE_CARDS.map(({ slug, title, icon: Icon, description, tags }) => (
             <Link
               key={slug}
               href={`/courses/ib/${slug}/`}
               prefetch={false}
-              className="group flex flex-col rounded-3xl border border-border/60 bg-muted/10 p-6 backdrop-blur-sm transition-all duration-300 hover:border-primary/40 hover:bg-muted/20 md:p-7"
+              className="mk-card mk-card-hover group flex flex-col p-6 md:p-7"
             >
-              <div className="mb-4 flex items-center gap-3">
-                <span className="grid size-10 shrink-0 place-items-center rounded-2xl border border-primary/20 bg-primary/10 text-primary">
-                  <Icon className="size-5" />
+              <div className="mb-4 flex items-center gap-3.5">
+                <span className="mk-icon">
+                  <Icon className="size-[18px]" />
                 </span>
-                <h3 className="text-base font-black leading-tight text-foreground transition-colors group-hover:text-primary md:text-xl">
-                  {title}
-                </h3>
+                <h3 className="text-lg font-bold leading-tight tracking-[-0.01em] text-foreground">{title}</h3>
               </div>
 
-              <p className="mb-5 text-[14px] font-medium leading-relaxed text-muted-foreground md:text-sm">
-                {description}
-              </p>
+              <p className="mb-5 text-sm leading-relaxed text-muted-foreground">{description}</p>
 
-              <div className="mb-5 flex flex-wrap gap-2">
+              <div className="mb-6 flex flex-wrap gap-1.5">
                 {tags.map((tag) => (
                   <span
                     key={tag}
-                    className="rounded-lg border border-border/50 bg-muted/30 px-2.5 py-1 text-[12px] font-bold text-muted-foreground transition-all group-hover:border-primary/30 group-hover:text-primary"
+                    className="rounded-md border border-border/80 bg-background px-2.5 py-1 text-[12px] font-semibold text-foreground/70"
                   >
                     {tag}
                   </span>
                 ))}
               </div>
 
-              <span className="mt-auto inline-flex items-center gap-2 text-xs font-black text-primary md:text-sm">
+              <span className="mt-auto inline-flex items-center gap-2 border-t border-border/70 pt-5 text-sm font-bold text-primary">
                 Explore {title.replace("IB ", "")} tutoring
-                <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+                <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-1" />
               </span>
             </Link>
           ))}

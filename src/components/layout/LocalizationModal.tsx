@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useState } from "react";
+import { LEGACY_COUNTRY_KEYS } from "@/lib/use-detected-country";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { MapPin, Globe2, ChevronRight, Search, X, LocateFixed } from "lucide-react";
@@ -23,7 +24,6 @@ const CITY_SUGGESTIONS: Record<string, string[]> = {
 };
 
 // Country keys saved by older versions of this modal (and CityHubLocationPrompt).
-const LEGACY_COUNTRY_KEYS: Record<string, string> = { india: "in", china: "cn", usa: "us", australia: "au", uae: "ae", singapore: "sg", uk: "gb" };
 
 // Main markets first, then every other country alphabetically.
 const COUNTRY_OPTIONS = [

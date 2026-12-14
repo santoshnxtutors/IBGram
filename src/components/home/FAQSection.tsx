@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronDown, MessageCircleQuestion } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { DEFAULT_FAQ_LOCATION, defaultHomeFaqs } from "./home-faqs";
 
 export interface FAQSectionProps {
@@ -26,22 +26,19 @@ export function FAQSection({ location = DEFAULT_FAQ_LOCATION, items }: FAQSectio
   const faqs = items?.length ? items : defaultHomeFaqs(location);
 
   return (
-    <section id="faq" className="py-12 md:py-16 relative overflow-hidden bg-background scroll-mt-24">
-      <div className="container mx-auto px-4 md:px-6 relative z-10">
+    <section id="faq" className="relative scroll-mt-24 overflow-hidden bg-background py-14 md:py-20">
+      <div className="mk-container relative z-10">
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-6">
           <div>
-            <div className="flex items-center gap-2 mb-3">
-              <MessageCircleQuestion className="size-5 text-secondary" />
-              <span className="text-amber-800 font-black uppercase tracking-[0.2em] text-[11px]">Support and information</span>
-            </div>
-            <h2 className="text-3xl md:text-5xl font-black tracking-tight text-foreground">
+            <p className="mk-eyebrow">Support and information</p>
+            <h2 className="mk-title mt-4">
               Questions parents usually ask
             </h2>
           </div>
 
           <Link
             href="/contact-us/"
-            className="px-6 py-2.5 rounded-full border border-border hover:border-primary/40 bg-card text-sm font-bold text-foreground transition-all duration-300 w-fit"
+            className="inline-flex h-11 w-fit items-center rounded-xl border border-border bg-card px-5 text-sm font-bold text-foreground shadow-[0_1px_2px_rgba(11,21,48,0.05)] transition-all duration-200 hover:border-primary/40 hover:text-primary"
           >
             Talk to an academic advisor
           </Link>
@@ -59,8 +56,8 @@ export function FAQSection({ location = DEFAULT_FAQ_LOCATION, items }: FAQSectio
                   aria-expanded={isOpen}
                   className={`w-full text-left cursor-pointer rounded-2xl border transition-all duration-300 overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 ${
                     isOpen
-                      ? "bg-card border-primary/30 shadow-lg"
-                      : "bg-card border-border hover:border-primary/30 hover:bg-primary/5"
+                      ? "border-primary/30 bg-card shadow-[0_18px_40px_-20px_rgba(28,71,168,0.3)]"
+                      : "border-border bg-card hover:border-primary/30"
                   }`}
                 >
                   <div className="p-4 md:p-5 flex items-center justify-between gap-4">

@@ -26,17 +26,14 @@ export function ReviewsSection({
     wide: 4,
   });
   return (
-    <section className="py-12 md:py-16 relative overflow-hidden bg-background">
-      <div className="container mx-auto px-4 md:px-6 relative">
-        <div className="max-w-2xl text-left mb-8 md:mb-10">
-          <div className="flex items-center gap-2 mb-4">
-            <span className="text-primary font-black uppercase tracking-[0.3em] text-[11px]">Student and parent reviews</span>
-            <div className="h-px w-8 bg-primary/50" />
-          </div>
-          <h2 className="text-4xl md:text-5xl font-black tracking-tight text-foreground leading-tight">
+    <section className="relative overflow-hidden bg-background py-14 md:py-20">
+      <div className="mk-container relative">
+        <div className="mb-10 max-w-2xl text-left">
+          <p className="mk-eyebrow">Student and parent reviews</p>
+          <h2 className="mk-title mt-4">
             {heading ?? "Stories from families using IB Gram"}
           </h2>
-          <p className="mt-4 text-base md:text-lg text-muted-foreground leading-relaxed">
+          <p className="mk-intro mt-4">
             {intro ??
               "Short, practical feedback from students and parents about tutor fit, revision structure and communication."}
           </p>
@@ -53,12 +50,10 @@ export function ReviewsSection({
           {reviews.map((review) => (
             <article
               key={review.id}
-              className="w-full md:w-[calc(50%-10px)] lg:w-[calc(33.333%-14px)] xl:w-[calc(25%-15px)] shrink-0 select-none h-auto rounded-3xl border border-border bg-card p-6 md:p-7 shadow-xl transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:bg-primary/5"
+              className="mk-card mk-card-hover flex h-auto w-full shrink-0 select-none flex-col p-6 md:w-[calc(50%-10px)] md:p-7 lg:w-[calc(33.333%-14px)] xl:w-[calc(25%-15px)]"
             >
               <div className="mb-6 flex items-start justify-between gap-4">
-                <div className="size-11 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
-                  <Quote className="size-5" />
-                </div>
+                <Quote className="size-7 fill-primary/10 text-primary/70" aria-hidden />
                 <div className="flex gap-1" role="img" aria-label={`${review.rating} star review`}>
                   {Array.from({ length: review.rating }).map((_, i) => (
                     <Star key={i} className="size-3.5 text-secondary fill-current" aria-hidden />
@@ -66,15 +61,20 @@ export function ReviewsSection({
                 </div>
               </div>
 
-              <p className="text-base font-medium text-foreground/90 leading-relaxed">
+              <p className="mb-7 text-[15px] leading-relaxed text-foreground/85">
                 &ldquo;{review.text}&rdquo;
               </p>
 
-              <div className="mt-7 border-t border-border pt-5">
-                <div className="font-black text-sm text-foreground">{review.name}</div>
-                <div className="mt-1 flex items-center gap-1.5 text-xs font-bold text-muted-foreground">
+              <div className="mt-auto flex items-center gap-3 border-t border-border/70 pt-5">
+                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-sm font-bold text-primary" aria-hidden>
+                  {review.name.charAt(0)}
+                </span>
+                <div>
+                <div className="text-sm font-bold text-foreground">{review.name}</div>
+                <div className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                   <ShieldCheck className="size-3.5 text-primary" />
                   <span>{review.location} review</span>
+                </div>
                 </div>
               </div>
             </article>

@@ -1,18 +1,17 @@
 "use client";
 
-import Image from "next/image";
 import { FormEvent, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowRight, Send, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { CONTACT } from "@/lib/contact";
-import whatsappLogo from "../../../../public/images/whatshap.jpg";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 
 type ConsultationFormProps = {
   label?: string;
   service?: string;
-  variant?: "solid" | "outline" | "floating";
+  variant?: "solid" | "outline" | "floating" | "light";
 };
 
 const inputClass =
@@ -86,33 +85,27 @@ export function AdmissionsConsultationForm({
         onClick={() => setOpen(true)}
         className={
           variant === "floating"
-            ? "h-auto gap-3 rounded-none bg-transparent p-0 text-sm font-semibold text-white shadow-none hover:bg-transparent"
+            ? "group h-auto rounded-full bg-transparent p-0 shadow-none hover:bg-transparent"
             : variant === "outline"
-              ? "h-14 w-full rounded-2xl border-border/40 px-6 text-base font-black hover:bg-muted/10 sm:w-auto sm:px-8"
-              : "h-14 w-full rounded-2xl border border-border/50 bg-background px-6 text-base font-black text-foreground transition-all hover:scale-105 hover:bg-background active:scale-95 sm:w-auto sm:px-8"
+              ? "h-14 w-full rounded-xl border-border bg-card px-6 text-base font-bold text-foreground shadow-[0_1px_2px_rgba(11,21,48,0.05)] transition-all hover:border-primary/40 hover:bg-card hover:text-primary sm:w-auto sm:px-8"
+              : variant === "light"
+                ? "h-14 w-full rounded-xl bg-white px-7 text-base font-bold text-[#1c47a8] transition-all hover:-translate-y-px hover:bg-white hover:shadow-[0_14px_30px_-12px_rgba(0,0,0,0.45)] sm:w-auto sm:px-8"
+                : "h-14 w-full rounded-xl bg-primary px-7 text-base font-bold text-primary-foreground shadow-[0_10px_24px_-10px_rgba(28,71,168,0.6)] transition-all hover:-translate-y-px hover:bg-primary/95 hover:shadow-[0_14px_30px_-10px_rgba(28,71,168,0.7)] sm:w-auto sm:px-8"
         }
       >
         {variant === "floating" ? (
           <>
-            <span className="rounded-lg bg-[#111823] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-black/10">
-              {label}
-            </span>
-            <span className="flex size-14 items-center justify-center rounded-full bg-[#0F5A3F] shadow-xl shadow-black/25 transition-transform hover:scale-105">
-              <span className="relative size-8 overflow-hidden rounded-full bg-white">
-                <Image
-                  src={whatsappLogo}
-                  alt=""
-                  fill
-                  sizes="32px"
-                  className="scale-[1.45] object-cover object-center"
-                />
+            <span className="flex h-12 items-center gap-2.5 rounded-full bg-foreground pl-1.5 pr-5 text-background ring-1 ring-white/10 shadow-[0_12px_30px_-10px_rgba(11,21,48,0.45)] transition-all duration-200 group-hover:-translate-y-0.5 sm:h-14 sm:gap-3 sm:pl-2 sm:pr-6">
+              <span className="grid size-9 place-items-center rounded-full bg-[#25D366] text-white sm:size-10">
+                <WhatsAppIcon className="size-5 sm:size-6" />
               </span>
+              <span className="text-[15px] font-bold leading-none tracking-normal">{label}</span>
             </span>
           </>
         ) : (
           <>
             {label}
-            <ArrowRight className="ml-2 size-5" />
+            <ArrowRight className="ml-1 size-5" />
           </>
         )}
       </Button>

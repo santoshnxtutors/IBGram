@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, BadgeCheck, CalendarClock, Clock, Laptop, MapPin, MessageCircle, Star } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { PersonAvatar } from "@/components/tutors/PersonAvatar";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { BookDemoModal } from "@/components/booking/BookDemoModal";
 import { useCurrentUser } from "@/lib/auth/useCurrentUser";
 import { getStoredReturnTo, storeLegacyReturnToFromUrl } from "@/lib/return-to";
@@ -101,7 +102,7 @@ export function TutorDecisionPanel({
                 <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-2xl font-black leading-tight tracking-tight text-foreground sm:text-3xl md:text-4xl">
                   <span className="min-w-0 break-words">{tutor.name}</span>
                   {tutor.verified ? (
-                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary">
+                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-[13px] font-semibold leading-none tracking-normal text-primary">
                       <BadgeCheck className="size-4" aria-hidden="true" />
                       Verified
                     </span>
@@ -163,40 +164,38 @@ export function TutorDecisionPanel({
               </div>
             </div>
 
-            {teaches.length > 0 ? (
-              <dl className="mt-6 grid gap-3 sm:grid-cols-2">
-                {teaches.map((line) => (
-                  <div key={line.label} className="min-w-0 rounded-xl border border-border bg-background p-4">
-                    <dt className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">{line.label}</dt>
-                    <dd className="mt-1.5 text-sm font-semibold leading-relaxed text-foreground">{line.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            ) : null}
-
-            <div className="mt-6 flex flex-col gap-3 rounded-xl border border-border bg-background p-4 sm:flex-row sm:items-start sm:gap-6">
-              <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">
+            {/* One list instead of a 2-column card grid: an odd number of rows left a hole. */}
+            <dl className="mt-6 divide-y divide-border/70 overflow-hidden rounded-2xl border border-border bg-card">
+              {teaches.map((line) => (
+                <div key={line.label} className="grid gap-1 px-4 py-3.5 sm:grid-cols-[9.5rem_1fr] sm:gap-6 sm:px-5 sm:py-4">
+                  <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground sm:pt-0.5">{line.label}</dt>
+                  <dd className="min-w-0 text-sm font-semibold leading-relaxed text-foreground [overflow-wrap:anywhere]">{line.value}</dd>
+                </div>
+              ))}
+              <div className="grid gap-1 px-4 py-3.5 sm:grid-cols-[9.5rem_1fr] sm:gap-6 sm:px-5 sm:py-4">
+                <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground sm:pt-0.5">
                   <MapPin className="size-3.5" aria-hidden="true" />
                   Based in
-                </p>
-                <p className="mt-1.5 text-sm font-semibold text-foreground">
-                  {place || <span className="font-medium text-muted-foreground">City not listed</span>}
-                </p>
-                {areas.length > 0 ? (
-                  <p className="mt-1 text-sm font-medium leading-relaxed text-muted-foreground">
-                    Also teaches around {areas.join(", ")}
-                  </p>
-                ) : null}
+                </dt>
+                <dd className="min-w-0 text-sm">
+                  <span className="font-semibold text-foreground">
+                    {place || <span className="font-medium text-muted-foreground">City not listed</span>}
+                  </span>
+                  {areas.length > 0 ? (
+                    <span className="mt-1 block font-medium leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
+                      Also teaches around {areas.join(", ")}
+                    </span>
+                  ) : null}
+                </dd>
               </div>
-              <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">
+              <div className="grid gap-1 px-4 py-3.5 sm:grid-cols-[9.5rem_1fr] sm:gap-6 sm:px-5 sm:py-4">
+                <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground sm:pt-0.5">
                   <Laptop className="size-3.5" aria-hidden="true" />
                   Teaches
-                </p>
-                <p className="mt-1.5 text-sm font-semibold text-foreground">{modes}</p>
+                </dt>
+                <dd className="min-w-0 text-sm font-semibold text-foreground">{modes}</dd>
               </div>
-            </div>
+            </dl>
           </div>
 
           {/* 3 + 4 — what it costs, and the two things to do about it */}
@@ -212,9 +211,11 @@ export function TutorDecisionPanel({
             <button
               type="button"
               onClick={() => openTutorMessage(tutor)}
-              className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
+              className="group mt-3 inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-border bg-card text-[15px] font-semibold text-foreground shadow-[0_1px_2px_rgba(11,21,48,0.05)] transition-colors hover:border-[#25D366] hover:text-[#0b6b3a]"
             >
-              <MessageCircle className="size-4" aria-hidden="true" />
+              <span className="grid size-6 place-items-center rounded-full bg-[#25D366] text-white">
+                <WhatsAppIcon className="size-3.5" />
+              </span>
               Ask a question on WhatsApp
             </button>
           </div>

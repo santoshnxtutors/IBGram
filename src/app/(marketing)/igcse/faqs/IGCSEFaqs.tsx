@@ -3,28 +3,25 @@
 import { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronDown, MessageCircleQuestion } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { igcseFaqs } from "../content";
 
 export function IGCSEFaqs() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   return (
-    <section className="bg-background py-12 md:py-16" id="igcse-faqs">
-      <div className="container relative z-10 mx-auto max-w-7xl px-4">
+    <section className="bg-background py-14 md:py-20" id="igcse-faqs">
+      <div className="mk-container relative z-10">
         <div className="mb-12 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div>
-            <div className="mb-3 flex items-center gap-2">
-              <MessageCircleQuestion className="size-5 text-secondary" />
-              <span className="text-[11px] font-black uppercase tracking-[0.2em] text-amber-800">IGCSE FAQs</span>
-            </div>
-            <h2 className="text-3xl font-black tracking-tight text-foreground md:text-5xl">
+            <p className="mk-eyebrow mb-4">IGCSE FAQs</p>
+            <h2 className="mk-title">
               Questions IGCSE families usually ask
             </h2>
           </div>
           <Link
             href="/contact-us/"
-            className="w-fit rounded-full border border-border bg-card px-6 py-2.5 text-sm font-bold text-foreground transition-all hover:border-primary/40"
+            className="inline-flex h-11 w-fit items-center rounded-xl border border-border bg-card px-5 text-sm font-bold text-foreground shadow-[0_1px_2px_rgba(11,21,48,0.05)] transition-all hover:border-primary/40 hover:text-primary"
           >
             Talk to an academic advisor
           </Link>
@@ -42,8 +39,8 @@ export function IGCSEFaqs() {
                   aria-expanded={isOpen}
                   className={`w-full overflow-hidden rounded-2xl border text-left transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 ${
                     isOpen
-                      ? "border-primary/30 bg-card shadow-lg"
-                      : "border-border bg-card hover:border-primary/30 hover:bg-primary/5"
+                      ? "border-primary/30 bg-card shadow-[0_18px_40px_-20px_rgba(28,71,168,0.3)]"
+                      : "border-border bg-card hover:border-primary/30"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-4 p-4 md:p-5">

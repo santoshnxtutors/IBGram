@@ -58,14 +58,15 @@ export function TutorDiscovery({ tutors, heading, intro, linkLabel }: TutorDisco
   if (visibleTutors.length === 0) return null;
 
   return (
-    <section className="py-12 md:py-16 relative overflow-hidden">
-      <div className="container mx-auto px-4 md:px-6">
-        <div className="mb-8">
-          <h2 className={`text-3xl md:text-4xl xl:text-[2.35rem] font-bold tracking-tight mb-4 text-foreground${heading ? "" : " xl:whitespace-nowrap"}`}>
+    <section className="relative overflow-hidden py-14 md:py-20">
+      <div className="mk-container relative">
+        <div className="mb-10">
+          {heading ? null : <p className="mk-eyebrow mb-4">Verified tutors</p>}
+          <h2 className="mk-title mb-4">
             {heading ?? "IB and IGCSE tutors matched by subject, level and learning need"}
           </h2>
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <p className="text-lg text-muted-foreground max-w-4xl">
+            <p className="mk-intro max-w-3xl">
               {intro ??
                 "Browse a sample of verified IB and IGCSE tutors for PYP, MYP, DP and IGCSE subjects. Matching considers syllabus fit, HL or SL level, preferred tutoring mode, schedule and the kind of support the student needs."}
             </p>

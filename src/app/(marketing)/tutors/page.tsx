@@ -185,7 +185,7 @@ export default async function TutorsPage() {
       <JsonLd data={jsonLdItemList(tutorsForClient)} />
       <JsonLd data={jsonLdFaq()} />
 
-      <section className="container mx-auto px-4 pt-6 md:pt-10 md:px-6">
+      <section className="mk-container pt-6 md:pt-10">
         <Breadcrumb items={BREADCRUMB} className="mb-6" />
 
         <header className="max-w-5xl">
@@ -194,7 +194,7 @@ export default async function TutorsPage() {
             <span className="h-px w-8 bg-primary/40" />
           </div>
           <h1 className="text-4xl font-black leading-[1.08] tracking-tight text-foreground md:text-6xl">
-            IB Gram tutor directory — find IB &amp; IGCSE home and online tutors
+            IB Gram tutor directory: find IB &amp; IGCSE home and online tutors
           </h1>
           <p className="mt-5 max-w-3xl text-lg leading-relaxed text-muted-foreground md:text-xl">
             Search verified IB PYP, MYP, DP and IGCSE tutors and filter by curriculum, subject, level and learning mode. Online lessons run in
@@ -206,7 +206,7 @@ export default async function TutorsPage() {
 
       <TutorsClient tutors={tutorsForClient.map(toDirectoryTutor)} usdPerInr={usdPerInr} />
 
-      <section className="container mx-auto mt-16 space-y-10 px-4 md:px-6">
+      <section className="mk-container mt-16 space-y-10">
         <article>
           <h2 className="text-2xl font-black tracking-tight text-foreground md:text-3xl">
             How IB Gram matches IB and IGCSE tutors to your family

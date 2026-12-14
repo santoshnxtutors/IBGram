@@ -46,16 +46,12 @@ const PROGRAMS = [
 
 export function CourseExplorer() {
   return (
-    <section className="pt-12 pb-6 px-4 bg-background overflow-hidden" id="curriculum">
-      <div className="container mx-auto max-w-7xl px-4 sm:px-6">
-        <div className="mb-8 text-left">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-[11px] font-black uppercase tracking-[0.2em] mb-4">
-            Curriculum navigator
-          </div>
-          <h2 className="text-2xl md:text-6xl font-black text-foreground mb-4 tracking-tight leading-none">
-            IB tutoring for every IB programme
-          </h2>
-          <p className="text-muted-foreground font-medium max-w-3xl text-base md:text-lg leading-relaxed">
+    <section className="overflow-hidden bg-background pb-8 pt-14 md:pt-20" id="curriculum">
+      <div className="mk-container relative">
+        <div className="mb-10 max-w-3xl">
+          <p className="mk-eyebrow">Curriculum navigator</p>
+          <h2 className="mk-title mt-4">IB tutoring for every IB programme</h2>
+          <p className="mk-intro mt-4">
             The International Baccalaureate runs as four connected programmes, and each one is assessed
             differently — PYP through units of inquiry, MYP against criteria A-D, DP through Internal
             Assessments and final exams, CP through the Reflective Project. Pick the programme your child is
@@ -64,50 +60,50 @@ export function CourseExplorer() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {PROGRAMS.map((program) => (
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+          {PROGRAMS.map((program, i) => (
             <Link
               href={`/programmes/${program.id}`}
               key={program.id}
-              className="flex flex-col p-6 md:p-7 rounded-3xl bg-muted/10 border border-border/60 hover:bg-muted/20 hover:border-primary/40 transition-all duration-300 group backdrop-blur-sm"
+              className="mk-card mk-card-hover group relative flex flex-col overflow-hidden p-6 md:p-8"
             >
-              <div className="flex items-start justify-between gap-3 mb-4">
-                <div className="flex items-center gap-3">
-                  <span className="grid place-items-center size-10 rounded-2xl bg-primary/10 border border-primary/20 text-primary shrink-0">
+              <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] origin-left scale-x-0 bg-gradient-to-r from-primary to-secondary transition-transform duration-300 group-hover:scale-x-100" />
+              <div className="mb-5 flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3.5">
+                  <span className="mk-icon size-11">
                     <program.icon className="size-5" />
                   </span>
                   <div>
-                    <h3 className="text-base md:text-xl font-black text-foreground group-hover:text-primary transition-colors leading-tight">
+                    <h3 className="text-lg font-bold leading-tight tracking-[-0.01em] text-foreground md:text-xl">
                       {program.title}
                     </h3>
-                    <p className="text-[12px] md:text-xs font-bold text-muted-foreground uppercase tracking-wider mt-0.5">
-                      {program.subtitle}
-                    </p>
+                    <p className="mt-0.5 text-[12px] font-medium text-muted-foreground">{program.subtitle}</p>
                   </div>
                 </div>
-                <span className="text-[11px] font-black px-2.5 py-1 rounded-full bg-muted/50 text-muted-foreground border border-border/40 whitespace-nowrap">
-                  {program.age}
+                <span className="flex flex-col items-end gap-1">
+                  <span className="font-mono text-[11px] text-muted-foreground/60">0{i + 1}</span>
+                  <span className="whitespace-nowrap rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-semibold text-foreground/70">
+                    {program.age}
+                  </span>
                 </span>
               </div>
 
-              <p className="text-[14px] md:text-sm text-muted-foreground leading-relaxed font-medium mb-5">
-                {program.description}
-              </p>
+              <p className="mb-6 text-sm leading-relaxed text-muted-foreground">{program.description}</p>
 
-              <div className="flex flex-wrap gap-2 mb-5">
+              <div className="mb-6 flex flex-wrap gap-1.5">
                 {program.highlights.map((item) => (
                   <span
                     key={item}
-                    className="text-[12px] font-bold px-2.5 py-1 rounded-lg bg-muted/30 text-muted-foreground border border-border/50 group-hover:border-primary/30 group-hover:text-primary transition-all"
+                    className="rounded-md border border-border/80 bg-background px-2.5 py-1 text-[12px] font-semibold text-foreground/70"
                   >
                     {item}
                   </span>
                 ))}
               </div>
 
-              <span className="mt-auto inline-flex items-center gap-2 text-xs md:text-sm font-black text-primary">
+              <span className="mt-auto inline-flex items-center gap-2 border-t border-border/70 pt-5 text-sm font-bold text-primary">
                 Explore {program.id.toUpperCase()} tutoring
-                <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+                <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-1" />
               </span>
             </Link>
           ))}

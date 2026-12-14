@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AdmissionsSubnav } from "./subnav";
 import Image from "next/image";
 import { AdmissionsConsultationForm } from "./consultation-form";
 
@@ -12,29 +13,7 @@ const stories = Array.from({ length: STORY_COUNT }, (_, i) => i + 1);
 export default function SuccessStoriesPage() {
   return (
     <main data-page="admissions-success-stories" className="min-h-screen bg-background text-foreground">
-      {/* Sub-Navigation */}
-      <div className="flex justify-center px-4 pt-1 pb-4 bg-background">
-        <div className="inline-flex items-center rounded-full border border-border/50 bg-background p-1">
-          <Link
-            href="/admissions"
-            className="px-6 py-2.5 text-[11px] font-black uppercase tracking-[0.22em] rounded-full text-muted-foreground transition-all hover:text-foreground sm:px-7 sm:text-xs"
-          >
-            Consulting
-          </Link>
-          <Link
-            href="/admissions/test-prep"
-            className="px-6 py-2.5 text-[11px] font-black uppercase tracking-[0.22em] rounded-full text-muted-foreground transition-all hover:text-foreground sm:px-7 sm:text-xs"
-          >
-            Test Prep
-          </Link>
-          <Link
-            href="/admissions/success-stories"
-            className="px-6 py-2.5 text-[11px] font-black uppercase tracking-[0.22em] rounded-full bg-card text-foreground transition-all sm:px-7 sm:text-xs"
-          >
-            Success Stories
-          </Link>
-        </div>
-      </div>
+      <AdmissionsSubnav active="success-stories" />
 
       {/* Header */}
       <section className="container mx-auto px-4 pt-6 pb-10 text-center md:px-6 md:pt-10">

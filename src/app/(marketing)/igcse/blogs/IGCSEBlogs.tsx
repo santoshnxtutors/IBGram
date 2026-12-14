@@ -15,14 +15,15 @@ export async function IGCSEBlogs() {
   if (posts.length === 0) return null;
 
   return (
-    <section className="border-t border-border/40 bg-background py-12 md:py-16" id="igcse-blogs">
-      <div className="container mx-auto max-w-7xl px-4">
+    <section className="bg-background py-14 md:py-20" id="igcse-blogs">
+      <div className="mk-container relative">
         <div className="mb-12 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div className="max-w-2xl">
-            <h2 className="text-3xl font-black tracking-tight text-foreground md:text-5xl">
+            <p className="mk-eyebrow mb-4">From the blog</p>
+            <h2 className="mk-title">
               IGCSE study insights and family resources
             </h2>
-            <p className="mt-4 text-base font-medium leading-7 text-muted-foreground md:text-lg">
+            <p className="mk-intro mt-4">
               Practical reading for board choices, mock preparation, past-paper habits and subject-specific revision.
             </p>
           </div>

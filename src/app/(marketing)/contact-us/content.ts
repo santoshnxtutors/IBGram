@@ -1,4 +1,4 @@
-// Long-form SEO content for /contact-us/. Humanized, parent-facing copy.
+// Long-form content for /contact-us/: parent-facing copy.
 
 export const contactMetaKeywords = [
   "IB Gram contact",
@@ -66,7 +66,7 @@ export const contactAfterMessageSteps = [
 export const contactReassurances = [
   "We do not call families repeatedly after a single message. One reply, one follow-up if needed, then we leave the inbox open.",
   "We do not share family contact details with tutors until the family has reviewed and shortlisted a profile.",
-  "We do not invent tutor names, fake qualifications, fake guarantees, fake awards or fake exam results in any conversation.",
+  "The qualifications and experience on a shortlist are ones we have checked, and we never promise grades.",
   "Pricing is shared after the discovery conversation, per tutor profile, with travel or weekend-slot variations explained up front.",
 ];
 
@@ -113,34 +113,7 @@ export const contactFaqs = [
   },
 ];
 
-export const contactBlogPicks = [
-  {
-    title: "What to write in your first message to a tutoring platform",
-    excerpt:
-      "The short version of a parent brief — what to include, what is safe to leave out, and how to set expectations on response time without sounding curt.",
-    category: "Family Guide",
-    readTime: "4 min read",
-    date: "May 2026",
-  },
-  {
-    title: "Why a small tutor shortlist beats a long search result",
-    excerpt:
-      "The decision logic IB Gram uses when narrowing two or three tutor profiles per family — and why this approach is calmer for everyone.",
-    category: "Inside IB Gram",
-    readTime: "5 min read",
-    date: "May 2026",
-  },
-  {
-    title: "Talking to a tutor for the first time — what to ask, what to skip",
-    excerpt:
-      "Practical questions for the first call, and the few topics that are better left for after a diagnostic session has actually happened.",
-    category: "Parent Guide",
-    readTime: "6 min read",
-    date: "May 2026",
-  },
-];
-
 export const contactIntroParagraphs = [
-  "If the family already knows what they need, the contact form is the fastest way to start. If the family is still trying to name the problem — a tough Diploma Higher Level subject, an MYP4 report that does not add up, a sudden IGCSE mock result — that is fine too. The advisor team is used to messages that begin with ‘we are not even sure what to ask first’. Helping families think clearly about IB or IGCSE choices is the part of the work that most matters; the tutor introduction comes next.",
-  "Every message goes to a human first. There is no instant chatbot, no auto-shortlist email and no aggressive sales sequence. The advisor team reads the brief, confirms the scope and only then begins narrowing tutor profiles. The goal of this page is to make that first step easy, transparent and free of pressure — so the family ends the day with one calm next step, not a noisy inbox.",
+  "If you already know what you need, the form is the quickest way to start. If you are still working out the problem — a hard DP Higher Level subject, an MYP 4 report that does not add up, a disappointing IGCSE mock — write to us anyway. Plenty of messages begin with ‘we are not sure what to ask’. We help you pin down the subject, level and timeline first, then introduce tutors.",
+  "A person on the advisor team reads every message. There is no chatbot, no automatic shortlist email and no sales sequence. We confirm what you need, then narrow the options to two or three tutor profiles you can actually compare.",
 ];

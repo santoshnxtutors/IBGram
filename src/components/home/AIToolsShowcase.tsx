@@ -21,7 +21,7 @@ export function AIToolsShowcase() {
   // the cards on larger screens.
   return (
     <section className="py-20 md:py-24 bg-background relative border-y border-border shadow-2xl">
-      <div className="container mx-auto px-4 md:px-6">
+      <div className="mk-container relative">
 
         <div className="text-center mb-16 max-w-3xl mx-auto">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary/10 text-amber-800 text-sm font-semibold mb-6">

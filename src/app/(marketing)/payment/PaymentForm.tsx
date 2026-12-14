@@ -6,6 +6,7 @@ import { Lock, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SearchSelect, type Option } from "@/components/ui/search-select";
 import { DIAL_CODES, checkoutDisplayConfig } from "@/lib/payment-options";
+import { useDetectedCountry } from "@/lib/use-detected-country";
 
 /**
  * Who is paying — and nothing about what it costs.
@@ -73,6 +74,15 @@ export function PaymentForm({
   prefill?: { name?: string; email?: string };
 }) {
   const [country, setCountry] = useState("IN");
+  // Pre-select the phone code from the visitor's detected country, until they pick their own.
+  // The currency is not touched here: on a plan it is the server's quote, chosen with "Pay in".
+  const detected = useDetectedCountry();
+  const [pickedCountry, setPickedCountry] = useState(false);
+  const [appliedFor, setAppliedFor] = useState<string | null>(null);
+  if (detected && detected !== appliedFor) {
+    setAppliedFor(detected);
+    if (!pickedCountry) setCountry(detected);
+  }
   const [subject, setSubject] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -174,7 +184,7 @@ export function PaymentForm({
                 name="country"
                 label="Country"
                 value={country}
-                onChange={setCountry}
+                onChange={(value) => { setPickedCountry(true); setCountry(value); }}
                 options={COUNTRY_OPTIONS}
                 searchPlaceholder="Search country or code"
               />

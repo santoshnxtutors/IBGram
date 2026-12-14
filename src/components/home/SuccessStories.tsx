@@ -74,20 +74,15 @@ export function SuccessStories({ items }: { items?: Story[] }) {
   });
 
   return (
-    <section className="py-12 md:py-16 relative overflow-hidden bg-background" aria-labelledby="success-heading">
-      <div className="container mx-auto px-4 md:px-6 relative z-10">
+    <section className="relative overflow-hidden bg-background py-14 md:py-20" aria-labelledby="success-heading">
+      <div className="mk-container relative z-10">
         <div className="text-left mb-8 max-w-4xl">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary/10 border border-secondary/20 text-amber-800 text-[11px] font-black uppercase tracking-[0.2em] mb-4">
-            success stories
-          </div>
-          <h2
-            id="success-heading"
-            className="text-2xl md:text-5xl font-black tracking-tight text-foreground mb-4 leading-tight"
-          >
-            Our Student Success Stories
+          <p className="mk-eyebrow">Success stories</p>
+          <h2 id="success-heading" className="mk-title mt-4">
+            Student success stories
           </h2>
-          <p className="text-muted-foreground text-sm md:text-base font-medium max-w-2xl leading-relaxed">
-            Add real IB Gram student journeys here with approved photos, subject context and the kind of support that helped them build confidence, planning habits and stronger understanding.
+          <p className="mk-intro mt-4 max-w-2xl">
+            Real IB Gram student journeys, shared with consent: the subject, where the student started and the support that helped them plan better and understand more.
           </p>
         </div>
 
@@ -105,8 +100,8 @@ export function SuccessStories({ items }: { items?: Story[] }) {
                   key={story.id}
                   className="w-full sm:w-[calc(50%-12px)] lg:w-[calc(33.333%-16px)] shrink-0 select-none"
                 >
-                  <article className="h-full min-h-[340px] overflow-hidden rounded-3xl border border-border bg-card p-6 transition-all duration-300 hover:border-primary/30 hover:bg-primary/5 md:p-7 relative group pointer-events-none sm:pointer-events-auto">
-                    <div className="absolute right-5 top-5 h-28 w-28 overflow-hidden rounded-2xl border border-border bg-muted/30 shadow-xl md:h-32 md:w-32">
+                  <article className="mk-card mk-card-hover group pointer-events-none relative h-full min-h-[340px] overflow-hidden p-6 sm:pointer-events-auto md:p-7">
+                    <div className="absolute right-5 top-5 h-28 w-28 overflow-hidden rounded-2xl border border-border bg-muted/30 shadow-[0_12px_28px_-14px_rgba(11,21,48,0.4)] md:h-32 md:w-32">
                       {story.image ? (
                         <Image
                           src={story.image}
@@ -124,21 +119,21 @@ export function SuccessStories({ items }: { items?: Story[] }) {
                     </div>
 
                     <div className="mb-7 flex items-center justify-between gap-4 pr-32 md:pr-36">
-                      <span className={`rounded-full border px-3 py-1 text-[11px] font-black uppercase tracking-[0.16em] ${story.accent}`}>
+                      <span className={`rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] ${story.accent}`}>
                         {story.focus}
                       </span>
                     </div>
 
                     <div className="max-w-[calc(100%-7rem)] md:max-w-[calc(100%-8rem)]">
-                      <h3 className="text-xl font-bold text-foreground leading-tight">{story.name}</h3>
-                      <p className="text-xs text-primary font-black uppercase tracking-widest mt-2">{story.subject}</p>
+                      <h3 className="text-xl font-bold leading-tight tracking-[-0.01em] text-foreground">{story.name}</h3>
+                      <p className="mt-2 text-xs font-semibold uppercase tracking-[0.14em] text-primary">{story.subject}</p>
                     </div>
 
-                    <p className="mt-7 text-sm font-medium text-muted-foreground leading-relaxed">
+                    <p className="mt-7 text-sm leading-relaxed text-muted-foreground">
                       {story.outcome}
                     </p>
 
-                    <div className="mt-7 flex items-start gap-2 text-xs font-bold text-foreground/75 pt-5 border-t border-border/20">
+                    <div className="mt-7 flex items-start gap-2 text-xs font-bold text-foreground/75 pt-5 border-t border-border/70">
                       <BookOpenCheck className="size-4 text-secondary shrink-0 mt-0.5" />
                       <span>{story.nextStep}</span>
                     </div>

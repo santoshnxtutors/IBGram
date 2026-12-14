@@ -1,12 +1,11 @@
 "use client";
 
-import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { Send, X } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 import { FormEvent, useState } from "react";
 
 import { CONTACT } from "@/lib/contact";
-import whatsappLogo from "../../../public/images/whatshap.jpg";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 
 const buildWhatsAppUrl = (message: string) => {
   try {
@@ -45,13 +44,18 @@ export function WhatsAppFloatingWidget() {
   };
 
   return (
-    <div className="fixed bottom-4 right-4 z-[110] sm:bottom-6 sm:right-6">
+    <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-[110] sm:bottom-6 sm:right-6">
       {isOpen && (
-        <div className="absolute bottom-16 right-0 w-[calc(100vw-2rem)] max-w-[340px] overflow-hidden rounded-[1.5rem] border border-border/70 bg-card/95 text-card-foreground shadow-[0_24px_70px_-20px_rgba(0,0,0,0.55)] backdrop-blur-xl">
-          <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
-            <div>
-              <p className="text-sm font-semibold text-foreground">WhatsApp Enquiry</p>
-              <p className="text-xs text-muted-foreground">Send your details to IB Gram.</p>
+        <div className="absolute bottom-[4rem] right-0 sm:bottom-[4.5rem] w-[calc(100vw-2rem)] max-h-[calc(100dvh-7rem)] max-w-[360px] overflow-y-auto overscroll-contain rounded-[1.25rem] border border-border bg-card text-card-foreground shadow-[0_24px_60px_-20px_rgba(11,21,48,0.45)] motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:duration-200">
+          <div className="flex items-center justify-between gap-3 border-b border-border/70 px-4 py-3.5">
+            <div className="flex items-center gap-3">
+              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#25D366] text-white">
+                <WhatsAppIcon className="size-5" />
+              </span>
+              <div>
+                <p className="text-sm font-bold text-foreground">WhatsApp enquiry</p>
+                <p className="text-xs text-muted-foreground">Your message opens in WhatsApp, ready to send.</p>
+              </div>
             </div>
             <button
               type="button"
@@ -63,116 +67,92 @@ export function WhatsAppFloatingWidget() {
             </button>
           </div>
 
-          <form className="space-y-3 px-4 py-4" onSubmit={handleSubmit}>
-            <label className="block space-y-1 text-xs font-medium text-muted-foreground">
-              <span>Name</span>
-              <input
-                name="name"
-                required
-                autoComplete="name"
-                placeholder="Student or parent name"
-                className="w-full rounded-xl border border-border/70 bg-background px-3 py-2 text-sm text-foreground outline-none transition-colors focus:border-[#25D366]"
-              />
-            </label>
-
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block space-y-1 text-xs font-medium text-muted-foreground">
-                <span>Curriculum</span>
-                <select
-                  name="curriculum"
-                  defaultValue="IB"
-                  className="w-full rounded-xl border border-border/70 bg-background px-3 py-2 text-sm text-foreground outline-none transition-colors focus:border-[#25D366]"
-                >
-                  {["IB", "IGCSE", "Both"].map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="block space-y-1 text-xs font-medium text-muted-foreground">
-                <span>Mode</span>
-                <select
-                  name="mode"
-                  defaultValue="Online"
-                  className="w-full rounded-xl border border-border/70 bg-background px-3 py-2 text-sm text-foreground outline-none transition-colors focus:border-[#25D366]"
-                >
-                  {["Online", "Home Tuition", "Either"].map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </select>
-              </label>
+          <form className="space-y-4 p-4 sm:p-5" onSubmit={handleSubmit}>
+            <div>
+              <label htmlFor="wa-name" className="mb-1.5 block text-[13px] font-semibold text-foreground/85">Name</label>
+              <input id="wa-name" name="name" required autoComplete="name" placeholder="Student or parent name" className="h-11 w-full rounded-xl border border-border bg-background px-3.5 text-sm font-medium text-foreground outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground/70 focus:border-[#25D366] focus:ring-4 focus:ring-[#25D366]/15" />
             </div>
 
-            <label className="block space-y-1 text-xs font-medium text-muted-foreground">
-              <span>Location</span>
-              <input
-                name="location"
-                required
-                autoComplete="address-level2"
-                placeholder="City or area"
-                className="w-full rounded-xl border border-border/70 bg-background px-3 py-2 text-sm text-foreground outline-none transition-colors focus:border-[#25D366]"
-              />
-            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="wa-curriculum" className="mb-1.5 block text-[13px] font-semibold text-foreground/85">Curriculum</label>
+                <div className="relative">
+                  <select id="wa-curriculum" name="curriculum" defaultValue="IB" className="h-11 w-full rounded-xl border border-border bg-background px-3.5 text-sm font-medium text-foreground outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground/70 focus:border-[#25D366] focus:ring-4 focus:ring-[#25D366]/15 cursor-pointer appearance-none pr-9">
+                    {["IB", "IGCSE", "Both"].map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                </div>
+              </div>
+              <div>
+                <label htmlFor="wa-mode" className="mb-1.5 block text-[13px] font-semibold text-foreground/85">Mode</label>
+                <div className="relative">
+                  <select id="wa-mode" name="mode" defaultValue="Online" className="h-11 w-full rounded-xl border border-border bg-background px-3.5 text-sm font-medium text-foreground outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground/70 focus:border-[#25D366] focus:ring-4 focus:ring-[#25D366]/15 cursor-pointer appearance-none pr-9">
+                    {["Online", "Home Tuition", "Either"].map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                </div>
+              </div>
+            </div>
 
-            <label className="block space-y-1 text-xs font-medium text-muted-foreground">
-              <span>Message</span>
+            <div>
+              <label htmlFor="wa-location" className="mb-1.5 block text-[13px] font-semibold text-foreground/85">Location</label>
+              <input id="wa-location" name="location" required autoComplete="address-level2" placeholder="City or area" className="h-11 w-full rounded-xl border border-border bg-background px-3.5 text-sm font-medium text-foreground outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground/70 focus:border-[#25D366] focus:ring-4 focus:ring-[#25D366]/15" />
+            </div>
+
+            <div>
+              <label htmlFor="wa-message" className="mb-1.5 block text-[13px] font-semibold text-foreground/85">Message</label>
               <textarea
+                id="wa-message"
                 name="message"
                 required
                 rows={3}
-                placeholder="Subject, level, and what you need help with"
-                className="w-full resize-none rounded-xl border border-border/70 bg-background px-3 py-2 text-sm text-foreground outline-none transition-colors focus:border-[#25D366]"
+                placeholder="Subject, level and what you need help with"
+                className="h-11 w-full rounded-xl border border-border bg-background px-3.5 text-sm font-medium text-foreground outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground/70 focus:border-[#25D366] focus:ring-4 focus:ring-[#25D366]/15 h-auto min-h-[5.5rem] resize-none py-2.5 leading-relaxed"
               />
-            </label>
+            </div>
 
             <button
               type="submit"
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 py-2.5 text-sm font-semibold text-black shadow-lg shadow-[#25D366]/20 transition-transform hover:scale-[1.01] hover:bg-[#20bd5a] active:scale-[0.99]"
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 text-[15px] font-bold text-[#06371d] transition-colors hover:bg-[#20bd5a] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#25D366]/30"
             >
-              Send on WhatsApp
-              <Send className="size-4" />
+              <WhatsAppIcon className="size-5" />
+              Send query on WhatsApp
             </button>
           </form>
         </div>
       )}
 
-      <div className="relative">
-        {!isOpen && (
-          <button
-            type="button"
-            onClick={() => setIsOpen(true)}
-            className="absolute right-[calc(100%+0.5rem)] top-1/2 -translate-y-1/2 whitespace-nowrap rounded-lg border border-border bg-[#13254A] px-3 py-1.5 text-xs font-bold text-white shadow-xl transition-colors hover:border-[#25D366]/60 sm:right-[calc(100%+0.75rem)] sm:rounded-xl sm:px-3.5 sm:py-2 sm:text-sm"
-          >
-            Send Query on WhatsApp
-          </button>
+      {/* Phone: a round green button. From 640px: a white pill with the label. */}
+      <button
+        type="button"
+        aria-label={isOpen ? "Close WhatsApp enquiry form" : undefined}
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen((current) => !current)}
+        className={`group flex h-12 items-center justify-center rounded-full shadow-[0_12px_30px_-10px_rgba(11,21,48,0.45)] transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 sm:h-14 ${
+          isOpen
+            ? "w-12 bg-foreground text-background sm:w-14"
+            : "gap-2.5 bg-foreground pl-1.5 pr-5 text-background ring-1 ring-white/10 sm:gap-3 sm:pl-2 sm:pr-6"
+        }`}
+      >
+        {isOpen ? (
+          <X className="size-6" />
+        ) : (
+          <>
+            <span className="grid size-9 place-items-center rounded-full bg-[#25D366] text-white sm:size-10">
+              <WhatsAppIcon className="size-5 sm:size-6" />
+            </span>
+            <span className="text-[15px] font-bold leading-none tracking-normal">Send query</span>
+          </>
         )}
-
-        <button
-          type="button"
-          aria-label={isOpen ? "Close WhatsApp enquiry form" : "Open WhatsApp enquiry form"}
-          onClick={() => setIsOpen((current) => !current)}
-          className={`relative flex size-12 items-center justify-center overflow-hidden rounded-[1.5rem] text-black shadow-2xl shadow-[#25D366]/25 transition-transform hover:scale-105 active:scale-95 sm:size-14 ${
-            isOpen ? "bg-[#25D366]" : "bg-white"
-          }`}
-        >
-          <span className="absolute -inset-1.5 rounded-full border-2 border-[#25D366]/35" />
-          {isOpen ? (
-            <X className="relative size-6" />
-          ) : (
-            <Image
-              src={whatsappLogo}
-              alt=""
-              fill
-              priority
-              sizes="(min-width: 640px) 56px, 48px"
-              className="object-cover object-center scale-[1.45]"
-            />
-          )}
-        </button>
-      </div>
+      </button>
     </div>
   );
 }

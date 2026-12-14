@@ -30,12 +30,9 @@ export function IGCSESubjectExplorer() {
 
   return (
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(260px,0.58fr)_minmax(0,1.25fr)_minmax(320px,0.78fr)] 2xl:grid-cols-[280px_minmax(0,1.35fr)_360px]">
-      <div className="rounded-[2rem] border border-border/50 bg-card/30 p-6 backdrop-blur-sm lg:p-7 xl:sticky xl:top-24 xl:self-start">
-        <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-[12px] font-semibold uppercase tracking-[0.28em] text-primary">
-          <BookOpen className="size-3.5" />
-          Cambridge IGCSE
-        </div>
-        <h2 className="mt-5 text-3xl font-bold tracking-tight text-foreground">Subject Directories</h2>
+      <div className="mk-card p-6 lg:p-7 xl:sticky xl:top-24 xl:self-start">
+        <p className="mk-eyebrow">Cambridge IGCSE</p>
+        <h2 className="mt-4 text-3xl font-bold tracking-[-0.025em] text-foreground">Subject directories</h2>
         <p className="mt-4 text-sm leading-7 text-muted-foreground">
           Choose an IGCSE subject to view its available Cambridge syllabus codes in a simpler, easier-to-scan format.
         </p>

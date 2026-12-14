@@ -49,15 +49,16 @@ export function IGCSETutors({ tutors }: IGCSETutorsProps = {}) {
   if (igcseTutors.length === 0) return null;
 
   return (
-    <section className="py-12 relative overflow-hidden bg-background border-t border-border/50" id="igcse-tutors">
-      <div className="container mx-auto px-4 md:px-6">
+    <section className="relative overflow-hidden bg-background py-14 md:py-20" id="igcse-tutors">
+      <div className="mk-container relative">
         <div className="flex flex-col md:flex-row justify-between items-end mb-12 gap-6">
           <div className="max-w-2xl">
-            <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-4 text-foreground">
-              Subject-aware IGCSE Tutors
+            <p className="mk-eyebrow mb-4">Verified tutors</p>
+            <h2 className="mk-title mb-4">
+              Subject-aware IGCSE tutors
             </h2>
-            <p className="text-lg text-muted-foreground">
-              Master the Cambridge and Pearson Edexcel syllabuses with tutors who have achieved exceptional results.
+            <p className="mk-intro">
+              Tutors matched to your child&apos;s board, syllabus code and paper, for Cambridge and Pearson Edexcel.
             </p>
           </div>
           <Link

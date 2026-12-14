@@ -9,15 +9,16 @@ export async function BlogInsights() {
   if (posts.length === 0) return null;
 
   return (
-    <section className="border-t border-border/40 bg-background py-12 md:py-16">
-      <div className="container mx-auto max-w-7xl px-4 md:px-6">
-        <div className="mb-10 flex flex-col items-end justify-between gap-6 md:flex-row">
+    <section className="bg-background py-14 md:py-20">
+      <div className="mk-container relative">
+        <div className="mb-10 flex flex-col items-start justify-between gap-6 md:flex-row md:items-end">
           <div className="max-w-2xl">
-            <h2 className="mb-4 text-3xl font-black tracking-tight text-foreground md:text-5xl">
+            <p className="mk-eyebrow">From the blog</p>
+            <h2 className="mk-title mb-4 mt-4">
               Study insights and family resources
             </h2>
-            <p className="text-lg font-medium text-muted-foreground md:text-xl">
-              Calm, practical reading for IB and IGCSE families thinking through subjects, revision, deadlines and
+            <p className="mk-intro">
+              Practical reading for IB and IGCSE families thinking through subjects, revision, deadlines and
               tutor support.
             </p>
           </div>
