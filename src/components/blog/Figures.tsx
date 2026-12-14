@@ -219,14 +219,14 @@ export function DataFigure({
             const pct = Math.min(100, Math.max(4, Number.parseFloat(value) || 0));
             return (
               <div key={label + i} className="flex items-center gap-3">
-                <span className="w-32 shrink-0 text-xs font-bold text-foreground sm:w-48 md:w-56 md:text-sm">{label}</span>
+                <span className="w-28 shrink-0 break-words text-xs font-bold leading-snug text-foreground sm:w-48 md:w-56 md:text-sm">{label}</span>
                 <span className="relative h-7 flex-1 overflow-hidden rounded-lg bg-muted/30">
                   <span
                     className="ibg-bar absolute inset-y-0 left-0 rounded-lg bg-primary/70 motion-reduce:!animate-none"
                     style={{ ["--ibg-w" as string]: `${pct}%`, ...stagger(i) }}
                   />
                 </span>
-                <span className="w-16 shrink-0 text-right text-xs font-black text-primary">{tag ?? value}</span>
+                <span className="min-w-12 max-w-24 shrink-0 break-words text-right text-xs font-black leading-snug text-primary">{tag ?? value}</span>
               </div>
             );
           })}
@@ -275,7 +275,7 @@ export function DataFigure({
               style={stagger(i)}
             >
               <dt className="mt-1 text-xs font-bold leading-snug text-muted-foreground">{label}</dt>
-              <dd className="text-2xl font-black tracking-tight text-primary md:text-3xl">{value}</dd>
+              <dd className="break-words text-xl font-black tracking-tight text-primary sm:text-2xl md:text-3xl">{value}</dd>
             </div>
           ))}
         </dl>

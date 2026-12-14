@@ -3,8 +3,8 @@ import { JsonLd } from "@/components/seo-city/JsonLd";
 import { absoluteUrl } from "@/lib/seo/slug-utils";
 import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 import { getBlogCardPosts, getBlogCategories } from "@/lib/cms/blog";
+import { countryName, GuideHub, type GuideGroup } from "@/components/blog/CountryBlogHub";
 import { blogPath } from "@/lib/cms/blog-path";
-import { BlogListClient } from "./BlogListClient";
 
 export const revalidate = 600;
 
@@ -48,6 +48,31 @@ export const metadata: Metadata = withGscKeywords<Metadata>({
 export default async function BlogListingPage() {
   const [posts, categories] = await Promise.all([getBlogCardPosts(), getBlogCategories()]);
 
+  // Same layout as /blog/<country>/: section pills, then a card grid per section.
+  // Country guides get one section each (newest six, plus a link to their hub);
+  // the general posts are grouped by category, in the admin's category order.
+  const general = posts.filter((p) => !p.country);
+  const byCategory = new Map<string, typeof general>();
+  for (const p of general) {
+    const label = p.categoryName ?? "More guides";
+    byCategory.set(label, [...(byCategory.get(label) ?? []), p]);
+  }
+  const order = [...categories.map((c) => c.name), "More guides"];
+  const countries = [...new Set(posts.map((p) => p.country).filter((c): c is string => Boolean(c)))];
+  const groups: GuideGroup[] = [
+    ...countries.map((c) => {
+      const list = posts.filter((p) => p.country === c);
+      return {
+        label: `${countryName(c)} guides`,
+        posts: list.slice(0, 6),
+        more: { href: `/blog/${c}/`, label: `All ${list.length} ${countryName(c)} guides` },
+      };
+    }),
+    ...[...byCategory]
+      .sort(([a], [b]) => (order.indexOf(a) === -1 ? 99 : order.indexOf(a)) - (order.indexOf(b) === -1 ? 99 : order.indexOf(b)))
+      .map(([label, list]) => ({ label, posts: list })),
+  ];
+
   const breadcrumbSchema = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
@@ -76,42 +101,27 @@ export default async function BlogListingPage() {
   return (
     <div className="min-h-screen overflow-x-hidden bg-background pb-24 text-foreground">
       <JsonLd data={{ "@context": "https://schema.org", "@graph": [breadcrumbSchema, blogSchema] }} />
-      <div className="container mx-auto max-w-7xl px-4 pt-8 md:px-6 md:pt-10">
-        {posts.length === 0 ? (
-          <div className="mx-auto max-w-3xl py-24 text-center">
-            <h1 className="mb-4 text-4xl font-black tracking-tight text-foreground md:text-6xl">
-              IB Gram <span className="text-gradient">Insights</span>
-            </h1>
-            <p className="text-lg text-muted-foreground">
-              New articles are on the way. Check back soon for IB and IGCSE study guides and strategy.
-            </p>
-          </div>
-        ) : (
-          // Meta fields stay on the server: about 40% of each card, and every card ships in the client payload.
-          <BlogListClient posts={posts.map(({ metaTitle: _t, metaDescription: _d, metaKeywords: _k, ...card }) => card)} categories={categories} />
-        )}
+      <GuideHub
+        title="IB and IGCSE guides from IB Gram"
+        intro={`${posts.length} in-depth guides on IB and IGCSE subjects, coursework, exams, revision, university applications and choosing support, for students and parents.`}
+        groups={groups}
+      />
 
-        {/* BlogListClient is a client component that renders PAGE_SIZE=9 posts and reveals
-            the rest behind a "load more" click, so only 9 of the published posts ever reach
-            the server HTML. Googlebot does not press the button: the remaining posts had no
-            crawlable link anywhere on the site and Search Console reported them
-            "Discovered - currently not indexed" with referringUrls: 0. This archive keeps
-            every post one crawlable hop from /blog/. */}
-        {posts.length > 0 && (
-          <nav aria-label="All articles" className="mt-16 border-t border-border/60 pt-8">
-            <h2 className="mb-4 text-lg font-bold tracking-tight text-foreground">All articles</h2>
-            <ul className="grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
-              {posts.map((p) => (
-                <li key={p.slug}>
-                  <a href={blogPath(p)} className="text-muted-foreground transition-colors hover:text-primary">
-                    {p.title}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        )}
-      </div>
+      {/* Every post one crawlable hop from /blog/: the UAE section above shows six of its guides. */}
+      {posts.length > 0 && (
+        <nav aria-label="All articles" className="container mx-auto mt-16 max-w-6xl border-t border-border/60 px-4 pt-8 md:px-6">
+          <h2 className="mb-4 text-lg font-bold tracking-tight text-foreground">All articles</h2>
+          <ul className="grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
+            {posts.map((p) => (
+              <li key={p.slug}>
+                <a href={blogPath(p)} className="text-muted-foreground transition-colors hover:text-primary">
+                  {p.title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
     </div>
   );
 }

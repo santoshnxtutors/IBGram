@@ -44,7 +44,7 @@ The table covers the subjects whose IA structure is settled for current Diploma 
 | Mathematics: Analysis and Approaches, Applications and Interpretation (SL and HL) | Mathematical exploration | 12-20 pages | 20% at both levels |
 | Economics | Portfolio of three commentaries on published news articles, each from a different unit and a different key concept | 800 words per commentary | 30% SL, 20% HL |
 | Business Management | Business research project on a real organisation, viewed through a key concept | 1,800 words | 30% SL, 20% HL |
-| History | Historical investigation | 2,200 words | 25% SL, 20% HL |
+| History | Historical investigation | 2,200 words | 25% SL, 20% HL for exams in 2027; 30% SL, 20% HL on the new guide (current DP1, exams from 2028) |
 | English A (Language and Literature, or Literature) | Individual oral on a global issue, using studied works | 15 minutes: 10 speaking, 5 questions | 30% SL, 20% HL |
 | Language B (English B, French B, Arabic B and others) | Individual oral after supervised preparation | Set in the subject guide | 25% at both levels |
 | Theory of Knowledge | Exhibition of three objects linked to one IA prompt | 950 words | One third of the TOK grade |
@@ -54,7 +54,7 @@ The table covers the subjects whose IA structure is settled for current Diploma 
 Biology, Chemistry, Physics | 20 | 20%
 Mathematics AA and AI | 20 | 20%
 Language B | 25 | 25%
-History | 25 | 25% (HL 20%)
+History (exams in 2027; 30% at SL from 2028) | 25 | 25% (HL 20%)
 English A | 30 | 30% (HL 20%)
 Economics | 30 | 30% (HL 20%)
 Business Management | 30 | 30% (HL 20%)
@@ -282,7 +282,7 @@ Market rates for a qualified online subject tutor in the UAE run roughly AED 150
 | IB or IGCSE specialist | 200-450+ | DP criterion knowledge across HL subjects and several IAs at once |
 | Premium named or examiner-profile tutor | 500-650+ | Seldom needed for an IA; ask exactly what the premium buys |
 
-These bands come from rates published by UAE tutoring providers and rate surveys, read in October 2026. They describe the market, not IB Gram's prices.
+These bands come from rates published by UAE tutoring providers and cost-guide sites, read in October 2026. They describe the market, not IB Gram's prices.
 
 Some arithmetic helps. Six one-hour sessions at AED 200 is AED 1,200 for one IA; the same block across three IAs is AED 3,600. Most students do not need help on every IA, and a family that spends on the one subject where a skill is genuinely missing gets more for its money than a family that buys a weekly hour in everything. The [tutoring budget guide in AED](/blog/uae/tutoring-budget-planning-aed/) works through a full year.
 
@@ -304,7 +304,7 @@ School labs are timetabled tightly, the Friday is short, and mock season takes r
 
 ### People and organisations need permission
 
-Psychology studies with participants under 18 need consent handled the way the school and the IB's ethical guidelines require; the [Psychology IA guide](/blog/uae/ib-psychology-ia-guide-uae/) sets that out. Business Management students working with a UAE company should agree in advance which documents may be used and quoted, which the [Business Management IA guide](/blog/uae/ib-business-management-ia-uae-companies/) walks through.
+Psychology class practicals with participants under 18 need consent handled the way the school and the IB's ethical guidelines require, and the Psychology research proposal must plan for the same safeguards even though the study is never run; the [Psychology IA guide](/blog/uae/ib-psychology-ia-guide-uae/) sets that out. Business Management students working with a UAE company should agree in advance which documents may be used and quoted, which the [Business Management IA guide](/blog/uae/ib-business-management-ia-uae-companies/) walks through.
 
 ### Many students write in a second or third language
 
@@ -353,7 +353,7 @@ Every guide in this coursework set, with what each one covers:
 - [IB Physics IA ideas](/blog/uae/ib-physics-ia-ideas-uae/): solar panels in UAE sunshine, heat transfer and pendulums, with data quality and uncertainty.
 - [IB Economics IA commentaries from UAE news](/blog/uae/ib-economics-ia-commentary-uae-news/): choosing Gulf articles, matching key concepts, word limits and timing across the three commentaries.
 - [IB Business Management IA with UAE companies](/blog/uae/ib-business-management-ia-uae-companies/): the research project, the key concept, supporting documents and how to approach a firm.
-- [IB Psychology IA guide](/blog/uae/ib-psychology-ia-guide-uae/): replicating an experiment, ethics with minors, group work, statistics and report sections.
+- [IB Psychology IA guide](/blog/uae/ib-psychology-ia-guide-uae/): the research proposal on the new course, its four criteria, choosing a method and planning ethics with minors.
 - [IB History IA topics](/blog/uae/ib-history-ia-uae-topics/): the investigation's structure, source evaluation and Gulf history topics with accessible sources.
 - [IB Geography IA fieldwork](/blog/uae/ib-geography-ia-fieldwork-uae/): beaches, urban heat, wadis and retail zones, with safety and data collection design.
 - [IB ESS IA ideas](/blog/uae/ib-ess-ia-ideas-uae/): mangroves, sand, microclimates and consumer surveys, with feasibility checks.

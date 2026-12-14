@@ -41,7 +41,7 @@ Cambridge designs each IGCSE around roughly 130 guided learning hours. In a UAE 
 
 ## The four components, and what each one rewards
 
-Each component tests one skill, and each fails for its own reasons. The table describes the current 0520 format in general terms; the syllabus and specimen papers on the [Cambridge International website](https://www.cambridgeinternational.org/) give the exact timings, question types and mark totals for the version your school teaches.
+Each component tests one skill, and each fails for its own reasons. The table describes the current 0520 format in general terms; the syllabus and specimen papers on the [Cambridge International website](https://www.cambridgeinternational.org/) give the exact timings, question types and mark totals for the version your school teaches. That version depends on the exam year: current Year 11 students sitting in June 2027 take the 2025-2027 syllabus, while a revised syllabus is first examined in June 2028 for UAE candidates, so today's Year 10 students will sit it. In the revised version every paper is 40 marks, Reading switches to multiple choice, students may make notes in supervised preparation time before Speaking but must hand them in, and in Writing Question 2 is worth 10 marks and Question 3 is worth 25.
 
 | Component | Skill | What happens | Where UAE students most often lose marks |
 |---|---|---|---|

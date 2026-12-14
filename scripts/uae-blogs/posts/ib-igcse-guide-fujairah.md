@@ -200,7 +200,7 @@ Arithmetic at points inside published market bands, using an average of 4.33 wee
 | Qualified subject tutor, online | Roughly 150-300 | Syllabus-specific teaching with past-paper practice |
 | IGCSE or IB specialist | Roughly 200-450 or more | Tier-specific exam technique, gap-filling for subjects the school does not run |
 
-Those bands come from rates published by UAE tutoring providers and rate surveys reviewed in October 2026; they describe the market rather than any IB Gram price list. A focused block of sessions on a specific gap usually costs far less than open-ended weekly lessons across a whole year. The [tutoring budget guide](/blog/uae/tutoring-budget-planning-aed/) plans spending across the school years, and the older [IGCSE tutor fees guide](/blog/uae/igcse-tutor-fees-in-dubai/) shows why per-subject arithmetic adds up faster than parents expect.
+Those bands come from rates published by UAE tutoring providers and cost-guide sites reviewed in October 2026; they describe the market rather than any IB Gram price list. A focused block of sessions on a specific gap usually costs far less than open-ended weekly lessons across a whole year. The [tutoring budget guide](/blog/uae/tutoring-budget-planning-aed/) plans spending across the school years, and the older [IGCSE tutor fees guide](/blog/uae/igcse-tutor-fees-in-dubai/) shows why per-subject arithmetic adds up faster than parents expect.
 
 ## How should you vet a tutor, local or online?
 
@@ -276,7 +276,7 @@ Yes, if the school is a registered Cambridge centre, which you can confirm on Ca
 
 ### How much does an online IGCSE tutor cost for a family in Fujairah?
 
-The same as anywhere in the UAE, because online rates follow the tutor's level rather than the student's emirate. Market rates run roughly AED 150-300 an hour for a qualified subject tutor online and AED 200-450 or more for a specialist, based on published provider rates and rate surveys. One weekly hour at AED 200 comes to about AED 870 a month. Ask for a plan with a clear end point.
+The same as anywhere in the UAE, because online rates follow the tutor's level rather than the student's emirate. Market rates run roughly AED 150-300 an hour for a qualified subject tutor online and AED 200-450 or more for a specialist, based on published provider rates and cost-guide sites. One weekly hour at AED 200 comes to about AED 870 a month. Ask for a plan with a clear end point.
 
 ### Is there an IB school in Fujairah?
 

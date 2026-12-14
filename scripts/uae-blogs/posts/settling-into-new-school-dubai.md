@@ -275,7 +275,7 @@ Not yet, but act gently. A month is early, especially for a teenager joining est
 
 ### Can my teenager be exempted from Arabic as a late arrival?
 
-Ask the school, because the rules are set by the regulator and applied by the school. Do not assume an exemption exists, and do not assume it does not. Schools usually place late joiners in Arabic as an additional language and may offer support. Ask how your child will be assessed and reported, and whether extra help is available in the first year.
+It depends on age and background more than on arrival date. As Dubai schools apply KHDA's rules, Arabic as an additional language is compulsory for non-Arab students to Grade 9 (Year 10) and optional after that, while Arabic as a first language runs to Grade 12 for Arab students, so confirm with the school how your child is classified. Below those cut-offs, schools usually place late joiners in Arabic as an additional language and may offer support. Ask how your child will be assessed and reported, and whether extra help is available in the first year.
 
 ### Our child was placed in a different year group from home. Can we challenge it?
 

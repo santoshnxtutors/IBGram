@@ -49,8 +49,8 @@ The IB's new History course began first teaching in August 2026 and is first exa
 | Sections | Identification and evaluation of sources; investigation; reflection | Historical inquiry question; sources and perspectives; synthesis and evaluation |
 | Reflection | A marked section of its own, criterion C | Removed |
 | Number of sources | No set maximum; two evaluated in depth in section 1 | A maximum of seven |
-| Recent events | Roughly the last ten years excluded | Read the new guide's wording with your teacher |
-| Word limit, marks, weighting | 2,200 words; 25 marks; 25% at SL and 20% at HL | Teacher summaries report the same 2,200-word limit; take the marks and weighting from the guide your school holds |
+| Recent events | Roughly the last ten years excluded | Fixed cut-off removed; topics from the last 20 years allowed if treated historically |
+| Word limit, marks, weighting | 2,200 words; 25 marks; 25% at SL and 20% at HL | About 2,200 words across the sections (roughly 400, 400 and 1,400); 24 marks (6, 6 and 12); 30% at SL and 20% at HL |
 
 Three consequences follow for a DP1 student in Dubai or Abu Dhabi. A cap of seven sources rewards choosing sources that each do a distinct job, so the archive habits later on this page, one narrow search and one whole file read before twenty are downloaded, matter more rather than less. The criterion-by-criterion detail below describes the old guide, so use it for the reasoning, not for the mark allocations. And because teacher guides to the new course report that the fixed ten-year cut-off has gone, while recent topics must still be treated historically, a DP1 student has more freedom and more reason to agree the question with a teacher early.
 
@@ -374,7 +374,7 @@ Yes, provided the question is genuinely historical, fits your guide's rules on r
 
 ### Is the investigation different at SL and HL?
 
-No, SL and HL students complete the same investigation against the same criteria, whichever guide they are on. Only the weighting differs, because HL students also sit Paper 3: on the guide examined to 2027 the investigation is 25% of the final grade at SL and 20% at HL, and DP1 students should take the new weighting from the guide their school holds. An HL student should not spend more hours on the investigation than an SL student would; the extra HL time belongs to the regional option. Some schools set different internal deadlines for the two levels to spread the load, so check yours.
+No, SL and HL students complete the same investigation against the same criteria, whichever guide they are on. Only the weighting differs, because HL students also sit Paper 3: on the guide examined to 2027 the investigation is 25% of the final grade at SL and 20% at HL, and on the new guide it rises to 30% at SL while staying at 20% at HL. An HL student should not spend more hours on the investigation than an SL student would; the extra HL time belongs to the regional option. Some schools set different internal deadlines for the two levels to spread the load, so check yours.
 
 ### Can I investigate Expo 2020 or something from the last few years?
 

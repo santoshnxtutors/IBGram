@@ -66,7 +66,7 @@ Most IGCSE subjects lead directly to a Diploma subject in the same field, and a 
 | Arabic First Language 0508 | Arabic A | Native or near-native command | Literary analysis at Diploma depth |
 | Arabic Foreign Language 0544, French 0520, Spanish 0530 | The same language at B level, SL or HL | A good grade | Spontaneous speaking; literature at HL |
 | Economics 0455 | DP Economics | A strong grade | Diagrams with evaluation; the commentary portfolio |
-| Business Studies 0450 | Business Management | A strong grade | Analytical tools and the business research project |
+| Business 0264 (formerly Business Studies 0450) | Business Management | A strong grade | Analytical tools and the business research project |
 | Accounting 0452 | Business Management, finance units | Useful background | Interpreting figures in context |
 | History 0470 | DP History | Strong source and essay work | Longer essays and historiography |
 | Geography 0460 | DP Geography | A strong grade | Fieldwork investigation; synthesis across themes |
@@ -133,7 +133,7 @@ In the UAE, Arabic adds its own layer. Native speakers who took Arabic First Lan
 
 **Economics.** IGCSE Economics 0455 maps well onto DP Economics, which runs four units and assesses through extended response, data response and, at HL only, a policy paper. The internal assessment is new: a portfolio of three commentaries, each up to 800 words, on published news articles, each linked to a different unit and a different key concept. Reading business news from UAE papers over the summer is the simplest bridge.
 
-**Business.** [IGCSE Business Studies 0450](/blog/uae/igcse-business-studies-0450-uae/) feeds Business Management, which adds a business research project and heavier analytical tools; the [Business Management guide](/blog/uae/ib-business-management-guide-uae/) covers it. [IGCSE Accounting 0452](/blog/uae/igcse-accounting-0452-uae/) helps with the finance units.
+**Business.** [IGCSE Business 0264 (formerly Business Studies 0450)](/blog/uae/igcse-business-studies-0450-uae/) feeds Business Management, which adds a business research project and heavier analytical tools; the [Business Management guide](/blog/uae/ib-business-management-guide-uae/) covers it. [IGCSE Accounting 0452](/blog/uae/igcse-accounting-0452-uae/) helps with the finance units.
 
 **History and Geography.** DP History asks for longer essays and closer work with sources and historians' interpretations than IGCSE History 0470; DP Geography adds a fieldwork investigation and expects synthesis across themes. The [IB History guide](/blog/uae/ib-history-guide-uae-students/) and [IB Geography guide](/blog/uae/ib-geography-guide-uae/) cover both.
 

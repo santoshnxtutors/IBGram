@@ -52,16 +52,16 @@ Option choices in UAE schools usually happen in Year 9, and the [IGCSE subject c
 | If your child... | Accounting 0452 is | Because | Consider alongside or instead |
 |---|---|---|---|
 | Plans A Level Accounting or a commerce route | A strong choice | It gives a head start on the double entry that A Level Accounting starts from | Economics 0455 as the second social subject |
-| Plans the IB Diploma with Business Management | Useful, not required | The IB has no Accounting subject, but Business Management has a finance and accounts unit | Economics 0455 or Business Studies 0450 |
+| Plans the IB Diploma with Business Management | Useful, not required | The IB has no Accounting subject, but Business Management has a finance and accounts unit | Economics 0455 or Business 0264 (formerly Business Studies 0450) |
 | Is aiming at medicine or engineering with few option slots | Usually a luxury | Separate sciences and Additional Maths matter more for those routes | Keep the science route intact |
 | Is careful, enjoys checking work and likes rules | A good fit | Marks reward accuracy more than extended writing | Nothing; this is the subject's natural student |
-| Makes frequent arithmetic slips under time pressure | Risky without deliberate practice | One early error carries through a whole statement | Business Studies 0450 may suit better |
+| Makes frequent arithmetic slips under time pressure | Risky without deliberate practice | One early error carries through a whole statement | Business 0264 (formerly Business Studies 0450) may suit better |
 | May move back to India for Class 11 Commerce | A head start | CBSE Accountancy begins with the same foundations | Check the receiving school's admission rules early |
 
 The comparison families ask about most is Accounting against Business Studies. They share some topics, such as cash flow and profit, but they reward different habits.
 
-:::compare IGCSE Accounting 0452 versus Business Studies 0450
-Question | Accounting 0452 | Business Studies 0450
+:::compare IGCSE Accounting 0452 versus Business 0264 (formerly Business Studies 0450)
+Question | Accounting 0452 | Business 0264 (formerly Business Studies 0450)
 Papers | Multiple choice, then a structured written paper | Short answer and data response, then a case study, 50% each
 Main skill | Exact recording and calculation | Applying ideas to a business and evaluating
 Writing load | Short explanations and comments | Extended answers with judgement
@@ -69,7 +69,7 @@ How marks are lost | Arithmetic, layout, the wrong account | Generic answers tha
 Natural next step | A Level Accounting, commerce, Business Management | A Level Business, IB Business Management
 :::
 
-Taking both is common and sensible for a student set on business; the [IGCSE Business Studies 0450 guide](/blog/uae/igcse-business-studies-0450-uae/) covers the case-study papers, and the [IGCSE Economics 0455 guide](/blog/uae/igcse-economics-0455-guide-uae/) covers the third subject in that family.
+Taking both is common and sensible for a student set on business; the [IGCSE Business 0264 (formerly Business Studies 0450) guide](/blog/uae/igcse-business-studies-0450-uae/) covers the case-study papers, and the [IGCSE Economics 0455 guide](/blog/uae/igcse-economics-0455-guide-uae/) covers the third subject in that family.
 
 ## Double entry in one rule, then in eight AED transactions
 

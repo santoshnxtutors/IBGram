@@ -240,7 +240,7 @@ Use this sequence for any SEHS investigation in which people exercise in UAE con
 
 ## The internal assessment: criteria, timing and honest help
 
-The investigation is worth 20% of the final SEHS grade. In the current group 4 model it is marked on four criteria of six marks each, with a 3,000-word ceiling on the report. Confirm with your teacher that this is the model your cohort is assessed on, because SEHS changed guides more recently than some other sciences.
+The investigation is worth 24% of the final SEHS grade at both SL and HL, and the guide allows about 10 hours for it. Under the current guide, first examined in 2026, it is marked on four criteria of six marks each, with a 3,200-word ceiling on the report; personal engagement and communication are no longer separate criteria. Students may collect data together early on, but each writes an individual report. Older revision sites describing a 20% weighting or extra criteria are describing the retired guide.
 
 | Criterion (current group 4 model) | Marks | What it rewards | The UAE-specific trap |
 |---|---|---|---|

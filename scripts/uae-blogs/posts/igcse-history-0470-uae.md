@@ -10,7 +10,7 @@
 }
 ---
 
-IGCSE History, in its Cambridge form, is syllabus 0470: a course in modern international history that UAE schools commonly teach through its twentieth-century option, running from the peace treaties after the First World War to the Gulf wars of the 1980s and 1990s. It is examined through a two-hour structured-questions paper worth 40%, a two-hour document paper on a prescribed topic worth 33%, and either school-marked coursework or a one-hour alternative paper worth 27%. Grades run from A* to G, and the marks go to students who explain and judge, not to the ones who remember the most.
+IGCSE History, in its Cambridge form, is syllabus 0470: a course in modern international history that UAE schools commonly teach through its twentieth-century option, running from the peace treaties after the First World War to the Gulf wars of the 1980s and 1990s. It is examined through a two-hour structured-questions paper worth 40%, a document paper of 1 hour 45 minutes on a prescribed topic worth 30%, and either school-marked coursework or a one-hour alternative paper worth 30%. Grades run from A* to G, and the marks go to students who explain and judge, not to the ones who remember the most.
 
 This guide is for Year 9 students weighing History as an option, Year 10 and 11 students already on the course in Dubai, Abu Dhabi, Sharjah and the northern emirates, and parents trying to work out why an essay that "had all the facts" came back with a modest mark. It covers how the marks are built, the seven key questions of the twentieth-century option, the Gulf question that sits closer to home for UAE students than for anyone else sitting the paper, the depth studies, the coursework decision, the 4-6-10 pattern of Paper 1, a method for 10-mark essays, the source skills Paper 2 rewards, and a revision plan to the June series. For choosing options in the first place, start with the [IGCSE subject choices guide](/blog/uae/igcse-subject-choices-uae/).
 
@@ -18,19 +18,19 @@ Two notes before the detail. Cambridge revises syllabuses on a cycle, so check t
 
 ## How is IGCSE History 0470 assessed?
 
-Cambridge IGCSE History 0470 has three components. Paper 1 (2 hours, 40%) asks structured questions on the core content and one depth study. Paper 2 (2 hours, 33%) asks source questions on a prescribed topic. The third component, worth 27%, is either coursework marked by the school or Paper 4, a one-hour alternative to coursework.
+Cambridge IGCSE History 0470 has three components. Paper 1 (2 hours, 40%) asks structured questions on the core content and one depth study. Paper 2 (1 hour 45 minutes, 40 marks, 30%) asks source questions on a prescribed topic. The third component, worth 30% and 40 marks, is either coursework marked by the school or Paper 4, a one-hour alternative to coursework.
 
 :::bars How the 0470 grade is built
 Paper 1: structured questions | 40 | 40%
-Paper 2: document questions | 33 | 33%
-Coursework or Paper 4 | 27 | 27%
+Paper 2: document questions | 30 | 30%
+Coursework or Paper 4 | 30 | 30%
 Weightings from the syllabus used for recent series; confirm them in the syllabus for your exam year.
 :::
 
 | Component | Length | What you face | What it rewards most |
 |---|---|---|---|
 | Paper 1 Structured Questions | 2 hours | Three questions, each in three parts: two on the core content, one on your depth study | Explanation, and a supported judgement in part (c) |
-| Paper 2 Document Questions | 2 hours | A set of sources on one prescribed topic from the core content, with questions on single sources or pairs and a final question on the whole set | Inference, comparison, provenance, testing a claim against evidence |
+| Paper 2 Document Questions | 1 hour 45 minutes | A set of sources on one prescribed topic from the core content, with questions on single sources or pairs and a final question on the whole set | Inference, comparison, provenance, testing a claim against evidence |
 | Component 3 Coursework | Weeks, set by the school | One extended piece of up to 2,000 words on a depth study, marked by the school and moderated by Cambridge | A sustained argument built from research |
 | Paper 4 Alternative to Coursework | 1 hour | One extended answer on a depth study | Depth-study argument under time pressure |
 
@@ -286,7 +286,7 @@ Good tutoring for this subject is active. The student writes during the session,
 | Qualified subject tutor, online | Roughly AED 150-300 an hour | Marked practice against the mark scheme, source technique |
 | IGCSE specialist with exam experience | Roughly AED 200-450 or more an hour | Targeted work on part (c) judgement and Paper 2 synthesis |
 
-Those bands are market rates drawn from UAE tutoring providers' published prices and rate surveys reviewed in October 2026, not IB Gram prices; the older [IGCSE tutor fees guide for Dubai](/blog/uae/igcse-tutor-fees-in-dubai/) does the per-subject arithmetic. IB Gram's process is simple: you send a query or book a free consultation; IB Gram asks about the board, syllabus code, year, school calendar and schedule; it then shortlists tutors with verified profiles who fit. A trial session can be arranged before you commit, you can request a different match, and everything is subject to tutor availability. Families can start from the [Cambridge IGCSE History tutor page for Dubai](/uae/dubai/cambridge-igcse-history-0470-tutor/) or the [Abu Dhabi equivalent](/uae/abu-dhabi/cambridge-igcse-history-0470-tutor/); students in [Sharjah](/uae/sharjah/) and [Al Ain](/uae/al-ain/) are matched the same way, because every session is online.
+Those bands are market rates drawn from UAE tutoring providers' published prices and cost-guide sites reviewed in October 2026, not IB Gram prices; the older [IGCSE tutor fees guide for Dubai](/blog/uae/igcse-tutor-fees-in-dubai/) does the per-subject arithmetic. IB Gram's process is simple: you send a query or book a free consultation; IB Gram asks about the board, syllabus code, year, school calendar and schedule; it then shortlists tutors with verified profiles who fit. A trial session can be arranged before you commit, you can request a different match, and everything is subject to tutor availability. Families can start from the [Cambridge IGCSE History tutor page for Dubai](/uae/dubai/cambridge-igcse-history-0470-tutor/) or the [Abu Dhabi equivalent](/uae/abu-dhabi/cambridge-igcse-history-0470-tutor/); students in [Sharjah](/uae/sharjah/) and [Al Ain](/uae/al-ain/) are matched the same way, because every session is online.
 
 ## Frequently Asked Questions
 
@@ -300,7 +300,7 @@ The school decides, usually for the whole class, because teaching and resources 
 
 ### How much does an IGCSE History tutor cost in Dubai?
 
-Market rates for a qualified online subject tutor run roughly AED 150-300 an hour, with specialists commonly charging AED 200-450 or more, based on published rates from UAE providers and rate surveys. Budget tutors charge less but rarely mark against the mark scheme. Most students need a block of sessions on part (c) and source technique rather than weekly lessons for two years, so ask any tutor for a plan with an end point.
+Market rates for a qualified online subject tutor run roughly AED 150-300 an hour, with specialists commonly charging AED 200-450 or more, based on published rates from UAE providers and cost-guide sites. Budget tutors charge less but rarely mark against the mark scheme. Most students need a block of sessions on part (c) and source technique rather than weekly lessons for two years, so ask any tutor for a plan with an end point.
 
 ### Does IGCSE History count towards the UAE equivalency certificate?
 

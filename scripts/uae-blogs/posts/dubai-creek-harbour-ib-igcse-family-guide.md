@@ -231,7 +231,7 @@ Creek Harbour sits in the central corridor, so families often compare it with th
 | Mirdif | A villa community on the eastern side, with its own commute pattern | [Mirdif guide](/blog/uae/mirdif-ib-igcse-family-guide/) |
 | Jumeirah Village Circle | Apartments as study spaces, evening tutoring slots | [JVC guide](/blog/uae/jvc-ib-igcse-family-guide/) |
 
-For a wider comparison of neighbourhoods across the emirate, see the older [best areas in Dubai for IB families](/blog/uae/best-areas-in-dubai-for-ib-families/) guide, and the [Dubai versus Abu Dhabi for IB families](/blog/uae/dubai-vs-abu-dhabi-for-ib-families/) guide if the move is not yet decided. Families in Abu Dhabi can start from the [Abu Dhabi hub](/uae/abu-dhabi/) and those in Sharjah from the [Sharjah hub](/uae/sharjah/).
+For a wider comparison of neighbourhoods across the emirate, see the older [best areas in Dubai for IB families](/blog/uae/best-areas-in-dubai-for-ib-families/) guide, and the [Dubai versus Abu Dhabi for IB families](/blog/uae/dubai-vs-abu-dhabi-for-ib-families/) guide if the move is not yet decided. Families in Abu Dhabi can start from the [Abu Dhabi hub](/uae/abu-dhabi/) and those in Sharjah from the [Sharjah hub](/uae/sharjah/); the [Aljada, Sharjah family guide](/blog/uae/aljada-sharjah-ib-igcse-family-guide/) covers the school-run and commuting trade-offs for families living just across the border.
 
 :::compare Online tutoring versus a home visit for a tower family
 Question | Online one-to-one | Home visit

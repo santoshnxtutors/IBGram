@@ -137,7 +137,7 @@ The mapping below shows the IGCSE groundwork most HL subjects reward. It describ
 | Separate Biology 0610 | Biology HL | Precise terminology and data handling |
 | First Language English 0500 or Literature 0475 | English A | Close reading and sustained essay writing |
 | English as a Second Language 0510 | English B, or English A with support | Depends on reading level, not just the grade |
-| Economics 0455 or Business Studies 0450 | Economics or Business Management | Diagrams and data handling transfer directly |
+| Economics 0455 or Business 0264 (formerly Business Studies 0450) | Economics or Business Management | Diagrams and data handling transfer directly |
 | Geography 0460 or History 0470 | Geography or History | Case-study and source skills transfer well |
 
 For the subject-by-subject version of this step, the [IGCSE to IB Diploma transition guide](/blog/uae/igcse-to-ib-dp-transition-uae/) goes into detail. If your child sits IGCSEs outside a school, for instance after a move, the [IGCSE private candidate guide](/blog/uae/igcse-private-candidate-uae/) explains entry through a registered centre; in the northern emirates the choice of centres accepting private candidates is smaller, so start early.

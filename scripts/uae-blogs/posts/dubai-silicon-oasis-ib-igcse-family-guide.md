@@ -56,7 +56,7 @@ One school inside the zone is named on IB Gram's own area page: GEMS Wellington 
 
 ## How to read a KHDA inspection report before you choose
 
-KHDA inspects Dubai private schools and rates them on a six-band scale from Outstanding down to Very Weak. The cycle is not fixed: full inspections were paused for most schools in 2025-26, with existing ratings carried over, and resumed in 2026-27 as quality assurance visits, where a full visit publishes a new overall rating and a lighter monitoring visit does not. Check the date of any rating you read. A headline band is a starting point, and parents who stop there miss the useful parts. The report breaks the school's performance into areas such as attainment and progress, students' personal and social development, teaching and assessment, the curriculum, and leadership, and it names the specific strengths and weaknesses that sit behind the band.
+KHDA inspects Dubai private schools and rates them on a six-band scale from Outstanding down to Very Weak. The cycle is not fixed: full inspections were paused for most schools in 2024-25 and 2025-26, with existing ratings carried over, and resumed in 2026-27 as quality assurance visits, where a full visit publishes a new overall rating and a lighter monitoring visit does not. Check the date of any rating you read. A headline band is a starting point, and parents who stop there miss the useful parts. The report breaks the school's performance into areas such as attainment and progress, students' personal and social development, teaching and assessment, the curriculum, and leadership, and it names the specific strengths and weaknesses that sit behind the band.
 
 For an IB or IGCSE family there are four questions to ask of a report. How does attainment at Year 11 or DP2 compare with the curriculum's international benchmarks? Is progress in Maths and the sciences, the subjects where gaps are most costly, rated as strongly as progress in English? Does the report describe how the school supports students who are new to the curriculum? And how recent is the inspection, since a rating from several years ago may no longer describe the school? The [KHDA school ratings explained](/blog/uae/khda-school-ratings-explained/) guide walks through the bands and the report structure, and the [guide to judging IB schools in Dubai](/blog/uae/best-ib-schools-in-dubai/) and the [guide to IGCSE schools in Dubai](/blog/uae/best-igcse-schools-in-dubai/) set out the questions to ask on a visit.
 
@@ -197,7 +197,7 @@ Tutoring is an addition to school fees, and the sensible question is how much ad
 | Qualified subject tutor, online | 150 to 300 | Often an experienced teacher or graduate |
 | IB, IGCSE or A Level specialist | 200 to 450 and above | Strong exam-board knowledge |
 
-One published estimate for weekly one-hour sessions puts the monthly cost at roughly AED 240 to 600 at the budget end, AED 600 to 1,200 in the mid band and AED 1,000 to 2,000 or more for specialist exam-year support. The figures are a guide to the market, and IB Gram does not publish a fixed price list in this guide. The free consultation is the place to talk through rates, session length and the number of hours.
+For weekly one-hour sessions, Bestimate's 2026 Dubai tutoring-cost guide puts the monthly cost at roughly AED 240 to 600 at the budget end, AED 600 to 1,200 in the mid band and AED 1,000 to 2,000 or more for specialist exam-year support. The figures are a guide to the market, and IB Gram does not publish a fixed price list in this guide. The free consultation is the place to talk through rates, session length and the number of hours.
 
 A family in DSO should also count time as a cost. A tutor who is 40 minutes away in traffic costs more in hours than their hourly rate suggests, which is one reason the online format makes more sense for families who live far from the neighbourhoods where in-person tutors tend to cluster. The [IB home tutor fees guide for Dubai](/blog/uae/ib-home-tutor-fees-in-dubai/), the [IGCSE tutor fees guide](/blog/uae/igcse-tutor-fees-in-dubai/) and the [tutoring budget planning guide in AED](/blog/uae/tutoring-budget-planning-aed/) go further on how to allocate a budget.
 
@@ -225,6 +225,7 @@ The answers are explained in the sections on schools, the KHDA report and the co
 ## Related guides
 
 - [Mirdif IB and IGCSE family guide](/blog/uae/mirdif-ib-igcse-family-guide/): the neighbouring villa community and its school runs.
+- [Aljada, Sharjah family guide](/blog/uae/aljada-sharjah-ib-igcse-family-guide/): cross-border commutes, Sharjah schools and online tutoring for families just over the emirate line.
 - [Dubai Hills Estate family guide](/blog/uae/dubai-hills-estate-ib-igcse-family-guide/): another suburb with its own school options and after-school routines.
 - [Jumeirah Village Circle family guide](/blog/uae/jvc-ib-igcse-family-guide/): school runs across the Al Khail Road corridor.
 - [Dubai Sports City and Motor City guide](/blog/uae/sports-city-motor-city-ib-igcse-family-guide/): sports-heavy schedules and revision.

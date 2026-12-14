@@ -237,7 +237,7 @@ Secondary-data essays are far less hostage to the calendar, which is one reason 
 
 ## How is an Economics Extended Essay marked?
 
-An IB examiner marks it against five criteria shared by every EE subject and read through an economics lens: the framework of the essay, knowledge and understanding, analysis and line of argument, discussion and evaluation, and reflection. Those areas come from the guide revised for first assessment in 2027, and your coordinator holds the exact descriptors.
+An IB examiner marks it against five criteria shared by every EE subject and read through an economics lens: the framework of the essay, knowledge and understanding, analysis and line of argument, discussion and evaluation, and reflection. Those come from the guide revised for first assessment in May 2027, and the essay is marked out of 30: A Framework for the essay (6), B Knowledge and understanding (6), C Analysis and line of argument (6), D Discussion and evaluation (8) and E Reflection (4). Your coordinator holds the exact descriptors.
 
 | What the criteria look for | In an Economics essay | Where UAE essays slip |
 |---|---|---|
@@ -245,9 +245,9 @@ An IB examiner marks it against five criteria shared by every EE subject and rea
 | Knowledge and understanding | Theory stated accurately, terms used precisely, sources suited to the question | Textbook definitions recited and never applied to the souk or the forecourt |
 | Analysis and a line of argument | Data worked through with theory, each section moving the argument on | Pages of background on Dubai's growth before any data appears |
 | Discussion and evaluation | Evidence weighed, limitations admitted, other explanations tested | Ignoring Ramadan, a shopping festival or population growth as rival causes |
-| Reflection | An honest record of decisions, setbacks and changes of mind | Reflections written in the final week, describing feelings rather than decisions |
+| Reflection | A reflective statement of up to 500 words, written after the final session, showing decisions, setbacks and changes of mind | A statement that describes feelings rather than decisions, because nothing was noted down during the research |
 
-Those rows are paraphrases of what each area covers, not the IB's wording. Read the descriptors and the mark allocations in the guide your coordinator issues, and the IB's [Diploma Programme pages](https://www.ibo.org/programmes/diploma-programme/) for the official framing of the core. Do not plan against an old mark table found online; the revision changed the criteria.
+Those rows are paraphrases of what each area covers, not the IB's wording. Read the full descriptors in the guide your coordinator issues, and the IB's [Diploma Programme pages](https://www.ibo.org/programmes/diploma-programme/) for the official framing of the core. Do not plan against an old mark table found online; the revision changed the criteria.
 
 Your supervisor's role is different from the examiner's. The supervisor guides the process, holds the reflection sessions and, under the IB's process, comments on one complete draft. Check how your school runs that step, because some set an internal draft deadline months before the final one, and a draft handed in half-finished wastes the only formal feedback you get.
 

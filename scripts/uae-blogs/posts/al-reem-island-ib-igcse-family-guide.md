@@ -185,7 +185,7 @@ Three rules matter in practice for parents in Abu Dhabi.
 
 First, anyone who gives private tuition in the UAE needs the private tuition work permit issued through the Ministry of Human Resources and Emiratisation, which is free of charge and was introduced by Ministerial Resolution No. 710 of 2023. Our [private tutor work permit explainer](/blog/uae/private-tutor-work-permit-uae-explained/) covers it, and a tutor who cannot explain their status is a red flag. IB Gram is not a government body and cannot issue or certify permits.
 
-Second, ADEK's professional-ethics rules for private school staff, as reported in the press, bar teachers from paid private tutoring of students at their own school. Do not ask your child's own teacher to tutor them privately, and if a school staff member offers, decline. Check the current ADEK policy through the school if you are unsure.
+Second, ADEK's professional-ethics rules for private school staff, as reported in the press, bar teachers from tutoring students at their own school. Do not ask your child's own teacher to tutor them privately, and if a school staff member offers, decline. Check the current ADEK policy through the school if you are unsure.
 
 Third, the student's coursework must be the student's own. A tutor teaches, questions and gives the feedback the IB, Cambridge and Pearson rules allow, and does not write or complete any assessed work. A provider that offers otherwise creates a risk that lands on the student, not on the provider. See our [IB academic integrity guide](/blog/uae/ib-academic-integrity-uae/).
 
@@ -248,7 +248,7 @@ Published UAE market comparisons, mostly written about Dubai, put qualified onli
 
 ### Can my child's school teacher tutor them privately?
 
-No, you should not arrange this. ADEK's professional-ethics rules for private school staff, as reported in the press, bar teachers from paid private tutoring of students at their own school, and the private tutor work permit's code of conduct has a similar restriction. If a teacher offers, decline politely, and use an independent tutor who is not connected to your child's school.
+No, you should not arrange this. ADEK's professional-ethics rules for private school staff, as reported in the press, bar teachers from tutoring students at their own school, and the private tutor work permit's code of conduct has a similar restriction. If a teacher offers, decline politely, and use an independent tutor who is not connected to your child's school.
 
 ### What if the Wi-Fi in my tower is unreliable?
 

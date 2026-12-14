@@ -119,7 +119,7 @@ HL adds the extended written essay and a longer Paper 1.
 | Component | Format | Marks | Marked on |
 |---|---|---|---|
 | Paper 1 | SL: analysis of one of two unseen passages (1 h 15); HL: both passages (2 h 15); each passage comes with a guiding question | 20 per passage | Understanding, analysis, focus and organisation, language |
-| Paper 2 | Comparative essay on two studied works, 1 h 45 | 30 | Knowledge and interpretation, analysis, focus and organisation, language |
+| Paper 2 | Comparative essay on two studied works, 1 h 45 | 25 (from May 2026; 30 under the 2021-2025 scheme) | Knowledge and interpretation, analysis and evaluation (two strands), focus and organisation, language, 5 marks each |
 | Individual oral | 10-minute prepared analysis tied to a global issue, then 5 minutes of questions | 40 | Same four strands, ten marks each |
 | HL essay | 1,200 to 1,500 words of coursework on one literary work or, in Language and Literature, a non-literary body of work studied in class | 20 | Same four strands, five marks each |
 

@@ -381,7 +381,7 @@ Market rates for a qualified online tutor in Dubai run roughly AED 150-300 an ho
 | IB or IGCSE specialist | 200-450+ | 4-6 | 800-2,700+ |
 | Premium named tutor | 500-650+ | 3-5 | 1,500-3,250+ |
 
-The hourly bands are market rates published by UAE tutoring providers and rate surveys, read in October 2026; the session counts and totals are illustrations, not quotes. IB Gram does not publish a price list on this page. The consultation is where you get a figure for your child's course and level.
+The hourly bands are market rates published by UAE tutoring providers and cost-guide sites, read in October 2026; the session counts and totals are illustrations, not quotes. IB Gram does not publish a price list on this page. The consultation is where you get a figure for your child's course and level.
 
 Some students need no tutor at all. If you have a feasible idea, understand the mathematics it needs and have a teacher who answers questions, spend the money elsewhere. Help earns its cost when the idea needs a technique your class has not reached, when two topics have already been turned down, or when the student is stuck between data and model. If you do hire, the [guide to choosing an IB tutor in Dubai](/blog/uae/how-to-choose-an-ib-tutor-in-dubai/) explains how to vet one.
 

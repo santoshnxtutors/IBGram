@@ -229,18 +229,17 @@ Here is how that sequence plays out for one illustrative student, a DP1 biologis
 
 ## What do examiners reward in a Biology Extended Essay?
 
-Examiners reward a focused, genuinely biological research question; a method suited to it; accurate knowledge of the biology and the sources; analysis that you performed and that answers the question; an honest evaluation of the method and evidence; clear presentation within the word limit; and engagement visible in your reflections.
+Examiners reward a focused, genuinely biological research question inside a clear framework; accurate knowledge of the biology and the sources; analysis that you performed and that builds a line of argument; discussion and evaluation of the method and evidence; and a short, honest reflection on your process.
 
-The IB revised the Extended Essay guide for first assessment in 2027, so criterion names and mark allocations quoted on older websites may not match the rubric your school uses. Work from the version your DP coordinator issues. What stays constant across versions is what a Biology examiner looks for, and the table translates that into evidence in your essay.
+The IB revised the Extended Essay guide for first assessment in May 2027, so both current DP cohorts are marked on the new criteria, out of 30: A Framework for the essay (6), B Knowledge and understanding (6), C Analysis and line of argument (6), D Discussion and evaluation (8) and E Reflection (4). Older websites still quote the previous 34-mark rubric, with criteria such as Focus and method, Critical thinking, Presentation and Engagement; ignore those. The table translates the new criteria into evidence in a Biology essay.
 
-| What examiners look for | What it means in a Biology essay | Evidence they hope to find |
+| Criterion (marks) | What it means in a Biology essay | Evidence examiners hope to find |
 |---|---|---|
-| A focused question and suitable method | One organism, one relationship, a range and a response | Variables defined, controls justified, a pilot mentioned |
-| Knowledge and understanding | The biology behind the result, in correct terminology | Water potential, enzyme kinetics or niche theory explained where it matters, not as padding |
-| Analysis and argument | Processing that leads somewhere | Means, spread, a suitable statistical test, each graph discussed in the text |
-| Evaluation | Weaknesses weighed by impact | Which limitation moved the result most, and in which direction |
-| Presentation | An essay a biologist can follow | Numbered figures, units, consistent referencing, within 4,000 words |
-| Engagement | Your decisions and how you adapted | Reflections that show thinking, not a diary of dates |
+| A Framework for the essay (6) | One organism, one relationship, a range and a response, in a structure a biologist can follow | Variables defined, controls justified, a pilot mentioned, numbered figures, consistent referencing |
+| B Knowledge and understanding (6) | The biology behind the result, in correct terminology | Water potential, enzyme kinetics or niche theory explained where it matters, not as padding |
+| C Analysis and line of argument (6) | Processing that leads somewhere | Means, spread, a suitable statistical test, each graph discussed in the text |
+| D Discussion and evaluation (8) | Weaknesses weighed by impact | Which limitation moved the result most, and in which direction |
+| E Reflection (4) | Your decisions and how you adapted | A reflective statement that shows thinking, not a diary of dates |
 
 Two Biology-specific traps sit behind that table. The first is subject drift. An essay on the chemistry of camel milk, on the psychology of exam stress, or on public health statistics may contain biology without being Biology, and an examiner judges it against the subject in which it was registered. The second is a conclusion that outruns its data. Twenty seedlings per treatment cannot show that a species "is salt tolerant"; they can show how germination responded in your conditions.
 
@@ -290,7 +289,7 @@ A starting split, not an IB rule; database essays usually shift words from resul
 
 ## Your supervisor, the reflection sessions and the single draft
 
-Your supervisor is a teacher at your school, ideally a Biology specialist, who guides the process and confirms to the IB that, as far as they know, the essay is your own work. You hold recorded reflection sessions with them at points the current guide sets, typically when your question and method take shape, when data or setbacks change your thinking, and near the end. The reflections are where an examiner sees your engagement, so record decisions and reasoning, not a diary of dates.
+Your supervisor is a teacher at your school, ideally a Biology specialist, who guides the process and confirms to the IB that, as far as they know, the essay is your own work. You hold three formal reflection sessions with them, typically when your question and method take shape, when data or setbacks change your thinking, and at the end, where the last one is the viva voce. Attendance is logged on the Reflection and progress form. After the viva you write one reflective statement of up to 500 words, assessed under criterion E (4 marks), so note decisions and reasoning in your journal as you go, not a diary of dates.
 
 Your supervisor reads and comments on one complete draft. The comments are questions and pointers, not corrections, and the version you submit afterwards is yours alone. If that draft arrives late, there is no time to act on the feedback before your school's final deadline.
 

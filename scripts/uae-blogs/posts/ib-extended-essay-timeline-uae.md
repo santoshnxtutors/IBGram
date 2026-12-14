@@ -34,7 +34,7 @@ An E in the Extended Essay or in TOK is a failing condition for the Diploma.
 
 The Extended Essay and TOK grades together decide up to three bonus points, as the [TOK and EE bonus points matrix](/blog/uae/ib-bonus-points-tok-ee-matrix/) sets out. If you have not yet chosen the subject or the question, read the [Extended Essay topics guide for UAE students](/blog/uae/ib-extended-essay-topics-uae/) first; this post assumes you know roughly what you are writing about and need to know when each piece must happen.
 
-One more fact changes how you should read older advice. The IB revised the Extended Essay guide for first assessment in 2027, so the class now in DP2 and every class after it works to the updated version. Advice written earlier sometimes quotes specific mark allocations or word budgets for the reflection record. Use the version your DP coordinator issues and treat anything else as background. The IB's overview of the [Diploma Programme and its core](https://www.ibo.org/programmes/diploma-programme/) is the place to check terminology.
+One more fact changes how you should read older advice. The IB revised the Extended Essay guide for first assessment in 2027, so the class now in DP2 and every class after it works to the updated version: five criteria marked out of 30, with one reflective statement of up to 500 words assessed under criterion E, Reflection. Advice written earlier quotes the old 34-mark rubric and the RPPF with its three written reflections; treat that as out of date and use the version your DP coordinator issues. The IB's overview of the [Diploma Programme and its core](https://www.ibo.org/programmes/diploma-programme/) is the place to check terminology.
 
 ## The Extended Essay timeline, month by month
 
@@ -51,8 +51,8 @@ Here is the typical shape in an August-start IB school in the UAE. Treat the lef
 | DP2, September | Interim reflection | An outline your supervisor has seen and some drafted sections | Still collecting data |
 | DP2, October to November | Complete draft due | Every section written, sources cited, inside the word limit | A partial draft handed in "for feedback" |
 | DP2, December | Comments returned before or during winter break | A revision list sorted by what each comment means | Comments unread until January |
-| DP2, January | Final version due; similarity check | The final file and an up-to-date reflection record | Changing the research question now |
-| DP2, January to February | Closing reflection interview | Specific answers about your decisions and what you learned | Nothing to say beyond "it went well" |
+| DP2, January | Final version due; similarity check | The final file and up-to-date session notes in your journal | Changing the research question now |
+| DP2, January to February | Closing interview (viva voce), then the reflective statement | Specific answers about your decisions and what you learned | Nothing to say beyond "it went well" |
 | DP2, February to March | The school uploads the essay to the IB | Nothing; your attention moves to mocks and revision | Asking for "one more week" |
 
 :::timeline A 14-month Extended Essay timeline in a typical UAE IB school
@@ -91,7 +91,7 @@ For DP1 students, the spring break around late March or April lands just before 
 
 ### Staff change in June
 
-Many UAE schools see staff changes at the end of each academic year, and a supervisor who guided DP1 leaving before DP2 starts is not unusual. Your reflection record, your research journal and your dated files are what let a new supervisor pick up your essay without starting again. Keep them complete, keep copies in the school's system as well as your own, and ask in June whether your supervisor is staying.
+Many UAE schools see staff changes at the end of each academic year, and a supervisor who guided DP1 leaving before DP2 starts is not unusual. Your Reflection and progress form, your research journal and your dated files are what let a new supervisor pick up your essay without starting again. Keep them complete, keep copies in the school's system as well as your own, and ask in June whether your supervisor is staying.
 
 Smaller pressures matter too. The UAE weekend is Saturday and Sunday, and most schools finish early on Friday, which makes Friday afternoon a reliable block for essay work. National Day in early December and the Eid holidays close schools for a few days at a time; check your school's published calendar rather than assuming dates. The [UAE academic calendar guide for international schools](/blog/uae/uae-academic-calendar-international-schools/) shows where Ramadan and the Eids are expected to fall in the coming years.
 
@@ -111,7 +111,7 @@ Typical pattern only. Check your own school's published calendar for exact dates
 
 Expect a handful. The IB treats supervision as guidance rather than co-authorship, so a supervisor's time per student is limited: a small number of formal reflection sessions that are recorded, some short check-ins, and comments on one complete draft. Students who arrive with a written agenda get noticeably more out of the same minutes than students who arrive hoping to be told what to do.
 
-The formal sessions are the backbone of the process. Under the guide most current supervisors were trained on, there were three: an initial session once the topic was emerging, an interim session once research was well under way, and a closing interview after the final version, widely called the viva voce. The updated guide keeps reflection at the centre of the process; your school's EE handbook will say exactly how many formal sessions it runs and what form the record takes. Between them sit informal check-ins, sometimes ten minutes at the end of a lesson, sometimes an email.
+The formal sessions are the backbone of the process. The updated guide keeps three mandatory reflection sessions: an initial session once the topic is emerging, an interim session once research is well under way, and a closing interview after the final version, called the viva voce. The Reflection and progress form records that you attended each one; your school's EE handbook gives the dates. Between them sit informal check-ins, sometimes ten minutes at the end of a lesson, sometimes an email.
 
 | Meeting | When it usually happens in a UAE school | Bring | Leave with |
 |---|---|---|---|
@@ -120,7 +120,7 @@ The formal sessions are the backbone of the process. Under the guide most curren
 | Pre-summer check-in | DP1, June | Your data or source list and your summer plan in writing | A clear idea of what "done by September" means |
 | Interim reflection | DP2, September to October | An outline, drafted sections, the problems you hit and what you did | Confidence the structure works and decisions about what to cut |
 | Draft handover | DP2, October to November | A complete draft inside the word limit | A date for comments |
-| Closing interview | DP2, January to February | Notes on your key decisions, what surprised you, what you would change | A finished record |
+| Closing interview | DP2, January to February | Notes on your key decisions, what surprised you, what you would change | The material for your reflective statement |
 
 Every meeting can follow the same pattern, and it takes less than ten minutes of preparation:
 
@@ -131,23 +131,23 @@ Record | Write up decisions the same day
 Act | One named task before the next meeting
 :::
 
-Supervisors in UAE schools are subject teachers carrying full timetables, IA marking and often a CAS group. A clear agenda is a courtesy, and it is also how your best thinking ends up in the reflection record rather than lost in conversation.
+Supervisors in UAE schools are subject teachers carrying full timetables, IA marking and often a CAS group. A clear agenda is a courtesy, and it is also how your best thinking ends up in your notes, and later your reflective statement, rather than lost in conversation.
 
-## The reflection record: what it should show, and when to write it
+## The reflective statement: what it should show, and how to prepare for it
 
-The reflection record is the student's written account of the research process, built from the formal sessions. It is not a diary and not an essay about the essay. What it should show is a researcher making decisions: a question narrowed and why, a source rejected and why, a method that failed and what replaced it, a finding that changed the argument.
+Under the updated guide, the student writes one reflective statement of up to 500 words at the end of the process, after the viva voce. It goes on the Reflection and progress form, which replaced the old RPPF, and it is assessed under criterion E, Reflection, worth 4 of the essay's 30 marks. It is not a diary and not an essay about the essay. What it should show is a researcher making decisions: a question narrowed and why, a source rejected and why, a method that failed and what replaced it, a finding that changed the argument.
 
-The timing rule is simple. Write each reflection within two days of the session it records. The specific detail that makes reflection credible fades fast: the database that returned nothing, the supervisor's question that made you restructure, the trial run that showed your temperature range was wrong. Students who reconstruct every reflection in one evening before the final deadline produce generic sentences, and generic sentences show.
+The statement is written once, but the material for it is gathered all along. Note what was decided within two days of each session. The specific detail that makes reflection credible fades fast: the database that returned nothing, the supervisor's question that made you restructure, the trial run that showed your temperature range was wrong. Students who try to reconstruct fourteen months in one evening produce generic sentences, and generic sentences show.
 
-Most students also keep a research journal, which many schools call the researcher's reflection space. It is not submitted, but it is where good reflections come from. A dated document is enough: what you read, what you tried, what you decided, screenshots of searches, photos of lab set-ups. In a UAE school, where a supervisor may leave in June, that journal doubles as your continuity record.
+Most students keep a research journal, which many schools call the researcher's reflection space. It is not submitted, but it is where a good reflective statement comes from. A dated document is enough: what you read, what you tried, what you decided, screenshots of searches, photos of lab set-ups. In a UAE school, where a supervisor may leave in June, that journal doubles as your continuity record.
 
-On length and marks: earlier guidance set a word budget for the reflection record and tied it to a specific criterion, and much of the advice still online repeats those numbers. Because the guide was revised for first assessment in 2027, follow the instructions your school issues rather than any figure you find elsewhere.
+On length and marks: earlier guidance had three written reflections on the RPPF, assessed for engagement, and much of the advice still online repeats that. For both current cohorts it is one statement of up to 500 words under criterion E; follow your school's instructions on how and when it is entered.
 
-A practical rhythm for the record:
+A practical rhythm for the journal:
 
-- Within 48 hours of each formal session: the reflection itself, drafted in your journal first.
+- Within 48 hours of each formal session: a note of what was discussed and decided.
 - Every two weeks during active research: a short journal entry, even if all it says is what stalled.
-- Before the closing interview: reread every entry and note three decisions you could explain to a stranger.
+- Before the closing interview: reread every entry and note three decisions you could explain to a stranger. Those three decisions are the spine of your reflective statement.
 
 ## The one-draft rule, and why "complete" matters
 
@@ -280,7 +280,7 @@ Falling behind is common and nearly always recoverable if it is admitted early. 
 | DP2, September | Almost nothing done over summer | Rebuild the plan with your supervisor in week one and narrow the question so data you can get in four weeks answers it |
 | DP2, three weeks before the draft deadline | Half a draft | Write every remaining section in short form so the draft is complete; thin but whole beats detailed but partial |
 | DP2, January | Comments not yet acted on | List comments by section, fix argument and evaluation first, leave formatting until last |
-| Any time | A supervisor who has left | Ask the coordinator for a new supervisor at once and bring your journal and reflection record to the first meeting |
+| Any time | A supervisor who has left | Ask the coordinator for a new supervisor at once and bring your journal and Reflection and progress form to the first meeting |
 
 Two rules hold across every row. Tell your supervisor before a deadline passes, not after; schools have far more room to help a student who asks early. And do not change the research question late in DP2 unless your supervisor agrees it is necessary, because a new question means a new essay. Mock season adds its own pressure in January; the [IB mock exams guide](/blog/uae/ib-mock-exams-uae-schools/) explains what those results do and do not predict.
 
@@ -289,7 +289,7 @@ How many complete drafts can your supervisor comment on? | One | Two | As many a
 Who can be your Extended Essay supervisor? | A teacher at your own school | Your private tutor | Any qualified teacher in the UAE
 What is the maximum length of the essay? | 4,000 words | 3,000 words | 5,000 words
 What does an E grade in the Extended Essay mean for the Diploma? | It is a failing condition | It costs exactly one point | Nothing, provided TOK is an A
-When should each reflection be written up? | Within a day or two of the session | All together before the final deadline | Only at the closing interview
+How long can the reflective statement be? | Up to 500 words | Up to 4,000 words | There is no limit
 The supervisor, reflection and one-draft sections above explain each answer.
 :::
 
@@ -297,7 +297,7 @@ The supervisor, reflection and one-draft sections above explain each answer.
 
 Many families relocate to Dubai or Abu Dhabi over the summer, which can mean a student starts DP2 at a new school with an essay half-built at the old one. Whether that essay continues depends on the new school: it must assign a supervisor who can guide the rest of the process and, at the end, confirm that the work is the student's own. A supervisor can only do that with evidence of the process so far.
 
-Bring everything: the research journal, the reflection record from the previous school, dated files, data, and any comments already received. In the first week, ask the new DP coordinator whether the topic can continue, whether the school can supervise that subject, and which internal deadlines apply to you. If the school cannot supervise the subject, the essay may have to move, so raise it before you enrol if you can. The [guide to moving to Dubai with IB children](/blog/uae/moving-to-dubai-with-ib-children/) covers the wider sequencing of a move, and the [mid-year school transfer guide](/blog/uae/mid-year-school-transfer-uae/) covers moves that happen during term.
+Bring everything: the research journal, the Reflection and progress form from the previous school, dated files, data, and any comments already received. In the first week, ask the new DP coordinator whether the topic can continue, whether the school can supervise that subject, and which internal deadlines apply to you. If the school cannot supervise the subject, the essay may have to move, so raise it before you enrol if you can. The [guide to moving to Dubai with IB children](/blog/uae/moving-to-dubai-with-ib-children/) covers the wider sequencing of a move, and the [mid-year school transfer guide](/blog/uae/mid-year-school-transfer-uae/) covers moves that happen during term.
 
 ## Ramadan, Eid and the final stretch
 
@@ -336,7 +336,7 @@ Word count checked | Under 4,000 by the IB's counting rules, as your coordinator
 Research question stated | Same wording on the title page and in the introduction
 Sources cited consistently | One referencing style, every quotation and figure attributed
 Data and appendices labelled | Raw data saved separately and backed up twice
-Reflection record current | Every formal session written up
+Session notes current | Every formal session noted in your journal
 Questions for your supervisor | Two or three things you most want comments on, written down
 Comment date in your calendar | Ask when feedback is due and block a revision session after it
 Final deadline mapped | Revision weeks planned around winter break and mocks
@@ -350,7 +350,7 @@ Yes, the thinking can start whenever you like. Keep a list of questions that int
 
 ### What happens if my supervisor leaves the school between DP1 and DP2?
 
-The school assigns a new supervisor, usually from the same department. End-of-year staff changes are common in UAE schools, so coordinators handle this routinely. Your research journal, reflection record and dated files let the new supervisor see the process so far and confirm authenticity at the end. Ask in June whether your supervisor is staying, and if not, ask to meet the replacement in the first week of DP2.
+The school assigns a new supervisor, usually from the same department. End-of-year staff changes are common in UAE schools, so coordinators handle this routinely. Your research journal, Reflection and progress form and dated files let the new supervisor see the process so far and confirm authenticity at the end. Ask in June whether your supervisor is staying, and if not, ask to meet the replacement in the first week of DP2.
 
 ### Is it too late to start the Extended Essay in September of DP2?
 
@@ -386,7 +386,7 @@ Only within your school's policy and the IB's academic integrity rules, which re
 
 ### What if my experiment fails in October of DP2?
 
-Tell your supervisor the same week. A failed method is not a failed essay: depending on the subject, you may repeat it over a narrower range, analyse the data you have more critically, or evaluate the failure itself within the essay. What you must never do is invent or adjust results. Record the failure and your response in your journal, because it is exactly the kind of decision the reflection record exists to show.
+Tell your supervisor the same week. A failed method is not a failed essay: depending on the subject, you may repeat it over a narrower range, analyse the data you have more critically, or evaluate the failure itself within the essay. What you must never do is invent or adjust results. Record the failure and your response in your journal, because it is exactly the kind of decision the reflective statement exists to show.
 
 ### Does a language Extended Essay follow a different timeline?
 

@@ -1,16 +1,16 @@
 ---
 {
  "slug": "igcse-business-studies-0450-uae",
- "title": "IGCSE Business Studies 0450 in the UAE: Case Studies, Calculations and How to Evaluate",
+ "title": "IGCSE Business Studies 0450 (Now Business 0264) in the UAE: Case Studies, Calculations and Evaluation",
  "metaTitle": "IGCSE Business Studies 0450: A UAE Student's Guide",
- "metaDescription": "IGCSE Business Studies 0450 for UAE students: both papers explained, every calculation worked in AED, a case-study method and UAE business examples that help.",
- "excerpt": "How Cambridge IGCSE Business Studies 0450 is examined, the break-even, cash-flow and ratio calculations worked in dirhams, a step-by-step method for the case-study paper, UAE companies that sharpen answers, and a revision plan that fits the UAE school year.",
+ "metaDescription": "IGCSE Business Studies 0450, replaced by Business 0264 from June 2027, for UAE students: both papers, every calculation in AED and a case-study method.",
+ "excerpt": "How Cambridge IGCSE Business Studies 0450 and its June 2027 replacement, Business 0264, are examined, the break-even, cash-flow and ratio calculations worked in dirhams, a step-by-step method for the case-study paper, UAE companies that sharpen answers, and a revision plan that fits the UAE school year.",
  "metaKeywords": ["IGCSE Business Studies 0450", "0450 Business Studies past papers", "IGCSE Business Studies case study", "IGCSE Business break-even calculation", "IGCSE Business Studies tutor Dubai", "IGCSE Business Studies revision", "Cambridge IGCSE Business Studies", "IGCSE Business evaluation questions", "Edexcel IGCSE Business 4BS1"],
  "tags": ["uae", "dubai", "igcse", "subject-guide", "exams", "revision"]
 }
 ---
 
-IGCSE Business Studies 0450 is Cambridge's business syllabus, examined through two equally weighted written papers: a short-answer and data-response paper, and a case-study paper built around one fictional business. The highest grades go to students who calculate accurately, apply every point to the business in front of them and end each long answer with a decision they can defend. Knowing the content gets you into the exam hall. Applying and judging it is what separates a B from an A*.
+IGCSE Business Studies 0450 is Cambridge's business syllabus, examined through two equally weighted written papers: a short-answer and data-response paper, and a case-study paper built around one fictional business. It was last examined in 2026: from the June 2027 series UAE candidates sit its replacement, Cambridge IGCSE Business 0264, renamed to match AS & A Level Business 9609. The content is largely unchanged and the two papers are the same, so everything below applies to 0264 candidates, with the differences flagged. The highest grades go to students who calculate accurately, apply every point to the business in front of them and end each long answer with a decision they can defend. Knowing the content gets you into the exam hall. Applying and judging it is what separates a B from an A*.
 
 This guide is for Year 10 and Year 11 students taking Cambridge IGCSE in UAE schools, and for parents trying to work out why a child who "knows it all" keeps coming home with a C. It explains what each paper asks, works every syllabus calculation in dirhams, gives a repeatable method for case-study questions with a worked answer, shows which UAE businesses make good revision examples and when to leave them out, and lays out a revision plan around the UAE school year. Students sitting Pearson Edexcel International GCSE Business (4BS1) will find most of the technique transfers; the [Cambridge vs Edexcel IGCSE comparison](/blog/uae/cambridge-vs-edexcel-igcse-uae/) covers the board differences.
 
@@ -18,7 +18,7 @@ A word on how help works, since many families ask. IB Gram matches UAE students 
 
 ## What does IGCSE Business Studies 0450 examine?
 
-IGCSE Business Studies 0450 examines six areas: understanding business activity, people in business, marketing, operations management, financial information and decisions, and external influences on business activity. Assessment is two written papers worth 50% each. Paper 1 uses short answers and data response; Paper 2 is a case study. Grades run from A* to G.
+IGCSE Business Studies 0450 examines six areas: understanding business activity, people in business, marketing, operations management, financial information and decisions, and external influences on business activity. Assessment is two written papers worth 50% each. Paper 1 uses short answers and data response; Paper 2 is a case study. Grades run from A* to G. Business 0264 keeps the same six areas and papers but updates the assessment-objective weightings and some accounting formulas and ratios, so take formula wording from the 0264 syllabus; the 9-1 graded version is now 0774.
 
 There is no coursework in the current syllabus, so every mark is earned in the exam hall. Both papers can test any of the six areas, which means a student cannot "bank" finance for Paper 1 and marketing for Paper 2. At the time of writing each paper lasts 1 hour 30 minutes; check the syllabus for your exam year on the [Cambridge International website](https://www.cambridgeinternational.org/), because timings and mark totals are revised from time to time and your school's copy is the authority.
 
@@ -26,7 +26,7 @@ There is no coursework in the current syllabus, so every mark is earned in the e
 2 | Written papers, no coursework
 50% | Weight of each paper
 6 | Syllabus areas, all examinable on both papers
-A*-G | Grade scale for 0450
+A*-G | Grade scale for 0450 and its successor 0264
 Check the current syllabus for timings, mark totals and any changes for your exam year.
 :::
 
@@ -269,7 +269,7 @@ Working for each answer is in the calculation table and the exchange-rate sectio
 
 ## 0450, Edexcel 4BS1, and where Business leads after IGCSE
 
-Some UAE schools enter students for Pearson Edexcel International GCSE Business (4BS1) instead of Cambridge 0450. Its two papers are titled Investigating small businesses and Investigating large businesses, and the calculations overlap heavily: break-even, cash-flow forecasts, profit and ratios. Edexcel International GCSE grades run 9 to 1 rather than A* to G. Families moving between schools mid-course should check which board the new school enters and how much of the syllabus differs; the [Edexcel 4BS1 tutor page for Dubai](/uae/dubai/edexcel-igcse-business-4bs1-tutor/) covers that board specifically.
+Some UAE schools enter students for Pearson Edexcel International GCSE Business (4BS1) instead of Cambridge Business 0264 (formerly 0450). Its two papers are titled Investigating small businesses and Investigating large businesses, and the calculations overlap heavily: break-even, cash-flow forecasts, profit and ratios. Edexcel International GCSE grades run 9 to 1 rather than A* to G. Families moving between schools mid-course should check which board the new school enters and how much of the syllabus differs; the [Edexcel 4BS1 tutor page for Dubai](/uae/dubai/edexcel-igcse-business-4bs1-tutor/) covers that board specifically.
 
 After IGCSE, Business Studies feeds naturally into IB Business Management, A Level Business and, for students who enjoyed the economic side, IB or A Level Economics. Neither the IB nor most A Level centres require IGCSE Business as a prerequisite; it gives a head start on vocabulary and case technique rather than a formal entry right. The [IB Business Management guide for UAE students](/blog/uae/ib-business-management-guide-uae/) shows what the Diploma version asks, and the [guide to choosing A Level or IB after IGCSE](/blog/uae/after-igcse-a-level-or-ib-uae/) covers the bigger decision.
 
@@ -337,7 +337,7 @@ Choose by the kind of thinking your child enjoys. Business Studies is about deci
 
 ### Can my child sit 0450 as a private candidate in the UAE?
 
-Yes, through an exam centre that accepts private candidates, entered for the June or November series. The candidate prepares independently and sits the same papers as school candidates, which suits students who missed a subject or want to resit outside school. Entry deadlines fall months before the exams, so plan early; the [IGCSE private candidate guide for the UAE](/blog/uae/igcse-private-candidate-uae/) explains the process.
+Yes, through an exam centre that accepts private candidates, entered for the June or November series; from 2027 the entry is for Business 0264, since 0450 is no longer examined. The candidate prepares independently and sits the same papers as school candidates, which suits students who missed a subject or want to resit outside school. Entry deadlines fall months before the exams, so plan early; the [IGCSE private candidate guide for the UAE](/blog/uae/igcse-private-candidate-uae/) explains the process.
 
 ### My child knows the content but keeps getting Cs. Why?
 

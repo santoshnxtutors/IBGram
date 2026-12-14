@@ -158,7 +158,7 @@ In the UAE two systems meet in the Arabic lesson: the IB framework and the Minis
 
 This matters in three situations. First, if a student moves from one school to another, the new school will place them by assessment, and a grade 6 in one school's Arabic can mean phase 2 in another's system. Second, if a family plans to leave the UAE, an Arabic grade on a transfer record will be read by the receiving school in its own way, as the [transfer certificate attestation guide](/blog/uae/transfer-certificate-attestation-uae/) and the [returning to India guide](/blog/uae/returning-to-india-from-uae-ib-igcse/) discuss. Third, if you are planning extra help, you need to know which assessments the work is meant to serve.
 
-A related rule concerns content. The mandatory UAE subjects have restrictions: using different or additional content without the Ministry's prior permission is prohibited, which means a school may follow a prescribed Arabic curriculum for those subjects. A tutor supporting a student should work with the school's tasks and texts rather than inventing a parallel syllabus. If the school's teacher is also offering paid extra lessons, check the rules: ADEK's professional-ethics rules, as press-reported, bar Abu Dhabi school staff from paid tutoring of students at their own school, and the private tutor permit carries its own code of conduct. The [private tutor work permit guide](/blog/uae/private-tutor-work-permit-uae-explained/) explains the permit.
+A related rule concerns content. The mandatory UAE subjects have restrictions: using different or additional content without the Ministry's prior permission is prohibited, which means a school may follow a prescribed Arabic curriculum for those subjects. A tutor supporting a student should work with the school's tasks and texts rather than inventing a parallel syllabus. If the school's teacher is also offering paid extra lessons, check the rules: ADEK's professional-ethics rules, as press-reported, bar Abu Dhabi school staff from tutoring students at their own school, and the private tutor permit carries its own code of conduct. The [private tutor work permit guide](/blog/uae/private-tutor-work-permit-uae-explained/) explains the permit.
 
 ## What does a weekly practice plan look like for a UAE school week?
 
@@ -272,7 +272,7 @@ Market rates in Dubai run roughly AED 150-300 an hour for a qualified online tut
 
 ### Can my child's school Arabic teacher tutor them privately?
 
-Check the rules first. ADEK's professional-ethics rules, as press-reported, bar Abu Dhabi school staff from paid private tutoring of students at their own school, and tutors in the UAE need the MoHRE private tutor permit, which carries a code of conduct. Other emirates have their own rules, so ask the school. An outside tutor avoids the conflict of interest and brings a fresh view.
+Check the rules first. ADEK's professional-ethics rules, as press-reported, bar Abu Dhabi school staff from tutoring students at their own school, and tutors in the UAE need the MoHRE private tutor permit, which carries a code of conduct. Other emirates have their own rules, so ask the school. An outside tutor avoids the conflict of interest and brings a fresh view.
 
 ### Does my child need Arabic for Ministry equivalency?
 

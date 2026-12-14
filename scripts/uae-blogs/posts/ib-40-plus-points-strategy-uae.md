@@ -69,7 +69,7 @@ A student is a realistic candidate for 40 when the school's own evidence points 
 | Predicted grades from the school | A predicted total of 38 or more leaves room | A prediction in the low 30s means two or three lifts |
 | Marked IAs so far | Criterion marks close to the top band in most criteria | Repeated losses on the same criterion, such as Evaluation |
 | Gap between mocks and predictions | Mock results within a point of predictions | Mocks two or more points below prediction in several subjects |
-| Core progress | EE draft on schedule, TOK exhibition done on time | EE topic unchanged late in DP1, or TOK reflections unwritten |
+| Core progress | EE draft on schedule, TOK exhibition done on time | EE topic unchanged late in DP1, or TOK essay planning not started |
 | Sleep and load | Eight hours of sleep, or close to it, most nights | Chronic late nights and a falling mark in the afternoon-lesson subjects |
 
 The [predicted grades guide](/blog/uae/ib-predicted-grades-uae/) explains how UAE schools set predictions and what they feed into, and the [mock exam guide](/blog/uae/ib-mock-exams-uae-schools/) explains what a mock can and cannot tell you. If the evidence is thin, the honest reading of the signals is not that 40 is impossible, but that the plan has to begin with the weakest subject, not the strongest. The [guide to raising a predicted score](/blog/uae/improve-ib-predicted-score-uae/) covers that triage for students starting in the low 30s.
@@ -137,7 +137,7 @@ Strong students lose 40 in ordinary ways. A failing condition, a deadline collis
 
 | Risk | How it happens | Early warning | Protection |
 |---|---|---|---|
-| Failing condition in the core | An E in TOK or the Extended Essay; CAS not completed | EE draft late; reflections unwritten | Hit the school's EE milestones; read the [Extended Essay timeline guide](/blog/uae/ib-extended-essay-timeline-uae/) |
+| Failing condition in the core | An E in TOK or the Extended Essay; CAS not completed | EE draft late; reflection sessions missed | Hit the school's EE milestones; read the [Extended Essay timeline guide](/blog/uae/ib-extended-essay-timeline-uae/) |
 | One subject collapses | A bad paper, a missed topic, a wrong HL choice | A downward trend over three assessments | Rotate past papers across all six subjects |
 | Deadline collisions | IA drafts, mocks and university applications arrive together in DP2 autumn | Three deadlines inside the same fortnight | Work backwards from the earliest date; see the [university application timeline](/blog/uae/university-application-timeline-ib-uae/) |
 | Malpractice | Copied text, undeclared tools, help that crosses the line | A rushed IA with sources missing | Keep drafts; read the [academic integrity guide](/blog/uae/ib-academic-integrity-uae/) |

@@ -258,7 +258,7 @@ Spelling card and next week's tasks | 10 | 10 min
 
 Online sessions suit Arabic well. A document camera or phone stand over the page lets the tutor see handwriting, dots and hamza exactly as an examiner will, and a shared screen holds an unvowelled article both people can annotate. For families in Ajman, Ras Al Khaimah or Fujairah, where a first-language Arabic specialist with IGCSE experience may not live nearby, the online pool is the same as in Dubai.
 
-On cost, market rates in Dubai run roughly AED 150-300 an hour for a qualified online tutor and AED 200-450 or more for IGCSE and IB specialists. IB Gram's process is straightforward: a family sends a query or books a free consultation, IB Gram asks about the syllabus, the school calendar, the student's schedule and the diagnostic picture, then shortlists tutors whose profiles are verified and fit. A trial session can be arranged first, and you can ask for a different match. First-language Arabic specialists are a smaller pool than maths tutors, so matches are subject to tutor availability. Never hire your child's own school Arabic teacher privately; in Abu Dhabi, ADEK's ethics rules for school staff, as reported in the press, bar paid tutoring of students at the teacher's own school, and the MoHRE private tuition permit's code of conduct carries a similar bar.
+On cost, market rates in Dubai run roughly AED 150-300 an hour for a qualified online tutor and AED 200-450 or more for IGCSE and IB specialists. IB Gram's process is straightforward: a family sends a query or books a free consultation, IB Gram asks about the syllabus, the school calendar, the student's schedule and the diagnostic picture, then shortlists tutors whose profiles are verified and fit. A trial session can be arranged first, and you can ask for a different match. First-language Arabic specialists are a smaller pool than maths tutors, so matches are subject to tutor availability. Never hire your child's own school Arabic teacher privately; in Abu Dhabi, ADEK's ethics rules for school staff, as reported in the press, bar tutoring students at the teacher's own school, and the MoHRE private tuition permit's code of conduct carries a similar bar.
 
 ## Check yourself: dialect or Fusha?
 
@@ -324,7 +324,7 @@ Market rates in Dubai run roughly AED 150-300 an hour for a qualified online tut
 
 ### Can my child's Arabic teacher at school tutor them privately?
 
-No, and families should not ask. In Abu Dhabi, ADEK's professional-ethics rules for school staff, as reported in the press, bar paid private tutoring of students enrolled at the teacher's own school, and the MoHRE private tuition work permit's code of conduct bars tutors from serving students affiliated with their own school. Choose a tutor from outside your child's school.
+No, and families should not ask. In Abu Dhabi, ADEK's professional-ethics rules for school staff, as reported in the press, bar tutoring students enrolled at the teacher's own school, and the MoHRE private tuition work permit's code of conduct bars tutors from serving students affiliated with their own school. Choose a tutor from outside your child's school.
 
 ### Does handwriting style matter in the 0508 exam?
 

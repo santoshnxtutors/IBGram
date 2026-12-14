@@ -70,7 +70,7 @@ Subjects do not start the same way, so it helps to know what is typical:
 | Language acquisition | Vocabulary, grammar, speaking practice | A spaced-repetition routine and an oral partner |
 | Humanities and social sciences | Case studies, concepts, first short essays | A working essay-plan template and a case bank |
 | Business and economics | Terminology, simple models, diagrams | Diagrams drawn from memory and applied to a real example |
-| The arts | Process portfolio and early workshop tasks | A regular studio or practice slot, not a pre-deadline sprint |
+| The arts | Early portfolio work (the art-making inquiries portfolio in Visual Arts) and workshop tasks | A regular studio or practice slot, not a pre-deadline sprint |
 
 If the table looks unfamiliar, ask each teacher for a one-page map of the term. A teacher who can tell you what the unit is for can also tell you what a good result looks like.
 

@@ -112,7 +112,7 @@ Question | Global Politics | History
 Main material | Contemporary cases and political concepts | Past events and primary sources
 Typical exam writing | Stimulus questions plus concept-led essays | Source evaluation plus essays
 Coursework | Engagement project and written report | Historical investigation
-Regional strength in the UAE | Gulf institutions and global agenda-setting | Prescribed topics and Middle East options
+Regional strength in the UAE | Gulf institutions and global agenda-setting | Middle East content at HL, through the Africa and the Middle East regional option (exams in 2027) or regional study (new guide, exams from 2028)
 :::
 
 ## SL or HL: what the extension changes
@@ -312,7 +312,7 @@ A sensible first month looks like this. Session one: diagnose a past essay again
 
 Global Politics rarely stands alone in a timetable. These guides cover the neighbouring subjects and skills.
 
-- [IB History for UAE students](/blog/uae/ib-history-guide-uae-students/): prescribed subjects, regional options and essay planning for the subject most often paired with this one.
+- [IB History for UAE students](/blog/uae/ib-history-guide-uae-students/): both current guides, source work and essay planning for the subject most often paired with this one.
 - [IB Economics in the UAE](/blog/uae/ib-economics-guide-uae-students/): the diagram-and-data alternative, with UAE examples on diversification and tourism.
 - [IB Geography in the UAE](/blog/uae/ib-geography-guide-uae/): urbanisation, water and coastal cases that also feed development essays.
 - [IB Psychology for UAE students](/blog/uae/ib-psychology-guide-uae-students/): another Group 3 choice built around studies and evaluation.

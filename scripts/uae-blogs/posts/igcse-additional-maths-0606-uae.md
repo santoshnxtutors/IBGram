@@ -18,10 +18,10 @@ A word on how help is delivered, since it shapes the advice later on. IB Gram ma
 
 ## Additional Maths in one paragraph for busy parents
 
-Your child sits two written papers, a calculator is allowed in both, everyone takes the same papers because there are no tiers, and the result is graded A* to E. The syllabus is organised into fourteen topic areas that run from functions and quadratics to differentiation and integration. It does not replace 0580; it sits beside it, and Cambridge plans each IGCSE around roughly 130 guided learning hours, so expect a genuine extra subject's worth of work rather than a bolt-on.
+Your child sits two written papers of 2 hours and 80 marks each, worth 50% apiece: Paper 1 without a calculator and Paper 2 with one. Everyone takes the same papers because there are no tiers, and the result is graded A* to E. The syllabus is organised into fourteen topic areas that run from functions and quadratics to differentiation and integration. It does not replace 0580; it sits beside it, and Cambridge plans each IGCSE around roughly 130 guided learning hours, so expect a genuine extra subject's worth of work rather than a bolt-on.
 
 :::stats IGCSE Additional Mathematics 0606 at a glance
-2 | Written papers, calculator allowed in both
+2 | Written papers: Paper 1 non-calculator, Paper 2 calculator
 0 | Tiers: every candidate sits the same papers
 A* to E | Grade scale
 14 | Topic areas in the syllabus
@@ -84,19 +84,19 @@ Older past papers need checking against this list before you practise from them.
 
 ## How is 0606 different from 0580 Extended?
 
-0606 differs from 0580 Extended in depth more than in topic names: questions are longer, they chain several ideas together, they expect formal algebra rather than trial and error, and they take calculus much further while bringing in radians, logarithms and the full set of trigonometric functions. There are no tiers, a calculator is allowed on both papers, and a grade A* in 0580 does not predict an easy ride.
+0606 differs from 0580 Extended in depth more than in topic names: questions are longer, they chain several ideas together, they expect formal algebra rather than trial and error, and they take calculus much further while bringing in radians, logarithms and the full set of trigonometric functions. There are no tiers, Paper 1 is non-calculator and Paper 2 allows one, and a grade A* in 0580 does not predict an easy ride.
 
 :::compare 0580 Extended or 0606 Additional Mathematics
 Question | 0580 Extended | 0606 Additional Mathematics
 Tiers | Core and Extended exist | None: one set of papers
-Calculator | One non-calculator paper and one calculator paper | Allowed on both papers
+Calculator | One non-calculator paper and one calculator paper | The same: Paper 1 non-calculator, Paper 2 calculator
 Angles | Degrees throughout | Radians as well as degrees
 Calculus | A first taste at most | Differentiation and integration across many question types
 Trigonometry | Right-angled, sine and cosine rules, simple graphs | Six functions, identities and equations
 Typical question | Several short independent parts | One long chain where an early slip costs later marks
 :::
 
-The calculator point cuts both ways. Being allowed one on every paper does not make 0606 friendlier, because the questions are written so the calculator cannot do the thinking: "show that", "find the exact value" and "hence" instructions all demand algebra on the page. Students who lean on the calculator in 0606 also struggle later, because IB Maths AA Paper 1 is taken without one at both SL and HL.
+The calculator point matters. Half the marks come from the non-calculator Paper 1, and even on Paper 2 the questions are written so the calculator cannot do the thinking: "show that", "find the exact value" and "hence" instructions all demand algebra on the page. Students who lean on the calculator in 0606 also struggle later, because IB Maths AA Paper 1 is taken without one at both SL and HL.
 
 ## Calculus in 0606: the part that changes how you think
 
@@ -184,7 +184,7 @@ The table maps the overlap. The IB topic names are the five AA topics; the A Lev
 | Vectors | HL only, extended to three dimensions | Pure Mathematics 3, in three dimensions |
 | Differentiation, integration and kinematics | Calculus, SL and HL | Pure Mathematics 1 and 3, with kinematics in Mechanics |
 
-Three cautions keep the head start honest. AA Paper 1 is sat without a calculator, so exact values, surds and fraction arithmetic that 0606 lets the calculator handle have to be relearned by hand. IB questions expect more written reasoning and, at HL, formal proof, which 0606 barely touches. And the IB works mostly in radians where 0606 students have lived mostly in degrees, so the radian habit needs strengthening over the summer before DP1.
+Three cautions keep the head start honest. AA Paper 1 is sat without a calculator, so the exact values, surds and fraction arithmetic practised for the non-calculator 0606 Paper 1 carry straight over and need keeping sharp. IB questions expect more written reasoning and, at HL, formal proof, which 0606 barely touches. And the IB works mostly in radians where 0606 students have lived mostly in degrees, so the radian habit needs strengthening over the summer before DP1.
 
 The choice between AA and AI, and between SL and HL, is made with the school's DP coordinator, who places students. The [AA vs AI guide for UAE students](/blog/uae/ib-maths-aa-vs-ai-for-uae-students/) compares the four routes against named UAE university requirements, the [IB Maths AA SL guide](/blog/uae/ib-maths-aa-sl-guide-uae/) shows what the course asks week to week, and the [guide to scoring a 7 in IB Maths](/blog/uae/how-to-score-7-in-ib-maths-dubai/) covers the exam end of the Diploma. If the move from IGCSE into the Diploma is the bigger worry, the [IGCSE to IB transition guide](/blog/uae/igcse-to-ib-dp-transition-uae/) covers every subject, not only maths.
 
@@ -257,7 +257,7 @@ Weeks 17-20 | 5 | 5 h
 
 Past papers drive the second half of the plan, but only if they are used properly. This is the method that turns a paper into a better next score.
 
-1. Sit the paper timed, calculator allowed, with no notes open.
+1. Sit the paper timed, with a calculator only for Paper 2, and with no notes open.
 2. Mark it against the official mark scheme your school provides, and note every method mark lost as well as answer marks.
 3. Sort each lost mark into one of four causes: missing knowledge, an algebra slip, a misread question, or running out of time.
 4. Re-teach the missing knowledge first, because it will cost marks again on every paper until it is fixed.

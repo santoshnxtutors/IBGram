@@ -295,7 +295,7 @@ That depends on the destination: UCAS allows five choices, and the US allows mor
 
 ### Does the Extended Essay need to be in an engineering-related subject?
 
-No, but one in Physics, Mathematics, Design Technology or Computer Science can show depth that supports an engineering application. The essay must be the student's own work, supervised by a teacher at the student's school, and no tutor may write or edit it. The [Extended Essay timeline guide](/blog/uae/ib-extended-essay-timeline-uae/) covers planning, and the criteria depend on the guide version your school follows.
+No, but one in Physics, Mathematics, Design Technology or Computer Science can show depth that supports an engineering application. The essay must be the student's own work, supervised by a teacher at the student's school, and no tutor may write or edit it. The [Extended Essay timeline guide](/blog/uae/ib-extended-essay-timeline-uae/) covers planning. Both current DP cohorts are marked on the revised EE guide first assessed in May 2027, with five criteria out of 30.
 
 ### How much does an online Maths or Physics tutor cost in the UAE?
 

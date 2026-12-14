@@ -22,11 +22,11 @@ CAS asks every Diploma student to take part in creativity, activity and service 
 
 The three strands have precise meanings in the IB's CAS guide, narrower than their everyday sense. **Creativity** means exploring and extending ideas towards an original or interpretive product or performance. **Activity** means physical exertion contributing to a healthy lifestyle. **Service** means collaborative and reciprocal engagement with the community in response to an authentic need. "Reciprocal" is the word students skip: service is done with a community, not to it, and both sides should gain something.
 
-Almost everything else is the school's decision. Your CAS coordinator sets the platform (many UAE schools use ManageBac or Toddle), how often reflections are due, what counts as evidence, and whether a particular experience is acceptable. The guide most schools follow asks for three formal interviews: one at the start, one around the end of DP1 and one at the end of the programme. The emirate regulators (KHDA in Dubai, ADEK in Abu Dhabi and Al Ain, SPEA in Sharjah, the Department of Knowledge in Ras Al Khaimah and the Ministry of Education in Ajman, Umm Al Quwain and Fujairah) license and inspect schools; none of them sets CAS rules. The requirement is the same in every emirate, and the [IB's Diploma Programme pages](https://www.ibo.org/programmes/diploma-programme/) describe the core in general terms.
+Almost everything else is the school's decision. Your CAS coordinator sets the platform (many UAE schools use ManageBac or Toddle), how often reflections are due, what counts as evidence, and whether a particular experience is acceptable. The current guide asks for at least three formal interviews: one at the start, one around the end of DP1 and one at the end of the programme. The emirate regulators (KHDA in Dubai, ADEK in Abu Dhabi and Al Ain, SPEA in Sharjah, the Department of Knowledge in Ras Al Khaimah and the Ministry of Education in Ajman, Umm Al Quwain and Fujairah) license and inspect schools; none of them sets CAS rules. The requirement is the same in every emirate, and the [IB's Diploma Programme pages](https://www.ibo.org/programmes/diploma-programme/) describe the core in general terms.
 
 :::stats CAS at a glance
 3 | Strands: creativity, activity, service
-18 months | Minimum span in the CAS guide most schools use
+18 months | Minimum span in the current CAS guide
 0 | Points added to the 45
 1+ | Collaborative CAS project
 No score, but an incomplete record means no diploma.
@@ -36,7 +36,7 @@ Students in UAE schools pick up a set of myths from older siblings and group cha
 
 | What students often hear | What actually applies | What to do instead |
 |---|---|---|
-| "You need 150 hours" | The IB dropped hour counts from CAS years ago; some schools still ask students to log time | Log time if your school asks, but plan around regular commitment and the outcomes |
+| "You need 150 hours" | The IB set no hour count for students graduating from 2017 onwards; some schools still ask students to log time as a local rule | Log time if your school asks, but plan around regular commitment and the outcomes |
 | "Each strand needs equal time" | The guide asks for balance across strands, not identical hours | Keep all three strands alive across both years |
 | "Paid work counts" | Coordinators do not accept paid work as CAS | Choose volunteer roles; a paid job is a job |
 | "Your IA or EE can double as CAS" | Work done to meet a subject's assessment is not CAS; an experience may grow from a subject if it goes beyond the course | Keep coursework and CAS separate in the record |
@@ -48,7 +48,7 @@ The last row trips up families who do activities together. If you and your mothe
 
 ## The learning outcomes, read as questions you can answer with evidence
 
-The learning outcomes are what the coordinator is actually checking. Each is a question about the student, and the evidence is whatever answers it convincingly. The CAS guide most UAE schools have taught from lists seven. The IB revises CAS guidance from time to time, so if your coordinator's list is worded or grouped differently, follow theirs; the evidence habits below transfer to any version.
+The learning outcomes are what the coordinator is actually checking. Each is a question about the student, and the evidence is whatever answers it convincingly. The current CAS guide, in force for every student graduating since 2017, lists seven, and no newer DP CAS guide has been published. Older material that lists eight outcomes, or calls the second strand "action", predates it. Your coordinator may word the outcomes slightly differently; the evidence habits below still apply.
 
 | Learning outcome (guide wording, shortened) | The question it really asks | Evidence a coordinator can check, with UAE examples |
 |---|---|---|
@@ -168,7 +168,7 @@ These choices are outcome 7, so write them down. The [IB academic integrity guid
 
 Choose a project that meets a need someone outside your friendship group has confirmed, needs at least three people to deliver, can run for a month or more, and can survive exams and holidays. Plan it in DP1 spring, act on it before the DP2 winter break, and secure one adult partner who reliably answers emails.
 
-The CAS project is a collaborative, sustained series of experiences that the students plan themselves. In the guide most schools use, it must last at least a month from planning to completion, and a project built around service follows the five CAS stages. It can sit in one strand or combine several. Students who did the MYP will recognise the stages from the [MYP Community Project](/blog/uae/myp-community-project-uae/), though a DP project is expected to show more independence. Most projects that fail in UAE schools fail on timing: they start in DP2 September, collide with university applications and mocks, and quietly die.
+The CAS project is a collaborative, sustained series of experiences that the students plan themselves. In the current CAS guide, it must last at least a month from planning to completion, and a project built around service follows the five CAS stages. It can sit in one strand or combine several. Students who did the MYP will recognise the stages from the [MYP Community Project](/blog/uae/myp-community-project-uae/), though a DP project is expected to show more independence. Most projects that fail in UAE schools fail on timing: they start in DP2 September, collide with university applications and mocks, and quietly die.
 
 :::steps The five CAS stages
 Investigation | Find and confirm a need
@@ -336,7 +336,7 @@ Most incomplete CAS records come from a short list of avoidable habits.
 Moving schools mid-Diploma adds a risk of its own, because the record has to transfer. If a move is coming, ask both coordinators early how evidence carries over; the [guide to mid-year school transfers in the UAE](/blog/uae/mid-year-school-transfer-uae/) covers the wider paperwork.
 
 :::quiz Check yourself: what counts for CAS?
-Minimum span of CAS in the guide most schools use | At least 18 months | One school year | 150 hours
+Minimum span of CAS in the current guide | At least 18 months | One school year | 150 hours
 What happens if CAS is not completed | The diploma is not awarded | Three points are deducted | Nothing, because CAS is optional
 Who decides whether an experience counts | The school's CAS coordinator | An IB examiner | KHDA or ADEK
 A paid weekend job at a Dubai sports club | Not CAS, because paid work does not count | Counts as Activity | Counts as Service

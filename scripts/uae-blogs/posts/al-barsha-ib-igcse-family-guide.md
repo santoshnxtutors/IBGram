@@ -267,6 +267,7 @@ If you do book a tutor, use the [trial lesson checklist](/blog/uae/tutor-trial-l
 Families here often compare it with other parts of the Marina and New Dubai corridor and with the newer suburban communities. Each of the community guides covers its own area's school logistics.
 
 - [Jumeirah Lakes Towers](/blog/uae/jlt-ib-igcse-family-guide/): tower living, school options and study routines for JLT families.
+- [Palm Jumeirah](/blog/uae/palm-jumeirah-ib-igcse-family-guide/): island school runs, trunk-road traffic windows and fitting lessons around them.
 - [Emirates Living](/blog/uae/emirates-living-ib-igcse-family-guide/): The Springs, Meadows, Lakes and Emirates Hills.
 - [Dubai Hills Estate](/blog/uae/dubai-hills-estate-ib-igcse-family-guide/): nearby curricula and after-school scheduling.
 - [Al Furjan and Discovery Gardens](/blog/uae/al-furjan-ib-igcse-family-guide/): newer communities and school runs.

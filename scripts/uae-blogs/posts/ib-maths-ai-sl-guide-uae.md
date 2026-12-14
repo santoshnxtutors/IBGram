@@ -449,7 +449,7 @@ The guides below cover the neighbouring subjects and the choices that sit alongs
 - [IB Economics guide for UAE students](/blog/uae/ib-economics-guide-uae-students/): papers, diagrams and examples from the UAE economy, for the many AI SL students who pair maths with economics.
 - [IB Psychology guide for UAE students](/blog/uae/ib-psychology-guide-uae-students/): approaches, studies and the statistics that matter in the course.
 - [IB Business Management guide for UAE students](/blog/uae/ib-business-management-guide-uae/): the toolkit and case study paper that AI SL finance skills support.
-- [IB Computer Science guide for UAE students](/blog/uae/ib-computer-science-guide-uae/): pseudocode and programming practice for students pairing it with a maths course.
+- [IB Computer Science guide for UAE students](/blog/uae/ib-computer-science-guide-uae/): Java or Python practice on paper for students pairing it with a maths course.
 - [IB Environmental Systems and Societies guide](/blog/uae/ib-ess-guide-uae-students/): a data-heavy option where the statistics of AI SL are directly useful.
 
 For the official description of the programme and its subject groups, see the [IB Diploma Programme pages](https://www.ibo.org/programmes/diploma-programme/) on the IB's own website.

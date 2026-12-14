@@ -165,7 +165,7 @@ These are composites, invented to show the reasoning. They are not real people a
 
 ## What UAE schools add to the picture
 
-UAE private schools follow their regulator's rules as well as the IB's. KHDA in Dubai, ADEK in Abu Dhabi and Al Ain, SPEA in Sharjah and the federal Ministry of Education elsewhere oversee private schools, and in all of them, mandatory subjects such as Arabic, Islamic Education and Social or Moral Studies run alongside the IB timetable. In practice that means a DP student's week includes classes that do not count toward the 45 points, and the school builds them around the DP blocks. Ask early how the timetable handles them, as the guides to [Islamic Studies in UAE international schools](/blog/uae/islamic-studies-international-schools-uae/) and [UAE Social Studies and Moral Education](/blog/uae/uae-social-studies-moral-education-guide/) explain.
+UAE private schools follow their regulator's rules as well as the IB's. KHDA in Dubai, ADEK in Abu Dhabi and Al Ain, SPEA in Sharjah, the Department of Knowledge in Ras Al Khaimah and the federal Ministry of Education in Ajman, Umm Al Quwain and Fujairah oversee private schools, and in all of them, mandatory subjects such as Arabic, Islamic Education and Social or Moral Studies run alongside the IB timetable. In practice that means a DP student's week includes classes that do not count toward the 45 points, and the school builds them around the DP blocks. Ask early how the timetable handles them, as the guides to [Islamic Studies in UAE international schools](/blog/uae/islamic-studies-international-schools-uae/) and [UAE Social Studies and Moral Education](/blog/uae/uae-social-studies-moral-education-guide/) explain.
 
 Naming differs too. Many UAE IB schools call MYP 5 Grade 10 and DP1 Grade 11, but a school may use Year groups, so confirm that DP1 means the first year of the two-year course. Some schools offer the MYP but not the DP, so students change schools for Grade 11, others run a continuum, and a few students arrive at DP1 from IGCSE schools. The [guide to the UAE academic calendar for international schools](/blog/uae/uae-academic-calendar-international-schools/) shows how late August starts, the December break and Eid holidays fall, and the [IB summer holiday study plan for UAE families](/blog/uae/ib-summer-holiday-study-plan-uae/) covers the long break from the DP2 side.
 
@@ -215,7 +215,7 @@ Best for | Organised, confident students | Students with no known gap | Students
 
 ## What does a summer bridge cost in AED?
 
-Market rates in Dubai run roughly AED 150-300 an hour for a qualified online tutor, with IB specialists often quoted from AED 200 and upward, according to published rate surveys and tutor-agency pages gathered in 2026. IB Gram does not publish a price list here; a free consultation and trial session produce a real quote, subject to tutor availability. A bridge is a short engagement, so the total depends on the number of sessions.
+Market rates in Dubai run roughly AED 150-300 an hour for a qualified online tutor, with IB specialists often quoted from AED 200 and upward, according to rates published by tutor agencies and cost-guide sites gathered in 2026. IB Gram does not publish a price list here; a free consultation and trial session produce a real quote, subject to tutor availability. A bridge is a short engagement, so the total depends on the number of sessions.
 
 | Plan | Sessions over the summer | Best for | Rough market total |
 |---|---|---|---|

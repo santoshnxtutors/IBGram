@@ -225,7 +225,7 @@ The [guide to how much tutoring a child needs](/blog/uae/how-much-tutoring-does-
 
 ## What does language tutoring cost in AED?
 
-Market rates in Dubai run roughly AED 150-300 an hour for a qualified online tutor, according to published rate surveys and tutor-agency pages gathered in 2026, and IB specialists are often quoted from AED 200 upward. A language tutor's rate depends on qualifications and exam-board experience. IB Gram does not publish a price list; the free consultation and trial session give a real quote, subject to tutor availability.
+Market rates in Dubai run roughly AED 150-300 an hour for a qualified online tutor, according to rates published by tutor agencies and cost-guide sites gathered in 2026, and IB specialists are often quoted from AED 200 upward. A language tutor's rate depends on qualifications and exam-board experience. IB Gram does not publish a price list; the free consultation and trial session give a real quote, subject to tutor availability.
 
 | Pattern | Sessions | Best for | Rough market range per month |
 |---|---|---|---|

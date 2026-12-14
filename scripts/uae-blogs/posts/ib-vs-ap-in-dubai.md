@@ -140,11 +140,11 @@ A family whose child might apply to both the US and the UK should weigh this car
 
 Admission to a UAE university and the Ministry of Education's equivalency are two separate questions, and families sometimes confuse them. A university sets its own entry requirements. The ministry's equivalency is a recognition process for secondary certificates that many students need when applying to institutions in the UAE.
 
-For the American track, a July 2026 report in Gulf Today on the ministry's clarification described the requirements: English proficiency shown by a score of 5 in the IELTS academic test, 61 in the TOEFL iBT, or 450 in the reading and writing section of the SAT, and mathematics shown by at least 450 in the SAT Math test, before applying. For the British track, the same report described five accredited subjects in GCSE or IGCSE at grade E or 3 or better, with Arabic and Islamic education excluded from the count, plus one A Level or two AS Levels at grade E.
+For the American track, a July 2026 report in Gulf Today on the ministry's clarification described the requirements: English proficiency shown by a score of 5 in the IELTS academic test, 61 in the TOEFL iBT (on the 0-120 scale, which ETS still reports beside its new 1-6 scale until January 2028), or 450 in the reading and writing section of the SAT, and mathematics shown by at least 450 in the SAT Math test, before applying. For the British track, the same report described five accredited subjects in GCSE or IGCSE at grade E or 3 or better, with Arabic and Islamic education excluded from the count, plus one A Level or two AS Levels at grade E.
 
 | Route | What the report says must be shown | What to verify |
 |---|---|---|
-| American high school diploma | English: IELTS 5, TOEFL iBT 61 or SAT reading and writing 450; mathematics: SAT Math 450 or more | The current wording on the ministry's website |
+| American high school diploma | English: IELTS 5, TOEFL iBT 61 (0-120 scale) or SAT reading and writing 450; mathematics: SAT Math 450 or more | The current wording on the ministry's website |
 | British (IGCSE and A Level) | Five accredited subjects at E or grade 3, excluding Arabic and Islamic education, plus A Level or AS Level subjects | The current wording on the ministry's website |
 | IB Diploma | No points threshold is published in this guide | Confirm directly on moe.gov.ae or with the school and the institution |
 
@@ -289,7 +289,7 @@ At the very start of Grade 11 it can work, because DP1 normally begins then, pro
 
 ### What does the UAE Ministry of Education ask of American-curriculum graduates?
 
-A July 2026 report on the ministry's clarification described English proficiency shown by IELTS 5, TOEFL iBT 61 or SAT reading and writing 450, and mathematics shown by at least 450 in SAT Math, before applying. Requirements can change, so confirm the current wording on the ministry's website. For the IB, check the ministry directly, since no points threshold is published here. IB Gram does not perform equivalency or attestation.
+A July 2026 report on the ministry's clarification described English proficiency shown by IELTS 5, TOEFL iBT 61 (0-120 scale) or SAT reading and writing 450, and mathematics shown by at least 450 in SAT Math, before applying. Requirements can change, so confirm the current wording on the ministry's website. For the IB, check the ministry directly, since no points threshold is published here. IB Gram does not perform equivalency or attestation.
 
 ### Which is better for a future engineer or doctor?
 

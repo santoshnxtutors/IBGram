@@ -144,7 +144,7 @@ In the UAE, individuals who offer private tutoring need a private tuition work p
 
 Ask any tutor who lives and works in the UAE for the permit, whether the lesson is online or in person, and treat reluctance as information. The [private tutor work permit guide](/blog/uae/private-tutor-work-permit-uae-explained/) explains who qualifies and how a parent can check, and the [guide to red flags when hiring a tutor](/blog/uae/tutor-red-flags-uae-parents/) lists other warning signs. This guide does not state fine amounts, because none is published in the sources we have read.
 
-Abu Dhabi adds a second rule worth knowing. Press reports on ADEK's professional-ethics rules say that school staff may not provide paid private tutoring to students enrolled at their own school, and that teachers tutoring outside school hours need the MoHRE permit. Verify the exact wording against ADEK's current policy before relying on it, but the principle is simple: do not hire your child's own teacher privately. It protects the student from a conflict of interest, and it protects the teacher.
+Abu Dhabi adds a second rule worth knowing. Press reports on ADEK's professional-ethics rules say that school staff may not tutor students enrolled at their own school, and that teachers tutoring outside school hours need the MoHRE permit. Verify the exact wording against ADEK's current policy before relying on it, but the principle is simple: do not hire your child's own teacher privately. It protects the student from a conflict of interest, and it protects the teacher.
 
 IB Gram is an independent platform. We do not hold approval from ADEK, MoHRE or any school, and nothing here implies it. What we do is ask about board, programme, level, subject, school calendar and schedule, shortlist tutors whose profiles are verified and who fit, and offer a trial session before you commit. Availability is subject to tutor availability. A family can always ask for a different match.
 
@@ -264,11 +264,11 @@ Market rates run roughly AED 150-300 an hour for a qualified online tutor and AE
 
 ### Does my tutor need a permit in Abu Dhabi?
 
-Yes, if the tutor lives and works in the UAE. Individuals offering private tutoring here need the MoHRE private tuition work permit, which is issued free of charge and valid for two years. Ask to see it. School teachers also face ADEK's professional-ethics rules, which, as press-reported, bar paid tutoring of students at their own school. Verify the current wording with ADEK before relying on it.
+Yes, if the tutor lives and works in the UAE. Individuals offering private tutoring here need the MoHRE private tuition work permit, which is issued free of charge and valid for two years. Ask to see it. School teachers also face ADEK's professional-ethics rules, which, as press-reported, bar tutoring students at their own school. Verify the current wording with ADEK before relying on it.
 
 ### Can my child's own teacher tutor them privately?
 
-No, and you should not ask. ADEK's professional-ethics rules for private school staff, as reported, prohibit paid private tutoring of students enrolled at the teacher's own school. Even where a rule is unclear, the conflict of interest is real. Choose an independent tutor with the MoHRE permit, and let the class teacher keep the teaching role.
+No, and you should not ask. ADEK's professional-ethics rules for private school staff, as reported, prohibit tutoring students enrolled at the teacher's own school. Even where a rule is unclear, the conflict of interest is real. Choose an independent tutor with the MoHRE permit, and let the class teacher keep the teaching role.
 
 ### How do I know whether my child needs a tutor at all?
 

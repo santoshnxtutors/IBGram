@@ -42,7 +42,7 @@ A few points are worth reading carefully. The freeze concerns school fees; costs
 :::compare A freeze year against a year when increases are allowed
 Question | A freeze year, such as 2026-27 | A year when increases are permitted
 Can approved tuition for a grade rise? | No | Yes, within the limit the framework sets
-Does the school's rating change the fee? | Not this year | It has shaped the size of the permitted increase
+Does the school's rating change the fee? | Not this year | It has usually shaped the size of the permitted increase
 Are uniforms, buses and tutoring covered? | Ask which charges count as school fees | Priced separately from approved tuition
 What to check on the invoice | That it matches the approved fee for the grade | The increase KHDA approved for your school
 :::
@@ -53,7 +53,7 @@ Dubai has paused increases in earlier years too, so a freeze is a tool the emira
 
 In years when increases are allowed, the framework ties them to two things: what it costs to run a school, and how well the school is judged to perform. The cost side is measured by an Education Cost Index, calculated by the Dubai Statistics Center to track changes in school operating costs. The performance side is the school's KHDA inspection rating, on the six-band scale that runs from Outstanding to Very Weak.
 
-The logic is that every school faces rising costs, so the index sets a baseline, and schools judged to be performing better have been permitted larger increases than schools judged weaker. KHDA publishes the details each time it announces what is permitted, and the exact multiples and thresholds should be read from that announcement rather than from a website summary, including this one.
+The logic is that every school faces rising costs, so the index sets a baseline, and schools judged to be performing better have been permitted larger increases than schools judged weaker. The link is not automatic: for 2025-26, while full inspections were paused, every school was limited to the Education Cost Index increase, reported as 2.35%, whatever its rating. KHDA publishes the details each time it announces what is permitted, and the exact multiples and thresholds should be read from that announcement rather than from a website summary, including this one.
 
 :::timeline How a fee change reaches your invoice in a normal year
 Costs measured | The Education Cost Index tracks school running costs

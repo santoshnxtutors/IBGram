@@ -84,14 +84,14 @@ The floor is low, and most IGCSE students clear it easily. The risk is not the g
 | Track | What the Ministry asks for | What is excluded | Where to confirm |
 |---|---|---|---|
 | British (IGCSE, then A or AS Level) | Five accredited IGCSE or GCSE subjects at E or 3 or above, plus one A Level at E or two AS Levels at E | Arabic and Islamic Education from the five | Ministry of Education channels |
-| American | English proficiency (IELTS Academic 5, TOEFL iBT 61, or 450 in SAT reading and writing) and at least 450 in SAT Math | Not stated in the sourced rule | Ministry of Education channels |
+| American | English proficiency (IELTS Academic 5, TOEFL iBT 61 (on the 0-120 scale, which ETS still reports beside its new 1-6 scale until January 2028), or 450 in SAT reading and writing) and at least 450 in SAT Math | Not stated in the sourced rule | Ministry of Education channels |
 | IB | Check directly with the Ministry; no points figure is published here | Not applicable | Ministry of Education channels |
 
 Nothing in that table requires tutoring. A student who needs a safety margin in a weak subject may want help, but equivalency itself is a paperwork process with published requirements, and no tutor or platform can perform or guarantee it.
 
 ## An Ajman school or a school across the border?
 
-Many Ajman families choose a school in Sharjah or Dubai for the wider choice of curricula and specialist subjects, then pay for it in commuting time. Others keep their children in Ajman and accept a narrower subject menu. There is no universally right answer, but the trade-off is easier to see side by side.
+Many Ajman families choose a school in Sharjah or Dubai for the wider choice of curricula and specialist subjects, then pay for it in commuting time. Others keep their children in Ajman and accept a narrower subject menu. There is no universally right answer, but the trade-off is easier to see side by side. Families who would rather live closer to those Sharjah schools can read the [Aljada, Sharjah family guide](/blog/uae/aljada-sharjah-ib-igcse-family-guide/) for how commutes and study routines work in one of the emirate's newer communities.
 
 :::compare Ajman school or a school in Sharjah or Dubai (typical trade-offs)
 Question | School in Ajman | School across the border

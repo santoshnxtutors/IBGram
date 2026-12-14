@@ -293,7 +293,7 @@ Every subject in the Diploma has its own guide for UAE students. Use these once 
 
 - [IB Biology HL revision guide](/blog/uae/ib-biology-hl-revision-guide-uae/): the Higher Level themes, paper structure and a revision system.
 - [IB Chemistry HL guide for Dubai students](/blog/uae/ib-chemistry-hl-guide-dubai-students/): structure and reactivity, calculation errors and paper strategy.
-- [IB Physics HL guide](/blog/uae/ib-physics-hl-guide-uae/): the maths load, the data booklet and the three papers.
+- [IB Physics HL guide](/blog/uae/ib-physics-hl-guide-uae/): the maths load, the data booklet, Paper 1 (1A and 1B) and Paper 2.
 - [IB Economics guide for UAE students](/blog/uae/ib-economics-guide-uae-students/): diagrams, papers and examples from the UAE economy.
 - [IB Business Management guide](/blog/uae/ib-business-management-guide-uae/): the toolkit, the case-study paper and the HL extension.
 - [IB Psychology guide](/blog/uae/ib-psychology-guide-uae-students/): approaches, studies to learn and essay writing.
@@ -302,14 +302,14 @@ Every subject in the Diploma has its own guide for UAE students. Use these once 
 - [IB Arabic A and B guide](/blog/uae/ib-arabic-a-and-b-guide-uae/): choosing among Arabic A, Arabic B and ab initio.
 - [IB French B guide](/blog/uae/ib-french-b-guide-uae-students/): themes, text types and the oral.
 - [IB Spanish ab initio guide](/blog/uae/ib-spanish-ab-initio-guide-uae/): who may take it and what a realistic target looks like.
-- [IB History guide](/blog/uae/ib-history-guide-uae-students/): prescribed subjects, world topics and essay planning.
+- [IB History guide](/blog/uae/ib-history-guide-uae-students/): both current guides (exams in 2027 and from 2028), source work and essay planning.
 - [IB Geography guide](/blog/uae/ib-geography-guide-uae/): options, the core and UAE case studies.
-- [IB Computer Science guide](/blog/uae/ib-computer-science-guide-uae/): SL and HL, pseudocode and programming practice.
+- [IB Computer Science guide](/blog/uae/ib-computer-science-guide-uae/): SL and HL, the new 2027 papers and Java or Python practice.
 - [IB Maths AA SL guide](/blog/uae/ib-maths-aa-sl-guide-uae/): topics, the non-calculator paper and moving down from HL.
 - [IB Maths AI SL guide](/blog/uae/ib-maths-ai-sl-guide-uae/): statistics, calculator fluency and who the course suits.
 - [IB Environmental Systems and Societies guide](/blog/uae/ib-ess-guide-uae-students/): systems thinking and UAE environmental cases.
-- [IB Global Politics guide](/blog/uae/ib-global-politics-guide-uae/): core units, the engagement activity and paper technique.
-- [IB Visual Arts guide](/blog/uae/ib-visual-arts-guide-uae/): the comparative study, process portfolio and exhibition.
+- [IB Global Politics guide](/blog/uae/ib-global-politics-guide-uae/): the core and three thematic studies, the engagement project and paper technique.
+- [IB Visual Arts guide](/blog/uae/ib-visual-arts-guide-uae/): the course first assessed in 2027, which replaced the comparative study, process portfolio and exhibition.
 - [IB Sports, Exercise and Health Science guide](/blog/uae/ib-sports-exercise-health-science-uae/): content, data analysis and who should take it.
 - [IB Design Technology guide](/blog/uae/ib-design-technology-guide-uae/): the design project and sustainability examples.
 

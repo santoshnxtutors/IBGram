@@ -194,7 +194,7 @@ Choosing between subjects is easier when you compare where the load sits, not wh
 | Economics | Diagrams, data response, application of models | Likes models and policy | [IB Economics guide](/blog/uae/ib-economics-guide-uae-students/) |
 | Geography | Case studies, data, fieldwork report | Likes places and processes | [IB Geography guide](/blog/uae/ib-geography-guide-uae/) |
 | Psychology | Studies to learn and evaluate, essay structure | Likes human behaviour and research design | [IB Psychology guide](/blog/uae/ib-psychology-guide-uae-students/) |
-| Global Politics | Concepts, case studies, engagement activity | Likes current affairs and argument | [IB Global Politics guide](/blog/uae/ib-global-politics-guide-uae/) |
+| Global Politics | Concepts, case studies, engagement project | Likes current affairs and argument | [IB Global Politics guide](/blog/uae/ib-global-politics-guide-uae/) |
 | Business Management | Toolkit, case-study paper, calculations | Likes companies and decisions | [IB Business Management guide](/blog/uae/ib-business-management-guide-uae/) |
 
 If you are weighing History against these options as part of a six-subject package, the [IB subject choices guide](/blog/uae/ib-subject-choices-uae/) works through HL and SL combinations against UK, US, UAE and Indian university targets, and the [HL versus SL guide](/blog/uae/ib-hl-vs-sl-guide/) explains what the extra 90 hours cost you across the whole timetable. For admission, the [guide to IB subject choices that decide university options](/blog/uae/uae-university-admission-with-ib-diploma/) lists where History is a named preference.
@@ -332,7 +332,7 @@ Read the command terms list once | Underline analyse, compare and contrast, eval
 Start one timeline per topic | Dates, names and a one-line cause for each entry
 Start an evidence bank | Ten dated facts per topic, written from memory every week
 Ask how past papers are shared | Your school will tell you the legitimate route
-Do one timed essay in 45 minutes | Hand it to your teacher for markband feedback
+Do one timed essay | Use the time your guide allows (DP1 is on the new guide), then hand it in for markband feedback
 Note the investigation deadlines | Write the school's internal dates on your calendar
 Mark the school's mock window | Check the published calendar for breaks and Eid dates
 :::
@@ -351,7 +351,7 @@ The History course connects to the rest of your Diploma in several ways, and the
 
 ### Is IB History hard?
 
-It is demanding, mainly because it asks for a lot of precise writing under time pressure. The content itself is learnable. Students who find it hard usually struggle with one of three things: turning a story into an argument, spreading their evidence across more than one region, or finishing three essays on Paper 3 in a single sitting. All three improve with timed practice and marked feedback, which is why the subject rewards steady work over a long run more than last-minute revision.
+It is demanding, mainly because it asks for a lot of precise writing under time pressure. The content itself is learnable. Students who find it hard usually struggle with one of three things: turning a story into an argument, spreading their evidence across more than one region, or finishing the HL Paper 3 essays in a single sitting (three on the guide examined to 2027, two on the new guide). All three improve with timed practice and marked feedback, which is why the subject rewards steady work over a long run more than last-minute revision.
 
 ### Do I need History at IGCSE to take IB History?
 
@@ -400,7 +400,7 @@ Start in the term the need appears: a transfer student in the first fortnight, a
 ## Your next three steps
 
 1. Get your course map from the History teacher this week: which guide your class follows, the prescribed subject and world history topics (or, on the new guide, the focused and thematic studies) and, if you take HL, the region and its sections or studies. Put it at the top of your notes.
-2. Write one timed 45-minute essay on your first topic and give it to your teacher for markband feedback, then compare the band with the section on where History marks leak.
+2. Write one timed essay on your first topic (45 minutes on the 2017 guide; on the new guide, take the timing from its Paper 2) and give it to your teacher for markband feedback, then compare the band with the section on where History marks leak.
 3. If a gap, a transfer or a plateau is obvious, book a consultation and a trial lesson with a specialist, and use the checklist above to decide what the first sessions should cover.
 
 If you want a History specialist matched to your exact options, [contact IB Gram](/contact-us/) with your school, level and options, or see how [online IB DP History tutoring in Dubai](/uae/dubai/ib-dp-history-online-tutor/) works before you decide. Families elsewhere in the emirates can start from the [Abu Dhabi hub](/uae/abu-dhabi/) or the [Dubai hub](/uae/dubai/).

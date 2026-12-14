@@ -59,7 +59,7 @@ Cambridge IGCSE Mathematics 0580 changed for the 2025 exams, and the current pap
 | Mathematics 0580 | Before 2025 a calculator was allowed on every paper and the papers ran to different lengths, so an older Paper 1 or 2 is not non-calculator practice | Use papers from the current structure for timed work; older ones as topic questions only |
 | Cambridge sciences | Older papers may test content no longer examined or use a different layout | Use papers from the current syllabus first; check any older question against the syllabus topic list |
 | Computer Science 0478 | The pre-release material that older papers relied on is no longer part of the course | Skip pre-release-based questions; practise programming in a language the school teaches |
-| Economics 0455 and Business 0450 | Question styles evolve | Read each syllabus's own "changes" section and the latest examiner reports |
+| Economics 0455 and Business 0264 (formerly 0450) | Question styles evolve | Read each syllabus's own "changes" section and the latest examiner reports |
 | Pearson Edexcel International GCSE | Specifications are revised by the board | Use Pearson's own papers and mark schemes for the specification the school teaches |
 
 The simplest check is to open the syllabus document on the [Cambridge International site](https://www.cambridgeinternational.org/) or the [Pearson qualifications site](https://qualifications.pearson.com/), read the "what is new" summary and note the first examination year. Then collect papers from that year onward for timed work, and treat older ones as a source of topic questions.
@@ -218,14 +218,14 @@ The same method serves every subject, but what a student practises differs. A Co
 | Subject type | What to practise | What to watch |
 |---|---|---|
 | Mathematics 0580 or 4MA1 | Non-calculator and calculator papers separately; full working shown | Method marks vanish if the working is missing; tier match matters |
-| Additional Mathematics 0606 | Both calculator papers; long multi-step questions | Stamina and accuracy over a long paper |
+| Additional Mathematics 0606 | A non-calculator Paper 1 and a calculator Paper 2; long multi-step questions | Stamina and accuracy over a long paper |
 | Cambridge sciences | Multiple-choice blocks, theory papers, and the practical or alternative-to-practical paper | Practical papers are 20% of the grade and often under-practised |
 | Pearson Edexcel sciences | Two papers per science, with practical skills assessed inside them | Questions mix recall and application in the same paper |
-| Business Studies 0450 and Economics 0455 | Command words, data response, and calculations | Levels-based answers need analysis and evaluation, not lists |
+| Business 0264 (formerly Business Studies 0450) and Economics 0455 | Command words, data response, and calculations | Levels-based answers need analysis and evaluation, not lists |
 | Computer Science 0478 | Algorithms and programming written by hand | Typing code on a screen is not the same as writing it in an exam |
 | Languages and English | Reading and writing papers timed separately | Mark schemes use bands that reward quality, so read the band descriptors |
 
-Subject guides in this series look at individual syllabuses: [IGCSE Physics 0625](/blog/uae/igcse-physics-0625-guide-uae/), [IGCSE Chemistry 0620](/blog/uae/igcse-chemistry-0620-guide-uae/), [IGCSE Biology 0610](/blog/uae/igcse-biology-0610-guide-uae/), [IGCSE Business Studies 0450](/blog/uae/igcse-business-studies-0450-uae/) and [IGCSE Economics 0455](/blog/uae/igcse-economics-0455-guide-uae/). A student deciding between papers or tiers should read the [IGCSE Maths Core or Extended guide](/blog/uae/igcse-maths-core-vs-extended-uae/) before choosing what to practise.
+Subject guides in this series look at individual syllabuses: [IGCSE Physics 0625](/blog/uae/igcse-physics-0625-guide-uae/), [IGCSE Chemistry 0620](/blog/uae/igcse-chemistry-0620-guide-uae/), [IGCSE Biology 0610](/blog/uae/igcse-biology-0610-guide-uae/), [IGCSE Business 0264 (formerly Business Studies 0450)](/blog/uae/igcse-business-studies-0450-uae/) and [IGCSE Economics 0455](/blog/uae/igcse-economics-0455-guide-uae/). A student deciding between papers or tiers should read the [IGCSE Maths Core or Extended guide](/blog/uae/igcse-maths-core-vs-extended-uae/) before choosing what to practise.
 
 ## UAE specifics: zones, calendar and the five-subject rule
 

@@ -71,9 +71,9 @@ The two boards examine the same subject in different shapes. For a student, the 
 | Mathematics | 0580: Core sits Paper 1 (non-calculator) and Paper 3 (calculator); Extended sits Paper 2 (non-calculator) and Paper 4 (calculator) | 4MA1 Mathematics A: Foundation or Higher, two calculator papers per tier |
 | Sciences | Multiple choice (30%), theory (50%) and a practical component (20%) | Untiered; Paper 1 and Paper 2 for each separate science; practical skills assessed in the written papers |
 | Economics | 0455: Paper 1 multiple choice (30%) and Paper 2 structured questions with data (70%) | 4EC1: Paper 1 microeconomics and business economics, Paper 2 macroeconomics and the global economy |
-| Business | 0450: Paper 1 short answer and data response, Paper 2 case study, 50% each | 4BS1: Paper 1 investigating small businesses, Paper 2 investigating large businesses |
+| Business | 0264 (formerly 0450): Paper 1 short answer and data response, Paper 2 case study, 50% each | 4BS1: Paper 1 investigating small businesses, Paper 2 investigating large businesses |
 | Computer Science | 0478: Paper 1 computer systems, Paper 2 algorithms, programming and logic | 4CP0: a written paper and an on-screen practical programming paper in Python |
-| Additional maths | 0606 Additional Mathematics: no tiers, two written papers, calculator allowed | 4PM1 Further Pure Mathematics is the nearest equivalent |
+| Additional maths | 0606 Additional Mathematics: no tiers, two written papers, Paper 1 non-calculator and Paper 2 calculator | 4PM1 Further Pure Mathematics is the nearest equivalent |
 
 Read those rows as design, not difficulty. A student who likes a clean split between theory and practical will find Cambridge's sciences structure predictable. A student who prefers practical skills to be woven into the written papers, with no separate practical component, will find Edexcel's design more natural. Neither is easier, and the right question is which design matches how the child learns.
 
@@ -132,7 +132,7 @@ Syllabus codes are the quickest way to be sure two people mean the same course. 
 | Biology | 0610 | 4BI1 |
 | Combined or double sciences | 0654 Coordinated Sciences; 0653 Combined Science | 4SD0 Science Double Award |
 | Economics | 0455 | 4EC1 |
-| Business | 0450 Business Studies | 4BS1 Business |
+| Business | 0264 Business (formerly 0450 Business Studies) | 4BS1 Business |
 | Accounting | 0452 | 4AC1 |
 | Computer Science | 0478 | 4CP0 |
 | ICT | 0417 | 4IT1 |

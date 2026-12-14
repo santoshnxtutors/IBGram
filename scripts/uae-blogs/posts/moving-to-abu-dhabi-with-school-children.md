@@ -217,7 +217,7 @@ Flexibility if you move again | The same tutor continues | A new tutor is needed
 
 ## What does support cost in AED?
 
-Market rates in Dubai and Abu Dhabi run roughly AED 150-300 an hour for a qualified online tutor, with IB, IGCSE and A Level specialists often quoted from AED 200 and rising above AED 450, according to published rate surveys and agency pages gathered in 2026. IB Gram does not publish a price list. A free consultation and trial session produce a real quote, subject to tutor availability. For a relocating family, the useful question is how many sessions are needed, not the hourly rate alone.
+Market rates in Dubai and Abu Dhabi run roughly AED 150-300 an hour for a qualified online tutor, with IB, IGCSE and A Level specialists often quoted from AED 200 and rising above AED 450, according to rates published by tutoring providers and agencies in 2026; no independent survey of UAE tutoring rates was found. IB Gram does not publish a price list. A free consultation and trial session produce a real quote, subject to tutor availability. For a relocating family, the useful question is how many sessions are needed, not the hourly rate alone.
 
 | Pattern | Sessions | Best for | Rough market range per month |
 |---|---|---|---|
@@ -304,7 +304,7 @@ All private schools in the UAE teach Arabic, Islamic Education and Social or Mor
 
 ### How much does tutoring cost for a child who has just moved?
 
-Market rates in Dubai and Abu Dhabi run roughly AED 150-300 an hour for a qualified online tutor, with IB and IGCSE specialists often higher, according to published rate surveys. A weekly one-hour pattern is roughly AED 600-1,200 a month. IB Gram does not publish a fixed price list, so ask for a quote in the free consultation and use the trial session to judge fit.
+Market rates in Dubai and Abu Dhabi run roughly AED 150-300 an hour for a qualified online tutor, with IB and IGCSE specialists often higher, according to rates published by tutoring providers and cost-guide sites. A weekly one-hour pattern is roughly AED 600-1,200 a month. IB Gram does not publish a fixed price list, so ask for a quote in the free consultation and use the trial session to judge fit.
 
 ### Is it safe to hire my child's own teacher as a tutor?
 

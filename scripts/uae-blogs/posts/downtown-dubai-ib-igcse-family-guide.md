@@ -192,7 +192,7 @@ Support follows the age and the programme, so match the format to the stage. A y
 | DP1 | The jump in depth and independence | Subject specialists and organisation | Weekly in weak subjects |
 | DP2 | Coursework deadlines, mocks and the May session | Mock repair, past papers, targeted revision | Weekly, with extra sessions in the last term |
 
-The [best time to start IB tutoring in Dubai](/blog/uae/best-time-to-start-ib-tutoring-dubai/) is candid about when help earns its cost and when it does not. For the cost itself, market rates in Dubai run roughly AED 150-300 an hour for a qualified online tutor, and IB, IGCSE and A Level specialists are commonly quoted from about AED 200 to AED 450 or more. One published market estimate puts weekly one-hour sessions at roughly AED 600 to 1,200 a month in the mid range and AED 1,000 to 2,000 or more for a specialist in an exam year. The [IB home tutor fees guide](/blog/uae/ib-home-tutor-fees-in-dubai/) and [IGCSE tutor fees guide](/blog/uae/igcse-tutor-fees-in-dubai/) explain the arithmetic, and the [tutoring budget planning guide](/blog/uae/tutoring-budget-planning-aed/) shows how to allocate it across subjects.
+The [best time to start IB tutoring in Dubai](/blog/uae/best-time-to-start-ib-tutoring-dubai/) is candid about when help earns its cost and when it does not. For the cost itself, market rates in Dubai run roughly AED 150-300 an hour for a qualified online tutor, and IB, IGCSE and A Level specialists are commonly quoted from about AED 200 to AED 450 or more. Bestimate's 2026 Dubai tutoring-cost guide puts weekly one-hour sessions at roughly AED 600 to 1,200 a month in the mid range and AED 1,000 to 2,000 or more for a specialist in an exam year. The [IB home tutor fees guide](/blog/uae/ib-home-tutor-fees-in-dubai/) and [IGCSE tutor fees guide](/blog/uae/igcse-tutor-fees-in-dubai/) explain the arithmetic, and the [tutoring budget planning guide](/blog/uae/tutoring-budget-planning-aed/) shows how to allocate it across subjects.
 
 :::donut A suggested split of a Downtown student's weekly study time in an exam term (illustrative)
 School homework and coursework | 40 | 40%
@@ -244,6 +244,7 @@ These guides cover neighbouring communities, school choice and the practicalitie
 
 - [Dubai Creek Harbour family guide](/blog/uae/dubai-creek-harbour-ib-igcse-family-guide/): the newer waterfront district to the east, school commutes and apartment study set-ups.
 - [Jumeirah Lakes Towers family guide](/blog/uae/jlt-ib-igcse-family-guide/): tower living on the other side of the city and what it means for lessons.
+- [Palm Jumeirah family guide](/blog/uae/palm-jumeirah-ib-igcse-family-guide/): island school runs, traffic windows and fitting IB and IGCSE lessons around them.
 - [Dubai Hills Estate family guide](/blog/uae/dubai-hills-estate-ib-igcse-family-guide/): a villa-and-park community with its own school and tutoring logistics.
 - [Al Barsha family guide](/blog/uae/al-barsha-ib-igcse-family-guide/): a dense school area with a mix of curricula.
 - [Jumeirah Village Circle family guide](/blog/uae/jvc-ib-igcse-family-guide/): school runs across Al Khail Road and apartments as study spaces.

@@ -45,7 +45,7 @@ The inspection rating is the part most parents see. ADEK inspects schools and re
 
 Fees are the second visible part. Schools publish their fees, and changes go through ADEK's approval process rather than being set freely each year. What a fee covers, and what it leaves out (uniform, transport, trips, exam entries, after-school activities), varies between schools, so ask for the full list before comparing two schools on the headline figure.
 
-The less visible part is policy. ADEK's policies shape how a school handles admissions paperwork, attendance, students who need learning support, and the conduct of its staff, including, as reported in the press, a rule against teachers giving paid private tutoring to students at their own school. ADEK publishes its policies and school information on [its own website](https://www.adek.gov.ae/); when a school says "ADEK requires this", that is where to check.
+The less visible part is policy. ADEK's policies shape how a school handles admissions paperwork, attendance, students who need learning support, and the conduct of its staff, including, as reported in the press, a rule against teachers tutoring students at their own school. ADEK publishes its policies and school information on [its own website](https://www.adek.gov.ae/); when a school says "ADEK requires this", that is where to check.
 
 ## Which curricula can you choose from in Abu Dhabi?
 
@@ -232,7 +232,7 @@ Sunday | 100 | 2.5 h
 A plan to adapt, not a statistic; CAS, sport and family time come first on some days.
 :::
 
-Rules matter here, and families should know them. Private tutoring in the UAE requires the MoHRE private tutor work permit, introduced by a 2023 ministerial resolution, which is free and valid for two years; individuals tutoring without one face penalties under the applicable laws. As reported in the press, Abu Dhabi's ethics rules for school staff bar teachers from paid private tutoring of students at their own school, and the permit's code of conduct carries a similar restriction, so a family should never hire a child's own teacher privately. The [private tutor work permit guide](/blog/uae/private-tutor-work-permit-uae-explained/) explains the permit for parents and tutors alike.
+Rules matter here, and families should know them. Private tutoring in the UAE requires the MoHRE private tutor work permit, introduced by a 2023 ministerial resolution, which is free and valid for two years; individuals tutoring without one face penalties under the applicable laws. As reported in the press, Abu Dhabi's ethics rules for school staff bar teachers from tutoring students at their own school, and the permit's code of conduct carries a similar restriction, so a family should never hire a child's own teacher privately. The [private tutor work permit guide](/blog/uae/private-tutor-work-permit-uae-explained/) explains the permit for parents and tutors alike.
 
 Coursework has rules of its own. In the IB, internal assessments, the Extended Essay and the TOK essay must be the student's own work; a tutor may teach, question and point to a criterion, and must never write, rewrite or edit the submission. IB Gram does not offer coursework writing in any form.
 
@@ -302,7 +302,7 @@ Yes, if the school has a vacancy in that year group. Mid-year moves are common i
 
 ### Does my child have to study Arabic at an international school in Abu Dhabi?
 
-Yes, Arabic is part of the national baseline every private school follows, whatever its curriculum. Native speakers and learners are taught in different streams, and placement is based on background and level. Islamic Education is taught to Muslim students, and social studies with moral and cultural education is taught to all. Ask the school how a new arrival with no Arabic is placed and supported, and whether any exemption rule applies to a late arrival, because the first year needs a realistic plan.
+Yes, Arabic is part of the national baseline every private school follows, whatever its curriculum. Native speakers and learners are taught in different streams, and placement is based on background and level. Islamic Education is taught to Muslim students, and social studies with moral and cultural education is taught to all. ADEK's School Curriculum Policy says exemptions from teaching the Ministry of Education subjects are not authorized, so ask the school how a new arrival with no Arabic is placed and supported rather than whether they can skip it, because the first year needs a realistic plan.
 
 ### Do we need an attested transfer certificate to enrol in Abu Dhabi?
 
@@ -318,7 +318,7 @@ Yes, for individuals who hold the MoHRE private tutor work permit. The permit is
 
 ### Can my child's own teacher tutor them privately in Abu Dhabi?
 
-No, that is the arrangement to avoid. As reported in the press, Abu Dhabi's professional-ethics rules for school staff bar teachers from giving paid private tutoring to students at their own school, and the permit's code of conduct carries a similar restriction. Beyond the rules, it creates a conflict of interest around marking and predicted grades. If your child needs help in a subject, look for someone with no connection to the school.
+No, that is the arrangement to avoid. As reported in the press, Abu Dhabi's professional-ethics rules for school staff bar teachers from tutoring students at their own school, and the permit's code of conduct carries a similar restriction. Beyond the rules, it creates a conflict of interest around marking and predicted grades. If your child needs help in a subject, look for someone with no connection to the school.
 
 ### How much does IB or IGCSE tutoring cost in Abu Dhabi?
 

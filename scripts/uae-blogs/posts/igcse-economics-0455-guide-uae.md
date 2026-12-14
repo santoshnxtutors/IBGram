@@ -29,7 +29,7 @@ A*-G | Grade scale
 
 It suits students who like arguing a case with evidence, can write a clear paragraph under time pressure, and are comfortable with percentages and simple graphs. Students heading for IB Economics, IB Business Management, A Level Economics or a later business, finance or policy degree get a real head start from it. It suits less well a student who avoids extended writing, because seven-tenths of the grade is written.
 
-Many UAE students choose between Economics 0455 and Business Studies 0450 in Year 9, and some take both. The [IGCSE Business Studies 0450 guide](/blog/uae/igcse-business-studies-0450-uae/) explains the business side, and the [IGCSE subject choices guide for UAE schools](/blog/uae/igcse-subject-choices-uae/) covers how options fit together, including the Ministry of Education's five-subject equivalency rule. For how that rule counts subjects, read [MoE equivalency for IGCSE students](/blog/uae/moe-equivalency-for-igcse-students/).
+Many UAE students choose between Economics 0455 and Business 0264 (formerly Business Studies 0450) in Year 9, and some take both. The [IGCSE Business 0264 (formerly Business Studies 0450) guide](/blog/uae/igcse-business-studies-0450-uae/) explains the business side, and the [IGCSE subject choices guide for UAE schools](/blog/uae/igcse-subject-choices-uae/) covers how options fit together, including the Ministry of Education's five-subject equivalency rule. For how that rule counts subjects, read [MoE equivalency for IGCSE students](/blog/uae/moe-equivalency-for-igcse-students/).
 
 ## The two papers, side by side
 
@@ -300,7 +300,7 @@ Subject pages by emirate: [IGCSE Economics 0455 tutoring in Dubai](/uae/dubai/ca
 
 No more than most IGCSE options, provided the student writes reasonably well. The course starts from first principles, scarcity and choice, so no prior knowledge is assumed. The difficulty is in the writing: turning a correct idea into a linked chain of reasoning and a supported judgement. Students who read widely and argue at the dinner table usually adapt fastest. Students who prefer short, fixed answers find Paper 2 harder at first and need deliberate practice with marked answers from Year 10.
 
-### Should my child take Economics 0455 or Business Studies 0450?
+### Should my child take Economics 0455 or Business 0264 (formerly Business Studies 0450)?
 
 Choose Economics for a student drawn to how markets, governments and countries behave, and Business for one more interested in how individual firms are run. There is overlap, in markets and costs for example, but Economics leans on diagrams and policy, while Business leans on case studies of firms, marketing and finance. Both suit later IB or A Level choices. Some students take both, which works if the timetable allows and the student enjoys writing.
 

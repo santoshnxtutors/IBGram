@@ -111,7 +111,7 @@ What to do with that compressed window:
 - **Protect sleep first.** A tired Year 11 student revises badly. If the school run starts early, the evening ends early, and tutoring that pushes bedtime later is a bad trade.
 - **Use the journey for low-effort tasks.** Flashcards, vocabulary, listening to a recorded explanation. Not essays or maths problems, which need a desk.
 - **Front-load the weekend.** The UAE weekend is Saturday and Sunday, and most schools also run a short Friday. A Saturday-morning online lesson, when the student is fresh, is often worth two tired weekday ones. The [UAE weekend study routine guide](/blog/uae/uae-weekend-study-routine/) shows how to shape it.
-- **Watch for two calendars.** Sharjah has at times set a different school week from the other emirates, and schools in different emirates publish different breaks. Siblings at schools in two emirates may not share holidays, so check each school's published calendar.
+- **Watch for two calendars.** Sharjah's private schools have run a four-day week, Monday to Thursday, since January 2022, unlike the other emirates, and schools in different emirates publish different breaks. Siblings at schools in two emirates may not share holidays, so check each school's published calendar.
 
 :::donut A commuting student's weekday evening (illustrative, in minutes)
 Food and rest | 60 | 60 min

@@ -161,7 +161,7 @@ Yes, if you are considering it, and ask the question openly: "Do you think outsi
 
 If a teacher thinks extra help would help, ask what topics or skills it should target, how long before you would expect to see a difference in class, and whether the teacher is happy to be told what the tutor is covering. Telling the school about a tutor is wise, especially in the coursework years, because it protects your child: teachers know that any help is teaching and feedback, not writing, and the student can explain their work as their own.
 
-Never ask a teacher at your child's school to tutor your child privately. In Abu Dhabi, ADEK's professional-ethics rules for school staff, as reported in the press, bar paid private tutoring of students at the teacher's own school, and the MoHRE private tuition work permit carries a code of conduct with a similar bar. Anyone tutoring privately in the UAE needs that permit, which is free; the [tutor red flags guide](/blog/uae/tutor-red-flags-uae-parents/) lists what to check.
+Never ask a teacher at your child's school to tutor your child privately. In Abu Dhabi, ADEK's professional-ethics rules for school staff, as reported in the press, bar tutoring students at the teacher's own school, and the MoHRE private tuition work permit carries a code of conduct with a similar bar. Anyone tutoring privately in the UAE needs that permit, which is free; the [tutor red flags guide](/blog/uae/tutor-red-flags-uae-parents/) lists what to check.
 
 If you do look for help afterwards, the [how much tutoring guide](/blog/uae/how-much-tutoring-does-my-child-need-uae/) helps size it. IB Gram's tutoring for UAE families is online and one-to-one: a family sends a query or books a free consultation, IB Gram asks about the curriculum, subject, school calendar and schedule, then shortlists tutors whose profiles are verified and fit. A trial session can be arranged first, the family can ask for a different match, and matches are subject to tutor availability. Market rates in Dubai run roughly AED 150-300 an hour for a qualified online tutor and AED 200-450 or more for IB and IGCSE specialists.
 
@@ -286,7 +286,7 @@ Ask for the evidence side by side: "The report shows a drop from last term; whic
 
 ### Is it acceptable to ask my child's teacher to tutor them privately?
 
-No. In Abu Dhabi, ADEK's ethics rules for school staff, as reported in the press, bar paid tutoring of students at the teacher's own school, and the MoHRE private tuition permit's code of conduct carries a similar bar. It also puts the teacher in a conflict when marking and predicting grades. Ask the teacher what help would be useful, then find it outside the school.
+No. In Abu Dhabi, ADEK's ethics rules for school staff, as reported in the press, bar tutoring students at the teacher's own school, and the MoHRE private tuition permit's code of conduct carries a similar bar. It also puts the teacher in a conflict when marking and predicting grades. Ask the teacher what help would be useful, then find it outside the school.
 
 ### Should I tell the school that my child has a tutor?
 

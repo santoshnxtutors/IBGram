@@ -167,7 +167,7 @@ For UK, European and many other universities, the IB is often the more natural f
 
 A switch between UAE schools needs a transfer certificate from the current school, and a move from abroad may need documents attested; the [transfer certificate attestation guide](/blog/uae/transfer-certificate-attestation-uae/) explains the steps and timing, and the [guide to mid-year school transfers in the UAE](/blog/uae/mid-year-school-transfer-uae/) covers moves during the school year.
 
-Equivalency is a separate question that matters for students planning to stay in the UAE for university or work. The Ministry of Education's published rules for the American track require English proficiency, such as a score of 5 in IELTS Academic, 61 in TOEFL iBT or 450 in the SAT reading and writing section, plus at least 450 in SAT Math. A student who switches and graduates with the IB Diploma follows the IB route instead, and no IB points threshold has been verified for this guide, so confirm current requirements directly with the [UAE Ministry of Education](https://www.moe.gov.ae/) before relying on any figure. The older [guide to the UAE equivalency certificate for IB and IGCSE students](/blog/uae/equivalency-certificate-uae-ib-igcse/) explains the process and timing.
+Equivalency is a separate question that matters for students planning to stay in the UAE for university or work. The Ministry of Education's published rules for the American track require English proficiency, such as a score of 5 in IELTS Academic, 61 in TOEFL iBT (on the 0-120 scale, which ETS still reports beside its new 1-6 scale until January 2028) or 450 in the SAT reading and writing section, plus at least 450 in SAT Math. A student who switches and graduates with the IB Diploma follows the IB route instead, and no IB points threshold has been verified for this guide, so confirm current requirements directly with the [UAE Ministry of Education](https://www.moe.gov.ae/) before relying on any figure. The older [guide to the UAE equivalency certificate for IB and IGCSE students](/blog/uae/equivalency-certificate-uae-ib-igcse/) explains the process and timing.
 
 :::checklist What to gather before switching from a US-curriculum school
 Transcripts for every high school year | With course names and levels, including Honors and AP
@@ -295,7 +295,7 @@ Mostly, yes. Strong American writers, especially those who took AP English cours
 
 ### What about equivalency with the Ministry of Education?
 
-The Ministry's equivalency rules depend on the qualification the student finishes with. The published American-track rules ask for English proficiency, such as IELTS Academic 5 or TOEFL iBT 61, and an SAT Math score of at least 450. A student graduating with the IB follows the IB route instead, so check current IB requirements with the Ministry directly, and start early, because equivalency can affect university enrolment timing in the UAE.
+The Ministry's equivalency rules depend on the qualification the student finishes with. The published American-track rules ask for English proficiency, such as IELTS Academic 5 or TOEFL iBT 61 (0-120 scale), and an SAT Math score of at least 450. A student graduating with the IB follows the IB route instead, so check current IB requirements with the Ministry directly, and start early, because equivalency can affect university enrolment timing in the UAE.
 
 ### My child seems overwhelmed in the first month of DP1. What should we do?
 

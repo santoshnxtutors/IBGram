@@ -185,7 +185,7 @@ Not every UAE school runs 0580, and the tier question changes shape depending on
 | Cambridge IGCSE Mathematics 0580 | Core and Extended | One non-calculator and one calculator paper per tier | C |
 | Cambridge IGCSE International Mathematics 0607 | Core and Extended | Graphic display calculator on most papers; check the current syllabus | C |
 | Pearson Edexcel International GCSE Mathematics A (4MA1) | Foundation and Higher | Calculator allowed on both papers in each tier | 5 on the 9-1 scale |
-| Cambridge IGCSE Additional Mathematics 0606 | None | Calculator allowed | Not tiered; graded A* to E |
+| Cambridge IGCSE Additional Mathematics 0606 | None | Paper 1 non-calculator, Paper 2 calculator | Not tiered; graded A* to E |
 
 International Mathematics 0607 is taught in some IB-continuum and international schools because its investigative style and technology use resemble the Diploma's. The tier logic is the same: Core caps the grade, Extended opens the top. Cambridge also publishes 9-1 graded versions of some IGCSE syllabuses under different codes, so check the code on your child's statement of entry before comparing grades with a friend at another school. The [Cambridge vs Edexcel IGCSE guide](/blog/uae/cambridge-vs-edexcel-igcse-uae/) explains why two schools on the same street can run different boards.
 
@@ -246,7 +246,7 @@ The rates below describe the UAE market as tutoring providers and published rate
 | IGCSE specialist with exam-year experience | 200-450+ | Worth it for a late, high-stakes switch |
 | In-home visit, including travel | 180-500 | Not something IB Gram offers in the UAE |
 
-One published 2026 rate guide put weekly one-hour sessions at roughly AED 600-1,200 a month in the mid-market. As illustrative arithmetic, a 16-week bridge with one guided hour a week at AED 200 comes to AED 3,200. A family that only needs the trial papers marked and talked through might need three or four sessions. The older [IGCSE tutor fees guide for Dubai](/blog/uae/igcse-tutor-fees-in-dubai/) shows how per-subject costs add up across a Year 11 timetable.
+Bestimate's 2026 Dubai tutoring-cost guide put weekly one-hour sessions at roughly AED 600-1,200 a month in the mid-market. As illustrative arithmetic, a 16-week bridge with one guided hour a week at AED 200 comes to AED 3,200. A family that only needs the trial papers marked and talked through might need three or four sessions. The older [IGCSE tutor fees guide for Dubai](/blog/uae/igcse-tutor-fees-in-dubai/) shows how per-subject costs add up across a Year 11 timetable.
 
 IB Gram's own process is simple. You send a query or book a free consultation; IB Gram asks about the board, syllabus code, tier, school calendar and schedule; it shortlists maths tutors whose profiles are verified and who fit; a trial session can be arranged before you commit; and you can ask for a different match. Matching is subject to tutor availability. Many tutors work from India, 1.5 hours ahead of the UAE, which makes after-school slots straightforward. No tutor can guarantee a grade, and a tier decision should never rest on anyone's promise of one.
 

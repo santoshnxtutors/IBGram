@@ -166,7 +166,7 @@ Abu Dhabi has its own regulator, its own school-quality framework and some rules
 |---|---|---|
 | ADEK | Licensing, supervision and inspection of private schools in Abu Dhabi and Al Ain | The authority to check for a school's status and rating |
 | MoHRE private tuition permit | Work permit for individuals offering private tuition in the UAE | Issued free of charge, introduced by Ministerial Resolution No. 710 of 2023; a family can ask a tutor about it |
-| ADEK staff conduct | Press reports say ADEK's professional-ethics rules bar school staff from paid private tutoring of students at their own school | Do not ask your child's own teacher to tutor them privately; verify against current ADEK policy |
+| ADEK staff conduct | Press reports say ADEK's professional-ethics rules bar school staff from tutoring students at their own school | Do not ask your child's own teacher to tutor them privately; verify against current ADEK policy |
 | Ministry of Education equivalency | Recognition of secondary certificates for UAE purposes | A paperwork step families sometimes meet late; see the equivalency guides |
 
 The permit and its conditions are explained in the [private tutor work permit guide](/blog/uae/private-tutor-work-permit-uae-explained/), and the equivalency steps in the [MoE equivalency for IGCSE students guide](/blog/uae/moe-equivalency-for-igcse-students/) and the [equivalency certificate guide](/blog/uae/equivalency-certificate-uae-ib-igcse/). None of these is something IB Gram performs or guarantees for a family; each is a process run by the relevant authority, and the right step is to check the official channel.
@@ -271,7 +271,7 @@ Individuals who offer private tuition in the UAE need a private tuition work per
 
 ### Can my child's own teacher tutor them privately?
 
-You should not ask them to. Press reports describe ADEK's professional-ethics rules for Abu Dhabi school staff as barring paid private tutoring of students enrolled at their own school, and the MoHRE permit carries its own code of conduct. Verify the wording against the current ADEK policy. Beyond the rules, a teacher who is paid by the family and also marks the child's work is in an awkward position. Choose a tutor who has no role in your child's school.
+You should not ask them to. Press reports describe ADEK's professional-ethics rules for Abu Dhabi school staff as barring tutoring students enrolled at their own school, and the MoHRE permit carries its own code of conduct. Verify the wording against the current ADEK policy. Beyond the rules, a teacher who is paid by the family and also marks the child's work is in an awkward position. Choose a tutor who has no role in your child's school.
 
 ### What should a mid-year arrival do first?
 

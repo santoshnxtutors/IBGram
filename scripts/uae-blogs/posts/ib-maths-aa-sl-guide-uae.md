@@ -115,7 +115,7 @@ Under the guide first assessed in 2021, IB Maths AA SL is assessed by Paper 1 (9
 |---|---|---|---|---|---|
 | Paper 1 | 90 minutes | Not allowed | 80 | 40% | Exact work, algebraic fluency, clean method |
 | Paper 2 | 90 minutes | GDC required | 80 | 40% | Modelling, graphs, statistics, efficient technology use |
-| Exploration | Written over the course | Any | 20 | 20% | Mathematical communication, personal engagement, reflection, use of mathematics |
+| Exploration | Written over the course | Any | 20 | 20% | Presentation, mathematical communication, personal engagement, reflection, use of mathematics |
 
 Two features of the mark scheme change how you should write. First, marks are tagged by type: method marks (M), accuracy marks (A) and reasoning marks (R), with follow-through allowed in many questions so that an early slip does not destroy every later mark. You earn method marks only for working the examiner can see. Second, unless a question says otherwise, numerical answers should be exact or correct to three significant figures, so the tower question above ends at 987 m. Round only at the end: a final answer built on a value rounded too early can lose the accuracy mark even when the method is right.
 
@@ -293,7 +293,7 @@ If you want course-specific support in your emirate, the [Dubai AA SL tutor page
 
 ## What does AA SL support cost at market rates in AED?
 
-Market rates for a qualified online IB tutor in the UAE run roughly AED 150 to 300 an hour, and for an IB specialist roughly AED 200 to 450 or more, according to published rate surveys and agency pages. These are market figures, not an IB Gram price list; IB Gram's own arrangements come out of the consultation.
+Market rates for a qualified online IB tutor in the UAE run roughly AED 150 to 300 an hour, and for an IB specialist roughly AED 200 to 450 or more, according to rates published by tutor agencies and cost-guide sites. These are market figures, not an IB Gram price list; IB Gram's own arrangements come out of the consultation.
 
 The arithmetic for an AA SL student depends on how often you meet. The table multiplies a four-week month by the specialist band, to help you plan a term.
 

@@ -49,7 +49,7 @@ A student who also loves drawing sometimes hesitates between DT and Visual Arts.
 
 The course is assessed through written examinations, which UAE schools sit in the May session, and an internally assessed design project that the teacher marks and the IB moderates. Under the previous guide the project was the largest single component, and it still settles a big share of the grade before the exam season starts. Exact weightings depend on your guide's version.
 
-In that older guide, the design project carried 40% of the final grade at both levels, and the written papers mixed multiple-choice, data-based, short-answer and extended-response questions, with an extra paper at HL. The revised course drops that third paper, so SL and HL students both sit Paper 1 and Paper 2 alongside the project; do not assume the old percentage split carries over. Spend ten minutes in the first fortnight of DP1 reading the assessment outline in your own guide, and copy the weightings onto the inside cover of your notebook. The [IB's Diploma Programme pages](https://www.ibo.org/programmes/diploma-programme/) describe the subject groups and the core if you want the wider frame.
+In that older guide, the design project carried 40% of the final grade at both levels, and the written papers mixed multiple-choice, data-based, short-answer and extended-response questions, with an extra paper at HL. The revised course drops that third paper, so SL and HL students both sit Paper 1 and Paper 2 alongside the project; do not assume the old percentage split carries over. Published summaries of the revised guide put the project at 40% at SL and 30% at HL, with Paper 1 (multiple choice) at 20% and 25% and Paper 2 at 40% and 45%. Spend ten minutes in the first fortnight of DP1 reading the assessment outline in your own guide, and copy the weightings onto the inside cover of your notebook. The [IB's Diploma Programme pages](https://www.ibo.org/programmes/diploma-programme/) describe the subject groups and the core if you want the wider frame.
 
 Whatever the version, three facts hold. The project is the one component the student controls, it unfolds over many months rather than one week, and it is where outside help is most tightly limited by integrity rules, which this guide returns to below.
 
@@ -72,13 +72,13 @@ The command terms deserve attention early because DT papers use the same vocabul
 
 ## Standard Level or Higher Level: what actually changes?
 
-HL adds 90 recommended teaching hours and additional higher level content, which the HL papers also examine, while the design project is required at both levels. SL suits a student using DT as their science or as a supporting subject. HL suits a student building towards architecture, product design or a design-led engineering course, where depth and portfolio material matter.
+HL adds 90 recommended teaching hours, spent on the same three themes in greater depth and examined in longer papers, while the design project is required at both levels. The revised course has no separate HL extension topics or HL-only Paper 3. SL suits a student using DT as their science or as a supporting subject. HL suits a student building towards architecture, product design or a design-led engineering course, where depth and portfolio material matter.
 
 :::compare Design Technology at SL and HL
 Question | Standard Level | Higher Level
 Recommended teaching hours | 150 | 240
-Content | The core topics | The core plus additional higher level material
-Written papers | Paper 1 and Paper 2 | Paper 1 and Paper 2, also covering the HL material
+Content | The three themes | The same three themes in greater depth
+Written papers | Paper 1 and Paper 2 | Paper 1 and Paper 2, both longer than at SL
 Design project | Required | Required
 Typical fit | DT as the student's science or a supporting subject | Architecture, product design, design-led engineering
 :::

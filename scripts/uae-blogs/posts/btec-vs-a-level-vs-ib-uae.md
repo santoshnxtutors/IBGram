@@ -55,7 +55,7 @@ Source: Dubai Media Office summary of the private school sector; the last row is
 
 The numbers explain why A Level is the default sixth-form route in many UAE families' minds: most British-curriculum schools run IGCSE to Year 11 and then A Level in Years 12 and 13. They do not say which of those schools offer BTEC, which is a smaller list and changes by school. A family cannot assume that a British school has a BTEC sixth form because it has an A Level one. Ask the sixth-form office for the exact qualification names, sizes and subject areas on offer this year.
 
-Abu Dhabi and the other emirates have their own mix, and ADEK, KHDA, SPEA and the Ministry of Education each oversee their schools without prescribing one sixth-form route. The [guide to IB and IGCSE education in Abu Dhabi](/blog/uae/ib-igcse-education-guide-abu-dhabi/) and the [guide to British curriculum to IB switching](/blog/uae/british-curriculum-to-ib-switch-uae/) give the emirate view.
+Abu Dhabi and the other emirates have their own mix, and ADEK, KHDA, SPEA, the Ras Al Khaimah Department of Knowledge and the Ministry of Education each oversee their schools without prescribing one sixth-form route. The [guide to IB and IGCSE education in Abu Dhabi](/blog/uae/ib-igcse-education-guide-abu-dhabi/) and the [guide to British curriculum to IB switching](/blog/uae/british-curriculum-to-ib-switch-uae/) give the emirate view.
 
 ## How are the three assessed, and what does that do to a student's year?
 

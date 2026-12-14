@@ -196,7 +196,7 @@ English formats | 2 | 2 h
 Illustrative only. Weight the hours towards the gaps your child's new school identifies.
 :::
 
-While the family is still in the UAE, market rates for a qualified online subject tutor run roughly AED 150-300 an hour, and IB or IGCSE specialists commonly charge AED 200-450 or more, based on rates published by UAE providers and rate surveys reviewed in October 2026. These are market figures, not IB Gram prices.
+While the family is still in the UAE, market rates for a qualified online subject tutor run roughly AED 150-300 an hour, and IB or IGCSE specialists commonly charge AED 200-450 or more, based on rates published by UAE providers and cost-guide sites reviewed in October 2026. These are market figures, not IB Gram prices.
 
 | Type of help | Typical UAE market rate | Use it for |
 |---|---|---|
@@ -277,7 +277,7 @@ It is a family decision, but for a student in Year 11 or DP2 it often protects t
 
 ### How much does tutoring cost before we leave the UAE?
 
-Market rates for a qualified online subject tutor run roughly AED 150-300 an hour, and IB or IGCSE specialists commonly charge AED 200-450 or more, based on published provider rates and rate surveys. A focused block of eight to ten weekly sessions before a move usually does more than open-ended lessons. Ask any tutor for a plan tied to the destination school's requirements.
+Market rates for a qualified online subject tutor run roughly AED 150-300 an hour, and IB or IGCSE specialists commonly charge AED 200-450 or more, based on published provider rates and cost-guide sites. A focused block of eight to ten weekly sessions before a move usually does more than open-ended lessons. Ask any tutor for a plan tied to the destination school's requirements.
 
 ### Can the same tutor continue after we move to India?
 

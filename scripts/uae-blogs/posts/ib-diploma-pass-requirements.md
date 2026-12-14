@@ -187,7 +187,7 @@ A pass is one of three separate decisions, and families often confuse them. The 
 | Gatekeeper | What it decides | Where the points come in | Where to check |
 |---|---|---|---|
 | The IB | Whether the diploma is awarded | The 24-point rule and the failing conditions | The school's DP coordinator; [ibo.org](https://www.ibo.org/programmes/diploma-programme/) |
-| UAE Ministry of Education | Whether the certificate is treated as equivalent for UAE routes that require it | We do not publish an IB points threshold; the figure must be read from the Ministry's own pages | [moe.gov.ae](https://www.moe.gov.ae/) |
+| UAE Ministry of Education | Whether the certificate is treated as equivalent for UAE routes that require it | The 2024-25 guide accepts the full Diploma, or six course certificates at grade 3+ totalling 21; confirm the current edition | [moe.gov.ae](https://www.moe.gov.ae/) |
 | The university | Whether an offer is met | Total points and named HL grades, as the university writes them | The offer letter and the admissions office |
 
 The Ministry's published equivalency rules for British-curriculum students are specific about subjects and grades. For the IB, a parent should read the current requirement on the Ministry's own site or ask the school, rather than rely on a number from a forum. The [equivalency certificate guide for IB and IGCSE students](/blog/uae/equivalency-certificate-uae-ib-igcse/) explains the process and the reason timing catches families out, and the [guide on whether the IB is recognised in the UAE](/blog/uae/ib-university-recognition-in-uae/) separates recognition, equivalency and admission.
@@ -289,7 +289,7 @@ It depends on the university and the course, and competitive courses ask for mor
 
 ### Does the UAE Ministry of Education require a minimum IB score for equivalency?
 
-The Ministry sets its own equivalency requirements, and an IB points figure is not something this guide will state without a Ministry source. Read the current requirement on the Ministry's website, or ask your school's counsellor. For the British track the published rules count five subjects at set grades; the IB route is separate and must be verified.
+Not a separate one for the full Diploma. The Ministry's 2024-2025 equivalency guide for private schools accepts the IB Diploma itself as one track, so the 24-point minimum is the IB's own award rule rather than an extra Ministry threshold. A second track accepts six IB course certificates, including English, Mathematics and a science, each at grade 3 or above with at least 21 points in total. No newer edition of the guide has been found, so confirm the current requirement on the Ministry's website or with your school's counsellor.
 
 ### What happens if I fail one subject?
 

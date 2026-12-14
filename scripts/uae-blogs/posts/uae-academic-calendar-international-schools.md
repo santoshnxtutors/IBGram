@@ -173,7 +173,7 @@ When the government announces a holiday that falls mid-week, it sometimes moves 
 
 ## The school week: Saturday-Sunday weekend, short Friday
 
-Since January 2022, most of the UAE has worked a Monday-to-Friday week with a Saturday-Sunday weekend, and most schools finish early on Friday. Sharjah moved its government sector to a four-day week at the same time, and many Sharjah schools have Friday off as well. Check your own school's timetable, especially if you live in one emirate and your child studies in another.
+Since January 2022, most of the UAE has worked a Monday-to-Friday week with a Saturday-Sunday weekend, and most schools finish early on Friday. Sharjah moved its government and its private schools to a four-day week, Monday to Thursday, at the same time, so Sharjah schools have Friday off. Check your own school's timetable, especially if you live in one emirate and your child studies in another.
 
 The short Friday is useful. An early finish leaves a long, fresh afternoon that suits a tutoring session or a block of coursework better than a tired weekday evening, and it keeps Saturday and Sunday lighter. How to build a whole week around it, including Friday afternoons and a protected rest day, is the subject of the [UAE weekend study routine guide](/blog/uae/uae-weekend-study-routine/).
 
@@ -309,7 +309,7 @@ Not necessarily. Exam boards set timetables across many countries, so an exam ma
 
 ### Does my child have school on Friday?
 
-At most UAE schools, yes, but a short day that finishes around midday. Many Sharjah schools have Friday off, following the emirate's four-day week. Some schools vary their Friday arrangements, so check the timetable, particularly if you live in one emirate and your child attends school in another.
+At most UAE schools, yes, but a short day that finishes around midday. Sharjah's private schools have Friday off, following the emirate's four-day week, and Dubai schools have had to finish by 11:30am on Fridays since January 2026. Some schools vary their Friday arrangements, so check the timetable, particularly if you live in one emirate and your child attends school in another.
 
 ### When are mock exams held in UAE schools?
 

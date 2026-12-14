@@ -213,6 +213,7 @@ Emirates Living sits among neighbours with their own school and traffic patterns
 
 - [Al Barsha](/blog/uae/al-barsha-ib-igcse-family-guide/): a dense school area with mixed curricula and an after-school rhythm of its own.
 - [Jumeirah Lakes Towers](/blog/uae/jlt-ib-igcse-family-guide/): tower living and study routines for families in apartments.
+- [Palm Jumeirah](/blog/uae/palm-jumeirah-ib-igcse-family-guide/): villa and apartment living on the island, and the school-run traffic that shapes lesson times.
 - [Dubai Hills Estate](/blog/uae/dubai-hills-estate-ib-igcse-family-guide/): another villa and townhouse community with its own set of nearby curricula.
 - [DAMAC Hills](/blog/uae/damac-hills-ib-igcse-family-guide/): suburban distances and evening timetables.
 - [Umm Suqeim](/blog/uae/umm-suqeim-ib-igcse-family-guide/): established schools and beach-side routines.

@@ -163,7 +163,7 @@ A judgement for planning, not a measured figure. A student who already builds sp
 
 Use those proportions when a week is short. A student with two free hours should spend them on a spreadsheet or database task under time, not on making a slideshow look nicer. The [IGCSE past papers strategy](/blog/uae/igcse-past-papers-strategy/) explains how to use papers as diagnosis rather than repetition, and for ICT that means attempting a practical paper with its real source files, which your school's ICT department holds. A practical paper without its files cannot be attempted properly, so ask your teacher for both together.
 
-Spreadsheet fluency also pays off outside ICT. The [IGCSE Business Studies 0450 guide](/blog/uae/igcse-business-studies-0450-uae/) and the [IGCSE Accounting 0452 guide](/blog/uae/igcse-accounting-0452-uae/) both involve calculations that a student comfortable with spreadsheets checks faster and with fewer errors.
+Spreadsheet fluency also pays off outside ICT. The [IGCSE Business 0264 (formerly Business Studies 0450) guide](/blog/uae/igcse-business-studies-0450-uae/) and the [IGCSE Accounting 0452 guide](/blog/uae/igcse-accounting-0452-uae/) both involve calculations that a student comfortable with spreadsheets checks faster and with fewer errors.
 
 ## A two-year plan that fits the UAE school year
 

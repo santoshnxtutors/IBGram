@@ -156,7 +156,7 @@ The most useful signals are specific. Two consecutive assessments below target i
 
 Online tutoring suits Year 10 particularly well. A student can have a one-hour session after school without a car journey, the tutor can share a whiteboard and work through a past paper question live, and the session can be recorded for later revision. The tutor can also be a specialist in the exact syllabus, Cambridge 0580, Edexcel 4MA1 or the relevant science, instead of whoever lives nearby. The IB Gram process is that a family sends a query or books a free consultation; IB Gram asks about board, programme, level, subject, school calendar and schedule; it shortlists tutors whose profiles are verified and who fit; a trial session can be arranged before the family commits; and the family can ask for a different match. Availability is subject to tutor availability.
 
-Cost is a legitimate question, and the figures below are market rates quoted as the market, not as an IB Gram price. In Dubai, qualified online tutors run roughly AED 150 to 300 an hour, and IGCSE specialists at the upper end of that range or above. One published market estimate puts weekly one-hour sessions at roughly AED 240 to 600 a month at the budget end and AED 600 to 1,200 a month in the mid band.
+Cost is a legitimate question, and the figures below are market rates quoted as the market, not as an IB Gram price. In Dubai, qualified online tutors run roughly AED 150 to 300 an hour, and IGCSE specialists at the upper end of that range or above. Bestimate's 2026 Dubai tutoring-cost guide puts weekly one-hour sessions at roughly AED 240 to 600 a month at the budget end and AED 600 to 1,200 a month in the mid band.
 
 | Pattern | Sessions per week | What it fits | Rough monthly bill at the mid band |
 |---|---|---|---|
@@ -282,7 +282,7 @@ Maths and the sciences are the most common, because they build on previous topic
 
 ### How much does Year 10 IGCSE tutoring cost in AED?
 
-Market rates in Dubai run roughly AED 150 to 300 an hour for a qualified online tutor, with specialists higher. One published estimate puts weekly one-hour sessions at roughly AED 600 to 1,200 a month in the mid band. IB Gram does not publish a price list in this guide; the free consultation is the place to talk through rates and the number of sessions.
+Market rates in Dubai run roughly AED 150 to 300 an hour for a qualified online tutor, with specialists higher. Bestimate's 2026 Dubai tutoring-cost guide puts weekly one-hour sessions at roughly AED 600 to 1,200 a month in the mid band. IB Gram does not publish a price list in this guide; the free consultation is the place to talk through rates and the number of sessions.
 
 ### Can a tutor help with IGCSE coursework?
 

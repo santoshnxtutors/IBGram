@@ -188,7 +188,7 @@ Predicted grades carry the most risk in subjects where one component is hard to 
 | Sciences | Data-based and extended questions differ from class tests | Past-paper style practice; see the [physics HL guide](/blog/uae/ib-physics-hl-guide-uae/) |
 | Languages and English | Orals and written tasks are judged against subtle descriptors | Recorded practice and criterion-based feedback |
 | Humanities and economics | Essay technique matters as much as knowledge | Planned essays marked against the criteria |
-| Group 6 arts | Portfolio and exhibition work is judged against broad descriptors and often finished late; Visual Arts also has a newer guide for recent cohorts | Regular, documented feedback against the guide your school is using |
+| Group 6 arts | Portfolio and studio work is judged against broad descriptors and often finished late; Visual Arts is on a new guide, first assessed in 2027, with resolved artworks in place of the old exhibition | Regular, documented feedback against the guide your school is using |
 | TOK and Extended Essay | Core grades can alter the total by up to three points | Meet supervisor deadlines; see the [bonus points guide](/blog/uae/ib-bonus-points-tok-ee-matrix/) |
 
 Students entitled to access arrangements such as extra time should ensure those are in place before assessments that feed predictions; the [access arrangements guide](/blog/uae/ib-access-arrangements-uae/) explains the evidence a UAE school needs.

@@ -170,7 +170,7 @@ Recordings and shared whiteboard | Usually available | Depends on the tutor
 Permit check | Ask any tutor; verified profiles on IB Gram | Ask for the MoHRE private tuition permit
 :::
 
-The point is not that online is better in every case, but that for a niche subject the pool of local tutors is small, and distance is no barrier to a specialist on video. If the school's own teacher is the only one for a subject, ADEK's ethics rules, as reported in the press, bar Abu Dhabi school staff from giving paid private tutoring to students at their own school. Verify the current policy with the school, and never arrange paid lessons with your child's own teacher.
+The point is not that online is better in every case, but that for a niche subject the pool of local tutors is small, and distance is no barrier to a specialist on video. If the school's own teacher is the only one for a subject, ADEK's ethics rules, as reported in the press, bar Abu Dhabi school staff from tutoring students at their own school. Verify the current policy with the school, and never arrange paid lessons with your child's own teacher.
 
 Where the gap is in a core subject, ask the school first. Some schools offer support classes or online partnerships, and a good coordinator will tell you what exists. The [guide to choosing an IB tutor](/blog/uae/how-to-choose-an-ib-tutor-in-dubai/), written for Dubai but applicable anywhere in the UAE, sets out what to check in a tutor before booking.
 
@@ -206,7 +206,7 @@ If the first few sessions do not work, change something before concluding it doe
 
 ## What does tutoring cost for a family here, in AED?
 
-Market rates for a qualified online IB or IGCSE tutor in the UAE run roughly AED 150 to 300 an hour, and IB and IGCSE specialists roughly AED 200 to 450 or more, according to published rate surveys and agency pages. Budget tutors charge less; premium named tutors charge more. These are market figures, not an IB Gram price list.
+Market rates for a qualified online IB or IGCSE tutor in the UAE run roughly AED 150 to 300 an hour, and IB and IGCSE specialists roughly AED 200 to 450 or more, according to rates published by tutor agencies and cost-guide sites. Budget tutors charge less; premium named tutors charge more. These are market figures, not an IB Gram price list.
 
 | Plan | Sessions in a four-week month | Qualified tutor (AED 150-300 per hour) | Specialist (AED 200-450 per hour) |
 |---|---|---|---|
@@ -254,7 +254,7 @@ No. Online tutoring runs over live video, so distance from the city makes no dif
 
 ### Can my child's school teacher tutor them privately?
 
-You should not arrange it. As reported in the press, ADEK's professional-ethics rules for private school staff prohibit teachers from giving paid private tutoring to students at their own school, and the MoHRE permit's code of conduct bars tutors from serving students at their own school. Check the current policy with the school. A tutor who is unconnected with the school avoids the issue.
+You should not arrange it. As reported in the press, ADEK's professional-ethics rules for private school staff prohibit teachers from tutoring students at their own school, and the MoHRE permit's code of conduct bars tutors from serving students at their own school. Check the current policy with the school. A tutor who is unconnected with the school avoids the issue.
 
 ### How much does IB or IGCSE tutoring cost in Abu Dhabi?
 

@@ -104,19 +104,19 @@ The slip in the essay row is worth dwelling on. Students who arrive at the essay
 
 ## What the Extended Essay contributes
 
-The Extended Essay is an independent research essay of up to 4,000 words, expected to take around 40 hours. It is supervised by a teacher at the student's own school, with reflections on the process recorded along the way. It is written in one DP subject or as an interdisciplinary essay, graded A to E, and the grade combines with TOK through the matrix.
+The Extended Essay is an independent research essay of up to 4,000 words, expected to take around 40 hours. It is supervised by a teacher at the student's own school through three formal reflection sessions, the last being the viva voce. It is written in one DP subject or as an interdisciplinary essay that integrates two DP subjects (the old World Studies essay has been folded into that pathway), graded A to E, and the grade combines with TOK through the matrix.
 
-The IB has issued a revised EE guide for first assessment in 2027, so criterion-by-criterion mark allocations are deliberately not quoted here. The version your coordinator issues is the only one that matters for your cohort. What does not change from year to year is the type of mistake that costs a grade.
+The IB has issued a revised EE guide for first assessment in May 2027, which covers both current cohorts. The essay is now marked out of 30, not 34: A Framework for the essay (6), B Knowledge and understanding (6), C Analysis and line of argument (6), D Discussion and evaluation (8) and E Reflection (4), where E assesses one reflective statement of up to 500 words written after the viva voce. Grade boundaries for the new scale will only exist after the May 2027 session. What does not change is the type of mistake that costs a grade.
 
 | Failure pattern | What it looks like | Why it costs marks |
 |---|---|---|
 | A question that is too broad | "The impact of tourism on Dubai" | The essay becomes a survey with no argument |
 | A question that cannot be argued | "What is the history of the Burj Khalifa?" | A description cannot be evaluated |
 | Sources are listed, not weighed | Every claim cited, none questioned | The essay shows research but not judgement |
-| Reflections left to the end | Every reflection written in one evening | The process evidence is thin and the supervisor cannot advise |
+| Nothing noted during the process | The reflective statement reconstructed from memory in one evening | The statement is generic, and criterion E's 4 marks slip away |
 | Running to the word limit with no conclusion | An argument that stops mid-paragraph | Examiners are not obliged to read beyond the limit |
 
-The supervisor is a teacher at the school and cannot be replaced by a tutor. A student's own EE supervisor or TOK teacher should also not be the paid tutor: in Abu Dhabi, ADEK's professional-ethics rules for private school staff, as reported in the press, bar paid private tutoring of students enrolled at the teacher's own school, and the UAE tutor work permit carries a code of conduct on the same point. Check the current policy document if you are unsure.
+The supervisor is a teacher at the school and cannot be replaced by a tutor. A student's own EE supervisor or TOK teacher should also not be the paid tutor: in Abu Dhabi, ADEK's professional-ethics rules for private school staff, as reported in the press, bar tutoring students enrolled at the teacher's own school, and the UAE tutor work permit carries a code of conduct on the same point. Check the current policy document if you are unsure.
 
 The [Extended Essay timeline guide](/blog/uae/ib-extended-essay-timeline-uae/) shows how to pace the 40 hours, and the [Extended Essay topics guide for UAE students](/blog/uae/ib-extended-essay-topics-uae/) helps with choosing a question that works. For two subject-specific starting points there are also the [Economics Extended Essay guide](/blog/uae/ib-extended-essay-economics-uae/) and the [Biology Extended Essay guide](/blog/uae/ib-extended-essay-biology-uae/).
 
@@ -199,7 +199,7 @@ TOK and the EE are assessed work. An IB tutor teaches the skills the student nee
 | Structuring an argument | Explain what a line of argument is; ask the student to explain their own | Write the outline or the paragraphs |
 | Unpacking a TOK title | Teach how to break a title into terms and claims | Provide the essay thesis |
 | Reviewing a draft | Ask questions and point to the published criteria | Edit or rewrite the student's text |
-| Reflections | Remind the student to keep them current | Write them |
+| Reflections | Remind the student to keep session notes current | Write the reflective statement |
 
 Any service that offers a finished essay is selling malpractice. It exposes the student to a failing condition, and the person selling it is not the one who bears the consequence. The UAE-specific [tutor red flags guide for parents](/blog/uae/tutor-red-flags-uae-parents/) lists the phrases to watch for.
 
@@ -240,7 +240,7 @@ The matrix and the plateau table above explain each answer.
 
 :::checklist A core tracker for DP1 and DP2
 School deadlines recorded | EE draft, EE final, TOK exhibition, TOK essay, in a family calendar
-Supervisor meetings booked | Early enough that reflection records are not rushed
+Supervisor meetings booked | Early enough that reflection sessions are not rushed
 Current grade pair written down | From school feedback or predicted grades
 Distance from E checked | A D in either component is a warning sign, whatever the points
 Research question tested | Is it arguable, narrow and answerable in 4,000 words?

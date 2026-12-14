@@ -195,15 +195,15 @@ So the rating does not change what you pay this year. It still matters for value
 
 ## Old reports, new schools and the inspection pause
 
-The inspection year on a report matters more than usual right now. No full inspection cycle ran for Dubai's private schools in 2025-26, so every rating in circulation during that year had been awarded earlier, and press reports in June 2026 described a return of oversight from 2026-27 through two kinds of visit, only one of which issues a new overall rating. The [guide to judging IB schools in Dubai](/blog/uae/best-ib-schools-in-dubai/) sets out that change in detail; confirm the current position on KHDA's own pages before relying on it.
+The inspection year on a report matters more than usual right now. KHDA paused full inspections of established Dubai private schools for two years, 2024-25 and 2025-26, so most ratings in circulation date from the 2023-24 cycle or earlier. From 2026-27 KHDA resumed quality assurance visits: a comprehensive visit publishes a new overall rating, a lighter follow-up visit gives feedback but leaves the existing rating in place, and schools get no more than 24 hours' notice. Only some schools receive a comprehensive visit in a given year. The [guide to judging IB schools in Dubai](/blog/uae/best-ib-schools-in-dubai/) sets out that change in detail; confirm the current position on KHDA's own pages before relying on it.
 
 :::timeline How Dubai's inspection regime has developed
 2008-09 | First annual cycle of Dubai Schools Inspection Bureau visits
 2015-16 | The UAE School Inspection Framework and its six-band scale in use
 2017 | Dubai Inclusive Education Policy Framework published
 2020 | Distance-learning evaluations during the pandemic
-2025-26 | No full inspection cycle; earlier ratings stay in circulation
-2026-27 | Oversight returns through two kinds of visit, as reported in June 2026
+2024-25 and 2025-26 | Two-year pause in full inspections; earlier ratings stay in circulation
+2026-27 | Quality assurance visits resume; only comprehensive visits issue a new rating
 Check khda.gov.ae for the current cycle before relying on any rating's date.
 :::
 
@@ -267,7 +267,7 @@ Use the school search on KHDA's own website, which publishes the inspection repo
 
 ### How often does KHDA inspect schools?
 
-Historically, Dubai private schools were inspected annually, but the cycle has changed recently, so always check the date on the report. No full inspection cycle ran in 2025-26, and press reports in June 2026 described two kinds of visit from 2026-27, only one of which issues a new overall rating. Confirm the current arrangement on KHDA's website before assuming any rating is recent.
+Not every year any more, so always check the date on the report. Dubai private schools were inspected annually up to 2023-24; full inspections then paused for two years, 2024-25 and 2025-26. From 2026-27 KHDA resumed quality assurance visits, choosing for each school either a comprehensive visit, which publishes a new overall rating, or a shorter follow-up visit, which does not. Confirm the current arrangement on KHDA's website before assuming any rating is recent.
 
 ### Is an Acceptable school a bad school?
 

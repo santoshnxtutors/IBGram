@@ -221,7 +221,7 @@ The best holiday tutoring is a short, focused block on one or two problems rathe
 | Qualified subject tutor, online | Roughly AED 150-300 an hour | Fixing specific weak topics before mocks |
 | IB or IGCSE specialist | Roughly AED 200-450 or more an hour | Exam technique in a weak HL subject or a tier-critical IGCSE subject |
 
-Those bands are market rates drawn from UAE tutoring providers' published prices and rate surveys reviewed in October 2026, not IB Gram prices. Five sessions at AED 250 an hour, for example, comes to AED 1,250 for the break. The [tutoring budget guide](/blog/uae/tutoring-budget-planning-aed/) helps plan spending across the year, and the [guide to how much tutoring a child needs](/blog/uae/how-much-tutoring-does-my-child-need-uae/) helps decide whether to book at all.
+Those bands are market rates drawn from UAE tutoring providers' published prices and cost-guide sites reviewed in October 2026, not IB Gram prices. Five sessions at AED 250 an hour, for example, comes to AED 1,250 for the break. The [tutoring budget guide](/blog/uae/tutoring-budget-planning-aed/) helps plan spending across the year, and the [guide to how much tutoring a child needs](/blog/uae/how-much-tutoring-does-my-child-need-uae/) helps decide whether to book at all.
 
 IB Gram works the same way in the holiday as in term. A family sends a query or books a free consultation; IB Gram asks about the board, programme, level, subject, school calendar and the student's schedule, including any travel; it then shortlists tutors whose profiles are verified and who fit. A trial session can be arranged before committing, the family can ask for a different match, and everything is subject to tutor availability. The [trial lesson checklist](/blog/uae/tutor-trial-lesson-checklist-uae/) shows how to judge the first session quickly, which matters when the break is short. Students in Dubai preparing for mocks can start from the [IB mock exam preparation page](/uae/ib-mock-exam-preparation/) or the [IGCSE mock exam preparation page](/uae/igcse-mock-exam-preparation/).
 
@@ -275,7 +275,7 @@ Not if you are specific. A few focused sessions on one or two weak topics can st
 
 ### How much does winter break tutoring cost in Dubai?
 
-Market rates run roughly AED 150-300 an hour for a qualified online subject tutor and AED 200-450 or more for an IB or IGCSE specialist, based on published provider rates and rate surveys. A focused block of three to six sessions over the break is often enough, which at AED 250 an hour comes to between AED 750 and AED 1,500. Ask any tutor for a plan with a clear end point.
+Market rates run roughly AED 150-300 an hour for a qualified online subject tutor and AED 200-450 or more for an IB or IGCSE specialist, based on published provider rates and cost-guide sites. A focused block of three to six sessions over the break is often enough, which at AED 250 an hour comes to between AED 750 and AED 1,500. Ask any tutor for a plan with a clear end point.
 
 ### Should my child do full past papers or topic questions over the break?
 

@@ -299,7 +299,7 @@ Many students do not, and an honest answer starts there. If your child is workin
 
 Chemistry tutoring pays off in four situations. The mole is not secure and every calculation topic is fragile. The student is on Extended but writing Core-level answers. The student is behind after a change of school or curriculum. Or the exam is within three months and the error log shows the same mistakes recurring.
 
-Market rates in the UAE vary by tutor experience. They are set by the market and are not IB Gram prices. The table gives the bands published by Dubai agencies and rate surveys in 2026.
+Market rates in the UAE vary by tutor experience. They are set by the market and are not IB Gram prices. The table gives the bands published by Dubai agencies and cost-guide sites in 2026.
 
 | Tutor tier | AED per hour (market) | What it usually means |
 |---|---|---|

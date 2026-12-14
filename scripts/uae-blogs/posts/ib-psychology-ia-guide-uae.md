@@ -1,396 +1,377 @@
 ---
 {
  "slug": "ib-psychology-ia-guide-uae",
- "title": "IB Psychology IA Guide for UAE Students: Design, Consent With Under-18s, Statistics and the Write-Up",
- "metaTitle": "IB Psychology IA Guide for UAE Students",
- "metaDescription": "IB Psychology IA guide for UAE students: picking a study to replicate, consent with under-18s, group roles, the right statistical test and writing each section.",
- "excerpt": "How DP students in Dubai, Abu Dhabi, Sharjah and the northern emirates plan, run and write up the Psychology internal assessment: published experiments that adapt well, consent when participants are minors, sharing a group project, choosing a test, and where outside help must stop.",
- "metaKeywords": ["IB Psychology IA", "IB Psychology internal assessment", "IB Psychology IA ideas", "IB Psychology IA ethics", "IB Psychology IA statistics", "Mann-Whitney U test IB Psychology", "IB Psychology IA help Dubai", "IB Psychology IA tutor Abu Dhabi", "IB Psychology experiment replication"],
+ "title": "IB Psychology IA Guide for UAE Students: Writing the Research Proposal, Criteria, Ethics and Method",
+ "metaTitle": "IB Psychology IA Guide: The Research Proposal (UAE)",
+ "metaDescription": "IB Psychology IA guide for UAE students on the new course: the research proposal, its four criteria, choosing a method, ethics with under-18s and the write-up.",
+ "excerpt": "On the Psychology course first assessed in 2027, the internal assessment is a research proposal: you design a study but do not run it. How DP students in Dubai, Abu Dhabi, Sharjah and the northern emirates choose a method, meet the four criteria, handle ethics and plan the year.",
+ "metaKeywords": ["IB Psychology IA", "IB Psychology internal assessment", "IB Psychology research proposal", "IB Psychology IA criteria", "IB Psychology IA new syllabus", "IB Psychology IA ideas", "IB Psychology IA ethics", "IB Psychology IA help Dubai", "IB Psychology IA tutor Abu Dhabi"],
  "tags": ["uae", "ib", "ib-dp", "coursework", "subject-guide", "online-tutoring"]
 }
 ---
 
-The IB Psychology IA is a small piece of real research. In its classic form, you take a simple experiment from published psychology, run your own version of it with people who have agreed to take part, analyse the results with descriptive and inferential statistics, and write the report alone. It is the only part of the Psychology grade built over weeks instead of sat in an exam hall, and the part where a missing consent form or the wrong statistical test can cost more than a forgotten study ever will.
+The IB Psychology IA on the current course is a research proposal. You choose a question about behaviour, design a study to investigate it using one of the methods you practised in class, and write up that design in full, but you do not carry the study out. Nobody in your sample is ever tested, and there are no results to analyse. The marks go to how well you justify the question, the method, the way data would be gathered and the limits of what the study could show.
 
-This guide is for DP Psychology students in Dubai, Abu Dhabi, Al Ain, Sharjah and the northern emirates, and for parents who keep hearing about "the experiment" at dinner. It covers choosing a study that works with the participants a UAE school can reach, consent when those participants are under 18, sharing a group project without sharing the marks of whoever did least, matching the test to the design, what each section of the report must do, and how the school year, Ramadan included, shapes the deadline. Exam papers and the studies you learn for essays belong to the [IB Psychology guide for UAE students](/blog/uae/ib-psychology-guide-uae-students/); this page stays with the investigation.
+This guide is for DP Psychology students in Dubai, Abu Dhabi, Al Ain, Sharjah and the northern emirates, and for parents who keep hearing "the proposal" at dinner and wonder what has happened to "the experiment". It covers what changed, the four criteria, how to pick a method and a question that a UAE school setting could realistically support, ethics when the people you would study are under 18, planning the data collection, writing the discussion, and how the school year, Ramadan included, shapes the deadline. Exam papers, the approaches and the contexts belong to the [IB Psychology guide for UAE students](/blog/uae/ib-psychology-guide-uae-students/); this page stays with the internal assessment.
 
-One warning first. The IB has recently revised DP Psychology, and IA advice written for the earlier edition of the subject guide, which is most of what circulates online, may not match the version your teacher hands you. The research skills here carry across editions. Criterion names, mark bands, the word limit and the list of permitted methods do not necessarily carry across, so read your teacher's copy of the current guide first and treat any figure on this page that disagrees with it as out of date. The IB's own [Diploma Programme pages](https://www.ibo.org/programmes/diploma-programme/) describe the course in general terms; the detailed guide comes through your school.
+One warning first, and it matters more than usual. The IB introduced a new Psychology guide, first taught from August 2025 and first assessed in 2027, so every student now in DP1 or DP2 is on it. Almost everything online about the Psychology IA, including most revision sites, older textbooks and tutor pages, describes the previous guide, in which students replicated a simple experiment, ran it with real participants and analysed the results. That task no longer exists. If a source tells you to collect data, run a Mann-Whitney test on your results or write an "Exploration" section, it was written for the old course. The detailed guide comes through your school, so treat your teacher's copy as the final word on anything below. The IB's own [Diploma Programme pages](https://www.ibo.org/programmes/diploma-programme/) describe the programme in general terms.
 
 If you want outside support, IB Gram matches UAE families with tutors who teach online, one-to-one, over live video. Nobody is sent to family homes anywhere in the UAE, and no tutor drafts, rewrites or polishes any part of an IA. What a good tutor does instead is set out near the end.
 
-## What is the IB Psychology IA, and what do you actually hand in?
+## What is the IB Psychology IA now, and what do you hand in?
 
-You hand in an individual written report on a simple study you planned and ran, usually with a small group, using human participants. In the previous edition of the guide, which most websites and older textbooks still describe, the study replicated a published experiment, manipulated one independent variable at two levels, and was written up in no more than 2,200 words.
+You hand in a written research proposal: a fully reasoned plan for a study you designed yourself, built on one of the four research methods met in the class practicals, which are the experiment, the interview, the observation, and the survey or questionnaire. You do not run the study. The proposal is the same task at SL and HL, carries about 20 recommended teaching hours, and is marked out of 24.
 
-That edition weighted the IA at 25% of the final grade at SL and 20% at HL, and marked it out of 22 across four criteria: Introduction, Exploration, Analysis and Evaluation. Those four labels match the four jobs any psychology report does. You say what you tested and why, explain how, show what happened, and judge what it means. This guide is organised around those jobs rather than around mark totals that your edition may have changed.
+Your Psychology teacher marks it, and the IB moderates the school's marks by checking a sample. It is worth 30% of the final grade at SL and 20% at HL. That SL figure is larger than many families expect: for a Standard Level student, the proposal decides almost a third of the subject grade, and it is the one component completed over weeks rather than in an exam hall.
 
-:::stats The classic simple experiment in four numbers
-1 | Independent variable you change on purpose
-2 | Conditions you compare
-0.05 | The usual significance threshold for p
-1 | Report per student, written alone
+:::stats The Psychology research proposal in four numbers
+24 | Total marks, across four criteria
+4 | Methods to choose from, all met in class practicals
+30% | Share of the SL grade (20% at HL)
+0 | Participants you actually test
 :::
 
-What it is not matters as much. In the classic format it is not a questionnaire about opinions, not a comparison of two groups that already differ (boys and girls, Emiratis and expats, bilinguals and monolinguals), and not a literature review with a few numbers attached. It is a test of what happens when you change one thing deliberately and hold everything else still. If your edition permits other methods, your teacher will tell you in writing; until then, design an experiment.
+What it is not matters as much. It is not a write-up of a study you ran, not a literature review with a plan tacked on, and not a questionnaire handed round the year group. It is a plan detailed enough that another student could run the study from your document, and reasoned enough that a reader understands why each choice was made. A proposal that reads like a recipe without reasons will lose marks; so will one that is all background and no design.
 
-Parents sometimes ask why such a small study carries so much weight. It is the only place the IB watches a student behave like a researcher: deciding, justifying, measuring and admitting limits. Those habits also feed the evaluation that the exam essays reward, so the IA is rarely wasted effort, even for a student who finds it tedious.
+Parents sometimes ask why a study that never happens carries so much weight. The answer is that designing research well is harder than running it. Deciding what exactly to measure, who to ask, how to protect them and what could go wrong are the judgements a researcher makes before anyone is tested, and they are the same judgements the exam papers reward when students evaluate unseen studies.
 
-## Five things to settle with your teacher before choosing a study
+## What changed from the old experimental IA?
 
-Most IA trouble in DP1 starts with an assumption. Confirm these before you fall for a design, and write the answers on the first page of your IA notebook.
+The old IA was a group experiment that students ran and analysed; the new one is an individual design document with no data. Students who have older siblings, cousins or friends who took Psychology will hear advice that was right for them and is wrong now. The comparison below sets the two side by side so a family can spot outdated guidance quickly.
+
+:::compare Old Psychology IA (last assessed 2026) versus the research proposal (first assessed 2027)
+Question | Old experimental IA | Current research proposal
+What the student does | Replicates a simple published experiment | Designs an original study but does not run it
+Methods allowed | Experiment only, one IV at two levels | Experiment, interview, observation, or survey or questionnaire
+Participants tested | Yes, usually with a small group | None
+Statistics on real results | Descriptive and inferential | No results exist to analyse
+Marks | Out of 22 | Out of 24
+Criteria | Introduction, Exploration, Analysis, Evaluation | Introduction, Research methodology, Data collection, Discussion
+Weighting at SL | 25% | 30%
+:::
+
+Three practical consequences follow. First, most of the classic "IA ideas" lists online, Stroop, Loftus and Palmer, Craik and Tulving and the rest, were lists of experiments to replicate. They are still useful as research to cite and as models of good design, but copying a published experiment is not the task. Second, the work around consent forms and data collection sessions in school has moved: the class practicals still involve real participants, but the proposal itself does not. Third, the statistics workload has largely gone from the IA. You may still need to show how data would be recorded and handled, and your teacher will tell you whether the criteria expect a planned analysis, but nobody calculates a test statistic on invented numbers.
+
+## The four criteria and what each one asks for
+
+Published summaries of the current guide describe four criteria, each worth 6 marks: A Introduction, B Research methodology, C Data collection and D Discussion. They also give an upper word limit of 2,200 words. Those details come from teacher and publisher summaries rather than from a public IB document, so check the exact descriptors and what the word count excludes in your teacher's copy before you plan.
+
+:::bars Marks available on each criterion (6 each, 24 in total)
+A Introduction | 25 | 6 marks
+B Research methodology | 25 | 6 marks
+C Data collection | 25 | 6 marks
+D Discussion | 25 | 6 marks
+Equal weight across the four criteria, as published summaries of the current guide describe it. Confirm the descriptors in your teacher's copy.
+:::
+
+The criterion names tell you what a reader will look for, even before you see the descriptors. The table turns each into the questions a moderator is likely to ask of your document; treat it as a working reading, not the official wording.
+
+| Criterion | What the section has to do | Questions a reader will ask | Typical slip |
+|---|---|---|---|
+| A Introduction | Set out the research question, the population and why the question matters, grounded in relevant theory and research | Is the question focused enough to study? Does the background lead to it? | A page of history that never reaches a question |
+| B Research methodology | Name the method and justify it against the alternatives; explain design, sampling and ethics | Why this method and not another? Who would take part, and why them? | Stating the method with no reason given |
+| C Data collection | Explain exactly how data would be gathered and recorded: variables or themes, materials, procedure, controls | Could another student run this from your document? Is every measure defined? | "We would measure stress" with no definition |
+| D Discussion | Weigh the strengths and limitations of the design, the ethical and practical risks, and what the study could and could not conclude | Does each limitation say what it would do to the findings? | Generic limits that would fit any study |
+
+Notice what is missing: there is no "results" criterion. Students used to the old IA sometimes fill the space with predicted findings, imaginary tables or a guessed p value. That is wasted words at best, and at worst it reads as invented data. Say what the study is designed to find out and how you would recognise a result, then stop.
+
+## Five things to settle with your teacher before you choose a question
+
+Most IA trouble in DP1 starts with an assumption carried over from the old course. Confirm these before you fall for a topic, and write the answers on the first page of your IA notebook.
 
 | Confirm | Why it matters | Where the answer lives |
 |---|---|---|
-| Which edition of the guide your class is assessed on | Criteria, word limit and permitted methods can differ between editions | Your teacher's copy of the subject guide, or the DP coordinator |
-| Whether you replicate a published study or build from a class practical | Changes what the introduction has to explain | The IA briefing your teacher gives |
-| Group size, and exactly what must be individual | Some schools run pairs, others larger groups; the write-up is individual | The IA task sheet on your school's learning platform |
-| The school's consent forms and ethics sign-off | UAE schools add their own safeguarding and data rules to the IB's | Your Psychology teacher, sometimes the safeguarding lead |
-| Internal deadlines for proposal, data, draft and final | The school's dates sit months before anything the IB requires | The published IA calendar for your cohort |
+| That your class is on the guide first assessed in 2027 | Every current DP student should be, but old materials are still in circulation | Your teacher's copy of the subject guide, or the DP coordinator |
+| The exact criterion descriptors and the word limit | Published summaries agree on four 6-mark criteria and about 2,200 words; your copy is the authority | The IA task sheet or the guide itself |
+| Whether the proposal must build on a class practical you did | The method has to be one met in the class practicals; some teachers also ask for a link to a specific practical | Your teacher's IA briefing |
+| What the school expects on ethics in the design | UAE schools add their own safeguarding and data rules to the IB's | Your Psychology teacher, sometimes the safeguarding lead |
+| Internal deadlines for the question, outline, draft and final | School dates sit months ahead of anything the IB requires | The published IA calendar for your cohort |
 
-When someone in your group insists the teacher allowed Year 9 participants, you want the email, not a memory of a corridor conversation. Save every approval as it arrives.
+When a classmate insists the teacher said the proposal can use secondary data from the internet, you want the email, not a memory of a corridor conversation. Save every approval as it arrives.
 
-## Choosing a published study that survives a UAE classroom
+## Choosing a method: experiment, interview, observation or questionnaire
 
-Pick the study for the participants you can reach and the slot you can book, not for the study you enjoyed most in class. Strong IA designs look almost boring: one clear manipulation, a measure you can score without arguing, a session under fifteen minutes, and materials you can print. The shortlist below covers classic published experiments that fit a short school session, with the adjustment each needs in a UAE setting.
+Choose the method that answers your question best, not the one you enjoyed in class. Each of the four methods suits a different kind of question, and the methodology criterion rewards a student who can say why the chosen one fits and why the others would fit less well.
 
-| Original study | What you change (IV) | What you measure (DV) | Design that suits | UAE watch-point |
-|---|---|---|---|---|
-| Stroop (1935): colour-word interference | Ink colour matching or clashing with the printed word | Seconds to name a list of ink colours | Repeated measures, counterbalanced | Run it in the language each participant reads fastest; never mix Arabic and English words inside one condition |
-| Craik and Tulving (1975): depth of processing | Questions about letter case versus questions about meaning | Words recognised or recalled afterwards | Independent samples | Pilot the word list with a student whose first language is not English; unfamiliar words add noise |
-| Glanzer and Cunitz (1966): serial position | Recall straight away versus after a filled delay | Words recalled from the last positions in the list | Independent samples | Keep the delay task identical for everyone; corridor noise during school events is a real confound |
-| Loftus and Palmer (1974): leading questions | "Smashed" versus "hit" in the question | Speed estimate | Independent samples | Ask for km/h, not mph, and screen the clip, since a crash video may be personal for some participants |
-| Bransford and Johnson (1972): context and comprehension | Topic given before the passage versus no topic | Idea units recalled | Independent samples | If you translate the passage into Arabic, have a second fluent reader translate it back to check meaning |
-| Anderson and Pichert (1978): schema and perspective | Reading as a burglar versus as a homebuyer | Items recalled from the description | Independent samples | Turning the house into a villa is fine; keep the number of scorable items identical |
-| Tversky and Kahneman (1974): anchoring | Product written 1×2×…×8 versus 8×7×…×1 | Estimate given within a few seconds | Independent samples | Works on paper or an online form; collect phones and calculators first |
-
-Three filters decide between these for your class. The study must run inside one lesson-sized slot. The DV must be scorable without judgement calls: speed estimates and timings need none, while idea units need a scoring sheet agreed before anyone sees the data. And the materials must be equally easy for every participant, whatever their first language. That third filter is where UAE classrooms part company with the textbook. A single DP cohort in Dubai or Abu Dhabi can include native speakers of Arabic, English, Hindi, Urdu, Russian and French, and a word list that is trivial for one participant becomes a vocabulary test for another.
-
-Serial position shows why the original's details matter. Glanzer and Cunitz found that a filled delay of about thirty seconds removed the recency effect, the advantage for the last words in a list, while the primacy advantage for the first words stayed. If your delay is shorter, or participants can rehearse during it, you are no longer replicating the study you cite.
-
-:::line Shape of a serial position curve with immediate recall (illustrative, not real data)
-Word 1 | 70 | 70%
-Word 2 | 58 | 58%
-Word 3 | 45 | 45%
-Word 4 | 36 | 36%
-Word 5 | 31 | 31%
-Word 6 | 30 | 30%
-Word 7 | 34 | 34%
-Word 8 | 46 | 46%
-Word 9 | 63 | 63%
-Word 10 | 78 | 78%
-The U shape is the textbook pattern; these values are invented to show it. Real class data will be noisier.
-:::
-
-Two cautions on adapting. Adapt the materials, not the logic: translating, localising names and units, or shortening a list is normal, while changing what the IV is turns a replication into a different study that your introduction must then justify from scratch. And keep the IV something you manipulate. Comparing Arabic speakers with English speakers on the Stroop task is an interesting question, but language background is something participants bring with them, not something you assign. That produces a comparison of groups rather than an experiment, which is why teachers tend to steer students away from it. Check your edition's rule before you argue for one.
-
-## Studies and designs to leave alone
-
-Some ideas fail on ethics before they fail on method, and in a UAE school they also run into school policy and occasionally the law. Leave these out:
-
-- Anything participants eat or drink as part of the manipulation: energy drinks, coffee, karak, sweets, sugar water. Allergies, caffeine sensitivity and fasting make it unsafe, and school ethics rules generally forbid it.
-- Deception that could upset someone, such as false feedback about intelligence, rigged failure or fake social rejection.
-- Conformity and obedience set-ups. Pressuring a classmate in front of peers is exactly the harm the ethics rules exist to prevent.
-- Topics that touch religion, nationality, family income, body image, mental health or fasting. These are sensitive anywhere; in a school where students know each other's families, anonymity is also harder than it looks.
-- Filming or photographing participants. UAE law is strict about capturing and sharing images of people without their consent, and a reaction-time study never needs a camera.
-- Young children. Your guide's ethics section and school policy decide the minimum age, and designs that need primary-age participants bring consent and safeguarding problems that are rarely worth it.
-- Participants who cannot comfortably refuse: younger siblings, cousins, the Year 8 football team you coach, the house group you prefect.
-
-If your school's ethics form is stricter than this list, the form wins.
-
-## Can you use participants under 18, and how does consent work?
-
-Yes. School IAs often rely on participants under 18 because that is who is in the building. Consent simply has more layers: the participant agrees in writing, a parent or guardian signs where the school or the guide requires it, your teacher approves the plan, and every participant keeps the right to withdraw, including their data afterwards.
-
-Ask your teacher which age threshold your school uses for parental consent. Where there is any doubt, collect a parent's signature for every participant under 18; no school objects to more caution. The table shows how consent changes with who your participants are.
-
-| Participant | Who agrees | What they must be told | Practical note |
+| Method | Questions it suits | What you must specify in the proposal | UAE watch-point |
 |---|---|---|---|
-| DP student aged 18 | The participant | Aim in general terms, time needed, right to withdraw, how data stays anonymous | One signature, collected before the session |
-| Student aged 16 or 17 | The participant, plus a parent or guardian where school or guide requires it | The same, in plain language | Send forms home a week ahead; forms signed on the day get rushed |
-| Younger secondary student | The participant's agreement, a parent's consent and school approval | The same, written for their age | Check the guide's minimum age first; best avoided unless your teacher asks for it |
-| Teachers and other staff | The participant | The same | Ask outside teaching time, never in front of their own class |
-| Siblings, cousins, close friends | Not suitable | Not applicable | They know your hypothesis and cannot refuse freely |
-| Students at another school | Both schools, the parents and the participant | The same | Rarely worth the delay |
+| Experiment | Does changing one thing cause a change in behaviour? | The variable you would manipulate, the measured outcome, the design and the controls | Bilingual samples: decide the language of materials and justify it |
+| Interview | How do people experience or explain something? | The interview type (structured, semi-structured, unstructured), the question schedule, how responses would be recorded and analysed | Topics touching family, religion or nationality need extra care in close school communities |
+| Observation | What do people actually do in a natural or set-up situation? | Behaviour categories, where and when observation happens, whether participants know, how observers agree | Filming people without consent raises legal issues under UAE law; plan for coding by hand |
+| Survey or questionnaire | What do many people report about attitudes, habits or beliefs? | The items, the response scale, how the questionnaire would be piloted and distributed | Social desirability is strong where respondents know each other; plan for anonymity |
 
-The words on the form matter. Say what participants will do and for how long, not what you expect to find, because a stated hypothesis changes behaviour. Tell them they can stop at any point without giving a reason and can ask for their results to be removed later, up to a date you name. Tell them their name will not appear anywhere in the report. If parents in your sample read Arabic more comfortably than English, offer the form in both languages, checked by a fluent reader. A consent form a parent cannot read is not informed consent.
+A useful test before committing: write your question in one sentence, then write one sentence for each method explaining how it would answer it. If two methods fit equally, pick the one whose weaknesses you can discuss most honestly, because criterion D rewards that discussion. If no method fits, the question is too broad.
 
-Data needs the same care. Names, ages and scores together are personal data, and the UAE has a federal personal data protection law (Federal Decree-Law No. 45 of 2021) built on familiar principles: collect only what you need, for a stated purpose, and keep it secure. In practice that means participant codes instead of names on every data sheet, signed forms stored wherever the school keeps confidential paperwork, and no photographs of either on a personal phone.
+The causal claim is where students most often pick the wrong method. A survey can show that students who sleep less also report more stress; it cannot show that less sleep causes the stress. If your question contains the word "effect" or "cause", you are probably proposing an experiment, and the proposal should say what would be manipulated. If your question asks how people make sense of something, an interview is usually the honest choice. The [IB Psychology guide for UAE students](/blog/uae/ib-psychology-guide-uae-students/) shows how the same concepts, causality and measurement among them, run through the exam papers.
 
-Here is the consent sequence that keeps a UAE school IA clean from proposal to moderation:
+## Finding a research question a UAE school could support
 
-1. Write the plan in one paragraph (study, IV, DV, participants, session length) and get your teacher's approval in writing.
-2. Draft the briefing sheet and consent form from your school's template, adding an Arabic version if parents in your sample need it.
-3. Send the forms home at least a week before data collection, allowing for families travelling over Eid or long weekends.
-4. Check every form for a signature and date before the participant sits down; no form, no session.
-5. At the start of each session, repeat the right to withdraw aloud, using the same scripted words for everyone.
-6. Record each participant under a code (P01, P02 and so on) and keep any name list separate from the data, or keep none at all.
-7. Debrief straight after the session: explain the aim, answer questions, and hand over a short note with the withdrawal deadline.
-8. When the school no longer needs the data, delete it or hand it over as the school's policy directs.
+The best proposals look modest: one focused question, a population you could actually reach, and a design that would fit into ordinary school life if someone did run it. The ideas below are starting points, one per method, with the adjustment each needs in a UAE setting. They are illustrations to adapt, not topics to copy.
 
-## Who you recruit decides what you can conclude
+| Starting idea | Method | Population | Design decision the proposal must justify |
+|---|---|---|---|
+| Does processing words for meaning rather than appearance improve later recall? (after Craik and Tulving, 1975) | Experiment | Year 11 students in one school | Independent samples or repeated measures, and the language of the word list |
+| How do bilingual DP students describe switching between Arabic and English for study? | Semi-structured interview | Six to eight DP students who use both languages | Question schedule, how themes would be identified, interviewer effects |
+| How often do students check phones during unsupervised library study? | Naturalistic observation | Students in a school library | Behaviour categories, time sampling, whether a covert observation is ethical |
+| How do Year 12 students rate their own sleep and concentration during exam season? | Questionnaire | One year group | Wording of items, a rating scale, and why self-report is acceptable here |
+| Does a leading word in a question change speed estimates? (after Loftus and Palmer, 1974) | Experiment | Students aged 16 and over | The clip shown, the measure in km/h, and screening for distress |
 
-Three sampling methods cover nearly every school IA. Opportunity sampling means asking whoever is available in a slot you have permission to use. Volunteer, or self-selected, sampling means advertising and taking whoever signs up. Random sampling means drawing names from a defined population, such as all of Year 12, which needs the school's help and is rarely practical. All three are acceptable. What earns credit is naming the method, explaining why you used it and stating its bias honestly.
+Three filters narrow the list. The question must be answerable with the method you chose, which rules out causal questions for surveys and observations. The population must be one a school student could reasonably recruit, which in practice means students and perhaps staff at your own school. And the topic must sit inside your school's ethics rules, which in the UAE are often stricter than the IB's minimum.
 
-:::compare Opportunity versus volunteer sampling in a UAE school
+Language is the UAE-specific filter. A single DP cohort in Dubai or Abu Dhabi can include native speakers of Arabic, English, Hindi, Urdu, Russian and French. A memory experiment using English word lists would partly measure English vocabulary; a questionnaire in English might be misread by a respondent whose stronger language is Arabic. A proposal that names this problem and states how it would be handled, by choosing one language and justifying it, screening for reading comfort, or translating and back-translating, earns more than one that ignores it.
+
+Adapting a published study is still allowed and often sensible, but the proposal is not a replication exercise. If you base your design on Craik and Tulving or Loftus and Palmer, explain what your version asks that the original did not, such as whether the effect holds for bilingual teenagers reading in their second language. That turns a borrowed design into your question.
+
+## Topics and designs to leave out of your proposal
+
+Some proposals fail on ethics before method is even considered, and in a UAE school they can also run into school policy and the law. Even though the study will not be run, a moderator reads the design as if it would be, so an unethical plan is still a weak plan. Leave these out:
+
+- Anything participants would eat or drink as part of a manipulation, such as energy drinks, coffee, karak or sweets. Allergies, caffeine sensitivity and fasting make it unsafe.
+- Deception that could upset someone, such as false feedback about intelligence, rigged failure or fake social rejection.
+- Conformity or obedience set-ups that pressure a student in front of peers.
+- Questions about religion, nationality, family income, body image, mental health or fasting. These are sensitive anywhere; in a school where students know each other's families, anonymity is harder than it looks.
+- Filming or photographing participants. UAE law is strict about capturing and sharing images of people without consent, and most school observations can be coded by hand.
+- Young children, or anyone who cannot comfortably refuse: younger siblings, cousins, a team you coach, a house group you prefect.
+
+If your school's ethics guidance is stricter than this list, the school's guidance wins.
+
+## Does ethics still matter when no data is collected?
+
+Yes. The proposal has to show that the study it describes would be ethical if it were run, so consent, the right to withdraw, protection from harm, confidentiality and debriefing all belong in the design. A proposal that names a population of 15-year-olds and never mentions parental consent has a hole that a moderator will see at once.
+
+Ask your teacher which age threshold your school uses for parental consent, and write your plan around it. The table shows what a proposal would need to say for different groups of participants.
+
+| Proposed participants | Consent the proposal should plan for | What participants would be told | Note for the proposal |
+|---|---|---|---|
+| DP students aged 18 | The participant's written consent | Aim in general terms, time needed, right to withdraw, how data stays anonymous | Simplest group to justify |
+| Students aged 16 or 17 | The participant's consent, plus a parent or guardian where school policy or the guide requires it | The same, in plain language | State the school rule you are following |
+| Younger secondary students | Participant agreement, parental consent and school approval | The same, written for their age | Needs a strong reason; usually best avoided |
+| Teachers and other staff | The participant's consent | The same | Explain how you would avoid pressure from seniority |
+| Close friends and relatives | Not suitable | Not applicable | They may guess the aim and cannot refuse freely |
+
+The wording of the planned consent form matters too. A good proposal says participants would be told what they would do and for how long, not the hypothesis, because a stated hypothesis changes behaviour. It says they could stop at any point without giving a reason and ask for their data to be removed up to a named point. It says names would not appear anywhere. And if parents in the population read Arabic more comfortably than English, it says the form would be offered in both languages, checked by a fluent reader.
+
+Data protection belongs in the design as well. The UAE has a federal personal data protection law (Federal Decree-Law No. 45 of 2021) built on familiar principles: collect only what you need, for a stated purpose, and keep it secure. In a proposal, that becomes a sentence or two: participant codes rather than names, no identifying details collected that the analysis does not need, consent forms stored where the school keeps confidential paperwork, and data deleted once the purpose has passed.
+
+The class practicals are different, because they do involve real people. When you take part in or run a practical in class, your teacher's procedures and the school's forms apply in full. The ethics you practise there are the best rehearsal for the ethics section of your proposal.
+
+## Sampling: who you would recruit, and what that allows you to conclude
+
+Name the sampling method, explain why it fits, and state its bias honestly. Three methods cover nearly every school proposal: opportunity sampling (whoever is available in a permitted slot), volunteer or self-selected sampling (whoever responds to an invitation), and random sampling (names drawn from a defined population, such as all of Year 12). Interviews often use purposive sampling, choosing people because they have the experience the question asks about.
+
+:::compare Opportunity versus volunteer sampling for a UAE school proposal
 Question | Opportunity sample | Volunteer sample
-How you recruit | Ask whoever is free in an approved lesson or break | Notice on the class platform; people sign up
-Speed | Fast, often one or two sessions | Slower; depends on interest
+How recruitment would work | Ask whoever is free in an approved lesson or break | Notice on the class platform; people sign up
+Speed if it were run | Fast, often one or two sessions | Slower; depends on interest
 Typical bias | One class or friendship group dominates | Keen, confident students dominate
 Language mix | Whatever the class happens to be | Whoever reads the notice, often English-dominant readers
-What the report must admit | Results may reflect one group's habits | Self-selection limits how far results generalise
+What the discussion must admit | Findings may reflect one group's habits | Self-selection limits how far findings generalise
 :::
 
-Three participant decisions catch students out. Leave out anyone who studies Psychology: they know the classic studies, may guess your hypothesis, and produce demand characteristics you cannot control. Decide in advance whether you need participants who read a particular language fluently, and screen with one neutral question about reading comfort rather than by asking about nationality. And record only the characteristics your evaluation will use: age range, gender split if relevant, school year and the language of the materials. Nationality, religion and family background add nothing to a memory experiment and should not be collected.
+Three participant decisions catch students out. Exclude anyone who studies Psychology from an experiment or questionnaire on a classic topic, because they know the studies and may guess the aim. Decide whether participants need to read a particular language fluently, and plan to screen with one neutral question about reading comfort rather than by asking about nationality. And collect only the characteristics the study will use: age range, school year, the language of the materials. Nationality, religion and family background add nothing to a memory experiment and should not appear in the plan.
 
-Sample size comes from your teacher, but a rule of thumb helps you argue for it. With fewer than about ten people per condition, one unusual participant can swing the result. Beyond about twenty per condition, extra data rarely changes what a school IA can conclude. A repeated measures design halves the number of people you need, at the price of order effects you must counterbalance.
+Sample size needs a reason, not a magic number. For an experiment, a proposal can argue that very small groups let one unusual participant swing the outcome, while a repeated measures design needs fewer people at the cost of order effects that must be counterbalanced. For interviews, a handful of participants is normal, and the justification is depth rather than generalisation.
 
-## Group work: what you share and what stays yours
+## Planning the data collection so someone else could run it
 
-Groups exist because one student cannot run a controlled session alone: someone reads the script, someone times, someone records. The write-up is individual. Until your task sheet says otherwise, assume that design decisions, materials and raw data can be shared, while every sentence and every analytical choice in your report must be yours.
+Criterion C is where the proposal stops being an idea and becomes a procedure. The test is simple: could another DP student, reading only your document, run the study the way you intend? If they would need to ask you anything, the section is not finished.
 
-| Part of the IA | Shared with the group? | What must be individually yours |
+Operationalise every variable or category. "Memory" is not a measure; "number of words correctly written down within two minutes, with misspellings accepted if the word is recognisable" is. "Phone use" is not an observation category; "picks up the phone and looks at the screen for more than two seconds" is. For a questionnaire, show the actual items and the response scale. For an interview, show the question schedule and say how answers would be recorded and turned into themes.
+
+Then plan the controls. Textbook controls, the same room, instructions and timing for everyone, apply everywhere. These are the ones particular to schools here, and a proposal that names them shows real thought about context:
+
+- Fasting. During Ramadan, a memory or reaction-time task in a late-afternoon slot would measure fatigue and hunger as much as the variable of interest. Plan sessions outside Ramadan, or fix the same time of day for every participant, without ever asking who is fasting.
+- Heat and PE. Participants arriving from an outdoor PE lesson in September or May are not comparable with those from a library period.
+- School events. The run-up to National Day on 2 December, sports days and house competitions bring noise into a quiet room.
+- Language of materials. Bilingual participants read their stronger language faster. One language per study, chosen and justified.
+- Layout for Arabic readers. Arabic is read right to left; a word list printed as a single vertical column avoids doubt about the order of presentation.
+- Phones. A plan that collects them before the session protects any timed task.
+
+:::steps From research question to a runnable procedure
+Question | One focused sentence
+Method | Chosen and justified
+Measures | Every variable defined
+Procedure | Written step by step
+Controls | UAE-specific risks named
+:::
+
+Include the materials in an appendix: the briefing script, the consent form, the instructions, the word list, the questionnaire or the interview schedule. Check your teacher's copy for how appendices count against the word limit. A short line describing how you would pilot the materials, and what a pilot might reveal, is good evidence of careful design even though nothing is run.
+
+## Should the proposal plan how the data would be analysed?
+
+Possibly, so check the descriptors. Some published summaries of the current guide describe the data collection criterion as covering how data would be recorded and treated, which makes a brief, reasoned plan for analysis sensible. A sentence or two is usually enough, and no calculation is needed because no data exists.
+
+If your teacher's copy does ask for it, the plan follows the method and the type of data. The table is a general research methods reference, not an IB requirement.
+
+| Method and design | Type of data the plan would produce | A reasonable planned treatment |
 |---|---|---|
-| Choosing the study | Yes, agreed together | Your explanation of why it matters and how it links to theory |
-| Materials and standardised instructions | Yes, one set used by everyone | Your description and justification of them |
-| Running sessions | Yes, roles split | Your account of what was controlled and what slipped |
-| Raw data | Yes, pooled | Your choice of statistics and your interpretation |
-| Graph | No | Built and labelled by you |
-| Evaluation and conclusion | No | Entirely yours |
+| Experiment, two independent groups | Counts or scores, often ordinal in small samples | Medians or means per condition; a test such as Mann-Whitney U or an independent t-test |
+| Experiment, repeated measures | Paired scores from the same people | Medians or means; Wilcoxon signed-rank or a paired t-test |
+| Observation with categories | Frequencies of each behaviour | Tallies per category; inter-observer agreement checked |
+| Questionnaire with a rating scale | Ordinal ratings | Medians and the spread of responses per item |
+| Semi-structured interview | Transcribed answers | Thematic analysis: coding, grouping codes into themes, checking themes against the data |
 
-Record group decisions as you make them, in a dated shared note saying who decided what and why. If a teacher later asks why two reports share a phrase, that record shows the work was planned together and written apart. Never pass your draft to a group member "to check". Matching paragraphs across reports become a malpractice question, whoever copied whom.
+The habit that earns credit is the same as for every other choice: give the reason. "Data would be analysed using a Mann-Whitney U test" describes. "Recall scores from two small independent groups may not be normally distributed, so a non-parametric test comparing two independent samples would suit" justifies. Students who also take Mathematics: Applications and Interpretation meet these tests there; the [IB Maths AI SL guide](/blog/uae/ib-maths-ai-sl-guide-uae/) shows where they sit, and the [IB Maths IA ideas guide](/blog/uae/ib-maths-ia-ideas-uae/) helps if both pieces land in the same term.
 
-Expat life adds one UAE-specific risk. Families relocate during the school year, and a group member can leave between data collection and write-up. Keep your own copy of the anonymised data, the materials and the instructions from the first session, so a departure costs you a colleague rather than your IA.
+## Writing the discussion: limits, risks and what the study could show
 
-Roles inside a session matter for control. Keep the same person reading the instructions to every participant if you can; if you must rotate, rotate between whole sessions, never within one, and say so in your method. Ideally, the person who knows which condition a participant was in should not be the person scoring an ambiguous answer.
+Criterion D is where understanding shows most clearly, and it is the section most students under-write. A discussion of a proposal is not a summary of results, because there are none. It is an honest assessment of what the design could and could not establish, what might go wrong, and what that would mean.
 
-## Designing the experiment: controls UAE students forget
+Strong discussion points share three features. Each names a specific weakness of this design, not of research in general. Each says what the weakness would do to the findings, in which direction and how badly. And each proposes a realistic change, with the cost of that change admitted. "The sample is small" is weak. "With twelve participants per condition drawn from one Year 11 class, one or two unusually strong readers could create a difference that reflects reading ability rather than processing depth; random allocation helps, but a larger sample from two year groups would be needed to make the comparison trustworthy" is strong.
 
-Operationalise both variables so a stranger could repeat them. "Memory" is not a DV; "number of words correctly written down within two minutes, with misspellings accepted if the word is recognisable" is. "Processing depth" is not an IV; "answering 'Is the word in capital letters?' versus 'Does the word fit this sentence?' for each of 20 words" is.
-
-Then control whatever else could explain a difference. Textbook controls (same room, same instructions, same timing) apply everywhere. These are the ones particular to schools here:
-
-- Fasting. During Ramadan, a memory or reaction-time test run in a late-afternoon slot measures fatigue and hunger as much as your IV. Collect data outside Ramadan, or keep every session at the same time of day and note the possible effect as a limitation, without asking anyone whether they were fasting.
-- Heat and PE. Participants arriving straight from an outdoor PE lesson in September or May are not comparable with participants from a library period. Schedule sessions away from PE, or at least balance conditions across the timetable.
-- School events. The run-up to National Day on 2 December, sports days, house competitions and assemblies bring noise and excitement into a quiet room. Check the school calendar before you book one.
-- Language of materials. Bilingual participants read their stronger language faster. Use one language per study, chosen for your sample, and say why.
-- Layout for Arabic readers. Arabic is read right to left. A word list printed as a single vertical column avoids any doubt about the order in which a participant met the words; a horizontal row does not.
-- Phones. Collect them. One buzz in the middle of a timed Stroop list ruins the timing.
-
-Choose your design knowingly, because it decides both your sample size and your statistical test.
-
-:::compare Independent samples versus repeated measures for a school IA
-Question | Independent samples | Repeated measures
-Participants needed | Twice as many for the same data | Half as many
-Main threat | Differences between the people in each group | Order effects: practice, fatigue, guessing the aim
-Standard fix | Random allocation to conditions | Counterbalancing: half do A then B, half do B then A
-Good fit | Loftus and Palmer, Craik and Tulving, anchoring | Stroop, where each person reads both lists
-Usual test | Mann-Whitney U or an independent t-test | Wilcoxon signed-rank or a paired t-test
+:::donut Where a discussion's words might go (illustrative)
+Strengths of the design | 20 | about 20%
+Limitations and their effect | 40 | about 40%
+Ethical and practical risks | 20 | about 20%
+What the study could conclude | 20 | about 20%
+A planning split, not an IB rule. Check the descriptors in your teacher's copy.
 :::
 
-## Pilot it before it counts
+Four themes almost always deserve a place. Validity: does the measure capture what the question asks about? Generalisability: who could the findings apply to, given a sample from one UAE school? Ethics: what risk remains even with the safeguards, and how would it be reduced? Practicality: what would make the study hard to run as planned, from Ramadan timing to a group member's family relocating mid-year? Linking each point back to the concepts the course uses, such as bias, causality and measurement, shows that the IA and the rest of the syllabus are the same subject.
 
-A pilot is two or three people outside your sample doing the whole procedure while you watch. It finds the instruction nobody understands, the word list that takes four minutes instead of two, and the scoring rule that collapses at the first messy answer. Pilot data never goes into your results.
+## A worked outline: one proposal from question to discussion
 
-:::steps From approved plan to clean data
-Script | Write instructions word for word
-Pilot | Two or three people outside the sample
-Fix | Change wording, timing or materials
-Freeze | No changes once real sessions begin
-Run | Same room, slot and script for all
+The outline below is invented to show how the four criteria connect. It is not a model answer to copy, and the figures in it are planning choices, not data.
+
+**Question.** Does answering a question about a word's meaning, rather than about its appearance, lead to better recall in bilingual Year 11 students reading English word lists?
+
+**Introduction (A).** The levels of processing idea predicts that deeper, meaning-based processing produces more durable memory traces. Craik and Tulving's 1975 experiments supported this with university students working in their first language. Whether the effect holds for teenagers processing words in a second language is less clear, and it matters in a Dubai school where many students study in English but think in another language. The population is Year 11 students in one school who use English as a second language.
+
+**Research methodology (B).** An experiment, because the question is causal. An independent samples design, because a participant who had answered meaning questions about a list could not then meet the same words fresh. Opportunity sampling from two Year 11 classes, with random allocation to conditions, and exclusion of anyone taking Psychology. Ethics: participant consent and parental consent under the school's rule, a briefing that does not state the hypothesis, the right to withdraw, coded data, and a debrief.
+
+**Data collection (C).** Twenty concrete English nouns chosen from a high-frequency list, checked by a student with English as an additional language. In the shallow condition, participants answer "Is the word in capital letters?"; in the deep condition, "Does the word fit this sentence?". After a two-minute filled delay, participants write down as many words as they recall in two minutes. Same room, same scripted instructions, sessions in the morning and outside Ramadan, phones collected.
+
+**Discussion (D).** Strengths: a clear manipulation and an objective measure. Limitations: English proficiency varies, so a reading-comfort screen and random allocation are needed, and even then proficiency could mask or exaggerate the effect; one school limits generalisation; a word list feels artificial compared with real study. Ethical risk is low but some students may feel tested on English, so the briefing should say the task is not a language test.
+
+Look at what the outline does not contain: no results, no p value, no "the hypothesis was supported". Every paragraph is a decision and a reason.
+
+## Planning the words across the proposal
+
+The four criteria carry equal marks, which suggests roughly equal attention, though the introduction is often shorter and the methodology and data collection sections longer because they carry most of the decisions. Published summaries give an upper limit of 2,200 words; check what your teacher's copy counts and excludes.
+
+:::line A typical drafting path in DP2 (illustrative hours per week on the proposal)
+Question approved | 1 | 1 h
+Background reading | 2 | 2 h
+Method and ethics drafted | 3 | 3 h
+Procedure and materials | 3 | 3 h
+Full draft | 4 | 4 h
+Revision after feedback | 2 | 2 h
+Planning figures only. Your school's calendar and the 20 recommended teaching hours shape the real pattern.
 :::
 
-After the pilot, freeze everything. Changing the instructions after participant twelve means you ran two experiments, and the report has to admit it. Do note what the pilot changed: one sentence on it is good evidence of careful design in your method section.
+The introduction is where students most often overwrite. Two hundred words on the history of memory research earn nothing if they do not lead to your question. Name the theory, describe the one or two studies that matter in a few precise sentences, explain the gap your question addresses, and arrive at the question or hypothesis.
 
-:::checklist Before your first real participant sits down
-Teacher approval saved | The written approval of your design, filed in your IA folder
-Consent forms complete | Signed and dated, including parents where required
-Script printed | Standardised instructions, read word for word every time
-Pilot done and recorded | One line on each thing it changed
-Materials checked for language level | A student with English as an additional language could follow them
-Debrief note ready | The aim of the study and the withdrawal deadline
-Coded data sheet | Participant codes only, no names anywhere
-Room and slot booked | Away from PE lessons, assemblies and event weeks
-Phones and calculators collected | A box on the table before anyone starts
-Backup plan for data | Saved to the school account, not only a personal phone
-:::
+The methodology needs justification, not narration. "An independent samples design would be used" describes. "An independent samples design would be used because a participant who had processed the words at one depth could not be tested fresh at the other" justifies. Every design choice deserves its "because".
 
-## Which statistical test should you use?
+## Common ways a proposal loses marks
 
-Match the test to your design and your level of data. Independent samples with ordinal or skewed data take a Mann-Whitney U test; repeated measures or matched pairs take a Wilcoxon signed-rank test. With interval data that look roughly normal, the t-tests are the parametric alternatives. Counts in categories take chi-square.
+Teachers marking the first proposals are already seeing the same slips, many of them habits carried over from the old experimental IA. Each is cheap to fix while drafting:
 
-| Your design | Your data | Descriptive statistics to report | Inferential test |
-|---|---|---|---|
-| Independent samples | Ordinal, or interval with outliers or skew | Median with range or interquartile range | Mann-Whitney U |
-| Independent samples | Interval, roughly normal | Mean and standard deviation | Independent t-test |
-| Repeated measures or matched pairs | Ordinal, or skewed interval | Median with range or interquartile range | Wilcoxon signed-rank |
-| Repeated measures or matched pairs | Interval, differences roughly normal | Mean and standard deviation | Paired (related) t-test |
-| Either | Nominal counts in categories | Frequencies and the mode | Chi-square |
-
-Non-parametric tests are the safer default for a small school sample, because they make no assumption that scores follow a normal distribution. Either route earns credit if you explain the choice. What loses marks is naming a test with no reason attached.
-
-Four reporting habits separate a clean analysis from a muddled one:
-
-- Fix the significance level, and whether the test is one-tailed or two-tailed, before you see the result. A one-tailed test needs a directional hypothesis justified by the original study.
-- Report the test statistic and p in a sentence a reader can check, for example "U = 5, p < 0.01, one-tailed".
-- Say what the result means for the null hypothesis in plain words: retained or rejected.
-- Put the full calculation or software output in an appendix, not in the body.
-
-Free programs such as JASP and jamovi run every test in the table, and a spreadsheet handles descriptive statistics and t-tests. Whatever you use, the reasoning in the body must be yours, and you must be able to explain each number if your teacher asks. Students who also take Mathematics: Applications and Interpretation meet chi-square and t-tests there; the [IB Maths AI SL guide](/blog/uae/ib-maths-ai-sl-guide-uae/) shows where they sit, and the [IB Maths IA ideas guide](/blog/uae/ib-maths-ia-ideas-uae/) helps if both investigations land in the same term.
-
-One graph usually carries the result: a bar chart of the chosen average for each condition, with error bars if you used means and standard deviations. Label both axes, give units, and title it with what it shows ("Median number of words recalled in each condition"). A graph of every participant's raw score, a pie chart or a 3D bar adds nothing and wastes space.
-
-## A worked example with practice numbers
-
-The numbers below are invented for practice. They show the arithmetic of a depth-of-processing replication with two independent groups of ten participants, each shown 20 words, where the DV is the number recalled.
-
-| Condition | Scores (words recalled out of 20) | Mean | Median | Standard deviation |
-|---|---|---|---|---|
-| Shallow processing (letter case question) | 5, 6, 4, 7, 5, 8, 6, 5, 9, 5 | 6.0 | 5.5 | 1.56 |
-| Deep processing (meaning question) | 9, 11, 8, 12, 10, 7, 13, 10, 9, 11 | 10.0 | 10.0 | 1.83 |
-
-:::bars Practice data: mean words recalled out of 20 (invented)
-Shallow processing | 30 | 6.0 words
-Deep processing | 50 | 10.0 words
-Bar length shows recall as a share of the 20 words. Invented numbers for the worked example, not research findings.
-:::
-
-Here is the reasoning as you would set it out in a report:
-
-- The DV is a count of words from a small sample, so a non-parametric test is defensible, and the design is independent samples, which points to Mann-Whitney U.
-- Ranking all twenty scores together, with tied scores sharing the average of their ranks, gives the shallow group a rank total of 60. U for that group is 60 minus (10 × 11 ÷ 2), which is 5. The other group's U is 100 minus 5, which is 95. The smaller value, 5, is the one you compare with the table.
-- For two groups of ten, the critical value of U at p = 0.05 is 27 for a one-tailed test and 23 for a two-tailed test. An observed U equal to or below the critical value is significant, and 5 is far below both.
-- The directional hypothesis came from Craik and Tulving's finding, so the one-tailed test is justified. The null hypothesis is rejected: in this sample, the meaning question led to more words recalled.
-
-The evaluation would then test that conclusion against everything else that differed between the groups. Were the deep-processing participants tested in the morning and the shallow group after lunch? Did any participant already know the study? Those checks, made honestly, are worth more than the significance itself.
-
-## What if your results are not significant?
-
-Then you write a careful evaluation of a non-significant result, which can score as well as a significant one. Credit goes to the reasoning: why the result may differ from the original study, what in your design, sample or procedure could explain it, and what you would change. A non-significant result is a finding, not a failure.
-
-What you must never do is make the result significant after the event. Dropping "odd" participants without a rule set in advance, switching from a two-tailed to a one-tailed test after seeing p = 0.07, or rewriting the hypothesis to fit the data are all forms of data manipulation, and the IB treats altered or invented data as academic misconduct. The [IB academic integrity guide for UAE students](/blog/uae/ib-academic-integrity-uae/) explains how such cases are handled.
-
-Good explanations for a non-significant result are specific to what happened:
-
-- A ceiling effect: the task was so easy that both groups scored near the maximum.
-- A floor effect: the task was so hard that both groups scored near zero.
-- A small sample, so a real but modest effect could not reach significance.
-- A confound you can name, such as half of one condition being tested during Ramadan afternoons or straight after PE.
-- A difference from the original sample: the North American university students of studies such as Craik and Tulving's or Loftus and Palmer's, against a multilingual DP class in Sharjah.
-
-Weak explanations are generic: "participants may not have tried hard", "there may have been distractions". If you use one, say how you would find out whether it was true.
-
-## Writing the report, section by section
-
-Each section has one job. The table sets out that job, a typical slip, and a check you can run on your own draft before your teacher sees it.
-
-| Section | Its job | Typical slip | Check you can run yourself |
-|---|---|---|---|
-| Introduction | State the aim, explain the theory and the original study, show why the study is relevant, give operationalised null and research hypotheses | A history of memory research that never reaches your aim | Does every paragraph lead towards your hypothesis? |
-| Exploration (method) | Explain and justify design, sampling, participants, controls and materials, with full instructions in appendices | Describing what you did without saying why | Is there a "because" in every design sentence? |
-| Analysis (results) | Give descriptive statistics and a graph, name and justify the inferential test, state the result against the null hypothesis | Pasting software output into the body | Can a reader find the statistic, p and decision in one sentence? |
-| Evaluation (discussion) | Relate results to the original study, assess design, sample and procedure, suggest modifications, conclude | Generic limitations with no consequence attached | Does each limitation say how it could have moved the result? |
-| References and appendices | List sources; include consent form, debrief, instructions, materials, raw data and calculations | Raw data with names, or no raw data at all | Are participants identified by code only? |
-
-:::donut An illustrative word plan for a report capped near 2,200 words
-Introduction | 30 | about 30%
-Exploration | 20 | about 20%
-Analysis | 15 | about 15%
-Evaluation | 35 | about 35%
-A planning split, not a rule. Check your edition's word limit and what it excludes, such as appendices.
-:::
-
-The introduction is where students most often overwrite. Two hundred words on the history of memory research earn nothing if they do not lead to your aim. A stronger introduction names the theory, describes the original study in a few precise sentences (who took part, what was done, what was found), explains why replicating it with your participants is worth doing, and arrives at hypotheses that contain both operationalised variables.
-
-The method needs justification, not narration. "We used an independent samples design" describes. "We used an independent samples design because a participant who had processed the words at one depth could not be tested fresh at the other" justifies. Every design choice deserves its "because".
-
-The results section is short: descriptive statistics with a sentence on why you chose them, one graph, the inferential test and why it fits, the result and the decision on the null hypothesis. Anything longer is usually calculation that belongs in an appendix.
-
-The evaluation is where understanding shows most clearly. Compare your results with the original study's. For each limitation, say which way it may have pushed the result, then propose a modification that would address it. End with a conclusion that matches what your data showed, not what you hoped they would show.
-
-## Common ways a report loses marks
-
-Teachers marking IAs see the same slips year after year. Each is cheap to fix while drafting and expensive after moderation:
-
-- Hypotheses with unoperationalised variables, such as "deep processing improves memory".
-- A test named with no reason given for choosing it.
-- Participant details that read like a census, listing nationalities and religions nobody needed.
-- A graph of raw scores instead of the summary statistic for each condition.
-- Evaluation points that would fit any study ever run, such as "the sample was small", with no consequence stated.
-- Materials described at length in the body instead of shown in an appendix.
-- Paragraphs that match a group member's word for word.
+- Writing as if the study happened: "participants were tested", "the results show". The proposal is in the conditional throughout.
+- Inventing results or a p value to fill space. That reads as fabricated data.
+- A research question too broad for any one method, such as "How does social media affect teenagers?".
+- Variables or categories without operational definitions.
+- A method named with no comparison to the alternatives.
+- An ethics paragraph that lists principles without applying them to this population.
+- Participant details that read like a census, listing nationalities and religions the study does not need.
+- Limitations that would fit any study ever designed, with no consequence stated.
 
 ## Fitting the IA into a UAE school year
 
-Most UAE international schools run from late August to early July, with a winter break in December, a spring break around late March or April, and Eid holidays that move with the lunar calendar. The weekend is Saturday and Sunday, with a short Friday at most schools, and Ramadan shortens the school day. Your school publishes the exact dates, so check its calendar before you book a room. The [UAE academic calendar guide for international schools](/blog/uae/uae-academic-calendar-international-schools/) explains how the terms usually fall.
+Most UAE international schools run from late August to early July, with a winter break in December, a spring break around late March or April, and Eid holidays that move with the lunar calendar. The weekend is Saturday and Sunday, with a short Friday at most schools, and Ramadan shortens the school day. Your school publishes the exact dates; the [UAE academic calendar guide for international schools](/blog/uae/uae-academic-calendar-international-schools/) explains how terms usually fall.
 
-Schools place the IA differently. Some collect data in the third term of DP1 so the write-up can start early in DP2; others run the whole IA in the autumn of DP2. The path below is a common shape, not a rule.
+Schools place the proposal differently. Many run the class practicals through DP1 so students have used all four methods, then set the proposal late in DP1 or early in DP2. The path below is a common shape, not a rule.
 
 :::timeline A typical Psychology IA path in a UAE school (illustrative)
-DP1, January to March | Research methods taught; study chosen and approved
-DP1, April to June | Ethics forms, pilot and data collection
-Summer | Reread the original study; no new data
-DP2, September | Analysis and a full first draft
-DP2, October to November | Teacher feedback on one draft
-DP2, December to February | Final submission by the school's own deadline
+DP1, autumn to spring | Class practicals using the four methods
+DP1, late spring | Research question chosen and approved
+DP1, summer | Background reading; no drafting pressure
+DP2, September to October | Method, ethics and procedure drafted
+DP2, November | Teacher feedback on one draft
+DP2, December to February | Final proposal by the school's own deadline
 :::
 
-Ramadan is the UAE variable most IA plans ignore. It moves about eleven days earlier each year, and for the next few cohorts it falls somewhere between mid-January and early March, exactly when many schools want data collected. School hours shorten, many participants are fasting, and energy dips through the afternoon. Either finish data collection before Ramadan starts, or run every session at the same time of day and treat it as a limitation. The [Ramadan study schedule for IB students](/blog/uae/ramadan-study-schedule-for-ib-students/) covers the rest of that month's workload.
+Ramadan still matters, even though no data is collected. It moves about eleven days earlier each year and for the next few cohorts falls somewhere between mid-January and early March, which is when many schools set final IA deadlines. Shorter school days and tired evenings squeeze drafting time, so finish the full draft before Ramadan begins where you can. The [Ramadan study schedule for IB students](/blog/uae/ramadan-study-schedule-for-ib-students/) covers the rest of that month's workload.
 
-:::calendar Pressure points around the IA in a UAE school year (typical)
-Aug | Term starts late August; DP2 drafts are often due soon after
+:::calendar Pressure points around the proposal in a UAE school year (typical)
+Aug | Term starts late August; DP2 drafting begins
+Nov | Draft feedback in many schools
 Dec | National Day events, then the winter break
-Jan | Mock season in some schools; Ramadan can begin this early in coming years
-Feb | Ramadan likely for the next few cohorts, so plan sessions around it
-May | IB exams for DP2; rooms and teachers stretched
-Jun | End-of-year exams for DP1 in many schools
+Jan | Mock season; Ramadan can begin this early in coming years
+Feb | Final deadlines in many schools, often near Ramadan
+Jun | DP1 end-of-year exams; questions approved
 :::
 
-In DP2 the IA competes with the Extended Essay, TOK and every other subject's coursework. The [IB DP workload guide](/blog/uae/ib-dp-workload-hours-per-week/) helps you plan the weekly hours, and the [IB Internal Assessment guide for the UAE](/blog/uae/ib-internal-assessment-guide-uae/) shows how the IAs across subjects stack up in one school calendar.
+In DP2 the proposal competes with the Extended Essay, TOK and every other subject's coursework. The [IB DP workload guide](/blog/uae/ib-dp-workload-hours-per-week/) helps you plan the weekly hours, and the [IB Internal Assessment guide for the UAE](/blog/uae/ib-internal-assessment-guide-uae/) shows how IAs across subjects stack up in one school calendar.
 
 ## Where a tutor can help, and where the help has to stop
 
-The rule is easy to state. Every word, number and decision in the report belongs to the student. The IB allows a teacher to give feedback on one draft; it does not allow a tutor, a parent or anyone else to write, rewrite or edit the submission. The school runs the work through similarity checking, and malpractice findings are handled by the IB, not the school alone. No tutor can guarantee an IA mark, and one who promises a number is selling something else.
+The rule is easy to state. Every word and every design decision in the proposal belongs to the student. Your teacher can give feedback on one draft; no tutor, parent or anyone else may write, rewrite or edit the submission. Schools run work through similarity checking, and malpractice findings are handled by the IB, not the school alone. No tutor can guarantee an IA mark, and one who promises a number is selling something else.
 
 Inside that rule there is plenty of honest work:
 
-- Teaching research methods properly: operationalisation, design types, sampling bias and demand characteristics.
-- Teaching the statistics until the student can explain why Mann-Whitney fits and what U means.
-- Reading the original study with the student and questioning their summary of it.
-- Asking the questions a moderator would ask of the design, before data collection, while answers can still change things.
+- Teaching the four research methods properly, with their strengths and weaknesses.
+- Practising operational definitions until vague variables become measurable ones.
+- Reading the key studies with the student and questioning their summary of them.
+- Asking the questions a moderator would ask of the design, while answers can still change things.
 - Pointing to a criterion and asking the student to reread their own paragraph against it.
 - Planning the timeline around the school's deadlines and Ramadan.
 
-What a tutor must not do: draft any section, rewrite sentences, correct the report line by line, run the student's statistics for them, choose their evaluation points, or mark up the final version against the criteria. Any of these puts the diploma at risk.
+What a tutor must not do: suggest the research question, draft any section, rewrite sentences, correct the proposal line by line, choose the limitations, or mark up the final version against the criteria. Any of these puts the diploma at risk. The [IB academic integrity guide for UAE students](/blog/uae/ib-academic-integrity-uae/) explains how such cases are handled.
 
 IB Gram's own role is narrower than families expect. A family sends a query or books a free consultation; IB Gram asks about the programme, level, subject, school calendar and schedule; it shortlists tutors whose profiles are verified and who fit; a trial session can be arranged before committing; and the family can ask for a different match. Lessons are online, one-to-one, over live video, subject to tutor availability. IB Gram is an independent platform and is not affiliated with the International Baccalaureate, the UAE education regulators or any school mentioned here.
 
-Online sessions suit IA work better than people assume. Tutor and student can open the original paper, the student's design notes and a blank statistics file on one shared screen, and a recording lets the student replay an explanation of a test instead of relying on notes. Families weighing formats can read [home versus online IB tutoring in Dubai](/blog/uae/home-vs-online-ib-tutoring-in-dubai/), and the [vetting guide for choosing an IB tutor in Dubai](/blog/uae/how-to-choose-an-ib-tutor-in-dubai/) lists the questions that expose a tutor willing to cross the line. If your tutor is based in India, the [guide to online tutors from India and the time difference](/blog/uae/online-tutors-india-uae-time-zone/) covers scheduling: India is 1.5 hours ahead of the UAE.
+Online sessions suit proposal work well. Tutor and student can open a key study, the student's design notes and the criteria on one shared screen. Families weighing formats can read [home versus online IB tutoring in Dubai](/blog/uae/home-vs-online-ib-tutoring-in-dubai/), and the [vetting guide for choosing an IB tutor in Dubai](/blog/uae/how-to-choose-an-ib-tutor-in-dubai/) lists the questions that expose a tutor willing to cross the line. If your tutor is based in India, the [guide to online tutors from India and the time difference](/blog/uae/online-tutors-india-uae-time-zone/) covers scheduling: India is 1.5 hours ahead of the UAE.
 
-Students in Ras Al Khaimah, Fujairah or Al Ain often have no local Psychology specialist outside school at all, which is where online matching earns its keep. The [IB DP Psychology tutor page for Ras Al Khaimah](/uae/ras-al-khaimah/ib-dp-psychology-tutor/) and the [one for Al Ain](/uae/al-ain/ib-dp-psychology-tutor/) explain how that works.
+Students in Ras Al Khaimah, Fujairah or Al Ain often have no local Psychology specialist outside school, which is where online matching helps. The [IB DP Psychology tutor page for Ras Al Khaimah](/uae/ras-al-khaimah/ib-dp-psychology-tutor/) and the [one for Al Ain](/uae/al-ain/ib-dp-psychology-tutor/) explain how that works.
 
 ## What does IB Psychology IA support cost in the UAE?
 
-Published market rates in Dubai run roughly AED 150-300 an hour for a qualified online subject tutor and AED 200-450 or more for IB specialists. IA support is normally a short, defined block rather than a year of weekly lessons, so the total depends far more on the number of sessions than on the hourly rate.
+Published market rates in Dubai run roughly AED 150-300 an hour for a qualified online subject tutor and AED 200-450 or more for IB specialists. Proposal support is normally a short, defined block rather than a year of weekly lessons, so the total depends far more on the number of sessions than on the hourly rate.
 
 | Support pattern | Sessions (typical) | Market band per hour (AED) | Rough total (AED) |
 |---|---|---|---|
-| Methods and statistics refresher before data collection | 2 × 60 minutes | 150-300 | 300-600 |
-| Design, ethics and analysis coaching across the IA | 5 × 60 minutes | 200-450 | 1,000-2,250 |
+| Research methods refresher before choosing a question | 2 × 60 minutes | 150-300 | 300-600 |
+| Method, ethics and design coaching across the proposal | 5 × 60 minutes | 200-450 | 1,000-2,250 |
 | Weekly Psychology support for a term, IA phase included | 12 × 60 minutes | 200-450 | 2,400-5,400 |
 
 These are market figures drawn from published rate tables, not IB Gram prices; IB Gram does not publish a price list here, and the free consultation is the place to ask. Planning across several subjects is covered in the [tutoring budget guide in AED](/blog/uae/tutoring-budget-planning-aed/), and the wider fee picture in [what IB home tutors charge in Dubai](/blog/uae/ib-home-tutor-fees-in-dubai/).
 
 Families can see how support is organised in their emirate on [IB Psychology IA help in Dubai](/uae/dubai/ib-psychology-ia-help/), [IB Psychology IA help in Abu Dhabi](/uae/abu-dhabi/ib-psychology-ia-help/) and the [IB DP Psychology tutor page for Sharjah](/uae/sharjah/ib-dp-psychology-tutor/).
 
+## A proposal-writing sequence you can follow
+
+1. Get your teacher's copy of the criteria and the school's IA calendar, and write the deadlines on the first page of your IA notebook.
+2. Write three candidate questions, then one sentence for each of the four methods explaining how it would answer each question.
+3. Pick the question and method pair whose weaknesses you can discuss most honestly, and get written approval.
+4. Read the two or three studies your introduction needs, and summarise each in five sentences of your own.
+5. Draft the methodology: design, sampling and ethics, with a "because" after every choice.
+6. Draft the procedure and materials until another student could run the study from your document alone.
+7. Draft the discussion: strengths, limitations with their effect, risks and what the study could conclude.
+8. Submit one draft for your teacher's feedback, revise alone, and check the word count against your teacher's rule before the final upload.
+
+:::checklist Before you submit your research proposal
+Criteria checked | Your teacher's copy of the four descriptors, reread against each section
+Question focused | One sentence, answerable by the chosen method
+Method justified | Compared with at least one alternative
+Variables defined | Every measure or category operationalised
+Ethics applied | Consent, withdrawal, harm, confidentiality and debrief for this population
+Procedure complete | Another student could run it from your document
+Materials attached | Script, consent form, instructions and items in the appendix
+Written as a plan | No invented results, no "participants were tested"
+Limits have consequences | Each says what it would do to the findings
+Word count confirmed | Within the limit your teacher's copy sets
+:::
+
 ## Check yourself
 
-:::quiz Check yourself: IB Psychology IA method and ethics
-Two separate groups, ordinal scores: which test? | Mann-Whitney U | Wilcoxon signed-rank | Chi-square
-A participant asks to stop halfway. What happens to their data? | It is removed if they ask | You keep it because they signed | You replace it with the group mean
-In a repeated measures design, what reduces order effects? | Counterbalancing the order of conditions | Testing everyone in the same order | A larger font on the materials
-Who may write or edit sentences in your report? | Only you | A paid tutor | The strongest writer in your group
-What does p ≤ 0.05 tell you? | A difference this large would arise by chance 5% of the time or less if the null were true | The experiment is 95% accurate | 5% of participants were excluded
-Answers are explained in the statistics, consent and tutor sections above.
+:::quiz Check yourself: the Psychology research proposal
+What does the current Psychology IA ask you to do? | Design a study without carrying it out | Replicate a published experiment and analyse the results | Summarise three published studies
+Which methods can the proposal use? | Experiment, interview, observation, or survey or questionnaire | Experiments only | Any method found online
+How many marks is the proposal out of? | 24 | 22 | 40
+What share of the SL grade is the IA? | 30% | 25% | 20%
+Who may write or edit sentences in your proposal? | Only you | A paid tutor | The strongest writer in your class
+Answers are explained in "What is the IB Psychology IA now", "What changed from the old experimental IA?" and the tutor section above.
 :::
 
 ## Related guides
@@ -399,51 +380,54 @@ Answers are explained in the statistics, consent and tutor sections above.
 - [IB academic integrity in the UAE](/blog/uae/ib-academic-integrity-uae/): what tutors, parents and AI tools may and may not do with coursework.
 - [IB Biology IA ideas](/blog/uae/ib-biology-ia-ideas-uae/): the science-side view of human-participant ethics, useful if you take both subjects.
 - [IB Maths IA ideas](/blog/uae/ib-maths-ia-ideas-uae/): statistical explorations built on UAE data.
-- [IB Psychology guide](/blog/uae/ib-psychology-guide-uae-students/): the exam papers and the studies to learn for them.
+- [IB Psychology guide](/blog/uae/ib-psychology-guide-uae-students/): the papers, the approaches, the concepts and the contexts.
 - [AI tools for IB and IGCSE study](/blog/uae/ai-tools-for-ib-igcse-study-uae/): honest uses that will not compromise coursework.
 
 ## Frequently Asked Questions
 
-### Can I run my IB Psychology IA on my younger brother's class?
-Not without the school's approval, and usually not at all. Younger participants need parental consent and school sign-off, your guide may set a minimum age, and a sibling's classmates may feel unable to refuse someone they know. Recruit from older year groups in your own school with your teacher's agreement. If a design only works with young children, change the design; none of the classic memory or cognition studies needs them.
+### Do I still have to run an experiment for my IB Psychology IA?
+No. On the course first assessed in 2027, you design a study and write a research proposal for it, but you do not carry it out. Advice about running sessions, collecting consent forms from participants and analysing results was written for the old experimental IA, last assessed in 2026. You will still run studies in the class practicals during the course, and those give you first-hand experience of the methods your proposal can use.
 
-### Do I need inferential statistics, or are descriptive statistics enough?
-You need both in the classic format. Descriptive statistics summarise what happened in your sample; the inferential test tells you whether the difference is large enough to be unlikely if the null hypothesis were true. A report with only averages and a graph cannot reach a decision about the hypothesis, which is the point of running an experiment. Confirm the expectation in your edition of the guide, but plan for both.
+### Can my proposal use an interview or a questionnaire instead of an experiment?
+Yes. The proposal can use any of the four methods met in the class practicals: an experiment, an interview, an observation, or a survey or questionnaire. The choice should follow the question. Causal questions usually need an experiment, while questions about how people experience something suit interviews. Whichever you choose, explain why it fits better than the alternatives.
 
-### Can I translate the materials into Arabic?
-Yes, if your sample reads Arabic more comfortably than English and you treat translation as part of the method. Have one fluent reader translate the materials and a second translate them back, then compare the two versions for meaning. Keep the number of items, their length and their difficulty equivalent to the original. State in your method why you translated and how you checked the result.
+### Is the proposal a group task?
+Write it as your own individual work. The class practicals are often run in groups, and classmates may discuss ideas, but the proposal you submit must be entirely yours, with your own question, design decisions and wording. If two proposals share paragraphs, that becomes a malpractice question whoever copied whom. Check your teacher's task sheet for any rules on shared topics.
 
-### Can I collect IA data during Ramadan?
-You can, as long as you plan for it as a variable instead of ignoring it. Fasting affects energy and attention, and school hours change for the month. Either complete sessions before Ramadan begins, or run every session at the same time of day in both conditions and name the possible effect in your evaluation. Never ask participants whether they are fasting; it is personal and unnecessary.
+### Can I propose a study on younger students?
+Usually it is better not to. A design involving younger students needs parental consent, school approval and stronger safeguards, and a moderator will expect the proposal to deal with all of them. Older students in your own school are simpler to justify. If your question only works with young children, rethink the question before you write a page of ethics to defend it.
 
-### My group member left the school mid-year. What happens to my IA?
-Your IA continues, because the report was always individually yours. Tell your teacher straight away, keep your own copy of the anonymised data and materials, and mention in your method if the change affected data collection. Expat families relocate during the school year here, so from the first session make sure you hold a complete set of everything rather than relying on one person's laptop.
+### Do I need statistics in the proposal?
+Not calculated statistics, because there are no results. Some published summaries suggest the data collection criterion covers how data would be recorded and treated, so a brief, reasoned plan for analysis can help. Ask your teacher what the descriptors in your copy expect, and never invent numbers to fill a results section.
 
-### Can I use Google Forms or an online experiment builder?
-Often yes, with your teacher's agreement, for designs that work on a screen, such as anchoring or a recognition test. Plan for what you lose: you cannot see whether participants used a calculator, took a break or had help. Keep responses in a school account, switch off email collection so the data stays anonymous, and say in your method how you limited those problems.
+### Can I write the proposal in Arabic, or propose Arabic materials?
+The proposal is written in the language your school registers you for, normally English. The study you design can use Arabic materials if your population reads Arabic more comfortably, and the proposal should say why and how translation would be checked, such as by a second fluent reader translating back. Keep items equivalent in length and difficulty across languages.
+
+### How does Ramadan affect the IA now that there is no data collection?
+It affects time rather than data. Final deadlines in many schools fall between January and March, when Ramadan often falls for the next few cohorts, and shorter school days squeeze drafting time. Aim to finish a full draft before Ramadan starts. If your design involves timed tasks, the procedure should also say how sessions would avoid fasting afternoons.
 
 ### Can a tutor write or edit my Psychology IA?
-No. The report must be your own work, and drafting, rewriting or editing any part of it is malpractice under IB rules, whoever does it. A tutor can teach methods and statistics, question your design and ask you to reread your own paragraph against a criterion, while your teacher gives feedback on one draft. Any service offering more than that is putting your diploma at risk.
+No. The proposal must be your own work, and drafting, rewriting or editing any part of it is malpractice under IB rules, whoever does it. A tutor can teach the research methods, question your design and ask you to reread your own paragraph against a criterion, while your teacher gives feedback on one draft. Any service offering more is putting your diploma at risk.
 
 ### How much does IB Psychology IA help cost in Dubai or Abu Dhabi?
-At market rates, a block of two to five sessions works out at roughly AED 300 to AED 2,250. Published rates run about AED 150-300 an hour for qualified online subject tutors and AED 200-450 or more for IB specialists. Ask how many sessions a tutor expects before you start, because IA support should be a short, defined block with a clear end point.
+At market rates, a block of two to five sessions works out at roughly AED 300 to AED 2,250. Published rates run about AED 150-300 an hour for qualified online subject tutors and AED 200-450 or more for IB specialists. Ask how many sessions a tutor expects before you start, because proposal support should be a short, defined block with a clear end point.
 
-### What if my results go against the original study?
-Then your evaluation has more to discuss, not less. Compare your procedure, sample and materials with the original and identify the differences that could explain the gap: a multilingual sample, translated materials, a shorter list or a different time of day. Say which explanation you find most likely and why, then propose a modification that would test it.
+### My older sibling's IA notes say "Exploration" and "Analysis". Are they useless?
+Mostly for structure, but not for skills. Those were criteria of the old experimental IA. The current proposal is marked on Introduction, Research methodology, Data collection and Discussion. Your sibling's notes on operationalising variables, sampling bias and ethics still help; the parts on running sessions and calculating test statistics do not apply.
 
 ### What happens if I go over the word limit?
-Work beyond the limit may not be read or credited, so check your edition's rule and treat the limit as a hard ceiling. Cutting usually improves the report anyway: move full instructions, materials and calculations to appendices, delete background that does not lead to your aim, and merge limitations that make the same point twice.
+Work beyond the limit may not be read or credited, so treat it as a hard ceiling. Published summaries give a limit of 2,200 words; confirm it and what it excludes in your teacher's copy. Cutting usually improves a proposal anyway: move materials to appendices and delete background that does not lead to your question.
 
 ### Can I use AI tools for my IA?
-Only within your school's AI policy, and never to generate text, analysis or evaluation that you submit. Asking a tool to explain what a Wilcoxon test does is like reading a textbook; pasting its paragraph into your report is not your work. The IB expects any material taken from an AI tool to be acknowledged, and your teacher will know your writing by DP2.
+Only within your school's AI policy, and never to generate text, a research question or a design that you submit. Asking a tool to explain what a semi-structured interview is resembles reading a textbook; pasting its paragraph into your proposal is not your work. The IB expects any material taken from an AI tool to be acknowledged, and your teacher will know your writing by DP2.
 
 ### Does my teacher's mark become my final IA mark?
-Not necessarily. Your teacher marks the IA, and the IB moderates a sample of the school's reports; if that sample suggests the school marked too generously or too harshly, marks across the class can be adjusted. That is why a mark you hear in DP2 may change by results day. The [predicted grades guide](/blog/uae/ib-predicted-grades-uae/) explains how schools fold that uncertainty into predictions.
+Not necessarily. Your teacher marks the proposal, and the IB moderates a sample of the school's work; if that sample suggests the school marked too generously or too harshly, marks across the class can be adjusted. The [predicted grades guide](/blog/uae/ib-predicted-grades-uae/) explains how schools fold that uncertainty into predictions.
 
 ## Your next steps
 
-1. This week, get the current edition's IA criteria and your school's IA calendar from your teacher, and write both on the first page of your IA notebook.
-2. Shortlist two studies from the table above, test each against the "leave alone" list, and draft the one-paragraph plan for approval.
-3. Send consent forms home at least a week before data collection, and book sessions away from Ramadan afternoons, PE lessons and event weeks.
+1. This week, get your teacher's copy of the four criteria and your school's IA calendar, and write both on the first page of your IA notebook.
+2. Draft three candidate questions and test each against the four methods and the "leave out" list before asking for approval.
+3. Block your drafting weeks around the school's deadline, National Day and Ramadan, so the full draft is done before the final month.
 
-If you want help understanding methods and statistics while every word stays your own, [send IB Gram a query](/contact-us/) with your school's IA dates, your level and the study you are considering, or see how [IB Psychology IA help across the UAE](/uae/ib-psychology-ia-help/) works. Lessons are online and one-to-one, and the report remains yours from the first sentence to the last.
+If you want help understanding research methods and design while every word stays your own, [send IB Gram a query](/contact-us/) with your school's IA dates, your level and the question you are considering, or see how [IB Psychology IA help across the UAE](/uae/ib-psychology-ia-help/) works. Lessons are online and one-to-one, and the proposal remains yours from the first sentence to the last.

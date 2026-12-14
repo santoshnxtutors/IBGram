@@ -43,7 +43,7 @@ Nothing in that week looks like a traditional textbook chapter, and yet the chil
 
 ## The six themes and how units of inquiry work
 
-Every PYP school builds its programme of inquiry from the same six transdisciplinary themes, and most run around six units a year from about age 5, each lasting roughly six weeks, with fewer units in the early years. Each unit has a central idea, a short statement of the understanding children should reach, and lines of inquiry that break it into parts.
+Every PYP school builds its programme of inquiry from the same six transdisciplinary themes, and most run six units a year from about age 6, each lasting roughly six weeks, with at least four units a year in the early years. Each unit has a central idea, a short statement of the understanding children should reach, and lines of inquiry that break it into parts.
 
 | Theme | What it explores | An illustrative central idea a UAE school might use |
 |---|---|---|

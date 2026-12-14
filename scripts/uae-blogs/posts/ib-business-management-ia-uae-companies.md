@@ -39,7 +39,7 @@ Three words in the task carry most of the weight. "Real" means the organisation 
 1 | Organisation at the centre
 :::
 
-If you took IGCSE Business Studies before the DP, the case-study habit transfers but the task does not. IGCSE handed you the case; here you build it, and the evidence is yours to find. The [IGCSE Business Studies 0450 guide](/blog/uae/igcse-business-studies-0450-uae/) covers that earlier course for younger siblings.
+If you took IGCSE Business Studies before the DP, the case-study habit transfers but the task does not. IGCSE handed you the case; here you build it, and the evidence is yours to find. The [IGCSE Business 0264 (formerly Business Studies 0450) guide](/blog/uae/igcse-business-studies-0450-uae/) covers that earlier course for younger siblings.
 
 ## The rules that settle most decisions before you pick a company
 

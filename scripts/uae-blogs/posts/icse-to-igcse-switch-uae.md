@@ -93,7 +93,7 @@ ICSE is a broad, demanding system, and most of its content appears somewhere in 
 | English Language and Literature in English | First Language English 0500, often with Literature in English 0475 | Grammar, formal writing, close reading, experience of Shakespeare | Commenting on a writer's effects; directed writing that evaluates ideas from texts |
 | History, Civics and Geography | History 0470 and Geography 0460 | Map and toposheet skills, extended answers, an outline of the two world wars and the United Nations | Source-based papers, a depth study and international relations in far more depth; case-study geography with fieldwork skills |
 | Computer Applications | Computer Science 0478 | Programming logic built in Java | Pseudocode, data representation, networks, Boolean logic |
-| Economics or Commercial Studies | Economics 0455 or Business Studies 0450 | Core vocabulary and concepts | Diagrams, data response and evaluation |
+| Economics or Commercial Studies | Economics 0455 or Business 0264 (formerly Business Studies 0450) | Core vocabulary and concepts | Diagrams, data response and evaluation |
 
 ### Mathematics
 

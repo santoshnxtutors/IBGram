@@ -85,7 +85,7 @@ A rough guide from experience of how often each type runs into permission or saf
 
 The school assesses the MYP Community Project against IB criteria, each scored from 0 to 8, then converts the total into a grade from 1 to 7 using IB boundaries. The marks reward a justified need, a workable plan, action that shows skills in use, and honest reflection on the service and on the student's own learning. The IB does not moderate it.
 
-The IB has revised its MYP projects guide in recent years, and handbooks from different years label and group the criteria differently: older ones show four criteria (Investigating, Planning, Taking action, Reflecting), while newer versions reorganise the same ground. Read the descriptors in the handbook your coordinator issues, because that is what your supervisor marks against. Whatever the labels, the marks reward the same things, and the table below sets them out in plain language.
+The community project is assessed on four criteria: A Investigating, B Planning, C Taking action and D Reflecting, each scored 0 to 8. Do not confuse it with the Personal Project, whose newer guide (in use since 2021) cut its criteria to three and its total to 24; that change did not apply to the community project, so a resource quoting a three-criterion model for it is describing the wrong project. Read the descriptors in the handbook your coordinator issues, because that is what your supervisor marks against, and the table below sets out what each criterion rewards in plain language.
 
 | What the marks reward | What a strong project shows | Evidence that proves it | Where projects lose marks |
 |---|---|---|---|

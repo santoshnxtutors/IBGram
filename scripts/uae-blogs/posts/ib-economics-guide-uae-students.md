@@ -36,7 +36,7 @@ Students arriving from IGCSE Economics are usually surprised by where the marks 
 | 3. Macroeconomics | Aggregate demand and supply, macro objectives, inequality, fiscal, monetary and supply-side policy | A pegged currency, VAT introduced in 2018, corporate tax from 2023, no income tax |
 | 4. The global economy | Trade, protection, integration, exchange rates, balance of payments, development | Trade agreements with India and others, remittances, sustainability targets |
 
-A caution about old material. The current course was first assessed in 2022 and reorganised the older course's content into the four units above; the IB has since reissued the guide for exams from 2024 without changing the papers or their weightings. Revision books and websites written for the earlier course describe a different layout, different Paper 1 questions and, in places, different HL content. In UAE schools, notes and textbooks travel between siblings and between families who move schools, so check the edition before you buy or inherit anything.
+A caution about old material. The current course was first assessed in 2022 and reorganised the older course's content into the four units above; that guide, first assessed in 2022, still applies to students sitting exams in May 2027 and May 2028, and no replacement has been announced. Revision books and websites written for the earlier course describe a different layout, different Paper 1 questions and, in places, different HL content. In UAE schools, notes and textbooks travel between siblings and between families who move schools, so check the edition before you buy or inherit anything.
 
 ## Three papers and a portfolio: what each one rewards
 

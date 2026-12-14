@@ -303,7 +303,7 @@ Physics also counts toward the UAE Ministry of Education equivalency count of fi
 
 ## What does IGCSE Physics tutoring cost in AED?
 
-Market rates in Dubai run roughly AED 150-300 an hour for a qualified online tutor, according to published rate surveys and tutor-agency pages gathered in 2026, with IGCSE specialists often quoted from around AED 150 and IB or A Level specialists higher. IB Gram does not publish a fixed price list; the free consultation and trial session are where a family gets a real quote, subject to tutor availability.
+Market rates in Dubai run roughly AED 150-300 an hour for a qualified online tutor, according to rates published by tutor agencies and cost-guide sites gathered in 2026, with IGCSE specialists often quoted from around AED 150 and IB or A Level specialists higher. IB Gram does not publish a fixed price list; the free consultation and trial session are where a family gets a real quote, subject to tutor availability.
 
 | Pattern | Sessions | Best for | Rough market range per month |
 |---|---|---|---|

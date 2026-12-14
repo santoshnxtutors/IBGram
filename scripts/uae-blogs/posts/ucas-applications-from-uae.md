@@ -53,7 +53,7 @@ Anyone applying through UCAS from the UAE works to deadlines set at 6 pm UK time
 | January equal-consideration date | Most other undergraduate courses | 6 pm (UK winter time) | 10 pm | November or early December, before the winter break |
 | Late June | Last date to apply before Clearing | 6 pm (UK summer time) | 9 pm | Contact the counsellor directly; schools are closing for summer |
 
-The January date has moved in recent cycles, so read the current date on UCAS before planning backwards from it. Treat the UAE times as a curiosity rather than a target: the date that governs you is your school's, and it will be weeks earlier.
+The January date has moved in recent cycles: for 2027 entry the equal-consideration date is 13 January 2027, the last date before Clearing is 30 June 2027, Clearing opens on 2 July 2027 and the final date for 2027-entry applications is 23 September 2027. Read the current dates on UCAS before planning backwards from them. Treat the UAE times as a curiosity rather than a target: the date that governs you is your school's, and it will be weeks earlier.
 
 :::line Hours the UAE is ahead of UK time, through the year
 Jan | 4 | 4 h

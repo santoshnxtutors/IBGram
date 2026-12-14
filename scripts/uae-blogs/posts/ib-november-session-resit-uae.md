@@ -85,7 +85,7 @@ You retake the externally examined papers in the subjects you register. Internal
 | Internal assessment | Carried forward as a component grade, if the course has not changed significantly | Whether resubmission is allowed and who would supervise it |
 | Internally assessed orals | Treated like other internal assessment | Whether an oral has to be redone |
 | TOK essay | A new essay on a title released for that session; the essay mark cannot be carried forward | Whether TOK can be retaken and what the deadline is |
-| Extended Essay | A revised or new essay can usually be submitted | Which EE rules apply to your session and who supervises |
+| Extended Essay | A revised or new essay can usually be submitted; from May 2027 it is marked on the new 30-mark criteria | Whether a resubmission is allowed and who supervises |
 | CAS | A completion requirement, not examined | Whether anything is outstanding |
 
 Two cautions follow. First, if the subject guide changed between your first attempt and the resit, find out which version applies. A syllabus revision can change paper structures, and a student who revised from old notes can be surprised; a significant change can also stop an internal assessment result from carrying forward. Second, know how the grades combine. The IB's regulations count the highest grade you have achieved in a subject or core requirement towards the diploma, so a weaker November result does not cancel a better May grade, provided you retake the same subject at the same level; a change of level, language or option can count as a different subject. Universities set their own policies on retake grades, so ask each one before you pay for any entry.
@@ -220,7 +220,7 @@ That table is arithmetic on assumed hours at market rates, not a quote. The chea
 
 ## What about TOK, the Extended Essay and CAS in a resit?
 
-These need a conversation with the coordinator, because the rules are different from the papers. The TOK essay is written to a new title for each session, retake candidates have generally been allowed to submit a revised or a new Extended Essay (but the EE guide changes for first assessment in 2027, so ask which rules apply to your session), and CAS is a completion requirement rather than an exam.
+These need a conversation with the coordinator, because the rules are different from the papers. The TOK essay is written to a new title for each session, retake candidates have generally been allowed to submit a revised or a new Extended Essay (November 2026 was the last session under the old EE guide, so any essay submitted from May 2027 onwards is marked on the new criteria, including the reflective statement, and an old essay needs reworking to fit them), and CAS is a completion requirement rather than an exam.
 
 If the core is the reason you missed a point, find out what is actually possible before assuming a fix. Where a TOK essay is resubmitted, it must be a genuinely new essay on a current title, in the student's own words. A tutor may help you understand the title and plan your argument; writing it is out of bounds. The [TOK essay planning guide](/blog/uae/ib-tok-essay-planning-uae/) shows what help is legitimate.
 
@@ -287,7 +287,7 @@ Market rates for a qualified online tutor in Dubai run roughly AED 150 to 300 an
 
 ### Can my school teacher tutor me for the resit?
 
-That depends on the rules for the school and the emirate. In Abu Dhabi, press reports say teachers are barred from paid private tutoring of students at their own school, and the MoHRE tutor permit carries a code of conduct. Do not arrange paid private lessons with a current teacher without checking the school's policy. Ask the coordinator what free support the school offers to former students.
+That depends on the rules for the school and the emirate. In Abu Dhabi, press reports say teachers are barred from tutoring students at their own school, and the MoHRE tutor permit carries a code of conduct. Do not arrange paid private lessons with a current teacher without checking the school's policy. Ask the coordinator what free support the school offers to former students.
 
 ### What if I am abroad when the exams are held?
 

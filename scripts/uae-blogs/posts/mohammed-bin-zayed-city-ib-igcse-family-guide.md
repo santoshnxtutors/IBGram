@@ -221,7 +221,7 @@ These figures are arithmetic on market bands, to help you plan. They are not quo
 
 Private tutoring in the UAE is regulated by permit. The MoHRE private tutor work permit was introduced under Ministerial Resolution No. 710 of 2023, is granted free of charge for two years, and is held by individuals who offer lessons. Anyone offering private tutoring without a permit is subject to fines and penalties under applicable law, so ask any tutor you are considering what permission applies to them.
 
-Abu Dhabi adds a specific professional rule. ADEK's professional-ethics rules for private and charter school staff, as reported in the press, prohibit teachers from giving paid private tutoring to students enrolled at their own school. If a teacher at your child's school offers extra lessons, check the rule before accepting. The [private tutor work permit guide](/blog/uae/private-tutor-work-permit-uae-explained/) explains the permit in plain language, and the [KHDA rules for private tutors](/blog/uae/khda-rules-for-private-tutors-in-dubai/) covers the Dubai side for families who move.
+Abu Dhabi adds a specific professional rule. ADEK's professional-ethics rules for private and charter school staff, as reported in the press, prohibit teachers from tutoring students enrolled at their own school. If a teacher at your child's school offers extra lessons, check the rule before accepting. The [private tutor work permit guide](/blog/uae/private-tutor-work-permit-uae-explained/) explains the permit in plain language, and the [KHDA rules for private tutors](/blog/uae/khda-rules-for-private-tutors-in-dubai/) covers the Dubai side for families who move.
 
 Academic honesty applies on every curriculum. A tutor teaches, explains and gives feedback; a tutor does not write an IB internal assessment, an Extended Essay or any other assessed coursework. If an offer of that kind reaches you, walk away. The [tutor red flags guide](/blog/uae/tutor-red-flags-uae-parents/) lists the warning signs, and the [trial lesson checklist](/blog/uae/tutor-trial-lesson-checklist-uae/) shows what to look for in a first session.
 
@@ -280,7 +280,7 @@ Have a backup ready: a phone hotspot or a second device, and an agreed way to re
 
 ### Can a teacher at my child's school give private lessons?
 
-Check the rules before agreeing. ADEK's professional-ethics rules for private and charter school staff, as reported in the press, bar paid private tutoring of students at the teacher's own school, and the MoHRE permit carries a code of conduct. Even where it is allowed, an outside tutor avoids conflicts of interest in grading and recommendations. Ask the school's leadership if you are unsure.
+Check the rules before agreeing. ADEK's professional-ethics rules for private and charter school staff, as reported in the press, bar tutoring students at the teacher's own school, and the MoHRE permit carries a code of conduct. Even where it is allowed, an outside tutor avoids conflicts of interest in grading and recommendations. Ask the school's leadership if you are unsure.
 
 ### Is online tutoring as effective as a visit to the home?
 

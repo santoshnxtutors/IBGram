@@ -12,7 +12,7 @@
 
 Mirdif is a villa-and-townhouse suburb on the east side of Dubai International Airport, and for an IB or IGCSE family the questions that matter are practical ones: which curriculum to choose from a very wide field, how the school run behaves on the roads around the airport, where a teenager can actually study in a house full of people, and what evening slot an online lesson can realistically take. This guide is for parents and students living in the suburb or thinking of moving there, and it covers schools, commutes, home study set-ups, the school calendar and the cost of tutoring.
 
-A note on what you will not find. I do not list the schools in the neighbourhood with their ratings, because offerings, fees and inspection bands change every year and a stale table is worse than none. I also do not quote journey times, because on a Dubai school morning the same drive can take very different lengths of time. What I give you instead is a method for reading your own options and a set of routines that work in a suburb like this one.
+A note on what you will not find. I do not list the schools in the neighbourhood with their ratings, because offerings, fees and inspection bands change over time and a stale table is worse than none. I also do not quote journey times, because on a Dubai school morning the same drive can take very different lengths of time. What I give you instead is a method for reading your own options and a set of routines that work in a suburb like this one.
 
 On tutoring, IB Gram is an independent platform, and its tutoring for UAE families is delivered online, one-to-one, over live video. It does not send tutors to homes anywhere in the UAE. In a spread-out suburb where a short trip can turn into a long wait at the wrong hour, that is a practical advantage: you choose a specialist in the exact subject from anywhere, the lesson starts when the laptop opens, and the shared whiteboard and recording are there afterwards for revision.
 
@@ -202,7 +202,7 @@ For younger children, an adult nearby matters, especially in the first weeks. A 
 
 ## What does online tutoring cost for a family here?
 
-The cost of an online tutor depends on the tutor's experience, the subject and the level, and I will not quote an IB Gram price list. Market rates in Dubai are published by tutoring firms and rate surveys, and they give a range you can use to judge any quote you receive.
+The cost of an online tutor depends on the tutor's experience, the subject and the level, and I will not quote an IB Gram price list. Market rates in Dubai are published by tutoring firms and cost-guide sites, and they give a range you can use to judge any quote you receive.
 
 | Tier of tutor | Market rate in Dubai (AED per hour) | What to check |
 |---|---|---|

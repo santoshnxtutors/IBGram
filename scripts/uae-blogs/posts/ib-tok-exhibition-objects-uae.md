@@ -344,7 +344,7 @@ In practice the tutor might bring a practice object, say a photograph of a dhow 
 
 IB Gram's part is the match. A family sends a query or books a free consultation; IB Gram asks about the programme, the school calendar, the exhibition deadline and the student's schedule; it shortlists tutors whose profiles are verified and who fit; and a trial session can be arranged before anyone commits. If the fit is wrong, the family can ask for a different match. Everything is subject to tutor availability. Sessions run online, one-to-one over live video, which suits this task well: a student can hold an object up to the camera, share photographs on a whiteboard, and revisit a recording later. For families in Dubai, the [online TOK tutor page for Dubai](/uae/dubai/ib-dp-theory-of-knowledge-online-tutor/) describes the format. IB Gram is an independent platform and is not affiliated with the International Baccalaureate, Cambridge International Education, Pearson Edexcel, any UAE education regulator, or any school or museum named in this guide.
 
-Know what the market charges before deciding whether you need anyone at all. The bands below are market rates published by UAE tutoring providers and rate surveys, not IB Gram prices.
+Know what the market charges before deciding whether you need anyone at all. The bands below are market rates published by UAE tutoring providers and cost-guide sites, not IB Gram prices.
 
 | Type of help | Market rate (AED per hour) | Where it fits the exhibition |
 |---|---|---|

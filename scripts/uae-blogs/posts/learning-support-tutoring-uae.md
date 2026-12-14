@@ -117,7 +117,7 @@ The partnership works best when it is set up deliberately. This sequence keeps e
 
 The tutor should never contact the school independently without the family's agreement, and never ask the school for records directly. Equally, the family should not expect the school to supervise a private tutor; the school's job is the plan, and the family coordinates the outside help.
 
-One conflict to avoid outright. As reported in the press, Abu Dhabi's ethics rules for school staff bar teachers from paid private tutoring of students at their own school, and the MoHRE private tutor permit carries a similar restriction. A child's own learning support teacher or assistant should not be hired privately, however well they know the child.
+One conflict to avoid outright. As reported in the press, Abu Dhabi's ethics rules for school staff bar teachers from tutoring students at their own school, and the MoHRE private tutor permit carries a similar restriction. A child's own learning support teacher or assistant should not be hired privately, however well they know the child.
 
 ## What does a good learning support session look like?
 
@@ -282,7 +282,7 @@ Published market rates in Dubai run roughly AED 150-300 an hour for a qualified 
 
 ### Can my child's learning support assistant tutor them privately after school?
 
-This is best avoided. As reported in the press, Abu Dhabi's ethics rules for school staff bar paid private tutoring of students at their own school, and the MoHRE permit's code of conduct carries a similar restriction. Beyond the rules, it blurs the line between the school's provision and private arrangements. Look for a tutor with no connection to your child's school.
+This is best avoided. As reported in the press, Abu Dhabi's ethics rules for school staff bar tutoring students at their own school, and the MoHRE permit's code of conduct carries a similar restriction. Beyond the rules, it blurs the line between the school's provision and private arrangements. Look for a tutor with no connection to your child's school.
 
 ### What if the school and the tutor disagree about what my child needs?
 

@@ -88,7 +88,7 @@ A student moving from IGCSE into the Diploma meets a different style of assessme
 | Maths Analysis and Approaches HL | Cambridge 0580 Extended (or Edexcel Higher) | Additional Maths 0606 or Edexcel 4PM1 | Minimum grade for AA HL entry |
 | Maths Applications and Interpretation | Extended Maths | None required | Whether AI is offered at HL |
 | Physics, Chemistry or Biology HL | Separate sciences, not combined | Strong Maths for Physics and Chemistry | Whether combined-science students may join HL |
-| Economics or Business Management | Extended Maths, Economics 0455 or Business 0450 | A written subject for essay skill | Whether the IGCSE is needed or helpful |
+| Economics or Business Management | Extended Maths, Economics 0455 or Business 0264 | A written subject for essay skill | Whether the IGCSE is needed or helpful |
 | Languages A or B | The matching language IGCSE | Continuing the same language | Which level the school places students at |
 | History, Geography | The matching IGCSE | Literature or English First Language | Whether HL needs the IGCSE |
 
@@ -159,7 +159,7 @@ Choose electives so that at least two build the skills the next stage rewards: a
 
 **Humanities.** Geography 0460 suits students who like data and case studies, History 0470 suits those who like argument from evidence, Sociology 0495 suits those interested in society and research methods, and Global Perspectives 0457 builds research and teamwork skills. Read the [Geography 0460 guide](/blog/uae/igcse-geography-0460-uae/), the [History 0470 guide](/blog/uae/igcse-history-0470-uae/), the [Sociology 0495 guide](/blog/uae/igcse-sociology-0495-uae/) and the [Global Perspectives 0457 guide](/blog/uae/igcse-global-perspectives-0457-uae/).
 
-**Business, economics and accounting.** Economics 0455 has multiple choice at 30% and structured questions at 70%, Business Studies 0450 splits its two papers 50% each, and Accounting 0452 rewards exact, tidy working. The guides to [Economics 0455](/blog/uae/igcse-economics-0455-guide-uae/), [Business Studies 0450](/blog/uae/igcse-business-studies-0450-uae/) and [Accounting 0452](/blog/uae/igcse-accounting-0452-uae/) cover each.
+**Business, economics and accounting.** Economics 0455 has multiple choice at 30% and structured questions at 70%, Business 0264 (formerly Business Studies 0450) splits its two papers 50% each, and Accounting 0452 rewards exact, tidy working. The guides to [Economics 0455](/blog/uae/igcse-economics-0455-guide-uae/), [Business 0264 (formerly Business Studies 0450)](/blog/uae/igcse-business-studies-0450-uae/) and [Accounting 0452](/blog/uae/igcse-accounting-0452-uae/) cover each.
 
 **Computing.** Computer Science 0478 has a systems paper and an algorithms and programming paper, while ICT 0417 is software-skills based. They are not interchangeable: a student heading for engineering or computing should take Computer Science. See the [Computer Science 0478 guide](/blog/uae/igcse-computer-science-0478-uae/) and the [ICT 0417 guide](/blog/uae/igcse-ict-0417-guide-uae/).
 
@@ -262,7 +262,7 @@ The subject-by-subject guides below go deeper on each option. Each has its own l
 - [IGCSE First Language English 0500](/blog/uae/igcse-first-language-english-0500-uae/): reading, directed writing and composition.
 - [IGCSE English as a Second Language 0510](/blog/uae/igcse-english-second-language-0510-uae/): speaking, listening and moving up to First Language.
 - [IGCSE Economics 0455](/blog/uae/igcse-economics-0455-guide-uae/): diagrams, structured answers and local examples.
-- [IGCSE Business Studies 0450](/blog/uae/igcse-business-studies-0450-uae/): case studies, calculations and evaluation.
+- [IGCSE Business 0264 (formerly Business Studies 0450)](/blog/uae/igcse-business-studies-0450-uae/): case studies, calculations and evaluation.
 - [IGCSE Computer Science 0478](/blog/uae/igcse-computer-science-0478-uae/): theory, pseudocode and programming practice.
 - [IGCSE Additional Mathematics 0606](/blog/uae/igcse-additional-maths-0606-uae/): who should take it and why it matters for AA HL and A Level.
 - [Edexcel IGCSE Maths 4MA1](/blog/uae/edexcel-igcse-maths-4ma1-guide-uae/): Foundation and Higher tiers and 9-1 grading.

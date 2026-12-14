@@ -28,6 +28,7 @@ That framing suits students here. Few countries pack so many environmental press
 1 | Individual investigation per student
 SL and HL | The same kind of task at both levels
 25% / 20% | Reported share of the final grade at SL / HL
+30 | Reported raw marks, same criteria at SL and HL
 Nov-Mar | Typical outdoor fieldwork window in most of the UAE
 The ESS guide was revised for first assessment in 2026. Take weightings, criteria and the word limit from the version your teacher issues.
 :::
@@ -38,17 +39,16 @@ Your teacher marks the IB ESS IA against the assessment criteria in the subject 
 
 Whatever the labels say, ESS investigations have always been judged on one chain of reasoning: an environmental issue and a focused question, a method able to answer it, data processed into a conclusion, an honest evaluation of that method, an application of the findings to the wider issue, and clear communication from start to finish. In the guide examined up to 2025 those links were literally the six criteria (Identifying the context, Planning, Results, analysis and conclusion, Discussion and evaluation, Applications, and Communication), and the report had a ceiling of 2,250 words. Most marked examples circulating online still use those headings. Read them to understand the logic, then judge your own draft against the rubric in the current guide, because a section that matched an old criterion perfectly can still miss what a revised one asks for.
 
-Summaries of the current guide put the investigation at about a quarter of the final grade at SL and a fifth at HL. Confirm the figures with your teacher. If you are still choosing your level, the [HL versus SL guide](/blog/uae/ib-hl-vs-sl-guide/) explains what changes beyond the weighting.
+Summaries of the current guide put the investigation at about a quarter of the final grade at SL and a fifth at HL, marked out of 30 on the same criteria at both levels, with a report ceiling of 3,000 words. The criteria reported for the new guide are A Research question and inquiry (4), B Strategy (4), C Method (4), D Treatment of data (6), E Analysis and conclusion (6) and F Evaluation (6). Strategy is the new one: it asks you to consider an environmental intervention linked to your issue, including the tensions and stakeholder perspectives around it. Confirm the names and marks with your teacher. If you are still choosing your level, the [HL versus SL guide](/blog/uae/ib-hl-vs-sl-guide/) explains what changes beyond the weighting.
 
-| What the marker looks for | What it looks like on the page | Where UAE investigations commonly slip |
+| Reported criterion | What it looks like on the page | Where UAE investigations commonly slip |
 |---|---|---|
-| A real environmental issue | The issue, the site and why it matters here, with a simple system diagram if it helps | Two paragraphs on global warming and nothing about the creek, beach or street being measured |
-| A focused research question | One independent variable, one measured outcome, a named site, a time window | "What is the impact of tourism on Abu Dhabi's mangroves?", which nobody can measure in a school year |
-| A method that can answer it | Sampling strategy, sample size, controlled variables, risk assessment, ethics and permissions | Six quadrats on one afternoon, no tide plan, no mention of who allowed the visit |
-| Processed data and a conclusion | Summary tables, suitable graphs, an index or test, a conclusion that answers the question and stops there | Raw readings pasted in full; a verdict on the whole UAE coast drawn from one beach |
-| Evaluation | Specific weaknesses, the effect of each on the result, realistic fixes | "More samples would improve accuracy", with no reason attached |
-| Application | The finding used to judge a real response to the issue, trade-offs included | "People should recycle more", unconnected to anything measured |
-| Communication | Logical order, correct terms, units, cited sources, no padding | An introduction so long it eats the word limit before the method starts |
+| A Research question and inquiry | The issue, the site and why it matters here, then one independent variable, one measured outcome, a named site and a time window | Two paragraphs on global warming, or "What is the impact of tourism on Abu Dhabi's mangroves?", which nobody can measure in a school year |
+| B Strategy | A real intervention linked to the issue, the trade-offs it carries and how different stakeholders see it | "People should recycle more", unconnected to anything measured or to anyone who could act |
+| C Method | Sampling strategy, sample size, controlled variables, risk assessment, ethics and permissions | Six quadrats on one afternoon, no tide plan, no mention of who allowed the visit |
+| D Treatment of data | Summary tables, suitable graphs, an index or test, one calculation shown in full | Raw readings pasted in full with no processing |
+| E Analysis and conclusion | A conclusion that answers the question from the processed data and stops there | A verdict on the whole UAE coast drawn from one beach |
+| F Evaluation | Specific weaknesses, the effect of each on the result, realistic fixes | "More samples would improve accuracy", with no reason attached |
 
 ## Five feasibility tests to run before you choose
 
@@ -294,7 +294,7 @@ Ramadan deserves its own plan. Shorter school days mean less lab and field time,
 
 ## Writing an application the UAE could actually use
 
-The application is where ESS stops being a field exercise and becomes environmental management. It asks you to take what you found and judge a real response to the wider issue: who would act, what it would cost, what it would trade away, and whether your data support it.
+The application is where ESS stops being a field exercise and becomes environmental management, and in the new guide this thinking feeds the reported Strategy criterion. It asks you to take what you found and judge a real response to the wider issue: who would act, what it would cost, what it would trade away, and whether your data support it.
 
 Strong applications stay close to the data. If microplastic counts peak beside a drain outlet, evaluate screens on the outlet against more frequent beach cleaning, and say which your numbers favour. If shaded paving ran much cooler than turf, weigh shade sails against a return to grass, which brings back the irrigation water and the energy used to desalinate it. If the litter count is highest by the jetty, consider bin placement and signage at that access point rather than a campaign aimed at the whole country.
 
@@ -312,7 +312,7 @@ The IB's academic integrity rules are clear: the work must be your own, the teac
 | Qualified subject tutor, online | Roughly AED 150-300 an hour | Teaching sampling, statistics and evaluation on parallel examples |
 | IB specialist | Roughly AED 200-450 or more an hour | Rubric-level questioning, data-processing technique, evaluation practice |
 
-Those bands come from rates published by UAE tutoring providers and rate surveys reviewed in October 2026; they describe the market, not IB Gram's prices. The [guide to choosing an IB tutor in Dubai](/blog/uae/how-to-choose-an-ib-tutor-in-dubai/) covers how to vet anyone you pay.
+Those bands come from rates published by UAE tutoring providers and cost-guide sites reviewed in October 2026; they describe the market, not IB Gram's prices. The [guide to choosing an IB tutor in Dubai](/blog/uae/how-to-choose-an-ib-tutor-in-dubai/) covers how to vet anyone you pay.
 
 :::donut How a 60-minute online ESS session might be used (typical, not fixed)
 Questions on the student's plan | 15 | 15 min
@@ -372,7 +372,7 @@ From about April to October, yes, for most outdoor work in the middle of the day
 
 ### How much does help with an ESS investigation cost in the UAE?
 
-Market rates for a qualified online subject tutor run roughly AED 150-300 an hour, with IB specialists often charging AED 200-450 or more, based on published provider rates and rate surveys. Most students need a handful of focused sessions on design, statistics and evaluation rather than a long package. Be wary of anyone quoting a price to deliver a finished investigation: that is an offer of malpractice, not tuition.
+Market rates for a qualified online subject tutor run roughly AED 150-300 an hour, with IB specialists often charging AED 200-450 or more, based on published provider rates and cost-guide sites. Most students need a handful of focused sessions on design, statistics and evaluation rather than a long package. Be wary of anyone quoting a price to deliver a finished investigation: that is an offer of malpractice, not tuition.
 
 ### Can a tutor edit my ESS report before I submit it?
 

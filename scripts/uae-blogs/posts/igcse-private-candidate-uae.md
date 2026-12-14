@@ -132,7 +132,7 @@ Some components need something an exam centre cannot always supply to an outside
 | Sciences | Paper 5 practical test | Needs a laboratory session | Will you enter me for Paper 5 or Paper 6? |
 | Languages (French 0520, Spanish 0530, Arabic 0544, Hindi 0549) | Oral or listening components | Needs equipment and examiners | Are listening and speaking papers offered to outsiders? |
 | Computer Science (0478) | Programming practice | Written papers only, but practice needs a machine | Nothing to arrange; plan a coding routine |
-| Business Studies (0450), Economics (0455) | None beyond written papers | Straightforward to enter privately | Confirm the series and fees only |
+| Business 0264 (formerly Business Studies 0450), Economics (0455) | None beyond written papers | Straightforward to enter privately | Confirm the series and fees only |
 
 The [IGCSE English as a Second Language guide](/blog/uae/igcse-english-second-language-0510-uae/) and the [IGCSE First Language English guide](/blog/uae/igcse-first-language-english-0500-uae/) explain the speaking and coursework options for each syllabus, and the [IGCSE Arabic First Language guide](/blog/uae/igcse-arabic-first-language-0508-uae/) covers one of the most common UAE add-on subjects. The older [guide to IGCSE Arabic for expat students](/blog/uae/igcse-arabic-guide-for-expat-students/) explains the compulsory-subject angle.
 
@@ -144,9 +144,9 @@ Know the paper structure before you plan, because the paper codes are what the c
 |---|---|---|---|
 | Cambridge Maths 0580 | Core: Papers 1 (non-calculator) and 3 (calculator); Extended: Papers 2 (non-calculator) and 4 (calculator) | Core tops out at grade C; Extended reaches A* | Choose the tier with evidence from a diagnostic paper |
 | Edexcel Maths A 4MA1 | Foundation or Higher, two calculator papers per tier | Tier sets the grade ceiling | Confirm the centre offers your tier |
-| Cambridge Additional Maths 0606 | Two written papers, calculator allowed, A* to E | No tiers | Usually taken with Extended Maths |
+| Cambridge Additional Maths 0606 | Two written papers, Paper 1 non-calculator, A* to E | No tiers | Usually taken with Extended Maths |
 | Cambridge sciences | Multiple choice, theory, practical or alternative | Core or Extended | The practical question above |
-| Cambridge Business 0450 | Paper 1 and Paper 2, 50% each | None | Case study practice matters |
+| Cambridge Business 0264 (formerly 0450) | Paper 1 and Paper 2, 50% each | None | Case study practice matters |
 | Cambridge Economics 0455 | Paper 1 multiple choice (30%), Paper 2 structured (70%) | None | Data response practice matters |
 | Cambridge Computer Science 0478 | Paper 1 Computer systems, Paper 2 Algorithms, programming and logic | None | Needs regular coding practice |
 

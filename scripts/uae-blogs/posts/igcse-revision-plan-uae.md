@@ -87,7 +87,7 @@ Each subject has its own count of papers, so the load is not eight subjects but 
 | Cambridge sciences 0610, 0620, 0625 | Multiple choice (30%), theory (50%), practical test or alternative to practical (20%) | The multiple-choice paper is Paper 1 for Core and Paper 2 for Extended; the practical mark is Paper 5 or Paper 6, chosen by the school |
 | Pearson Edexcel sciences 4BI1, 4CH1, 4PH1 | Papers 1 and 2 per separate science, untiered | Practical skills are tested inside the written papers |
 | Cambridge Economics 0455 | Paper 1 multiple choice (30%), Paper 2 structured with data (70%) | The 70% paper rewards written explanation and data use |
-| Cambridge Business Studies 0450 | Paper 1 and Paper 2, 50% each | Calculations such as break-even and cash flow sit alongside case-study writing |
+| Cambridge Business 0264 (formerly Business Studies 0450) | Paper 1 and Paper 2, 50% each | Calculations such as break-even and cash flow sit alongside case-study writing |
 | Cambridge Computer Science 0478 | Paper 1 (computer systems) and Paper 2 (algorithms, programming and logic) | Programming practice, not only recall |
 | English 0500, 0510 and 0475 | Different structures: 0500 has a reading paper and writing or a coursework portfolio; 0510 adds listening, with speaking reported separately; 0475 is literature | Know which English your school entered |
 

@@ -16,7 +16,7 @@ This guide is for Diploma students in Dubai, Abu Dhabi, Al Ain, Sharjah and the 
 
 A note on who is writing. IB Gram is an independent platform that matches families with tutors. For UAE families, tutoring is delivered online, one-to-one, over live video; IB Gram does not send tutors to homes anywhere in the UAE, and home visits are offered only in India. IB Gram is not affiliated with the International Baccalaureate, the UAE's education regulators or any school mentioned here. Nothing below is a template to copy into your own work: the essay is assessed as your thinking in your words, and no tutor, parent or AI tool may write any part of it.
 
-Structural details (the word limit, the number of titles, the weighting, the mark bands) come from the IB's published TOK guide. The IB revises its guides between cohorts, so confirm the version you are assessed under with your TOK teacher or DP coordinator, and read the official overview on the [IB Diploma Programme pages](https://www.ibo.org/programmes/diploma-programme/).
+Structural details (the word limit, the number of titles, the weighting, the mark bands) come from the IB's TOK guide first assessed in 2022, which is still the current guide for students sitting in May 2027 and May 2028; no replacement has been announced. Check any detail with your TOK teacher or DP coordinator, and read the official overview on the [IB Diploma Programme pages](https://www.ibo.org/programmes/diploma-programme/).
 
 ## How is the TOK essay marked?
 
@@ -409,7 +409,7 @@ An E in TOK is a failing condition, so the diploma is not awarded, whatever your
 
 ### Can my child's own TOK teacher tutor them privately after school?
 
-No, and families should not ask. In Abu Dhabi, ADEK's professional-ethics rules, as reported in the press, bar school staff from paid private tutoring of students at their own school, and the MoHRE private tuition permit's code of conduct carries a similar bar. The teacher who comments on the draft should also stay independent of any paid help. Look for a tutor from outside the school.
+No, and families should not ask. In Abu Dhabi, ADEK's professional-ethics rules, as reported in the press, bar school staff from tutoring students at their own school, and the MoHRE private tuition permit's code of conduct carries a similar bar. The teacher who comments on the draft should also stay independent of any paid help. Look for a tutor from outside the school.
 
 ### Can a tutor based in India help a student in Dubai with TOK?
 

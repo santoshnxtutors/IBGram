@@ -154,25 +154,41 @@ function Compare({ rows }: { rows: Rows }) {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
 
-/** A twelve-month strip with the named months lit: an exam year at a glance. */
+/**
+ * An exam year at a glance: a twelve-month strip with the named months lit, then one card
+ * per lit month. The notes live in the cards, not the strip: a twelfth of the column is too
+ * narrow for a sentence and broke it one word per line.
+ */
 function Calendar({ rows }: { rows: Rows }) {
+  const lit = MONTHS.map((m) => ({ m, note: rows.find((r) => r[0]?.trim().slice(0, 3).toLowerCase() === m.toLowerCase())?.[1] }));
   return (
-    <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-12">
-      {MONTHS.map((m, i) => {
-        const hit = rows.find((r) => r[0]?.trim().slice(0, 3).toLowerCase() === m.toLowerCase());
-        return (
-          <div
+    <div className="space-y-4">
+      <div aria-hidden className="grid grid-cols-6 gap-1.5 sm:grid-cols-12">
+        {lit.map(({ m, note }) => (
+          <span
             key={m}
-            className={`ibg-rise rounded-xl border p-2 text-center motion-reduce:!animate-none ${
-              hit ? "border-primary/40 bg-primary/10" : "border-border/50 bg-muted/20"
+            className={`rounded-lg border py-1.5 text-center text-[11px] font-black ${
+              note !== undefined ? "border-primary/40 bg-primary/10 text-primary" : "border-border/50 bg-muted/20 text-muted-foreground"
             }`}
-            style={stagger(i)}
           >
-            <span className={`block text-[11px] font-black ${hit ? "text-primary" : "text-muted-foreground"}`}>{m}</span>
-            {hit?.[1] ? <span className="mt-1 block text-[10px] font-bold leading-tight text-foreground">{hit[1]}</span> : null}
-          </div>
-        );
-      })}
+            {m}
+          </span>
+        ))}
+      </div>
+      <ul className="grid gap-2 sm:grid-cols-2">
+        {lit
+          .filter((x) => x.note !== undefined)
+          .map(({ m, note }, i) => (
+            <li
+              key={m}
+              className="ibg-rise flex items-start gap-3 rounded-xl border border-border/60 bg-background p-3 motion-reduce:!animate-none"
+              style={stagger(i)}
+            >
+              <span className="w-10 shrink-0 rounded-md bg-primary/10 py-1 text-center text-xs font-black text-primary">{m}</span>
+              <span className="min-w-0 text-sm font-medium leading-snug text-foreground">{note || "Key month"}</span>
+            </li>
+          ))}
+      </ul>
     </div>
   );
 }

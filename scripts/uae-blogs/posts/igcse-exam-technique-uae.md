@@ -171,7 +171,7 @@ A short plan before writing saves more time than it costs. Take a business examp
 | Risk 2 | Managing quality at a distance |
 | Judgement | Expand only if cash flow covers the first six months; reasoned conclusion |
 
-Then write in short paragraphs: point, explanation, link to the case. End with a judgement that depends on a stated condition, not a vague "it depends". The key to the higher levels is application: using the details in the question about the café chain, not generic business theory. The [IGCSE Business Studies 0450 guide](/blog/uae/igcse-business-studies-0450-uae/) shows how case studies reward this habit.
+Then write in short paragraphs: point, explanation, link to the case. End with a judgement that depends on a stated condition, not a vague "it depends". The key to the higher levels is application: using the details in the question about the café chain, not generic business theory. The [IGCSE Business 0264 (formerly Business Studies 0450) guide](/blog/uae/igcse-business-studies-0450-uae/) shows how case studies reward this habit.
 
 For English, the equivalent habit is quoting briefly and commenting on effect. For the first-language and second-language syllabuses, the [IGCSE First Language English 0500 guide](/blog/uae/igcse-first-language-english-0500-uae/) and the [English as a Second Language 0510 guide](/blog/uae/igcse-english-second-language-0510-uae/) cover the writing tasks in detail.
 
