@@ -21,9 +21,14 @@ describe("UAE owner links", () => {
     expect(hrefs("dubai/ib-dp-physics-hl-tutor")).toContain("/uae/dubai/ib-physics-tutor/");
   });
 
-  it("only links written UAE pages, never itself", () => {
+  it("reads the phrase up to the LAST ' in ', so 'IB 7 in maths coaching in Dubai' still finds its owners", () => {
+    expect(hrefs("dubai/ib-7-in-maths-coaching")).toEqual(["/uae/dubai/ib-maths-tutor/", "/uae/dubai/ib-tutor/", "/uae/ib-7-in-maths-coaching/"]);
+  });
+
+  it("gives every page at least one owner, only written UAE pages, never itself", () => {
     for (const slug of slugs) {
       const links = hrefs(slug);
+      expect(links.length, slug).toBeGreaterThan(0);
       expect(links.length).toBeLessThanOrEqual(6);
       expect(links).not.toContain(`/uae/${slug}/`);
       for (const href of links) expect(hasUaeContent(href.replace(/^\/uae\/|\/$/g, ""))).toBe(true);

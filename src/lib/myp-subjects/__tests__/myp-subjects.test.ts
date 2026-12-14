@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getMypSubjectPage, getMypSubjectSitemapEntries, liveMypSubjectSlugs, mypSubjectCatalog, mypSubjectLinksFrom } from "@/lib/myp-subjects";
-import { getIndiaKeywordPage, getIndiaKeywordSitemapEntries } from "@/lib/india-keywords";
+import { getIndiaKeywordPage, getIndiaKeywordSitemapEntries, indiaKeywordSlugs } from "@/lib/india-keywords";
 
 // The Dec 2026 demand pages: 9 MYP subject tutor pages and /india/ib-fees/. A missing registry
 // entry or a dropped extraPages row would 404 them silently, so pin them here.
@@ -27,5 +27,13 @@ describe("/india/ib-fees/", () => {
   it("is served and listed in the sitemap", () => {
     expect(getIndiaKeywordPage("ib-fees")?.canonicalUrl).toBe("https://www.ibgram.com/india/ib-fees/");
     expect(getIndiaKeywordSitemapEntries().map((entry) => entry.url)).toContain("https://www.ibgram.com/india/ib-fees/");
+  });
+
+  it("is linked from every fee-sensitive IB keyword page, not only from /india/", () => {
+    const linkers = indiaKeywordSlugs.filter((slug) =>
+      getIndiaKeywordPage(slug)?.internalLinks.some((link) => link.targetUrl === "https://www.ibgram.com/india/ib-fees/"),
+    );
+    expect(linkers).toEqual(expect.arrayContaining(["ib-private-tuition", "ib-tuition-classes", "ibdp-tuition"]));
+    expect(linkers.length).toBeGreaterThanOrEqual(28);
   });
 });

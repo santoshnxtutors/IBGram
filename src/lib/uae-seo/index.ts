@@ -450,9 +450,18 @@ export function getUaeParentLink(slug: string): UaeLink | undefined {
 
 const metaByKeyword = new Map(uaeSeoPagesMeta.map((page) => [page.primaryKeyword.toLowerCase(), page]));
 
+/**
+ * The search phrase without its place: "IB maths tutor in Dubai Marina" -> "ib maths tutor". Cut at
+ * the LAST " in ", because a phrase can contain one itself ("IB 7 in maths coaching in Dubai").
+ */
+function headOf(keyword: string): string {
+  const at = keyword.lastIndexOf(" in ");
+  return (at === -1 ? keyword : keyword.slice(0, at)).toLowerCase();
+}
+
 /** The words of a page's search phrase, with the spellings parents use interchangeably merged. */
 function headWords(meta: UaeSeoPageMeta): Set<string> {
-  const head = meta.primaryKeyword.split(" in ")[0].toLowerCase();
+  const head = headOf(meta.primaryKeyword);
   return new Set(
     head
       .split(/\s+/)
@@ -476,7 +485,7 @@ for (const meta of uaeSeoPagesMeta) {
  */
 function broaderPages(meta: UaeSeoPageMeta, place: string, sameWordsOk: boolean): UaeSeoPageMeta[] {
   const mine = headWords(meta);
-  const isBase = (m: UaeSeoPageMeta) => / tutor$/i.test(m.primaryKeyword.split(" in ")[0]);
+  const isBase = (m: UaeSeoPageMeta) => / tutor$/.test(headOf(m.primaryKeyword));
   return (keywordPagesByPlace.get(place) ?? [])
     .filter(({ meta: c, words }) => {
       if (c.slug === meta.slug || words.size > mine.size || ![...words].every((w) => mine.has(w))) return false;
@@ -515,7 +524,7 @@ export function getUaeOwnerLinks(slug: string): UaeLink[] {
   const meta = metaBySlug.get(slug);
   if (!meta) return [];
   const find = (phrase: string, place: string) => metaByKeyword.get(`${phrase} in ${place}`.toLowerCase());
-  const head = meta.primaryKeyword.split(" in ")[0].toLowerCase();
+  const head = headOf(meta.primaryKeyword);
 
   const candidates: Array<UaeSeoPageMeta | undefined> =
     meta.kind === "city"

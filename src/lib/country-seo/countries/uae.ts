@@ -17,7 +17,7 @@ export const uae: CountrySeoPage = {
   region: "Middle East",
   timezoneLabel: "Gulf Standard Time (UTC+4)",
   schedulingNote: "Weekday evenings and weekend mornings in Gulf Standard Time",
-  lastUpdated: "2026-09-14",
+  lastUpdated: "2026-12-14", // the UAE directory and hero links went in (see getUaeHubDirectory)
 
   title: "IB Tutors in the UAE | Online IB DP & IGCSE Tutoring",
   metaDescription: "Online IB and IGCSE tutors for students in the UAE. One-to-one DP and IGCSE tuition scheduled to Gulf Standard Time for families in Dubai, Abu Dhabi, Sharjah.",

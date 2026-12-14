@@ -42,7 +42,27 @@ const extraPages: GeneratedSeoPage[] = [
   }),
 ];
 
-const pages = [...(pagesJson as unknown as GeneratedSeoPage[]), ...extraPages];
+/**
+ * Fee-sensitive IB searches ("ib private tuition", "ibdp tuition") link to the fees page. On 14 Dec
+ * it had one inbound link, from /india/, which is not enough for Google to treat it as important.
+ */
+const FEE_INTENT = /^(ib|ibdp)-.*(tuition|private)/;
+const feesLink = (page: GeneratedSeoPage) => ({
+  ...relatedLink(page.pageId, page.internalLinks.length, {
+    pageId: IB_FEES_ID,
+    path: "/india/ib-fees/",
+    anchor: "IB fees in India",
+    context: "School fees, exam fees and tutoring rates, compared in one place.",
+  }),
+  linkId: `${page.pageId}_IB_FEES`,
+});
+
+const pages = [
+  ...(pagesJson as unknown as GeneratedSeoPage[]).map((page) =>
+    FEE_INTENT.test(page.slug) ? { ...page, internalLinks: [...page.internalLinks, feesLink(page)] } : page,
+  ),
+  ...extraPages,
+];
 const bySlug = new Map(pages.map((page) => [page.slug, page]));
 
 export const indiaKeywordSlugs = [...bySlug.keys()];
