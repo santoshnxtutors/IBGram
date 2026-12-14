@@ -34,7 +34,8 @@ describe("UAE SEO store", () => {
       count: 2654,
       hash: "b974a478bbac9986dd03ba6675f548bf9d5c286b6ca1c9435f9cbe3bc8d4b020",
       progress: { planned: 2654, written: 2654 },
-      sitemap: "b1f81fccf4d4444dcfcd408a1f58f6400cdbd35b3413e165c99a73d045591d02",
+      // Re-pinned 2026-12-14: lastmod floored at UAE_LINKS_LASTMOD; URLs unchanged (hash above).
+      sitemap: "59b3fdf5fbb217a695140f53715e09910ca4eee6313f5a4760ef566562a4a875",
     });
   });
 

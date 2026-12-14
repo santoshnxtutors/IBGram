@@ -11,6 +11,7 @@ import { getGeneratedPageForRoute } from "@/lib/generated-pages/routes";
 import { getVisibleTutorsForPage } from "@/lib/cms/tutor-visibility";
 import { buildGeneratedMetadata } from "@/lib/page-generator/metadata-generator";
 import { withGscKeywords } from "@/lib/seo/gsc-keywords";
+import { mypSubjectLinksFrom } from "@/lib/myp-subjects";
 
 export const revalidate = 3600;
 
@@ -36,7 +37,9 @@ export default async function MYPPage() {
       // built-in matching block is suppressed so the page does not also show an
       // empty "no match found" state further up.
       <GeneratedPageRenderer
-        page={dbPage}
+        // The MYP subject tutor pages go first: this page ranks ~12 for every "myp <subject> tutor"
+        // query, so it is the page that has to pass them authority.
+        page={{ ...dbPage, internalLinks: [...mypSubjectLinksFrom(dbPage.pageId), ...dbPage.internalLinks] }}
         hideTutorMatching
         tutorSection={<TutorDiscovery tutors={visibleTutors ?? undefined} />}
       />

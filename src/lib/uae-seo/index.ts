@@ -181,6 +181,22 @@ function emirateRegionCode(slug: string): string {
 /* ------------------------------------------------------------------ */
 
 /**
+ * Home > UAE > emirate > neighbourhood > page. One list for both the BreadcrumbList graph and
+ * the visible trail, so the two can never disagree - and the visible one is real links, which
+ * gives every page a crawlable route straight up to its emirate hub.
+ */
+export function uaeBreadcrumbs(page: UaeSeoPage): Array<{ name: string; href: string }> {
+  const crumbs = [
+    { name: "Home", href: "/" },
+    { name: "IB & IGCSE Tutors in the UAE", href: UAE_HUB_PATH },
+  ];
+  if (page.citySlug && page.kind !== "city") crumbs.push({ name: EMIRATES[page.citySlug].name, href: `/uae/${page.citySlug}/` });
+  if (page.areaSlug && page.kind !== "area") crumbs.push({ name: page.area!, href: `/uae/${page.citySlug}/${page.areaSlug}/` });
+  crumbs.push({ name: page.content.h1 ?? page.h1, href: page.path });
+  return crumbs;
+}
+
+/**
  * One graph per page: the service, the place it serves, the breadcrumb trail and the FAQs.
  * FAQPage is the one that earns a rich result, and it only validates when every question on
  * the page is in the graph - so all of them go in, not a sample.
@@ -190,13 +206,7 @@ export function buildUaeSeoSchema(page: UaeSeoPage): JsonLdObject {
   const emirate = page.citySlug ? EMIRATES[page.citySlug] : undefined;
   const placeName = page.area ?? page.city;
 
-  const crumbs = [
-    { name: "Home", item: SITE_URL },
-    { name: "IB & IGCSE Tutors in the UAE", item: absoluteUrl("/uae/") },
-  ];
-  if (page.citySlug && page.kind !== "city") crumbs.push({ name: EMIRATES[page.citySlug].name, item: absoluteUrl(`/uae/${page.citySlug}/`) });
-  if (page.areaSlug && page.kind !== "area") crumbs.push({ name: page.area!, item: absoluteUrl(`/uae/${page.citySlug}/${page.areaSlug}/`) });
-  crumbs.push({ name: page.content.h1 ?? page.h1, item: canonical });
+  const crumbs = uaeBreadcrumbs(page).map((c) => ({ name: c.name, item: c.href === "/" ? SITE_URL : absoluteUrl(c.href) }));
 
   return {
     "@context": "https://schema.org",
@@ -435,6 +445,139 @@ export function getUaeParentLink(slug: string): UaeLink | undefined {
 }
 
 /* ------------------------------------------------------------------ */
+/* Query owners                                                        */
+/* ------------------------------------------------------------------ */
+
+const metaByKeyword = new Map(uaeSeoPagesMeta.map((page) => [page.primaryKeyword.toLowerCase(), page]));
+
+/** The words of a page's search phrase, with the spellings parents use interchangeably merged. */
+function headWords(meta: UaeSeoPageMeta): Set<string> {
+  const head = meta.primaryKeyword.split(" in ")[0].toLowerCase();
+  return new Set(
+    head
+      .split(/\s+/)
+      .map((w) => (/^(tutors|tuition|coaching|classes)$/.test(w) ? "tutor" : /^math(s|ematics)?$/.test(w) ? "maths" : w)),
+  );
+}
+
+/** Keyword pages grouped by the place they serve, with their words precomputed. */
+const keywordPagesByPlace = new Map<string, Array<{ meta: UaeSeoPageMeta; words: Set<string> }>>();
+for (const meta of uaeSeoPagesMeta) {
+  if (meta.kind !== "city-keyword" && meta.kind !== "uae-keyword") continue;
+  if (!keywordPagesByPlace.has(meta.city)) keywordPagesByPlace.set(meta.city, []);
+  keywordPagesByPlace.get(meta.city)!.push({ meta, words: headWords(meta) });
+}
+
+/**
+ * The most specific broader pages for this one in `place`: those whose phrase is made only of
+ * this page's words. "best IB home tutors" -> "IB home tutor", then "IB tutor"; "IB DP physics
+ * HL tutor" -> "IB physics tutor" and "IB DP tutor"; "Cambridge IGCSE maths 0580" -> "IGCSE maths
+ * tutor". `sameWordsOk` lets an area page point at the emirate page for its identical phrase.
+ */
+function broaderPages(meta: UaeSeoPageMeta, place: string, sameWordsOk: boolean): UaeSeoPageMeta[] {
+  const mine = headWords(meta);
+  const isBase = (m: UaeSeoPageMeta) => / tutor$/i.test(m.primaryKeyword.split(" in ")[0]);
+  return (keywordPagesByPlace.get(place) ?? [])
+    .filter(({ meta: c, words }) => {
+      if (c.slug === meta.slug || words.size > mine.size || ![...words].every((w) => mine.has(w))) return false;
+      // Same words, different spelling ("IB tuition" vs "IB tutor"): only the plain "tutor" page leads.
+      return words.size < mine.size || sameWordsOk || (isBase(c) && !isBase(meta));
+    })
+    // Most specific first; at equal size the plainer phrase (fewer modifiers, "tutor" over "tutors").
+    .sort((a, b) => b.words.size - a.words.size || modifierCount(a.words) - modifierCount(b.words) || Number(isBase(b.meta)) - Number(isBase(a.meta)))
+    // One page per phrase family: "IB tutor" and "IB tutors" are the same vote.
+    .filter(({ words }, i, all) => all.findIndex((o) => o.words.size === words.size && [...o.words].every((w) => words.has(w))) === i)
+    .map(({ meta: c }) => c);
+}
+
+const MODIFIERS = new Set(["best", "home", "private", "online", "near", "me", "1-to-1", "experienced", "certified", "expert"]);
+const modifierCount = (words: Set<string>) => [...words].filter((w) => MODIFIERS.has(w)).length;
+
+/** What an emirate hub points at: the pages its head searches belong to. */
+const CITY_OWNER_HEADS = ["ib tutor", "igcse tutor", "ib myp tutor", "ib diploma tutor", "ib maths tutor", "igcse maths tutor"];
+/** The emirates a UAE-wide page sends its same-keyword link to, biggest market first. */
+const OWNER_EMIRATES = ["Dubai", "Abu Dhabi", "Sharjah"];
+
+/**
+ * The pages that should rank for this page's search family, with exact-match anchors: an
+ * area page points at the emirate page for the same phrase ("IB maths tutor in Dubai Marina" ->
+ * "IB Maths Tutor in Dubai"), a modifier page at its base phrase ("Best IB Tutor in Dubai" ->
+ * "IB Tutor in Dubai"), an emirate page up to the UAE-wide one. Rendered in the hero, so the
+ * vote sits in the main content rather than in a 300-link footer.
+ *
+ * Google treats the modifiers as one query family, and with no page clearly in charge of it,
+ * it rotated 18 pages through "ib tutor dubai" (best position 73) and 48 through "myp
+ * mathematics tutoring dubai". Nothing is removed, folded or canonicalised: every URL keeps its
+ * own canonical. This only says which page of the family is the main one - before it,
+ * /uae/dubai/ib-tutor/ had 16 inbound links and /uae/dubai/igcse-tutor/ was not even crawled.
+ */
+export function getUaeOwnerLinks(slug: string): UaeLink[] {
+  const meta = metaBySlug.get(slug);
+  if (!meta) return [];
+  const find = (phrase: string, place: string) => metaByKeyword.get(`${phrase} in ${place}`.toLowerCase());
+  const head = meta.primaryKeyword.split(" in ")[0].toLowerCase();
+
+  const candidates: Array<UaeSeoPageMeta | undefined> =
+    meta.kind === "city"
+      ? CITY_OWNER_HEADS.map((h) => find(h, meta.city))
+      : meta.kind === "area"
+        ? ["ib tutor", "igcse tutor"].map((h) => find(h, meta.city))
+        : meta.kind === "area-keyword"
+          ? broaderPages(meta, meta.city, true).slice(0, 2)
+          : meta.kind === "city-keyword"
+            ? [...broaderPages(meta, meta.city, false).slice(0, 2), find(head, "the UAE")]
+            : [...broaderPages(meta, meta.city, false).slice(0, 1), ...OWNER_EMIRATES.map((city) => find(head, city))];
+
+  const seen = new Set<string>([slug]);
+  const out: UaeLink[] = [];
+  for (const p of candidates) {
+    if (!p || seen.has(p.slug) || !hasUaeContent(p.slug)) continue;
+    seen.add(p.slug);
+    out.push({ label: p.h1, href: p.path, description: p.primaryKeyword });
+  }
+  return out;
+}
+
+type DirectoryGroup = { name: string; links: Array<{ label: string; href: string }> };
+
+/** The head page of each big emirate, for the /uae/ hero. */
+export function getUaeHubHeroLinks(): UaeLink[] {
+  return [
+    ["ib tutor", "Dubai"],
+    ["igcse tutor", "Dubai"],
+    ["ib tutor", "Abu Dhabi"],
+    ["ib tutor", "Sharjah"],
+  ]
+    .map(([phrase, city]) => metaByKeyword.get(`${phrase} in ${city}`.toLowerCase()))
+    .filter((p): p is UaeSeoPageMeta => p !== undefined && hasUaeContent(p.slug))
+    .map((p) => ({ label: p.h1, href: p.path, description: p.primaryKeyword }));
+}
+
+/**
+ * The directory for the hand-written /uae/ hub. It linked to none of its 2,654 pages - not even
+ * the eight emirate hubs - so the page every UAE visitor and every site-wide nav link lands on
+ * passed nothing down, and the whole set hung off the sitemap and its own sideways links.
+ */
+export function getUaeHubDirectory(): { eyebrow: string; title: string; lead: string; groups: DirectoryGroup[] } {
+  const written = uaeSeoPagesMeta.filter((p) => p.parentPath === UAE_HUB_PATH && hasUaeContent(p.slug));
+  const owners = uaeSeoPagesMeta.filter((p) => p.kind === "city").flatMap((city) => getUaeOwnerLinks(city.slug).slice(0, 2));
+  const groups: DirectoryGroup[] = [
+    { name: "Emirates we cover", links: written.filter((p) => p.kind === "city").map((p) => ({ label: p.h1, href: p.path })) },
+    { name: "Most searched, by emirate", links: owners.map((l) => ({ label: l.label, href: l.href })) },
+    {
+      name: "What UAE families search for",
+      links: written.filter((p) => p.kind === "uae-keyword").map((p) => ({ label: p.h1, href: p.path })),
+    },
+  ].filter((g) => g.links.length > 0);
+  return {
+    eyebrow: "Browse the UAE",
+    title: "IB and IGCSE tutoring across the Emirates",
+    lead: "Every page below answers a different question UAE families ask, with its own syllabus detail, costs in dirhams and the school regulator for its emirate: KHDA, ADEK, SPEA, RAK DoK or the Ministry of Education.",
+    groups,
+  };
+}
+
+/* ------------------------------------------------------------------ */
 /* Renderer adapter                                                    */
 /* ------------------------------------------------------------------ */
 
@@ -513,13 +656,20 @@ const PRIORITY: Record<UaeSeoPageMeta["kind"], number> = {
   "area-keyword": 0.74,
 };
 
+/**
+ * Every UAE page gained its linked breadcrumb and hero owner links on this date (see
+ * getUaeOwnerLinks). Their prose is older, but the page Google fetches changed, and the owner
+ * pages only gain from the new links once the pages carrying them are recrawled.
+ */
+const UAE_LINKS_LASTMOD = "2026-12-14";
+
 /** Only written pages. A sitemap entry for a 404 is the fastest way to lose crawl budget. */
 export function getUaeSeoSitemapEntries(): MetadataRoute.Sitemap {
   return uaeSeoPagesMeta
     .filter((p) => hasUaeContent(p.slug))
     .map((p) => ({
       url: absoluteUrl(p.path),
-      lastModified: dateFor(p.slug, p.lastUpdated),
+      lastModified: [dateFor(p.slug, p.lastUpdated), UAE_LINKS_LASTMOD].sort().at(-1)!,
       changeFrequency: "weekly" as const,
       priority: PRIORITY[p.kind],
     }));

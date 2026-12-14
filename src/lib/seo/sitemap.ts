@@ -20,6 +20,7 @@ import { getGurgaonSeoSitemapEntries } from "@/lib/gurgaon-seo";
 import { getGurgaonKeywordSitemapEntries } from "@/lib/gurgaon-keywords";
 import { getCountrySeoSitemapEntries } from "@/lib/country-seo";
 import { getIgcseSubjectSitemapEntries } from "@/lib/igcse-subjects";
+import { getMypSubjectSitemapEntries } from "@/lib/myp-subjects";
 import { getIndiaKeywordSitemapEntries } from "@/lib/india-keywords";
 import { getTutorJobSitemapEntries } from "@/lib/tutor-jobs-seo";
 import { getCitySeoSitemapEntries } from "@/lib/india-cities";
@@ -47,6 +48,7 @@ export function getSeoSitemapEntries(): MetadataRoute.Sitemap {
     ...getGurgaonKeywordSitemapEntries(),
     ...getCountrySeoSitemapEntries(),
     ...getIgcseSubjectSitemapEntries(),
+    ...getMypSubjectSitemapEntries(),
     ...getIndiaKeywordSitemapEntries(),
     ...getCitySeoSitemapEntries(),
     ...getMumbaiSeoSitemapEntries(),
@@ -97,6 +99,8 @@ export function getSectionedSitemapEntries(): Record<SitemapSection, MetadataRou
       // The 10 tutor-recruitment pages are top-level marketing URLs, so they belong with the
       // other static pages rather than in a section of their own.
       ...getTutorJobSitemapEntries(),
+      // MYP subject tutor pages sit under /programmes/myp/, which is in this section too.
+      ...getMypSubjectSitemapEntries(),
     ],
     saudi: [...getSaudiSeoSitemapEntries()],
     uae: [...getUaeSeoSitemapEntries()],

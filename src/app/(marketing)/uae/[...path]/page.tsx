@@ -8,12 +8,14 @@ import {
   buildUaeSeoMetadata,
   buildUaeSeoSchema,
   getUaeChildLinks,
+  getUaeOwnerLinks,
   getUaeParentLink,
   getUaeSeoPage,
   getUaeSeoRelated,
   getUaeStaticParams,
   schoolStripFor,
   toCountrySeoPage,
+  uaeBreadcrumbs,
 } from "@/lib/uae-seo";
 import { getUaePageTutors, showsIgcseTutors } from "@/lib/uae-seo/tutors";
 import type { UaeSeoPage } from "@/lib/uae-seo/types";
@@ -99,6 +101,8 @@ export default async function UaeHubChildPage({ params }: PageProps) {
       schema={buildUaeSeoSchema(page)}
       schoolStrip={schoolStripFor(page)}
       directory={directoryFor(page)}
+      breadcrumbs={uaeBreadcrumbs(page)}
+      heroLinks={getUaeOwnerLinks(slug).map((l) => ({ label: l.label, href: l.href }))}
       articles={posts.map((p) => ({
         title: p.title,
         href: blogPath(p),

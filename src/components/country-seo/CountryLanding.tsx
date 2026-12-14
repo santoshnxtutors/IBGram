@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import nextDynamic from "next/dynamic";
 import { BlogCardGrid } from "@/components/blog/BlogCardGrid";
@@ -244,6 +245,8 @@ export function CountryLanding({
   directory,
   articles,
   schoolStrip,
+  breadcrumbs,
+  heroLinks,
 }: {
   page: CountrySeoPage;
   tutors?: Tutor[];
@@ -255,6 +258,10 @@ export function CountryLanding({
   articles?: LandingArticle[];
   /** Sliding school-name strip under the stats, the same one the Gurgaon locality pages use. */
   schoolStrip?: { schools: readonly string[]; place: string };
+  /** Linked trail (last item is the page itself). Defaults to Home / this page. */
+  breadcrumbs?: Array<{ name: string; href: string }>;
+  /** The broader pages this one feeds, linked under the hero with their exact search phrase. */
+  heroLinks?: Array<{ label: string; href: string }>;
 }) {
   const flagSrc = `/images/Countryflag/${page.flagCode}.svg`;
   // CMS reviews when available, otherwise the same seed the homepage falls back to.
@@ -282,14 +289,33 @@ export function CountryLanding({
       <section className="relative pt-6 pb-10 lg:pt-8 lg:pb-14">
         <div className="container relative z-10 mx-auto px-4 md:px-6">
           <nav aria-label="Breadcrumb" className="mb-6">
-            <ol className="flex items-center gap-2 text-xs font-bold text-muted-foreground">
-              <li>
-                <Link href="/" className="transition-colors hover:text-primary">
-                  Home
-                </Link>
-              </li>
-              <li aria-hidden>/</li>
-              <li className="text-foreground/70">IB &amp; IGCSE Tutors in {page.countryName}</li>
+            <ol className="flex flex-wrap items-center gap-2 text-xs font-bold text-muted-foreground">
+              {breadcrumbs ? (
+                breadcrumbs.map((crumb, i) => (
+                  <Fragment key={crumb.href}>
+                    {i > 0 ? <li aria-hidden>/</li> : null}
+                    {i < breadcrumbs.length - 1 ? (
+                      <li>
+                        <Link href={crumb.href} prefetch={false} className="transition-colors hover:text-primary">
+                          {crumb.name}
+                        </Link>
+                      </li>
+                    ) : (
+                      <li aria-current="page" className="text-foreground/70">{crumb.name}</li>
+                    )}
+                  </Fragment>
+                ))
+              ) : (
+                <>
+                  <li>
+                    <Link href="/" className="transition-colors hover:text-primary">
+                      Home
+                    </Link>
+                  </li>
+                  <li aria-hidden>/</li>
+                  <li className="text-foreground/70">IB &amp; IGCSE Tutors in {page.countryName}</li>
+                </>
+              )}
             </ol>
           </nav>
 
@@ -322,6 +348,22 @@ export function CountryLanding({
               <p className="max-w-2xl text-base font-medium leading-relaxed text-muted-foreground md:text-xl">
                 {page.heroSubtitle}
               </p>
+
+              {heroLinks && heroLinks.length > 0 ? (
+                <nav aria-label="Main pages for this search" className="flex flex-wrap items-center gap-2 text-sm">
+                  <span className="font-semibold text-muted-foreground">See also:</span>
+                  {heroLinks.map((link) => (
+                    <Link
+                      key={link.href}
+                      href={link.href}
+                      prefetch={false}
+                      className="rounded-full border border-border bg-card px-3 py-1 font-semibold text-foreground/85 transition-colors hover:border-primary/50 hover:text-primary"
+                    >
+                      {link.label}
+                    </Link>
+                  ))}
+                </nav>
+              ) : null}
 
               <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-4">
                 <BookDemoCta className={buttonVariants({

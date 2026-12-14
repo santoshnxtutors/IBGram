@@ -14,6 +14,7 @@ import { getGurgaonKeywordPage, gurgaonKeywordSlugs } from "@/lib/gurgaon-keywor
 import { buildGeneratedMetadata } from "@/lib/page-generator/metadata-generator";
 import { buildCountrySeoMetadata, countrySeoSlugs, getCountrySeoPage } from "@/lib/country-seo";
 import { getSaudiHubDirectory } from "@/lib/saudi-seo";
+import { getUaeHubDirectory, getUaeHubHeroLinks } from "@/lib/uae-seo";
 import { buildCitySeoMetadata, buildCitySeoSchema, citySeoSlugs, getCitySeoPage, getCitySeoRelated } from "@/lib/india-cities";
 import { buildTutorJobSeoMetadata, getTutorJobSeoPage, tutorJobSeoSlugs } from "@/lib/tutor-jobs-seo";
 import { TutorJobsLanding } from "@/components/tutor-jobs-seo/TutorJobsLanding";
@@ -96,7 +97,11 @@ export default async function RootSeoLandingPage({ params }: PageProps) {
         // sitemap, and a URL that is in a sitemap but linked from nowhere is the textbook
         // "Discovered - currently not indexed" case. Undefined until pages are written, so
         // every other country page renders unchanged.
-        directory={countryPage.slug === "saudi-arabia" ? getSaudiHubDirectory() : undefined}
+        // Same for /uae/, which linked to none of its 2,654 pages until 2026-12-14.
+        directory={
+          countryPage.slug === "saudi-arabia" ? getSaudiHubDirectory() : countryPage.slug === "uae" ? getUaeHubDirectory() : undefined
+        }
+        heroLinks={countryPage.slug === "uae" ? getUaeHubHeroLinks().map((l) => ({ label: l.label, href: l.href })) : undefined}
         articles={posts.map((p) => ({
           title: p.title,
           href: blogPath(p),
