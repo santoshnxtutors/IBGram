@@ -22,7 +22,8 @@ export function WhatsAppFloatingWidget() {
   const [isOpen, setIsOpen] = useState(false);
   const pathname = usePathname();
 
-  if (pathname?.startsWith("/admissions")) {
+  // Hidden on checkout too: the pill sat over the Pay button and the form on small screens.
+  if (pathname?.startsWith("/admissions") || pathname?.startsWith("/payment")) {
     return null;
   }
 
