@@ -21,7 +21,12 @@ const SECTIONS: Array<[string, string]> = [
   ["parents", "For parents"],
 ];
 
-export const COUNTRY_NAMES: Record<string, string> = { uae: "UAE", "saudi-arabia": "Saudi Arabia" };
+export const COUNTRY_NAMES: Record<string, string> = {
+  uae: "UAE",
+  "saudi-arabia": "Saudi Arabia",
+  gurgaon: "Gurgaon",
+  "delhi-ncr": "Delhi NCR",
+};
 
 export function countryName(country: string): string {
   return COUNTRY_NAMES[country] ?? country.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());

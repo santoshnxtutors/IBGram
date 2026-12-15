@@ -1,0 +1,730 @@
+[
+  {
+    "country": "gurgaon",
+    "slug": "ib-math-aa-hl-tutor-new-gurgaon-guide-gurgaon",
+    "kw": "IB Math AA HL tutor New Gurgaon",
+    "cluster": "gurgaon-math-aa",
+    "lane": "pillar: where AA HL tutors cluster across New Gurgaon and why",
+    "pillar": true
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-math-aa-sl-tutor-sohna-road-gurgaon",
+    "kw": "IB Math AA SL tutor Sohna Road",
+    "cluster": "gurgaon-math-aa",
+    "lane": "SL-specific pacing on Sohna Road"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-math-aa-hl-tutor-golf-course-extension-road-gurgaon",
+    "kw": "IB Math AA HL tutor Golf Course Extension Road",
+    "cluster": "gurgaon-math-aa",
+    "lane": "GCER family commute + tutor fit"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-math-aa-past-paper-practice-gurgaon-gurgaon",
+    "kw": "IB Math AA past paper practice Gurgaon",
+    "cluster": "gurgaon-math-aa",
+    "lane": "past-paper drilling method"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-math-internal-assessment-help-gurgaon-gurgaon",
+    "kw": "IB Math internal assessment help Gurgaon",
+    "cluster": "gurgaon-math-aa",
+    "lane": "IA topic selection and marking criteria"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-math-ai-hl-tutor-sector-56-guide-gurgaon",
+    "kw": "IB Math AI HL tutor Sector 56",
+    "cluster": "gurgaon-math-ai",
+    "lane": "pillar: AI HL demand in Sector 56-57 belt",
+    "pillar": true
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-math-ai-sl-tutor-gurgaon-gurgaon",
+    "kw": "IB Math AI SL tutor Gurgaon",
+    "cluster": "gurgaon-math-ai",
+    "lane": "SL vs HL decision for AI students"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "switching-from-math-aa-to-ai-gurgaon-gurgaon",
+    "kw": "switching from Math AA to AI Gurgaon",
+    "cluster": "gurgaon-math-ai",
+    "lane": "mid-year syllabus switch logistics"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-physics-hl-tutor-dlf-phase-5-guide-gurgaon",
+    "kw": "IB Physics HL tutor DLF Phase 5",
+    "cluster": "gurgaon-physics",
+    "lane": "pillar: Physics HL tutoring in DLF Phase 1-5",
+    "pillar": true
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-physics-sl-tutor-gurgaon-gurgaon",
+    "kw": "IB Physics SL tutor Gurgaon",
+    "cluster": "gurgaon-physics",
+    "lane": "SL syllabus coverage and timing"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-physics-ia-practical-help-gurgaon-gurgaon",
+    "kw": "IB Physics IA practical help Gurgaon",
+    "cluster": "gurgaon-physics",
+    "lane": "lab write-up and uncertainty analysis"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-physics-hl-vs-sl-gurgaon-parents-guide-gurgaon",
+    "kw": "IB Physics HL vs SL Gurgaon parents guide",
+    "cluster": "gurgaon-physics",
+    "lane": "choosing the right level before Grade 11"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-chemistry-tutor-sushant-lok-guide-gurgaon",
+    "kw": "IB Chemistry tutor Sushant Lok",
+    "cluster": "gurgaon-chemistry",
+    "lane": "pillar: Chemistry tutoring across Sushant Lok 1-3",
+    "pillar": true
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-chemistry-hl-tutor-gurgaon-gurgaon",
+    "kw": "IB Chemistry HL tutor Gurgaon",
+    "cluster": "gurgaon-chemistry",
+    "lane": "HL organic and analytical chemistry depth"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-chemistry-ia-ideas-gurgaon-tutor-gurgaon",
+    "kw": "IB Chemistry IA ideas Gurgaon tutor",
+    "cluster": "gurgaon-chemistry",
+    "lane": "safe, markable IA experiment ideas"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-biology-hl-tutor-palam-vihar-guide-gurgaon",
+    "kw": "IB Biology HL tutor Palam Vihar",
+    "cluster": "gurgaon-biology",
+    "lane": "pillar: Biology HL coaching in Palam Vihar and nearby",
+    "pillar": true
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-biology-sl-tutor-gurgaon-gurgaon",
+    "kw": "IB Biology SL tutor Gurgaon",
+    "cluster": "gurgaon-biology",
+    "lane": "SL biology syllabus and assessment weighting"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-biology-ia-data-collection-gurgaon-gurgaon",
+    "kw": "IB Biology IA data collection Gurgaon",
+    "cluster": "gurgaon-biology",
+    "lane": "fieldwork and data logging for the IA"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-economics-hl-tutor-golf-course-road-guide-gurgaon",
+    "kw": "IB Economics HL tutor Golf Course Road",
+    "cluster": "gurgaon-economics",
+    "lane": "pillar: Economics tutoring on Golf Course Road corridor",
+    "pillar": true
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-economics-ia-commentary-help-gurgaon-gurgaon",
+    "kw": "IB Economics IA commentary help Gurgaon",
+    "cluster": "gurgaon-economics",
+    "lane": "three-commentary portfolio strategy"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "igcse-economics-tutor-gurgaon-gurgaon",
+    "kw": "IGCSE Economics tutor Gurgaon",
+    "cluster": "gurgaon-economics",
+    "lane": "IGCSE economics exam technique"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-myp-tutor-udyog-vihar-guide-gurgaon",
+    "kw": "IB MYP tutor Udyog Vihar",
+    "cluster": "gurgaon-myp",
+    "lane": "pillar: MYP coaching across Udyog Vihar school catchments",
+    "pillar": true
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-myp-eassessment-preparation-gurgaon-gurgaon",
+    "kw": "IB MYP eAssessment preparation Gurgaon",
+    "cluster": "gurgaon-myp",
+    "lane": "MYP year 5 on-screen exam prep"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-myp-personal-project-help-gurgaon-gurgaon",
+    "kw": "IB MYP personal project help Gurgaon",
+    "cluster": "gurgaon-myp",
+    "lane": "personal project supervision and ATL skills"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "myp-to-dp-transition-tutor-gurgaon-gurgaon",
+    "kw": "MYP to DP transition tutor Gurgaon",
+    "cluster": "gurgaon-myp",
+    "lane": "bridging MYP habits into DP rigour"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-pyp-tutor-new-gurgaon-guide-gurgaon",
+    "kw": "IB PYP tutor New Gurgaon",
+    "cluster": "gurgaon-pyp",
+    "lane": "pillar: PYP home support in New Gurgaon",
+    "pillar": true
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-pyp-exhibition-help-gurgaon-gurgaon",
+    "kw": "IB PYP exhibition help Gurgaon",
+    "cluster": "gurgaon-pyp",
+    "lane": "PEx project coaching for Grade 5"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-dp-tutor-golf-course-extension-road-guide-gurgaon",
+    "kw": "IB DP tutor Golf Course Extension Road",
+    "cluster": "gurgaon-dp",
+    "lane": "pillar: full DP coaching along GCER",
+    "pillar": true
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-dp-subject-combination-advice-gurgaon-gurgaon",
+    "kw": "IB DP subject combination advice Gurgaon",
+    "cluster": "gurgaon-dp",
+    "lane": "choosing HL/SL combinations early"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-tok-and-extended-essay-tutor-gurgaon-guide-gurgaon",
+    "kw": "IB TOK and Extended Essay tutor Gurgaon",
+    "cluster": "gurgaon-tok-ee",
+    "lane": "pillar: TOK essay and EE supervision",
+    "pillar": true
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-extended-essay-topic-selection-gurgaon-gurgaon",
+    "kw": "IB Extended Essay topic selection Gurgaon",
+    "cluster": "gurgaon-tok-ee",
+    "lane": "picking a researchable, markable EE topic"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-tok-exhibition-help-gurgaon-gurgaon",
+    "kw": "IB TOK exhibition help Gurgaon",
+    "cluster": "gurgaon-tok-ee",
+    "lane": "TOK exhibition object selection and commentary"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-tutor-nirvana-country-guide-gurgaon",
+    "kw": "IB tutor Nirvana Country",
+    "cluster": "gurgaon-areas",
+    "lane": "pillar: tutoring coverage in Nirvana Country and South City",
+    "pillar": true
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-tutor-south-city-1-gurgaon-gurgaon",
+    "kw": "IB tutor South City 1 Gurgaon",
+    "cluster": "gurgaon-areas",
+    "lane": "South City 1 family logistics"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-tutor-south-city-2-gurgaon-gurgaon",
+    "kw": "IB tutor South City 2 Gurgaon",
+    "cluster": "gurgaon-areas",
+    "lane": "South City 2 commute and scheduling"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-tutor-dwarka-expressway-gurgaon-gurgaon",
+    "kw": "IB tutor Dwarka Expressway Gurgaon",
+    "cluster": "gurgaon-areas",
+    "lane": "fast-growing Dwarka Expressway catchment"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-tutor-for-pathways-world-school-students-guide-gurgaon",
+    "kw": "IB tutor for Pathways World School students",
+    "cluster": "gurgaon-schools",
+    "lane": "pillar: subject coaching matched to Pathways syllabus pacing",
+    "pillar": true
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-tutor-for-scottish-high-international-school-gurgaon",
+    "kw": "IB tutor for Scottish High International School",
+    "cluster": "gurgaon-schools",
+    "lane": "Scottish High's assessment calendar"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-tutor-for-heritage-xperiential-learning-school-gurgaon",
+    "kw": "IB tutor for Heritage Xperiential Learning School",
+    "cluster": "gurgaon-schools",
+    "lane": "Heritage's inquiry-based teaching style"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-tutor-for-lancers-international-school-gurgaon",
+    "kw": "IB tutor for Lancers International School",
+    "cluster": "gurgaon-schools",
+    "lane": "Lancers' DP subject offerings"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-tutor-for-gd-goenka-world-school-gurgaon",
+    "kw": "IB tutor for GD Goenka World School",
+    "cluster": "gurgaon-schools",
+    "lane": "GD Goenka's IB cohort size and pacing"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "ib-tutor-for-the-shri-ram-school-aravali-gurgaon",
+    "kw": "IB tutor for The Shri Ram School Aravali",
+    "cluster": "gurgaon-schools",
+    "lane": "Shri Ram Aravali's DP rigour"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "igcse-maths-tutor-dlf-phase-2-guide-gurgaon",
+    "kw": "IGCSE Maths tutor DLF Phase 2",
+    "cluster": "gurgaon-igcse",
+    "lane": "pillar: IGCSE Maths across DLF phases",
+    "pillar": true
+  },
+  {
+    "country": "gurgaon",
+    "slug": "igcse-physics-tutor-gurgaon-gurgaon",
+    "kw": "IGCSE Physics tutor Gurgaon",
+    "cluster": "gurgaon-igcse",
+    "lane": "IGCSE physics paper 6 practical skills"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "igcse-english-tutor-gurgaon-gurgaon",
+    "kw": "IGCSE English tutor Gurgaon",
+    "cluster": "gurgaon-igcse",
+    "lane": "IGCSE English language and literature coaching"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "how-much-does-an-ib-tutor-cost-in-gurgaon-guide-gurgaon",
+    "kw": "how much does an IB tutor cost in Gurgaon",
+    "cluster": "gurgaon-decisions",
+    "lane": "pillar: fee ranges by subject, level and experience",
+    "pillar": true
+  },
+  {
+    "country": "gurgaon",
+    "slug": "online-vs-home-tutor-for-ib-gurgaon-gurgaon",
+    "kw": "online vs home tutor for IB Gurgaon",
+    "cluster": "gurgaon-decisions",
+    "lane": "trade-offs for Gurgaon's traffic and travel time"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "when-to-start-ib-tutoring-in-grade-11-gurgaon-gurgaon",
+    "kw": "when to start IB tutoring in Grade 11 Gurgaon",
+    "cluster": "gurgaon-decisions",
+    "lane": "timing tutoring around the two-year DP calendar"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "how-to-prepare-for-ib-mock-exams-gurgaon-gurgaon",
+    "kw": "how to prepare for IB mock exams Gurgaon",
+    "cluster": "gurgaon-decisions",
+    "lane": "mock exam revision timetable"
+  },
+  {
+    "country": "gurgaon",
+    "slug": "signs-your-child-needs-an-ib-tutor-gurgaon-gurgaon",
+    "kw": "signs your child needs an IB tutor Gurgaon",
+    "cluster": "gurgaon-decisions",
+    "lane": "early warning signs parents miss"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-tutor-vasant-vihar-guide-delhi-ncr",
+    "kw": "IB tutor Vasant Vihar",
+    "cluster": "delhi-south",
+    "lane": "pillar: South Delhi tutoring hub (Vasant Vihar, GK, Saket)",
+    "pillar": true
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-tutor-greater-kailash-delhi-ncr",
+    "kw": "IB tutor Greater Kailash",
+    "cluster": "delhi-south",
+    "lane": "GK-1 and GK-2 family logistics"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-tutor-saket-delhi-delhi-ncr",
+    "kw": "IB tutor Saket Delhi",
+    "cluster": "delhi-south",
+    "lane": "Saket's school catchment and traffic"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-tutor-chanakyapuri-delhi-delhi-ncr",
+    "kw": "IB tutor Chanakyapuri Delhi",
+    "cluster": "delhi-south",
+    "lane": "diplomatic-enclave scheduling needs"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "igcse-tutor-dwarka-delhi-guide-delhi-ncr",
+    "kw": "IGCSE tutor Dwarka Delhi",
+    "cluster": "delhi-dwarka",
+    "lane": "pillar: West Delhi IGCSE coaching",
+    "pillar": true
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-tutor-dwarka-delhi-delhi-ncr",
+    "kw": "IB tutor Dwarka Delhi",
+    "cluster": "delhi-dwarka",
+    "lane": "DP coaching for Dwarka's international schools"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-math-tutor-dwarka-delhi-delhi-ncr",
+    "kw": "IB Math tutor Dwarka Delhi",
+    "cluster": "delhi-dwarka",
+    "lane": "Math AA/AI split for Dwarka students"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-math-aa-hl-tutor-delhi-guide-delhi-ncr",
+    "kw": "IB Math AA HL tutor Delhi",
+    "cluster": "delhi-math-aa",
+    "lane": "pillar: Math AA HL across Delhi's IB schools",
+    "pillar": true
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-math-aa-sl-tutor-delhi-delhi-ncr",
+    "kw": "IB Math AA SL tutor Delhi",
+    "cluster": "delhi-math-aa",
+    "lane": "SL pacing for Delhi DP students"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-math-internal-assessment-help-delhi-delhi-ncr",
+    "kw": "IB Math internal assessment help Delhi",
+    "cluster": "delhi-math-aa",
+    "lane": "IA scoring criteria walkthrough"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-math-past-papers-practice-delhi-delhi-ncr",
+    "kw": "IB Math past papers practice Delhi",
+    "cluster": "delhi-math-aa",
+    "lane": "structured past-paper revision"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-math-ai-hl-tutor-delhi-guide-delhi-ncr",
+    "kw": "IB Math AI HL tutor Delhi",
+    "cluster": "delhi-math-ai",
+    "lane": "pillar: AI HL demand and school coverage in Delhi",
+    "pillar": true
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-math-ai-sl-tutor-delhi-delhi-ncr",
+    "kw": "IB Math AI SL tutor Delhi",
+    "cluster": "delhi-math-ai",
+    "lane": "AI SL exam technique"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "choosing-math-aa-or-ai-delhi-parents-guide-delhi-ncr",
+    "kw": "choosing Math AA or AI Delhi parents guide",
+    "cluster": "delhi-math-ai",
+    "lane": "decision framework before Grade 11 starts"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-physics-hl-tutor-delhi-guide-delhi-ncr",
+    "kw": "IB Physics HL tutor Delhi",
+    "cluster": "delhi-physics",
+    "lane": "pillar: Physics HL coaching across Delhi",
+    "pillar": true
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-physics-sl-tutor-delhi-delhi-ncr",
+    "kw": "IB Physics SL tutor Delhi",
+    "cluster": "delhi-physics",
+    "lane": "SL syllabus and lab coverage"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-chemistry-hl-tutor-delhi-guide-delhi-ncr",
+    "kw": "IB Chemistry HL tutor Delhi",
+    "cluster": "delhi-chemistry",
+    "lane": "pillar: Chemistry HL coaching for Delhi's DP schools",
+    "pillar": true
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-chemistry-sl-tutor-delhi-delhi-ncr",
+    "kw": "IB Chemistry SL tutor Delhi",
+    "cluster": "delhi-chemistry",
+    "lane": "SL chemistry syllabus weighting"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-economics-tutor-delhi-guide-delhi-ncr",
+    "kw": "IB Economics tutor Delhi",
+    "cluster": "delhi-economics",
+    "lane": "pillar: Economics HL/SL coaching in Delhi",
+    "pillar": true
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-economics-ia-commentary-delhi-delhi-ncr",
+    "kw": "IB Economics IA commentary Delhi",
+    "cluster": "delhi-economics",
+    "lane": "three real-world commentary structure"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "igcse-economics-tutor-delhi-delhi-ncr",
+    "kw": "IGCSE Economics tutor Delhi",
+    "cluster": "delhi-economics",
+    "lane": "IGCSE economics paper technique"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-myp-tutor-delhi-guide-delhi-ncr",
+    "kw": "IB MYP tutor Delhi",
+    "cluster": "delhi-myp-pyp",
+    "lane": "pillar: MYP coaching for Delhi's international schools",
+    "pillar": true
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-myp-personal-project-delhi-delhi-ncr",
+    "kw": "IB MYP personal project Delhi",
+    "cluster": "delhi-myp-pyp",
+    "lane": "personal project supervision for Delhi students"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-pyp-tutor-delhi-delhi-ncr",
+    "kw": "IB PYP tutor Delhi",
+    "cluster": "delhi-myp-pyp",
+    "lane": "PYP exhibition and numeracy support"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-tutor-for-the-british-school-new-delhi-guide-delhi-ncr",
+    "kw": "IB tutor for The British School New Delhi",
+    "cluster": "delhi-schools",
+    "lane": "pillar: subject tutoring matched to British School's pacing",
+    "pillar": true
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-tutor-for-american-embassy-school-delhi-delhi-ncr",
+    "kw": "IB tutor for American Embassy School Delhi",
+    "cluster": "delhi-schools",
+    "lane": "AES's accelerated DP schedule"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-tutor-for-vasant-valley-school-delhi-delhi-ncr",
+    "kw": "IB tutor for Vasant Valley School Delhi",
+    "cluster": "delhi-schools",
+    "lane": "Vasant Valley's IB cohort structure"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-tutor-for-dps-international-saket-delhi-ncr",
+    "kw": "IB tutor for DPS International Saket",
+    "cluster": "delhi-schools",
+    "lane": "DPS International's assessment calendar"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-tutor-noida-sector-50-guide-delhi-ncr",
+    "kw": "IB tutor Noida Sector 50",
+    "cluster": "noida-general",
+    "lane": "pillar: IB/IGCSE tutoring across Noida's main sectors",
+    "pillar": true
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-tutor-noida-sector-62-delhi-ncr",
+    "kw": "IB tutor Noida Sector 62",
+    "cluster": "noida-general",
+    "lane": "Sector 62 corporate-family scheduling"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-tutor-sector-128-noida-delhi-ncr",
+    "kw": "IB tutor Sector 128 Noida",
+    "cluster": "noida-general",
+    "lane": "Sector 128's newer international schools"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "igcse-tutors-noida-expressway-delhi-ncr",
+    "kw": "IGCSE tutors Noida Expressway",
+    "cluster": "noida-general",
+    "lane": "Expressway catchment coverage"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-tutor-for-pathways-school-noida-delhi-ncr",
+    "kw": "IB tutor for Pathways School Noida",
+    "cluster": "noida-general",
+    "lane": "Pathways Noida's DP offerings"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-tutor-for-genesis-global-school-noida-delhi-ncr",
+    "kw": "IB tutor for Genesis Global School Noida",
+    "cluster": "noida-general",
+    "lane": "Genesis Global's assessment style"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-math-tutor-noida-delhi-ncr",
+    "kw": "IB Math tutor Noida",
+    "cluster": "noida-general",
+    "lane": "Math AA/AI tutoring demand across Noida sectors"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-tutor-greater-noida-guide-delhi-ncr",
+    "kw": "IB tutor Greater Noida",
+    "cluster": "greater-noida",
+    "lane": "pillar: Greater Noida's growing IB/IGCSE demand",
+    "pillar": true
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "igcse-tutor-greater-noida-delhi-ncr",
+    "kw": "IGCSE tutor Greater Noida",
+    "cluster": "greater-noida",
+    "lane": "IGCSE coaching for Greater Noida families"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-math-tutor-greater-noida-delhi-ncr",
+    "kw": "IB Math tutor Greater Noida",
+    "cluster": "greater-noida",
+    "lane": "Math AA/AI coverage in Greater Noida"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-tutor-indirapuram-ghaziabad-guide-delhi-ncr",
+    "kw": "IB tutor Indirapuram Ghaziabad",
+    "cluster": "ghaziabad",
+    "lane": "pillar: Indirapuram and Vaishali tutoring coverage",
+    "pillar": true
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-tutor-vaishali-ghaziabad-delhi-ncr",
+    "kw": "IB tutor Vaishali Ghaziabad",
+    "cluster": "ghaziabad",
+    "lane": "Vaishali's school catchment"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-tutor-raj-nagar-extension-ghaziabad-delhi-ncr",
+    "kw": "IB tutor Raj Nagar Extension Ghaziabad",
+    "cluster": "ghaziabad",
+    "lane": "Raj Nagar Extension's travel-time realities"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-tutor-faridabad-sector-15-guide-delhi-ncr",
+    "kw": "IB tutor Faridabad Sector 15",
+    "cluster": "faridabad",
+    "lane": "pillar: Faridabad's IB and IGCSE tutoring coverage",
+    "pillar": true
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-tutor-neharpar-faridabad-delhi-ncr",
+    "kw": "IB tutor Neharpar Faridabad",
+    "cluster": "faridabad",
+    "lane": "Neharpar's newer school catchment"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "igcse-tutor-faridabad-delhi-ncr",
+    "kw": "IGCSE tutor Faridabad",
+    "cluster": "faridabad",
+    "lane": "IGCSE coaching for Faridabad families"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "best-ib-tutor-in-delhi-ncr-guide-delhi-ncr",
+    "kw": "best IB tutor in Delhi NCR",
+    "cluster": "ncr-decisions",
+    "lane": "pillar: how to choose across Delhi, Noida, Gurgaon and Ghaziabad",
+    "pillar": true
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "online-vs-home-tutor-delhi-ncr-delhi-ncr",
+    "kw": "online vs home tutor Delhi NCR",
+    "cluster": "ncr-decisions",
+    "lane": "trade-offs across NCR's spread-out geography"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "how-much-does-an-ib-tutor-cost-in-delhi-ncr-delhi-ncr",
+    "kw": "how much does an IB tutor cost in Delhi NCR",
+    "cluster": "ncr-decisions",
+    "lane": "fee ranges across NCR cities"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "when-to-start-ib-tutoring-delhi-ncr-delhi-ncr",
+    "kw": "when to start IB tutoring Delhi NCR",
+    "cluster": "ncr-decisions",
+    "lane": "timing tutoring around the DP calendar"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "signs-your-child-needs-an-igcse-tutor-delhi-ncr-delhi-ncr",
+    "kw": "signs your child needs an IGCSE tutor Delhi NCR",
+    "cluster": "ncr-decisions",
+    "lane": "early warning signs across NCR schools"
+  },
+  {
+    "country": "delhi-ncr",
+    "slug": "ib-vs-igcse-which-is-harder-delhi-ncr-parents-guide-delhi-ncr",
+    "kw": "IB vs IGCSE which is harder Delhi NCR parents guide",
+    "cluster": "ncr-decisions",
+    "lane": "comparing demands for NCR families choosing a board"
+  }
+]
