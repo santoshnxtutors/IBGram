@@ -130,6 +130,7 @@ const KNOWN: Record<"hex" | "retired" | "shadcn" | "dark", Record<string, string
     // The same picker, for the same reason: every long list is searchable (owner, 12 Dec 2026).
     "app/(dashboard)/tutor/schedule/ScheduleClass.tsx": "SearchSelect, the shared searchable picker, for the student list.",
     "app/(dashboard)/tutor/notes/ParentReport.tsx": "SearchSelect, the shared searchable picker, for the student list.",
+    "components/dashboard/TimeZoneSetting.tsx": "SearchSelect, the shared searchable picker, for the ~420 time zones.",
   },
   dark: {},
 };
