@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { ATTENDANCE_LABELS, type AttendanceStatus } from "@/lib/sessions/attendance";
+import { reloadIfDeployed } from "@/lib/studio/poll";
 
 import { confirmAttendanceAction, loadAttendanceProposalAction } from "./note-actions";
 
@@ -75,6 +76,8 @@ function clock(iso: string | null): string {
 
 export function AttendanceConfirm({ roomId, sessionId, role }: Props) {
   const [rows, setRows] = useState<Row[] | null>(null);
+  /** The last read did not arrive or was refused. Not the same as nobody to mark. */
+  const [unread, setUnread] = useState(false);
   const [tutorMark, setTutorMark] = useState<AttendanceStatus>("present");
   const [busy, setBusy] = useState("");
   const [status, setStatus] = useState("");
@@ -88,14 +91,23 @@ export function AttendanceConfirm({ roomId, sessionId, role }: Props) {
    * closed, which a function that writes state directly can never do. It is
    * also what `set-state-in-effect` is pointing at: a fetch that writes state
    * is a fetch nobody can cancel.
+   *
+   * Null when the read did not arrive or was refused: an empty list would say
+   * the class has nobody in it.
    */
-  const load = useCallback(async (): Promise<Row[]> => {
-    const result = await loadAttendanceProposalAction({ roomId });
-    return result.ok ? result.rows : [];
+  const load = useCallback(async (): Promise<Row[] | null> => {
+    const result = await loadAttendanceProposalAction({ roomId }).catch((failure: unknown) => {
+      reloadIfDeployed(failure);
+      return { ok: false as const };
+    });
+    return result.ok ? result.rows : null;
   }, [roomId]);
 
-  /** Put a fetched proposal on screen. */
-  const apply = useCallback((fetched: Row[]) => {
+  /** Put a fetched proposal on screen, or say that there is none to put. */
+  const apply = useCallback((fetched: Row[] | null) => {
+    setUnread(fetched === null);
+    // What is already listed stays: it can still be marked, and read again.
+    if (fetched === null) return;
     setRows(fetched);
     const mine = fetched.find((row) => row.role === "tutor");
     // The tutor pressing the button was there, so "present" stands unless the
@@ -123,7 +135,17 @@ export function AttendanceConfirm({ roomId, sessionId, role }: Props) {
       setBusy(studentId);
       setError("");
       setStatus("");
-      const result = await confirmAttendanceAction({ roomId, studentStatus, tutorStatus: tutorMark });
+      const result = await confirmAttendanceAction({ roomId, studentStatus, tutorStatus: tutorMark }).catch(
+        (failure: unknown) => {
+          reloadIfDeployed(failure);
+          // The mark is written before the answer is sent, so a call that fails
+          // may have recorded it all the same. The same mark again changes nothing.
+          return {
+            ok: false as const,
+            error: "That mark may not have been recorded. Press it again: pressing twice never counts twice.",
+          };
+        },
+      );
       setBusy("");
       if (result.ok) {
         setStatus(result.message);
@@ -158,7 +180,29 @@ export function AttendanceConfirm({ roomId, sessionId, role }: Props) {
         nothing is recorded until you do.
       </p>
 
-      {rows === null ? (
+      {unread ? (
+        <>
+          <p role="alert" className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-danger)" }}>
+            Who was in the room could not be loaded. Nothing is marked yet.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setUnread(false);
+              void load().then(apply);
+            }}
+            className="w-full rounded-[var(--ac-radius-sm)] border px-3 py-2 text-[length:var(--ac-text-sm)] font-semibold"
+            style={{
+              minHeight: 44,
+              borderColor: "var(--ac-line-strong)",
+              background: "var(--ac-surface)",
+              color: "var(--ac-ink)",
+            }}
+          >
+            Try again
+          </button>
+        </>
+      ) : rows === null ? (
         <p role="status" className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
           Reading what the room saw…
         </p>

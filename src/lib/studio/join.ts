@@ -2,18 +2,18 @@ import "server-only";
 
 import { prisma } from "@/lib/db";
 
+import { admittedTo } from "./admission";
 import { endBreakoutRooms } from "./breakout-rooms";
-import { getProvider, ProviderUnavailable, providerStatus, ensureProviderConfig } from "./provider";
+import { parentMayStay } from "./parent-seat";
+import { getProvider, ProviderUnavailable, providerRoomName, providerStatus, ensureProviderConfig } from "./provider";
 import { ensureStudioRoom, isStudioNotMigrated } from "./provision";
 import { lateStartMinutes } from "./attendance";
-import { ADMIT_KIND, KNOCK_KIND, isAdmitted, recordsFromEvents } from "./lobby";
 import {
   claimsFor,
   decideJoin,
   doorsCloseAt,
   GRACE_MINUTES_AFTER,
   type JoinRefusal,
-  needsAdmission,
   type StudioRole,
   TOKEN_TTL_SECONDS,
 } from "./tokens";
@@ -251,13 +251,9 @@ export async function joinStudio(sessionId: string, userId: string, now = new Da
   /**
    * Has the tutor let this person in?
    *
-   * Read ONLY for a role that has to wait, so a tutor opening their own room
-   * never pays for a query that cannot change the answer — and so a room with
-   * no lobby activity costs nothing.
-   *
-   * The lobby's own event rows are the record. `recordsFromEvents` reads the
-   * knock's subject from `actorUserId` and the admit's subject from the
-   * payload, which is safe because this server wrote both — never a browser.
+   * The same answer every in-room action gets (`admittedTo`), so the token and
+   * the side channels cannot disagree. A tutor, staff or an invisible observer
+   * is never queued, and costs no query.
    *
    * A failure here is a REFUSAL, not an assumption. If the events cannot be
    * read we do not know whether anybody opened the door, and the safe answer
@@ -265,25 +261,16 @@ export async function joinStudio(sessionId: string, userId: string, now = new Da
    */
   const me = room.participants.find((p) => p.userId === userId) ?? null;
   let admitted = false;
-  if (me && needsAdmission(me)) {
+  if (me) {
     try {
-      const rows = await prisma.studioEvent.findMany({
-        where: { roomId: room.id, kind: { in: [KNOCK_KIND, ADMIT_KIND] } },
-        // Newest first with a ceiling, then re-sorted by `recordsFromEvents`:
-        // the question is "what happened most recently", and `asc` with a
-        // `take` reads the OLDEST rows and misses today's admission entirely.
-        orderBy: { at: "desc" },
-        take: 200,
-        select: { kind: true, actorUserId: true, at: true, payload: true },
-      });
-      admitted = isAdmitted(recordsFromEvents(rows), userId);
+      // A parent who is no longer the child's parent is a stranger to this
+      // class, not somebody waiting at its door.
+      if (me.role === "parent" && !(await parentMayStay(room.id, userId))) return refuse("not-a-participant");
+      admitted = await admittedTo(room.id, me);
     } catch (error) {
       if (isStudioNotMigrated(error)) return refuse("not-migrated");
       throw error;
     }
-  } else {
-    // A tutor, staff, or an invisible observer: never queued, never gated.
-    admitted = true;
   }
 
   const decision = decideJoin(
@@ -319,18 +306,17 @@ export async function joinStudio(sessionId: string, userId: string, now = new Da
     const provider = getProvider();
 
     /**
-     * The provider room is created on first join, not when the class is booked
-     * — and asked for on the FIRST join only.
+     * The provider room is made by the first connect, from the settings the
+     * token carries (`issueToken`), with no call to LiveKit's server API here.
      *
-     * A room created at booking time sits open on LiveKit for days and counts
-     * against the project's room limits for classes that may be rescheduled or
-     * cancelled. Once `providerRoomId` is recorded the room exists; if LiveKit
-     * has since reaped it after ten empty minutes, the token carries the
-     * room's settings and the next connect re-creates it with the same cap.
-     * Calling `createRoom` on every join and reconnect was a vendor API call
-     * per arrival — about a hundred a second at the top of the hour.
+     * That API allows a project 1,000 requests a minute. Asking it for the
+     * room on every arrival was about a hundred a second at the top of the
+     * hour, and asking on each class's first join was still one call per
+     * class, so ten thousand classes starting at five o'clock would be refused
+     * for ten minutes. The name is a function of the room id, the same one the
+     * token is for, so it is recorded without asking.
      */
-    const providerRoomId = room.providerRoomId ?? (await provider.ensureRoom(room.id)).providerRoomId;
+    const providerRoomId = room.providerRoomId ?? providerRoomName(room.id);
     const token = await provider.issueToken(
       grant,
       claimsFor(grant, now),
@@ -522,8 +508,11 @@ export async function leaveStudio(roomId: string, userId: string, now = new Date
 export async function endStudio(roomId: string, actorUserId: string | null, now = new Date()): Promise<void> {
   const room = await prisma.studioRoom.findUnique({
     where: { id: roomId },
-    select: { providerRoomId: true },
+    select: { providerRoomId: true, status: true },
   });
+  // Already over: a second End must not move `endedAt`, log another end, or
+  // call LiveKit again.
+  if (room?.status === "ended") return;
 
   if (room?.providerRoomId) {
     // Best effort, and before the write: if LiveKit is unreachable the room
@@ -557,6 +546,13 @@ export async function endStudio(roomId: string, actorUserId: string | null, now 
   });
 }
 
+/** How many overdue rooms the sweep reads at a time. */
+const SWEEP_BATCH = 50;
+/** How many it ends at once: each takes a connection, and a process may have only three to serve everybody. */
+const SWEEP_AT_ONCE = 2;
+/** How long one sweep may run. The tick has other jobs waiting behind this one. */
+const SWEEP_BUDGET_MS = 25_000;
+
 /**
  * End every room still open after its window has closed.
  *
@@ -568,7 +564,18 @@ export async function endStudio(roomId: string, actorUserId: string | null, now 
  * bounded by the tick's interval. Ended by nobody (`actorUserId` null): the
  * clock did it.
  *
- * ponytail: 50 rooms a call, oldest first; a backlog drains over a few ticks.
+ * The database looks for the overdue rooms, by the same sum as `doorsCloseAt`:
+ * picked out here from a list of the oldest open rooms, a page of long lessons
+ * still running would hide every overdue one behind it. Raw SQL because Prisma
+ * cannot compare a sum of two columns. `scheduledAt` is UTC with no zone on it,
+ * so the bound is made the same; left as it comes, Postgres may compare the
+ * two in the connection's own time zone and find a running class overdue.
+ *
+ * A room that cannot be ended does not stop the others. It is logged, left for
+ * the next tick, and reported as the job's failure once the rest are done, so
+ * the platform page shows it.
+ *
+ * ponytail: a backlog too long for `SWEEP_BUDGET_MS` drains over a few ticks.
  *
  * The LiveKit webhook (`/api/webhooks/livekit`) stamps exact `leftAt` and
  * ends rooms the provider finished; this sweep is the backstop for a room the
@@ -576,18 +583,44 @@ export async function endStudio(roomId: string, actorUserId: string | null, now 
  * `/api/automation/tick`.
  */
 export async function endOverdueStudioRooms(now = new Date()): Promise<number> {
-  const rooms = await prisma.studioRoom.findMany({
-    where: {
-      status: { in: ["open", "live"] },
-      // The shortest a class can be; the exact close is per room, below.
-      session: { scheduledAt: { lt: new Date(now.getTime() - GRACE_MINUTES_AFTER * 60_000) } },
-    },
-    orderBy: { session: { scheduledAt: "asc" } },
-    take: 50,
-    select: { id: true, session: { select: { scheduledAt: true, durationMinutes: true } } },
-  });
+  const stopAt = Date.now() + SWEEP_BUDGET_MS;
+  const closedBefore = new Date(now.getTime() - GRACE_MINUTES_AFTER * 60_000);
+  let ended = 0;
+  let failed = 0;
+  // The last room read. Passing it, ended or not, is what keeps a room that
+  // cannot be ended from being tried again and again in one sweep.
+  let after = "";
 
-  const overdue = rooms.filter((room) => now.getTime() > doorsCloseAt(room.session).getTime());
-  for (const room of overdue) await endStudio(room.id, null, now);
-  return overdue.length;
+  while (Date.now() < stopAt) {
+    const rooms = await prisma.$queryRaw<Array<{ id: string; scheduledAt: Date; durationMinutes: number }>>`
+      SELECT r."id", s."scheduledAt", s."durationMinutes"
+      FROM "StudioRoom" r
+      JOIN "TeachingSession" s ON s."id" = r."sessionId"
+      WHERE r."status" IN ('open', 'live')
+        AND s."scheduledAt" + GREATEST(s."durationMinutes", 0) * interval '1 minute'
+            < (${closedBefore}::timestamptz AT TIME ZONE 'UTC')
+        AND r."id" > ${after}
+      ORDER BY r."id"
+      LIMIT ${SWEEP_BATCH}`;
+    if (rooms.length === 0) break;
+    after = rooms[rooms.length - 1].id;
+    // An end cannot be undone, so the door's own rule has the last word.
+    const overdue = rooms.filter((room) => now > doorsCloseAt(room));
+
+    for (let i = 0; i < overdue.length && Date.now() < stopAt; i += SWEEP_AT_ONCE) {
+      const few = overdue.slice(i, i + SWEEP_AT_ONCE);
+      const results = await Promise.allSettled(few.map((room) => endStudio(room.id, null, now)));
+      results.forEach((result, index) => {
+        if (result.status === "fulfilled") {
+          ended += 1;
+          return;
+        }
+        failed += 1;
+        console.error("[studio] could not end the overdue room", few[index].id, result.reason);
+      });
+    }
+  }
+
+  if (failed > 0) throw new Error(`${failed} overdue room(s) could not be ended; ${ended} were.`);
+  return ended;
 }

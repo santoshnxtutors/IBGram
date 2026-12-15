@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/db";
+import { admittedTo, lastAtTheDoor } from "@/lib/studio/admission";
 import { lastPreflights } from "@/lib/studio/preflight-store";
 import { isStudioNotMigrated } from "@/lib/studio/provision";
 import { participantOf } from "@/lib/studio/seat";
@@ -50,15 +51,21 @@ import {
  * **Not for somebody already let in.** The newest record decides `isAdmitted`,
  * and the classroom knocks on every mount — so an admitted student knocked
  * themselves back out of the class: the tutor saw them queued again, and their
- * next reconnect or breakout recall landed them in the waiting room. True when
- * a knock was recorded, so the caller rings the doorbell only for a real one.
+ * next reconnect or breakout recall landed them in the waiting room. Nor for
+ * somebody already in the queue: they keep the time they first knocked
+ * (`waitingFrom`), so another row says nothing and everybody reading the lobby
+ * has to read it. True when a knock was recorded, so the caller rings the
+ * doorbell only for a real one.
  */
 export async function knockLobbyAction({ roomId }: { roomId: string }): Promise<boolean> {
   const participant = await participantOf(roomId, { waiting: true });
   if (!participant) return false;
 
   try {
-    if (isAdmitted(recordsFromEvents(await lobbyRows(roomId)), participant.userId)) return false;
+    const last = await lastAtTheDoor(roomId, participant.userId);
+    // An observer's knock is the exception: it put nobody in the queue, so the
+    // next one is a new arrival to record, or their first knock as a visible one.
+    if (last && !last.invisible) return false;
     await prisma.studioEvent.create({
       data: {
         roomId,
@@ -150,6 +157,10 @@ export async function admitLobbyAction({
  * it is an empty list: who else is in a class is not a student's business, and
  * an endpoint that answered it would make the room's roster public to anybody
  * holding a room id.
+ *
+ * Nor is the queue READ for them. Everybody at the door asks this every few
+ * seconds, and all it can tell them is whether they are in and whether the
+ * class is still on.
  */
 export async function lobbyStateAction({ roomId }: { roomId: string }): Promise<LobbyState> {
   const empty: LobbyState = {
@@ -166,22 +177,21 @@ export async function lobbyStateAction({ roomId }: { roomId: string }): Promise<
 
   const canAdmit = mayAdmit(participant);
 
-  /**
-   * A tutor and an invisible observer are never gated.
-   *
-   * The tutor is the person who does the admitting, and an observer is nobody
-   * the room is allowed to know about — there is no one to let either of them
-   * in, so "waiting" would be a state they could never leave.
-   */
-  const ungated = canAdmit || participant.invisible;
-
   try {
-    const [room, rows, seats] = await Promise.all([
+    const [room, admitted, rows, seats] = await Promise.all([
       prisma.studioRoom.findUnique({
         where: { id: roomId },
         select: { status: true, sessionId: true, session: { select: { scheduledAt: true, durationMinutes: true } } },
       }),
-      lobbyRows(roomId),
+      /**
+       * A tutor and an observer are never gated.
+       *
+       * The tutor is the person who does the admitting, and an observer is
+       * nobody the room is allowed to know about — there is no one to let
+       * either of them in, so "waiting" would be a state they could never leave.
+       */
+      admittedTo(roomId, participant),
+      canAdmit ? lobbyRows(roomId) : Promise.resolve([]),
       // Only the admitter needs to know whether anybody is still to come.
       canAdmit
         ? prisma.studioParticipant.findMany({
@@ -191,9 +201,7 @@ export async function lobbyStateAction({ roomId }: { roomId: string }): Promise<
         : Promise.resolve([]),
     ]);
 
-    const records = recordsFromEvents(rows);
     const startsAt = room?.session?.scheduledAt?.toISOString() ?? null;
-    const admitted = ungated || isAdmitted(records, participant.userId);
     /**
      * Over, for the door: ended, or past the window `decideJoin` lets anybody
      * in during. A waiting page that kept polling after that waited for ever.
@@ -202,6 +210,7 @@ export async function lobbyStateAction({ roomId }: { roomId: string }): Promise<
 
     if (!canAdmit) return { waiting: [], admitted, startsAt, canAdmit, closed, expecting: false };
 
+    const records = recordsFromEvents(rows);
     const waiting = waitingFrom(records);
     const expecting =
       !closed && seats.some((seat) => needsAdmission(seat) && !isAdmitted(records, seat.userId));

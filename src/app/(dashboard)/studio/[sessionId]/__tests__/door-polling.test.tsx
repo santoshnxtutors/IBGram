@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 
-import type { LobbyState } from "@/lib/studio/lobby";
+import { LOBBY_TOPIC, type LobbyState } from "@/lib/studio/lobby";
+
+import { Wire, person } from "./fake-class";
 
 /**
  * How often the door asks the server.
@@ -46,11 +48,9 @@ const STATE: LobbyState = {
   expecting: false,
 };
 
-const room = {
-  on: () => room,
-  off: () => room,
-  localParticipant: { publishData: vi.fn(async () => {}) },
-};
+/** The class, with a tutor in it. */
+let wire: Wire;
+let room: ReturnType<Wire["join"]>;
 
 /** Time passing, with every answer that arrives in it landing before the next timer — as in a browser. */
 async function wait(ms: number) {
@@ -61,6 +61,8 @@ async function wait(ms: number) {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  wire = new Wire();
+  room = wire.join(person("tutor"));
 });
 
 afterEach(() => {
@@ -103,6 +105,62 @@ describe("the tutor's queue", () => {
 
     expect(lobby.state).toHaveBeenCalledTimes(3);
   });
+
+  const ASHA = { userId: "asha", name: "Asha Rao", since: new Date(0).toISOString(), preflight: null } as never;
+
+  it("says nobody is waiting to a screen reader, and shows nothing", async () => {
+    lobby.state.mockResolvedValue(STATE);
+    tutor();
+    await wait(0);
+    expect(screen.getByRole("status")).toHaveTextContent("Nobody is waiting.");
+    expect(screen.getByRole("status")).toHaveClass("sr-only");
+  });
+
+  it("keeps whoever is on the list through a refused read", async () => {
+    lobby.state.mockResolvedValue({ ...STATE, expecting: true, waiting: [ASHA] });
+    tutor();
+    await wait(0);
+    lobby.state.mockResolvedValue({ ...STATE, admitted: false, canAdmit: false });
+    await wait(10_000);
+
+    expect(screen.getByRole("button", { name: "Let in Asha Rao" })).toBeInTheDocument();
+  });
+
+  it("is rung by staff and the tutor's own frames, and not by somebody already let in", async () => {
+    /**
+     * A student in a loop of rings used up the tutor's reads for the minute,
+     * and the list went blank on whoever really was outside.
+     */
+    lobby.state.mockResolvedValue(STATE);
+    tutor();
+    await wait(0);
+    for (const who of [person("student"), person("parent"), person("staff")]) wire.join(who);
+
+    for (const from of ["student-1", "parent-1"]) await wire.deliver("tutor-1", LOBBY_TOPIC, { kind: "knock" }, from);
+    expect(lobby.state).toHaveBeenCalledTimes(1);
+    await wire.deliver("tutor-1", LOBBY_TOPIC, { kind: "knock" }, "staff-1");
+    expect(lobby.state).toHaveBeenCalledTimes(2);
+  });
+
+  it("lets somebody in, tells them, and can be pressed again when it did not get through", async () => {
+    lobby.state.mockResolvedValue({ ...STATE, expecting: true, waiting: [ASHA] });
+    tutor();
+    await wait(0);
+    const button = screen.getByRole("button", { name: "Let in Asha Rao" });
+
+    lobby.admit.mockRejectedValueOnce(new Error("offline"));
+    fireEvent.click(button);
+    await wait(0);
+    expect(wire.from("tutor-1", LOBBY_TOPIC)).toEqual([]);
+    expect(button).toBeEnabled();
+
+    lobby.state.mockResolvedValue(STATE);
+    fireEvent.click(button);
+    await wait(0);
+    expect(lobby.admit).toHaveBeenLastCalledWith({ roomId: "room-1", userId: "asha" });
+    expect(wire.from("tutor-1", LOBBY_TOPIC).map((frame) => frame.body)).toEqual([{ kind: "admit" }]);
+    expect(screen.getByRole("status")).toHaveTextContent("Nobody is waiting.");
+  });
 });
 
 describe("a student already let in", () => {
@@ -113,7 +171,7 @@ describe("a student already let in", () => {
     await wait(60_000);
 
     expect(lobby.knock).toHaveBeenCalledTimes(1);
-    expect(room.localParticipant.publishData).not.toHaveBeenCalled();
+    expect(wire.sent).toEqual([]);
     expect(lobby.state).toHaveBeenCalledTimes(1);
   });
 });
@@ -156,5 +214,48 @@ describe("the waiting page", () => {
     expect((report.mock.calls[0] as unknown as [FormData])[0].get("id")).toBe("session-1");
     expect(screen.getByText("Reported.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Message my tutor" })).toBeTruthy();
+  });
+
+  /** Waiting, a second at a time: the pace changes on a render, and one long `wait` has only one at its end. */
+  async function sit(seconds: number) {
+    for (let i = 0; i < seconds; i += 1) await wait(1_000);
+  }
+
+  it("asks every five seconds for two minutes, then every fifteen", async () => {
+    lobby.state.mockResolvedValue({ ...STATE, admitted: false, canAdmit: false });
+    render(<WaitingRoom roomId="room-1" message="Waiting." />);
+    await wait(0);
+    expect(lobby.state).toHaveBeenCalledTimes(1);
+
+    await sit(120);
+    expect(lobby.state).toHaveBeenCalledTimes(1 + 24);
+
+    await sit(60);
+    expect(lobby.state).toHaveBeenCalledTimes(1 + 24 + 4);
+  });
+
+  it("asks at once when the tab is looked at again, and is quick for another two minutes", async () => {
+    lobby.state.mockResolvedValue({ ...STATE, admitted: false, canAdmit: false });
+    render(<WaitingRoom roomId="room-1" message="Waiting." />);
+    await wait(0);
+    await sit(180);
+    lobby.state.mockClear();
+
+    const visibility = vi.spyOn(document, "visibilityState", "get");
+    const tabIs = async (state: DocumentVisibilityState) => {
+      visibility.mockReturnValue(state);
+      fireEvent(document, new Event("visibilitychange"));
+      await wait(0);
+    };
+    await tabIs("hidden");
+    expect(lobby.state).not.toHaveBeenCalled();
+
+    await tabIs("visible");
+    expect(lobby.state).toHaveBeenCalledTimes(1);
+    await sit(120);
+    expect(lobby.state).toHaveBeenCalledTimes(1 + 24);
+    await sit(60);
+    expect(lobby.state).toHaveBeenCalledTimes(1 + 24 + 4);
+    visibility.mockRestore();
   });
 });

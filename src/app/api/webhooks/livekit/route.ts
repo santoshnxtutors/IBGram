@@ -102,8 +102,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, recorded: "ignored" });
   }
 
-  // A database failure answers 500, so LiveKit delivers it again; the event id
-  // makes the second delivery a no-op if the first got further than it seemed.
+  // A database failure answers 500, so LiveKit delivers it again. The event id
+  // keeps one row however often it comes, and a join or leave settles the seat
+  // again, in case the first delivery kept the row and failed before the seat.
   return NextResponse.json({ ok: true, recorded: await recordPresence(signal, now) });
 }
 

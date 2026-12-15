@@ -61,10 +61,16 @@ export function winner(mine: BoardElement, theirs: BoardElement): BoardElement {
 /**
  * Merge an incoming set of elements into the local scene.
  *
- * Returns a new array; never mutates either input. Order follows the local
- * scene, with genuinely new elements appended — Excalidraw's array order is
- * z-order, so reordering on every merge would make remote strokes jump in
- * front of local ones mid-lesson.
+ * Returns a new array; never mutates either input. Ordered by the place each
+ * element carries (`index`), which is the order on the screen it was drawn on.
+ * Appended instead, a label typed inside a box or a shape sent to the back sat
+ * out of order here; Excalidraw re-numbers what is out of order and counts
+ * that as an edit, and the tutor's next change, carrying the same version, was
+ * then lost on a coin toss. Elements without a place keep the local order.
+ *
+ * An erased element arrives as its id and version alone (`compact`), so it is
+ * laid over the copy held here, and one that was never here is left out: the
+ * canvas cannot hold an element with no shape.
  */
 export function reconcile(
   local: readonly BoardElement[],
@@ -73,18 +79,23 @@ export function reconcile(
   const byId = new Map<string, BoardElement>();
   for (const element of local) byId.set(element.id, element);
 
-  const appended: BoardElement[] = [];
+  const appended = new Set<string>();
   for (const element of incoming) {
     const mine = byId.get(element.id);
     if (!mine) {
+      if (element.isDeleted) continue;
       byId.set(element.id, element);
-      appended.push(element);
+      appended.add(element.id);
       continue;
     }
-    byId.set(element.id, winner(mine, element));
+    if (winner(mine, element) === element) byId.set(element.id, element.isDeleted ? { ...mine, ...element } : element);
   }
 
-  return [...local.map((element) => byId.get(element.id) ?? element), ...appended];
+  const merged = [...local.map((element) => byId.get(element.id)!), ...[...appended].map((id) => byId.get(id)!)];
+  if (!merged.every((element) => typeof element.index === "string")) return merged;
+  const place = (element: BoardElement) => element.index as string;
+  // By code unit, as Excalidraw compares them; `localeCompare` would disagree.
+  return merged.sort((a, b) => (place(a) < place(b) ? -1 : place(a) > place(b) ? 1 : a.id < b.id ? -1 : 1));
 }
 
 /**
@@ -102,13 +113,6 @@ export function changedSince(
   return current.filter((element) => (lastSeen.get(element.id) ?? -1) < element.version);
 }
 
-/** The version map to remember after a broadcast. */
-export function versionsOf(elements: readonly BoardElement[]): Map<string, number> {
-  const map = new Map<string, number>();
-  for (const element of elements) map.set(element.id, element.version);
-  return map;
-}
-
 /**
  * What the board holds, as one comparable string: every element's id and
  * version, deleted ones included.
@@ -122,54 +126,30 @@ export function boardSignature(elements: readonly BoardElement[]): string {
   return elements.map((element) => `${element.id}:${element.version}`).join(",");
 }
 
-/**
- * Pack elements into frames of at most `maxBytes` each.
- *
- * A diff too big for one frame used to be dropped whole, and because the
- * sender then never advanced past it, every later diff carried it too and was
- * dropped as well: one long stroke stopped the board for the rest of the
- * lesson. Now a big diff is split across frames — `reconcile` merges per
- * element and in any order — and only an element too big for a frame on its
- * own is left out, in `oversized`, for the caller to say so.
- */
-export function packFrames(
-  elements: readonly BoardElement[],
-  maxBytes: number,
-  /**
-   * The page these strokes belong to. Given, every frame is
-   * `{"page":…,"elements":[…]}`, so a receiver files them under that page
-   * instead of whichever one it happens to have open.
-   */
-  page?: string,
-): { frames: string[]; oversized: BoardElement[] } {
-  const encoder = new TextEncoder();
-  const head = page === undefined ? "[" : `{"page":${JSON.stringify(page)},"elements":[`;
-  const tail = page === undefined ? "]" : "]}";
-  const overhead = encoder.encode(head + tail).byteLength;
-  const frames: string[] = [];
-  const oversized: BoardElement[] = [];
-  let parts: string[] = [];
-  // The wrapper, plus one comma per element after the first.
-  let bytes = overhead;
+const hundredth = (value: unknown) => (typeof value === "number" ? Math.round(value * 100) / 100 : value);
 
-  for (const element of elements) {
-    const part = JSON.stringify(element);
-    const size = encoder.encode(part).byteLength;
-    if (size + overhead > maxBytes) {
-      oversized.push(element);
-      continue;
-    }
-    const added = size + (parts.length > 0 ? 1 : 0);
-    if (bytes + added > maxBytes) {
-      frames.push(`${head}${parts.join(",")}${tail}`);
-      parts = [];
-      bytes = overhead;
-    }
-    bytes += size + (parts.length > 0 ? 1 : 0);
-    parts.push(part);
-  }
-  if (parts.length > 0) frames.push(`${head}${parts.join(",")}${tail}`);
-  return { frames, oversized };
+/**
+ * The element as it is sent and saved, without what nobody will see.
+ *
+ * A pointer reports `120.4000244140625`: seventeen characters for a position
+ * nobody can see past the second decimal. Rounded, a handwritten page is half
+ * the size — 1,044 KB became 520 KB — which is half the wire for every stroke.
+ *
+ * A dot is left alone: Excalidraw stores it as two points a ten-thousandth of
+ * a pixel apart, and rounding would put one on top of the other.
+ *
+ * An erased one is only who it was and which edit erased it. Sent whole, wiping
+ * a full page pushed half a megabyte of strokes nobody could see any more.
+ */
+export function compact(element: BoardElement): BoardElement {
+  const { id, version, versionNonce, isDeleted, points, pressures } = element;
+  if (isDeleted) return { id, version, versionNonce, isDeleted };
+  if (!Array.isArray(points) || points.length <= 2) return element;
+  return {
+    ...element,
+    points: points.map((point) => (Array.isArray(point) ? point.map(hundredth) : point)),
+    ...(Array.isArray(pressures) ? { pressures: pressures.map(hundredth) } : {}),
+  };
 }
 
 /**
@@ -199,9 +179,9 @@ export const SNAPSHOT_INTERVAL_MS = 30_000;
 /**
  * The largest single data-channel message we will send.
  *
- * LiveKit's reliable data channel fragments above roughly this, and a board
- * paste of a large image would otherwise stall the channel that the lesson's
- * own signalling shares. A bigger diff is split across frames (`packFrames`).
+ * LiveKit's reliable data channel fragments above roughly this, which would
+ * stall the channel the lesson's own signalling shares. Strokes past it go as
+ * a text stream instead, which LiveKit zips, cuts up and puts back together.
  */
 export const MAX_MESSAGE_BYTES = 14_000;
 
@@ -214,6 +194,18 @@ export const MAX_MESSAGE_BYTES = 14_000;
  * Twenty still reads as live ink.
  */
 export const PUBLISH_EVERY_MS = 50;
+
+/**
+ * How long to wait after sending `bytes` before sending again.
+ *
+ * The stroke being drawn is sent whole each time, so a long one grows. At
+ * twenty a second, fifteen seconds of shading was 2 Mbps on the same upload as
+ * the tutor's voice. Forty bytes a millisecond holds the board to about a
+ * third of one, and a second is the longest the class ever waits for ink.
+ */
+export function publishDelay(bytes: number): number {
+  return Math.min(1_000, Math.max(PUBLISH_EVERY_MS, bytes / 40));
+}
 
 /* -------------------------------------------------------------------------- */
 /* What crosses the wire                                                      */
@@ -417,9 +409,19 @@ export function parseBoardFrame(raw: unknown): BoardFrame | null {
  * Takes the SFU's participant record, never anything from the payload. A
  * `from: "server"` field in the body is a claim, and a claim is what this
  * function exists to not believe.
+ *
+ * `identity` is the sender the SFU stamped on the packet itself, and it is not
+ * optional in practice: somebody who sends an erase and leaves in the same
+ * moment has no participant record by the time it arrives, and no record on
+ * its own looks exactly like the server.
  */
-export function mayModerate(sender: { identity?: string } | null | undefined): boolean {
-  return !sender;
+export function mayModerate(sender: { identity?: string } | null | undefined, identity?: string): boolean {
+  return !sender && !identity;
+}
+
+/** Serialise strokes, with the page they are on: without it, page 2 was drawn over page 1. */
+export function strokesFrame(elements: readonly BoardElement[], page: string): string {
+  return JSON.stringify({ page, elements: elements.map(compact) });
 }
 
 /** Serialise an erase. The only legitimate sender is the server. */
@@ -492,4 +494,105 @@ export function outsideView(elements: readonly BoardElement[], view: BoardView):
     }
     return Math.min(...xs) < left || Math.min(...ys) < top || Math.max(...xs) > right || Math.max(...ys) > bottom;
   });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Seeing what the tutor sees                                                 */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Where the tutor is looking and pointing, on a topic of its own.
+ *
+ * Neither is a stroke: nothing merges it, saves it or answers a catch-up with
+ * it, and a pointer frame that goes missing is replaced by the next one 50 ms
+ * later.
+ */
+export const VIEW_TOPIC = "board.view";
+
+/** The part of a page on the tutor's screen, in the board's own coordinates. */
+export type TutorView = { page: string; x: number; y: number; width: number; height: number; zoom: number };
+
+/** The tutor's pointer on a page. `laser` leaves Excalidraw's fading trail. */
+export type TutorPointer = { page: string; x: number; y: number; laser: boolean; down: boolean };
+
+export type ViewFrame = { view: TutorView } | { pointer: TutorPointer };
+
+/** Read a frame off `VIEW_TOPIC`, or null. A `NaN` in here would blank a student's canvas. */
+export function parseViewFrame(raw: unknown): ViewFrame | null {
+  const { view, pointer } = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const body = (view ?? pointer) as Record<string, unknown> | undefined;
+  if (!body || typeof body !== "object") return null;
+  const { page, x, y } = body;
+  if (typeof page !== "string" || !page || page.length > 64) return null;
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  if (!view) {
+    return { pointer: { page, x: x as number, y: y as number, laser: body.laser === true, down: body.down === true } };
+  }
+  const { width, height, zoom } = body as Record<string, number>;
+  if (![width, height, zoom].every((value) => Number.isFinite(value) && value! > 0)) return null;
+  return { view: { page, x: x as number, y: y as number, width: width!, height: height!, zoom: zoom! } };
+}
+
+/** Never smaller than half the size the tutor sees it at: past that, handwriting on a phone is a smudge. */
+const SMALLEST_FOLLOW = 0.5;
+
+/**
+ * Where a screen should sit to show what the tutor is showing.
+ *
+ * All of the tutor's view, centred, when it fits at a readable size. On a
+ * phone it does not, so the screen stays inside the tutor's view and centres
+ * on `focus` — the pointer, which is where the writing is.
+ */
+export function followView(
+  view: TutorView,
+  screen: { width: number; height: number },
+  focus?: { x: number; y: number },
+): { scrollX: number; scrollY: number; zoom: number } {
+  const fit = Math.min(screen.width / view.width, screen.height / view.height);
+  // Excalidraw's own limits on zoom are a tenth and thirty.
+  const zoom = Math.min(30, Math.max(0.1, fit, view.zoom * SMALLEST_FOLLOW));
+  const along = (start: number, size: number, shown: number, point = start) =>
+    shown >= size ? start - (shown - size) / 2 : Math.min(start + size - shown, Math.max(start, point - shown / 2));
+  return {
+    scrollX: -along(view.x, view.width, screen.width / zoom, focus?.x),
+    scrollY: -along(view.y, view.height, screen.height / zoom, focus?.y),
+    zoom,
+  };
+}
+
+/** Is this point off the screen, or close enough to its edge that the next word will be? */
+export function nearEdge(point: { x: number; y: number }, view: BoardView): boolean {
+  const zoom = view.zoom.value || 1;
+  const across = ((point.x + view.scrollX) * zoom) / view.width;
+  const down = ((point.y + view.scrollY) * zoom) / view.height;
+  return across < 0.1 || across > 0.9 || down < 0.1 || down > 0.9;
+}
+
+/**
+ * One scrollbar: how far along it the thumb sits, and how long it is, both as
+ * a share of the track, with the stretch of board the track stands for.
+ *
+ * It covers the screenful a page opens at, everything drawn and everything on
+ * screen, and then one more screenful, so the bar never says the page has run
+ * out: there is always room to write further down. Without the first of those,
+ * scrolling an empty page did not move the bar at all.
+ */
+export function scrollbar(
+  elements: readonly BoardElement[],
+  view: BoardView,
+  axis: "x" | "y",
+): { at: number; size: number; span: number } {
+  const zoom = view.zoom.value || 1;
+  const shown = (axis === "x" ? view.width : view.height) / zoom;
+  const start = -(axis === "x" ? view.scrollX : view.scrollY);
+  let from = Math.min(0, start);
+  let to = Math.max(0, start) + shown;
+  for (const element of elements) {
+    const begin = Number(element[axis]);
+    if (element.isDeleted || !Number.isFinite(begin)) continue;
+    from = Math.min(from, begin);
+    to = Math.max(to, begin + (Number(element[axis === "x" ? "width" : "height"]) || 0));
+  }
+  const span = to + shown - from;
+  return { at: (start - from) / span, size: shown / span, span };
 }

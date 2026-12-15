@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { type Room, RoomEvent } from "livekit-client";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ConnectionState, type Room, RoomEvent } from "livekit-client";
 
 import { MAX_MESSAGE_BYTES } from "@/lib/studio/board";
 import { fromTutor } from "@/lib/studio/moderation";
@@ -22,8 +22,10 @@ import {
   type PaperFilter,
   type PaperQuestion,
   type PaperView,
+  type StudentQuestion,
   type Subject,
 } from "@/lib/studio/pastpaper";
+import { recall, remember } from "@/lib/studio/remember";
 
 import {
   listPaperQuestionsAction,
@@ -31,6 +33,7 @@ import {
   openPaperAction,
   releaseMarkschemeAction,
 } from "./paper-actions";
+import { say, useRetell } from "./useRetell";
 
 /**
  * Past-paper mode.
@@ -65,16 +68,22 @@ export function PastPaper({
   roomId,
   role,
   canModerate,
+  shown = true,
 }: {
   room: Room;
   roomId: string;
   role: string;
   canModerate: boolean;
+  /** Its tab has been opened. Before that it only listens: the frame is the only copy of a question. */
+  shown?: boolean;
 }) {
   /** The tutor drives this surface. The server re-checks; this only picks the UI. */
   const isTutor = role === "tutor" && canModerate;
 
   const [view, setView] = useState<PaperView>(EMPTY_VIEW);
+  /** The question that was up when this tutor reloaded, until it is back. Its id, never its text. */
+  const openKey = `ibgram.studio.paper.${roomId}`;
+  const [kept, setKept] = useState(() => (isTutor ? recall(openKey) : null));
   const [questions, setQuestions] = useState<PaperQuestion[]>([]);
   const [filter, setFilter] = useState<PaperFilter>({});
   /** The tutor's own copy. Never published, never passed to a child as a prop. */
@@ -118,22 +127,69 @@ export function PastPaper({
   }, [room]);
 
   const publish = useCallback(
-    (frame: Parameters<typeof encodeFrame>[0]) => {
-      const bytes = new TextEncoder().encode(encodeFrame(frame));
-      if (bytes.byteLength > MAX_MESSAGE_BYTES) {
+    (frame: Parameters<typeof encodeFrame>[0], to?: string) => {
+      const body = encodeFrame(frame);
+      if (new TextEncoder().encode(body).byteLength > MAX_MESSAGE_BYTES) {
         setError("That question is too long to send. Put it on the board instead.");
         return false;
       }
-      void room.localParticipant.publishData(bytes, { reliable: true, topic: TOPIC }).catch(() => undefined);
+      say(room, TOPIC, body, to);
       return true;
     },
     [room],
   );
 
+  /** In front of the class, and remembered for a tutor who reloads. */
+  const put = useCallback(
+    (question: StudentQuestion) => {
+      const frame = openFrame(question);
+      publish(frame);
+      setView((current) => applyFrame(current, frame));
+      remember(openKey, question.id);
+    },
+    [publish, openKey],
+  );
+
+  /** Taken down with the line down, so the class still has it. */
+  const owedClose = useRef(false);
+
+  useRetell(room, (to) => {
+    if (!isTutor || kept) return;
+    if (!view.question) {
+      // Taken down while the line was. A newcomer has nothing to take down, and
+      // a second tab of the tutor's knows of no question: it must not wipe the class's.
+      if (!to && owedClose.current) publish({ t: "close" });
+      if (!to) owedClose.current = false;
+      return;
+    }
+    publish(openFrame(view.question), to?.identity);
+    if (view.markscheme) publish(releaseFrame(view.markscheme), to?.identity);
+  });
+
+  // A tutor who reloads gets back the question the class still has in front of
+  // it. Off the list, because opening it writes it into the class record again.
+  useEffect(() => {
+    if (!kept) return;
+    let cancelled = false;
+    void listPaperQuestionsAction({ roomId }).then(
+      (listed) => {
+        if (cancelled) return;
+        setKept(null);
+        const question = listed.find((one) => one.id === kept);
+        if (question) put(question);
+      },
+      // Not got back: the tutor opens it again from the list, and meanwhile says what they have.
+      () => !cancelled && setKept(null),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [kept, roomId, put]);
+
   /* ------------------------------------------------------------ the picker */
 
   useEffect(() => {
-    if (!isTutor) return;
+    if (!isTutor || !shown) return;
     let cancelled = false;
     void (async () => {
       // The catalogue is `server-only` so the markschemes beside these
@@ -144,7 +200,7 @@ export function PastPaper({
     return () => {
       cancelled = true;
     };
-  }, [isTutor, roomId]);
+  }, [isTutor, shown, roomId]);
 
   const sessions = useMemo(() => sessionsOf(questions), [questions]);
   const matches = useMemo(
@@ -160,17 +216,16 @@ export function PastPaper({
       setError(null);
       setMine(null);
       setConfirming(false);
+      setKept(null);
       const question = await openPaperAction({ roomId, questionId });
       setBusy(false);
       if (!question) {
         setError("That question could not be opened. Try another one.");
         return;
       }
-      const frame = openFrame(question);
-      publish(frame);
-      setView((current) => applyFrame(current, frame));
+      put(question);
     },
-    [roomId, publish],
+    [roomId, put],
   );
 
   const showToMe = useCallback(async () => {
@@ -206,10 +261,12 @@ export function PastPaper({
 
   const takeDown = useCallback(() => {
     publish({ t: "close" });
+    owedClose.current = room.state !== ConnectionState.Connected;
     setView(EMPTY_VIEW);
     setMine(null);
     setConfirming(false);
-  }, [publish]);
+    remember(openKey, "");
+  }, [publish, room, openKey]);
 
   /* ----------------------------------------------------------------- render */
 

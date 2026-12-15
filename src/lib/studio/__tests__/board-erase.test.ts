@@ -11,7 +11,6 @@ import {
   noticeFrame,
   parseBoardFrame,
   reconcile,
-  versionsOf,
 } from "../board";
 
 /**
@@ -185,6 +184,13 @@ describe("mayModerate", () => {
     expect(mayModerate({ identity: "student-1" })).toBe(false);
     expect(mayModerate({ identity: "tutor-1" })).toBe(false);
   });
+
+  it("refuses somebody who sent it and left before it landed", () => {
+    // With no participant left to name, only the identity stamped on the
+    // packet tells them apart from the server.
+    expect(mayModerate(undefined, "student-1")).toBe(false);
+    expect(mayModerate(undefined, "")).toBe(true);
+  });
 });
 
 describe("erased", () => {
@@ -251,7 +257,7 @@ describe("erased", () => {
      */
     const scene = [el("a", 1), el("b", 1)];
     const cleared = erased(scene);
-    expect(changedSince(cleared, versionsOf(scene))).toHaveLength(2);
+    expect(changedSince(cleared, new Map(scene.map((element) => [element.id, element.version])))).toHaveLength(2);
   });
 
   it("beats a stale catch-up answer, which `[]` would not", () => {

@@ -6,12 +6,14 @@ import {
   type AttendanceStatus,
 } from "@/lib/student/attendance";
 import { isMissingSchema } from "@/lib/student/payments";
+import { ABSENT_AFTER_MINUTES } from "@/lib/studio/absent-rule";
 import {
   doubtLine,
   doubtsForSessions,
   doubtsInHomework,
   type HomeworkDoubt,
 } from "@/lib/studio/doubts";
+import { lastSeenByRoom } from "@/lib/studio/presence-store";
 import { columnReady } from "@/lib/admin/schema-ready";
 import { tutorPhotos } from "@/lib/chat/shape";
 import { prisma } from "@/lib/db";
@@ -97,6 +99,10 @@ export type StudentClass = {
    * inference from a clock. A page that says it because five minutes have
    * passed is guessing, and it guesses wrong about a tutor who is teaching
    * right now with a flaky connection.
+   *
+   * Null, and `startedAt` with it, for a class five minutes in whose tutor
+   * LiveKit has not had in the room since the start: both are stamped when
+   * the class page opens, before anybody goes in.
    */
   tutorJoinedAt: Date | null;
   /** False when no room was ever opened, so absence cannot be read either way. */
@@ -362,11 +368,12 @@ async function loadPhase8(
           reviews: { take: 1, select: { id: true } },
           studioRoom: {
             select: {
+              id: true,
               participants: {
                 // An operations observer is invisible to the room and must not
                 // count as the tutor having turned up.
                 where: { role: "tutor", invisible: false },
-                select: { joinedAt: true },
+                select: { userId: true, joinedAt: true, leftAt: true },
                 take: 4,
               },
             },
@@ -420,9 +427,27 @@ async function loadPhase8(
     const homeworkMarks = latestHomeworkMark(events);
 
     /**
-     * The two follow-up reads, keyed on the session rows above and run side by
-     * side because neither needs the other: who cancelled, and one batched
-     * Studio read for the doubts behind the homework.
+     * The classes "your tutor hasn't joined" can be said about right now: in a
+     * Studio room, five minutes in and not over (`nobodyJoined`). Only these
+     * are asked who LiveKit has had in the room, so a page with none of them
+     * makes no query for it.
+     */
+    const readAt = new Date();
+    const waiting = sessions.filter((row) => {
+      const late = readAt.getTime() - row.scheduledAt.getTime();
+      return (
+        row.status === "scheduled" &&
+        row.studioRoom !== null &&
+        late >= ABSENT_AFTER_MINUTES * 60_000 &&
+        late < row.durationMinutes * 60_000
+      );
+    });
+
+    /**
+     * The follow-up reads, keyed on the session rows above and run side by
+     * side because none needs another: who cancelled, one batched Studio read
+     * for the doubts behind the homework, and when a tutor was last in the
+     * room of each class in `waiting`.
      *
      * The Studio read is asked only about classes whose homework holds a
      * doubt-shaped line, behind the share gate: the same test the `homework`
@@ -430,7 +455,7 @@ async function loadPhase8(
      * an unshared note contributes no ids and no snapshot. A student whose
      * tutor never accepted a doubt makes no Studio query at all.
      */
-    const [cancelledBy, doubtsBySession] = await Promise.all([
+    const [cancelledBy, doubtsBySession, tutorSeen] = await Promise.all([
       cancelledByOf(sessions.filter((row) => row.status === "cancelled").map((row) => row.id)),
       doubtsForSessions(
         sessions
@@ -439,6 +464,10 @@ async function loadPhase8(
             return note?.sharedWithParent === true && note.homework?.includes(DOUBT_MARK);
           })
           .map((row) => row.id),
+      ),
+      lastSeenByRoom(
+        waiting.flatMap((row) => (row.studioRoom ? [row.studioRoom] : [])),
+        readAt,
       ),
     ]);
 
@@ -450,6 +479,14 @@ async function loadPhase8(
         .filter((at): at is Date => at instanceof Date)
         .sort((a, b) => a.getTime() - b.getTime());
       const mark = row.attendance[0]?.status;
+      /**
+       * Opening the class page stamps the seat and `startedAt` before "Go in",
+       * so for a class in `waiting` neither says the tutor turned up. LiveKit
+       * having had them in the room since the start does, which is what the
+       * absent-tutor alarm goes by (`tutorIsAbsent`).
+       */
+      const seenAt = tutorSeen.get(row.studioRoom?.id ?? "");
+      const notSeen = waiting.includes(row) && !(seenAt && seenAt >= row.scheduledAt);
 
       return {
         id: row.id,
@@ -470,8 +507,8 @@ async function loadPhase8(
         status: row.status,
         mode: row.mode,
         meetLink: row.meetLink,
-        startedAt: row.startedAt,
-        tutorJoinedAt: joins[0] ?? null,
+        startedAt: notSeen ? null : row.startedAt,
+        tutorJoinedAt: notSeen ? null : (joins[0] ?? null),
         hasStudioRoom: row.studioRoom !== null,
         attendance: isAttendanceStatus(mark) ? mark : null,
         topicsCovered: shared ? (note?.topicsCovered ?? null) : null,
@@ -529,7 +566,10 @@ async function loadPhase8(
       })),
     );
 
-    return { migrated: true, now: Date.now(), classes, attendance, resources, homeworkDoubts };
+    // `readAt`, not when the reads above finished: a class too early to be in
+    // `waiting` is then short of minute five by the page's clock too, which
+    // is all the page has to tell that its row was not asked about.
+    return { migrated: true, now: readAt.getTime(), classes, attendance, resources, homeworkDoubts };
   } catch (error) {
     if (isMissingSchema(error)) {
       return {

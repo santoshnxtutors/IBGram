@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { WHISPER_PAGE_LIMIT } from "@/lib/studio/whisper";
+
 /**
  * The classroom record on /admin/sessions/[sessionId]: dispute evidence that
  * never carries a lesson's content. Pinned here: payloads are never selected,
@@ -23,12 +25,25 @@ vi.mock("@/lib/db", () => ({
     studioRoom: { findUnique: vi.fn(async () => db.room) },
     studioEvent: {
       findMany: vi.fn(
-        async ({ where, select }: { where: { roomId: string | { in: string[] }; kind?: string | { in: string[] } }; select: Record<string, boolean> }) =>
+        async ({
+          where,
+          orderBy,
+          take,
+          select,
+        }: {
+          where: { roomId: string | { in: string[] }; kind?: string | { in: string[] } };
+          orderBy: { at: "asc" | "desc" };
+          take: number;
+          select: Record<string, boolean>;
+        }) =>
           db.events
             .filter((row) => (typeof where.roomId === "string" ? row.roomId === where.roomId : where.roomId.in.includes(row.roomId)))
             .filter((row) =>
               where.kind === undefined ? true : typeof where.kind === "string" ? row.kind === where.kind : where.kind.in.includes(row.kind),
             )
+            // The order and the page size too, so a read that is cut short is cut where it would be.
+            .sort((a, b) => (a.at.getTime() - b.at.getTime()) * (orderBy.at === "asc" ? 1 : -1))
+            .slice(0, take)
             // Hand back only what was selected, as Prisma would.
             .map((row) => Object.fromEntries(Object.keys(select).map((key) => [key, row[key as keyof typeof row]]))),
       ),
@@ -153,6 +168,18 @@ describe("reading the whispers", () => {
         meta: expect.objectContaining({ surface: "studio.whisper", roomId: "room-1", via: "admin.session" }),
       }),
     );
+  });
+
+  it("shows the newest of a long class's whispers, oldest of them first", async () => {
+    // Five more than one read holds, a minute apart.
+    db.events = Array.from({ length: WHISPER_PAGE_LIMIT + 5 }, (_, minute) =>
+      event("whisper", "tutor-1", minute, { body: `Line ${minute}`, from: "tutor" }),
+    );
+    const lines = (await readClassroomWhispers("room-1", reader)) ?? [];
+
+    expect(lines).toHaveLength(WHISPER_PAGE_LIMIT);
+    expect(lines[0]?.body).toBe("Line 5");
+    expect(lines.at(-1)?.body).toBe(`Line ${WHISPER_PAGE_LIMIT + 4}`);
   });
 
   it("returns nothing when the read could not be logged", async () => {

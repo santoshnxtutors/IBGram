@@ -262,6 +262,15 @@ function NoteForm({ row, onSaved }: { row: NoteRow; onSaved: () => void }) {
 
   return (
     <form action={submit} className="mt-4 flex flex-col gap-4">
+      {/* The boxes below start from `row.draft`, the tutor's own classroom
+          autosave. It is only a starting text: nothing is saved or sent from it. */}
+      {row.draft && (
+        <p className="text-[14px] font-semibold" style={{ color: "var(--ac-ink)" }}>
+          You typed this in the classroom. It is not saved yet and has not been sent to anybody: check it, then
+          save the note.
+        </p>
+      )}
+
       <FromLibrary session={row.session} onApply={applyPlan} />
 
       <div>
@@ -276,7 +285,7 @@ function NoteForm({ row, onSaved }: { row: NoteRow; onSaved: () => void }) {
           minLength={3}
           maxLength={4000}
           rows={3}
-          defaultValue={row.note?.topicsCovered ?? ""}
+          defaultValue={row.draft?.topicsCovered ?? row.note?.topicsCovered ?? ""}
           placeholder="Projectile motion — resolved the components, worked through two past-paper questions."
           {...tutorField("h-auto py-2")}
         />
@@ -300,7 +309,7 @@ function NoteForm({ row, onSaved }: { row: NoteRow; onSaved: () => void }) {
             name="homework"
             maxLength={4000}
             rows={2}
-            defaultValue={row.note?.homework ?? ""}
+            defaultValue={row.draft?.homework ?? row.note?.homework ?? ""}
             placeholder="Paper 2, questions 4 to 7."
             {...tutorField("h-auto py-2")}
           />
@@ -315,7 +324,7 @@ function NoteForm({ row, onSaved }: { row: NoteRow; onSaved: () => void }) {
                 id={`due-${id}`}
                 name="homeworkDue"
                 type="date"
-                defaultValue={tracked.homework?.due ?? ""}
+                defaultValue={row.draft?.homeworkDue ?? tracked.homework?.due ?? ""}
                 {...tutorField("tu-fig")}
               />
             </>
@@ -496,7 +505,8 @@ export function NoteDesk({ desk }: { desk: NoteDeskData }) {
                   style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}
                 >
                   <Spine state="attention" className="pl-0">
-                    <NoteBlock row={row} startOpen={index === 0} onSaved={refresh} />
+                    {/* Typing from the classroom is found open, not behind a button. */}
+                    <NoteBlock row={row} startOpen={index === 0 || Boolean(row.draft)} onSaved={refresh} />
                   </Spine>
                 </li>
               ))}
@@ -521,7 +531,7 @@ export function NoteDesk({ desk }: { desk: NoteDeskData }) {
                   style={index > 0 ? { borderColor: "var(--ac-line)" } : undefined}
                 >
                   <Spine state={row.note?.sharedWithParent ? "done" : "idle"} className="pl-0">
-                    <NoteBlock row={row} startOpen={false} onSaved={refresh} />
+                    <NoteBlock row={row} startOpen={Boolean(row.draft)} onSaved={refresh} />
                   </Spine>
                 </li>
               ))}

@@ -30,6 +30,11 @@ vi.mock("../../actions", () => ({
   rescheduleClassAction: vi.fn(),
   loadRescheduleSlotsAction: calls.loadSlots,
 }));
+// One object, as Next's own router is: a new one per render would re-run the effect that depends on it.
+vi.mock("next/navigation", () => {
+  const router = { refresh: vi.fn() };
+  return { useRouter: () => router };
+});
 vi.mock("@/app/(dashboard)/studio/[sessionId]/still-actions", () => ({ loadBoardStillAction: vi.fn() }));
 vi.mock("@/lib/student/timezone", async (original) => ({
   ...(await original<typeof import("@/lib/student/timezone")>()),

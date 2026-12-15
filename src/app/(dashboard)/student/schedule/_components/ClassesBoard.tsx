@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowRight, MoreHorizontal } from "lucide-react";
 
 import { BoardStill } from "@/app/(dashboard)/studio/[sessionId]/BoardStill";
@@ -47,7 +48,7 @@ import { HandIn } from "./HandIn";
 import { loadMyHomeworkAction } from "./homework-actions";
 import { longDate } from "./month";
 import { MonthCalendar } from "./MonthCalendar";
-import { endOf, joinable, nobodyJoined, statusOf } from "./row-state";
+import { endOf, joinable, nobodyJoined, NOBODY_JOINED_AFTER_MS, statusOf } from "./row-state";
 import { dayInline, When, whenLabel } from "./when";
 
 /**
@@ -169,6 +170,7 @@ export function ClassesBoard({
   /** `?class=<id>&do=reschedule|cancel`: Home's Reschedule and "Can't make it" (decision W3). */
   arrival?: { classId: string; action: CancellationAction | null } | null;
 }) {
+  const router = useRouter();
   const [now, setNow] = useState(serverNow);
   const [zone, setZone] = useState<string | null>(null);
   const [view, setView] = useState<"list" | "month">(month ? "month" : "list");
@@ -217,6 +219,29 @@ export function ClassesBoard({
     const timer = setInterval(() => setNow(Date.now()), TICK_MS);
     return () => clearInterval(timer);
   }, []);
+
+  /**
+   * Who had joined is read with the rows, and "nobody has joined" is decided
+   * five minutes in. A Studio class's row read before then was not asked who
+   * is in the room, so it says nothing until the class gets there and the row
+   * is read again. A row with the prompt up is read again on each tick too,
+   * which is how the prompt goes once the tutor is in.
+   */
+  const studio = (row: StudentClass) => row.kind === "session" && row.studioSessionId !== null;
+  const fiveIn = (row: StudentClass) => row.scheduledAt.getTime() + NOBODY_JOINED_AFTER_MS;
+  const readEarly = (row: StudentClass) => studio(row) && serverNow < fiveIn(row);
+  const reread =
+    // Not on the render the rows arrived with: they are as fresh as they get.
+    now !== serverNow &&
+    classes.some((row) =>
+      readEarly(row)
+        ? row.status === "scheduled" && now >= fiveIn(row) && now < endOf(row)
+        : studio(row) && nobodyJoined(row, now) !== null,
+    );
+  useEffect(() => {
+    // A hidden tab does not ask; the first tick after it is looked at does.
+    if (reread && document.visibilityState === "visible") router.refresh();
+  }, [reread, now, router]);
 
   /**
    * The arrival, finished once the zone is known (the rows and the sheet are
@@ -380,7 +405,7 @@ export function ClassesBoard({
   const upcomingItem = (row: StudentClass, zone: string) => {
     const status = statusOf(row, now);
     const canJoin = joinable(row, now);
-    const empty = nobodyJoined(row, now);
+    const empty = readEarly(row) ? null : nobodyJoined(row, now);
     const minutesIn = Math.floor((now - row.scheduledAt.getTime()) / 60_000);
     const time = formatClassTime(row.scheduledAt, zone, now);
 

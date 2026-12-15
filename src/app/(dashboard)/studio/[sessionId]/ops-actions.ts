@@ -138,9 +138,11 @@ export async function readWhispersAction({ roomId }: { roomId: string }): Promis
 
   let events;
   try {
+    // Newest first with a ceiling, then reversed below: past the ceiling it is
+    // the old lines that drop off, not the answer the tutor is waiting for.
     events = await prisma.studioEvent.findMany({
       where: { roomId, kind: WHISPER_KIND },
-      orderBy: { at: "asc" },
+      orderBy: { at: "desc" },
       select: { id: true, kind: true, payload: true, at: true },
       take: WHISPER_PAGE_LIMIT,
     });
@@ -163,7 +165,8 @@ export async function readWhispersAction({ roomId }: { roomId: string }): Promis
       .catch(() => undefined);
   }
 
-  return events
+  return [...events]
+    .reverse()
     .map((event) => whisperLineFrom(event))
     .filter((line): line is WhisperLine => line !== null);
 }

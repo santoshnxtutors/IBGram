@@ -40,6 +40,11 @@ vi.mock("../../actions", () => ({
   cancelClassAction: vi.fn(),
   requestRescheduleAction: vi.fn(),
 }));
+// One object, as Next's own router is: a new one per render would re-run the effect that depends on it.
+vi.mock("next/navigation", () => {
+  const router = { refresh: vi.fn() };
+  return { useRouter: () => router };
+});
 vi.mock("@/app/(dashboard)/studio/[sessionId]/still-actions", () => ({ loadBoardStillAction: calls.loadStill }));
 // A fixed zone, so the test reads the same on a laptop in Delhi and in CI.
 vi.mock("@/lib/student/timezone", async (original) => ({

@@ -19,7 +19,8 @@ import { quoteCancellation } from "@/lib/sessions/cancellation";
 import { activeCancellationPolicy } from "@/lib/settings/store";
 import { findConflicts, type SessionWindow } from "@/lib/sessions/conflicts";
 import { holidayKey, holidayProblem, startOfLocalDay, type Holiday } from "@/lib/sessions/holidays";
-import { fromZone, inZone, safeZone } from "@/lib/sessions/timezone";
+import { studentZones } from "@/lib/sessions/student-zones";
+import { fromZone, inZone, isValidTimeZone, safeZone } from "@/lib/sessions/timezone";
 import { PARENT_ROLES, normaliseRole } from "@/lib/student/family";
 import { homeworkFolder, parseFiles, readFiles, type HomeworkFile } from "@/lib/tutor/homework";
 import { cloudinaryAccount } from "@/lib/integrations/runtime";
@@ -230,8 +231,11 @@ const noteSchema = z.object({
     .max(4000, "Keep the topics under 4000 characters."),
   homework: z.string({ message: "Homework must be text." }).trim().max(4000, "Keep the homework under 4000 characters."),
   homeworkDue: optionalDateSchema,
-  /** JSON from the note form's file picker; `parseFiles` checks every entry. */
-  homeworkFiles: z.string({ message: "The homework files must be text." }),
+  /**
+   * JSON from the note form's file picker; `parseFiles` checks every entry.
+   * Null from a form with no picker (the classroom's): the files stay as they are.
+   */
+  homeworkFiles: z.string({ message: "The homework files must be text." }).nullable(),
   studentRating: z
     .string({ message: "A rating must be text." })
     .trim()
@@ -1188,7 +1192,7 @@ export async function saveLessonNoteAction(form: FormData): Promise<Result> {
     topicsCovered: form.get("topicsCovered") ?? "",
     homework: form.get("homework") ?? "",
     homeworkDue: form.get("homeworkDue") ?? "",
-    homeworkFiles: form.get("homeworkFiles") ?? "[]",
+    homeworkFiles: form.get("homeworkFiles"),
     studentRating: form.get("studentRating") ?? "",
     privateNote: form.get("privateNote") ?? "",
     sharedWithParent: form.get("sharedWithParent") ?? "",
@@ -1228,10 +1232,14 @@ export async function saveLessonNoteAction(form: FormData): Promise<Result> {
     }
 
     // Checked against THIS class's folder, now that the class is known to be the tutor's.
-    const attached = parseFiles(input.homeworkFiles, homeworkFolder.set(session.id), (await cloudinaryAccount()).cloudName);
-    if ("error" in attached) return { ok: false, error: attached.error };
-    const files = attached.files;
-    if (!homework && (dueAt || files.length > 0)) {
+    const attached =
+      input.homeworkFiles === null
+        ? null
+        : parseFiles(input.homeworkFiles, homeworkFolder.set(session.id), (await cloudinaryAccount()).cloudName);
+    if (attached && "error" in attached) return { ok: false, error: attached.error };
+    // Null when the form sent no files field: it does not show them, so it may not change them.
+    const files = attached?.files ?? null;
+    if (!homework && (dueAt || (files?.length ?? 0) > 0)) {
       return {
         ok: false,
         error: "Write the homework itself. A due date or a file with no homework beside it gives the student nothing to do.",
@@ -1275,10 +1283,10 @@ export async function saveLessonNoteAction(form: FormData): Promise<Result> {
       const tracked = await tx.homework.findFirst({
         where: { lessonNoteId: saved.id, tutorId: scope.tutorId },
         orderBy: { createdAt: "asc" },
-        select: { id: true, _count: { select: { submissions: true } } },
+        select: { id: true, attachments: true, _count: { select: { submissions: true } } },
       });
       if (homework) {
-        const data = { body: homework, dueAt, attachments: files as Prisma.InputJsonValue };
+        const data = { body: homework, dueAt, ...(files ? { attachments: files as Prisma.InputJsonValue } : {}) };
         if (tracked) await tx.homework.update({ where: { id: tracked.id }, data });
         else {
           await tx.homework.create({
@@ -1297,9 +1305,15 @@ export async function saveLessonNoteAction(form: FormData): Promise<Result> {
             "Your student has already handed this homework in, so it cannot be taken off the note. Change its wording instead.",
           );
         }
+        // The delete takes the files with it, and this form never showed them.
+        if (!files && readFiles(tracked.attachments).length > 0) {
+          throw new Refused(
+            "This homework has files attached, so it cannot be cleared from here. Take them off on your Lesson notes page first, or keep some wording.",
+          );
+        }
         await tx.homework.delete({ where: { id: tracked.id } });
       }
-      const homeworkAudit = homework ? { due: input.homeworkDue || null, files: files.length } : null;
+      const homeworkAudit = homework ? { due: input.homeworkDue || null, ...(files ? { files: files.length } : {}) } : null;
 
       if (!share) {
         await tx.lessonNote.updateMany({
@@ -1621,6 +1635,9 @@ export async function rescheduleSessionAction(form: FormData): Promise<Result> {
     }
 
     const studentBlocked = before.studentId ? await blockedBy(scope, before.studentId) : false;
+    // The family is told the new time on their own clock when it is known.
+    const theirs = before.studentId ? ((await studentZones([before.studentId])).get(before.studentId) ?? null) : null;
+    const familyClock = theirs ?? zone;
 
     const actor = await actorFields(scope);
     const moved = await prisma.$transaction(async (tx) => {
@@ -1659,7 +1676,7 @@ export async function rescheduleSessionAction(form: FormData): Promise<Result> {
             kind: "session.rescheduled",
             title: `${before.subject} — moved`,
             // See `blockedBy`: the new time always goes, the tutor's reason does not.
-            body: `Your class has moved to ${inZone(at, zone).label}.${studentBlocked ? "" : ` ${input.reason}`}`,
+            body: `Your class has moved to ${inZone(at, familyClock).label} (${zoneName(familyClock)}).${studentBlocked ? "" : ` ${input.reason}`}`,
             href: "/student/schedule",
             priority: "urgent",
             subjectType: "TeachingSession",
@@ -1682,7 +1699,14 @@ export async function rescheduleSessionAction(form: FormData): Promise<Result> {
     });
 
     refreshTutorSurfaces();
-    return { ok: true, message: `Moved to ${inZone(at, zone).label} (${zone}). The family has been told. Reference ${moved}.` };
+    const forThem =
+      theirs !== null && inZone(at, theirs).label !== inZone(at, zone).label
+        ? ` — ${inZone(at, theirs).label} for the family (${zoneName(theirs)})`
+        : "";
+    return {
+      ok: true,
+      message: `Moved to ${inZone(at, zone).label} (${zoneName(zone)})${forThem}. The family has been told. Reference ${moved}.`,
+    };
   } catch (caught) {
     return { ok: false, error: describe(caught) };
   }
@@ -1691,6 +1715,17 @@ export async function rescheduleSessionAction(form: FormData): Promise<Result> {
 /* -------------------------------------------------------------------------- */
 /* Schedule                                                                   */
 /* -------------------------------------------------------------------------- */
+
+/** Blank, or a zone this runtime knows. */
+const optionalZoneSchema = z
+  .string({ message: "Pick a time zone from the list." })
+  .trim()
+  .refine((value) => value === "" || isValidTimeZone(value), "Pick a time zone from the list.");
+
+/** "Europe/Lisbon", "America/Los Angeles": the zone as a person reads it. */
+function zoneName(zone: string): string {
+  return zone.replace(/_/g, " ");
+}
 
 const scheduleSchema = z.object({
   studentId: z.string({ message: "Pick the student." }).trim().min(1, "Pick the student."),
@@ -1714,6 +1749,10 @@ const scheduleSchema = z.object({
     .regex(/^\d{1,2}$/, "Give the number of weeks as a whole number.")
     .transform(Number)
     .refine((value) => value >= 1 && value <= 26, "Repeat for 1 to 26 weeks."),
+  /** The tutor's own zone, for their copy of the times. Defaults to the zone the time was typed in. */
+  tutorTimezone: optionalZoneSchema,
+  /** The student's zone, so the bell and the email give the family their own clock. */
+  studentTimezone: optionalZoneSchema,
 });
 
 const DAY_MS = 86_400_000;
@@ -1749,13 +1788,20 @@ export async function scheduleClassAction(form: FormData): Promise<Result> {
     timezone: form.get("timezone") ?? "",
     durationMinutes: form.get("durationMinutes") ?? "60",
     weeks: form.get("weeks") ?? "1",
+    tutorTimezone: form.get("tutorTimezone") ?? "",
+    studentTimezone: form.get("studentTimezone") ?? "",
   });
   if (!parsed.success) return { ok: false, error: firstProblem(parsed.error) };
   const input = parsed.data;
 
   const scope = await requireTutor();
   if (isResult(scope)) return scope;
+  /** The zone the date and time were typed in — the tutor's, or the student's. */
   const zone = safeZone(input.timezone);
+  /** The tutor's clock, for everything said back to the tutor. */
+  const mine = input.tutorTimezone || zone;
+  /** The family's clock, when the tutor knows it. */
+  const theirs = input.studentTimezone || null;
 
   try {
     if (!(await tutorHasStudent({ id: scope.tutorId, userId: scope.userId }, input.studentId))) {
@@ -1821,7 +1867,7 @@ export async function scheduleClassAction(form: FormData): Promise<Result> {
       if (pack.expiresAt && last.getTime() >= pack.expiresAt.getTime()) {
         return {
           ok: false,
-          error: `${studentName}'s package ends on ${inZone(pack.expiresAt, zone).label}, and the last class would be after that. Book fewer weeks.`,
+          error: `${studentName}'s package ends on ${inZone(pack.expiresAt, mine).label}, and the last class would be after that. Book fewer weeks.`,
         };
       }
     }
@@ -1848,8 +1894,8 @@ export async function scheduleClassAction(form: FormData): Promise<Result> {
         const other = neighbours.find((row) => row.id === conflict.with.id);
         clashes.push(
           other?.tutorId === scope.tutorId
-            ? `${inZone(at, zone).label}: you already teach ${other.subject} at ${inZone(conflict.with.scheduledAt, zone).time}.`
-            : `${inZone(at, zone).label}: ${studentName} already has a class then.`,
+            ? `${inZone(at, mine).label}: you already teach ${other.subject} at ${inZone(conflict.with.scheduledAt, mine).time}.`
+            : `${inZone(at, mine).label}: ${studentName} already has a class then.`,
         );
       }
     });
@@ -1866,11 +1912,22 @@ export async function scheduleClassAction(form: FormData): Promise<Result> {
       return { ok: false, error: "You cannot book classes for this student. Contact IB Gram support if you think this is wrong." };
     }
     const actor = await actorFields(scope);
-    const firstLabel = inZone(first, zone).label;
+    /**
+     * One sentence per reader. The tutor reads their own clock, with the
+     * family's beside it when it differs; the family reads theirs. A student in
+     * Lisbon told "17:00 (Asia/Dubai)" has to do the sum, and gets it wrong.
+     */
+    const seriesIn = (clock: string) => {
+      const firstLabel = `${inZone(first, clock).label} (${zoneName(clock)})`;
+      return instants.length === 1
+        ? `${input.subject} on ${firstLabel}, ${input.durationMinutes} minutes`
+        : `${instants.length} weekly ${input.subject} classes, ${input.durationMinutes} minutes each, from ${firstLabel}`;
+    };
     const series =
-      instants.length === 1
-        ? `${input.subject} on ${firstLabel} (${zone.replace("_", " ")}), ${input.durationMinutes} minutes`
-        : `${instants.length} weekly ${input.subject} classes, ${input.durationMinutes} minutes each, from ${firstLabel} (${zone.replace("_", " ")})`;
+      theirs !== null && inZone(first, theirs).label !== inZone(first, mine).label
+        ? `${seriesIn(mine)} — ${inZone(first, theirs).label} for ${studentName} (${zoneName(theirs)})`
+        : seriesIn(mine);
+    const studentSeries = seriesIn(theirs ?? mine);
 
     const ids = await prisma.$transaction(async (tx) => {
       const created: string[] = [];
@@ -1898,7 +1955,7 @@ export async function scheduleClassAction(form: FormData): Promise<Result> {
           ...actor,
           kind: "session.scheduled",
           title: instants.length === 1 ? `${input.subject} — class booked` : `${input.subject} — ${instants.length} classes booked`,
-          body: `${scope.displayName} booked ${series}.`,
+          body: `${scope.displayName} booked ${studentSeries}.`,
           href: "/student/schedule",
           priority: "urgent",
           subjectType: "TeachingSession",
@@ -1912,7 +1969,7 @@ export async function scheduleClassAction(form: FormData): Promise<Result> {
         entityType: "TeachingSession",
         entityId: created[0]!,
         after: { studentId: student.id, packageId: pack?.id ?? null, sessionIds: created, firstAt: first.toISOString() },
-        metadata: { typedAs: `${input.date} ${input.time}`, typedIn: zone, weeks: input.weeks },
+        metadata: { typedAs: `${input.date} ${input.time}`, typedIn: zone, tutorZone: mine, studentZone: theirs, weeks: input.weeks },
       });
       return created;
     });
@@ -1929,7 +1986,7 @@ export async function scheduleClassAction(form: FormData): Promise<Result> {
       variables: {
         heading: instants.length === 1 ? `Your ${input.subject} class is booked` : `Your ${input.subject} classes are booked`,
         name: studentName,
-        body: `${scope.displayName} booked ${series}. Join from your timetable when it is time — the classroom opens 10 minutes before the start.`,
+        body: `${scope.displayName} booked ${studentSeries}. Join from your timetable when it is time — the classroom opens 10 minutes before the start.`,
         ctaHref: `${base}/student/schedule/`,
         ctaLabel: "Open my timetable",
       },

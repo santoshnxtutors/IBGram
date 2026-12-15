@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { type Room, RoomEvent } from "livekit-client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -27,7 +27,9 @@ const spies = vi.hoisted(() => ({ record: vi.fn(), kept: vi.fn(async (): Promise
 vi.mock("next/navigation", () => ({ useParams: () => ({ sessionId: "sess-1" }) }));
 vi.mock("../actions", () => ({ recordChannelAction: spies.record, classroomSignalsAction: spies.kept }));
 
-import { SidePanel } from "../SidePanel";
+import { type PanelState, SidePanel } from "../SidePanel";
+
+import { Wire, person as seated } from "./fake-class";
 
 const ENDPOINT = "/studio/sess-1/chat/";
 
@@ -78,29 +80,17 @@ const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
   });
 });
 
-/** A room with its socket taken out: listeners, and a record of what was published. */
+/** A room with its socket taken out, the student in it, and a record of what this person published. */
 function fakeRoom(identity: string) {
-  const listeners = new Set<(...args: unknown[]) => void>();
-  const publishData = vi.fn<(payload: Uint8Array, options?: unknown) => Promise<void>>(async () => {});
-  const room = {
-    localParticipant: { identity, publishData },
-    on: (event: string, listener: (...args: unknown[]) => void) => {
-      if (event === RoomEvent.DataReceived) listeners.add(listener);
-      return room;
-    },
-    off: (_event: string, listener: (...args: unknown[]) => void) => {
-      listeners.delete(listener);
-      return room;
-    },
+  const wire = new Wire();
+  const room = wire.join(seated("tutor", identity)) as unknown as Room;
+  wire.join(seated("student", "u-student"));
+  return {
+    wire,
+    room,
+    deliver: (from: string, packet: unknown) => wire.deliver(identity, CHANNEL_TOPIC, packet, from),
+    published: () => wire.from(identity, CHANNEL_TOPIC).map((frame) => frame.body as Record<string, unknown>),
   };
-  const deliver = (from: string, packet: unknown) => {
-    for (const listener of listeners) {
-      listener(new TextEncoder().encode(JSON.stringify(packet)), { identity: from }, undefined, CHANNEL_TOPIC);
-    }
-  };
-  const published = () =>
-    publishData.mock.calls.map(([payload]) => JSON.parse(new TextDecoder().decode(payload)) as Record<string, unknown>);
-  return { room: room as unknown as Room, publishData, deliver, published };
 }
 
 const nameOf = (identity: string) => identity;
@@ -111,6 +101,8 @@ beforeEach(() => {
   spies.record.mockClear();
   spies.kept.mockReset();
   spies.kept.mockResolvedValue([]);
+  spies.record.mockReset();
+  sessionStorage.clear();
   served = {
     participants: [
       person("u-tutor", "tutor", "Vikram Mehta", { isSelf: true }),
@@ -166,7 +158,7 @@ describe("the class chat panel", () => {
     await screen.findByText("See you at question 4");
 
     served.messages = [...served.messages, line("m2", "u-student", "done, what next?", "u-tutor")];
-    deliver("u-student", { kind: "chat", id: "p1", text: "words the server never stored" });
+    await deliver("u-student", { kind: "chat", id: "p1", text: "words the server never stored" });
 
     expect(await screen.findByText("done, what next?")).toBeTruthy();
     expect(screen.queryByText("words the server never stored")).toBeNull();
@@ -184,12 +176,12 @@ describe("the class chat panel", () => {
       person("u-student", "student", "Asha Rao"),
       person("u-ops", "observer", "Ops Desk", { invisible: true, isSelf: true }),
     ];
-    const { room, publishData } = fakeRoom("u-ops");
+    const { room, published } = fakeRoom("u-ops");
     render(<SidePanel room={room} roomId="room-1" role="staff" canPublish={false} nameOf={nameOf} tab="chat" />);
 
     expect(await screen.findByText(SEND_REFUSAL_MESSAGES["observer-cannot-send"])).toBeTruthy();
     expect(screen.queryByPlaceholderText("Write a message…")).toBeNull();
-    expect(publishData).not.toHaveBeenCalled();
+    expect(published()).toEqual([]);
   });
 });
 
@@ -228,5 +220,157 @@ describe("hands and doubts after a reload", () => {
       text: "She asked about the limits",
       id: sent!.id,
     });
+  });
+
+  it("goes back in the box with the reason when the server never got it, and is pinned again as the same one", async () => {
+    vi.useFakeTimers();
+    try {
+      spies.record.mockRejectedValue(new Error("offline"));
+      const { room, published } = fakeRoom("u-student");
+      render(<SidePanel room={room} roomId="room-1" role="student" canPublish nameOf={nameOf} tab="doubts" />);
+      const box = screen.getByLabelText("Pin a doubt");
+      const pin = async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Pin" }));
+        await act(async () => void (await vi.advanceTimersByTimeAsync(10_000)));
+      };
+
+      fireEvent.change(box, { target: { value: "Why does the dx stay?" } });
+      await pin();
+      expect(spies.record).toHaveBeenCalledTimes(3);
+      expect(screen.getByRole("alert")).toHaveTextContent("not homework yet");
+      expect(box).toHaveValue("Why does the dx stay?");
+
+      spies.record.mockResolvedValue(undefined);
+      await pin();
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(box).toHaveValue("");
+      // The room was shown it the first time. Under a new id it would be there twice.
+      const [first, second] = published();
+      expect(second!.id).toBe(first!.id);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("a hand or a doubt sent into a dropped line", () => {
+  /** The tutor and the student, each looking at the doubts on their own screen. */
+  async function both() {
+    const wire = new Wire();
+    const handRef = { current: null as (() => void) | null };
+    const state = { tutor: null as PanelState | null };
+    const seat = async (role: "tutor" | "student", id = `u-${role}`) => {
+      const room = wire.join(seated(role, id)) as unknown as Room;
+      const view = render(
+        <SidePanel
+          room={room}
+          roomId="room-1"
+          role={role}
+          canPublish
+          nameOf={nameOf}
+          tab={role === "tutor" ? "chat" : "doubts"}
+          handRef={role === "student" ? handRef : undefined}
+          onState={role === "tutor" ? (next) => (state.tutor = next) : undefined}
+        />,
+      );
+      await act(async () => void (await new Promise((resolve) => setTimeout(resolve))));
+      return view;
+    };
+    const tutor = await seat("tutor");
+    await seat("student");
+    const raise = () => act(async () => handRef.current!());
+    const pin = async (text: string) => {
+      fireEvent.change(screen.getAllByLabelText("Pin a doubt").at(-1)!, { target: { value: text } });
+      await act(async () => void fireEvent.click(screen.getAllByRole("button", { name: "Pin" }).at(-1)!));
+    };
+    return { wire, state, tutor, seat, raise, pin };
+  }
+
+  it("reaches the tutor when the student's line is back, once", async () => {
+    const { wire, state, raise, pin } = await both();
+    wire.drop("u-student");
+    await raise();
+    await pin("Why does the dx stay?");
+    expect(state.tutor).toMatchObject({ hands: 0, doubts: 0 });
+
+    await wire.back("u-student", RoomEvent.Reconnected);
+    expect(state.tutor).toMatchObject({ hands: 1, doubts: 1 });
+    await wire.back("u-student", RoomEvent.Reconnected);
+    expect(state.tutor).toMatchObject({ hands: 1, doubts: 1 });
+    expect(wire.refused).toBe(0);
+  });
+
+  it("reaches a tutor who was the one away", async () => {
+    const { wire, state, tutor, seat, raise, pin } = await both();
+    tutor.unmount();
+    await wire.leave("u-tutor");
+    await raise();
+    await pin("Why does the dx stay?");
+
+    // Two people share this test's storage, and no two people share a tab's.
+    sessionStorage.clear();
+    await seat("tutor");
+    expect(state.tutor).toMatchObject({ hands: 1, doubts: 1 });
+  });
+
+  it("is taken down again for everybody when it was lowered with the line down", async () => {
+    const { wire, state, raise } = await both();
+    await raise();
+    expect(state.tutor).toMatchObject({ hands: 1 });
+    wire.drop("u-student");
+    await raise();
+
+    await wire.back("u-student", RoomEvent.Connected);
+    expect(state.tutor).toMatchObject({ hands: 0 });
+  });
+
+  it("is not taken down by the student's reload, before the new page knows the hand is up", async () => {
+    const { wire, state, seat, raise } = await both();
+    await raise();
+    expect(state.tutor).toMatchObject({ hands: 1 });
+
+    await seat("student");
+    await wire.back("u-student", RoomEvent.Connected);
+    expect(state.tutor).toMatchObject({ hands: 1 });
+  });
+
+  it("brings the chat up to date with what was sent meanwhile", async () => {
+    const { wire } = await both();
+    const reads = () => fetchMock.mock.calls.filter(([, init]) => !init?.method).length;
+    const before = reads();
+    await wire.back("u-tutor", RoomEvent.Connected);
+    expect(reads()).toBe(before + 1);
+  });
+});
+
+describe("what the room shows of the panel while it is out of sight", () => {
+  it("counts the lines and doubts of others that have not been looked at, and a reload does not start again", async () => {
+    let state: PanelState | null = null;
+    const { room, deliver } = fakeRoom("u-tutor");
+    const panel = (tab: "chat" | "doubts", shown: boolean) => (
+      <SidePanel
+        room={room}
+        roomId="room-1"
+        role="tutor"
+        canPublish
+        nameOf={nameOf}
+        tab={tab}
+        shown={shown}
+        onState={(next) => (state = next)}
+      />
+    );
+    const first = render(panel("chat", false));
+    await waitFor(() => expect(state).toMatchObject({ unread: 1, doubts: 0 }));
+    await deliver("u-student", { kind: "doubt.pin", id: "d1", text: "Why?" });
+    expect(state).toMatchObject({ doubts: 1 });
+
+    first.rerender(panel("doubts", true));
+    await waitFor(() => expect(state).toMatchObject({ doubts: 0 }));
+
+    first.unmount();
+    spies.kept.mockResolvedValue([{ id: "ev-1", kind: "doubt.pin", actorUserId: "u-student", at: 100, text: "Why?" }]);
+    render(panel("chat", false));
+    expect(await screen.findByText("Why?")).toBeInTheDocument();
+    expect(state).toMatchObject({ doubts: 0 });
   });
 });

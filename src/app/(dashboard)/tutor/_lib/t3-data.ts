@@ -5,6 +5,7 @@ import { multiply, round, toMoney, toStored } from "@/lib/money/decimal";
 import { type AttendanceStatus, isAttendanceStatus } from "@/lib/sessions/attendance";
 import { endOf, findConflicts, type SessionWindow } from "@/lib/sessions/conflicts";
 import type { Holiday, HolidayScope } from "@/lib/sessions/holidays";
+import { savedZones, studentZones } from "@/lib/sessions/student-zones";
 import { DEFAULT_TIMEZONE, inZone, safeZone } from "@/lib/sessions/timezone";
 import { doubtsForSessions, homeworkFrom } from "@/lib/studio/doubts";
 import { getServerUser } from "@/lib/auth/server";
@@ -62,11 +63,11 @@ export type TutorScope = {
 /**
  * The signed-in tutor, or null.
  *
- * Neither `User` nor `Tutor` has a `timezone` column, so the zone is derived
- * from the tutor's own availability rows — the same derivation
- * `zonesFor` in the console uses, so the two surfaces agree about what time a
- * class is at. With no rows yet it is the default, and the availability editor
- * shows the zone it is about to save so the tutor can see and change it.
+ * The zone, in order: the one the tutor saved (`UserTimezone` — read from
+ * their own browser, or picked on Settings), so a tutor teaching from Dubai
+ * sees Dubai time without setting anything; then the zone of their own
+ * availability rows; then the default. `zonesFor` in the console derives it
+ * the same way, so the two surfaces agree about what time a class is at.
  */
 export async function tutorScope(): Promise<TutorScope | null> {
   const user = await getServerUser();
@@ -78,16 +79,19 @@ export async function tutorScope(): Promise<TutorScope | null> {
   });
   if (!tutor) return null;
 
-  let timezone = DEFAULT_TIMEZONE;
-  try {
-    const slot = await prisma.tutorAvailability.findFirst({
-      where: { tutorId: tutor.id, isActive: true },
-      orderBy: { createdAt: "asc" },
-      select: { timezone: true },
-    });
-    if (slot) timezone = safeZone(slot.timezone);
-  } catch (caught) {
-    if (!isNotMigrated(caught)) throw caught;
+  const saved = (await savedZones([user.id])).get(user.id);
+  let timezone = saved ?? DEFAULT_TIMEZONE;
+  if (!saved) {
+    try {
+      const slot = await prisma.tutorAvailability.findFirst({
+        where: { tutorId: tutor.id, isActive: true },
+        orderBy: { createdAt: "asc" },
+        select: { timezone: true },
+      });
+      if (slot) timezone = safeZone(slot.timezone);
+    } catch (caught) {
+      if (!isNotMigrated(caught)) throw caught;
+    }
   }
 
   return {
@@ -129,6 +133,8 @@ export type TimetableClass = {
   studentName: string;
   /** The same class on the student's clock (`theirTime`), or null when it reads the same or is unknown. */
   theirTime?: string | null;
+  /** The student's zone when it is known (`studentZones`), so Move can show their clock too. */
+  studentZone?: string | null;
   meetLink: string | null;
   /**
    * The IB Gram classroom for this class, or null when there cannot be one.
@@ -244,7 +250,7 @@ function markOf(row: SessionRow, role: "tutor" | "student"): AttendanceStatus | 
   return isAttendanceStatus(found) ? found : null;
 }
 
-function shapeClass(row: SessionRow, zone: string, clashes: string[]): TimetableClass {
+function shapeClass(row: SessionRow, zone: string, clashes: string[], studentZone?: string | null): TimetableClass {
   const ends = endOf({ id: row.id, scheduledAt: row.scheduledAt, durationMinutes: row.durationMinutes });
   const start = inZone(row.scheduledAt, zone);
   const end = inZone(ends, zone);
@@ -262,7 +268,8 @@ function shapeClass(row: SessionRow, zone: string, clashes: string[]): Timetable
     clock: `${start.time}–${end.time}`,
     studentId: row.studentId,
     studentName: studentNameOf(row.student),
-    theirTime: theirTime(row.scheduledAt, ends, zone, row.student?.studentProfile?.contactTimezone),
+    theirTime: theirTime(row.scheduledAt, ends, zone, studentZone ?? row.student?.studentProfile?.contactTimezone),
+    studentZone: studentZone ?? null,
     meetLink: row.meetLink,
     studioHref:
       row.status === "cancelled" || row.status === "rescheduled" ? null : `/studio/${row.id}/`,
@@ -337,6 +344,10 @@ export async function loadTimetable(
     studentId: row.studentId,
   }));
 
+  // Every student's zone in one read, so "Their time" shows for a family whose
+  // city is known and not only for one that set a contact window.
+  const zones = await studentZones(rows.map((row) => row.studentId));
+
   const classes = rows.map((row, index) => {
     const candidate = windows[index]!;
     // A class that has been cancelled or moved no longer holds its slot, so it
@@ -350,7 +361,7 @@ export async function loadTimetable(
             const when = inZone(conflict.with.scheduledAt, scope.timezone);
             return `${conflict.reason} ${other?.subject ?? "Another class"} at ${when.time}.`;
           });
-    return shapeClass(row, scope.timezone, clashes);
+    return shapeClass(row, scope.timezone, clashes, row.studentId ? zones.get(row.studentId) : null);
   });
 
   await attachCancelledBy(scope.tutorId, classes);
@@ -702,7 +713,91 @@ export type NoteRow = {
     privateNote: string | null;
     sharedWithParent: boolean;
   } | null;
+  /**
+   * What the tutor typed into this class's note in the classroom and has not
+   * saved, for the form to start from. Theirs alone, and nothing in it is sent
+   * until they save. Null when there is none, or the saved note says the same.
+   */
+  draft?: { topicsCovered: string; homework: string; homeworkDue: string } | null;
 };
+
+/** The saved half of a note, as much of it as a classroom draft is held against. */
+type SavedNote = {
+  topicsCovered: string;
+  homework: string | null;
+  updatedAt: Date;
+  homeworkRows: Array<{ dueAt: Date | null }>;
+};
+
+type ClassroomDraft = { payload: unknown; at: Date; roomEnded: boolean };
+
+/**
+ * The newest `note.draft` this tutor typed in each class's room.
+ *
+ * Their own rows only: a draft is not the note, and nobody else is shown one.
+ * Empty where the Studio tables are not there, as the doubts are.
+ */
+async function classroomDrafts(scope: TutorScope, sessionIds: string[]): Promise<Map<string, ClassroomDraft>> {
+  const out = new Map<string, ClassroomDraft>();
+  if (sessionIds.length === 0) return out;
+  try {
+    const rooms = await prisma.studioRoom.findMany({
+      where: { sessionId: { in: sessionIds } },
+      select: { id: true, sessionId: true, endedAt: true },
+    });
+    if (rooms.length === 0) return out;
+    const roomById = new Map(rooms.map((room) => [room.id, room]));
+
+    const rows = await prisma.studioEvent.findMany({
+      where: { roomId: { in: [...roomById.keys()] }, kind: "note.draft", actorUserId: scope.userId },
+      orderBy: { at: "desc" },
+      select: { roomId: true, payload: true, at: true },
+      // ponytail: one row a class now. Classes from before that hold one for
+      // every few seconds of typing, and past this many the oldest are missed.
+      take: 500,
+    });
+    // Newest first, so the first one met for a class is the one to keep.
+    for (const row of rows) {
+      const room = roomById.get(row.roomId);
+      if (!room || out.has(room.sessionId)) continue;
+      out.set(room.sessionId, { payload: row.payload, at: row.at, roomEnded: room.endedAt !== null });
+    }
+  } catch (caught) {
+    if (!isNotMigrated(caught)) throw caught;
+  }
+  return out;
+}
+
+/**
+ * A classroom draft as the form should start from it, or null when it is not
+ * unsaved typing: the note was saved after it, or already says the same (the
+ * classroom's Save can be overtaken by its own last autosave). What the draft
+ * leaves blank stays as saved, which is how `loadRoomNoteAction` reads one.
+ */
+function unsavedDraft(typed: ClassroomDraft | undefined, note: SavedNote | null, zone: string): NoteRow["draft"] {
+  if (!typed || (note && typed.at <= note.updatedAt)) return null;
+  const payload = (typed.payload && typeof typed.payload === "object" ? typed.payload : {}) as Record<string, unknown>;
+  const words = (value: unknown) => (typeof value === "string" ? value : "");
+
+  const dueAt = note?.homeworkRows[0]?.dueAt;
+  const saved = {
+    topicsCovered: note?.topicsCovered ?? "",
+    homework: note?.homework ?? "",
+    // The date the tutor picked, in the zone they picked it in (`noteHomeworkAction`).
+    homeworkDue: dueAt ? inZone(dueAt, zone).date : "",
+  };
+  const due = words(payload.homeworkDue);
+  const draft = {
+    topicsCovered: words(payload.topicsCovered) || saved.topicsCovered,
+    homework: words(payload.homework) || saved.homework,
+    homeworkDue: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : saved.homeworkDue,
+  };
+  const same =
+    draft.topicsCovered === saved.topicsCovered &&
+    draft.homework === saved.homework &&
+    draft.homeworkDue === saved.homeworkDue;
+  return same ? null : draft;
+}
 
 export type NoteDesk = {
   zone: string;
@@ -718,15 +813,15 @@ export async function loadNoteDesk(
 ): Promise<NoteDesk | typeof MIGRATION_PENDING> {
   let rows: Array<
     SessionRow & {
-      lessonNotes: Array<{
-        id: string;
-        tutorId: string;
-        topicsCovered: string;
-        homework: string | null;
-        studentRating: number | null;
-        privateNote: string | null;
-        sharedWithParent: boolean;
-      }>;
+      lessonNotes: Array<
+        SavedNote & {
+          id: string;
+          tutorId: string;
+          studentRating: number | null;
+          privateNote: string | null;
+          sharedWithParent: boolean;
+        }
+      >;
     }
   >;
   try {
@@ -749,6 +844,14 @@ export async function loadNoteDesk(
             studentRating: true,
             privateNote: true,
             sharedWithParent: true,
+            // With the saved due date: what a classroom draft is held against.
+            updatedAt: true,
+            homeworkRows: {
+              where: { tutorId: scope.tutorId },
+              orderBy: { createdAt: "asc" },
+              take: 1,
+              select: { dueAt: true },
+            },
           },
         },
       },
@@ -764,9 +867,12 @@ export async function loadNoteDesk(
 
   // One batched read for every class on the desk, rather than one per row.
   const doubtsBySession = await doubtsForSessions(rows.map((row) => row.id));
+  const typedBySession = await classroomDrafts(scope, rows.map((row) => row.id));
 
   for (const row of rows) {
     const note = row.lessonNotes[0] ?? null;
+    const typed = typedBySession.get(row.id);
+    const draft = unsavedDraft(typed, note, scope.timezone);
     const doubts = doubtsBySession.get(row.id) ?? [];
     const entry: NoteRow = {
       session: shapeClass(row as unknown as SessionRow, scope.timezone, []),
@@ -790,10 +896,13 @@ export async function loadNoteDesk(
             sharedWithParent: note.sharedWithParent,
           }
         : null,
+      draft,
     };
-    // A class still to come has nothing to write up yet.
+    // A class still to come has nothing to write up yet. One begun in the
+    // classroom is listed as soon as that room has closed, marked taught or not.
     const ended = row.scheduledAt.getTime() + row.durationMinutes * 60_000 <= now.getTime();
-    if (!note && ended && row.status === "completed") awaiting.push(entry);
+    const over = ended || Boolean(draft && typed?.roomEnded);
+    if (!note && over && (draft || row.status === "completed")) awaiting.push(entry);
     else if (note) written.push(entry);
   }
 

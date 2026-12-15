@@ -94,7 +94,7 @@ export type ParticipantLike = {
    *
    * Only consulted for a role that has to wait — see `needsAdmission`. The
    * caller computes it from the lobby's own event records
-   * (`isAdmitted` in `lobby.ts`); `decideJoin` stays pure.
+   * (`admittedTo` in `admission.ts`); `decideJoin` stays pure.
    */
   admitted?: boolean;
 };

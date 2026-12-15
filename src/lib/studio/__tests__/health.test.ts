@@ -6,6 +6,9 @@
  * anything touching it fails with "payload must be an instance of Uint8Array"
  * — a runtime mismatch, not a bug in the code under test.
  */
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -101,7 +104,7 @@ function room(partial: Partial<RoomInfo> & { name: string }): RoomInfo {
     numPublishers: 0,
     activeRecording: false,
     creationTime: BigInt(1_700_000_000),
-    maxParticipants: 4,
+    maxParticipants: 5,
     ...partial,
   };
 }
@@ -621,6 +624,22 @@ describe("network health", () => {
 
     expect(health.ok).toBe(false);
     if (!health.ok) expect(health.reason).toContain("phase15/110");
+  });
+});
+
+describe("the index behind the window", () => {
+  it("is in the schema, and created under the name Prisma gives it", () => {
+    /**
+     * Every recorded-health read is a window on `joinedAt` with no room or
+     * person to narrow it. The names have to agree: if they did not, `prisma db
+     * push` would drop the one the migration made and build its own.
+     */
+    const file = (name: string) => readFileSync(path.join(process.cwd(), "database", name), "utf8");
+    const model = /^model StudioParticipant \{[\s\S]*?^\}/m.exec(file("prisma/schema.prisma"))?.[0];
+    expect(model).toContain("@@index([joinedAt])");
+    expect(file("migrations/phase13/002-studio-participant-joined-at-index.sql")).toMatch(
+      /CREATE INDEX IF NOT EXISTS "StudioParticipant_joinedAt_idx"\s+ON "StudioParticipant" \("joinedAt"\);/,
+    );
   });
 });
 

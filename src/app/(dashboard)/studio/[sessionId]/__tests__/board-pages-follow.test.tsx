@@ -70,22 +70,42 @@ beforeEach(() => {
   handlers.clear();
   publishData.mockClear();
   onOpenPage.mockClear();
+  // The tutor's open page is remembered across a reload.
+  sessionStorage.clear();
 });
 
 afterEach(cleanup);
 
 describe("a student's rail", () => {
   it("turns to the page the tutor opens", async () => {
-    render(<BoardPages room={room as never} roomId="room-1" canEdit={false} canPublish elements={[]} onOpenPage={onOpenPage} />);
+    render(<BoardPages room={room as never} roomId="room-1" canEdit={false} canPublish getElements={() => []} onOpenPage={onOpenPage} />);
 
     await deliver(pagesFrame(RAIL, "page-3"), TUTOR);
 
     expect(screen.getByRole("status").textContent).toBe("Page 3 of 3");
-    expect(onOpenPage).toHaveBeenLastCalledWith(expect.objectContaining({ id: "page-3" }));
+    // Not their own doing, which is what the board goes by to follow the tutor there.
+    expect(onOpenPage).toHaveBeenLastCalledWith(expect.objectContaining({ id: "page-3" }), false);
+
+    fireEvent.click(screen.getByRole("tab", { name: "Page 1, untagged" }));
+    expect(onOpenPage).toHaveBeenLastCalledWith(expect.objectContaining({ id: "page-1" }), true);
+  });
+
+  it("takes pages from the tutor only, until the board says this is an answer to its own question", async () => {
+    const trusts = vi.fn(() => false);
+    render(
+      <BoardPages room={room as never} roomId="room-1" canEdit={false} canPublish getElements={() => []} onOpenPage={onOpenPage} trusts={trusts} />,
+    );
+    await deliver(pagesFrame(RAIL, null), STUDENT);
+    expect(trusts).toHaveBeenCalledWith(STUDENT);
+    expect(screen.getByRole("status").textContent).toBe("Page 1 of 1");
+
+    trusts.mockReturnValue(true);
+    await deliver(pagesFrame(RAIL, null), STUDENT);
+    expect(screen.getByRole("status").textContent).toBe("Page 1 of 3");
   });
 
   it("does not turn because another student says so", async () => {
-    render(<BoardPages room={room as never} roomId="room-1" canEdit={false} canPublish elements={[]} onOpenPage={onOpenPage} />);
+    render(<BoardPages room={room as never} roomId="room-1" canEdit={false} canPublish getElements={() => []} onOpenPage={onOpenPage} />);
     await deliver(pagesFrame(RAIL, "page-2"), TUTOR);
 
     await deliver(pagesFrame(null, "page-3"), STUDENT);
@@ -94,7 +114,7 @@ describe("a student's rail", () => {
   });
 
   it("answers a reloading tutor's catch-up with the rail, to them only, and leads nobody", async () => {
-    render(<BoardPages room={room as never} roomId="room-1" canEdit={false} canPublish elements={[]} onOpenPage={onOpenPage} />);
+    render(<BoardPages room={room as never} roomId="room-1" canEdit={false} canPublish getElements={() => []} onOpenPage={onOpenPage} />);
     await deliver(pagesFrame(RAIL, "page-2"), TUTOR);
     publishData.mockClear();
 
@@ -109,7 +129,9 @@ describe("a student's rail", () => {
 
 describe("the tutor's rail", () => {
   it("tells the class which page it turned to", async () => {
-    render(<BoardPages room={room as never} roomId="room-1" canEdit elements={[]} onOpenPage={onOpenPage} />);
+    render(
+      <BoardPages room={room as never} roomId="room-1" canEdit getElements={() => []} onOpenPage={onOpenPage} trusts={() => true} />,
+    );
     await deliver(pagesFrame(RAIL, null), STUDENT);
     publishData.mockClear();
 
@@ -118,12 +140,58 @@ describe("the tutor's rail", () => {
     expect(published().map(({ body, options }) => [options.topic, body.open])).toEqual([["pages", "page-2"]]);
   });
 
-  it("brings the class to page 1 with it when it (re)loads", () => {
-    render(<BoardPages room={room as never} roomId="room-1" canEdit elements={[]} onOpenPage={onOpenPage} />);
+  it("says which page it is on, and which pages there are, when it loads", () => {
+    render(<BoardPages room={room as never} roomId="room-1" canEdit getElements={() => []} onOpenPage={onOpenPage} />);
 
-    expect(published().map(({ body, options }) => [options.topic, body.open, body.pages])).toEqual([
-      ["pages", "page-1", undefined],
+    expect(published().map(({ body, options }) => [options.topic, body.open, body.pages?.map((p) => p.id)])).toEqual([
+      ["pages", "page-1", ["page-1"]],
     ]);
+  });
+
+  it("comes back from a reload on the page it was on, not on page 1", async () => {
+    const first = render(
+      <BoardPages room={room as never} roomId="room-1" canEdit getElements={() => []} onOpenPage={onOpenPage} trusts={() => true} />,
+    );
+    await deliver(pagesFrame(RAIL, null), STUDENT);
+    fireEvent.click(screen.getByRole("tab", { name: "Page 2, untagged" }));
+    first.unmount();
+    publishData.mockClear();
+
+    render(
+      <BoardPages room={room as never} roomId="room-1" canEdit getElements={() => []} onOpenPage={onOpenPage} trusts={() => true} />,
+    );
+    expect(published().map(({ body }) => body.open)).toEqual(["page-2"]);
+    await deliver(pagesFrame(RAIL, null), STUDENT);
+    expect(screen.getByRole("status").textContent).toBe("Page 2 of 3");
+  });
+
+  it("says it again, with every page, when the connection comes back", async () => {
+    // A page added while it was down reached nobody, and the class sat on the last one.
+    const back = new Set<() => void>();
+    const dropping = {
+      ...room,
+      on: (event: string, handler: Handler & (() => void)) => {
+        if (event === RoomEvent.Reconnected) back.add(handler);
+        else room.on(event, handler);
+      },
+      off: (event: string, handler: Handler & (() => void)) => {
+        back.delete(handler);
+        room.off(event, handler);
+      },
+    };
+    render(<BoardPages room={dropping as never} roomId="room-1" canEdit getElements={() => []} onOpenPage={onOpenPage} />);
+    dropping.state = "reconnecting";
+    publishData.mockClear();
+    fireEvent.click(screen.getByTitle("Add a blank page"));
+    expect(publishData).not.toHaveBeenCalled();
+
+    dropping.state = "connected";
+    await act(async () => {
+      for (const handler of back) handler();
+    });
+    const [said] = published();
+    expect(said?.body.pages).toHaveLength(2);
+    expect(said?.body.open).toBe(said?.body.pages?.[1]?.id);
   });
 
   it("drops a frame quietly when the connection has closed", async () => {
@@ -145,7 +213,7 @@ describe("the tutor's rail", () => {
     const unhandled = vi.fn();
     process.on("unhandledRejection", unhandled);
     try {
-      render(<BoardPages room={closed as never} roomId="room-1" canEdit elements={[]} onOpenPage={onOpenPage} />);
+      render(<BoardPages room={closed as never} roomId="room-1" canEdit getElements={() => []} onOpenPage={onOpenPage} />);
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect(sends).toBeGreaterThan(0);
       expect(unhandled).not.toHaveBeenCalled();
@@ -169,7 +237,7 @@ describe("the tutor's rail", () => {
         room.off(event, handler);
       },
     };
-    render(<BoardPages room={connecting as never} roomId="room-1" canEdit elements={[]} onOpenPage={onOpenPage} />);
+    render(<BoardPages room={connecting as never} roomId="room-1" canEdit getElements={() => []} onOpenPage={onOpenPage} />);
     expect(publishData).not.toHaveBeenCalled();
 
     connecting.state = "connected";
@@ -180,13 +248,13 @@ describe("the tutor's rail", () => {
   });
 
   it("is announced by nobody but the tutor", () => {
-    render(<BoardPages room={room as never} roomId="room-1" canEdit={false} canPublish elements={[]} onOpenPage={onOpenPage} />);
+    render(<BoardPages room={room as never} roomId="room-1" canEdit={false} canPublish getElements={() => []} onOpenPage={onOpenPage} />);
 
     expect(publishData).not.toHaveBeenCalled();
   });
 
   it("never follows anybody else's page", async () => {
-    render(<BoardPages room={room as never} roomId="room-1" canEdit elements={[]} onOpenPage={onOpenPage} />);
+    render(<BoardPages room={room as never} roomId="room-1" canEdit getElements={() => []} onOpenPage={onOpenPage} />);
 
     await deliver(pagesFrame(RAIL, "page-3"), TUTOR);
 
@@ -196,7 +264,7 @@ describe("the tutor's rail", () => {
   it("records a page inserted from a template with the template's tag, which the recap reads", async () => {
     const tag = { subject: "Maths AA HL", reference: "5.6 Integration" };
     vi.mocked(listTemplatesAction).mockResolvedValueOnce([{ id: "t-1", name: "Axis pair", tag, elements: [], savedAt: 1 }]);
-    render(<BoardPages room={room as never} roomId="room-1" canEdit elements={[]} onOpenPage={onOpenPage} />);
+    render(<BoardPages room={room as never} roomId="room-1" canEdit getElements={() => []} onOpenPage={onOpenPage} />);
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });

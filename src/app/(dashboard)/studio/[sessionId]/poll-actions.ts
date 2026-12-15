@@ -50,14 +50,25 @@ async function moderatorOf(roomId: string) {
   return participant;
 }
 
+/** Add a row to the record, or with a `rowId` keep that one row current. */
 async function write(
   roomId: string,
   actorUserId: string,
   kind: string,
   payload: object,
+  rowId?: string,
 ): Promise<void> {
+  const data = { roomId, actorUserId, kind, payload: payload as never };
   try {
-    await prisma.studioEvent.create({ data: { roomId, actorUserId, kind, payload: payload as never } });
+    if (rowId) {
+      await prisma.studioEvent.upsert({
+        where: { id: rowId },
+        create: { id: rowId, ...data },
+        update: { payload: data.payload, at: new Date() },
+      });
+    } else {
+      await prisma.studioEvent.create({ data });
+    }
   } catch (error) {
     // A database without the Phase 11 migration must not throw into a live
     // lesson: the poll still ran on the data channel, and only the evidence
@@ -122,11 +133,11 @@ export async function openPollAction({
 /**
  * Record one vote.
  *
- * Append-only, so a student who changes their mind leaves two rows. The *live*
+ * One row per person and poll, holding the answer they settled on. The *live*
  * count is a Map keyed by identity, where a second vote replaces the first —
- * see `castVote`. Anything reading these rows back must take the last row per
- * actor for the same reason: four reconnects are one attendance, and two
- * presses are one vote.
+ * see `castVote` — and this is the same rule: two presses are one vote, and
+ * tapping all lesson does not fill the table. Older rooms hold a row per press,
+ * so anything reading these back still takes the last row per actor.
  */
 export async function votePollAction({
   roomId,
@@ -150,11 +161,15 @@ export async function votePollAction({
   // drops it; this is the check at the entry point a UI bug would bypass.
   if (!participant || participant.invisible) return;
 
-  await write(roomId, participant.userId, "poll.vote", {
-    pollId: key,
-    choice,
-    role: participant.role,
-  });
+  await write(
+    roomId,
+    participant.userId,
+    "poll.vote",
+    { pollId: key, choice, role: participant.role },
+    // The browser's poll id goes last: whatever it says, the row is in this
+    // room and the voter's own.
+    `poll.vote:${roomId}:${participant.userId}:${key}`,
+  );
 }
 
 export async function closePollAction({

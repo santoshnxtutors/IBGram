@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Prisma } from "@prisma/client";
 
@@ -18,6 +18,10 @@ import { Prisma } from "@prisma/client";
  *
  * `doubts.ts` is the real one, so the loop is tested end to end through it
  * rather than against a stub that agrees with whatever this file assumes.
+ *
+ * And a fourth: **whether "your tutor hasn't joined" is still offered** once
+ * the tutor has the class page open, which stamps the class as started and
+ * puts nobody in the room. Asked of the page's own rule (`nobodyJoined`).
  */
 
 const db = {
@@ -29,12 +33,16 @@ const db = {
   tutor: { findMany: vi.fn() },
   tutorReview: { findMany: vi.fn() },
   studioRoom: { findMany: vi.fn() },
-  studioEvent: { findMany: vi.fn() },
+  studioEvent: { findMany: vi.fn(), findFirst: vi.fn() },
 };
 
 vi.mock("@/lib/db", () => ({ prisma: db, default: db }));
+vi.mock("@/lib/studio/join", () => ({ endStudio: vi.fn() }));
 
 const { loadStudentClasses } = await import("../classes-loader");
+const { nobodyJoined, NOBODY_JOINED_AFTER_MS } = await import(
+  "@/app/(dashboard)/student/schedule/_components/row-state"
+);
 
 const STUDENT = "stu_1";
 const AT = new Date("2026-03-04T11:00:00.000Z");
@@ -87,6 +95,11 @@ beforeEach(() => {
   for (const table of Object.values(db)) {
     for (const fn of Object.values(table)) fn.mockReset().mockResolvedValue([]);
   }
+  // LiveKit's webhook is reporting: the last class anybody was let into has a connection on record.
+  db.studioEvent.findFirst.mockResolvedValue({ room: { events: [{ id: "joined" }] } });
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("Join", () => {
@@ -109,6 +122,123 @@ describe("Join", () => {
     // instead of a Join that ends on "this class is not on your timetable".
     expect(byId.get("ts_admin_only")?.studioSessionId).toBeNull();
     expect(byId.get("ts_admin_only")?.meetLink).toBe("https://meet.example/abc");
+  });
+});
+
+describe("your tutor hasn't joined", () => {
+  const MIN = 60_000;
+  /** A class ten minutes in, whose tutor opened the class page eight minutes before the start. */
+  function underWay(over: Record<string, unknown> = {}) {
+    const scheduledAt = new Date(Date.now() - 10 * MIN);
+    const opened = new Date(scheduledAt.getTime() - 8 * MIN);
+    return session({
+      status: "scheduled",
+      scheduledAt,
+      // Both stamped when the tutor's class page loaded, before "Go in" (`joinStudio`).
+      startedAt: opened,
+      studioRoom: { id: "room_1", participants: [{ userId: "user_priya", joinedAt: opened, leftAt: null }] },
+      ...over,
+    });
+  }
+  /** LiveKit's rows for the tutor's one connection, in minutes from the start. */
+  function connected(row: { scheduledAt: Date }, from: number, to?: number) {
+    const at = (minute: number) => new Date(row.scheduledAt.getTime() + minute * MIN);
+    const line = (kind: string, minute: number) => ({
+      roomId: "room_1",
+      actorUserId: "user_priya",
+      kind,
+      at: at(minute),
+      payload: { sid: "PA_1" },
+    });
+    return [line("presence.joined", from), ...(to === undefined ? [] : [line("presence.left", to)])];
+  }
+  async function prompt() {
+    const { classes, now } = await loadStudentClasses(STUDENT);
+    return nobodyJoined(classes[0]!, now);
+  }
+
+  it("is still offered when the tutor has the class page open and never went in", async () => {
+    db.teachingSession.findMany.mockResolvedValue([underWay()]);
+
+    expect(await prompt()).toBe("known");
+    // Asked of the room and the seats the class was read with: no second read of them.
+    const { studioRoom } = db.teachingSession.findMany.mock.calls[0]![0].select;
+    expect(studioRoom.select.id).toBe(true);
+    expect(studioRoom.select.participants.select).toEqual({ userId: true, joinedAt: true, leftAt: true });
+  });
+
+  it("is still offered when the tutor was in early and gone again by the start", async () => {
+    const row = underWay();
+    db.teachingSession.findMany.mockResolvedValue([row]);
+    db.studioEvent.findMany.mockResolvedValue(connected(row, -8, -2));
+
+    expect(await prompt()).toBe("known");
+  });
+
+  it("goes once LiveKit has had the tutor in the room since the start", async () => {
+    const row = underWay();
+    db.teachingSession.findMany.mockResolvedValue([row]);
+    db.studioEvent.findMany.mockResolvedValue(connected(row, 2));
+    expect(await prompt()).toBeNull();
+
+    // In and dropped out again: they turned up, and the student is not sent to support about it.
+    db.studioEvent.findMany.mockResolvedValue(connected(row, 2, 6));
+    expect(await prompt()).toBeNull();
+  });
+
+  it("goes by the open page while LiveKit's webhook is reporting nothing at all", async () => {
+    db.teachingSession.findMany.mockResolvedValue([underWay()]);
+    db.studioEvent.findFirst.mockResolvedValue({ room: { events: [] } });
+
+    expect(await prompt()).toBeNull();
+  });
+
+  it("asks LiveKit nothing on a page with no class in the minutes the prompt covers", async () => {
+    const at = (minutes: number) => new Date(Date.now() + minutes * MIN);
+    db.teachingSession.findMany.mockResolvedValue([
+      underWay({ id: "ts_later", scheduledAt: at(45) }),
+      underWay({ id: "ts_just_started", scheduledAt: at(-2) }),
+      underWay({ id: "ts_over", scheduledAt: at(-180) }),
+      underWay({ id: "ts_taught", status: "completed" }),
+      // Ten minutes in on an outside meeting link: no room to ask about.
+      underWay({ id: "ts_meet", startedAt: null, studioRoom: null }),
+    ]);
+
+    const { classes } = await loadStudentClasses(STUDENT);
+
+    expect(db.studioEvent.findMany).not.toHaveBeenCalled();
+    expect(db.studioEvent.findFirst).not.toHaveBeenCalled();
+    // Outside those minutes a class is handed over as it was read.
+    expect(classes.find((row) => row.id === "ts_just_started")?.tutorJoinedAt).toBeInstanceOf(Date);
+  });
+
+  it("tells the page the instant it picked those classes at, so one read just too early can be told", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const read = Date.now();
+    const seats = [{ userId: "user_priya", joinedAt: new Date(read - 20 * MIN), leftAt: null }];
+    db.teachingSession.findMany.mockResolvedValue([
+      // On the page's minute five, and a millisecond short of it.
+      underWay({ id: "ts_due", scheduledAt: new Date(read - NOBODY_JOINED_AFTER_MS) }),
+      underWay({
+        id: "ts_early",
+        scheduledAt: new Date(read - NOBODY_JOINED_AFTER_MS + 1),
+        studioRoom: { id: "room_2", participants: seats },
+      }),
+    ]);
+    // Asking LiveKit about the first takes ten seconds.
+    db.studioEvent.findMany.mockImplementation(async () => {
+      vi.setSystemTime(Date.now() + 10_000);
+      return [];
+    });
+
+    const { classes, now } = await loadStudentClasses(STUDENT);
+    const row = (id: string) => classes.find((one) => one.id === id)!;
+
+    // The line is the page's own: asked about from minute five, handed over as read before it.
+    expect(nobodyJoined(row("ts_due"), now)).toBe("known");
+    expect(row("ts_early").tutorJoinedAt).toBeInstanceOf(Date);
+    // And by `now` that class is not there yet, which is all the page has to go on to read it again.
+    expect(now).toBeLessThan(row("ts_early").scheduledAt.getTime() + NOBODY_JOINED_AFTER_MS);
   });
 });
 

@@ -22,7 +22,6 @@ import {
   parsePagesFrame,
   reconcilePages,
   renderExpression,
-  setPageElements,
   sortPages,
   sortTemplates,
   tagLabel,
@@ -128,7 +127,7 @@ describe("reconcilePages", () => {
      * The page topic carries metadata with `elements: []`. If a merge treated
      * that as the truth, retagging a page would erase everything drawn on it.
      */
-    const local = setPageElements(addPage([], { id: "p1", versionNonce: 1 }), "p1", [el("stroke")]);
+    const local = addPage([], { id: "p1", versionNonce: 1 }).map((page) => ({ ...page, elements: [el("stroke")] }));
     const wire = forWire(tagPage(local, "p1", { subject: "Physics", reference: "B.2" }, 5));
 
     const merged = reconcilePages(local, wire);
@@ -138,7 +137,7 @@ describe("reconcilePages", () => {
   });
 
   it("does not mutate either input", () => {
-    const local = setPageElements(addPage([], { id: "p1", versionNonce: 1 }), "p1", [el("a")]);
+    const local = addPage([], { id: "p1", versionNonce: 1 }).map((page) => ({ ...page, elements: [el("a")] }));
     const incoming = forWire(addPage(local, { id: "p2", versionNonce: 2 }));
 
     reconcilePages(local, incoming);
@@ -443,5 +442,27 @@ describe("lessonPagesFromEvents — what the recap and class record print as 'on
     expect(pages.map((page) => page.pageId)).toEqual([FIRST_PAGE_ID, "p-2"]);
     expect(pages[1]!.tag.subject).toBe("Chem SL");
     expect(pages[1]!.tag.reference.length).toBe(MAX_REFERENCE_LENGTH);
+  });
+
+  const still = (pageId: string, stillId: unknown) => ({ kind: "page.still", payload: { pageId, stillId } });
+
+  it("names each page's newest still, and lists a page that was only drawn on", () => {
+    // A page the tutor drew on and never tagged was missing from the record.
+    const pages = lessonPagesFromEvents([
+      still(FIRST_PAGE_ID, "s-1"),
+      add("p-2", 2),
+      still("p-2", "s-2"),
+      still(FIRST_PAGE_ID, "s-3"),
+      still("p-lost", "s-4"),
+    ]);
+    expect(pages).toEqual([
+      { pageId: FIRST_PAGE_ID, tag: { subject: "", reference: "" }, still: "s-3" },
+      { pageId: "p-2", tag: { subject: "", reference: "" }, still: "s-2" },
+      { pageId: "p-lost", tag: { subject: "", reference: "" }, still: "s-4" },
+    ]);
+  });
+
+  it("names no still that is not one", () => {
+    expect(lessonPagesFromEvents([add("p-2", 2), still("p-2", 7)])[1]).toEqual({ pageId: "p-2", tag: { subject: "", reference: "" } });
   });
 });

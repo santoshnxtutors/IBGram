@@ -59,6 +59,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
 
@@ -106,5 +107,116 @@ describe("saving the draft", () => {
     expect(actions.save).toHaveBeenCalledTimes(2);
     const last = actions.save.mock.calls.at(-1) as unknown as [{ paragraphs: Array<{ text: string }> }];
     expect(last[0].paragraphs[0]!.text).toBe("first and last");
+  });
+});
+
+/**
+ * A save that failed was forgotten: the draft counted as saved until the next
+ * edit, so the last thing typed before a pause could be lost with nothing said.
+ */
+describe("a save that does not get through", () => {
+  const FAILURES = [
+    ["refuses it", () => Promise.resolve({ ok: false })],
+    ["cannot be reached", () => Promise.reject(new Error("offline"))],
+  ] as const;
+  const lastSaved = () =>
+    (actions.save.mock.calls.at(-1) as unknown as [{ paragraphs: Array<{ text: string }> }])[0].paragraphs[0]!.text;
+
+  async function typeAndFail(fail: () => Promise<unknown>) {
+    actions.save.mockImplementationOnce(fail as never);
+    const view = await open();
+    fireEvent.change(screen.getByLabelText("Paragraph"), { target: { value: "The research question" } });
+    expect(actions.save).toHaveBeenCalledTimes(1);
+    // The answer arrives.
+    await act(async () => {});
+    return view;
+  }
+
+  it.each(FAILURES)("says the draft is not saved when the server %s, and tries again with nothing more typed", async (_, fail) => {
+    await typeAndFail(fail);
+    expect(screen.getByRole("alert").textContent).toMatch(/not saved/);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(20_000);
+    });
+    expect(actions.save).toHaveBeenCalledTimes(2);
+    expect(lastSaved()).toBe("The research question");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it.each(FAILURES)("is sent again when the panel closes, when the server %s", async (_, fail) => {
+    const view = await typeAndFail(fail);
+
+    view.unmount();
+    expect(actions.save).toHaveBeenCalledTimes(2);
+    expect(lastSaved()).toBe("The research question");
+  });
+
+  it("is sent again when the panel closes before the page has drawn that answer", async () => {
+    actions.save.mockResolvedValueOnce({ ok: false });
+    const view = await open();
+    fireEvent.change(screen.getByLabelText("Paragraph"), { target: { value: "The research question" } });
+
+    await act(async () => {
+      // Long enough for the answer to arrive, with nothing drawn in between.
+      await Promise.resolve();
+      await Promise.resolve();
+      view.unmount();
+    });
+    expect(actions.save).toHaveBeenCalledTimes(2);
+    expect(lastSaved()).toBe("The research question");
+  });
+
+  it("goes on trying while it goes on failing, and says so until one is kept", async () => {
+    actions.save.mockResolvedValueOnce({ ok: false }).mockResolvedValueOnce({ ok: false });
+    await open();
+    fireEvent.change(screen.getByLabelText("Paragraph"), { target: { value: "The research question" } });
+
+    // Still said after the second failure, and gone once the third is kept.
+    for (const [calls, said] of [[2, true], [3, false]] as const) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20_000);
+      });
+      expect(actions.save).toHaveBeenCalledTimes(calls);
+      expect(screen.queryByRole("alert") !== null).toBe(said);
+    }
+
+    // And stops once it is kept.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(actions.save).toHaveBeenCalledTimes(3);
+  });
+
+  it("reloads the page when it is older than the server", async () => {
+    const reload = vi.fn();
+    vi.stubGlobal("location", { reload });
+    sessionStorage.clear();
+    await typeAndFail(() =>
+      Promise.reject(Object.assign(new Error("Server Action was not found on the server."), { name: "UnrecognizedActionError" })),
+    );
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("says nothing while saves are getting through", async () => {
+    await open();
+    fireEvent.change(screen.getByLabelText("Paragraph"), { target: { value: "The research question" } });
+    await act(async () => {});
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("a draft that does not open", () => {
+  it("says so and opens on Try again, instead of 'Opening the draft…' for ever", async () => {
+    actions.load.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await open();
+    expect(screen.getByRole("alert")).toHaveTextContent("The draft did not open");
+    expect(screen.queryByText("Opening the draft…")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await act(async () => {});
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByLabelText("Paragraph")).toBeInTheDocument();
+    expect(actions.load).toHaveBeenCalledTimes(2);
   });
 });

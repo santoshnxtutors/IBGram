@@ -887,3 +887,10 @@
 [data-studio-theme="dark"] .studio-board-frame {
   background: var(--ac-surface-2);
 }
+
+/* The board's Help window opens over the page, outside the frame, with links
+   to Excalidraw's docs, blog, GitHub and YouTube across the top. A lesson is
+   no place to send a child away from; the shortcuts under them stay. */
+.HelpDialog__header {
+  display: none !important;
+}

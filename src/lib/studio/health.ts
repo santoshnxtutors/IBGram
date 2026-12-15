@@ -152,8 +152,8 @@ export type MediaHealth = {
  * `listParticipants` is one round trip per room, inside a page render, and the
  * page already does a dozen reads. The rooms are probed busiest-first, so the
  * cap drops the least interesting ones, and `unprobed` says out loud that it
- * happened. Four participants is the room ceiling, so eight rooms is a
- * 32-person upper bound on what the probe describes.
+ * happened. Five participants is the room ceiling, so eight rooms is a
+ * 40-person upper bound on what the probe describes.
  */
 export const PROBE_CAP = 8;
 

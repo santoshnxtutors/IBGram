@@ -20,7 +20,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = {
   teachingSession: { findUnique: vi.fn() },
-  studioRoom: { upsert: vi.fn() },
+  studioRoom: { upsert: vi.fn(), findUniqueOrThrow: vi.fn() },
   studioParticipant: { createMany: vi.fn() },
 };
 
@@ -77,6 +77,15 @@ describe("ensureStudioRoom", () => {
       ],
       skipDuplicates: true,
     });
+  });
+
+  it("uses the winner's room when two people open the class at the same instant", async () => {
+    db.teachingSession.findUnique.mockResolvedValue(session());
+    db.studioRoom.upsert.mockRejectedValue(Object.assign(new Error("Unique constraint failed"), { code: "P2002" }));
+    db.studioRoom.findUniqueOrThrow.mockResolvedValue({ id: "room-first" });
+
+    await expect(ensureStudioRoom("s-1")).resolves.toEqual({ ok: true, roomId: "room-first" });
+    expect(db.studioParticipant.createMany.mock.calls[0]![0].data[0]).toMatchObject({ roomId: "room-first" });
   });
 
   it("reports an unmigrated database instead of throwing", async () => {

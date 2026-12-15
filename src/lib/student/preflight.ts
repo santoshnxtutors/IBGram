@@ -471,9 +471,10 @@ export type ReconnectPlan = {
    *
    * No — and this is the reliability promise S7 calls the most important one
    * in the product. The admit is recorded as a lobby event
-   * (`ADMIT_KIND` in `src/lib/studio/lobby.ts`), `isAdmitted` replays the
-   * records rather than tracking a live connection, and `decideJoin` in
-   * `src/lib/studio/tokens.ts` reads that replayed flag. So the admission
+   * (`ADMIT_KIND` in `src/lib/studio/lobby.ts`), `admittedTo` in
+   * `src/lib/studio/admission.ts` reads the newest record about the person
+   * rather than tracking a live connection, and `decideJoin` in
+   * `src/lib/studio/tokens.ts` is given that answer. So the admission
    * outlives the socket: a student whose train enters a tunnel rejoins on a
    * fresh token without the tutor touching anything, and `joinStudio` counts
    * it as a rejoin rather than a new participant.

@@ -1,217 +1,460 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent } from "@testing-library/react";
+import { RoomEvent } from "livekit-client";
 
-import type { BoardElement } from "@/lib/studio/board";
+import { BOARD_TOPIC, MAX_MESSAGE_BYTES } from "@/lib/studio/board";
+
+import { FakeRecord, Wire, advance, canvases, person, sit, stroke } from "./fake-class";
 
 /**
- * What the board sends while somebody draws, and what it saves.
+ * One board on several screens, and the copy that is kept.
  *
- * Three costs the audit measured, none visible on screen:
- *
- *   - every pointer move published the whole stroke being drawn, about sixty
- *     frames a second to every viewer;
- *   - one element too big for a frame was never sent, never counted as sent,
- *     and so rode in every later diff — which was then too big too, and the
- *     board stopped for the rest of the lesson;
- *   - a full copy of the board was saved every thirty seconds of any activity,
- *     a scroll or a selection included.
+ * A stroke that goes missing is silent: whoever drew it has it, and nobody else
+ * knows there was one. So these seat a class and compare the screens, rather
+ * than reading what one of them sent.
  */
 
-let scene: BoardElement[] = [];
-/** The fake canvas's API, so a test can draw: a local edit is `updateScene`. */
-let canvas: { updateScene: (scene: { elements: BoardElement[] }) => void } | null = null;
-
-vi.mock("../BoardPages", () => ({ BoardPages: () => null }));
-
-const snapshot = vi.fn();
-const latestBoard = vi.fn(async (): Promise<unknown[]> => []);
-vi.mock("../actions", () => ({
-  snapshotBoardAction: (...args: unknown[]) => snapshot(...args),
-  latestBoardAction: () => latestBoard(),
+vi.mock("@excalidraw/excalidraw", async () => (await import("./fake-class")).excalidraw);
+vi.mock("../pages-actions", () => ({
+  addPageAction: vi.fn(async () => undefined),
+  listTemplatesAction: vi.fn(async () => []),
+  syllabusSuggestionsAction: vi.fn(async () => []),
+  tagPageAction: vi.fn(async () => ({ ok: true })),
 }));
-
-vi.mock("@excalidraw/excalidraw", async () => {
-  const { useEffect } = await import("react");
-  return {
-    // The same two semantics `board-erase.test.tsx` copies from the real one.
-    Excalidraw: ({
-      excalidrawAPI,
-      onChange,
-    }: {
-      excalidrawAPI: (api: unknown) => void;
-      onChange: (elements: readonly BoardElement[]) => void;
-    }) => {
-      useEffect(() => {
-        canvas = {
-          updateScene: ({ elements }) => {
-            scene = [...elements];
-            onChange(scene);
-          },
-        };
-        excalidrawAPI({ ...canvas, getSceneElements: () => scene.filter((element) => !element.isDeleted) });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-      }, []);
-      return null;
-    },
-  };
-});
 
 const { Board } = await import("../Board");
 
-const publishData = vi.fn(async () => {});
-const room = {
-  on: () => room,
-  off: () => room,
-  state: "connected",
-  localParticipant: { publishData },
-};
+let wire: Wire;
+let record: FakeRecord;
+const flushRef: { current: (() => Promise<void>) | null } = { current: null };
 
-/**
- * The elements of each board frame that left this browser, in order. Frames
- * are `{ page, elements }` since strokes carry the page they were drawn on.
- */
-function sentElements(): BoardElement[][] {
-  return publishData.mock.calls
-    .map((call) => JSON.parse(new TextDecoder().decode((call as unknown as [Uint8Array])[0])))
-    .map((body) => (Array.isArray(body) ? body : body?.elements))
-    .filter((elements): elements is BoardElement[] => Array.isArray(elements));
-}
-
-/** Element ids in each board frame that left this browser, in order. */
-function frames(): string[][] {
-  return sentElements().map((elements) => elements.map((element) => element.id));
-}
-
-function stroke(id: string, version: number, extra: Record<string, unknown> = {}): BoardElement {
-  return { id, version, versionNonce: version, type: "freedraw", ...extra };
-}
-
-/** A local edit, then `ms` of time passing. */
-async function draw(elements: BoardElement[], ms = 0) {
-  await act(async () => {
-    canvas!.updateScene({ elements });
-    if (ms) vi.advanceTimersByTime(ms);
+type Screen = Parameters<typeof sit>[3];
+const tutor = (screen?: Screen) =>
+  sit(
+    wire,
+    person("tutor"),
+    (room) => <Board room={room} roomId="room-1" sessionId="class-1" canDraw canPublish flushRef={flushRef} />,
+    screen,
+  );
+const student = (identity = "student-1", screen?: Screen) =>
+  sit(
+    wire,
+    person("student", identity),
+    (room) => <Board room={room} roomId="room-1" sessionId="class-1" canDraw={false} canPublish />,
+    screen,
+  );
+const observer = () =>
+  sit(wire, person("staff"), (room) => <Board room={room} roomId="room-1" sessionId="class-1" canDraw={false} />, {
+    hidden: true,
   });
-}
 
-beforeEach(async () => {
+/** Board frames with strokes in them that somebody sent. */
+const strokesFrom = (identity: string) => wire.from(identity, BOARD_TOPIC).filter(({ body }) => body.elements);
+
+beforeEach(() => {
   vi.useFakeTimers();
-  scene = [];
-  canvas = null;
-  render(<Board room={room as never} roomId="room-1" canDraw />);
-  await act(async () => {
-    await Promise.resolve();
-  });
+  wire = new Wire();
+  record = new FakeRecord();
 });
 
 afterEach(() => {
   cleanup();
+  // LiveKit writes a send it refuses to the console, whatever catches it.
+  expect(wire.refused).toBe(0);
   vi.useRealTimers();
-  vi.clearAllMocks();
+  vi.unstubAllGlobals();
+  sessionStorage.clear();
+  canvases.length = 0;
 });
 
-describe("before the room has connected", () => {
-  it("sends nothing, then asks for the board and sends what was drawn once it connects", async () => {
-    // Found 9 Dec in e2e: LiveKit logs a send refused on a closed engine to the console itself.
-    cleanup();
-    publishData.mockClear();
-    const connected = new Set<() => void>();
-    const connecting = {
-      ...room,
-      state: "connecting",
-      on: (event: string, handler: () => void) => {
-        if (event === "connected") connected.add(handler);
-        return connecting;
-      },
-      off: (_event: string, handler: () => void) => {
-        connected.delete(handler);
-        return connecting;
-      },
-    };
-    render(<Board room={connecting as never} roomId="room-1" canDraw />);
-    await act(async () => {
-      await Promise.resolve();
-    });
-    await draw([stroke("early", 1)], 100);
-    expect(publishData).not.toHaveBeenCalled();
-
-    connecting.state = "connected";
-    await act(async () => {
-      for (const handler of connected) handler();
-    });
-    const bodies = publishData.mock.calls.map((call) => JSON.parse(new TextDecoder().decode((call as unknown as [Uint8Array])[0])));
-    expect(bodies).toEqual([{ catchUp: true }]);
-
-    await draw([stroke("early", 1), stroke("later", 1)], 100);
-    expect(frames()).toEqual([["early", "later"]]);
-  });
-});
-
-describe("while somebody draws", () => {
-  it("sends at most twenty frames a second, and the last state of the stroke", async () => {
+describe("live ink", () => {
+  it("is on the class's boards as it is drawn, at twenty frames a second at most, and ends where the pen did", async () => {
+    const t = await tutor();
+    const s = await student();
     for (let version = 1; version <= 30; version += 1) {
-      await draw([stroke("line", version)], 3);
+      await t.canvas.draw(stroke("line", version));
+      await advance(3);
     }
-    await draw([stroke("line", 31)], 100);
+    await t.canvas.draw(stroke("line", 31));
+    await advance(100);
 
-    // ~100 ms of drawing: the leading frame and a trailing one per 50 ms window.
-    expect(frames().length).toBeLessThanOrEqual(4);
-    const last = sentElements().at(-1)!;
-    expect(last.at(-1)?.version).toBe(31);
+    // About 100 ms of drawing: the first frame, then one for every 50 ms.
+    expect(strokesFrom("tutor-1").length).toBeLessThanOrEqual(4);
+    expect(s.canvas.elements).toEqual([expect.objectContaining({ id: "line", version: 31 })]);
   });
 
-  it("does not let one element too big for a frame stop everything drawn after it", async () => {
-    const huge = stroke("huge", 1, { points: "x".repeat(20_000) });
+  it("sends a page too big for one packet as a stream, and goes on live after it", async () => {
+    const t = await tutor();
+    const s = await student();
+    const points = Array.from({ length: 40 }, (_, at) => [at * 1.23456, at * 2.34567]);
+    await t.canvas.draw(...Array.from({ length: 60 }, (_, at) => stroke(`s${at}`, 1, { points })));
+    await advance(100);
 
-    await draw([huge, stroke("small-1", 1)], 100);
-    expect(frames()).toEqual([["small-1"]]);
-    // The drawer is told, rather than watching the class silently fall behind.
-    expect(screen.getByRole("status").textContent).toMatch(/too large to send live/);
+    expect(s.canvas.shown).toHaveLength(60);
+    expect(strokesFrom("tutor-1").map(({ stream }) => stream)).toEqual([true]);
 
-    await draw([huge, stroke("small-1", 1), stroke("small-2", 1)], 100);
-    expect(frames()).toEqual([["small-1"], ["small-2"]]);
+    await t.canvas.draw(stroke("after"));
+    await advance(2_000);
+    expect(s.canvas.shown).toContain("after");
+    expect(wire.sent.filter(({ stream, bytes }) => !stream && bytes > MAX_MESSAGE_BYTES)).toEqual([]);
+  });
+
+  it("is not echoed back by the screens it reaches", async () => {
+    const t = await tutor();
+    const s = await student();
+    await t.canvas.draw(stroke("line"));
+    await advance(1_000);
+
+    expect(s.canvas.shown).toEqual(["line"]);
+    expect(strokesFrom("student-1")).toEqual([]);
+    expect(strokesFrom("tutor-1")).toHaveLength(1);
   });
 });
 
-describe("what is saved", () => {
-  it("saves a changed board, and nothing for activity that changed nothing", async () => {
-    await draw([stroke("line", 1)]);
-    expect(snapshot).toHaveBeenCalledTimes(1);
+describe("a connection that comes and goes", () => {
+  it("holds what is drawn before the room connects, and sends it when it does", async () => {
+    const s = await student();
+    const t = await tutor({ state: "connecting" });
+    await t.canvas.draw(stroke("early"));
+    await advance(500);
+    expect(s.canvas.shown).toEqual([]);
 
-    // Half a minute of scrolling and selecting: Excalidraw fires onChange, the
-    // elements are the same versions.
-    await draw([stroke("line", 1)], 31_000);
-    await draw([stroke("line", 1)], 31_000);
-    expect(snapshot).toHaveBeenCalledTimes(1);
+    await wire.back("tutor-1", RoomEvent.Connected);
+    await advance(100);
+    expect(s.canvas.shown).toEqual(["early"]);
+  });
 
-    await draw([stroke("line", 2)], 31_000);
-    expect(snapshot).toHaveBeenCalledTimes(2);
+  it("sends what the tutor drew while their line was down, though nothing more is drawn", async () => {
+    const t = await tutor();
+    const s = await student();
+    wire.drop("tutor-1");
+    await t.canvas.draw(stroke("held"));
+    await advance(5_000);
+    expect(s.canvas.shown).toEqual([]);
+
+    await wire.back("tutor-1", RoomEvent.Reconnected);
+    await advance(100);
+    expect(s.canvas.shown).toEqual(["held"]);
+  });
+
+  it("puts right a student who missed strokes and a rub-out while they were gone", async () => {
+    const t = await tutor();
+    const s = await student();
+    await t.canvas.draw(stroke("a"), stroke("b"));
+    await advance(100);
+    expect(s.canvas.shown).toEqual(["a", "b"]);
+
+    wire.drop("student-1");
+    await t.canvas.erase("a");
+    await t.canvas.draw(stroke("c"));
+    await advance(1_000);
+    await wire.back("student-1", RoomEvent.Connected);
+    await advance(100);
+
+    expect(s.canvas.shown).toEqual(["b", "c"]);
+  });
+
+  it("does not let an old copy that was overtaken bring back a stroke rubbed out since", async () => {
+    // A big page travels as a stream, and the packet that erases part of it can land first.
+    await tutor();
+    const s = await student();
+    const gone = { id: "a", version: 2, versionNonce: 1, isDeleted: true };
+    await wire.deliver("student-1", BOARD_TOPIC, { page: "page-1", elements: [gone] }, "tutor-1");
+    await wire.deliver("student-1", BOARD_TOPIC, { page: "page-1", elements: [stroke("a")] }, "tutor-1");
+    expect(s.canvas.shown).toEqual([]);
   });
 });
 
-describe("a tutor who reloads with nobody else holding the board", () => {
-  it("gets the saved board back, sends it on, and does not save it again", async () => {
-    latestBoard.mockResolvedValueOnce([stroke("kept", 3)]);
+describe("arriving late", () => {
+  it("brings every page, from the tutor and nobody else", async () => {
+    const t = await tutor();
+    await student();
+    await t.canvas.draw(stroke("on-1"));
+    await advance(100);
+    fireEvent.click(t.getByTitle("Add a blank page"));
+    await t.canvas.draw(stroke("on-2"));
+    await advance(100);
 
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(2_000);
-    });
+    const late = await student("student-2");
+    expect(late.getByRole("tab", { selected: true })).toHaveAccessibleName("Page 2, untagged");
+    expect(late.canvas.shown).toEqual(["on-2"]);
+    fireEvent.click(late.getByRole("tab", { name: "Page 1, untagged" }));
+    await advance(0);
+    expect(late.canvas.shown).toEqual(["on-1"]);
 
-    expect(scene.map((element) => element.id)).toEqual(["kept"]);
-    expect(frames()).toEqual([["kept"]]);
-    expect(snapshot).not.toHaveBeenCalled();
+    // Five students answering at once is five boards down one phone.
+    expect(strokesFrom("student-1")).toEqual([]);
+    expect(strokesFrom("tutor-1").filter(({ to }) => to).every(({ to }) => to!.join() === "student-2")).toBe(true);
   });
 
-  it("leaves a board that already has strokes alone", async () => {
-    latestBoard.mockResolvedValueOnce([stroke("old", 1)]);
-    await draw([stroke("new", 1)]);
+  it("gives a tutor who reloads the board back from the student still holding it", async () => {
+    const t = await tutor();
+    await student();
+    await t.canvas.draw(stroke("kept"));
+    await advance(100);
+    t.unmount();
+    await wire.leave("tutor-1");
 
+    const again = await tutor();
+    expect(again.canvas.shown).toEqual(["kept"]);
+    // And goes on drawing on it, for the same student.
+    await again.canvas.draw(stroke("more"));
+    await advance(100);
+    expect(canvases[1]!.shown).toEqual(["kept", "more"]);
+  });
+
+  it("is answered by nobody whose seat may not send", async () => {
+    const t = await tutor();
+    await observer();
+    await t.canvas.draw(stroke("a"));
+    await advance(100);
+    t.unmount();
+    await wire.leave("tutor-1");
+    await student();
+
+    expect(wire.sent.filter(({ from }) => from === "staff-1")).toEqual([]);
+  });
+});
+
+describe("whose strokes are drawn", () => {
+  it("takes none from a student once this screen's own question has had its answer", async () => {
+    const t = await tutor();
+    const s = await student();
+    const other = await student("student-2");
+    await advance(60_000);
+
+    const forged = JSON.stringify({ page: "page-1", elements: [stroke("forged")] });
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(2_000);
+      await s.room.localParticipant.publishData(new TextEncoder().encode(forged), { topic: BOARD_TOPIC });
+      await s.room.localParticipant.sendText(forged, { topic: BOARD_TOPIC });
     });
+    await advance(0);
 
-    expect(scene.map((element) => element.id)).toEqual(["new"]);
-    latestBoard.mockReset();
-    latestBoard.mockResolvedValue([]);
+    expect(t.canvas.shown).toEqual([]);
+    expect(other.canvas.shown).toEqual([]);
+  });
+
+  it("drops a packet it cannot read, and stays up", async () => {
+    const t = await tutor();
+    const s = await student();
+    await wire.deliver("student-1", BOARD_TOPIC, "not json", "tutor-1");
+    await wire.deliver("student-1", BOARD_TOPIC, { page: "page-1", elements: [{ id: "x" }, 7] }, "tutor-1");
+    await t.canvas.draw(stroke("real"));
+    await advance(100);
+    expect(s.canvas.shown).toEqual(["real"]);
+  });
+});
+
+describe("what is kept", () => {
+  // At once, so a doubt pinned right after the first stroke has a board behind it.
+  it("saves the first change at once, then at most every half a minute, and nothing for a scroll", async () => {
+    const t = await tutor();
+    await t.canvas.draw(stroke("a"));
+    await advance(100);
+    expect(record.saved("page-1")).toEqual(["a"]);
+
+    await advance(10_000);
+    await t.canvas.draw(stroke("b"));
+    await advance(19_000);
+    expect(record.saves).toHaveLength(1);
+
+    await advance(1_000);
+    expect(record.saved("page-1")).toEqual(["a", "b"]);
+
+    await t.canvas.move({ scrollY: -900 });
+    await advance(60_000);
+    expect(record.saves).toHaveLength(2);
+  });
+
+  it("is saved by the tutor's screen and no other", async () => {
+    await student();
+    await tutor();
+    const s = canvases[0]!;
+    await canvases[1]!.draw(stroke("a"));
+    await advance(31_000);
+    expect(s.shown).toEqual(["a"]);
+    expect(record.saves).toHaveLength(1);
+  });
+
+  it("tries a refused save again, though nothing more is drawn", async () => {
+    record.refuse = [500];
+    const t = await tutor();
+    await t.canvas.draw(stroke("a"));
+    await advance(100);
+    expect(record.saves).toEqual([]);
+
+    await advance(31_000);
+    expect(record.saved("page-1")).toEqual(["a"]);
+    await advance(120_000);
+    expect(record.saves).toHaveLength(1);
+  });
+
+  it("keeps each page in a row of its own, and the one being left at once", async () => {
+    const t = await tutor();
+    await t.canvas.draw(stroke("on-1"));
+    await advance(0);
+    // Within the half minute, so it waits: leaving the page sends it.
+    await t.canvas.draw(stroke("then"));
+    fireEvent.click(t.getByTitle("Add a blank page"));
+    await advance(0);
+    expect(record.saves).toMatchObject([
+      { page: "page-1", still: null },
+      { page: "page-1", still: "still-1", final: true },
+    ]);
+
+    await t.canvas.draw(stroke("on-2"));
+    await advance(31_000);
+    fireEvent.click(t.getByRole("tab", { name: "Page 1, untagged" }));
+    await t.canvas.draw(stroke("more"));
+    await advance(31_000);
+
+    expect(record.saves.slice(2).map(({ still, elements }) => [still, elements.map(({ id }) => id)])).toEqual([
+      [null, ["on-2"]],
+      ["still-1", ["on-1", "then", "more"]],
+    ]);
+  });
+
+  it("goes the moment the board is hidden, in a request that outlives the page", async () => {
+    const t = await tutor();
+    await t.canvas.draw(stroke("a"));
+    await advance(0);
+    await t.canvas.draw(stroke("b"));
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    fireEvent(document, new Event("visibilitychange"));
+    visibility.mockRestore();
+    await advance(0);
+    expect(record.saves).toMatchObject([{ page: "page-1" }, { page: "page-1", final: true, keepalive: true }]);
+  });
+
+  it("goes before the class is ended, which closes the door on it", async () => {
+    const t = await tutor();
+    const s = await student();
+    await t.canvas.draw(stroke("first"));
+    await t.canvas.draw(stroke("last"));
+    let flushed = false;
+    void flushRef.current!().then(() => {
+      flushed = true;
+    });
+    await advance(0);
+
+    expect(flushed).toBe(true);
+    expect(record.saved("page-1")).toEqual(["first", "last"]);
+    // The last strokes reach the class too, though the 50 ms were not up.
+    expect(s.canvas.shown).toEqual(["first", "last"]);
+  });
+
+  it("does not hold a tutor in the room on a line that has died", async () => {
+    const t = await tutor();
+    await t.canvas.draw(stroke("a"));
+    await advance(0);
+    vi.stubGlobal("fetch", () => new Promise(() => {}));
+    await t.canvas.draw(stroke("b"));
+    let flushed = false;
+    void flushRef.current!().then(() => {
+      flushed = true;
+    });
+    await advance(5_900);
+    expect(flushed).toBe(false);
+    await advance(200);
+    expect(flushed).toBe(true);
+  });
+
+  it("says when a page is too full to keep, and does not go on trying", async () => {
+    record.refuse = [413, 413];
+    const t = await tutor();
+    await t.canvas.draw(stroke("a"));
+    await advance(31_000);
+    expect(t.getByText(/too full to save/)).toBeInTheDocument();
+    await advance(120_000);
+    expect(record.refuse).toEqual([413]);
+  });
+
+  it("starts a new row when the old one was erased from under it", async () => {
+    const t = await tutor();
+    await t.canvas.draw(stroke("a"));
+    await advance(31_000);
+    record.refuse = [409];
+    await t.canvas.draw(stroke("b"));
+    await advance(31_000);
+    await advance(31_000);
+    expect(record.saves.map(({ still }) => still)).toEqual([null, null]);
+  });
+});
+
+describe("the board of a class with nobody left holding it", () => {
+  const keep = () => {
+    record.pages = [
+      { pageId: "page-1", tag: { subject: "Maths AA HL", reference: "5.6" }, still: "k1" },
+      { pageId: "p-2", tag: { subject: "", reference: "" }, still: "k2" },
+      { pageId: "p-3", tag: { subject: "", reference: "" } },
+    ];
+    record.rows.set("k1", [stroke("one")]);
+    record.rows.set("k2", [stroke("two")]);
+  };
+
+  it("comes back page by page, the one the tutor was on first, and goes on saving into the same rows", async () => {
+    keep();
+    sessionStorage.setItem("ibgram.studio.page.room-1", "p-2");
+    const t = await tutor();
+    await advance(2_000);
+
+    expect(t.canvas.shown).toEqual(["two"]);
+    expect(record.reads.map((url) => new URL(url, "http://x").searchParams.get("still"))).toEqual([null, "k2", "k1"]);
+    expect(t.getAllByRole("tab").map((tab) => tab.getAttribute("aria-label"))).toEqual([
+      "Page 1, tagged Maths AA HL · 5.6",
+      "Page 2, untagged",
+      "Page 3, untagged",
+    ]);
+    expect(t.getByText("Board restored from the last save.")).toBeInTheDocument();
+    fireEvent.click(t.getByRole("tab", { name: /^Page 1/ }));
+    await advance(0);
+    expect(t.canvas.shown).toEqual(["one"]);
+
+    await t.canvas.draw(stroke("more"));
+    await advance(31_000);
+    expect(record.saves.at(-1)).toMatchObject({ page: "page-1", still: "k1" });
+    // The note is about a moment, and gets out of the way.
+    expect(t.queryByText("Board restored from the last save.")).toBeNull();
+  });
+
+  it("goes on to a student who is back with nothing either", async () => {
+    keep();
+    const s = await student();
+    await tutor();
+    await advance(2_000);
+    expect(s.canvas.shown).toEqual(["one"]);
+    fireEvent.click(s.getByRole("tab", { name: "Page 2, untagged" }));
+    await advance(0);
+    expect(s.canvas.shown).toEqual(["two"]);
+  });
+
+  it("does not come back over what the room still had, or over what has been drawn since", async () => {
+    keep();
+    record.rows.set("k1", [stroke("one", 1)]);
+    const t = await tutor();
+    await t.canvas.draw(stroke("one", 2, { strokeColor: "red" }), stroke("new"));
+    await advance(2_000);
+    expect(t.canvas.shown).toEqual(["one", "new"]);
+    expect(t.canvas.elements.find(({ id }) => id === "one")).toMatchObject({ version: 2, strokeColor: "red" });
+  });
+
+  it("shows somebody from the team the last save, then the next, and they send nothing", async () => {
+    keep();
+    const staff = await observer();
+    await advance(2_000);
+    expect(staff.canvas.shown).toEqual(["one"]);
+
+    record.rows.set("k1", [stroke("one"), stroke("since")]);
+    await advance(30_000);
+    expect(staff.canvas.shown).toEqual(["one", "since"]);
+    expect(wire.sent).toEqual([]);
+    expect(record.saves).toEqual([]);
+  });
+
+  it("is left to the people in the room for a student, whose seat is not given it", async () => {
+    keep();
+    await student();
+    await advance(60_000);
+    expect(record.reads).toEqual([]);
   });
 });

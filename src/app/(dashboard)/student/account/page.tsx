@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { JumpBar, NotMigrated, PageTitle, Panel, ParentBand, Section, studentButton } from "@/components/student";
 import { AccountSettings } from "@/components/dashboard/AccountSettings";
+import { TimeZoneSetting } from "@/components/dashboard/TimeZoneSetting";
 import { NotWhileViewing } from "@/components/dashboard/ViewingAs";
 import { getServerUser } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
@@ -10,6 +11,7 @@ import { loginPath } from "@/lib/return-to";
 import { deletionDateLabel, loadAccountExtras } from "@/lib/student/account-extras";
 import { loadStudentAccount, loadStudentDevices } from "@/lib/student/account-loader";
 import type { ContactWindow } from "@/lib/student/contact-window";
+import { loadMyZone } from "@/lib/sessions/student-zones";
 import { isMissingSchema } from "@/lib/student/payments";
 
 import { Avatar } from "./_components/avatar";
@@ -81,6 +83,7 @@ const SECTIONS = [
   { id: "family", label: "Parent and family", chip: "Family" },
   { id: "alerts", label: "Alerts and reminders", chip: "Alerts" },
   { id: "language", label: "Language", chip: "Language" },
+  { id: "time-zone", label: "Time zone", chip: "Time zone" },
   { id: "calling", label: "When we may call", chip: "Calls" },
   { id: "your-data", label: "A copy of your data", chip: "Your data" },
   { id: "agreements", label: "What you have agreed to", chip: "Agreements" },
@@ -138,11 +141,12 @@ export default async function StudentAccountPage({
    * the next. Nothing below this line reads a clock.
    */
   const now = new Date();
-  const [account, contact, devices, extras] = await Promise.all([
+  const [account, contact, devices, extras, zone] = await Promise.all([
     loadStudentAccount(user.id, asked ?? null, now),
     contactWindowOf(user.id),
     loadStudentDevices(user.id, now),
     loadAccountExtras(user.id),
+    loadMyZone(user.id),
   ]);
 
   const fullName = [user.firstName, user.lastName].filter(Boolean).join(" ");
@@ -271,6 +275,24 @@ export default async function StudentAccountPage({
 
           <Section id="language" label="Language">
             <LanguageForm migrated={extras.migrated} current={extras.preferredLanguage} />
+          </Section>
+
+          {/* Where you are, so a tutor in another country books on your clock. */}
+          <Section id="time-zone" label="Time zone">
+            <NotWhileViewing what="Time zone">
+              <Panel className="p-5">
+                <TimeZoneSetting
+                  saved={zone}
+                  who="student"
+                  field={{
+                    className:
+                      "min-h-11 w-full rounded-[var(--ac-radius-sm)] border px-3 outline-none focus:border-[var(--ac-azure-500)]",
+                    style: { borderColor: "var(--st-line-input)", background: "var(--ac-surface)", color: "var(--ac-ink)" },
+                  }}
+                  button={studentButton("ghost")}
+                />
+              </Panel>
+            </NotWhileViewing>
           </Section>
 
           <Section id="calling" label="When we may call">

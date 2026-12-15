@@ -46,11 +46,11 @@ import {
   MAX_WHISPER_LENGTH,
   WHISPER_BODY_KEY,
   WHISPER_KIND,
+  WHISPER_PAGE_LIMIT,
   isStudentVisibleKind,
   isWhisperKind,
   mayWhisper,
   normaliseWhisper,
-  unreadWhisperCounts,
   whisperLineFrom,
   whisperPayload,
   withoutWhispers,
@@ -131,6 +131,8 @@ vi.mock("@/lib/db", () => ({
         db.queries.push(args.where);
         return db.events;
       }),
+      /** The door's question about one person, answered the same hostile way. */
+      findFirst: vi.fn(async () => db.events[0] ?? null),
       create: vi.fn(async (args: { data: Record<string, unknown> }) => {
         db.created.push(args.data);
         return args.data;
@@ -153,6 +155,7 @@ vi.mock("@/lib/auth/server", () => ({
 const { readWhispersAction, sendWhisperAction } = await import(
   "@/app/(dashboard)/studio/[sessionId]/ops-actions"
 );
+const { prisma } = await import("@/lib/db");
 
 const WHISPER_ROW: Row = {
   id: "event-whisper",
@@ -451,6 +454,23 @@ describe("reading the channel back", () => {
     expect(db.accessLogs).toEqual([]);
   });
 
+  it("shows the newest ones past its ceiling, in the order they were sent", async () => {
+    db.events = Array.from({ length: WHISPER_PAGE_LIMIT + 5 }, (_, index) => ({
+      ...WHISPER_ROW,
+      id: `event-${index}`,
+      at: new Date(WHISPER_ROW.at.getTime() + index * 1_000),
+    }));
+    // The order and the ceiling are the database's work, so here it does them.
+    vi.mocked(prisma.studioEvent.findMany).mockImplementationOnce(((args: { orderBy: { at: "asc" | "desc" }; take: number }) => {
+      const rows = args.orderBy.at === "asc" ? [...db.events] : [...db.events].reverse();
+      return Promise.resolve(rows.slice(0, args.take));
+    }) as never);
+    signIn("tutor");
+
+    const lines = await readWhispersAction({ roomId: "room-1" });
+    expect(lines.map((line) => line.id)).toEqual(db.events.slice(5).map((row) => row.id));
+  });
+
   it("skips a row it cannot read rather than blanking the panel", async () => {
     db.events = [
       { ...WHISPER_ROW, id: "bad-1", payload: null },
@@ -530,24 +550,5 @@ describe("a whisper nobody from the team is in the room to read", () => {
     signIn("student");
     expect(await sendWhisperAction({ roomId: "room-1", text: "hello" })).toBe("not-sent");
     expect(db.workItems).toEqual([]);
-  });
-});
-
-describe("unread whispers on the Studio wall", () => {
-  const at = (minute: number) => new Date(Date.UTC(2026, 11, 8, 10, minute));
-
-  it("counts the tutor's lines since the team last read or replied, per room", () => {
-    const counts = unreadWhisperCounts(
-      [
-        { roomId: "a", at: at(1), from: "tutor" },
-        { roomId: "a", at: at(5), from: "tutor" },
-        { roomId: "a", at: at(9), from: "tutor" },
-        { roomId: "b", at: at(2), from: "tutor" },
-        { roomId: "b", at: at(3), from: "staff" },
-      ],
-      [{ roomId: "a", at: at(6) }],
-    );
-    // Room a: read at :06, so only :09 waits. Room b: the team replied after it.
-    expect([...counts]).toEqual([["a", 1]]);
   });
 });

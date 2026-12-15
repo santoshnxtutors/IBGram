@@ -1,6 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Hand,
+  Keyboard,
+  Maximize2,
+  MessageSquare,
+  Mic,
+  MicOff,
+  Minimize2,
+  Moon,
+  PanelRightClose,
+  PanelRightOpen,
+  Sun,
+} from "lucide-react";
 import {
   ConnectionQuality,
   ConnectionState,
@@ -18,15 +31,17 @@ import {
 
 import { reconnectPlan } from "@/lib/student/preflight";
 import { degradeLevel, stepFor, type Layer, type LineGrade } from "@/lib/studio/degradation";
-import { spotlightStage } from "@/lib/studio/moderation";
+import { isField, roomKey } from "@/lib/studio/keys";
+import { type StageView, isStageView, spotlightStage } from "@/lib/studio/moderation";
 import { sampleNetwork } from "@/lib/studio/network-stats";
 import { reloadIfDeployed, useReloadOnDeploy } from "@/lib/studio/poll";
+import { recall, remember } from "@/lib/studio/remember";
 import { TOKEN_TTL_SECONDS } from "@/lib/studio/tokens";
 
 import { leaveStudioAction, endStudioAction, reportGradeAction } from "./actions";
 import { Annotate } from "./Annotate";
 import { AttendanceConfirm } from "./AttendanceConfirm";
-import { Board } from "./Board";
+import { Board, preloadBoard } from "./Board";
 import { Breakout } from "./Breakout";
 import { Controls } from "./Controls";
 import { HandQueue, useSpotlight } from "./HandQueue";
@@ -41,8 +56,9 @@ import { Recap } from "./Recap";
 import { Refused } from "./Refused";
 import { rejoinStudioAction } from "./rejoin-actions";
 import { savePreflightAction } from "./preflight-actions";
-import { SidePanel } from "./SidePanel";
+import { type PanelState, SidePanel } from "./SidePanel";
 import { VideoTile } from "./VideoTile";
+import { useStage } from "./useStage";
 import { WaitingRoom } from "./WaitingRoom";
 import { Whisper } from "./Whisper";
 
@@ -120,7 +136,16 @@ const LAYER_OF: Partial<Record<VideoQuality, Layer>> = {
 };
 
 /** The main area. The board and the graph stay mounted once opened — see `opened`. */
-type View = "people" | "board" | "maths" | "paper" | "iaee";
+type View = StageView;
+
+/** Where the tutor is, as the end of "Your tutor is…". */
+const TUTOR_IS: Record<View, string> = {
+  people: "back on People",
+  board: "on the board",
+  maths: "on the graph",
+  paper: "on the past paper",
+  iaee: "on the IA / EE",
+};
 
 /**
  * The side rail. `teach` and `ops` are tutor-side only.
@@ -156,6 +181,9 @@ const TOKEN_MARGIN_MS = 30_000;
 
 /** How long a POOR grade has to last before low-bandwidth mode switches itself on. */
 const POOR_LINE_MS = 15_000;
+
+/** The board is fetched ahead this long after a tutor connects, once the room itself has loaded. */
+const PRELOAD_BOARD_MS = 3_000;
 
 /** LiveKit's own grade, mapped to the three words the database stores. */
 function gradeOf(quality: ConnectionQuality): "good" | "fair" | "poor" {
@@ -274,6 +302,7 @@ export function Classroom({
   /** This person's own line, as LiveKit grades it: a weak one lowers received video layers first. */
   const [lineGrade, setLineGrade] = useState<LineGrade>("good");
 
+  const isTutor = role === "tutor";
   const [view, setView] = useState<View>("people");
 
   /**
@@ -326,11 +355,11 @@ export function Classroom({
   /**
    * Which heavy views have ever been opened.
    *
-   * Excalidraw is ~1MB and JSXGraph holds plotted curves; both are mounted
-   * once opened and hidden thereafter rather than unmounted, because
-   * remounting would drop the scene — a tutor flicking back to the faces for
-   * ten seconds would erase the working. A lesson that never opens the board
-   * never loads it at all.
+   * Excalidraw and JSXGraph are ~1MB each; both are loaded when first
+   * opened and hidden thereafter rather than unmounted, because remounting
+   * would drop the scene — a tutor flicking back to the faces for ten seconds
+   * would erase the working. A lesson that never opens the board never loads it
+   * at all.
    */
   const [opened, setOpened] = useState<Partial<Record<View, boolean>>>({ people: true });
   const [rail, setRail] = useState<Rail>("chat");
@@ -342,7 +371,12 @@ export function Classroom({
    * chat stays MOUNTED behind it — unmounting would drop the transcript, which
    * is the evidence §5.7.8 puts in place of a recording.
    */
-  const [railOpen, setRailOpen] = useState(true);
+  const [railOn, setRailOn] = useState({ room: true, full: false });
+
+  /** What the side panel has that nobody has looked at yet, and this person's hand. */
+  const [panel, setPanel] = useState<PanelState>({ unread: 0, doubts: 0, hands: 0, handUp: false });
+  const handRef = useRef<(() => void) | null>(null);
+  const toggleHand = useCallback(() => handRef.current?.(), []);
 
   /**
    * The faces, on or off.
@@ -358,28 +392,89 @@ export function Classroom({
    */
   const [facesVisible, setFacesVisible] = useState(true);
 
-  /** The stage element, so it can go full-screen on its own. */
+  /** The main area: the faces, the board and the rest of the tabs. */
   const stageRef = useRef<HTMLDivElement | null>(null);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  /**
+   * The whole room goes full-screen, with everything but the stage put away.
+   * It used to be the stage on its own, and then a student at the door, a
+   * dropped connection and the microphone were all behind it: the board filled
+   * the screen and nothing else could be seen or heard about.
+   *
+   * The page is what goes full-screen, with the room laid over it: the board's
+   * dialogs (Help, the shape library) open on the page body, and were left
+   * outside a full-screen room where nobody could see them.
+   */
+  const [realFullscreen, setRealFullscreen] = useState(false);
+  /**
+   * Safari on iPhone has no element full-screen at all (`requestFullscreen`
+   * is undefined, and calling it threw). There the room is pinned over the
+   * whole window instead, which is the same thing to the person holding it.
+   */
+  const [pinned, setPinned] = useState(false);
+  const isFullscreen = realFullscreen || pinned;
+
+  const railMode = isFullscreen ? "full" : "room";
+  const railOpen = railOn[railMode];
+  const setRailOpen = useCallback((on: boolean) => setRailOn((was) => ({ ...was, [railMode]: on })), [railMode]);
+  /** Show one of the side panels, bringing the rail back if it was put away. */
+  const openRail = useCallback(
+    (next: Rail) => {
+      setRail(next);
+      setRailOpen(true);
+    },
+    [setRailOpen],
+  );
+  /** The tutor has asked the class something. Not while this person is mid-sentence in the chat: the badge says so instead. */
+  const [asked, setAsked] = useState(false);
+  const onAsked = useCallback(() => {
+    setAsked(true);
+    if (!isField(document.activeElement)) openRail("polls");
+  }, [openRail]);
+  if (asked && railOpen && rail === "polls") setAsked(false);
 
   useEffect(() => {
-    const onChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    const onChange = () => setRealFullscreen(Boolean(document.fullscreenElement));
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPinned(false);
+    };
     document.addEventListener("fullscreenchange", onChange);
-    return () => document.removeEventListener("fullscreenchange", onChange);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("fullscreenchange", onChange);
+      window.removeEventListener("keydown", onKey);
+    };
   }, []);
 
   const toggleFullscreen = useCallback(() => {
     // Never throws at the caller: a browser that refuses full-screen (an
-    // iframe without the permission, or Safari on iPhone) must not take the
-    // lesson down over a view preference.
+    // iframe without the permission) must not take the lesson down over a
+    // view preference — it falls back to pinning the room.
     if (document.fullscreenElement) {
       void document.exitFullscreen().catch(() => {});
       return;
     }
-    void stageRef.current?.requestFullscreen().catch(() => {});
-  }, []);
+    if (pinned) {
+      setPinned(false);
+      return;
+    }
+    const whole = document.documentElement;
+    if (typeof whole.requestFullscreen === "function") {
+      void whole.requestFullscreen().catch(() => setPinned(true));
+    } else {
+      setPinned(true);
+    }
+  }, [pinned]);
 
-  const isTutor = role === "tutor";
+  /** The board's "save now", for End class. */
+  const boardFlush = useRef<(() => Promise<void>) | null>(null);
+  /** The lesson note's unsent typing, sent before the class ends or the tutor leaves. Never rejects. */
+  const noteFlush = useRef<(() => Promise<void>) | null>(null);
+
+  /** Handed to the board so its own row has a full-board button. */
+  const fullscreenControl = useMemo(
+    () => ({ on: isFullscreen, toggle: toggleFullscreen }),
+    [isFullscreen, toggleFullscreen],
+  );
 
   /**
    * After a deploy every server action this page holds is gone from the
@@ -393,10 +488,17 @@ export function Classroom({
   /** The last grade reported, so a flapping connection does not spam writes. */
   const lastGrade = useRef<string | null>(null);
 
-  const show = useCallback((next: View) => {
-    setOpened((was) => (was[next] ? was : { ...was, [next]: true }));
-    setView(next);
-  }, []);
+  const viewKey = `ibgram.studio.view.${roomId}`;
+  const show = useCallback(
+    (next: View) => {
+      setOpened((was) => (was[next] ? was : { ...was, [next]: true }));
+      setView(next);
+      // For the tutor's own reload: their tab is where the class is.
+      if (isTutor) remember(viewKey, next);
+    },
+    [isTutor, viewKey],
+  );
+  const tutorOn = useStage({ room, leads: isTutor, view, show, stage: stageRef });
 
   const snapshot = useCallback(() => {
     const all: Participant[] = [room.localParticipant, ...Array.from(room.remoteParticipants.values())];
@@ -848,6 +950,15 @@ export function Classroom({
     };
   }, [entered, room, lowBandwidth, lineGrade]);
 
+  // A tutor nearly always opens the board, and it is a megabyte: fetched once
+  // the call is up, unless the line is too weak to carry it beside their voice.
+  const connected = state === ConnectionState.Connected;
+  useEffect(() => {
+    if (!isTutor || !connected || lowBandwidth) return;
+    const timer = setTimeout(preloadBoard, PRELOAD_BOARD_MS);
+    return () => clearTimeout(timer);
+  }, [isTutor, connected, lowBandwidth]);
+
   const toggleShare = useCallback(async () => {
     if (!canPublish) return;
     const next = !sharing;
@@ -910,9 +1021,8 @@ export function Classroom({
    * Deliberately single keys with no modifier, and deliberately **disabled
    * while typing**: the chat box, the expression field and the lesson note are
    * all in the same view, and a bare `m` that muted the microphone
-   * mid-sentence would be unusable. The check is on the focused element rather
-   * than on a flag, because a flag drifts out of step with what is actually
-   * focused.
+   * mid-sentence would be unusable. `roomKey` is that rule, and the one that
+   * leaves the board its own tool keys while the tutor draws.
    *
    * `d` is absent on purpose. Nothing destructive is one keystroke away —
    * ending a class is irreversible and keeps its confirmation.
@@ -921,16 +1031,7 @@ export function Classroom({
     if (!entered) return;
 
     const onKey = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-
-      const target = event.target as HTMLElement | null;
-      const typing =
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLTextAreaElement ||
-        target?.isContentEditable === true;
-      if (typing) return;
-
-      switch (event.key.toLowerCase()) {
+      switch (roomKey(event)) {
         case "m":
           event.preventDefault();
           void toggleMic();
@@ -959,25 +1060,25 @@ export function Classroom({
           show("iaee");
           break;
         case "c":
-          setRail("chat");
+          openRail("chat");
           break;
         case "d":
-          setRail("doubts");
+          openRail("doubts");
           break;
         case "h":
-          setRail("hands");
+          openRail("hands");
           break;
         case "p":
-          setRail("polls");
+          openRail("polls");
           break;
         case "n":
           // Tutor-side rails are not reachable by key for anybody else: the
           // panels refuse too, but a shortcut that appears to work and then
           // shows nothing reads as a broken product.
-          if (isTutor) setRail("teach");
+          if (isTutor) openRail("teach");
           break;
         case "w":
-          if (isTutor) setRail("ops");
+          if (isTutor) openRail("ops");
           break;
         default:
           break;
@@ -986,17 +1087,30 @@ export function Classroom({
 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [entered, toggleMic, toggleCam, toggleShare, show, isTutor]);
+  }, [entered, toggleMic, toggleCam, toggleShare, show, openRail, isTutor]);
 
   const leave = useCallback(async () => {
+    await noteFlush.current?.();
     await room.disconnect();
-    await leaveStudioAction({ roomId });
+    // A failure to note the time is no reason to keep somebody on a dead page.
+    await leaveStudioAction({ roomId }).catch(() => undefined);
     window.location.href = role === "tutor" ? "/tutor/schedule/" : "/student/schedule/";
   }, [room, roomId, role]);
 
   const endForAll = useCallback(async () => {
     if (!canModerate) return;
-    await endStudioAction({ roomId });
+    // The board's last strokes are saved first: once the room is ended the
+    // server refuses them, and the pagehide flush comes too late.
+    await boardFlush.current?.().catch(() => undefined);
+    await noteFlush.current?.();
+    const ended = await endStudioAction({ roomId }).catch((failure) => {
+      reloadIfDeployed(failure);
+      return false;
+    });
+    if (!ended) {
+      setError("The class could not be ended. Check your connection, then press End class again.");
+      return;
+    }
     await room.disconnect();
     window.location.href = "/tutor/schedule/";
   }, [room, roomId, canModerate]);
@@ -1015,6 +1129,8 @@ export function Classroom({
           }}
           onEnter={() => {
             applyStoredTheme();
+            const kept = isTutor ? recall(viewKey) : null;
+            if (isStageView(kept)) show(kept);
             setLowBandwidth(devices.current?.video === false);
             setEntered(true);
           }}
@@ -1088,18 +1204,23 @@ export function Classroom({
   const stage = spotlightStage(spotlight, peers, fallback);
   const strip = peers.filter((peer) => peer.identity !== stage?.identity);
 
-  const RAILS: Array<{ key: Rail; label: string; key_: string }> = [
-    { key: "chat", label: "Chat", key_: "C" },
-    { key: "doubts", label: "Doubts", key_: "D" },
-    { key: "hands", label: "Hands", key_: "H" },
-    { key: "polls", label: "Polls", key_: "P" },
+  const RAILS: Array<{ key: Rail; label: string; news?: number }> = [
+    { key: "chat", label: "Chat", news: panel.unread },
+    { key: "doubts", label: "Doubts", news: panel.doubts },
+    { key: "hands", label: "Hands", news: panel.hands },
+    { key: "polls", label: "Polls", news: asked ? 1 : 0 },
     ...(isTutor
       ? ([
-          { key: "teach" as const, label: "Teach", key_: "N" },
-          { key: "ops" as const, label: "Ops", key_: "W" },
+          { key: "teach" as const, label: "Teach" },
+          { key: "ops" as const, label: "Ops" },
         ])
       : []),
   ];
+  const news = RAILS.reduce((sum, item) => sum + (item.news ?? 0), 0);
+
+  const topButton =
+    "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-[var(--ac-radius-sm)] border px-3 text-[length:var(--ac-text-xs)] font-semibold";
+  const topStyle = { borderColor: "var(--ac-line)", background: "var(--ac-surface)", color: "var(--ac-ink-2)" };
 
   const VIEWS: Array<{ key: View; label: string }> = [
     { key: "people", label: "People" },
@@ -1126,7 +1247,9 @@ export function Classroom({
      */
     <main
       data-studio-theme={theme}
-      className="flex h-dvh w-full flex-col gap-3 overflow-hidden px-3 py-3 sm:px-4"
+      className={`flex h-dvh w-full flex-col overflow-hidden ${isFullscreen ? "gap-2 p-2" : "gap-3 px-3 py-3 sm:px-4"} ${
+        isFullscreen ? "fixed inset-0 z-50" : ""
+      }`}
       style={{ background: "var(--ac-canvas)", color: "var(--ac-ink)" }}
     >
       {error && (
@@ -1179,7 +1302,7 @@ export function Classroom({
         roomId={roomId}
         role={role}
         canModerate={canModerate}
-        connected={state === ConnectionState.Connected}
+        connected={connected}
       />
 
       {/**
@@ -1200,6 +1323,7 @@ export function Classroom({
         roomId={roomId}
         role={role}
         participantCount={peers.length}
+        quiet={isFullscreen}
         onEnterBreakout={({ token: breakoutToken, url: breakoutUrl }) =>
           setBreakout({ token: breakoutToken, url: breakoutUrl })
         }
@@ -1221,7 +1345,7 @@ export function Classroom({
         }}
       />
 
-      <div className="flex w-full min-w-0 items-center gap-2">
+      <div className={isFullscreen ? "hidden" : "flex w-full min-w-0 items-center gap-2"}>
         {/* Scrolls rather than wraps. Wrapping pushed a second row of tabs in
             and stole height from the stage on exactly the narrow screens that
             could least afford it. */}
@@ -1249,42 +1373,113 @@ export function Classroom({
         ))}
         </div>
 
+        {/* The shortcuts, one press away instead of a line of small print
+            under the stage on every screen of every lesson. */}
+        <details
+          className="relative hidden shrink-0 sm:block"
+          // A floating list, so it goes when focus does, or on Esc; it stayed over the board until clicked again.
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) event.currentTarget.open = false;
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || !event.currentTarget.open) return;
+            event.currentTarget.open = false;
+            event.currentTarget.querySelector("summary")?.focus();
+          }}
+        >
+          <summary
+            className={`${topButton} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}
+            style={topStyle}
+            title="Keyboard shortcuts"
+          >
+            <Keyboard aria-hidden size={16} />
+            <span className="hidden md:inline">Shortcuts</span>
+          </summary>
+          <div
+            className="absolute right-0 top-full z-40 mt-1 w-72 rounded-[var(--ac-radius)] border p-3 text-[length:var(--ac-text-xs)] shadow-xl"
+            style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface)", color: "var(--ac-ink-2)" }}
+          >
+            <ul className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
+              {[
+                ["M", "mute / unmute"],
+                ["V", "video on / off"],
+                ["S", "share an app"],
+                ["1–5", "people, board, graph, paper, IA/EE"],
+                ["C D H P", "chat, doubts, hands, polls"],
+                ...(isTutor ? [["N", "lesson notes"], ["W", "ops"], ["[  ]", "previous / next board page"], ["Alt 1–9", "drop in a template"]] : []),
+                ["Esc", "leave full screen"],
+              ].map(([key, what]) => (
+                <li key={key} className="contents">
+                  <kbd className="ac-num font-semibold" style={{ color: "var(--ac-ink)" }}>{key}</kbd>
+                  <span>{what}</span>
+                </li>
+              ))}
+            </ul>
+            {isTutor && (
+              <p className="mt-2 border-t pt-2" style={{ borderColor: "var(--ac-line)" }}>
+                While you draw, the number keys and V, S, D, H and P pick board tools instead. M, C, N and W always work.
+              </p>
+            )}
+          </div>
+        </details>
+
         <button
           type="button"
           onClick={toggleFullscreen}
           aria-pressed={isFullscreen}
-          title={isFullscreen ? "Leave full screen (Esc)" : "Full screen — the board fills the display"}
-          className="min-h-11 shrink-0 rounded-[var(--ac-radius-sm)] border px-3 text-[length:var(--ac-text-xs)] font-semibold"
-          style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface)", color: "var(--ac-ink-2)" }}
+          title="Full screen: this tab fills the display"
+          className={topButton}
+          style={topStyle}
         >
-          {isFullscreen ? "⤡ Exit full" : "⤢ Full screen"}
+          <Maximize2 aria-hidden size={16} />
+          <span className="hidden sm:inline">Full screen</span>
         </button>
 
         <button
           type="button"
-          onClick={() => setRailOpen((open) => !open)}
-          aria-pressed={!railOpen}
+          onClick={() => setRailOpen(!railOpen)}
+          aria-expanded={railOpen}
           aria-controls="studio-side-panel"
           title={railOpen ? "Hide the panel and give the width to the board" : "Show chat, hands and polls"}
-          className="min-h-11 shrink-0 rounded-[var(--ac-radius-sm)] border px-3 text-[length:var(--ac-text-xs)] font-semibold"
-          style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface)", color: "var(--ac-ink-2)" }}
+          className={topButton}
+          style={topStyle}
         >
-          {railOpen ? "⇥ Hide panel" : "⇤ Show panel"}
+          {railOpen ? <PanelRightClose aria-hidden size={16} /> : <PanelRightOpen aria-hidden size={16} />}
+          <span className="hidden sm:inline">{railOpen ? "Hide panel" : "Show panel"}</span>
+          {!railOpen && <News count={news} />}
         </button>
 
         <button
           type="button"
           onClick={flipTheme}
-          aria-pressed={theme === "dark"}
           title={theme === "dark" ? "Switch to the light room" : "Switch to the dark room"}
-          className="min-h-11 shrink-0 rounded-[var(--ac-radius-sm)] border px-3 text-[length:var(--ac-text-xs)] font-semibold"
-          style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface)", color: "var(--ac-ink-2)" }}
+          className={topButton}
+          style={topStyle}
         >
-          {/* The word, not only an icon: colour and shape never carry meaning
-              alone, and "Dark" beside a moon is one glance instead of two. */}
-          {theme === "dark" ? "☾ Dark" : "☀ Light"}
+          {/* The word beside the icon: shape never carries meaning alone. */}
+          {theme === "dark" ? <Moon aria-hidden size={16} /> : <Sun aria-hidden size={16} />}
+          <span className="hidden sm:inline">{theme === "dark" ? "Dark" : "Light"}</span>
         </button>
       </div>
+
+      {/* In the flow, so it covers nothing anybody is reading. */}
+      {tutorOn && tutorOn !== view && (
+        <p
+          role="status"
+          className="flex shrink-0 flex-wrap items-center justify-center gap-x-3 rounded-[var(--ac-radius-sm)] border px-3 text-center text-[length:var(--ac-text-sm)]"
+          style={{ borderColor: "var(--ac-navy-500)", background: "var(--ac-navy-50)", color: "var(--ac-ink)" }}
+        >
+          {role === "student" ? "Your tutor" : "The tutor"} is {TUTOR_IS[tutorOn]}.
+          <button
+            type="button"
+            onClick={() => show(tutorOn)}
+            className="min-h-11 px-2 font-semibold underline"
+            style={{ color: "var(--ac-navy-700)" }}
+          >
+            Go there
+          </button>
+        </p>
+      )}
 
       {/* Below `lg` this column scrolls and the stage keeps 55dvh: on a 360x740
           phone the side panel, the hint and three rows of controls otherwise
@@ -1295,7 +1490,6 @@ export function Classroom({
         <div
           ref={stageRef}
           className="relative flex min-h-[55dvh] min-w-0 flex-1 flex-col gap-2 lg:min-h-0"
-          style={{ background: "var(--ac-canvas)" }}
         >
           {/**
            * The faces, while the lesson is on something else.
@@ -1315,38 +1509,87 @@ export function Classroom({
             * In the flow they stole a band of height from the working area and
             * disappeared entirely in full screen, which is exactly when a
             * tutor most needs to see whether the student is still following.
-            * As an overlay they travel with the stage — including into full
-            * screen, because the element that goes full-screen is this
-            * container and they are inside it.
+            * In full screen they bring the microphone, the hands and the chat
+            * with them, because the bars those live on are put away.
             *
             * The local tile is included. A tutor alone in the room before the
             * student arrives otherwise has no way to tell their camera is
             * working, and finds out when somebody says "I cannot see you".
             */}
-          {view !== "people" && peers.length > 0 && (
-            <div className="pointer-events-none absolute right-2 top-2 z-20 flex max-w-[60%] flex-col items-end gap-1.5">
-              <button
-                type="button"
-                onClick={() => setFacesVisible((on) => !on)}
-                aria-pressed={!facesVisible}
-                title={facesVisible ? "Hide the video on your screen only" : "Show the video"}
-                className="pointer-events-auto min-h-8 rounded-full border px-2.5 text-[length:var(--ac-text-xs)] font-semibold shadow-sm"
-                style={{
-                  borderColor: "var(--ac-line)",
-                  background: "var(--ac-surface)",
-                  color: "var(--ac-ink-2)",
-                  opacity: 0.92,
-                }}
-              >
-                {facesVisible ? "Hide video" : `Show video (${peers.length})`}
-              </button>
+          {(isFullscreen || (view !== "people" && peers.length > 0)) && (
+            <div
+              // On the board the top right is the page row's buttons and the
+              // shape library, so the faces sit at the bottom, above Help.
+              className={`pointer-events-none absolute right-3 z-20 flex max-w-[60%] items-end gap-1.5 ${
+                view === "board" ? "bottom-20 flex-col-reverse" : "top-2 flex-col"
+              }`}
+            >
+              {isFullscreen && (
+                <div className="pointer-events-auto flex gap-1.5">
+                  {canPublish && (
+                    <Quick label={micOn ? "Mute" : "Unmute"} on={micOn} onClick={() => void toggleMic()}>
+                      {micOn ? <Mic aria-hidden size={18} /> : <MicOff aria-hidden size={18} />}
+                    </Quick>
+                  )}
+                  {isTutor ? (
+                    <Quick
+                      label="Hands"
+                      toggle
+                      on={railOpen && rail === "hands"}
+                      news={panel.hands}
+                      onClick={() => (railOpen && rail === "hands" ? setRailOpen(false) : openRail("hands"))}
+                    >
+                      <Hand aria-hidden size={18} />
+                    </Quick>
+                  ) : (
+                    canPublish && (
+                      <Quick label={panel.handUp ? "Lower hand" : "Raise hand"} on={panel.handUp} onClick={toggleHand}>
+                        <Hand aria-hidden size={18} />
+                      </Quick>
+                    )
+                  )}
+                  <Quick
+                    label="Chat"
+                    toggle
+                    on={railOpen && rail === "chat"}
+                    news={panel.unread}
+                    onClick={() => (railOpen && rail === "chat" ? setRailOpen(false) : openRail("chat"))}
+                  >
+                    <MessageSquare aria-hidden size={18} />
+                  </Quick>
+                  {/* The board's own row has this button; no other tab does, and an iPhone has no Esc. */}
+                  {view !== "board" && (
+                    <Quick label="Leave full screen" onClick={toggleFullscreen}>
+                      <Minimize2 aria-hidden size={18} />
+                    </Quick>
+                  )}
+                </div>
+              )}
 
-              {facesVisible && (
+              {view !== "people" && peers.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setFacesVisible((on) => !on)}
+                  title={facesVisible ? "Hide the video on your screen only" : "Show the video"}
+                  className="pointer-events-auto min-h-11 rounded-full border px-2.5 text-[length:var(--ac-text-xs)] font-semibold shadow-sm"
+                  style={{
+                    borderColor: "var(--ac-line)",
+                    background: "var(--ac-surface)",
+                    color: "var(--ac-ink-2)",
+                    opacity: 0.92,
+                  }}
+                >
+                  {facesVisible ? "Hide video" : `Show video (${peers.length})`}
+                </button>
+              )}
+
+              {facesVisible && view !== "people" && peers.length > 0 && (
                 <div className="pointer-events-auto flex flex-wrap justify-end gap-1.5">
                   {peers.map((peer) => (
                     <div
                       key={peer.identity}
-                      className="h-20 w-28 overflow-hidden rounded-[var(--ac-radius-sm)] shadow-md sm:h-24 sm:w-36"
+                      // The tile is a fixed 160px below lg; here it fills the box, or a phone sees half a face.
+                      className="h-14 w-20 overflow-hidden rounded-[var(--ac-radius-sm)] shadow-md sm:h-24 sm:w-36 [&>div]:h-full! [&>div]:w-full!"
                       style={{ border: "1px solid var(--ac-line)" }}
                     >
                       {/* `videoOnly`: the People pane behind this is hidden,
@@ -1364,28 +1607,39 @@ export function Classroom({
               the board is the tutor's working, not a shared scribble pad. */}
           {opened.board && (
             <div className={view === "board" ? "min-h-0 flex-1" : "hidden"}>
-              <Board room={room} roomId={roomId} canDraw={isTutor && canPublish} canPublish={canPublish} />
+              <Board
+                room={room}
+                roomId={roomId}
+                sessionId={sessionId}
+                canDraw={isTutor && canPublish}
+                canPublish={canPublish}
+                fullscreen={fullscreenControl}
+                flushRef={boardFlush}
+              />
             </div>
           )}
 
-          {opened.maths && (
-            <div className={view === "maths" ? "min-h-0 flex-1" : "hidden"}>
-              <MathsBoard room={room} canEdit={canPublish} />
-            </div>
-          )}
+          {/* These two listen from the start, like Polls: a curve or a question
+              sent before somebody had opened the tab never reached them. */}
+          <div className={view === "maths" ? "min-h-0 flex-1" : "hidden"}>
+            <MathsBoard room={room} canEdit={canPublish} shown={Boolean(opened.maths)} />
+          </div>
 
-          {opened.paper && (
-            <div className={view === "paper" ? "min-h-0 flex-1 overflow-y-auto" : "hidden"}>
-              <PastPaper room={room} roomId={roomId} role={role} canModerate={canModerate} />
-            </div>
-          )}
+          <div className={view === "paper" ? "min-h-0 flex-1 overflow-y-auto" : "hidden"}>
+            <PastPaper room={room} roomId={roomId} role={role} canModerate={canModerate} shown={Boolean(opened.paper)} />
+          </div>
 
           {/* Mounted once opened, like the board: the draft lives in component
               state between saves, and remounting would drop whatever has been
               typed since the last broadcast. */}
           {opened.iaee && (
             <div className={view === "iaee" ? "min-h-0 flex-1" : "hidden"}>
-              <IaEeDocument room={room} roomId={roomId} canEdit={canPublish} canRestore={canModerate} />
+              <IaEeDocument
+                room={room}
+                roomId={roomId}
+                canEdit={canPublish && (role === "tutor" || role === "student")}
+                canRestore={canModerate}
+              />
             </div>
           )}
 
@@ -1458,6 +1712,8 @@ export function Classroom({
                 }}
               >
                 {item.label}
+                {/* Not on the one being read. */}
+                {!(railOpen && rail === item.key) && <News count={item.news ?? 0} />}
               </button>
             ))}
           </div>
@@ -1489,6 +1745,9 @@ export function Classroom({
               canPublish={canPublish}
               nameOf={nameOf}
               tab={rail === "doubts" ? "doubts" : "chat"}
+              shown={railOpen}
+              onState={setPanel}
+              handRef={handRef}
             />
           </div>
 
@@ -1504,6 +1763,7 @@ export function Classroom({
                 participants={peers}
                 spotlight={spotlight}
                 onSpotlight={setSpotlight}
+                keysOn={railOpen}
               />
             </div>
           )}
@@ -1522,7 +1782,14 @@ export function Classroom({
             * that is not mounted is a message that does not exist.
             */}
           <div className={`min-h-0 flex-1 flex-col overflow-y-auto ${rail === "polls" ? "flex" : "hidden"}`}>
-            <Polls room={room} roomId={roomId} role={role} canModerate={canModerate} />
+            <Polls
+              room={room}
+              roomId={roomId}
+              role={role}
+              canModerate={canModerate}
+              keysOn={railOpen && rail === "polls"}
+              onAsked={onAsked}
+            />
           </div>
 
           {/**
@@ -1535,7 +1802,7 @@ export function Classroom({
            */}
           {isTutor && rail === "teach" && (
             <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
-              <InRoomNote roomId={roomId} sessionId={sessionId} role={role} />
+              <InRoomNote roomId={roomId} sessionId={sessionId} role={role} flushRef={noteFlush} />
               <AttendanceConfirm roomId={roomId} sessionId={sessionId} role={role} />
               <Recap roomId={roomId} sessionId={sessionId} role={role} />
             </div>
@@ -1551,39 +1818,88 @@ export function Classroom({
         </aside>
       </div>
 
-      <p className="text-center text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
-        <kbd className="ac-num">M</kbd> mute · <kbd className="ac-num">V</kbd> video ·{" "}
-        <kbd className="ac-num">S</kbd> share · <kbd className="ac-num">1</kbd>–
-        <kbd className="ac-num">5</kbd> people, board, graph, paper, IA/EE ·{" "}
-        <kbd className="ac-num">C</kbd>/<kbd className="ac-num">D</kbd>/<kbd className="ac-num">H</kbd>/
-        <kbd className="ac-num">P</kbd> chat, doubts, hands, polls
-        {isTutor && (
-          <>
-            {" "}
-            · <kbd className="ac-num">N</kbd> notes · <kbd className="ac-num">W</kbd> ops
-          </>
-        )}
-      </p>
-
-      <Controls
-        canPublish={canPublish}
-        canModerate={canModerate}
-        micOn={micOn}
-        camOn={camOn}
-        sharing={sharing}
-        connected={state === ConnectionState.Connected}
-        onToggleMic={toggleMic}
-        onToggleCam={toggleCam}
-        onToggleShare={toggleShare}
-        lowBandwidth={lowBandwidth}
-        autoLowBandwidth={autoLowBandwidth}
-        onToggleLowBandwidth={toggleLowBandwidth}
-        onLeave={leave}
-        onEndForAll={endForAll}
-        startsAt={startsAt}
-        endsAt={endsAt}
-      />
+      <div className={isFullscreen ? "hidden" : "contents"}>
+        <Controls
+          canPublish={canPublish}
+          canModerate={canModerate}
+          micOn={micOn}
+          camOn={camOn}
+          sharing={sharing}
+          connected={connected}
+          onToggleMic={toggleMic}
+          onToggleCam={toggleCam}
+          onToggleShare={toggleShare}
+          onToggleHand={isTutor ? undefined : toggleHand}
+          handUp={panel.handUp}
+          lowBandwidth={lowBandwidth}
+          autoLowBandwidth={autoLowBandwidth}
+          onToggleLowBandwidth={toggleLowBandwidth}
+          onLeave={leave}
+          onEndForAll={endForAll}
+          startsAt={startsAt}
+          endsAt={endsAt}
+        />
+      </div>
     </main>
+  );
+}
+
+/** How many there are to look at, beside the word they belong to. */
+function News({ count }: { count: number }) {
+  if (count === 0) return null;
+  return (
+    <span
+      className="ac-num ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full px-1 text-[length:var(--ac-text-xs)] leading-5"
+      style={{ background: "var(--ac-navy-500)", color: "#fff" }}
+    >
+      {count > 99 ? "99+" : count}
+      <span className="sr-only"> new</span>
+    </span>
+  );
+}
+
+/** A round button over the stage in full screen, where the bars are put away. */
+function Quick({
+  label,
+  on,
+  toggle,
+  news = 0,
+  onClick,
+  children,
+}: {
+  label: string;
+  on?: boolean;
+  /** As Controls' Button: pressed is said only where the label does not flip. */
+  toggle?: boolean;
+  news?: number;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={toggle ? Boolean(on) : undefined}
+      aria-label={news > 0 ? `${label}, ${news} new` : label}
+      title={label}
+      className="relative inline-flex h-11 w-11 items-center justify-center rounded-full border shadow-md"
+      style={{
+        borderColor: on ? "var(--ac-navy-500)" : "var(--ac-line-strong)",
+        background: on ? "var(--ac-navy-500)" : "var(--ac-surface)",
+        color: on ? "#fff" : "var(--ac-ink)",
+      }}
+    >
+      {children}
+      {news > 0 && (
+        <span
+          aria-hidden
+          className="ac-num absolute -right-1 -top-1 inline-flex min-w-5 items-center justify-center rounded-full border px-1 text-[length:var(--ac-text-xs)] leading-[1.125rem]"
+          style={{ background: "var(--ac-navy-500)", borderColor: "var(--ac-surface)", color: "#fff" }}
+        >
+          {news > 99 ? "99+" : news}
+        </span>
+      )}
+    </button>
   );
 }
 

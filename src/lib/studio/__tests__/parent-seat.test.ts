@@ -1,10 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * A parent's seat in their child's class: only for a child the family rules
  * grant them, never for an in-person class, the same refusal for a class that
  * is not theirs as for one that does not exist — and a seat, not a way in:
- * the parent still knocks (`needsAdmission`).
+ * the parent still knocks (`needsAdmission`). And it lasts only as long as the
+ * grant that earned it.
  */
 
 const db = vi.hoisted(() => ({
@@ -18,6 +19,7 @@ const db = vi.hoisted(() => ({
 vi.mock("@/lib/db", () => ({
   prisma: {
     teachingSession: { findUnique: vi.fn(async () => db.session) },
+    studioRoom: { findUnique: vi.fn(async () => (db.session ? { session: db.session } : null)) },
     studioParticipant: {
       createMany: vi.fn(async ({ data }: { data: Array<Record<string, unknown>> }) => {
         db.seats.push(...data);
@@ -39,8 +41,9 @@ vi.mock("../provision", () => ({
   isStudioNotMigrated: () => false,
 }));
 
-const { seatParent } = await import("../parent-seat");
+const { parentMayStay, seatParent } = await import("../parent-seat");
 const { needsAdmission } = await import("../tokens");
+const { loadChildren } = await import("@/lib/student/payments");
 
 beforeEach(() => {
   db.session = { studentId: "child-1", mode: "online" };
@@ -85,5 +88,53 @@ describe("seatParent", () => {
   it("says so on a database without the Studio tables", async () => {
     db.notMigrated = true;
     expect(await seatParent("sess-1", "parent-1")).toEqual({ ok: false, reason: "not-migrated" });
+  });
+});
+
+describe("parentMayStay", () => {
+  // A room of its own per test: a yes is kept for a minute.
+  beforeEach(() => {
+    vi.mocked(loadChildren).mockClear();
+    vi.useFakeTimers({ toFake: ["Date"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("holds while the link does, and asks for it once a minute", async () => {
+    expect(await parentMayStay("stay-1", "parent-1")).toBe(true);
+    expect(await parentMayStay("stay-1", "parent-1")).toBe(true);
+    expect(loadChildren).toHaveBeenCalledTimes(1);
+
+    vi.setSystemTime(Date.now() + 60_000);
+    expect(await parentMayStay("stay-1", "parent-1")).toBe(true);
+    expect(loadChildren).toHaveBeenCalledTimes(2);
+  });
+
+  it("ends within the minute of the parent leaving the family, or losing the classes scope", async () => {
+    expect(await parentMayStay("stay-2", "parent-1")).toBe(true);
+    db.children = [];
+    vi.setSystemTime(Date.now() + 60_000);
+    expect(await parentMayStay("stay-2", "parent-1")).toBe(false);
+
+    // A no is not kept: given back, it works on the next call.
+    db.children = [{ studentId: "child-1", allowed: ["classes", "attendance"] }];
+    expect(await parentMayStay("stay-2", "parent-1")).toBe(true);
+
+    db.children = [{ studentId: "child-1", allowed: ["money"] }];
+    vi.setSystemTime(Date.now() + 60_000);
+    expect(await parentMayStay("stay-2", "parent-1")).toBe(false);
+  });
+
+  it("says nothing for one parent or one room on the strength of another", async () => {
+    expect(await parentMayStay("stay-3", "parent-1")).toBe(true);
+    db.children = [];
+    expect(await parentMayStay("stay-3", "parent-2")).toBe(false);
+    expect(await parentMayStay("stay-4", "parent-1")).toBe(false);
+  });
+
+  it("is a no for a room that does not exist", async () => {
+    db.session = null;
+    expect(await parentMayStay("stay-5", "parent-1")).toBe(false);
   });
 });

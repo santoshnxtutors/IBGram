@@ -9,6 +9,7 @@ import {
   maySpotlight,
   nextSpotlight,
   parseModeration,
+  STAGE_VIEWS,
   spotlightStage,
 } from "../moderation";
 
@@ -193,7 +194,10 @@ describe("a malformed packet is dropped, never thrown", () => {
   });
 
   it("caps a long target rather than refusing it", () => {
-    expect(parseModeration({ kind: "hand.clear", target: "x".repeat(400) })?.target).toHaveLength(64);
+    expect(parseModeration({ kind: "hand.clear", target: "x".repeat(400) })).toEqual({
+      kind: "hand.clear",
+      target: "x".repeat(64),
+    });
   });
 
   it("ignores anything the body claims about the sender", () => {
@@ -205,5 +209,13 @@ describe("a malformed packet is dropped, never thrown", () => {
   it("round-trips through the wire", () => {
     const message = { kind: "spotlight", target: "s1" } as const;
     expect(parseModeration(JSON.parse(encodeModeration(message)))).toEqual(message);
+  });
+
+  it("reads the tab the tutor is on, and drops one this page does not have", () => {
+    for (const view of STAGE_VIEWS) {
+      expect(parseModeration(JSON.parse(encodeModeration({ kind: "stage", view })))).toEqual({ kind: "stage", view });
+    }
+    for (const view of ["payments", "", null, 1, ["board"]]) expect(parseModeration({ kind: "stage", view })).toBeNull();
+    expect(parseModeration({ kind: "stage" })).toBeNull();
   });
 });

@@ -41,7 +41,11 @@
  */
 export const MIN_PARTICIPANTS_FOR_BREAKOUTS = 3;
 
-/** Two is the fewest that is a split at all. Four matches the room's own cap. */
+/**
+ * Two is the fewest that is a split at all. Four is the most that can each
+ * have somebody in it: the room holds five (`ROOM_SETTINGS` in `provider.ts`),
+ * and the tutor is not put in a group.
+ */
 export const MIN_GROUPS = 2;
 export const MAX_GROUPS = 4;
 

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
+import { Gauge, Hand, LogOut, Mic, MicOff, MonitorOff, MonitorUp, PhoneOff, Video, VideoOff } from "lucide-react";
 import { LessonClock } from "./LessonClock";
 
 /**
@@ -31,6 +32,9 @@ type Props = {
   onToggleMic: () => void;
   onToggleCam: () => void;
   onToggleShare: () => void;
+  /** Their own hand. Absent for the tutor, who has nobody to raise it to. */
+  onToggleHand?: () => void;
+  handUp?: boolean;
   /**
    * No camera video in either direction. Offered to observers too: it is as
    * much about what somebody receives as about what they send.
@@ -40,7 +44,8 @@ type Props = {
   autoLowBandwidth?: boolean;
   onToggleLowBandwidth: () => void;
   onLeave: () => void;
-  onEndForAll: () => void;
+  /** Resolves when the class has ended, or when it could not be ended. */
+  onEndForAll: () => Promise<void>;
   /** The class's times, epoch ms, for the lesson clock. */
   startsAt?: number;
   endsAt?: number;
@@ -48,13 +53,19 @@ type Props = {
 
 function Button({
   label,
+  icon,
   active,
+  toggle,
   danger,
   disabled,
   onClick,
   title,
 }: {
   label: string;
+  /** The label stays the same on and off, so on is said as pressed. A label that flips (Mute/Unmute) says it itself. */
+  toggle?: boolean;
+  /** Beside the word, never instead of it. */
+  icon?: ReactNode;
   active?: boolean;
   danger?: boolean;
   disabled?: boolean;
@@ -68,8 +79,8 @@ function Button({
       title={title}
       onClick={onClick}
       disabled={disabled}
-      aria-pressed={active}
-      className="rounded-[var(--ac-radius-sm)] border px-4 py-2.5 text-[length:var(--ac-text-sm)] font-semibold transition-colors disabled:opacity-40"
+      aria-pressed={toggle ? Boolean(active) : undefined}
+      className="inline-flex items-center gap-1.5 rounded-[var(--ac-radius-sm)] border px-3 py-2.5 sm:gap-2 sm:px-4 text-[length:var(--ac-text-sm)] font-semibold transition-colors disabled:opacity-40"
       style={{
         borderColor: danger ? "var(--ac-danger)" : active ? "var(--ac-navy-500)" : "var(--ac-line-strong)",
         background: danger ? "var(--ac-danger-50)" : active ? "var(--ac-navy-500)" : "var(--ac-surface)",
@@ -78,6 +89,7 @@ function Button({
         minHeight: 44,
       }}
     >
+      {icon}
       {label}
     </button>
   );
@@ -93,6 +105,8 @@ export function Controls({
   onToggleMic,
   onToggleCam,
   onToggleShare,
+  onToggleHand,
+  handUp = false,
   lowBandwidth,
   autoLowBandwidth = false,
   onToggleLowBandwidth,
@@ -102,6 +116,9 @@ export function Controls({
   endsAt,
 }: Props) {
   const [confirmEnd, setConfirmEnd] = useState(false);
+  const [ending, setEnding] = useState(false);
+  /** No phone's browser can share a screen, and there the button did nothing when pressed. */
+  const canShare = typeof navigator.mediaDevices?.getDisplayMedia === "function";
 
   return (
     <div
@@ -113,6 +130,7 @@ export function Controls({
         <>
           <Button
             label={micOn ? "Mute" : "Unmute"}
+            icon={micOn ? <Mic aria-hidden size={16} /> : <MicOff aria-hidden size={16} />}
             active={micOn}
             disabled={!connected}
             onClick={onToggleMic}
@@ -123,6 +141,7 @@ export function Controls({
           {!lowBandwidth && (
             <Button
               label={camOn ? "Stop video" : "Start video"}
+              icon={camOn ? <Video aria-hidden size={16} /> : <VideoOff aria-hidden size={16} />}
               active={camOn}
               disabled={!connected}
               onClick={onToggleCam}
@@ -143,17 +162,29 @@ export function Controls({
             * visible, because the one thing the browser will not tell them is
             * what their notifications look like to a fourteen-year-old.
             */}
-          <Button
-            label={sharing ? "Stop sharing" : "Share an app"}
-            active={sharing}
-            disabled={!connected}
-            onClick={onToggleShare}
-            title={
-              sharing
-                ? "Stop showing the other app"
-                : "Show a PDF or another app. The board, graph and past paper are already shared — you do not need this for them."
-            }
-          />
+          {canShare && (
+            <Button
+              label={sharing ? "Stop sharing" : "Share an app"}
+              icon={sharing ? <MonitorOff aria-hidden size={16} /> : <MonitorUp aria-hidden size={16} />}
+              active={sharing}
+              disabled={!connected}
+              onClick={onToggleShare}
+              title={
+                sharing
+                  ? "Stop showing the other app"
+                  : "Show a PDF or another app. The board, graph and past paper are already shared — you do not need this for them."
+              }
+            />
+          )}
+          {onToggleHand && (
+            <Button
+              label={handUp ? "Lower hand" : "Raise hand"}
+              icon={<Hand aria-hidden size={16} />}
+              active={handUp}
+              disabled={!connected}
+              onClick={onToggleHand}
+            />
+          )}
         </>
       )}
 
@@ -172,6 +203,8 @@ export function Controls({
         */}
       <Button
         label="Low bandwidth"
+        toggle
+        icon={<Gauge aria-hidden size={16} />}
         active={lowBandwidth}
         onClick={onToggleLowBandwidth}
         title={
@@ -196,7 +229,7 @@ export function Controls({
 
       <span className="mx-1 hidden h-6 w-px sm:block" style={{ background: "var(--ac-line)" }} />
 
-      <Button label="Leave" onClick={onLeave} />
+      <Button label="Leave" icon={<LogOut aria-hidden size={16} />} onClick={onLeave} />
 
       {canModerate &&
         (confirmEnd ? (
@@ -204,11 +237,20 @@ export function Controls({
             <span className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
               End for everyone? This cannot be undone.
             </span>
-            <Button label="Yes, end it" danger onClick={onEndForAll} />
-            <Button label="Cancel" onClick={() => setConfirmEnd(false)} />
+            <Button
+              // The board's last save goes first, which on a slow line takes a moment.
+              label={ending ? "Ending…" : "Yes, end it"}
+              danger
+              disabled={ending}
+              onClick={() => {
+                setEnding(true);
+                void onEndForAll().finally(() => setEnding(false));
+              }}
+            />
+            <Button label="Cancel" disabled={ending} onClick={() => setConfirmEnd(false)} />
           </span>
         ) : (
-          <Button label="End class" danger onClick={() => setConfirmEnd(true)} />
+          <Button label="End class" icon={<PhoneOff aria-hidden size={16} />} danger onClick={() => setConfirmEnd(true)} />
         ))}
     </div>
   );

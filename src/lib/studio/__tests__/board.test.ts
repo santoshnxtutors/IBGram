@@ -4,12 +4,18 @@ import {
   type BoardElement,
   boardSignature,
   changedSince,
+  compact,
+  followView,
   forSnapshot,
+  nearEdge,
   outsideView,
-  packFrames,
+  parseBoardFrame,
+  parseViewFrame,
+  publishDelay,
   reconcile,
+  scrollbar,
+  strokesFrame,
   validateEmbeddable,
-  versionsOf,
   winner,
 } from "../board";
 
@@ -152,11 +158,6 @@ describe("changedSince", () => {
   it("sends everything when nothing has been seen", () => {
     expect(changedSince([el("a", 1), el("b", 1)], new Map())).toHaveLength(2);
   });
-
-  it("round-trips with versionsOf, so a broadcast settles", () => {
-    const current = [el("a", 5), el("b", 2)];
-    expect(changedSince(current, versionsOf(current))).toEqual([]);
-  });
 });
 
 describe("forSnapshot", () => {
@@ -173,13 +174,10 @@ describe("forSnapshot", () => {
 
 describe("catching up a peer who arrived late", () => {
   /**
-   * `Board.tsx` answers a `{ catchUp: true }` frame by republishing the whole
-   * scene in `CATCH_UP_CHUNK`-sized batches, because a worked page is far
-   * larger than `MAX_MESSAGE_BYTES`.
-   *
-   * That is only safe if `reconcile` is order-independent — the chunks are
-   * separate packets and nothing guarantees their order. These tests are the
-   * proof the chunking rests on; without them it is an assumption.
+   * Somebody who arrives late gets the scene in pieces: the answer to their
+   * catch-up as a stream, the stroke being drawn meanwhile as a packet, the
+   * saved copy from the server. Nothing guarantees which lands first, so
+   * `reconcile` has to give the same board whatever the order.
    */
   const scene = Array.from({ length: 95 }, (_, n) => ({
     id: `el-${n}`,
@@ -229,40 +227,71 @@ describe("catching up a peer who arrived late", () => {
   });
 });
 
-describe("packing a diff into frames", () => {
-  it("splits a big diff across frames that each fit, and drops nothing that fits", () => {
-    const strokes = Array.from({ length: 30 }, (_, i) => el(`s-${i}`, 1, 1, { points: "x".repeat(900) }));
-    const { frames, oversized } = packFrames(strokes, 14_000);
+describe("the order things sit on the board", () => {
+  const at = (id: string, index: string, version = 1) => el(id, version, 1, { index });
+  const ids = (list: readonly BoardElement[]) => list.map((element) => element.id);
 
-    expect(oversized).toEqual([]);
-    expect(frames.length).toBeGreaterThan(1);
-    for (const frame of frames) expect(new TextEncoder().encode(frame).byteLength).toBeLessThanOrEqual(14_000);
-    expect(frames.flatMap((frame) => (JSON.parse(frame) as BoardElement[]).map((e) => e.id))).toEqual(
-      strokes.map((s) => s.id),
-    );
+  it("follows the place each element carries, not the order it arrived in", () => {
+    // A label typed inside a box sits just above the box. Appended instead,
+    // Excalidraw re-numbered it, counted that as an edit, and the tutor's next
+    // change to it was lost on a coin toss.
+    expect(ids(reconcile([at("box", "a1"), at("arrow", "a3")], [at("label", "a2")]))).toEqual(["box", "label", "arrow"]);
   });
 
-  it("sets aside only the element too big for any frame", () => {
-    const huge = el("huge", 1, 1, { points: "é".repeat(8_000) });
-    const { frames, oversized } = packFrames([el("a", 1), huge, el("b", 1)], 14_000);
-
-    expect(oversized.map((e) => e.id)).toEqual(["huge"]);
-    expect(frames.map((frame) => (JSON.parse(frame) as BoardElement[]).map((e) => e.id))).toEqual([["a", "b"]]);
+  it("moves what was sent to the back", () => {
+    expect(ids(reconcile([at("a", "a1"), at("b", "a2")], [at("b", "Zz", 2)]))).toEqual(["b", "a"]);
   });
 
-  it("names the page on every frame when given one, and still keeps each frame under the limit", () => {
-    // Without the page, a viewer on page 1 drew page 2's strokes over it.
-    const strokes = Array.from({ length: 30 }, (_, i) => el(`s-${i}`, 1, 1, { points: "x".repeat(900) }));
-    const { frames } = packFrames(strokes, 14_000, "page-2");
+  it("is the same on both screens when two things claim one place", () => {
+    const one = [at("x", "a1")];
+    const two = [at("y", "a1")];
+    expect(ids(reconcile(one, two))).toEqual(ids(reconcile(two, one)));
+  });
+});
 
-    expect(frames.length).toBeGreaterThan(1);
-    for (const frame of frames) {
-      expect(new TextEncoder().encode(frame).byteLength).toBeLessThanOrEqual(14_000);
-      expect(JSON.parse(frame).page).toBe("page-2");
-    }
-    expect(frames.flatMap((frame) => (JSON.parse(frame).elements as BoardElement[]).map((e) => e.id))).toEqual(
-      strokes.map((s) => s.id),
+describe("what is sent for a stroke", () => {
+  it("keeps two decimals, which is more than anybody can see", () => {
+    const sent = compact(
+      el("a", 3, 7, { type: "freedraw", points: [[0, 0], [1.23456, 2.98765], [3.1, 4]], pressures: [0.123456, 0.5, 1] }),
     );
+    expect(sent).toMatchObject({ id: "a", version: 3, versionNonce: 7, type: "freedraw" });
+    expect(sent.points).toEqual([[0, 0], [1.23, 2.99], [3.1, 4]]);
+    expect(sent.pressures).toEqual([0.12, 0.5, 1]);
+  });
+
+  it("leaves a dot alone: it is two points a ten-thousandth of a pixel apart", () => {
+    const dot = el("dot", 1, 1, { type: "freedraw", points: [[0, 0], [0.0001, 0.0001]] });
+    expect(compact(dot)).toBe(dot);
+  });
+
+  it("sends an erased stroke as which one and which edit, and nothing it looked like", () => {
+    expect(compact(el("a", 4, 9, { isDeleted: true, points: Array(500).fill([1, 2]), text: "wrong" }))).toEqual({
+      id: "a",
+      version: 4,
+      versionNonce: 9,
+      isDeleted: true,
+    });
+  });
+
+  it("erases the copy held here, and adds nothing for a stroke that was never here", () => {
+    const gone = compact(el("a", 2, 1, { isDeleted: true }));
+    const [kept] = reconcile([el("a", 1, 1, { type: "freedraw", points: [[0, 0]] })], [gone]);
+    // Still an element Excalidraw can hold: it keeps its type and its points.
+    expect(kept).toMatchObject({ id: "a", version: 2, isDeleted: true, type: "freedraw", points: [[0, 0]] });
+    expect(reconcile([], [gone])).toEqual([]);
+  });
+
+  it("names the page, so page 2 is never drawn over page 1", () => {
+    const frame = JSON.parse(strokesFrame([el("a", 1, 1, { points: [[0, 0], [1.005, 2.22222], [3, 3]] })], "page-2"));
+    expect(frame.page).toBe("page-2");
+    expect(frame.elements[0].points[1][1]).toBe(2.22);
+    expect(parseBoardFrame(frame)).toMatchObject({ kind: "elements", page: "page-2", elements: [{ id: "a" }] });
+  });
+
+  it("slows down as the stroke grows, and never past a second", () => {
+    expect(publishDelay(500)).toBe(50);
+    expect(publishDelay(20_000)).toBe(500);
+    expect(publishDelay(5_000_000)).toBe(1_000);
   });
 });
 
@@ -328,5 +357,104 @@ describe("outsideView", () => {
     expect(outsideView([stroke(346, 128, { isDeleted: true })], phone)).toBe(false);
     expect(outsideView([stroke(346, 128)], { ...phone, zoom: { value: 0.5 } })).toBe(false);
     expect(outsideView([stroke(20, 20)], { ...phone, scrollX: -200 })).toBe(true);
+  });
+});
+
+describe("seeing what the tutor sees", () => {
+  // The tutor: a 1200 x 800 board at zoom 1, scrolled 1000 down the page.
+  const view = { page: "page-1", x: 0, y: 1000, width: 1200, height: 800, zoom: 1 };
+  /** What a screen set to `at` shows of the board. */
+  const shown = (at: { scrollX: number; scrollY: number; zoom: number }, screen: { width: number; height: number }) => ({
+    left: -at.scrollX,
+    top: -at.scrollY,
+    right: -at.scrollX + screen.width / at.zoom,
+    bottom: -at.scrollY + screen.height / at.zoom,
+  });
+
+  it("shows all of it on a laptop, whatever the shape of the window", () => {
+    for (const screen of [{ width: 1200, height: 800 }, { width: 900, height: 700 }, { width: 2400, height: 900 }]) {
+      const box = shown(followView(view, screen), screen);
+      expect(box.left).toBeLessThanOrEqual(0.001);
+      expect(box.top).toBeLessThanOrEqual(1000.001);
+      expect(box.right).toBeGreaterThanOrEqual(1199.999);
+      expect(box.bottom).toBeGreaterThanOrEqual(1799.999);
+      // Centred: as much to spare on one side as on the other.
+      expect(-box.left).toBeCloseTo(box.right - 1200);
+      expect(1000 - box.top).toBeCloseTo(box.bottom - 1800);
+    }
+  });
+
+  it("stays readable on a phone, and follows the pointer inside the tutor's view", () => {
+    const phone = { width: 336, height: 340 };
+    const corner = followView(view, phone);
+    expect(corner.zoom).toBe(0.5);
+    expect(shown(corner, phone)).toMatchObject({ left: 0, top: 1000 });
+
+    const box = shown(followView(view, phone, { x: 700, y: 1400 }), phone);
+    expect((box.left + box.right) / 2).toBeCloseTo(700);
+    expect((box.top + box.bottom) / 2).toBeCloseTo(1400);
+
+    // A pointer in the far corner: the phone stops at the edge of the tutor's view.
+    expect(shown(followView(view, phone, { x: 1200, y: 1800 }), phone)).toMatchObject({ right: 1200, bottom: 1800 });
+  });
+
+  it("stays inside Excalidraw's own zoom limits", () => {
+    expect(followView({ ...view, width: 1e6, height: 1e6, zoom: 0.01 }, { width: 336, height: 340 }).zoom).toBe(0.1);
+    expect(followView({ ...view, width: 1, height: 1, zoom: 1 }, { width: 1200, height: 800 }).zoom).toBe(30);
+  });
+
+  it("knows when the writing is about to leave the screen", () => {
+    const screen = { scrollX: 0, scrollY: -1000, zoom: { value: 0.5 }, width: 336, height: 340 };
+    expect(nearEdge({ x: 336, y: 1340 }, screen)).toBe(false);
+    expect(nearEdge({ x: 660, y: 1340 }, screen)).toBe(true);
+    expect(nearEdge({ x: 336, y: 1010 }, screen)).toBe(true);
+    expect(nearEdge({ x: 5000, y: 1340 }, screen)).toBe(true);
+  });
+
+  it("reads a view and a pointer, and drops anything that would blank a canvas", () => {
+    expect(parseViewFrame({ view })).toEqual({ view });
+    expect(parseViewFrame({ pointer: { page: "page-1", x: 1, y: 2, laser: true } })).toEqual({
+      pointer: { page: "page-1", x: 1, y: 2, laser: true, down: false },
+    });
+    for (const bad of [
+      null,
+      "view",
+      [],
+      {},
+      { view: null },
+      { view: { ...view, zoom: 0 } },
+      { view: { ...view, width: -1 } },
+      { view: { ...view, height: "800" } },
+      { view: { ...view, x: null } },
+      { view: { ...view, page: "" } },
+      { view: { ...view, page: "p".repeat(65) } },
+      { pointer: { page: "page-1", x: "1", y: 2 } },
+      { pointer: { x: 1, y: 2 } },
+    ]) {
+      expect(parseViewFrame(bad), JSON.stringify(bad)).toBeNull();
+    }
+  });
+});
+
+describe("the scrollbar", () => {
+  const screen = { scrollX: 0, scrollY: 0, zoom: { value: 1 }, width: 1000, height: 600 };
+  const box = (y: number, height: number, rest: Record<string, unknown> = {}) => el("b", 1, 1, { x: 0, y, width: 10, height, ...rest });
+
+  it("always has one more screenful to go", () => {
+    expect(scrollbar([], screen, "y")).toEqual({ at: 0, size: 0.5, span: 1200 });
+    const down = scrollbar([], { ...screen, scrollY: -6000 }, "y");
+    expect(down.at + down.size).toBeLessThan(1);
+    expect(down.at).toBeGreaterThan(0.8);
+  });
+
+  it("covers everything drawn, above the top included, and not what was erased", () => {
+    expect(scrollbar([box(2000, 400)], screen, "y").span).toBe(3000);
+    expect(scrollbar([box(-900, 100)], screen, "y")).toEqual({ at: 900 / 2100, size: 600 / 2100, span: 2100 });
+    expect(scrollbar([box(9000, 100, { isDeleted: true })], screen, "y").span).toBe(1200);
+  });
+
+  it("counts in board distance when zoomed, across as well as down", () => {
+    expect(scrollbar([], { ...screen, zoom: { value: 0.5 } }, "y").span).toBe(2400);
+    expect(scrollbar([], { ...screen, scrollX: 500 }, "x")).toEqual({ at: 0, size: 0.4, span: 2500 });
   });
 });

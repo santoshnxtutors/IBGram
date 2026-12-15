@@ -268,3 +268,45 @@ export function compile(input: string): (x: number) => number {
   const tree = parse(input);
   return (x: number) => evaluate(tree, x);
 }
+
+/* ---------------------------------------------------------- the shared graph */
+
+/** Distinguishable in both themes, and from each other. One each, so also the most curves a graph holds. */
+export const CURVE_COLOURS: readonly string[] = ["#2563eb", "#dc2626", "#059669", "#d97706", "#7c3aed"];
+
+export type Curve = { id: string; expression: string; colour: string };
+
+/**
+ * Everything plotted, and how many changes it has seen. The whole list rather
+ * than a diff: there are at most five, and a diff protocol for five items is
+ * complexity with nothing to show. The count is what tells two people who were
+ * apart for a minute whose list is the newer.
+ */
+export type Graph = { v: number; curves: Curve[] };
+
+/**
+ * Read a graph off the wire, or null.
+ *
+ * Anybody in the room may send one, and every field of it is put on the page.
+ * An expression that was an object took the whole classroom down with it, and
+ * a colour is a CSS value, which can fetch a URL.
+ */
+export function readGraph(raw: unknown): Graph | null {
+  const { v, curves } = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  if (!Number.isSafeInteger(v) || (v as number) < 1 || !Array.isArray(curves)) return null;
+  const kept = new Map<string, Curve>();
+  for (const item of curves.slice(0, CURVE_COLOURS.length) as unknown[]) {
+    const { id, expression, colour } = (item && typeof item === "object" ? item : {}) as Record<string, unknown>;
+    if (typeof id !== "string" || !id || id.length > 64) continue;
+    if (typeof expression !== "string" || !expression || expression.length > 500) continue;
+    if (typeof colour !== "string" || !CURVE_COLOURS.includes(colour)) continue;
+    kept.set(id, { id, expression, colour });
+  }
+  return { v: v as number, curves: [...kept.values()] };
+}
+
+/** Is `theirs` the one to show? The newer, or of two made at the same moment the same one on both screens. */
+export function replacesGraph(mine: Graph, theirs: Graph): boolean {
+  if (theirs.v !== mine.v) return theirs.v > mine.v;
+  return JSON.stringify(theirs.curves) > JSON.stringify(mine.curves);
+}

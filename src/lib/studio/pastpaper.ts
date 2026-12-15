@@ -339,7 +339,9 @@ export const EMPTY_VIEW: PaperView = { question: null, markscheme: null };
  *
  * - **`open` clears the markscheme.** Pulling up question 4 must not leave
  *   question 3's answers on the screen. This is the rule that makes "released"
- *   per-question rather than a mode the room is stuck in.
+ *   per-question rather than a mode the room is stuck in. The SAME question
+ *   again is the tutor's screen coming back from a drop or a reload, and takes
+ *   nothing away: a released markscheme cannot be unsent.
  * - **A `release` is dropped unless it names the open question.** A late or
  *   replayed frame cannot paint answers for a question nobody is looking at,
  *   and a markscheme arriving before any question is ignored outright.
@@ -348,7 +350,10 @@ export const EMPTY_VIEW: PaperView = { question: null, markscheme: null };
 export function applyFrame(view: PaperView, frame: PaperFrame): PaperView {
   switch (frame.t) {
     case "open":
-      return { question: frame.question, markscheme: null };
+      return {
+        question: frame.question,
+        markscheme: view.question?.id === frame.question.id ? view.markscheme : null,
+      };
     case "release":
       if (!view.question || view.question.id !== frame.markscheme.questionId) return view;
       return { question: view.question, markscheme: frame.markscheme };

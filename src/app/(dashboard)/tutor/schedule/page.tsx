@@ -6,6 +6,7 @@ import { BookingsPanel } from "@/components/dashboard/BookingsPanel";
 import { NotWhileViewing } from "@/components/dashboard/ViewingAs";
 import { EmptyInvite, NotMigrated, PageTitle, Section, tutorButton } from "@/components/tutor";
 import { startOfLocalDay } from "@/lib/sessions/holidays";
+import { studentZones } from "@/lib/sessions/student-zones";
 import { inZone } from "@/lib/sessions/timezone";
 
 import { ScheduleClass, type BookableStudent } from "./ScheduleClass";
@@ -88,9 +89,16 @@ export default async function TutorSchedulePage({
   // `?book=<studentId>` (from the roster, a student's record or the assignment
   // email) opens the form on that student; `?book=open` just opens it.
   const book = one(params.book);
-  const students: BookableStudent[] = (roster?.rows ?? [])
-    .filter((row) => row.status === "active" || row.id === book)
-    .map((row) => ({ id: row.id, name: row.displayName, subject: row.subject, left: row.pack?.left ?? null }));
+  const bookable = (roster?.rows ?? []).filter((row) => row.status === "active" || row.id === book);
+  // Where each student is, so the form can show the class on their clock too.
+  const zones = await studentZones(bookable.map((row) => row.id));
+  const students: BookableStudent[] = bookable.map((row) => ({
+    id: row.id,
+    name: row.displayName,
+    subject: row.subject,
+    left: row.pack?.left ?? null,
+    zone: zones.get(row.id) ?? null,
+  }));
   const today = scope ? inZone(new Date(), scope.timezone).date : on;
   const tomorrow = new Date(Date.parse(`${today}T00:00:00.000Z`) + DAY_MS).toISOString().slice(0, 10);
 

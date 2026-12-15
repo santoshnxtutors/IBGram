@@ -1,13 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { type MutableRefObject, type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { ConnectionState, type Room, RoomEvent } from "livekit-client";
+import { ChevronLeft, ChevronRight, Plus, Tag, X } from "lucide-react";
 
-import { BOARD_TOPIC, type BoardElement, MAX_MESSAGE_BYTES, parseBoardFrame } from "@/lib/studio/board";
+import { BOARD_TOPIC, type BoardElement, MAX_MESSAGE_BYTES, compact, parseBoardFrame } from "@/lib/studio/board";
+import { isField } from "@/lib/studio/keys";
 import { fromTutor } from "@/lib/studio/moderation";
 import {
   type BoardPage,
   FIRST_PAGE_ID,
+  MAX_TEMPLATES,
   type Template,
   addPage,
   isTagged,
@@ -16,13 +19,14 @@ import {
   pagesFrame,
   parsePagesFrame,
   reconcilePages,
-  setPageElements,
   sortTemplates,
   tagLabel,
   tagPage,
   templateFrom,
   visiblePages,
 } from "@/lib/studio/pages";
+import { reloadIfDeployed } from "@/lib/studio/poll";
+import { recall, remember } from "@/lib/studio/remember";
 
 import {
   addPageAction,
@@ -32,6 +36,8 @@ import {
   syllabusSuggestionsAction,
   tagPageAction,
 } from "./pages-actions";
+import type { KeptPage } from "./save-board";
+import { say } from "./useRetell";
 
 /**
  * The page rail: multi-page board, a syllabus tag per page, saved templates.
@@ -79,6 +85,18 @@ const TOPIC = "pages";
  * render or initial state, where it would mismatch on hydration. */
 const nonce = () => Math.floor(Math.random() * 2 ** 31);
 
+const ALL_PAGES_USED = "That is as many pages as one lesson holds. Start a new board next class.";
+
+type Sender = { identity?: string; attributes?: Readonly<Record<string, string>> };
+
+/** What the board asks of the rail. */
+export type Rail = {
+  /** Turn to a page because the tutor has. */
+  open: (id: string) => void;
+  /** Put back the pages this class has used, which a reload forgot. Returns the one that will be open. */
+  restore: (pages: readonly KeptPage[]) => string;
+};
+
 type Props = {
   room: Room;
   roomId: string;
@@ -89,19 +107,51 @@ type Props = {
   /**
    * The open page's live strokes, from the board.
    *
-   * Passed in rather than read, so that switching pages stores what is
-   * currently drawn and "Save as template" captures what is on screen now.
+   * A getter rather than a value, so that switching pages stores what is
+   * drawn this instant and "Save as template" captures what is on screen
+   * now — without the rail re-rendering on every pointer move.
    */
-  elements: readonly BoardElement[];
-  /** Fires when a different page opens, with the strokes to put on the board. */
-  onOpenPage: (page: BoardPage) => void;
+  getElements: () => readonly BoardElement[];
+  /**
+   * Fires when a different page opens, with whatever came with it (a
+   * template's strokes). `own` when the person at this screen turned to it,
+   * and not the tutor for them. The board keeps every page's own strokes.
+   */
+  onOpenPage: (page: BoardPage, own: boolean) => void;
+  /** Whose word on the pages is taken: the tutor's, and answers to this screen's own catch-up. */
+  trusts?: (sender?: Sender) => boolean;
+  /** Filled with what the board may ask of the rail. */
+  railRef?: MutableRefObject<Rail | null>;
+  /** The board's own buttons (grid, fit, full board), at the end of the row. */
+  tools?: ReactNode;
 };
 
-export function BoardPages({ room, roomId, canEdit, canPublish = canEdit, elements, onOpenPage }: Props) {
+export function BoardPages({
+  room,
+  roomId,
+  canEdit,
+  canPublish = canEdit,
+  getElements,
+  onOpenPage,
+  trusts = fromTutor,
+  railRef,
+  tools,
+}: Props) {
   const [pages, setPages] = useState<BoardPage[]>(() =>
     addPage([], { id: FIRST_PAGE_ID, versionNonce: 0 }),
   );
-  const [currentId, setCurrentId] = useState(FIRST_PAGE_ID);
+  /**
+   * A tutor who reloads comes back to the page they were on, rather than
+   * pulling the class to page 1 with them. Until that page arrives, from
+   * somebody in the room or from the last save, page 1 stands in for it.
+   */
+  const pageKey = `ibgram.studio.page.${roomId}`;
+  const [currentId, setCurrentId] = useState(() => (canEdit && recall(pageKey)) || FIRST_PAGE_ID);
+  useEffect(() => {
+    if (canEdit) remember(pageKey, currentId);
+  }, [canEdit, pageKey, currentId]);
+  /** The tutor turned to this page, not the person at this screen. */
+  const led = useRef(false);
 
   const [subject, setSubject] = useState("");
   const [reference, setReference] = useState("");
@@ -110,6 +160,8 @@ export function BoardPages({ room, roomId, canEdit, canPublish = canEdit, elemen
   const [syllabus, setSyllabus] = useState<{ topic: string; unit: string | null }[]>([]);
   const syllabusListId = useId();
   const [templateName, setTemplateName] = useState("");
+  /** The tag-and-templates panel, floating over the board rather than pushing it down. */
+  const [panelOpen, setPanelOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -127,16 +179,7 @@ export function BoardPages({ room, roomId, canEdit, canPublish = canEdit, elemen
    */
   const send = useCallback(
     (frame: string, to?: string) => {
-      const body = new TextEncoder().encode(frame);
-      if (body.byteLength > MAX_MESSAGE_BYTES) return;
-      // Not while the connection is down: LiveKit logs the refusal to the console
-      // itself, whatever catches it, and the catch-up resends what was missed.
-      if (room.state !== ConnectionState.Connected) return;
-      void room.localParticipant.publishData(body, {
-        reliable: true,
-        topic: TOPIC,
-        ...(to ? { destinationIdentities: [to] } : {}),
-      }).catch(() => undefined);
+      if (new TextEncoder().encode(frame).byteLength <= MAX_MESSAGE_BYTES) say(room, TOPIC, frame, to);
     },
     [room],
   );
@@ -161,7 +204,7 @@ export function BoardPages({ room, roomId, canEdit, canPublish = canEdit, elemen
   useEffect(() => {
     const onData = (
       payload: Uint8Array,
-      participant: { identity?: string; attributes?: Readonly<Record<string, string>> } | undefined,
+      participant: Sender | undefined,
       _k: unknown,
       topic?: string,
     ) => {
@@ -191,32 +234,66 @@ export function BoardPages({ room, roomId, canEdit, canPublish = canEdit, elemen
       const frame = parsePagesFrame(raw);
       if (!frame) return;
       const incoming = frame.pages;
-      if (incoming) setPages((current) => reconcilePages(current, incoming));
+      if (incoming && trusts(participant)) setPages((current) => reconcilePages(current, incoming));
       // The class follows the tutor's page. The tutor follows nobody.
-      if (frame.open && !canEdit && fromTutor(participant)) setCurrentId(frame.open);
+      if (frame.open && !canEdit && fromTutor(participant)) {
+        led.current = true;
+        setCurrentId(frame.open);
+      }
     };
 
     room.on(RoomEvent.DataReceived, onData);
     return () => {
       room.off(RoomEvent.DataReceived, onData);
     };
-  }, [room, canEdit, canPublish, send]);
+  }, [room, canEdit, canPublish, send, trusts]);
 
   /**
-   * A tutor who arrives, or reloads mid-lesson, starts on page 1, and the
-   * class turns there with them. Without this a reloaded tutor drew on page 1
-   * while the class stayed on the page they had been on, and saw none of it.
+   * A tutor who arrives says which page they are on, and the class turns
+   * there. And again whenever the connection comes back, with the rail: a page
+   * added while it was down reached nobody, and the class sat on the last one.
    */
   useEffect(() => {
     if (!canEdit) return;
-    const announce = () => send(pagesFrame(null, FIRST_PAGE_ID));
+    const announce = () => send(pagesFrame(rail.current.pages, rail.current.currentId));
     // Now if the room is up, else the moment it first connects.
     if (room.state === ConnectionState.Connected) announce();
     room.on(RoomEvent.Connected, announce);
+    room.on(RoomEvent.Reconnected, announce);
     return () => {
       room.off(RoomEvent.Connected, announce);
+      room.off(RoomEvent.Reconnected, announce);
     };
   }, [room, canEdit, send]);
+
+  useEffect(() => {
+    if (!railRef) return;
+    railRef.current = {
+      open: (id) => {
+        led.current = true;
+        setCurrentId(id);
+      },
+      restore: (kept) => {
+        // At version 1, so whatever anybody still in the room knows about a page is newer than this.
+        const back = kept.map(({ pageId, tag }, index) => ({
+          id: pageId,
+          version: 1,
+          versionNonce: 1,
+          seq: index + 1,
+          tag,
+          elements: [],
+        }));
+        setPages((current) => reconcilePages(current, back));
+        const next = reconcilePages(rail.current.pages, back);
+        publish(next, rail.current.currentId);
+        const shown = visiblePages(next);
+        return (shown.find((page) => page.id === rail.current.currentId) ?? shown[0])?.id ?? FIRST_PAGE_ID;
+      },
+    };
+    return () => {
+      railRef.current = null;
+    };
+  }, [railRef, publish]);
 
   /* ------------------------------------------------ tell the board what to show */
 
@@ -224,8 +301,21 @@ export function BoardPages({ room, roomId, canEdit, canPublish = canEdit, elemen
   useEffect(() => {
     if (!open || reported.current === open.id) return;
     reported.current = open.id;
-    onOpenPage(open);
+    onOpenPage(open, !led.current);
   }, [open, onOpenPage]);
+
+  /**
+   * Keep the open page's tab in sight on a long rail. By hand, because
+   * `scrollIntoView` scrolls the window too: a student reading the chat on a
+   * phone would be pulled up to the board at every turn of the page.
+   */
+  const row = useRef<HTMLDivElement>(null);
+  const openPageId = open?.id;
+  useEffect(() => {
+    const tab = row.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!row.current || !tab) return;
+    row.current.scrollLeft = tab.offsetLeft - row.current.offsetLeft - (row.current.clientWidth - tab.offsetWidth) / 2;
+  }, [openPageId]);
 
   /**
    * The tag inputs follow the open page, so they never show another page's tag.
@@ -267,96 +357,127 @@ export function BoardPages({ room, roomId, canEdit, canPublish = canEdit, elemen
 
   /* ----------------------------------------------------------- the mutations */
 
-  /** Store what is drawn on the open page before leaving it. */
-  const keeping = useCallback(
-    () => (open ? setPageElements(pages, open.id, elements) : pages),
-    [pages, open, elements],
+  /** Said in the panel, which opens for it: behind a closed one, the button just did nothing. */
+  const refuse = useCallback((why: string) => {
+    setNotice(null);
+    setError(why);
+    setPanelOpen(true);
+  }, []);
+
+  /** Say it is done once the server has said so, and not before. */
+  const report = useCallback(
+    async (work: Promise<{ ok: boolean } | void>, done: string, failed: string) => {
+      const ok = await work.then(
+        (answer) => answer?.ok !== false,
+        (error) => {
+          reloadIfDeployed(error);
+          return false;
+        },
+      );
+      if (ok) setNotice(done);
+      else refuse(failed);
+      return ok;
+    },
+    [refuse],
   );
 
   const select = useCallback(
     (id: string) => {
-      setPages(keeping());
+      led.current = false;
       setCurrentId(id);
       // The tutor's turn of the page is the class's (a no-op for anybody else).
       publish(null, id);
     },
-    [keeping, publish],
+    [publish],
+  );
+
+  /** One page on or back, from the page that is showing. */
+  const step = useCallback(
+    (by: 1 | -1) => select(pageAfter(pages, openPageId ?? currentId, by)),
+    [select, pages, openPageId, currentId],
   );
 
   const add = useCallback(() => {
     if (!canEdit) return;
     const id = crypto.randomUUID();
-    const kept = keeping();
-    const next = addPage(kept, { id, versionNonce: nonce() });
-    if (next.length === kept.length) {
-      setError("That is as many pages as one lesson holds. Start a new board next class.");
-      return;
-    }
+    const next = addPage(pages, { id, versionNonce: nonce() });
+    if (next.length === pages.length) return refuse(ALL_PAGES_USED);
     setError(null);
     setPages(next);
     setCurrentId(id);
     publish(next, id);
     const seq = next.find((page) => page.id === id)?.seq ?? next.length;
     void addPageAction({ roomId, pageId: id, seq });
-  }, [canEdit, keeping, publish, roomId]);
+  }, [canEdit, pages, publish, refuse, roomId]);
 
   const commitTag = useCallback(() => {
     if (!canEdit || !open) return;
     // Through the pure rule rather than by hand, so the version bump and the
     // ceilings are the same ones the merge and the server action apply.
-    const next = tagPage(keeping(), open.id, { subject, reference }, nonce());
+    const next = tagPage(pages, open.id, { subject, reference }, nonce());
     setPages(next);
     publish(next, null);
     setError(null);
-    setNotice(`Page ${ordered.findIndex((page) => page.id === open.id) + 1} tagged.`);
-    void tagPageAction({ roomId, pageId: open.id, subject, reference });
-  }, [canEdit, open, keeping, subject, reference, publish, ordered, roomId]);
+    const number = ordered.findIndex((page) => page.id === open.id) + 1;
+    void report(
+      tagPageAction({ roomId, pageId: open.id, subject, reference }),
+      `Page ${number} tagged.`,
+      `The class can see the tag on page ${number}, but it was not saved to the class record. Press Tag again.`,
+    );
+  }, [canEdit, open, pages, subject, reference, publish, ordered, report, roomId]);
 
   const saveTemplate = useCallback(() => {
     if (!canEdit || !open) return;
     const template = templateFrom(
-      { ...open, elements: [...elements] },
+      { ...open, elements: getElements().map(compact) },
       { id: crypto.randomUUID(), name: templateName, savedAt: Date.now() },
     );
-    if (!template) {
-      setError("Give the template a name, so the keypad can find it again.");
-      return;
+    if (!template) return refuse("Give the template a name, so the keypad can find it again.");
+    if (templates.length >= MAX_TEMPLATES) {
+      return refuse(`Your library holds ${MAX_TEMPLATES} templates. Delete one to make room for this page.`);
     }
     setError(null);
     setTemplates((current) => sortTemplates([template, ...current]));
     setTemplateName("");
-    setNotice(`Saved "${template.name}".`);
-    void saveTemplateAction({
-      roomId,
-      templateId: template.id,
-      name: template.name,
-      subject: template.tag.subject,
-      reference: template.tag.reference,
-      elements: template.elements,
+    void report(
+      saveTemplateAction({
+        roomId,
+        templateId: template.id,
+        name: template.name,
+        subject: template.tag.subject,
+        reference: template.tag.reference,
+        elements: template.elements,
+      }),
+      `Saved "${template.name}".`,
+      `"${template.name}" was not saved. Try again, or save a page with less on it.`,
+    ).then((ok) => {
+      if (!ok) setTemplates((current) => current.filter((item) => item.id !== template.id));
     });
-  }, [canEdit, open, elements, templateName, roomId]);
+  }, [canEdit, open, getElements, templateName, templates, refuse, report, roomId]);
 
   const removeTemplate = useCallback(
     (template: Template) => {
       if (!canEdit) return;
       if (!window.confirm(`Delete the template "${template.name}"? This cannot be undone.`)) return;
+      setError(null);
       setTemplates((current) => current.filter((item) => item.id !== template.id));
-      setNotice(`Deleted "${template.name}".`);
-      void deleteTemplateAction({ roomId, templateId: template.id });
+      void report(
+        deleteTemplateAction({ roomId, templateId: template.id }),
+        `Deleted "${template.name}".`,
+        `"${template.name}" was not deleted. Try again.`,
+      ).then((ok) => {
+        if (!ok) setTemplates((current) => sortTemplates([template, ...current]));
+      });
     },
-    [canEdit, roomId],
+    [canEdit, report, roomId],
   );
 
   const insert = useCallback(
     (template: Template) => {
       if (!canEdit) return;
       const id = crypto.randomUUID();
-      const kept = keeping();
-      const next = pageFromTemplate(kept, template, { id, versionNonce: nonce() });
-      if (next.length === kept.length) {
-        setError("That is as many pages as one lesson holds. Start a new board next class.");
-        return;
-      }
+      const next = pageFromTemplate(pages, template, { id, versionNonce: nonce() });
+      if (next.length === pages.length) return refuse(ALL_PAGES_USED);
       setError(null);
       setPages(next);
       setCurrentId(id);
@@ -371,29 +492,26 @@ export function BoardPages({ room, roomId, canEdit, canPublish = canEdit, elemen
         reference: template.tag.reference,
       });
     },
-    [canEdit, keeping, publish, roomId],
+    [canEdit, pages, publish, refuse, roomId],
   );
 
   /* -------------------------------------------------------------- keystrokes */
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.shiftKey) return;
-
-      const target = event.target as HTMLElement | null;
-      if (target) {
-        const tag = target.tagName;
-        if (tag === "INPUT" || tag === "TEXTAREA" || target.isContentEditable) return;
-      }
+      if (event.key === "Escape") setPanelOpen(false);
+      if (event.ctrlKey || event.metaKey || event.shiftKey || isField(event.target)) return;
 
       if (!event.altKey && (event.key === "[" || event.key === "]")) {
         event.preventDefault();
-        select(pageAfter(pages, currentId, event.key === "]" ? 1 : -1));
+        step(event.key === "]" ? 1 : -1);
         return;
       }
 
-      if (event.altKey && /^[1-9]$/.test(event.key)) {
-        const template = templates[Number(event.key) - 1];
+      // By where the key is first: Option and 1 on a Mac types a "¡".
+      const digit = /^Digit([1-9])$/.exec(event.code)?.[1] ?? event.key;
+      if (event.altKey && /^[1-9]$/.test(digit)) {
+        const template = templates[Number(digit) - 1];
         if (!template) return;
         event.preventDefault();
         insert(template);
@@ -404,89 +522,154 @@ export function BoardPages({ room, roomId, canEdit, canPublish = canEdit, elemen
     return () => {
       window.removeEventListener("keydown", onKey);
     };
-  }, [pages, currentId, templates, select, insert]);
+  }, [templates, step, insert]);
 
   /* -------------------------------------------------------------------- view */
 
   const openNumber = open ? ordered.findIndex((page) => page.id === open.id) + 1 : 0;
 
+  const panelId = useId();
+  const nav =
+    "inline-flex shrink-0 items-center justify-center rounded-[var(--ac-radius-sm)] border text-[length:var(--ac-text-sm)] disabled:opacity-40";
+  const navStyle = {
+    minHeight: 44,
+    minWidth: 44,
+    borderColor: "var(--ac-line)",
+    background: "var(--ac-surface)",
+    color: "var(--ac-ink-2)",
+  };
+
   return (
     <section
-      className="rounded-[var(--ac-radius)] border"
+      className="relative shrink-0 rounded-[var(--ac-radius)] border"
       style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface)" }}
       aria-label="Board pages"
     >
-      {/* The rail. Always visible, scrolls sideways at 360px. */}
-      <div className="flex items-center gap-2 overflow-x-auto p-2">
-        <ul className="flex shrink-0 items-center gap-1.5" role="tablist" aria-label="Pages">
-          {ordered.map((page, index) => {
-            const isOpen = page.id === open?.id;
-            return (
-              <li key={page.id}>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={isOpen}
-                  aria-label={
-                    isTagged(page.tag)
-                      ? `Page ${index + 1}, tagged ${tagLabel(page.tag)}`
-                      : `Page ${index + 1}, untagged`
-                  }
-                  onClick={() => select(page.id)}
-                  className="ac-num rounded-[var(--ac-radius-sm)] border px-3 text-[length:var(--ac-text-sm)]"
-                  style={{
-                    minHeight: 44,
-                    minWidth: 44,
-                    borderColor: isOpen ? "var(--ac-navy-500)" : "var(--ac-line-strong)",
-                    background: isOpen ? "var(--ac-navy-50)" : "var(--ac-surface)",
-                    color: "var(--ac-ink)",
-                    fontWeight: isOpen ? 600 : 400,
-                  }}
-                >
-                  {index + 1}
-                  {/* Colour never carries meaning alone: the dot has a word in
-                      the accessible name above it. */}
-                  {isTagged(page.tag) ? (
-                    <span aria-hidden className="ml-1" style={{ color: "var(--ac-warn)" }}>
-                      •
-                    </span>
-                  ) : null}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-
-        {canEdit ? (
+      {/* One slim row, so the board keeps the height. The pages scroll
+          sideways at 360px rather than wrapping; the board's own buttons stay
+          put, or "Full board" is off the edge of the phone that needs it. */}
+      <div className="flex items-center gap-1.5 p-1.5">
+        <div ref={row} className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:thin]">
           <button
             type="button"
-            onClick={add}
-            className="shrink-0 rounded-[var(--ac-radius-sm)] px-3 text-[length:var(--ac-text-sm)] font-semibold"
-            style={{ minHeight: 44, background: "var(--ac-navy-500)", color: "#fff" }}
+            onClick={() => step(-1)}
+            disabled={openNumber <= 1}
+            aria-label="Previous page ([)"
+            title="Previous page ( [ )"
+            className={nav}
+            style={navStyle}
           >
-            Add page
+            <ChevronLeft aria-hidden size={18} />
           </button>
-        ) : null}
+          <ul className="flex shrink-0 items-center gap-1" role="tablist" aria-label="Pages">
+            {ordered.map((page, index) => {
+              const isOpen = page.id === open?.id;
+              const tagged = isTagged(page.tag);
+              return (
+                <li key={page.id} role="presentation">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={isOpen}
+                    aria-label={tagged ? `Page ${index + 1}, tagged ${tagLabel(page.tag)}` : `Page ${index + 1}, untagged`}
+                    title={tagged ? tagLabel(page.tag) : `Page ${index + 1}`}
+                    onClick={() => select(page.id)}
+                    className="ac-num flex max-w-[11rem] items-center gap-1.5 rounded-[var(--ac-radius-sm)] border px-3 text-[length:var(--ac-text-sm)] transition-colors"
+                    style={{
+                      minHeight: 44,
+                      minWidth: 44,
+                      borderColor: isOpen ? "var(--ac-navy-500)" : "var(--ac-line)",
+                      background: isOpen ? "var(--ac-navy-50)" : "var(--ac-surface)",
+                      color: "var(--ac-ink)",
+                      fontWeight: isOpen ? 600 : 400,
+                    }}
+                  >
+                    {index + 1}
+                    {/* The page's name is its syllabus reference, like a
+                        notebook page title. Colour never carries meaning alone:
+                        the accessible name above says "tagged". */}
+                    {tagged ? (
+                      <span aria-hidden className="truncate text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-2)" }}>
+                        {page.tag.reference || page.tag.subject}
+                      </span>
+                    ) : null}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <button
+            type="button"
+            onClick={() => step(1)}
+            disabled={openNumber >= ordered.length}
+            aria-label="Next page (])"
+            title="Next page ( ] )"
+            className={nav}
+            style={navStyle}
+          >
+            <ChevronRight aria-hidden size={18} />
+          </button>
 
-        <p
-          role="status"
-          className="ac-num ml-auto shrink-0 pl-2 text-[length:var(--ac-text-xs)]"
-          style={{ color: "var(--ac-ink-3)" }}
-        >
-          Page {openNumber} of {ordered.length}
-        </p>
+          {canEdit ? (
+            <button
+              type="button"
+              onClick={add}
+              title="Add a blank page"
+              className="inline-flex shrink-0 items-center gap-1 rounded-[var(--ac-radius-sm)] px-3 text-[length:var(--ac-text-sm)] font-semibold"
+              style={{ minHeight: 44, background: "var(--ac-navy-500)", color: "#fff" }}
+            >
+              <Plus aria-hidden size={16} />
+              Page
+            </button>
+          ) : null}
+
+          {canEdit ? (
+            <button
+              type="button"
+              onClick={() => setPanelOpen((on) => !on)}
+              aria-expanded={panelOpen}
+              aria-controls={panelId}
+              title="Tag this page and save templates"
+              className={`${nav} gap-1.5 px-3 font-semibold`}
+              style={{ ...navStyle, ...(panelOpen ? { borderColor: "var(--ac-navy-500)", background: "var(--ac-navy-50)" } : {}) }}
+            >
+              <Tag aria-hidden size={16} />
+              <span className="hidden md:inline">Tag &amp; templates</span>
+            </button>
+          ) : null}
+
+          <p
+            role="status"
+            className="ac-num ml-auto shrink-0 px-1 text-[length:var(--ac-text-xs)] max-sm:sr-only"
+            style={{ color: "var(--ac-ink-3)" }}
+          >
+            Page {openNumber} of {ordered.length}
+          </p>
+        </div>
+        {tools}
       </div>
 
-      {canEdit ? (
-        <details>
-          <summary
-            className="cursor-pointer border-t px-2 py-2 text-[length:var(--ac-text-xs)]"
-            style={{ borderColor: "var(--ac-line)", color: "var(--ac-ink-2)", minHeight: 44 }}
-          >
-            Tag this page and save templates
-          </summary>
-
-          <div className="flex flex-col gap-3 px-2 pb-3">
+      {canEdit && panelOpen ? (
+        <div
+          id={panelId}
+          role="region"
+          aria-label="Tag this page and save templates"
+          className="absolute right-1.5 top-full z-30 mt-1 max-h-[min(70vh,calc(100dvh-14rem))] w-[min(30rem,calc(100%-0.75rem))] overflow-y-auto rounded-[var(--ac-radius)] border shadow-xl"
+          style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface)" }}
+        >
+          <div className="flex items-center justify-between border-b px-3 py-1" style={{ borderColor: "var(--ac-line)" }}>
+            <p className="text-[length:var(--ac-text-sm)] font-semibold">Page {openNumber}: tag and templates</p>
+            <button
+              type="button"
+              onClick={() => setPanelOpen(false)}
+              aria-label="Close"
+              className="inline-flex items-center justify-center rounded-[var(--ac-radius-sm)]"
+              style={{ minHeight: 44, minWidth: 44, color: "var(--ac-ink-2)" }}
+            >
+              <X aria-hidden size={18} />
+            </button>
+          </div>
+          <div className="flex flex-col gap-3 px-3 pb-3 pt-2">
             {/* -------------------------------------------------- the tag */}
             <div className="flex flex-col gap-2">
               <div className="flex flex-col gap-2 sm:flex-row">
@@ -615,7 +798,7 @@ export function BoardPages({ room, roomId, canEdit, canPublish = canEdit, elemen
                       >
                         {index < 9 ? (
                           <span className="ac-num mr-1.5" style={{ color: "var(--ac-ink-3)" }}>
-                            ⌥{index + 1}
+                            Alt {index + 1}
                           </span>
                         ) : null}
                         {template.name}
@@ -643,7 +826,7 @@ export function BoardPages({ room, roomId, canEdit, canPublish = canEdit, elemen
 
               <p className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
                 <span className="ac-num">[</span> and <span className="ac-num">]</span> move a
-                page. <span className="ac-num">⌥1</span>–<span className="ac-num">⌥9</span> drop
+                page. <span className="ac-num">Alt 1</span>–<span className="ac-num">Alt 9</span> drop
                 in a template. Templates are saved to your account and follow you to every class.
               </p>
             </div>
@@ -658,7 +841,7 @@ export function BoardPages({ room, roomId, canEdit, canPublish = canEdit, elemen
               </p>
             ) : null}
           </div>
-        </details>
+        </div>
       ) : null}
     </section>
   );

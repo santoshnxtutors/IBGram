@@ -61,6 +61,9 @@ const NOT_MIGRATED = new Set(["P2021", "P2022", "42P01", "42703"]);
  */
 const NO_SUCH_USER = new Set(["P2003", "23503"]);
 
+/** "Somebody else wrote that row first." */
+const ALREADY_THERE = new Set(["P2002", "23505"]);
+
 /** Every slot Prisma puts a code in, for one error and one set of codes. */
 function hasCode(error: unknown, codes: ReadonlySet<string>): boolean {
   const candidate = error as { code?: unknown; meta?: { code?: unknown }; cause?: { code?: unknown } } | null;
@@ -133,17 +136,23 @@ export async function ensureStudioRoom(sessionId: string): Promise<ProvisionResu
 
   /**
    * `upsert` on the unique `sessionId`, so two people pressing Join at the
-   * same instant produce one room rather than a unique-constraint error on
-   * whoever lost the race.
+   * same instant produce one room. Prisma runs it as a read and then an insert,
+   * so the one who loses the race still gets a unique-constraint error, and a
+   * 500 instead of their classroom: the winner's room is the one to use.
    */
   let room: { id: string };
   try {
-    room = await prisma.studioRoom.upsert({
-      where: { sessionId },
-      create: { sessionId, provider: "livekit", status: "scheduled" },
-      update: {},
-      select: { id: true },
-    });
+    room = await prisma.studioRoom
+      .upsert({
+        where: { sessionId },
+        create: { sessionId, provider: "livekit", status: "scheduled" },
+        update: {},
+        select: { id: true },
+      })
+      .catch((error: unknown) => {
+        if (!hasCode(error, ALREADY_THERE)) throw error;
+        return prisma.studioRoom.findUniqueOrThrow({ where: { sessionId }, select: { id: true } });
+      });
   } catch (error) {
     if (isStudioNotMigrated(error)) return { ok: false, notMigrated: true };
     throw error;

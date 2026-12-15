@@ -91,6 +91,10 @@ beforeEach(() => {
 });
 
 describe("saveLessonNoteAction — the tracked homework", () => {
+  /** What the save's audit row says about the homework. */
+  const audited = () =>
+    (db.tx.auditLog.create.mock.calls[0]?.[0] as { data: { afterJson: { homework: unknown } } }).data.afterJson.homework;
+
   it("keeps the words on the note and the deadline on the tracked row, at the end of the tutor's day", async () => {
     const result = await saveLessonNoteAction(note());
 
@@ -109,6 +113,7 @@ describe("saveLessonNoteAction — the tracked homework", () => {
         studentId: "u-1",
       },
     });
+    expect(audited()).toEqual({ due: "2026-12-03", files: 1 });
   });
 
   it("updates the tracked row it already has rather than adding a second", async () => {
@@ -133,6 +138,44 @@ describe("saveLessonNoteAction — the tracked homework", () => {
 
     expect(result).toEqual({ ok: false, error: expect.stringMatching(/already handed this homework in/) });
     expect(db.tx.homework.delete).not.toHaveBeenCalled();
+  });
+
+  /** The classroom's note form: it has no file picker, so it sends no `homeworkFiles` at all. */
+  const fromTheRoom = (over: Record<string, string> = {}) => {
+    const sent = note(over);
+    sent.delete("homeworkFiles");
+    return sent;
+  };
+
+  it("leaves the files alone when the form that saves the note does not show them", async () => {
+    // Attached at the note desk, then the note saved again from the classroom.
+    db.tx.homework.findFirst.mockResolvedValue({ id: "hw-1", attachments: [worksheet], _count: { submissions: 0 } });
+
+    expect(await saveLessonNoteAction(fromTheRoom())).toMatchObject({ ok: true });
+
+    expect(db.tx.homework.update).toHaveBeenCalledWith({
+      where: { id: "hw-1" },
+      data: { body: "Paper 2, questions 4 to 7.", dueAt: new Date("2026-12-03T18:29:00.000Z") },
+    });
+    // The audit row says what this save set: a date, and no count of files it never touched.
+    expect(audited()).toEqual({ due: "2026-12-03" });
+  });
+
+  it("will not clear homework whose files that form cannot show", async () => {
+    // Clearing the box deletes the row, and the files the tutor cannot see from the classroom with it.
+    db.tx.homework.findFirst.mockResolvedValue({ id: "hw-1", attachments: [worksheet], _count: { submissions: 0 } });
+
+    const result = await saveLessonNoteAction(fromTheRoom({ homework: "", homeworkDue: "" }));
+
+    expect(result).toEqual({ ok: false, error: expect.stringMatching(/files attached/) });
+    expect(db.tx.homework.delete).not.toHaveBeenCalled();
+  });
+
+  it("still clears homework with no files from that form", async () => {
+    db.tx.homework.findFirst.mockResolvedValue({ id: "hw-1", attachments: [], _count: { submissions: 0 } });
+
+    expect(await saveLessonNoteAction(fromTheRoom({ homework: "", homeworkDue: "" }))).toMatchObject({ ok: true });
+    expect(db.tx.homework.delete).toHaveBeenCalledWith({ where: { id: "hw-1" } });
   });
 
   it("refuses a file uploaded for another class before writing anything", async () => {

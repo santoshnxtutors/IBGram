@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+import { reloadIfDeployed } from "@/lib/studio/poll";
+
 import { loadRecapAction, saveRecapAction } from "./note-actions";
 
 /**
@@ -36,8 +38,20 @@ export function Recap({ roomId, sessionId, role }: Props) {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
 
-  /** Assembles, and RETURNS. The caller decides whether it still matters. */
-  const assemble = useCallback(() => loadRecapAction({ roomId }), [roomId]);
+  /**
+   * Assembles, and RETURNS. The caller decides whether it still matters.
+   *
+   * A call that never arrived is answered like one the server refused, so the
+   * panel says so instead of waiting on it for ever.
+   */
+  const assemble = useCallback(
+    () =>
+      loadRecapAction({ roomId }).catch((failure: unknown) => {
+        reloadIfDeployed(failure);
+        return { ok: false as const };
+      }),
+    [roomId],
+  );
 
   /**
    * Put an assembled recap on screen.
@@ -58,7 +72,9 @@ export function Recap({ roomId, sessionId, role }: Props) {
       // reason, because the refusals it can give (not a participant, not the
       // tutor, tables unmigrated) are all things a tutor can do nothing about
       // mid-lesson. One honest sentence beats a leaked internal cause.
-      setError("The recap could not be rebuilt. Your notes and attendance are unaffected.");
+      setError(
+        "The recap could not be put together. Press Rebuild from the lesson to try again. Your notes and attendance are unaffected.",
+      );
     }
     setLoaded(true);
   }, []);
@@ -77,7 +93,10 @@ export function Recap({ roomId, sessionId, role }: Props) {
     setSaving(true);
     setError("");
     setStatus("");
-    const result = await saveRecapAction({ roomId, body });
+    const result = await saveRecapAction({ roomId, body }).catch((failure: unknown) => {
+      reloadIfDeployed(failure);
+      return { ok: false as const, error: "The recap was not kept. Check your connection and press Keep this recap again." };
+    });
     setSaving(false);
     if (result.ok) setStatus(result.message);
     else setError(result.error);

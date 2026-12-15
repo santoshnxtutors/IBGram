@@ -2,6 +2,7 @@ import "server-only";
 
 import { activeStaffHolding } from "@/app/admin/_lib/role-columns";
 import { prisma } from "@/lib/db";
+import { savedZones, studentZones } from "@/lib/sessions/student-zones";
 
 import { absoluteLink, sendReminder, type ReminderRecipient } from "@/lib/sessions/reminders";
 
@@ -88,6 +89,13 @@ export async function sweepDemoReminders(now: Date = new Date()): Promise<Remind
   const due = dueReminders(candidates, now);
   if (due.length === 0) return { scanned: candidates.length, sent: [], notified: 0, emailed: 0 };
 
+  // Each side's own clock: the family's saved, contact-window or city zone; the tutor's saved zone.
+  const [familyZones, tutorZones] = await Promise.all([
+    studentZones(due.map(({ booking }) => booking.student?.id)),
+    savedZones(due.map(({ booking }) => booking.tutor?.id)),
+  ]);
+  const zones = new Map([...tutorZones, ...familyZones]);
+
   // Active staff who can work leads (leads.manage) only: anyone else cannot
   // reschedule, cancel or chase a demo, so a reminder in their inbox is noise
   // they cannot clear. Resolved once — an empty list means the stamp and the
@@ -158,14 +166,14 @@ export async function sweepDemoReminders(now: Date = new Date()): Promise<Remind
         userId: student.id,
         email: student.email,
         name: personName(student, ""),
-        zone: student.studentProfile?.contactTimezone ?? null,
+        zone: zones.get(student.id) ?? student.studentProfile?.contactTimezone ?? null,
         href: "/student/schedule/",
       });
     }
     const tutor = booking.tutor;
-    // No tutor zone is stored on the account, so the tutor's copy is in UTC.
+    // The tutor's saved zone; with none, their copy is in UTC.
     if (tutor && !tutor.deletedAt) {
-      people.push({ userId: tutor.id, email: tutor.email, name: personName(tutor, ""), zone: null, href: "/tutor/schedule/" });
+      people.push({ userId: tutor.id, email: tutor.email, name: personName(tutor, ""), zone: zones.get(tutor.id) ?? null, href: "/tutor/schedule/" });
     }
     for (const to of people) {
       const out = await sendReminder(

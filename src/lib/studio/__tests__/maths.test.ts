@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { MathsSyntaxError, compile, evaluate, parse } from "../maths";
+import { CURVE_COLOURS, MathsSyntaxError, compile, evaluate, parse, readGraph, replacesGraph } from "../maths";
 
 /**
  * The expression parser behind the maths board.
@@ -180,5 +180,52 @@ describe("parse then evaluate", () => {
     expect(evaluate(tree, 0)).toBe(1);
     expect(evaluate(tree, 3)).toBe(10);
     expect(evaluate(tree, -3)).toBe(10);
+  });
+});
+
+describe("a graph off the wire", () => {
+  const curve = (id: string, rest: object = {}) => ({ id, expression: "x^2", colour: CURVE_COLOURS[0], ...rest });
+
+  it("reads what our own screens send", () => {
+    const sent = { v: 3, curves: [curve("a"), curve("b", { colour: CURVE_COLOURS[1] })] };
+    expect(readGraph(JSON.parse(JSON.stringify(sent)))).toEqual(sent);
+    // Everything taken off it, which is news too.
+    expect(readGraph({ v: 4, curves: [] })).toEqual({ v: 4, curves: [] });
+  });
+
+  it.each([
+    ["nothing", null],
+    ["a bare list", [curve("a")]],
+    ["no count", { curves: [] }],
+    ["a count that cannot be counted from", { v: Number.MAX_VALUE, curves: [] }],
+    ["a count of zero", { v: 0, curves: [] }],
+    ["curves that are not a list", { v: 1, curves: { length: 2 } }],
+  ])("refuses %s", (_what, raw) => {
+    expect(readGraph(raw)).toBeNull();
+  });
+
+  it.each([
+    ["an expression that is an object, which took the classroom down", { expression: { toString: "x" } }],
+    ["an empty expression", { expression: "" }],
+    ["a page of one", { expression: "x+".repeat(400) }],
+    ["a colour that fetches", { colour: "url(https://example.com/seen)" }],
+    ["an id that is a number", { id: 7 }],
+    ["an id as long as a message", { id: "a".repeat(65) }],
+  ])("leaves out a curve with %s, and keeps the rest", (_what, bad) => {
+    expect(readGraph({ v: 1, curves: [null, curve("bad", bad), curve("good")] })?.curves).toEqual([curve("good")]);
+  });
+
+  it("copies nothing it did not name, holds one curve to an id and five at most", () => {
+    expect(readGraph({ v: 1, curves: [curve("a", { href: "https://example.com" })] })?.curves).toEqual([curve("a")]);
+    expect(readGraph({ v: 1, curves: [curve("a"), curve("a", { expression: "2x" })] })?.curves).toHaveLength(1);
+    expect(readGraph({ v: 1, curves: ["a", "b", "c", "d", "e", "f"].map((id) => curve(id)) })?.curves).toHaveLength(5);
+  });
+
+  it("takes the newer graph, and of two made at once the same one on both screens", () => {
+    const at = (v: number, id: string) => ({ v, curves: [curve(id) as never] });
+    expect(replacesGraph(at(1, "a"), at(2, "b"))).toBe(true);
+    expect(replacesGraph(at(2, "a"), at(1, "b"))).toBe(false);
+    expect(replacesGraph(at(2, "a"), at(2, "b"))).not.toBe(replacesGraph(at(2, "b"), at(2, "a")));
+    expect(replacesGraph(at(2, "a"), at(2, "a"))).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 import path from "node:path";
 import { existsSync } from "node:fs";
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
 /**
  * One lesson, two people, one browser session each.
@@ -77,6 +77,9 @@ async function findOpenClass(page: Page): Promise<string> {
   await page.goto("/tutor/schedule/", { waitUntil: "domcontentloaded", timeout: CONNECT_MS });
 
   const join = page.getByRole("link", { name: /join classroom/i }).first();
+  // The timetable streams in after DOMContentLoaded; counting at once read 0
+  // and skipped every test. Wait for it (or for the timeout) before counting.
+  await join.waitFor({ timeout: 60_000 }).catch(() => undefined);
   if ((await page.getByRole("link", { name: /join classroom/i }).count()) === 0) {
     test.skip(
       true,
@@ -142,30 +145,46 @@ async function strokeCount(page: Page): Promise<number> {
   expect((await canvas.boundingBox())?.height ?? 0, "the board has no height to show").toBeGreaterThan(150);
 
   /**
-   * Measured as "the canvas is not blank" rather than by reading
-   * Excalidraw's internal state, which is not on `window` and would make this
-   * a test of a private API.
+   * Measured as ink on the canvas rather than by reading Excalidraw's
+   * internal state, which is not on `window` and would make this a test of a
+   * private API.
    *
-   * A blank canvas is uniform; any stroke makes at least some pixels differ
-   * from the corner pixel. Crude, and exactly as strong as the claim being
-   * made: something was drawn and it arrived.
+   * Ink is a pixel darker than any paper: the pen is Excalidraw's #1e1e1e.
+   * The board opens on graph paper, so "differs from the corner pixel" counted
+   * the grid's lines and read a blank page as drawn on. Dark mode is a CSS
+   * filter over the same pixels, so it reads the same. Crude, and exactly as
+   * strong as the claim being made: something was drawn and it arrived.
    */
   return canvas.evaluate((node) => {
     const element = node as HTMLCanvasElement;
     const context = element.getContext("2d", { willReadFrequently: true });
     if (!context) return -1;
     const { data } = context.getImageData(0, 0, element.width, element.height);
-    const r0 = data[0];
-    const g0 = data[1];
-    const b0 = data[2];
-    let different = 0;
+    let ink = 0;
     // Every 40th pixel: enough to see a stroke, cheap enough not to time out
     // on a 2000x1200 canvas.
     for (let at = 0; at < data.length; at += 160) {
-      if (data[at] !== r0 || data[at + 1] !== g0 || data[at + 2] !== b0) different += 1;
+      if (data[at + 3] > 0 && Math.max(data[at], data[at + 1], data[at + 2]) < 128) ink += 1;
     }
-    return different;
+    return ink;
   });
+}
+
+/**
+ * The student in the class, in their own browser: let in at the door if the
+ * door holds them (admission is kept for the rest of the class), then through
+ * the pre-flight. Close the returned context when done.
+ */
+async function studentIn(browser: Browser, tutor: Page, sessionId: string) {
+  const context = await browser.newContext({ storageState: STUDENT_STATE });
+  const studentPage = await context.newPage();
+  await studentPage.goto(`/studio/${sessionId}/`, { waitUntil: "domcontentloaded", timeout: CONNECT_MS });
+  if (await studentPage.getByText(/waiting to come in/i).isVisible().catch(() => false)) {
+    await tutor.getByRole("tab", { name: "Hands" }).click();
+    await tutor.getByRole("button", { name: /admit|let in/i }).first().click();
+  }
+  await goIn(studentPage).catch(() => {});
+  return { context, studentPage };
 }
 
 /** Nothing wider than 360px, and Leave still on screen. */
@@ -375,7 +394,8 @@ test.describe("one lesson, two people", () => {
 
       await page.keyboard.press("n");
       await page.getByLabel("What the lesson covered").fill("Integration by parts, signs");
-      await page.getByLabel("Homework", { exact: true }).fill(`From the doubt you pinned in class:\n• ${doubt}`);
+      // By role: React 19 makes a filled textarea's text part of its label's name.
+      await page.getByRole("textbox", { name: /^Homework/ }).fill(`From the doubt you pinned in class:\n• ${doubt}`);
       await page.getByLabel("Share the topics and homework with the family").check();
       await page.getByRole("button", { name: "Save the note" }).click();
       await expect(page.getByRole("button", { name: "Save the note" })).toBeEnabled({ timeout: 30_000 });
@@ -465,5 +485,93 @@ test.describe("one lesson, two people", () => {
     } finally {
       await context.close();
     }
+  });
+
+  test("the class goes where the tutor goes, and a student who reloads is told the graph", async ({
+    page,
+    browser,
+  }) => {
+    /**
+     * The tutor's tab and the graph are only in the tutor's browser: nothing
+     * on the server holds them. So a student who arrives, or reloads, after
+     * the tutor turned to the Graph and plotted must be told both by the
+     * tutor's room (`useRetell`), or they sit on the faces with no curve.
+     */
+    requireStates();
+    const sessionId = await findOpenClass(page);
+    await goIn(page);
+    const { context, studentPage } = await studentIn(browser, page, sessionId);
+    try {
+      await page.getByRole("tab", { name: "Graph" }).click();
+      await expect(studentPage.getByRole("tab", { name: "Graph" })).toHaveAttribute("aria-selected", "true", {
+        timeout: 30_000,
+      });
+
+      await page.getByLabel("Equation").fill("7x");
+      await page.getByRole("button", { name: "Plot", exact: true }).click();
+      await expect(studentPage.getByText("7x", { exact: true })).toBeVisible({ timeout: 30_000 });
+
+      await studentPage.reload({ waitUntil: "domcontentloaded", timeout: CONNECT_MS });
+      await goIn(studentPage).catch(() => {});
+      await expect(studentPage.getByRole("tab", { name: "Graph" })).toHaveAttribute("aria-selected", "true", {
+        timeout: 60_000,
+      });
+      await expect(studentPage.getByText("7x", { exact: true })).toBeVisible({ timeout: 30_000 });
+
+      await page.getByRole("tab", { name: "Board" }).click();
+      await expect(studentPage.getByRole("tab", { name: "Board" })).toHaveAttribute("aria-selected", "true", {
+        timeout: 30_000,
+      });
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("a hand raised from the bar reaches the tutor, and comes down", async ({ page, browser }) => {
+    requireStates();
+    const sessionId = await findOpenClass(page);
+    await goIn(page);
+    const { context, studentPage } = await studentIn(browser, page, sessionId);
+    try {
+      await page.getByRole("tab", { name: /^Hands/ }).click();
+      const takeDown = page.getByRole("button", { name: /^Take .+'s hand down$/ });
+
+      await studentPage.getByRole("button", { name: "Raise hand", exact: true }).first().click();
+      await expect(takeDown).toBeVisible({ timeout: 30_000 });
+      await expect(studentPage.getByRole("button", { name: "Lower hand", exact: true }).first()).toBeVisible();
+
+      await studentPage.getByRole("button", { name: "Lower hand", exact: true }).first().click();
+      await expect(takeDown).toHaveCount(0, { timeout: 30_000 });
+      await expect(page.getByText("Nobody has a hand up.")).toBeVisible();
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("Undo on a new page takes back that page's stroke, and never brings the last page's", async ({ page }) => {
+    /**
+     * Excalidraw keeps one history for the canvas, and the room swaps pages
+     * into that one canvas. Without the history cleared at each turn, Undo on
+     * a fresh page put the previous page's strokes onto it, for the whole
+     * class. One person is enough to see it.
+     */
+    requireStates();
+    await findOpenClass(page);
+    await goIn(page);
+    await drawOnBoard(page);
+    await expect.poll(() => strokeCount(page), { timeout: 30_000 }).toBeGreaterThan(0);
+
+    await page.getByTitle("Add a blank page").click();
+    await expect.poll(() => strokeCount(page), { timeout: 30_000 }).toBe(0);
+    await drawOnBoard(page);
+    await expect.poll(() => strokeCount(page), { timeout: 30_000 }).toBeGreaterThan(0);
+
+    // strokeCount clicks the Board tab; a drag on the canvas puts focus back here, where Excalidraw hears keys.
+    await page.locator(".excalidraw-container").first().focus();
+    for (let press = 0; press < 3; press += 1) await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(() => strokeCount(page), { timeout: 30_000 }).toBe(0);
+
+    await page.getByRole("tab", { name: /^Page 1,/ }).click();
+    await expect.poll(() => strokeCount(page), { timeout: 30_000 }).toBeGreaterThan(0);
   });
 });

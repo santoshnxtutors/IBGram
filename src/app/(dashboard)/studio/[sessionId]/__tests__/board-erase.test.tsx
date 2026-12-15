@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent } from "@testing-library/react";
 import { RoomEvent } from "livekit-client";
 
-import { type BoardElement, eraseFrame, noticeFrame } from "@/lib/studio/board";
+import { BOARD_TOPIC, eraseFrame, noticeFrame } from "@/lib/studio/board";
+
+import { FakeRecord, Wire, advance, canvases, person, sit, stroke } from "./fake-class";
 
 /**
  * The board clearing when an operator clears it.
@@ -13,214 +15,140 @@ import { type BoardElement, eraseFrame, noticeFrame } from "@/lib/studio/board";
  * strokes stayed on the screen because nothing in this component had ever
  * listened for an erase. A test asserting that the action was called would
  * have passed throughout.
- *
- * So the fake Excalidraw below copies the two semantics of the real one that
- * the fix depends on — both verified against the installed bundle, because
- * both are easy to assume backwards:
- *
- *   - `getSceneElements()` returns NON-deleted elements
- *     (`scene.getNonDeletedElements()`);
- *   - `onChange` receives ALL of them, deleted included
- *     (`componentDidUpdate` passes `scene.getElementsIncludingDeleted()`).
- *
- * The second is what carries the clear off this machine. If `onChange` were
- * handed the visible elements only, the tombstones would never reach
- * `changedSince`, nothing would be published, and a peer the server's frame
- * did not reach would keep the erased board for the rest of the lesson.
  */
 
-const STROKES: BoardElement[] = [
-  { id: "line-1", version: 3, versionNonce: 11, text: "x = -b ± √(b²-4ac)" },
-  { id: "line-2", version: 1, versionNonce: 12 },
-];
-
-/** The scene the fake canvas is holding, readable by the assertions. */
-let scene: BoardElement[] = [];
-
-/**
- * The page rail is stubbed out: it reaches a `"use server"` module, and a
- * Prisma client in this test would prove nothing about the data channel.
- */
-vi.mock("../BoardPages", () => ({ BoardPages: () => null }));
-
-const snapshot = vi.fn();
-vi.mock("../actions", () => ({ snapshotBoardAction: (...args: unknown[]) => snapshot(...args) }));
-
-vi.mock("@excalidraw/excalidraw", async () => {
-  const { useEffect } = await import("react");
-
-  return {
-    Excalidraw: ({
-      excalidrawAPI,
-      onChange,
-    }: {
-      excalidrawAPI: (api: unknown) => void;
-      onChange: (elements: readonly BoardElement[]) => void;
-    }) => {
-      /**
-       * Once, on mount, the way the real component hands its API back — and
-       * with an empty dependency list on purpose. `excalidrawAPI` is an
-       * arrow created inline on every render of `Board`, so depending on it
-       * re-runs this effect, hands over a new object, sets state, re-renders,
-       * and spins. The real Excalidraw calls the callback once.
-       */
-      useEffect(() => {
-        excalidrawAPI({
-          getSceneElements: () => scene.filter((element) => !element.isDeleted),
-          updateScene: ({ elements }: { elements: readonly BoardElement[] }) => {
-            scene = [...elements];
-            // The real component re-renders and then calls `onChange` with
-            // everything it holds. That callback is the send path.
-            onChange(scene);
-          },
-        });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-      }, []);
-      return null;
-    },
-  };
-});
+vi.mock("@excalidraw/excalidraw", async () => (await import("./fake-class")).excalidraw);
+vi.mock("../pages-actions", () => ({
+  addPageAction: vi.fn(async () => undefined),
+  listTemplatesAction: vi.fn(async () => []),
+  syllabusSuggestionsAction: vi.fn(async () => []),
+}));
 
 const { Board } = await import("../Board");
 
-type Handler = (
-  payload: Uint8Array,
-  participant: { identity: string } | undefined,
-  kind: unknown,
-  topic?: string,
-) => void;
+const CLEARED = "The board was cleared by the IBGram team.";
 
-const handlers = new Set<Handler>();
-const publishData = vi.fn(async () => {});
+let wire: Wire;
+let record: FakeRecord;
+const tutor = () =>
+  sit(wire, person("tutor"), (room) => <Board room={room} roomId="room-1" sessionId="class-1" canDraw canPublish />);
+const student = () =>
+  sit(wire, person("student"), (room) => (
+    <Board room={room} roomId="room-1" sessionId="class-1" canDraw={false} canPublish />
+  ));
 
-const room = {
-  on: (event: string, handler: Handler) => {
-    if (event === RoomEvent.DataReceived) handlers.add(handler);
-  },
-  off: (event: string, handler: Handler) => {
-    handlers.delete(handler);
-  },
-  state: "connected",
-  localParticipant: { publishData },
-};
-
-/** Deliver a frame the way LiveKit does. No participant means "from us". */
-async function deliver(frame: string, from?: { identity: string }) {
-  await act(async () => {
-    for (const handler of handlers) {
-      handler(new TextEncoder().encode(frame), from, undefined, "board");
-    }
-  });
-}
-
-/**
- * The strokes that left this browser on the board topic, newest last. Frames
- * are `{ page, elements }` since strokes carry the page they were drawn on.
- */
-function published(): BoardElement[][] {
-  return publishData.mock.calls
-    .filter((call) => (call[1] as { topic?: string })?.topic === "board")
-    .map((call) => JSON.parse(new TextDecoder().decode(call[0] as Uint8Array)))
-    .map((body) => (Array.isArray(body) ? body : body?.elements))
-    .filter((elements) => Array.isArray(elements));
-}
-
-async function mount(canDraw = true) {
-  const view = render(
-    <Board room={room as never} roomId="room-1" canDraw={canDraw} />,
-  );
-  // Let the dynamic chunk resolve and hand back its imperative API.
-  await act(async () => {
-    await Promise.resolve();
-  });
-  return view;
+/** A tutor with two strokes on the board, and a student looking at them. */
+async function lesson() {
+  const t = await tutor();
+  const s = await student();
+  await t.canvas.draw(stroke("line-1", 3), stroke("line-2"));
+  await advance(100);
+  expect(s.canvas.shown).toEqual(["line-1", "line-2"]);
+  return { t, s };
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
-  handlers.clear();
-  scene = [...STROKES];
+  vi.useFakeTimers();
+  wire = new Wire();
+  record = new FakeRecord();
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  sessionStorage.clear();
+  canvases.length = 0;
+});
 
 describe("an operator erasing the board", () => {
-  it("clears the live canvas, which is what deleting the rows did not do", async () => {
-    await mount();
-    expect(scene.filter((element) => !element.isDeleted)).toHaveLength(2);
-
-    await deliver(eraseFrame("The board was cleared by the IBGram team."));
+  it("clears the live canvas, which is what deleting the rows did not do, and says why", async () => {
+    const { t } = await lesson();
+    await wire.deliver("tutor-1", BOARD_TOPIC, eraseFrame(CLEARED));
 
     // Tombstoned, not removed: `board.ts` explains why the clear has to be an
     // edit rather than an absence.
-    expect(scene.every((element) => element.isDeleted)).toBe(true);
-    expect(scene.filter((element) => !element.isDeleted)).toEqual([]);
+    expect(t.canvas.elements).toHaveLength(2);
+    expect(t.canvas.shown).toEqual([]);
+    expect(t.getByText(CLEARED)).toBeInTheDocument();
   });
 
-  it("tells the room why, in the room's words", async () => {
-    await mount();
-    await deliver(eraseFrame("The board was cleared by the IBGram team."));
-
-    expect(screen.getByRole("status").textContent).toContain(
-      "The board was cleared by the IBGram team.",
-    );
+  it("leaves the tutor's Undo nothing to bring back", async () => {
+    const { t } = await lesson();
+    await wire.deliver("tutor-1", BOARD_TOPIC, eraseFrame(CLEARED));
+    expect(t.canvas.clearHistory).toHaveBeenCalledTimes(1);
   });
 
-  it("does not write the erased board back on the next snapshot", async () => {
+  it("does not write the erased board back on the next save", async () => {
     /**
-     * The bug, as the auditor described it: the snapshot timer fires from
-     * whatever this component is holding, so an uncleared board re-creates
-     * the very rows the operator just deleted. The clear has to reach
-     * `forSnapshot` for that to stop, and the only way to see that it does is
-     * to look at what the action is handed.
+     * The bug, as the auditor described it: the save fires from whatever this
+     * component is holding, so an uncleared board re-creates the very rows the
+     * operator just deleted.
      */
-    await mount();
-    // No clock fiddling: `lastSnapshot` starts at 0, so the first change
-    // after mounting is always due a write. That is the tick this is about.
-    await deliver(eraseFrame("The board was cleared by the IBGram team."));
+    await lesson();
+    await advance(31_000);
+    expect(record.saved("page-1")).toEqual(["line-1", "line-2"]);
 
-    expect(snapshot).toHaveBeenCalledWith({ roomId: "room-1", elements: [] });
+    record.refuse = [409];
+    await wire.deliver("tutor-1", BOARD_TOPIC, eraseFrame(CLEARED));
+    await advance(31_000);
+    await advance(31_000);
+    expect(record.saves.at(-1)).toMatchObject({ page: "page-1", still: null, elements: [] });
   });
 
-  it("passes the clear on, so a peer the server missed is cleared too", async () => {
+  it("is passed on by the tutor's board, to a peer the server missed", async () => {
     /**
      * The server's frame only reaches browsers that are connected with the
      * board open. A phone mid-reconnect gets it from the other peer instead,
      * through the ordinary diff path — which only works because the clear is
      * an element update at a higher version rather than an empty array.
      */
-    await mount();
-    await deliver(eraseFrame("cleared"));
+    const { s } = await lesson();
+    wire.drop("student-1");
+    await wire.deliver("tutor-1", BOARD_TOPIC, eraseFrame(CLEARED));
+    await advance(1_000);
+    expect(s.canvas.shown).toEqual(["line-1", "line-2"]);
 
-    const last = published().at(-1);
-    expect(last).toHaveLength(2);
-    expect(last!.every((element) => element.isDeleted)).toBe(true);
-    expect(last!.map((element) => element.version)).toEqual([4, 2]);
+    await wire.back("student-1", RoomEvent.Connected);
+    await advance(100);
+    expect(s.canvas.shown).toEqual([]);
   });
 
-  it("ignores an erase sent by somebody in the room", async () => {
+  it("clears the pages that are not open too", async () => {
+    const { t } = await lesson();
+    fireEvent.click(t.getByTitle("Add a blank page"));
+    await t.canvas.draw(stroke("on-2"));
+    await wire.deliver("tutor-1", BOARD_TOPIC, eraseFrame(CLEARED));
+    expect(t.canvas.shown).toEqual([]);
+    fireEvent.click(t.getByRole("tab", { name: "Page 1, untagged" }));
+    await advance(0);
+    expect(t.canvas.shown).toEqual([]);
+  });
+
+  it("is ignored from anybody in the room, and from somebody who left as they sent it", async () => {
     /**
-     * Every participant can publish data, so without this the student with
-     * the worst afternoon of their life can wipe their tutor's working. The
-     * sender is LiveKit's own record; a server frame has none.
+     * Every participant can publish data, so without this the student with the
+     * worst afternoon of their life can wipe their tutor's working. A server
+     * frame has no sender; a browser's always has an identity, even when its
+     * owner has gone by the time it lands and has no participant record left.
      */
-    await mount();
-    await deliver(eraseFrame("The board was cleared by the IBGram team."), {
-      identity: "student-1",
-    });
-
-    expect(scene.filter((element) => !element.isDeleted)).toHaveLength(2);
-    expect(screen.queryByRole("status")).toBeNull();
+    const { t } = await lesson();
+    for (const who of ["student-1", "tutor-1", "gone-already"]) {
+      await wire.deliver("tutor-1", BOARD_TOPIC, eraseFrame(CLEARED), who);
+    }
+    expect(t.canvas.shown).toEqual(["line-1", "line-2"]);
+    expect(t.queryByText(CLEARED)).toBeNull();
   });
 
-  it("shows a mute notice without touching the strokes", async () => {
-    await mount();
-    await deliver(noticeFrame("Your microphone was turned off by the IBGram team."));
-
-    expect(screen.getByRole("status").textContent).toContain(
-      "Your microphone was turned off by the IBGram team.",
-    );
-    expect(scene.filter((element) => !element.isDeleted)).toHaveLength(2);
+  it("shows a mute notice without touching the strokes, until it is dismissed", async () => {
+    const { t } = await lesson();
+    const muted = "Your microphone was turned off by the IBGram team.";
+    await wire.deliver("tutor-1", BOARD_TOPIC, noticeFrame(muted));
+    await advance(60_000);
+    expect(t.getByText(muted)).toBeInTheDocument();
+    expect(t.canvas.shown).toEqual(["line-1", "line-2"]);
+    fireEvent.click(t.getByRole("button", { name: "Dismiss" }));
+    expect(t.queryByText(muted)).toBeNull();
   });
 
   it("clears an observer's board too, without making them publish", async () => {
@@ -230,10 +158,19 @@ describe("an operator erasing the board", () => {
      * no longer exists — and it is a board they are watching for a
      * safeguarding reason.
      */
-    await mount(false);
-    await deliver(eraseFrame("cleared"));
+    const { t } = await lesson();
+    const staff = await sit(
+      wire,
+      person("staff"),
+      (room) => <Board room={room} roomId="room-1" sessionId="class-1" canDraw={false} />,
+      { hidden: true },
+    );
+    await t.canvas.draw(stroke("line-3"));
+    await advance(100);
+    expect(staff.canvas.shown).toEqual(["line-3"]);
+    await wire.deliver("staff-1", BOARD_TOPIC, eraseFrame(CLEARED));
 
-    expect(scene.filter((element) => !element.isDeleted)).toEqual([]);
-    expect(published()).toEqual([]);
+    expect(staff.canvas.shown).toEqual([]);
+    expect(wire.sent.filter(({ from }) => from === "staff-1")).toEqual([]);
   });
 });

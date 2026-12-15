@@ -47,19 +47,25 @@ import { knockLobbyAction, lobbyStateAction } from "./lobby-actions";
  */
 
 /**
- * Five seconds.
+ * Five seconds, for the first two minutes; then fifteen.
  *
  * The in-room `Lobby` polls every ten, which is right for a tutor glancing at
  * a queue while teaching. This is a person standing at a door with nothing
  * else to look at, and the gap between being admitted and seeing it is the
- * whole of their experience of the feature. Five seconds costs one extra
- * request per minute from a page that is doing nothing else.
+ * whole of their experience of the feature. Two minutes covers the ordinary
+ * wait, a tutor finishing a sentence. Anybody still here after it is early, or
+ * their tutor is late, and fifteen seconds is soon enough for either. Coming
+ * back to the tab asks at once and starts the two minutes over.
  *
  * One request at a time, slower after a failure, and none at all once the
  * server says the class has closed — a tab left at the door used to poll for
  * as long as it stayed open.
  */
 const POLL_MS = 5_000;
+const QUICK_FOR_MS = 2 * 60_000;
+const SLOW_POLL_MS = 15_000;
+/** The longest gap when requests are failing, at either pace. */
+const MAX_POLL_MS = 40_000;
 
 /** After this long with no answer, stop blaming the student's patience. */
 const TOO_LONG_MS = 5 * 60_000;
@@ -83,6 +89,8 @@ export function WaitingRoom({
   const router = useRouter();
   const [waitingSince] = useState(() => Date.now());
   const [now, setNow] = useState(() => Date.now());
+  /** When they last arrived at this page, or came back to its tab: the quick pace runs from here. */
+  const [lookingSince, setLookingSince] = useState(waitingSince);
   const [knocked, setKnocked] = useState(false);
   const [closed, setClosed] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -139,12 +147,30 @@ export function WaitingRoom({
     };
   }, [roomId, check]);
 
+  // `now` moves on each poll, so the pace changes on the one that ends the two minutes.
+  const everyMs = now - lookingSince < QUICK_FOR_MS ? POLL_MS : SLOW_POLL_MS;
   useEffect(() => {
     if (closed) return;
-    return startPoll(async () => {
+    return startPoll(
+      async () => {
+        setNow(Date.now());
+        await check();
+      },
+      everyMs,
+      MAX_POLL_MS,
+    );
+  }, [check, closed, everyMs]);
+
+  useEffect(() => {
+    if (closed) return;
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
       setNow(Date.now());
-      await check();
-    }, POLL_MS);
+      setLookingSince(Date.now());
+      check().catch(() => undefined);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
   }, [check, closed]);
 
   const waited = now - waitingSince;

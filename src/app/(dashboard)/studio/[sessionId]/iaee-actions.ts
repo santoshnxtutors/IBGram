@@ -41,12 +41,16 @@ import {
  * (phase14) with its `IaEeRevision` history, keyed by the tutor-and-student
  * pair, so it can be edited between lessons and any draft restored. The
  * structure only the Studio understands — criterion tags, checklist, which
- * guide — stays in the room's append-only `iaee.save` events. Before phase14
- * is applied only the events are written, as before.
+ * guide — stays in the room's `iaee.save` event. Before phase14 is applied
+ * only the event is written, as before.
  *
- * Saves are throttled by the client, not here — a keystroke-per-row would
- * bury the room's timeline, which is also the attendance evidence.
+ * One event per room, rewritten by each save: it is a full copy of the document,
+ * up to a megabyte, and only the newest is ever opened. What people restore
+ * from is `IaEeRevision`. An older room may hold many, and the newest wins.
  */
+
+/** How many of the pair's classes are searched for an earlier save. A ceiling, not a page. */
+const CARRY_OVER_ROOMS = 100;
 
 /**
  * Save the document.
@@ -69,7 +73,10 @@ export async function saveIaEeAction({
   checklist: Record<string, string>;
 }): Promise<{ ok: boolean }> {
   const participant = await participantOf(roomId);
-  if (!participant || participant.invisible) return { ok: false };
+  // A parent watches the coursework; only the student and the tutor write it.
+  if (!participant || participant.invisible || (participant.role !== "tutor" && participant.role !== "student")) {
+    return { ok: false };
+  }
 
   // Allow-listed: this reaches a payload that is read back and rendered, and
   // an unknown set id would render a checklist with no criteria in it.
@@ -97,18 +104,20 @@ export async function saveIaEeAction({
   }
 
   try {
-    await prisma.studioEvent.create({
-      data: {
-        roomId,
-        actorUserId: participant.userId,
-        kind: "iaee.save",
-        payload: {
-          setId,
-          title: String(title ?? "").slice(0, 200),
-          paragraphs: clean,
-          checklist: states,
-        } as never,
-      },
+    const id = `iaee.save:${roomId}`;
+    const saved = {
+      actorUserId: participant.userId,
+      payload: {
+        setId,
+        title: String(title ?? "").slice(0, 200),
+        paragraphs: clean,
+        checklist: states,
+      } as never,
+    };
+    await prisma.studioEvent.upsert({
+      where: { id },
+      create: { id, roomId, kind: "iaee.save", ...saved },
+      update: { ...saved, at: new Date() },
     });
   } catch (caught) {
     // An unmigrated Studio is a classroom that still works, minus the record.
@@ -147,16 +156,41 @@ async function pairOf(roomId: string): Promise<IaEePair | null> {
 }
 
 /**
+ * The pair's newest save from any of their other classes — an essay is written
+ * over many lessons.
+ *
+ * Their rooms first, then those rooms' events, which the index answers. Asking
+ * the events for the pair names no room, and walks every essay anybody ever
+ * saved to open this one.
+ */
+async function carriedOver(pair: IaEePair) {
+  const rooms = await prisma.studioRoom.findMany({
+    where: { session: { tutorId: pair.tutorId, studentId: pair.studentId } },
+    orderBy: { createdAt: "desc" },
+    take: CARRY_OVER_ROOMS,
+    select: { id: true },
+  });
+  return prisma.studioEvent.findFirst({
+    where: { roomId: { in: rooms.map((room) => room.id) }, kind: "iaee.save" },
+    orderBy: { at: "desc" },
+    select: { payload: true },
+  });
+}
+
+/**
  * The document as it was last saved.
  *
- * The structure comes from the newest `iaee.save` for this room, or with none
- * the newest from any earlier room of the same pair — an essay is written over
- * many lessons. The TEXT comes from the pair's `IaEeDocument` when it exists
- * and differs: that row is written on every save and also edited between
- * lessons, so it is never older than the events. Tags are reattached to the
- * paragraphs that did not change. The pair is read from this room's class,
- * never from the client; a group class gets no carry-over. Null when there is
- * nothing, which is the ordinary first-open case and not an error.
+ * The TEXT comes from the pair's `IaEeDocument` when there is one: that row is
+ * written on every save and also edited between lessons, so it is never older
+ * than the events. The structure — tags, checklist, guide — is in no column of
+ * it, so that comes from this room's `iaee.save`, or with none from the pair's
+ * last one: without it a new lesson would open on an empty checklist, and the
+ * next save would keep it that way. Tags are reattached to the paragraphs that
+ * did not change.
+ *
+ * The pair is read from this room's class, never from the client; a group class
+ * gets no carry-over. Null when there is nothing, which is the ordinary
+ * first-open case and not an error.
  */
 export async function loadIaEeAction({ roomId }: { roomId: string }): Promise<{
   setId: string;
@@ -178,13 +212,7 @@ export async function loadIaEeAction({ roomId }: { roomId: string }): Promise<{
       select: { payload: true },
     });
     pair = await pairOf(roomId);
-    if (!latest && pair) {
-      latest = await prisma.studioEvent.findFirst({
-        where: { kind: "iaee.save", room: { session: { tutorId: pair.tutorId, studentId: pair.studentId } } },
-        orderBy: { at: "desc" },
-        select: { payload: true },
-      });
-    }
+    if (!latest && pair) latest = await carriedOver(pair);
     stored = latest ? fromPayload(latest.payload) : null;
   } catch (caught) {
     if (isStudioNotMigrated(caught)) return null;

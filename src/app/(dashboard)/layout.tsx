@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { PageTitle, Panel } from "@/components/tutor";
 import { DashboardFrame } from "@/components/dashboard/DashboardFrame";
 import { ViewingAsProvider } from "@/components/dashboard/ViewingAs";
+import { ZoneSync } from "@/components/dashboard/ZoneSync";
 import { ImpersonationBanner } from "@/app/admin/_components/ImpersonationBanner";
 import { viewAsSession } from "@/app/admin/_lib/impersonation";
 import { getServerUser } from "@/lib/auth/server";
@@ -100,6 +101,8 @@ export default async function DashboardLayout({
     <ViewingAsProvider user={viewing?.user ?? null}>
       <DashboardFrame name={name} parentView={parentView}>
         <ImpersonationBanner surface="dashboard" />
+        {/* This browser's time zone, so a class across countries shows on both clocks. Not while staff view as someone. */}
+        {!viewing && <ZoneSync />}
         {maintenance.on ? (
           <MaintenanceGate
             notice={

@@ -2,6 +2,7 @@ import "server-only";
 
 import { prisma } from "@/lib/db";
 import { automationEmail } from "@/lib/emails";
+import { studentZones } from "@/lib/sessions/student-zones";
 import { DEFAULT_TIMEZONE, fromZone, safeZone } from "@/lib/sessions/timezone";
 import { loadStudentWeek, STUDENT_DIGEST_KEY, studentDigestEmail, studentDigestLines } from "@/lib/student/digest";
 import { isMissingSchema } from "@/lib/student/payments";
@@ -174,17 +175,22 @@ async function dueRecipients(window: DigestWindow): Promise<Recipient[]> {
   let backlog: Promise<Map<string, number>> | null = null;
   const backlogFor = (w: DigestWindow) => (backlog ??= loadRescheduleBacklog(w));
 
-  const students = studentRows
-    .filter((row) => fresh(STUDENT_DIGEST_KEY, row.email))
+  const studentsDue = studentRows.filter((row) => fresh(STUDENT_DIGEST_KEY, row.email));
+  // Saved (their browser or account page), contact-window or city zone.
+  const familyZones = await studentZones(studentsDue.map((row) => row.id));
+  const students = studentsDue
     .map(
       (row): Recipient => ({
         kind: "student",
         email: row.email,
         name: fullName(row),
-        // The family's own zone when they gave one; otherwise IST, which every
+        // The family's own zone when we know it; otherwise IST, which every
         // time in the email names, so it is never a silent guess.
         lines: async (w) =>
-          studentDigestLines(await loadStudentWeek(row.id, w), safeZone(row.studentProfile?.contactTimezone)),
+          studentDigestLines(
+            await loadStudentWeek(row.id, w),
+            safeZone(familyZones.get(row.id) ?? row.studentProfile?.contactTimezone),
+          ),
       }),
     );
 

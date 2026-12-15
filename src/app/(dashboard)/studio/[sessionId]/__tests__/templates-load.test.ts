@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const db = vi.hoisted(() => ({
   seat: { userId: "tutor-u", role: "tutor", invisible: false } as { userId: string; role: string; invisible: boolean } | null,
   studioEvent: { findMany: vi.fn(), create: vi.fn() },
-  studioTemplate: { findMany: vi.fn(), create: vi.fn(), deleteMany: vi.fn() },
+  studioTemplate: { findMany: vi.fn(), count: vi.fn(), create: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn() },
   studioRoom: { findUnique: vi.fn() },
   syllabusTopic: { findMany: vi.fn() },
 }));
@@ -28,12 +28,33 @@ const row = (templateId: string, at: number, name = templateId) => ({
   payload: { templateId, name, subject: "", reference: "", elements: [{ id: "e", version: 1 }] },
 });
 
+type Saved = { id: string; tutorUserId: string; name: string };
+/** The template table as the saving tests find it and leave it. */
+let saved: Saved[];
+
 beforeEach(() => {
+  saved = [];
   db.seat = { userId: "tutor-u", role: "tutor", invisible: false };
   db.studioEvent.findMany.mockReset();
   db.studioEvent.create.mockReset();
   db.studioTemplate.findMany.mockReset().mockResolvedValue([]);
-  db.studioTemplate.create.mockReset();
+  db.studioTemplate.create.mockReset().mockImplementation(async ({ data }: { data: Saved }) => {
+    if (saved.some((kept) => kept.id === data.id)) throw Object.assign(new Error("taken"), { code: "P2002" });
+    saved.push({ ...data });
+  });
+  db.studioTemplate.updateMany
+    .mockReset()
+    .mockImplementation(async ({ where, data }: { where: Pick<Saved, "id" | "tutorUserId">; data: Partial<Saved> }) => {
+      const hits = saved.filter((kept) => kept.id === where.id && kept.tutorUserId === where.tutorUserId);
+      for (const kept of hits) Object.assign(kept, data);
+      return { count: hits.length };
+    });
+  db.studioTemplate.count
+    .mockReset()
+    .mockImplementation(
+      async ({ where }: { where: { tutorUserId: string; id: { not: string } } }) =>
+        saved.filter((kept) => kept.tutorUserId === where.tutorUserId && kept.id !== where.id.not).length,
+    );
   db.studioTemplate.deleteMany.mockReset();
 });
 
@@ -109,8 +130,49 @@ describe("saving and deleting", () => {
     expect(db.studioEvent.create).not.toHaveBeenCalled();
   });
 
+  const full = (tutorUserId: string) =>
+    Array.from({ length: MAX_TEMPLATES }, (_, index) => ({ id: `${tutorUserId}-${index}`, tutorUserId, name: "Kept" }));
+
+  it("keeps as many as the list shows, and says no to one more", async () => {
+    saved = full("tutor-u");
+    expect(await saveTemplateAction(save)).toEqual({ ok: false });
+    expect(saved).toEqual(full("tutor-u"));
+    // Refused, not written into the room's events instead.
+    expect(db.studioEvent.create).not.toHaveBeenCalled();
+  });
+
+  it("counts only the tutor's own towards that", async () => {
+    saved = full("somebody-else");
+    expect(await saveTemplateAction(save)).toEqual({ ok: true });
+  });
+
+  it("still saves over one of the tutor's own when they are at the limit", async () => {
+    saved = [...full("tutor-u").slice(1), { id: "t9", tutorUserId: "tutor-u", name: "Old grid" }];
+    expect(await saveTemplateAction(save)).toEqual({ ok: true });
+    expect(saved).toHaveLength(MAX_TEMPLATES);
+    expect(saved.at(-1)).toMatchObject({ id: "t9", name: "Grid" });
+  });
+
+  it("says yes again to the same save sent twice, one after the other or together", async () => {
+    expect(await saveTemplateAction(save)).toEqual({ ok: true });
+    expect(await saveTemplateAction(save)).toEqual({ ok: true });
+    expect(saved).toHaveLength(1);
+
+    saved = [];
+    expect(await Promise.all([saveTemplateAction(save), saveTemplateAction(save)])).toEqual([{ ok: true }, { ok: true }]);
+    expect(saved).toHaveLength(1);
+  });
+
+  it("leaves a template of somebody else's alone when its id is sent", async () => {
+    saved = [{ id: "t9", tutorUserId: "somebody-else", name: "Theirs" }];
+    expect(await saveTemplateAction(save)).toEqual({ ok: false });
+    expect(saved).toEqual([{ id: "t9", tutorUserId: "somebody-else", name: "Theirs" }]);
+  });
+
   it("falls back to the room event while the table is missing", async () => {
-    db.studioTemplate.create.mockRejectedValue(missing());
+    for (const query of [db.studioTemplate.updateMany, db.studioTemplate.count, db.studioTemplate.create]) {
+      query.mockRejectedValue(missing());
+    }
     expect(await saveTemplateAction(save)).toEqual({ ok: true });
     expect(db.studioEvent.create.mock.calls[0]![0].data.kind).toBe("template.save");
   });

@@ -10,6 +10,7 @@ import {
   holdsItsSlot,
   slotCovers,
 } from "@/lib/sessions/conflicts";
+import { savedZones, studentZones } from "@/lib/sessions/student-zones";
 import { DEFAULT_TIMEZONE, inZone, safeZone } from "@/lib/sessions/timezone";
 
 import { can, isMissingTableError } from "./access";
@@ -262,9 +263,10 @@ export type ZoneBook = {
  * Neither `User` nor `Tutor` has a `timezone` column, so it is derived from
  * the two places the information actually exists:
  *
- *   - a tutor's own `TutorAvailability.timezone`, which is the zone they
- *     declared their teaching hours in;
- *   - a student's `StudentProfile.city` matched against `City.timezone`.
+ *   - a tutor's saved zone (`UserTimezone`), else their own
+ *     `TutorAvailability.timezone`, the zone they declared their hours in;
+ *   - a student's contact-window zone, else their `StudentProfile.city`
+ *     matched against `City.timezone` (`studentZones`).
  *
  * Both fall back to `DEFAULT_TIMEZONE` through `safeZone`, and the fallback is
  * visible on screen as the zone name beside the time — so an operator can see
@@ -279,6 +281,18 @@ export async function zonesFor(tutorIds: string[], studentIds: string[]): Promis
   const book: ZoneBook = { tutor: new Map(), student: new Map() };
 
   if (tutorIds.length > 0) {
+    // The zone the tutor saved (their browser, or Settings) first, as the
+    // tutor's own timetable does; then their availability rows.
+    try {
+      const tutors = await prisma.tutor.findMany({ where: { id: { in: tutorIds } }, select: { id: true, userId: true } });
+      const saved = await savedZones(tutors.map((tutor) => tutor.userId));
+      for (const tutor of tutors) {
+        const zone = tutor.userId ? saved.get(tutor.userId) : undefined;
+        if (zone) book.tutor.set(tutor.id, zone);
+      }
+    } catch {
+      // Not known: availability decides.
+    }
     try {
       const slots = await prisma.tutorAvailability.findMany({
         where: { tutorId: { in: tutorIds }, isActive: true },
@@ -293,38 +307,10 @@ export async function zonesFor(tutorIds: string[], studentIds: string[]): Promis
     }
   }
 
-  if (studentIds.length > 0) {
-    try {
-      const profiles = await prisma.studentProfile.findMany({
-        where: { userId: { in: studentIds } },
-        select: { userId: true, city: true },
-      });
-      const cityNames = [...new Set(profiles.map((p) => p.city.trim()).filter(Boolean))];
-      /**
-       * An OR of case-insensitive `equals`, not `in` with a mode.
-       *
-       * `StringFilter` accepts `mode` beside `in` so the shorter form
-       * typechecks, but whether it actually folds case for a list is a
-       * provider detail — and the failure would be silent: a Dubai family
-       * quietly rendered in IST. `equals` with `mode` is the form already
-       * proven in this codebase, and the list here is one entry per distinct
-       * city on the page.
-       */
-      const cities =
-        cityNames.length > 0
-          ? await prisma.city.findMany({
-              where: { OR: cityNames.map((name) => ({ name: { equals: name, mode: "insensitive" as const } })) },
-              select: { name: true, timezone: true },
-            })
-          : [];
-      const byCity = new Map(cities.map((city) => [city.name.toLowerCase(), city.timezone]));
-      for (const profile of profiles) {
-        book.student.set(profile.userId, safeZone(byCity.get(profile.city.trim().toLowerCase())));
-      }
-    } catch {
-      // Same: default rather than fail the page.
-    }
-  }
+  // The student's own contact-window zone first, then their city's
+  // (`studentZones`, shared with the tutor's timetable). Unknown students are
+  // left out and `studentZoneOf` defaults them, as before.
+  book.student = await studentZones(studentIds);
 
   return book;
 }

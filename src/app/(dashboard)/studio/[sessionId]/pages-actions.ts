@@ -155,7 +155,7 @@ export async function tagPageAction({
   });
 }
 
-/** Prisma's "unique constraint" — a template id somebody else already holds. */
+/** Prisma's "unique constraint" — a template id that is already taken. */
 function isDuplicate(error: unknown): boolean {
   return (error as { code?: unknown } | null)?.code === "P2002";
 }
@@ -184,6 +184,10 @@ function legacyTemplate(row: { payload: unknown; at: Date }, ownerUserId: string
  * The room is only the proof of seat; the template belongs to the tutor's user
  * id. Before the phase14 migration it falls back to the old room event, so a
  * save is never lost — it just does not survive a room erase until then.
+ *
+ * Sending the same save again is a yes again, not a second copy. A library
+ * holds as many as the list shows: one more would be kept where its owner can
+ * neither see it nor delete it, so it is refused until they delete one.
  */
 export async function saveTemplateAction({
   roomId,
@@ -201,7 +205,7 @@ export async function saveTemplateAction({
   elements: unknown[];
 }): Promise<{ ok: boolean }> {
   const participant = await participantOf(roomId);
-  if (!participant || participant.invisible || participant.role === "student") return { ok: false };
+  if (!participant || participant.invisible || participant.role !== "tutor") return { ok: false };
 
   if (typeof templateId !== "string" || !templateId || templateId.length > 64) return { ok: false };
 
@@ -218,19 +222,26 @@ export async function saveTemplateAction({
   const tag = normaliseTag({ subject, reference });
   const clean = elements.filter(isElement);
 
+  const own = { id: templateId, tutorUserId: participant.userId };
+  const data = {
+    name: trimmed,
+    content: { subject: tag.subject, reference: tag.reference, elements: clean } as never,
+  };
+  // Matched on the owner as well as the id, so somebody else's is never touched.
+  const overwrite = async () => (await prisma.studioTemplate.updateMany({ where: own, data })).count > 0;
+
   try {
-    await prisma.studioTemplate.create({
-      data: {
-        id: templateId,
-        tutorUserId: participant.userId,
-        name: trimmed,
-        content: { subject: tag.subject, reference: tag.reference, elements: clean } as never,
-      },
+    if (await overwrite()) return { ok: true };
+    const others = await prisma.studioTemplate.count({
+      where: { tutorUserId: own.tutorUserId, id: { not: templateId } },
     });
+    if (others >= MAX_TEMPLATES) return { ok: false };
+    await prisma.studioTemplate.create({ data: { ...own, ...data } });
     return { ok: true };
   } catch (error) {
-    // Somebody else's id: refuse quietly rather than overwrite or 500.
-    if (isDuplicate(error)) return { ok: false };
+    // Taken after all: by this same save arriving twice at once, or by
+    // somebody else, which is refused quietly.
+    if (isDuplicate(error)) return { ok: await overwrite() };
     if (!isStudioNotMigrated(error)) throw error;
   }
 

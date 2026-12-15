@@ -8,15 +8,9 @@ import {
   type AttendanceProposal,
   type PresenceRecord,
 } from "@/lib/studio/attendance";
-import { presenceByRoom } from "@/lib/studio/presence-store";
+import { lastSeenBySeat, presenceByRoom } from "@/lib/studio/presence-store";
 import { providerStatus, type ProviderStatus } from "@/lib/studio/provider";
-import {
-  WHISPER_KIND,
-  WHISPER_PAGE_LIMIT,
-  unreadWhisperCounts,
-  whisperLineFrom,
-  type WhisperLine,
-} from "@/lib/studio/whisper";
+import { WHISPER_KIND, WHISPER_PAGE_LIMIT, whisperLineFrom, type WhisperLine } from "@/lib/studio/whisper";
 
 import { isMissingTableError } from "./access";
 import { recordAccess } from "./audit";
@@ -28,7 +22,9 @@ import { isPlaceholderUserId } from "./threads";
  *
  * §5.7 asks for "real presence, not inferred status". Phase 8's live wall
  * reads `TeachingSession.status`, which says what somebody *typed*; this reads
- * `StudioParticipant`, which says who is actually in the room. The difference
+ * who LiveKit had in the room, seat by seat (`lastSeenBySeat`), the same
+ * evidence the two classroom alarms go by. A `StudioParticipant` seat alone
+ * is stamped when the class page opens, before anybody goes in. The difference
  * matters most in the case ops cares about: a class marked `scheduled` that
  * nobody joined looks healthy on the old wall and empty on this one.
  */
@@ -52,7 +48,7 @@ export type WallRow = {
     role: string;
     joinedAt: Date | null;
     connectionGrade: string | null;
-    /** Whole minutes since they joined, as of the read. */
+    /** Whole minutes connected, by LiveKit's count; since the seat was opened where it has none. */
     minutesIn: number;
   }>;
   /** How many observers are watching. A count, never names, on the wall itself. */
@@ -85,50 +81,45 @@ const EMPTY: StudioWall = {
   unavailable: true,
 };
 
-/** Ceilings on the two whisper reads; a wall's worth of classes sends a handful. */
-const WHISPER_SCAN_LIMIT = 1_000;
-const WHISPER_READ_SCAN_LIMIT = 2_000;
-
 /**
  * Unread tutor whispers per room, for the rooms on the wall.
  *
  * Read means a staff read of the channel (the `AccessLog` row
- * `readWhispersAction` writes) or a staff reply after the line. Reads are
- * only fetched back to the oldest tutor line, so a quiet wall costs one query.
+ * `readWhispersAction` writes) or a staff reply, at or after the line. The
+ * database counts, a room at a time: read back here under one ceiling, a class
+ * with a thousand lines hid every other class's count. One query, and the
+ * reads are looked through only back to the oldest tutor line.
  */
 async function unreadWhispers(roomIds: string[]): Promise<Map<string, number>> {
   if (roomIds.length === 0) return new Map();
-  const rows = await prisma.studioEvent.findMany({
-    where: { roomId: { in: roomIds }, kind: WHISPER_KIND },
-    orderBy: { at: "desc" },
-    take: WHISPER_SCAN_LIMIT,
-    select: { id: true, kind: true, roomId: true, at: true, payload: true },
-  });
-  const whispers = rows.flatMap((row) => {
-    const line = whisperLineFrom(row);
-    return line ? [{ roomId: row.roomId, at: line.at, from: line.from }] : [];
-  });
-  const asked = whispers.filter((line) => line.from === "tutor");
-  if (asked.length === 0) return new Map();
+  const rows = await prisma.$queryRaw<Array<{ roomId: string; unread: number }>>`
+    WITH whispers AS (
+      SELECT "roomId", "at", "payload"->>'from' AS sender
+      FROM "StudioEvent"
+      WHERE "roomId" = ANY(${roomIds}::text[]) AND "kind" = ${WHISPER_KIND}
+    ), seen AS (
+      SELECT "roomId", MAX("at") AS "at"
+      FROM (
+        SELECT "roomId", "at" FROM whispers WHERE sender = 'staff'
+        UNION ALL
+        SELECT "meta"->>'roomId', "createdAt" FROM "AccessLog"
+        WHERE "kind" = 'thread.read'
+          AND "meta"->>'roomId' = ANY(${roomIds}::text[])
+          AND "createdAt" >= (SELECT MIN("at") FROM whispers WHERE sender = 'tutor')
+          AND "meta"->>'surface' = 'studio.whisper'
+      ) AS reads
+      GROUP BY "roomId"
+    )
+    SELECT whispers."roomId", COUNT(*)::int AS "unread"
+    FROM whispers LEFT JOIN seen ON seen."roomId" = whispers."roomId"
+    WHERE whispers.sender = 'tutor' AND (seen."at" IS NULL OR whispers."at" > seen."at")
+    GROUP BY whispers."roomId"`;
+  return new Map(rows.map((row) => [row.roomId, row.unread]));
+}
 
-  const oldest = new Date(Math.min(...asked.map((line) => line.at.getTime())));
-  const logged = await prisma.accessLog.findMany({
-    where: {
-      kind: "thread.read",
-      createdAt: { gte: oldest },
-      meta: { path: ["surface"], equals: "studio.whisper" },
-    },
-    orderBy: { createdAt: "desc" },
-    take: WHISPER_READ_SCAN_LIMIT,
-    select: { createdAt: true, meta: true },
-  });
-  const onWall = new Set(roomIds);
-  const reads = logged.flatMap((row) => {
-    const meta = row.meta && typeof row.meta === "object" && !Array.isArray(row.meta) ? row.meta : {};
-    const roomId = (meta as Record<string, unknown>).roomId;
-    return typeof roomId === "string" && onWall.has(roomId) ? [{ roomId, at: row.createdAt }] : [];
-  });
-  return unreadWhisperCounts(whispers, reads);
+/** In the room at `now`: `lastSeenBySeat` gives `now` itself for a seat somebody is in. */
+function inRoom(seen: Map<string, Map<string, Date>>, roomId: string, userId: string, now: Date): boolean {
+  return seen.get(roomId)?.get(userId)?.getTime() === now.getTime();
 }
 
 function displayName(u: { firstName: string | null; lastName: string | null; email: string } | null): string | null {
@@ -211,6 +202,12 @@ export async function loadStudioWall(now: Date = new Date()): Promise<StudioWall
       ),
       unreadWhispers(rooms.map((room) => room.id)),
     ]);
+    /**
+     * Who is in each room, from the rows just read. A seat cannot say: opening
+     * the class page stamps `joinedAt` before "Go in", so going by it the wall
+     * showed a tutor teaching while the alarm said, rightly, that nobody was.
+     */
+    const seen = await lastSeenBySeat(rooms, now, presence);
 
     const rows: WallRow[] = rooms.map((room) => {
       /**
@@ -224,13 +221,18 @@ export async function loadStudioWall(now: Date = new Date()): Promise<StudioWall
       const visible = room.participants.filter((p) => !p.invisible);
       const observerCount = room.participants.length - visible.length;
 
+      const came = (p: { userId: string }) => seen.get(room.id)?.has(p.userId) ?? false;
+      const here = (p: { userId: string }) => inRoom(seen, room.id, p.userId, now);
+      const connected = (p: { userId: string }) => measuredSeconds(presence.get(room.id)?.get(p.userId));
+
       const records: PresenceRecord[] = visible.map((p) => ({
         userId: p.userId,
         role: p.role,
-        joinedAt: p.joinedAt,
+        // A seat nobody went in from is a seat nobody joined from.
+        joinedAt: came(p) ? p.joinedAt : null,
         leftAt: p.leftAt,
         rejoinCount: p.rejoinCount,
-        connectedSeconds: measuredSeconds(presence.get(room.id)?.get(p.userId)),
+        connectedSeconds: connected(p),
       }));
 
       const session = {
@@ -238,12 +240,12 @@ export async function loadStudioWall(now: Date = new Date()): Promise<StudioWall
         durationMinutes: room.session.durationMinutes,
       };
 
-      const tutorHere = visible.some((p) => p.role === "tutor" && p.joinedAt && !p.leftAt);
+      const tutorHere = visible.some((p) => p.role === "tutor" && here(p));
       const started = now.getTime() - session.scheduledAt.getTime();
       const tutorMissingMinutes =
         !tutorHere && started > 0 ? Math.floor(started / 60_000) : null;
       // Never joined at all, after the start — the other half of "who is missing".
-      const studentCame = visible.some((p) => p.role === "student" && p.joinedAt);
+      const studentCame = visible.some((p) => p.role === "student" && came(p));
       const studentMissingMinutes =
         room.session.student && !studentCame && started > 0 ? Math.floor(started / 60_000) : null;
 
@@ -258,15 +260,17 @@ export async function loadStudioWall(now: Date = new Date()): Promise<StudioWall
         status: room.status,
         openedAt: room.openedAt,
         startedAt: room.startedAt,
-        present: visible
-          .filter((p) => p.joinedAt && !p.leftAt)
-          .map((p) => ({
+        present: visible.filter(here).map((p) => {
+          // The page can be open long before "Go in": measured time where there is any.
+          const seconds = connected(p) ?? (p.joinedAt ? (now.getTime() - p.joinedAt.getTime()) / 1000 : 0);
+          return {
             userId: p.userId,
             role: p.role,
             joinedAt: p.joinedAt,
             connectionGrade: p.connectionGrade,
-            minutesIn: p.joinedAt ? Math.max(0, Math.floor((now.getTime() - p.joinedAt.getTime()) / 60_000)) : 0,
-          })),
+            minutesIn: Math.max(0, Math.floor(seconds / 60)),
+          };
+        }),
         observerCount,
         nobodyCame: classDidNotHappen(records) && started > 0,
         tutorMissingMinutes,
@@ -325,12 +329,22 @@ export async function studioPresenceForSessions(
         sessionId: true,
         participants: {
           where: { invisible: false, joinedAt: { not: null }, leftAt: null },
-          select: { role: true },
+          select: { userId: true, role: true, joinedAt: true, leftAt: true },
         },
       },
     });
+    // A seat is open from the moment the class page is. Who is in the room is
+    // LiveKit's to say, as on the wall.
+    const now = new Date();
+    const seen = await lastSeenBySeat(rooms, now);
     return new Map(
-      rooms.map((room) => [room.sessionId, { roomId: room.id, present: room.participants.map((p) => p.role) }]),
+      rooms.map((room) => [
+        room.sessionId,
+        {
+          roomId: room.id,
+          present: room.participants.filter((p) => inRoom(seen, room.id, p.userId, now)).map((p) => p.role),
+        },
+      ]),
     );
   } catch (error) {
     // Same pre-migration degrade as the wall: no rooms, rather than a 500.
@@ -504,11 +518,16 @@ export async function readClassroomWhispers(
   });
   if (!logged) return null;
 
+  // Newest first with the ceiling, then turned round: past it the oldest
+  // lines drop off, not the end of the conversation.
   const rows = await prisma.studioEvent.findMany({
     where: { roomId, kind: WHISPER_KIND },
-    orderBy: { at: "asc" },
+    orderBy: { at: "desc" },
     take: WHISPER_PAGE_LIMIT,
     select: { id: true, kind: true, payload: true, at: true },
   });
-  return rows.map((row) => whisperLineFrom(row)).filter((line): line is WhisperLine => line !== null);
+  return rows
+    .reverse()
+    .map((row) => whisperLineFrom(row))
+    .filter((line): line is WhisperLine => line !== null);
 }

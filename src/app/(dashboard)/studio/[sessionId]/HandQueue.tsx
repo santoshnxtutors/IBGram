@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { type Room, RoomEvent } from "livekit-client";
 
 import { CHANNEL_TOPIC, type HandState, handQueue, parseMessage } from "@/lib/studio/channel";
+import { roomKey } from "@/lib/studio/keys";
 import {
   MODERATION_TOPIC,
   type ModerationMessage,
@@ -19,6 +20,7 @@ import {
 import { recordChannelAction } from "./actions";
 import { muteParticipantAction, spotlightAction } from "./poll-actions";
 import { useKeptSignals } from "./useKeptSignals";
+import { say, useRetell } from "./useRetell";
 
 /**
  * The hand-raise queue, the spotlight and the moderator mute.
@@ -80,6 +82,8 @@ type Props = {
   spotlight: string | null;
   /** Pin or clear the spotlight. From `useSpotlight`. */
   onSpotlight: (identity: string | null) => void;
+  /** The panel is on screen, so its key works. Hidden, `L` took down a hand nobody was looking at. */
+  keysOn?: boolean;
 };
 
 export function HandQueue({
@@ -90,6 +94,7 @@ export function HandQueue({
   participants,
   spotlight,
   onSpotlight,
+  keysOn = true,
 }: Props) {
   const me = room.localParticipant.identity;
   const actor = { identity: me, role, canModerate };
@@ -160,11 +165,7 @@ export function HandQueue({
   const lower = useCallback(
     (identity: string) => {
       if (!mayLowerHandOf({ identity: me, role, canModerate }, { identity })) return;
-      const message: ModerationMessage = { kind: "hand.clear", target: identity };
-      void room.localParticipant.publishData(
-        new TextEncoder().encode(encodeModeration(message)),
-        { reliable: true, topic: MODERATION_TOPIC },
-      ).catch(() => undefined);
+      say(room, MODERATION_TOPIC, encodeModeration({ kind: "hand.clear", target: identity }));
       moveHand({ identity, kind: "hand.lower", at: Date.now() });
       // Kept, so the hand stays down for anybody who reloads after this.
       void recordChannelAction({ roomId, kind: "hand.clear", target: identity });
@@ -188,19 +189,11 @@ export function HandQueue({
   /* -------------------------------------------------------------- keyboard */
 
   useEffect(() => {
+    if (!keysOn) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-
-      const target = event.target as HTMLElement | null;
-      const typing =
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLTextAreaElement ||
-        target?.isContentEditable === true;
-      if (typing) return;
-
       // `L` takes the first hand down — one key, which is the whole point of a
       // queue the tutor is reading while talking.
-      if (event.key.toLowerCase() === "l" && first) {
+      if (roomKey(event) === "l" && first) {
         event.preventDefault();
         lower(first);
       }
@@ -208,7 +201,7 @@ export function HandQueue({
 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [first, lower]);
+  }, [keysOn, first, lower]);
 
   /* ------------------------------------------------------------------ render */
 
@@ -410,16 +403,19 @@ export function useSpotlight({
   const setSpotlight = useCallback(
     (identity: string | null) => {
       if (!maySpotlight(owner.current)) return;
-      const message: ModerationMessage = { kind: "spotlight", target: identity };
-      void room.localParticipant.publishData(
-        new TextEncoder().encode(encodeModeration(message)),
-        { reliable: true, topic: MODERATION_TOPIC },
-      ).catch(() => undefined);
+      say(room, MODERATION_TOPIC, encodeModeration({ kind: "spotlight", target: identity }));
       setSpotlightState(identity);
       void spotlightAction({ roomId, identity: identity ?? "" });
     },
     [room, roomId],
   );
+
+  // Nobody pinned is said too: a tutor who reloads has nobody pinned, and the class still had.
+  useRetell(room, (to) => {
+    if (maySpotlight({ role, canModerate, identity: room.localParticipant.identity })) {
+      say(room, MODERATION_TOPIC, encodeModeration({ kind: "spotlight", target: spotlight }), to?.identity);
+    }
+  });
 
   return { spotlight, setSpotlight };
 }

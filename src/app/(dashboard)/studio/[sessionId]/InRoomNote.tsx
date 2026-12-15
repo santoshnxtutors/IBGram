@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type MutableRefObject, useCallback, useEffect, useRef, useState } from "react";
+
+import { reloadIfDeployed } from "@/lib/studio/poll";
 
 import { loadRoomNoteAction, saveNoteDraftAction, saveRoomNoteAction } from "./note-actions";
 
@@ -26,21 +28,45 @@ import { loadRoomNoteAction, saveNoteDraftAction, saveRoomNoteAction } from "./n
  * Topics, homework and the due date autosave to `StudioEvent` `note.draft`
  * every few seconds, so a dropped connection or a reloaded tab does not lose
  * twenty minutes of typing. The **private note is not in that draft** —
- * `saveNoteDraftAction` has no parameter for it. `StudioEvent` is the
- * append-only evidence stream, read by the admin wall and unable to be
- * deleted; a candid assessment of a child does not belong there. It is kept in
- * this tab's own `sessionStorage` until the note is saved, which survives a
- * reload and never leaves the device.
+ * `saveNoteDraftAction` has no parameter for it. `StudioEvent` is the evidence
+ * stream, read by the admin wall; a candid assessment of a child does not
+ * belong there. It is kept in this tab's own `sessionStorage` until the note
+ * is saved, which survives a reload and never leaves the device.
+ *
+ * "Draft kept" is the server's answer, never an assumption, and it is only ever
+ * about the text on the screen. A save that fails is said plainly and tried
+ * again until one gets through. Until then this tab keeps the text as well,
+ * beside the private note: it is the one copy of the tutor's typing.
+ *
+ * A draft is not the note, so nothing here calls one saved: that is what the
+ * button does. A class that ends without it keeps the draft, and the note desk
+ * (`loadNoteDesk`) starts that tutor's form from it. The private note is in no
+ * draft, so only the button keeps that.
+ *
+ * The desk reads the server's draft, so that has to be the last thing typed.
+ * It is sent every few seconds of typing, pause or no pause, and at once when
+ * the tutor moves on from the form, when the form closes, and when the
+ * classroom asks through `flushRef`.
+ *
+ * ## A note that did not load is not an empty note
+ *
+ * The form stays shut until the saved note has arrived. Opened blank after a
+ * failed load, its next save would replace the note already kept.
  */
 
 type Props = {
   roomId: string;
   sessionId: string;
   role: string;
+  /** Filled with "send the draft now", for the classroom to await before it ends the class or leaves. */
+  flushRef?: MutableRefObject<(() => Promise<void>) | null>;
 };
 
 /** Long enough that it is not typing on every keystroke, short enough to save a tab crash. */
 const AUTOSAVE_MS = 3_000;
+
+/** The three autosaved fields as one value, to tell which text an answer was about. */
+const sharedText = (topics: string, homework: string, due: string) => JSON.stringify([topics, homework, due]);
 
 const label = { color: "var(--ac-ink-2)" } as const;
 const field = {
@@ -49,38 +75,65 @@ const field = {
   color: "var(--ac-ink)",
 } as const;
 
-export function InRoomNote({ roomId, sessionId, role }: Props) {
+export function InRoomNote({ roomId, sessionId, role, flushRef }: Props) {
   const [topics, setTopics] = useState("");
   const [homework, setHomework] = useState("");
   const [due, setDue] = useState("");
   const [rating, setRating] = useState("");
   const [privateNote, setPrivateNote] = useState("");
+  /** The private note the server has: as it loaded, or as last saved from here. */
+  const [savedPrivate, setSavedPrivate] = useState("");
   const [share, setShare] = useState(false);
 
   const [loaded, setLoaded] = useState(false);
+  /** The saved note did not arrive. `attempt` counts the tries, to ask again. */
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
-  const [status, setStatus] = useState("");
   const [error, setError] = useState("");
 
-  /** Set while the load is populating state, so the autosave does not fire on it. */
-  const hydrating = useRef(true);
+  /** The last answer about the note: which text, whether the server has it, and what to say. */
+  const [answer, setAnswer] = useState({ text: sharedText("", "", ""), kept: true, says: "" });
+  /** The text of a draft on its way. Until that is answered, the server may hold it instead. */
+  const [sending, setSending] = useState<string | null>(null);
+
+  const text = sharedText(topics, homework, due);
+  const blank = !topics.trim() && !homework.trim() && !due;
+  /** Nothing to lose: the server has this very text and no other is on its way, or there is none. */
+  const safe = blank || (answer.kept && answer.text === text && (sending ?? text) === text);
+  /** The last save failed, or the note has not opened yet: nothing is autosaved until it does. */
+  const atRisk = !safe && (!loaded || !answer.kept);
+  // A failure stays up while the tutor types on. Anything else that was said
+  // goes as soon as it may no longer be true of the text on the screen.
+  const says = atRisk || (safe && answer.text === text) ? answer.says : "";
+
   const privateKey = `ibgram.studio.private.${sessionId}`;
+  const unsentKey = `ibgram.studio.unsent.${sessionId}`;
 
   /* ------------------------------------------------------------------- load */
 
   useEffect(() => {
     let live = true;
+    const refused = (failure?: unknown) => {
+      reloadIfDeployed(failure);
+      if (live) setFailed(true);
+    };
     void loadRoomNoteAction({ roomId }).then((result) => {
       if (!live) return;
-      if (result.ok) {
-        setTopics(result.topicsCovered);
-        setHomework(result.homework);
-        setDue(result.homeworkDue);
-        setRating(result.studentRating);
-        setPrivateNote(result.privateNote);
-        setShare(result.sharedWithParent);
-        if (result.fromDraft) setStatus("Picked up where you left off.");
-      }
+      // Not a blank note: see the header. Nothing below may run on a refusal.
+      if (!result.ok) return refused();
+      setTopics(result.topicsCovered);
+      setHomework(result.homework);
+      setDue(result.homeworkDue);
+      setRating(result.studentRating);
+      setPrivateNote(result.privateNote);
+      setSavedPrivate(result.privateNote);
+      setShare(result.sharedWithParent);
+      setAnswer({
+        text: sharedText(result.topicsCovered, result.homework, result.homeworkDue),
+        kept: true,
+        says: result.fromDraft ? "Picked up where you left off." : "",
+      });
 
       /**
        * The private half, restored from THIS TAB only, and restored here.
@@ -91,32 +144,40 @@ export function InRoomNote({ roomId, sessionId, role }: Props) {
        * server's note or the other way round depending on network timing.
        *
        * Folded into the load's callback it is ordered, guarded by the same
-       * `live` check, and runs after the server value is known — so the
-       * `current ||` below means "keep the tab's draft only when the server
-       * had nothing", which is what was intended all along.
+       * `live` check, and runs after the server value is known. This tab's
+       * copy is only there while it differs from the saved one (see below),
+       * so it is newer typing — an emptied box too — and goes in over it.
        *
        * Wrapped because storage throws in a private window and returns null
        * with site data cleared — neither may stop a tutor writing a note.
        */
       try {
         const kept = sessionStorage.getItem(privateKey);
-        if (kept) setPrivateNote((current) => current || kept);
+        if (kept !== null) setPrivateNote(kept);
+        // The shared half is only here when the server never said it had it,
+        // so it goes in over what the server sent, and is saved from there.
+        const unsent = sessionStorage.getItem(unsentKey);
+        if (unsent) {
+          const [covered, work, by] = JSON.parse(unsent) as [string, string, string];
+          setTopics(covered);
+          setHomework(work);
+          setDue(by);
+        }
       } catch {
-        /* no storage, no restore — the field is simply empty */
+        /* no storage, no restore — the form is simply what the server sent */
       }
 
       setLoaded(true);
-      // One tick later: the state writes above have flushed by the time the
-      // autosave effect next runs, so it sees the loaded values as "unchanged".
-      hydrating.current = false;
-    });
+    }, refused);
     return () => {
       live = false;
     };
-  }, [roomId, privateKey]);
+  }, [roomId, privateKey, unsentKey, attempt]);
 
   /**
-   * The private half, restored from this tab only.
+   * What only this tab has: each half until the server has it. Closing the
+   * form or reloading the page would lose it. A copy the server has caught up
+   * with is let go, so one found on opening is never older than the note.
    *
    * Wrapped because storage throws in a private window and returns null with
    * site data cleared — neither of which may stop a tutor writing a note.
@@ -124,35 +185,88 @@ export function InRoomNote({ roomId, sessionId, role }: Props) {
   useEffect(() => {
     if (!loaded) return;
     try {
-      if (privateNote) sessionStorage.setItem(privateKey, privateNote);
-      else sessionStorage.removeItem(privateKey);
+      if (privateNote === savedPrivate) sessionStorage.removeItem(privateKey);
+      else sessionStorage.setItem(privateKey, privateNote);
+      if (safe) sessionStorage.removeItem(unsentKey);
+      else sessionStorage.setItem(unsentKey, text);
     } catch {
       /* nothing to do and nothing to tell the tutor about mid-lesson */
     }
-  }, [privateNote, privateKey, loaded]);
+  }, [privateNote, savedPrivate, privateKey, safe, text, unsentKey, loaded]);
 
   /* -------------------------------------------------------------- autosave */
 
+  /** The form as it stands, for a send that runs later: the timer, a blur, the way out. */
+  const form = useRef({ topics, homework, due, text, sending, unsent: false });
   useEffect(() => {
-    if (!loaded || hydrating.current) return;
-    if (!topics && !homework && !due) return;
+    form.current = { topics, homework, due, text, sending, unsent: loaded && !safe };
+  });
 
-    const timer = setTimeout(() => {
-      // Three named arguments. There is no private note here and no
-      // parameter to put one in.
-      void saveNoteDraftAction({ roomId, topicsCovered: topics, homework, homeworkDue: due });
-      setStatus("Draft kept.");
-    }, AUTOSAVE_MS);
+  /** Send the draft now, unless the server has this text or is being sent it. */
+  const send = useCallback(async () => {
+    const now = form.current;
+    if (!now.unsent || now.sending === now.text) return;
+    // Said here and not at the next render: a blur and the form closing come together.
+    now.sending = now.text;
+    setSending(now.text);
+    // Three named arguments. There is no private note here and no
+    // parameter to put one in.
+    const kept = await saveNoteDraftAction({
+      roomId,
+      topicsCovered: now.topics,
+      homework: now.homework,
+      homeworkDue: now.due,
+    }).then(
+      (result) => result.ok,
+      (failure: unknown) => {
+        reloadIfDeployed(failure);
+        return false;
+      },
+    );
+    // Unless a later text went after this one: that is still on its way.
+    setSending((last) => (last === now.text ? null : last));
+    // Taken in whatever is on the screen by now: it is what the server has.
+    // Only the note's own save, of this same text, may have got there first.
+    setAnswer((last) =>
+      last.kept && last.text === now.text
+        ? last
+        : { text: now.text, kept, says: kept ? "Draft kept." : "Not saved yet. Keep this open and it will try again." },
+    );
+    // This tab's copy is let go here as well: the form may have closed by now,
+    // and the effect above with it. Not if a later text went after this one,
+    // which the server will hold instead.
+    if (!kept || form.current.sending !== now.text) return;
+    try {
+      if (sessionStorage.getItem(unsentKey) === now.text) sessionStorage.removeItem(unsentKey);
+    } catch {
+      /* the next opening sends it again, which costs nothing */
+    }
+  }, [roomId, unsentKey]);
 
+  useEffect(() => {
+    // One at a time: what is typed meanwhile goes after the answer. Typing does
+    // not restart the wait, or steady typing would never be sent at all.
+    // A failed answer is a new one, so this effect runs again: the next try.
+    if (!loaded || safe || sending !== null) return;
+    const timer = setTimeout(() => void send(), AUTOSAVE_MS);
     return () => clearTimeout(timer);
-  }, [roomId, topics, homework, due, loaded]);
+  }, [loaded, safe, sending, answer, send]);
+
+  // What is still unsent goes with the form: another panel, or the class ending.
+  useEffect(() => {
+    if (flushRef) flushRef.current = send;
+    return () => {
+      if (flushRef) flushRef.current = null;
+      void send();
+    };
+  }, [flushRef, send]);
 
   /* ------------------------------------------------------------------- save */
 
   const save = useCallback(async () => {
     setSaving(true);
     setError("");
-    setStatus("");
+    setAnswer((last) => ({ ...last, says: "" }));
     const result = await saveRoomNoteAction({
       roomId,
       topicsCovered: topics,
@@ -161,19 +275,23 @@ export function InRoomNote({ roomId, sessionId, role }: Props) {
       studentRating: rating,
       privateNote,
       shareWithParent: share,
+    }).catch((failure: unknown) => {
+      reloadIfDeployed(failure);
+      // Written, and the family told, before the answer is sent: it may have landed.
+      return {
+        ok: false as const,
+        error: "The note may not have been saved. Check your connection and press Save the note again.",
+      };
     });
     setSaving(false);
     if (result.ok) {
-      setStatus(result.message);
-      try {
-        sessionStorage.removeItem(privateKey);
-      } catch {
-        /* saved either way */
-      }
+      setAnswer({ text, kept: true, says: result.message });
+      // The server has the private half now, so this tab lets its copy go.
+      setSavedPrivate(privateNote);
     } else {
       setError(result.error);
     }
-  }, [roomId, topics, homework, due, rating, privateNote, share, privateKey]);
+  }, [roomId, topics, homework, due, text, rating, privateNote, share]);
 
   /**
    * Only the tutor mounts this at all.
@@ -188,6 +306,11 @@ export function InRoomNote({ roomId, sessionId, role }: Props) {
       className="flex w-full flex-col gap-3 rounded-[var(--ac-radius)] border p-3"
       style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface)" }}
       aria-labelledby="in-room-note-heading"
+      // Focus leaving the form is the tutor moving on, often to End class: that
+      // action queues behind this one, so the draft is with the server first.
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) void send();
+      }}
     >
       <div className="flex items-baseline justify-between gap-2">
         <h2
@@ -198,14 +321,35 @@ export function InRoomNote({ roomId, sessionId, role }: Props) {
           Write up this class
         </h2>
         <p className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
-          Saved as you type
+          {!loaded ? (failed ? "Not opened" : "Opening…") : atRisk ? "Not saved yet" : "Draft kept as you type"}
         </p>
       </div>
+
+      {failed ? (
+        <>
+          <p role="alert" className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-danger)" }}>
+            The note for this class did not load, so it cannot be written in yet. Nothing you saved before has
+            changed.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setFailed(false);
+              setAttempt((count) => count + 1);
+            }}
+            className="w-full rounded-[var(--ac-radius-sm)] border px-3 py-2 text-[length:var(--ac-text-sm)] font-semibold"
+            style={{ ...field, minHeight: 44 }}
+          >
+            Try again
+          </button>
+        </>
+      ) : null}
 
       <label className="flex flex-col gap-1 text-[length:var(--ac-text-sm)]" style={label}>
         What the lesson covered
         <textarea
           value={topics}
+          disabled={!loaded}
           onChange={(event) => setTopics(event.target.value.slice(0, 4000))}
           rows={4}
           placeholder="Topics, in your own words"
@@ -218,6 +362,7 @@ export function InRoomNote({ roomId, sessionId, role }: Props) {
         Homework
         <textarea
           value={homework}
+          disabled={!loaded}
           onChange={(event) => setHomework(event.target.value.slice(0, 4000))}
           rows={3}
           placeholder="What to do before the next class"
@@ -232,6 +377,7 @@ export function InRoomNote({ roomId, sessionId, role }: Props) {
         <input
           type="date"
           value={due}
+          disabled={!loaded}
           onChange={(event) => setDue(event.target.value)}
           className="w-full rounded-[var(--ac-radius-sm)] border px-2 text-[length:var(--ac-text-sm)]"
           style={{ ...field, minHeight: 44 }}
@@ -242,6 +388,7 @@ export function InRoomNote({ roomId, sessionId, role }: Props) {
         How the class went, out of 5
         <select
           value={rating}
+          disabled={!loaded}
           onChange={(event) => setRating(event.target.value)}
           className="w-full rounded-[var(--ac-radius-sm)] border px-2 text-[length:var(--ac-text-sm)]"
           style={{ ...field, minHeight: 44 }}
@@ -263,6 +410,7 @@ export function InRoomNote({ roomId, sessionId, role }: Props) {
           Private note
           <textarea
             value={privateNote}
+            disabled={!loaded}
             onChange={(event) => setPrivateNote(event.target.value.slice(0, 4000))}
             rows={3}
             placeholder="For you and operations only"
@@ -287,16 +435,22 @@ export function InRoomNote({ roomId, sessionId, role }: Props) {
         <input
           type="checkbox"
           checked={share}
+          disabled={!loaded}
           onChange={(event) => setShare(event.target.checked)}
           style={{ width: 20, height: 20 }}
         />
         Share the topics and homework with the family
       </label>
 
+      <p id="save-note-help" className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-2)" }}>
+        This stays a draft until you save the note. If you end the class first, the draft of the topics and
+        homework waits for you under Lesson notes, not yet sent. The private note is only kept by saving here.
+      </p>
       <button
         type="button"
         onClick={() => void save()}
-        disabled={saving || topics.trim().length < 3}
+        aria-describedby="save-note-help"
+        disabled={!loaded || saving || topics.trim().length < 3}
         className="w-full rounded-[var(--ac-radius-sm)] px-3 py-2 text-[length:var(--ac-text-sm)] font-semibold disabled:opacity-40"
         style={{ background: "var(--ac-navy-500)", color: "#fff", minHeight: 44 }}
       >
@@ -308,9 +462,9 @@ export function InRoomNote({ roomId, sessionId, role }: Props) {
           {error}
         </p>
       ) : null}
-      {status ? (
+      {says ? (
         <p role="status" className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
-          {status}
+          {says}
         </p>
       ) : null}
     </section>

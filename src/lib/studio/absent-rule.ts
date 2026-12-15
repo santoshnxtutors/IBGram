@@ -12,13 +12,15 @@ export type AbsentCandidate = {
   status: string;
   mode: string;
   scheduledAt: Date;
-  /** The tutor's first arrival in the Studio room, or null if never. Reconnects do not matter. */
-  tutorJoinedAt: Date | null;
+  /** When the tutor was last in the Studio room, or null if never (`lastSeenByRoom`). */
+  tutorSeenAt: Date | null;
 };
 
 export function tutorIsAbsent(session: AbsentCandidate, now: Date): boolean {
   if (session.status !== "scheduled" || session.mode !== "online") return false;
-  if (session.tutorJoinedAt) return false;
+  // Since the start, not ever: a tutor can be in early and gone again by then,
+  // and a class that was moved keeps the room of its first time.
+  if (session.tutorSeenAt && session.tutorSeenAt >= session.scheduledAt) return false;
   const late = now.getTime() - session.scheduledAt.getTime();
   return late >= ABSENT_AFTER_MINUTES * 60_000 && late <= ABSENT_LOOKBACK_MINUTES * 60_000;
 }

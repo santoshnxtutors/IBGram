@@ -3693,6 +3693,25 @@ model NotificationRule {
   @@index([eventType, enabled])
 }
 
+/// Where a person is, as an IANA zone ("Europe/Lisbon").
+///
+/// Read from their own browser on the dashboard (`source` "device"), or picked
+/// on their account page ("chosen"). A device read never overwrites a chosen
+/// zone. Tutors and students teach and learn across countries — India and the
+/// USA, the UAE and Portugal — and this is the one place either side's clock is
+/// known for certain.
+///
+/// Its own table rather than a `User` column on purpose: every read of it
+/// treats a missing table as "not known", so code that reads it works before
+/// `db push` has created it, and no `User` query anywhere depends on it.
+model UserTimezone {
+  userId    String   @id
+  timezone  String
+  /// "device" | "chosen"
+  source    String   @default("device")
+  updatedAt DateTime @updatedAt
+}
+
 /// What one person wants to hear about.
 ///
 /// Absent means "use the rule's channels". Present and empty means "nothing" -
@@ -4270,6 +4289,9 @@ model StudioParticipant {
   @@unique([roomId, userId])
   @@index([userId, joinedAt])
   @@index([roomId, invisible])
+  /// The last week's seats across every room: the console's room-health panel.
+  /// Migration: database/migrations/phase13/002-studio-participant-joined-at-index.sql
+  @@index([joinedAt])
 }
 
 model StudioEvent {

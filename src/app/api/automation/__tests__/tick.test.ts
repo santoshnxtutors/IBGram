@@ -115,10 +115,9 @@ const db = vi.hoisted(() => {
       findMany: vi.fn(async (args: { take: number }) => state.subjects.slice(0, args.take)),
     },
 
-    // The tick also closes overdue classrooms; none are overdue here.
-    studioRoom: {
-      findMany: vi.fn(async () => []),
-    },
+    // The tick also closes overdue classrooms, which it asks for in SQL
+    // (`endOverdueStudioRooms`); none are overdue here.
+    $queryRaw: vi.fn<(sql: TemplateStringsArray, ...values: unknown[]) => Promise<unknown[]>>(async () => []),
   };
 });
 
@@ -237,6 +236,21 @@ describe("POST /api/automation/tick — the gate", () => {
 
   it("accepts the secret as a bearer token", async () => {
     expect((await POST(request({ bearer: SECRET }))).status).toBe(200);
+  });
+});
+
+describe("POST /api/automation/tick — overdue classrooms", () => {
+  it("asks for them once and closes none, without the sweep failing", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      expect((await POST(request({ key: SECRET }))).status).toBe(200);
+
+      expect(logged.mock.calls.map(([line]) => line)).not.toContain("[tick] studio-rooms failed:");
+      const asked = db.$queryRaw.mock.calls.map(([sql]) => sql.join("?"));
+      expect(asked.filter((text) => text.includes(`FROM "StudioRoom"`))).toHaveLength(1);
+    } finally {
+      logged.mockRestore();
+    }
   });
 });
 

@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { ConnectionQuality, ConnectionState, DisconnectReason, type Room, RoomEvent, Track } from "livekit-client";
 
 import { RECONNECT_WINDOW_MS } from "@/lib/student/preflight";
+import type { StageView } from "@/lib/studio/moderation";
 import { TOKEN_TTL_SECONDS } from "@/lib/studio/tokens";
 
 /**
@@ -48,6 +49,18 @@ const t = vi.hoisted(() => ({
   boardCanDraw: [] as boolean[],
   /** `tab` as each render of the side panel was handed it. */
   sideTabs: [] as string[],
+  /** The latest props of the panels the room reaches into, or hears from. */
+  board: null as { flushRef: { current: (() => Promise<void>) | null } } | null,
+  note: null as { flushRef?: { current: (() => Promise<void>) | null } } | null,
+  panel: null as {
+    shown: boolean;
+    onState: (state: { unread: number; doubts: number; hands: number; handUp: boolean }) => void;
+    handRef: { current: (() => void) | null };
+  } | null,
+  polls: null as { keysOn: boolean; onAsked: () => void } | null,
+  preloadBoard: vi.fn(),
+  leaveStudio: vi.fn(),
+  endStudio: vi.fn(),
 }));
 
 /**
@@ -124,33 +137,46 @@ vi.mock("../Breakout", () => ({
 // `Controls` and `Refused` stay real: the bar and the refusal screen are part
 // of what these tests check.
 vi.mock("../actions", () => ({
-  leaveStudioAction: vi.fn(),
-  endStudioAction: vi.fn(),
+  leaveStudioAction: t.leaveStudio,
+  endStudioAction: t.endStudio,
   reportGradeAction: vi.fn(),
 }));
 vi.mock("../preflight-actions", () => ({ savePreflightAction: vi.fn(async () => ({ ok: true })) }));
 vi.mock("../Annotate", () => ({ Annotate: () => null }));
 vi.mock("../AttendanceConfirm", () => ({ AttendanceConfirm: () => null }));
 vi.mock("../Board", () => ({
-  Board: (props: { canDraw: boolean }) => {
+  Board: (props: { canDraw: boolean } & NonNullable<typeof t.board>) => {
     t.boardCanDraw.push(props.canDraw);
+    t.board = props;
     return null;
   },
+  preloadBoard: t.preloadBoard,
 }));
 vi.mock("../HandQueue", () => ({
   HandQueue: () => null,
   useSpotlight: () => ({ spotlight: null, setSpotlight: () => {} }),
 }));
 vi.mock("../IaEeDocument", () => ({ IaEeDocument: () => null }));
-vi.mock("../InRoomNote", () => ({ InRoomNote: () => null }));
+vi.mock("../InRoomNote", () => ({
+  InRoomNote: (props: NonNullable<typeof t.note>) => {
+    t.note = props;
+    return null;
+  },
+}));
 vi.mock("../Lobby", () => ({ Lobby: () => null }));
 vi.mock("../MathsBoard", () => ({ MathsBoard: () => null }));
 vi.mock("../PastPaper", () => ({ PastPaper: () => null }));
-vi.mock("../Polls", () => ({ Polls: () => null }));
+vi.mock("../Polls", () => ({
+  Polls: (props: NonNullable<typeof t.polls>) => {
+    t.polls = props;
+    return null;
+  },
+}));
 vi.mock("../Recap", () => ({ Recap: () => null }));
 vi.mock("../SidePanel", () => ({
-  SidePanel: (props: { tab: string }) => {
+  SidePanel: (props: { tab: string } & NonNullable<typeof t.panel>) => {
     t.sideTabs.push(props.tab);
+    t.panel = props;
     return null;
   },
 }));
@@ -171,6 +197,11 @@ beforeEach(() => {
   t.devices = { cameraId: null, microphoneId: null, video: true };
   t.rejoin.mockReset();
   t.rejoin.mockResolvedValue({ ok: true, ...FRESH });
+  t.preloadBoard.mockReset();
+  t.leaveStudio.mockReset().mockResolvedValue(undefined);
+  t.endStudio.mockReset().mockResolvedValue(true);
+  // A tutor's tab is remembered across a reload.
+  sessionStorage.clear();
 
   here = { href: "http://localhost/studio/ts_1/" };
   Object.defineProperty(window, "location", { configurable: true, value: here });
@@ -242,6 +273,35 @@ describe("who holds the pen, and the one row of panel tabs", () => {
     expect(t.boardCanDraw.at(-1)).toBe(true);
   });
 
+  it("leaves the canvas its own keys: a tool key there is not a room shortcut", async () => {
+    const view = await enter({ role: "tutor" });
+    const canvas = document.createElement("div");
+    canvas.className = "excalidraw";
+    canvas.tabIndex = 0;
+    view.container.append(canvas);
+    const board = () => view.getByRole("tab", { name: "Board" }).getAttribute("aria-selected");
+    await act(async () => {
+      view.getByRole("tab", { name: "Board" }).click();
+    });
+
+    await act(async () => {
+      canvas.dispatchEvent(new KeyboardEvent("keydown", { key: "1", bubbles: true }));
+    });
+    expect(board()).toBe("true");
+
+    // The keys the board does not use still work there: a tutor opens the notes
+    // and mutes without first clicking off what they are drawing.
+    await act(async () => {
+      canvas.dispatchEvent(new KeyboardEvent("keydown", { key: "n", bubbles: true }));
+    });
+    expect(view.getByRole("tab", { name: "Teach" }).getAttribute("aria-selected")).toBe("true");
+
+    await act(async () => {
+      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "1", bubbles: true }));
+    });
+    expect(board()).toBe("false");
+  });
+
   it("opens the doubts from the rail itself — no second tab row inside the chat", async () => {
     const view = await enter();
     expect(t.sideTabs.at(-1)).toBe("chat");
@@ -249,6 +309,434 @@ describe("who holds the pen, and the one row of panel tabs", () => {
       view.getByRole("tab", { name: "Doubts" }).click();
     });
     expect(t.sideTabs.at(-1)).toBe("doubts");
+  });
+});
+
+/** The main tab that is open on this screen. */
+const openTab = (view: ReturnType<typeof render>) =>
+  [...view.getByRole("tablist", { name: "Classroom view" }).querySelectorAll('[aria-selected="true"]')].map((tab) => tab.textContent);
+const press = (view: ReturnType<typeof render>, name: string | RegExp) =>
+  act(async () => {
+    fireEvent.click(view.getByRole("button", { name }));
+  });
+/** Is the chat, hands and polls panel on screen? */
+const railShown = (view: ReturnType<typeof render>) => view.container.querySelector("#studio-side-panel")!.classList.contains("flex");
+
+describe("the class goes where the tutor goes", () => {
+  const said = vi.fn<(payload: Uint8Array, options?: { destinationIdentities?: string[] }) => Promise<void>>(async () => {});
+  /** The tab each frame named, and who it was for. */
+  const told = () =>
+    said.mock.calls.map(([payload, options]) => [JSON.parse(new TextDecoder().decode(payload)).view, options?.destinationIdentities]);
+  const online = (state = ConnectionState.Connected) => {
+    Object.assign(classRoom(), { state });
+    classRoom().localParticipant.publishData = said as never;
+  };
+  const tutorOn = (view: StageView | "elsewhere", role = "tutor") =>
+    act(async () => {
+      const payload = new TextEncoder().encode(JSON.stringify({ kind: "stage", view }));
+      classRoom().emit(RoomEvent.DataReceived, payload, { identity: `${role}-1`, attributes: { role } } as never, undefined, "moderation");
+    });
+
+  beforeEach(() => {
+    said.mockClear();
+  });
+
+  it("takes a student to the tutor's tab, and leaves them be when they look at something else", async () => {
+    const view = await enter();
+    await tutorOn("board");
+    expect(openTab(view)).toEqual(["Board"]);
+
+    await act(async () => {
+      view.getByRole("tab", { name: "Graph" }).click();
+    });
+    // The same tab said again, as it is to everybody who arrives, moves nobody.
+    await tutorOn("board");
+    expect(openTab(view)).toEqual(["Graph"]);
+
+    // But the way back is on screen, until they take it.
+    expect(view.getByText(/Your tutor is on the board/)).toBeInTheDocument();
+    await press(view, "Go there");
+    expect(openTab(view)).toEqual(["Board"]);
+    expect(view.queryByText(/Your tutor is/)).toBeNull();
+
+    await tutorOn("paper");
+    expect(openTab(view)).toEqual(["Paper"]);
+  });
+
+  it("never takes the board away because the tutor glanced at the faces", async () => {
+    const view = await enter();
+    await tutorOn("board");
+    await tutorOn("people");
+    expect(openTab(view)).toEqual(["Board"]);
+    expect(view.getByText(/Your tutor is back on People/)).toBeInTheDocument();
+  });
+
+  it("is the tutor's doing only, and a tab this page has", async () => {
+    const view = await enter();
+    await tutorOn("board", "student");
+    await tutorOn("elsewhere");
+    expect(openTab(view)).toEqual(["People"]);
+    expect(view.queryByText(/Your tutor is/)).toBeNull();
+  });
+
+  it("waits for somebody to finish writing in the main area, and not in the chat beside it", async () => {
+    const view = await enter();
+    const type = (parent: Element) => {
+      const box = document.createElement("textarea");
+      parent.append(box);
+      fireEvent.keyDown(box, { key: "x" });
+    };
+    const stage = view.container.querySelector("#studio-side-panel")!.previousElementSibling!;
+    type(stage);
+    await tutorOn("board");
+    expect(openTab(view)).toEqual(["People"]);
+    expect(view.getByText(/Your tutor is on the board/)).toBeInTheDocument();
+
+    await settle(11_000);
+    type(view.container.querySelector("#studio-side-panel")!);
+    await tutorOn("maths");
+    expect(openTab(view)).toEqual(["Graph"]);
+  });
+
+  it("leaves somebody whose cursor is still in a field on the main area, however long they pause", async () => {
+    const view = await enter();
+    const box = document.createElement("textarea");
+    view.container.querySelector("#studio-side-panel")!.previousElementSibling!.append(box);
+    box.focus();
+    fireEvent.keyDown(box, { key: "x" });
+    await settle(11_000);
+    await tutorOn("board");
+    expect(openTab(view)).toEqual(["People"]);
+
+    box.blur();
+    await tutorOn("maths");
+    expect(openTab(view)).toEqual(["Graph"]);
+  });
+
+  it("puts the shortcuts list away on Esc, and when focus leaves it", async () => {
+    const view = await enter();
+    const summary = view.getByTitle("Keyboard shortcuts");
+    const list = summary.parentElement as HTMLDetailsElement;
+    list.open = true;
+    fireEvent.keyDown(summary, { key: "Escape" });
+    expect(list.open).toBe(false);
+
+    list.open = true;
+    fireEvent.blur(summary, { relatedTarget: list.querySelector("div") });
+    expect(list.open).toBe(true);
+    fireEvent.blur(summary, { relatedTarget: document.body });
+    expect(list.open).toBe(false);
+  });
+
+  it("stops saying where the tutor is once they have gone", async () => {
+    const view = await enter();
+    await tutorOn("board");
+    await act(async () => {
+      view.getByRole("tab", { name: "People" }).click();
+    });
+    expect(view.getByText(/Your tutor is on the board/)).toBeInTheDocument();
+    act(() => {
+      classRoom().emit(RoomEvent.ParticipantDisconnected, { identity: "tutor-1", attributes: { role: "tutor" } } as never);
+    });
+    expect(view.queryByText(/Your tutor is/)).toBeNull();
+  });
+
+  it("is said by the tutor on every change, to whoever arrives, and again when the line comes back", async () => {
+    const view = await enter({ role: "tutor" });
+    online();
+    act(() => {
+      classRoom().emit(RoomEvent.Connected);
+    });
+    await act(async () => {
+      view.getByRole("tab", { name: "Board" }).click();
+    });
+    expect(told()).toEqual([["people", undefined], ["board", undefined]]);
+
+    said.mockClear();
+    act(() => {
+      classRoom().emit(RoomEvent.ParticipantActive, { identity: "student-9" } as never);
+    });
+    expect(told()).toEqual([["board", ["student-9"]]]);
+
+    // The tab was changed while the line was down, and reached nobody.
+    said.mockClear();
+    online(ConnectionState.Reconnecting);
+    await act(async () => {
+      view.getByRole("tab", { name: "Graph" }).click();
+    });
+    expect(told()).toEqual([]);
+    online();
+    act(() => {
+      classRoom().emit(RoomEvent.Reconnected);
+    });
+    expect(told()).toEqual([["maths", undefined]]);
+  });
+
+  it("is said by nobody else, and the tutor follows nobody", async () => {
+    const student = await enter();
+    online();
+    await act(async () => {
+      student.getByRole("tab", { name: "Board" }).click();
+    });
+    expect(said).not.toHaveBeenCalled();
+    student.unmount();
+
+    t.rooms.length = 0;
+    const tutor = await enter({ role: "tutor" });
+    await tutorOn("board");
+    expect(openTab(tutor)).toEqual(["People"]);
+  });
+
+  it("brings a tutor who reloads back to the tab the class is on, and a student to the faces", async () => {
+    const first = await enter({ role: "tutor" });
+    await act(async () => {
+      first.getByRole("tab", { name: "Board" }).click();
+    });
+    first.unmount();
+    const back = await enter({ role: "tutor" });
+    expect(openTab(back)).toEqual(["Board"]);
+    back.unmount();
+    expect(openTab(await enter())).toEqual(["People"]);
+  });
+});
+
+describe("full screen", () => {
+  it("keeps the microphone, a hand and the chat in reach of a student, and gives the room back as it was", async () => {
+    const view = await enter();
+    const raise = vi.fn();
+    t.panel!.handRef.current = raise;
+    expect(railShown(view)).toBe(true);
+
+    await press(view, /Full screen/);
+    expect(railShown(view)).toBe(false);
+    for (const label of ["Unmute", "Raise hand", "Chat", "Leave full screen"]) expect(view.getByTitle(label)).toBeInTheDocument();
+
+    fireEvent.click(view.getByTitle("Raise hand"));
+    expect(raise).toHaveBeenCalledTimes(1);
+    act(() => t.panel!.onState({ unread: 0, doubts: 0, hands: 1, handUp: true }));
+    // The name says it is up; a pressed state on "Lower hand" would say the opposite.
+    expect(view.getByTitle("Lower hand")).not.toHaveAttribute("aria-pressed");
+
+    await press(view, "Chat");
+    expect(railShown(view)).toBe(true);
+    expect(t.panel!.shown).toBe(true);
+    await press(view, "Chat");
+    expect(railShown(view)).toBe(false);
+
+    fireEvent.click(view.getByTitle("Leave full screen"));
+    expect(view.queryByTitle("Leave full screen")).toBeNull();
+    expect(railShown(view)).toBe(true);
+  });
+
+  it("shows a tutor whose hand is up, and what was said, without leaving the board", async () => {
+    const view = await enter({ role: "tutor" });
+    await act(async () => {
+      view.getByRole("tab", { name: "Board" }).click();
+    });
+    await press(view, /Full screen/);
+    act(() => t.panel!.onState({ unread: 4, doubts: 0, hands: 2, handUp: false }));
+
+    expect(view.getByRole("button", { name: "Hands, 2 new" })).toBeInTheDocument();
+    expect(view.getByRole("button", { name: "Chat, 4 new" })).toBeInTheDocument();
+    // The board's own row has the way out, beside its other buttons.
+    expect(view.queryByTitle("Leave full screen")).toBeNull();
+
+    await press(view, "Hands, 2 new");
+    expect(railShown(view)).toBe(true);
+    expect(view.getByRole("tab", { name: /Hands/ })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("puts the student's hand on the bar, and gives the tutor none", async () => {
+    const view = await enter();
+    const raise = vi.fn();
+    t.panel!.handRef.current = raise;
+    expect(view.getByRole("button", { name: "Raise hand" })).toBeDisabled();
+    act(() => {
+      classRoom().emit(RoomEvent.ConnectionStateChanged, ConnectionState.Connected);
+    });
+
+    fireEvent.click(view.getByRole("button", { name: "Raise hand" }));
+    expect(raise).toHaveBeenCalledTimes(1);
+    act(() => t.panel!.onState({ unread: 0, doubts: 0, hands: 1, handUp: true }));
+    expect(view.getByRole("button", { name: "Lower hand" })).not.toHaveAttribute("aria-pressed");
+    view.unmount();
+
+    const tutor = await enter({ role: "tutor" });
+    expect(tutor.queryByRole("button", { name: /^(Raise|Lower) hand$/ })).toBeNull();
+  });
+
+  it("ends with Escape, where the browser has no full screen of its own", async () => {
+    const view = await enter();
+    await press(view, /Full screen/);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(view.queryByTitle("Leave full screen")).toBeNull();
+  });
+
+  it("gives an observer no microphone and no hand", async () => {
+    const view = render(
+      <Classroom token="t" url={PAGE.url} expiresIn={300} roomId="r1" sessionId="ts_1" role="staff" canPublish={false} canModerate={false} displayName="Ops" />,
+    );
+    await act(async () => {
+      view.getByText("go in").click();
+    });
+    await settle();
+    await press(view, /Full screen/);
+    expect(view.getByTitle("Chat")).toBeInTheDocument();
+    for (const label of ["Unmute", "Raise hand", "Hands"]) expect(view.queryByTitle(label)).toBeNull();
+  });
+});
+
+describe("what nobody has looked at yet", () => {
+  it("is counted on its own tab, and on the panel's button while the panel is away", async () => {
+    const view = await enter({ role: "tutor" });
+    act(() => t.panel!.onState({ unread: 3, doubts: 2, hands: 1, handUp: false }));
+
+    expect(view.getByRole("tab", { name: /^Doubts ?2 new$/ })).toBeInTheDocument();
+    expect(view.getByRole("tab", { name: /^Hands ?1 new$/ })).toBeInTheDocument();
+    // Not on the one being read.
+    expect(view.getByRole("tab", { name: "Chat" })).toBeInTheDocument();
+
+    await press(view, /Hide panel/);
+    expect(view.getByRole("button", { name: /Show panel/ })).toHaveTextContent("6 new");
+    expect(view.getByRole("tab", { name: /^Chat ?3 new$/ })).toBeInTheDocument();
+  });
+
+  it("brings a poll forward, but not out from under somebody typing", async () => {
+    const view = await enter();
+    const polls = () => view.getByRole("tab", { name: /Polls/ });
+    const box = document.createElement("textarea");
+    view.container.append(box);
+    box.focus();
+    act(() => t.polls!.onAsked());
+    expect(polls()).toHaveAttribute("aria-selected", "false");
+    expect(polls()).toHaveTextContent("1 new");
+
+    box.blur();
+    act(() => t.polls!.onAsked());
+    expect(polls()).toHaveAttribute("aria-selected", "true");
+    expect(polls()).not.toHaveTextContent("new");
+    expect(t.polls!.keysOn).toBe(true);
+  });
+});
+
+describe("a tutor's board is fetched before they ask for it", () => {
+  const up = () =>
+    act(() => {
+      classRoom().emit(RoomEvent.ConnectionStateChanged, ConnectionState.Connected);
+    });
+
+  it("a moment after the call is up", async () => {
+    await enter({ role: "tutor" });
+    up();
+    await settle(2_000);
+    expect(t.preloadBoard).not.toHaveBeenCalled();
+    await settle(2_000);
+    expect(t.preloadBoard).toHaveBeenCalledTimes(1);
+  });
+
+  it("not on a line too weak to carry it beside their voice, and not for a student", async () => {
+    t.devices = { cameraId: null, microphoneId: null, video: false };
+    await enter({ role: "tutor" });
+    up();
+    await settle(10_000);
+    cleanup();
+    t.rooms.length = 0;
+    t.devices = { cameraId: null, microphoneId: null, video: true };
+    await enter();
+    up();
+    await settle(10_000);
+    expect(t.preloadBoard).not.toHaveBeenCalled();
+  });
+});
+
+describe("going out of the room", () => {
+  const end = async (view: ReturnType<typeof render>) => {
+    await press(view, "End class");
+    await press(view, "Yes, end it");
+    await settle();
+  };
+
+  it("saves the board before it ends the class, because the server refuses it afterwards", async () => {
+    const order: string[] = [];
+    const view = await enter({ role: "tutor" });
+    await act(async () => {
+      view.getByRole("tab", { name: "Board" }).click();
+    });
+    let saved = () => {};
+    t.board!.flushRef.current = () =>
+      new Promise((resolve) => {
+        saved = () => {
+          order.push("saved");
+          resolve();
+        };
+      });
+    t.endStudio.mockImplementation(async () => order.push("ended") > 0);
+
+    await end(view);
+    expect(view.getByRole("button", { name: "Ending…" })).toBeDisabled();
+    expect(order).toEqual([]);
+
+    await act(async () => saved());
+    await settle();
+    expect(order).toEqual(["saved", "ended"]);
+    expect(here.href).toBe("/tutor/schedule/");
+  });
+
+  it.each([
+    ["the call fails", () => t.endStudio.mockRejectedValueOnce(new TypeError("Failed to fetch"))],
+    // Leaving on that left the class open, with the student alone in it.
+    ["the server refuses it", () => t.endStudio.mockResolvedValueOnce(false)],
+  ])("says so when the class could not be ended because %s, and lets them press again", async (_why, fail) => {
+    fail();
+    const view = await enter({ role: "tutor" });
+    await end(view);
+
+    expect(view.getByRole("alert")).toHaveTextContent(/could not be ended/);
+    expect(here.href).toBe("http://localhost/studio/ts_1/");
+    await press(view, "Yes, end it");
+    await settle();
+    expect(here.href).toBe("/tutor/schedule/");
+  });
+
+  it("sends the lesson note's last typing before the class ends, and before the tutor leaves", async () => {
+    const order: string[] = [];
+    t.endStudio.mockImplementation(async () => order.push("ended") > 0);
+    t.leaveStudio.mockImplementation(async () => void order.push("left"));
+    const sent = () =>
+      new Promise<void>((resolve) =>
+        setTimeout(() => {
+          order.push("note sent");
+          resolve();
+        }, 50),
+      );
+
+    const ending = await enter({ role: "tutor" });
+    await act(async () => {
+      ending.getByRole("tab", { name: "Teach" }).click();
+    });
+    t.note!.flushRef!.current = sent;
+    await end(ending);
+    await settle(80);
+    expect(order).toEqual(["note sent", "ended"]);
+    ending.unmount();
+
+    order.length = 0;
+    const leaving = await enter({ role: "tutor" });
+    await act(async () => {
+      leaving.getByRole("tab", { name: "Teach" }).click();
+    });
+    t.note!.flushRef!.current = sent;
+    await press(leaving, "Leave");
+    await settle(80);
+    expect(order).toEqual(["note sent", "left"]);
+  });
+
+  it("lets somebody leave when the leaving could not be noted", async () => {
+    t.leaveStudio.mockRejectedValue(new TypeError("Failed to fetch"));
+    const view = await enter();
+    await press(view, "Leave");
+    await settle();
+    expect(here.href).toBe("/student/schedule/");
   });
 });
 

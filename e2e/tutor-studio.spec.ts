@@ -59,6 +59,9 @@ async function openClassroom(page: import("@playwright/test").Page) {
   await page.goto("/tutor/schedule/", { waitUntil: "domcontentloaded" });
 
   const join = page.getByRole("link", { name: /join classroom/i }).first();
+  // The timetable streams in after DOMContentLoaded; counting at once read 0
+  // and skipped every test. Wait for it (or for the timeout) before counting.
+  await join.waitFor({ timeout: 60_000 }).catch(() => undefined);
   const count = await page.getByRole("link", { name: /join classroom/i }).count();
 
   if (count === 0) {

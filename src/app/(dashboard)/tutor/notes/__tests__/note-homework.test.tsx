@@ -10,7 +10,7 @@
  * files, and strip both from homework the student is already working to.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import type { NoteDesk as NoteDeskData, NoteRow, TimetableClass } from "../../_lib/t3-data";
 
@@ -123,6 +123,66 @@ describe("homework on an edited note", () => {
 
     expect(await screen.findByText(/has handed this homework in/)).toBeTruthy();
     expect(screen.getByRole("link", { name: /Mark it/ }).getAttribute("href")).toBe("/tutor/homework/");
+  });
+});
+
+describe("a note begun in the classroom and never saved", () => {
+  // What `loadNoteDesk` hands the form: the tutor's own classroom draft.
+  const draft = { topicsCovered: "Projectile motion, and drag.", homework: "Paper 2, questions 4 to 9.", homeworkDue: "2026-12-22" };
+  const topics = () => screen.getByLabelText(/What the lesson covered/) as HTMLTextAreaElement;
+  const homework = () => screen.getByLabelText(/^Homework/) as HTMLTextAreaElement;
+
+  it("is what the form starts from, said to be unsent, and goes nowhere until the tutor saves", async () => {
+    const desk: NoteDeskData = { zone: "Asia/Kolkata", awaiting: [{ ...written, note: null, draft }], written: [] };
+    render(<NoteDesk desk={desk} />);
+
+    expect(topics().value).toBe(draft.topicsCovered);
+    expect(homework().value).toBe(draft.homework);
+    expect((screen.getByLabelText("Due by") as HTMLInputElement).value).toBe("2026-12-22");
+    expect(screen.getByText(/typed this in the classroom/).textContent).toMatch(/has not been sent/);
+    expect(actions.save).not.toHaveBeenCalled();
+
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(actions.save).toHaveBeenCalledTimes(1));
+    const sent = actions.save.mock.calls[0]?.[0] as FormData;
+    expect(sent.get("topicsCovered")).toBe(draft.topicsCovered);
+    expect(sent.get("homework")).toBe(draft.homework);
+    expect(sent.get("homeworkDue")).toBe("2026-12-22");
+  });
+
+  it("opens a written note by itself, over what was saved, and keeps the files that note already had", async () => {
+    actions.tracked.mockResolvedValue({ ok: true, homework: { due: "2026-12-03", files: [worksheet], handedIn: 0 } });
+    const desk: NoteDeskData = { zone: "Asia/Kolkata", awaiting: [], written: [{ ...written, draft }] };
+    render(<NoteDesk desk={desk} />);
+
+    // No press on Edit: a tutor looking for what they typed finds it open.
+    expect(topics().value).toBe(draft.topicsCovered);
+    expect(((await screen.findByLabelText("Due by")) as HTMLInputElement).value).toBe("2026-12-22");
+    expect(screen.getByText(/typed this in the classroom/)).toBeTruthy();
+
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(actions.save).toHaveBeenCalledTimes(1));
+    const sent = actions.save.mock.calls[0]?.[0] as FormData;
+    expect(sent.get("homeworkDue")).toBe("2026-12-22");
+    expect(JSON.parse(String(sent.get("homeworkFiles")))).toEqual([worksheet]);
+  });
+
+  it("opens by itself when it is not the first class waiting, too", async () => {
+    const first: NoteRow = { ...written, note: null, session: { ...klass, id: "s-0" } };
+    const desk: NoteDeskData = { zone: "Asia/Kolkata", awaiting: [first, { ...written, note: null, draft }], written: [] };
+    render(<NoteDesk desk={desk} />);
+    // The lesson plans of both open forms arrive.
+    await act(async () => {});
+
+    expect(screen.getAllByRole("button", { name: /Close/ })).toHaveLength(2);
+  });
+
+  it("is not mentioned on a note with no such typing", async () => {
+    actions.tracked.mockResolvedValue({ ok: true, homework: null });
+    openWritten();
+
+    await screen.findByLabelText("Due by");
+    expect(screen.queryByText(/typed this in the classroom/)).toBeNull();
   });
 });
 

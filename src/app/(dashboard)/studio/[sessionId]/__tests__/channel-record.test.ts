@@ -31,6 +31,17 @@ vi.mock("@/lib/db", () => ({
         db.created.push(data);
         return data;
       }),
+      // The one lookup: has this person's doubt been kept under this wire id?
+      findFirst: vi.fn(
+        async ({ where }: { where: { roomId: string; kind: string; actorUserId: string; payload: { path: string[]; equals: string } } }) =>
+          db.created.find(
+            (row) =>
+              row.roomId === where.roomId &&
+              row.kind === where.kind &&
+              row.actorUserId === where.actorUserId &&
+              (row.payload as Record<string, unknown>)[where.payload.path[0]!] === where.payload.equals,
+          ) ?? null,
+      ),
       findMany: db.findMany,
     },
   },
@@ -70,6 +81,18 @@ describe("recordChannelAction", () => {
         payload: { role: "tutor", text: "the limits", clientId: "wire-7" },
       },
     ]);
+  });
+
+  it("keeps one doubt when the browser sends it again, and another person's under the same id as theirs", async () => {
+    // The answer was lost on its way back, so the pin was tried again: one doubt is one piece of homework.
+    db.seat = seat("student");
+    await recordChannelAction({ roomId: "room-1", kind: "doubt.pin", text: "why dx?", id: "wire-7" });
+    await recordChannelAction({ roomId: "room-1", kind: "doubt.pin", text: "why dx?", id: "wire-7" });
+    expect(db.created).toHaveLength(1);
+
+    db.seat = seat("tutor");
+    await recordChannelAction({ roomId: "room-1", kind: "doubt.pin", text: "the limits", id: "wire-7" });
+    expect(db.created.map((row) => row.actorUserId)).toEqual(["student-1", "tutor-1"]);
   });
 
   it("pins nothing for a parent or an invisible observer", async () => {

@@ -296,11 +296,13 @@ const ROOM_SETTINGS = {
   emptyTimeout: 10 * 60,
   departureTimeout: ROOM_DEPARTURE_SECONDS,
   /**
-   * Four: tutor, student, one parent, one staff observer. A class with
-   * more people in it than that is not a class, and an unbounded room
-   * is how a leaked token turns one lesson into a broadcast.
+   * Five: tutor, student, one parent, one member of staff who has stepped in,
+   * and one hidden observer. LiveKit counts the observer like anybody else, so
+   * leaving them out means a class being watched refuses the person stepping
+   * in. A class with more people in it than that is not a class, and an
+   * unbounded room is how a leaked token turns one lesson into a broadcast.
    */
-  maxParticipants: 4,
+  maxParticipants: 5,
 };
 
 function liveKitProvider(config: ProviderConfig): StudioProvider {
@@ -368,11 +370,10 @@ function liveKitProvider(config: ProviderConfig): StudioProvider {
       });
 
       /**
-       * The room's settings ride in the token too. `joinStudio` asks LiveKit
-       * for the room only on a class's first join; if the room has since been
-       * reaped (`ROOM_DEPARTURE_SECONDS` after it emptied), the next connect
-       * re-creates it from these — with the same cap, not LiveKit's unbounded
-       * default.
+       * The room's settings ride in the token. `joinStudio` never asks LiveKit
+       * for the room: the first connect creates it from these, and so does
+       * the next connect after it was reaped (`ROOM_DEPARTURE_SECONDS` after
+       * it emptied) — with the same cap, not LiveKit's unbounded default.
        */
       token.roomConfig = new RoomConfiguration(ROOM_SETTINGS);
 

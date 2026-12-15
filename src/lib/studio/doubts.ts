@@ -283,7 +283,7 @@ export async function doubtsForSessions(
 export type BoardStill = {
   id: string;
   at: Date;
-  /** Excalidraw elements exactly as `snapshotBoardAction` persisted them. */
+  /** Excalidraw elements exactly as `board/route.ts` persisted them. */
   elements: unknown[];
 };
 
@@ -331,7 +331,7 @@ export async function boardSnapshot(
  * `payload` is `Json`. Only `{ elements: [...] }` counts.
  *
  * Scripted elements are dropped here, at the one reader of stored boards:
- * `snapshotBoardAction` stores whatever a client sends.
+ * `board/route.ts` stores whatever a client sends.
  */
 function elementsOf(payload: unknown): unknown[] | null {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;

@@ -1,8 +1,8 @@
 "use client";
 
-import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type MutableRefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
-import { type Room, RoomEvent } from "livekit-client";
+import { ConnectionState, type Room, RoomEvent } from "livekit-client";
 
 import { ThreadView } from "@/components/threads/ThreadView";
 import { tempId, type ThreadActions, type ThreadMessage } from "@/components/threads/types";
@@ -21,11 +21,13 @@ import {
 } from "@/lib/studio/channel";
 import type { ClassroomThread } from "@/lib/studio/classroom-chat";
 import { MODERATION_TOPIC, fromTutor, parseModeration } from "@/lib/studio/moderation";
-import { coalesce } from "@/lib/studio/poll";
+import { coalesce, reloadIfDeployed } from "@/lib/studio/poll";
+import { recall, remember } from "@/lib/studio/remember";
 import { sendRefusal, type Viewer } from "@/lib/threads/types";
 
 import { recordChannelAction } from "./actions";
 import { useKeptSignals } from "./useKeptSignals";
+import { say, useRetell } from "./useRetell";
 
 /**
  * Chat, raised hands and pinned doubts.
@@ -57,7 +59,19 @@ type Props = {
    * tab that already said "Chat".
    */
   tab: "chat" | "doubts";
+  /** On screen now, rather than mounted behind another panel. */
+  shown?: boolean;
+  /** What the room shows of this panel while it is out of sight. */
+  onState?: (state: PanelState) => void;
+  /** Filled with "raise or lower my hand", for the bar along the bottom. */
+  handRef?: MutableRefObject<(() => void) | null>;
 };
+
+/** New lines and doubts from other people, how many of them have a hand up, and whether this person has. */
+export type PanelState = { unread: number; doubts: number; hands: number; handUp: boolean };
+
+/** When to try again to keep a doubt the room has already been shown. */
+const KEEP_AGAIN_MS = [1_000, 4_000];
 
 type Doubt = Extract<ChannelMessage, { kind: "doubt.pin" }> & { identity: string; mine: boolean };
 
@@ -154,7 +168,7 @@ function localBubble(senderId: string, fields: Partial<ThreadMessage>): Bubble {
   };
 }
 
-export function SidePanel({ room, roomId, role, canPublish, nameOf, tab }: Props) {
+export function SidePanel({ room, roomId, role, canPublish, nameOf, tab, shown = true, onState, handRef }: Props) {
   const { sessionId } = useParams<{ sessionId: string }>();
   const endpoint = `/studio/${sessionId}/chat/`;
 
@@ -164,7 +178,17 @@ export function SidePanel({ room, roomId, role, canPublish, nameOf, tab }: Props
   const [sendError, setSendError] = useState<string | null>(null);
   const [doubts, setDoubts] = useState<Doubt[]>([]);
   const [hands, setHands] = useState<HandState>(new Map());
-  const [doubtDraft, setDoubtDraft] = useState("");
+  const draftKey = `ibgram.studio.doubt.${roomId}`;
+  const [doubtDraft, setDoubtDraft] = useState(() => recall(draftKey) ?? "");
+  const [doubtError, setDoubtError] = useState<string | null>(null);
+
+  /** When the newest line this screen has shown was sent. Remembered, or a reload would call every line new. */
+  const seenKey = `ibgram.studio.chat-seen.${roomId}`;
+  const [seenAt, setSeenAt] = useState(() => recall(seenKey) ?? "");
+  const seenDoubtsKey = `ibgram.studio.doubts-seen.${roomId}`;
+  const [seenDoubts, setSeenDoubts] = useState(() => Number(recall(seenDoubtsKey)) || 0);
+  if (shown && tab === "doubts" && seenDoubts !== doubts.length) setSeenDoubts(doubts.length);
+  useEffect(() => remember(seenDoubtsKey, String(seenDoubts)), [seenDoubtsKey, seenDoubts]);
 
   /** The newest read started. An older one that answers late is dropped. */
   const latestRead = useRef(0);
@@ -183,13 +207,9 @@ export function SidePanel({ room, roomId, role, canPublish, nameOf, tab }: Props
   /* ---------------------------------------------------------------- the wire */
 
   const publish = useCallback(
-    (message: OutgoingMessage): boolean => {
+    (message: OutgoingMessage, to?: string): boolean => {
       if (!maySend(message, { canPublish, role })) return false;
-      // A frame that cannot go — still connecting, mid-reconnect — needs no
-      // sentence: the next read on the other side catches it up anyway.
-      room.localParticipant
-        .publishData(new TextEncoder().encode(encodeMessage(message)), { reliable: true, topic: CHANNEL_TOPIC })
-        .catch(() => undefined);
+      say(room, CHANNEL_TOPIC, encodeMessage(message), to);
       return true;
     },
     [room, canPublish, role],
@@ -223,6 +243,11 @@ export function SidePanel({ room, roomId, role, canPublish, nameOf, tab }: Props
       const loaded = body.thread as ClassroomThread;
       lines.current = cursor.current ? mergeLines(lines.current, loaded.messages) : loaded.messages;
       cursor.current = typeof body.cursor === "string" ? body.cursor : null;
+      const newest = lines.current.at(-1)?.createdAt;
+      if (newest && query.has("read")) {
+        setSeenAt(newest);
+        remember(seenKey, newest);
+      }
       const arrived = new Set(lines.current.map((message) => message.id));
       setThread({ ...loaded, messages: lines.current });
       setLoadError(null);
@@ -230,7 +255,7 @@ export function SidePanel({ room, roomId, role, canPublish, nameOf, tab }: Props
     } catch {
       if (mine === latestRead.current) setLoadError("The class chat could not be loaded. Check your connection.");
     }
-  }, [endpoint, ping]);
+  }, [endpoint, ping, seenKey]);
 
   /**
    * One read at a time — every line rings every browser, and a burst of rings
@@ -405,6 +430,20 @@ export function SidePanel({ room, roomId, role, canPublish, nameOf, tab }: Props
     [me],
   );
   const moveHand = useKeptSignals(roomId, setHands, restoreDoubts);
+  /** A hand moved here with the line down, so nobody heard it. */
+  const owedHand = useRef<"hand.raise" | "hand.lower" | null>(null);
+
+  // A hand or a doubt sent into a dropped line reached nobody, and nor did one
+  // sent while the tutor's was down. The other side draws each of them once.
+  // To the room, only the hand move nobody heard: a reloaded page does not know
+  // its hand yet, and saying "lowered" then took down a hand that was still up.
+  useRetell(room, (to) => {
+    if (!to) void read();
+    const hand = to ? (myHandUp ? "hand.raise" : null) : owedHand.current;
+    if (hand) publish({ kind: hand, id: crypto.randomUUID() }, to?.identity);
+    if (!to) owedHand.current = null;
+    for (const { id, text, mine } of doubts) if (mine) publish({ kind: "doubt.pin", id, text }, to?.identity);
+  });
 
   useEffect(() => {
     const onData = (
@@ -468,32 +507,57 @@ export function SidePanel({ room, roomId, role, canPublish, nameOf, tab }: Props
     if (el) el.scrollTop = el.scrollHeight;
   }, [doubts.length, tab]);
 
-  /** A hand or a doubt: on the wire whole, and kept as the room's evidence. */
-  const signal = useCallback(
-    (message: Exclude<OutgoingMessage, { kind: "chat" }>) => {
-      if (!publish(message)) return;
-      const at = Date.now();
-      if (message.kind === "doubt.pin") {
-        const doubt: Doubt = { ...message, at, identity: me, mine: true };
-        setDoubts((current) => [...current, doubt]);
-      } else {
-        moveHand({ identity: me, kind: message.kind, at });
-      }
-      void recordChannelAction({
-        roomId,
-        kind: message.kind,
-        text: message.kind === "doubt.pin" ? message.text : undefined,
-        id: message.kind === "doubt.pin" ? message.id : undefined,
-      });
-    },
-    [publish, me, roomId, moveHand],
-  );
+  /** A hand: on the wire whole, and kept as the room's evidence. */
+  const toggleHand = useCallback(() => {
+    const kind = myHandUp ? "hand.lower" : "hand.raise";
+    if (!publish({ kind, id: crypto.randomUUID() })) return;
+    owedHand.current = room.state === ConnectionState.Connected ? null : kind;
+    moveHand({ identity: me, kind, at: Date.now() });
+    void recordChannelAction({ roomId, kind });
+  }, [publish, room, me, myHandUp, roomId, moveHand]);
 
-  const pinDoubt = () => {
+  useEffect(() => {
+    if (!handRef) return;
+    handRef.current = toggleHand;
+    return () => {
+      handRef.current = null;
+    };
+  }, [handRef, toggleHand]);
+
+  /** One that could not be kept goes out again under its own id, so nobody is shown it twice. */
+  const unkept = useRef<{ id: string; text: string } | null>(null);
+
+  /**
+   * A doubt is homework only once the server has it. The room is shown it at
+   * once, and it is tried three times; after that it goes back in the box with
+   * the reason, instead of sitting in the list looking pinned.
+   */
+  const pinDoubt = async () => {
     const text = doubtDraft.trim();
-    if (!text) return;
-    signal({ kind: "doubt.pin", id: crypto.randomUUID(), text });
+    if (!text || !mayPinDoubt(role)) return;
+    const id = unkept.current?.text === text ? unkept.current.id : crypto.randomUUID();
+    if (!publish({ kind: "doubt.pin", id, text })) return;
+    unkept.current = null;
     setDoubtDraft("");
+    setDoubtError(null);
+    setDoubts((current) => [...current, { kind: "doubt.pin", id, text, at: Date.now(), identity: me, mine: true }]);
+
+    for (const wait of [...KEEP_AGAIN_MS, null]) {
+      try {
+        await recordChannelAction({ roomId, kind: "doubt.pin", text, id });
+        remember(draftKey, "");
+        return;
+      } catch (error) {
+        // Before the page reloads onto a new build, so the words are in the box when it is back.
+        remember(draftKey, text);
+        if (reloadIfDeployed(error)) return;
+        if (wait !== null) await new Promise((resolve) => setTimeout(resolve, wait));
+      }
+    }
+    unkept.current = { id, text };
+    setDoubts((current) => current.filter((doubt) => doubt.id !== id));
+    setDoubtDraft((draft) => draft || text);
+    setDoubtError("That doubt was not saved, so it is not homework yet. Check your connection and pin it again.");
   };
 
   /* ------------------------------------------------------------------ render */
@@ -507,6 +571,13 @@ export function SidePanel({ room, roomId, role, canPublish, nameOf, tab }: Props
     [thread, bubbles],
   );
   const queue = handQueue(hands);
+
+  const unread = thread?.messages.filter((line) => !line.mine && !line.deletedAt && line.createdAt > seenAt).length ?? 0;
+  const newDoubts = doubts.slice(seenDoubts).filter((doubt) => !doubt.mine).length;
+  const othersHands = queue.filter((identity) => identity !== me).length;
+  useEffect(() => {
+    onState?.({ unread, doubts: newDoubts, hands: othersHands, handUp: myHandUp });
+  }, [onState, unread, newDoubts, othersHands, myHandUp]);
 
   return (
     // Full width of the rail. `lg:w-80` held it at 320px inside a 384px rail,
@@ -536,7 +607,9 @@ export function SidePanel({ room, roomId, role, canPublish, nameOf, tab }: Props
       >
         {thread || !loadError ? (
           <ThreadView
-            thread={thread}
+            // Until the room connects this seat has no identity, and the thread's
+            // rule read that as "not part of this conversation".
+            thread={me ? thread : null}
             messages={messages}
             viewer={viewer}
             canSend={canChat}
@@ -547,7 +620,7 @@ export function SidePanel({ room, roomId, role, canPublish, nameOf, tab }: Props
               setSendError(null);
               setLoadError(null);
             }}
-            loading={!thread}
+            loading={!thread || !me}
             className="flex min-h-0 flex-1 rounded-none! border-0!"
           />
         ) : (
@@ -569,8 +642,8 @@ export function SidePanel({ room, roomId, role, canPublish, nameOf, tab }: Props
 
       <div className={`min-h-0 flex-1 flex-col ${tab === "doubts" ? "flex" : "hidden"}`}>
         {/* Spacing matched to the chat beside it: p-4 for the list (the chat's
-            message area), p-2.5 for the composer and the hand button (the
-            chat's composer), so switching rails moves no edge. */}
+            message area), p-2.5 for the composer (the chat's composer), so
+            switching rails moves no edge. */}
         <div ref={doubtsRef} className="min-h-0 flex-1 overflow-y-auto p-4">
           {doubts.length === 0 && (
             <p className="py-6 text-center text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
@@ -601,7 +674,7 @@ export function SidePanel({ room, roomId, role, canPublish, nameOf, tab }: Props
                 onKeyDown={(event) => {
                   if (event.key === "Enter" && !event.shiftKey) {
                     event.preventDefault();
-                    pinDoubt();
+                    void pinDoubt();
                   }
                 }}
                 placeholder={role === "tutor" ? "What did the student ask?" : "What did not make sense?"}
@@ -611,7 +684,7 @@ export function SidePanel({ room, roomId, role, canPublish, nameOf, tab }: Props
               />
               <button
                 type="button"
-                onClick={pinDoubt}
+                onClick={() => void pinDoubt()}
                 disabled={!doubtDraft.trim() || !mayPinDoubt(role)}
                 className="shrink-0 rounded-[var(--ac-radius-sm)] px-4 text-[length:var(--ac-text-sm)] font-semibold disabled:opacity-40"
                 style={{ background: "var(--ac-navy-500)", color: "#fff", minHeight: 44 }}
@@ -619,6 +692,12 @@ export function SidePanel({ room, roomId, role, canPublish, nameOf, tab }: Props
                 Pin
               </button>
             </div>
+
+            {doubtError && (
+              <p role="alert" className="mt-2 text-[length:var(--ac-text-xs)] leading-5" style={{ color: "var(--ac-danger)" }}>
+                {doubtError}
+              </p>
+            )}
 
             {role !== "student" && (
               <p className="mt-2 text-[length:var(--ac-text-xs)] leading-5" style={{ color: "var(--ac-ink-3)" }}>
@@ -637,24 +716,6 @@ export function SidePanel({ room, roomId, role, canPublish, nameOf, tab }: Props
           </p>
         )}
       </div>
-
-      {canPublish && (
-        <div className="border-t p-2.5" style={{ borderColor: "var(--ac-line)" }}>
-          <button
-            type="button"
-            onClick={() => signal({ kind: myHandUp ? "hand.lower" : "hand.raise", id: crypto.randomUUID() })}
-            className="w-full rounded-[var(--ac-radius-sm)] border px-3 py-2 text-[length:var(--ac-text-sm)] font-semibold"
-            style={{
-              borderColor: myHandUp ? "var(--ac-navy-500)" : "var(--ac-line-strong)",
-              background: myHandUp ? "var(--ac-navy-500)" : "var(--ac-surface)",
-              color: myHandUp ? "#fff" : "var(--ac-ink)",
-              minHeight: 44,
-            }}
-          >
-            {myHandUp ? "Lower hand" : "Raise hand"}
-          </button>
-        </div>
-      )}
     </aside>
   );
 }

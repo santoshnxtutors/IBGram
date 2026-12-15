@@ -27,6 +27,7 @@ import {
   wordCountNote,
 } from "@/lib/studio/iaee";
 import { MAX_MESSAGE_BYTES } from "@/lib/studio/board";
+import { reloadIfDeployed } from "@/lib/studio/poll";
 
 import {
   listIaEeRevisionsAction,
@@ -58,8 +59,7 @@ import {
  *
  * Every edit broadcasts a diff immediately — that is what makes it
  * collaborative. The DATABASE write is throttled to once every
- * `SAVE_EVERY_MS`, because `StudioEvent` is the room's timeline and the
- * attendance evidence, and a row per keystroke would bury it.
+ * `SAVE_EVERY_MS`, because each one sends and rewrites the whole document.
  *
  * Only a LOCAL edit makes the draft dirty, and only a dirty draft is saved:
  * the person who typed saves, not every browser that merely received it. The
@@ -68,6 +68,9 @@ import {
  * in an effect's cleanup with the draft in its dependencies, and React runs a
  * cleanup on every dependency change — so every keystroke, local or remote,
  * wrote the whole document from both sides and the throttle never applied.
+ *
+ * A save the server refused or never got leaves the draft dirty: it is said on
+ * the page and sent again when the throttle next allows, edit or no edit.
  */
 
 const TOPIC = "iaee";
@@ -103,11 +106,16 @@ export function IaEeDocument({ room, roomId, canEdit, canRestore = false }: Prop
   const [paragraphs, setParagraphs] = useState<Paragraph[]>([]);
   const [checklist, setChecklist] = useState<Checklist>({});
   const [loaded, setLoaded] = useState(false);
+  /** The first read failed: said, with a way to try again, rather than "Opening" for ever. */
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [focus, setFocus] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [revisions, setRevisions] = useState<Revision[] | null>(null);
   const [historyNote, setHistoryNote] = useState<string | null>(null);
   const [restoring, setRestoring] = useState<string | null>(null);
+  /** Saves that have failed in a row. Above zero, the newest edits are not in the database. */
+  const [failures, setFailures] = useState(0);
 
   const sent = useRef<Map<string, number>>(new Map());
   const applying = useRef(false);
@@ -130,7 +138,14 @@ export function IaEeDocument({ room, roomId, canEdit, canRestore = false }: Prop
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const stored = await loadIaEeAction({ roomId });
+      let stored: Awaited<ReturnType<typeof loadIaEeAction>>;
+      try {
+        stored = await loadIaEeAction({ roomId });
+      } catch (failure) {
+        reloadIfDeployed(failure);
+        if (!cancelled) setLoadFailed(true);
+        return;
+      }
       if (cancelled) return;
       if (stored) {
         setSetId(stored.setId);
@@ -148,7 +163,7 @@ export function IaEeDocument({ room, roomId, canEdit, canRestore = false }: Prop
     return () => {
       cancelled = true;
     };
-  }, [roomId]);
+  }, [roomId, attempt]);
 
   /* ---------------------------------------------------------------- receive */
 
@@ -234,7 +249,19 @@ export function IaEeDocument({ room, roomId, canEdit, canRestore = false }: Prop
     if (!canEdit || !dirty.current) return;
     dirty.current = false;
     lastSave.current = Date.now();
-    void saveIaEeAction({ roomId, ...draft.current });
+    void saveIaEeAction({ roomId, ...draft.current })
+      .then(
+        (result) => result.ok,
+        (failure: unknown) => {
+          reloadIfDeployed(failure);
+          return false;
+        },
+      )
+      .then((kept) => {
+        // Not kept, so still to be saved, whichever of the ways out comes first.
+        if (!kept) dirty.current = true;
+        setFailures((count) => (kept ? 0 : count + 1));
+      });
   }, [canEdit, roomId]);
 
   /**
@@ -253,6 +280,12 @@ export function IaEeDocument({ room, roomId, canEdit, canRestore = false }: Prop
     },
     [canEdit, flush],
   );
+
+  // A failed save is sent again as an edit would be, so the last thing typed
+  // before a pause is not left waiting for the next keystroke.
+  useEffect(() => {
+    if (failures > 0) persist(Date.now(), draft.current);
+  }, [failures, persist]);
 
   /* ------------------------------------------------------------------ edits */
 
@@ -325,7 +358,10 @@ export function IaEeDocument({ room, roomId, canEdit, canRestore = false }: Prop
     setHistoryNote(null);
     void listIaEeRevisionsAction({ roomId }).then(
       (rows) => setRevisions(rows),
-      () => setHistoryNote("The history could not be loaded. Try again in a moment."),
+      (failure) => {
+        reloadIfDeployed(failure);
+        setHistoryNote("The history could not be loaded. Try again in a moment.");
+      },
     );
   }, [roomId]);
 
@@ -366,7 +402,8 @@ export function IaEeDocument({ room, roomId, canEdit, canRestore = false }: Prop
         });
         setHistoryNote("Restored. The draft you replaced is still in the history.");
         loadHistory();
-      } catch {
+      } catch (failure) {
+        reloadIfDeployed(failure);
         setHistoryNote("The draft could not be restored. Try again in a moment.");
       } finally {
         setRestoring(null);
@@ -403,6 +440,25 @@ export function IaEeDocument({ room, roomId, canEdit, canRestore = false }: Prop
   const note = wordCountNote(setId, words);
   const done = progress(set, checklist);
   const next = nextCriterion(set, checklist);
+
+  if (!loaded && loadFailed) {
+    return (
+      <div role="alert" className="flex flex-wrap items-center gap-3 p-4 text-[length:var(--ac-text-sm)]">
+        <span style={{ color: "var(--ac-ink-2)" }}>The draft did not open. Nothing in it has changed.</span>
+        <button
+          type="button"
+          onClick={() => {
+            setLoadFailed(false);
+            setAttempt((n) => n + 1);
+          }}
+          className="rounded-[var(--ac-radius-sm)] border px-3 font-semibold"
+          style={{ minHeight: 44, borderColor: "var(--ac-line-strong)" }}
+        >
+          Try again
+        </button>
+      </div>
+    );
+  }
 
   if (!loaded) {
     return (
@@ -565,6 +621,12 @@ export function IaEeDocument({ room, roomId, canEdit, canRestore = false }: Prop
             {historyOpen ? "Hide history" : "History"}
           </button>
         </div>
+
+        {failures > 0 && (
+          <p role="alert" className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-danger)" }}>
+            Your last changes are not saved yet. Keep this open and it will try again.
+          </p>
+        )}
 
         {historyOpen && (
           <section

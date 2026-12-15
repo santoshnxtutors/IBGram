@@ -10,6 +10,9 @@ import { cancelledByLabel } from "@/lib/tutor/class-facts";
 
 import { cancelSessionAction, quoteSessionCancellationAction, rescheduleSessionAction } from "../_lib/t3-actions";
 import type { Timetable, TimetableClass } from "../_lib/t3-data";
+import { zoneName } from "@/lib/sessions/zone-options";
+
+import { BothClocks } from "./clocks";
 
 /**
  * The tutor's calendar: a day, a week or a month, with every clash named.
@@ -67,6 +70,8 @@ const well = "mt-3 rounded-[var(--ac-radius-sm)] p-3 md:p-4";
 function MoveForm({ klass, zone, onDone }: { klass: TimetableClass; zone: string; onDone: () => void }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [date, setDate] = useState(klass.date);
+  const [time, setTime] = useState(klass.clock.split("–")[0] ?? "");
 
   function submit(formData: FormData) {
     setError(null);
@@ -86,13 +91,29 @@ function MoveForm({ klass, zone, onDone }: { klass: TimetableClass; zone: string
           <label htmlFor={`move-date-${klass.id}`} className="ac-section mb-1.5 block">
             New date
           </label>
-          <input id={`move-date-${klass.id}`} name="date" type="date" required defaultValue={klass.date} {...tutorField("tu-fig")} />
+          <input
+            id={`move-date-${klass.id}`}
+            name="date"
+            type="date"
+            required
+            value={date}
+            onChange={(event) => setDate(event.target.value)}
+            {...tutorField("tu-fig")}
+          />
         </div>
         <div className="min-w-0">
           <label htmlFor={`move-time-${klass.id}`} className="ac-section mb-1.5 block">
             New time
           </label>
-          <input id={`move-time-${klass.id}`} name="time" type="time" required defaultValue={klass.clock.split("–")[0]} {...tutorField("tu-fig")} />
+          <input
+            id={`move-time-${klass.id}`}
+            name="time"
+            type="time"
+            required
+            value={time}
+            onChange={(event) => setTime(event.target.value)}
+            {...tutorField("tu-fig")}
+          />
         </div>
         <div className="min-w-0 sm:col-span-2">
           <label htmlFor={`move-why-${klass.id}`} className="ac-section mb-1.5 block">
@@ -102,9 +123,21 @@ function MoveForm({ klass, zone, onDone }: { klass: TimetableClass; zone: string
         </div>
       </div>
 
+      {/* The family's clock beside the tutor's, when we know where they are. */}
+      {klass.studentZone && (
+        <BothClocks
+          date={date}
+          time={time}
+          typedZone={zone}
+          tutorZone={zone}
+          studentZone={klass.studentZone}
+          studentName={klass.studentName}
+        />
+      )}
+
       <p className="mt-2 text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
-        Times are in {zone.replace("_", " ")}. The old slot frees up at once and the family is told straight away. No
-        fee either way — moving a class is not cancelling it.
+        Times are in {zoneName(zone)}. The old slot frees up at once and the family is told straight away
+        {klass.studentZone ? ", on their own clock" : ""}. No fee either way — moving a class is not cancelling it.
       </p>
 
       {error && <InlineError className="mt-3">{error}</InlineError>}

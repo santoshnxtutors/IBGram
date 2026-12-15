@@ -10,7 +10,7 @@ import { isStudioNotMigrated } from "@/lib/studio/provision";
 import { attendanceEvidence, buildRecap } from "@/lib/studio/recap";
 import { participantOf } from "@/lib/studio/seat";
 
-import { markAttendanceAction, saveLessonNoteAction } from "../../tutor/_lib/t3-actions";
+import { markAttendanceAction, noteHomeworkAction, saveLessonNoteAction } from "../../tutor/_lib/t3-actions";
 
 /**
  * The teaching writes that happen INSIDE the lesson.
@@ -36,12 +36,11 @@ import { markAttendanceAction, saveLessonNoteAction } from "../../tutor/_lib/t3-
  * ## The private note is not in the draft
  *
  * `saveNoteDraftAction` has no `privateNote` parameter at all. `StudioEvent`
- * is the append-only evidence stream §5.7.8 put in place of recording — it is
- * read back by the admin wall, it is what answers a dispute, and a row written
- * there cannot be updated or deleted. A tutor's candid assessment of a child
- * does not belong in it, so the strongest available guarantee is used: the
- * function through which drafts are written cannot receive the field. The
- * private half reaches `LessonNote.privateNote` and nowhere else.
+ * is the evidence stream §5.7.8 put in place of recording — it is read back by
+ * the admin wall and it is what answers a dispute. A tutor's candid assessment
+ * of a child does not belong in it, so the strongest available guarantee is
+ * used: the function through which drafts are written cannot receive the
+ * field. The private half reaches `LessonNote.privateNote` and nowhere else.
  *
  * `"use server"` permits async function exports only — no types, no constants.
  */
@@ -112,6 +111,17 @@ function dueDate(value: unknown): string {
   return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : "";
 }
 
+/**
+ * The date saved homework is due. `saveLessonNoteAction` keeps it on the
+ * tracked `Homework` row, not in the note's words, so it is read from there.
+ * Null when it could not be read, which is not the same as no date.
+ */
+async function savedDue(sessionId: string, homework: string | null | undefined): Promise<string | null> {
+  if (!homework) return "";
+  const tracked = await noteHomeworkAction(sessionId);
+  return tracked.ok ? (tracked.homework?.due ?? "") : null;
+}
+
 /* -------------------------------------------------------------------------- */
 /* 1 — the in-room lesson note                                                */
 /* -------------------------------------------------------------------------- */
@@ -119,13 +129,15 @@ function dueDate(value: unknown): string {
 /**
  * Autosave the shared half of the note, so a dropped line does not lose it.
  *
- * Append-only, like every other `StudioEvent`: the latest `note.draft` row
- * wins on read. A dozen of these an hour at a few hundred bytes each is the
- * cost, which is the same order as the board snapshots already written every
- * thirty seconds.
+ * One row per room and tutor, rewritten in place: it is saved every few seconds
+ * of typing, and only the newest text is ever read. The id is the room and the
+ * tutor, which is what keeps it to one.
  *
- * Returns `void`. Nothing useful can be done with a failed autosave, and the
- * tutor is mid-sentence.
+ * An ended room still takes it: the last of the typing can arrive just after End
+ * class. The note desk (`loadNoteDesk`) starts that tutor's form from it then,
+ * so a class ended without Save the note has not lost its write-up.
+ *
+ * Says whether the draft was kept, because the form says so to the tutor.
  */
 export async function saveNoteDraftAction({
   roomId,
@@ -137,25 +149,27 @@ export async function saveNoteDraftAction({
   topicsCovered?: string;
   homework?: string;
   homeworkDue?: string;
-}): Promise<void> {
+}): Promise<{ ok: boolean }> {
   const topics = text(topicsCovered, MAX_NOTE);
   const work = text(homework, MAX_NOTE);
   const due = dueDate(homeworkDue);
-  if (!topics && !work && !due) return;
+  if (!topics && !work && !due) return { ok: false };
 
   const found = await tutorRoom(roomId);
-  if (!found) return;
+  if (!found) return { ok: false };
 
-  await prisma.studioEvent.create({
-    data: {
-      roomId: found.room.id,
-      actorUserId: found.userId,
-      kind: "note.draft",
-      // Three named fields. Never a spread, and `privateNote` is not a
-      // parameter of this function, so there is nothing to leave out.
-      payload: { topicsCovered: topics, homework: work, homeworkDue: due },
-    },
+  const id = `note.draft:${found.room.id}:${found.userId}`;
+  // Three named fields. Never a spread, and `privateNote` is not a parameter
+  // of this function, so there is nothing to leave out.
+  const payload = { topicsCovered: topics, homework: work, homeworkDue: due };
+  await prisma.studioEvent.upsert({
+    where: { id },
+    create: { id, roomId: found.room.id, actorUserId: found.userId, kind: "note.draft", payload },
+    // The time moves with the text: a draft older than the saved note is
+    // ignored when the form opens.
+    update: { payload, at: new Date() },
   });
+  return { ok: true };
 }
 
 /**
@@ -206,22 +220,20 @@ export async function loadRoomNoteAction({ roomId }: { roomId: string }): Promis
     : null;
 
   const draft = await prisma.studioEvent.findFirst({
-    where: { roomId: found.room.id, kind: "note.draft" },
+    where: { roomId: found.room.id, kind: "note.draft", actorUserId: found.userId },
     orderBy: { at: "desc" },
     select: { payload: true, at: true },
   });
 
-  // `homeworkDue` has no column — `saveLessonNoteAction` appends it to the
-  // homework text. Split it back out so the date control is populated rather
-  // than the date appearing twice after the next save.
-  const stored = note?.homework ?? "";
-  const match = /\n\nDue: (\d{4}-\d{2}-\d{2})\s*$/.exec(stored);
+  // A form opened without the date would save the homework back without it.
+  const due = await savedDue(found.room.sessionId, note?.homework);
+  if (due === null) return { ok: false };
 
   const base = {
     ok: true as const,
     topicsCovered: note?.topicsCovered ?? "",
-    homework: match ? stored.slice(0, match.index) : stored,
-    homeworkDue: match?.[1] ?? "",
+    homework: note?.homework ?? "",
+    homeworkDue: due,
     studentRating: note?.studentRating != null ? String(note.studentRating) : "",
     privateNote: note?.privateNote ?? "",
     sharedWithParent: note?.sharedWithParent ?? false,
@@ -513,12 +525,12 @@ export async function loadRecapAction({ roomId }: { roomId: string }): Promise<
 
   const pages = lessonPagesFromEvents(
     await prisma.studioEvent.findMany({
-      where: { roomId: found.room.id, kind: { in: ["page.add", "page.tag"] } },
+      // `page.still` too: a page only drawn on and saved has no other row.
+      where: { roomId: found.room.id, kind: { in: ["page.add", "page.tag", "page.still"] } },
       orderBy: { at: "asc" },
       select: { kind: true, payload: true },
-      // An hour of teaching is a handful of pages and tags. More than this is
-      // a malfunction, not a lesson.
-      take: 500,
+      // The class record's limit for the same rows, so the two lists agree.
+      take: 1_000,
     }),
   );
 
@@ -532,8 +544,8 @@ export async function loadRecapAction({ roomId }: { roomId: string }): Promise<
     },
   });
 
-  const stored = note?.homework ?? "";
-  const due = /\n\nDue: (\d{4}-\d{2}-\d{2})\s*$/.exec(stored);
+  const due = await savedDue(found.room.sessionId, note?.homework);
+  if (due === null) return { ok: false };
 
   const recap = buildRecap({
     studentName: nameOf(found.room.session.student, "Your child"),
@@ -541,8 +553,8 @@ export async function loadRecapAction({ roomId }: { roomId: string }): Promise<
     // Formatted here, not in `recap.ts`, which owns no clock and no zone.
     date: found.room.session.scheduledAt.toISOString().slice(0, 10),
     topicsCovered: note?.topicsCovered ?? null,
-    homework: due ? stored.slice(0, due.index) : stored || null,
-    homeworkDue: due?.[1] ?? null,
+    homework: note?.homework || null,
+    homeworkDue: due || null,
     boardPages: pages.map((page, index) => ({
       label: `Page ${index + 1}`,
       syllabusPoint: tagLabel(page.tag) || null,

@@ -7,12 +7,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * an error, never "signed out" (which every caller turns into /login) and never a user.
  */
 
-const request = vi.hoisted(() => ({ cookie: null as string | null }));
+const request = vi.hoisted(() => ({ cookie: null as string | null, userAgent: null as string | null }));
 vi.mock("next/headers", () => ({
-  headers: async () => ({ get: (name: string) => (name === "cookie" ? request.cookie : null) }),
+  headers: async () => ({
+    get: (name: string) => (name === "cookie" ? request.cookie : name === "user-agent" ? request.userAgent : null),
+  }),
 }));
-// The new-device alert needs a user-agent, and these requests send none.
-vi.mock("@/lib/db", () => ({ prisma: {} }));
+// The new-device check needs a user-agent, and only its own test below sends one.
+const pastSignIns = vi.hoisted(() => vi.fn(async () => []));
+vi.mock("@/lib/db", () => ({ prisma: { session: { findMany: pastSignIns } } }));
 vi.mock("@/lib/notifications/event", () => ({ dispatchEvent: vi.fn(), recordEvent: vi.fn() }));
 
 const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
@@ -24,6 +27,8 @@ beforeEach(async () => {
   vi.resetModules(); // a fresh session cache per test
   vi.stubGlobal("fetch", fetchMock);
   fetchMock.mockReset();
+  request.userAgent = null;
+  pastSignIns.mockClear();
   vi.useFakeTimers({ toFake: ["Date"] });
   server = await import("../server");
 });
@@ -86,21 +91,34 @@ describe("getServerUser", () => {
     await expect(server.getServerUser()).resolves.toMatchObject({ id: "user_c" });
   });
 
-  it("holds at most 5,000 sessions, dropping the least recently used", async () => {
+  it("holds at most 50,000 sessions, dropping the least recently used", async () => {
     fetchMock.mockImplementation(async () => signedIn());
     const ask = (token: string) => {
       request.cookie = `ibgram_session=${token}`;
       return server.getServerUser();
     };
 
-    for (let i = 0; i < 5_000; i += 1) await ask(`t${i}`);
+    for (let i = 0; i < 50_000; i += 1) await ask(`t${i}`);
     await ask("t0"); // used again, so t1 is now the least recent
-    await ask("t5000");
-    expect(fetchMock).toHaveBeenCalledTimes(5_001);
+    await ask("t50000");
+    expect(fetchMock).toHaveBeenCalledTimes(50_001);
 
     await ask("t0");
-    expect(fetchMock).toHaveBeenCalledTimes(5_001);
+    expect(fetchMock).toHaveBeenCalledTimes(50_001);
     await ask("t1");
-    expect(fetchMock).toHaveBeenCalledTimes(5_002);
+    expect(fetchMock).toHaveBeenCalledTimes(50_002);
+  });
+
+  it("looks up somebody's past sign-ins once, not again when 5,000 more people have signed in", async () => {
+    request.userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/141.0.0.0 Safari/537.36";
+    const visit = (person: number) => {
+      request.cookie = `ibgram_session=p${person}`;
+      fetchMock.mockImplementation(async () => signedIn(`user_${person}`));
+      return server.getServerUser();
+    };
+
+    for (let i = 0; i <= 5_000; i += 1) await visit(i);
+    await visit(0);
+    expect(pastSignIns).toHaveBeenCalledTimes(5_001);
   });
 });

@@ -22,6 +22,7 @@ import {
   studentView,
   tally,
 } from "@/lib/studio/polls";
+import { roomKey } from "@/lib/studio/keys";
 import { fromTutor } from "@/lib/studio/moderation";
 
 import {
@@ -30,6 +31,7 @@ import {
   revealPollAction,
   votePollAction,
 } from "./poll-actions";
+import { say, useRetell } from "./useRetell";
 
 /**
  * Polls and exit quizzes.
@@ -67,9 +69,16 @@ type Props = {
   roomId: string;
   role: string;
   canModerate: boolean;
+  /**
+   * The panel is on screen, so its keys work. It stays mounted while hidden, to
+   * keep receiving polls, and a stray `R` then showed the class the answers.
+   */
+  keysOn?: boolean;
+  /** The tutor has asked something: the room brings this panel to the front, or nobody would know. */
+  onAsked?: () => void;
 };
 
-export function Polls({ room, roomId, role, canModerate }: Props) {
+export function Polls({ room, roomId, role, canModerate, keysOn = true, onAsked }: Props) {
   const me = room.localParticipant.identity;
   const iMayFire = canModerate && mayFire({ role, canPublish: true });
 
@@ -91,7 +100,6 @@ export function Polls({ room, roomId, role, canModerate }: Props) {
   const [answer, setAnswer] = useState<number | null>(null);
 
   const questionRef = useRef<HTMLInputElement | null>(null);
-  const encoder = useRef(new TextEncoder());
   const decoder = useRef(new TextDecoder());
   /** The poll the data listener should act on; see the note in `onData`. */
   const latest = useRef<Poll | null>(null);
@@ -106,18 +114,9 @@ export function Polls({ room, roomId, role, canModerate }: Props) {
   }, [poll]);
 
   const publish = useCallback(
-    (message: PollMessage, to?: string) => {
-      void room.localParticipant.publishData(
-        encoder.current.encode(encodePollMessage(message)),
-        {
-          reliable: true,
-          topic: POLL_TOPIC,
-          // Addressed, when it is addressed. A vote reaches the tutor and
-          // nobody else; everything else is for the whole room.
-          ...(to ? { destinationIdentities: [to] } : {}),
-        },
-      ).catch(() => undefined);
-    },
+    // Addressed, when it is addressed. A vote reaches the tutor and nobody
+    // else; everything else is for the whole room.
+    (message: PollMessage, to?: string) => say(room, POLL_TOPIC, encodePollMessage(message), to),
     [room],
   );
 
@@ -162,8 +161,11 @@ export function Polls({ room, roomId, role, canModerate }: Props) {
          */
         if (!fromTutor(participant)) return;
         const opened = message;
+        // Sent again to whoever reconnects, and they may have answered it already.
+        if (latest.current?.id === opened.id) return;
         setPublished(null);
         setPoll(newPoll({ id: opened.id, shape: opened.shape, question: opened.question, owner: identity }));
+        onAsked?.();
         return;
       }
 
@@ -202,9 +204,27 @@ export function Polls({ room, roomId, role, canModerate }: Props) {
     return () => {
       room.off(RoomEvent.DataReceived, onData);
     };
-  }, [room, me]);
+  }, [room, me, onAsked]);
 
   /* ---------------------------------------------------------------- the tutor */
+
+  useRetell(room, (to) => {
+    if (!poll) return;
+    const { id, owner } = poll;
+    if (owner !== me) {
+      // Answered while this line was down: the tutor counts only what reached them.
+      const choice = poll.votes.get(me);
+      if (!to && poll.open && choice !== undefined) publish({ kind: "poll.vote", id, choice }, owner);
+    } else if (poll.open) {
+      publish({ kind: "poll.open", id, shape: poll.shape, question: poll.question }, to?.identity);
+    } else {
+      // Ignored by anybody who was never asked; it stops the rest answering one that is over.
+      publish(
+        poll.revealed ? { kind: "poll.reveal", id, counts: tally(poll), answer: poll.answer } : { kind: "poll.close", id },
+        to?.identity,
+      );
+    }
+  });
 
   const fire = useCallback(() => {
     if (!iMayFire || !shape) return;
@@ -261,18 +281,10 @@ export function Polls({ room, roomId, role, canModerate }: Props) {
   /* -------------------------------------------------------------- keyboard */
 
   useEffect(() => {
+    if (!iMayFire || !keysOn) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-
-      const target = event.target as HTMLElement | null;
-      const typing =
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLTextAreaElement ||
-        target?.isContentEditable === true;
-      if (typing) return;
-      if (!iMayFire) return;
-
-      const key = event.key.toLowerCase();
+      const key = roomKey(event);
+      if (!key) return;
 
       for (const candidate of POLL_SHAPES) {
         if (key === POLL_SHAPE_LABELS[candidate].key) {
@@ -290,9 +302,11 @@ export function Polls({ room, roomId, role, canModerate }: Props) {
       }
     };
 
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [iMayFire, pick, show, poll, me]);
+    // Capture, so an open Polls panel answers before the room does: `C` here is
+    // a confidence check, not "go to chat", which would hide this panel.
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [iMayFire, keysOn, pick, show, poll, me]);
 
   /* ------------------------------------------------------------------ render */
 

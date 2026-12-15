@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 
 import { getServerUser } from "@/lib/auth/server";
+import { ATTACHMENT_MAX_BYTES } from "@/lib/chat/service";
 import { loadClassroomChat, postClassroomMessage, unsendClassroomMessage } from "@/lib/studio/classroom-chat";
 
 /**
@@ -21,6 +22,9 @@ export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ sessionId: string }> };
 
 const SIGNED_OUT = { error: "Sign in again to use the class chat." };
+
+/** What may travel with the file in one upload: the caption, the part headers and the boundaries. */
+const ENVELOPE_BYTES = 64 * 1024;
 
 export async function GET(request: NextRequest, { params }: Params) {
   const user = await getServerUser();
@@ -43,6 +47,16 @@ export async function POST(request: NextRequest, { params }: Params) {
 
   let input: { body: string; file?: File; replyToId: string | null };
   if ((request.headers.get("content-type") ?? "").startsWith("multipart/form-data")) {
+    // `formData()` holds the whole upload in memory, so one that says it is too
+    // big is refused unread. A header that is missing or lies gets past this
+    // and is caught on the file's own size, with the same words, in
+    // `postClassroomMessage`.
+    if (Number(request.headers.get("content-length")) > ATTACHMENT_MAX_BYTES + ENVELOPE_BYTES) {
+      return Response.json(
+        { error: `Files must be under ${Math.round(ATTACHMENT_MAX_BYTES / (1024 * 1024))} MB.` },
+        { status: 413 },
+      );
+    }
     const form = await request.formData().catch(() => null);
     const file = form?.get("file");
     if (!(file instanceof File)) return Response.json({ error: "Choose a file to send." }, { status: 400 });

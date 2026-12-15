@@ -2,16 +2,15 @@
 
 import { prisma } from "@/lib/db";
 import { isMissingColumnError } from "@/lib/db-errors";
-import { SNAPSHOT_INTERVAL_MS } from "@/lib/studio/board";
 import { mayPinDoubt, type SignalRow } from "@/lib/studio/channel";
 import { endStudio, leaveStudio } from "@/lib/studio/join";
 import { networkReportSchema } from "@/lib/studio/network-stats";
 import { isStudioNotMigrated } from "@/lib/studio/provision";
 import { liveRoom, participantOf } from "@/lib/studio/seat";
-import { doorsCloseAt } from "@/lib/studio/tokens";
 
 /**
- * The classroom's three writes.
+ * The classroom's own writes: leaving, ending, the connection's grade, and
+ * the hands and doubts. The board is kept by `board/route.ts`.
  *
  * ## Every one of these re-checks who is calling
  *
@@ -27,9 +26,9 @@ import { doorsCloseAt } from "@/lib/studio/tokens";
  *
  * ## Refusals are silent
  *
- * These return `void`. A caller probing room ids learns nothing from the
- * response, and the legitimate client has nothing useful to do with a failure
- * anyway — the person has already left the page.
+ * These say nothing about why. A caller probing room ids learns nothing from
+ * the response. `endStudioAction` alone says whether it was done, because the
+ * tutor leaves the room on the strength of it.
  */
 
 export async function leaveStudioAction({ roomId }: { roomId: string }): Promise<void> {
@@ -47,11 +46,16 @@ export async function leaveStudioAction({ roomId }: { roomId: string }): Promise
  * an invisible presence able to act on the room, which is a much larger power
  * than watching it; an ops member who genuinely needs to intervene joins
  * visibly, which is a deliberate and logged act.
+ *
+ * False when it was refused, a session check that failed included. The tutor's
+ * screen took the silence for success and left, with the class still open and
+ * the student alone in it.
  */
-export async function endStudioAction({ roomId }: { roomId: string }): Promise<void> {
+export async function endStudioAction({ roomId }: { roomId: string }): Promise<boolean> {
   const participant = await participantOf(roomId);
-  if (!participant || participant.role !== "tutor" || participant.invisible) return;
+  if (!participant || participant.role !== "tutor" || participant.invisible) return false;
   await endStudio(roomId, participant.userId);
+  return true;
 }
 
 /**
@@ -102,115 +106,6 @@ export async function reportGradeAction({
   } catch (error) {
     if (!isMissingColumnError(error)) throw error;
   }
-}
-
-/**
- * Persist what the board looks like now.
- *
- * The board is not recorded — §5.7.8 — so this is a periodic still, at most
- * every thirty seconds and only when the board changed, not a stroke-by-stroke
- * history. It is the evidence that a lesson happened and what was taught,
- * which is what the event stream puts in place of a recording.
- *
- * Written by the tutor only — the one seat that draws. An observer's token
- * forbids publishing, and the role check below refuses every other seat.
- */
-export async function snapshotBoardAction({
-  roomId,
-  elements,
-}: {
-  roomId: string;
-  elements: unknown[];
-}): Promise<void> {
-  const participant = await participantOf(roomId);
-  // Only the visible tutor draws (`canDraw` in Classroom.tsx), so only the
-  // tutor's still is evidence. A student or parent seat posting crafted
-  // elements would otherwise become the class record, the picture on a doubt
-  // in homework, and the board a tutor gets back when theirs comes back empty.
-  if (!participant || participant.invisible || participant.role !== "tutor") return;
-
-  /**
-   * A ceiling, because this is a public endpoint taking an array.
-   *
-   * Without it a crafted call writes an arbitrarily large JSON blob into the
-   * database on every POST. 5,000 elements is far more than an hour of
-   * teaching produces and far less than a problem.
-   */
-  if (!Array.isArray(elements) || elements.length > 5_000) return;
-
-  /**
-   * Inside the class, and at the board's own pace.
-   *
-   * Each row can be about a megabyte of JSONB, and a seat used to be all it
-   * took to write one on every POST, for ever. The record is of the lesson, so
-   * nothing is written once the room has ended or its window has closed, and
-   * the client snapshots every 30 s — half that is the most one person needs.
-   */
-  const room = await liveRoom(roomId);
-  const now = new Date();
-  if (!room || now.getTime() > doorsCloseAt(room.session).getTime()) return;
-
-  const latest = await prisma.studioEvent.findFirst({
-    where: { roomId, kind: "board.snapshot" },
-    orderBy: { at: "desc" },
-    select: { id: true, at: true, actorUserId: true },
-  });
-  if (
-    latest &&
-    latest.actorUserId === participant.userId &&
-    now.getTime() - latest.at.getTime() < SNAPSHOT_INTERVAL_MS / 2
-  ) {
-    return;
-  }
-
-  const payload = { count: elements.length, elements } as never;
-
-  /**
-   * One row per stretch of the lesson, not one per thirty seconds.
-   *
-   * Every row is the whole board, so appending one per save made a lesson's
-   * storage grow with the square of its length. The record only ever reads two
-   * kinds of still: the last one before each `page.add` (`class-record.ts`) and
-   * the last one at or before each `doubt.pin` (`doubts.ts`) — plus the very
-   * last. So the newest still is overwritten in place while nothing since it
-   * could have picked it, and a new row starts only once a page was added or a
-   * doubt pinned after it. Readers see exactly the stills they saw before.
-   */
-  // Only one's own still is overwritten: a student saving after the tutor must not replace the tutor's.
-  if (latest && latest.actorUserId === participant.userId) {
-    const picked = await prisma.studioEvent.findFirst({
-      where: { roomId, kind: { in: ["page.add", "doubt.pin"] }, at: { gte: latest.at } },
-      select: { id: true },
-    });
-    if (!picked) {
-      await prisma.studioEvent.update({
-        where: { id: latest.id },
-        data: { payload, at: now, actorUserId: participant.userId },
-      });
-      return;
-    }
-  }
-
-  await prisma.studioEvent.create({
-    data: { roomId, actorUserId: participant.userId, kind: "board.snapshot", payload },
-  });
-}
-
-/**
- * The newest saved still's elements, for a tutor whose board came back empty
- * with nobody in the room holding it. An erase deletes the stills, so an erased
- * board cannot come back this way.
- */
-export async function latestBoardAction({ roomId }: { roomId: string }): Promise<unknown[]> {
-  const participant = await participantOf(roomId);
-  if (!participant || participant.role !== "tutor" || participant.invisible) return [];
-  const latest = await prisma.studioEvent.findFirst({
-    where: { roomId, kind: "board.snapshot" },
-    orderBy: { at: "desc" },
-    select: { payload: true },
-  });
-  const elements = (latest?.payload as { elements?: unknown } | null | undefined)?.elements;
-  return Array.isArray(elements) ? elements : [];
 }
 
 /**
@@ -267,6 +162,15 @@ export async function recordChannelAction({
 
   // The lesson's record ends with the lesson.
   if (!(await liveRoom(roomId))) return;
+
+  // The browser tries again when the answer is lost on its way back, and one doubt is one piece of homework.
+  if (clientId) {
+    const kept = await prisma.studioEvent.findFirst({
+      where: { roomId, kind, actorUserId: participant.userId, payload: { path: ["clientId"], equals: clientId } },
+      select: { id: true },
+    });
+    if (kept) return;
+  }
 
   await prisma.studioEvent.create({
     data: {

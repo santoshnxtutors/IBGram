@@ -2,6 +2,7 @@ import "server-only";
 
 import { reminderWindow, REMINDER_WINDOWS, type ReminderKind } from "@/lib/demos/reminders";
 import { prisma } from "@/lib/db";
+import { savedZones, studentZones } from "@/lib/sessions/student-zones";
 
 import { absoluteLink, sendReminder, type ReminderRecipient } from "./reminders";
 
@@ -97,17 +98,25 @@ export async function sweepClassReminders(now: Date = new Date()): Promise<Class
   });
   const seen = new Set(done.map((row) => `${row.userId}|${row.subjectId}`));
   const sentAt = new Map(done.map((row) => [`${row.userId}|${row.subjectId}`, row.createdAt]));
+  // Each side's own clock: a tutor in Dubai and a family in Lisbon each read theirs.
+  const [familyZones, tutorZones] = await Promise.all([
+    studentZones(due.map(({ session }) => session.student?.id)),
+    savedZones(due.map(({ session }) => session.tutor.owner?.id)),
+  ]);
 
   for (const { session, kind } of due) {
     const subjectId = keyOf(session.id, kind);
     const student = session.student;
     const recipients: ReminderRecipient[] = [];
     if (student && !student.deletedAt) {
-      recipients.push({ ...person(student), zone: student.studentProfile?.contactTimezone ?? null, href: "/student/schedule/" });
+      const zone = familyZones.get(student.id) ?? student.studentProfile?.contactTimezone ?? null;
+      recipients.push({ ...person(student), zone, href: "/student/schedule/" });
     }
-    // No tutor zone is stored on the account, so the tutor's copy is in UTC.
+    // The tutor's saved zone; with none, their copy is in UTC.
     const tutor = session.tutor.owner;
-    if (tutor && !tutor.deletedAt) recipients.push({ ...person(tutor), zone: null, href: "/tutor/schedule/" });
+    if (tutor && !tutor.deletedAt) {
+      recipients.push({ ...person(tutor), zone: tutorZones.get(tutor.id) ?? null, href: "/tutor/schedule/" });
+    }
 
     // The booking's own link if it has one, else the Studio room (the same path
     // `studioPath` in lib/studio builds; not imported to keep the tick's graph small).

@@ -13,10 +13,13 @@ import {
   parseLobbyFrame,
   waitedMs,
 } from "@/lib/studio/lobby";
-import { coalesce, startPoll } from "@/lib/studio/poll";
+import { roomKey } from "@/lib/studio/keys";
+import { coalesce, reloadIfDeployed, startPoll } from "@/lib/studio/poll";
 import { PREFLIGHT_TONE } from "@/lib/studio/preflight";
+import { needsAdmission } from "@/lib/studio/tokens";
 
 import { admitLobbyAction, knockLobbyAction, lobbyStateAction } from "./lobby-actions";
+import { say } from "./useRetell";
 
 /**
  * The door, on both sides of it.
@@ -95,10 +98,11 @@ export function Lobby({ room, roomId, role, canModerate, connected }: Props) {
     // No liveness ref: React ignores a late write after unmount, and a ref in
     // here fails the compiler's refs rule once `coalesce` wraps it.
     const next = await lobbyStateAction({ roomId });
-    setState(next);
+    // A refused read knows nothing about the door, so whoever was on the list stays on it.
+    setState((current) => (canModerate && !next.canAdmit ? { ...next, waiting: current.waiting } : next));
     setLoaded(true);
     setNow(Date.now());
-  }, [roomId]);
+  }, [roomId, canModerate]);
 
   // One read at a time: a burst of knocks costs two reads, not one each.
   const refresh = useMemo(() => coalesce(read), [read]);
@@ -119,14 +123,8 @@ export function Lobby({ room, roomId, role, canModerate, connected }: Props) {
 
     async function announce() {
       if (knocks && (await knockLobbyAction({ roomId }))) {
-        // A doorbell for anybody already connected. An observer's token
-        // forbids publishing and the SFU drops it, hence the catch.
-        void room.localParticipant
-          .publishData(new TextEncoder().encode(encodeLobbyFrame({ kind: "knock" })), {
-            reliable: true,
-            topic: LOBBY_TOPIC,
-          })
-          .catch(() => undefined);
+        // A doorbell for anybody already connected.
+        say(room, LOBBY_TOPIC, encodeLobbyFrame({ kind: "knock" }));
       }
       await refresh();
     }
@@ -137,8 +135,16 @@ export function Lobby({ room, roomId, role, canModerate, connected }: Props) {
   /* ---------------------------------------------------------------- receive */
 
   useEffect(() => {
-    const onData = (payload: Uint8Array, _p: unknown, _k: unknown, topic?: string) => {
+    const onData = (
+      payload: Uint8Array,
+      participant: { attributes?: Readonly<Record<string, string>> } | undefined,
+      _k: unknown,
+      topic?: string,
+    ) => {
       if (topic !== LOBBY_TOPIC) return;
+      // Somebody who had to be let in, and is in the room, has been. One of them
+      // ringing in a loop used up the tutor's reads, and the list went blank.
+      if (needsAdmission({ role: participant?.attributes?.role ?? "" })) return;
       let raw: unknown;
       try {
         raw = JSON.parse(new TextDecoder().decode(payload));
@@ -180,17 +186,18 @@ export function Lobby({ room, roomId, role, canModerate, connected }: Props) {
   const admit = useCallback(
     async (userId: string) => {
       setAdmitting(userId);
-      await admitLobbyAction({ roomId, userId });
-      // Tell the person on the other side at once rather than making them wait
-      // out the poll. The frame is only a hint — their own read is the fact.
-      void room.localParticipant
-        .publishData(new TextEncoder().encode(encodeLobbyFrame({ kind: "admit" })), {
-          reliable: true,
-          topic: LOBBY_TOPIC,
-        })
-        .catch(() => undefined);
-      await refresh();
-      setAdmitting(null);
+      try {
+        await admitLobbyAction({ roomId, userId });
+        // Tell the person on the other side at once rather than making them wait
+        // out the poll. The frame is only a hint — their own read is the fact.
+        say(room, LOBBY_TOPIC, encodeLobbyFrame({ kind: "admit" }));
+        await refresh();
+      } catch (error) {
+        // They are still on the list, and the button is there to press again.
+        reloadIfDeployed(error);
+      } finally {
+        setAdmitting(null);
+      }
     },
     [room, roomId, refresh],
   );
@@ -199,11 +206,9 @@ export function Lobby({ room, roomId, role, canModerate, connected }: Props) {
    * `a` admits the longest waiter.
    *
    * One key, no modifier — §7 T6's standard is that *"a control that costs two
-   * seconds a click costs a tutor an hour a month"*. **Disabled while typing**,
-   * for the reason `Classroom.tsx` states: the chat box and the expression
-   * field are in the same view, and a bare `a` that let somebody into the room
-   * mid-sentence would be unusable. The check is on the focused element rather
-   * than a flag, because a flag drifts out of step with what is focused.
+   * seconds a click costs a tutor an hour a month"*. **Disabled while typing
+   * and while drawing** (`roomKey`): a bare `a` that let somebody into the room
+   * mid-sentence would be unusable, and on the board it is the arrow tool.
    *
    * Admitting is not destructive and keeps no confirmation; removing somebody
    * is, and is not on a key at all.
@@ -212,17 +217,7 @@ export function Lobby({ room, roomId, role, canModerate, connected }: Props) {
     if (!canModerate) return;
 
     const onKey = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() !== "a") return;
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-
-      const target = event.target as HTMLElement | null;
-      const typing =
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLTextAreaElement ||
-        target instanceof HTMLSelectElement ||
-        target?.isContentEditable === true;
-      if (typing) return;
-
+      if (roomKey(event) !== "a") return;
       const first = nextToAdmit(state.waiting);
       if (!first) return;
       event.preventDefault();
@@ -234,6 +229,15 @@ export function Lobby({ room, roomId, role, canModerate, connected }: Props) {
   }, [canModerate, state.waiting, admit]);
 
   /* ----------------------------------------------------------------- render */
+
+  if (canModerate && state.waiting.length === 0) {
+    // Said, not shown: a card about nobody took its height off the board for the whole lesson.
+    return (
+      <p role="status" className="sr-only">
+        Nobody is waiting.
+      </p>
+    );
+  }
 
   if (canModerate) {
     return (
@@ -249,74 +253,60 @@ export function Lobby({ room, roomId, role, canModerate, connected }: Props) {
             style={{ color: "var(--ac-ink)" }}
           >
             Waiting to come in
-            {state.waiting.length > 0 ? (
-              <span className="ac-num" style={{ color: "var(--ac-ink-2)" }}>
-                {" "}
-                ({state.waiting.length})
-              </span>
-            ) : null}
+            <span className="ac-num" style={{ color: "var(--ac-ink-2)" }}>
+              {" "}
+              ({state.waiting.length})
+            </span>
           </h2>
-          {state.waiting.length > 0 ? (
-            <p className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
-              Press <kbd>a</kbd> to let in whoever has waited longest
-            </p>
-          ) : null}
+          <p className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+            Press <kbd>a</kbd> to let in whoever has waited longest
+          </p>
         </div>
 
-        {state.waiting.length === 0 ? (
-          <p
-            role="status"
-            className="mt-2 text-[length:var(--ac-text-sm)]"
-            style={{ color: "var(--ac-ink-3)" }}
-          >
-            Nobody is waiting.
-          </p>
-        ) : (
-          <ul className="mt-2 flex flex-col" role="status">
-            {state.waiting.map((person, index) => (
-              <li
-                key={person.userId}
-                className="flex flex-wrap items-center justify-between gap-2 border-t py-2"
-                style={{ borderColor: "var(--ac-line)" }}
-              >
-                <span className="flex flex-col">
-                  <span
-                    className="text-[length:var(--ac-text-sm)] font-semibold"
-                    style={{ color: "var(--ac-ink)" }}
-                  >
-                    {person.name}
-                  </span>
-                  <span
-                    className="ac-num text-[length:var(--ac-text-xs)]"
-                    style={{ color: "var(--ac-ink-2)" }}
-                  >
-                    {describeWait(waitedMs(person, now))}
-                  </span>
-                  <PreflightLine check={person.preflight ?? null} />
-                </span>
-                <button
-                  type="button"
-                  onClick={() => void admit(person.userId)}
-                  disabled={admitting === person.userId}
-                  // Starts with the visible words (WCAG 2.5.3, label in name):
-                  // "Let Asha in" did not contain "Let in", so saying "click
-                  // Let in" to voice control matched nothing.
-                  aria-label={`Let in ${person.name}`}
-                  aria-keyshortcuts={index === 0 ? "a" : undefined}
-                  className="rounded-[var(--ac-radius-sm)] border px-4 text-[length:var(--ac-text-sm)] font-semibold disabled:opacity-40"
-                  style={{
-                    borderColor: "var(--ac-navy-500)",
-                    background: "var(--ac-navy-500)",
-                    color: "#fff",
-                    minHeight: 44,
-                  }}
+        <ul className="mt-2 flex flex-col" role="status">
+          {state.waiting.map((person, index) => (
+            <li
+              key={person.userId}
+              className="flex flex-wrap items-center justify-between gap-2 border-t py-2"
+              style={{ borderColor: "var(--ac-line)" }}
+            >
+              <span className="flex flex-col">
+                <span
+                  className="text-[length:var(--ac-text-sm)] font-semibold"
+                  style={{ color: "var(--ac-ink)" }}
                 >
-                  {admitting === person.userId ? "Letting in…" : index === 0 ? "Let in (a)" : "Let in"}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+                  {person.name}
+                </span>
+                <span
+                  className="ac-num text-[length:var(--ac-text-xs)]"
+                  style={{ color: "var(--ac-ink-2)" }}
+                >
+                  {describeWait(waitedMs(person, now))}
+                </span>
+                <PreflightLine check={person.preflight ?? null} />
+              </span>
+              <button
+                type="button"
+                onClick={() => void admit(person.userId)}
+                disabled={admitting === person.userId}
+                // Starts with the visible words (WCAG 2.5.3, label in name):
+                // "Let Asha in" did not contain "Let in", so saying "click
+                // Let in" to voice control matched nothing.
+                aria-label={`Let in ${person.name}`}
+                aria-keyshortcuts={index === 0 ? "a" : undefined}
+                className="rounded-[var(--ac-radius-sm)] border px-4 text-[length:var(--ac-text-sm)] font-semibold disabled:opacity-40"
+                style={{
+                  borderColor: "var(--ac-navy-500)",
+                  background: "var(--ac-navy-500)",
+                  color: "#fff",
+                  minHeight: 44,
+                }}
+              >
+                {admitting === person.userId ? "Letting in…" : index === 0 ? "Let in (a)" : "Let in"}
+              </button>
+            </li>
+          ))}
+        </ul>
       </section>
     );
   }

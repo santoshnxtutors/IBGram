@@ -188,6 +188,9 @@ describe("what the token grants", () => {
 
   it("carries the room's own settings, so a room re-created on connect keeps its cap", async () => {
     /**
+     * Five seats: the tutor, the student, a parent, a member of staff who has
+     * stepped in, and the hidden observer, who takes one like anybody else.
+     *
      * `joinStudio` asks LiveKit for the room on a class's first join only. A
      * room reaped once it stood empty is re-created by the next connect, from
      * the token — and without these it would come back with LiveKit's
@@ -198,7 +201,7 @@ describe("what the token grants", () => {
      * everybody leaves it for breakouts, and that is not the class ending.
      */
     expect((await tokenFor()).roomConfig).toMatchObject({
-      maxParticipants: 4,
+      maxParticipants: 5,
       emptyTimeout: 600,
       departureTimeout: ROOM_DEPARTURE_SECONDS,
     });

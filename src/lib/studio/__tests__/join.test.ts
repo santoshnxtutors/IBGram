@@ -24,6 +24,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  *      writes rows for the class's own tutor and student and nobody else.
  */
 
+type LobbyRow = { kind: string; actorUserId: string; at: Date; payload: Record<string, unknown> };
+type SweepRoom = {
+  id: string;
+  status: string;
+  providerRoomId: string | null;
+  session: { scheduledAt: Date; durationMinutes: number };
+};
+
 const db = {
   room: null as Record<string, unknown> | null,
   session: null as Record<string, unknown> | null,
@@ -37,7 +45,13 @@ const db = {
    * Empty by default, which means NOT admitted — the safe answer, and the one
    * a test that says nothing about the lobby should get.
    */
-  lobbyEvents: [] as Array<Record<string, unknown>>,
+  lobbyEvents: [] as LobbyRow[],
+  /** Whether a parent in the room is still linked to the child whose class it is. */
+  parentLinked: true,
+  /** More rooms for the overdue sweep to find, besides `room`. */
+  rooms: [] as SweepRoom[],
+  /** Rooms whose end fails in the database. */
+  cannotEnd: new Set<string>(),
   /** The joining user's name row; null when the lookup finds nobody. */
   user: null as { firstName: string | null; lastName: string | null } | null,
   roomUpdates: [] as Array<Record<string, unknown>>,
@@ -47,8 +61,10 @@ const db = {
 
 const tx = {
   studioRoom: {
-    update: vi.fn(async (args: { data: Record<string, unknown> }) => {
+    update: vi.fn(async (args: { where: { id: string }; data: Record<string, unknown> }) => {
+      if (db.cannotEnd.has(args.where.id)) throw new Error("deadlock detected");
       db.roomUpdates.push(args.data);
+      Object.assign(db.rooms.find((room) => room.id === args.where.id) ?? {}, args.data);
       // `endStudio` reads the session back to stamp the class's end.
       return { sessionId: "sess-1", ...args.data };
     }),
@@ -83,10 +99,9 @@ const tx = {
 vi.mock("@/lib/db", () => ({
   prisma: {
     studioRoom: {
-      findUnique: vi.fn(async () => db.room),
-      // The overdue sweep's candidates. Its `where` is not evaluated here; the
-      // per-room window check in `endOverdueStudioRooms` is what is under test.
-      findMany: vi.fn(async () => (db.room ? [db.room] : [])),
+      findUnique: vi.fn(
+        async ({ where }: { where: { id?: string } }) => db.rooms.find((room) => room.id === where.id) ?? db.room,
+      ),
       upsert: vi.fn(async () => ({ id: "room-1" })),
       // The join's batch transaction builds its writes on the client itself.
       update: tx.studioRoom.update,
@@ -107,16 +122,25 @@ vi.mock("@/lib/db", () => ({
       updateMany: tx.studioParticipant.updateMany,
     },
     /**
-     * The lobby's own rows. `joinStudio` reads them for a role that has to
-     * wait, so the waiting room is enforced in the TOKEN rather than in the UI
-     * — a student is refused until the tutor admits them.
+     * The lobby's own rows. `joinStudio` reads the newest one about a person
+     * who has to wait, so the waiting room is enforced in the TOKEN rather
+     * than in the UI — a student is refused until the tutor admits them.
      *
      * Defaults to whatever `db.lobbyEvents` holds, which is empty, so a test
      * that says nothing about the lobby gets the safe answer: not admitted.
      * Tests that need a student IN the room push an admit record.
      */
     studioEvent: {
-      findMany: vi.fn(async () => db.lobbyEvents),
+      findFirst: vi.fn(
+        async ({ where }: { where: { OR: [{ actorUserId: string }, { payload: { equals: string } }] } }) =>
+          db.lobbyEvents
+            .filter((row) =>
+              row.kind === "lobby.knock"
+                ? row.actorUserId === where.OR[0].actorUserId
+                : row.payload.userId === where.OR[1].payload.equals,
+            )
+            .sort((a, b) => b.at.getTime() - a.at.getTime())[0] ?? null,
+      ),
       create: tx.studioEvent.create,
     },
     accessLog: {
@@ -130,12 +154,32 @@ vi.mock("@/lib/db", () => ({
     $transaction: vi.fn(async (work: unknown) =>
       Array.isArray(work) ? Promise.all(work) : (work as (client: typeof tx) => Promise<unknown>)(tx),
     ),
+    /**
+     * The overdue sweep's question, answered as Postgres should answer it. No
+     * database runs here, so these tests prove what the sweep does with the
+     * answer; what it asks is pinned by its wording.
+     */
+    $queryRaw: vi.fn(async (_sql: TemplateStringsArray, closedBefore: Date, after: string, limit: number) =>
+      [...(db.room ? [db.room as SweepRoom] : []), ...db.rooms]
+        .filter(
+          ({ id, status, session }) =>
+            (status === "open" || status === "live") &&
+            session.scheduledAt.getTime() + Math.max(0, session.durationMinutes) * 60_000 < closedBefore.getTime() &&
+            id > after,
+        )
+        .sort((a, b) => (a.id < b.id ? -1 : 1))
+        .slice(0, limit)
+        .map((room) => ({ id: room.id, ...room.session })),
+    ),
   },
 }));
 
+// The family rules behind this are `parent-seat.test.ts`'s.
+vi.mock("../parent-seat", () => ({ parentMayStay: vi.fn(async () => db.parentLinked) }));
+
 const issueToken = vi.fn(async () => "signed.jwt.value");
 const ensureRoom = vi.fn(async () => ({ providerRoomId: "ibgram-room-1" }));
-const endRoom = vi.fn(async () => undefined);
+const endRoom = vi.fn<(providerRoomId: string) => Promise<void>>(async () => undefined);
 
 vi.mock("../provider", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../provider")>();
@@ -155,6 +199,9 @@ const { endOverdueStudioRooms, joinStudio } = await import("../join");
 
 /** 10:00 on the day. Classes below are scheduled relative to this. */
 const NOW = new Date("2026-11-14T10:00:00.000Z");
+
+/** A room of its own per class: who has been let in is remembered for as long as the process runs. */
+let classes = 0;
 
 /**
  * A class, with the student already admitted.
@@ -190,8 +237,9 @@ function classAt(offsetMinutes: number, overrides: Record<string, unknown> = {})
     { userId: "tutor-1", role: "tutor", invisible: false, leftAt: null, joinedAt: null },
     { userId: "student-1", role: "student", invisible: false, leftAt: null, joinedAt: null },
   ];
+  classes += 1;
   db.room = {
-    id: "room-1",
+    id: `room-${classes}`,
     status: "scheduled",
     providerRoomId: null,
     session: { scheduledAt, durationMinutes: 60, status: "scheduled" },
@@ -202,6 +250,7 @@ function classAt(offsetMinutes: number, overrides: Record<string, unknown> = {})
 
 beforeEach(() => {
   vi.clearAllMocks();
+  endRoom.mockImplementation(async () => undefined);
   db.events = [];
   db.createdParticipants = [];
   db.accessLogs = [];
@@ -213,6 +262,9 @@ beforeEach(() => {
   db.session = null;
   db.participants = [];
   db.user = null;
+  db.parentLinked = true;
+  db.rooms = [];
+  db.cannotEnd.clear();
 });
 
 describe("the waiting room actually holds the door", () => {
@@ -332,6 +384,33 @@ describe("the waiting room actually holds the door", () => {
     const again = await joinStudio("sess-1", "student-1", new Date(NOW.getTime() + 90_000));
     expect(again.ok).toBe(true);
   });
+
+  it("is not shut on an admitted student by somebody else knocking in a loop", async () => {
+    // Read off the room's newest rows, an admission is out of sight after a few
+    // hundred knocks from one waiting seat, and the whole class is back outside.
+    classAt(0);
+    for (let i = 0; i < 500; i += 1) {
+      db.lobbyEvents.push({ kind: "lobby.knock", actorUserId: "parent-9", at: new Date(NOW.getTime() + i), payload: {} });
+    }
+    expect((await joinStudio("sess-1", "student-1", NOW)).ok).toBe(true);
+  });
+});
+
+describe("a parent whose access to the child has ended", () => {
+  it("gets a stranger's answer, though the tutor let them in while they had it", async () => {
+    classAt(0);
+    db.participants.push({ userId: "parent-1", role: "parent", invisible: false, leftAt: null, joinedAt: null });
+    db.lobbyEvents.push({ kind: "lobby.admit", actorUserId: "tutor-1", at: NOW, payload: { userId: "parent-1" } });
+    expect((await joinStudio("sess-1", "parent-1", NOW)).ok).toBe(true);
+    issueToken.mockClear();
+
+    db.parentLinked = false;
+    const refused = await joinStudio("sess-1", "parent-1", NOW);
+
+    expect(refused).toMatchObject({ ok: false, reason: "not-a-participant" });
+    expect(refused).toEqual(await joinStudio("sess-1", "someone-else", NOW));
+    expect(issueToken).not.toHaveBeenCalled();
+  });
 });
 
 describe("admitting somebody", () => {
@@ -353,7 +432,7 @@ describe("admitting somebody", () => {
     classAt(0);
     await joinStudio("sess-1", "student-1", NOW);
 
-    expect(db.roomUpdates[0]).toMatchObject({ status: "live", providerRoomId: "ibgram-room-1" });
+    expect(db.roomUpdates[0]).toMatchObject({ status: "live", providerRoomId: `ibgram-${db.room!.id}` });
     expect(db.events.some((event) => event.kind === "join")).toBe(true);
   });
 
@@ -623,18 +702,20 @@ describe("the top of the hour, when everybody joins at once", () => {
     expect(prisma.studioParticipant.createMany).not.toHaveBeenCalled();
   });
 
-  it("asks LiveKit for the room on the class's first join, and never again", async () => {
+  it("never asks LiveKit for the room: the token's first connect makes it", async () => {
     classAt(0);
     await joinStudio("sess-1", "tutor-1", NOW);
-    expect(ensureRoom).toHaveBeenCalledTimes(1);
+    expect(ensureRoom).not.toHaveBeenCalled();
+    // The room the token is for, recorded for ending and removing people later.
+    expect(db.roomUpdates.at(-1)).toMatchObject({ providerRoomId: `ibgram-${db.room!.id}` });
 
     // What the first join recorded.
-    db.room = { ...db.room!, status: "live", providerRoomId: "ibgram-room-1" };
+    db.room = { ...db.room!, status: "live", providerRoomId: `ibgram-${db.room!.id}` };
     db.roomUpdates = [];
     const again = await joinStudio("sess-1", "student-1", NOW);
 
     expect(again.ok).toBe(true);
-    expect(ensureRoom).toHaveBeenCalledTimes(1);
+    expect(ensureRoom).not.toHaveBeenCalled();
     // A live room with its provider id has nothing for this join to change.
     expect(db.roomUpdates).toEqual([]);
   });
@@ -693,6 +774,93 @@ describe("the window holds after people are connected", () => {
     expect(await endOverdueStudioRooms(NOW)).toBe(0);
     expect(endRoom).not.toHaveBeenCalled();
     expect(db.roomUpdates).toEqual([]);
+  });
+
+  /** A live room whose class began `minutesAgo`. */
+  const live = (id: string, minutesAgo: number, durationMinutes = 60): SweepRoom => ({
+    id,
+    status: "live",
+    providerRoomId: id,
+    session: { scheduledAt: new Date(NOW.getTime() - minutesAgo * 60_000), durationMinutes },
+  });
+  const overdue = (count: number) =>
+    Array.from({ length: count }, (_, i) => live(`late-${String(i).padStart(3, "0")}`, 120));
+  const endedRooms = () => endRoom.mock.calls.map(([id]) => id);
+
+  it("ends an overdue room behind a long list of lessons still running", async () => {
+    // Sixty eight-hour intensives, all begun before the hour's lesson that has
+    // overrun: more than a page of the oldest open rooms, and none of them over.
+    db.rooms = [
+      ...Array.from({ length: 60 }, (_, i) => live(`intensive-${i}`, 300, 480)),
+      live("overrun", 120),
+    ];
+
+    expect(await endOverdueStudioRooms(NOW)).toBe(1);
+    expect(endedRooms()).toEqual(["overrun"]);
+  });
+
+  it("asks the database for the rule the door closes by, in UTC", async () => {
+    const { prisma } = await import("@/lib/db");
+    await endOverdueStudioRooms(NOW);
+
+    const [sql, closedBefore] = vi.mocked(prisma.$queryRaw).mock.calls[0]!;
+    const text = (sql as TemplateStringsArray).join("?").replace(/\s+/g, " ");
+    expect(text).toContain(
+      `s."scheduledAt" + GREATEST(s."durationMinutes", 0) * interval '1 minute' < (?::timestamptz AT TIME ZONE 'UTC')`,
+    );
+    expect(closedBefore).toEqual(new Date(NOW.getTime() - 15 * 60_000));
+  });
+
+  it("never ends a room whose doors are still open, whatever the database answers", async () => {
+    const { prisma } = await import("@/lib/db");
+    const running = live("running", 30);
+    db.rooms = [running];
+    vi.mocked(prisma.$queryRaw).mockResolvedValueOnce([{ id: running.id, ...running.session }]);
+
+    expect(await endOverdueStudioRooms(NOW)).toBe(0);
+    expect(endRoom).not.toHaveBeenCalled();
+  });
+
+  it("clears a backlog longer than one batch, two rooms at a time", async () => {
+    db.rooms = overdue(120);
+    let ending = 0;
+    let most = 0;
+    endRoom.mockImplementation(async () => {
+      ending += 1;
+      most = Math.max(most, ending);
+      await Promise.resolve();
+      ending -= 1;
+    });
+
+    expect(await endOverdueStudioRooms(NOW)).toBe(120);
+    expect(new Set(endedRooms()).size).toBe(120);
+    expect(endRoom).toHaveBeenCalledTimes(120);
+    expect(most).toBe(2);
+  });
+
+  it("goes on past a room it cannot end, tries it once, and says so when the rest are done", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    db.rooms = overdue(5);
+    db.cannotEnd.add("late-001");
+
+    await expect(endOverdueStudioRooms(NOW)).rejects.toThrow("1 overdue room(s) could not be ended; 4 were.");
+    expect(endedRooms()).toEqual(["late-000", "late-001", "late-002", "late-003", "late-004"]);
+    expect(db.rooms.filter((room) => room.status === "live").map((room) => room.id)).toEqual(["late-001"]);
+    expect(logged).toHaveBeenCalledWith(expect.any(String), "late-001", expect.any(Error));
+    logged.mockRestore();
+  });
+
+  it("stops when its time is up, and the next run takes the rest", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      db.rooms = overdue(6);
+      // Ten seconds an end, so two pairs are more than a run may take.
+      endRoom.mockImplementation(async () => void vi.setSystemTime(Date.now() + 10_000));
+      expect(await endOverdueStudioRooms(NOW)).toBe(4);
+      expect(await endOverdueStudioRooms(NOW)).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

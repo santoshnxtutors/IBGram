@@ -1,6 +1,9 @@
 import { AccountSettings } from "@/components/dashboard/AccountSettings";
+import { TimeZoneSetting } from "@/components/dashboard/TimeZoneSetting";
 import { NotWhileViewing } from "@/components/dashboard/ViewingAs";
-import { PageTitle, Section } from "@/components/tutor";
+import { PageTitle, Panel, Section, tutorButton, tutorField } from "@/components/tutor";
+import { getServerUser } from "@/lib/auth/server";
+import { loadMyZone } from "@/lib/sessions/student-zones";
 import { deletionNotice } from "@/lib/tutor/account-deletion";
 import { loadBankDetails } from "../_lib/t1-actions";
 import { loadDeletionState } from "../_lib/deletion-data";
@@ -23,19 +26,32 @@ export const dynamic = "force-dynamic";
  * Only `default` and `dynamic` are exported from this file.
  */
 export default async function TutorSettingsPage() {
-  const [{ account, migrated }, deletion] = await Promise.all([loadBankDetails(), loadDeletionState()]);
+  const user = await getServerUser();
+  const [{ account, migrated }, deletion, zone] = await Promise.all([
+    loadBankDetails(),
+    loadDeletionState(),
+    user ? loadMyZone(user.id) : null,
+  ]);
   const notice = deletionNotice(deletion.scheduledFor, new Date());
 
   return (
     <div className="flex flex-col gap-6 md:gap-8">
       <PageTitle
         title="Settings"
-        lede="Whether students can find you, where your payouts go, and how you sign in."
+        lede="Whether students can find you, your time zone, where your payouts go, and how you sign in."
       />
 
       <Section label="Your visibility">
         <NotWhileViewing what="Profile visibility">
           <Visibility />
+        </NotWhileViewing>
+      </Section>
+
+      <Section label="Time zone">
+        <NotWhileViewing what="Time zone">
+          <Panel className="p-5">
+            <TimeZoneSetting saved={zone} who="tutor" field={tutorField()} button={tutorButton("ghost")} />
+          </Panel>
         </NotWhileViewing>
       </Section>
 

@@ -192,7 +192,7 @@ describe("boardSnapshot", () => {
   });
 
   it("leaves out a stored iframe element", async () => {
-    // `snapshotBoardAction` stores whatever a client sends, and this is the one
+    // `board/route.ts` stores whatever a client sends, and this is the one
     // reader that hands stored elements to Excalidraw, which would run the
     // iframe's HTML in the homework list and the class record.
     const iframe = {

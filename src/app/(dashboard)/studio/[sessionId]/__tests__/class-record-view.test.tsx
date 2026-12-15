@@ -103,6 +103,14 @@ describe("ClassRecordView", () => {
     expect(action.load).toHaveBeenCalledWith({ sessionId: "ts_1", snapshotId: "snap_0" });
   });
 
+  it("names a board by its page where the room recorded one", async () => {
+    render(<ClassRecordView record={record({ boards: [{ id: "old", at: AT }, { id: "s2", at: AT, page: 2 }] })} back={back} />);
+    await settled();
+
+    expect(screen.getByText(/Board 1 of 2/)).toBeTruthy();
+    expect(screen.getByText(/Page 2 · saved/)).toBeTruthy();
+  });
+
   it("says so when a board cannot be opened, rather than showing an empty canvas", async () => {
     action.load.mockResolvedValue({ ok: false });
     render(<ClassRecordView record={record({ boards: [{ id: "snap_1", at: AT }] })} back={back} />);

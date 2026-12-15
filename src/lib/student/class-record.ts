@@ -2,6 +2,7 @@ import "server-only";
 
 import { prisma } from "@/lib/db";
 import { isAttendanceStatus } from "@/lib/sessions/attendance";
+import { inZone } from "@/lib/sessions/timezone";
 import { doubtsForSession, type PinnedDoubt } from "@/lib/studio/doubts";
 import { isTagged, lessonPagesFromEvents, tagLabel } from "@/lib/studio/pages";
 import { buildRecap, type RecapSection } from "@/lib/studio/recap";
@@ -37,8 +38,8 @@ import { isMissingSchema } from "@/lib/student/payments";
 
 export type ClassRecordViewer = "student" | "tutor";
 
-/** One saved board, by reference. The elements load when somebody opens it. */
-export type BoardStillRef = { id: string; at: Date };
+/** One saved board, by reference, and its number in the rail where known. The elements load when somebody opens it. */
+export type BoardStillRef = { id: string; at: Date; page?: number };
 
 export type ClassRecord =
   | { state: "not-found" }
@@ -79,20 +80,13 @@ const nameOf = (person: Person, fallback: string): string =>
   [person?.firstName, person?.lastName].filter(Boolean).join(" ") || person?.username || fallback;
 
 /**
- * Which saved boards to show: the last still before each new page was added,
- * and the last still of the class.
+ * Which saved boards to show for a class from before December 2026, when a
+ * still did not say which page it was of (a `page.still` event does now): the
+ * last still before each new page was added, and the last still of the class.
  *
- * The room saves the open page when it changes, at most every thirty seconds,
- * and keeps overwriting its newest still until a page is added or a doubt is
- * pinned after it (`snapshotBoardAction`) — so the stills left are exactly the
- * ones this reads. A still does not say which page it is of. Adding a page is
- * recorded, though, and adding one opens it, so the still just before a
- * `page.add` is the page being left, as it was left. The last still is the
- * board as the lesson ended. Both inputs arrive oldest first.
- *
- * ponytail: page boundaries come from `page.add` only, so a page the tutor
- * went back to shows its later state only if another page was added after.
- * A still that carried its page id would make this exact.
+ * Adding a page opens it, so the still just before a `page.add` is the page
+ * being left, as it was left. The last still is the board as the lesson ended.
+ * Both inputs arrive oldest first.
  */
 export function boardStills(
   snapshots: readonly BoardStillRef[],
@@ -127,12 +121,23 @@ function readSession(sessionId: string, viewerId: string, as: ClassRecordViewer)
       subject: true,
       scheduledAt: true,
       status: true,
-      tutor: { select: { displayName: true } },
+      tutor: {
+        select: {
+          displayName: true,
+          // The zone the tutor picked the due date in (`tutorScope` reads it the same way).
+          availability: { where: { isActive: true }, orderBy: { createdAt: "asc" }, take: 1, select: { timezone: true } },
+        },
+      },
       student: { select: { firstName: true, lastName: true, username: true } },
       lessonNotes: {
         orderBy: { updatedAt: "desc" },
         take: 1,
-        select: { topicsCovered: true, homework: true, sharedWithParent: true },
+        select: {
+          topicsCovered: true,
+          homework: true,
+          sharedWithParent: true,
+          homeworkRows: { orderBy: { createdAt: "asc" }, take: 1, select: { dueAt: true } },
+        },
       },
       attendance: {
         select: {
@@ -162,6 +167,7 @@ export async function loadClassRecord(
 
   const note = session.lessonNotes[0] ?? null;
   const readable = as === "tutor" || note?.sharedWithParent === true;
+  const due = note?.homeworkRows[0]?.dueAt ?? null;
 
   /**
    * The Studio half, guarded on its own: a database without it still has the
@@ -179,7 +185,7 @@ export async function loadClassRecord(
       select: { id: true },
     });
     if (room) {
-      const [snapshots, pageAdds, pinned, recapRow] = await Promise.all([
+      const [snapshots, pageRows, pinned, recapRow] = await Promise.all([
         // Ids and times only. The payload is the whole board, and it is
         // fetched per still, when somebody opens one.
         prisma.studioEvent.findMany({
@@ -189,10 +195,10 @@ export async function loadClassRecord(
           take: 2_000,
         }),
         prisma.studioEvent.findMany({
-          where: { roomId: room.id, kind: { in: ["page.add", "page.tag"] } },
+          where: { roomId: room.id, kind: { in: ["page.add", "page.tag", "page.still"] } },
           orderBy: { at: "asc" },
           select: { at: true, kind: true, payload: true },
-          take: 500,
+          take: 1_000,
         }),
         doubtsForSession(session.id),
         readable
@@ -204,11 +210,20 @@ export async function loadClassRecord(
             })
           : [],
       ]);
-      boards = boardStills(
-        snapshots,
-        pageAdds.filter((row) => row.kind === "page.add").map((row) => row.at),
-      );
-      pages = lessonPagesFromEvents(pageAdds);
+      pages = lessonPagesFromEvents(pageRows);
+      const savedAt = new Map(snapshots.map((still) => [still.id, still.at]));
+      const ofAPage = new Set(pageRows.map((row) => (row.payload as { stillId?: unknown } | null)?.stillId));
+      boards = [
+        ...boardStills(
+          snapshots.filter((still) => !ofAPage.has(still.id)),
+          pageRows.filter((row) => row.kind === "page.add").map((row) => row.at),
+        ),
+        // Each page as it was last left. An erased board's rows are gone, so it is not listed.
+        ...pages.flatMap(({ still }, index) => {
+          const at = still && savedAt.get(still);
+          return at ? [{ id: still, at, page: index + 1 }] : [];
+        }),
+      ];
       doubts = pinned;
       const latest = recapRow[0];
       const saved = (latest?.payload as { body?: unknown } | null | undefined)?.body;
@@ -228,11 +243,10 @@ export async function loadClassRecord(
     // viewer's zone, which this server render does not know.
     date: session.scheduledAt.toISOString().slice(0, 10),
     topicsCovered: readable ? (note?.topicsCovered ?? null) : null,
-    // The tutor's "Due by" is already stored as a `Due:` line in this column,
-    // and the recap splits on lines, so it arrives as the line `homeworkDue`
-    // would have added.
     homework: readable ? (note?.homework ?? null) : null,
-    homeworkDue: null,
+    // Kept on the tracked Homework row, stored as 23:59 where the tutor is: a
+    // UTC date would be the next day for a tutor west of UTC.
+    homeworkDue: readable && note?.homework && due ? inZone(due, session.tutor.availability[0]?.timezone).date : null,
     // What the tutor tagged each board page with — the syllabus points taught.
     boardPages: pages.map((page, index) => ({ label: `Page ${index + 1}`, syllabusPoint: tagLabel(page.tag) || null })),
     doubts: [],

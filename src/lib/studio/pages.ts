@@ -247,15 +247,6 @@ export function tagPage(
   );
 }
 
-/** Replace a page's strokes locally. The page topic never carries these. */
-export function setPageElements(
-  pages: readonly BoardPage[],
-  id: string,
-  elements: readonly BoardElement[],
-): BoardPage[] {
-  return pages.map((page) => (page.id === id ? { ...page, elements: [...elements] } : page));
-}
-
 /* ------------------------------------------------------------------- the merge */
 
 /**
@@ -550,20 +541,27 @@ function show(node: Node): { text: string; precedence: number } {
 }
 
 /**
- * The pages a lesson used, in rail order, each with its newest tag — read back
- * from the room's `page.add` and `page.tag` events (oldest first).
+ * The pages a lesson used, in rail order, each with its newest tag and the
+ * newest saved still of it — read back from the room's `page.add`, `page.tag`
+ * and `page.still` events (oldest first).
  *
- * This is what the recap and the class record print as "on the board". Page 1
- * is never `page.add`ed (both browsers build it), so it is listed whenever it
- * is tagged or another page followed it. A tag for a page with no `page.add`
- * still counts: the tag is the evidence the page existed. A cleared one does
- * not: empty boxes are the tutor taking the tag back, not adding a page.
+ * This is what the recap and the class record print as "on the board", and
+ * what a tutor who reloads gets their rail back from. Page 1 is never
+ * `page.add`ed (both browsers build it), so it is listed whenever it is
+ * tagged, saved, or another page followed it. A tag or a still of a page with
+ * no `page.add` still counts: it is the evidence the page existed. A cleared
+ * tag does not: empty boxes are the tutor taking the tag back, not adding a
+ * page.
+ *
+ * Which page a still is of is an event of its own because the still is the
+ * whole board, up to megabytes: listing a lesson's pages never loads one.
  */
 export function lessonPagesFromEvents(
   rows: readonly { kind: string; payload: unknown }[],
-): { pageId: string; tag: PageTag }[] {
+): { pageId: string; tag: PageTag; still?: string }[] {
   const seqs = new Map<string, number>();
   const tags = new Map<string, PageTag>();
+  const stills = new Map<string, string>();
   for (const row of rows) {
     const payload = (row.payload && typeof row.payload === "object" ? row.payload : {}) as Record<string, unknown>;
     const id = typeof payload.pageId === "string" ? payload.pageId.slice(0, 64) : "";
@@ -572,14 +570,19 @@ export function lessonPagesFromEvents(
       seqs.set(id, typeof payload.seq === "number" && Number.isFinite(payload.seq) ? payload.seq : MAX_PAGES);
     } else if (row.kind === "page.tag") {
       tags.set(id, normaliseTag(payload));
+    } else if (row.kind === "page.still" && typeof payload.stillId === "string") {
+      stills.set(id, payload.stillId);
     }
   }
-  for (const [id, tag] of tags) {
-    if (!seqs.has(id) && isTagged(tag)) seqs.set(id, id === FIRST_PAGE_ID ? 1 : MAX_PAGES);
+  for (const id of [...[...tags].filter(([, tag]) => isTagged(tag)).map(([tagged]) => tagged), ...stills.keys()]) {
+    if (!seqs.has(id)) seqs.set(id, id === FIRST_PAGE_ID ? 1 : MAX_PAGES);
   }
   if (seqs.size > 0 && !seqs.has(FIRST_PAGE_ID)) seqs.set(FIRST_PAGE_ID, 1);
   return [...seqs]
     .sort(([a, seqA], [b, seqB]) => seqA - seqB || (a < b ? -1 : a > b ? 1 : 0))
     .slice(0, MAX_PAGES)
-    .map(([pageId]) => ({ pageId, tag: tags.get(pageId) ?? NO_TAG }));
+    .map(([pageId]) => {
+      const still = stills.get(pageId);
+      return { pageId, tag: tags.get(pageId) ?? NO_TAG, ...(still ? { still } : {}) };
+    });
 }

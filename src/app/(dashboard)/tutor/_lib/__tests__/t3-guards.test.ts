@@ -44,6 +44,9 @@ const db = vi.hoisted(() => {
       teachingSession: { findFirst: vi.fn(), findMany: vi.fn(), count: vi.fn() },
       user: { findFirst: vi.fn() },
       tuitionPackage: { findFirst: vi.fn() },
+      // Where students are (`studentZones`): no profile unless a test says so.
+      studentProfile: { findMany: vi.fn(async () => [] as Array<{ userId: string; city: string; contactTimezone: string | null }>) },
+      city: { findMany: vi.fn(async () => [] as Array<{ name: string; timezone: string }>) },
       $transaction: vi.fn(async (run: (client: typeof tx) => unknown) => run(tx)),
     },
   };
@@ -333,6 +336,29 @@ describe("moving a class", () => {
     if (!result.ok) expect(result.error).toMatch(/already passed/);
     expect(db.prisma.$transaction).not.toHaveBeenCalled();
   });
+
+  it("tells a family abroad the new time on their own clock", async () => {
+    db.prisma.teachingSession.findFirst.mockResolvedValue({
+      ...markable({ scheduledAt: new Date("2027-07-01T11:30:00Z") }),
+      mode: "online",
+      bookingId: null,
+      meetLink: null,
+    });
+    db.prisma.teachingSession.findMany.mockResolvedValue([]);
+    db.prisma.studentProfile.findMany.mockResolvedValueOnce([{ userId: "u-1", city: "Lisbon", contactTimezone: null }]);
+    db.prisma.city.findMany.mockResolvedValueOnce([{ name: "Lisbon", timezone: "Europe/Lisbon" }]);
+    db.tx.teachingSession.create.mockResolvedValueOnce({ id: "s-2" });
+
+    // 17:00 in Dubai on 12 July is 13:00 UTC, which is 14:00 in Lisbon (summer time).
+    const result = await rescheduleSessionAction(
+      form({ sessionId: "s-1", date: "2027-07-12", time: "17:00", timezone: "Asia/Dubai", reason: "Exam week moved." }),
+    );
+
+    expect(result.ok, result.ok ? "" : result.error).toBe(true);
+    if (result.ok) expect(result.message).toMatch(/17:00 \(Asia\/Dubai\) — .*14:00 for the family \(Europe\/Lisbon\)/);
+    const notice = (db.tx.notification.create.mock.calls[0]?.[0] as { data: { body: string } }).data.body;
+    expect(notice).toMatch(/moved to .*14:00 \(Europe\/Lisbon\)/);
+  });
 });
 
 describe("the tutor scheduling a class", () => {
@@ -385,5 +411,62 @@ describe("the tutor scheduling a class", () => {
     ]);
     expect(made.every((row) => row.packageId === "p-8")).toBe(true);
     expect(db.sendEmail).toHaveBeenCalledWith(expect.objectContaining({ to: "asha@example.com", eventType: "class.scheduled" }));
+  });
+
+  const across = (fields: Record<string, string>) =>
+    form({ studentId: "u-1", subject: "IB Maths AA HL", durationMinutes: "60", weeks: "1", ...fields });
+  const sent = () => {
+    const notice = (db.tx.notification.create.mock.calls[0]?.[0] as { data: { body: string } }).data.body;
+    const email = (db.sendEmail.mock.calls[0] as unknown as [{ variables: { body: string } }])[0].variables.body;
+    return { notice, email };
+  };
+
+  it("India tutor, USA student: the time typed on the student's clock is booked at that instant", async () => {
+    db.prisma.teachingSession.count.mockResolvedValue(0);
+    const result = await scheduleClassAction(
+      across({
+        date: "2027-01-11",
+        time: "09:00",
+        timezone: "America/New_York",
+        tutorTimezone: "Asia/Kolkata",
+        studentTimezone: "America/New_York",
+      }),
+    );
+
+    expect(result.ok, result.ok ? "" : result.error).toBe(true);
+    const made = db.tx.teachingSession.create.mock.calls.map(([arg]) => (arg as { data: { scheduledAt: Date } }).data);
+    // 09:00 in New York in January is 14:00 UTC, 19:30 in Kolkata.
+    expect(made.map((row) => row.scheduledAt.toISOString())).toEqual(["2027-01-11T14:00:00.000Z"]);
+    if (result.ok) expect(result.message).toMatch(/19:30 \(Asia\/Kolkata\).*09:00 for Asha \(America\/New York\)/);
+    const { notice, email } = sent();
+    expect(notice).toMatch(/09:00 \(America\/New York\)/);
+    expect(email).toMatch(/09:00 \(America\/New York\)/);
+    expect(notice).not.toMatch(/Kolkata/);
+  });
+
+  it("UAE tutor, Portugal student: typed on the tutor's clock, the family reads theirs", async () => {
+    db.prisma.teachingSession.count.mockResolvedValue(0);
+    const result = await scheduleClassAction(
+      across({
+        date: "2027-07-12",
+        time: "17:00",
+        timezone: "Asia/Dubai",
+        tutorTimezone: "Asia/Dubai",
+        studentTimezone: "Europe/Lisbon",
+      }),
+    );
+
+    expect(result.ok, result.ok ? "" : result.error).toBe(true);
+    const made = db.tx.teachingSession.create.mock.calls.map(([arg]) => (arg as { data: { scheduledAt: Date } }).data);
+    expect(made.map((row) => row.scheduledAt.toISOString())).toEqual(["2027-07-12T13:00:00.000Z"]);
+    expect(sent().notice).toMatch(/14:00 \(Europe\/Lisbon\)/);
+  });
+
+  it("refuses a time zone it does not know, and writes nothing", async () => {
+    const result = await scheduleClassAction(
+      across({ date: "2027-07-12", time: "17:00", timezone: "Asia/Dubai", studentTimezone: "Mars/Olympus" }),
+    );
+    expect(result).toEqual({ ok: false, error: "Pick a time zone from the list." });
+    expect(db.prisma.$transaction).not.toHaveBeenCalled();
   });
 });

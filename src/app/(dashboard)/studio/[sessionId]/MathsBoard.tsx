@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type Room, RoomEvent } from "livekit-client";
 
-import { compile } from "@/lib/studio/maths";
+import { CURVE_COLOURS, type Curve, type Graph, compile, readGraph, replacesGraph } from "@/lib/studio/maths";
 
 import { EquationInput } from "./EquationInput";
+import { say, useRetell } from "./useRetell";
 
 /**
  * Graphing and geometry, via JSXGraph.
@@ -27,25 +28,48 @@ import { EquationInput } from "./EquationInput";
  * Both people see the same curves. A maths tool only the tutor can drive is a
  * screen share with extra steps; the point is that the student plots something
  * wrong and the tutor sees what they did.
+ *
+ * ## Mounted for the whole lesson, drawn once its tab is opened
+ *
+ * A curve sent to somebody who had not opened the tab was never received, and
+ * the frame is the only copy. So it listens from the start, and fetches
+ * JSXGraph when there is a graph to look at.
  */
 
 const TOPIC = "maths";
 
-type Curve = { id: string; expression: string; colour: string };
+/** The two methods of a JSXGraph board this file calls. */
+type Axes = {
+  create: (type: string, parents: unknown[], attrs?: unknown) => unknown;
+  removeObject: (object: unknown) => void;
+};
 
-/** Distinguishable in both themes, and distinguishable from each other. */
-const COLOURS = ["#2563eb", "#dc2626", "#059669", "#d97706", "#7c3aed"];
-
-export function MathsBoard({ room, canEdit }: { room: Room; canEdit: boolean }) {
+export function MathsBoard({ room, canEdit, shown = true }: { room: Room; canEdit: boolean; shown?: boolean }) {
   const holder = useRef<HTMLDivElement | null>(null);
-  const boardRef = useRef<{ create: (type: string, parents: unknown[], attrs?: unknown) => unknown; removeObject: (o: unknown) => void } | null>(null);
+  const [axes, setAxes] = useState<Axes | null>(null);
   const drawn = useRef<Map<string, unknown>>(new Map());
 
-  const [curves, setCurves] = useState<Curve[]>([]);
+  /**
+   * Each room's own graph. A room with none yet opens on the last one seen (a
+   * breakout on the class's) at version 0, so whatever is plotted there is
+   * newer. One graph for all rooms brought the breakout's back to the class at
+   * version 0, and the class, further on, took nothing the tutor plotted next.
+   */
+  const [plots, setPlots] = useState<{ last: Graph; by: ReadonlyMap<Room, Graph> }>({
+    last: { v: 0, curves: [] },
+    by: new Map(),
+  });
+  const graph = plots.by.get(room) ?? { ...plots.last, v: 0 };
+  const plot = useCallback(
+    (next: Graph) => setPlots(({ by }) => ({ last: next, by: new Map(by).set(room, next) })),
+    [room],
+  );
+  const { curves } = graph;
 
   /* ------------------------------------------------------------------ board */
 
   useEffect(() => {
+    if (!shown) return;
     // Captured once: the cleanup must clear the map THIS effect drew into.
     const drawnCurves = drawn.current;
     let cancelled = false;
@@ -57,35 +81,36 @@ export function MathsBoard({ room, canEdit }: { room: Room; canEdit: boolean }) 
       };
       if (cancelled || !holder.current) return;
 
-      boardRef.current = JXG.JSXGraph.initBoard(holder.current, {
-        boundingbox: [-10, 10, 10, -10],
-        axis: true,
-        showCopyright: false,
-        showNavigation: true,
-        keepaspectratio: false,
-        // Pan and zoom with a finger: half of these lessons are on a phone.
-        pan: { enabled: true, needTwoFingers: false },
-        zoom: { wheel: true, pinch: true },
-      }) as typeof boardRef.current;
+      setAxes(
+        JXG.JSXGraph.initBoard(holder.current, {
+          boundingbox: [-10, 10, 10, -10],
+          axis: true,
+          showCopyright: false,
+          showNavigation: true,
+          keepaspectratio: false,
+          // Pan and zoom with a finger: half of these lessons are on a phone.
+          pan: { enabled: true, needTwoFingers: false },
+          zoom: { wheel: true, pinch: true },
+        }) as Axes,
+      );
     })();
 
     return () => {
       cancelled = true;
-      boardRef.current = null;
       drawnCurves.clear();
     };
-  }, []);
+  }, [shown]);
 
   /* ------------------------------------------------------- draw the curves */
 
+  // Again when the axes arrive: on a slow line the curves were here first, and stayed undrawn.
   useEffect(() => {
-    const board = boardRef.current;
-    if (!board) return;
+    if (!axes) return;
 
     // Remove what is no longer in the list.
     for (const [id, object] of drawn.current) {
       if (!curves.some((curve) => curve.id === id)) {
-        board.removeObject(object);
+        axes.removeObject(object);
         drawn.current.delete(id);
       }
     }
@@ -100,46 +125,62 @@ export function MathsBoard({ room, canEdit }: { room: Room; canEdit: boolean }) 
         // thrown: one bad expression must not blank the board for both people.
         continue;
       }
-      const object = board.create("functiongraph", [fn], {
+      const object = axes.create("functiongraph", [fn], {
         strokeColor: curve.colour,
         strokeWidth: 2,
         highlight: false,
       });
       drawn.current.set(curve.id, object);
     }
-  }, [curves]);
+  }, [axes, curves]);
 
   /* ---------------------------------------------------------------- sharing */
 
+  /** The graph a frame is compared with: the latest, not the one the last render drew. */
+  const latest = useRef<Graph>(graph);
   useEffect(() => {
-    const onData = (payload: Uint8Array, _p: unknown, _k: unknown, topic?: string) => {
+    latest.current = graph;
+  });
+
+  const tell = useCallback(
+    ({ v, curves: all }: Graph, to?: string) => {
+      if (canEdit && v > 0) say(room, TOPIC, JSON.stringify({ v, curves: all }), to);
+    },
+    [room, canEdit],
+  );
+  useRetell(room, (to) => tell(graph, to?.identity));
+
+  useEffect(() => {
+    const onData = (payload: Uint8Array, sender: { identity?: string } | undefined, _k: unknown, topic?: string) => {
       if (topic !== TOPIC) return;
+      let theirs: Graph | null = null;
       try {
-        const incoming = JSON.parse(new TextDecoder().decode(payload)) as Curve[];
-        if (!Array.isArray(incoming)) return;
-        // Whole list, not a diff: there are at most a handful of curves, and a
-        // diff protocol for five items is complexity with nothing to show.
-        setCurves(incoming.slice(0, COLOURS.length));
+        theirs = readGraph(JSON.parse(new TextDecoder().decode(payload)));
       } catch {
         /* a malformed frame is dropped */
+      }
+      if (!theirs) return;
+      if (replacesGraph(latest.current, theirs)) {
+        latest.current = theirs;
+        plot(theirs);
+      } else if (latest.current.v > theirs.v) {
+        // They were away when it changed.
+        tell(latest.current, sender?.identity);
       }
     };
     room.on(RoomEvent.DataReceived, onData);
     return () => {
       room.off(RoomEvent.DataReceived, onData);
     };
-  }, [room]);
+  }, [room, tell, plot]);
 
   const share = useCallback(
     (next: Curve[]) => {
-      setCurves(next);
-      if (!canEdit) return;
-      void room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify(next)), {
-        reliable: true,
-        topic: TOPIC,
-      }).catch(() => undefined);
+      const mine = { v: graph.v + 1, curves: next };
+      plot(mine);
+      tell(mine);
     },
-    [room, canEdit],
+    [plot, graph.v, tell],
   );
 
   /**
@@ -153,11 +194,9 @@ export function MathsBoard({ room, canEdit }: { room: Room; canEdit: boolean }) 
    */
   const add = useCallback(
     (expression: string) => {
-      if (curves.length >= COLOURS.length) return;
-      share([
-        ...curves,
-        { id: crypto.randomUUID(), expression, colour: COLOURS[curves.length % COLOURS.length]! },
-      ]);
+      // One nobody is using: by position, the curve after a removed one took a colour still on the graph.
+      const colour = CURVE_COLOURS.find((free) => !curves.some((curve) => curve.colour === free));
+      if (colour) share([...curves, { id: crypto.randomUUID(), expression, colour }]);
     },
     [curves, share],
   );
@@ -200,7 +239,7 @@ export function MathsBoard({ room, canEdit }: { room: Room; canEdit: boolean }) 
       )}
 
       {canEdit &&
-        (curves.length >= COLOURS.length ? (
+        (curves.length >= CURVE_COLOURS.length ? (
           <p role="status" className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-2)" }}>
             Five curves at a time is the limit — remove one above to plot another.
           </p>

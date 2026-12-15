@@ -13,6 +13,7 @@ import {
   formatRemaining,
   remainingSeconds,
 } from "@/lib/studio/breakout";
+import { roomKey } from "@/lib/studio/keys";
 import { fromTutor } from "@/lib/studio/moderation";
 import { coalesce, startPoll } from "@/lib/studio/poll";
 
@@ -73,6 +74,8 @@ type Props = {
   role: string;
   /** Everybody the room can see, this person included. */
   participantCount: number;
+  /** The board fills the screen: a split that is running still shows, the offer of one waits. */
+  quiet?: boolean;
   onEnterBreakout: (entry: { token: string; url: string; providerRoomId: string }) => void;
   onRecall: () => void;
 };
@@ -83,7 +86,7 @@ const CLOSED: BreakoutView = { open: false, groups: 0, endsAt: null, mine: null,
 const POLL_MS = 15_000;
 const MINUTE_CHOICES = [3, 5, 10, 15] as const;
 
-export function Breakout({ room, roomId, role, participantCount, onEnterBreakout, onRecall }: Props) {
+export function Breakout({ room, roomId, role, participantCount, quiet = false, onEnterBreakout, onRecall }: Props) {
   const isTutor = role === "tutor";
 
   const [view, setView] = useState<BreakoutView>(CLOSED);
@@ -239,13 +242,7 @@ export function Breakout({ room, roomId, role, participantCount, onEnterBreakout
   useEffect(() => {
     if (!isTutor || !open) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "r" && event.key !== "R") return;
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-      const target = event.target as HTMLElement | null;
-      const tag = target?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable) {
-        return;
-      }
+      if (roomKey(event) !== "r") return;
       event.preventDefault();
       void recall();
     };
@@ -315,7 +312,7 @@ export function Breakout({ room, roomId, role, participantCount, onEnterBreakout
    * a 1-to-1 — which is most lessons — is clutter over the person teaching.
    * The control appears by itself when a third person joins.
    */
-  if (!isTutor || !canOfferBreakouts(participantCount)) return null;
+  if (!isTutor || quiet || !canOfferBreakouts(participantCount)) return null;
 
   return (
     <section

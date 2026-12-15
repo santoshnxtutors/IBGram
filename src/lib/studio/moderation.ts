@@ -173,11 +173,21 @@ export function nextSpotlight(current: string | null, pressed: string | null): s
   return pressed === current ? null : pressed;
 }
 
+/** The main area's tabs. Here because the tutor's travels with the class (`useStage`). */
+export const STAGE_VIEWS = ["people", "board", "maths", "paper", "iaee"] as const;
+export type StageView = (typeof STAGE_VIEWS)[number];
+
+export function isStageView(value: unknown): value is StageView {
+  return (STAGE_VIEWS as readonly unknown[]).includes(value);
+}
+
 /* -------------------------------------------------------------- the wire */
 
 export type ModerationMessage =
   | { kind: "spotlight"; target: string | null }
-  | { kind: "hand.clear"; target: string };
+  | { kind: "hand.clear"; target: string }
+  /** The tab the tutor is on. */
+  | { kind: "stage"; view: StageView };
 
 /** An identity is a cuid; this is generous and bounds a hostile payload. */
 const MAX_TARGET = 64;
@@ -195,7 +205,7 @@ function cleanTarget(raw: unknown): string | null {
 /**
  * Read a packet off the wire, or return null.
  *
- * Null for everything that is not exactly one of the two known shapes — a
+ * Null for everything that is not exactly one of the known shapes — a
  * non-object, an array, an unknown kind, and specifically anything claiming to
  * be a mute. Never throws: one malformed packet must not take the classroom
  * down for the rest of the lesson.
@@ -222,6 +232,11 @@ export function parseModeration(raw: unknown): ModerationMessage | null {
     // named, so it is dropped rather than guessed at.
     if (!target) return null;
     return { kind: "hand.clear", target };
+  }
+
+  if (kind === "stage") {
+    const view = (raw as { view?: unknown }).view;
+    return isStageView(view) ? { kind: "stage", view } : null;
   }
 
   return null;

@@ -28,7 +28,13 @@ export class AuthUnavailableError extends Error {
 
 const ME_TIMEOUT_MS = 3_000;
 const SESSION_TTL_MS = 15_000;
-const SESSION_CACHE_MAX = 5_000;
+/**
+ * Has to stay above the number of people active at once: past that, each request pushes out
+ * somebody who is about to ask again, and nearly every one goes to the backend. About 1 KB a
+ * session, so roughly 50 MB in each process once full, which it gets to over time: an expired
+ * entry only leaves when it is asked for or pushed out.
+ */
+const SESSION_CACHE_MAX = 50_000;
 
 /**
  * Who each session cookie belongs to, keyed by the cookie's sha256 and held for SESSION_TTL_MS,
@@ -178,7 +184,8 @@ const SIGN_IN_HISTORY = 50;
  * email.
  */
 const checked = new Map<string, Promise<void>>();
-const CHECKED_CEILING = 5_000;
+/** As many as SESSION_CACHE_MAX, for the same reason. About 12 MB in each process once full. */
+const CHECKED_CEILING = 50_000;
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") || "https://www.ibgram.com";
 

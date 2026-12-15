@@ -108,6 +108,8 @@ export type SeatPresence = {
   connectedSeconds: number;
   /** A connection is still open. */
   connected: boolean;
+  /** When a connection was last open: `until` while one still is, null if none ever was. */
+  lastSeenAt: Date | null;
   /** Anything was heard from the media server at all. False = not measured, never zero. */
   measured: boolean;
 };
@@ -130,11 +132,13 @@ export function foldPresence(events: readonly PresenceEvent[], until: Date): Sea
 
   const end = until.getTime();
   let connected = false;
+  let lastSeen = Number.NEGATIVE_INFINITY;
   const spans: Array<[number, number]> = [];
   for (const [sid, start] of opened) {
     const stop = closed.get(sid);
     if (stop === undefined) connected = true;
     const finish = Math.min(stop ?? end, end);
+    lastSeen = Math.max(lastSeen, finish);
     if (finish > start) spans.push([start, finish]);
   }
   spans.sort((a, b) => a[0] - b[0]);
@@ -147,7 +151,8 @@ export function foldPresence(events: readonly PresenceEvent[], until: Date): Sea
     reached = Math.max(reached, finish);
   }
 
-  return { connectedSeconds: Math.round(ms / 1000), connected, measured: opened.size > 0 };
+  const measured = opened.size > 0;
+  return { connectedSeconds: Math.round(ms / 1000), connected, lastSeenAt: measured ? new Date(lastSeen) : null, measured };
 }
 
 /** A stored presence row back to what the fold reads, or null if it is not one. */
