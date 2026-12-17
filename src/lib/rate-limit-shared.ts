@@ -37,6 +37,14 @@ export function sharedLimit(bucket: string, limit: number, windowMs: number): (k
   };
 }
 
+/** A key's count in its live window, without adding to it. 0 before the migration. */
+export async function sharedHits(bucket: string, key: string): Promise<number> {
+  if (!(await tableReady(TABLE))) return 0;
+  const rows = await prisma.$queryRaw<Array<{ count: number }>>`
+    SELECT "count" FROM "RateLimitHit" WHERE "key" = ${`${bucket}:${key}`} AND "resetAt" > now()`;
+  return Number(rows[0]?.count ?? 0);
+}
+
 /** How long a lapsed window is kept before the sweep deletes it. */
 const KEEP_LAPSED_MS = 60 * 60_000;
 const SWEEP_BATCH = 5_000;

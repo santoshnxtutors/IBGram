@@ -941,6 +941,8 @@ jobs:
           # Payments: subscription webhook (falls back to RAZORPAY_WEBHOOK_SECRET)
           # and the student refund terms (unset = "not agreed yet" on screen).
           RAZORPAY_SUBSCRIPTION_WEBHOOK_SECRET: ${{ secrets.RAZORPAY_SUBSCRIPTION_WEBHOOK_SECRET }}
+          # Resources purchases webhook (falls back to RAZORPAY_WEBHOOK_SECRET).
+          RAZORPAY_RESOURCES_WEBHOOK_SECRET: ${{ secrets.RAZORPAY_RESOURCES_WEBHOOK_SECRET }}
           STUDENT_REFUND_WINDOW_DAYS: ${{ secrets.STUDENT_REFUND_WINDOW_DAYS }}
           STUDENT_REFUND_RETAINED_PERCENT: ${{ secrets.STUDENT_REFUND_RETAINED_PERCENT }}
           STUDENT_REFUND_NONREFUNDABLE_SESSIONS: ${{ secrets.STUDENT_REFUND_NONREFUNDABLE_SESSIONS }}
@@ -1005,7 +1007,7 @@ jobs:
                 GSC_SERVICE_ACCOUNT_JSON GSC_SERVICE_ACCOUNT_FILE GSC_SITE_URL \
                 AI_REPLY_ENABLED GENAI_PROVIDER AI_MODEL OPENAI_MODEL_FAST \
                 DCC_GOOGLE_AUTH_MODE DCC_GOOGLE_SCOPES DCC_GOOGLE_CREDENTIALS_SECRET \
-                RAZORPAY_SUBSCRIPTION_WEBHOOK_SECRET \
+                RAZORPAY_SUBSCRIPTION_WEBHOOK_SECRET RAZORPAY_RESOURCES_WEBHOOK_SECRET \
                 STUDENT_REFUND_WINDOW_DAYS STUDENT_REFUND_RETAINED_PERCENT STUDENT_REFUND_NONREFUNDABLE_SESSIONS \
                 UPLOAD_PRIVATE_DIR SEO_GRAPH_PATH THREADS_READ_SOURCE; do
                 emit_export "$key"
@@ -1037,6 +1039,10 @@ jobs:
     needs: deploy
     # After a rollback too: it proves the old release is what visitors get.
     if: ${{ !cancelled() && needs.deploy.result == 'success' }}
+    # src/proxy.ts answers curl's user agent with a 403 (scraper guard); this
+    # header, equal to the server's REVALIDATION_SECRET, is how a check gets past.
+    env:
+      CHECK_KEY: ${{ secrets.REVALIDATION_SECRET }}
     # Every curl below sends an ibgram_ cookie. nginx's microcache
     # (deploy/nginx/ibgram.conf) and the Cloudflare cache rule in
     # docs/scaling.md pass any ibgram_ cookie through to the app, and both may
@@ -1050,7 +1056,7 @@ jobs:
         run: |
           set -euo pipefail
           body_file="$(mktemp)"
-          status="$(curl -s -L -b ibgram_smoke=1 -o "$body_file" -w '%{http_code}' --max-time 30 https://www.ibgram.com/)"
+          status="$(curl -s -L -b ibgram_smoke=1 -H "x-ibgram-check: $CHECK_KEY" -o "$body_file" -w '%{http_code}' --max-time 30 https://www.ibgram.com/)"
           echo "HTTP status: ${status}"
           if [ "$status" = "403" ]; then
             echo "::error::CloudPanel returned 403. The deploy finished, but the public Vhost is not proxying to the Next.js app, so visitors get 403."
@@ -1077,7 +1083,7 @@ jobs:
         run: |
           set -euo pipefail
           work="$(mktemp -d)"
-          curl -sf -b ibgram_smoke=1 --max-time 60 https://www.ibgram.com/sitemap.xml -o "$work/index.xml"
+          curl -sf -b ibgram_smoke=1 -H "x-ibgram-check: $CHECK_KEY" --max-time 60 https://www.ibgram.com/sitemap.xml -o "$work/index.xml"
 
           if ! grep -q "<sitemapindex" "$work/index.xml"; then
             echo "ERROR: /sitemap.xml is not a <sitemapindex>."
@@ -1096,7 +1102,7 @@ jobs:
           : > "$work/urls.txt"
           while read -r child; do
             [ -n "$child" ] || continue
-            status="$(curl -s -b ibgram_smoke=1 -o "$work/child.xml" -w "%{http_code}" --max-time 60 "$child")"
+            status="$(curl -s -b ibgram_smoke=1 -H "x-ibgram-check: $CHECK_KEY" -o "$work/child.xml" -w "%{http_code}" --max-time 60 "$child")"
             if [ "$status" != "200" ]; then
               echo "ERROR: child sitemap ${child} returned ${status}."
               exit 1
@@ -1128,7 +1134,7 @@ jobs:
 
           failed=0
           for url in $(shuf -n 25 "$work/urls.txt"); do
-            status="$(curl -s -b ibgram_smoke=1 -o /dev/null -w "%{http_code}" --max-time 30 "$url")"
+            status="$(curl -s -b ibgram_smoke=1 -H "x-ibgram-check: $CHECK_KEY" -o /dev/null -w "%{http_code}" --max-time 30 "$url")"
             echo "  ${status}  ${url}"
             if [ "$status" != "200" ]; then
               failed=$((failed + 1))

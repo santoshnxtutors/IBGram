@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent } from "@testing-library/react";
 import { RoomEvent } from "livekit-client";
 
-import { BOARD_TOPIC, MAX_MESSAGE_BYTES } from "@/lib/studio/board";
+import { BOARD_TOPIC, type BoardElement, MAX_MESSAGE_BYTES, compact } from "@/lib/studio/board";
 
 import { FakeRecord, Wire, advance, canvases, person, sit, stroke } from "./fake-class";
 
@@ -108,6 +108,70 @@ describe("live ink", () => {
     expect(s.canvas.shown).toEqual(["line"]);
     expect(strokesFrom("student-1")).toEqual([]);
     expect(strokesFrom("tutor-1")).toHaveLength(1);
+  });
+});
+
+describe("a stroke as it is drawn", () => {
+  /** The stroke "pen" as Excalidraw holds it with the pen down, `n` points in, every number as long as a pointer gives it. */
+  const pen = (n: number): BoardElement => {
+    const points = Array.from({ length: n }, (_, at) => [at * 3.14159, Math.sin(at) * 20.123456]);
+    return stroke("pen", n, {
+      versionNonce: 7_000 + n,
+      updated: 1_000 + n,
+      width: (n - 1) * 3.14159,
+      height: 40.123456,
+      simulatePressure: false,
+      lastCommittedPoint: null,
+      points,
+      pressures: points.map((_, at) => 0.5 + (at % 7) * 0.0123456),
+    });
+  };
+  /** The pen lifted: the last point is committed, which is the stroke finished. */
+  const lifted = (n: number): BoardElement => ({ ...pen(n), lastCommittedPoint: (pen(n).points as number[][]).at(-1) });
+  /** A pen giving a point every 8 ms, as a 120 Hz one does. */
+  const drawn = async (canvas: { draw: (element: BoardElement) => Promise<void> }, from: number, to: number) => {
+    for (let n = from; n <= to; n += 1) {
+      await canvas.draw(pen(n));
+      await advance(8);
+    }
+  };
+
+  it("reaches the class as its new points, thirty times a second, and ends exactly as the tutor's", async () => {
+    const t = await tutor();
+    const s = await student();
+    await drawn(t.canvas, 1, 40);
+    await advance(50);
+    // Mid-stroke, what a whole frame would have given.
+    expect(s.canvas.elements).toEqual([compact(pen(40))]);
+
+    await t.canvas.draw(lifted(41));
+    await advance(100);
+    expect(s.canvas.elements).toEqual([compact(lifted(41))]);
+
+    const sent = wire.from("tutor-1", BOARD_TOPIC).filter(({ body }) => body.elements || body.grow);
+    const grew = sent.filter(({ body }) => body.grow);
+    // Whole while it was a dot and when the pen lifted; in between, only what it gained.
+    expect(sent.filter(({ body }) => body.elements)).toHaveLength(3);
+    expect(grew.length).toBeGreaterThanOrEqual(7);
+    expect(grew.every(({ body, bytes }) => !body.elements && bytes < 600)).toBe(true);
+    // No faster than one every 33 ms over the 370 ms of drawing.
+    expect(sent.length).toBeLessThanOrEqual(13);
+  });
+
+  it("reaches a student who missed its start whole, when the pen lifts", async () => {
+    const t = await tutor();
+    const s = await student();
+    wire.drop("student-1");
+    await drawn(t.canvas, 1, 10);
+    await wire.back("student-1", RoomEvent.Reconnected);
+    await drawn(t.canvas, 11, 30);
+    await advance(50);
+    // What arrived since follows on from nothing held here: none of it, rather than part of it wrong.
+    expect(s.canvas.shown).toEqual([]);
+
+    await t.canvas.draw(lifted(31));
+    await advance(100);
+    expect(s.canvas.elements).toEqual([compact(lifted(31))]);
   });
 });
 
@@ -324,6 +388,38 @@ describe("what is kept", () => {
     visibility.mockRestore();
     await advance(0);
     expect(record.saves).toMatchObject([{ page: "page-1" }, { page: "page-1", final: true, keepalive: true }]);
+  });
+
+  it("waits for the browser to be idle before a timed save, and not before one that is final", async () => {
+    const idle: (() => void)[] = [];
+    let handles = 0;
+    vi.stubGlobal(
+      "requestIdleCallback",
+      vi.fn((run: () => void) => {
+        idle.push(run);
+        return (handles += 1);
+      }),
+    );
+    vi.stubGlobal("cancelIdleCallback", vi.fn());
+    const t = await tutor();
+    await t.canvas.draw(stroke("a"));
+    await advance(100);
+    expect(record.saves).toEqual([]);
+    expect(requestIdleCallback).toHaveBeenCalledWith(expect.any(Function), { timeout: 2_000 });
+    await act(async () => idle.shift()!());
+    expect(record.saved("page-1")).toEqual(["a"]);
+
+    // The next is due, and waiting for a gap in the drawing, when the tab is hidden.
+    await t.canvas.draw(stroke("b"));
+    await advance(31_000);
+    expect(idle).toHaveLength(1);
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    fireEvent(document, new Event("visibilitychange"));
+    visibility.mockRestore();
+    await advance(0);
+    expect(record.saves).toMatchObject([{ final: false }, { final: true, keepalive: true }]);
+    // And the wait for a gap is called off.
+    expect(cancelIdleCallback).toHaveBeenLastCalledWith(handles);
   });
 
   it("goes before the class is ended, which closes the door on it", async () => {

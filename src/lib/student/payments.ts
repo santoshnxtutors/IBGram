@@ -107,7 +107,56 @@ export type StudentPaymentRow = {
   bought?: string | null;
   /** The newest refund on this payment, whoever raised it. */
   refund?: RefundState | null;
+  /** Where the row's button goes, when not the gateway receipt page (a Resources order: its invoice). */
+  href?: string | null;
+  actionLabel?: string | null;
 };
+
+/**
+ * Paid IBGram Resources orders as payment-history rows, each pointing at its
+ * invoice. A separate table from `Payment` (Resources never touch the
+ * tuition webhook or tutor ledger), merged here so the family sees one
+ * history. A missing table reads as no orders.
+ */
+async function resourceRows(studentId: string): Promise<StudentPaymentRow[]> {
+  const orders = await prisma.resOrder
+    .findMany({
+      where: { userId: studentId, status: "paid" },
+      orderBy: { paidAt: "desc" },
+      take: 50,
+      select: {
+        id: true,
+        gatewayOrderId: true,
+        amount: true,
+        currency: true,
+        paidAt: true,
+        createdAt: true,
+        product: { select: { title: true } },
+        invoices: { select: { id: true }, take: 1 },
+      },
+    })
+    .catch((error: unknown) => {
+      if (isMissingSchema(error)) return [];
+      throw error;
+    });
+  return orders.map((order) => ({
+    id: `res_${order.id}`,
+    orderId: order.gatewayOrderId,
+    amount: order.amount.toString(),
+    currency: order.currency,
+    status: "paid",
+    method: null,
+    note: null,
+    tutorName: null,
+    paidAt: order.paidAt,
+    createdAt: order.createdAt,
+    paidFor: null,
+    bought: `IBGram Resources: ${order.product.title.split(":")[0]}`,
+    refund: null,
+    href: order.invoices[0] ? `/student/payments/invoices/${order.invoices[0].id}/` : "/student/resources/",
+    actionLabel: order.invoices[0] ? "Invoice" : "Open",
+  }));
+}
 
 /** `Refund.status` as the family reads it, plus the bits the page words it from. */
 export type RefundState = {
@@ -225,7 +274,7 @@ export async function loadStudentMoney(studentId: string): Promise<StudentMoney>
   if (!studentId) return EMPTY;
 
   try {
-    const [packages, invoices, payments] = await Promise.all([
+    const [packages, invoices, payments, resources] = await Promise.all([
       prisma.tuitionPackage.findMany({
         where: { studentId },
         orderBy: [{ status: "asc" }, { createdAt: "desc" }],
@@ -293,6 +342,7 @@ export async function loadStudentMoney(studentId: string): Promise<StudentMoney>
           packages: { take: 1, select: { subject: true, sessionsTotal: true } },
         },
       }),
+      resourceRows(studentId),
     ]);
 
     const paymentIds = payments.map((row) => row.id);
@@ -329,7 +379,8 @@ export async function loadStudentMoney(studentId: string): Promise<StudentMoney>
         paidAt: row.paidAt,
         tutorName: row.tutor?.displayName ?? null,
       })),
-      payments: payments.map((row) => ({
+      payments: [
+        ...payments.map((row): StudentPaymentRow => ({
         id: row.id,
         orderId: row.orderId,
         amount: row.amount.toString(),
@@ -353,6 +404,8 @@ export async function loadStudentMoney(studentId: string): Promise<StudentMoney>
             : null),
         refund: refunds.get(row.id) ?? null,
       })),
+        ...resources,
+      ].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()),
       /**
        * Clamped at each package, not at the end.
        *
@@ -659,6 +712,8 @@ function lineLabelFor(row: {
   notes: string | null;
   package: { subject: string | null; sessionsTotal: number } | null;
 }): string {
+  // A Resources invoice carries its own line: "IBGram Resources: <title> · 1 year access".
+  if (row.kind === "resource") return row.notes ?? "IBGram Resources";
   const what = row.package
     ? [`${row.package.sessionsTotal} ${row.package.sessionsTotal === 1 ? "session" : "sessions"}`, row.package.subject]
         .filter(Boolean)
@@ -702,6 +757,7 @@ export async function loadStudentInvoice(
         package: { select: { subject: true, sessionsTotal: true } },
         tutor: { select: { displayName: true } },
         payment: { select: { orderId: true } },
+        resOrder: { select: { gatewayOrderId: true } },
       },
     });
 
@@ -724,7 +780,7 @@ export async function loadStudentInvoice(
         paidAt: row.paidAt,
         lineLabel: lineLabelFor(row),
         tutorName: row.tutor?.displayName ?? null,
-        orderId: row.payment?.orderId ?? null,
+        orderId: row.payment?.orderId ?? row.resOrder?.gatewayOrderId ?? null,
       },
     };
   } catch (error) {

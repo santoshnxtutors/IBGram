@@ -102,7 +102,9 @@ const nextApp = (port, index) => {
     // and `pm2 logs ibgram-nextjs` all look it up by this name.
     name: (index === 0 ? "ibgram-nextjs" : `ibgram-nextjs-${index + 1}`) + NAME_SUFFIX,
     script: "node_modules/next/dist/bin/next",
-    args: `start --port ${port}`,
+    // Loopback only: nginx is the one way in, so rate limits, the bot guard in
+    // src/proxy.ts and the X-Real-IP it trusts cannot be skipped by hitting the port.
+    args: `start --port ${port} --hostname 127.0.0.1`,
     cwd: RELEASE_DIR,
     exec_mode: "fork",
     instances: 1,

@@ -88,7 +88,6 @@ export function VideoTile({
         // A speaking ring, not a flashing border: it has to be noticeable
         // without being something you sit and watch for an hour.
         borderColor: peer.speaking ? "var(--ac-navy-500)" : "var(--ac-line)",
-        borderWidth: peer.speaking ? 2 : 1,
         background: "var(--ac-surface-2)",
       }}
     >
@@ -105,6 +104,16 @@ export function VideoTile({
         } ${hasVideo ? "" : "hidden"}`}
       />
       {!peer.isLocal && !videoOnly && <audio ref={audioRef} autoPlay />}
+      {/* The ring's second pixel, over the picture: a border that thickened
+          moved the video, and the pen on a shared screen, each time somebody
+          started or stopped talking. */}
+      {peer.speaking && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 rounded-[inherit]"
+          style={{ boxShadow: "inset 0 0 0 1px var(--ac-navy-500)" }}
+        />
+      )}
 
       {/* Small tiles (the strip, the floating faces) are 80–90px tall: a 56px
           avatar plus a caption plus the name badge did not fit, and the badge

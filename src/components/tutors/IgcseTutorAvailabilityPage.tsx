@@ -1,3 +1,4 @@
+import { ResourcesGrid } from "@/components/home/ResourcesGrid";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, MapPinned, SearchCheck } from "lucide-react";
 import { TutorAvailabilitySection } from "@/components/tutors/TutorAvailabilitySection";
@@ -120,6 +121,8 @@ export function IgcseTutorAvailabilityPage({
           </div>
         </div>
       </section>
+
+      <ResourcesGrid topic={"IGCSE"} />
 
       <TutorAvailabilitySection
         title={`IGCSE tutors mapped to ${locationTitle}`}

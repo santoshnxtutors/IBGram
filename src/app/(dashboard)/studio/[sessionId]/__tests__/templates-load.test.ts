@@ -17,9 +17,8 @@ const db = vi.hoisted(() => ({
 vi.mock("@/lib/db", () => ({ prisma: db, default: db }));
 vi.mock("@/lib/studio/seat", () => ({ participantOf: vi.fn(async () => db.seat) }));
 
-const { deleteTemplateAction, listTemplatesAction, saveTemplateAction, syllabusSuggestionsAction } = await import(
-  "../pages-actions"
-);
+const { deleteTemplateAction, listTemplatesAction, paperPageAction, saveTemplateAction, syllabusSuggestionsAction } =
+  await import("../pages-actions");
 const { MAX_TEMPLATES } = await import("@/lib/studio/pages");
 
 const row = (templateId: string, at: number, name = templateId) => ({
@@ -188,5 +187,35 @@ describe("saving and deleting", () => {
     expect(await saveTemplateAction(save)).toEqual({ ok: false });
     expect(await deleteTemplateAction({ roomId: "room-1", templateId: "t9" })).toEqual({ ok: false });
     expect(db.studioTemplate.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("paper", () => {
+  const chalk = { style: "plain", colour: "green" };
+  const save = { roomId: "room-1", templateId: "t9", name: "Chalk", subject: "", reference: "", elements: [] };
+
+  it("is kept with a template and read back with it; one saved before paper has none", async () => {
+    expect(await saveTemplateAction({ ...save, paper: chalk })).toEqual({ ok: true });
+    expect(db.studioTemplate.create.mock.calls[0]![0].data.content).toMatchObject({ paper: chalk });
+
+    db.studioTemplate.findMany.mockResolvedValue([
+      { id: "t9", name: "Chalk", content: { subject: "", reference: "", paper: chalk, elements: [] }, updatedAt: new Date(2_000) },
+      { id: "t1", name: "Old", content: { subject: "", reference: "", elements: [] }, updatedAt: new Date(1_000) },
+    ]);
+    db.studioEvent.findMany.mockResolvedValue([]);
+    const list = await listTemplatesAction({ roomId: "room-1" });
+    expect(list.map((template) => template.paper)).toEqual([chalk, undefined]);
+  });
+
+  it("is recorded for a page by the tutor alone, and only as one of ours", async () => {
+    await paperPageAction({ roomId: "room-1", pageId: "page-2", style: "plain", colour: "<b>" });
+    expect(db.studioEvent.create.mock.calls[0]![0].data).toMatchObject({
+      kind: "page.paper",
+      payload: { pageId: "page-2", style: "plain", colour: "white" },
+    });
+
+    db.seat = { userId: "stu", role: "student", invisible: false };
+    await paperPageAction({ roomId: "room-1", pageId: "page-2", ...chalk });
+    expect(db.studioEvent.create).toHaveBeenCalledOnce();
   });
 });

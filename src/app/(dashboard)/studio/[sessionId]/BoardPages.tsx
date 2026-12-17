@@ -9,14 +9,20 @@ import { isField } from "@/lib/studio/keys";
 import { fromTutor } from "@/lib/studio/moderation";
 import {
   type BoardPage,
+  DEFAULT_PAPER,
   FIRST_PAGE_ID,
+  MAX_PAGES,
   MAX_TEMPLATES,
+  type Paper,
   type Template,
   addPage,
+  insertPages,
   isTagged,
+  normalisePaper,
   pageAfter,
   pageFromTemplate,
   pagesFrame,
+  paperPage,
   parsePagesFrame,
   reconcilePages,
   sortTemplates,
@@ -32,6 +38,7 @@ import {
   addPageAction,
   deleteTemplateAction,
   listTemplatesAction,
+  paperPageAction,
   saveTemplateAction,
   syllabusSuggestionsAction,
   tagPageAction,
@@ -53,7 +60,7 @@ import { say } from "./useRetell";
  * ## Its own topic, carrying metadata only
  *
  * `Board.tsx` already syncs the open page's strokes over topic `"board"`. This
- * component owns topic `"pages"` and sends order and tags, never strokes: a
+ * component owns topic `"pages"` and sends order, tags and paper, never strokes: a
  * second copy of every stroke would double the data-channel traffic and blow
  * `MAX_MESSAGE_BYTES` on any page with a real diagram on it. `forWire` strips
  * them on the way out and `parsePages` refuses to read them on the way in.
@@ -85,7 +92,7 @@ const TOPIC = "pages";
  * render or initial state, where it would mismatch on hydration. */
 const nonce = () => Math.floor(Math.random() * 2 ** 31);
 
-const ALL_PAGES_USED = "That is as many pages as one lesson holds. Start a new board next class.";
+export const ALL_PAGES_USED = "That is as many pages as one lesson holds. Start a new board next class.";
 
 type Sender = { identity?: string; attributes?: Readonly<Record<string, string>> };
 
@@ -94,7 +101,17 @@ export type Rail = {
   /** Turn to a page because the tutor has. */
   open: (id: string) => void;
   /** Put back the pages this class has used, which a reload forgot. Returns the one that will be open. */
-  restore: (pages: readonly KeptPage[]) => string;
+  restore: (pages: readonly (KeptPage & { paper?: Paper })[]) => string;
+  /** The tutor's paper for the open page, for everybody's screen. */
+  paper: (paper: Paper) => void;
+  /** How many more pages this lesson can take. */
+  room: () => number;
+  /**
+   * New pages straight after the open one, in order, the first of them opened
+   * for the tutor and the class. Their strokes are already the board's.
+   * Returns the ids added: fewer than given once the lesson is full.
+   */
+  insert: (pages: readonly { id: string; name: string }[]) => string[];
 };
 
 type Props = {
@@ -118,11 +135,13 @@ type Props = {
    * and not the tutor for them. The board keeps every page's own strokes.
    */
   onOpenPage: (page: BoardPage, own: boolean) => void;
+  /** The open page's paper, whenever it opens or the tutor changes it. */
+  onPaper?: (paper: Paper) => void;
   /** Whose word on the pages is taken: the tutor's, and answers to this screen's own catch-up. */
   trusts?: (sender?: Sender) => boolean;
   /** Filled with what the board may ask of the rail. */
   railRef?: MutableRefObject<Rail | null>;
-  /** The board's own buttons (grid, fit, full board), at the end of the row. */
+  /** The board's own buttons (pen, laser, fit, full board), at the end of the row. */
   tools?: ReactNode;
 };
 
@@ -133,6 +152,7 @@ export function BoardPages({
   canPublish = canEdit,
   getElements,
   onOpenPage,
+  onPaper,
   trusts = fromTutor,
   railRef,
   tools,
@@ -266,6 +286,19 @@ export function BoardPages({
     };
   }, [room, canEdit, send]);
 
+  /** Through the pure rule, like a tag, so the version bump is the one the merge goes by. */
+  const choosePaper = useCallback(
+    (paper: Paper) => {
+      const now = open?.paper ?? DEFAULT_PAPER;
+      if (!canEdit || !open || (now.style === paper.style && now.colour === paper.colour)) return;
+      const next = paperPage(pages, open.id, paper, nonce());
+      setPages(next);
+      publish(next, null);
+      void paperPageAction({ roomId, pageId: open.id, ...paper });
+    },
+    [canEdit, open, pages, publish, roomId],
+  );
+
   useEffect(() => {
     if (!railRef) return;
     railRef.current = {
@@ -274,26 +307,55 @@ export function BoardPages({
         setCurrentId(id);
       },
       restore: (kept) => {
-        // At version 1, so whatever anybody still in the room knows about a page is newer than this.
-        const back = kept.map(({ pageId, tag }, index) => ({
-          id: pageId,
-          version: 1,
-          versionNonce: 1,
-          seq: index + 1,
-          tag,
-          elements: [],
-        }));
+        // At version 1, so whatever anybody still in the room knows about a page is newer than this. At the place
+        // the record has, or one after the page before: numbered afresh, a page later put in between two imported
+        // ones landed in one place here and in another in the record.
+        let at = 0;
+        const back = kept.map(({ pageId, tag, paper, name, seq }) => {
+          at = seq ?? at + 1;
+          return {
+            id: pageId,
+            version: 1,
+            versionNonce: 1,
+            seq: at,
+            tag,
+            ...(paper ? { paper: normalisePaper(paper) } : {}),
+            ...(name ? { name } : {}),
+            elements: [],
+          };
+        });
         setPages((current) => reconcilePages(current, back));
         const next = reconcilePages(rail.current.pages, back);
         publish(next, rail.current.currentId);
         const shown = visiblePages(next);
         return (shown.find((page) => page.id === rail.current.currentId) ?? shown[0])?.id ?? FIRST_PAGE_ID;
       },
+      paper: choosePaper,
+      room: () => MAX_PAGES - visiblePages(rail.current.pages).length,
+      insert: (added) => {
+        if (!canEdit) return [];
+        const { pages: before, currentId: on } = rail.current;
+        const shown = visiblePages(before);
+        const after = (shown.find((page) => page.id === on) ?? shown[0])?.id ?? FIRST_PAGE_ID;
+        const next = insertPages(before, after, added.map(({ id, name }) => ({ id, name, versionNonce: nonce() })));
+        const isNew = (id: string) => added.some((page) => page.id === id) && !before.some((page) => page.id === id);
+        const fresh = next.filter((page) => isNew(page.id));
+        const first = fresh[0];
+        if (!first) return [];
+        // Now rather than after the render: a second insert before it must start from this one.
+        rail.current = { pages: next, currentId: first.id };
+        led.current = false;
+        setPages((current) => reconcilePages(current, next));
+        setCurrentId(first.id);
+        publish(next, first.id);
+        for (const page of fresh) void addPageAction({ roomId, pageId: page.id, seq: page.seq, name: page.name });
+        return fresh.map((page) => page.id);
+      },
     };
     return () => {
       railRef.current = null;
     };
-  }, [railRef, publish]);
+  }, [railRef, publish, choosePaper, canEdit, roomId]);
 
   /* ------------------------------------------------ tell the board what to show */
 
@@ -303,6 +365,12 @@ export function BoardPages({
     reported.current = open.id;
     onOpenPage(open, !led.current);
   }, [open, onOpenPage]);
+
+  // Every screen's, not only the tutor's: graph paper used to be a button each screen had to itself.
+  const { style: paperStyle, colour: paperColour } = open?.paper ?? DEFAULT_PAPER;
+  useEffect(() => {
+    onPaper?.({ style: paperStyle, colour: paperColour });
+  }, [onPaper, paperStyle, paperColour]);
 
   /**
    * Keep the open page's tab in sight on a long rail. By hand, because
@@ -400,7 +468,9 @@ export function BoardPages({
   const add = useCallback(() => {
     if (!canEdit) return;
     const id = crypto.randomUUID();
-    const next = addPage(pages, { id, versionNonce: nonce() });
+    // On the open page's paper: a lesson on the blackboard stays on the blackboard.
+    const paper = open?.paper;
+    const next = addPage(pages, { id, versionNonce: nonce(), paper });
     if (next.length === pages.length) return refuse(ALL_PAGES_USED);
     setError(null);
     setPages(next);
@@ -408,7 +478,8 @@ export function BoardPages({
     publish(next, id);
     const seq = next.find((page) => page.id === id)?.seq ?? next.length;
     void addPageAction({ roomId, pageId: id, seq });
-  }, [canEdit, pages, publish, refuse, roomId]);
+    if (paper) void paperPageAction({ roomId, pageId: id, ...paper });
+  }, [canEdit, open, pages, publish, refuse, roomId]);
 
   const commitTag = useCallback(() => {
     if (!canEdit || !open) return;
@@ -446,6 +517,7 @@ export function BoardPages({
         name: template.name,
         subject: template.tag.subject,
         reference: template.tag.reference,
+        paper: template.paper,
         elements: template.elements,
       }),
       `Saved "${template.name}".`,
@@ -491,6 +563,7 @@ export function BoardPages({
         subject: template.tag.subject,
         reference: template.tag.reference,
       });
+      if (template.paper) void paperPageAction({ roomId, pageId: id, ...template.paper });
     },
     [canEdit, pages, publish, refuse, roomId],
   );
@@ -565,14 +638,17 @@ export function BoardPages({
             {ordered.map((page, index) => {
               const isOpen = page.id === open?.id;
               const tagged = isTagged(page.tag);
+              const called = page.name ? `, ${page.name}` : "";
               return (
                 <li key={page.id} role="presentation">
                   <button
                     type="button"
                     role="tab"
                     aria-selected={isOpen}
-                    aria-label={tagged ? `Page ${index + 1}, tagged ${tagLabel(page.tag)}` : `Page ${index + 1}, untagged`}
-                    title={tagged ? tagLabel(page.tag) : `Page ${index + 1}`}
+                    aria-label={
+                      tagged ? `Page ${index + 1}${called}, tagged ${tagLabel(page.tag)}` : `Page ${index + 1}${called}, untagged`
+                    }
+                    title={tagged ? tagLabel(page.tag) : (page.name ?? `Page ${index + 1}`)}
                     onClick={() => select(page.id)}
                     className="ac-num flex max-w-[11rem] items-center gap-1.5 rounded-[var(--ac-radius-sm)] border px-3 text-[length:var(--ac-text-sm)] transition-colors"
                     style={{
@@ -586,11 +662,12 @@ export function BoardPages({
                   >
                     {index + 1}
                     {/* The page's name is its syllabus reference, like a
-                        notebook page title. Colour never carries meaning alone:
+                        notebook page title, or else what it was made from (an
+                        imported PDF). Colour never carries meaning alone:
                         the accessible name above says "tagged". */}
-                    {tagged ? (
+                    {tagged || page.name ? (
                       <span aria-hidden className="truncate text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-2)" }}>
-                        {page.tag.reference || page.tag.subject}
+                        {tagged ? page.tag.reference || page.tag.subject : page.name}
                       </span>
                     ) : null}
                   </button>

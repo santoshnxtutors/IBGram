@@ -1,3 +1,4 @@
+import { ResourcesGrid } from "@/components/home/ResourcesGrid";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
@@ -125,6 +126,8 @@ export default function AboutUsPage() {
           </p>
         </FadeIn>
       </section>
+
+      <ResourcesGrid />
 
       {/* PHILOSOPHY CARDS */}
       <section className="container max-w-6xl mx-auto px-4 md:px-6 mb-20 md:mb-28">

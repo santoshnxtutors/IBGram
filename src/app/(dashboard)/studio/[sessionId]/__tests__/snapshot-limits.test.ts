@@ -162,11 +162,22 @@ describe("keeping a page", () => {
     expect(stills()).toHaveLength(2);
   });
 
+  it("takes a last save that starts a row at once, so End class keeps every page an import made", async () => {
+    await kept({ page: "page-1" }, drawing);
+    for (const page of ["pdf-1", "pdf-2", "pdf-3"]) await kept({ page, final: "1" }, drawing);
+    // The pace still holds for a save that is not the last, and for a row being written over.
+    expect((await post({ page: "pdf-4" }, drawing)).status).toBe(429);
+    const [first] = stills();
+    expect((await post({ page: "page-1", still: first!.id, final: "1" }, more)).status).toBe(429);
+    expect(stills()).toHaveLength(4);
+  });
+
   it("holds only so many rows for one class", async () => {
     for (let n = 0; n < 200; n += 1) {
       db.events.push({ id: `s-${n}`, roomId: "room-1", actorUserId: "tutor-1", kind: "board.snapshot", at: new Date(0) });
     }
     expect((await post({ page: "page-9" }, drawing)).status).toBe(429);
+    expect((await post({ page: "page-9", final: "1" }, drawing)).status).toBe(429);
     // The ones there are can still be written.
     expect(await kept({ page: "page-1", still: "s-7" }, drawing)).toBe("s-7");
     expect(stills()).toHaveLength(200);

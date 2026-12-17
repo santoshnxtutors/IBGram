@@ -148,4 +148,22 @@ describe("addPageAction", () => {
     expect(db.rows.map((row) => row.kind)).toEqual(["page.add"]);
     expect(await recordBoard()).toBeNull();
   });
+
+  it("records an imported page between two others with its name, for a reload to show on its tab", async () => {
+    await addPageAction({ roomId: "room-1", pageId: "pdf-1", seq: 1.25, name: `  Paper 2 · 1${" ".repeat(3)}` });
+    expect(db.rows).toEqual([{ kind: "page.add", payload: { pageId: "pdf-1", seq: 1.25, role: "tutor", name: "Paper 2 · 1" } }]);
+    expect(lessonPagesFromEvents(db.rows)).toContainEqual({
+      pageId: "pdf-1",
+      tag: { subject: "", reference: "" },
+      name: "Paper 2 · 1",
+      seq: 1.25,
+    });
+  });
+
+  it("writes nothing for a place in the rail that is not one", async () => {
+    for (const seq of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, 51, "2" as unknown as number]) {
+      await addPageAction({ roomId: "room-1", pageId: "pdf-1", seq });
+    }
+    expect(db.studioEvent.create).not.toHaveBeenCalled();
+  });
 });

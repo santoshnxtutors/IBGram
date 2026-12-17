@@ -1,12 +1,14 @@
-import StudentResourcesPage from "./page";
+import { PageTitle, Skeleton } from "@/components/student";
 
 /**
- * Resources has no data to wait for, so its loading state IS the page.
- *
- * Without this file the nearest boundary was `student/loading.tsx`, so opening
- * Resources flashed Home's title and skeleton first. With it, the prefetched
- * boundary is the finished page and the switch shows nothing in between.
+ * Resources' own boundary, so opening it never flashes Home's title: the real
+ * heading at once, the shelf as soft blocks until the catalogue lands.
  */
 export default function Loading() {
-  return <StudentResourcesPage />;
+  return (
+    <div className="flex flex-col gap-7 sm:gap-8">
+      <PageTitle eyebrow="Your library" title="Resources" />
+      <Skeleton lines={3} height={148} label="Loading your resources" />
+    </div>
+  );
 }

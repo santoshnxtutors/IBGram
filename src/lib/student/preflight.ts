@@ -434,8 +434,10 @@ export function recommendedMode(grade: Grade | null): ModeRecommendation {
  * seconds is an outage, and hammering an outage neither fixes it nor keeps
  * the phone's radio warm.
  *
- * No jitter. Jitter spreads a thundering herd, and a 1:1 lesson is two
- * clients. (ponytail: add jitter if group classes ever reconnect in a wave.)
+ * Every wait after the first is jittered, half to one and a half times the
+ * step (`reconnectPlan`). When the SFU blips, every lesson on it drops in the
+ * same second, and without jitter every one of them knocks again in the same
+ * second too — the server that comes back is met by the herd it caused.
  */
 export const RECONNECT_DELAYS_MS = [0, 1_000, 2_000, 4_000, 8_000, 15_000] as const;
 
@@ -460,7 +462,7 @@ export type ReconnectAction =
 
 export type ReconnectPlan = {
   action: ReconnectAction;
-  /** 0 for anything other than `retry`. */
+  /** 0 for anything other than `retry`. Jittered — see `RECONNECT_DELAYS_MS`. */
   delayMs: number;
   /** The 1-based attempt this plan describes. */
   attempt: number;
@@ -542,7 +544,9 @@ export function reconnectPlan(input: ReconnectInput): ReconnectPlan {
     };
   }
 
-  const delayMs = RECONNECT_DELAYS_MS[Math.min(attempts, RECONNECT_DELAYS_MS.length - 1)];
+  // The first step is 0, so the immediate retry stays immediate.
+  const step = RECONNECT_DELAYS_MS[Math.min(attempts, RECONNECT_DELAYS_MS.length - 1)];
+  const delayMs = Math.round(step * (0.5 + Math.random()));
   return {
     ...base,
     action: "retry",

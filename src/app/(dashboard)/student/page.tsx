@@ -1,6 +1,11 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import "@/components/resources/resources.css";
+import { Section, studentButton } from "@/components/student";
+import { HomeResources } from "@/components/resources/Cover";
 import { getServerUser } from "@/lib/auth/server";
+import { libraryOf } from "@/lib/resources/library";
 import { loadHomeInline } from "@/lib/student/home-inline";
 import { loadStudentHome } from "@/lib/student/home-loader";
 
@@ -30,6 +35,11 @@ import { StudentHomeClient } from "./_components/home-client";
  * every countdown derived from it would mismatch. It is read inside
  * `loadStudentHome` rather than here because this is a React component, and
  * `react-hooks/purity` is right to refuse an impure call during render.
+ *
+ * ## Resources
+ *
+ * Rendered here, on the server, and handed to the client as a finished block.
+ * A failure there (tables missing, DB hiccup) drops the block, never Home.
  */
 export const dynamic = "force-dynamic";
 
@@ -48,7 +58,26 @@ export default async function StudentHomePage() {
   // and it is also what tells TypeScript the id below exists.
   if (!user) redirect("/login");
 
-  const [home, inline] = await Promise.all([loadStudentHome(user.id), loadHomeInline(user.id)]);
+  const [home, inline, lib] = await Promise.all([
+    loadStudentHome(user.id),
+    loadHomeInline(user.id),
+    libraryOf(user.id).catch(() => null),
+  ]);
 
-  return <StudentHomeClient firstName={user.firstName} home={home} inline={inline} />;
+  const resources =
+    lib && !lib.empty ? (
+      <Section
+        label="Resources"
+        count={lib.owned.length || undefined}
+        action={
+          <Link href="/student/resources/" {...studentButton("quiet")}>
+            {lib.owned.length ? "All your resources" : "Browse resources"}
+          </Link>
+        }
+      >
+        <HomeResources owned={lib.owned} starter={lib.starter} />
+      </Section>
+    ) : null;
+
+  return <StudentHomeClient firstName={user.firstName} home={home} inline={inline} resources={resources} />;
 }

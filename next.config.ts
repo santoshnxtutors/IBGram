@@ -64,6 +64,18 @@ const nextConfig: NextConfig = {
      * swap until the runner was lost. Browser bundles are still minified.
      */
     serverMinification: false,
+    /**
+     * How much of a request body the proxy buffers before the route sees it.
+     *
+     * The proxy runs on /studio/, /student/ and the tutor's sections, and Next
+     * clones every body it passes so both can read it, keeping only the first
+     * 10 MB by default and silently dropping the rest. Chat attachments are
+     * allowed up to 25 MB (ATTACHMENT_MAX_BYTES), so a 12 MB PDF sent in the
+     * class chat arrived cut short and was refused as "Choose a file to send."
+     * 26 MB is that limit plus the form's envelope; only large uploads ever
+     * use it, and the routes still enforce their own limits on the bytes.
+     */
+    proxyClientMaxBodySize: "26mb",
     optimizePackageImports: ["lucide-react", "recharts", "framer-motion"],
     serverComponentsHmrCache: true,
     /**

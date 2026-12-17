@@ -30,7 +30,7 @@ export function roomKey(event: KeyboardEvent): string | null {
   const target = event.target;
   if (isField(target)) return null;
   if (!(target instanceof HTMLElement)) return key;
-  // The board's own buttons too: a tool key pressed after Grid or a page tab is meant for the board, never "admit".
+  // The board's own buttons too: a tool key pressed after the pen box or a page tab is meant for the board, never "admit".
   const drawing = ".excalidraw:not(.excalidraw--view-mode)";
   if (BOARD_KEYS.has(key) && (target.closest(drawing) || target.closest(".studio-board-frame")?.querySelector(drawing)))
     return null;

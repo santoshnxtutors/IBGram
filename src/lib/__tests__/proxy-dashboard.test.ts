@@ -23,8 +23,8 @@ import { TUTOR_SECTIONS, config, proxy } from "@/proxy";
  * which is what these read.
  */
 
-const forwarded = (url: string) =>
-  proxy(new NextRequest(new URL(url, "https://www.ibgram.com"))).headers.get(`x-middleware-request-${PATHNAME_HEADER}`);
+const forwarded = async (url: string) =>
+  (await proxy(new NextRequest(new URL(url, "https://www.ibgram.com")))).headers.get(`x-middleware-request-${PATHNAME_HEADER}`);
 
 describe("which requests carry their path to the layout", () => {
   it.each([
@@ -33,12 +33,12 @@ describe("which requests carry their path to the layout", () => {
     ["/tutor/", "/tutor/"],
     ["/tutor/messages/?thread=t-1", "/tutor/messages/?thread=t-1"],
     ["/studio/sess-1/", "/studio/sess-1/"],
-  ])("%s keeps its path and query", (url, expected) => {
-    expect(forwarded(url)).toBe(expected);
+  ])("%s keeps its path and query", async (url, expected) => {
+    expect(await forwarded(url)).toBe(expected);
   });
 
-  it.each(["/tutor/aarav-sharma/", "/", "/ib-tutors/delhi/"])("%s does not — it is a public page", (url) => {
-    expect(forwarded(url)).toBeNull();
+  it.each(["/tutor/aarav-sharma/", "/", "/ib-tutors/delhi/"])("%s does not — it is a public page", async (url) => {
+    expect(await forwarded(url)).toBeNull();
   });
 });
 
@@ -49,12 +49,12 @@ describe("the home page for a signed-in user", () => {
     return proxy(request);
   };
 
-  it("sends them to their dashboard", () => {
-    expect(signedIn("/").headers.get("location")).toBe("https://www.ibgram.com/dashboard/");
+  it("sends them to their dashboard", async () => {
+    expect((await signedIn("/")).headers.get("location")).toBe("https://www.ibgram.com/dashboard/");
   });
 
-  it("lets the dashboards' \"Back to the site\" through, instead of bouncing it back", () => {
-    expect(signedIn("/?site=1").headers.get("location")).toBeNull();
+  it("lets the dashboards' \"Back to the site\" through, instead of bouncing it back", async () => {
+    expect((await signedIn("/?site=1")).headers.get("location")).toBeNull();
   });
 });
 

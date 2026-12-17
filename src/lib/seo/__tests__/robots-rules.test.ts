@@ -26,7 +26,7 @@ describe("robots.txt rules built from DB rows", () => {
     const groups = Array.isArray(rules) ? rules : [rules];
 
     expect(groups.length).toBeGreaterThan(0);
-    for (const group of groups) {
+    for (const group of groups.filter((g) => g.disallow !== "/")) {
       const allow = asList(group.allow);
       // Without these two a crawler cannot fetch the stylesheet, the JS bundle
       // or a blog/tutor image, which is what made pages render blank for bots.
@@ -40,11 +40,24 @@ describe("robots.txt rules built from DB rows", () => {
     const { rules } = await robots();
     const groups = Array.isArray(rules) ? rules : [rules];
 
-    for (const group of groups) {
+    for (const group of groups.filter((g) => g.disallow !== "/")) {
       const disallow = asList(group.disallow);
       expect(disallow).toContain("/admin/");
       expect(disallow).toContain("/login/");
       expect(disallow).toContain("/checkout/");
+    }
+  });
+});
+
+describe("scrapers and AI-training crawlers", () => {
+  it("are shut out of the whole site, and a DB row cannot let them back in", async () => {
+    const { default: robots, BLOCKED_BOTS } = await import("@/app/robots");
+    const { rules } = await robots();
+    const groups = Array.isArray(rules) ? rules : [rules];
+    const blocked = groups.find((g) => g.disallow === "/");
+    expect(asList(blocked?.userAgent)).toEqual(expect.arrayContaining(["GPTBot", "AhrefsBot", "CCBot"]));
+    for (const group of groups.filter((g) => g !== blocked)) {
+      expect(asList(group.userAgent).some((ua) => BLOCKED_BOTS.includes(ua))).toBe(false);
     }
   });
 });

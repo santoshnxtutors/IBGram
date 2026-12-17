@@ -128,6 +128,7 @@ export function Footer({ countries = [] }: { countries?: ReadonlyArray<{ slug: s
               <li><Link prefetch={false} href="/india/" className="hover:text-primary transition-colors">Tutors in India</Link></li>
               <li><Link prefetch={false} href="/admissions/" className="hover:text-primary transition-colors">Admissions &amp; Test Prep</Link></li>
               <li><Link prefetch={false} href="/blog" className="hover:text-primary transition-colors">Blogs</Link></li>
+              <li><Link prefetch={false} href="/resources/" className="hover:text-primary transition-colors">Mock papers and practice tests</Link></li>
               <li><Link prefetch={false} href="/payment/" className="hover:text-primary transition-colors">Payment</Link></li>
             </ul>
           </div>  

@@ -1,3 +1,4 @@
+import { ResourcesGrid } from "@/components/home/ResourcesGrid";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
@@ -225,6 +226,11 @@ export default function ContactUsPage() {
           </aside>
         </div>
 
+      </div>
+
+      <ResourcesGrid />
+
+      <div className="container relative mx-auto max-w-6xl px-4 md:px-6">
         {/* INTRO + BRIEF CHECKLIST */}
         <section className="mt-20 grid gap-10 lg:grid-cols-12 lg:gap-12">
           <div className="lg:col-span-6">

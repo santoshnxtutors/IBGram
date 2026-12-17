@@ -2,7 +2,7 @@
 
 import { prisma } from "@/lib/db";
 import { isMissingColumnError } from "@/lib/db-errors";
-import { mayPinDoubt, type SignalRow } from "@/lib/studio/channel";
+import { LOST_TEXT, mayPinDoubt, type SignalRow } from "@/lib/studio/channel";
 import { endStudio, leaveStudio } from "@/lib/studio/join";
 import { networkReportSchema } from "@/lib/studio/network-stats";
 import { isStudioNotMigrated } from "@/lib/studio/provision";
@@ -212,10 +212,15 @@ export async function classroomSignalsAction({ roomId }: { roomId: string }): Pr
       take: SIGNAL_LIMIT,
       select: { id: true, kind: true, actorUserId: true, at: true, payload: true },
     });
-    return rows.map((row) => {
+    const kept: SignalRow[] = [];
+    for (const row of rows) {
       const payload = (row.payload && typeof row.payload === "object" ? row.payload : {}) as Record<string, unknown>;
       const text = (key: string) => (typeof payload[key] === "string" ? (payload[key] as string) : undefined);
-      return {
+      // Who is lost is for the tutor and the student who said it: never sent to a classmate's or a parent's browser.
+      if (row.kind === "doubt.pin" && text("text") === LOST_TEXT && participant.role !== "tutor" && row.actorUserId !== participant.userId) {
+        continue;
+      }
+      kept.push({
         id: row.id,
         kind: row.kind,
         actorUserId: row.actorUserId,
@@ -224,8 +229,9 @@ export async function classroomSignalsAction({ roomId }: { roomId: string }): Pr
         target: text("target"),
         clientId: text("clientId"),
         role: text("role"),
-      };
-    });
+      });
+    }
+    return kept;
   } catch (error) {
     if (isStudioNotMigrated(error)) return [];
     throw error;

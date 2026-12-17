@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { MapPin, ChevronDown, ChevronRight, Menu, UserCircle, X, LogOut } from "lucide-react";
+import { MapPin, ChevronDown, ChevronRight, Menu, UserCircle, X, LogOut, LayoutDashboard, Library } from "lucide-react";
+import { dashboardPathForUser } from "@/lib/auth/types";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useCurrentUser, logoutCurrentUser } from "@/lib/auth/useCurrentUser";
 import {
@@ -235,6 +236,9 @@ export function Header() {
           <Link href="/tutors" prefetch={false} aria-label="Tutors" className="hover:text-primary transition-colors">
             Tutors
           </Link>
+          <Link href="/resources/" prefetch={false} className="hover:text-primary transition-colors">
+            Resources
+          </Link>
           <Link href="/admissions" prefetch={false} aria-label="Admissions & Test Prep" className="hover:text-primary transition-colors">
             Admissions & Test Prep
           </Link>
@@ -269,6 +273,18 @@ export function Header() {
                       {user.firstName && <p className="truncate text-xs font-medium text-muted-foreground">{user.email}</p>}
                     </div>
                   </div>
+                  <Link href={dashboardPathForUser(user)} prefetch={false} className="w-full">
+                    <DropdownMenuItem className="cursor-pointer rounded-xl py-3 px-4 font-bold text-foreground hover:bg-muted hover:text-primary transition-all focus:bg-muted outline-none">
+                      <LayoutDashboard className="mr-2 size-4" /> Dashboard
+                    </DropdownMenuItem>
+                  </Link>
+                  {user.accountType !== "tutor" && (
+                    <Link href="/student/resources/" prefetch={false} className="w-full">
+                      <DropdownMenuItem className="cursor-pointer rounded-xl py-3 px-4 font-bold text-foreground hover:bg-muted hover:text-primary transition-all focus:bg-muted outline-none">
+                        <Library className="mr-2 size-4" /> My resources
+                      </DropdownMenuItem>
+                    </Link>
+                  )}
                   <DropdownMenuItem onClick={handleLogout} className="cursor-pointer rounded-xl py-3 px-4 font-bold text-foreground hover:bg-muted hover:text-destructive transition-all focus:bg-muted outline-none">
                     <LogOut className="mr-2 size-4" /> Log out
                   </DropdownMenuItem>
@@ -399,6 +415,10 @@ export function Header() {
                 Tutors
                 <ChevronRight className="size-5 text-muted-foreground" />
               </Link>
+              <Link href="/resources/" prefetch={false} onClick={() => setIsMobileMenuOpen(false)} className="flex h-14 w-full items-center justify-between gap-3 px-4 text-[16px] font-semibold text-foreground transition-colors hover:bg-accent/50 active:bg-accent">
+                Resources
+                <ChevronRight className="size-5 text-muted-foreground" />
+              </Link>
               <Link href="/admissions" prefetch={false} onClick={() => setIsMobileMenuOpen(false)} className="flex h-14 w-full items-center justify-between gap-3 px-4 text-[16px] font-semibold text-foreground transition-colors hover:bg-accent/50 active:bg-accent">
                 Admissions &amp; Test Prep
                 <ChevronRight className="size-5 text-muted-foreground" />
@@ -423,13 +443,23 @@ export function Header() {
           {SHOW_ACCOUNT_CONTROLS && (
             <div className="shrink-0 border-t border-border/70 bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
               {user ? (
-                <button
-                  type="button"
-                  onClick={() => { setIsMobileMenuOpen(false); handleLogout(); }}
-                  className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-border bg-card text-base font-bold text-foreground transition-colors hover:bg-accent"
-                >
-                  <LogOut className="size-4" /> Log out
-                </button>
+                <div className="grid grid-cols-2 gap-3">
+                  <Link
+                    href={dashboardPathForUser(user)}
+                    prefetch={false}
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="flex h-12 items-center justify-center gap-2 rounded-xl bg-primary text-base font-bold text-primary-foreground transition-colors hover:bg-primary/90"
+                  >
+                    <LayoutDashboard className="size-4" /> Dashboard
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => { setIsMobileMenuOpen(false); handleLogout(); }}
+                    className="flex h-12 items-center justify-center gap-2 rounded-xl border border-border bg-card text-base font-bold text-foreground transition-colors hover:bg-accent"
+                  >
+                    <LogOut className="size-4" /> Log out
+                  </button>
+                </div>
               ) : (
                 <div className="grid grid-cols-2 gap-3">
                   <Link

@@ -18,6 +18,7 @@ const db = {
   invoice: { findFirst: vi.fn(), findMany: vi.fn() },
   tuitionPackage: { findMany: vi.fn() },
   payment: { findMany: vi.fn() },
+  resOrder: { findMany: vi.fn() },
 };
 
 vi.mock("@/lib/db", () => ({ prisma: db, default: db }));
@@ -277,6 +278,7 @@ describe("what the pages need to judge an invoice", () => {
   beforeEach(() => {
     db.tuitionPackage.findMany.mockResolvedValue([]);
     db.payment.findMany.mockResolvedValue([]);
+    db.resOrder.findMany.mockResolvedValue([]);
   });
 
   it("lists each invoice at its total with tax, the figure a family is asked to pay", async () => {
@@ -301,6 +303,48 @@ describe("what the pages need to judge an invoice", () => {
 
     expect(invoices[0]).toMatchObject({ total: "1180.00", kind: "tuition", packageId: null });
     expect(db.invoice.findMany.mock.calls[0]![0]!.select).toMatchObject({ kind: true, packageId: true, tax: true });
+  });
+
+  it("lists a Resources purchase in the payment history, linked to its invoice", async () => {
+    db.invoice.findMany.mockResolvedValue([]);
+    db.payment.findMany.mockResolvedValue([]);
+    db.resOrder.findMany.mockResolvedValue([
+      {
+        id: "ord_1",
+        gatewayOrderId: "order_rzp_1",
+        amount: toMoney("600.00"),
+        currency: "USD",
+        paidAt: new Date("2026-12-16T10:00:00Z"),
+        createdAt: new Date("2026-12-16T09:58:00Z"),
+        product: { title: "IBGram All-Access Pass: every resource" },
+        invoices: [{ id: "inv_res" }],
+      },
+      {
+        id: "ord_2",
+        gatewayOrderId: "order_rzp_2",
+        amount: toMoney("49.00"),
+        currency: "USD",
+        paidAt: new Date("2026-12-10T10:00:00Z"),
+        createdAt: new Date("2026-12-10T10:00:00Z"),
+        product: { title: "IB Study Planner" },
+        invoices: [],
+      },
+    ]);
+
+    const { payments } = await loadStudentMoney("stu_1");
+
+    expect(db.resOrder.findMany.mock.calls[0]![0]!.where).toEqual({ userId: "stu_1", status: "paid" });
+    expect(payments[0]).toMatchObject({
+      id: "res_ord_1",
+      amount: "600",
+      currency: "USD",
+      status: "paid",
+      bought: "IBGram Resources: IBGram All-Access Pass",
+      href: "/student/payments/invoices/inv_res/",
+      actionLabel: "Invoice",
+    });
+    // Not booked yet (the webhook retries it): the purchase still shows, opening the resources.
+    expect(payments[1]).toMatchObject({ href: "/student/resources/", actionLabel: "Open" });
   });
 
   it("carries the kind and the linked package onto the document", async () => {

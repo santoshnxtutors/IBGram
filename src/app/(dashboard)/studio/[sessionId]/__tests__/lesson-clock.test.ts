@@ -20,4 +20,10 @@ describe("the lesson clock", () => {
   it("says how far over an overrunning class is", () => {
     expect(lessonClockText(at(67), start, end)).toBe("Over by 7 min");
   });
+
+  it("keeps only what is left, in the short form full screen carries", () => {
+    expect(lessonClockText(at(42), start, end, true)).toBe("18 min left");
+    expect(lessonClockText(at(-4), start, end, true)).toBe("Starts in 4 min");
+    expect(lessonClockText(at(67), start, end, true)).toBe("Over by 7 min");
+  });
 });

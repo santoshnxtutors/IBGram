@@ -90,6 +90,14 @@ describe("a recorded vote", () => {
     expect(db.events).toEqual([]);
   });
 
+  it("is a student's: a parent sitting in, or the tutor, answers nothing", async () => {
+    for (const role of ["parent", "tutor"]) {
+      db.seat = { userId: `${role}-1`, role, invisible: false };
+      await votePollAction({ roomId: "room-1", pollId: "poll-1", shape: "abcd", choice: 1 });
+    }
+    expect(db.events).toEqual([]);
+  });
+
   it("is lost quietly, not thrown into the lesson, before the Studio tables exist", async () => {
     db.failure = Object.assign(new Error("missing"), { code: "P2021" });
     await expect(vote("stu-1", 1)).resolves.toBeUndefined();

@@ -52,15 +52,16 @@ export const PRIVATE_UPLOAD_ROOTS: readonly string[] = ["tutor-applications", "j
 
 /**
  * Roots readable by the people a file belongs to, as well as staff: chat
- * attachments (`chat/<conversation or thread id>/`) and homework
- * (`homework/set/<class id>/`, `homework/in/<homework id>/<student id>/`).
+ * attachments (`chat/<conversation or thread id>/`), homework
+ * (`homework/set/<class id>/`, `homework/in/<homework id>/<student id>/`) and
+ * the pictures and PDF pages on a Studio board (`studio-board/<class id>/`).
  *
  * Those folders are built from database ids when the file is stored, so
  * `/api/media` can tell from the key whose it is. They were served to anyone
  * holding the URL, cached as public for a year, and still served after the
  * message was unsent or the account erased.
  */
-export const PARTICIPANT_UPLOAD_ROOTS: readonly string[] = ["chat", "homework"];
+export const PARTICIPANT_UPLOAD_ROOTS: readonly string[] = ["chat", "homework", "studio-board"];
 
 /**
  * Normalise an upload key or URL to `folder/sub/file.ext`.

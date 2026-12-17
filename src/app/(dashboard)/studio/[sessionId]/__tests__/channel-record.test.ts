@@ -146,6 +146,26 @@ describe("classroomSignalsAction", () => {
     expect(query.orderBy).toEqual({ at: "desc" });
   });
 
+  it("sends who is lost to the tutor and to the student who said it, never to a classmate or a parent", async () => {
+    const lost = (id: string, actorUserId: string) => ({
+      id,
+      kind: "doubt.pin",
+      actorUserId,
+      at: new Date(1_000),
+      payload: { text: "I'm lost here", clientId: id, role: "student" },
+    });
+    const asked = { id: "ev-3", kind: "doubt.pin", actorUserId: "student-2", at: new Date(1_000), payload: { text: "dx?", role: "student" } };
+    db.rows = [lost("ev-1", "student-1"), lost("ev-2", "student-2"), asked];
+    const ids = async () => (await classroomSignalsAction({ roomId: "room-1" })).map(({ id }) => id);
+
+    db.seat = seat("student");
+    expect(await ids()).toEqual(["ev-1", "ev-3"]);
+    db.seat = seat("parent");
+    expect(await ids()).toEqual(["ev-3"]);
+    db.seat = seat("tutor");
+    expect(await ids()).toEqual(["ev-1", "ev-2", "ev-3"]);
+  });
+
   it("reads as empty, not as a crash, before the Studio tables exist", async () => {
     db.seat = seat("student");
     db.findMany.mockRejectedValue(Object.assign(new Error("relation does not exist"), { code: "P2021" }));

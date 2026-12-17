@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  GOT_IT,
   MAX_DOUBT_LENGTH,
   type SignalRow,
   applyHand,
   encodeMessage,
   foldSignals,
+  fromStudent,
   handQueue,
+  isGotIt,
   mayPinDoubt,
   maySend,
   parseMessage,
@@ -103,7 +106,7 @@ describe("parseMessage", () => {
     // Dropping would lose a genuine long question; truncating keeps it and
     // protects the reliable channel the lesson's signalling shares.
     const parsed = parseMessage({ kind: "doubt.pin", id: "m1", text: "x".repeat(5_000) });
-    expect(parsed!.kind === "doubt.pin" && parsed.text).toHaveLength(MAX_DOUBT_LENGTH);
+    expect(parsed?.kind === "doubt.pin" && parsed.text).toHaveLength(MAX_DOUBT_LENGTH);
   });
 
   it("survives junk without throwing", () => {
@@ -237,5 +240,33 @@ describe("hands", () => {
 
   it("ignores a lower for a hand that was never up", () => {
     expect(handQueue(applyHand(new Map(), "ghost", lower(100)))).toEqual([]);
+  });
+});
+
+describe("a student's signals", () => {
+  it("are a student's only by the role signed into the sender's token", () => {
+    expect(fromStudent({ attributes: { role: "student" } })).toBe(true);
+    const others: Parameters<typeof fromStudent>[0][] = [
+      { attributes: { role: "parent" } },
+      { attributes: { role: "tutor" } },
+      { attributes: {} },
+      {},
+      null,
+      undefined,
+    ];
+    for (const sender of others) expect(fromStudent(sender)).toBe(false);
+  });
+
+  it("say \"got it\" and nothing more, so a frame cannot carry words onto the tutor's screen", () => {
+    expect(JSON.parse(GOT_IT)).toEqual({ kind: "got-it" });
+    expect(isGotIt(JSON.parse(GOT_IT))).toBe(true);
+    for (const raw of [null, "got-it", { kind: "got.it" }, { kind: "doubt.pin", text: "got-it" }]) {
+      expect(isGotIt(raw)).toBe(false);
+    }
+  });
+
+  it("send \"I'm lost\" as an ordinary doubt, which a student may pin and a parent may not", () => {
+    expect(maySend({ kind: "doubt.pin" }, { canPublish: true, role: "student" })).toBe(true);
+    expect(maySend({ kind: "doubt.pin" }, { canPublish: true, role: "parent" })).toBe(false);
   });
 });

@@ -2,11 +2,14 @@
 
 import { type MutableRefObject, type PointerEvent, useCallback, useEffect, useRef } from "react";
 
-import { type BoardElement, type BoardView, scrollbar } from "@/lib/studio/board";
+import { type BoardElement, type BoardView, extent, scrollbar } from "@/lib/studio/board";
 
 import type { ViewApi } from "./useTutorView";
 
 type Axis = "x" | "y";
+
+/** Where the board is seen from: a change that moves this is a scroll or a zoom. */
+const cameraOf = ({ scrollX, scrollY, zoom, width, height }: BoardView) => `${scrollX} ${scrollY} ${zoom.value} ${width} ${height}`;
 
 /**
  * Scrollbars along the right and the bottom of the board.
@@ -18,7 +21,8 @@ type Axis = "x" | "y";
  * hidden from both, and from a screen reader.
  *
  * Painted straight onto the two thumbs, because that happens on every scroll
- * and every point of every stroke, and a render each time would show.
+ * and every point of every stroke, and a render each time would show. At most
+ * once a frame, however many changes land in it.
  */
 export function BoardScroll({
   api,
@@ -34,13 +38,16 @@ export function BoardScroll({
    * meanwhile, or the thumb would run away from the hand as the page grew.
    */
   const drag = useRef<{ axis: Axis; from: number; span: number; grab: number; perPixel: number } | null>(null);
+  /** How far what is drawn reaches, measured once rather than on every scroll of a full page. */
+  const drawn = useRef<({ elements: readonly BoardElement[] } & Record<Axis, ReturnType<typeof extent>>) | null>(null);
 
   const draw = useCallback((elements: readonly BoardElement[], view: BoardView) => {
     if (!view.width || !view.height) return;
+    if (drawn.current?.elements !== elements) drawn.current = { elements, x: extent(elements, "x"), y: extent(elements, "y") };
     for (const axis of ["x", "y"] as const) {
       const thumb = thumbs.current[axis];
       if (!thumb) continue;
-      let { at, size } = scrollbar(elements, view, axis);
+      let { at, size } = scrollbar(elements, view, axis, drawn.current[axis]);
       const held = drag.current;
       if (held?.axis === axis) {
         const shown = (axis === "x" ? view.width : view.height) / (view.zoom.value || 1);
@@ -54,10 +61,28 @@ export function BoardScroll({
   }, []);
 
   useEffect(() => {
-    paintRef.current = draw;
-    draw(api.getSceneElementsIncludingDeleted(), api.getAppState());
+    // The bars are hidden on a touch screen, so there is nothing to paint.
+    const touch = window.matchMedia?.("(pointer: coarse)");
+    let frame = 0;
+    let wanted: Parameters<typeof draw> | null = null;
+    let camera = cameraOf(api.getAppState());
+    paintRef.current = (elements, view) => {
+      if (touch?.matches) return;
+      // Excalidraw grows a stroke, and drags a shape, inside the same array: only a
+      // change that moved the camera can keep what was measured.
+      const at = cameraOf(view);
+      if (at === camera) drawn.current = null;
+      camera = at;
+      wanted = [elements, view];
+      frame ||= requestAnimationFrame(() => {
+        frame = 0;
+        if (wanted) draw(...wanted);
+      });
+    };
+    if (!touch?.matches) draw(api.getSceneElementsIncludingDeleted(), api.getAppState());
     return () => {
       paintRef.current = null;
+      cancelAnimationFrame(frame);
     };
   }, [api, draw, paintRef]);
 

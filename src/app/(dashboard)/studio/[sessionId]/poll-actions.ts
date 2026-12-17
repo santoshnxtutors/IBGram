@@ -159,7 +159,9 @@ export async function votePollAction({
   const participant = await participantOf(roomId);
   // An observer votes in nothing. Their token forbids publishing and the SFU
   // drops it; this is the check at the entry point a UI bug would bypass.
-  if (!participant || participant.invisible) return;
+  // Nor does a parent sitting in: the answers are the students', as the
+  // tutor's count is.
+  if (!participant || participant.invisible || participant.role !== "student") return;
 
   await write(
     roomId,
@@ -255,6 +257,8 @@ export async function spotlightAction({
  * No `StudioEvent` row is written unless a track was really muted. A row
  * claiming a moderation action that did not happen is worse than no row, in
  * the one table that exists to settle disputes.
+ *
+ * Returns how many seats were muted: one, or none.
  */
 export async function muteParticipantAction({
   roomId,
@@ -262,43 +266,80 @@ export async function muteParticipantAction({
 }: {
   roomId: string;
   identity: string;
-}): Promise<void> {
+}): Promise<number> {
   const target = id(identity);
-  if (!target) return;
+  if (!target) return 0;
 
   const actor = await moderatorOf(roomId);
-  if (!actor) return;
+  if (!actor) return 0;
 
+  return (await muteSeats(roomId, actor, target)) ?? 0;
+}
+
+/**
+ * "Mute students": every seat but a tutor's, in one press.
+ *
+ * The single mute above, seat by seat: the same rule against the same rows,
+ * and a `moderation.mute` row for each seat it really muted. Only the asking
+ * differs — the SFU is asked once for the whole room's tracks, not once a
+ * seat, because its API is counted per minute across every class at once.
+ *
+ * Not a lock. Each of them can switch their microphone back on, as after the
+ * single mute. Returns how many were muted, so the tutor reads a number
+ * rather than assuming everybody — or null when nobody was asked: refused, or
+ * the SFU did not answer. Zero then would tell the tutor the class was quiet
+ * while every microphone was still open.
+ */
+export async function muteStudentsAction({ roomId }: { roomId: string }): Promise<number | null> {
+  const actor = await moderatorOf(roomId);
+  if (!actor) return null;
+
+  return muteSeats(roomId, actor, null);
+}
+
+/**
+ * Mute `target`'s microphone, or with no target everybody's but the tutors'.
+ * How many seats it muted, or null when the SFU could not be asked.
+ */
+async function muteSeats(
+  roomId: string,
+  actor: { userId: string; role: string },
+  target: string | null,
+): Promise<number | null> {
   let room: { providerRoomId: string | null } | null = null;
-  let targetRow: { userId: string; role: string } | null = null;
+  let seats: { userId: string; role: string }[] = [];
   try {
     room = await prisma.studioRoom.findUnique({
       where: { id: roomId },
       select: { providerRoomId: true },
     });
-    targetRow = await prisma.studioParticipant.findUnique({
-      where: { roomId_userId: { roomId, userId: target } },
+    seats = await prisma.studioParticipant.findMany({
+      where: target ? { roomId, userId: target } : { roomId, role: { not: "tutor" } },
       select: { userId: true, role: true },
     });
   } catch (error) {
-    if (isStudioNotMigrated(error)) return;
+    if (isStudioNotMigrated(error)) return 0;
     throw error;
   }
 
-  if (!room?.providerRoomId || !targetRow) return;
+  const providerRoomId = room?.providerRoomId;
+  if (!providerRoomId) return 0;
 
   // The rule, against rows rather than against a payload.
-  if (
-    !mayMute(
-      { identity: actor.userId, role: actor.role, canModerate: true },
-      { identity: targetRow.userId, role: targetRow.role },
-    )
-  ) {
-    return;
-  }
+  const roleOf = new Map(
+    seats
+      .filter((seat) =>
+        mayMute(
+          { identity: actor.userId, role: actor.role, canModerate: true },
+          { identity: seat.userId, role: seat.role },
+        ),
+      )
+      .map((seat) => [seat.userId, seat.role]),
+  );
+  if (roleOf.size === 0) return 0;
 
   const config = readProviderConfig();
-  if (!config) return;
+  if (!config) return null;
 
   /**
    * `livekit-server-sdk` imported lazily, as `provider.ts` does.
@@ -315,25 +356,39 @@ export async function muteParticipantAction({
     config.apiSecret,
   );
 
-  let muted = 0;
-  try {
-    const info = await client.getParticipant(room.providerRoomId, target);
-    for (const track of info.tracks) {
-      if (track.source !== TrackSource.MICROPHONE || track.muted) continue;
-      await client.mutePublishedTrack(room.providerRoomId, target, track.sid, true);
-      muted += 1;
-    }
-  } catch {
-    /**
-     * Already gone, already muted, or the provider refused.
-     *
-     * Swallowed for the same reason `removeParticipant` swallows: the tutor
-     * has nothing useful to do with a failure, and the microphone icon on the
-     * tile is the honest feedback either way — it moves when the SFU says the
-     * track is muted, and not before.
-     */
-  }
+  /**
+   * Already gone, already muted, or the provider refused.
+   *
+   * Swallowed for the same reason `removeParticipant` swallows: the microphone
+   * icon on the tile is the honest feedback either way — it moves when the SFU
+   * says the track is muted, and not before. Only the room's count says so: a
+   * list that could not be read is not a class with nothing to mute.
+   */
+  const people = await (target
+    ? client.getParticipant(providerRoomId, target).then((one) => [one])
+    : client.listParticipants(providerRoomId)
+  ).catch(() => null);
+  if (!people) return null;
 
-  if (muted === 0) return;
-  await write(roomId, actor.userId, "moderation.mute", { target, role: targetRow.role });
+  let seatsMuted = 0;
+  // ponytail: one seat after another, which keeps a class of thirty within a
+  // second or two; `Promise.all` if a bigger class finds that slow.
+  for (const person of people) {
+    const role = roleOf.get(person.identity);
+    if (role === undefined) continue;
+    let muted = 0;
+    try {
+      for (const track of person.tracks) {
+        if (track.source !== TrackSource.MICROPHONE || track.muted) continue;
+        await client.mutePublishedTrack(providerRoomId, person.identity, track.sid, true);
+        muted += 1;
+      }
+    } catch {
+      // As above. One seat that refuses does not leave the rest of the class unmuted.
+    }
+    if (muted === 0) continue;
+    await write(roomId, actor.userId, "moderation.mute", { target: person.identity, role });
+    seatsMuted += 1;
+  }
+  return seatsMuted;
 }

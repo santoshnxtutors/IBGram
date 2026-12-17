@@ -51,6 +51,8 @@ export type ThreadViewProps = {
   composer?: ReactNode;
   /** Messages somebody has reported, marked under the bubble for the safety team. */
   flaggedIds?: readonly string[];
+  /** A photo onto the classroom board. Only the Studio tutor's chat passes it; without it no photo has the button. */
+  onPutOnBoard?: (message: ThreadMessage) => void;
 };
 
 const PANE = "relative min-h-0 flex-col overflow-hidden rounded-[var(--ac-radius)] border border-[var(--ac-line)] bg-[var(--ac-surface)]";
@@ -92,6 +94,7 @@ export function ThreadView({
   className = "",
   composer,
   flaggedIds,
+  onPutOnBoard,
 }: ThreadViewProps) {
   const [replyTo, setReplyTo] = useState<ThreadMessage | null>(null);
   const [reporting, setReporting] = useState<ThreadMessage | null>(null);
@@ -365,6 +368,7 @@ export function ThreadView({
                 onRetry={actions?.retryMessage}
                 onReport={reportable ? setReporting : undefined}
                 onJumpTo={jumpTo}
+                onPutOnBoard={onPutOnBoard}
               />
               {flaggedIds?.includes(m.id) && (
                 <p

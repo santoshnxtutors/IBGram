@@ -148,6 +148,49 @@ export function mayPinDoubt(role: string): boolean {
   return role === "student" || role === "tutor";
 }
 
+/* ------------------------------------------------- a student's two signals */
+
+/**
+ * "Got it" travels on a topic of its own.
+ *
+ * Every kind above is kept, and `MESSAGE_KINDS` doubles as the list of what a
+ * student may be shown of the record (`isStudentVisibleKind`). "Got it" is not
+ * kept: it floats on the tutor's screen for a few seconds and is gone. Its
+ * sibling, "I'm lost", is the opposite — a doubt, pinned with the board and
+ * offered as homework — so it travels as an ordinary `doubt.pin`, addressed
+ * to the tutor's seats alone (`SidePanel`).
+ */
+export const SIGNAL_TOPIC = "signal";
+
+/**
+ * What "I'm lost" pins. It is the student telling their tutor, so only the
+ * tutor's seats and the student who said it are shown it: live, and when the
+ * record is read back after a reload (`classroomSignalsAction`).
+ */
+export const LOST_TEXT = "I'm lost here";
+
+/** The whole of a "Got it" frame. Who said it is the SFU's record of the sender. */
+export const GOT_IT = JSON.stringify({ kind: "got-it" });
+
+/** One "Got it" per student this often, at both ends, so a drummed button cannot fill the tutor's screen. */
+export const GOT_IT_EVERY_MS = 3_000;
+
+export function isGotIt(raw: unknown): boolean {
+  return typeof raw === "object" && raw !== null && (raw as { kind?: unknown }).kind === "got-it";
+}
+
+/**
+ * Did a student send this packet?
+ *
+ * The role signed into the sender's token, read the way `fromTutor` reads it,
+ * never from the body. A parent sitting in is watching their child's lesson,
+ * not taking it: their "Got it" is not the class's, and their vote is not an
+ * answer.
+ */
+export function fromStudent(sender?: { attributes?: Readonly<Record<string, string>> } | null): boolean {
+  return sender?.attributes?.role === "student";
+}
+
 export type HandState = ReadonlyMap<string, number>;
 
 /**

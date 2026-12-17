@@ -5,6 +5,7 @@ import { ConnectionState, type Room, RoomEvent } from "livekit-client";
 
 import { MAX_MESSAGE_BYTES } from "@/lib/studio/board";
 import { fromTutor } from "@/lib/studio/moderation";
+import { reloadIfDeployed } from "@/lib/studio/poll";
 import {
   EMPTY_VIEW,
   LEVELS,
@@ -85,6 +86,9 @@ export function PastPaper({
   const openKey = `ibgram.studio.paper.${roomId}`;
   const [kept, setKept] = useState(() => (isTutor ? recall(openKey) : null));
   const [questions, setQuestions] = useState<PaperQuestion[]>([]);
+  /** The list could not be fetched; each Try again bumps `tries` to ask once more. */
+  const [unlisted, setUnlisted] = useState(false);
+  const [tries, setTries] = useState(0);
   const [filter, setFilter] = useState<PaperFilter>({});
   /** The tutor's own copy. Never published, never passed to a child as a prop. */
   const [mine, setMine] = useState<Markscheme | null>(null);
@@ -194,13 +198,20 @@ export function PastPaper({
     void (async () => {
       // The catalogue is `server-only` so the markschemes beside these
       // questions are never in a browser bundle. This is the only way in.
-      const loaded = await listPaperQuestionsAction({ roomId });
-      if (!cancelled) setQuestions(loaded);
+      // A list that does not come is said, with Try again: it used to read
+      // "Loading the practice sets…" for the rest of the lesson.
+      const loaded = await listPaperQuestionsAction({ roomId }).catch((failure: unknown) => {
+        reloadIfDeployed(failure);
+        return null;
+      });
+      if (cancelled) return;
+      if (loaded) setQuestions(loaded);
+      setUnlisted(!loaded);
     })();
     return () => {
       cancelled = true;
     };
-  }, [isTutor, shown, roomId]);
+  }, [isTutor, shown, roomId, tries]);
 
   const sessions = useMemo(() => sessionsOf(questions), [questions]);
   const matches = useMemo(
@@ -210,6 +221,9 @@ export function PastPaper({
 
   /* ------------------------------------------------------------ the actions */
 
+  // A call that fails is said, and leaves the buttons to press again: they
+  // used to stay disabled until the page was reloaded.
+
   const open = useCallback(
     async (questionId: string) => {
       setBusy(true);
@@ -217,13 +231,19 @@ export function PastPaper({
       setMine(null);
       setConfirming(false);
       setKept(null);
-      const question = await openPaperAction({ roomId, questionId });
-      setBusy(false);
-      if (!question) {
-        setError("That question could not be opened. Try another one.");
-        return;
+      try {
+        const question = await openPaperAction({ roomId, questionId });
+        if (!question) {
+          setError("That question could not be opened. Try another one.");
+          return;
+        }
+        put(question);
+      } catch (failure) {
+        reloadIfDeployed(failure);
+        setError("That question could not be opened. Check your connection and try again.");
+      } finally {
+        setBusy(false);
       }
-      put(question);
     },
     [roomId, put],
   );
@@ -233,13 +253,19 @@ export function PastPaper({
     if (!questionId) return;
     setBusy(true);
     setError(null);
-    const markscheme = await loadMarkschemeAction({ roomId, questionId });
-    setBusy(false);
-    if (!markscheme) {
-      setError("No markscheme is available for that question.");
-      return;
+    try {
+      const markscheme = await loadMarkschemeAction({ roomId, questionId });
+      if (!markscheme) {
+        setError("No markscheme is available for that question.");
+        return;
+      }
+      setMine(markscheme);
+    } catch (failure) {
+      reloadIfDeployed(failure);
+      setError("The markscheme could not be loaded. Check your connection and try again.");
+    } finally {
+      setBusy(false);
     }
-    setMine(markscheme);
   }, [roomId, view.question?.id]);
 
   const release = useCallback(async () => {
@@ -247,16 +273,22 @@ export function PastPaper({
     if (!questionId) return;
     setBusy(true);
     setError(null);
-    const markscheme = await releaseMarkschemeAction({ roomId, questionId });
-    setBusy(false);
-    setConfirming(false);
-    if (!markscheme) {
-      setError("The markscheme could not be released.");
-      return;
+    try {
+      const markscheme = await releaseMarkschemeAction({ roomId, questionId });
+      if (!markscheme) {
+        setError("The markscheme could not be released.");
+        return;
+      }
+      const frame = releaseFrame(markscheme);
+      if (!publish(frame)) return;
+      setView((current) => applyFrame(current, frame));
+    } catch (failure) {
+      reloadIfDeployed(failure);
+      setError("The markscheme could not be released. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+      setConfirming(false);
     }
-    const frame = releaseFrame(markscheme);
-    if (!publish(frame)) return;
-    setView((current) => applyFrame(current, frame));
   }, [roomId, view.question?.id, publish]);
 
   const takeDown = useCallback(() => {
@@ -366,9 +398,26 @@ export function PastPaper({
                   className="px-3 py-3 text-[length:var(--ac-text-sm)]"
                   style={{ color: "var(--ac-ink-3)" }}
                 >
-                  {questions.length === 0
-                    ? "Loading the practice sets…"
-                    : "Nothing matches. Clear a filter."}
+                  {questions.length > 0 ? (
+                    "Nothing matches. Clear a filter."
+                  ) : unlisted ? (
+                    <>
+                      The practice sets could not be loaded.{" "}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUnlisted(false);
+                          setTries((n) => n + 1);
+                        }}
+                        className="font-semibold underline"
+                        style={{ color: "var(--ac-ink-2)", minHeight: 44 }}
+                      >
+                        Try again
+                      </button>
+                    </>
+                  ) : (
+                    "Loading the practice sets…"
+                  )}
                 </li>
               ) : (
                 matches.map((question) => (

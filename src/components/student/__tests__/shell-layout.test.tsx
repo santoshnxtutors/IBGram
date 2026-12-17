@@ -50,11 +50,11 @@ describe("the student shell", () => {
     expect(screen.getByRole("main")).toHaveAttribute("id", "main");
   });
 
-  it("lists the seven destinations on the rail, with Resources marked as coming", () => {
+  it("lists the seven destinations on the rail, Resources live like the rest", () => {
     render(<StudentShell name="Aarav Mehta">page</StudentShell>);
     const resources = within(rail()).getByRole("link", { name: /^Resources/ });
     expect(resources).toHaveAttribute("href", "/student/resources");
-    expect(resources).toHaveAccessibleName(/^Resources ?, coming soon$/);
+    expect(resources).not.toHaveAccessibleName(/coming soon/i);
     for (const name of ["Home", "Classes", "Tutors", "Messages", "Payments", "Account"]) {
       expect(within(rail()).getByRole("link", { name: new RegExp(`^${name}`) })).toBeInTheDocument();
     }

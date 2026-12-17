@@ -1,0 +1,148 @@
+import "server-only";
+
+import type { Prisma } from "@prisma/client";
+
+import { prisma } from "@/lib/db";
+
+import { renderInline, renderRich } from "./rich";
+import {
+  toPublicQuestion,
+  type Part,
+  type PartResult,
+  type PublicPart,
+  type Question,
+  type QuestionMode,
+  type QuestionResult,
+  type SchemeItem,
+} from "./types";
+
+/**
+ * Questions, read on the server only. A `Question` holds answers; it leaves
+ * this module for a browser only as a `ViewQuestion` (no answers, maths
+ * already rendered) or, after marking, as a `ViewResult`.
+ */
+
+const select = {
+  id: true,
+  code: true,
+  mode: true,
+  section: true,
+  rung: true,
+  angle: true,
+  skill: true,
+  criteria: true,
+  difficulty: true,
+  calculator: true,
+  stem: true,
+  parts: true,
+  steps: true,
+  position: true,
+} as const;
+
+type Row = Prisma.ResQuestionGetPayload<{ select: typeof select }>;
+
+function toQuestion(row: Row): Question {
+  return {
+    ...row,
+    mode: row.mode as QuestionMode,
+    parts: Array.isArray(row.parts) ? (row.parts as unknown as Part[]) : [],
+    steps: Array.isArray(row.steps) ? (row.steps as string[]) : null,
+  };
+}
+
+export async function questionsOf(
+  productId: string,
+  where: { mode?: QuestionMode; rung?: number; section?: string; ids?: string[] } = {},
+): Promise<Question[]> {
+  const rows = await prisma.resQuestion.findMany({
+    where: {
+      productId,
+      status: "published",
+      ...(where.mode && { mode: where.mode }),
+      ...(where.rung && { rung: where.rung }),
+      ...(where.section && { section: where.section }),
+      ...(where.ids && { id: { in: where.ids } }),
+    },
+    orderBy: [{ position: "asc" }, { code: "asc" }],
+    select,
+  });
+  return rows.map(toQuestion);
+}
+
+/** Outline only, for screens that list rungs, areas and counts: no stems. */
+export async function outlineOf(productId: string) {
+  return prisma.resQuestion.findMany({
+    where: { productId, status: "published" },
+    orderBy: [{ position: "asc" }],
+    select: { id: true, code: true, mode: true, section: true, rung: true, angle: true, skill: true },
+  });
+}
+
+/* ── Views ─────────────────────────────────────────────────────────── */
+
+export type ViewPart = PublicPart & { html: string; optionsHtml: string[] | null };
+export type ViewQuestion = Omit<Question, "parts" | "steps"> & {
+  stemHtml: string;
+  parts: ViewPart[];
+  tiles: { id: string; text: string; html: string }[] | null;
+  marks: number;
+};
+
+function shuffled<T>(items: T[]): T[] {
+  if (items.length < 2) return items;
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const out = [...items];
+    for (let i = out.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    // A puzzle that arrives solved is not a puzzle.
+    if (out.some((item, i) => item !== items[i])) return out;
+  }
+  return [...items].reverse();
+}
+
+export function toView(q: Question): ViewQuestion {
+  const pub = toPublicQuestion(q, (i) => String(i), shuffled);
+  return {
+    ...pub,
+    stemHtml: renderRich(pub.stem),
+    parts: pub.parts.map((part) => ({
+      ...part,
+      html: renderRich(part.text),
+      optionsHtml: part.options ? part.options.map(renderInline) : null,
+    })),
+    tiles: pub.tiles ? pub.tiles.map((tile, i) => ({ id: `${i}`, text: tile.text, html: renderInline(tile.text) })) : null,
+    marks: q.parts.reduce((sum, part) => sum + part.marks, 0),
+  };
+}
+
+export type ViewPartResult = Omit<PartResult, "solution" | "scheme" | "expected"> & {
+  solutionHtml: string;
+  expectedHtml: string | null;
+  scheme: (SchemeItem & { html: string })[];
+};
+export type ViewResult = Omit<QuestionResult, "parts"> & { parts: ViewPartResult[] };
+
+export function toViewResult(result: QuestionResult, question: Question): ViewResult {
+  return {
+    ...result,
+    parts: result.parts.map((part) => {
+      const source = question.parts.find((p) => p.label === part.label);
+      const expected =
+        part.expected === null
+          ? null
+          : source?.kind === "expr" && !source.display
+            ? `<code>${part.expected.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c] ?? c)}</code>`
+            : renderInline(part.expected);
+      const { solution, scheme, expected: _drop, ...rest } = part;
+      void _drop;
+      return {
+        ...rest,
+        solutionHtml: renderRich(solution),
+        expectedHtml: expected,
+        scheme: scheme.map((item) => ({ ...item, html: renderInline(item.text) })),
+      };
+    }),
+  };
+}

@@ -1,0 +1,242 @@
+/**
+ * IBGram Resources: the shapes shared by the server, the importer and the
+ * browser. Pure on purpose (no database, no "server-only"), so a client
+ * component can import the public types from here.
+ *
+ * The rule this file exists for: a `Part` carries its answer, worked solution
+ * and mark scheme, and a `PublicPart` does not. `toPublicQuestion` is the only
+ * way one becomes the other, and nothing reaches a browser before marking
+ * except through it.
+ */
+
+/** How long access lasts, in words: "1 year", "2 years", "6 months", "45 days". */
+export function accessLabel(days: number): string {
+  const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"}`;
+  if (days > 0 && days % 365 === 0) return plural(days / 365, "year");
+  const months = Math.round(days / 30.4);
+  if (months >= 1 && Math.abs(days - months * 30.4) < 3) return plural(months, "month");
+  return plural(days, "day");
+}
+
+export const RESOURCE_KINDS = ["mock", "practice", "bank", "toolkit", "planner", "pass"] as const;
+export type ResourceKind = (typeof RESOURCE_KINDS)[number];
+
+export const QUESTION_MODES = ["paper", "ladder", "mastery", "puzzle"] as const;
+export type QuestionMode = (typeof QUESTION_MODES)[number];
+
+/** The six ways to meet one idea, in the order a student climbs them. */
+export const ANGLES = [
+  { key: "know", name: "Know it", criterion: "A" },
+  { key: "do", name: "Do it", criterion: "A" },
+  { key: "reverse", name: "Reverse it", criterion: "B" },
+  { key: "error", name: "Spot the error", criterion: "C" },
+  { key: "explain", name: "Explain it", criterion: "C" },
+  { key: "use", name: "Use it", criterion: "D" },
+] as const;
+export type AngleKey = (typeof ANGLES)[number]["key"];
+
+export const MYP_CRITERIA: Record<string, string> = {
+  A: "Knowing and understanding",
+  B: "Investigating patterns",
+  C: "Communicating",
+  D: "Applying mathematics in real-life contexts",
+};
+
+/** The ladder: five rungs, the next opens at 80%. */
+export const RUNGS = [
+  { rung: 1, name: "One criterion, easier" },
+  { rung: 2, name: "One criterion, harder" },
+  { rung: 3, name: "Two criteria together" },
+  { rung: 4, name: "Three criteria together" },
+  { rung: 5, name: "Timed exam-style task" },
+] as const;
+export const UNLOCK_AT = 0.8;
+export const RUNG5_MINUTES = 25;
+
+export type PartKind = "num" | "mcq" | "expr" | "self";
+
+/** How the importer recomputes a numeric answer instead of trusting it. */
+export type Check = { eval: string; x: number } | { zeros: string } | { values: string[] };
+
+export type Part = {
+  label: string;
+  text: string;
+  marks: number;
+  kind: PartKind;
+  criterion?: string | null;
+  unit?: string | null;
+  hint?: string | null;
+  /** num: the expected values. */
+  answer?: number[];
+  /** num: compare in order (a coordinate pair), not as a set (roots). */
+  ordered?: boolean;
+  /** num: absolute tolerance. Default: exact for whole numbers, else 3 significant figures. */
+  tolerance?: number;
+  /** mcq. */
+  options?: string[];
+  correct?: number;
+  /** expr: the expected expression in x. */
+  expr?: string;
+  form?: "factorised" | "expanded" | null;
+  /** "M1 Substitutes x = 3", "A1 −2". Codes carry the marks. */
+  scheme?: string[];
+  solution?: string;
+  check?: Check | null;
+  /** The answer as shown after Check, when the stored form reads badly ("$4 \pm \sqrt{5}$" not two decimals). */
+  display?: string;
+};
+
+export type Question = {
+  id: string;
+  code: string;
+  mode: QuestionMode;
+  section: string | null;
+  rung: number | null;
+  angle: string | null;
+  skill: string | null;
+  criteria: string[];
+  difficulty: number;
+  calculator: boolean;
+  stem: string;
+  parts: Part[];
+  steps: string[] | null;
+  position: number;
+};
+
+/** What a browser may hold before marking. */
+export type PublicPart = {
+  label: string;
+  text: string;
+  marks: number;
+  kind: PartKind;
+  criterion: string | null;
+  unit: string | null;
+  hint: string | null;
+  options: string[] | null;
+};
+
+export type PublicQuestion = Omit<Question, "parts" | "steps"> & {
+  parts: PublicPart[];
+  /** Puzzle tiles, shuffled, with ids that say nothing about the order. */
+  tiles: { id: string; text: string }[] | null;
+};
+
+export function toPublicPart(part: Part): PublicPart {
+  return {
+    label: part.label,
+    text: part.text,
+    marks: part.marks,
+    kind: part.kind,
+    criterion: part.criterion ?? null,
+    unit: part.unit ?? null,
+    hint: part.hint ?? null,
+    options: part.kind === "mcq" ? (part.options ?? []) : null,
+  };
+}
+
+/**
+ * Question as a browser may see it. Tiles come in shuffled by the caller's
+ * `shuffle`, and their ids are opaque, so the order cannot be read off them.
+ */
+export function toPublicQuestion(
+  q: Question,
+  tile: (index: number) => string,
+  shuffle: <T>(items: T[]) => T[],
+): PublicQuestion {
+  const { parts, steps, ...rest } = q;
+  return {
+    ...rest,
+    parts: parts.map(toPublicPart),
+    tiles: steps ? shuffle(steps.map((text, i) => ({ id: tile(i), text }))) : null,
+  };
+}
+
+/* ── After marking ────────────────────────────────────────────────── */
+
+export type SchemeItem = { code: string; marks: number; text: string };
+
+export type PartResult = {
+  label: string;
+  kind: PartKind;
+  criterion: string | null;
+  got: number;
+  max: number;
+  /** Full marks without any self-ticks. */
+  correct: boolean;
+  given: string;
+  /** "Equivalent, but not factorised." */
+  note: string | null;
+  /** The expected answer, in words or LaTeX, shown after Check. */
+  expected: string | null;
+  solution: string;
+  scheme: SchemeItem[];
+  /** Which scheme lines this student may tick for themselves. */
+  claimable: boolean[];
+};
+
+export type QuestionResult = {
+  id: string;
+  code: string;
+  got: number;
+  max: number;
+  parts: PartResult[];
+};
+
+/** questionId -> part label -> ticked scheme line indexes. */
+export type Ticks = Record<string, Record<string, number[]>>;
+/** questionId -> part label -> what the student typed or picked. */
+export type Answers = Record<string, Record<string, string>>;
+
+export type Tally = Record<string, { got: number; max: number }>;
+
+/* ── Public catalogue ──────────────────────────────────────────────── */
+
+export type ProductDetails = {
+  minutes?: number;
+  marks?: number;
+  calculator?: boolean;
+  sections?: { name: string; marks?: number; questions?: number; note?: string }[];
+  areas?: { key: string; name: string }[];
+  outline?: string[];
+  highlights?: string[];
+  teaser?: string;
+  faqs?: { q: string; a: string }[];
+  keywords?: string[];
+  audience?: string;
+};
+
+export type CatalogueItem = {
+  id: string;
+  slug: string;
+  kind: ResourceKind;
+  programme: string;
+  subject: string | null;
+  level: string | null;
+  code: string | null;
+  title: string;
+  summary: string;
+  description: string;
+  details: ProductDetails;
+  priceInr: number;
+  priceUsd: number;
+  accessDays: number;
+  position: number;
+  seoTitle: string | null;
+  metaDescription: string | null;
+  /** ISO string: the catalogue passes through a JSON cache. */
+  updatedAt: string;
+  questionCount: number;
+};
+
+export const KIND_LABEL: Record<ResourceKind, string> = {
+  mock: "Mock paper",
+  practice: "Practice test",
+  bank: "Question bank",
+  toolkit: "Toolkit",
+  planner: "Planner",
+  pass: "All-access pass",
+};
+
+export function scopeFor(product: { kind: string; slug: string }): string {
+  return product.kind === "pass" ? "all" : `product:${product.slug}`;
+}

@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { Mic, MicOff, Video, VideoOff } from "lucide-react";
 
 import {
   MIN_MIC_LEVEL,
@@ -55,7 +56,10 @@ import type { PreflightResults } from "@/lib/studio/preflight";
  *
  * Each device is held open only as long as it takes to learn something from
  * it, then given straight back in a `finally` — so an exception, or somebody
- * navigating away mid-probe, still turns the light off.
+ * navigating away mid-probe, still turns the light off. The one exception is
+ * the camera somebody is going in with: its stream becomes their self-view
+ * rather than being closed and opened again a second later, and goes back the
+ * moment the camera is switched off or the screen is left.
  */
 
 /**
@@ -91,6 +95,9 @@ const SAMPLE_STEP_MS = 100;
 
 const CAMERA_KEY = "ibgram.studio.cameraId";
 const MIC_KEY = "ibgram.studio.micId";
+/** "on" or "off" as the room opens, kept beside the devices themselves. */
+const CAMERA_ON_KEY = "ibgram.studio.cameraOn";
+const MIC_ON_KEY = "ibgram.studio.micOn";
 
 export type PreflightDevices = {
   cameraId: string | null;
@@ -100,11 +107,17 @@ export type PreflightDevices = {
    * carry a video layer on top of speech and the board.
    *
    * The classroom opens in that mode — camera video withheld both ways, the
-   * camera button gone, and a switch in the bar to bring video back. It still
-   * opens nobody's camera when this is true: arriving dark is a separate
-   * promise, so this decides what the lesson carries, not what is switched on.
+   * camera button gone, and a switch in the bar to bring video back. Turning
+   * the camera on here anyway is pressing that switch early, so it makes this
+   * true. What is switched on is `micOn` and `camOn`, not this.
    */
   video: boolean;
+  /**
+   * Switched on as the room opens — "How you go in". Never true for a device
+   * the check could not find, or for somebody whose seat cannot publish.
+   */
+  micOn: boolean;
+  camOn: boolean;
 };
 
 type Props = {
@@ -114,6 +127,10 @@ type Props = {
   onDevices?: (devices: PreflightDevices) => void;
   /** Each finished run, so the room can keep it for the tutor and ops. */
   onReport?: (results: PreflightResults) => void;
+  /** Whose first-time choice applies: a tutor goes in seen and heard, a student heard, anybody else neither. */
+  role?: string;
+  /** A seat that cannot publish has nothing to switch on, so it is offered nothing. */
+  canPublish?: boolean;
 };
 
 export type Outcome = "pass" | "warn" | "fail" | "unknown";
@@ -136,6 +153,8 @@ type Report = {
   belowSpeechFloor: boolean;
   cameras: MediaDeviceInfo[];
   microphones: MediaDeviceInfo[];
+  /** The check's camera, still open, for the self-view to take over. */
+  preview?: MediaStream;
 };
 
 /** `localStorage` throws outright in private mode, so every touch is wrapped. */
@@ -153,6 +172,23 @@ function writeStored(key: string, value: string): void {
   } catch {
     // A remembered device is a convenience. Losing it is not a failure.
   }
+}
+
+/**
+ * The remembered choice, else the first-time one: a tutor goes in seen and
+ * heard, a student heard, and anybody sitting in — a parent, staff — neither,
+ * so a household is not on the lesson's sound unless somebody chose it.
+ */
+function chosen(who: { publish: boolean; tutor: boolean; speaks: boolean }): { mic: boolean; camera: boolean } {
+  const kept = (key: string, first: boolean) => {
+    const value = readStored(key);
+    return value === null ? first : value === "on";
+  };
+  return { mic: who.publish && kept(MIC_ON_KEY, who.speaks), camera: who.publish && kept(CAMERA_ON_KEY, who.tutor) };
+}
+
+function stopTracks(stream: MediaStream | null | undefined): void {
+  for (const track of stream?.getTracks() ?? []) track.stop();
 }
 
 /* ------------------------------------------------------------------ *
@@ -309,13 +345,17 @@ async function sampleMic(): Promise<Sample & { peak: number | undefined }> {
  * count comes from the element rather than the track because the element is
  * where the decoder reports, and it is the only number that tells those two
  * apart.
+ *
+ * `keep` hands the stream back open instead, for the self-view of somebody
+ * going in with their camera on.
  */
-async function sampleCamera(): Promise<Sample & { frames: number | undefined }> {
+async function sampleCamera(keep: boolean): Promise<Sample & { frames: number | undefined; stream?: MediaStream }> {
   if (!navigator.mediaDevices?.getUserMedia) {
     return { opened: false, blocked: false, frames: undefined };
   }
 
   let stream: MediaStream | undefined;
+  let handed = false;
   const element = document.createElement("video");
 
   try {
@@ -333,15 +373,17 @@ async function sampleCamera(): Promise<Sample & { frames: number | undefined }> 
     // all, and an absent counter has to read as "we did not see a picture
     // yet" rather than as zero frames.
     const frames = element.getVideoPlaybackQuality?.().totalVideoFrames;
+    handed = keep;
     return {
       opened: true,
       blocked: false,
       frames: typeof frames === "number" ? frames : undefined,
+      stream: handed ? stream : undefined,
     };
   } catch (error) {
     return { ...refused(error), frames: undefined };
   } finally {
-    for (const track of stream?.getTracks() ?? []) track.stop();
+    if (!handed) stopTracks(stream);
     element.srcObject = null;
   }
 }
@@ -457,9 +499,9 @@ function deviceRow(id: string, label: string, check: DeviceCheck, sample: Sample
   return { id, label, outcome: outcomeFor(check), detail };
 }
 
-async function runChecks(): Promise<Report> {
+async function runChecks(keepCamera: boolean): Promise<Report> {
   const mic = await sampleMic();
-  const camera = await sampleCamera();
+  const camera = await sampleCamera(keepCamera);
 
   /**
    * Enumerated after the probe, never before.
@@ -531,7 +573,7 @@ async function runChecks(): Promise<Report> {
     },
   ];
 
-  return { checks, mode, belowSpeechFloor, cameras, microphones };
+  return { checks, mode, belowSpeechFloor, cameras, microphones, preview: camera.stream };
 }
 
 /** Readable at both ends: "0.4 Mbps" is a rounding artefact, "380 kbps" is a fact. */
@@ -621,12 +663,45 @@ function Picker({
   );
 }
 
-export function Preflight({ onEnter, onDevices, onReport }: Props) {
+/**
+ * One of "How you go in": the state said in the word, as the bar's Mute and
+ * Unmute say it. No pressed state on top: "Microphone off, not pressed" read
+ * as a double negative, on the one switch that decides whether a room is heard.
+ */
+function Toggle({ on, label, icon, onClick }: { on: boolean; label: string; icon: ReactNode; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex min-h-11 items-center gap-2 rounded-[var(--ac-radius-sm)] border px-4 text-[length:var(--ac-text-sm)] font-semibold"
+      style={{
+        borderColor: on ? "var(--ac-navy-500)" : "var(--ac-line-strong)",
+        background: on ? "var(--ac-navy-500)" : "var(--ac-surface)",
+        color: on ? "#fff" : "var(--ac-ink)",
+      }}
+    >
+      {icon}
+      {label}
+    </button>
+  );
+}
+
+export function Preflight({ onEnter, onDevices, onReport, role = "student", canPublish = true }: Props) {
   const [report, setReport] = useState<Report | null>(null);
   const [running, setRunning] = useState(true);
   const [cameraId, setCameraId] = useState<string | null>(null);
   const [microphoneId, setMicrophoneId] = useState<string | null>(null);
+  const [micOn, setMicOn] = useState(false);
+  const [camOn, setCamOn] = useState(false);
   const live = useRef(true);
+  /** Which run of the checks is the latest: an earlier one finishing late is stale. */
+  const runs = useRef(0);
+  /** Read once: a pre-flight never changes hands. */
+  const who = useRef({ publish: canPublish, tutor: role === "tutor", speaks: role === "tutor" || role === "student" });
+  /** The check's camera, open, until the self-view takes it over. */
+  const handed = useRef<MediaStream | undefined>(undefined);
+  const selfView = useRef<HTMLVideoElement | null>(null);
+  const meter = useRef<HTMLDivElement | null>(null);
 
   /**
    * The callback lives in a ref so `check` can have no dependencies.
@@ -671,11 +746,24 @@ export function Preflight({ onEnter, onDevices, onReport }: Props) {
       next.microphones[0]?.deviceId ??
       null;
 
+    /**
+     * Nothing is offered for a device the check could not find, and a line
+     * that cannot carry video starts the camera off — said beside the switch,
+     * which still works. The check's camera stream waits for the self-view
+     * only if there is going to be one.
+     */
+    const wanted = chosen(who.current);
+    const camOnNow = wanted.camera && next.cameras.length > 0 && next.mode.video;
+    stopTracks(handed.current);
+    handed.current = camOnNow ? next.preview : undefined;
+    if (!camOnNow) stopTracks(next.preview);
+
     setCameraId(camera);
     setMicrophoneId(mic);
+    setMicOn(wanted.mic && next.microphones.length > 0);
+    setCamOn(camOnNow);
     setReport(next);
     setRunning(false);
-    notify.current?.({ cameraId: camera, microphoneId: mic, video: next.mode.video });
     reported.current?.({
       checks: next.checks.map(({ id, label, outcome, detail }) => ({ id, label, outcome, detail: detail.slice(0, 400) })),
       mode: next.mode.mode,
@@ -685,10 +773,12 @@ export function Preflight({ onEnter, onDevices, onReport }: Props) {
 
   useEffect(() => {
     live.current = true;
-    void runChecks().then((next) => {
-      // Unmounted while the probes were open: nothing to show, and the tracks
-      // have already been stopped by `runChecks` itself.
-      if (live.current) apply(next);
+    const run = ++runs.current;
+    void runChecks(chosen(who.current).camera).then((next) => {
+      // Unmounted while the probes were open, or overtaken by a later run:
+      // nothing to show, and a camera kept open for the self-view goes back.
+      if (live.current && run === runs.current) apply(next);
+      else stopTracks(next.preview);
     });
     return () => {
       live.current = false;
@@ -698,26 +788,138 @@ export function Preflight({ onEnter, onDevices, onReport }: Props) {
   /** The "Check again" button: the only path that re-enters the running state. */
   const recheck = useCallback(() => {
     setRunning(true);
-    void runChecks().then((next) => {
-      if (live.current) apply(next);
+    const run = ++runs.current;
+    void runChecks(chosen(who.current).camera).then((next) => {
+      if (live.current && run === runs.current) apply(next);
+      else stopTracks(next.preview);
     });
   }, [apply]);
 
-  // The mode is part of the device choice the room is handed, so a pick made
-  // after the report lands must not drop it.
-  const video = report?.mode.video ?? true;
+  /**
+   * The room is told the whole choice whenever any of it changes. The camera
+   * switched on over a low-bandwidth recommendation brings video with it:
+   * that is the person choosing to be seen.
+   */
+  useEffect(() => {
+    if (!report) return;
+    notify.current?.({ cameraId, microphoneId, micOn, camOn, video: report.mode.video || camOn });
+  }, [report, cameraId, microphoneId, micOn, camOn]);
+
+  const ready = report !== null && !running;
+
+  /**
+   * The self-view: the check's own stream when it is the camera chosen, so the
+   * light does not blink off and on, and a new one for any other. Given back
+   * when the camera is switched off, another is picked, the check runs again
+   * or the screen is left.
+   */
+  useEffect(() => {
+    const element = selfView.current;
+    if (!ready || !camOn || !element) return;
+    let stream: MediaStream | undefined = handed.current;
+    handed.current = undefined;
+    const track = stream?.getVideoTracks()[0];
+    if (track?.readyState !== "live" || (cameraId && track.getSettings().deviceId !== cameraId)) {
+      stopTracks(stream);
+      stream = undefined;
+    }
+    let gone = false;
+    const show = (opened: MediaStream) => {
+      stream = opened;
+      element.srcObject = opened;
+    };
+    if (stream) show(stream);
+    else {
+      void navigator.mediaDevices
+        ?.getUserMedia({ video: cameraId ? { deviceId: { exact: cameraId } } : true })
+        .then((opened) => (gone ? stopTracks(opened) : show(opened)))
+        .catch(() => {});
+    }
+    return () => {
+      gone = true;
+      stopTracks(stream);
+      element.srcObject = null;
+    };
+  }, [ready, camOn, cameraId]);
+
+  /**
+   * The level meter, drawn from the animation frame straight onto the bar and
+   * its `aria-valuenow`. Never through state: sixty renders a second of this
+   * whole form to move one bar would be the lag the meter is meant to show
+   * is absent.
+   */
+  useEffect(() => {
+    const box = meter.current;
+    const bar = box?.firstElementChild as HTMLElement | null | undefined;
+    const Ctor =
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!ready || !micOn || !box || !bar || !Ctor || !navigator.mediaDevices?.getUserMedia) return;
+    let stream: MediaStream | undefined;
+    let context: AudioContext | undefined;
+    let frame = 0;
+    let gone = false;
+    // A page opened from a link can hold a new context until it is touched,
+    // and the first touch is usually on this form.
+    const wake = () => void context?.resume().catch(() => {});
+    document.addEventListener("pointerdown", wake);
+    void navigator.mediaDevices
+      .getUserMedia({ audio: microphoneId ? { deviceId: { exact: microphoneId } } : true })
+      .then((opened) => {
+        stream = opened;
+        if (gone) return stopTracks(opened);
+        context = new Ctor();
+        wake();
+        const analyser = context.createAnalyser();
+        analyser.fftSize = 1024;
+        context.createMediaStreamSource(opened).connect(analyser);
+        const samples = new Float32Array(analyser.fftSize);
+        let level = 0;
+        let said = 0;
+        const draw = () => {
+          analyser.getFloatTimeDomainData(samples);
+          // A square root, so a speaking voice fills most of the bar, and a
+          // slow fall, so it reads as a level rather than a flicker.
+          level = Math.max(Math.sqrt(peakOf(samples)), level * 0.92);
+          bar.style.transform = `scaleX(${level})`;
+          const now = Math.round(level * 100);
+          if (now !== said) box.setAttribute("aria-valuenow", String((said = now)));
+          frame = requestAnimationFrame(draw);
+        };
+        frame = requestAnimationFrame(draw);
+      })
+      .catch(() => {});
+    return () => {
+      gone = true;
+      cancelAnimationFrame(frame);
+      document.removeEventListener("pointerdown", wake);
+      stopTracks(stream);
+      void context?.close().catch(() => {});
+    };
+  }, [ready, micOn, microphoneId]);
 
   const pickCamera = (deviceId: string) => {
     setCameraId(deviceId);
     writeStored(CAMERA_KEY, deviceId);
-    notify.current?.({ cameraId: deviceId, microphoneId, video });
   };
 
   const pickMicrophone = (deviceId: string) => {
     setMicrophoneId(deviceId);
     writeStored(MIC_KEY, deviceId);
-    notify.current?.({ cameraId, microphoneId: deviceId, video });
   };
+
+  const flipMic = () => {
+    setMicOn(!micOn);
+    writeStored(MIC_ON_KEY, micOn ? "off" : "on");
+  };
+
+  const flipCamera = () => {
+    setCamOn(!camOn);
+    writeStored(CAMERA_ON_KEY, camOn ? "off" : "on");
+  };
+
+  /** The camera switched on over the line's advice: video comes back, and the label says so. */
+  const videoAnyway = report !== null && !report.mode.video && camOn;
 
   return (
     <section
@@ -758,12 +960,14 @@ export function Preflight({ onEnter, onDevices, onReport }: Props) {
             <p
               className="mt-3 rounded-[var(--ac-radius-sm)] border p-3 text-[length:var(--ac-text-sm)]"
               style={{
-                borderColor: report.mode.automatic ? "var(--ac-warn)" : "var(--ac-line)",
-                background: report.mode.automatic ? "var(--ac-warn-50)" : "var(--ac-surface-2)",
+                borderColor: report.mode.automatic && !videoAnyway ? "var(--ac-warn)" : "var(--ac-line)",
+                background: report.mode.automatic && !videoAnyway ? "var(--ac-warn-50)" : "var(--ac-surface-2)",
                 color: "var(--ac-ink)",
               }}
             >
-              {report.mode.label}
+              {videoAnyway
+                ? "Video is on because you turned your camera on. If the lesson stutters, switch to low-bandwidth mode from the classroom bar."
+                : report.mode.label}
             </p>
           ) : null}
 
@@ -791,6 +995,77 @@ export function Preflight({ onEnter, onDevices, onReport }: Props) {
                 value={microphoneId}
                 onChange={pickMicrophone}
               />
+            </div>
+          ) : null}
+
+          {/* What is on as the room opens, so being heard is not three more
+              presses inside it. Only for a device the check found, and never
+              for a seat that cannot publish. */}
+          {report && canPublish && (report.microphones.length > 0 || report.cameras.length > 0) ? (
+            <div
+              className="mt-3 flex flex-col gap-3 rounded-[var(--ac-radius-sm)] border p-3"
+              style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface-2)" }}
+            >
+              <h3 className="text-[length:var(--ac-text-sm)] font-semibold" style={{ color: "var(--ac-ink)" }}>
+                How you go in
+              </h3>
+              <div className="flex flex-wrap gap-2">
+                {report.microphones.length > 0 && (
+                  <Toggle
+                    on={micOn}
+                    onClick={flipMic}
+                    label={micOn ? "Microphone on" : "Microphone off"}
+                    icon={micOn ? <Mic aria-hidden size={16} /> : <MicOff aria-hidden size={16} />}
+                  />
+                )}
+                {report.cameras.length > 0 && (
+                  <Toggle
+                    on={camOn}
+                    onClick={flipCamera}
+                    label={camOn ? "Camera on" : "Camera off"}
+                    icon={camOn ? <Video aria-hidden size={16} /> : <VideoOff aria-hidden size={16} />}
+                  />
+                )}
+              </div>
+              {!report.mode.video && !camOn && report.cameras.length > 0 && (
+                <p className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-3)" }}>
+                  Your connection is weak, so the camera starts off. You can still turn it on.
+                </p>
+              )}
+              {ready && micOn && (
+                <div
+                  ref={meter}
+                  role="meter"
+                  aria-label="Microphone level"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={0}
+                  className="h-2 w-full max-w-sm overflow-hidden rounded-full"
+                  style={{ background: "var(--ac-line)" }}
+                >
+                  <div
+                    className="h-full w-full origin-left rounded-full"
+                    style={{ background: "var(--ac-navy-500)", transform: "scaleX(0)" }}
+                  />
+                </div>
+              )}
+              {/* Mirrored, as every self-view is: a picture that moves the
+                  wrong way when you lean feels broken. */}
+              {ready && camOn && (
+                <div
+                  className="aspect-video w-full max-w-sm overflow-hidden rounded-[var(--ac-radius-sm)]"
+                  style={{ background: "var(--ac-surface)" }}
+                >
+                  <video
+                    ref={selfView}
+                    autoPlay
+                    muted
+                    playsInline
+                    aria-label="Your camera"
+                    className="h-full w-full scale-x-[-1] object-cover"
+                  />
+                </div>
+              )}
             </div>
           ) : null}
 

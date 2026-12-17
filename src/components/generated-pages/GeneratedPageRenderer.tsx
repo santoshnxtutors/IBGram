@@ -1,3 +1,4 @@
+import { ResourcesGrid } from "@/components/home/ResourcesGrid";
 import type { GeneratedSeoPage } from "@/lib/page-generator/types";
 import { GeneratedComparison } from "./GeneratedComparison";
 import { GeneratedFAQ } from "./GeneratedFAQ";
@@ -54,6 +55,7 @@ export function GeneratedPageRenderer({
       <IconSprite />
       <JsonLd data={schema} />
       <GeneratedHero page={page} />
+      <ResourcesGrid topic={page.h1} />
       <GeneratedTrustBar page={page} />
       <GeneratedSchoolStrip page={page} />
       <GeneratedIntro page={page} />

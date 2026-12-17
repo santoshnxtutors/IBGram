@@ -238,9 +238,8 @@ test.describe("the Studio", () => {
     );
     expect(background, "the dark room did not change its background").not.toBe("rgb(255, 255, 255)");
 
-    // And it survives a reload — the choice is stored per viewer.
+    // And it survives a reload — the choice is stored per viewer. A reload goes straight back in.
     await page.reload({ waitUntil: "domcontentloaded" });
-    await page.getByRole("button", { name: /go in/i }).click({ timeout: 120_000 });
     await expect(page.locator("main[data-studio-theme='dark']")).toBeAttached({ timeout: 90_000 });
   });
 });

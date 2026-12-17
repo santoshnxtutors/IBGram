@@ -1,8 +1,27 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
-import { Gauge, Hand, LogOut, Mic, MicOff, MonitorOff, MonitorUp, PhoneOff, Video, VideoOff } from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
+import { type Room, RoomEvent } from "livekit-client";
+import {
+  CircleQuestionMark,
+  Gauge,
+  Hand,
+  LogOut,
+  Mic,
+  MicOff,
+  MonitorOff,
+  MonitorUp,
+  PhoneOff,
+  ThumbsUp,
+  Video,
+  VideoOff,
+} from "lucide-react";
+
+import { GOT_IT, GOT_IT_EVERY_MS, SIGNAL_TOPIC, fromStudent, isGotIt } from "@/lib/studio/channel";
+
+import { ClassTimer } from "./ClassTimer";
 import { LessonClock } from "./LessonClock";
+import { say } from "./useRetell";
 
 /**
  * The bar along the bottom.
@@ -49,6 +68,20 @@ type Props = {
   /** The class's times, epoch ms, for the lesson clock. */
   startsAt?: number;
   endsAt?: number;
+  /** For the class timer and a student's "Got it". Without it neither is drawn. */
+  room?: Room;
+  /** "tutor" | "student" | "parent" | "staff". Only a student says "Got it" or "I'm lost"; only the tutor hears it. */
+  role?: string;
+  /** Pin "I'm lost here" as this student's doubt, through `SidePanel`'s `lostRef`. */
+  onLost?: () => void;
+  /**
+   * Full screen: the dock over the stage carries the microphone, the camera, a
+   * hand, the clock and the way out. What only this bar has stays, as a row of
+   * pills — the class timer, the tutor's "got it" line and a student's Got it
+   * and I'm lost — each in its same place, so a running timer is not started
+   * again and no signal is missed.
+   */
+  compact?: boolean;
 };
 
 function Button({
@@ -114,31 +147,43 @@ export function Controls({
   onEndForAll,
   startsAt,
   endsAt,
+  room,
+  role,
+  onLost,
+  compact = false,
 }: Props) {
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [ending, setEnding] = useState(false);
   /** No phone's browser can share a screen, and there the button did nothing when pressed. */
   const canShare = typeof navigator.mediaDevices?.getDisplayMedia === "function";
 
+  // Compact keeps every child in its slot (false where put away): React keeps
+  // what stays by its place, and a slot that moved would remount the timer.
   return (
     <div
-      className="flex flex-wrap items-center justify-center gap-2 rounded-[var(--ac-radius)] border p-2"
-      style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface)" }}
+      className={`relative flex flex-wrap items-center justify-center gap-2 ${
+        compact ? "empty:hidden" : "rounded-[var(--ac-radius)] border p-2"
+      }`}
+      style={compact ? undefined : { borderColor: "var(--ac-line)", background: "var(--ac-surface)" }}
     >
-      {startsAt !== undefined && endsAt !== undefined && <LessonClock startsAt={startsAt} endsAt={endsAt} />}
+      {room && role === "tutor" && <GotIt room={room} />}
+      {!compact && startsAt !== undefined && endsAt !== undefined && <LessonClock startsAt={startsAt} endsAt={endsAt} />}
+      {room && <ClassTimer room={room} leads={canModerate && role === "tutor"} />}
       {canPublish && (
         <>
-          <Button
-            label={micOn ? "Mute" : "Unmute"}
-            icon={micOn ? <Mic aria-hidden size={16} /> : <MicOff aria-hidden size={16} />}
-            active={micOn}
-            disabled={!connected}
-            onClick={onToggleMic}
-          />
+          {!compact && (
+            <Button
+              label={micOn ? "Mute" : "Unmute"}
+              icon={micOn ? <Mic aria-hidden size={16} /> : <MicOff aria-hidden size={16} />}
+              active={micOn}
+              disabled={!connected}
+              onClick={onToggleMic}
+            />
+          )}
           {/* Absent rather than disabled in low-bandwidth mode, for the same
               reason an observer has no publish buttons: the switch beside
               "Leave" is the way back to video, and it says so. */}
-          {!lowBandwidth && (
+          {!compact && !lowBandwidth && (
             <Button
               label={camOn ? "Stop video" : "Start video"}
               icon={camOn ? <Video aria-hidden size={16} /> : <VideoOff aria-hidden size={16} />}
@@ -162,7 +207,7 @@ export function Controls({
             * visible, because the one thing the browser will not tell them is
             * what their notifications look like to a fourteen-year-old.
             */}
-          {canShare && (
+          {!compact && canShare && (
             <Button
               label={sharing ? "Stop sharing" : "Share an app"}
               icon={sharing ? <MonitorOff aria-hidden size={16} /> : <MonitorUp aria-hidden size={16} />}
@@ -176,7 +221,7 @@ export function Controls({
               }
             />
           )}
-          {onToggleHand && (
+          {!compact && onToggleHand && (
             <Button
               label={handUp ? "Lower hand" : "Raise hand"}
               icon={<Hand aria-hidden size={16} />}
@@ -185,10 +230,11 @@ export function Controls({
               onClick={onToggleHand}
             />
           )}
+          {room && role === "student" && <Signals room={room} connected={connected} onLost={onLost} />}
         </>
       )}
 
-      {!canPublish && (
+      {!compact && !canPublish && (
         <p className="px-2 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
           You are observing this class. The room cannot see or hear you.
         </p>
@@ -201,19 +247,22 @@ export function Controls({
         * Said in words while it is on, because the tiles alone would read
         * "Camera off" for cameras that are on and simply not being sent.
         */}
-      <Button
-        label="Low bandwidth"
-        toggle
-        icon={<Gauge aria-hidden size={16} />}
-        active={lowBandwidth}
-        onClick={onToggleLowBandwidth}
-        title={
-          lowBandwidth
-            ? "On: no camera video in or out, so audio and the board stay smooth. Press to switch video back on."
-            : "Turn camera video off in both directions if the lesson stutters. Audio and the board are unaffected."
-        }
-      />
-      {lowBandwidth &&
+      {!compact && (
+        <Button
+          label="Low bandwidth"
+          toggle
+          icon={<Gauge aria-hidden size={16} />}
+          active={lowBandwidth}
+          onClick={onToggleLowBandwidth}
+          title={
+            lowBandwidth
+              ? "On: no camera video in or out, so audio and the board stay smooth. Press to switch video back on."
+              : "Turn camera video off in both directions if the lesson stutters. Audio and the board are unaffected."
+          }
+        />
+      )}
+      {!compact &&
+        lowBandwidth &&
         (autoLowBandwidth ? (
           <p role="status" className="px-2 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
             Switched to audio and board because your connection dropped.{" "}
@@ -227,11 +276,12 @@ export function Controls({
           </p>
         ))}
 
-      <span className="mx-1 hidden h-6 w-px sm:block" style={{ background: "var(--ac-line)" }} />
+      {!compact && <span className="mx-1 hidden h-6 w-px sm:block" style={{ background: "var(--ac-line)" }} />}
 
-      <Button label="Leave" icon={<LogOut aria-hidden size={16} />} onClick={onLeave} />
+      {!compact && <Button label="Leave" icon={<LogOut aria-hidden size={16} />} onClick={onLeave} />}
 
-      {canModerate &&
+      {!compact &&
+        canModerate &&
         (confirmEnd ? (
           <span className="flex items-center gap-2">
             <span className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
@@ -252,6 +302,137 @@ export function Controls({
         ) : (
           <Button label="End class" icon={<PhoneOff aria-hidden size={16} />} danger onClick={() => setConfirmEnd(true)} />
         ))}
+    </div>
+  );
+}
+
+/** How long "Your tutor has been told" stays, which is also how long before "I'm lost" can be pressed again. */
+const TOLD_MS = 5_000;
+
+/**
+ * A student's two ways to say how the lesson is landing without interrupting it.
+ *
+ * "Got it" floats on the tutor's screen and is kept nowhere. "I'm lost" is a
+ * doubt: it raises the tutor's Doubts badge and goes into the class record with
+ * the board, so it is pinned by `SidePanel` like any typed one, retries and all.
+ */
+function Signals({ room, connected, onLost }: { room: Room; connected: boolean; onLost?: () => void }) {
+  const [sent, setSent] = useState(false);
+  const [told, setTold] = useState(false);
+
+  useEffect(() => {
+    if (!sent) return;
+    const again = window.setTimeout(() => setSent(false), GOT_IT_EVERY_MS);
+    return () => window.clearTimeout(again);
+  }, [sent]);
+  useEffect(() => {
+    if (!told) return;
+    const again = window.setTimeout(() => setTold(false), TOLD_MS);
+    return () => window.clearTimeout(again);
+  }, [told]);
+
+  return (
+    <>
+      <Button
+        label={sent ? "Sent" : "Got it"}
+        icon={<ThumbsUp aria-hidden size={16} />}
+        disabled={!connected || sent}
+        title="Tell your tutor you understood"
+        onClick={() => {
+          say(room, SIGNAL_TOPIC, GOT_IT);
+          setSent(true);
+        }}
+      />
+      {onLost && (
+        <Button
+          label="I'm lost"
+          icon={<CircleQuestionMark aria-hidden size={16} />}
+          disabled={!connected || told}
+          title="Tell your tutor you are lost. It is kept as a doubt, with the board as it is now."
+          onClick={() => {
+            onLost();
+            setTold(true);
+          }}
+        />
+      )}
+      {told && (
+        <p role="status" className="px-2 text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-2)" }}>
+          Your tutor has been told.
+        </p>
+      )}
+    </>
+  );
+}
+
+/** How long a "Got it" floats on the tutor's screen. */
+const GOT_IT_SHOWN_MS = 3_500;
+
+/** "Asha got it", "Asha and Ben got it", "Asha, Ben and 3 others got it". */
+function gotItLine(names: readonly string[]): string {
+  if (names.length === 1) return `${names[0]} got it`;
+  if (names.length <= 3) return `${names.slice(0, -1).join(", ")} and ${names.at(-1)} got it`;
+  return `${names.slice(0, 2).join(", ")} and ${names.length - 2} others got it`;
+}
+
+/**
+ * The students' "Got it", floating over the tutor's bar for a few seconds.
+ *
+ * One line however many say it, so a class answering at once is a sentence and
+ * not a column over the board. Taken only from a student's seat, by the role
+ * signed into their token, and once in three seconds from each, whatever their
+ * browser does.
+ */
+function GotIt({ room }: { room: Room }) {
+  const [shown, setShown] = useState<{ identity: string; name: string }[]>([]);
+
+  useEffect(() => {
+    const last = new Map<string, number>();
+    const timers = new Set<number>();
+    const onData = (
+      payload: Uint8Array,
+      participant?: { identity?: string; name?: string; attributes?: Readonly<Record<string, string>> },
+      _kind?: unknown,
+      topic?: string,
+    ) => {
+      const identity = participant?.identity;
+      if (topic !== SIGNAL_TOPIC || !identity || !fromStudent(participant)) return;
+      let body: unknown;
+      try {
+        body = JSON.parse(new TextDecoder().decode(payload));
+      } catch {
+        return;
+      }
+      if (!isGotIt(body)) return;
+      const now = Date.now();
+      if (now - (last.get(identity) ?? -Infinity) < GOT_IT_EVERY_MS) return;
+      last.set(identity, now);
+
+      const one = { identity, name: participant?.name?.trim().split(/\s+/)[0] || "A student" };
+      setShown((list) => [...list.filter((other) => other.identity !== identity), one]);
+      const timer = window.setTimeout(() => {
+        timers.delete(timer);
+        setShown((list) => list.filter((other) => other !== one));
+      }, GOT_IT_SHOWN_MS);
+      timers.add(timer);
+    };
+
+    room.on(RoomEvent.DataReceived, onData);
+    return () => {
+      room.off(RoomEvent.DataReceived, onData);
+      for (const timer of timers) window.clearTimeout(timer);
+    };
+  }, [room]);
+
+  if (shown.length === 0) return null;
+  return (
+    <div role="status" className="pointer-events-none absolute inset-x-0 bottom-full z-30 mb-2 flex justify-center px-2">
+      <p
+        className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[length:var(--ac-text-sm)] font-semibold motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2"
+        style={{ borderColor: "var(--ac-line)", background: "var(--ac-ok-50)", color: "var(--ac-ink)" }}
+      >
+        <ThumbsUp aria-hidden size={16} />
+        {gotItLine(shown.map((one) => one.name))}
+      </p>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { ResourcesGrid } from "@/components/home/ResourcesGrid";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -159,6 +160,8 @@ export default async function IgcseCityPage({ params }: IgcseCityPageProps) {
           </div>
         </div>
       </section>
+
+      <ResourcesGrid topic={"IGCSE"} />
 
       <section className="border-y border-border/20 bg-background py-4">
         <div className="container mx-auto grid grid-cols-2 gap-4 px-4 md:grid-cols-4 md:px-6">

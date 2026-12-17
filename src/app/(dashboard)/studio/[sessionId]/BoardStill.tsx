@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useState, useTransition } from "react";
 
+import type { Paper } from "@/lib/studio/pages";
 import { formatClassTime, viewerTimeZone } from "@/lib/student/timezone";
 
 import { loadBoardStillAction } from "./still-actions";
@@ -54,11 +55,14 @@ export function BoardStill({
   sessionId,
   snapshotId,
   label = "Show the board",
+  paper,
 }: {
   /** The class it was saved in. The action re-checks the viewer against it. */
   sessionId: string;
   snapshotId: string;
   label?: string;
+  /** The page's paper, from its `page.paper` event, when the still is of a known page. */
+  paper?: Paper;
 }) {
   const [elements, setElements] = useState<unknown[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -87,7 +91,7 @@ export function BoardStill({
             className="h-90 w-full min-w-0 overflow-hidden rounded-[var(--ac-radius-sm)] border"
             style={{ borderColor: "var(--ac-line)" }}
           >
-            <BoardCanvas elements={elements} />
+            <BoardCanvas elements={elements} paper={paper} sessionId={sessionId} />
           </div>
         )}
         <div>

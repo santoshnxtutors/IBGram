@@ -1,10 +1,13 @@
 "use client";
 
 import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useRef, useState } from "react";
+import { ImagePlus } from "lucide-react";
 import { type Room, RoomEvent } from "livekit-client";
 
 import { MAX_MESSAGE_BYTES } from "@/lib/studio/board";
 import { mayAnnotate } from "@/lib/studio/pages";
+
+import { type PutOnBoard, boardPicture } from "./board-picture";
 
 /**
  * Drawing on top of a screen share.
@@ -23,14 +26,21 @@ import { mayAnnotate } from "@/lib/studio/pages";
  * canvas: the button that turns annotation back on cannot be inside the thing
  * that is switched off.
  *
- * ## Coordinates are fractions of the frame, not pixels
+ * ## Coordinates are fractions of the picture, not pixels
  *
  * The two people have different window sizes. A mark stored in pixels lands
  * somewhere else on the other screen — which, for a feature whose entire
  * purpose is pointing at a specific line of a PDF, makes it worse than
- * useless. Everything on the wire is 0…1 of the share's own box, rounded to
+ * useless. Everything on the wire is 0…1 of the shared picture, rounded to
  * four places because more is smaller than a pixel on a 4K display and costs
  * bytes on the data channel.
+ *
+ * Of the picture, not of the stage it sits in: a share is letterboxed
+ * (`object-contain` in `VideoTile`), by a different amount in every window
+ * shape, so a fraction of the stage pointed at different lines on the two
+ * screens. The canvas covers the picture alone, measured from the video's
+ * own size, and is measured again when either the window or the picture
+ * changes shape.
  *
  * ## Whose mark is whose is decided by the receiver
  *
@@ -46,6 +56,12 @@ import { mayAnnotate } from "@/lib/studio/pages";
  * One action, its own topic, its own state. The board is the subject of the
  * lesson and lives in `Board.tsx` on topic `"board"`; wiping a scribble off a
  * screen share must never be able to wipe the lesson's working.
+ *
+ * ## Putting the share on the board
+ *
+ * The tutor's "Put on the board" takes the frame the stage's video is showing,
+ * without the marks, onto a new board page to write on: a worked question in
+ * an app becomes working the class keeps.
  */
 
 const TOPIC = "annotate";
@@ -70,9 +86,27 @@ type Props = {
    * the second check at the place a UI bug would bypass.
    */
   canAnnotate: boolean;
+  /**
+   * The tutor's, and only while the stage shows a share: never a camera
+   * spotlit over one. A frame of the share onto a new board page.
+   */
+  onPutOnBoard?: PutOnBoard;
 };
 
 const round = (value: number) => Math.round(value * 1e4) / 1e4;
+
+/** Where a `width` × `height` picture shows inside a `box` it is fitted to without cropping. */
+function fitted(box: { width: number; height: number }, width: number, height: number) {
+  // Before the first frame the picture has no size yet; `resize` measures again when it has.
+  if (!width || !height) return { left: 0, top: 0, width: box.width, height: box.height };
+  const scale = Math.min(box.width / width, box.height / height);
+  return {
+    left: (box.width - width * scale) / 2,
+    top: (box.height - height * scale) / 2,
+    width: width * scale,
+    height: height * scale,
+  };
+}
 
 /** Read an incoming frame, or drop it. One bad packet must never throw. */
 function parseFrame(raw: unknown): { clear: true } | { stroke: Omit<Stroke, "mine"> } | null {
@@ -101,31 +135,63 @@ function parseFrame(raw: unknown): { clear: true } | { stroke: Omit<Stroke, "min
   return { stroke: { id, points } };
 }
 
-export function Annotate({ room, canAnnotate }: Props) {
+export function Annotate({ room, canAnnotate, onPutOnBoard }: Props) {
   const [on, setOn] = useState(false);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
 
   const canvas = useRef<HTMLCanvasElement | null>(null);
   /** The stroke being drawn right now. Kept out of state: see `extend`. */
   const drawing = useRef<Stroke | null>(null);
-  const [box, setBox] = useState({ width: 0, height: 0 });
+  /** The shared picture, in this layer's own pixels: where the canvas goes. */
+  const [box, setBox] = useState({ left: 0, top: 0, width: 0, height: 0 });
+  /** The stage's video, and whether it has a frame yet to put on the board. */
+  const stageVideo = useRef<HTMLVideoElement | null>(null);
+  const [framed, setFramed] = useState(false);
 
   const active = mayAnnotate(on, canAnnotate);
 
   /* ----------------------------------------------------------------- the box */
 
   useEffect(() => {
-    const element = canvas.current;
-    if (!element) return;
+    const layer = canvas.current?.parentElement;
+    if (!layer) return;
+    // The stage's video, beside this layer: see "Of the picture" above.
+    const video = layer.parentElement?.querySelector("video") ?? null;
+    stageVideo.current = video;
     const measure = () => {
-      const rect = element.getBoundingClientRect();
-      setBox({ width: Math.round(rect.width), height: Math.round(rect.height) });
+      // Until the share's first frame has arrived there is nothing to put on the board.
+      setFramed(Boolean(video && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.videoWidth > 0));
+      const outer = layer.getBoundingClientRect();
+      const frame = video?.getBoundingClientRect() ?? outer;
+      // A camera put on the stage over a share is cropped to fill it, not letterboxed.
+      const picture =
+        video && getComputedStyle(video).objectFit === "contain"
+          ? fitted(frame, video.videoWidth, video.videoHeight)
+          : { left: 0, top: 0, width: frame.width, height: frame.height };
+      const next = {
+        left: Math.round(frame.left - outer.left + picture.left),
+        top: Math.round(frame.top - outer.top + picture.top),
+        width: Math.round(picture.width),
+        height: Math.round(picture.height),
+      };
+      // The same box is no change: a new object would repaint the canvas for
+      // every resize event the video fires, a simulcast layer change included.
+      setBox((was) =>
+        was.left === next.left && was.top === next.top && was.width === next.width && was.height === next.height
+          ? was
+          : next,
+      );
     };
     measure();
     const observer = new ResizeObserver(measure);
-    observer.observe(element);
+    observer.observe(layer);
+    if (video) observer.observe(video);
+    // The sharer resizing the window they share, or the picture arriving or going.
+    const changes = ["resize", "loadedmetadata", "loadeddata", "emptied"];
+    for (const change of changes) video?.addEventListener(change, measure);
     return () => {
       observer.disconnect();
+      for (const change of changes) video?.removeEventListener(change, measure);
     };
   }, []);
 
@@ -139,7 +205,14 @@ export function Annotate({ room, canAnnotate }: Props) {
     return token || style.color;
   }, []);
 
-  /** Repaint everything. Only on a change of the stroke set or the box size. */
+  /**
+   * Repaint everything. Only on a change of the stroke set or the box size.
+   *
+   * The stroke being drawn too, though it is not in `strokes` until the pen
+   * lifts: the stage resizing under the pen (the sharer's speaking ring is a
+   * thicker border), or a mark arriving from the other side, would otherwise
+   * wipe the half of it already drawn.
+   */
   useEffect(() => {
     const element = canvas.current;
     const context = element?.getContext("2d");
@@ -150,7 +223,7 @@ export function Annotate({ room, canAnnotate }: Props) {
     context.lineCap = "round";
     context.lineJoin = "round";
 
-    for (const stroke of strokes) {
+    for (const stroke of drawing.current ? [...strokes, drawing.current] : strokes) {
       context.strokeStyle = pen(element, stroke.mine);
       context.beginPath();
       stroke.points.forEach(([x, y], index) => {
@@ -277,6 +350,11 @@ export function Annotate({ room, canAnnotate }: Props) {
     send({ clear: true });
   }, [send]);
 
+  const putOnBoard = useCallback(() => {
+    const video = stageVideo.current;
+    if (video && onPutOnBoard) onPutOnBoard(boardPicture(video, video.videoWidth, video.videoHeight), "Shared screen");
+  }, [onPutOnBoard]);
+
   /* -------------------------------------------------------------------- view */
 
   return (
@@ -293,8 +371,12 @@ export function Annotate({ room, canAnnotate }: Props) {
         onPointerMove={extend}
         onPointerUp={finish}
         onPointerCancel={finish}
-        className="h-full w-full"
+        className="absolute"
         style={{
+          left: box.left,
+          top: box.top,
+          width: box.width,
+          height: box.height,
           pointerEvents: active ? "auto" : "none",
           // Without this a drag scrolls the page on a touch screen instead of
           // drawing.
@@ -306,7 +388,7 @@ export function Annotate({ room, canAnnotate }: Props) {
       />
 
       {canAnnotate ? (
-        <div className="pointer-events-auto absolute right-2 top-2 flex gap-2">
+        <div className="pointer-events-auto absolute right-2 top-2 flex max-w-[calc(100%-1rem)] flex-wrap justify-end gap-2">
           <button
             type="button"
             onClick={() => setOn((current) => !current)}
@@ -338,6 +420,24 @@ export function Annotate({ room, canAnnotate }: Props) {
               Clear marks
             </button>
           ) : null}
+
+          {onPutOnBoard && (
+            <button
+              type="button"
+              onClick={putOnBoard}
+              disabled={!framed}
+              title={
+                framed
+                  ? "Put what the shared screen shows now on a new board page, to write on"
+                  : "The shared screen has not shown a picture yet"
+              }
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-[var(--ac-radius-sm)] border px-3 text-[length:var(--ac-text-sm)] font-semibold disabled:opacity-60"
+              style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface)", color: "var(--ac-ink)" }}
+            >
+              <ImagePlus aria-hidden size={16} />
+              Put on the board
+            </button>
+          )}
 
           <p className="sr-only" role="status">
             {active

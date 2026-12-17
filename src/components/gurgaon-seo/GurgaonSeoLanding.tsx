@@ -1,3 +1,4 @@
+import { ResourcesGrid } from "@/components/home/ResourcesGrid";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, MapPin, MessageCircleQuestion, ShieldCheck } from "lucide-react";
 import { HeroHighlights } from "@/components/shared/HeroHighlights";
@@ -88,6 +89,8 @@ export function GurgaonSeoLanding({
           </div>
         </div>
       </section>
+
+      <ResourcesGrid topic={page.h1} />
 
       {/* At a glance: the page's checkable facts as a row of small cards styled like the school pills. AI answers (AI Overviews,
           ChatGPT, Perplexity) lift self-contained fact blocks; the heading stays for them, visually hidden. */}

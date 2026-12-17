@@ -1,116 +1,221 @@
 import Link from "next/link";
-import type { ComponentType } from "react";
-import { BookOpenCheck, FileStack, FolderOpen, MessageSquare, Target, Timer } from "lucide-react";
+import { redirect } from "next/navigation";
+import { ArrowRight, FolderOpen, Library as LibraryIcon } from "lucide-react";
 
-import { PageTitle, Section, studentButton } from "@/components/student";
+import "@/components/resources/resources.css";
+import { EmptyInvite, NotMigrated, PageTitle, Section, Timestamp, TrackMeter, studentButton } from "@/components/student";
+import { PriceTag } from "@/components/resources/Catalogue";
+import { EndsSoon, MarkCircle, OwnedCover, ShelfCover, bandLine, paperFacts, shortTitle } from "@/components/resources/Cover";
+import { getServerUser } from "@/lib/auth/server";
+import { libraryOf, type Library, type LibraryEntry } from "@/lib/resources/library";
+import type { PriceView } from "@/lib/resources/money";
+import { offeredPricesFor } from "@/lib/resources/pricing";
+import { KIND_LABEL, type CatalogueItem, type ResourceKind } from "@/lib/resources/types";
+import { loginPath } from "@/lib/return-to";
 
 /**
- * Resources — the study library, announced before it exists.
- *
- * Test papers, mock exams, AI practice tests and revision notes are being
- * built. Until they are, this page says plainly what is coming and points at
- * what already works: the files tutors share (on Classes) and asking a tutor
- * directly. Static on purpose — no data, no form, nothing to break.
+ * My Resources. It opens on one decision ("pick up where you left off", or
+ * "start here" when nothing is owned), then every owned paper as a cover with
+ * its score, then the rest of the shelf. Unowned items open the same workspace
+ * locked, with the Buy card, so buying never leaves the dashboard.
  */
 
-type Upcoming = {
-  title: string;
-  body: string;
-  icon: ComponentType<{ className?: string }>;
+const FIRST_STEP: Record<ResourceKind, string> = {
+  mock: "Sit it timed, like the real exam, or one question at a time in practice mode. Every part is marked the moment you finish.",
+  practice: "Answer one question at a time and check each as you go. Every part comes with a worked solution.",
+  bank: "Climb the ladder one rung at a time. Passing a rung opens the next.",
+  toolkit: "Work through the criteria one by one, then estimate your mark.",
+  planner: "Enter your exam dates and weekly hours, and the plan builds itself week by week.",
+  pass: "Everything on the shelf is open to you.",
 };
 
-const UPCOMING: Upcoming[] = [
-  {
-    title: "Test papers",
-    body: "Exam-style papers for every subject and level, sorted by topic, with full mark schemes so you can check your own work.",
-    icon: FileStack,
-  },
-  {
-    title: "Mock exams",
-    body: "Complete papers sat to real exam timing. Do one before your exams and the real thing will feel familiar.",
-    icon: Timer,
-  },
-  {
-    title: "AI practice tests",
-    body: "Short tests that adjust to you: more practice where you slip, less where you are solid. Marked straight away, with feedback on every answer.",
-    icon: Target,
-  },
-  {
-    title: "Revision notes",
-    body: "Clear notes and formula sheets for each topic, written to the IB and IGCSE syllabuses.",
-    icon: BookOpenCheck,
-  },
-];
+function Lead({ item, entry, price }: { item: CatalogueItem; entry?: LibraryEntry; price?: Record<string, PriceView> }) {
+  const owned = Boolean(entry);
+  const started = Boolean(entry && (entry.sittings || entry.last));
+  const facts = paperFacts(item);
+  const href = `/student/resources/${item.slug}/`;
 
-function SoonChip() {
   return (
-    <span
-      className="inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-[length:var(--ac-text-xs)] font-bold"
-      style={{ background: "var(--ac-surface-2)", color: "var(--ac-navy-700)" }}
-    >
-      Coming soon
-    </span>
+    <section aria-labelledby="lead-heading" className="st-card grid min-w-0 overflow-hidden @2xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <div
+        className="flex min-w-0 flex-col gap-3 border-b-[3px] p-6 sm:p-7 @2xl:border-r-[3px] @2xl:border-b-0"
+        style={
+          owned
+            ? { background: "var(--st-hero)", color: "var(--st-hero-ink)", borderColor: "var(--st-go)" }
+            : { background: "var(--ac-surface-2)", color: "var(--ac-ink)", borderColor: "var(--ac-line-strong)" }
+        }
+      >
+        <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] opacity-80">{bandLine(item)}</span>
+        <span className="text-[26px] font-bold leading-tight" style={{ fontFamily: "var(--st-font-display)" }}>
+          {shortTitle(item)}
+        </span>
+        <span className="text-sm opacity-80">
+          {KIND_LABEL[item.kind]}
+          {facts ? ` · ${facts}` : ""}
+        </span>
+        {entry?.lastScore ? (
+          <span className="mt-auto self-end pt-3">
+            <MarkCircle {...entry.lastScore} large />
+          </span>
+        ) : null}
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-3 p-6 sm:p-7">
+        <h2 id="lead-heading" className="st-h2">
+          {!owned ? "Not sure where to start?" : started ? "Pick up where you left off" : "Start here"}
+        </h2>
+        <p style={{ color: "var(--ac-ink-2)" }}>
+          {!entry ? (
+            <>A mock paper is the quickest way to find your gaps: one sitting, every part marked, a worked solution for each.</>
+          ) : entry.sittings && entry.last ? (
+            <>
+              Your last sitting was <Timestamp value={entry.last} />
+              {entry.lastScore ? `, ${Math.round((entry.lastScore.score / entry.lastScore.max) * 100)}%` : ""}.
+            </>
+          ) : entry.last ? (
+            <>
+              Last saved <Timestamp value={entry.last} />.
+            </>
+          ) : (
+            FIRST_STEP[item.kind]
+          )}
+        </p>
+        {entry && entry.best !== null ? (
+          <div className="flex min-w-0 items-center gap-3">
+            <TrackMeter value={entry.best} tone={entry.best >= 70 ? "ok" : "info"} className="min-w-0 flex-1" />
+            <span className="shrink-0 text-sm font-semibold tabular-nums" style={{ color: "var(--ac-ink-2)" }}>
+              Best {entry.best}% · {entry.sittings} {entry.sittings === 1 ? "sitting" : "sittings"}
+            </span>
+          </div>
+        ) : null}
+        {entry && entry.endsInDays !== null ? (
+          <span>
+            <EndsSoon days={entry.endsInDays} />
+          </span>
+        ) : null}
+        <div className="mt-auto flex flex-wrap items-center gap-4 pt-2">
+          <Link href={href} {...studentButton(owned ? "go" : "primary")}>
+            {!owned ? "See inside" : started ? "Continue" : "Start"} <ArrowRight aria-hidden className="size-4" />
+          </Link>
+          {price ? <PriceTag prices={price} className="text-[15px] font-extrabold tabular-nums" /> : null}
+        </div>
+      </div>
+    </section>
   );
 }
 
-export default function StudentResourcesPage() {
+function PassBand({ pass, price }: { pass: CatalogueItem; price: Record<string, PriceView> }) {
+  return (
+    <Link
+      href={`/student/resources/${pass.slug}/`}
+      className="st-card st-card-link mb-4 flex min-w-0 flex-wrap items-center gap-x-6 gap-y-3 overflow-hidden p-5 sm:p-6"
+      style={{ borderColor: "var(--ac-navy-500)" }}
+    >
+      <span aria-hidden className="hidden h-12 w-1 shrink-0 rounded-full sm:block" style={{ background: "var(--st-go)" }} />
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="text-[18px] font-bold" style={{ color: "var(--ac-navy-900)", fontFamily: "var(--st-font-display)" }}>
+          Everything on the shelf, one payment
+        </span>
+        <span className="text-sm" style={{ color: "var(--ac-ink-2)" }}>
+          {pass.summary}
+        </span>
+      </span>
+      <span className="flex shrink-0 items-center gap-4">
+        <PriceTag prices={price} className="text-[15px] font-extrabold tabular-nums" />
+        <span className="inline-flex items-center gap-1.5 text-sm font-bold" style={{ color: "var(--ac-navy-500)" }}>
+          See the pass <ArrowRight aria-hidden className="size-4" />
+        </span>
+      </span>
+    </Link>
+  );
+}
+
+export default async function StudentResourcesPage() {
+  const user = await getServerUser();
+  if (!user) redirect(loginPath("/student/resources/"));
+
+  let lib: Library;
+  try {
+    lib = await libraryOf(user.id);
+  } catch {
+    return (
+      <div className="flex flex-col gap-7">
+        <PageTitle title="Resources" />
+        <NotMigrated what="Resources" />
+      </div>
+    );
+  }
+
+  const forSale = lib.pass ? [lib.pass, ...lib.more] : lib.more;
+  const prices = forSale.length ? await offeredPricesFor(forSale) : {};
+  // The lead card already shows the most recent one.
+  const rest = lib.owned.slice(1);
+  const shelfCount = lib.more.length + (lib.pass ? 1 : 0);
+
   return (
     <div className="@container flex flex-col gap-7 sm:gap-8">
       <PageTitle
-        eyebrow="Coming soon"
+        eyebrow={lib.hasPass ? "Your library · All-access pass" : "Your library"}
         title="Resources"
-        lede="Practice papers, full mock exams and AI practice tests for your IB and IGCSE subjects, all in one place. We are building them now, and each one appears here as soon as it is ready."
+        lede="Mock papers, practice tests, question banks and planners for IB and IGCSE. Final answers mark themselves, with a worked solution for every part."
+        actions={
+          shelfCount > 0 ? (
+            <a href="#shelf" {...studentButton("ghost")}>
+              Get more
+            </a>
+          ) : undefined
+        }
       />
 
-      <Section label="What is coming">
-        <ul className="grid gap-4 @xl:grid-cols-2">
-          {UPCOMING.map((item) => (
-            <li key={item.title} className="st-card flex min-w-0 flex-col p-5 sm:p-6">
-              <div className="flex items-start justify-between gap-3">
-                <span
-                  aria-hidden
-                  className="grid size-11 shrink-0 place-items-center rounded-[var(--ac-radius-sm)]"
-                  style={{ background: "var(--ac-surface-2)", color: "var(--ac-navy-500)" }}
-                >
-                  <item.icon className="size-5" />
-                </span>
-                <SoonChip />
-              </div>
-              <h3 className="st-h2 mt-4">{item.title}</h3>
-              <p className="mt-1.5" style={{ color: "var(--ac-ink-2)" }}>
-                {item.body}
-              </p>
-            </li>
-          ))}
-        </ul>
-      </Section>
+      {lib.empty ? (
+        <EmptyInvite title="The shelf is being stocked" icon={<LibraryIcon className="size-5" />}>
+          New papers and practice tests are on their way. Your tutors can share worksheets with you in the meantime.
+        </EmptyInvite>
+      ) : lib.resume ? (
+        <Lead item={lib.resume.item} entry={lib.resume} />
+      ) : lib.starter ? (
+        <Lead item={lib.starter} price={prices[lib.starter.slug]} />
+      ) : null}
 
-      <Section label="In the meantime">
-        <div className="grid gap-4 @xl:grid-cols-2">
-          <div className="st-card flex min-w-0 flex-col p-5 sm:p-6">
-            <span className="flex items-center gap-2.5 font-bold" style={{ color: "var(--ac-ink)" }}>
-              <FolderOpen aria-hidden className="size-5 shrink-0" style={{ color: "var(--ac-navy-500)" }} />
-              Files from your tutors
-            </span>
-            <p className="mt-1.5 flex-1" style={{ color: "var(--ac-ink-2)" }}>
-              Worksheets, notes and recordings your tutors share are already waiting for you on Classes.
-            </p>
-            <Link href="/student/schedule/#resources" {...studentButton("ghost", "mt-4 self-start")}>
-              Open shared files
-            </Link>
-          </div>
-          <div className="st-card flex min-w-0 flex-col p-5 sm:p-6">
-            <span className="flex items-center gap-2.5 font-bold" style={{ color: "var(--ac-ink)" }}>
-              <MessageSquare aria-hidden className="size-5 shrink-0" style={{ color: "var(--ac-navy-500)" }} />
-              Need practice on a topic now?
-            </span>
-            <p className="mt-1.5 flex-1" style={{ color: "var(--ac-ink-2)" }}>
-              Ask your tutor. They can set you questions or share a paper today.
-            </p>
-            <Link href="/student/messages" {...studentButton("ghost", "mt-4 self-start")}>
-              Message a tutor
-            </Link>
-          </div>
+      {rest.length > 0 && (
+        <Section label="Also yours" count={rest.length}>
+          <ul className="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3">
+            {rest.map((entry) => (
+              <li key={entry.item.id} className="min-w-0">
+                <OwnedCover entry={entry} />
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      {shelfCount > 0 && (
+        <Section label={lib.owned.length ? "Get more" : "The shelf"} id="shelf" count={shelfCount}>
+          {lib.pass ? <PassBand pass={lib.pass} price={prices[lib.pass.slug] ?? {}} /> : null}
+          {lib.more.length > 0 && (
+            <ul className="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3">
+              {lib.more.map((item) => (
+                <li key={item.id} className="min-w-0">
+                  <ShelfCover
+                    item={item}
+                    price={<PriceTag prices={prices[item.slug] ?? {}} className="text-[15px] font-extrabold tabular-nums" />}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+      )}
+
+      <Section label="From your tutors">
+        <div className="st-card flex min-w-0 flex-wrap items-center gap-4 p-5 sm:p-6">
+          <FolderOpen aria-hidden className="size-5 shrink-0" style={{ color: "var(--ac-navy-500)" }} />
+          <p className="min-w-0 flex-1" style={{ color: "var(--ac-ink-2)" }}>
+            Worksheets, notes and recordings your tutors share are on Classes.
+          </p>
+          <Link href="/student/schedule/#resources" {...studentButton("ghost")}>
+            Open shared files
+          </Link>
         </div>
       </Section>
     </div>

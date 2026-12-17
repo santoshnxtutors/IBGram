@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type Room, RoomEvent } from "livekit-client";
+import { MicOff } from "lucide-react";
 
 import { CHANNEL_TOPIC, type HandState, handQueue, parseMessage } from "@/lib/studio/channel";
 import { roomKey } from "@/lib/studio/keys";
+import { reloadIfDeployed } from "@/lib/studio/poll";
 import {
   MODERATION_TOPIC,
   type ModerationMessage,
@@ -18,7 +20,7 @@ import {
 } from "@/lib/studio/moderation";
 
 import { recordChannelAction } from "./actions";
-import { muteParticipantAction, spotlightAction } from "./poll-actions";
+import { muteParticipantAction, muteStudentsAction, spotlightAction } from "./poll-actions";
 import { useKeptSignals } from "./useKeptSignals";
 import { say, useRetell } from "./useRetell";
 
@@ -183,6 +185,35 @@ export function HandQueue({
     [roomId, me, role, canModerate],
   );
 
+  /** What the last "Mute students" did, in a number, until it would no longer be true. */
+  const [muteNote, setMuteNote] = useState<string | null>(null);
+  const [muting, setMuting] = useState(false);
+
+  // Everybody but the tutors, at the SFU. Who is a tutor is the server's to
+  // decide from the room's rows; this browser is told nobody's role. Null is
+  // a class nobody could ask, never a quiet one.
+  const muteStudents = useCallback(async () => {
+    setMuting(true);
+    const count = await muteStudentsAction({ roomId }).catch((failure: unknown) => {
+      reloadIfDeployed(failure);
+      return null;
+    });
+    setMuting(false);
+    setMuteNote(
+      count === null
+        ? "Could not reach the class to mute it. Try again."
+        : count === 0
+          ? "No microphone needed muting."
+          : `Muted ${count} ${count === 1 ? "person" : "people"}. They can unmute themselves.`,
+    );
+  }, [roomId]);
+
+  useEffect(() => {
+    if (!muteNote) return;
+    const gone = window.setTimeout(() => setMuteNote(null), 6_000);
+    return () => window.clearTimeout(gone);
+  }, [muteNote]);
+
   const queue = handQueue(hands);
   const first = queue[0];
 
@@ -268,6 +299,24 @@ export function HandQueue({
           >
             The room
           </h2>
+
+          <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2" style={{ borderColor: "var(--ac-line)" }}>
+            <button
+              type="button"
+              onClick={() => void muteStudents()}
+              disabled={muting || !others.some((peer) => !peer.muted)}
+              className="inline-flex items-center gap-1.5 rounded-[var(--ac-radius-sm)] border px-3 text-[length:var(--ac-text-xs)] font-semibold disabled:opacity-40"
+              style={{ minHeight: 44, borderColor: "var(--ac-line-strong)", color: "var(--ac-ink)" }}
+            >
+              <MicOff aria-hidden size={14} />
+              {muting ? "Muting…" : "Mute students"}
+            </button>
+            {muteNote && (
+              <p role="status" className="text-[length:var(--ac-text-xs)]" style={{ color: "var(--ac-ink-2)" }}>
+                {muteNote}
+              </p>
+            )}
+          </div>
 
           <ul className="flex flex-col">
             {others.length === 0 && (

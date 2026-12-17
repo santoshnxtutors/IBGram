@@ -214,8 +214,9 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
           <div style={LABEL}>What this is for</div>
           <div style={{ ...ROW, borderBottom: "1px solid var(--ac-line)" }}>
             <span>
-              {packageLabel ?? `${invoice.kind} charge`}
-              {invoice.notes ? ` — ${invoice.notes}` : ""}
+              {invoice.kind === "resource"
+                ? (invoice.notes ?? "IBGram Resources")
+                : `${packageLabel ?? `${invoice.kind} charge`}${invoice.notes ? ` — ${invoice.notes}` : ""}`}
             </span>
             <span className="ac-num tabular-nums">{formatMoney(net, invoice.currency)}</span>
           </div>

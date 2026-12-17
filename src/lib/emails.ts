@@ -30,12 +30,12 @@ export function tutorCredentialsEmail(input: { name: string; email: string; pass
 
   const html = emailLayout(
     "Your IB Gram tutor account is ready",
-    p(`Hi ${firstName},`) +
+    p(`Hi ${esc(firstName)},`) +
       p("We've created your tutor account on IB Gram. You can sign in now and your profile goes live as soon as you've reviewed it.") +
       `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:18px 0;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;">
          <tr><td style="padding:16px 18px;">
            <p style="margin:0 0 8px;font-size:13px;color:#6b7280;text-transform:uppercase;letter-spacing:.5px;">Your login details</p>
-           <p style="margin:0 0 6px;font-size:15px;color:#111827;"><strong>Email:</strong> ${input.email}</p>
+           <p style="margin:0 0 6px;font-size:15px;color:#111827;"><strong>Email:</strong> ${esc(input.email)}</p>
            <p style="margin:0;font-size:15px;color:#111827;"><strong>Password:</strong> <code style="background:#eef2f7;padding:2px 6px;border-radius:4px;">${esc(input.password)}</code></p>
          </td></tr>
        </table>` +
@@ -69,12 +69,12 @@ export function studentCredentialsEmail(input: { name: string; email: string; pa
 
   const html = emailLayout(
     "Your IB Gram student account is ready",
-    p(`Hi ${firstName},`) +
+    p(`Hi ${esc(firstName)},`) +
       p("The IB Gram team has set up your student account. Sign in to see your tutors, book demo classes and chat with them.") +
       `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:18px 0;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;">
          <tr><td style="padding:16px 18px;">
            <p style="margin:0 0 8px;font-size:13px;color:#6b7280;text-transform:uppercase;letter-spacing:.5px;">Your login details</p>
-           <p style="margin:0 0 6px;font-size:15px;color:#111827;"><strong>Email:</strong> ${input.email}</p>
+           <p style="margin:0 0 6px;font-size:15px;color:#111827;"><strong>Email:</strong> ${esc(input.email)}</p>
            <p style="margin:0;font-size:15px;color:#111827;"><strong>Password:</strong> <code style="background:#eef2f7;padding:2px 6px;border-radius:4px;">${esc(input.password)}</code></p>
          </td></tr>
        </table>` +
@@ -122,7 +122,7 @@ export function demoScheduledEmail(input: {
     ? `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:18px 0;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;">
          <tr><td style="padding:16px 18px;">
            <p style="margin:0 0 8px;font-size:13px;color:#6b7280;text-transform:uppercase;letter-spacing:.5px;">Your new account</p>
-           <p style="margin:0 0 6px;font-size:15px;color:#111827;"><strong>Email:</strong> ${input.credentials.email}</p>
+           <p style="margin:0 0 6px;font-size:15px;color:#111827;"><strong>Email:</strong> ${esc(input.credentials.email)}</p>
            <p style="margin:0;font-size:15px;color:#111827;"><strong>Password:</strong> <code style="background:#eef2f7;padding:2px 6px;border-radius:4px;">${esc(input.credentials.password)}</code></p>
          </td></tr>
        </table>` +
@@ -131,7 +131,7 @@ export function demoScheduledEmail(input: {
 
   const html = emailLayout(
     "Your demo class is scheduled",
-    p(`Hi ${input.recipientName.split(" ")[0]},`) +
+    p(`Hi ${esc(input.recipientName.split(" ")[0])},`) +
       p(`A demo class ${withWhom} has been scheduled for you.`) +
       `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:18px 0;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;">
          <tr><td style="padding:16px 18px;">
@@ -181,7 +181,7 @@ export function newMessageEmail(input: {
   const who = input.senderRole === "tutor" ? "your tutor" : "your student";
   const html = emailLayout(
     `New message from ${esc(input.senderName)}`,
-    p(`Hi ${input.recipientName.split(" ")[0]},`) +
+    p(`Hi ${esc(input.recipientName.split(" ")[0])},`) +
       p(`You have a new message from ${who}, <strong>${esc(input.senderName)}</strong>.`) +
       `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:18px 0;background:#f9fafb;border-left:3px solid #0f766e;border-radius:6px;">
          <tr><td style="padding:14px 18px;">
@@ -223,7 +223,7 @@ export function chatUnlockedEmail(input: {
     ? `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:18px 0;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;">
          <tr><td style="padding:16px 18px;">
            <p style="margin:0 0 8px;font-size:13px;color:#6b7280;text-transform:uppercase;letter-spacing:.5px;">Your new account</p>
-           <p style="margin:0 0 6px;font-size:15px;color:#111827;"><strong>Email:</strong> ${input.credentials.email}</p>
+           <p style="margin:0 0 6px;font-size:15px;color:#111827;"><strong>Email:</strong> ${esc(input.credentials.email)}</p>
            <p style="margin:0;font-size:15px;color:#111827;"><strong>Password:</strong> <code style="background:#eef2f7;padding:2px 6px;border-radius:4px;">${esc(input.credentials.password)}</code></p>
          </td></tr>
        </table>` + p("Please change this password after your first login.")
@@ -231,7 +231,7 @@ export function chatUnlockedEmail(input: {
 
   const html = emailLayout(
     "Your tutor chat is open",
-    p(`Hi ${input.recipientName.split(" ")[0]},`) +
+    p(`Hi ${esc(input.recipientName.split(" ")[0])},`) +
       p(lead) +
       button(threadUrl, "Open the chat") +
       creds +
@@ -268,8 +268,8 @@ export function tutorProfileReminderEmail(input: { name: string; reminderNumber:
   const later = input.reminderNumber > 1;
 
   const opening = later
-    ? p(`Hi ${firstName}, your IB Gram tutor profile is still unfinished, so families searching for a tutor cannot see you yet.`)
-    : p(`Hi ${firstName},`) +
+    ? p(`Hi ${esc(firstName)}, your IB Gram tutor profile is still unfinished, so families searching for a tutor cannot see you yet.`)
+    : p(`Hi ${esc(firstName)},`) +
       p(
         `Thanks for signing up as a tutor on IB Gram${input.signedUpOn ? ` on ${input.signedUpOn}` : ""}. Your account is active, but you have not submitted your tutor profile yet — and until you do, you will not appear to families looking for a tutor.`,
       );

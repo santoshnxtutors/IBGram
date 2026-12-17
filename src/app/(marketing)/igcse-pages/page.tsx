@@ -1,3 +1,4 @@
+import { ResourcesGrid } from "@/components/home/ResourcesGrid";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
@@ -148,6 +149,8 @@ export default function IgcsePagesHubPage() {
           </div>
         </div>
       </section>
+
+      <ResourcesGrid topic={"IGCSE"} />
 
       {/* TRUST STATS */}
       <section className="border-y border-border/20 bg-background py-4">

@@ -26,9 +26,9 @@
  *
  * Two people adding a page at the same instant both compute `seq = max + 1`,
  * so they collide — and that is fine: the collision resolves on `id`, the same
- * way on both sides. What is NOT supported is dragging a page to a new
- * position; that needs a fractional `seq` between neighbours, which nothing
- * asks for yet.
+ * way on both sides. Pages inserted after the open one (an imported PDF's,
+ * `insertPages`) take fractional `seq`s between their neighbours'. What is NOT
+ * supported is dragging a page to a new position, which nothing asks for yet.
  *
  * ## Strokes do not travel on the page topic
  *
@@ -37,7 +37,7 @@
  * strokes over topic `"board"`, and a second copy of them on the page topic
  * would double the traffic on the phone connections §5.7.1 says the whole
  * architecture turns on — and would blow `MAX_MESSAGE_BYTES` on any page with
- * a real diagram on it. The page topic carries order and tags; that is all.
+ * a real diagram on it. The page topic carries order, tags and paper; that is all.
  *
  * Merging survives the strip for free: `reconcile(mine, [])` returns `mine`,
  * so a metadata-only update never erases the strokes it arrives without.
@@ -65,6 +65,42 @@ export type PageTag = {
   reference: string;
 };
 
+/**
+ * The colours a page can be. Real colours, not theme tokens: every screen
+ * paints the same one under the same ink, and a stroke drawn white for the
+ * blackboard has to stay readable wherever the page is shown again.
+ */
+export const PAPER_COLOURS = {
+  white: "#ffffff",
+  cream: "#fdf6e3",
+  blue: "#e7f5ff",
+  green: "#254b38",
+  black: "#121212",
+} as const;
+
+export type PaperColour = keyof typeof PAPER_COLOURS;
+
+/** What a page is written on: ruled as graph paper or plain, and its colour. */
+export type Paper = { style: "plain" | "graph"; colour: PaperColour };
+
+/** A page with no paper of its own: graph paper on white, the board's look before pages had one. */
+export const DEFAULT_PAPER: Paper = { style: "graph", colour: "white" };
+
+/** The pages white ink is for. */
+export function isDarkPaper(colour: PaperColour): boolean {
+  return colour === "green" || colour === "black";
+}
+
+/** Paper safe to show, whatever arrived: each half that is not one of ours is the default's. */
+export function normalisePaper(raw: unknown): Paper {
+  const candidate = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const colour = candidate.colour;
+  return {
+    style: candidate.style === "plain" ? "plain" : "graph",
+    colour: typeof colour === "string" && Object.hasOwn(PAPER_COLOURS, colour) ? (colour as PaperColour) : "white",
+  };
+}
+
 export type BoardPage = {
   id: string;
   version: number;
@@ -72,6 +108,14 @@ export type BoardPage = {
   /** Position in the rail. Not an index — see `sortPages`. */
   seq: number;
   tag: PageTag;
+  /** Versioned with the tag, so the class sees the page the tutor sees. None is `DEFAULT_PAPER`. */
+  paper?: Paper;
+  /**
+   * What the page was made from, on its tab: "Paper 2 · 3" for the third page
+   * of an imported PDF. Given when the page is made and never changed. Not a
+   * tag: the tag is what the recap and the lesson note print as taught.
+   */
+  name?: string;
   /** This page's own strokes. Never sent on the page topic — see `forWire`. */
   elements: BoardElement[];
   /**
@@ -97,6 +141,8 @@ export type Template = {
   id: string;
   name: string;
   tag: PageTag;
+  /** The page's paper, so a blackboard template comes back a blackboard. */
+  paper?: Paper;
   elements: BoardElement[];
   /** Receiver's clock, like `channel.ts` — a sender's clock can be set wrong. */
   savedAt: number;
@@ -118,6 +164,12 @@ export const MAX_TEMPLATES = 20;
 export const MAX_SUBJECT_LENGTH = 60;
 export const MAX_REFERENCE_LENGTH = 120;
 export const MAX_TEMPLATE_NAME_LENGTH = 60;
+export const MAX_PAGE_NAME_LENGTH = 60;
+
+/** A page's name as it may be stored and shown, whatever arrived. Empty is none. */
+export function normaliseName(raw: unknown): string {
+  return typeof raw === "string" ? raw.trim().slice(0, MAX_PAGE_NAME_LENGTH) : "";
+}
 
 /** The blank tag, so "untagged" is one shape everywhere instead of two. */
 export const NO_TAG: PageTag = { subject: "", reference: "" };
@@ -209,7 +261,7 @@ export function pageNumber(pages: readonly BoardPage[], id: string): number {
  */
 export function addPage(
   pages: readonly BoardPage[],
-  page: { id: string; versionNonce: number; tag?: PageTag; elements?: readonly BoardElement[] },
+  page: { id: string; versionNonce: number; tag?: PageTag; paper?: Paper; elements?: readonly BoardElement[] },
 ): BoardPage[] {
   // At the ceiling the add is a no-op rather than an error: the caller is a
   // tutor mid-lesson, and there is nothing useful for them to do about it.
@@ -226,8 +278,48 @@ export function addPage(
       versionNonce: page.versionNonce,
       seq,
       tag: normaliseTag(page.tag),
+      ...(page.paper ? { paper: normalisePaper(page.paper) } : {}),
       elements: page.elements ? [...page.elements] : [],
     },
+  ]);
+}
+
+/**
+ * Add pages straight after `afterId`, in the order given: an imported PDF's
+ * pages go after the page the tutor is on, not at the end of the lesson.
+ *
+ * Their `seq`s are spread evenly between that page's and the next one's,
+ * which every screen sorts the same way; after the last page they simply
+ * count on. A page that is not there is the end of the rail. As many as fit
+ * under `MAX_PAGES` are added, the first ones first.
+ */
+export function insertPages(
+  pages: readonly BoardPage[],
+  afterId: string,
+  added: readonly { id: string; versionNonce: number; name?: string }[],
+): BoardPage[] {
+  const shown = visiblePages(pages);
+  const fresh = added
+    .filter(({ id }) => !pages.some((page) => page.id === id))
+    .slice(0, Math.max(0, MAX_PAGES - shown.length));
+  const at = shown.findIndex((page) => page.id === afterId);
+  const from = at === -1 ? pages.reduce((high, page) => Math.max(high, page.seq), 0) : shown[at]!.seq;
+  const to = (at === -1 ? undefined : shown[at + 1]?.seq) ?? from + fresh.length + 1;
+  const step = (to - from) / (fresh.length + 1);
+  return sortPages([
+    ...pages,
+    ...fresh.map(({ id, versionNonce, name }, index) => {
+      const named = normaliseName(name);
+      return {
+        id,
+        version: 1,
+        versionNonce,
+        seq: from + step * (index + 1),
+        tag: { ...NO_TAG },
+        ...(named ? { name: named } : {}),
+        elements: [],
+      };
+    }),
   ]);
 }
 
@@ -242,6 +334,22 @@ export function tagPage(
     pages.map((page) =>
       page.id === id
         ? { ...page, tag: normaliseTag(tag), version: page.version + 1, versionNonce }
+        : page,
+    ),
+  );
+}
+
+/** Change a page's paper. Bumps `version` like a tag, so the newest paper wins on every screen. */
+export function paperPage(
+  pages: readonly BoardPage[],
+  id: string,
+  paper: Paper,
+  versionNonce: number,
+): BoardPage[] {
+  return sortPages(
+    pages.map((page) =>
+      page.id === id
+        ? { ...page, paper: normalisePaper(paper), version: page.version + 1, versionNonce }
         : page,
     ),
   );
@@ -288,7 +396,7 @@ export function reconcilePages(
 
 /* -------------------------------------------------------------------- the wire */
 
-/** Page metadata for the data channel: order and tags, never the strokes. */
+/** Page metadata for the data channel: order, tags and paper, never the strokes. */
 export function forWire(pages: readonly BoardPage[]): BoardPage[] {
   return sortPages(pages).map((page) => ({ ...page, elements: [] }));
 }
@@ -349,6 +457,7 @@ export function parsePages(raw: unknown): BoardPage[] | null {
 
     const numbers = [candidate.version, candidate.versionNonce, candidate.seq];
     if (numbers.some((value) => typeof value !== "number" || !Number.isFinite(value))) return null;
+    const name = normaliseName(candidate.name);
 
     pages.push({
       id,
@@ -356,6 +465,9 @@ export function parsePages(raw: unknown): BoardPage[] | null {
       versionNonce: candidate.versionNonce as number,
       seq: candidate.seq as number,
       tag: normaliseTag(candidate.tag),
+      // Read like the tag rather than refused: a colour this screen does not know is no reason to lose the rail.
+      ...(candidate.paper === undefined ? {} : { paper: normalisePaper(candidate.paper) }),
+      ...(name ? { name } : {}),
       elements: [],
       ...(candidate.isDeleted === true ? { isDeleted: true as const } : {}),
     });
@@ -383,6 +495,7 @@ export function templateFrom(
     id: input.id,
     name,
     tag: page.tag,
+    ...(page.paper ? { paper: page.paper } : {}),
     // Deleted strokes are dropped for the same reason `forSnapshot` drops
     // them: a template is what the page looked like, not its edit history.
     elements: page.elements.filter((element) => !element.isDeleted),
@@ -408,6 +521,7 @@ export function pageFromTemplate(
     id: identity.id,
     versionNonce: identity.versionNonce,
     tag: template.tag,
+    paper: template.paper,
     elements: template.elements.map((element) => ({
       ...element,
       id: `${identity.id}:${element.id}`,
@@ -555,23 +669,43 @@ function show(node: Node): { text: string; precedence: number } {
  *
  * Which page a still is of is an event of its own because the still is the
  * whole board, up to megabytes: listing a lesson's pages never loads one.
+ *
+ * A page's newest `page.paper` comes with it, so a still of a blackboard page
+ * is shown on the blackboard: its white ink is invisible on white. Paper alone
+ * is no evidence a page was used, so it lists nothing by itself. The name a
+ * page was added with (an imported PDF's) comes too, so a reload has it back.
+ *
+ * So does the `seq` it was added at, where the record has one, and page 1's:
+ * a reload that numbered the pages afresh put the next page inserted between
+ * two in one place on the rail and in another in the record.
  */
 export function lessonPagesFromEvents(
   rows: readonly { kind: string; payload: unknown }[],
-): { pageId: string; tag: PageTag; still?: string }[] {
+): { pageId: string; tag: PageTag; still?: string; paper?: Paper; name?: string; seq?: number }[] {
   const seqs = new Map<string, number>();
+  /** The pages whose place the record knows: page 1, and every page added with a seq `addPageAction` takes. */
+  const placed = new Set([FIRST_PAGE_ID]);
   const tags = new Map<string, PageTag>();
   const stills = new Map<string, string>();
+  const papers = new Map<string, Paper>();
+  const names = new Map<string, string>();
   for (const row of rows) {
     const payload = (row.payload && typeof row.payload === "object" ? row.payload : {}) as Record<string, unknown>;
     const id = typeof payload.pageId === "string" ? payload.pageId.slice(0, 64) : "";
     if (!id) continue;
     if (row.kind === "page.add" && !seqs.has(id)) {
-      seqs.set(id, typeof payload.seq === "number" && Number.isFinite(payload.seq) ? payload.seq : MAX_PAGES);
+      const seq = payload.seq;
+      const known = typeof seq === "number" && seq > 0 && seq <= MAX_PAGES;
+      seqs.set(id, known ? seq : MAX_PAGES);
+      if (known) placed.add(id);
+      const name = normaliseName(payload.name);
+      if (name) names.set(id, name);
     } else if (row.kind === "page.tag") {
       tags.set(id, normaliseTag(payload));
     } else if (row.kind === "page.still" && typeof payload.stillId === "string") {
       stills.set(id, payload.stillId);
+    } else if (row.kind === "page.paper") {
+      papers.set(id, normalisePaper(payload));
     }
   }
   for (const id of [...[...tags].filter(([, tag]) => isTagged(tag)).map(([tagged]) => tagged), ...stills.keys()]) {
@@ -581,8 +715,17 @@ export function lessonPagesFromEvents(
   return [...seqs]
     .sort(([a, seqA], [b, seqB]) => seqA - seqB || (a < b ? -1 : a > b ? 1 : 0))
     .slice(0, MAX_PAGES)
-    .map(([pageId]) => {
+    .map(([pageId, seq]) => {
       const still = stills.get(pageId);
-      return { pageId, tag: tags.get(pageId) ?? NO_TAG, ...(still ? { still } : {}) };
+      const paper = papers.get(pageId);
+      const name = names.get(pageId);
+      return {
+        pageId,
+        tag: tags.get(pageId) ?? NO_TAG,
+        ...(still ? { still } : {}),
+        ...(paper ? { paper } : {}),
+        ...(name ? { name } : {}),
+        ...(placed.has(pageId) ? { seq } : {}),
+      };
     });
 }

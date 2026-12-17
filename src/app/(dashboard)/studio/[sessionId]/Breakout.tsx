@@ -15,7 +15,7 @@ import {
 } from "@/lib/studio/breakout";
 import { roomKey } from "@/lib/studio/keys";
 import { fromTutor } from "@/lib/studio/moderation";
-import { coalesce, startPoll } from "@/lib/studio/poll";
+import { coalesce, reloadIfDeployed, startPoll } from "@/lib/studio/poll";
 
 import {
   breakoutStateAction,
@@ -43,11 +43,14 @@ import {
  * again at once. The frame says nothing — only a tutor's ring is answered, and
  * the answer comes from the server.
  *
- * The poll is the fallback for a missed ring, and it runs only while a split
- * is possible (three people or more) or one is open — never in a one-to-one,
- * which is most lessons and can never break out. It used to run every five
- * seconds for every participant in every lesson. A recall is also enforced at
- * the provider (`endRoom`), so a client that is not listening is disconnected
+ * A ring is only missed by somebody whose line was down, so a line coming
+ * back reads once more. The poll runs while a split is open, because then
+ * the tutor rings from whichever group they are visiting and the other groups
+ * hear of a recall only from the poll; and after a read that was refused or
+ * failed, until one answers, because that read may have been the ring's. It
+ * used to run every five seconds for every participant in every lesson, and
+ * then for every seat in any class of three. A recall is also enforced at the
+ * provider (`endRoom`), so a client that is not listening is disconnected
  * rather than left behind.
  *
  * ## It does not own the connection
@@ -90,10 +93,16 @@ export function Breakout({ room, roomId, role, participantCount, quiet = false, 
   const isTutor = role === "tutor";
 
   const [view, setView] = useState<BreakoutView>(CLOSED);
+  /**
+   * The last read was refused or failed, so a split may have opened or closed
+   * without this screen hearing: a student refused at the ring sat in the
+   * class for the whole split, and a tutor's own split did not show.
+   */
+  const [unsure, setUnsure] = useState(false);
   const [groups, setGroups] = useState(MIN_GROUPS);
   const [minutes, setMinutes] = useState<number>(DEFAULT_BREAKOUT_MINUTES);
   const [busy, setBusy] = useState(false);
-  /** Re-renders once a second so the countdown is a countdown. */
+  /** Re-renders once a second while a countdown shows, so the countdown is a countdown. */
   const [, setTick] = useState(0);
 
   /**
@@ -104,7 +113,15 @@ export function Breakout({ room, roomId, role, participantCount, quiet = false, 
   const refresh = useMemo(
     () =>
       coalesce(async () => {
-        setView(await breakoutStateAction({ roomId }));
+        let next: BreakoutView | null = null;
+        try {
+          next = await breakoutStateAction({ roomId });
+        } finally {
+          // A refused or failed read knows nothing about the split, so whatever
+          // is shown stays, and the poll below asks again until one answers.
+          if (next) setView(next);
+          setUnsure(!next);
+        }
       }),
     [roomId],
   );
@@ -114,7 +131,11 @@ export function Breakout({ room, roomId, role, participantCount, quiet = false, 
     void refresh();
   }, [refresh]);
 
-  /** The tutor's ring, answered. Anybody else's is ignored, so a student cannot set the class polling. */
+  /**
+   * The tutor's ring, answered. Anybody else's is ignored, so a student cannot
+   * set the class reading. A line coming back reads once: a ring sent while it
+   * was down never arrived.
+   */
   useEffect(() => {
     const onData = (
       _payload: Uint8Array,
@@ -125,9 +146,12 @@ export function Breakout({ room, roomId, role, participantCount, quiet = false, 
       if (topic !== BREAKOUT_TOPIC || !fromTutor(participant)) return;
       void refresh();
     };
+    const onBack = () => void refresh();
     room.on(RoomEvent.DataReceived, onData);
+    room.on(RoomEvent.Reconnected, onBack);
     return () => {
       room.off(RoomEvent.DataReceived, onData);
+      room.off(RoomEvent.Reconnected, onBack);
     };
   }, [room, refresh]);
 
@@ -137,11 +161,6 @@ export function Breakout({ room, roomId, role, participantCount, quiet = false, 
       .publishData(new TextEncoder().encode("{}"), { reliable: true, topic: BREAKOUT_TOPIC })
       .catch(() => undefined);
   }, [room]);
-
-  useEffect(() => {
-    const timer = setInterval(() => setTick((n) => n + 1), 1_000);
-    return () => clearInterval(timer);
-  }, []);
 
   const left = remainingSeconds(view.endsAt ? new Date(view.endsAt) : null, new Date());
   /**
@@ -154,16 +173,19 @@ export function Breakout({ room, roomId, role, participantCount, quiet = false, 
    */
   const open = view.open && left > 0;
 
-  /**
-   * The fallback poll: only while a split could happen or is happening. It
-   * ends with the lesson too — the room's end unmounts this, a dropped line
-   * takes the count below three, and an open split ends with its own timer.
-   */
-  const watching = open || canOfferBreakouts(participantCount);
+  /** The countdown's second hand, only while it shows: the split ends with its own timer. */
   useEffect(() => {
-    if (!watching) return;
+    if (!open) return;
+    const timer = setInterval(() => setTick((n) => n + 1), 1_000);
+    return () => clearInterval(timer);
+  }, [open]);
+
+  /** The fallback poll: while a split is open, or until a read answers. The room's end unmounts this. */
+  const polling = open || unsure;
+  useEffect(() => {
+    if (!polling) return;
     return startPoll(refresh, POLL_MS);
-  }, [watching, refresh]);
+  }, [polling, refresh]);
 
   /* --------------------------------------------------- entering and leaving */
 
@@ -196,34 +218,52 @@ export function Breakout({ room, roomId, role, participantCount, quiet = false, 
     if (view.mine === null) return;
 
     // Latched BEFORE the await, so a re-render while the token request is in
-    // flight does not ask for a second one.
+    // flight does not ask for a second one. Let go when it comes back without
+    // a token (refused under load, or failed), so the next read of the split
+    // — every one is a new `view` — asks again instead of leaving them here.
     wasOpen.current = true;
 
     void (async () => {
-      const entry = await joinBreakoutAction({ roomId });
-      if (entry) onEnterBreakout(entry);
+      const entry = await joinBreakoutAction({ roomId }).catch((failure: unknown) => {
+        reloadIfDeployed(failure);
+        return null;
+      });
+      // Recalled while this was on its way: going in now would be to a group nobody brings them back from.
+      if (entry && wasOpen.current) onEnterBreakout(entry);
+      else wasOpen.current = false;
     })();
-  }, [open, isTutor, view.mine, roomId, onEnterBreakout, onRecall]);
+  }, [open, isTutor, view, roomId, onEnterBreakout, onRecall]);
 
   /* ------------------------------------------------------- tutor's controls */
 
   // Both read at once rather than waiting out the poll, and ring so the room does too.
+  // A call that fails leaves the button to press again.
   const recall = useCallback(async () => {
     if (!isTutor || busy) return;
     setBusy(true);
-    await recallBreakoutsAction({ roomId });
-    ring();
-    await refresh();
-    setBusy(false);
+    try {
+      await recallBreakoutsAction({ roomId });
+      ring();
+      await refresh();
+    } catch (failure) {
+      reloadIfDeployed(failure);
+    } finally {
+      setBusy(false);
+    }
   }, [isTutor, busy, roomId, ring, refresh]);
 
   const openUp = useCallback(async () => {
     if (!isTutor || busy) return;
     setBusy(true);
-    await openBreakoutsAction({ roomId, groups, minutes });
-    ring();
-    await refresh();
-    setBusy(false);
+    try {
+      await openBreakoutsAction({ roomId, groups, minutes });
+      ring();
+      await refresh();
+    } catch (failure) {
+      reloadIfDeployed(failure);
+    } finally {
+      setBusy(false);
+    }
   }, [isTutor, busy, roomId, groups, minutes, ring, refresh]);
 
   const visit = useCallback(

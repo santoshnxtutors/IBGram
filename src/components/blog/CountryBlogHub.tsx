@@ -1,3 +1,4 @@
+import { ResourcesGrid } from "@/components/home/ResourcesGrid";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
@@ -56,6 +57,9 @@ export function GuideHub({ title, intro, back, groups }: { title: string; intro:
           </a>
         ))}
       </nav>
+      <div className="mx-[calc(50%-50vw)] mt-8">
+        <ResourcesGrid />
+      </div>
       {groups.map(({ label, posts, more }) => (
         <section key={label} id={anchor(label)} className="mt-14 scroll-mt-24">
           <div className="mb-6 flex flex-wrap items-end justify-between gap-3">

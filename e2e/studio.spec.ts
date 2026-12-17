@@ -106,6 +106,17 @@ async function goIn(page: Page): Promise<void> {
 }
 
 /**
+ * After a reload in the middle of the lesson: straight back into the room. The
+ * tab went through the pre-flight already, and a second one would be a check
+ * nobody reads standing between a student and the lesson they just dropped
+ * out of.
+ */
+async function backIn(page: Page): Promise<void> {
+  await expect(page.getByRole("tab", { name: "Board" })).toBeVisible({ timeout: CONNECT_MS });
+  await expect(page.getByRole("button", { name: /^go in/i })).toHaveCount(0);
+}
+
+/**
  * Draw one stroke on the open board.
  *
  * Mouse events on the canvas, not an injected element: Excalidraw builds its
@@ -272,8 +283,10 @@ test.describe("one lesson, two people", () => {
     await goIn(page);
     await drawOnBoard(page);
 
-    const tutorPixels = await strokeCount(page);
-    expect(tutorPixels, "the tutor's own stroke did not render").toBeGreaterThan(0);
+    // The board repaints on the next frame (EXCALIDRAW_THROTTLE_RENDER), so poll.
+    await expect
+      .poll(() => strokeCount(page), { message: "the tutor's own stroke did not render", timeout: 30_000 })
+      .toBeGreaterThan(0);
 
     const late = await browser.newContext({ storageState: STUDENT_STATE });
     try {
@@ -351,7 +364,7 @@ test.describe("one lesson, two people", () => {
       // tutor interruption.
       await expect(studentPage.getByText(/waiting to come in/i)).toHaveCount(0, { timeout: 30_000 });
 
-      await goIn(studentPage).catch(() => {});
+      await backIn(studentPage);
       await expect(async () => {
         expect(await strokeCount(studentPage)).toBeGreaterThan(0);
       }).toPass({ timeout: 90_000, intervals: [2_000, 4_000, 6_000] });
@@ -452,7 +465,7 @@ test.describe("one lesson, two people", () => {
 
       // Kept by the server, not the page.
       await page.reload({ waitUntil: "domcontentloaded", timeout: CONNECT_MS });
-      await goIn(page).catch(() => {});
+      await backIn(page);
       await expect((await openMarking()).getByRole("button", { name: /^Present · recorded/ }).first()).toBeVisible({
         timeout: 30_000,
       });
@@ -475,7 +488,7 @@ test.describe("one lesson, two people", () => {
         timeout: CONNECT_MS,
       });
       if (await studentPage.getByText(/waiting to come in/i).isVisible().catch(() => false)) {
-        await page.getByRole("tab", { name: "Hands" }).click();
+        // At phone size the Hands tab is inside the closed chat sheet; "Let in" is in the lobby above the stage.
         await page.getByRole("button", { name: /admit|let in/i }).first().click();
       }
       await goIn(studentPage).catch(() => {});
@@ -512,7 +525,7 @@ test.describe("one lesson, two people", () => {
       await expect(studentPage.getByText("7x", { exact: true })).toBeVisible({ timeout: 30_000 });
 
       await studentPage.reload({ waitUntil: "domcontentloaded", timeout: CONNECT_MS });
-      await goIn(studentPage).catch(() => {});
+      await backIn(studentPage);
       await expect(studentPage.getByRole("tab", { name: "Graph" })).toHaveAttribute("aria-selected", "true", {
         timeout: 60_000,
       });
@@ -574,4 +587,253 @@ test.describe("one lesson, two people", () => {
     await page.getByRole("tab", { name: /^Page 1,/ }).click();
     await expect.poll(() => strokeCount(page), { timeout: 30_000 }).toBeGreaterThan(0);
   });
+
+  test("microphone and camera chosen off before going in are off in the room", async ({ page }) => {
+    requireStates();
+    await findOpenClass(page);
+    await expect(page.getByRole("heading", { name: /how you go in/i })).toBeVisible({ timeout: CONNECT_MS });
+    // The word is the state, as on the bar's Mute and Unmute: there is no pressed state to read.
+    for (const kind of ["Microphone", "Camera"]) {
+      const on = page.getByRole("button", { name: `${kind} on`, exact: true });
+      if (await on.count()) await on.click();
+      await expect(page.getByRole("button", { name: `${kind} off`, exact: true })).toBeVisible();
+    }
+    await goIn(page);
+    // "Unmute" is what the bar says before the call is up, so wait for the call, then for the
+    // choice to have been applied after it (connect, the name, the devices), before reading it.
+    await expect(page.getByRole("button", { name: "Unmute", exact: true }).first()).toBeEnabled({ timeout: CONNECT_MS });
+    await page.waitForTimeout(5_000);
+    await expect(page.getByRole("button", { name: "Mute", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Stop video", exact: true })).toHaveCount(0);
+  });
+
+  test("a student's laser reaches the tutor's screen", async ({ page, browser }) => {
+    requireStates();
+    const sessionId = await findOpenClass(page);
+    await goIn(page);
+    const { context, studentPage } = await studentIn(browser, page, sessionId);
+    let pointing = true;
+    let sweeps: Promise<void> = Promise.resolve();
+    try {
+      await page.getByRole("tab", { name: "Board" }).click();
+      await expect(studentPage.getByRole("tab", { name: "Board" })).toHaveAttribute("aria-selected", "true", {
+        timeout: 30_000,
+      });
+      await studentPage.getByRole("button", { name: "Laser pointer" }).click();
+      const box = await studentPage.locator("canvas[data-laser]").boundingBox();
+      expect(box, "the student has no laser layer over the board").not.toBeNull();
+      const x = box!.x + box!.width / 2;
+      const y = box!.y + box!.height / 2;
+
+      // A trail fades in seconds, so keep pointing while the tutor's screen is read.
+      sweeps = (async () => {
+        while (pointing) {
+          await studentPage.mouse.move(x - 120, y - 20);
+          await studentPage.mouse.down();
+          await studentPage.mouse.move(x + 120, y + 20, { steps: 16 });
+          await studentPage.mouse.up();
+        }
+      })();
+      await expect
+        .poll(() => laserPixels(page), { message: "the student's laser never showed on the tutor's board", timeout: 30_000 })
+        .toBeGreaterThan(0);
+    } finally {
+      pointing = false;
+      await sweeps.catch(() => {});
+      await context.close();
+    }
+  });
+
+  test("the tutor's timer reaches the student, and a student's Got it reaches the tutor", async ({ page, browser }) => {
+    requireStates();
+    const sessionId = await findOpenClass(page);
+    await goIn(page);
+    const { context, studentPage } = await studentIn(browser, page, sessionId);
+    try {
+      await page.getByRole("button", { name: "Timer", exact: true }).click();
+      await page.getByRole("button", { name: "1 min", exact: true }).click();
+      // The lesson clock is a timer too, and stays on screen after Stop: this is the class timer's pill.
+      const theirs = studentPage.getByRole("timer").filter({ hasText: "Class timer" });
+      await expect(theirs).toContainText(/Class timer: (1:00|0:[0-5]\d)/, { timeout: 30_000 });
+      await page.getByRole("button", { name: "Stop", exact: true }).click();
+      await expect(theirs).toHaveCount(0, { timeout: 30_000 });
+
+      await studentPage.getByRole("button", { name: "Got it", exact: true }).click();
+      await expect(page.getByText(/ got it$/)).toBeVisible({ timeout: 30_000 });
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("the paper the tutor chooses is the paper the student sees", async ({ page, browser }) => {
+    requireStates();
+    const sessionId = await findOpenClass(page);
+    await goIn(page);
+    const { context, studentPage } = await studentIn(browser, page, sessionId);
+    const choosePaper = async (name: string) => {
+      await page.getByRole("button", { name: /^Pen:/ }).click();
+      // "White" and "Black" are inks too: the page colour's own group.
+      await page.getByRole("radiogroup", { name: "Page colour" }).getByRole("radio", { name, exact: true }).click();
+      await page.keyboard.press("Escape");
+    };
+    try {
+      await page.getByRole("tab", { name: "Board" }).click();
+      await choosePaper("Blackboard");
+      await expect
+        .poll(() => paperShare(studentPage, [37, 75, 56]), { message: "the student's board is not on blackboard paper", timeout: 30_000 })
+        .toBeGreaterThan(0.5);
+    } finally {
+      // Later tests count dark pixels as ink, so the page goes back to white for everybody.
+      await choosePaper("White").catch(() => {});
+      await context.close();
+    }
+  });
+
+  // After the paper test, which reads the open page's colour: this one leaves the class on a picture.
+  test("a frame of the tutor's shared screen goes onto a new board page, and the class follows it there", async ({
+    page,
+    browser,
+  }) => {
+    /**
+     * Annotate's frame grab, the JPEG, the upload, the new page and the class
+     * following it there: a chain the unit tests see only in pieces, with the
+     * canvas, the network and Excalidraw stood in for. That the picture then
+     * draws on a student's screen is the PDF test's to show: the same kind of
+     * board picture, fetched through the same media route.
+     */
+    requireStates();
+    const sessionId = await findOpenClass(page);
+    await goIn(page);
+    const { context, studentPage } = await studentIn(browser, page, sessionId);
+    try {
+      await page.getByRole("tab", { name: "People" }).click();
+      await page.getByRole("button", { name: "Share an app", exact: true }).click();
+      const shared = await page
+        .getByRole("button", { name: "Stop sharing", exact: true })
+        .waitFor({ timeout: 30_000 })
+        .then(
+          () => true,
+          () => false,
+        );
+      test.skip(
+        !shared,
+        "This browser would not share a screen here: --auto-select-desktop-capture-source needs a screen to pick.",
+      );
+
+      const put = page.getByRole("button", { name: "Put on the board", exact: true });
+      await expect(put, "the shared screen never showed a frame to put on the board").toBeEnabled({ timeout: 30_000 });
+      await put.click();
+
+      const shot = /^Page \d+, Shared screen · \d\d:\d\d, /;
+      await expect(page.getByRole("tab", { name: "Board" })).toHaveAttribute("aria-selected", "true");
+      await expect(page.getByRole("tab", { name: shot })).toHaveAttribute("aria-selected", "true", { timeout: 60_000 });
+      await expect(studentPage.getByRole("tab", { name: "Board" })).toHaveAttribute("aria-selected", "true", {
+        timeout: 30_000,
+      });
+      await expect(studentPage.getByRole("tab", { name: shot })).toHaveAttribute("aria-selected", "true", {
+        timeout: 30_000,
+      });
+    } finally {
+      await context.close();
+    }
+  });
+
+  // Last: it leaves the class on a page with a black block, which every ink count would read as drawn.
+  test("a PDF the tutor imports becomes board pages, and the student sees them", async ({ page, browser }) => {
+    /**
+     * The whole path, none of which a unit test can see: pdf.js draws each
+     * page in the tutor's browser, the upload route keeps it, only its
+     * address crosses the data channel, and the student's browser fetches
+     * the picture through the media route.
+     */
+    requireStates();
+    const sessionId = await findOpenClass(page);
+    await goIn(page);
+    const { context, studentPage } = await studentIn(browser, page, sessionId);
+    try {
+      await page.getByRole("tab", { name: "Board" }).click();
+      await page.getByLabel("Choose a PDF").setInputFiles({
+        name: "two-pages.pdf",
+        mimeType: "application/pdf",
+        buffer: twoPagePdf(),
+      });
+      const dialog = page.getByRole("dialog", { name: "Put a PDF on the board" });
+      await expect(dialog.getByText("2 pages", { exact: true })).toBeVisible({ timeout: 60_000 });
+      await expect(dialog.getByRole("radio", { name: "Each page on its own board page" })).toBeChecked();
+      await dialog.getByRole("button", { name: "Import", exact: true }).click();
+      await expect(dialog.getByText("Added 2 pages from two-pages.pdf.")).toBeVisible({ timeout: 120_000 });
+
+      const first = /^Page \d+, two-pages · 1, /;
+      await expect(page.getByRole("tab", { name: first })).toHaveAttribute("aria-selected", "true");
+      await expect(page.getByRole("tab", { name: /^Page \d+, two-pages · 2, / })).toBeVisible();
+
+      await expect(studentPage.getByRole("tab", { name: first })).toHaveAttribute("aria-selected", "true", {
+        timeout: 30_000,
+      });
+      await expect
+        .poll(() => strokeCount(studentPage), { message: "the PDF page never showed on the student's board", timeout: 60_000 })
+        .toBeGreaterThan(50);
+    } finally {
+      await context.close();
+    }
+  });
 });
+
+/** A two-page PDF, each page one black block, written out by hand so the test needs no PDF library. */
+function twoPagePdf(): Buffer {
+  const block = (y: number) => `0 0 0 rg 60 ${y} 475 280 re f`;
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R 5 0 R] /Count 2 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R >>",
+    `<< /Length ${block(500).length} >>\nstream\n${block(500)}\nendstream`,
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 6 0 R >>",
+    `<< /Length ${block(60).length} >>\nstream\n${block(60)}\nendstream`,
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets = objects.map((body, index) => {
+    const at = pdf.length;
+    pdf += `${index + 1} 0 obj\n${body}\nendobj\n`;
+    return at;
+  });
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  pdf += offsets.map((at) => `${String(at).padStart(10, "0")} 00000 n \n`).join("");
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(pdf, "latin1");
+}
+
+/** Pixels anybody's laser has painted on this screen's pointer layer. */
+async function laserPixels(page: Page): Promise<number> {
+  return page.locator("canvas[data-laser]").first().evaluate((node) => {
+    const element = node as HTMLCanvasElement;
+    const context = element.getContext("2d");
+    if (!context || element.width === 0 || element.height === 0) return 0;
+    const { data } = context.getImageData(0, 0, element.width, element.height);
+    let lit = 0;
+    for (let at = 3; at < data.length; at += 16) if (data[at] > 0) lit += 1;
+    return lit;
+  });
+}
+
+/** The share of the board's pixels within a few shades of one colour: the paper, with grid lines and ink as the rest. */
+async function paperShare(page: Page, [r, g, b]: [number, number, number]): Promise<number> {
+  const canvas = page.locator("canvas").first();
+  await expect(canvas).toBeVisible({ timeout: CONNECT_MS });
+  return canvas.evaluate(
+    (node, colour) => {
+      const element = node as HTMLCanvasElement;
+      const context = element.getContext("2d", { willReadFrequently: true });
+      if (!context || element.width === 0) return 0;
+      const { data } = context.getImageData(0, 0, element.width, element.height);
+      let near = 0;
+      let all = 0;
+      for (let at = 0; at < data.length; at += 160) {
+        all += 1;
+        if (Math.abs(data[at] - colour[0]) + Math.abs(data[at + 1] - colour[1]) + Math.abs(data[at + 2] - colour[2]) < 24) near += 1;
+      }
+      return all ? near / all : 0;
+    },
+    [r, g, b],
+  );
+}

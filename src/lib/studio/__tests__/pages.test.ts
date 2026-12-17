@@ -4,20 +4,28 @@ import type { BoardElement } from "../board";
 import { MathsSyntaxError } from "../maths";
 import {
   type BoardPage,
+  DEFAULT_PAPER,
   FIRST_PAGE_ID,
   MAX_REFERENCE_LENGTH,
+  NO_TAG,
+  PAPER_COLOURS,
+  type PaperColour,
   lessonPagesFromEvents,
   MAX_PAGES,
   addPage,
   firstPageId,
   forWire,
+  insertPages,
+  isDarkPaper,
   isTagged,
   mayAnnotate,
   mergePage,
+  normalisePaper,
   pageAfter,
   pageFromTemplate,
   pageNumber,
   pagesFrame,
+  paperPage,
   parsePages,
   parsePagesFrame,
   reconcilePages,
@@ -300,6 +308,42 @@ describe("templates", () => {
   });
 });
 
+describe("paper", () => {
+  it("is graph paper on white for a page from before paper, and for anything that is not one of ours", () => {
+    const [old] = parsePages(JSON.parse(JSON.stringify(forWire([page("p1", 1)]))))!;
+    expect(old!.paper).toBeUndefined();
+    expect(normalisePaper(old!.paper)).toEqual(DEFAULT_PAPER);
+    expect(DEFAULT_PAPER).toEqual({ style: "graph", colour: "white" });
+    expect(normalisePaper({ style: "dotted", colour: "toString" })).toEqual({ style: "graph", colour: "white" });
+    const odd = parsePages([{ ...page("p1", 1), paper: { style: "plain", colour: "pink" } }]);
+    // Read like a tag, not refused: one odd colour is no reason to lose the rail.
+    expect(odd?.[0]?.paper).toEqual({ style: "plain", colour: "white" });
+  });
+
+  it("travels with the page, versioned, so the newest is the paper on every screen", () => {
+    const base = addPage([], { id: "p1", versionNonce: 1 });
+    const chalk = paperPage(base, "p1", { style: "plain", colour: "green" }, 5);
+    expect(chalk[0]!.version).toBe(2);
+    const sent = parsePagesFrame(JSON.parse(pagesFrame(chalk, null)))!.pages!;
+    expect(sent[0]!.paper).toEqual({ style: "plain", colour: "green" });
+    expect(reconcilePages(base, sent)[0]!.paper).toEqual({ style: "plain", colour: "green" });
+    // An older copy, from before the change, does not take it back.
+    expect(reconcilePages(chalk, forWire(base))[0]!.paper).toEqual({ style: "plain", colour: "green" });
+  });
+
+  it("goes into a template and comes out on the page made from it", () => {
+    const chalk: BoardPage = { ...page("p1", 1), paper: { style: "plain", colour: "black" }, elements: [el("axes")] };
+    const template = templateFrom(chalk, { id: "t1", name: "Chalk", savedAt: 1 })!;
+    expect(template.paper).toEqual({ style: "plain", colour: "black" });
+    expect(pageFromTemplate([], template, { id: "p2", versionNonce: 2 })[0]!.paper).toEqual({ style: "plain", colour: "black" });
+    expect(templateFrom(page("p1", 1), { id: "t2", name: "White", savedAt: 1 })!.paper).toBeUndefined();
+  });
+
+  it("knows which pages take white ink", () => {
+    expect((Object.keys(PAPER_COLOURS) as PaperColour[]).filter(isDarkPaper)).toEqual(["green", "black"]);
+  });
+});
+
 describe("isTagged", () => {
   it("counts either half of a tag", () => {
     expect(isTagged({ subject: "", reference: "" })).toBe(false);
@@ -413,7 +457,28 @@ describe("lessonPagesFromEvents — what the recap and class record print as 'on
 
   it("keeps a tagged page 1 when it was the only page", () => {
     const pages = lessonPagesFromEvents([tag(FIRST_PAGE_ID, "Physics HL", "A.1 Kinematics")]);
-    expect(pages).toEqual([{ pageId: FIRST_PAGE_ID, tag: { subject: "Physics HL", reference: "A.1 Kinematics" } }]);
+    expect(pages).toEqual([{ pageId: FIRST_PAGE_ID, tag: { subject: "Physics HL", reference: "A.1 Kinematics" }, seq: 1 }]);
+  });
+
+  it("gives each page the place it was added at, and page 1 the first, but makes up none for a page the record never placed", () => {
+    const pages = lessonPagesFromEvents([
+      add("pdf-1", 1 + 1 / 3),
+      add("pdf-2", 1 + 2 / 3),
+      add("p-2", 2),
+      add("p-junk", Number.NaN),
+      add("p-far", 60),
+      tag("p-lost", "Chem SL", "R1"),
+    ]);
+    expect(pages.map(({ pageId, seq }) => [pageId, seq])).toEqual([
+      [FIRST_PAGE_ID, 1],
+      ["pdf-1", 1 + 1 / 3],
+      ["pdf-2", 1 + 2 / 3],
+      ["p-2", 2],
+      // Listed last, as before, with no place of their own: a reload puts them after the page before.
+      ["p-far", undefined],
+      ["p-junk", undefined],
+      ["p-lost", undefined],
+    ]);
   });
 
   it("lists no page for a tag that was cleared, but keeps an added page, untagged", () => {
@@ -456,13 +521,101 @@ describe("lessonPagesFromEvents — what the recap and class record print as 'on
       still("p-lost", "s-4"),
     ]);
     expect(pages).toEqual([
-      { pageId: FIRST_PAGE_ID, tag: { subject: "", reference: "" }, still: "s-3" },
-      { pageId: "p-2", tag: { subject: "", reference: "" }, still: "s-2" },
+      { pageId: FIRST_PAGE_ID, tag: { subject: "", reference: "" }, still: "s-3", seq: 1 },
+      { pageId: "p-2", tag: { subject: "", reference: "" }, still: "s-2", seq: 2 },
       { pageId: "p-lost", tag: { subject: "", reference: "" }, still: "s-4" },
     ]);
   });
 
+  it("gives a page its newest paper, and lists no page for paper alone", () => {
+    const paper = (pageId: string, style: string, colour: string) => ({ kind: "page.paper", payload: { pageId, style, colour } });
+    const pages = lessonPagesFromEvents([
+      add("p-2", 2),
+      paper("p-2", "graph", "cream"),
+      paper("p-2", "plain", "green"),
+      paper("p-only-paper", "plain", "black"),
+    ]);
+    expect(pages).toEqual([
+      { pageId: FIRST_PAGE_ID, tag: NO_TAG, seq: 1 },
+      { pageId: "p-2", tag: NO_TAG, paper: { style: "plain", colour: "green" }, seq: 2 },
+    ]);
+  });
+
   it("names no still that is not one", () => {
-    expect(lessonPagesFromEvents([add("p-2", 2), still("p-2", 7)])[1]).toEqual({ pageId: "p-2", tag: { subject: "", reference: "" } });
+    expect(lessonPagesFromEvents([add("p-2", 2), still("p-2", 7)])[1]).toEqual({
+      pageId: "p-2",
+      tag: { subject: "", reference: "" },
+      seq: 2,
+    });
+  });
+});
+
+describe("insertPages — an imported PDF's pages, after the page the tutor is on", () => {
+  const rail = (...ids: string[]) => ids.reduce<BoardPage[]>((pages, id) => addPage(pages, { id, versionNonce: 1 }), []);
+  const order = (pages: readonly BoardPage[]) => visiblePages(pages).map((page) => page.id);
+
+  it("goes in after the open page, in the order given, named, untagged and empty", () => {
+    const pages = insertPages(rail("p1", "p2", "p3"), "p1", [
+      { id: "a", versionNonce: 5, name: "Paper 2 · 1" },
+      { id: "b", versionNonce: 6, name: "Paper 2 · 2" },
+    ]);
+    expect(order(pages)).toEqual(["p1", "a", "b", "p2", "p3"]);
+    expect(pages.find((page) => page.id === "a")).toEqual({
+      id: "a",
+      version: 1,
+      versionNonce: 5,
+      seq: 1 + 1 / 3,
+      tag: NO_TAG,
+      name: "Paper 2 · 1",
+      elements: [],
+    });
+  });
+
+  it("counts on after the last page, or a page that is not there", () => {
+    expect(order(insertPages(rail("p1", "p2"), "p2", [{ id: "a", versionNonce: 1 }]))).toEqual(["p1", "p2", "a"]);
+    expect(order(insertPages(rail("p1", "p2"), "gone", [{ id: "a", versionNonce: 1 }, { id: "b", versionNonce: 1 }]))).toEqual([
+      "p1",
+      "p2",
+      "a",
+      "b",
+    ]);
+  });
+
+  it("goes between two pages again and again without the order breaking", () => {
+    let pages = rail("p1", "p2");
+    for (let round = 0; round < 10; round += 1) pages = insertPages(pages, "p1", [{ id: `x${round}`, versionNonce: 1 }]);
+    expect(order(pages)).toEqual(["p1", "x9", "x8", "x7", "x6", "x5", "x4", "x3", "x2", "x1", "x0", "p2"]);
+  });
+
+  it("adds as many as the lesson has room for, the first first, and none twice", () => {
+    const full = Array.from({ length: MAX_PAGES - 2 }, (_, index) => `p${index}`);
+    const pages = insertPages(rail(...full), "p0", ["a", "b", "c"].map((id) => ({ id, versionNonce: 1 })));
+    expect(visiblePages(pages)).toHaveLength(MAX_PAGES);
+    expect(order(pages).slice(0, 3)).toEqual(["p0", "a", "b"]);
+    expect(insertPages(rail("p1", "p2"), "p1", [{ id: "p2", versionNonce: 1 }])).toEqual(rail("p1", "p2"));
+  });
+
+  it("keeps a name on the wire and through a merge, but never an overlong one", () => {
+    const pages = insertPages(rail("p1"), "p1", [{ id: "a", versionNonce: 1, name: `  ${"x".repeat(80)}  ` }]);
+    expect(pages[1]!.name).toBe("x".repeat(60));
+    const back = parsePagesFrame(JSON.parse(pagesFrame(pages, "a")));
+    expect(back?.pages?.[1]?.name).toBe("x".repeat(60));
+    expect(parsePages([{ ...back!.pages![1], name: 42 }])?.[0]).not.toHaveProperty("name");
+    // Retagged on another screen, it is still the same page of the PDF.
+    expect(reconcilePages(pages, tagPage(pages, "a", { subject: "Maths", reference: "5.1" }, 3))[1]!.name).toBe("x".repeat(60));
+  });
+
+  it("gives the record back the name a page was added with", () => {
+    expect(
+      lessonPagesFromEvents([
+        { kind: "page.add", payload: { pageId: "a", seq: 1.5, role: "tutor", name: "Paper 2 · 1" } },
+        { kind: "page.add", payload: { pageId: "b", seq: 1.25, role: "tutor", name: 7 } },
+        { kind: "page.add", payload: { pageId: "a", seq: 9, role: "tutor", name: "Later" } },
+      ]),
+    ).toEqual([
+      { pageId: FIRST_PAGE_ID, tag: NO_TAG, seq: 1 },
+      { pageId: "b", tag: NO_TAG, seq: 1.25 },
+      { pageId: "a", tag: NO_TAG, name: "Paper 2 · 1", seq: 1.5 },
+    ]);
   });
 });

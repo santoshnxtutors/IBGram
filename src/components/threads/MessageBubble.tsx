@@ -8,6 +8,7 @@ import {
   Download,
   FileText,
   Flag,
+  ImagePlus,
   RotateCw,
   Trash2,
   Video,
@@ -84,6 +85,8 @@ export type MessageBubbleProps = {
    */
   onReport?: (message: ThreadMessage) => void;
   onJumpTo: (id: string) => void;
+  /** A sent photo onto the classroom board, under the photo. Only the Studio tutor's chat passes it. */
+  onPutOnBoard?: (message: ThreadMessage) => void;
 };
 
 const ICON_BUTTON =
@@ -109,6 +112,7 @@ export function MessageBubble({
   onRetry,
   onReport,
   onJumpTo,
+  onPutOnBoard,
 }: MessageBubbleProps) {
   const mine = m.mine;
   const hydrated = useHydrated();
@@ -211,6 +215,19 @@ export function MessageBubble({
               alt={m.attachmentName ?? "Photo"}
               className="max-h-72 w-full rounded-[var(--ac-radius-sm)] object-cover"
             />
+          </button>
+        )}
+        {/* Not while it is still on its way: the server's copy is the one the board fetches.
+            Its own surface and ink, not the bubble's inset: in the dark room the inset on
+            your own bubble is a pale navy under white text. */}
+        {m.kind === "image" && m.attachmentUrl && onPutOnBoard && !m.pending && !m.failed && (
+          <button
+            type="button"
+            onClick={() => onPutOnBoard(m)}
+            className="mt-1.5 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-[var(--ac-radius-sm)] border border-[var(--ac-line-strong)] bg-[var(--ac-surface)] px-3 text-xs font-semibold text-[var(--ac-ink)]"
+          >
+            <ImagePlus className="size-4" aria-hidden />
+            Put on the board
           </button>
         )}
 

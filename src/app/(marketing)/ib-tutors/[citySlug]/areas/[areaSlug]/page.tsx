@@ -1,3 +1,4 @@
+import { ResourcesGrid } from "@/components/home/ResourcesGrid";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -140,7 +141,11 @@ export default async function CityAreaPage({ params }: AreaPageProps) {
             </div>
           </aside>
         </section>
+      </div>
 
+      <ResourcesGrid />
+
+      <div className="container mx-auto px-4 md:px-6">
         <section className="mt-12 grid gap-5 md:grid-cols-3">
           <div className="rounded-2xl border border-border/50 bg-muted/10 p-5">
             <h2 className="mb-2 text-sm font-black uppercase tracking-[0.18em] text-primary">Service mode</h2>

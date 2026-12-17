@@ -2,7 +2,7 @@ import { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, BookOpen, CalendarClock, CheckCircle2, Laptop, Target, Users } from "lucide-react";
 import { Hero } from "@/components/home/Hero";
-import { ResourcesDeck, IGCSE_DECK } from "@/components/home/ResourcesDeck";
+import { ResourcesGrid } from "@/components/home/ResourcesGrid";
 import { IGCSETutors } from "./tutor";
 import { IGCSESubjectExplorer } from "./subject-explorer";
 import { absoluteUrl } from "@/lib/seo/slug-utils";
@@ -185,11 +185,7 @@ export default async function IGCSEPage() {
         defaultCurriculum="IGCSE"
       />
 
-      <ResourcesDeck
-        heading="IGCSE mock papers and practice tests"
-        intro="A practice library for Cambridge and Pearson Edexcel students is on the way: mock papers by syllabus code, AI-marked practice tests, topic question banks and revision planners, written by the tutors who teach these papers."
-        deck={IGCSE_DECK}
-      />
+      <ResourcesGrid topic="IGCSE" />
 
       <IGCSETrustSignals />
 

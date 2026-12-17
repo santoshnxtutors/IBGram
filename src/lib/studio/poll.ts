@@ -84,27 +84,46 @@ export function useReloadOnDeploy(): void {
  * The first run is `everyMs` from now — the caller does its own first read.
  * A failure doubles the wait, up to `maxMs`; a success puts it back. A deploy
  * stops the poll for good, having reloaded the page if it could.
+ *
+ * A run that falls while the tab is hidden is skipped, not queued: nobody is
+ * looking at its answer, and a class left open in a background tab asked the
+ * server all lesson for nothing. One that was skipped runs the moment the tab
+ * is looked at again, so a tutor back from another tab sees the knock at the
+ * door now, not a whole wait later.
  */
 export function startPoll(task: () => Promise<unknown>, everyMs: number, maxMs = everyMs * 8): () => void {
   let stopped = false;
   let wait = everyMs;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  /** The last run fell while the tab was hidden. */
+  let skipped = false;
 
   const tick = async () => {
-    try {
-      await task();
-      wait = everyMs;
-    } catch (error) {
-      if (reloadIfDeployed(error)) return;
-      wait = Math.min(wait * 2, maxMs);
+    skipped = document.hidden;
+    if (!skipped) {
+      try {
+        await task();
+        wait = everyMs;
+      } catch (error) {
+        if (reloadIfDeployed(error)) return;
+        wait = Math.min(wait * 2, maxMs);
+      }
     }
     if (!stopped) timer = setTimeout(tick, wait);
   };
 
+  const onShown = () => {
+    if (stopped || !skipped || document.hidden) return;
+    clearTimeout(timer);
+    void tick();
+  };
+
   timer = setTimeout(tick, everyMs);
+  document.addEventListener("visibilitychange", onShown);
   return () => {
     stopped = true;
     clearTimeout(timer);
+    document.removeEventListener("visibilitychange", onShown);
   };
 }
 

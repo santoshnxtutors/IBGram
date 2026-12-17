@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import { ResourcesGrid } from "@/components/home/ResourcesGrid";
 import { useParams, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { ArrowLeft, ArrowRight, BookOpen, GraduationCap } from "lucide-react";
@@ -114,6 +115,8 @@ export default function CoursePageClient({ visibleTutors }: CoursePageClientProp
           </div>
         </div>
       </section>
+
+      <ResourcesGrid topic={curriculum} />
 
       <CourseTutorSection curriculum={curriculum} subjectSlug={subjectStr} tutors={visibleTutors} />
     </div>

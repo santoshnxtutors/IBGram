@@ -9,10 +9,10 @@ import { proxy } from "@/proxy";
  * cacheable redirect there would send every visitor to the dashboard.
  */
 describe("the signed-in redirect from /", () => {
-  it("can never be stored by a shared cache", () => {
+  it("can never be stored by a shared cache", async () => {
     const request = new NextRequest(new URL("/", "https://www.ibgram.com"));
     request.cookies.set("ibgram_session", "s");
-    const response = proxy(request);
+    const response = await proxy(request);
 
     expect(response.headers.get("location")).toBe("https://www.ibgram.com/dashboard/");
     expect(response.headers.get("cache-control")).toBe("private, no-store");

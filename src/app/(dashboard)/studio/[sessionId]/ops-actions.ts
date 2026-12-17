@@ -230,6 +230,10 @@ export async function openBreakoutsAction({
    */
   if (!hasFeature(await planOf(), "breakout-rooms")) return;
 
+  // Pressed again while a split runs — after a read of it that was refused,
+  // say — it would deal the class into new groups under everybody's feet.
+  if ((await breakoutStateOf(roomId)).open) return;
+
   let roster;
   try {
     const seated = await prisma.studioParticipant.findMany({
@@ -356,10 +360,14 @@ export async function recallBreakoutsAction({ roomId }: { roomId: string }): Pro
 /**
  * Where this caller stands: open or not, how long is left, which group is
  * theirs. The whole split only for the tutor.
+ *
+ * `null` for a refusal, never a closed split. Under load the session check
+ * fails for people who are in the room, and "closed" told a student in a
+ * breakout to come back; null tells them nothing, so they stay where they are.
  */
-export async function breakoutStateAction({ roomId }: { roomId: string }): Promise<BreakoutView> {
+export async function breakoutStateAction({ roomId }: { roomId: string }): Promise<BreakoutView | null> {
   const participant = await participantOf(roomId);
-  if (!participant) return viewFor(BREAKOUTS_CLOSED, "", "");
+  if (!participant) return null;
 
   const state = await breakoutStateOf(roomId);
   return viewFor(state, participant.userId, participant.role);

@@ -14,7 +14,8 @@ export async function hashPassword(password: string): Promise<string> {
 }
 
 export async function verifyPassword(password: string, passwordHash: string): Promise<boolean> {
-  if (!password || !passwordHash) return false;
+  // argon2.verify throws on any other hash format (console staff use scrypt).
+  if (!password || !passwordHash?.startsWith("$argon2")) return false;
   return argon2.verify(passwordHash, password);
 }
 

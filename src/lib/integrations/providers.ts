@@ -94,12 +94,18 @@ export const PROVIDERS: readonly ProviderDef[] = [
         label: "Teacher Pro webhook secret",
         help: "Only if /api/webhooks/razorpay-subscription is its own webhook with its own secret. Blank means it shares the one above.",
       },
+      {
+        key: "resourcesWebhookSecret",
+        label: "Resources webhook secret",
+        help: "The secret on the /api/webhooks/razorpay-resources webhook. Blank means it shares the webhook secret above.",
+      },
     ],
     envNames: [
       "RAZORPAY_KEY_ID",
       "RAZORPAY_KEY_SECRET",
       "RAZORPAY_WEBHOOK_SECRET",
       "RAZORPAY_SUBSCRIPTION_WEBHOOK_SECRET",
+      "RAZORPAY_RESOURCES_WEBHOOK_SECRET",
     ],
     probeDescription: "Lists one payment from the live API with these credentials.",
     inboundSource: "razorpay",

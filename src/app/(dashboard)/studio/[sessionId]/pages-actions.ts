@@ -10,11 +10,13 @@ import {
   type Template,
   isTagged,
   mergeTemplateSources,
+  normaliseName,
+  normalisePaper,
   normaliseTag,
 } from "@/lib/studio/pages";
 
 /**
- * The page rail's writes — `page.add`, `page.tag`, `template.save`.
+ * The page rail's writes — `page.add`, `page.tag`, `page.paper`, `template.save`.
  *
  * Same shape and same rules as `actions.ts`: a `"use server"` module is a
  * public POST endpoint, so `roomId` is a claim and nothing more, no function
@@ -59,11 +61,14 @@ function isElement(raw: unknown): raw is BoardElement {
  * authority on it — the rail's order is settled between the two browsers by
  * `reconcilePages`, which is where a concurrent add has to converge. A server
  * round trip in that path would make adding a page feel like a page load.
+ * It is fractional for a page inserted between two (`insertPages`).
  *
  * A page inserted from a template starts with the template's tag
  * (`pageFromTemplate`), so that tag is recorded with it here, normalised as
  * `tagPageAction` normalises one: the recap and the class record print a
- * page's newest `page.tag`, and nothing else writes one for this page.
+ * page's newest `page.tag`, and nothing else writes one for this page. A page
+ * made from an imported PDF has a name instead, kept in the same row so a
+ * tutor who reloads alone gets it back on the tab.
  */
 export async function addPageAction({
   roomId,
@@ -71,6 +76,7 @@ export async function addPageAction({
   seq,
   subject,
   reference,
+  name,
 }: {
   roomId: string;
   pageId: string;
@@ -78,23 +84,26 @@ export async function addPageAction({
   /** The template's tag, when the page is inserted from one. */
   subject?: string;
   reference?: string;
+  /** What the page was made from: "Paper 2 · 3". */
+  name?: string;
 }): Promise<void> {
   const participant = await participantOf(roomId);
   if (!participant || participant.invisible || participant.role !== "tutor") return;
 
   // Ceilings, because this is a public endpoint and both values reach a column.
   if (typeof pageId !== "string" || !pageId || pageId.length > 64) return;
-  if (!Number.isInteger(seq) || seq < 1 || seq > MAX_PAGES) return;
+  if (typeof seq !== "number" || !Number.isFinite(seq) || seq <= 0 || seq > MAX_PAGES) return;
 
   // The lesson's record ends with the lesson.
   if (!(await liveRoom(roomId))) return;
 
+  const named = normaliseName(name);
   await prisma.studioEvent.create({
     data: {
       roomId,
       actorUserId: participant.userId,
       kind: "page.add",
-      payload: { pageId, seq, role: participant.role },
+      payload: { pageId, seq, role: participant.role, ...(named ? { name: named } : {}) },
     },
   });
 
@@ -155,6 +164,39 @@ export async function tagPageAction({
   });
 }
 
+/**
+ * Record a page's paper, which the room already has from the rail.
+ *
+ * Kept for the screens nobody in the room can answer: the class record, where
+ * a still of a blackboard page drawn in white ink is blank on white, and a
+ * tutor back from a crashed tab with the class gone. The tutor's alone, like
+ * the tag; the newest one is the page's.
+ */
+export async function paperPageAction({
+  roomId,
+  pageId,
+  style,
+  colour,
+}: {
+  roomId: string;
+  pageId: string;
+  style: string;
+  colour: string;
+}): Promise<void> {
+  const participant = await participantOf(roomId);
+  if (!participant || participant.invisible || participant.role !== "tutor") return;
+  if (typeof pageId !== "string" || !pageId || pageId.length > 64) return;
+
+  await prisma.studioEvent.create({
+    data: {
+      roomId,
+      actorUserId: participant.userId,
+      kind: "page.paper",
+      payload: { pageId, ...normalisePaper({ style, colour }) },
+    },
+  });
+}
+
 /** Prisma's "unique constraint" — a template id that is already taken. */
 function isDuplicate(error: unknown): boolean {
   return (error as { code?: unknown } | null)?.code === "P2002";
@@ -170,12 +212,18 @@ function legacyTemplate(row: { payload: unknown; at: Date }, ownerUserId: string
     id,
     name,
     tag: normaliseTag(payload),
+    ...paperOf(payload),
     // An element with a missing `version` would poison `reconcile` on the
     // page it is pasted onto, so the array is filtered, not assumed.
     elements: Array.isArray(payload.elements) ? payload.elements.filter(isElement) : [],
     savedAt: row.at.getTime(),
     ownerUserId,
   };
+}
+
+/** A saved template's paper, when it was saved with one: one from before paper reads as the default. */
+function paperOf(saved: Record<string, unknown>): Pick<Template, "paper"> {
+  return saved.paper === undefined ? {} : { paper: normalisePaper(saved.paper) };
 }
 
 /**
@@ -195,6 +243,7 @@ export async function saveTemplateAction({
   name,
   subject,
   reference,
+  paper,
   elements,
 }: {
   roomId: string;
@@ -202,6 +251,8 @@ export async function saveTemplateAction({
   name: string;
   subject: string;
   reference: string;
+  /** The page's paper, when it has one of its own. */
+  paper?: unknown;
   elements: unknown[];
 }): Promise<{ ok: boolean }> {
   const participant = await participantOf(roomId);
@@ -221,11 +272,12 @@ export async function saveTemplateAction({
 
   const tag = normaliseTag({ subject, reference });
   const clean = elements.filter(isElement);
+  const kept = paperOf({ paper });
 
   const own = { id: templateId, tutorUserId: participant.userId };
   const data = {
     name: trimmed,
-    content: { subject: tag.subject, reference: tag.reference, elements: clean } as never,
+    content: { subject: tag.subject, reference: tag.reference, ...kept, elements: clean } as never,
   };
   // Matched on the owner as well as the id, so somebody else's is never touched.
   const overwrite = async () => (await prisma.studioTemplate.updateMany({ where: own, data })).count > 0;
@@ -255,6 +307,7 @@ export async function saveTemplateAction({
         name: trimmed,
         subject: tag.subject,
         reference: tag.reference,
+        ...kept,
         elements: clean,
       } as never,
     },
@@ -317,6 +370,7 @@ export async function listTemplatesAction({ roomId }: { roomId: string }): Promi
         id: row.id,
         name: row.name,
         tag: normaliseTag(content),
+        ...paperOf(content),
         elements: Array.isArray(content.elements) ? content.elements.filter(isElement) : [],
         savedAt: row.updatedAt.getTime(),
         ownerUserId: participant.userId,

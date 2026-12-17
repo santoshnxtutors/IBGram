@@ -29,7 +29,7 @@ export default async function DemoPage({ params }: { params: Promise<{ id: strin
   const cookieHeader = (await cookies()).toString();
   let booking: Booking | null = null;
   try {
-    const res = await fetch(`${backendUrl()}/api/bookings/${id}`, { headers: { cookie: cookieHeader }, cache: "no-store" });
+    const res = await fetch(`${backendUrl()}/api/bookings/${encodeURIComponent(id)}`, { headers: { cookie: cookieHeader }, cache: "no-store" });
     if (res.ok) {
       const body = await res.json().catch(() => null);
       booking = body?.data?.booking ?? null;

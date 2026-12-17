@@ -2,7 +2,7 @@
 
 import { type CSSProperties, type MutableRefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
-import { ConnectionState, type Room, RoomEvent } from "livekit-client";
+import { ConnectionState, type Participant, type Room, RoomEvent } from "livekit-client";
 
 import { ThreadView } from "@/components/threads/ThreadView";
 import { tempId, type ThreadActions, type ThreadMessage } from "@/components/threads/types";
@@ -14,6 +14,7 @@ import {
   MAX_DOUBT_LENGTH,
   encodeMessage,
   handQueue,
+  LOST_TEXT,
   mayPinDoubt,
   maySend,
   type OutgoingMessage,
@@ -26,6 +27,7 @@ import { recall, remember } from "@/lib/studio/remember";
 import { sendRefusal, type Viewer } from "@/lib/threads/types";
 
 import { recordChannelAction } from "./actions";
+import { type PutOnBoard, photoPicture } from "./board-picture";
 import { useKeptSignals } from "./useKeptSignals";
 import { say, useRetell } from "./useRetell";
 
@@ -65,6 +67,10 @@ type Props = {
   onState?: (state: PanelState) => void;
   /** Filled with "raise or lower my hand", for the bar along the bottom. */
   handRef?: MutableRefObject<(() => void) | null>;
+  /** Filled with "I'm lost": the bar's button, pinned as a doubt like a typed one. */
+  lostRef?: MutableRefObject<(() => void) | null>;
+  /** The tutor's: a photo from the chat onto a new board page. Nobody else is handed it. */
+  onPutOnBoard?: PutOnBoard;
 };
 
 /** New lines and doubts from other people, how many of them have a hand up, and whether this person has. */
@@ -168,7 +174,19 @@ function localBubble(senderId: string, fields: Partial<ThreadMessage>): Bubble {
   };
 }
 
-export function SidePanel({ room, roomId, role, canPublish, nameOf, tab, shown = true, onState, handRef }: Props) {
+export function SidePanel({
+  room,
+  roomId,
+  role,
+  canPublish,
+  nameOf,
+  tab,
+  shown = true,
+  onState,
+  handRef,
+  lostRef,
+  onPutOnBoard,
+}: Props) {
   const { sessionId } = useParams<{ sessionId: string }>();
   const endpoint = `/studio/${sessionId}/chat/`;
 
@@ -213,6 +231,19 @@ export function SidePanel({ room, roomId, role, canPublish, nameOf, tab, shown =
       return true;
     },
     [room, canPublish, role],
+  );
+
+  /** A doubt to the room, or to `to` alone. "I'm lost" only ever to a tutor's seat. */
+  const sendPin = useCallback(
+    (message: Extract<OutgoingMessage, { kind: "doubt.pin" }>, to?: Participant): boolean => {
+      if (message.text !== LOST_TEXT) return publish(message, to?.identity);
+      if (!maySend(message, { canPublish, role })) return false;
+      for (const seat of to ? [to] : room.remoteParticipants.values()) {
+        if (fromTutor(seat)) publish(message, seat.identity);
+      }
+      return true;
+    },
+    [publish, canPublish, role, room],
   );
 
   /** "The class thread changed." No text: the row is the message, this is the doorbell. */
@@ -412,22 +443,24 @@ export function SidePanel({ room, roomId, role, canPublish, nameOf, tab, shown =
   /**
    * The doubts a reload took away, back from the record. One already drawn
    * from a live packet is not drawn twice: it is kept under the id it
-   * travelled with.
+   * travelled with. Somebody else's "I'm lost" only for a tutor, as live.
    */
   const restoreDoubts = useCallback(
     (kept: KeptDoubt[]) => {
-      const restored: Doubt[] = kept.map((doubt) => ({
-        kind: "doubt.pin",
-        id: doubt.id,
-        at: doubt.at,
-        text: doubt.text,
-        identity: doubt.identity,
-        mine: doubt.identity === me,
-      }));
+      const restored: Doubt[] = kept
+        .filter((doubt) => role === "tutor" || doubt.identity === me || doubt.text !== LOST_TEXT)
+        .map((doubt) => ({
+          kind: "doubt.pin",
+          id: doubt.id,
+          at: doubt.at,
+          text: doubt.text,
+          identity: doubt.identity,
+          mine: doubt.identity === me,
+        }));
       const known = new Set(restored.map((doubt) => doubt.id));
       setDoubts((drawn) => [...restored, ...drawn.filter((doubt) => !known.has(doubt.id))]);
     },
-    [me],
+    [me, role],
   );
   const moveHand = useKeptSignals(roomId, setHands, restoreDoubts);
   /** A hand moved here with the line down, so nobody heard it. */
@@ -442,7 +475,7 @@ export function SidePanel({ room, roomId, role, canPublish, nameOf, tab, shown =
     const hand = to ? (myHandUp ? "hand.raise" : null) : owedHand.current;
     if (hand) publish({ kind: hand, id: crypto.randomUUID() }, to?.identity);
     if (!to) owedHand.current = null;
-    for (const { id, text, mine } of doubts) if (mine) publish({ kind: "doubt.pin", id, text }, to?.identity);
+    for (const { id, text, mine } of doubts) if (mine) sendPin({ kind: "doubt.pin", id, text }, to);
   });
 
   useEffect(() => {
@@ -491,6 +524,9 @@ export function SidePanel({ room, roomId, role, canPublish, nameOf, tab, shown =
         return;
       }
       const doubt = parsed;
+      // Only from a seat that may pin one, by the role signed into its token:
+      // a parent's would sit in the tutor's list as if the student had asked.
+      if (!mayPinDoubt(participant?.attributes?.role ?? "")) return;
       setDoubts((current) =>
         current.some((line) => line.id === doubt.id) ? current : [...current, { ...doubt, identity, mine: false }],
       );
@@ -531,34 +567,48 @@ export function SidePanel({ room, roomId, role, canPublish, nameOf, tab, shown =
    * A doubt is homework only once the server has it. The room is shown it at
    * once, and it is tried three times; after that it goes back in the box with
    * the reason, instead of sitting in the list looking pinned.
+   *
+   * Not `typed` for "I'm lost", which leaves the box holding whatever the
+   * student was halfway through writing.
    */
-  const pinDoubt = async () => {
-    const text = doubtDraft.trim();
-    if (!text || !mayPinDoubt(role)) return;
-    const id = unkept.current?.text === text ? unkept.current.id : crypto.randomUUID();
-    if (!publish({ kind: "doubt.pin", id, text })) return;
-    unkept.current = null;
-    setDoubtDraft("");
-    setDoubtError(null);
-    setDoubts((current) => [...current, { kind: "doubt.pin", id, text, at: Date.now(), identity: me, mine: true }]);
+  const pin = useCallback(
+    async (text: string, typed: boolean) => {
+      if (!text || !mayPinDoubt(role)) return;
+      const id = unkept.current?.text === text ? unkept.current.id : crypto.randomUUID();
+      if (!sendPin({ kind: "doubt.pin", id, text })) return;
+      unkept.current = null;
+      if (typed) setDoubtDraft("");
+      setDoubtError(null);
+      setDoubts((current) => [...current, { kind: "doubt.pin", id, text, at: Date.now(), identity: me, mine: true }]);
 
-    for (const wait of [...KEEP_AGAIN_MS, null]) {
-      try {
-        await recordChannelAction({ roomId, kind: "doubt.pin", text, id });
-        remember(draftKey, "");
-        return;
-      } catch (error) {
-        // Before the page reloads onto a new build, so the words are in the box when it is back.
-        remember(draftKey, text);
-        if (reloadIfDeployed(error)) return;
-        if (wait !== null) await new Promise((resolve) => setTimeout(resolve, wait));
+      for (const wait of [...KEEP_AGAIN_MS, null]) {
+        try {
+          await recordChannelAction({ roomId, kind: "doubt.pin", text, id });
+          if (typed) remember(draftKey, "");
+          return;
+        } catch (error) {
+          // Before the page reloads onto a new build, so the words are in the box when it is back.
+          if (typed) remember(draftKey, text);
+          if (reloadIfDeployed(error)) return;
+          if (wait !== null) await new Promise((resolve) => setTimeout(resolve, wait));
+        }
       }
-    }
-    unkept.current = { id, text };
-    setDoubts((current) => current.filter((doubt) => doubt.id !== id));
-    setDoubtDraft((draft) => draft || text);
-    setDoubtError("That doubt was not saved, so it is not homework yet. Check your connection and pin it again.");
-  };
+      unkept.current = { id, text };
+      setDoubts((current) => current.filter((doubt) => doubt.id !== id));
+      setDoubtDraft((draft) => draft || text);
+      setDoubtError("That doubt was not saved, so it is not homework yet. Check your connection and pin it again.");
+    },
+    [role, sendPin, me, roomId, draftKey],
+  );
+  const pinDoubt = () => pin(doubtDraft.trim(), true);
+
+  useEffect(() => {
+    if (!lostRef) return;
+    lostRef.current = () => void pin(LOST_TEXT, false);
+    return () => {
+      lostRef.current = null;
+    };
+  }, [lostRef, pin]);
 
   /* ------------------------------------------------------------------ render */
 
@@ -615,6 +665,12 @@ export function SidePanel({ room, roomId, role, canPublish, nameOf, tab, shown =
             canSend={canChat}
             sendRefusal={refusal ?? (canPublish ? null : "observer-cannot-send")}
             actions={canChat ? actions : undefined}
+            onPutOnBoard={
+              onPutOnBoard &&
+              ((message) => {
+                if (message.attachmentUrl) onPutOnBoard(photoPicture(message.attachmentUrl), "Chat photo");
+              })
+            }
             error={sendError ?? loadError}
             onDismissError={() => {
               setSendError(null);

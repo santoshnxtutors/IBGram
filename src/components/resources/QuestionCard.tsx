@@ -1,0 +1,368 @@
+"use client";
+
+import { Check, Flag, Lightbulb, Loader2, Minus, X } from "lucide-react";
+
+import type { ViewPartResult, ViewQuestion, ViewResult } from "@/lib/resources/questions";
+
+import { ReportMistake } from "./ReportMistake";
+import { Rich } from "./Rich";
+
+/**
+ * One question, laid out like a printed paper: the number in the gutter, the
+ * marks in square brackets on the right, an answer box under each part. After
+ * marking, each part shows the mark, the answer, the mark scheme (with the
+ * lines this student may tick for themselves) and the worked solution.
+ *
+ * Holds no state: the runner and the bank own answers, ticks and results.
+ */
+
+export type PartAnswers = Record<string, string>;
+export type PartTicks = Record<string, number[]>;
+
+const LETTERS = "ABCDEF";
+
+const field =
+  "w-full rounded-[var(--ac-radius-sm)] border bg-[var(--ac-surface)] px-3.5 text-[15px] text-[var(--ac-ink)] outline-none transition-colors placeholder:text-[var(--ac-ink-3)] focus-visible:border-[var(--ac-navy-500)] focus-visible:ring-2 focus-visible:ring-[var(--ac-navy-500)]/25 disabled:opacity-80";
+
+function PartInput({
+  inputId,
+  label,
+  part,
+  value,
+  onChange,
+  locked,
+}: {
+  inputId: string;
+  label: string;
+  part: ViewQuestion["parts"][number];
+  value: string;
+  onChange: (value: string) => void;
+  locked: boolean;
+}) {
+  if (part.kind === "mcq" && part.optionsHtml) {
+    return (
+      <fieldset className="grid gap-2">
+        <legend className="sr-only">Options for {label}</legend>
+        {part.optionsHtml.map((html, i) => (
+          <label
+            key={i}
+            className="flex cursor-pointer items-start gap-3 rounded-[var(--ac-radius-sm)] border px-3.5 py-2.5 transition-colors has-checked:border-[var(--ac-navy-500)] has-checked:bg-[var(--ac-navy-50)] has-disabled:cursor-default"
+            style={{ borderColor: "var(--ac-line-strong)" }}
+          >
+            <input
+              type="radio"
+              name={inputId}
+              value={String(i)}
+              checked={value === String(i)}
+              onChange={() => onChange(String(i))}
+              disabled={locked}
+              className="mt-1 size-4 shrink-0 accent-[var(--ac-navy-500)]"
+            />
+            <span className="mt-0.5 font-mono text-xs font-bold" style={{ color: "var(--ac-ink-3)" }}>
+              {LETTERS[i]}
+            </span>
+            <Rich as="span" html={html} className="min-w-0 flex-1" />
+          </label>
+        ))}
+      </fieldset>
+    );
+  }
+  if (part.kind === "self") {
+    return (
+      <textarea
+        id={inputId}
+        aria-label={`Working for ${label}`}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        disabled={locked}
+        rows={4}
+        maxLength={400}
+        placeholder="Work it out here or on paper. After you check, tick the mark-scheme lines you earned."
+        className={`${field} rs-ruled min-h-28 py-2 leading-7`}
+        style={{ borderColor: "var(--ac-line-strong)" }}
+      />
+    );
+  }
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <input
+        id={inputId}
+        type="text"
+        aria-label={`Answer to ${label}`}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        disabled={locked}
+        autoComplete="off"
+        autoCapitalize="off"
+        spellCheck={false}
+        maxLength={400}
+        placeholder={part.kind === "expr" ? "e.g. (x - 2)(x + 3)" : "Your answer"}
+        className={`${field} h-11 min-w-0 flex-1 ${part.kind === "expr" ? "font-mono" : "tabular-nums"}`}
+        style={{ borderColor: "var(--ac-line-strong)" }}
+      />
+      {part.unit && (
+        <span className="shrink-0 text-sm font-semibold" style={{ color: "var(--ac-ink-2)" }}>
+          {part.unit}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function PartOutcome({
+  r,
+  ticked,
+  onTick,
+}: {
+  r: ViewPartResult;
+  ticked: number[];
+  onTick?: (index: number, on: boolean) => void;
+}) {
+  const full = r.got >= r.max;
+  const tone = r.kind === "self" && r.got === 0 ? "plain" : full ? "ok" : r.got > 0 ? "warn" : "danger";
+  const colours = {
+    ok: { fg: "var(--ac-ok)", bg: "var(--ac-ok-50)", icon: Check, word: "Full marks" },
+    warn: { fg: "var(--ac-warn)", bg: "var(--ac-warn-50)", icon: Minus, word: "Some marks" },
+    danger: { fg: "var(--ac-danger)", bg: "var(--ac-danger-50)", icon: X, word: "No marks yet" },
+    plain: { fg: "var(--ac-ink-2)", bg: "var(--ac-surface-2)", icon: Minus, word: "Mark it yourself" },
+  }[tone];
+  const Icon = colours.icon;
+  const canTick = r.claimable.some(Boolean);
+
+  return (
+    <div className="rs-rise mt-3 overflow-hidden rounded-[var(--ac-radius-sm)] border" style={{ borderColor: "var(--ac-line)" }}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2.5" style={{ background: colours.bg }}>
+        <span className="inline-flex items-center gap-1.5 text-sm font-bold" style={{ color: colours.fg }}>
+          <Icon aria-hidden className="size-4" />
+          {colours.word}
+        </span>
+        <span className="ml-auto font-mono text-sm font-bold tabular-nums" style={{ color: "var(--ac-ink)" }}>
+          {r.got}/{r.max}
+        </span>
+      </div>
+      <div className="space-y-3 px-3.5 py-3 text-[14px]" style={{ color: "var(--ac-ink-2)" }}>
+        {r.kind !== "self" && (
+          <p>
+            <span className="font-semibold" style={{ color: "var(--ac-ink)" }}>
+              You wrote:{" "}
+            </span>
+            {r.given.trim() ? <span className="font-mono">{r.given}</span> : <em>nothing</em>}
+          </p>
+        )}
+        {r.note && <p style={{ color: "var(--ac-warn)" }}>{r.note}</p>}
+        {r.expectedHtml && (
+          <p className="flex flex-wrap items-baseline gap-x-1.5">
+            <span className="font-semibold" style={{ color: "var(--ac-ink)" }}>
+              Answer:
+            </span>
+            <Rich as="span" html={r.expectedHtml} />
+          </p>
+        )}
+        {r.scheme.length > 0 && (
+          <div>
+            <p className="mb-1.5 text-xs font-bold uppercase tracking-[0.08em]" style={{ color: "var(--ac-ink-3)" }}>
+              Mark scheme{canTick ? " · tick the lines you earned" : ""}
+            </p>
+            <ul className="space-y-1.5">
+              {r.scheme.map((item, i) => {
+                const claim = r.claimable[i];
+                const on = ticked.includes(i);
+                return (
+                  <li key={i} className="flex items-start gap-2.5">
+                    {claim && onTick ? (
+                      <input
+                        type="checkbox"
+                        checked={on}
+                        onChange={(event) => onTick(i, event.target.checked)}
+                        aria-label={`I earned ${item.code}: ${item.text}`}
+                        className="mt-0.5 size-4 shrink-0 accent-[var(--ac-navy-500)]"
+                      />
+                    ) : (
+                      <span aria-hidden className="mt-0.5 size-4 shrink-0" />
+                    )}
+                    <span className="w-9 shrink-0 font-mono text-[13px] font-bold" style={{ color: "var(--ac-navy-500)" }}>
+                      {item.code}
+                    </span>
+                    <Rich as="span" html={item.html} className="min-w-0 flex-1" />
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+        <details open={!full} className="group">
+          <summary className="cursor-pointer select-none text-sm font-bold" style={{ color: "var(--ac-navy-500)" }}>
+            Worked solution
+          </summary>
+          <Rich html={r.solutionHtml} className="rs-protect mt-2 border-l-2 pl-3.5" />
+        </details>
+      </div>
+    </div>
+  );
+}
+
+export function QuestionCard({
+  q,
+  number,
+  answers,
+  onAnswer,
+  result,
+  ticks,
+  onTick,
+  locked = false,
+  flagged,
+  onFlag,
+  onCheck,
+  checking = false,
+  hints = false,
+  aside,
+  reportSlug,
+}: {
+  q: ViewQuestion;
+  number: number | string;
+  answers: PartAnswers;
+  onAnswer: (label: string, value: string) => void;
+  result?: ViewResult | null;
+  ticks?: PartTicks;
+  onTick?: (label: string, index: number, on: boolean) => void;
+  locked?: boolean;
+  flagged?: boolean;
+  onFlag?: () => void;
+  onCheck?: () => void;
+  checking?: boolean;
+  hints?: boolean;
+  /** A line above the stem: the angle or rung this question belongs to. */
+  aside?: React.ReactNode;
+  /** The resource's slug: once marked, the student may report a mistake in the question. */
+  reportSlug?: string;
+}) {
+  const solo = q.parts.length === 1;
+  const answered = q.parts.filter((p) => (answers[p.label] ?? "").trim()).length;
+
+  return (
+    <article
+      id={`q-${q.id}`}
+      className="st-card scroll-mt-28 overflow-hidden"
+      aria-labelledby={`q-${q.id}-title`}
+    >
+      <header className="flex items-center gap-3 border-b px-4 py-2.5 sm:px-5" style={{ borderColor: "var(--ac-line)" }}>
+        <h3 id={`q-${q.id}-title`} className="flex min-w-0 items-baseline gap-2.5">
+          <span className="font-mono text-xl font-bold tabular-nums" style={{ color: "var(--ac-ink)" }}>
+            {number}
+          </span>
+          <span className="sr-only">Question {number}</span>
+          <span className="truncate font-mono text-[11px] font-semibold uppercase tracking-[0.1em]" style={{ color: "var(--ac-ink-3)" }}>
+            {q.code}
+            {q.skill ? ` · ${q.skill}` : ""}
+          </span>
+        </h3>
+        <span className="ml-auto flex shrink-0 items-center gap-2">
+          {result && (
+            <span className="font-mono text-sm font-bold tabular-nums" style={{ color: "var(--ac-ink)" }}>
+              {result.got}/{result.max}
+            </span>
+          )}
+          {!result && (
+            <span className="font-mono text-[13px] font-semibold tabular-nums" style={{ color: "var(--ac-ink-3)" }}>
+              [{q.marks} {q.marks === 1 ? "mark" : "marks"}]
+            </span>
+          )}
+          {onFlag && !result && (
+            <button
+              type="button"
+              onClick={onFlag}
+              aria-pressed={Boolean(flagged)}
+              aria-label={flagged ? `Unflag question ${number}` : `Flag question ${number} to come back to`}
+              className="grid size-9 place-items-center rounded-full transition-colors hover:bg-[var(--ac-surface-2)]"
+              style={{ color: flagged ? "var(--ac-warn)" : "var(--ac-ink-3)" }}
+            >
+              <Flag aria-hidden className="size-4" fill={flagged ? "currentColor" : "none"} />
+            </button>
+          )}
+        </span>
+      </header>
+
+      <div className="px-4 py-4 sm:px-5 sm:py-5">
+        {aside}
+        <Rich html={q.stemHtml} className="text-[15.5px]" />
+        <ol className="mt-4 space-y-5">
+          {q.parts.map((part) => {
+            const label = solo ? `question ${number}` : `question ${number} part (${part.label})`;
+            const inputId = `a-${q.id}-${part.label}`;
+            const outcome = result?.parts.find((p) => p.label === part.label);
+            return (
+              <li key={part.label} className="min-w-0">
+                <div className="flex items-start gap-3">
+                  {!solo && (
+                    <span className="mt-[3px] shrink-0 font-mono text-sm font-bold" style={{ color: "var(--ac-ink)" }}>
+                      ({part.label})
+                    </span>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start gap-3">
+                      <Rich html={part.html} className="min-w-0 flex-1 text-[15px]" />
+                      {!solo && (
+                        <span className="mt-[3px] shrink-0 font-mono text-[13px] font-semibold tabular-nums" style={{ color: "var(--ac-ink-3)" }}>
+                          [{part.marks}]
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-2.5">
+                      <PartInput
+                        inputId={inputId}
+                        label={label}
+                        part={part}
+                        value={answers[part.label] ?? ""}
+                        onChange={(value) => onAnswer(part.label, value)}
+                        locked={locked || Boolean(result)}
+                      />
+                    </div>
+                    {hints && part.hint && !result && (
+                      <details className="mt-2">
+                        <summary
+                          className="inline-flex cursor-pointer select-none items-center gap-1.5 text-[13px] font-bold"
+                          style={{ color: "var(--ac-ink-2)" }}
+                        >
+                          <Lightbulb aria-hidden className="size-3.5" /> Hint
+                        </summary>
+                        <p className="mt-1 text-[14px]" style={{ color: "var(--ac-ink-2)" }}>
+                          {part.hint}
+                        </p>
+                      </details>
+                    )}
+                    {outcome && (
+                      <PartOutcome
+                        r={outcome}
+                        ticked={ticks?.[part.label] ?? []}
+                        onTick={onTick ? (index, on) => onTick(part.label, index, on) : undefined}
+                      />
+                    )}
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+
+        {onCheck && !result && (
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={onCheck}
+              disabled={checking || answered === 0}
+              className="inline-flex h-11 items-center gap-2 rounded-[var(--ac-radius-sm)] px-5 text-sm font-bold transition-[filter] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-55"
+              style={{ background: "var(--ac-navy-500)", color: "var(--ac-ink-on-fill)" }}
+            >
+              {checking ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Check aria-hidden className="size-4" />}
+              Check
+            </button>
+            <span className="text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
+              {answered === 0 ? "Answer at least one part first." : "Checking shows the answer and the worked solution."}
+            </span>
+          </div>
+        )}
+        {reportSlug && result && <ReportMistake slug={reportSlug} questionId={q.id} parts={q.parts.map((p) => p.label)} />}
+      </div>
+    </article>
+  );
+}

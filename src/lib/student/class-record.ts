@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { isAttendanceStatus } from "@/lib/sessions/attendance";
 import { inZone } from "@/lib/sessions/timezone";
 import { doubtsForSession, type PinnedDoubt } from "@/lib/studio/doubts";
-import { isTagged, lessonPagesFromEvents, tagLabel } from "@/lib/studio/pages";
+import { isTagged, lessonPagesFromEvents, tagLabel, type Paper } from "@/lib/studio/pages";
 import { buildRecap, type RecapSection } from "@/lib/studio/recap";
 import { isMissingSchema } from "@/lib/student/payments";
 
@@ -38,8 +38,8 @@ import { isMissingSchema } from "@/lib/student/payments";
 
 export type ClassRecordViewer = "student" | "tutor";
 
-/** One saved board, by reference, and its number in the rail where known. The elements load when somebody opens it. */
-export type BoardStillRef = { id: string; at: Date; page?: number };
+/** One saved board, by reference, its number in the rail, its name and its paper where known. The elements load when somebody opens it. */
+export type BoardStillRef = { id: string; at: Date; page?: number; name?: string; paper?: Paper };
 
 export type ClassRecord =
   | { state: "not-found" }
@@ -195,7 +195,7 @@ export async function loadClassRecord(
           take: 2_000,
         }),
         prisma.studioEvent.findMany({
-          where: { roomId: room.id, kind: { in: ["page.add", "page.tag", "page.still"] } },
+          where: { roomId: room.id, kind: { in: ["page.add", "page.tag", "page.still", "page.paper"] } },
           orderBy: { at: "asc" },
           select: { at: true, kind: true, payload: true },
           take: 1_000,
@@ -219,9 +219,9 @@ export async function loadClassRecord(
           pageRows.filter((row) => row.kind === "page.add").map((row) => row.at),
         ),
         // Each page as it was last left. An erased board's rows are gone, so it is not listed.
-        ...pages.flatMap(({ still }, index) => {
+        ...pages.flatMap(({ still, paper, name }, index) => {
           const at = still && savedAt.get(still);
-          return at ? [{ id: still, at, page: index + 1 }] : [];
+          return at ? [{ id: still, at, page: index + 1, ...(name ? { name } : {}), ...(paper ? { paper } : {}) }] : [];
         }),
       ];
       doubts = pinned;

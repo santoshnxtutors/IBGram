@@ -34,6 +34,8 @@ const eslintConfig = defineConfig([
     "scripts/_tmp/**",
     "tmp/**",
     "next-env.d.ts",
+    // pdf.js's own minified worker, copied in before dev and build (copy-excalidraw-fonts.mjs).
+    "public/pdfjs/**",
   ]),
 
   /**

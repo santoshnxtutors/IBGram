@@ -27,6 +27,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("startPoll", () => {
@@ -59,6 +60,50 @@ describe("startPoll", () => {
     await vi.advanceTimersByTimeAsync(4_000 + 1_000);
     stop();
     expect(at.map((t) => t - start).slice(-2)).toEqual([15_000, 16_000]);
+  });
+
+  it("skips its runs while the tab is hidden, and runs again once it is looked at", async () => {
+    // A class left open in a background tab asked the server all lesson for nobody.
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    let calls = 0;
+    const stop = startPoll(async () => {
+      calls += 1;
+    }, 1_000);
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(calls).toBe(0);
+
+    hidden.mockReturnValue(false);
+    await vi.advanceTimersByTimeAsync(1_000);
+    stop();
+    expect(calls).toBe(1);
+  });
+
+  it("runs a skipped one as soon as the tab is looked at again, not a whole wait later", async () => {
+    // A tutor back from presenting in another tab, with a student knocking at the door.
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    let calls = 0;
+    const stop = startPoll(async () => {
+      calls += 1;
+    }, 10_000);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(calls).toBe(0);
+
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toBe(1);
+
+    // On its ordinary pace from there, and a look with nothing skipped asks nothing.
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(calls).toBe(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(calls).toBe(2);
+
+    const off = vi.spyOn(document, "removeEventListener");
+    stop();
+    expect(off).toHaveBeenCalledWith("visibilitychange", expect.any(Function));
   });
 
   it("stops for good once the page is from an older build", async () => {

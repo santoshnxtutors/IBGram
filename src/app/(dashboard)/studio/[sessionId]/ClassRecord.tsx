@@ -113,10 +113,13 @@ export function ClassRecordView({
                     {record.boards.map((still, index) => (
                       <li key={still.id} className="flex min-w-0 flex-col gap-2 py-3.5">
                         <p className="text-[length:var(--ac-text-sm)]" style={body}>
-                          {still.page ? `Page ${still.page}` : `Board ${index + 1} of ${record.boards.length}`} · saved{" "}
+                          {still.page
+                            ? `Page ${still.page}${still.name ? ` · ${still.name}` : ""}`
+                            : `Board ${index + 1} of ${record.boards.length}`}{" "}
+                          · saved{" "}
                           <LocalWhen at={still.at} show="time" />
                         </p>
-                        <BoardStill sessionId={record.sessionId} snapshotId={still.id} />
+                        <BoardStill sessionId={record.sessionId} snapshotId={still.id} paper={still.paper} />
                       </li>
                     ))}
                   </ul>

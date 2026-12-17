@@ -252,7 +252,10 @@ export async function login(input: { usernameOrEmail: string; password: string }
     throw new AppError(429, "TOO_MANY_ATTEMPTS", "Too many failed sign-in attempts. Wait 15 minutes and try again, or reset your password.");
   }
 
-  const passwordOk = user
+  // Console staff keep scrypt hashes, which argon2 cannot read: those take the
+  // decoy path too, so they cost the same time and answer the same 401 instead
+  // of a 500 that listed every staff account to anyone who asked.
+  const passwordOk = user?.passwordHash?.startsWith("$argon2")
     ? await verifyPassword(input.password, user.passwordHash)
     : await verifyPassword(input.password, await decoy()).then(() => false);
   if (!user || !passwordOk) {

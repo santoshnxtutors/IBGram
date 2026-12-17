@@ -6,7 +6,7 @@ import { CourseCards } from "@/components/home/CourseCards";
 import { ReviewsSection } from "@/components/home/ReviewsSection";
 import { SEOPlatformInfo } from "@/components/home/SEOPlatformInfo";
 import { BlogInsights } from "@/components/home/BlogInsights";
-import { ResourcesDeck } from "@/components/home/ResourcesDeck";
+import { ResourcesGrid } from "@/components/home/ResourcesGrid";
 import { getPublicHomepageReviews, getPublicSuccessStories } from "@/lib/cms/public-reviews";
 import { getPublicHomepageFaqs } from "@/lib/cms/public-faqs";
 import { getVisibleTutorsForPage } from "@/lib/cms/tutor-visibility";
@@ -129,7 +129,7 @@ export default async function Home() {
         }}
       />
       <Hero />
-      <ResourcesDeck />
+      <ResourcesGrid />
       <TrustIndicators />
       <div className="cv-auto-section">
         <CourseExplorer />

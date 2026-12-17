@@ -1,7 +1,8 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { type Room, RoomEvent } from "livekit-client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { MessageBubble } from "@/components/threads/MessageBubble";
 import type { ThreadMessage, ThreadParticipantView } from "@/components/threads/types";
 import { CHANNEL_TOPIC } from "@/lib/studio/channel";
 import { SEND_REFUSAL_MESSAGES } from "@/lib/threads/types";
@@ -27,6 +28,7 @@ const spies = vi.hoisted(() => ({ record: vi.fn(), kept: vi.fn(async (): Promise
 vi.mock("next/navigation", () => ({ useParams: () => ({ sessionId: "sess-1" }) }));
 vi.mock("../actions", () => ({ recordChannelAction: spies.record, classroomSignalsAction: spies.kept }));
 
+import type { PutOnBoard } from "../board-picture";
 import { type PanelState, SidePanel } from "../SidePanel";
 
 import { Wire, person as seated } from "./fake-class";
@@ -61,7 +63,9 @@ let served: { participants: ThreadParticipantView[]; messages: ThreadMessage[] }
 const answer = (body: unknown, status = 200) =>
   ({ ok: status < 400, status, json: async () => body }) as unknown as Response;
 
-const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+  // A photo in the chat, as the class's private store hands it over.
+  if (url.startsWith("/api/media/")) return { ok: true, blob: async () => new Blob(["photo"], { type: "image/jpeg" }) } as Response;
   if (init?.method === "POST") {
     return answer({ ok: true, message: line("m-new", "u-tutor", "hello", "u-tutor") });
   }
@@ -372,5 +376,204 @@ describe("what the room shows of the panel while it is out of sight", () => {
     render(panel("chat", false));
     expect(await screen.findByText("Why?")).toBeInTheDocument();
     expect(state).toMatchObject({ doubts: 0 });
+  });
+});
+
+describe("I'm lost, from the bar along the bottom", () => {
+  async function seats() {
+    const wire = new Wire();
+    const lostRef = { current: null as (() => void) | null };
+    const state = { tutor: null as PanelState | null };
+    const tutorRoom = wire.join(seated("tutor", "u-tutor")) as unknown as Room;
+    render(
+      <SidePanel
+        room={tutorRoom}
+        roomId="room-1"
+        role="tutor"
+        canPublish
+        nameOf={nameOf}
+        tab="chat"
+        onState={(next) => (state.tutor = next)}
+      />,
+    );
+    const studentRoom = wire.join(seated("student", "u-student")) as unknown as Room;
+    render(<SidePanel room={studentRoom} roomId="room-1" role="student" canPublish nameOf={nameOf} tab="doubts" lostRef={lostRef} />);
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve))));
+    return { wire, lostRef, state };
+  }
+
+  it("is pinned as the student's doubt, raises the tutor's badge, and leaves what they were typing", async () => {
+    const { wire, lostRef, state } = await seats();
+    const box = screen.getAllByLabelText("Pin a doubt").at(-1)!;
+    fireEvent.change(box, { target: { value: "why does the" } });
+
+    await act(async () => lostRef.current!());
+
+    const [sent] = wire.from("u-student", CHANNEL_TOPIC).map((frame) => frame.body as Record<string, unknown>);
+    expect(sent).toMatchObject({ kind: "doubt.pin", text: "I'm lost here" });
+    // The same keeping as a typed doubt, so it reaches the class record with the board.
+    expect(spies.record).toHaveBeenCalledWith({ roomId: "room-1", kind: "doubt.pin", text: "I'm lost here", id: sent!.id });
+    expect(state.tutor).toMatchObject({ doubts: 1 });
+    expect(box).toHaveValue("why does the");
+  });
+
+  it("is a doubt only from a seat that may pin one, by the role signed into its token", async () => {
+    const { wire, state } = await seats();
+    wire.join(seated("parent", "u-parent"));
+
+    await wire.deliver("u-tutor", CHANNEL_TOPIC, { kind: "doubt.pin", id: "d-parent", text: "I'm lost here" }, "u-parent");
+    expect(state.tutor).toMatchObject({ doubts: 0 });
+
+    await wire.deliver("u-tutor", CHANNEL_TOPIC, { kind: "doubt.pin", id: "d-student", text: "I'm lost here" }, "u-student");
+    expect(state.tutor).toMatchObject({ doubts: 1 });
+  });
+
+  /** A class of several, each at their own panel, on the chat so a new doubt counts as unseen. */
+  function groupClass() {
+    const wire = new Wire();
+    const seat = (role: string, identity: string, extra: Partial<Parameters<typeof SidePanel>[0]> = {}) =>
+      render(
+        <SidePanel
+          room={wire.join(seated(role, identity)) as unknown as Room}
+          roomId="room-1"
+          role={role}
+          canPublish
+          nameOf={nameOf}
+          tab="chat"
+          {...extra}
+        />,
+      );
+    const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve))));
+    return { wire, seat, settle };
+  }
+
+  it("is told to the tutor alone: a classmate or a parent is not shown who is lost, then or on arriving", async () => {
+    const { wire, seat, settle } = groupClass();
+    const lostRef = { current: null as (() => void) | null };
+    const state = { tutor: null as PanelState | null, ben: null as PanelState | null };
+    seat("tutor", "u-tutor", { onState: (next) => (state.tutor = next) });
+    const ben = seat("student", "u-ben", { onState: (next) => (state.ben = next) });
+    const parent = seat("parent", "u-parent");
+    seat("student", "u-asha", { lostRef });
+    await settle();
+
+    await act(async () => lostRef.current!());
+    await settle();
+
+    expect(state.tutor).toMatchObject({ doubts: 1 });
+    expect(state.ben).toMatchObject({ doubts: 0 });
+    expect(within(ben.container).queryByText("I'm lost here")).toBeNull();
+    expect(within(parent.container).queryByText("I'm lost here")).toBeNull();
+
+    // Told again to whoever arrives, only if they teach.
+    seat("student", "u-cleo");
+    seat("tutor", "u-tutor-2");
+    await settle();
+    const pins = wire.from("u-asha", CHANNEL_TOPIC).filter(({ body }) => body.kind === "doubt.pin");
+    expect(pins.map(({ to }) => to)).toEqual([["u-tutor"], ["u-tutor-2"]]);
+  });
+
+  it("comes back after a reload for the tutor and the student who said it, and for no classmate", async () => {
+    spies.kept.mockResolvedValue([
+      { id: "ev-1", kind: "doubt.pin", actorUserId: "u-asha", at: 100, text: "I'm lost here", role: "student" },
+      { id: "ev-2", kind: "doubt.pin", actorUserId: "u-asha", at: 200, text: "Why does the dx stay?", role: "student" },
+    ]);
+    const { seat } = groupClass();
+    const tutor = seat("tutor", "u-tutor");
+    const asha = seat("student", "u-asha");
+    const ben = seat("student", "u-ben");
+
+    expect(await within(ben.container).findByText("Why does the dx stay?")).toBeInTheDocument();
+    expect(within(ben.container).queryByText("I'm lost here")).toBeNull();
+    expect(within(tutor.container).getByText("I'm lost here")).toBeInTheDocument();
+    expect(within(asha.container).getByText("I'm lost here")).toBeInTheDocument();
+  });
+});
+
+describe("a photo from the chat onto the board", () => {
+  const photo = (id: string, senderId: string, viewer: string): ThreadMessage => ({
+    ...line(id, senderId, "", viewer),
+    kind: "image",
+    attachmentUrl: `/api/media/chat/thread-1/${id}.jpg`,
+    attachmentName: `${id}.jpg`,
+    attachmentMime: "image/jpeg",
+    attachmentSize: 2_400_000,
+  });
+  /** The size of every picture drawn for the board. jsdom has no pixels. */
+  let drawn: Array<[number, number]>;
+
+  beforeEach(() => {
+    drawn = [];
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ fillRect() {}, drawImage() {} } as never);
+    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(function (this: HTMLCanvasElement, done, type) {
+      drawn.push([this.width, this.height]);
+      done(new Blob(["jpeg"], { type }));
+    });
+    vi.stubGlobal("createImageBitmap", async () => ({ width: 4_000, height: 3_000, close() {} }));
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("is offered on a photo in the tutor's chat, not on a line of text, and hands the board the photo 1600 px across", async () => {
+    served.messages = [...served.messages, photo("p1", "u-student", "u-tutor")];
+    const put = vi.fn<PutOnBoard>();
+    const { room } = fakeRoom("u-tutor");
+    render(<SidePanel room={room} roomId="room-1" role="tutor" canPublish nameOf={nameOf} tab="chat" onPutOnBoard={put} />);
+
+    const button = await screen.findByRole("button", { name: "Put on the board" });
+    expect(screen.getAllByRole("button", { name: "Put on the board" })).toHaveLength(1);
+    fireEvent.click(button);
+
+    expect(put).toHaveBeenCalledTimes(1);
+    const [picture, what] = put.mock.calls[0]!;
+    expect(what).toBe("Chat photo");
+    expect((await picture).type).toBe("image/jpeg");
+    expect(fetchMock).toHaveBeenCalledWith("/api/media/chat/thread-1/p1.jpg", { credentials: "same-origin" });
+    expect(drawn).toEqual([[1_600, 1_200]]);
+  });
+
+  it("is nowhere on a student's panel: the room hands the action to the tutor's alone", async () => {
+    served.messages = [...served.messages, photo("p1", "u-tutor", "u-student")];
+    const { room } = fakeRoom("u-student");
+    render(<SidePanel room={room} roomId="room-1" role="student" canPublish nameOf={nameOf} tab="chat" />);
+
+    expect(await screen.findByAltText("p1.jpg")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Put on the board" })).toBeNull();
+  });
+
+  it("is not on a photo still on its way: the board fetches the server's copy", () => {
+    const bubble = (sent: Partial<ThreadMessage>) => (
+      <MessageBubble
+        message={{ ...photo("p2", "u-tutor", "u-tutor"), ...sent }}
+        grouped={false}
+        onOpenImage={() => {}}
+        onJumpTo={() => {}}
+        onPutOnBoard={() => {}}
+      />
+    );
+    const view = render(bubble({ pending: true, attachmentUrl: "blob:p2" }));
+    expect(screen.queryByRole("button", { name: "Put on the board" })).toBeNull();
+    view.rerender(bubble({ failed: true }));
+    expect(screen.queryByRole("button", { name: "Put on the board" })).toBeNull();
+    view.rerender(bubble({}));
+    expect(screen.getByRole("button", { name: "Put on the board" })).toBeInTheDocument();
+  });
+
+  it("is drawn in the room's surface and ink, not the bubble's inset: in the dark room that inset is pale under white", () => {
+    render(
+      <MessageBubble
+        message={photo("p3", "u-tutor", "u-tutor")}
+        grouped={false}
+        onOpenImage={() => {}}
+        onJumpTo={() => {}}
+        onPutOnBoard={() => {}}
+      />,
+    );
+    const button = screen.getByRole("button", { name: "Put on the board" });
+    expect(button.className).toContain("bg-[var(--ac-surface)]");
+    expect(button.className).toContain("text-[var(--ac-ink)]");
+    expect(button.className).not.toContain("--ac-navy-700");
   });
 });

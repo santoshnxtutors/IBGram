@@ -41,15 +41,50 @@ const NAMED_BOTS = [
   "Googlebot",
   "Googlebot-Image",
   "bingbot",
-  "GPTBot",
   "ChatGPT-User",
   "OAI-SearchBot",
-  "ClaudeBot",
-  "Claude-Web",
+  "Claude-SearchBot",
+  "Claude-User",
   "PerplexityBot",
-  "Google-Extended",
   "Applebot",
 ];
+
+// Scrapers, SEO tools and AI-training crawlers: shut out of everything. The
+// polite ones obey this; src/proxy.ts answers the rest with a 403 regardless.
+// Google-Extended and Applebot-Extended are training opt-out tokens only; they
+// do not touch Google Search, AI Overviews or Apple search.
+export const BLOCKED_BOTS = [
+  "GPTBot",
+  "ClaudeBot",
+  "Claude-Web",
+  "anthropic-ai",
+  "Google-Extended",
+  "Applebot-Extended",
+  "CCBot",
+  "Bytespider",
+  "cohere-ai",
+  "Meta-ExternalAgent",
+  "FacebookBot",
+  "Amazonbot",
+  "Diffbot",
+  "ImagesiftBot",
+  "Omgilibot",
+  "Timpibot",
+  "AhrefsBot",
+  "SemrushBot",
+  "MJ12bot",
+  "DotBot",
+  "BLEXBot",
+  "DataForSeoBot",
+  "serpstatbot",
+  "PetalBot",
+  "MegaIndex",
+  "Barkrowler",
+  "SeekportBot",
+  "ia_archiver",
+  "archive.org_bot",
+];
+const BLOCK_RULE: RobotsRule = { userAgent: BLOCKED_BOTS, disallow: "/" };
 
 // `/api/media/` serves public blog/tutor images. Longest match wins, so this
 // beats `Disallow: /api/` and lets Google fetch and index those images.
@@ -61,6 +96,7 @@ const PUBLIC_ALLOWS = ["/", "/api/media/", "/_next/static/"];
 const BASE_RULES: RobotsRule[] = [
   { userAgent: "*", allow: PUBLIC_ALLOWS, disallow: PRIVATE_DISALLOWS },
   ...NAMED_BOTS.map((userAgent) => ({ userAgent, allow: PUBLIC_ALLOWS, disallow: PRIVATE_DISALLOWS })),
+  BLOCK_RULE,
 ];
 
 const SITEMAP_URL = `${SITE_URL}/sitemap.xml`;
@@ -72,6 +108,8 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
   const grouped = new Map<string, { allow: string[]; disallow: string[]; crawlDelay?: number }>();
   for (const row of dbRows) {
     const ua = row.userAgent || "*";
+    // A DB row cannot reopen the site to a blocked bot.
+    if (BLOCKED_BOTS.includes(ua)) continue;
     const bucket = grouped.get(ua) ?? { allow: [], disallow: [] };
     const directive = row.directive.toLowerCase();
 
@@ -102,7 +140,7 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
   }
 
   const dbUserAgents = new Set(dbRules.map((rule) => rule.userAgent));
-  const preservedRules = BASE_RULES.filter((rule) => !dbUserAgents.has(rule.userAgent));
+  const preservedRules = BASE_RULES.filter((rule) => typeof rule.userAgent !== "string" || !dbUserAgents.has(rule.userAgent));
 
   return { rules: [...dbRules, ...preservedRules], sitemap: SITEMAP_URL };
 }

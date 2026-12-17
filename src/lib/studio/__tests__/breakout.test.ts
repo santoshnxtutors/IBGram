@@ -509,8 +509,8 @@ describe("only the tutor moves people", () => {
     expect(assign.assignments["tutor-1"]).toBeUndefined();
 
     const view = await breakoutStateAction({ roomId: "room-1" });
-    expect(view.open).toBe(true);
-    expect(view.groups).toBe(2);
+    expect(view?.open).toBe(true);
+    expect(view?.groups).toBe(2);
   });
 
   it("writes nothing when a student asks for breakouts", async () => {
@@ -546,7 +546,19 @@ describe("only the tutor moves people", () => {
 
     expect(db.events.map((row) => row.kind)).toContain("breakout.recall");
     expect(hoisted.ended).toEqual(["ibgram-room-1-b1", "ibgram-room-1-b2"]);
-    expect((await breakoutStateAction({ roomId: "room-1" })).open).toBe(false);
+    expect((await breakoutStateAction({ roomId: "room-1" }))?.open).toBe(false);
+  });
+
+  it("deals nobody into new groups when pressed again while a split runs, and splits again after a recall", async () => {
+    groupClass();
+    signIn("tutor-1");
+    await openBreakoutsAction({ roomId: "room-1", groups: 2, minutes: 5 });
+    await openBreakoutsAction({ roomId: "room-1", groups: 3, minutes: 15 });
+    expect(db.events.map((row) => row.kind)).toEqual(["breakout.open", "breakout.assign"]);
+
+    await recallBreakoutsAction({ roomId: "room-1" });
+    await openBreakoutsAction({ roomId: "room-1", groups: 2, minutes: 5 });
+    expect(db.events.map((row) => row.kind).slice(2)).toEqual(["breakout.recall", "breakout.open", "breakout.assign"]);
   });
 
   it("will not let a student recall the class", async () => {
@@ -645,6 +657,9 @@ describe("joining a breakout", () => {
 
     signIn("nobody");
     expect(await joinBreakoutAction({ roomId: "room-1" })).toBeNull();
-    expect((await breakoutStateAction({ roomId: "room-1" })).open).toBe(false);
+    // A refusal says nothing about the split, not that it is closed: under
+    // load the session check refuses people who are in the room, and "closed"
+    // called a student in a breakout back.
+    expect(await breakoutStateAction({ roomId: "room-1" })).toBeNull();
   });
 });

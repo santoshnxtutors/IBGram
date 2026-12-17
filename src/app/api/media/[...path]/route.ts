@@ -58,13 +58,14 @@ const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".sv
  */
 
 /**
- * Is this viewer one of the people a chat file or a homework file belongs to?
+ * Is this viewer one of the people a chat file, a homework file or a picture
+ * on a class board belongs to?
  *
  * The folder was built from database ids when the file was stored, so the key
  * names its owner: `chat/<conversation or class thread>/`,
- * `homework/set/<class>/`, `homework/in/<homework>/<student>/`. Each is
- * checked against the row, never trusted on its own. A failure is "no": a
- * database blip must not open the door.
+ * `homework/set/<class>/`, `homework/in/<homework>/<student>/`,
+ * `studio-board/<class>/`. Each is checked against the row, never trusted on
+ * its own. A failure is "no": a database blip must not open the door.
  *
  * Staff count only where they hold a seat — a support thread they answer, a
  * class they observe (observers have a participant row). Being staff is not
@@ -98,6 +99,25 @@ async function viewerTakesPart(userId: string, [root, a, b, c]: readonly string[
       // The student segment is the uploader's own id: the upload route only writes there for them.
       if (c === userId) return true;
       return Boolean(await prisma.homework.findFirst({ where: { id: b, tutor: { userId } }, select: { id: true } }));
+    }
+    if (root === "studio-board" && a) {
+      // The class's tutor and student, always: the class record shows them its
+      // board. Whoever else holds a seat in its room, a parent who sat in or an
+      // observer, only until the class ends: nothing of theirs shows the board
+      // after it, and a parent's seat outlives their family link. Never a seat
+      // ops removed.
+      const session = await prisma.teachingSession.findFirst({
+        where: {
+          id: a,
+          OR: [
+            { studentId: userId },
+            { tutor: { userId } },
+            { studioRoom: { status: { not: "ended" }, participants: { some: { userId, removed: false } } } },
+          ],
+        },
+        select: { id: true },
+      });
+      return Boolean(session);
     }
   } catch {
     // Fall through.
@@ -151,7 +171,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }
 
   /**
-   * Chat files and homework: the people in that chat or class, and nobody else.
+   * Chat files, homework and board pictures: the people in that chat or class,
+   * and nobody else.
    *
    * **404, not 403.** A 403 confirms the file exists, which tells somebody
    * probing that they have found a real one. The same answer is given whether
@@ -253,10 +274,17 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
      * A private file must never land in a shared cache: a CDN that saw one
      * authorised request would hand the copy to the next anonymous visitor
      * with the check never running again.
+     *
+     * A board picture may stay in the viewer's own browser for a day. Every
+     * upload gets a new name, so a kept copy is never out of date, and without
+     * one every screen would fetch a fifty-page PDF again whenever the board
+     * is sent to it: on joining, on a reload, on every rejoin.
      */
-    "Cache-Control": participantKey
-      ? "private, no-store, max-age=0, must-revalidate"
-      : "public, max-age=31536000, immutable",
+    "Cache-Control": !participantKey
+      ? "public, max-age=31536000, immutable"
+      : segments[0] === "studio-board"
+        ? "private, max-age=86400, immutable"
+        : "private, no-store, max-age=0, must-revalidate",
   };
 
   const range = byteRange(request.headers.get("range"), stat.size);

@@ -86,8 +86,8 @@ const ASK_FOR_A_TUTOR: StudentDestination = { name: "Ask for a tutor", href: "/s
 export const STUDENT_NAV: StudentDestination[] = [
   { name: "Home", href: "/student", icon: Home, hint: "What happens next" },
   { name: "Classes", href: "/student/schedule", icon: CalendarDays, hint: "Upcoming, homework, progress" },
-  // Test papers, mocks and AI practice tests are being built; the page says so.
-  { name: "Resources", href: "/student/resources", icon: Library, hint: "Papers, mocks, AI tests", soon: true },
+  // Mock papers, practice tests, question banks and planners: bought and used here.
+  { name: "Resources", href: "/student/resources", icon: Library, hint: "Papers, mocks, practice tests" },
   { name: "Tutors", href: "/student/tutors", icon: Users, hint: "Yours, and finding more", task: ASK_FOR_A_TUTOR },
   { name: "Messages", href: "/student/messages", icon: MessageSquare, badge: true, hint: "Tutors and support" },
   { name: "Payments", href: "/student/payments", icon: Receipt, hint: "Packages and invoices" },

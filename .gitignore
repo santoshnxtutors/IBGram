@@ -229,6 +229,14 @@ __pycache__/
 
 # Studio board fonts, copied from node_modules by scripts/copy-excalidraw-fonts.mjs
 /public/excalidraw/
+# pdf.js's worker and data for importing a PDF onto the board, copied by the same script
+/public/pdfjs/
+# Chat files, homework and board pictures written by a local server: people's
+# own files, which must never reach this public repository
+/private-uploads/
 
 # Internal plan for the admin access hierarchy (plans stay out of the public repo)
 /adminaccessplan.md
+
+# IBGram Resources question content. The repo is public: never commit questions, answers or schemes.
+/resources-content/

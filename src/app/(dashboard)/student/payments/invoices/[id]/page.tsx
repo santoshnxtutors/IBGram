@@ -215,7 +215,7 @@ export default async function StudentInvoicePage({ params }: { params: Promise<{
           <div className="min-w-0">
             <p className="ac-title">IB Gram</p>
             <p className="mt-1" style={{ color: "var(--ac-ink-2)" }}>
-              IB &amp; IGCSE tuition
+              {invoice.kind === "resource" ? "IB & IGCSE Resources · www.ibgram.com/resources" : "IB & IGCSE tuition"}
             </p>
           </div>
           <dl className="grid shrink-0 grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-1 sm:text-right">

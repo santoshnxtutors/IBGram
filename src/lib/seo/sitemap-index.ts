@@ -1,5 +1,5 @@
 /**
- * The sitemap index and its nine child sitemaps.
+ * The sitemap index and its ten child sitemaps.
  *
  * https://www.ibgram.com/sitemap.xml is a <sitemapindex> listing the children below; each child
  * is a <urlset> served from its own URL. Search Console reports indexed-vs-discovered per
@@ -24,6 +24,7 @@ import { listPublishedDbSitemapEntries } from "@/lib/cms/generated-pages-db";
 import { getPublicTutorProfileSitemapEntries } from "@/lib/cms/public-tutors";
 import { getPublishedJobSitemapEntries } from "@/lib/jobs";
 import { getTutorReachSitemapEntries } from "@/lib/cms/tutor-reach";
+import { listCatalogue } from "@/lib/resources/catalogue";
 import { getIncludedSitemapEntries } from "@/lib/seo/seo-db";
 import { absoluteUrl } from "@/lib/seo/slug-utils";
 import { dedupeSitemapUrls, normalizeCanonicalUrl, shouldIncludeInSitemap } from "@/lib/seo/sitemap-policy";
@@ -46,6 +47,7 @@ export const SITEMAP_FILES = [
   "saudi",
   "blogs",
   "teacher",
+  "resources",
 ] as const;
 
 export type SitemapFile = (typeof SITEMAP_FILES)[number];
@@ -60,6 +62,8 @@ export type SitemapFile = (typeof SITEMAP_FILES)[number];
  */
 const DEDUPE_ORDER: SitemapFile[] = [
   "pages",
+  // /resources/ and its products: their own file, so Search Console counts them on their own.
+  "resources",
   "blogs",
   "teacher",
   // Saudi before "country": /saudi-arabia/ is both the country landing page and the Saudi
@@ -86,6 +90,7 @@ export const SITEMAP_FILE_LABELS: Record<SitemapFile, string> = {
   saudi: "Saudi Arabia hub, city, district and keyword pages",
   blogs: "Blog posts",
   teacher: "Tutor profiles and tutor reach pages",
+  resources: "Resources hub and each published resource",
 };
 
 /**
@@ -121,14 +126,29 @@ export const sitemapFileUrl = (file: SitemapFile): string => absoluteUrl(sitemap
 export async function getSitemapSections(): Promise<Record<SitemapFile, MetadataRoute.Sitemap>> {
   const code = getSectionedSitemapEntries();
 
-  const [blogPosts, tutorProfiles, tutorReach, dbPages, dbOverrides, jobRoles] = await Promise.all([
+  const [blogPosts, tutorProfiles, tutorReach, dbPages, dbOverrides, jobRoles, resources] = await Promise.all([
     getBlogSitemapEntries().catch(() => []),
     getPublicTutorProfileSitemapEntries().catch(() => []),
     getTutorReachSitemapEntries().catch(() => []),
     listPublishedDbSitemapEntries().catch(() => []),
     getIncludedSitemapEntries().catch(() => []),
     getPublishedJobSitemapEntries().catch(() => []),
+    listCatalogue(), // never throws: [] when the database cannot answer
   ]);
+
+  // The hub only when there is something on it, then one row per published resource.
+  const latest = resources.reduce((max, item) => (item.updatedAt > max ? item.updatedAt : max), "");
+  const resourceRows: MetadataRoute.Sitemap = resources.length
+    ? [
+        { url: absoluteUrl("/resources/"), lastModified: latest, changeFrequency: "weekly" as const, priority: 0.8 },
+        ...resources.map((item) => ({
+          url: absoluteUrl(`/resources/${item.slug}/`),
+          lastModified: item.updatedAt,
+          changeFrequency: "weekly" as const,
+          priority: item.kind === "pass" ? 0.7 : 0.75,
+        })),
+      ]
+    : [];
 
   // One row per open vacancy. /jobs/ itself is already in code.core, and each role page
   // carries its own JobPosting markup, so these are the URLs Google actually wants listed.
@@ -181,6 +201,7 @@ export async function getSitemapSections(): Promise<Record<SitemapFile, Metadata
     saudi: code.saudi,
     blogs,
     teacher: [...code["tutor-profiles"], ...teacher],
+    resources: resourceRows,
   };
 
   // Admin overrides from the SEO database: lastmod / changefreq / priority for URLs already

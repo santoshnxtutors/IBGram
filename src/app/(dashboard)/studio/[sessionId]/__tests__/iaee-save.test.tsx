@@ -30,6 +30,7 @@ type Listener = (payload: Uint8Array, participant: unknown, kind: unknown, topic
 
 const listeners = new Set<Listener>();
 const room = {
+  state: "connected",
   on: (event: string, listener: Listener) => {
     if (event === RoomEvent.DataReceived) listeners.add(listener);
     return room;
@@ -38,7 +39,9 @@ const room = {
     listeners.delete(listener);
     return room;
   },
-  localParticipant: { publishData: vi.fn(async () => {}) },
+  registerTextStreamHandler: () => {},
+  unregisterTextStreamHandler: () => {},
+  localParticipant: { publishData: vi.fn(async () => {}), sendText: vi.fn(async () => {}) },
 };
 
 const PARAGRAPH = { id: "p1", version: 1, versionNonce: 1, text: "", criterion: null };
@@ -87,7 +90,12 @@ describe("saving the draft", () => {
     await act(async () => {
       const frame = { paragraphs: [{ ...PARAGRAPH, version: 4, text: "typed by the tutor" }] };
       for (const listener of listeners) {
-        listener(new TextEncoder().encode(JSON.stringify(frame)), { identity: "tutor-1" }, undefined, "iaee");
+        listener(
+          new TextEncoder().encode(JSON.stringify(frame)),
+          { identity: "tutor-1", attributes: { role: "tutor" } },
+          undefined,
+          "iaee",
+        );
       }
     });
     expect(screen.getByLabelText<HTMLTextAreaElement>("Paragraph").value).toBe("typed by the tutor");

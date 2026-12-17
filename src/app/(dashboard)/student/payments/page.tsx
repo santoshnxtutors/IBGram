@@ -353,9 +353,15 @@ export default async function StudentPaymentsPage({
            * renders the downloadable invoice. It needs no session, so this is
            * also the link to forward to whoever paid.
            */
-          <a href={`/payment/?order_id=${row.orderId}`} {...studentButton("ghost")}>
-            {ORDER_ACTION[row.status] ?? "Details"}
-          </a>
+          row.href ? (
+            <Link href={row.href} {...studentButton("ghost")}>
+              {row.actionLabel ?? "Details"}
+            </Link>
+          ) : (
+            <a href={`/payment/?order_id=${row.orderId}`} {...studentButton("ghost")}>
+              {ORDER_ACTION[row.status] ?? "Details"}
+            </a>
+          )
         }
       />
     </li>

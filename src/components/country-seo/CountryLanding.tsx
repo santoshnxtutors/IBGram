@@ -1,3 +1,4 @@
+import { ResourcesGrid } from "@/components/home/ResourcesGrid";
 import { Fragment } from "react";
 import Link from "next/link";
 import nextDynamic from "next/dynamic";
@@ -453,6 +454,8 @@ export function CountryLanding({
           </div>
         </div>
       </section>
+
+      <ResourcesGrid topic={page.h1} />
 
       {/* ---------------- Stat strip ---------------- */}
       <section className="relative border-y border-border bg-muted/60">

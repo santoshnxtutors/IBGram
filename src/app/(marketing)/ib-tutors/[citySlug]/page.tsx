@@ -1,3 +1,4 @@
+import { ResourcesGrid } from "@/components/home/ResourcesGrid";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CityAcademicIntro } from "@/components/seo-city/CityAcademicIntro";
@@ -87,6 +88,7 @@ export default async function CitySeoPage({ params }: CityPageProps) {
           the generated-page branches above return before reaching here. */}
       <IconSprite />
       <CityHero page={page} />
+      <ResourcesGrid />
       <CityTrustBar page={page} />
       <CityAcademicIntro page={page} />
       <CityPrograms page={page} />

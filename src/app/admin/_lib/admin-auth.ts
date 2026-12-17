@@ -207,8 +207,18 @@ export async function handleAdminLogin(request: NextRequest): Promise<Response> 
   }
 
   const { username, password, remember } = parsed.data;
+  // Checked before the password, so a locked account answers the same whether
+  // the guess was right or wrong: the per-IP budget alone let many IPs guess
+  // one staff password, reading "code sent" vs 401 as the oracle.
+  const account = username.trim().toLowerCase().slice(0, 64);
+  const { sharedHits } = await import("@/lib/rate-limit-shared");
+  if ((await sharedHits(FAIL_BUCKET, account).catch(() => 0)) >= ACCOUNT_FAIL_LIMIT) {
+    logAccess("lockout", "failed", { username: account }, request, ip);
+    return jsonNoStore({ error: "Too many failed sign-ins for this account. Try again in 15 minutes." }, { status: 429 });
+  }
   const login = (await loginWithBackendAuth(request, username, password)) ?? (await verifyAdminCredentials(username, password));
   if (!login) {
+    await recordAccountFailure(account).catch(() => undefined);
     // The name as typed, clipped: who was being guessed at is the useful part.
     logAccess("login", "failed", { username: username.trim().slice(0, 64) }, request, ip);
     return jsonNoStore({ error: "Invalid admin credentials." }, { status: 401 });
@@ -732,6 +742,13 @@ function getSecret(): string {
  * victim's browser into the attacker's console account. Refused here without
  * counting, so a cross-site page cannot spend a victim's per-IP budget either.
  */
+/** Failed admin passwords per account, counted in Postgres so every process shares it. */
+const FAIL_BUCKET = "admin-login-fail";
+const ACCOUNT_FAIL_LIMIT = 10;
+let failLimiter: Promise<(key: string) => Promise<boolean>> | undefined;
+const recordAccountFailure = async (account: string) =>
+  (await (failLimiter ??= import("@/lib/rate-limit-shared").then((m) => m.sharedLimit(FAIL_BUCKET, ACCOUNT_FAIL_LIMIT, FIFTEEN_MINUTES))))(account);
+
 function admit(request: NextRequest, ip: string): Response | null {
   if (!isSameOriginJson(request)) {
     return jsonNoStore({ error: "Sign in from the IB Gram admin login page." }, { status: 403 });

@@ -22,6 +22,7 @@ import {
   studentView,
   tally,
 } from "@/lib/studio/polls";
+import { fromStudent } from "@/lib/studio/channel";
 import { roomKey } from "@/lib/studio/keys";
 import { fromTutor } from "@/lib/studio/moderation";
 
@@ -81,6 +82,8 @@ type Props = {
 export function Polls({ room, roomId, role, canModerate, keysOn = true, onAsked }: Props) {
   const me = room.localParticipant.identity;
   const iMayFire = canModerate && mayFire({ role, canPublish: true });
+  /** A parent sitting in follows the question; the answers are the students'. */
+  const iMayVote = role === "student";
 
   const [poll, setPoll] = useState<Poll | null>(null);
   /**
@@ -180,8 +183,9 @@ export function Polls({ room, roomId, role, canModerate, keysOn = true, onAsked 
       if (message.kind === "poll.vote") {
         // Votes are addressed to the owner. One arriving anywhere else is a
         // crafted packet, and counting it would hand a student the room's own
-        // distribution.
-        if (current.owner !== me) return;
+        // distribution. And only a student's seat counts, by the role signed
+        // into its token: a parent's answer would be counted as the class's.
+        if (current.owner !== me || !fromStudent(participant)) return;
         setPoll(castVote(current, identity, message.choice));
         return;
       }
@@ -270,12 +274,12 @@ export function Polls({ room, roomId, role, canModerate, keysOn = true, onAsked 
 
   const vote = useCallback(
     (choice: number) => {
-      if (!poll || !poll.open || poll.owner === me) return;
+      if (!poll || !poll.open || poll.owner === me || !iMayVote) return;
       setPoll(castVote(poll, me, choice));
       publish({ kind: "poll.vote", id: poll.id, choice }, poll.owner);
       void votePollAction({ roomId, pollId: poll.id, shape: poll.shape, choice });
     },
-    [poll, me, publish, roomId],
+    [poll, me, iMayVote, publish, roomId],
   );
 
   /* -------------------------------------------------------------- keyboard */
@@ -431,7 +435,9 @@ export function Polls({ room, roomId, role, canModerate, keysOn = true, onAsked 
           <p className="text-[length:var(--ac-text-sm)]" style={{ color: "var(--ac-ink-3)" }}>
             {iMayFire
               ? "Nothing asked yet."
-              : "Your tutor has not asked anything yet. Your answer is only ever seen by them."}
+              : iMayVote
+                ? "Your tutor has not asked anything yet. Your answer is only ever seen by them."
+                : "The tutor has not asked anything yet."}
           </p>
         )}
 
@@ -517,7 +523,7 @@ export function Polls({ room, roomId, role, canModerate, keysOn = true, onAsked 
                       key={option}
                       type="button"
                       onClick={() => vote(index)}
-                      disabled={!theirs.open}
+                      disabled={!theirs.open || !iMayVote}
                       aria-pressed={theirs.myChoice === index}
                       className="w-full rounded-[var(--ac-radius-sm)] border px-3 text-left text-[length:var(--ac-text-sm)] font-semibold disabled:opacity-60"
                       style={{
@@ -548,7 +554,9 @@ export function Polls({ room, roomId, role, canModerate, keysOn = true, onAsked 
                     ? `${total(published.counts)} ${
                         total(published.counts) === 1 ? "answer" : "answers"
                       } in the class.`
-                    : theirs.myChoice === null
+                    : !iMayVote
+                      ? "Only students answer. You can follow the question here."
+                      : theirs.myChoice === null
                       ? theirs.open
                         ? "Pick one. Only your tutor sees what you chose."
                         : "Answers are closed."

@@ -2,18 +2,26 @@ import { describe, expect, it } from "vitest";
 
 import {
   type BoardElement,
+  type Growth,
+  type SentStroke,
   boardSignature,
   changedSince,
   compact,
+  extend,
+  extent,
+  fitWidth,
   followView,
   forSnapshot,
   nearEdge,
   outsideView,
   parseBoardFrame,
   parseViewFrame,
+  pointerFrame,
   publishDelay,
   reconcile,
   scrollbar,
+  spaceBelow,
+  splitGrowth,
   strokesFrame,
   validateEmbeddable,
   winner,
@@ -295,6 +303,134 @@ describe("what is sent for a stroke", () => {
   });
 });
 
+describe("a stroke still being drawn", () => {
+  /** The stroke "pen" as Excalidraw holds it with the pen down, `n` points in, every number as long as a pointer gives it. */
+  const pen = (n: number, rest: Partial<BoardElement> = {}): BoardElement => {
+    const points = Array.from({ length: n }, (_, at) => [at * 3.14159, Math.sin(at) * 20.123456]);
+    return el("pen", n, 1_000 + n, {
+      type: "freedraw",
+      x: 120.4000244140625,
+      y: 80.25,
+      width: (n - 1) * 3.14159,
+      height: 40.123456,
+      updated: 1_700_000_000_000 + n,
+      strokeColor: "#1e1e1e",
+      index: "a1",
+      simulatePressure: false,
+      lastCommittedPoint: null,
+      points,
+      pressures: points.map((_, at) => 0.5 + (at % 7) * 0.0123456),
+      ...rest,
+    });
+  };
+
+  /** What this screen sends of `next`, having sent `before` whole to a room that took it. */
+  const after = (before: BoardElement, next: BoardElement, known = before.version) => {
+    const sent = new Map<string, SentStroke>();
+    splitGrowth([before], sent, new Map());
+    return splitGrowth([next], sent, new Map([[before.id, known]]));
+  };
+
+  /** Through the wire, as a receiving tab reads it. */
+  const read = (frame: string) => parseBoardFrame(JSON.parse(frame)) as { elements: BoardElement[]; grow?: Growth[] };
+  const pointsOf = (element: BoardElement) => element.points as number[][];
+
+  it("sends only the new points, which make exactly the element a whole frame would", () => {
+    const { whole, grow } = after(pen(5), pen(9));
+    expect(whole).toEqual([]);
+    expect(grow).toEqual([
+      expect.objectContaining({ id: "pen", base: 5, from: 5, v: 9, versionNonce: 1_009, updated: 1_700_000_000_009 }),
+    ]);
+    expect(grow[0]!.points).toEqual(pointsOf(compact(pen(9))).slice(5));
+
+    const copy = read(strokesFrame([pen(5)], "page-1")).elements[0]!;
+    const [growth] = read(strokesFrame(whole, "page-1", grow)).grow!;
+    expect(extend(copy, growth!)).toEqual(compact(pen(9)));
+  });
+
+  it("goes on frame by frame to where the pen lifts, each the element a whole frame would give", () => {
+    for (const pressure of [{}, { simulatePressure: true, pressures: [] }]) {
+      const sent = new Map<string, SentStroke>();
+      const known = new Map<string, number>();
+      const steps = [...[3, 4, 8, 15, 16, 30].map((n) => pen(n, pressure)), pen(31, { ...pressure, lastCommittedPoint: [90, 9] })];
+      let held: BoardElement | null = null;
+      const shapes: string[] = [];
+      for (const now of steps) {
+        const { whole, grow } = splitGrowth([now], sent, known);
+        known.set(now.id, now.version);
+        shapes.push(grow.length > 0 ? "grow" : "whole");
+        const frame = read(strokesFrame(whole, "page-1", grow));
+        held = frame.grow ? extend(held!, frame.grow[0]!) : frame.elements[0]!;
+        expect(held).toEqual(compact(now));
+      }
+      expect(shapes).toEqual(["whole", "grow", "grow", "grow", "grow", "grow", "whole"]);
+      // Finished: nothing left to grow.
+      expect(sent.size).toBe(0);
+    }
+  });
+
+  it("drops new points that do not follow on from the copy held here", () => {
+    const [growth] = after(pen(5), pen(9)).grow;
+    const copy = compact(pen(5));
+    expect(extend(copy, growth!)).not.toBeNull();
+    // An older copy, or the right version with another number of points.
+    expect(extend(compact(pen(4)), growth!)).toBeNull();
+    expect(extend({ ...copy, points: compact(pen(6)).points }, growth!)).toBeNull();
+    expect(extend({ ...copy, version: 6 }, growth!)).toBeNull();
+    expect(extend({ ...copy, pressures: undefined }, growth!)).toBeNull();
+    expect(extend({ id: "pen", version: 5, versionNonce: 1 }, growth!)).toBeNull();
+  });
+
+  it("sends anything that is not only more points whole", () => {
+    const changes: [string, BoardElement, BoardElement, number?][] = [
+      ["the pen lifting", pen(5), pen(9, { lastCommittedPoint: [25.13, 15.12] })],
+      ["a loop closed as the pen lifts", pen(5), pen(9, { lastCommittedPoint: [0, 0], points: [...pointsOf(pen(8)), [0, 0]] })],
+      ["an erase", pen(5), pen(9, { isDeleted: true })],
+      ["a move", pen(5), pen(9, { x: 300 })],
+      ["a restyle", pen(5), pen(9, { strokeColor: "#e03131" })],
+      ["a new place in the stack", pen(5), pen(9, { index: "a2" })],
+      ["points changed, not added", pen(5), pen(9, { points: compact(pen(5)).points })],
+      ["fewer pressures", pen(5), pen(9, { pressures: [0.5] })],
+      ["a stroke sent at two points, which go unrounded", pen(2), pen(9)],
+      ["a shape that has points", pen(5, { type: "line" }), pen(9, { type: "line" })],
+      ["a version somebody else has sent since", pen(5), pen(9), 7],
+    ];
+    for (const [change, before, next, known] of changes) {
+      expect(after(before, next, known), change).toEqual({ whole: [next], grow: [] });
+    }
+    // And a new element, never sent before.
+    expect(splitGrowth([pen(9)], new Map(), new Map())).toEqual({ whole: [pen(9)], grow: [] });
+  });
+
+  it("is nothing to a tab from before it, and drops new points it cannot trust", () => {
+    const { grow } = after(pen(5), pen(9));
+    // No `elements`, no `catchUp`, no `kind`: what an older tab reads as no frame at all.
+    expect(Object.keys(JSON.parse(strokesFrame([], "page-1", grow)))).toEqual(["page", "grow"]);
+    expect(JSON.parse(strokesFrame([el("box", 1)], "page-1", grow)).elements).toEqual([el("box", 1)]);
+
+    const growth = grow[0]!;
+    const frame = parseBoardFrame({
+      page: "page-1",
+      grow: [
+        7,
+        null,
+        { ...growth, id: "" },
+        { ...growth, v: "9" },
+        { ...growth, width: null },
+        { ...growth, updated: "now" },
+        { ...growth, points: [] },
+        { ...growth, points: [[1, Number.NaN]] },
+        { ...growth, points: [[1, 2, 3]] },
+        { ...growth, pressures: [0.5, "1"] },
+        growth,
+      ],
+    });
+    expect(frame).toEqual({ kind: "elements", page: "page-1", elements: [], grow: [growth] });
+    expect(parseBoardFrame({ page: "page-1", grow: [7] })).toBeNull();
+    expect(parseBoardFrame({ grow: [growth] })).toBeNull();
+  });
+});
+
 describe("the board's signature", () => {
   it("changes with any edit, a delete included, and with nothing else", () => {
     const board = [el("a", 1), el("b", 3)];
@@ -413,9 +549,30 @@ describe("seeing what the tutor sees", () => {
 
   it("reads a view and a pointer, and drops anything that would blank a canvas", () => {
     expect(parseViewFrame({ view })).toEqual({ view });
+    expect(parseViewFrame({ view: { ...view, tab: "k3x9", seq: 7 } })).toEqual({ view: { ...view, tab: "k3x9", seq: 7 } });
+    // An order that cannot be read is no order, which is still a view to follow.
+    expect(parseViewFrame({ view: { ...view, tab: "k3x9", seq: "7" } })).toEqual({ view });
+    // From a tab that sent one point a frame, that point is the frame's only one.
     expect(parseViewFrame({ pointer: { page: "page-1", x: 1, y: 2, laser: true } })).toEqual({
-      pointer: { page: "page-1", x: 1, y: 2, laser: true, down: false },
+      pointer: { page: "page-1", x: 1, y: 2, laser: true, down: false, pts: [[1, 2]] },
     });
+    const pointer = { page: "page-1", x: 3, y: 4 };
+    expect(parseViewFrame({ pointer: { ...pointer, down: true, pts: [[1, 2], [3, 4]] } })).toEqual({
+      pointer: { ...pointer, laser: false, down: true, pts: [[1, 2], [3, 4]] },
+    });
+    for (const bad of [
+      { pointer: { ...pointer, pts: [] } },
+      { pointer: { ...pointer, pts: "1,2" } },
+      { pointer: { ...pointer, pts: [[1, Number.NaN]] } },
+      { pointer: { ...pointer, pts: [[1, Number.POSITIVE_INFINITY]] } },
+      { pointer: { ...pointer, pts: [[1, "2"]] } },
+      { pointer: { ...pointer, pts: [[1, 2, 3]] } },
+      { pointer: { ...pointer, pts: [1, 2] } },
+      { pointer: { ...pointer, pts: Array.from({ length: 17 }, () => [1, 2]) } },
+    ]) {
+      expect(parseViewFrame(bad), JSON.stringify(bad)).toBeNull();
+    }
+    expect(parseViewFrame({ pointer: { ...pointer, pts: Array.from({ length: 16 }, () => [1, 2]) } })).not.toBeNull();
     for (const bad of [
       null,
       "view",
@@ -433,6 +590,22 @@ describe("seeing what the tutor sees", () => {
     ]) {
       expect(parseViewFrame(bad), JSON.stringify(bad)).toBeNull();
     }
+  });
+
+  it("sends a pointer with every point since the last frame, to a tenth, in far less than a packet", () => {
+    const at = { page: "page-1", x: 1.234, y: -5.678, laser: true, down: true };
+    expect(JSON.parse(pointerFrame(at, [[0.04, 0.06], [1.234, -5.678]]))).toEqual({
+      pointer: { ...at, x: 1.2, y: -5.7, pts: [[0, 0.1], [1.2, -5.7]] },
+    });
+
+    // Far from the origin, on the longest page id, with more points than one frame carries.
+    const far = Array.from({ length: 40 }, (_, index) => [-123_456.789 - index, 987_654.321 + index] as [number, number]);
+    const frame = pointerFrame({ ...at, page: "p".repeat(64), x: -123_495.789, y: 987_693.321 }, far);
+    expect(new TextEncoder().encode(frame).byteLength).toBeLessThan(700);
+    const read = parseViewFrame(JSON.parse(frame));
+    expect(read && "pointer" in read && read.pointer.pts).toEqual(
+      far.slice(-16).map(([x, y]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10]),
+    );
   });
 });
 
@@ -456,5 +629,113 @@ describe("the scrollbar", () => {
   it("counts in board distance when zoomed, across as well as down", () => {
     expect(scrollbar([], { ...screen, zoom: { value: 0.5 } }, "y").span).toBe(2400);
     expect(scrollbar([], { ...screen, scrollX: 500 }, "x")).toEqual({ at: 0, size: 0.4, span: 2500 });
+  });
+
+  it("is the same from a measure of what is drawn kept from before", () => {
+    const drawn = [box(-900, 100), box(2000, 400), box(9000, 100, { isDeleted: true })];
+    const kept = extent(drawn, "y");
+    expect(kept).toEqual({ from: -900, to: 2400 });
+    for (const view of [screen, { ...screen, scrollY: -3000 }, { ...screen, zoom: { value: 0.5 } }]) {
+      expect(scrollbar([], view, "y", kept)).toEqual(scrollbar(drawn, view, "y"));
+    }
+  });
+});
+
+describe("pictures on the board", () => {
+  const SRC = "/api/media/studio-board/class-1/file-one-1234.jpeg";
+  const image = (customData?: Record<string, unknown>, rest: Record<string, unknown> = {}): BoardElement => ({
+    id: "pic",
+    version: 3,
+    versionNonce: 9,
+    type: "image",
+    fileId: "file-one-1234",
+    status: "saved",
+    x: 0,
+    y: 0,
+    width: 1000,
+    height: 1414,
+    locked: true,
+    scale: [1, 1],
+    crop: null,
+    ...(customData ? { customData } : {}),
+    ...rest,
+  });
+  const read = (elements: unknown[]) => {
+    const frame = parseBoardFrame({ page: "p-2", elements });
+    return frame?.kind === "elements" ? frame.elements : null;
+  };
+
+  it("takes a picture in, with its file, its lock and an address of ours", () => {
+    expect(read([image({ src: SRC, note: "kept" })])).toEqual([image({ src: SRC, note: "kept" })]);
+  });
+
+  it("drops an address that is not one of ours and keeps the picture, as a placeholder", () => {
+    for (const src of [
+      "https://evil.example/x.png",
+      "/api/media/studio-board/class-1/../../secrets.json",
+      "/api/media/other-root/class-1/x.png",
+      "javascript:alert(1)",
+      42,
+    ]) {
+      expect(read([image({ src, note: "kept" })])).toEqual([image({ note: "kept" })]);
+    }
+  });
+
+  it("goes out, and is saved, whole: compacting leaves a picture as it is", () => {
+    const kept = image({ src: SRC });
+    expect(compact(kept)).toBe(kept);
+    expect(forSnapshot([kept])).toEqual([kept]);
+    expect(JSON.parse(strokesFrame([kept], "p-2")).elements).toEqual([kept]);
+  });
+
+  it("is never sent as new points: a moved picture goes whole", () => {
+    const sent = new Map<string, SentStroke>();
+    const known = new Map([["pic", 3]]);
+    expect(splitGrowth([image({ src: SRC })], sent, known)).toEqual({ whole: [image({ src: SRC })], grow: [] });
+    expect(splitGrowth([image({ src: SRC }, { version: 4, x: 50 })], sent, known).grow).toEqual([]);
+  });
+
+  it("is read across the whole screen less a margin, from its top", () => {
+    expect(fitWidth(image(), { width: 1032 })).toEqual({ scrollX: 16, scrollY: 16, zoom: { value: 1 } });
+    const narrow = fitWidth(image({}, { x: 100, y: 2000 }), { width: 532 })!;
+    expect(narrow.zoom.value).toBe(0.5);
+    // Its left edge and its top, 16 pixels in from the screen's.
+    expect((100 + narrow.scrollX) * narrow.zoom.value).toBe(16);
+    expect((2000 + narrow.scrollY) * narrow.zoom.value).toBe(16);
+  });
+
+  it("is not fitted on a screen with no size, or a picture with none", () => {
+    expect(fitWidth(image(), { width: 0 })).toBeNull();
+    expect(fitWidth(image({}, { width: 0 }), { width: 1000 })).toBeNull();
+  });
+});
+
+describe("spaceBelow", () => {
+  const view = { scrollX: 0, scrollY: 0, zoom: { value: 1 }, width: 1000, height: 600 };
+  const box = (y: number, height: number, rest: Partial<BoardElement> = {}): BoardElement => ({
+    id: `b${y}`,
+    version: 1,
+    versionNonce: 1,
+    x: 0,
+    y,
+    width: 10,
+    height,
+    ...rest,
+  });
+
+  it("puts the last line on the page a quarter of the way down the screen, with clear board under it", () => {
+    const scrollY = spaceBelow([box(0, 300), box(400, 100), box(5000, 10, { isDeleted: true })], view)!;
+    // Board y 500, the bottom of what is there, on screen at 150 of 600.
+    expect((500 + scrollY) * view.zoom.value).toBe(150);
+  });
+
+  it("counts in board distance when zoomed", () => {
+    const zoomed = { ...view, zoom: { value: 2 } };
+    expect((500 + spaceBelow([box(400, 100)], zoomed)!) * 2).toBe(150);
+  });
+
+  it("has nowhere to go on an empty page", () => {
+    expect(spaceBelow([], view)).toBeNull();
+    expect(spaceBelow([box(0, 10, { isDeleted: true })], view)).toBeNull();
   });
 });

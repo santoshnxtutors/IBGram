@@ -5,7 +5,9 @@ import { logger } from "./config/logger";
 const env = getEnv();
 const app = createApp();
 
-const server = app.listen(env.BACKEND_PORT, () => {
+// Loopback only: nginx and the Next app are the only callers, and the backend
+// trusts X-Forwarded-For from loopback, so an open port would let anyone forge it.
+const server = app.listen(env.BACKEND_PORT, "127.0.0.1", () => {
   logger.info({ port: env.BACKEND_PORT, url: env.BACKEND_URL }, "IBGram backend listening");
 });
 

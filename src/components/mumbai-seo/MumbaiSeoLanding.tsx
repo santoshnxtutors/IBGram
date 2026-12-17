@@ -1,3 +1,4 @@
+import { ResourcesGrid } from "@/components/home/ResourcesGrid";
 import Link from "next/link";
 import { HeroHighlights } from "@/components/shared/HeroHighlights";
 import { BookDemoButton } from "@/components/booking/BookDemoButton";
@@ -115,6 +116,8 @@ export function MumbaiSeoLanding({
           </div>
         </div>
       </section>
+
+      <ResourcesGrid topic={page.h1} />
 
       {/* At a glance: the page's checkable facts. AI answers (AI Overviews, ChatGPT, Perplexity)
           lift self-contained fact blocks, so the heading stays for them, visually hidden. */}

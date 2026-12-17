@@ -1,0 +1,306 @@
+/*
+ * IBGram Resources: rendered question text (KaTeX, lists, tables) and the
+ * few paper-like details Tailwind classes cannot say on their own. Loaded by
+ * the resources routes only, with KaTeX's stylesheet.
+ */
+
+.rs-rich {
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.rs-rich p {
+  margin: 0 0 0.75em;
+}
+.rs-rich > :last-child {
+  margin-bottom: 0;
+}
+.rs-rich ul,
+.rs-rich ol {
+  margin: 0.4em 0 0.75em;
+  padding-left: 1.3em;
+}
+.rs-rich ul {
+  list-style: disc;
+}
+.rs-rich ol {
+  list-style: decimal;
+}
+.rs-rich li + li {
+  margin-top: 0.25em;
+}
+.rs-rich strong {
+  font-weight: 650;
+}
+.rs-rich code {
+  font-family: var(--font-data), ui-monospace, monospace;
+  font-size: 0.92em;
+  padding: 0.05em 0.35em;
+  border-radius: 6px;
+  background: var(--ac-surface-2);
+}
+.rs-rich .rs-table {
+  overflow-x: auto;
+  margin: 0.6em 0 0.9em;
+}
+.rs-rich table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.rs-rich th,
+.rs-rich td {
+  border: 1px solid var(--ac-line-strong);
+  padding: 0.35em 0.8em;
+  text-align: center;
+  min-width: 2.75em;
+}
+.rs-rich th {
+  background: var(--ac-surface-2);
+  font-weight: 600;
+}
+.rs-rich .katex {
+  font-size: 1.06em;
+}
+.rs-rich .katex-display {
+  margin: 0.55em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.15em 0;
+}
+
+/* Ruled answer space, as on a printed paper. Decorative. */
+.rs-ruled {
+  background-image: repeating-linear-gradient(to bottom, transparent 0 27px, var(--ac-line) 27px 28px);
+}
+
+/* The rendered results, revealed step by step. */
+@keyframes rs-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.rs-rise {
+  animation: rs-rise 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes rs-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+.rs-fill {
+  transform-origin: left;
+  animation: rs-fill 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rs-rise,
+  .rs-fill {
+    animation: none;
+  }
+}
+
+/*
+ * The IBGram paper (Paper.tsx). Always a white sheet, whatever the theme
+ * around it: the tokens are re-pointed to their light values inside it, so
+ * every question card on it reads as print.
+ */
+.rs-paper {
+  --ac-surface: #ffffff;
+  --ac-surface-2: #f0f4f9;
+  --ac-line: #e2e8f1;
+  --ac-line-strong: #cbd5e3;
+  --ac-ink: #0b1530;
+  --ac-ink-2: #41506b;
+  --ac-ink-3: #5d6b85;
+  --ac-navy-500: #1c47a8;
+  --ac-navy-50: #edf2fb;
+  --rs-navy: #17356e;
+  --rs-orange: #e8780c;
+  --rs-orange-ink: #b25a05; /* 4.9:1 on white: orange that is text */
+  position: relative;
+  isolation: isolate;
+  color-scheme: light;
+  background: #ffffff;
+  color: var(--ac-ink);
+  border: 1px solid var(--ac-line);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(15, 35, 80, 0.05), 0 18px 40px -24px rgba(15, 35, 80, 0.3);
+  overflow: hidden;
+}
+/* The watermark, over the page and under nothing a hand needs: it never takes a click. */
+.rs-paper::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  background: url("/images/ibgram-watermark.svg") center 140px / min(72%, 560px) auto repeat-y;
+  opacity: 0.05;
+}
+.rs-paper-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 1.25rem;
+  padding: 1.1rem 0 0.75rem;
+  border-bottom: 1.5px solid var(--rs-orange);
+}
+.rs-paper-title {
+  font-weight: 700;
+  color: var(--rs-navy);
+  line-height: 1.25;
+}
+.rs-paper-sub {
+  margin-top: 0.1rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--rs-orange-ink);
+}
+.rs-paper-body {
+  padding: 1.25rem;
+}
+.rs-paper-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 1.25rem;
+  padding: 0.7rem 0 0.9rem;
+  border-top: 1px solid var(--ac-line);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--ac-ink-3);
+}
+@media (min-width: 640px) {
+  .rs-paper-head,
+  .rs-paper-foot {
+    margin: 0 2rem;
+  }
+  .rs-paper-body {
+    padding: 1.75rem 2rem;
+  }
+}
+/* On the sheet a question is a block of print between rules, not a card on a card. */
+.rs-paper .st-card,
+.student-ui .rs-paper .st-card {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--ac-line);
+  border-radius: 0;
+  box-shadow: none;
+}
+.rs-paper .rs-paper-body > :first-child .st-card:first-child,
+.rs-paper .rs-paper-body > .st-card:first-child {
+  border-top: 0;
+}
+
+.rs-band {
+  border-radius: 12px;
+  background: var(--rs-navy, #17356e);
+  padding: 0.85rem 1.1rem;
+}
+.rs-band-eyebrow {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: #f6a04d; /* 6.1:1 on the navy band */
+}
+.rs-band-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #ffffff;
+}
+.rs-note {
+  overflow: hidden;
+  border: 1.5px solid var(--rs-orange, #e8780c);
+  border-radius: 12px;
+  background: #fff8f0;
+}
+.rs-note-title {
+  background: var(--rs-orange, #e8780c);
+  padding: 0.35rem 1rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: #0b1530; /* navy on orange, 7:1; white would be 2.9:1 */
+}
+.rs-note-body {
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: #41506b;
+}
+
+/* Ctrl+P on a paper prints the sheet alone, header and footer included. */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .rs-paper,
+  .rs-paper * {
+    visibility: visible;
+  }
+  .rs-paper {
+    position: absolute;
+    inset: 0 0 auto 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .rs-paper::after {
+    opacity: 0.07;
+  }
+  .rs-noprint {
+    display: none !important;
+  }
+}
+
+/* No selecting a worked solution to paste elsewhere: a deterrent, not security. */
+.rs-protect {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* The circled score on a paper cover (Cover.tsx): drawn once, like a pen stroke. */
+@media (prefers-reduced-motion: no-preference) {
+  .rs-mark path {
+    stroke-dasharray: 300;
+    animation: rs-draw 650ms 120ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+}
+@keyframes rs-draw {
+  from { stroke-dashoffset: 300; }
+  to { stroke-dashoffset: 0; }
+}
+
+/* Shop booklets (Booklet.tsx): the first sheet sits slightly askew in its
+   navy board and lifts out when the card is hovered. The pass lays out six. */
+.rs-sheet {
+  transform: rotate(-1.5deg);
+  transform-origin: 50% 100%;
+  transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.rs-mini {
+  transition: translate 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.group:hover .rs-mini:nth-child(odd) {
+  translate: 0 -3px;
+}
+
+/* FAQ (Faq.tsx): the answer rises in when its question opens. */
+.rs-faq[open] .rs-faq-answer {
+  animation: rs-rise 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rs-sheet,
+  .rs-mini {
+    transition: none;
+  }
+  .rs-faq[open] .rs-faq-answer {
+    animation: none;
+  }
+}

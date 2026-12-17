@@ -1,3 +1,4 @@
+import { ResourcesGrid } from "@/components/home/ResourcesGrid";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -138,7 +139,11 @@ export default async function CitySchoolPage({ params }: SchoolPageProps) {
             </div>
           </aside>
         </section>
+      </div>
 
+      <ResourcesGrid />
+
+      <div className="container mx-auto px-4 md:px-6">
         <section className="mt-12 grid gap-5 md:grid-cols-3">
           {school.typicalNeeds.map((need) => (
             <div key={need} className="rounded-2xl border border-border/50 bg-muted/10 p-5">

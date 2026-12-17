@@ -85,7 +85,7 @@ export async function GET(request: NextRequest, { params }: Params) {
 
   const pages = lessonPagesFromEvents(
     await prisma.studioEvent.findMany({
-      where: { roomId: room.id, kind: { in: ["page.add", "page.tag", "page.still"] } },
+      where: { roomId: room.id, kind: { in: ["page.add", "page.tag", "page.still", "page.paper"] } },
       orderBy: { at: "asc" },
       select: { kind: true, payload: true },
       take: 1_000,
@@ -146,8 +146,11 @@ export async function POST(request: NextRequest, { params }: Params) {
   const before =
     still ?? (await prisma.studioEvent.findFirst({ where: mine, orderBy: { at: "desc" }, select: { at: true } }));
   // The board's own pace, and a second for a save that cannot wait its turn.
-  const pace = still && query.get("final") !== "1" ? SNAPSHOT_INTERVAL_MS / 2 : 1_000;
-  if (before && now.getTime() - before.at.getTime() < pace) return refuse(429);
+  // A last save that starts a row is not held: End class keeps, together, the
+  // pages an import made and had not kept yet. MAX_STILLS bounds those rows.
+  const final = query.get("final") === "1";
+  const pace = still && !final ? SNAPSHOT_INTERVAL_MS / 2 : 1_000;
+  if (before && (still || !final) && now.getTime() - before.at.getTime() < pace) return refuse(429);
 
   const elements = await readElements(request);
   if (typeof elements === "number") return refuse(elements);

@@ -1,3 +1,4 @@
+import { ResourcesGrid } from "@/components/home/ResourcesGrid";
 import type { Metadata } from "next";
 import { resolvePageTitle } from "@/lib/seo/page-title";
 import { resolveMetaDescription } from "@/lib/seo/meta-description";
@@ -278,6 +279,11 @@ export default async function BlogPostPage({ params }: Props) {
             />
           </div>
         )}
+
+        {/* Full-bleed: the article column is too narrow for the grid. */}
+        <div className="mx-[calc(50%-50vw)] mt-8">
+          <ResourcesGrid topic={post.title} />
+        </div>
 
         {toc.length >= 4 && (
           <details className="mt-8 rounded-2xl border border-border/60 bg-card/40 p-5 open:pb-6">

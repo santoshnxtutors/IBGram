@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { type Room, RoomEvent } from "livekit-client";
+import { ConnectionState, type Room, RoomEvent } from "livekit-client";
 
 import {
   CRITERION_LABELS,
@@ -9,6 +9,7 @@ import {
   CRITERION_STATES,
   type Checklist,
   type CriterionState,
+  MAX_PARAGRAPH_LENGTH,
   type Paragraph,
   changedSince,
   criterionSet,
@@ -27,6 +28,8 @@ import {
   wordCountNote,
 } from "@/lib/studio/iaee";
 import { MAX_MESSAGE_BYTES } from "@/lib/studio/board";
+import { fromStudent } from "@/lib/studio/channel";
+import { fromTutor } from "@/lib/studio/moderation";
 import { reloadIfDeployed } from "@/lib/studio/poll";
 
 import {
@@ -35,6 +38,7 @@ import {
   restoreIaEeRevisionAction,
   saveIaEeAction,
 } from "./iaee-actions";
+import { say, useRetell } from "./useRetell";
 
 /**
  * The IA / EE workspace — teacherplan.md §7 Phase T6.
@@ -71,10 +75,51 @@ import {
  *
  * A save the server refused or never got leaves the draft dirty: it is said on
  * the page and sent again when the throttle next allows, edit or no edit.
+ *
+ * ## On the wire
+ *
+ * Each changed paragraph goes in a frame of its own. They used to share one,
+ * which was dropped whole when it passed the packet limit, and the paragraph
+ * that pushed it over was in every frame after: one long paragraph in a
+ * script of three bytes a character stopped every edit for the rest of the
+ * lesson. A frame past the limit now goes as a text stream, as the board's
+ * strokes do.
+ *
+ * ## Catching up
+ *
+ * A screen that opens the draft asks the room for it, and asks again when its
+ * own line comes back; whoever is writing answers it a paragraph a frame. The
+ * frames told on somebody's arrival are not enough: the panel opens on the
+ * tutor's stage frame, which comes in the same burst, so they go by before it
+ * is listening — and that screen's next save wrote the older saved paragraphs
+ * over the tutor's newer ones.
  */
 
 const TOPIC = "iaee";
 const SAVE_EVERY_MS = 20_000;
+/** "Tell me the draft": a screen that has just opened it, or whose line is back. */
+const ASK = JSON.stringify({ ask: true });
+/** One answer to each person this often, however often they ask. */
+const ANSWER_EVERY_MS = 2_000;
+/** The most a streamed frame may run to: one paragraph at its longest with every character escaped, and room to spare. */
+const MAX_STREAM = 64_000;
+
+/** LiveKit's own record of who sent something. */
+type Sender = { identity?: string; attributes?: Readonly<Record<string, string>> };
+
+/** Only the two people writing it change it, by the role signed into the sender's token. */
+const writes = (sender?: Sender) => fromTutor(sender) || fromStudent(sender);
+
+/** One frame to the room, or to one person in it. */
+function tell(room: Room, frame: object, to?: string): void {
+  const body = JSON.stringify(frame);
+  if (new TextEncoder().encode(body).byteLength <= MAX_MESSAGE_BYTES) return say(room, TOPIC, body, to);
+  // As `say`: LiveKit logs a send it refuses, whatever catches it.
+  if (room.state !== ConnectionState.Connected && room.state !== ConnectionState.SignalReconnecting) return;
+  void room.localParticipant
+    .sendText(body, { topic: TOPIC, ...(to ? { destinationIdentities: [to] } : {}) })
+    .catch(() => undefined);
+}
 
 type Props = {
   room: Room;
@@ -150,7 +195,9 @@ export function IaEeDocument({ room, roomId, canEdit, canRestore = false }: Prop
       if (stored) {
         setSetId(stored.setId);
         setTitle(stored.title);
-        setParagraphs(stored.paragraphs);
+        // Merged, not replaced: a paragraph told to this screen while it was
+        // still opening can be newer than the saved copy.
+        setParagraphs((arrived) => mergeParagraphs(stored.paragraphs, arrived));
         const states: Checklist = {};
         for (const [key, value] of Object.entries(stored.checklist)) {
           if (isCriterionState(value)) states[key] = value;
@@ -165,19 +212,39 @@ export function IaEeDocument({ room, roomId, canEdit, canRestore = false }: Prop
     };
   }, [roomId, attempt]);
 
+  /**
+   * The draft again, a paragraph a frame: to whoever asks or arrives, and to
+   * the room when this screen's own line comes up, with what was typed while
+   * it was down — asking, then, for what the others typed meanwhile. The
+   * higher version wins every merge, so telling it twice changes nothing. The
+   * title, the set and the checklist carry no version, so they are not told
+   * again: an older copy would replace a newer one.
+   */
+  const retell = (to?: string) => {
+    if (!canEdit || !loaded) return;
+    for (const paragraph of paragraphs) tell(room, { paragraphs: [paragraph] }, to);
+  };
+  const answer = useRef(retell);
+  useEffect(() => {
+    answer.current = retell;
+  });
+  useRetell(room, (to) => {
+    if (!to && canEdit) say(room, TOPIC, ASK);
+    retell(to?.identity);
+  });
+
   /* ---------------------------------------------------------------- receive */
 
   useEffect(() => {
-    const onData = (payload: Uint8Array, _p: unknown, _k: unknown, topic?: string) => {
-      if (topic !== TOPIC) return;
-
-      let frame: { paragraphs?: unknown; checklist?: unknown; title?: unknown; setId?: unknown };
+    const take = (text: string) => {
+      let frame: { paragraphs?: unknown; checklist?: unknown; title?: unknown; setId?: unknown } | null;
       try {
-        frame = JSON.parse(new TextDecoder().decode(payload));
+        frame = JSON.parse(text);
       } catch {
         // One malformed packet must not take the document down for the lesson.
         return;
       }
+      if (!frame || typeof frame !== "object") return;
 
       applying.current = true;
 
@@ -211,11 +278,48 @@ export function IaEeDocument({ room, roomId, canEdit, canRestore = false }: Prop
       applying.current = false;
     };
 
+    /** When each person was last answered. */
+    const answered = new Map<string, number>();
+    const onData = (payload: Uint8Array, participant?: Sender, _k?: unknown, topic?: string) => {
+      if (topic !== TOPIC || !writes(participant)) return;
+      const text = new TextDecoder().decode(payload);
+      if (text !== ASK) {
+        take(text);
+        return;
+      }
+      const identity = participant?.identity;
+      const now = Date.now();
+      if (!identity || now - (answered.get(identity) ?? -Infinity) < ANSWER_EVERY_MS) return;
+      answered.set(identity, now);
+      answer.current(identity);
+    };
+
+    /** A frame too big for one packet. */
+    const onStream = async (reader: AsyncIterable<string>, { identity }: { identity: string }) => {
+      if (!writes(room.remoteParticipants.get(identity))) return;
+      let text = "";
+      try {
+        for await (const part of reader) {
+          text += part;
+          if (text.length > MAX_STREAM) return;
+        }
+      } catch {
+        // Cut off by a dropped line, as a packet can be: the next edit to the
+        // paragraph, or the sender's re-tell once their line is back, brings it.
+        return;
+      }
+      take(text);
+    };
+
     room.on(RoomEvent.DataReceived, onData);
+    room.registerTextStreamHandler(TOPIC, (reader, from) => void onStream(reader, from));
+    // Listening now, so the answers land: see "Catching up".
+    if (canEdit) say(room, TOPIC, ASK);
     return () => {
       room.off(RoomEvent.DataReceived, onData);
+      room.unregisterTextStreamHandler(TOPIC);
     };
-  }, [room]);
+  }, [room, canEdit]);
 
   /* ------------------------------------------------------------------- send */
 
@@ -223,21 +327,16 @@ export function IaEeDocument({ room, roomId, canEdit, canRestore = false }: Prop
     (next: { paragraphs?: Paragraph[]; checklist?: Checklist; title?: string; setId?: string }) => {
       if (!canEdit || applying.current) return;
 
-      const diff = next.paragraphs ? changedSince(next.paragraphs, sent.current) : [];
+      if (next.paragraphs) {
+        for (const paragraph of changedSince(next.paragraphs, sent.current)) tell(room, { paragraphs: [paragraph] });
+        sent.current = versionsOf(next.paragraphs);
+      }
+
       const frame: Record<string, unknown> = {};
-      if (diff.length > 0) frame.paragraphs = diff;
       if (next.checklist) frame.checklist = next.checklist;
       if (next.title !== undefined) frame.title = next.title;
       if (next.setId !== undefined) frame.setId = next.setId;
-      if (Object.keys(frame).length === 0) return;
-
-      const body = new TextEncoder().encode(JSON.stringify(frame));
-      if (body.byteLength <= MAX_MESSAGE_BYTES) {
-        void room.localParticipant.publishData(body, { reliable: true, topic: TOPIC }).catch(() => undefined);
-        if (next.paragraphs) sent.current = versionsOf(next.paragraphs);
-      }
-      // Over the limit the diff is NOT sent and `sent` is NOT advanced, so the
-      // next edit carries it rather than losing it silently.
+      if (Object.keys(frame).length > 0) tell(room, frame);
     },
     [room, canEdit],
   );
@@ -706,6 +805,8 @@ export function IaEeDocument({ room, roomId, canEdit, canRestore = false }: Prop
               <div key={paragraph.id} className="flex flex-col gap-1">
                 <textarea
                   value={paragraph.text}
+                  // What the other screen keeps of a paragraph, so both hold the same text.
+                  maxLength={MAX_PARAGRAPH_LENGTH}
                   disabled={!canEdit}
                   onChange={(event) => editParagraph(paragraph.id, event.target.value)}
                   rows={Math.min(14, Math.max(3, Math.ceil(paragraph.text.length / 90)))}

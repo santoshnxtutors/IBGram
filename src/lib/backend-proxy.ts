@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { clientIp } from "@/lib/client-ip";
 
 export function backendUrl(): string {
   return (process.env.BACKEND_URL || `http://127.0.0.1:${process.env.BACKEND_PORT || "4000"}`).replace(/\/$/, "");
@@ -25,6 +26,12 @@ export async function proxyToBackend(request: NextRequest, apiPath: string): Pro
 
   const headers = new Headers(request.headers);
   for (const name of HOP_BY_HOP) headers.delete(name);
+  // The backend trusts X-Forwarded-For from loopback (us), so pass on only the
+  // address nginx vouched for, never a list the client wrote.
+  const ip = clientIp(request.headers);
+  if (ip === "unknown") headers.delete("x-forwarded-for");
+  else headers.set("x-forwarded-for", ip);
+  headers.delete("x-real-ip");
   headers.set("host", target.host);
 
   let response: Response;
@@ -37,11 +44,11 @@ export async function proxyToBackend(request: NextRequest, apiPath: string): Pro
       cache: "no-store",
     });
   } catch (error) {
+    // The address and the raw error stay in the server log: visitors saw both
+    // whenever the backend restarted (a deploy), which maps the internals for free.
+    console.error(`[backend-proxy] ${backendUrl()} unreachable:`, error);
     return Response.json(
-      {
-        error: "Backend is not reachable.",
-        message: `Start the backend and point BACKEND_URL at ${backendUrl()}. (${error instanceof Error ? error.message : String(error)})`,
-      },
+      { error: "Service temporarily unavailable. Please try again in a moment." },
       { status: 503, headers: { "cache-control": NOT_SHARED } },
     );
   }

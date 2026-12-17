@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { RoomEvent } from "livekit-client";
 
 import { BREAKOUT_TOPIC, type BreakoutView } from "@/lib/studio/breakout";
@@ -70,12 +70,14 @@ vi.mock("livekit-client", async (importOriginal) => {
       super(...args);
       // Talks to a signal client that was never opened, and costs a label.
       this.localParticipant.setName = async () => {};
-      rooms.push(this);
+      rooms.push(this as never);
     }
     connect = async (url: string, token: string) => {
       connects.push([url, token]);
     };
     disconnect = async () => {};
+    // The warm-up would look up the test's made-up server.
+    prepareConnection = async () => {};
   }
   return { ...actual, Room: TestRoom };
 });
@@ -351,20 +353,20 @@ describe("what the panel shows when it is mounted for everybody", () => {
   });
 });
 
-/** A room with no socket: a listener list, and a publish that goes nowhere. */
+/** A room with no socket: a listener list per event, and a publish that goes nowhere. */
 function quietRoom() {
-  const listeners = new Set<(...args: unknown[]) => void>();
+  const listeners = new Map<string, Set<(...args: unknown[]) => void>>();
   const room = {
-    on: (_event: string, listener: (...args: unknown[]) => void) => {
-      listeners.add(listener);
+    on: (event: string, listener: (...args: unknown[]) => void) => {
+      listeners.set(event, (listeners.get(event) ?? new Set()).add(listener));
       return room;
     },
-    off: (_event: string, listener: (...args: unknown[]) => void) => {
-      listeners.delete(listener);
+    off: (event: string, listener: (...args: unknown[]) => void) => {
+      listeners.get(event)?.delete(listener);
       return room;
     },
-    emit: (_event: string, ...args: unknown[]) => {
-      for (const listener of listeners) listener(...args);
+    emit: (event: string, ...args: unknown[]) => {
+      for (const listener of listeners.get(event) ?? []) listener(...args);
       return true;
     },
     localParticipant: { publishData: vi.fn(async () => {}) },
@@ -399,7 +401,18 @@ describe("how often it asks the server", () => {
     expect(ops.breakoutState).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps a fallback poll while a split is possible, one request at a time", async () => {
+  it("does not poll in a class big enough to split while no split is open, and runs no timer at all", async () => {
+    // The tutor rings when they open one, so a closed split has nothing to poll for.
+    mount(30);
+    await settle();
+    expect(vi.getTimerCount()).toBe(0);
+    await settle(10 * 60_000);
+
+    expect(ops.breakoutState).toHaveBeenCalledTimes(1);
+  });
+
+  it("polls while a split is open, one request at a time", async () => {
+    ops.breakoutState.mockResolvedValue(openView(2));
     mount(3);
     await settle();
     expect(ops.breakoutState).toHaveBeenCalledTimes(1);
@@ -408,6 +421,20 @@ describe("how often it asks the server", () => {
     ops.breakoutState.mockReturnValue(new Promise(() => {}));
     await settle(POLL);
     await settle(10 * POLL);
+
+    expect(ops.breakoutState).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops the poll and the countdown once the split ends", async () => {
+    ops.breakoutState.mockResolvedValue(openView(2));
+    mount(3);
+    await settle();
+
+    ops.breakoutState.mockResolvedValue(CLOSED);
+    await settle(POLL);
+    expect(ops.breakoutState).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
+    await settle(10 * 60_000);
 
     expect(ops.breakoutState).toHaveBeenCalledTimes(2);
   });
@@ -422,5 +449,100 @@ describe("how often it asks the server", () => {
 
     await ring(room, "tutor");
     expect(ops.breakoutState).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads once more when its line comes back, since a ring sent while it was down never arrived", async () => {
+    const room = quietRoom();
+    mount(3, room);
+    await settle();
+
+    ops.breakoutState.mockResolvedValue(openView(2));
+    await act(async () => {
+      room.emit(RoomEvent.Reconnected);
+    });
+
+    expect(ops.breakoutState).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps a student in their group through a refused read", async () => {
+    /**
+     * Under load the session check refuses people who are in the room. That
+     * read used to come back as a closed split, which is a recall: the
+     * student was sent back to the class with the breakout still running.
+     */
+    const onRecall = vi.fn();
+    ops.breakoutState.mockResolvedValue(openView(2));
+    const { container } = render(
+      <Breakout
+        room={quietRoom() as never}
+        roomId="r1"
+        role="student"
+        participantCount={4}
+        onEnterBreakout={() => {}}
+        onRecall={onRecall}
+      />,
+    );
+    await settle();
+
+    ops.breakoutState.mockResolvedValue(null);
+    await settle(POLL);
+
+    expect(container.textContent).toContain("you are in group 2");
+    expect(onRecall).not.toHaveBeenCalled();
+  });
+});
+
+describe("a tutor's press that does not get through", () => {
+  /** The tutor's panel, in a class big enough to split. */
+  const tutor = () =>
+    render(
+      <Breakout
+        room={quietRoom() as never}
+        roomId="r1"
+        role="tutor"
+        participantCount={3}
+        onEnterBreakout={() => {}}
+        onRecall={() => {}}
+      />,
+    );
+
+  it("leaves Split into groups to press again, instead of Opening… until a reload", async () => {
+    const screen = tutor();
+    await settle();
+
+    ops.openBreakouts.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    fireEvent.click(screen.getByRole("button", { name: "Split into groups" }));
+    await settle();
+
+    expect(screen.getByRole("button", { name: "Split into groups" })).toBeEnabled();
+  });
+
+  it("leaves Bring everyone back to press again", async () => {
+    ops.breakoutState.mockResolvedValue(openView(null));
+    const screen = tutor();
+    await settle();
+
+    ops.recallBreakouts.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const back = screen.getByRole("button", { name: /Bring everyone back/ });
+    fireEvent.click(back);
+    await settle();
+
+    expect(back).toBeEnabled();
+  });
+
+  it("reloads the page when it is older than the server", async () => {
+    const reload = vi.fn();
+    Object.assign(here, { reload });
+    sessionStorage.clear();
+    const screen = tutor();
+    await settle();
+
+    ops.openBreakouts.mockRejectedValueOnce(
+      Object.assign(new Error("Server Action was not found on the server."), { name: "UnrecognizedActionError" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Split into groups" }));
+    await settle();
+
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 });

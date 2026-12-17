@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   FAIR_KBPS,
@@ -236,6 +236,14 @@ describe("recommendedMode", () => {
 describe("reconnectPlan", () => {
   const dropped = new Date("2026-03-02T09:30:00.000Z");
 
+  // The jitter's midpoint, so every step below is exactly the stated one.
+  beforeEach(() => {
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("retries immediately on the first attempt", () => {
     // The common drop is a tunnel or a Wi-Fi handover and the socket is
     // usually back at once; a polite one-second wait costs lesson time.
@@ -251,6 +259,23 @@ describe("reconnectPlan", () => {
     );
     const cap = RECONNECT_DELAYS_MS[RECONNECT_DELAYS_MS.length - 1];
     expect(delays).toEqual([...RECONNECT_DELAYS_MS, cap, cap]);
+  });
+
+  it("spreads every wait after the first between half and one and a half times its step", () => {
+    // Every lesson on an SFU that blips drops in the same second; without this
+    // they would all knock again in the same second too.
+    const random = vi.spyOn(Math, "random");
+    for (const attempts of [1, 2, 3, 4, 5, 9]) {
+      const step = RECONNECT_DELAYS_MS[Math.min(attempts, RECONNECT_DELAYS_MS.length - 1)];
+      random.mockReturnValue(0);
+      expect(reconnectPlan({ droppedAt: dropped, now: dropped, attempts }).delayMs).toBe(step / 2);
+      random.mockReturnValue(0.999_999);
+      const longest = reconnectPlan({ droppedAt: dropped, now: dropped, attempts }).delayMs;
+      expect(longest).toBeGreaterThan(step);
+      expect(longest).toBeLessThanOrEqual(step * 1.5);
+    }
+    // The first retry is still at once, whatever the dice say.
+    expect(reconnectPlan({ droppedAt: dropped, now: dropped, attempts: 0 }).delayMs).toBe(0);
   });
 
   it("never asks for a second admission inside the lesson", () => {

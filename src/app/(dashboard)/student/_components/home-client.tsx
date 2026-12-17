@@ -178,11 +178,14 @@ export function StudentHomeClient({
   firstName,
   home,
   inline,
+  resources,
 }: {
   firstName: string | null;
   home: StudentHomeData;
   /** Phase 14: what "Needs you" can resolve right here. Absent = links only. */
   inline?: HomeInline;
+  /** The Resources block, rendered on the server. Absent when the shelf is empty or unreadable. */
+  resources?: ReactNode;
 }) {
   const [state, setState] = useState<{ data: Loaded; failed: number } | null>(null);
   const viewing = useViewingAs();
@@ -704,8 +707,11 @@ export function StudentHomeClient({
           </Section>
         )}
 
+        {/* Resources: owned papers to pick up, or one line to find the first. */}
+        {resources && <div className="min-w-0 @3xl:col-span-12 @3xl:row-start-3">{resources}</div>}
+
         {/* Your tutors: cards, sideways on a phone, and one more way to find a tutor at the end. */}
-        <Section label="Your tutors" className="@3xl:col-span-12 @3xl:row-start-3">
+        <Section label="Your tutors" className="@3xl:col-span-12 @3xl:row-start-4">
           {loading ? (
             <Skeleton lines={1} height={76} label="Loading your tutors" />
           ) : tutors.length > 0 ? (

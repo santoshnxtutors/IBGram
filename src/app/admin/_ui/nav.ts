@@ -188,6 +188,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Pages", href: "/admin/pages", capability: "content.edit", keywords: "cms landing content" },
       { label: "Homepage", href: "/admin/homepage", capability: "content.edit", keywords: "front page sections" },
       { label: "Blog", href: "/admin/blog", capability: "content.edit", keywords: "posts articles" },
+      { label: "Resources", href: "/admin/resources", capability: "content.edit", keywords: "mock papers practice tests question bank toolkit planner pass prices import access grant revoke orders shop store" },
       { label: "FAQs", href: "/admin/faqs", capability: "content.edit", keywords: "questions answers" },
       { label: "Menus", href: "/admin/menus", capability: "content.edit", keywords: "navigation footer header" },
       { label: "Media library", href: "/admin/media", capability: "media.manage", keywords: "images files uploads alt text orphan unused folders" },
