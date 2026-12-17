@@ -21,6 +21,8 @@
  */
 
 import { prisma } from "@/lib/db";
+import { endedMail, inviteMail, orgApprovedMail, orgCodeMail, orgRejectedMail, renewalWarningMail } from "@/lib/resources/licence-mail";
+import { payPaidMail, payRequestMail } from "@/lib/resources/pay-link-mail";
 import {
   automationEmail,
   chatUnlockedEmail,
@@ -149,6 +151,33 @@ const date = (variables: TemplateVariables, ...names: string[]): Date => {
 const v = (name: string, label: string, example: string): TemplateVariableSpec => ({ name, label, example });
 
 const NAME = v("name", "Recipient's name", "Aarav Shah");
+
+const RESOURCES_INVITE_VARIABLES = [
+  v("teacher", "Teacher or buyer", "Ms Priya Rao"),
+  v("licence", "Licence", "Tutor licence"),
+  v("course", "Course", "MYP 5 Extended Mathematics"),
+  v("email", "Learner's email", "aarav@example.com"),
+  v("until", "Link works until", "5 January 2027"),
+  v("ctaHref", "Private join link", "https://www.ibgram.com/join/abc123/"),
+];
+
+const RESOURCES_RENEW_VARIABLES = [
+  v("name", "Owner's first name", "Priya"),
+  v("licence", "Course", "MYP 5 Extended Mathematics"),
+  v("plan", "Plan", "Tutor"),
+  v("until", "End date", "17 December 2027"),
+  v("learners", "Learners seated", "12"),
+  v("ctaHref", "Licence page", "https://www.ibgram.com/licences/abc/"),
+];
+
+const renewInput = (variables: TemplateVariables) => ({
+  owner: str(variables, "name") || null,
+  licence: str(variables, "licence"),
+  plan: str(variables, "plan", "Team"),
+  until: str(variables, "until"),
+  learners: Number(str(variables, "learners", "0")) || 0,
+  link: str(variables, "ctaHref", "https://www.ibgram.com/licences/"),
+});
 
 /** What a weekly digest is rendered from. One set, because both composers take the same shape. */
 const DIGEST_VARIABLES = [
@@ -473,6 +502,108 @@ export const BUILT_IN_TEMPLATES: readonly BuiltInTemplate[] = [
    */
   { key: "student.digest", label: "Weekly digest (students)", fn: "automationEmail", variables: DIGEST_VARIABLES, render: studentDigestEmail },
   { key: "tutor.digest", label: "Weekly digest (tutors)", fn: "automationEmail", variables: DIGEST_VARIABLES, render: tutorDigestEmail },
+  /*
+   * Resources team licences: the bodies live in src/lib/resources/licence-mail.ts,
+   * next to the code that sends them.
+   */
+  {
+    key: "resources.seat.invite",
+    label: "Team licence: learner invitation",
+    fn: "inviteMail",
+    variables: RESOURCES_INVITE_VARIABLES,
+    render: (variables) =>
+      inviteMail({
+        teacher: str(variables, "teacher") || null,
+        licence: str(variables, "licence", "Team licence"),
+        course: str(variables, "course"),
+        email: str(variables, "email"),
+        link: str(variables, "ctaHref", "https://www.ibgram.com/login"),
+        until: str(variables, "until"),
+      }),
+  },
+  {
+    key: "resources.licence.renewal",
+    label: "Team licence: renewal reminder",
+    fn: "renewalWarningMail",
+    variables: RESOURCES_RENEW_VARIABLES,
+    render: (variables) => renewalWarningMail(renewInput(variables)),
+  },
+  {
+    key: "resources.licence.ended",
+    label: "Team licence: ended",
+    fn: "endedMail",
+    variables: RESOURCES_RENEW_VARIABLES,
+    render: (variables) => endedMail(renewInput(variables)),
+  },
+  {
+    key: "resources.org.code",
+    label: "School check: email code",
+    fn: "orgCodeMail",
+    variables: [v("org", "Organisation", "Green Valley International School"), v("code", "6-digit code", "482913")],
+    render: (variables) => orgCodeMail({ org: str(variables, "org"), code: str(variables, "code") }),
+  },
+  {
+    key: "resources.org.approved",
+    label: "School check: approved",
+    fn: "orgApprovedMail",
+    variables: [v("org", "Organisation", "Green Valley International School"), v("ctaHref", "Resources link", "https://www.ibgram.com/resources/")],
+    render: (variables) => orgApprovedMail({ org: str(variables, "org"), link: str(variables, "ctaHref", "https://www.ibgram.com/resources/") }),
+  },
+  {
+    key: "resources.org.rejected",
+    label: "School check: not approved",
+    fn: "orgRejectedMail",
+    variables: [
+      v("org", "Organisation", "Green Valley International School"),
+      v("note", "Reason the applicant reads", "The document does not name the school."),
+      v("ctaHref", "Application link", "https://www.ibgram.com/licences/apply/"),
+    ],
+    render: (variables) =>
+      orgRejectedMail({ org: str(variables, "org"), note: str(variables, "note"), link: str(variables, "ctaHref", "https://www.ibgram.com/licences/apply/") }),
+  },
+  /** Resources pay links: the bodies live in src/lib/resources/pay-link-mail.ts. */
+  {
+    key: "resources.pay.request",
+    label: "Pay link: request to a parent",
+    fn: "payRequestMail",
+    variables: [
+  v("student", "Student's first name", "Aarav"),
+  v("parent", "Parent's name (if given)", "Mum"),
+  v("course", "Course", "MYP 5 Extended Mathematics"),
+  v("access", "Access length", "1 year"),
+  v("message", "Student's note", "This is the one my teacher recommended."),
+  v("until", "Link works until", "24 December 2026"),
+  v("ctaHref", "Pay link", "https://www.ibgram.com/pay/abc123/"),
+    ],
+    render: (variables) =>
+      payRequestMail({
+        student: str(variables, "student", "Your child"),
+        parent: str(variables, "parent") || null,
+        course: str(variables, "course"),
+        access: str(variables, "access", "1 year"),
+        message: str(variables, "message") || null,
+        until: str(variables, "until"),
+        link: str(variables, "ctaHref", "https://www.ibgram.com/resources/"),
+      }),
+  },
+  {
+    key: "resources.pay.paid",
+    label: "Pay link: paid, to the student",
+    fn: "payPaidMail",
+    variables: [
+      v("name", "Student's first name", "Aarav"),
+      v("payer", "Who paid (if they gave a name)", "Neha Shah"),
+      v("course", "Course", "MYP 5 Extended Mathematics"),
+      v("ctaHref", "Course link", "https://www.ibgram.com/student/resources/myp-5-extended-maths/"),
+    ],
+    render: (variables) =>
+      payPaidMail({
+        student: str(variables, "name", "there"),
+        payer: str(variables, "payer") || null,
+        course: str(variables, "course"),
+        link: str(variables, "ctaHref", "https://www.ibgram.com/student/resources/"),
+      }),
+  },
 ];
 
 const BUILT_IN_BY_KEY = new Map(BUILT_IN_TEMPLATES.map((t) => [t.key, t]));

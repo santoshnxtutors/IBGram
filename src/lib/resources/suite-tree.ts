@@ -1,0 +1,127 @@
+/**
+ * A suite is one subject with all four banks (question bank, practice ladder,
+ * 360° mastery, mock papers). Its two trees live in the product's `content`:
+ *
+ *   content tree  branch › topic › sub-topic › ultra-sub-topic
+ *   skill tree    skill › sub-skill › super-sub-skill
+ *
+ * Questions point into them by path: `topic` = "algebra/quadratics",
+ * `section` (mastery) = "equations/by-factorising" inside that topic, and
+ * `skillPath` = "algebraic-manipulation/factorising/monic-trinomial".
+ *
+ * Pure on purpose: the server, the importer and the browser all read it.
+ */
+
+export type MypYear = 4 | 5;
+
+export type SuiteUltra = { slug: string; title: string };
+export type SuiteSubtopic = { slug: string; title: string; ultras: SuiteUltra[] };
+export type SuiteTopic = {
+  slug: string;
+  title: string;
+  /** 4 or 5; null when the topic belongs to both years. */
+  year: MypYear | null;
+  /** MYP maths: Extended-only topics. */
+  extended?: boolean;
+  /** One or two lines shown above the topic, public. */
+  keyIdeas?: string;
+  subtopics: SuiteSubtopic[];
+};
+export type SuiteBranch = { slug: string; title: string; topics: SuiteTopic[] };
+
+export type SkillLeaf = { slug: string; title: string };
+export type SkillSub = { slug: string; title: string; leaves: SkillLeaf[] };
+export type Skill = { slug: string; title: string; subs: SkillSub[] };
+
+export type SuiteMock = {
+  key: string;
+  title: string;
+  year: MypYear | null;
+  minutes: number;
+  /** What the paper is for, in a line. */
+  summary: string;
+};
+
+export type SuiteContent = {
+  branches: SuiteBranch[];
+  skills: Skill[];
+  mocks: SuiteMock[];
+};
+
+const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const str = (v: unknown, max = 160) => (typeof v === "string" && v.trim() && v.length <= max ? v.trim() : null);
+const year = (v: unknown): MypYear | null => (v === 4 || v === 5 ? v : null);
+
+/** Read a product's `content` as a suite, dropping anything malformed. Never throws. */
+export function readSuite(content: unknown): SuiteContent {
+  const c = (content && typeof content === "object" ? content : {}) as Record<string, unknown>;
+  const list = (v: unknown) => (Array.isArray(v) ? v : []) as Record<string, unknown>[];
+  const ok = (o: Record<string, unknown>) => typeof o?.slug === "string" && SLUG.test(o.slug) && !!str(o.title);
+
+  const branches: SuiteBranch[] = list(c.branches).filter(ok).map((b) => ({
+    slug: String(b.slug),
+    title: str(b.title)!,
+    topics: list(b.topics).filter(ok).map((t) => ({
+      slug: String(t.slug),
+      title: str(t.title)!,
+      year: year(t.year),
+      extended: t.extended === true,
+      keyIdeas: str(t.keyIdeas, 400) ?? undefined,
+      subtopics: list(t.subtopics).filter(ok).map((s) => ({
+        slug: String(s.slug),
+        title: str(s.title)!,
+        ultras: list(s.ultras).filter(ok).map((u) => ({ slug: String(u.slug), title: str(u.title)! })),
+      })),
+    })),
+  }));
+  const skills: Skill[] = list(c.skills).filter(ok).map((k) => ({
+    slug: String(k.slug),
+    title: str(k.title)!,
+    subs: list(k.subs).filter(ok).map((s) => ({
+      slug: String(s.slug),
+      title: str(s.title)!,
+      leaves: list(s.leaves).filter(ok).map((l) => ({ slug: String(l.slug), title: str(l.title)! })),
+    })),
+  }));
+  const mocks: SuiteMock[] = list(c.mocks)
+    .filter((m) => typeof m?.key === "string" && SLUG.test(m.key as string) && !!str(m.title))
+    .map((m) => ({
+      key: String(m.key),
+      title: str(m.title)!,
+      year: year(m.year),
+      minutes: Number.isInteger(m.minutes) && (m.minutes as number) > 0 && (m.minutes as number) <= 240 ? (m.minutes as number) : 120,
+      summary: str(m.summary, 300) ?? "",
+    }));
+  return { branches, skills, mocks };
+}
+
+export type TopicRef = { path: string; branch: SuiteBranch; topic: SuiteTopic };
+
+/** Every topic with its path, in syllabus order. */
+export function topicsOf(suite: SuiteContent): TopicRef[] {
+  return suite.branches.flatMap((branch) => branch.topics.map((topic) => ({ path: `${branch.slug}/${topic.slug}`, branch, topic })));
+}
+
+export function findTopic(suite: SuiteContent, path: string): TopicRef | null {
+  return topicsOf(suite).find((t) => t.path === path) ?? null;
+}
+
+/** Every super-sub-skill path, with its titles. */
+export function skillLeavesOf(suite: SuiteContent): { path: string; skill: Skill; sub: SkillSub; leaf: SkillLeaf }[] {
+  return suite.skills.flatMap((skill) =>
+    skill.subs.flatMap((sub) => sub.leaves.map((leaf) => ({ path: `${skill.slug}/${sub.slug}/${leaf.slug}`, skill, sub, leaf }))),
+  );
+}
+
+/** Is something tagged with `tagged` (null: both years) open to a holder of `years`? */
+export function inYears(tagged: number | null | undefined, years: readonly number[]): boolean {
+  if (years.length === 0) return false;
+  return tagged == null || years.includes(tagged);
+}
+
+/** "MYP 4", "MYP 5", "MYP 4–5". */
+export function yearsLabel(years: readonly number[]): string {
+  const sorted = [...new Set(years)].sort();
+  if (sorted.length === 0) return "MYP";
+  return sorted.length === 1 ? `MYP ${sorted[0]}` : `MYP ${sorted[0]}–${sorted[sorted.length - 1]}`;
+}

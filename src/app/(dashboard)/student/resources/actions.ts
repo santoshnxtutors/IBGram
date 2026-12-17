@@ -1,14 +1,14 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
-
-import { Prisma } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 
 import { getServerUser } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
 import { accessTo } from "@/lib/resources/access";
 import { ladderState, markQuestion, markSet } from "@/lib/resources/marking";
 import { questionsOf, toViewResult } from "@/lib/resources/questions";
+import { cleanAnswers, cleanTicks, keepBest } from "@/lib/resources/store";
+import { openSuite } from "@/lib/resources/suite";
 import type { Answers, Question, Ticks } from "@/lib/resources/types";
 
 /**
@@ -35,38 +35,15 @@ async function gate(slug: unknown): Promise<Gate> {
     select: { id: true, slug: true, kind: true },
   });
   if (!product) return { ok: false, error: "This resource is not available right now." };
+  if (product.kind === "suite") {
+    // A suite's questions live on its pool; MYP 4 or MYP 5 alone opens the pool's matching years.
+    const open = await openSuite(user.id, slug);
+    if (!open || open.years.length === 0) return { ok: false, error: "Your access to this resource has ended.", locked: true };
+    return { ok: true, userId: user.id, product: { id: open.pool.id, slug: open.pool.slug, kind: "suite" } };
+  }
   const grant = await accessTo(user.id, product);
   if (!grant) return { ok: false, error: "Your access to this resource has ended.", locked: true };
   return { ok: true, userId: user.id, product };
-}
-
-/** Only known questions and parts, only short strings. */
-function cleanAnswers(raw: unknown, questions: Question[]): Answers {
-  const out: Answers = {};
-  const given = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  for (const q of questions) {
-    const parts = (given[q.id] && typeof given[q.id] === "object" ? given[q.id] : {}) as Record<string, unknown>;
-    out[q.id] = {};
-    for (const part of q.parts) {
-      const value = parts[part.label];
-      if (typeof value === "string" || typeof value === "number") out[q.id][part.label] = String(value).slice(0, 400);
-    }
-  }
-  return out;
-}
-
-function cleanTicks(raw: unknown, questions: Question[]): Ticks {
-  const out: Ticks = {};
-  const given = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  for (const q of questions) {
-    const parts = (given[q.id] && typeof given[q.id] === "object" ? given[q.id] : {}) as Record<string, unknown>;
-    out[q.id] = {};
-    for (const part of q.parts) {
-      const value = parts[part.label];
-      if (Array.isArray(value)) out[q.id][part.label] = value.filter((i): i is number => Number.isInteger(i) && i >= 0 && i < 20);
-    }
-  }
-  return out;
 }
 
 const failed = (error: unknown) => ({
@@ -75,25 +52,6 @@ const failed = (error: unknown) => ({
     ? "Resources are not switched on in this environment yet."
     : "Something went wrong on our side. Your answers are still on this screen; try again.",
 });
-
-/** Keep each student's BEST mark per question, in one statement. */
-async function keepBest(
-  tx: Prisma.TransactionClient,
-  userId: string,
-  rows: { questionId: string; got: number; max: number }[],
-  countTry: boolean,
-) {
-  if (rows.length === 0) return;
-  const values = rows.map((r) => Prisma.sql`(${randomUUID()}, ${userId}, ${r.questionId}, ${r.got}, ${r.max}, 1, now())`);
-  await tx.$executeRaw`
-    INSERT INTO "ResMark" ("id", "userId", "questionId", "best", "max", "tries", "updatedAt")
-    VALUES ${Prisma.join(values)}
-    ON CONFLICT ("userId", "questionId") DO UPDATE SET
-      "best" = GREATEST("ResMark"."best", EXCLUDED."best"),
-      "max" = EXCLUDED."max",
-      "tries" = "ResMark"."tries" + ${countTry ? 1 : 0},
-      "updatedAt" = now()`;
-}
 
 /** Practice mode: mark one question (with any lines the student ticked) and reveal its solution. Writes nothing. */
 export async function checkQuestionAction(

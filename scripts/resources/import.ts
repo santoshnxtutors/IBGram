@@ -3,6 +3,10 @@
  *
  *   npx tsx scripts/resources/import.ts resources-content/dp-mock.json          validate only, no database
  *   npx tsx scripts/resources/import.ts --write resources-content/*.json        validate, then write
+ *   npx tsx scripts/resources/import.ts resources-content/myp-extended-maths-4-5/*.json
+ *                                       a suite: its full file (the tree) and its per-topic and per-mock
+ *                                       files together; without a database the topic files are checked
+ *                                       against the tree in the full file. Put the full file first.
  *
  * Content lives in /resources-content/ (gitignored): the repository is public
  * and a question bank in it is a question bank given away. The database is
@@ -17,6 +21,7 @@ import { config } from "dotenv";
 import { PrismaClient } from "@prisma/client";
 
 import { importResources } from "../../src/lib/resources/importer";
+import { readSuite, type SuiteContent } from "../../src/lib/resources/suite-tree";
 import { validateImport } from "../../src/lib/resources/validate";
 
 config();
@@ -32,6 +37,8 @@ async function main() {
   }
   const db = write ? new PrismaClient() : null;
   let failed = 0;
+  // Validate-only: trees from the full suite files in this run, for their partial files.
+  const trees = new Map<string, SuiteContent>();
   try {
     for (const path of files) {
       let json: unknown;
@@ -42,7 +49,13 @@ async function main() {
         console.log(`✗ ${path}: not valid JSON (${error instanceof Error ? error.message : error})`);
         continue;
       }
-      const result = db ? await importResources(db, json, { write: true }) : { ...validateImport(json), written: false };
+      const file = json as { only?: unknown; product?: { slug?: string; kind?: string; content?: unknown } };
+      if (!db && file?.product?.kind === "suite" && file.only === undefined && file.product.content && file.product.slug) {
+        trees.set(file.product.slug, readSuite(file.product.content));
+      }
+      const result = db
+        ? await importResources(db, json, { write: true })
+        : { ...validateImport(json, { suite: trees.get(file?.product?.slug ?? "") }), written: false };
       const status = result.errors.length ? "✗" : "✓";
       console.log(`${status} ${path}: ${result.questions} questions, ${result.marks} marks${"written" in result && result.written ? " — written" : ""}`);
       if ("created" in result && result.written) {

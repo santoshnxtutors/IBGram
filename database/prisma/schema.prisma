@@ -181,6 +181,11 @@ model User {
   resAccess   ResAccess[]   @relation("ResAccessUser")
   resOrders   ResOrder[]    @relation("ResOrderUser")
   resAttempts ResAttempt[]  @relation("ResAttemptUser")
+  resSittings ResSitting[]  @relation("ResSittingUser")
+  resOrg      ResOrg?       @relation("ResOrgUser")
+  resLicenses ResLicense[]  @relation("ResLicenseOwner")
+  resPayLinks ResPayLink[]  @relation("ResPayLinkStudent")
+  resSeats    ResSeat[]     @relation("ResSeatUser")
   resReports  ResReport[]   @relation("ResReportUser")
   resMarks    ResMark[]     @relation("ResMarkUser")
   resProgress ResProgress[] @relation("ResProgressUser")
@@ -5258,7 +5263,7 @@ model StudentMerge {
 model ResProduct {
   id              String   @id @default(cuid())
   slug            String   @unique
-  /// "mock" | "practice" | "bank" | "toolkit" | "planner" | "pass"
+  /// "mock" | "practice" | "bank" | "toolkit" | "planner" | "pass" | "suite"
   kind            String
   /// "IB DP" | "MYP" | "IGCSE" | "IB · IGCSE" | "All"
   programme       String
@@ -5288,6 +5293,9 @@ model ResProduct {
   orders    ResOrder[]
   attempts  ResAttempt[]
   progress  ResProgress[]
+  sittings  ResSitting[]
+  licenses  ResLicense[]
+  payLinks  ResPayLink[]
 
   @@index([status, position])
 }
@@ -5317,15 +5325,24 @@ model ResQuestion {
   position   Int      @default(0)
   /// "draft" | "published"
   status     String   @default("published")
+  /// Suites only (one subject, all four banks): the topic path in the suite's tree, "algebra/quadratics".
+  topic      String?
+  /// Suites only: the super-sub-skill path in the suite's skill tree, "algebraic-manipulation/factorising/monic-trinomial".
+  skillPath  String?
+  /// Suites only, paper questions: which mock paper, "mock-1".
+  mock       String?
+  /// Suites only: the MYP year the question belongs to (4 or 5); null for both years.
+  year       Int?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
-  product ResProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  product ResProduct  @relation(fields: [productId], references: [id], onDelete: Cascade)
   marks   ResMark[]
   reports ResReport[]
 
   @@index([productId, mode, rung])
   @@index([productId, position])
+  @@index([productId, topic, mode])
 }
 
 /// Paid access. `scope` is "all" or "product:<slug>". A row with a past
@@ -5364,13 +5381,24 @@ model ResOrder {
   amountMinor      Int
   /// "created" | "paid" | "failed"
   status           String    @default("created")
+  /// A multi-login licence: how many learner seats were bought. Null for one person.
+  seats            Int?
+  /// "group" | "tutor" | "school", with seats.
+  plan             String?
+  /// A renewal: the licence this order extends (and may resize). Null for a new purchase.
+  renewsLicenseId  String?
+  /// Paid by someone else through a student's pay link (a link may have several tries), and who paid (for their receipt).
+  payLinkId        String?
+  payerEmail       String?
+  payerName        String?
   paidAt           DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
-  user     User?      @relation("ResOrderUser", fields: [userId], references: [id], onDelete: SetNull)
-  product  ResProduct @relation(fields: [productId], references: [id])
+  user     User?       @relation("ResOrderUser", fields: [userId], references: [id], onDelete: SetNull)
+  product  ResProduct  @relation(fields: [productId], references: [id])
   access   ResAccess?
+  license  ResLicense?
   invoices Invoice[]
 
   @@index([userId, status])
@@ -5393,12 +5421,105 @@ model ResAttempt {
   /// Per question: marks per part, and the answers given.
   detail      Json?
   startedAt   DateTime?
+  /// Suites: the topic path a rung or mastery set belongs to (each topic has its own ladder).
+  topic       String?
   createdAt   DateTime  @default(now())
 
   user    User       @relation("ResAttemptUser", fields: [userId], references: [id], onDelete: Cascade)
   product ResProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@index([userId, productId, createdAt])
+}
+
+/// A mock exam in progress. The clock is the server's: `endsAt` is fixed when
+/// the sitting starts, answers autosave here, and a submit after `endsAt` is
+/// marked as it stood at the bell. Refreshing the page resumes, never restarts.
+/// One purchase of several logins: a tutor, an institute, a school or a
+/// group of students buys N learner seats on a product. The owner invites
+/// learners by email; each active seat grants ResAccess (source "seat") until
+/// the licence ends, and removing a learner revokes it. The owner gets a
+/// teacher view of their learners' progress and does not use a seat.
+model ResLicense {
+  id              String    @id @default(cuid())
+  productId       String
+  ownerId         String
+  /// "group" | "tutor" | "school"
+  plan            String
+  seats           Int
+  /// Shown to learners: "Greenfield School, Grade 10".
+  name            String
+  validUntil      DateTime
+  /// "active" | "suspended". Staff suspend a licence that is being abused: every seat's access is revoked, and restored on un-suspending.
+  status          String    @default("active")
+  suspendedReason String?
+  /// Renewal reminders, each once per period; a renewal clears both.
+  warnedAt        DateTime?
+  endedNoticeAt   DateTime?
+  /// The order that bought it (null when granted by admin). Unique: a retried webhook cannot create two.
+  orderId         String?   @unique
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  product ResProduct @relation(fields: [productId], references: [id])
+  owner   User       @relation("ResLicenseOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  order   ResOrder?  @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  members ResSeat[]
+
+  @@index([ownerId])
+}
+
+/// A learner on a licence. Invited by email; becomes active when that email
+/// signs in. Swaps are limited per seat so one seat is not passed round a class.
+model ResSeat {
+  id           String    @id @default(cuid())
+  licenseId    String
+  email        String
+  userId       String?
+  /// "invited" | "active" | "removed"
+  status       String    @default("invited")
+  /// The ResAccess row this seat granted, revoked on removal.
+  accessId     String?   @unique
+  /// The private join link's secret. Accounts are not email-verified, so the
+  /// link AND a matching account email are both needed to take the seat.
+  token        String?   @unique
+  /// When the join link stops working; Resend issues a new one.
+  tokenUntil   DateTime?
+  /// Invitation emails sent for this seat (first + resends).
+  invitesSent  Int       @default(0)
+  lastInviteAt DateTime?
+  invitedAt    DateTime  @default(now())
+  joinedAt     DateTime?
+  removedAt    DateTime?
+
+  license ResLicense @relation(fields: [licenseId], references: [id], onDelete: Cascade)
+  user    User?      @relation("ResSeatUser", fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([licenseId, email])
+  @@index([email, status])
+}
+
+model ResSitting {
+  id          String    @id @default(cuid())
+  userId      String
+  /// The suite that holds the questions (the pool).
+  productId   String
+  /// The mock paper's key in the suite's tree, "mock-1".
+  mock        String
+  startedAt   DateTime  @default(now())
+  endsAt      DateTime
+  submittedAt DateTime?
+  /// { questionId: { partLabel: answer } }
+  answers     Json?
+  /// Question ids the student flagged for review.
+  flags       Json?
+  /// The ResAttempt written on submit.
+  attemptId   String?
+  updatedAt   DateTime  @updatedAt
+
+  user    User       @relation("ResSittingUser", fields: [userId], references: [id], onDelete: Cascade)
+  product ResProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([userId, productId, mock])
 }
 
 /// A student's best mark on one question. Mastery is the sum of these.
@@ -5456,4 +5577,65 @@ model ResProgress {
   product ResProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@unique([userId, productId])
+}
+
+/// A school or institute asking for the School plan. Approved by staff after
+/// proof: a code sent to an official email AND a document (letterhead, registration).
+/// One per user account; a rejected one may be edited and sent again.
+model ResOrg {
+  id              String    @id @default(cuid())
+  userId          String    @unique
+  /// "school" | "institute"
+  kind            String
+  name            String
+  country         String
+  city            String
+  website         String?
+  officialEmail   String
+  role            String
+  students        Int?
+  /// storage/private key of the proof document; read through /admin/api/documents.
+  proofKey        String?
+  proofName       String?
+  /// The official email's domain is the website's domain (a strong sign, not a pass).
+  domainMatch     Boolean   @default(false)
+  emailCodeHash   String?
+  emailCodeUntil  DateTime?
+  emailTries      Int       @default(0)
+  emailVerifiedAt DateTime?
+  /// "draft" (email not verified) | "pending" | "approved" | "rejected" | "suspended"
+  status          String    @default("draft")
+  reviewNote      String?
+  reviewedById    String?
+  reviewedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  user User @relation("ResOrgUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+}
+
+/// A student's "ask a parent to pay" link. Anyone with the link can pay without
+/// an account; access goes to the student who made it. One payment, then closed.
+model ResPayLink {
+  id          String    @id @default(cuid())
+  token       String    @unique
+  studentId   String
+  productId   String
+  /// Who the student sent it to, if they gave an email (we send it for them).
+  parentEmail String?
+  parentName  String?
+  message     String?
+  /// "open" | "paid" | "cancelled"
+  status      String    @default("open")
+  expiresAt   DateTime
+  emailsSent  Int       @default(0)
+  paidAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  student User       @relation("ResPayLinkStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  product ResProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([studentId, status])
 }

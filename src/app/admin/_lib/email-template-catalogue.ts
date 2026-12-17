@@ -74,6 +74,15 @@ const digestVariables = (lines: string[], dashboard: string): TemplateVariable[]
   { name: "ctaHref", label: "Dashboard link", example: dashboard },
 ];
 
+const RENEW_VARIABLES: TemplateVariable[] = [
+  { name: "name", label: "Owner's first name", example: "Priya" },
+  { name: "licence", label: "Course", example: "MYP 5 Extended Mathematics" },
+  { name: "plan", label: "Plan", example: "Tutor" },
+  { name: "until", label: "End date", example: "17 December 2027" },
+  { name: "learners", label: "Learners seated", example: "12" },
+  { name: "ctaHref", label: "Licence page", example: "https://www.ibgram.com/licences/abc/" },
+];
+
 export const BUILT_IN_TEMPLATES: readonly BuiltInTemplate[] = [
   {
     key: "tutor.credentials",
@@ -299,6 +308,92 @@ export const BUILT_IN_TEMPLATES: readonly BuiltInTemplate[] = [
       ["4 classes taught.", "₹12,000.00 earned.", "1 class still needs a lesson note"],
       "https://www.ibgram.com/tutor",
     ),
+  },
+  {
+    key: "resources.seat.invite",
+    label: "Team licence: learner invitation",
+    what: "A teacher, school or study group added a learner to a Resources licence. Carries the learner's private join link.",
+    transactional: true,
+    variables: [
+      { name: "teacher", label: "Teacher or buyer", example: "Ms Priya Rao" },
+      { name: "licence", label: "Licence", example: "Tutor licence" },
+      { name: "course", label: "Course", example: "MYP 5 Extended Mathematics" },
+      { name: "email", label: "Learner's email", example: "aarav@example.com" },
+      { name: "until", label: "Link works until", example: "5 January 2027" },
+      { name: "ctaHref", label: "Private join link", example: "https://www.ibgram.com/join/abc123/" },
+    ],
+  },
+  {
+    key: "resources.licence.renewal",
+    label: "Team licence: renewal reminder",
+    what: "Once, 14 days before a Resources team licence ends, to its owner.",
+    transactional: false,
+    variables: RENEW_VARIABLES,
+  },
+  {
+    key: "resources.licence.ended",
+    label: "Team licence: ended",
+    what: "Once, when a Resources team licence has ended, to its owner.",
+    transactional: false,
+    variables: RENEW_VARIABLES,
+  },
+  {
+    key: "resources.org.code",
+    label: "School check: email code",
+    what: "A school or institute applying for the School plan asked for the code that proves its official email.",
+    transactional: true,
+    variables: [
+      { name: "org", label: "Organisation", example: "Green Valley International School" },
+      { name: "code", label: "6-digit code", example: "482913" },
+    ],
+  },
+  {
+    key: "resources.org.approved",
+    label: "School check: approved",
+    what: "Staff approved a school's proof; it can now buy School and Tutor plans.",
+    transactional: true,
+    variables: [
+      { name: "org", label: "Organisation", example: "Green Valley International School" },
+      { name: "ctaHref", label: "Resources link", example: "https://www.ibgram.com/resources/" },
+    ],
+  },
+  {
+    key: "resources.org.rejected",
+    label: "School check: not approved",
+    what: "Staff rejected a school's proof, with the reason the applicant reads.",
+    transactional: true,
+    variables: [
+      { name: "org", label: "Organisation", example: "Green Valley International School" },
+      { name: "note", label: "Reason the applicant reads", example: "The document does not name the school." },
+      { name: "ctaHref", label: "Application link", example: "https://www.ibgram.com/licences/apply/" },
+    ],
+  },
+  {
+    key: "resources.pay.request",
+    label: "Pay link: request to a parent",
+    what: "A student asked a parent to pay for a resource and gave the parent's email. Carries the pay link; the parent needs no account.",
+    transactional: true,
+    variables: [
+      { name: "student", label: "Student's first name", example: "Aarav" },
+      { name: "parent", label: "Parent's name (if given)", example: "Mum" },
+      { name: "course", label: "Course", example: "MYP 5 Extended Mathematics" },
+      { name: "access", label: "Access length", example: "1 year" },
+      { name: "message", label: "Student's note", example: "This is the one my teacher recommended." },
+      { name: "until", label: "Link works until", example: "24 December 2026" },
+      { name: "ctaHref", label: "Pay link", example: "https://www.ibgram.com/pay/abc123/" },
+    ],
+  },
+  {
+    key: "resources.pay.paid",
+    label: "Pay link: paid, to the student",
+    what: "Someone paid a student's pay link; tells the student it is open.",
+    transactional: true,
+    variables: [
+      { name: "name", label: "Student's first name", example: "Aarav" },
+      { name: "payer", label: "Who paid (if they gave a name)", example: "Neha Shah" },
+      { name: "course", label: "Course", example: "MYP 5 Extended Mathematics" },
+      { name: "ctaHref", label: "Course link", example: "https://www.ibgram.com/student/resources/myp-5-extended-maths/" },
+    ],
   },
 ] as const;
 

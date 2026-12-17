@@ -61,6 +61,14 @@ export const PLATFORM_JOBS: readonly PlatformJobDefinition[] = [
     run: async (now) => (await import("@/lib/demos/sweep")).sweepDemoReminders(now),
   },
   {
+    key: "licence-renewals",
+    label: "Team licence renewals",
+    detail: "Emails a licence owner once, 14 days before the licence ends, and once when it has ended. Each licence is stamped, so it goes once a period.",
+    href: "/admin/resources/licences",
+    pausable: true,
+    run: async (now) => (await import("@/lib/resources/licence-reminders")).sweepLicenceRenewals(now),
+  },
+  {
     key: "class-reminders",
     label: "Class reminders",
     detail: "Reminds students and tutors of upcoming classes. The notification row is the once-only guard.",

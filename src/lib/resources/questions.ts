@@ -37,6 +37,10 @@ const select = {
   parts: true,
   steps: true,
   position: true,
+  topic: true,
+  skillPath: true,
+  mock: true,
+  year: true,
 } as const;
 
 type Row = Prisma.ResQuestionGetPayload<{ select: typeof select }>;
@@ -52,7 +56,16 @@ function toQuestion(row: Row): Question {
 
 export async function questionsOf(
   productId: string,
-  where: { mode?: QuestionMode; rung?: number; section?: string; ids?: string[] } = {},
+  where: {
+    mode?: QuestionMode;
+    rung?: number;
+    section?: string;
+    ids?: string[];
+    /** Suites: one topic path, one mock paper, the MYP years the student holds. */
+    topic?: string;
+    mock?: string;
+    years?: readonly number[];
+  } = {},
 ): Promise<Question[]> {
   const rows = await prisma.resQuestion.findMany({
     where: {
@@ -62,6 +75,9 @@ export async function questionsOf(
       ...(where.rung && { rung: where.rung }),
       ...(where.section && { section: where.section }),
       ...(where.ids && { id: { in: where.ids } }),
+      ...(where.topic && { topic: where.topic }),
+      ...(where.mock && { mock: where.mock }),
+      ...(where.years && { OR: [{ year: null }, { year: { in: [...where.years] } }] }),
     },
     orderBy: [{ position: "asc" }, { code: "asc" }],
     select,
@@ -70,11 +86,25 @@ export async function questionsOf(
 }
 
 /** Outline only, for screens that list rungs, areas and counts: no stems. */
-export async function outlineOf(productId: string) {
+export async function outlineOf(productId: string, years?: readonly number[]) {
   return prisma.resQuestion.findMany({
-    where: { productId, status: "published" },
+    where: { productId, status: "published", ...(years && { OR: [{ year: null }, { year: { in: [...years] } }] }) },
     orderBy: [{ position: "asc" }],
-    select: { id: true, code: true, mode: true, section: true, rung: true, angle: true, skill: true },
+    select: {
+      id: true,
+      code: true,
+      mode: true,
+      section: true,
+      rung: true,
+      angle: true,
+      skill: true,
+      topic: true,
+      skillPath: true,
+      mock: true,
+      year: true,
+      criteria: true,
+      difficulty: true,
+    },
   });
 }
 

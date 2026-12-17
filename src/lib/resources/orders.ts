@@ -8,6 +8,8 @@ import { paymentStatus, razorpay } from "@/lib/razorpay";
 import { priceLabel } from "./money";
 import { recordSale, type Sale } from "./sale";
 import { scopeFor } from "./types";
+import { licenseFromOrder, renewLicense } from "./licenses";
+import { closePaidLink, sendPaidNotice } from "./pay-links";
 
 /**
  * Turning a paid Razorpay order into access. The confirm action (the
@@ -51,6 +53,11 @@ export async function fulfilOrder(gatewayOrderId: string): Promise<Fulfilment> {
       status: true,
       currency: true,
       amountMinor: true,
+      seats: true,
+      plan: true,
+      renewsLicenseId: true,
+      payLinkId: true,
+      productId: true,
       product: { select: { slug: true, kind: true, title: true, accessDays: true } },
     },
   });
@@ -106,11 +113,31 @@ export async function fulfilOrder(gatewayOrderId: string): Promise<Fulfilment> {
         orderId: row.id,
       },
     });
+    // Paid by a parent through the student's pay link: that link closes.
+    if (row.payLinkId) await closePaidLink(tx, row.payLinkId, paidAt);
+    // Several logins: the buyer (tutor, school, group lead) also gets a licence to seat learners on.
+    if (row.renewsLicenseId && row.seats) {
+      // A renewal extends the licence it names and every seat on it; no new licence.
+      await renewLicense(tx, { licenseId: row.renewsLicenseId, ownerId: row.userId, seats: row.seats, accessDays: row.product.accessDays });
+    } else if (row.seats && row.seats > 1 && row.plan) {
+      await licenseFromOrder(tx, {
+        id: row.id,
+        userId: row.userId,
+        seats: row.seats,
+        plan: row.plan,
+        productId: row.productId,
+        accessDays: row.product.accessDays,
+        title: row.product.title.split(":")[0],
+      });
+    }
     return "granted";
   });
 
   const sale = outcome === "granted" || outcome === "already" || outcome === "no account" ? await books(row.id) : null;
-  if (outcome === "granted") await sendReceipt(row.id, sale?.number ?? null).catch(() => undefined);
+  if (outcome === "granted") {
+    await sendReceipt(row.id, sale?.number ?? null).catch(() => undefined);
+    if (row.payLinkId) await sendPaidNotice(row.id).catch(() => undefined);
+  }
   return outcome;
 }
 
@@ -133,23 +160,28 @@ async function sendReceipt(orderId: string, invoiceNumber: string | null) {
       currency: true,
       amount: true,
       paidAt: true,
+      payerEmail: true,
+      payerName: true,
       product: { select: { title: true } },
       user: { select: { email: true, firstName: true, lastName: true } },
     },
   });
-  if (!order?.user?.email) return;
+  // A parent who paid through a pay link gets the receipt; otherwise the account holder.
+  const to = order?.payerEmail ?? order?.user?.email;
+  if (!order || !to) return;
+  const student = [order.user?.firstName, order.user?.lastName].filter(Boolean).join(" ");
   try {
     await sendTemplatedEmail({
       eventType: "payment.succeeded",
       templateKey: "payment.receipt",
-      to: order.user.email,
+      to,
       variables: {
-        customerName: [order.user.firstName, order.user.lastName].filter(Boolean).join(" ") || "there",
+        customerName: (order.payerEmail ? order.payerName : student) || "there",
         orderId: order.gatewayOrderId,
         amount: priceLabel(Number(order.amount), order.currency),
         paidOn: formatDateTime(order.paidAt ?? new Date()),
         tutorName: "",
-        description: `IBGram Resources: ${order.product.title}${invoiceNumber ? ` (invoice ${invoiceNumber}, in Payments on your dashboard)` : ""}`,
+        description: `IBGram Resources: ${order.product.title}${order.payerEmail && student ? ` for ${student}` : ""}${invoiceNumber ? ` (invoice ${invoiceNumber}${order.payerEmail ? "" : ", in Payments on your dashboard"})` : ""}`,
         method: "",
         transactionId: order.gatewayPaymentId ?? "",
       },

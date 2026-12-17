@@ -30,6 +30,7 @@ const FIRST_STEP: Record<ResourceKind, string> = {
   toolkit: "Work through the criteria one by one, then estimate your mark.",
   planner: "Enter your exam dates and weekly hours, and the plan builds itself week by week.",
   pass: "Everything on the shelf is open to you.",
+  suite: "Start on Home: it shows where you stand on each criterion and the one thing to practise next.",
 };
 
 function Lead({ item, entry, price }: { item: CatalogueItem; entry?: LibraryEntry; price?: Record<string, PriceView> }) {

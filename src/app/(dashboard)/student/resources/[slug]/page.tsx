@@ -7,6 +7,7 @@ import "katex/dist/katex.min.css";
 import "@/components/resources/resources.css";
 
 import { NotMigrated, PageTitle, studentButton } from "@/components/student";
+import { AskParentPay } from "@/components/resources/AskParentPay";
 import { Bank } from "@/components/resources/Bank";
 import { BuyCard } from "@/components/resources/BuyCard";
 import { Paper } from "@/components/resources/Paper";
@@ -14,15 +15,21 @@ import { Planner, type PlannerState } from "@/components/resources/Planner";
 import { Rich } from "@/components/resources/Rich";
 import { Runner, type Sitting } from "@/components/resources/Runner";
 import { Toolkit, type ToolkitContent, type ToolkitState } from "@/components/resources/Toolkit";
+import { SuiteHub } from "@/components/resources/suite/SuiteHub";
+import { Watermark } from "@/components/resources/Watermark";
 import { getServerUser } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
 import { accessTo } from "@/lib/resources/access";
 import { catalogueItem, listCatalogue, productsBySlug } from "@/lib/resources/catalogue";
 import { ladderState } from "@/lib/resources/marking";
+import { payLinksFor } from "@/lib/resources/pay-links";
 import type { PlannerContent } from "@/lib/resources/planner";
 import { currencyOptions, offeredPricesFor } from "@/lib/resources/pricing";
 import { questionsOf, toView } from "@/lib/resources/questions";
 import { renderRich } from "@/lib/resources/rich";
+import { openSuite } from "@/lib/resources/suite";
+import { suiteDashboard } from "@/lib/resources/suite-dashboard";
+import { yearsLabel } from "@/lib/resources/suite-tree";
 import { KIND_LABEL, type CatalogueItem } from "@/lib/resources/types";
 import { loginPath } from "@/lib/return-to";
 
@@ -60,6 +67,51 @@ export default async function ResourceWorkspace({ params, searchParams }: Props)
   const item = listed ?? (await productsBySlug([slug]).catch(() => []))[0];
   if (!item) notFound();
 
+  if (item.kind === "suite") {
+    let open: Awaited<ReturnType<typeof openSuite>>;
+    try {
+      open = await openSuite(user.id, slug);
+    } catch {
+      return (
+        <div className="flex flex-col gap-7">
+          <PageTitle title={item.title} />
+          <NotMigrated what="Resources" />
+        </div>
+      );
+    }
+    if (!open) notFound();
+    if (!listed && open.years.length === 0) notFound();
+    if (open.years.length > 0) {
+      const dash = await suiteDashboard(user.id, open);
+      return (
+        <div className="@container flex flex-col gap-6">
+          <PageTitle
+            eyebrow={`${yearsLabel(open.years)} · Extended Mathematics`}
+            title={item.title.split(":")[0]}
+            lede={open.until ? `Yours until ${until(open.until)}.` : "Yours, with no end date."}
+            actions={
+              <Link href="/student/resources/" {...studentButton("ghost")}>
+                <ArrowLeft aria-hidden className="size-4" />
+                My resources
+              </Link>
+            }
+          />
+          {query.welcome === "1" && (
+            <div role="status" className="flex items-start gap-3 rounded-[var(--ac-radius)] px-4 py-3.5" style={{ background: "var(--ac-ok-50)", color: "var(--ac-ok)" }}>
+              <CircleCheck aria-hidden className="mt-0.5 size-5 shrink-0" />
+              <p className="font-semibold">Payment received, and it is yours. A receipt is on its way to your email.</p>
+            </div>
+          )}
+          <SuiteHub slug={slug} title={item.title} dash={dash} examPath={`/exam/${slug}`} />
+          <p className="text-xs" style={{ color: "var(--ac-ink-3)" }}>
+            Original questions written for IBGram. IB Gram is not affiliated with or endorsed by the International Baccalaureate Organization.
+          </p>
+          <Watermark userId={user.id} name={nameOf(user)} />
+        </div>
+      );
+    }
+  }
+
   let grant: Awaited<ReturnType<typeof accessTo>>;
   try {
     grant = await accessTo(user.id, item);
@@ -82,7 +134,7 @@ export default async function ResourceWorkspace({ params, searchParams }: Props)
     </Link>
   );
 
-  if (!grant) return <Locked item={item} short={short} edition={edition} back={back} />;
+  if (!grant) return <Locked item={item} short={short} edition={edition} back={back} user={user} />;
 
   const licensee = nameOf(user);
   const welcome = query.welcome === "1";
@@ -240,13 +292,21 @@ async function Locked({
   short,
   edition,
   back,
+  user,
 }: {
   item: CatalogueItem;
   short: string;
   edition: string;
   back: React.ReactNode;
+  user: { id: string; email: string; firstName?: string | null; accountType?: string | null };
 }) {
-  const [prices, options] = await Promise.all([offeredPricesFor([item]), currencyOptions()]);
+  // Tutors buy for themselves or a class; pay links are a student's way to have a parent pay.
+  const askParent = user.accountType !== "tutor";
+  const [prices, options, payLinks] = await Promise.all([
+    offeredPricesFor([item]),
+    currencyOptions(),
+    askParent ? payLinksFor(user, item.slug).catch(() => []) : Promise.resolve([]),
+  ]);
   const details = item.details;
   const facts = [
     details.minutes ? { k: "Time", v: `${details.minutes} min` } : null,
@@ -306,12 +366,19 @@ async function Locked({
           </p>
         </Paper>
         <div className="@4xl:sticky @4xl:top-4">
-          <BuyCard slug={item.slug} accessDays={item.accessDays} prices={prices[item.slug] ?? {}} options={options} />
+          <BuyCard
+            slug={item.slug}
+            askParent={askParent ? "#ask-parent" : undefined}
+            accessDays={item.accessDays}
+            prices={prices[item.slug] ?? {}}
+            options={options}
+          />
           <Link href={`/resources/${item.slug}/`} {...studentButton("quiet", "mt-3")}>
             Full details and FAQs
           </Link>
         </div>
       </div>
+      {askParent && <AskParentPay slug={item.slug} course={short} initial={payLinks} />}
     </div>
   );
 }

@@ -10,8 +10,12 @@ import { ORDER_ID_RE, razorpay } from "@/lib/razorpay";
 import { loginPath } from "@/lib/return-to";
 
 import { accessTo } from "./access";
-import { catalogueItem } from "./catalogue";
+import { catalogueItem, productsBySlug } from "./catalogue";
+import { quote as licenseQuote, type PlanKey } from "./license-plans";
+import { renewalOf } from "./licenses";
 import { fulfilOrder } from "./orders";
+import { planGate } from "./org-rules";
+import { buyerOf } from "./orgs";
 import { payableCurrencies, priceFor } from "./pricing";
 
 /**
@@ -36,9 +40,29 @@ export async function quoteAction(slug: string, currency: string) {
   return priceFor(product, currency).catch(() => null);
 }
 
-export async function startCheckoutAction(input: { slug: string; currency: string; expectedMinor: number }) {
+/** A multi-login licence's price in one currency: the plan's seat price times the seats, converted like any price. */
+export async function licenseQuoteAction(slug: string, plan: string, seats: number, currency: string) {
+  if (!SLUG.test(slug) || !/^[A-Z]{3}$/.test(currency)) return null;
+  const product = await catalogueItem(slug);
+  if (!product) return null;
+  const q = licenseQuote(Number(product.priceUsd), plan as PlanKey, Number(seats), product.details.licence);
+  if (!q) return null;
+  const price = await priceFor({ priceUsd: q.totalUsd }, currency).catch(() => null);
+  return price ? { ...q, price } : null;
+}
+
+export async function startCheckoutAction(input: {
+  slug: string;
+  currency: string;
+  expectedMinor: number;
+  plan?: string;
+  seats?: number;
+  /** Renew this licence (owner only): same plan, any seat count from the logins in use up. */
+  renew?: string;
+}) {
   const slug = String(input?.slug ?? "");
   const currency = String(input?.currency ?? "").toUpperCase();
+  const licensed = input?.plan !== undefined || input?.renew !== undefined;
   if (!SLUG.test(slug)) return { ok: false as const, error: "That resource does not exist." };
 
   const user = await getServerUser();
@@ -49,23 +73,43 @@ export async function startCheckoutAction(input: { slug: string; currency: strin
       error: "Sign in or create a free account to buy. You come straight back here.",
     };
   }
-  if (user.accountType === "tutor") {
+  if (user.accountType === "tutor" && !licensed) {
     return {
       ok: false as const,
       error: "Resources are bought from a student or parent account. Sign in with that account to buy.",
     };
   }
 
-  const product = await catalogueItem(slug);
+  const renewal = input?.renew !== undefined ? await renewalOf(user.id, String(input.renew)).catch(() => null) : null;
+  if (input?.renew !== undefined) {
+    if (!renewal || renewal.slug !== slug) return { ok: false as const, error: "That licence was not found on your account." };
+    if (renewal.status !== "active") return { ok: false as const, error: "This licence is paused. Contact us before renewing." };
+    if (Number(input.seats) < renewal.inUse) {
+      return { ok: false as const, error: `${renewal.inUse} logins are in use. Remove learners first, or renew at least ${renewal.inUse}.` };
+    }
+  }
+
+  // A renewal still goes through when the resource has since left the shelf.
+  const product = (await catalogueItem(slug)) ?? (renewal ? (await productsBySlug([slug]).catch(() => []))[0] : null);
   if (!product) return { ok: false as const, error: "This resource is not on sale right now." };
 
-  const owned = await accessTo(user.id, product).catch(() => null);
+  // A teacher may own a copy and still buy seats for a class.
+  const owned = licensed ? null : await accessTo(user.id, product).catch(() => null);
   if (owned) return { ok: false as const, owned: `/student/resources/${slug}/`, error: "You already have this resource." };
 
   const payable = await payableCurrencies().catch(() => ["INR", "USD"]);
   if (!payable.includes(currency)) return { ok: false as const, error: `We cannot take payment in ${currency} yet. Choose another currency.` };
 
-  const price = await priceFor(product, currency).catch(() => null);
+  const seatQuote = licensed
+    ? licenseQuote(Number(product.priceUsd), (renewal?.plan ?? input.plan) as PlanKey, Number(input.seats), product.details.licence)
+    : null;
+  if (licensed && !seatQuote) return { ok: false as const, error: "That number of logins is not available on this plan." };
+  if (seatQuote) {
+    // Tutor needs a tutor account, School an approved organisation; checked here, not only in the card.
+    const gate = planGate(await buyerOf(user), seatQuote.plan);
+    if (!gate.ok) return { ok: false as const, error: gate.error, ...(gate.apply && { apply: "/licences/apply/" }) };
+  }
+  const price = await priceFor(seatQuote ? { priceUsd: seatQuote.totalUsd } : product, currency).catch(() => null);
   if (!price) return { ok: false as const, error: `There is no exchange rate for ${currency} today. Choose another currency.` };
   if (Number(input.expectedMinor) !== price.minor) {
     return {
@@ -82,7 +126,13 @@ export async function startCheckoutAction(input: { slug: string; currency: strin
       currency,
       receipt: `IBGRES-${Date.now()}-${randomBytes(4).toString("base64url")}`,
       // `product` is how both webhooks tell this order from a tutor payment.
-      notes: { product: "resources", slug, user_id: user.id },
+      notes: {
+        product: "resources",
+        slug,
+        user_id: user.id,
+        ...(seatQuote && { plan: seatQuote.plan, seats: String(seatQuote.seats) }),
+        ...(renewal && { renews: renewal.id }),
+      },
     });
     orderId = order.id;
     await prisma.resOrder.create({
@@ -93,6 +143,9 @@ export async function startCheckoutAction(input: { slug: string; currency: strin
         currency,
         amount: price.amount,
         amountMinor: price.minor,
+        seats: seatQuote?.seats ?? null,
+        plan: seatQuote?.plan ?? null,
+        renewsLicenseId: renewal?.id ?? null,
       },
     });
   } catch (error) {
@@ -107,7 +160,7 @@ export async function startCheckoutAction(input: { slug: string; currency: strin
     keyId: (await razorpayKeys())?.keyId ?? "",
     amount: price.minor,
     currency,
-    title: product.title,
+    title: seatQuote ? `${product.title} · ${seatQuote.seats} logins${renewal ? " · renewal" : ""}` : product.title,
     prefill: { name: name || undefined, email: user.email || undefined },
     config: checkoutDisplayConfig(currency) ?? null,
   };
@@ -126,7 +179,7 @@ export async function confirmPaymentAction(input: { orderId: string; paymentId: 
 
   const row = await prisma.resOrder.findUnique({
     where: { gatewayOrderId: orderId },
-    select: { userId: true, product: { select: { slug: true } } },
+    select: { userId: true, seats: true, renewsLicenseId: true, product: { select: { slug: true } } },
   });
   if (!row || row.userId !== user.id) return { ok: false as const, error: "We could not find that order on your account." };
 
@@ -141,6 +194,9 @@ export async function confirmPaymentAction(input: { orderId: string; paymentId: 
   try {
     const outcome = await fulfilOrder(orderId);
     if (outcome === "granted" || outcome === "already") {
+      // Several logins: straight to seating the learners.
+      if (row.renewsLicenseId) return { ok: true as const, href: `/licences/${row.renewsLicenseId}/?renewed=1` };
+      if (row.seats && row.seats > 1) return { ok: true as const, href: "/licences/?welcome=1" };
       return { ok: true as const, href: `/student/resources/${row.product.slug}/?welcome=1` };
     }
     return {

@@ -1,0 +1,471 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import Link from "next/link";
+import { Calculator, ChevronLeft, ChevronRight, Flag, Loader2, NotebookPen, Send, X } from "lucide-react";
+
+import { saveTicksAction } from "@/app/(dashboard)/student/resources/actions";
+import { saveMockAction, startMockAction, submitMockAction } from "@/app/(dashboard)/student/resources/suite-actions";
+import type { ViewQuestion, ViewResult } from "@/lib/resources/questions";
+import type { Answers, Tally } from "@/lib/resources/types";
+
+import { QuestionCard, type PartTicks } from "../QuestionCard";
+import { ScientificCalculator } from "../ScientificCalculator";
+import { Bar, button, CRITERION_COLOUR, CriterionChip } from "./parts";
+
+/**
+ * The mock exam room, full screen and built like an on-screen exam: one
+ * clock (the server's), a navigator, flags, the calculator and a notepad, a
+ * review screen, then results by criterion. Answers autosave; a refresh
+ * resumes where the student was.
+ */
+
+type Live = { id: string; endsAt: number; questions: ViewQuestion[]; answers: Answers; flags: string[] };
+type Marked = { attemptId: string; score: number; max: number; byCriterion: Tally; results: ViewResult[] };
+
+export function ExamRoom({
+  slug,
+  mockKey,
+  title,
+  minutes,
+  candidate,
+  code,
+  backHref,
+  resume,
+}: {
+  slug: string;
+  mockKey: string;
+  title: string;
+  minutes: number;
+  candidate: string;
+  code: string;
+  backHref: string;
+  resume: { id: string; endsAt: string; questions: ViewQuestion[]; answers: Answers; flags: string[]; now: string } | null;
+}) {
+  const toLive = (data: NonNullable<typeof resume>): Live => ({
+    id: data.id,
+    endsAt: new Date(data.endsAt).getTime(),
+    questions: data.questions,
+    answers: data.answers ?? {},
+    flags: data.flags ?? [],
+  });
+  const [live, setLive] = useState<Live | null>(() => (resume ? toLive(resume) : null));
+  // Server time minus device time, measured when the paper arrives: the countdown uses the server's clock.
+  const [offset, setOffset] = useState(() => (resume ? new Date(resume.now).getTime() - Date.now() : 0));
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+
+  const begin = (data: NonNullable<typeof resume>) => {
+    setOffset(new Date(data.now).getTime() - Date.now());
+    setLive(toLive(data));
+  };
+
+  if (!live) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-[#eef3f9] px-4 py-10">
+        <div className="w-full max-w-2xl rounded-2xl border border-[#e3eaf3] bg-white p-8 shadow-[0_20px_50px_-30px_rgba(11,21,48,.5)]">
+          <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#5d6b85]">Exam room</p>
+          <h1 className="mt-1 font-['Plus_Jakarta_Sans',sans-serif] text-3xl font-extrabold tracking-tight text-[#0b1530]">{title}</h1>
+          <p className="mt-1 text-[#41506b]">
+            Candidate {candidate} · {code}
+          </p>
+          <ul className="mt-6 flex list-disc flex-col gap-2 pl-5 text-[#0b1530]">
+            <li>You have {minutes} minutes. The clock starts when you press Begin and does not stop, even if you close the page.</li>
+            <li>Answer in the boxes. Your work saves itself every few seconds; come back to the same page to carry on.</li>
+            <li>Use the on-screen calculator and the notepad from the top bar. Flag any question to review it later.</li>
+            <li>Give exact answers or answers correct to three significant figures unless a question says otherwise.</li>
+            <li>When time runs out, what you have saved is marked.</li>
+          </ul>
+          {error && (
+            <p role="alert" className="mt-5 rounded-xl bg-[#fdecea] px-4 py-3 font-semibold text-[#b42318]">
+              {error}
+            </p>
+          )}
+          <div className="mt-7 flex flex-wrap gap-3">
+            <button
+              type="button"
+              className={button.primary}
+              disabled={pending}
+              onClick={() =>
+                start(async () => {
+                  const res = await startMockAction(slug, mockKey);
+                  if (!res.ok) return setError(res.error);
+                  begin({ ...res.sitting, questions: res.questions, now: res.now });
+                })
+              }
+            >
+              {pending && <Loader2 aria-hidden className="size-4 animate-spin" />} Begin the exam
+            </button>
+            <Link href={backHref} className={button.quiet}>
+              Not now
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  return <Room slug={slug} title={title} candidate={candidate} code={code} backHref={backHref} live={live} offset={offset} />;
+}
+
+function Room({ slug, title, candidate, code, backHref, live, offset }: { slug: string; title: string; candidate: string; code: string; backHref: string; live: Live; offset: number }) {
+  const { questions } = live;
+  const [index, setIndex] = useState(0);
+  const [answers, setAnswers] = useState<Answers>(live.answers);
+  const [flags, setFlags] = useState<Set<string>>(new Set(live.flags));
+  const [view, setView] = useState<"question" | "review">("question");
+  const [calc, setCalc] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [notes, setNotes] = useState(() => (typeof window === "undefined" ? "" : (window.localStorage.getItem(`ibg-notes-${live.id}`) ?? "")));
+  const [now, setNow] = useState(() => Date.now() + offset);
+  const [saved, setSaved] = useState<string | null>(null);
+  const [marked, setMarked] = useState<Marked | null>(null);
+  const [ticks, setTicks] = useState<Record<string, PartTicks>>({});
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, startSubmit] = useTransition();
+  const dirty = useRef(false);
+  const latest = useRef({ answers, flags });
+  useEffect(() => {
+    latest.current = { answers, flags };
+  }, [answers, flags]);
+
+  const left = Math.max(0, Math.floor((live.endsAt - now) / 1000));
+  const notesKey = `ibg-notes-${live.id}`;
+
+  useEffect(() => {
+    window.localStorage.setItem(notesKey, notes);
+  }, [notes, notesKey]);
+
+  const save = useCallback(async () => {
+    if (!dirty.current) return;
+    dirty.current = false;
+    const res = await saveMockAction(slug, live.id, latest.current.answers, [...latest.current.flags]);
+    if (res.ok) setSaved(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+    else {
+      dirty.current = true;
+      setError(res.error);
+    }
+  }, [slug, live.id]);
+
+  const submit = useCallback(() => {
+    startSubmit(async () => {
+      const res = await submitMockAction(slug, live.id, latest.current.answers);
+      if (!res.ok) return setError(res.error);
+      setMarked({ attemptId: res.attemptId, score: res.score, max: res.max, byCriterion: res.byCriterion as Tally, results: res.results });
+      window.localStorage.removeItem(notesKey);
+      window.scrollTo({ top: 0 });
+    });
+  }, [slug, live.id, notesKey]);
+
+  useEffect(() => {
+    if (marked) return;
+    const tick = window.setInterval(() => setNow(Date.now() + offset), 1000);
+    const autosave = window.setInterval(save, 10_000);
+    const leave = () => void save();
+    window.addEventListener("pagehide", leave);
+    return () => {
+      window.clearInterval(tick);
+      window.clearInterval(autosave);
+      window.removeEventListener("pagehide", leave);
+    };
+  }, [offset, save, marked]);
+
+  const handedIn = useRef(false);
+  useEffect(() => {
+    if (left === 0 && !marked && !handedIn.current) {
+      handedIn.current = true;
+      submit();
+    }
+  }, [left, marked, submit]);
+
+  const answeredIds = useMemo(
+    () => new Set(questions.filter((q) => q.parts.some((p) => (answers[q.id]?.[p.label] ?? "").trim())).map((q) => q.id)),
+    [questions, answers],
+  );
+
+  if (marked) return <Results slug={slug} title={title} backHref={backHref} questions={questions} answers={answers} marked={marked} setMarked={setMarked} ticks={ticks} setTicks={setTicks} />;
+
+  const q = questions[index];
+  const h = Math.floor(left / 3600);
+  const m = Math.floor((left % 3600) / 60);
+  const s = left % 60;
+  const clock = `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  const low = left <= 600;
+  const go = (i: number) => {
+    void save();
+    setView("question");
+    setIndex(Math.max(0, Math.min(questions.length - 1, i)));
+  };
+  const toggleFlag = (id: string) => {
+    dirty.current = true;
+    setFlags((f) => {
+      const next = new Set(f);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+  const topBtn = (on: boolean) =>
+    `inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-semibold ${on ? "border-white bg-white text-[#14213d]" : "border-white/30 text-white hover:bg-white/10"}`;
+
+  return (
+    <div className="flex min-h-screen flex-col bg-[#eef3f9]">
+      <header className="sticky top-0 z-30 flex flex-wrap items-center gap-3 bg-[#14213d] px-4 py-2.5 text-white sm:px-6">
+        <div className="mr-auto min-w-0 text-sm leading-tight">
+          <p className="truncate font-semibold">{title}</p>
+          <p className="text-[#c7dcf5]">
+            Candidate {candidate} · {code}
+          </p>
+        </div>
+        <span className="hidden text-xs text-[#c7dcf5] sm:inline" aria-live="polite">
+          {saved ? `Saved ${saved}` : "Autosave on"}
+        </span>
+        <button type="button" aria-pressed={calc} className={topBtn(calc)} onClick={() => setCalc((c) => !c)}>
+          <Calculator aria-hidden className="size-4" /> Calculator
+        </button>
+        <button type="button" aria-pressed={notesOpen} className={topBtn(notesOpen)} onClick={() => setNotesOpen((n) => !n)}>
+          <NotebookPen aria-hidden className="size-4" /> Notepad
+        </button>
+        <span
+          role="timer"
+          aria-label={`Time left ${clock}`}
+          className={`rounded-lg px-3 py-1 font-mono text-xl font-medium tabular-nums ${low ? "bg-[#f6871f] text-[#0b1530]" : "bg-white/10"}`}
+        >
+          {clock}
+        </span>
+      </header>
+
+      <div className="grid flex-1 gap-5 p-4 sm:p-6 lg:grid-cols-[13rem_minmax(0,1fr)] xl:grid-cols-[13rem_minmax(0,1fr)_auto]">
+        <nav aria-label="Questions" className="lg:sticky lg:top-20 lg:self-start">
+          <div className="rounded-2xl border border-[#e3eaf3] bg-white p-3">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#5d6b85]">Questions</p>
+            <div className="grid grid-cols-6 gap-1.5 lg:grid-cols-4">
+              {questions.map((x, i) => {
+                const current = i === index && view === "question";
+                const done = answeredIds.has(x.id);
+                return (
+                  <button
+                    key={x.id}
+                    type="button"
+                    onClick={() => go(i)}
+                    aria-current={current ? "step" : undefined}
+                    aria-label={`Question ${i + 1}${done ? ", answered" : ", not answered"}${flags.has(x.id) ? ", flagged" : ""}`}
+                    className={`relative h-9 rounded-lg font-mono text-sm font-semibold ${current ? "ring-2 ring-[#f6871f]" : ""} ${done ? "bg-[#0f2350] text-white" : "bg-[#eef3f9] text-[#0b1530]"}`}
+                  >
+                    {i + 1}
+                    {flags.has(x.id) && <span aria-hidden className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-[#f6871f] ring-2 ring-white" />}
+                  </button>
+                );
+              })}
+            </div>
+            <ul className="mt-3 flex flex-col gap-1 text-xs text-[#41506b]">
+              <li className="flex items-center gap-2">
+                <span className="size-3 rounded bg-[#0f2350]" /> Answered
+              </li>
+              <li className="flex items-center gap-2">
+                <span className="size-3 rounded bg-[#eef3f9] ring-1 ring-[#cbd5e3]" /> Not answered
+              </li>
+              <li className="flex items-center gap-2">
+                <span className="size-2.5 rounded-full bg-[#f6871f]" /> Flagged
+              </li>
+            </ul>
+            <button type="button" onClick={() => setView("review")} className={`${button.quiet} mt-3 w-full text-sm`}>
+              Review and hand in
+            </button>
+          </div>
+        </nav>
+
+        <main className="min-w-0">
+          {error && (
+            <p role="alert" className="mb-4 rounded-xl bg-[#fdecea] px-4 py-3 font-semibold text-[#b42318]">
+              {error}
+            </p>
+          )}
+          {view === "question" ? (
+            <div className="flex flex-col gap-4">
+              <QuestionCard
+                q={q}
+                number={index + 1}
+                answers={answers[q.id] ?? {}}
+                onAnswer={(label, value) => {
+                  dirty.current = true;
+                  setAnswers((a) => ({ ...a, [q.id]: { ...a[q.id], [label]: value } }));
+                }}
+                flagged={flags.has(q.id)}
+                onFlag={() => toggleFlag(q.id)}
+              />
+              <div className="flex flex-wrap items-center gap-3">
+                <button type="button" className={button.quiet} onClick={() => go(index - 1)} disabled={index === 0}>
+                  <ChevronLeft aria-hidden className="size-4" /> Previous
+                </button>
+                <button type="button" className={`${button.quiet} ${flags.has(q.id) ? "border-[#f6871f] bg-[#fff1e3]" : ""}`} aria-pressed={flags.has(q.id)} onClick={() => toggleFlag(q.id)}>
+                  <Flag aria-hidden className="size-4" /> {flags.has(q.id) ? "Flagged" : "Flag for review"}
+                </button>
+                <span className="mx-auto font-mono text-sm text-[#5d6b85]">
+                  {answeredIds.size} of {questions.length} answered · {flags.size} flagged
+                </span>
+                {index < questions.length - 1 ? (
+                  <button type="button" className={button.navy} onClick={() => go(index + 1)}>
+                    Next <ChevronRight aria-hidden className="size-4" />
+                  </button>
+                ) : (
+                  <button type="button" className={button.navy} onClick={() => setView("review")}>
+                    Review
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-[#e3eaf3] bg-white p-6">
+              <h2 className="text-2xl font-extrabold text-[#0b1530]">Review before you hand in</h2>
+              <p className="mt-1 text-[#41506b]">
+                {answeredIds.size} of {questions.length} questions answered, {flags.size} flagged. You can still go back to any question.
+              </p>
+              <ul className="mt-5 grid gap-2 sm:grid-cols-2">
+                {questions.map((x, i) => (
+                  <li key={x.id}>
+                    <button type="button" onClick={() => go(i)} className="flex w-full items-center gap-3 rounded-xl border border-[#e3eaf3] px-4 py-2.5 text-left hover:bg-[#f4f8fe]">
+                      <span className="font-mono font-bold text-[#0b1530]">Q{i + 1}</span>
+                      <span className={`text-sm ${answeredIds.has(x.id) ? "text-[#0f7a6e]" : "text-[#b42318]"}`}>{answeredIds.has(x.id) ? "Answered" : "Not answered"}</span>
+                      {flags.has(x.id) && <span className="ml-auto text-sm font-semibold text-[#b25a05]">Flagged</span>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <button type="button" className={button.quiet} onClick={() => setView("question")}>
+                  Back to the questions
+                </button>
+                <button type="button" className={button.primary} disabled={submitting} onClick={submit}>
+                  {submitting ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Send aria-hidden className="size-4" />} Hand in my paper
+                </button>
+              </div>
+            </div>
+          )}
+        </main>
+
+        {(calc || notesOpen) && (
+          <aside className="flex flex-col gap-4 xl:sticky xl:top-20 xl:w-[22rem] xl:self-start">
+            {calc && <ScientificCalculator compact />}
+            {notesOpen && (
+              <div className="rounded-2xl border border-[#e3eaf3] bg-white p-3">
+                <div className="mb-2 flex items-center justify-between">
+                  <label htmlFor="exam-notes" className="text-sm font-semibold text-[#0b1530]">
+                    Notepad
+                  </label>
+                  <button type="button" aria-label="Close notepad" onClick={() => setNotesOpen(false)}>
+                    <X aria-hidden className="size-4 text-[#5d6b85]" />
+                  </button>
+                </div>
+                <textarea id="exam-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={10} className="w-full rounded-lg border border-[#cbd5e3] p-2.5 font-mono text-sm" placeholder="Rough working. Not marked; stays on this device." />
+              </div>
+            )}
+          </aside>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Results({
+  slug,
+  title,
+  backHref,
+  questions,
+  answers,
+  marked,
+  setMarked,
+  ticks,
+  setTicks,
+}: {
+  slug: string;
+  title: string;
+  backHref: string;
+  questions: ViewQuestion[];
+  answers: Answers;
+  marked: Marked;
+  setMarked: (m: Marked) => void;
+  ticks: Record<string, PartTicks>;
+  setTicks: (fn: (t: Record<string, PartTicks>) => Record<string, PartTicks>) => void;
+}) {
+  const [saving, start] = useTransition();
+  const byId = new Map(marked.results.map((r) => [r.id, r]));
+  const hasSelf = questions.some((q) => q.parts.some((p) => p.kind === "self"));
+  const pct = marked.max ? Math.round((marked.score / marked.max) * 100) : 0;
+  return (
+    <div className="min-h-screen bg-[#eef3f9] px-4 py-8 sm:px-6">
+      <div className="mx-auto flex max-w-4xl flex-col gap-5">
+        <div className="overflow-hidden rounded-2xl bg-white shadow-[0_20px_50px_-30px_rgba(11,21,48,.5)]">
+          <div className="bg-[#0f2350] px-6 py-6 text-white">
+            <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#f6b26b]">Paper handed in</p>
+            <h1 className="mt-1 text-2xl font-extrabold">{title}</h1>
+            <p className="mt-3 text-5xl font-extrabold">
+              {marked.score}
+              <span className="text-2xl text-[#c7dcf5]"> / {marked.max}</span>
+              <span className="ml-3 text-xl text-[#c7dcf5]">{pct}%</span>
+            </p>
+          </div>
+          <div className="grid gap-4 px-6 py-5 sm:grid-cols-4">
+            {Object.entries(marked.byCriterion)
+              .filter(([k]) => /^[A-D]$/.test(k))
+              .map(([k, v]) => (
+                <div key={k}>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <CriterionChip k={k} />
+                    <span className="font-mono text-sm text-[#41506b]">
+                      {v.got}/{v.max}
+                    </span>
+                  </div>
+                  <Bar value={v.max ? v.got / v.max : 0} colour={CRITERION_COLOUR[k]} label={`Criterion ${k}`} />
+                </div>
+              ))}
+          </div>
+          {hasSelf && <p className="border-t border-[#e3eaf3] px-6 py-3 text-sm text-[#41506b]">Written parts are marked by you: tick the scheme lines you earned below, then save. Your score updates.</p>}
+        </div>
+        <ol className="flex flex-col gap-4">
+          {questions.map((q, i) => (
+            <li key={q.id}>
+              <QuestionCard
+                q={q}
+                number={i + 1}
+                answers={answers[q.id] ?? {}}
+                onAnswer={() => undefined}
+                result={byId.get(q.id) ?? null}
+                ticks={ticks[q.id]}
+                onTick={(label, index, on) =>
+                  setTicks((t) => {
+                    const now = new Set(t[q.id]?.[label] ?? []);
+                    if (on) now.add(index);
+                    else now.delete(index);
+                    return { ...t, [q.id]: { ...t[q.id], [label]: [...now] } };
+                  })
+                }
+                locked
+                reportSlug={slug}
+              />
+            </li>
+          ))}
+        </ol>
+        <div className="sticky bottom-3 flex flex-wrap justify-end gap-3 rounded-2xl border border-[#e3eaf3] bg-white/95 px-4 py-3 backdrop-blur">
+          {hasSelf && (
+            <button
+              type="button"
+              className={button.quiet}
+              disabled={saving}
+              onClick={() =>
+                start(async () => {
+                  const res = await saveTicksAction(slug, marked.attemptId, ticks);
+                  if (res.ok) setMarked({ ...marked, score: res.score, max: res.max, byCriterion: res.byCriterion as Tally, results: res.results });
+                })
+              }
+            >
+              {saving && <Loader2 aria-hidden className="size-4 animate-spin" />} Save my ticks
+            </button>
+          )}
+          <Link href={backHref} className={button.navy}>
+            Back to Mock exams
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
