@@ -18,10 +18,11 @@ export function accessLabel(days: number): string {
   return plural(days, "day");
 }
 
-export const RESOURCE_KINDS = ["mock", "practice", "bank", "toolkit", "planner", "pass"] as const;
+export const RESOURCE_KINDS = ["mock", "practice", "bank", "toolkit", "planner", "pass", "suite"] as const;
 export type ResourceKind = (typeof RESOURCE_KINDS)[number];
 
-export const QUESTION_MODES = ["paper", "ladder", "mastery", "puzzle"] as const;
+/** "bank": a suite's browsable question bank, checked one question at a time. */
+export const QUESTION_MODES = ["paper", "ladder", "mastery", "puzzle", "bank"] as const;
 export type QuestionMode = (typeof QUESTION_MODES)[number];
 
 /** The six ways to meet one idea, in the order a student climbs them. */
@@ -101,6 +102,11 @@ export type Question = {
   parts: Part[];
   steps: string[] | null;
   position: number;
+  /** Suites only: topic path, skill path, mock paper and MYP year (null: both years). */
+  topic?: string | null;
+  skillPath?: string | null;
+  mock?: string | null;
+  year?: number | null;
 };
 
 /** What a browser may hold before marking. */
@@ -192,6 +198,8 @@ export type Tally = Record<string, { got: number; max: number }>;
 /* ── Public catalogue ──────────────────────────────────────────────── */
 
 export type ProductDetails = {
+  /** Multi-login plans for this product: overrides the defaults in license-plans.ts, or switches a plan off. */
+  licence?: import("./license-plans").PlanOverrides;
   minutes?: number;
   marks?: number;
   calculator?: boolean;
@@ -203,6 +211,10 @@ export type ProductDetails = {
   faqs?: { q: string; a: string }[];
   keywords?: string[];
   audience?: string;
+  /** Suites: the MYP years this product opens, [4], [5] or [4, 5]. */
+  years?: number[];
+  /** Suites: the slug of the product that holds the questions, when this one only sells a year of it. */
+  pool?: string;
 };
 
 export type CatalogueItem = {
@@ -235,6 +247,7 @@ export const KIND_LABEL: Record<ResourceKind, string> = {
   toolkit: "Toolkit",
   planner: "Planner",
   pass: "All-access pass",
+  suite: "Complete course",
 };
 
 export function scopeFor(product: { kind: string; slug: string }): string {

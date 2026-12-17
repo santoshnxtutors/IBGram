@@ -14,16 +14,19 @@ const TABS = [
   { key: "questions", href: "/admin/resources/questions", label: "Questions" },
   { key: "review", href: "/admin/resources/review", label: "Review queue" },
   { key: "reports", href: "/admin/resources/reports", label: "Reports" },
+  { key: "licences", href: "/admin/resources/licences", label: "Team licences" },
 ] as const;
 
 export type ResourcesTab = (typeof TABS)[number]["key"];
 
 export async function ResourcesNav({ active }: { active: ResourcesTab }) {
-  const [review, reports] = await Promise.all([
+  const [review, reports, licences] = await Promise.all([
     prisma.resQuestion.count({ where: { status: { in: ["checked", "approved"] } } }).catch(() => null),
     prisma.resReport.count({ where: { status: "open" } }).catch(() => null),
+    // Schools whose proof is waiting for a check.
+    prisma.resOrg.count({ where: { status: "pending" } }).catch(() => null),
   ]);
-  const badge: Partial<Record<ResourcesTab, number | null>> = { review, reports };
+  const badge: Partial<Record<ResourcesTab, number | null>> = { review, reports, licences };
 
   return (
     <nav aria-label="Resources sections" className="-mt-2 mb-1 flex flex-wrap gap-1.5 border-b pb-3" style={{ borderColor: "var(--ac-line)" }}>

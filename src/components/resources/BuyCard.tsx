@@ -1,13 +1,15 @@
 "use client";
 
 import Script from "next/script";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Loader2, LockKeyhole, Send } from "lucide-react";
 
 import { SearchSelect } from "@/components/ui/search-select";
 import { confirmPaymentAction, quoteAction, startCheckoutAction } from "@/lib/resources/checkout-actions";
 import { CURRENCY_STORAGE_KEY, priceLabel, type PriceView } from "@/lib/resources/money";
+import { currencyForCountry } from "@/lib/payment-options";
 import { accessLabel } from "@/lib/resources/types";
+import { useDetectedCountry } from "@/lib/use-detected-country";
 
 /**
  * The one way to buy a resource: price in the buyer's currency, Buy, Razorpay
@@ -26,8 +28,59 @@ type RazorpayCheckout = new (options: Record<string, unknown>) => {
   on: (event: string, handler: (response: { error?: { description?: string } }) => void) => void;
 };
 
+type Confirm = (input: { orderId: string; paymentId: string; signature: string }) => Promise<{ ok: true; href: string } | { ok: false; error: string }>;
+
+/** Razorpay Checkout for an order the server opened; confirmed on the server (the buyer's own action unless told otherwise), then on to where it says. */
+export function openCheckout(
+  result: { keyId: string; orderId: string; amount: number; currency: string; title: string; prefill: unknown; config: unknown },
+  stop: (error: string | null) => void,
+  confirm: Confirm = confirmPaymentAction,
+) {
+  const Razorpay = (window as unknown as { Razorpay?: RazorpayCheckout }).Razorpay;
+  if (!Razorpay) return stop("The payment window is still loading. Press Buy again in a moment.");
+  const checkout = new Razorpay({
+    key: result.keyId,
+    order_id: result.orderId,
+    amount: result.amount,
+    currency: result.currency,
+    name: "IB Gram",
+    description: result.title,
+    image: "/images/logo.png",
+    prefill: result.prefill,
+    ...(result.config ? { config: result.config } : {}),
+    theme: { color: "#1c47a8" },
+    handler: async (response: RazorpayResponse) => {
+      const done = await confirm({
+        orderId: response.razorpay_order_id,
+        paymentId: response.razorpay_payment_id,
+        signature: response.razorpay_signature,
+      }).catch(() => null);
+      if (done?.ok) window.location.href = done.href;
+      else stop(done && !done.ok ? done.error : "Payment received. It unlocks within minutes; check My Resources.");
+    },
+    modal: { ondismiss: () => stop(null) },
+  });
+  checkout.on("payment.failed", (response) => {
+    stop(response?.error?.description ?? "The payment did not go through. Nothing was charged; try again.");
+  });
+  checkout.open();
+}
+
+/**
+ * The currency a price starts in, chosen the way IB Gram's tutor payment form
+ * chooses it: the buyer's own earlier pick first; else the currency of the
+ * country the site detected (or they chose in the header), when we can charge
+ * in it; else US dollars. The picker can always change it.
+ *
+ * `unpriceable(code)` is for a quote that failed: a currency picked FOR the
+ * buyer quietly falls back to dollars (true); one they picked themselves stays,
+ * and the caller says so (false).
+ */
 export function useBuyerCurrency(available: string[], fallback = "USD") {
   const [currency, setCurrency] = useState(fallback);
+  // Whether the current currency was picked FOR the buyer, and which it is: refs, so `unpriceable` stays one stable function.
+  const auto = useRef<string | null>(null);
+  const detected = useDetectedCountry();
   useEffect(() => {
     let saved: string | null = null;
     try {
@@ -35,26 +88,43 @@ export function useBuyerCurrency(available: string[], fallback = "USD") {
     } catch {
       saved = null;
     }
-    // Dollars unless the buyer picked something else on an earlier visit.
+    const own = saved && available.includes(saved) ? saved : null;
+    const local = !own && detected ? currencyForCountry(detected) : null;
+    const pick = own ?? (local && available.includes(local) ? local : null);
     // A promise continuation: the only shape the repo's set-state-in-effect rule accepts.
-    if (saved && saved !== fallback && available.includes(saved)) Promise.resolve(saved).then(setCurrency);
-    // Once, on arrival: later changes come from the picker.
+    if (pick && pick !== fallback) {
+      Promise.resolve(pick).then((code) => {
+        setCurrency(code);
+        auto.current = own ? null : code;
+      });
+    }
+    // On arrival and when the location is known or changed; later changes come from the picker.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [detected]);
   const choose = (code: string) => {
     setCurrency(code);
+    auto.current = null;
     try {
       window.localStorage.setItem(CURRENCY_STORAGE_KEY, code);
     } catch {
       /* private mode: the choice lasts for this page only */
     }
   };
-  return [currency, choose] as const;
+  const unpriceable = useCallback(
+    (code: string) => {
+      if (auto.current !== code || code === fallback) return false;
+      auto.current = null;
+      setCurrency(fallback);
+      return true;
+    },
+    [fallback],
+  );
+  return [currency, choose, unpriceable] as const;
 }
 
 export function BuyCard({
   slug,
-  title,
+  askParent,
   accessDays,
   prices: initial,
   options,
@@ -63,8 +133,8 @@ export function BuyCard({
   worth,
 }: {
   slug: string;
-  /** For the "Send to a parent" message. */
-  title?: string;
+  /** Where "Ask a parent to pay" goes: the pay-link section in the student's dashboard. */
+  askParent?: string;
   accessDays: number;
   prices: Record<string, PriceView>;
   options: { value: string; label: string; pinned?: boolean }[];
@@ -75,7 +145,7 @@ export function BuyCard({
   worth?: Record<string, number>;
 }) {
   const codes = options.map((o) => o.value);
-  const [currency, choose] = useBuyerCurrency(codes);
+  const [currency, choose, unpriceable] = useBuyerCurrency(codes);
   const [prices, setPrices] = useState(initial);
   const [quoting, setQuoting] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -92,14 +162,14 @@ export function BuyCard({
       .then((quote) => {
         if (!live) return;
         if (quote) setPrices((all) => ({ ...all, [quote.currency]: quote }));
-        else setError(`We cannot price in ${currency} today. Choose another currency.`);
+        else if (!unpriceable(currency)) setError(`We cannot price in ${currency} today. Choose another currency.`);
       })
       .catch(() => live && setError("We could not reach our server. Check your connection."))
       .finally(() => live && setQuoting(false));
     return () => {
       live = false;
     };
-  }, [currency, prices, slug]);
+  }, [currency, prices, slug, unpriceable]);
 
   async function buy() {
     if (!price) return;
@@ -119,42 +189,10 @@ export function BuyCard({
       setBusy(false);
       return;
     }
-    const Razorpay = (window as unknown as { Razorpay?: RazorpayCheckout }).Razorpay;
-    if (!Razorpay) {
-      setError("The payment window is still loading. Press Buy again in a moment.");
-      setBusy(false);
-      return;
-    }
-    const checkout = new Razorpay({
-      key: result.keyId,
-      order_id: result.orderId,
-      amount: result.amount,
-      currency: result.currency,
-      name: "IB Gram",
-      description: result.title,
-      image: "/images/logo.png",
-      prefill: result.prefill,
-      ...(result.config ? { config: result.config } : {}),
-      theme: { color: "#1c47a8" },
-      handler: async (response: RazorpayResponse) => {
-        const done = await confirmPaymentAction({
-          orderId: response.razorpay_order_id,
-          paymentId: response.razorpay_payment_id,
-          signature: response.razorpay_signature,
-        }).catch(() => null);
-        if (done?.ok) window.location.href = done.href;
-        else {
-          setError(done?.error ?? "Payment received. It unlocks within minutes; check My Resources.");
-          setBusy(false);
-        }
-      },
-      modal: { ondismiss: () => setBusy(false) },
-    });
-    checkout.on("payment.failed", (response) => {
-      setError(response?.error?.description ?? "The payment did not go through. Nothing was charged; try again.");
+    openCheckout(result, (message) => {
+      if (message) setError(message);
       setBusy(false);
     });
-    checkout.open();
   }
 
   const methods =
@@ -224,15 +262,13 @@ export function BuyCard({
           {busy ? "Opening secure checkout…" : price ? `Buy for ${price.label}` : "Buy"}
         </button>
       )}
-      {!owned && title ? (
+      {!owned && askParent ? (
         <a
-          href={`https://wa.me/?text=${encodeURIComponent(`Could you get this for my revision? ${title}${price ? `, ${price.label}` : ""}: https://www.ibgram.com/resources/${slug}/`)}`}
-          target="_blank"
-          rel="noopener noreferrer"
+          href={askParent}
           className="mt-2.5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border text-[14px] font-bold text-foreground transition-colors hover:border-foreground/40"
         >
           <Send aria-hidden className="size-4" />
-          Send to a parent
+          Ask a parent to pay
         </a>
       ) : null}
       {error && (

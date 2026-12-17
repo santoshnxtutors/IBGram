@@ -30,12 +30,19 @@ export function normaliseMaths(input: string): string {
     .replace(/÷/g, "/")
     .replace(/²/g, "^2")
     .replace(/³/g, "^3")
-    .replace(/π/g, "pi")
+    // Bracketed so a letter after it stays a product: "πr²" is pi times r², not "pir".
+    .replace(/π/g, "(pi)")
     .replace(/\*\*/g, "^")
-    .replace(/√\s*\(/g, "sqrt(")
-    .replace(/√\s*([0-9.]+)/g, "sqrt($1)")
+    // A space before every root keeps "n√13" a product, not the word "nsqrt".
+    .replace(/√\s*\(/g, " sqrt(")
+    .replace(/√\s*([0-9.]+)/g, " sqrt($1)")
+    // "√k": a root of one letter.
+    .replace(/√\s*([a-zA-Z])(?![a-zA-Z])/g, " sqrt($1)")
     // "sqrt3", "105sqrt3" (no word boundary after a digit)
     .replace(/sqrt\s*([0-9.]+)/gi, "sqrt($1)")
+    // Typed in letters: "nsqrt(13)", "2sqrt(x)".
+    .replace(/([a-zA-Z0-9)])sqrt\(/g, "$1 sqrt(")
+    .replace(/\s+/g, " ")
     .trim();
 }
 
@@ -124,8 +131,11 @@ export function parseNumbers(raw: string): number[] | null {
 
 /** Exact for whole numbers, half a unit in the third significant figure otherwise. */
 export function toleranceFor(expected: number): number {
-  if (Number.isInteger(expected) || expected === 0) return 1e-9;
-  return 0.5 * 10 ** (Math.floor(Math.log10(Math.abs(expected))) - 2);
+  // Whole numbers are exact, give or take floating point: 4.6 × 10^8 evaluates to 459999999.99999994.
+  if (Number.isInteger(expected) || expected === 0) return Math.max(1e-9, Math.abs(expected) * 1e-12);
+  // A hair over half a unit: 17.25 to 3 s.f. is 17.3, exactly 0.05 away, and
+  // floating point must not turn that into a wrong answer.
+  return 0.5 * 10 ** (Math.floor(Math.log10(Math.abs(expected))) - 2) * (1 + 1e-9);
 }
 
 export function markNum(part: Part, given: string): { got: number; correct: boolean; note: string | null } {

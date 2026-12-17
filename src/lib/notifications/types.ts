@@ -193,6 +193,16 @@ export const EVENTS: readonly EventDefinition[] = [
   // the tutor must get even when the marketing kill switch or the volume ceiling is on.
   { type: "payout.details_changed", label: "Payout details changed", group: "Money", audiences: ["tutor"], transactional: true, urgent: true, directSend: "IB Gram already emails and notifies the tutor whenever their bank or UPI details change, so a rule here would send a second copy." },
 
+  // --- resources team licences --------------------------------------------
+  // All sent directly by src/lib/resources (licenses.ts, orgs.ts, licence-reminders.ts), not through rules.
+  { type: "resources.seat.invite", label: "Team licence invitation", group: "Resources", audiences: ["student"], transactional: true, directSend: "IB Gram already emails each learner their join link when a teacher adds them, so a rule here would send a second copy." },
+  { type: "resources.licence.renewal", label: "Team licence ends soon", group: "Resources", audiences: ["student", "tutor", "parent"], directSend: "IB Gram already reminds the licence owner 14 days before the end, so a rule here would send a second copy." },
+  { type: "resources.licence.ended", label: "Team licence ended", group: "Resources", audiences: ["student", "tutor", "parent"], directSend: "IB Gram already tells the licence owner when it ends, so a rule here would send a second copy." },
+  { type: "resources.org.code", label: "School check code", group: "Resources", audiences: ["tutor", "parent"], transactional: true, directSend: "IB Gram sends the code itself when a school asks for it." },
+  { type: "resources.org.review", label: "School check decision", group: "Resources", audiences: ["tutor", "parent"], transactional: true, directSend: "IB Gram already emails the applicant when staff approve or reject a school." },
+  { type: "resources.pay.request", label: "Pay link sent to a parent", group: "Resources", audiences: ["parent"], transactional: true, directSend: "IB Gram emails the pay link itself when a student asks, so a rule here would send a second copy." },
+  { type: "resources.pay.paid", label: "Pay link paid", group: "Resources", audiences: ["student"], transactional: true, directSend: "IB Gram already tells the student when their pay link is paid, so a rule here would send a second copy." },
+
   // --- reviews ------------------------------------------------------------
   { type: "review.requested", label: "Review requested", group: "Reviews", audiences: ["student", "tutor", "staff"] },
   { type: "review.received", label: "Review received", group: "Reviews", audiences: ["student", "tutor", "staff"] },

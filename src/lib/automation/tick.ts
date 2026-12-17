@@ -80,6 +80,7 @@ const AUTOMATION_JOBS = [
   "queued-email",
   "staff-digest",
   "review-requests",
+  "licence-renewals",
 ];
 
 /** One job, recorded; its failure is logged and never stops the tick. */

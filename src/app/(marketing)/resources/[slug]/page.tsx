@@ -8,6 +8,7 @@ import "@/components/resources/resources.css";
 
 import { JsonLd } from "@/components/seo-city/JsonLd";
 import { BuyCard } from "@/components/resources/BuyCard";
+import { TeamBuyCard } from "@/components/resources/TeamBuyCard";
 import { Paper } from "@/components/resources/Paper";
 import { Booklet, ResourceCard, toCard } from "@/components/resources/Booklet";
 import { PriceTag } from "@/components/resources/Catalogue";
@@ -210,7 +211,12 @@ export default async function ResourcePage({ params }: Props) {
               kindLabel={item.kind === "pass" ? `${included.length} resources` : (KIND_LABEL[item.kind] ?? item.kind)}
               className="mb-3 h-44 rounded-[1.25rem]"
             />
-            <BuyCard slug={item.slug} title={item.title.split(":")[0]} accessDays={item.accessDays} prices={prices} options={options} worth={worth} />
+            <BuyCard slug={item.slug} askParent={`/student/resources/${item.slug}/#ask-parent`} accessDays={item.accessDays} prices={prices} options={options} worth={worth} />
+            {item.kind !== "pass" && (
+              <div className="mt-4">
+                <TeamBuyCard slug={item.slug} singleUsd={item.priceUsd} overrides={item.details.licence ?? null} options={options} />
+              </div>
+            )}
           </aside>
         </div>
       </section>

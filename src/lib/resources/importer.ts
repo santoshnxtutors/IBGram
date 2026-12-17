@@ -1,5 +1,6 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 
+import { findTopic, readSuite } from "./suite-tree";
 import { validateImport, type ImportFile, type Validation } from "./validate";
 
 /**
@@ -28,7 +29,16 @@ export async function importResources(
   input: unknown,
   options: { write: boolean },
 ): Promise<ImportOutcome> {
-  const validation = validateImport(input);
+  // A partial suite file (one topic or one mock) is checked against the tree
+  // already stored on its product.
+  const raw = input as Partial<ImportFile> | null;
+  const partial = !!raw && typeof raw === "object" && raw.only !== undefined;
+  const stored = partial && typeof raw?.product?.slug === "string"
+    ? await db.resProduct.findUnique({ where: { slug: raw.product.slug }, select: { id: true, kind: true, content: true } })
+    : null;
+  const validation = validateImport(input, {
+    suite: stored?.kind === "suite" && stored.content ? readSuite(stored.content) : undefined,
+  });
   const empty = { ...validation, written: false, created: 0, updated: 0, retired: 0, deleted: 0 };
   if (validation.errors.length > 0) return empty;
 
@@ -67,7 +77,8 @@ export async function importResources(
   // Price, access length, status and shelf position come from the file only on
   // the first import. After that they belong to /admin/resources, so fixing a
   // typo in the file never undoes a price change or unpublishes a product.
-  const commercial = {
+  // A partial suite file (one topic or mock) carries no product fields and never touches the product row.
+  const commercial = partial ? null : {
     priceInr: p.priceInr,
     priceUsd: new Prisma.Decimal(p.priceUsd),
     accessDays: p.accessDays ?? 365,
@@ -75,18 +86,37 @@ export async function importResources(
     position: p.position ?? 0,
   };
 
+  // Suites: a question with no year of its own takes its topic's year (or its
+  // mock's), so a year product never shows another year's questions.
+  const tree = p.kind === "suite" ? readSuite(partial ? stored?.content : p.content) : null;
+  const yearOf = (q: (typeof questions)[number]): number | null => {
+    if (q.year === 4 || q.year === 5) return q.year;
+    if (!tree) return null;
+    if (q.mode === "paper") return tree.mocks.find((m) => m.key === q.mock)?.year ?? null;
+    return q.topic ? (findTopic(tree, q.topic)?.topic.year ?? null) : null;
+  };
+
+  // What this file replaces: the whole product, or one topic's / one mock's slice of a suite.
+  const slice: Prisma.ResQuestionWhereInput = file.only?.topic
+    ? { topic: file.only.topic, mode: { not: "paper" } }
+    : file.only?.mock
+      ? { mock: file.only.mock }
+      : {};
+
   return db.$transaction(
     async (tx) => {
       const before = await tx.resProduct.findUnique({ where: { slug: p.slug }, select: { id: true } });
-      const product = await tx.resProduct.upsert({
-        where: { slug: p.slug },
-        create: { slug: p.slug, ...data, ...commercial },
-        update: data,
-        select: { id: true, slug: true },
-      });
+      const product = partial
+        ? { id: stored!.id, slug: p.slug }
+        : await tx.resProduct.upsert({
+            where: { slug: p.slug },
+            create: { slug: p.slug, ...data, ...commercial! },
+            update: data,
+            select: { id: true, slug: true },
+          });
 
       const existing = await tx.resQuestion.findMany({
-        where: { productId: product.id },
+        where: { productId: product.id, ...slice },
         select: { id: true, code: true, _count: { select: { marks: true } } },
       });
       const known = new Set(existing.map((q) => q.code));
@@ -107,6 +137,10 @@ export async function importResources(
           parts: q.parts as unknown as Prisma.InputJsonValue,
           steps: q.steps ? (q.steps as Prisma.InputJsonValue) : Prisma.DbNull,
           position: q.position ?? i + 1,
+          topic: q.topic ?? null,
+          skillPath: q.skillPath ?? null,
+          mock: q.mock ?? null,
+          year: yearOf(q),
         };
         // New questions enter the review pipeline as drafts (RESOURCESADMINPLAN.md
         // §4.4: an import cannot publish). An existing question keeps its status,

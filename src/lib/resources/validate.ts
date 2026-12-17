@@ -2,6 +2,7 @@ import { evaluate, parse } from "@/lib/studio/maths";
 
 import { asExpression, normaliseMaths, schemeItems, valueOf } from "./marking";
 import { texErrors } from "./rich";
+import { findTopic, readSuite, skillLeavesOf, topicsOf, type SuiteContent } from "./suite-tree";
 import { ANGLES, QUESTION_MODES, RESOURCE_KINDS, type Check, type Part, type ProductDetails } from "./types";
 
 /**
@@ -29,10 +30,24 @@ export type ImportQuestion = {
   parts: Part[];
   steps?: string[] | null;
   position?: number;
+  /** Suites: topic path in the content tree, super-sub-skill path, mock paper key, MYP year (4, 5 or null for both). */
+  topic?: string | null;
+  skillPath?: string | null;
+  mock?: string | null;
+  year?: number | null;
 };
+
+/**
+ * A suite is too big for one file. A partial file names what it replaces:
+ * one topic's questions (bank, ladder, mastery) or one mock paper's. Only that
+ * slice is retired or deleted on import; the product row is left alone, and
+ * its product block needs only slug and kind.
+ */
+export type ImportScope = { topic?: string; mock?: string };
 
 export type ImportFile = {
   format: string;
+  only?: ImportScope;
   product: {
     slug: string;
     kind: string;
@@ -208,7 +223,71 @@ export function questionErrors(q: ImportQuestion, where = q.code || "question"):
 
 export type Validation = { errors: string[]; warnings: string[]; questions: number; marks: number };
 
-export function validateImport(input: unknown): Validation {
+/**
+ * Suite rules for one question: where it sits in the two trees, which year,
+ * which mock. `suite` is the tree to check paths against.
+ */
+export function suiteQuestionErrors(q: ImportQuestion, suite: SuiteContent, where = q.code || "question"): string[] {
+  const errors: string[] = [];
+  if (q.year !== undefined && q.year !== null && q.year !== 4 && q.year !== 5) errors.push(`${where}: year is 4, 5 or null (both)`);
+  if (q.mode === "paper") {
+    if (!q.mock || !suite.mocks.some((m) => m.key === q.mock)) {
+      errors.push(`${where}: a paper question names its mock (${suite.mocks.map((m) => m.key).join(", ") || "none in the tree"})`);
+    }
+  } else if (q.mock) errors.push(`${where}: only paper questions name a mock`);
+
+  if (q.mode !== "paper" || q.topic) {
+    const ref = q.topic ? findTopic(suite, q.topic) : null;
+    if (!ref) errors.push(`${where}: topic "${q.topic ?? ""}" is not in the suite's content tree`);
+    else if (q.mode === "mastery" && q.section) {
+      // A mastery area is a sub-topic, or sub-topic/ultra-sub-topic, inside the topic.
+      const [sub, ultra, extra] = q.section.split("/");
+      const subtopic = ref.topic.subtopics.find((s) => s.slug === sub);
+      if (!subtopic || extra !== undefined || (ultra !== undefined && !subtopic.ultras.some((u) => u.slug === ultra))) {
+        errors.push(`${where}: section "${q.section}" is not a sub-topic (or sub-topic/ultra) of ${q.topic}`);
+      }
+    }
+  }
+  if (q.skillPath && !skillLeavesOf(suite).some((l) => l.path === q.skillPath)) {
+    errors.push(`${where}: skillPath "${q.skillPath}" is not a super-sub-skill in the skill tree`);
+  }
+  if (!q.skillPath && q.mode !== "paper") errors.push(`${where}: every suite question names its super-sub-skill in skillPath`);
+  return errors;
+}
+
+/** Coverage a suite should reach; short of it is a warning, so content can grow topic by topic. */
+function suiteCoverage(questions: ImportQuestion[], suite: SuiteContent): string[] {
+  const warnings: string[] = [];
+  // Mock questions carry a topic for analytics; topic coverage counts the banks only.
+  const topics = new Set(questions.filter((q) => q.topic && q.mode !== "paper").map((q) => q.topic as string));
+  for (const topic of topics) {
+    const here = questions.filter((q) => q.topic === topic);
+    for (let rung = 1; rung <= 5; rung += 1) {
+      const n = here.filter((q) => q.mode === "ladder" && q.rung === rung).length;
+      if (n < 3) warnings.push(`${topic}: practice rung ${rung} has ${n} question${n === 1 ? "" : "s"}; aim for 3 or more`);
+    }
+    const bank = here.filter((q) => q.mode === "bank").length;
+    if (bank < 8) warnings.push(`${topic}: question bank has ${bank}; aim for 8 or more`);
+    const areas = new Set(here.filter((q) => q.mode === "mastery").map((q) => q.section ?? ""));
+    if (areas.size === 0) warnings.push(`${topic}: no mastery areas yet`);
+    for (const area of areas) {
+      const angles = new Set(here.filter((q) => q.mode === "mastery" && q.section === area).map((q) => q.angle));
+      const missing = ANGLES.filter((a) => !angles.has(a.key)).map((a) => a.key);
+      if (missing.length) warnings.push(`${topic} › ${area}: mastery is missing ${missing.join(", ")}`);
+    }
+  }
+  for (const mock of suite.mocks) {
+    const n = questions.filter((q) => q.mock === mock.key).length;
+    if (n > 0 && n < 5) warnings.push(`${mock.key}: only ${n} questions`);
+  }
+  return warnings;
+}
+
+/**
+ * `context.suite`: for a partial suite file, the tree already stored on the
+ * product (the file itself carries no tree).
+ */
+export function validateImport(input: unknown, context: { suite?: SuiteContent } = {}): Validation {
   const errors: string[] = [];
   const warnings: string[] = [];
   const file = input as ImportFile;
@@ -218,6 +297,7 @@ export function validateImport(input: unknown): Validation {
   const p = file.product;
   if (!p || typeof p !== "object") return { errors: [...errors, "product is missing"], warnings, questions: 0, marks: 0 };
   if (!SLUG.test(p.slug ?? "")) errors.push("product.slug: lowercase words joined by hyphens");
+  if (file.only !== undefined) return validatePartial(file, context.suite, errors, warnings);
   if (!(RESOURCE_KINDS as readonly string[]).includes(p.kind)) errors.push(`product.kind: one of ${RESOURCE_KINDS.join(", ")}`);
   if (!p.programme?.trim()) errors.push("product.programme is empty");
   if (!p.title?.trim() || p.title.length > 90) errors.push("product.title: 1–90 characters");
@@ -248,6 +328,35 @@ export function validateImport(input: unknown): Validation {
     errors.push(`a ${p.kind} has no questions`);
   }
 
+  // A suite either holds a tree (and its questions), or sells some years of
+  // another suite's pool (details.pool) and holds nothing itself.
+  let suite: SuiteContent | null = null;
+  if (p.kind === "suite") {
+    const years = p.details?.years;
+    if (!Array.isArray(years) || years.length === 0 || years.some((y) => y !== 4 && y !== 5) || new Set(years).size !== years.length) {
+      errors.push("a suite lists details.years: [4], [5] or [4, 5]");
+    }
+    if (p.details?.pool !== undefined) {
+      if (!SLUG.test(p.details.pool) || p.details.pool === p.slug) errors.push("details.pool is the slug of another suite");
+      if (questions.length) errors.push("a suite that sells a pool's years has no questions of its own");
+    } else {
+      suite = readSuite(p.content);
+      if (topicsOf(suite).length === 0) errors.push("a suite needs content: branches › topics (its content tree)");
+      if (suite.skills.length === 0) errors.push("a suite needs content.skills (its skill tree)");
+      const paths = topicsOf(suite).map((t) => t.path);
+      if (new Set(paths).size !== paths.length) errors.push("two topics share a path in the content tree");
+    }
+  }
+  for (const q of questions) {
+    if (p.kind !== "suite" && (q.topic || q.skillPath || q.mock || q.year != null)) {
+      errors.push(`${q.code}: topic, skillPath, mock and year are for suites`);
+      continue;
+    }
+    if (suite) errors.push(...suiteQuestionErrors(q, suite));
+    if (p.kind !== "suite" && q.mode === "bank") errors.push(`${q.code}: mode bank is for suites`);
+  }
+  if (suite) warnings.push(...suiteCoverage(questions, suite));
+
   const codes = new Set<string>();
   let marks = 0;
   for (const [i, q] of questions.entries()) {
@@ -277,5 +386,40 @@ export function validateImport(input: unknown): Validation {
     if (hit) errors.push(`Banned wording: "${hit[0]}" ${why}`);
   }
 
+  return { errors, warnings, questions: questions.length, marks };
+}
+
+function validatePartial(file: ImportFile, suite: SuiteContent | undefined, errors: string[], warnings: string[]): Validation {
+  const scope = file.only ?? {};
+  const scopes = [scope.topic, scope.mock].filter(Boolean).length;
+  if (scopes !== 1) errors.push("only names exactly one of topic or mock");
+  if (file.product.kind !== "suite") errors.push("only suites take partial files");
+  if (!suite) errors.push(`${file.product.slug} must already exist as a suite with its content tree (import the full file first)`);
+  const tree = suite ?? readSuite(null);
+  if (suite && scope.topic && !findTopic(tree, scope.topic)) errors.push(`only.topic "${scope.topic}" is not in the stored tree`);
+  if (suite && scope.mock && !tree.mocks.some((m) => m.key === scope.mock)) errors.push(`only.mock "${scope.mock}" is not in the stored tree`);
+
+  const listed: unknown[] = Array.isArray(file.questions) ? file.questions : [];
+  const questions = listed.filter((q): q is ImportQuestion => Boolean(q) && typeof q === "object");
+  if (questions.length !== listed.length) errors.push("every entry in questions is an object");
+  const codes = new Set<string>();
+  let marks = 0;
+  for (const [i, q] of questions.entries()) {
+    const where = q.code || `questions[${i}]`;
+    if (codes.has(q.code)) errors.push(`${where}: duplicate code`);
+    codes.add(q.code);
+    const checked = questionErrors(q, where);
+    errors.push(...checked.errors);
+    marks += checked.marks;
+    if (suite) errors.push(...suiteQuestionErrors(q, tree, where));
+    if (scope.topic && (q.topic !== scope.topic || q.mode === "paper")) errors.push(`${where}: this file holds only ${scope.topic}'s bank, ladder and mastery questions`);
+    if (scope.mock && q.mock !== scope.mock) errors.push(`${where}: this file holds only ${scope.mock}`);
+  }
+  if (suite) warnings.push(...suiteCoverage(questions, tree));
+  const everything = JSON.stringify(questions);
+  for (const [pattern, why] of BANNED) {
+    const hit = pattern.exec(everything);
+    if (hit) errors.push(`Banned wording: "${hit[0]}" ${why}`);
+  }
   return { errors, warnings, questions: questions.length, marks };
 }

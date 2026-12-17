@@ -12,6 +12,7 @@ const db = vi.hoisted(() => ({
   resProduct: { findMany: vi.fn() },
   resQuestion: { findMany: vi.fn(), findUnique: vi.fn(), count: vi.fn() },
   resReport: { findMany: vi.fn(), count: vi.fn() },
+  resOrg: { count: vi.fn() },
   resAttempt: { groupBy: vi.fn(), findMany: vi.fn() },
   resMark: { groupBy: vi.fn() },
   auditLog: { findMany: vi.fn() },
@@ -221,9 +222,12 @@ describe("ResourcesNav", () => {
     const { ResourcesNav } = await import("../ResourcesNav");
     db.resQuestion.count.mockResolvedValue(3);
     db.resReport.count.mockResolvedValue(0);
+    db.resOrg.count.mockResolvedValue(2);
     const nav = html(await ResourcesNav({ active: "review" }));
     expect(nav).toContain("Review queue");
     expect(nav).toContain(">3<");
+    expect(nav).toContain("Team licences");
+    expect(nav).toContain(">2<");
     expect(nav).toContain('aria-current="page"');
   });
 });
