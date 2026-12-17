@@ -20,6 +20,9 @@ import { loginPath } from "@/lib/return-to";
  * locked, with the Buy card, so buying never leaves the dashboard.
  */
 
+/** Like every other student page: back within 30 s reuses the copy instead of waiting on the server. */
+export const unstable_dynamicStaleTime = 30;
+
 const FIRST_STEP: Record<ResourceKind, string> = {
   mock: "Sit it timed, like the real exam, or one question at a time in practice mode. Every part is marked the moment you finish.",
   practice: "Answer one question at a time and check each as you go. Every part comes with a worked solution.",

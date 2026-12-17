@@ -1,15 +1,55 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import "@/components/resources/resources.css";
 import { Section, studentButton } from "@/components/student";
 import { HomeResources } from "@/components/resources/Cover";
-import { getServerUser } from "@/lib/auth/server";
+import { getServerUser, isViewingAs } from "@/lib/auth/server";
+import { SESSION_COOKIE, backendUrl } from "@/lib/backend-proxy";
+import type { Booking, DemoRequest } from "@/lib/bookings/api";
+import { listConversations } from "@/lib/chat/service";
+import { loadMyZone } from "@/lib/sessions/student-zones";
+import type { StudentProfileView } from "@/lib/student/profile";
 import { libraryOf } from "@/lib/resources/library";
 import { loadHomeInline } from "@/lib/student/home-inline";
 import { loadStudentHome } from "@/lib/student/home-loader";
 
+import { chatSummary, shapeHome, type HomeLoad } from "./_components/home-data";
 import { StudentHomeClient } from "./_components/home-client";
+
+/**
+ * The reads the client half used to start only after hydration (bookings, demo
+ * requests, profile, chat), done here in the same round as the rest. That was
+ * the skeleton every student stared at: page, then hydrate, then four round
+ * trips through /api/backend. Null under view-as, where the client shows its
+ * notice instead of someone else's data.
+ */
+async function preloadClientHalf(userId: string): Promise<HomeLoad | null> {
+  if (await isViewingAs()) return null;
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+  // The same backend routes /api/backend/* proxies to, asked directly: only the
+  // session cookie, which is all the backend authenticates by.
+  const fromBackend = async <T,>(path: string): Promise<T> => {
+    const res = await fetch(`${backendUrl()}/api/${path}`, {
+      headers: { cookie: `${SESSION_COOKIE}=${token}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(5000),
+    });
+    const body = await res.json().catch(() => null);
+    if (!res.ok || body?.success === false) throw new Error(`backend ${path} answered ${res.status}`);
+    return body.data as T;
+  };
+  return shapeHome(
+    await Promise.allSettled([
+      fromBackend<{ bookings: Booking[] }>("bookings/"),
+      fromBackend<{ requests: DemoRequest[] }>("bookings/requests/"),
+      fromBackend<StudentProfileView>("student-profile/me/"),
+      listConversations(userId).then(chatSummary),
+    ]),
+  );
+}
 
 /**
  * Student Home (studentplan.md §4.3, §4.4, §4.5, Phase S1).
@@ -58,10 +98,13 @@ export default async function StudentHomePage() {
   // and it is also what tells TypeScript the id below exists.
   if (!user) redirect("/login");
 
-  const [home, inline, lib] = await Promise.all([
+  const [home, inline, lib, preloaded, zone] = await Promise.all([
     loadStudentHome(user.id),
     loadHomeInline(user.id),
     libraryOf(user.id).catch(() => null),
+    // A failure here is the client's old path, not a broken Home.
+    preloadClientHalf(user.id).catch(() => null),
+    loadMyZone(user.id),
   ]);
 
   const resources =
@@ -79,5 +122,14 @@ export default async function StudentHomePage() {
       </Section>
     ) : null;
 
-  return <StudentHomeClient firstName={user.firstName} home={home} inline={inline} resources={resources} />;
+  return (
+    <StudentHomeClient
+      firstName={user.firstName}
+      home={home}
+      inline={inline}
+      resources={resources}
+      preloaded={preloaded}
+      savedZone={zone?.zone ?? null}
+    />
+  );
 }

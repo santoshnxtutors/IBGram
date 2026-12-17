@@ -61,17 +61,12 @@ import {
   type WorkItem,
 } from "@/components/student";
 import { threadHref } from "@/components/threads/deep-link";
-import {
-  fetchMyBookings,
-  fetchMyDemoRequests,
-  type Booking,
-  type DemoRequest,
-} from "@/lib/bookings/api";
+import { fetchMyBookings, fetchMyDemoRequests, type Booking } from "@/lib/bookings/api";
 /** `import type` only — `home-loader.ts` imports `server-only` (see S0 note). */
 import type { HomeAttainment, StudentHomeData } from "@/lib/student/home-loader";
 import type { HomeInline } from "@/lib/student/home-inline";
 import { needsYou, nextBooking } from "@/lib/student/home";
-import { fetchMyStudentProfile, type StudentProfileView } from "@/lib/student/profile";
+import { fetchMyStudentProfile } from "@/lib/student/profile";
 import { NotShownNotice, useViewingAs } from "@/components/dashboard/ViewingAs";
 import {
   attendanceRate,
@@ -85,23 +80,11 @@ import {
 import { RenewButton } from "../payments/_components/package-actions";
 import { INLINE_PROFILE_FIELDS, ProfileInline, RateInline } from "./needs-you-inline";
 import { ProposalInbox } from "../tutors/_components/proposal-inbox";
+import { NOTHING, chatSummary, shapeHome, type HomeLoad } from "./home-data";
 import { WeekStrip } from "./week-strip";
 
 /** One tick a minute. A countdown reading "in 19h" does not need a second hand. */
 const TICK_MS = 60_000;
-
-type Loaded = {
-  bookings: Booking[];
-  requests: DemoRequest[];
-  profile: StudentProfileView | null;
-  unread: number;
-  /** The chat thread with each tutor, by the tutor's user id. */
-  threads: Map<string, string>;
-  /** The newest thread with something unread, so the reply row opens it. */
-  unreadThreadId: string | null;
-};
-
-const NOTHING: Loaded = { bookings: [], requests: [], profile: null, unread: 0, threads: new Map(), unreadThreadId: null };
 
 const ms = (value: string | number | Date): number => {
   if (typeof value === "number") return value;
@@ -124,54 +107,18 @@ const BOOKING_STATUS: Record<string, string> = {
   cancelled: "cancelled",
 };
 
-/**
- * Everything the client half needs, in one await.
- *
- * `allSettled`, not `all`: four independent sources, and the chat count
- * failing must not blank the next class. Each rejection becomes its own empty
- * value and the page renders what it has.
- */
-async function loadHome(): Promise<{ data: Loaded; failed: number }> {
-  const [bookings, requests, profile, chat] = await Promise.allSettled([
-    fetchMyBookings(),
-    fetchMyDemoRequests(),
-    fetchMyStudentProfile(),
-    fetch("/api/chat/conversations/", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((body) => {
-        const rows = (body?.conversations ?? []) as Array<{ id: string; unread?: number; other?: { id?: string } }>;
-        // Each tutor's own thread, so Message beside a tutor opens theirs: the
-        // bare inbox opens whichever thread is newest, often another tutor's.
-        // The list is newest first, so a tutor with two threads gets the more
-        // recent one.
-        const threads = new Map<string, string>();
-        for (const row of rows) if (row.other?.id && !threads.has(row.other.id)) threads.set(row.other.id, row.id);
-        return {
-          unread: rows.reduce((sum, row) => sum + (row.unread ?? 0), 0),
-          threads,
-          unreadThreadId: rows.find((row) => (row.unread ?? 0) > 0)?.id ?? null,
-        };
-      }),
-  ]);
-
-  const failed = [bookings, requests, profile, chat].filter((r) => r.status === "rejected").length;
-
-  return {
-    failed,
-    data: {
-      // `viewerRole` matters: the same endpoint serves both sides, and without
-      // this filter a user who is both would see their tutoring work here.
-      bookings:
-        bookings.status === "fulfilled"
-          ? bookings.value.bookings.filter((booking) => booking.viewerRole === "student")
-          : [],
-      requests: requests.status === "fulfilled" ? requests.value.requests : [],
-      profile: profile.status === "fulfilled" ? profile.value : null,
-      unread: chat.status === "fulfilled" ? chat.value.unread : 0,
-      threads: chat.status === "fulfilled" ? chat.value.threads : NOTHING.threads,
-      unreadThreadId: chat.status === "fulfilled" ? chat.value.unreadThreadId : null,
-    },
-  };
+/** The retry path: the same four reads the page runs on the server, from here. */
+async function loadHome(): Promise<HomeLoad> {
+  return shapeHome(
+    await Promise.allSettled([
+      fetchMyBookings(),
+      fetchMyDemoRequests(),
+      fetchMyStudentProfile(),
+      fetch("/api/chat/conversations/", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((body) => chatSummary(body?.conversations ?? [])),
+    ]),
+  );
 }
 
 export function StudentHomeClient({
@@ -179,6 +126,8 @@ export function StudentHomeClient({
   home,
   inline,
   resources,
+  preloaded,
+  savedZone,
 }: {
   firstName: string | null;
   home: StudentHomeData;
@@ -186,13 +135,24 @@ export function StudentHomeClient({
   inline?: HomeInline;
   /** The Resources block, rendered on the server. Absent when the shelf is empty or unreadable. */
   resources?: ReactNode;
+  /**
+   * The four reads, done by the page on the server, so Home paints filled in
+   * instead of skeletons waiting for hydration and then four round trips.
+   * Null under view-as, where the client shows its notice instead.
+   */
+  preloaded?: HomeLoad | null;
+  /** The zone this person saved (their browser's, from the last visit), so zone-bound cards need not wait for hydration. */
+  savedZone?: string | null;
 }) {
-  const [state, setState] = useState<{ data: Loaded; failed: number } | null>(null);
+  // A retry's answer replaces the server's copy; until then a fresh server
+  // render (after an action revalidates the page) shows through.
+  const [fetched, setFetched] = useState<HomeLoad | null>(null);
+  const state = fetched ?? preloaded ?? null;
   const viewing = useViewingAs();
   // `home.now` is the SERVER's clock, so the first client render matches the
   // SSR output exactly; the interval below takes over from there.
   const [now, setNow] = useState(home.now);
-  const [zone, setZone] = useState<string | null>(null);
+  const [zone, setZone] = useState<string | null>(savedZone ?? null);
   const [retry, setRetry] = useState(0);
   /** The one row whose inline form is open, and the rows resolved here since load. */
   const [open, setOpen] = useState<string | null>(null);
@@ -207,19 +167,21 @@ export function StudentHomeClient({
   // accepts a promise continuation.
   useEffect(() => {
     if (viewing) return;
+    // The server already sent the first copy; fetch here only on a retry.
+    if (preloaded && retry === 0) return;
     let live = true;
     loadHome().then(
       (result) => {
-        if (live) setState(result);
+        if (live) setFetched(result);
       },
       () => {
-        if (live) setState({ data: NOTHING, failed: 4 });
+        if (live) setFetched({ data: NOTHING, failed: 4 });
       },
     );
     return () => {
       live = false;
     };
-  }, [retry, viewing]);
+  }, [retry, viewing, preloaded]);
 
   // Same shape, same reason. `viewerZone()` is synchronous; the promise is
   // only how state may be set from an effect in this repo.

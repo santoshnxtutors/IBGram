@@ -22,7 +22,7 @@
  */
 
 import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
-import Link from "next/link";
+import { Link } from "@/components/dashboard/link";
 import { usePathname } from "next/navigation";
 import {
   ArrowUpRight,
@@ -164,6 +164,7 @@ function RailGroup({ group, pathname, unread }: { group: NavGroup; pathname: str
         <Link
           href={`${group.href}/`}
           aria-current={active && !group.children ? "page" : undefined}
+          unstable_dynamicOnHover
           className={cn(RAIL_ROW, "min-w-0 flex-1")}
           style={
             active
@@ -209,6 +210,8 @@ function RailGroup({ group, pathname, unread }: { group: NavGroup; pathname: str
                 <Link
                   href={`${child.href}/`}
                   aria-current={here ? "page" : undefined}
+                  // Hovering fetches the page's data, so the click lands on a filled page, not a skeleton.
+                  unstable_dynamicOnHover
                   className="tu-rail-link flex min-h-9 items-center rounded-[var(--ac-radius-sm)] px-3 text-[13.5px]"
                   style={
                     here
@@ -412,6 +415,7 @@ export function BottomTabs({ unread }: { unread: number }) {
               <Link
                 href={`${item.href}/`}
                 aria-current={active ? "page" : undefined}
+                unstable_dynamicOnHover
                 className="relative flex h-full flex-col items-center justify-center gap-1 px-1 pt-1"
                 style={{ color: active ? "var(--ac-navy-900)" : "var(--ac-ink-3)" }}
               >

@@ -27,7 +27,7 @@
  */
 
 import type { ComponentType, KeyboardEvent, ReactNode } from "react";
-import Link from "next/link";
+import { Link } from "@/components/dashboard/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   CalendarDays,
@@ -279,6 +279,8 @@ export function StudentSideRail({
                 <Link
                   href={hrefFor(item.href)}
                   aria-current={active ? "page" : undefined}
+                  // Hovering fetches the page's data, so the click lands on a filled page, not a skeleton.
+                  unstable_dynamicOnHover
                   className={cn(
                     "group flex min-h-11 items-center gap-3 rounded-[var(--ac-radius-sm)] px-3 transition-colors",
                     !active && "hover:bg-[var(--ac-surface-2)]",
@@ -418,6 +420,8 @@ export function StudentBottomTabs({
               <Link
                 href={hrefFor(item.href)}
                 aria-current={active ? "page" : undefined}
+                // Touching a tab fetches its data too (Next treats touchstart as hover).
+                unstable_dynamicOnHover
                 // The tab height is the token the Toast and the page padding
                 // both read, so the three cannot drift apart.
                 className={tabClass}

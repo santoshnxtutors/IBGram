@@ -35,6 +35,7 @@ vi.mock("@/lib/student/profile", () => ({ fetchMyStudentProfile: h.profile }));
 vi.mock("../notification-bell", () => ({ NotificationBell: () => null }));
 
 const { StudentHomeClient } = await import("../home-client");
+const { chatSummary, shapeHome } = await import("../home-data");
 
 const NOW = Date.parse("2026-11-30T08:00:00.000Z");
 
@@ -199,5 +200,24 @@ describe("Home — Your tutors", () => {
   it("ends the row with a way to find another tutor", async () => {
     render(<StudentHomeClient firstName="Aarav" home={HOME} />);
     expect(await screen.findByRole("link", { name: "Find another tutor" })).toHaveAttribute("href", "/student/tutors");
+  });
+});
+
+describe("Home — filled in by the server", () => {
+  it("draws the page from the server's reads at once, with no skeleton and no browser fetch", () => {
+    const ok = <T,>(value: T): PromiseFulfilledResult<T> => ({ status: "fulfilled", value });
+    const preloaded = shapeHome([
+      ok({ bookings: [booking("b-1", PRIYA), booking("b-2", ROHAN)] }),
+      ok({ requests: [] }),
+      ok({ profile: null } as never),
+      ok(chatSummary(CONVERSATIONS)),
+    ]);
+    render(<StudentHomeClient firstName="Aarav" home={HOME} preloaded={preloaded} />);
+
+    // Synchronous: the first render already has the tutors, so nothing waited on a fetch.
+    const links = screen.getAllByRole("link", { name: "Message" });
+    expect(links.map((link) => opens(link.getAttribute("href")!))).toEqual(["thread-priya", "thread-rohan"]);
+    expect(h.bookings).not.toHaveBeenCalled();
+    expect(h.fetch).not.toHaveBeenCalled();
   });
 });
