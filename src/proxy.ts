@@ -72,7 +72,10 @@ const STATIC_ALIAS_REDIRECTS: Array<{ from: RegExp; to: (m: RegExpMatchArray) =>
  */
 const BLOCKED_UA = /curl|wget|python|aiohttp|httpx|scrapy|go-http-client|java\/|okhttp|axios|node-fetch|undici|libwww|php\/|guzzlehttp|httrack|nutch|colly|headlesschrome|phantomjs|puppeteer|playwright|selenium|ahrefs|semrush|mj12bot|dotbot|blexbot|dataforseo|serpstat|petalbot|bytespider|ccbot|gptbot|claudebot|claude-web|anthropic-ai|cohere|diffbot|imagesift|omgili|meta-externalagent|facebookbot|amazonbot|timpibot|seekport|zoominfo|screaming frog|sitebulb|megaindex|barkrowler|magpie-crawler|velenpublic|scrapinghub|zyte|apify|crawler4j|heritrix|archive\.org_bot|ia_archiver|mauibot|linkdex|spbot|rogerbot|netcraft|censys|zgrab|masscan|nmap|nikto|sqlmap|wpscan|nuclei|feroxbuster|gobuster|dirbuster|ffuf/i;
 const GOOD_BOT_UA = /googlebot|google-inspectiontool|storebot-google|adsbot-google|mediapartners-google|apis-google|feedfetcher-google|googleother|bingbot|msnbot|bingpreview|adidxbot|duckduckbot|applebot|yandexbot|oai-searchbot|chatgpt-user|perplexitybot|perplexity-user|claude-searchbot|claude-user|facebookexternalhit|twitterbot|linkedinbot|whatsapp|slackbot|telegrambot|discordbot|pinterestbot|redditbot|uptimerobot|chrome-lighthouse/i;
-const PER_MINUTE = { page: 60, sub: 600, passPage: 120, passSub: 600, goodBot: 600 };
+// Per IP. Generous on purpose: offices, schools and Indian mobile carriers (CGNAT)
+// put many people behind one address, and the first live version (60 pages, and
+// every background /admin/api/ GET counted as a page) locked staff out of the site.
+const PER_MINUTE = { page: 120, sub: 3000, passPage: 240, passSub: 3000, goodBot: 600 };
 export const PASS_COOKIE = "ibg_pass";
 export const PASS_TTL_S = 24 * 60 * 60;
 const hits = new Map<string, { count: number; resetAt: number }>();
@@ -150,8 +153,14 @@ async function botGuard(request: NextRequest): Promise<NextResponse | null> {
   if (!ua || BLOCKED_UA.test(ua)) return refuse(403, "Forbidden");
 
   const { pathname, search } = request.nextUrl;
-  // A page view, not the RSC payloads, API calls and images it pulls in after it.
-  const isPage = !request.headers.has("rsc") && !pathname.startsWith("/api/") && !/\.[a-z0-9]+$/i.test(pathname);
+  // Staff-only, and nothing to scrape behind the sign-in: the UA check above is enough.
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) return null;
+  // A page view: a browser navigation (Sec-Fetch-Dest: document) or a client that
+  // sends no Sec-Fetch headers at all, as scrapers do. Not the RSC payloads, API
+  // calls (/api/ and /admin/api/), fetches and files a page pulls in after it.
+  const dest = request.headers.get("sec-fetch-dest");
+  const isPage =
+    (!dest || dest === "document") && !request.headers.has("rsc") && !pathname.includes("/api/") && !/\.[a-z0-9]+$/i.test(pathname);
   if (!overLimit(`${isPage ? "page" : "sub"}:${ip}`, isPage ? PER_MINUTE.page : PER_MINUTE.sub)) return null;
 
   const pass = await validPass(request, ua);
