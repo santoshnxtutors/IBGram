@@ -37,6 +37,8 @@ export const MONEY_FIELDS: Readonly<Record<string, readonly string[]>> = {
   FxRate: ["rate"],
   User: ["refundRequests"],
   StaffMember: ["refundsRequested", "refundsApproved", "payoutsApproved"],
+  ResProduct: ["priceUsd", "priceInr"],
+  ResOrder: ["amount", "amountMinor", "gatewayOrderId", "gatewayPaymentId"],
 };
 
 /**
@@ -48,6 +50,7 @@ const RATE_FIELDS: Readonly<Record<string, readonly string[]>> = {
   TuitionPackage: ["ratePerSession"],
   TutorSubscription: ["priceAmount"],
   TutorProposal: ["rate"],
+  ResProduct: ["priceUsd", "priceInr"],
 };
 
 /**

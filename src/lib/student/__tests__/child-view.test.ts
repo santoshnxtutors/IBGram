@@ -24,6 +24,8 @@ const db = {
   tuitionPackage: { findMany: vi.fn() },
   invoice: { findMany: vi.fn() },
   payment: { findMany: vi.fn() },
+  // Resources purchases join the payment history; none in these families.
+  resOrder: { findMany: vi.fn().mockResolvedValue([]) },
 };
 
 vi.mock("@/lib/db", () => ({ prisma: db, default: db }));
