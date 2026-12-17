@@ -28,6 +28,8 @@ describe("the tutor nav table", () => {
     expect(groupOf("/tutor/proposals/")?.key).toBe("work");
     expect(groupOf("/tutor/")?.key).toBe("today");
     expect(groupOf("/tutor/settings/")).toBeUndefined();
+    // Team licences sit in Classes but live outside the dashboard.
+    expect(GROUPS.find((g) => g.key === "classes")?.children?.some((c) => c.href === "/licences")).toBe(true);
   });
 });
 
