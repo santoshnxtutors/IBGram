@@ -30,6 +30,8 @@ export const GROUPS: NavGroup[] = [
       { name: "Homework", href: "/tutor/homework" },
       { name: "Availability", href: "/tutor/availability" },
       { name: "My library", href: "/tutor/library" },
+      // Resources bought for several learners. Outside /tutor on purpose: schools and parents manage licences there too.
+      { name: "Team licences", href: "/licences" },
     ],
   },
   { key: "students", name: "Students", href: "/tutor/students" },
