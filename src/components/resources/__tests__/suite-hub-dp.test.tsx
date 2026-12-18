@@ -182,7 +182,9 @@ describe("DP exam room", () => {
     expect(text).toContain("You have 120 minutes");
     expect(text).toContain("Section A is short questions, Section B is long questions");
     expect(text).toContain("no-calculator paper");
-    expect(text).not.toMatch(/eAssessment|three tasks|criteri|formula booklet/i);
+    expect(text).not.toMatch(/eAssessment|three tasks|criteri/i);
+    // The real DP exam gives the formula booklet on every paper.
+    expect(text).toMatch(/formula booklet for your course/i);
     cleanup();
     render(<ExamRoom {...base} minutes={60} mockKey="hl-mock-1-p3" course="AA" resume={null} />);
     expect(document.body.textContent).toContain("55 marks in 1 hour");
@@ -194,7 +196,8 @@ describe("DP exam room", () => {
     const header = screen.getAllByRole("banner")[0];
     expect(within(header).queryByRole("button", { name: /Calculator/ })).toBeNull();
     expect(within(header).queryByRole("button", { name: /Graph/ })).toBeNull();
-    expect(within(header).queryByRole("button", { name: /Formulae/ })).toBeNull();
+    // The formula booklet is on every DP paper, Paper 1 included.
+    expect(within(header).getByRole("button", { name: /Formulae/ })).toBeTruthy();
     expect(screen.getByText("Section A")).toBeInTheDocument();
     expect(screen.getByText("Section B")).toBeInTheDocument();
     cleanup();

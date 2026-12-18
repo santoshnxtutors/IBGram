@@ -195,6 +195,7 @@ export function dpExamIntro(rules: PaperRules, minutes: number): string[] {
     rules.calculator
       ? "A graphing calculator is allowed on this paper: use the on-screen graph tool and calculator."
       : "This is a no-calculator paper: there is no calculator and no graph tool. Show every step of your working.",
+    "The formula booklet for your course is open to you, as in the real exam: press Formulae or Alt+B.",
     "Type every answer and all your working on screen. The keys under each box give fractions, powers and roots.",
     "Give exact answers or answers correct to three significant figures unless a question says otherwise. A correct answer with no working may not earn full marks. Flag any question to come back to it.",
     "Your work saves itself every few seconds. When time runs out, what you have saved is marked, and your results come back by assessment objective.",

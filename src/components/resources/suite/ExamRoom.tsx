@@ -173,7 +173,7 @@ export function ExamRoom({
   }
   return (
     <SubjectProvider value={profile.subject}>
-      <Room slug={slug} title={title} candidate={candidate} code={code} backHref={backHref} live={live} offset={offset} subject={profile.subject} labels={labels} rules={rules} />
+      <Room slug={slug} title={title} candidate={candidate} code={code} backHref={backHref} live={live} offset={offset} subject={profile.subject} labels={labels} rules={rules} course={course} />
     </SubjectProvider>
   );
 }
@@ -189,6 +189,7 @@ function Room({
   subject,
   labels,
   rules,
+  course,
 }: {
   slug: string;
   title: string;
@@ -201,6 +202,8 @@ function Room({
   labels: CourseLabels;
   /** DP: the paper's rules; null for MYP. */
   rules: PaperRules | null;
+  /** DP maths: AA or AI, for the course's formula booklet. */
+  course: DpCourse | null;
 }) {
   const { questions } = live;
   const profile = profileFor(subject);
@@ -347,7 +350,7 @@ function Room({
             <LineChart aria-hidden className="size-4" /> Graph
           </button>
         )}
-        {!profile.science && !rules && (
+        {!profile.science && (
           <button type="button" aria-pressed={formulae} className={topBtn(formulae)} onClick={toggleFormulae}>
             <Sigma aria-hidden className="size-4" /> Formulae
           </button>
@@ -495,7 +498,7 @@ function Room({
 
         {calculator && <FloatingCalculator open={calc} onClose={() => setCalc(false)} onToggle={toggleCalc} exam />}
         {rules?.calculator && <GraphTool open={graph} onClose={() => setGraph(false)} onToggle={toggleGraph} />}
-        {!profile.science && !rules && <FormulaBooklet open={formulae} onClose={() => setFormulae(false)} onToggle={toggleFormulae} />}
+        {!profile.science && <FormulaBooklet open={formulae} onClose={() => setFormulae(false)} onToggle={toggleFormulae} course={rules ? (course ?? "AA") : null} />}
         {profile.science && <PeriodicTable open={table} onClose={() => setTable(false)} onToggle={toggleTable} />}
         {notesOpen && (
           <aside className="flex flex-col gap-4 xl:sticky xl:top-20 xl:w-[22rem] xl:self-start">

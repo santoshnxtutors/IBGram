@@ -102,7 +102,8 @@ describe("DP papers", () => {
     expect(aa1).toContain("You have 120 minutes");
     expect(aa1).toContain("Section A is short questions, Section B is long questions");
     expect(aa1).toContain("no-calculator paper");
-    expect(aa1).not.toMatch(/eAssessment|criteri|formula booklet/i);
+    expect(aa1).not.toMatch(/eAssessment|criteri/i);
+    expect(aa1).toMatch(/formula booklet for your course/i);
     const p3 = dpExamIntro(paperRules("AI", "P3"), 60).join(" ");
     expect(p3).toContain("HL only");
     expect(p3).toContain("55 marks");

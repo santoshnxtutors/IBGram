@@ -227,7 +227,7 @@ export function SuiteHub({ slug, title, dash, examPath }: { slug: string; title:
       </div>
       <FloatingCalculator open={calc} onClose={() => setCalc(false)} onToggle={toggleCalc} />
       <GraphTool open={graph} onClose={() => setGraph(false)} onToggle={toggleGraph} />
-      {!profileFor(dash.subject).science && <FormulaBooklet open={formulae} onClose={() => setFormulae(false)} onToggle={toggleFormulae} />}
+      {!profileFor(dash.subject).science && <FormulaBooklet open={formulae} onClose={() => setFormulae(false)} onToggle={toggleFormulae} course={labels.dp ? (dash.course ?? "AA") : null} />}
       {science && <PeriodicTable open={table} onClose={() => setTable(false)} onToggle={toggleTable} />}
     </div>
     </SubjectProvider>
