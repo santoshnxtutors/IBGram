@@ -8,6 +8,7 @@ import { markSet } from "./marking";
 import { questionsOf } from "./questions";
 import { cleanAnswers, keepBest } from "./store";
 import type { OpenSuite } from "./suite";
+import { mockInTier } from "./suite-tree";
 import type { Answers, Question } from "./types";
 
 /**
@@ -31,13 +32,14 @@ export type SittingState = {
 };
 
 export async function mockQuestions(open: OpenSuite, mock: string): Promise<Question[]> {
-  return questionsOf(open.pool.id, { mode: "paper", mock, years: open.years });
+  return questionsOf(open.pool.id, { mode: "paper", mock, years: open.years, extended: open.extended });
 }
 
 export function mockOf(open: OpenSuite, key: string) {
   const mock = open.suite.mocks.find((m) => m.key === key);
   if (!mock) return null;
   if (mock.year !== null && !open.years.includes(mock.year)) return null;
+  if (!mockInTier(mock.tier, open.extended)) return null;
   return mock;
 }
 

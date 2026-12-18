@@ -63,7 +63,22 @@ const LOOK: Record<Key["kind"], string> = {
   eq: "bg-[#f6871f] text-[#0b1530] hover:bg-[#ff9638] col-span-2",
 };
 
-export function ScientificCalculator({ className = "", compact = false }: { className?: string; compact?: boolean }) {
+export function ScientificCalculator({
+  className = "",
+  compact = false,
+  onResult,
+  insert,
+  exam = false,
+}: {
+  className?: string;
+  /** The mock exam room: like the IB's on-screen calculator, no fraction-decimal switch. */
+  exam?: boolean;
+  compact?: boolean;
+  /** Told after every "=": the expression and the shown result. */
+  onResult?: (expr: string, value: number, shown: string) => void;
+  /** Text to type into the expression; a new object each time, so the same text can go in twice. */
+  insert?: { text: string } | null;
+}) {
   const [expr, setExpr] = useState("");
   const [out, setOut] = useState("0");
   const [error, setError] = useState<string | null>(null);
@@ -82,10 +97,11 @@ export function ScientificCalculator({ className = "", compact = false }: { clas
       setFraction(false);
       setError(null);
       fresh.current = true;
+      onResult?.(expr, value, formatResult(value));
     } catch (e) {
       setError(e instanceof CalcError ? e.message : "Check the expression.");
     }
-  }, [expr, angle]);
+  }, [expr, angle, onResult]);
 
   const press = useCallback(
     (put: string) => {
@@ -134,6 +150,14 @@ export function ScientificCalculator({ className = "", compact = false }: { clas
     return () => window.removeEventListener("keydown", onKey);
   }, [press]);
 
+  // Each insert goes in once: `press` changes with every keystroke, which re-runs this effect.
+  const inserted = useRef<object | null>(null);
+  useEffect(() => {
+    if (!insert || inserted.current === insert) return;
+    inserted.current = insert;
+    void Promise.resolve().then(() => press(insert.text));
+  }, [insert, press]);
+
   const shown = fraction ? (asFraction(last) ?? out) : out;
 
   return (
@@ -166,7 +190,9 @@ export function ScientificCalculator({ className = "", compact = false }: { clas
             type="button"
             aria-label={key.aria ?? key.label}
             onClick={() => press(key.put)}
-            className={`${compact ? "h-9" : "h-11"} rounded-[10px] font-mono ${key.label.length > 3 ? "text-[11px]" : "text-[15px]"} font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#f6871f] ${LOOK[key.kind]}`}
+            disabled={exam && key.put === "S⇔D"}
+            title={exam && key.put === "S⇔D" ? "Not on the exam calculator" : undefined}
+            className={`${compact ? "h-9" : "h-11"} rounded-[10px] font-mono disabled:cursor-not-allowed disabled:opacity-35 ${key.label.length > 3 ? "text-[11px]" : "text-[15px]"} font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#f6871f] ${LOOK[key.kind]}`}
           >
             {key.label}
           </button>

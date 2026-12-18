@@ -1,8 +1,10 @@
 import { evaluate, parse } from "@/lib/studio/maths";
 
+import { balanceProblem, ChemError, parseChem } from "./chem";
 import { asExpression, normaliseMaths, schemeItems, valueOf } from "./marking";
 import { texErrors } from "./rich";
 import { findTopic, readSuite, skillLeavesOf, topicsOf, type SuiteContent } from "./suite-tree";
+import { isPattern } from "./patterns";
 import { ANGLES, QUESTION_MODES, RESOURCE_KINDS, type Check, type Part, type ProductDetails } from "./types";
 
 /**
@@ -35,6 +37,10 @@ export type ImportQuestion = {
   skillPath?: string | null;
   mock?: string | null;
   year?: number | null;
+  /** Suites (MYP maths): Extended-only, hidden from Standard holders. */
+  extended?: boolean;
+  /** Past-paper pattern id from patterns.ts. */
+  pattern?: string | null;
 };
 
 /**
@@ -155,13 +161,32 @@ function partErrors(part: Part, where: string): string[] {
       if (part.scheme && schemeMarks !== part.marks) say(`scheme totals ${schemeMarks}, part is worth ${part.marks}`);
       break;
     }
+    case "chem": {
+      const keys = Array.isArray(part.chem) ? part.chem : part.chem ? [part.chem] : [];
+      if (keys.length === 0) say("chem needs chem: the expected formula or equation");
+      for (const key of keys) {
+        try {
+          const eq = parseChem(key);
+          const species = [...eq.left, ...eq.right];
+          if (species.some((s) => s.readings.length > 1)) say(`chem "${key}": write charges with ^ or superscripts (Fe^3+, NH4^+) so the key reads one way`);
+          if (eq.arrow && !species.every((s) => s.readings.length === 1)) continue;
+          const problem = balanceProblem(eq);
+          if (problem) say(`chem "${key}": ${problem}`);
+          if (part.states && species.some((s) => !s.state)) say(`chem "${key}": states is on, so every species needs (s), (l), (g) or (aq)`);
+        } catch (error) {
+          say(`chem "${key}" does not parse: ${error instanceof ChemError ? error.message : String(error)}`);
+        }
+      }
+      if (part.scheme && schemeMarks !== part.marks) say(`scheme totals ${schemeMarks}, part is worth ${part.marks}`);
+      break;
+    }
     case "self": {
       if (!scheme.length) say("a self-marked part needs a mark scheme");
       else if (schemeMarks !== part.marks) say(`scheme totals ${schemeMarks}, part is worth ${part.marks}`);
       break;
     }
     default:
-      say("kind is num, mcq, expr or self");
+      say("kind is num, mcq, expr, chem or self");
   }
 
   if (part.display !== undefined && (typeof part.display !== "string" || part.display.length > 200)) {
@@ -230,6 +255,7 @@ export type Validation = { errors: string[]; warnings: string[]; questions: numb
 export function suiteQuestionErrors(q: ImportQuestion, suite: SuiteContent, where = q.code || "question"): string[] {
   const errors: string[] = [];
   if (q.year !== undefined && q.year !== null && q.year !== 4 && q.year !== 5) errors.push(`${where}: year is 4, 5 or null (both)`);
+  if (q.extended !== undefined && typeof q.extended !== "boolean") errors.push(`${where}: extended is true or false`);
   if (q.mode === "paper") {
     if (!q.mock || !suite.mocks.some((m) => m.key === q.mock)) {
       errors.push(`${where}: a paper question names its mock (${suite.mocks.map((m) => m.key).join(", ") || "none in the tree"})`);
@@ -252,6 +278,7 @@ export function suiteQuestionErrors(q: ImportQuestion, suite: SuiteContent, wher
     errors.push(`${where}: skillPath "${q.skillPath}" is not a super-sub-skill in the skill tree`);
   }
   if (!q.skillPath && q.mode !== "paper") errors.push(`${where}: every suite question names its super-sub-skill in skillPath`);
+  if (q.pattern != null && !isPattern(q.pattern)) errors.push(`${where}: pattern "${q.pattern}" is not in patterns.ts`);
   return errors;
 }
 
@@ -324,7 +351,13 @@ export function validateImport(input: unknown, context: { suite?: SuiteContent }
   if ((p.kind === "mock" || p.kind === "practice" || p.kind === "bank") && questions.length === 0) {
     errors.push(`a ${p.kind} needs questions`);
   }
-  if ((p.kind === "toolkit" || p.kind === "planner" || p.kind === "pass") && questions.length > 0) {
+  if (p.kind === "bundle") {
+    const includes = p.details?.includes;
+    if (!Array.isArray(includes) || includes.length < 2 || includes.some((s) => typeof s !== "string" || !SLUG.test(s) || s === p.slug) || new Set(includes).size !== includes.length) {
+      errors.push("a bundle lists details.includes: two or more slugs of other products");
+    }
+  }
+  if ((p.kind === "toolkit" || p.kind === "planner" || p.kind === "pass" || p.kind === "bundle") && questions.length > 0) {
     errors.push(`a ${p.kind} has no questions`);
   }
 
@@ -339,6 +372,7 @@ export function validateImport(input: unknown, context: { suite?: SuiteContent }
     if (p.details?.pool !== undefined) {
       if (!SLUG.test(p.details.pool) || p.details.pool === p.slug) errors.push("details.pool is the slug of another suite");
       if (questions.length) errors.push("a suite that sells a pool's years has no questions of its own");
+      if (p.details.tier !== undefined && p.details.tier !== "standard") errors.push('details.tier is "standard" or left out');
     } else {
       suite = readSuite(p.content);
       if (topicsOf(suite).length === 0) errors.push("a suite needs content: branches › topics (its content tree)");
@@ -348,8 +382,8 @@ export function validateImport(input: unknown, context: { suite?: SuiteContent }
     }
   }
   for (const q of questions) {
-    if (p.kind !== "suite" && (q.topic || q.skillPath || q.mock || q.year != null)) {
-      errors.push(`${q.code}: topic, skillPath, mock and year are for suites`);
+    if (p.kind !== "suite" && (q.topic || q.skillPath || q.mock || q.year != null || q.extended !== undefined)) {
+      errors.push(`${q.code}: topic, skillPath, mock, year and extended are for suites`);
       continue;
     }
     if (suite) errors.push(...suiteQuestionErrors(q, suite));

@@ -17,6 +17,7 @@ import { fulfilOrder } from "./orders";
 import { planGate } from "./org-rules";
 import { buyerOf } from "./orgs";
 import { payableCurrencies, priceFor } from "./pricing";
+import { upgradedPrice, upgradeFor } from "./upgrade";
 
 /**
  * Buying a resource, from the product page or the locked workspace.
@@ -37,7 +38,10 @@ export async function quoteAction(slug: string, currency: string) {
   if (!SLUG.test(slug) || !/^[A-Z]{3}$/.test(currency)) return null;
   const [product, payable] = await Promise.all([catalogueItem(slug), payableCurrencies().catch(() => ["INR", "USD"])]);
   if (!product || !payable.includes(currency)) return null;
-  return priceFor(product, currency).catch(() => null);
+  // A Standard holder sees the Extended upgrade price; everyone else the shelf price.
+  const user = await getServerUser().catch(() => null);
+  const upgrade = user ? await upgradeFor(user.id, product).catch(() => null) : null;
+  return priceFor(upgradedPrice(product, upgrade), currency).catch(() => null);
 }
 
 /** A multi-login licence's price in one currency: the plan's seat price times the seats, converted like any price. */
@@ -92,6 +96,9 @@ export async function startCheckoutAction(input: {
   // A renewal still goes through when the resource has since left the shelf.
   const product = (await catalogueItem(slug)) ?? (renewal ? (await productsBySlug([slug]).catch(() => []))[0] : null);
   if (!product) return { ok: false as const, error: "This resource is not on sale right now." };
+  if (licensed && (product.kind === "bundle" || product.kind === "pass")) {
+    return { ok: false as const, error: "Licences are sold per course. Choose a course to buy logins for a class." };
+  }
 
   // A teacher may own a copy and still buy seats for a class.
   const owned = licensed ? null : await accessTo(user.id, product).catch(() => null);
@@ -109,13 +116,17 @@ export async function startCheckoutAction(input: {
     const gate = planGate(await buyerOf(user), seatQuote.plan);
     if (!gate.ok) return { ok: false as const, error: gate.error, ...(gate.apply && { apply: "/licences/apply/" }) };
   }
-  const price = await priceFor(seatQuote ? { priceUsd: seatQuote.totalUsd } : product, currency).catch(() => null);
+  // One learner buying Extended while holding Standard pays the difference.
+  const upgrade = licensed ? null : await upgradeFor(user.id, product).catch(() => null);
+  const price = await priceFor(seatQuote ? { priceUsd: seatQuote.totalUsd } : upgradedPrice(product, upgrade), currency).catch(() => null);
   if (!price) return { ok: false as const, error: `There is no exchange rate for ${currency} today. Choose another currency.` };
   if (Number(input.expectedMinor) !== price.minor) {
     return {
       ok: false as const,
       repriced: price,
-      error: `Today's price in ${currency} is ${price.label}. Check it and press Buy again.`,
+      error: upgrade
+        ? `You hold ${upgrade.fromTitle}, so your upgrade price in ${currency} is ${price.label}. Check it and press Buy again.`
+        : `Today's price in ${currency} is ${price.label}. Check it and press Buy again.`,
     };
   }
 
@@ -132,6 +143,7 @@ export async function startCheckoutAction(input: {
         user_id: user.id,
         ...(seatQuote && { plan: seatQuote.plan, seats: String(seatQuote.seats) }),
         ...(renewal && { renews: renewal.id }),
+        ...(upgrade && { upgrade_from: upgrade.fromSlug }),
       },
     });
     orderId = order.id;
@@ -146,6 +158,8 @@ export async function startCheckoutAction(input: {
         seats: seatQuote?.seats ?? null,
         plan: seatQuote?.plan ?? null,
         renewsLicenseId: renewal?.id ?? null,
+        upgradeFrom: upgrade?.fromSlug ?? null,
+        upgradeUntil: upgrade?.until ?? null,
       },
     });
   } catch (error) {

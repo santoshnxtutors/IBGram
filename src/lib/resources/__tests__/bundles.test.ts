@@ -1,0 +1,54 @@
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/db", () => ({ prisma: {} }));
+
+import { scopesOpening } from "../access";
+import { upgradedPrice } from "../upgrade";
+import { validateImport } from "../validate";
+
+const bundle = (includes: unknown) => ({
+  format: "ibgram-resources/1",
+  product: {
+    slug: "myp-sciences-4-5",
+    kind: "bundle",
+    programme: "MYP",
+    subject: "Sciences",
+    title: "MYP 4 and 5 Sciences",
+    summary: "Three courses in one purchase.",
+    description: "Biology, Chemistry and Physics for MYP 4 and 5, in one purchase.",
+    details: { includes },
+    priceInr: 1,
+    priceUsd: 299,
+    accessDays: 730,
+  },
+  questions: [],
+});
+
+describe("bundles", () => {
+  it("needs two or more other products, each once", () => {
+    expect(validateImport(bundle(["myp-biology-4-5", "myp-physics-4-5"])).errors).toEqual([]);
+    for (const bad of [undefined, ["myp-biology-4-5"], ["myp-biology-4-5", "myp-biology-4-5"], ["myp-biology-4-5", "myp-sciences-4-5"], ["Bad Slug", "x"]]) {
+      expect(validateImport(bundle(bad)).errors.join(" ")).toMatch(/details\.includes/);
+    }
+  });
+
+  it("opens a product through every bundle that lists it, besides its own grant and the pass", () => {
+    const map = new Map([
+      ["myp-sciences-4-5", ["myp-biology-4-5", "myp-physics-4-5"]],
+      ["myp-complete-4-5", ["myp-extended-maths-4-5", "myp-biology-4-5"]],
+    ]);
+    expect(scopesOpening({ slug: "myp-biology-4-5", kind: "suite" }, map).sort()).toEqual(
+      ["all", "product:myp-biology-4-5", "product:myp-complete-4-5", "product:myp-sciences-4-5"].sort(),
+    );
+    expect(scopesOpening({ slug: "myp-chemistry-4-5", kind: "suite" }, map)).toEqual(["all", "product:myp-chemistry-4-5"]);
+  });
+});
+
+describe("Standard to Extended upgrade", () => {
+  it("charges the difference, and the full price with no upgrade", () => {
+    const extended = { slug: "myp-extended-maths-4-5", priceUsd: 139 };
+    expect(upgradedPrice(extended, { fromSlug: "myp-standard-maths-4-5", fromTitle: "Standard", creditUsd: 109, until: null }).priceUsd).toBe(30);
+    expect(upgradedPrice(extended, null).priceUsd).toBe(139);
+  });
+});

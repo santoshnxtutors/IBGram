@@ -2,22 +2,28 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { Calculator, ChevronLeft, ChevronRight, Flag, Loader2, NotebookPen, Send, X } from "lucide-react";
+import { Atom, Calculator, ChevronLeft, ChevronRight, Flag, Loader2, NotebookPen, Send, Sigma, X } from "lucide-react";
 
 import { saveTicksAction } from "@/app/(dashboard)/student/resources/actions";
 import { saveMockAction, startMockAction, submitMockAction } from "@/app/(dashboard)/student/resources/suite-actions";
+import { groupByTask, isTaskPaper, taskOf, type ExamTask } from "@/lib/resources/exam-tasks";
+import { profileFor } from "@/lib/resources/subjects";
 import type { ViewQuestion, ViewResult } from "@/lib/resources/questions";
 import type { Answers, Tally } from "@/lib/resources/types";
 
 import { QuestionCard, type PartTicks } from "../QuestionCard";
-import { ScientificCalculator } from "../ScientificCalculator";
+import { FloatingCalculator } from "../FloatingCalculator";
+import { FormulaBooklet } from "../FormulaBooklet";
+import { PeriodicTable } from "../PeriodicTable";
+import { SubjectProvider } from "../SubjectContext";
 import { Bar, button, CRITERION_COLOUR, CriterionChip } from "./parts";
 
 /**
- * The mock exam room, full screen and built like an on-screen exam: one
- * clock (the server's), a navigator, flags, the calculator and a notepad, a
- * review screen, then results by criterion. Answers autosave; a refresh
- * resumes where the student was.
+ * The mock exam room, full screen and built like the MYP on-screen exam: one
+ * clock (the server's), a navigator laid out by task, flags, the tools the
+ * real exam gives (a scientific calculator, the formula booklet, rough
+ * notes; no graphing calculator), a review screen, then results by task and
+ * criterion. Answers autosave; a refresh resumes where the student was.
  */
 
 type Live = { id: string; endsAt: number; questions: ViewQuestion[]; answers: Answers; flags: string[] };
@@ -32,7 +38,9 @@ export function ExamRoom({
   code,
   backHref,
   resume,
+  subject = null,
 }: {
+  subject?: string | null;
   slug: string;
   mockKey: string;
   title: string;
@@ -54,6 +62,7 @@ export function ExamRoom({
   const [offset, setOffset] = useState(() => (resume ? new Date(resume.now).getTime() - Date.now() : 0));
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const profile = profileFor(subject);
 
   const begin = (data: NonNullable<typeof resume>) => {
     setOffset(new Date(data.now).getTime() - Date.now());
@@ -71,10 +80,24 @@ export function ExamRoom({
           </p>
           <ul className="mt-6 flex list-disc flex-col gap-2 pl-5 text-[#0b1530]">
             <li>You have {minutes} minutes. The clock starts when you press Begin and does not stop, even if you close the page.</li>
-            <li>Answer in the boxes. Your work saves itself every few seconds; come back to the same page to carry on.</li>
-            <li>Use the on-screen calculator and the notepad from the top bar. Flag any question to review it later.</li>
-            <li>Give exact answers or answers correct to three significant figures unless a question says otherwise.</li>
-            <li>When time runs out, what you have saved is marked.</li>
+            {minutes >= 100 && (
+              <li>
+                Like the on-screen exam, the paper has three tasks: {([1, 2, 3] as ExamTask[]).map((t, i) => (
+                  <span key={t}>
+                    {i ? (i === 2 ? " and " : ", ") : ""}
+                    <b>{profile.tasks[t].name.toLowerCase()}</b> ({profile.tasks[t].criteria.includes(" and ") ? "criteria" : "criterion"} {profile.tasks[t].criteria})
+                  </span>
+                ))}
+                . {profile.examTip}
+              </li>
+            )}
+            <li>
+              Type every answer and all your working on screen. The keys under each box give fractions, powers and roots
+              {profile.keysTab === "Chemistry" ? ", and chemical formulae and equations" : profile.science ? ", and units and science symbols" : ""}.
+            </li>
+            <li>The tools are the ones the exam gives you: an on-screen scientific calculator, {profile.science ? "the periodic table and " : "the formula booklet and "}a notepad for rough work (not marked). There is no graphing calculator and no handheld calculator.</li>
+            <li>Give exact answers or answers correct to three significant figures unless a question says otherwise. Flag any question to come back to it.</li>
+            <li>Your work saves itself every few seconds. When time runs out, what you have saved is marked.</li>
           </ul>
           {error && (
             <p role="alert" className="mt-5 rounded-xl bg-[#fdecea] px-4 py-3 font-semibold text-[#b42318]">
@@ -104,16 +127,26 @@ export function ExamRoom({
       </div>
     );
   }
-  return <Room slug={slug} title={title} candidate={candidate} code={code} backHref={backHref} live={live} offset={offset} />;
+  return (
+    <SubjectProvider value={profile.subject}>
+      <Room slug={slug} title={title} candidate={candidate} code={code} backHref={backHref} live={live} offset={offset} subject={profile.subject} />
+    </SubjectProvider>
+  );
 }
 
-function Room({ slug, title, candidate, code, backHref, live, offset }: { slug: string; title: string; candidate: string; code: string; backHref: string; live: Live; offset: number }) {
+function Room({ slug, title, candidate, code, backHref, live, offset, subject }: { slug: string; title: string; candidate: string; code: string; backHref: string; live: Live; offset: number; subject: string }) {
   const { questions } = live;
+  const profile = profileFor(subject);
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Answers>(live.answers);
   const [flags, setFlags] = useState<Set<string>>(new Set(live.flags));
   const [view, setView] = useState<"question" | "review">("question");
   const [calc, setCalc] = useState(false);
+  const toggleCalc = useCallback(() => setCalc((c) => !c), []);
+  const [formulae, setFormulae] = useState(false);
+  const toggleFormulae = useCallback(() => setFormulae((f) => !f), []);
+  const [table, setTable] = useState(false);
+  const toggleTable = useCallback(() => setTable((t) => !t), []);
   const [notesOpen, setNotesOpen] = useState(false);
   const [notes, setNotes] = useState(() => (typeof window === "undefined" ? "" : (window.localStorage.getItem(`ibg-notes-${live.id}`) ?? "")));
   const [now, setNow] = useState(() => Date.now() + offset);
@@ -177,12 +210,14 @@ function Room({ slug, title, candidate, code, backHref, live, offset }: { slug: 
     }
   }, [left, marked, submit]);
 
+  const groups = useMemo(() => groupByTask(questions, profile), [questions, profile]);
+  const byTask = isTaskPaper(groups);
   const answeredIds = useMemo(
     () => new Set(questions.filter((q) => q.parts.some((p) => (answers[q.id]?.[p.label] ?? "").trim())).map((q) => q.id)),
     [questions, answers],
   );
 
-  if (marked) return <Results slug={slug} title={title} backHref={backHref} questions={questions} answers={answers} marked={marked} setMarked={setMarked} ticks={ticks} setTicks={setTicks} />;
+  if (marked) return <Results profile={profile} slug={slug} title={title} backHref={backHref} questions={questions} answers={answers} marked={marked} setMarked={setMarked} ticks={ticks} setTicks={setTicks} />;
 
   const q = questions[index];
   const h = Math.floor(left / 3600);
@@ -222,6 +257,16 @@ function Room({ slug, title, candidate, code, backHref, live, offset }: { slug: 
         <button type="button" aria-pressed={calc} className={topBtn(calc)} onClick={() => setCalc((c) => !c)}>
           <Calculator aria-hidden className="size-4" /> Calculator
         </button>
+        {!profile.science && (
+          <button type="button" aria-pressed={formulae} className={topBtn(formulae)} onClick={toggleFormulae}>
+            <Sigma aria-hidden className="size-4" /> Formulae
+          </button>
+        )}
+        {profile.science && (
+          <button type="button" aria-pressed={table} className={topBtn(table)} onClick={toggleTable}>
+            <Atom aria-hidden className="size-4" /> Periodic table
+          </button>
+        )}
         <button type="button" aria-pressed={notesOpen} className={topBtn(notesOpen)} onClick={() => setNotesOpen((n) => !n)}>
           <NotebookPen aria-hidden className="size-4" /> Notepad
         </button>
@@ -238,8 +283,19 @@ function Room({ slug, title, candidate, code, backHref, live, offset }: { slug: 
         <nav aria-label="Questions" className="lg:sticky lg:top-20 lg:self-start">
           <div className="rounded-2xl border border-[#e3eaf3] bg-white p-3">
             <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#5d6b85]">Questions</p>
+            {(byTask ? groups : [{ task: 0, marks: 0, items: questions.map((question, index) => ({ question, index })) }]).map((g) => (
+            <div key={g.task} className={byTask ? "mb-2.5" : ""}>
+            {byTask && (
+              <div className="mb-1.5" title={`${profile.tasks[g.task as ExamTask].name} · ${profile.tasks[g.task as ExamTask].criteria}`}>
+                <p className="flex items-baseline justify-between gap-2 text-xs font-bold text-[#0b1530]">
+                  <span className="whitespace-nowrap">Task {g.task}</span>
+                  <span className="whitespace-nowrap font-mono text-[11px] font-medium text-[#5d6b85]">{g.marks} marks</span>
+                </p>
+                <p className="truncate text-[11px] leading-tight text-[#5d6b85]">{profile.tasks[g.task as ExamTask].name}</p>
+              </div>
+            )}
             <div className="grid grid-cols-6 gap-1.5 lg:grid-cols-4">
-              {questions.map((x, i) => {
+              {g.items.map(({ question: x, index: i }) => {
                 const current = i === index && view === "question";
                 const done = answeredIds.has(x.id);
                 return (
@@ -257,6 +313,8 @@ function Room({ slug, title, candidate, code, backHref, live, offset }: { slug: 
                 );
               })}
             </div>
+            </div>
+            ))}
             <ul className="mt-3 flex flex-col gap-1 text-xs text-[#41506b]">
               <li className="flex items-center gap-2">
                 <span className="size-3 rounded bg-[#0f2350]" /> Answered
@@ -325,6 +383,7 @@ function Room({ slug, title, candidate, code, backHref, live, offset }: { slug: 
                   <li key={x.id}>
                     <button type="button" onClick={() => go(i)} className="flex w-full items-center gap-3 rounded-xl border border-[#e3eaf3] px-4 py-2.5 text-left hover:bg-[#f4f8fe]">
                       <span className="font-mono font-bold text-[#0b1530]">Q{i + 1}</span>
+                      {byTask && <span className="font-mono text-xs text-[#5d6b85]">Task {taskOf(x, profile)}</span>}
                       <span className={`text-sm ${answeredIds.has(x.id) ? "text-[#0f7a6e]" : "text-[#b42318]"}`}>{answeredIds.has(x.id) ? "Answered" : "Not answered"}</span>
                       {flags.has(x.id) && <span className="ml-auto text-sm font-semibold text-[#b25a05]">Flagged</span>}
                     </button>
@@ -343,9 +402,11 @@ function Room({ slug, title, candidate, code, backHref, live, offset }: { slug: 
           )}
         </main>
 
-        {(calc || notesOpen) && (
+        <FloatingCalculator open={calc} onClose={() => setCalc(false)} onToggle={toggleCalc} exam />
+        {!profile.science && <FormulaBooklet open={formulae} onClose={() => setFormulae(false)} onToggle={toggleFormulae} />}
+        {profile.science && <PeriodicTable open={table} onClose={() => setTable(false)} onToggle={toggleTable} />}
+        {notesOpen && (
           <aside className="flex flex-col gap-4 xl:sticky xl:top-20 xl:w-[22rem] xl:self-start">
-            {calc && <ScientificCalculator compact />}
             {notesOpen && (
               <div className="rounded-2xl border border-[#e3eaf3] bg-white p-3">
                 <div className="mb-2 flex items-center justify-between">
@@ -356,7 +417,7 @@ function Room({ slug, title, candidate, code, backHref, live, offset }: { slug: 
                     <X aria-hidden className="size-4 text-[#5d6b85]" />
                   </button>
                 </div>
-                <textarea id="exam-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={10} className="w-full rounded-lg border border-[#cbd5e3] p-2.5 font-mono text-sm" placeholder="Rough working. Not marked; stays on this device." />
+                <textarea id="exam-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={10} className="w-full rounded-lg border border-[#cbd5e3] p-2.5 font-mono text-sm" placeholder="Rough working. Not marked, like rough paper in the exam: put the working that earns marks in the answer boxes. Stays on this device." />
               </div>
             )}
           </aside>
@@ -367,6 +428,7 @@ function Room({ slug, title, candidate, code, backHref, live, offset }: { slug: 
 }
 
 function Results({
+  profile,
   slug,
   title,
   backHref,
@@ -377,6 +439,7 @@ function Results({
   ticks,
   setTicks,
 }: {
+  profile: ReturnType<typeof profileFor>;
   slug: string;
   title: string;
   backHref: string;
@@ -391,6 +454,13 @@ function Results({
   const byId = new Map(marked.results.map((r) => [r.id, r]));
   const hasSelf = questions.some((q) => q.parts.some((p) => p.kind === "self"));
   const pct = marked.max ? Math.round((marked.score / marked.max) * 100) : 0;
+  const groups = groupByTask(questions, profile);
+  const tasks = isTaskPaper(groups)
+    ? groups.map((g) => {
+        const got = g.items.reduce((sum, { question }) => sum + (byId.get(question.id)?.got ?? 0), 0);
+        return { task: g.task, got, max: g.marks };
+      })
+    : [];
   return (
     <div className="min-h-screen bg-[#eef3f9] px-4 py-8 sm:px-6">
       <div className="mx-auto flex max-w-4xl flex-col gap-5">
@@ -419,6 +489,23 @@ function Results({
                 </div>
               ))}
           </div>
+          {tasks.length > 0 && (
+            <div className="grid gap-4 border-t border-[#e3eaf3] px-6 py-5 sm:grid-cols-3">
+              {tasks.map((t) => (
+                <div key={t.task}>
+                  <div className="mb-1.5 flex items-baseline justify-between gap-2">
+                    <span className="text-sm font-bold text-[#0b1530]">
+                      Task {t.task} <span className="font-semibold text-[#5d6b85]">{profile.tasks[t.task].name}</span>
+                    </span>
+                    <span className="shrink-0 font-mono text-sm text-[#41506b]">
+                      {t.got}/{t.max}
+                    </span>
+                  </div>
+                  <Bar value={t.max ? t.got / t.max : 0} colour="#1c47a8" label={`Task ${t.task}`} />
+                </div>
+              ))}
+            </div>
+          )}
           {hasSelf && <p className="border-t border-[#e3eaf3] px-6 py-3 text-sm text-[#41506b]">Written parts are marked by you: tick the scheme lines you earned below, then save. Your score updates.</p>}
         </div>
         <ol className="flex flex-col gap-4">

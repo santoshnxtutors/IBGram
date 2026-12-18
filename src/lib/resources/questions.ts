@@ -41,6 +41,7 @@ const select = {
   skillPath: true,
   mock: true,
   year: true,
+  pattern: true,
 } as const;
 
 type Row = Prisma.ResQuestionGetPayload<{ select: typeof select }>;
@@ -65,6 +66,8 @@ export async function questionsOf(
     topic?: string;
     mock?: string;
     years?: readonly number[];
+    /** false: a Standard holder, so no Extended-only questions. */
+    extended?: boolean;
   } = {},
 ): Promise<Question[]> {
   const rows = await prisma.resQuestion.findMany({
@@ -78,6 +81,7 @@ export async function questionsOf(
       ...(where.topic && { topic: where.topic }),
       ...(where.mock && { mock: where.mock }),
       ...(where.years && { OR: [{ year: null }, { year: { in: [...where.years] } }] }),
+      ...(where.extended === false && { extended: false }),
     },
     orderBy: [{ position: "asc" }, { code: "asc" }],
     select,
@@ -86,9 +90,9 @@ export async function questionsOf(
 }
 
 /** Outline only, for screens that list rungs, areas and counts: no stems. */
-export async function outlineOf(productId: string, years?: readonly number[]) {
+export async function outlineOf(productId: string, years?: readonly number[], extended = true) {
   return prisma.resQuestion.findMany({
-    where: { productId, status: "published", ...(years && { OR: [{ year: null }, { year: { in: [...years] } }] }) },
+    where: { productId, status: "published", ...(years && { OR: [{ year: null }, { year: { in: [...years] } }] }), ...(!extended && { extended: false }) },
     orderBy: [{ position: "asc" }],
     select: {
       id: true,

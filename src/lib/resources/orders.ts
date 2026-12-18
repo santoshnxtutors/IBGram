@@ -56,6 +56,7 @@ export async function fulfilOrder(gatewayOrderId: string): Promise<Fulfilment> {
       seats: true,
       plan: true,
       renewsLicenseId: true,
+      upgradeUntil: true,
       payLinkId: true,
       productId: true,
       product: { select: { slug: true, kind: true, title: true, accessDays: true } },
@@ -104,11 +105,13 @@ export async function fulfilOrder(gatewayOrderId: string): Promise<Fulfilment> {
     });
     // Buying again before the year is up adds a year; it does not restart one.
     const from = current?.validUntil && current.validUntil > now ? current.validUntil : now;
+    // A Standard-to-Extended upgrade runs to the end of the Standard access it was priced against.
+    const upgradedTo = row.upgradeUntil && row.upgradeUntil > now ? row.upgradeUntil : null;
     await tx.resAccess.create({
       data: {
         userId: row.userId,
         scope,
-        validUntil: new Date(from.getTime() + row.product.accessDays * 86_400_000),
+        validUntil: upgradedTo ?? new Date(from.getTime() + row.product.accessDays * 86_400_000),
         source: "payment",
         orderId: row.id,
       },

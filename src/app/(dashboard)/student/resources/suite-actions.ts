@@ -9,7 +9,7 @@ import { questionsOf, toView, toViewResult } from "@/lib/resources/questions";
 import { mockOf, mockQuestions, saveSitting, sittingOf, startSitting, submitSitting } from "@/lib/resources/sitting";
 import { cleanAnswers, cleanTicks, keepBest, keepFirst } from "@/lib/resources/store";
 import { openSuite, type OpenSuite } from "@/lib/resources/suite";
-import { findTopic, inYears } from "@/lib/resources/suite-tree";
+import { findTopic, inTier, inYears } from "@/lib/resources/suite-tree";
 import { ANGLES, type Answers, type Question, type Ticks } from "@/lib/resources/types";
 import { questionLimit, TOO_FAST } from "@/lib/resources/abuse";
 
@@ -55,7 +55,7 @@ async function topicLadder(userId: string, poolId: string, topic: string) {
 const cleanTopic = (open: OpenSuite, topic: unknown) => {
   if (typeof topic !== "string") return null;
   const ref = findTopic(open.suite, topic);
-  return ref && inYears(ref.topic.year, open.years) ? ref.path : null;
+  return ref && inYears(ref.topic.year, open.years) && inTier(ref.topic.extended, open.extended) ? ref.path : null;
 };
 
 /** One question, checked on its own: question bank, an open rung, a mastery question. */
@@ -68,7 +68,7 @@ export async function checkSuiteQuestionAction(
   try {
     const g = await gate(slug);
     if (!g.ok) return g;
-    const [q] = await questionsOf(g.open.pool.id, { ids: [String(questionId)], years: g.open.years });
+    const [q] = await questionsOf(g.open.pool.id, { ids: [String(questionId)], years: g.open.years, extended: g.open.extended });
     if (!q || q.mode === "puzzle" || q.mode === "paper") return { ok: false as const, error: "That question is not in your course." };
     if (q.mode === "ladder") {
       const ladder = await topicLadder(g.userId, g.open.pool.id, q.topic ?? "");
@@ -98,7 +98,7 @@ export async function rungQuestionsAction(slug: string, topic: string, rung: num
     if (!ladder.find((r) => r.rung === rung)?.open) {
       return { ok: false as const, error: `Rung ${rung} opens when you score 80% on rung ${rung - 1}.` };
     }
-    const questions = await questionsOf(g.open.pool.id, { mode: "ladder", topic: path, rung, years: g.open.years });
+    const questions = await questionsOf(g.open.pool.id, { mode: "ladder", topic: path, rung, years: g.open.years, extended: g.open.extended });
     return { ok: true as const, questions: questions.map(toView), ladder };
   } catch (error) {
     return failed(error);
@@ -138,6 +138,7 @@ export async function masterySetAction(slug: string, input: { picks?: MasteryPic
         status: "published",
         mode: "mastery",
         AND: [{ OR: or }, { OR: [{ year: null }, { year: { in: g.open.years } }] }],
+        ...(!g.open.extended && { extended: false }),
       },
       select: { id: true, angle: true },
     });
@@ -162,7 +163,7 @@ export async function masterySetAction(slug: string, input: { picks?: MasteryPic
       }
     }
     if (chosen.length === 0) return { ok: false as const, error: "There are no mastery questions here yet." };
-    const questions = await questionsOf(g.open.pool.id, { ids: chosen, years: g.open.years });
+    const questions = await questionsOf(g.open.pool.id, { ids: chosen, years: g.open.years, extended: g.open.extended });
     const order = new Map(chosen.map((id, i) => [id, i]));
     questions.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
     return { ok: true as const, questions: questions.map(toView) };
@@ -201,10 +202,10 @@ export async function submitSuiteSetAction(input: SetInput) {
       if (!ladder.find((r) => r.rung === rung)?.open) {
         return { ok: false as const, error: `Rung ${rung} opens when you score 80% on rung ${rung - 1}.` };
       }
-      questions = await questionsOf(open.pool.id, { mode: "ladder", topic, rung, years: open.years });
+      questions = await questionsOf(open.pool.id, { mode: "ladder", topic, rung, years: open.years, extended: open.extended });
     } else if (input.kind === "mastery") {
       const ids = (Array.isArray(input.ids) ? input.ids : []).map(String).slice(0, 30);
-      questions = (await questionsOf(open.pool.id, { ids, mode: "mastery", years: open.years })).filter((q) => ids.includes(q.id));
+      questions = (await questionsOf(open.pool.id, { ids, mode: "mastery", years: open.years, extended: open.extended })).filter((q) => ids.includes(q.id));
       const topics = new Set(questions.map((q) => q.topic));
       topic = topics.size === 1 ? ([...topics][0] ?? null) : null;
     } else {
@@ -329,7 +330,7 @@ export async function bankQuestionsAction(slug: string, topic: string) {
     if (!g.ok) return g;
     const path = cleanTopic(g.open, topic);
     if (!path) return { ok: false as const, error: "That topic is not in your course." };
-    const questions = await questionsOf(g.open.pool.id, { mode: "bank", topic: path, years: g.open.years });
+    const questions = await questionsOf(g.open.pool.id, { mode: "bank", topic: path, years: g.open.years, extended: g.open.extended });
     const marks = await prisma.resMark.findMany({
       where: { userId: g.userId, questionId: { in: questions.map((q) => q.id) } },
       select: { questionId: true, best: true, max: true },

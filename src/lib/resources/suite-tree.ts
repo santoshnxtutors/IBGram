@@ -40,6 +40,10 @@ export type SuiteMock = {
   minutes: number;
   /** What the paper is for, in a line. */
   summary: string;
+  /** MYP maths: a paper for one tier only ("standard" or "extended"); null for both. */
+  tier: "standard" | "extended" | null;
+  /** The Level up (Elite) section: hard papers above grade 7. */
+  elite: boolean;
 };
 
 export type SuiteContent = {
@@ -91,6 +95,8 @@ export function readSuite(content: unknown): SuiteContent {
       year: year(m.year),
       minutes: Number.isInteger(m.minutes) && (m.minutes as number) > 0 && (m.minutes as number) <= 240 ? (m.minutes as number) : 120,
       summary: str(m.summary, 300) ?? "",
+      tier: m.tier === "standard" || m.tier === "extended" ? m.tier : null,
+      elite: m.elite === true,
     }));
   return { branches, skills, mocks };
 }
@@ -111,6 +117,16 @@ export function skillLeavesOf(suite: SuiteContent): { path: string; skill: Skill
   return suite.skills.flatMap((skill) =>
     skill.subs.flatMap((sub) => sub.leaves.map((leaf) => ({ path: `${skill.slug}/${sub.slug}/${leaf.slug}`, skill, sub, leaf }))),
   );
+}
+
+/** Is something Extended-only open to this holder? Standard holders see only what is not. */
+export function inTier(extendedOnly: boolean | null | undefined, extended: boolean): boolean {
+  return extended || !extendedOnly;
+}
+
+/** Is a mock paper for this holder's tier? Each tier sees its own papers and the shared ones. */
+export function mockInTier(tier: "standard" | "extended" | null, extended: boolean): boolean {
+  return tier === null || (tier === "extended") === extended;
 }
 
 /** Is something tagged with `tagged` (null: both years) open to a holder of `years`? */

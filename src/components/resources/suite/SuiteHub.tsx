@@ -10,9 +10,17 @@ import {
   GraduationCap,
   Home,
   Layers3,
+  LineChart,
   Loader2,
   LockKeyhole,
+  Maximize2,
+  Sigma,
+  Atom,
+  Minimize2,
   Orbit,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Search,
   Sparkles,
   Timer,
 } from "lucide-react";
@@ -27,10 +35,16 @@ import {
 import type { RungState } from "@/lib/resources/marking";
 import type { ViewQuestion, ViewResult } from "@/lib/resources/questions";
 import type { Dashboard, TopicView } from "@/lib/resources/suite-dashboard";
+import { LEVELS, levelInfo, levelOf, type LevelKey } from "@/lib/resources/levels";
+import { profileFor } from "@/lib/resources/subjects";
 import { yearsLabel } from "@/lib/resources/suite-tree";
 
 import { QuestionCard, type PartAnswers, type PartTicks } from "../QuestionCard";
-import { ScientificCalculator } from "../ScientificCalculator";
+import { FloatingCalculator } from "../FloatingCalculator";
+import { FormulaBooklet } from "../FormulaBooklet";
+import { PeriodicTable } from "../PeriodicTable";
+import { SubjectProvider } from "../SubjectContext";
+import { GraphTool } from "../GraphTool";
 import { ANGLE_NAME, Bar, button, CRITERION_COLOUR, CriterionChip, Empty, Eyebrow, Panel } from "./parts";
 import { SetRunner } from "./SetRunner";
 
@@ -39,10 +53,10 @@ import { SetRunner } from "./SetRunner";
  * student stands and what to do next; the Question bank is browsable and
  * checked one question at a time; the Practice bank is a five-rung ladder per
  * topic; the Mastery bank builds 360° sets from either tree; Mock exams open
- * the full-screen exam room; Solving tools hold the calculator.
+ * the full-screen exam room. The calculator floats over every tab (Alt+C).
  */
 
-type Tab = "home" | "bank" | "practice" | "mastery" | "mocks" | "tools";
+type Tab = "home" | "bank" | "practice" | "mastery" | "mocks";
 
 const TABS: { key: Tab; label: string; icon: typeof Home }[] = [
   { key: "home", label: "Home", icon: Home },
@@ -50,18 +64,44 @@ const TABS: { key: Tab; label: string; icon: typeof Home }[] = [
   { key: "practice", label: "Practice bank", icon: Layers3 },
   { key: "mastery", label: "Mastery bank", icon: Orbit },
   { key: "mocks", label: "Mock exams", icon: Timer },
-  { key: "tools", label: "Solving tools", icon: Calculator },
 ];
 
 export function SuiteHub({ slug, title, dash, examPath }: { slug: string; title: string; dash: Dashboard; examPath: string }) {
   const [tab, setTabState] = useState<Tab>("home");
   const [focusTopic, setFocusTopic] = useState<string | null>(null);
+  const [calc, setCalc] = useState(false);
+  const toggleCalc = useCallback(() => setCalc((c) => !c), []);
+  const [graph, setGraph] = useState(false);
+  const toggleGraph = useCallback(() => setGraph((g) => !g), []);
+  const [formulae, setFormulae] = useState(false);
+  const toggleFormulae = useCallback(() => setFormulae((f) => !f), []);
+  const [table, setTable] = useState(false);
+  const toggleTable = useCallback(() => setTable((t) => !t), []);
+  const science = profileFor(dash.subject).science;
+  // Focus: only the course is left on screen (no site menu, no page header). Esc leaves it.
+  const [focus, setFocus] = useState(false);
+  useEffect(() => {
+    const root = document.documentElement;
+    if (focus) root.setAttribute("data-ibg-focus", "");
+    else root.removeAttribute("data-ibg-focus");
+    if (!focus) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !(event.target as HTMLElement | null)?.closest?.("[data-ibg-calc]")) setFocus(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      root.removeAttribute("data-ibg-focus");
+    };
+  }, [focus]);
 
   useEffect(() => {
     const read = () => {
       const p = new URLSearchParams(window.location.search);
       const t = p.get("tab") as Tab | null;
       if (t && TABS.some((x) => x.key === t)) setTabState(t);
+      // The old Solving tools tab: its calculator now floats over every tab.
+      if ((t as string) === "tools") setCalc(true);
       setFocusTopic(p.get("topic"));
     };
     read();
@@ -88,32 +128,84 @@ export function SuiteHub({ slug, title, dash, examPath }: { slug: string; title:
   };
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[15.5rem_minmax(0,1fr)]">
-      <nav aria-label={`${title} sections`} className="flex gap-1.5 overflow-x-auto lg:sticky lg:top-4 lg:flex-col lg:overflow-visible">
-        {TABS.map(({ key, label, icon: Icon }) => {
-          const on = tab === key;
-          return (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setTab(key)}
-              aria-current={on ? "page" : undefined}
-              className={`flex shrink-0 items-center gap-3 rounded-xl px-3.5 py-2.5 text-left font-semibold transition-colors ${on ? "bg-white text-[#0b1530] shadow-[0_1px_3px_rgba(11,21,48,.08)]" : "text-[#41506b] hover:bg-white/60"}`}
-            >
-              <Icon aria-hidden className={`size-[18px] ${on ? "text-[#f6871f]" : "text-[#7a88a3]"}`} />
-              <span className="whitespace-nowrap">{label}</span>
-              {counts[key] && <span className="ml-auto hidden font-mono text-xs text-[#5d6b85] lg:inline">{counts[key]}</span>}
-            </button>
-          );
-        })}
-        <Panel as="div" className="mt-4 hidden p-4 lg:block">
-          <p className="font-bold text-[#0b1530]">Stuck on a question?</p>
-          <p className="mt-1 text-sm text-[#41506b]">Send it, with its code, to an IBGram tutor who teaches MYP Extended Maths.</p>
-          <Link href="/tutors/?subject=mathematics&programme=myp" className={`${button.quiet} mt-3 w-full text-sm`}>
-            Ask an IBGram tutor
-          </Link>
-        </Panel>
-      </nav>
+    <SubjectProvider value={dash.subject}>
+    <div className="flex flex-col gap-5">
+      <div className="sticky top-0 z-20 -mx-1 flex items-center gap-2 rounded-2xl border border-[#e3eaf3] bg-white/95 p-1.5 shadow-[0_6px_20px_-16px_rgba(11,21,48,.45)] backdrop-blur">
+        <nav aria-label={`${title} sections`} className="flex min-w-0 flex-1 gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {TABS.map(({ key, label, icon: Icon }) => {
+            const on = tab === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setTab(key)}
+                aria-current={on ? "page" : undefined}
+                className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${on ? "bg-[#0f2350] text-white" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
+              >
+                <Icon aria-hidden className={`size-4 ${on ? "text-[#f6b26b]" : "text-[#7a88a3]"}`} />
+                <span className="whitespace-nowrap">{label}</span>
+                {counts[key] && <span className={`hidden rounded-md px-1.5 font-mono 2xl:inline text-[11px] ${on ? "bg-white/15 text-white" : "bg-[#eef2f8] text-[#5d6b85]"}`}>{counts[key]}</span>}
+              </button>
+            );
+          })}
+        </nav>
+        <button
+          type="button"
+          onClick={() => setFocus((f) => !f)}
+          aria-pressed={focus}
+          title={focus ? "Leave focus (Esc)" : "Focus: hide the menus, keep only the course"}
+          className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${focus ? "bg-[#0f2350] text-white" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
+        >
+          {focus ? <Minimize2 aria-hidden className="size-4" /> : <Maximize2 aria-hidden className="size-4 text-[#7a88a3]" />}
+          <span className="whitespace-nowrap">{focus ? "Exit focus" : "Focus"}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setCalc((c) => !c)}
+          aria-pressed={calc}
+          className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${calc ? "bg-[#fff3e6] text-[#b25a05] ring-1 ring-[#f6b26b]" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
+        >
+          <Calculator aria-hidden className={`size-4 ${calc ? "text-[#dd7006]" : "text-[#7a88a3]"}`} />
+          <span className="whitespace-nowrap">Calculator</span>
+        </button>
+        <button
+          type="button"
+          onClick={toggleGraph}
+          aria-pressed={graph}
+          title="Graph (Alt+G)"
+          className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${graph ? "bg-[#eef4ff] text-[#1c47a8] ring-1 ring-[#9db8ea]" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
+        >
+          <LineChart aria-hidden className={`size-4 ${graph ? "text-[#1c47a8]" : "text-[#7a88a3]"}`} />
+          <span className="whitespace-nowrap">Graph</span>
+        </button>
+        {!profileFor(dash.subject).science && (
+        <button
+          type="button"
+          onClick={toggleFormulae}
+          aria-pressed={formulae}
+          title="Formula booklet (Alt+B)"
+          className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${formulae ? "bg-[#eef4ff] text-[#1c47a8] ring-1 ring-[#9db8ea]" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
+        >
+          <Sigma aria-hidden className={`size-4 ${formulae ? "text-[#1c47a8]" : "text-[#7a88a3]"}`} />
+          <span className="whitespace-nowrap">Formulae</span>
+        </button>
+        )}
+        {science && (
+          <button
+            type="button"
+            onClick={toggleTable}
+            aria-pressed={table}
+            title="Periodic table (Alt+P)"
+            className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${table ? "bg-[#eef4ff] text-[#1c47a8] ring-1 ring-[#9db8ea]" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
+          >
+            <Atom aria-hidden className={`size-4 ${table ? "text-[#1c47a8]" : "text-[#7a88a3]"}`} />
+            <span className="whitespace-nowrap">Periodic table</span>
+          </button>
+        )}
+        <Link href={`/tutors/?subject=${profileFor(dash.subject).tutorSubject}&programme=myp`} className="hidden shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold text-[#1c47a8] hover:bg-[#f0f4fa] xl:inline-flex">
+          <GraduationCap aria-hidden className="size-4" /> <span className="hidden 2xl:inline">Stuck?</span> Ask a tutor
+        </Link>
+      </div>
 
       <div className="min-w-0">
         {tab === "home" && <HomeTab dash={dash} setTab={setTab} />}
@@ -121,9 +213,13 @@ export function SuiteHub({ slug, title, dash, examPath }: { slug: string; title:
         {tab === "practice" && <PracticeTab slug={slug} dash={dash} initialTopic={focusTopic} />}
         {tab === "mastery" && <MasteryTab slug={slug} dash={dash} />}
         {tab === "mocks" && <MocksTab dash={dash} examPath={examPath} />}
-        {tab === "tools" && <ToolsTab />}
       </div>
+      <FloatingCalculator open={calc} onClose={() => setCalc(false)} onToggle={toggleCalc} />
+      <GraphTool open={graph} onClose={() => setGraph(false)} onToggle={toggleGraph} />
+      {!profileFor(dash.subject).science && <FormulaBooklet open={formulae} onClose={() => setFormulae(false)} onToggle={toggleFormulae} />}
+      {science && <PeriodicTable open={table} onClose={() => setTable(false)} onToggle={toggleTable} />}
     </div>
+    </SubjectProvider>
   );
 }
 
@@ -133,7 +229,11 @@ function HomeTab({ dash, setTab }: { dash: Dashboard; setTab: (t: Tab, topic?: s
   const weeks = dash.weeksToExam;
   const measured = dash.criteria.filter((c) => c.max > 0);
   const weakest = [...measured].sort((a, b) => a.got / a.max - b.got / b.max)[0];
-  const missing = dash.family.filter((f) => !f.held && f.status === "published" && f.years.some((y) => !dash.years.includes(y)));
+  // Same tier, other year: "Add MYP 5". A Standard holder is also offered Extended for the years they hold.
+  const tier = dash.extended ? "extended" : "standard";
+  const missing = dash.family.filter((f) => !f.held && f.status === "published" && f.tier === tier && f.years.some((y) => !dash.years.includes(y)));
+  const upgrades = dash.extended ? [] : dash.family.filter((f) => !f.held && f.status === "published" && f.tier === "extended" && dash.years.every((y) => f.years.includes(y)));
+  const upgrade = upgrades.sort((a, b) => a.years.length - b.years.length)[0];
 
   return (
     <div className="flex flex-col gap-6">
@@ -225,21 +325,139 @@ function HomeTab({ dash, setTab }: { dash: Dashboard; setTab: (t: Tab, topic?: s
           </Link>
         </Panel>
       )}
+
+      {upgrade && (
+        <Panel className="flex flex-wrap items-center gap-4 p-5">
+          <GraduationCap aria-hidden className="size-5 text-[#1c47a8]" />
+          <p className="min-w-0 flex-1 text-[#0b1530]">
+            You study <b>Standard</b>. Moving to Extended, or aiming for DP Maths AA? <b>{upgrade.title.split(":")[0]}</b> adds the Extended-only topics
+            (surds, quadratics, functions, logarithms, sine and cosine rules, vectors, conditional probability), their questions and the Extended mocks. Your progress carries over.
+          </p>
+          <Link href={`/student/resources/${upgrade.slug}/`} className={button.quiet}>
+            See Extended
+          </Link>
+        </Panel>
+      )}
     </div>
   );
 }
 
+
 /* ── Topic picker shared by bank and practice ──────────────────────── */
 
-function TopicList({ topics, current, onPick, meta }: { topics: TopicView[]; current: string | null; onPick: (path: string) => void; meta: (t: TopicView) => string }) {
-  const branches = [...new Set(topics.map((t) => t.branch))];
+/** A yes/no remembered on this device (the topic list's slim mode). */
+function useStoredFlag(key: string): [boolean, (on: boolean) => void] {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    let saved = false;
+    try {
+      saved = window.localStorage.getItem(key) === "1";
+    } catch {
+      saved = false;
+    }
+    if (saved) void Promise.resolve().then(() => setOn(true));
+  }, [key]);
+  const set = useCallback(
+    (next: boolean) => {
+      setOn(next);
+      try {
+        window.localStorage.setItem(key, next ? "1" : "0");
+      } catch {
+        /* private mode: lasts for this page */
+      }
+    },
+    [key],
+  );
+  return [on, set];
+}
+
+/** The two-column layout of the bank and the ladder: the topic rail (full or slim) and the work. */
+function TopicLayout({
+  topics,
+  current,
+  onPick,
+  meta,
+  children,
+}: {
+  topics: TopicView[];
+  current: string | null;
+  onPick: (path: string) => void;
+  meta: (t: TopicView) => string;
+  children: React.ReactNode;
+}) {
+  const [slim, setSlim] = useStoredFlag("ibg_topics_small");
+  const now = topics.find((t) => t.path === current);
   return (
-    <div className="flex flex-col gap-4">
+    <div className={`grid items-start gap-5 ${slim ? "lg:grid-cols-[3rem_minmax(0,1fr)]" : "lg:grid-cols-[17rem_minmax(0,1fr)]"}`}>
+      {slim ? (
+        <button
+          type="button"
+          onClick={() => setSlim(false)}
+          title="Show the topics"
+          aria-label={`Show the topics. Now: ${now?.title ?? "none"}`}
+          className="hidden flex-col items-center gap-3 rounded-2xl border border-[#e3eaf3] bg-white py-3 text-[#41506b] shadow-[0_1px_3px_rgba(11,21,48,.06)] hover:bg-[#f4f8fe] lg:sticky lg:top-[4.5rem] lg:flex"
+        >
+          <PanelLeftOpen aria-hidden className="size-5" />
+          <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] [writing-mode:vertical-rl]">Topics · {topics.length}</span>
+        </button>
+      ) : (
+        <Panel className="p-3 lg:sticky lg:top-[4.5rem] lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
+          <TopicList topics={topics} current={current} onPick={onPick} meta={meta} onSlim={() => setSlim(true)} />
+        </Panel>
+      )}
+      {/* On small screens the rail is always the full list, above the work. */}
+      {slim && (
+        <Panel className="p-3 lg:hidden">
+          <TopicList topics={topics} current={current} onPick={onPick} meta={meta} />
+        </Panel>
+      )}
+      <div className="flex min-w-0 flex-col gap-4">{children}</div>
+    </div>
+  );
+}
+
+function TopicList({
+  topics,
+  current,
+  onPick,
+  meta,
+  onSlim,
+}: {
+  topics: TopicView[];
+  current: string | null;
+  onPick: (path: string) => void;
+  meta: (t: TopicView) => string;
+  onSlim?: () => void;
+}) {
+  const [q, setQ] = useState("");
+  const words = q.trim().toLowerCase();
+  const shown = words ? topics.filter((t) => `${t.title} ${t.branch}`.toLowerCase().includes(words)) : topics;
+  const branches = [...new Set(shown.map((t) => t.branch))];
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-1.5">
+        <label className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-[#e3eaf3] bg-[#f8fafd] px-2.5 py-1.5 focus-within:border-[#1c47a8]">
+          <Search aria-hidden className="size-3.5 shrink-0 text-[#7a88a3]" />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder={`Find a topic (${topics.length})`}
+            aria-label="Find a topic"
+            className="min-w-0 flex-1 bg-transparent text-sm text-[#0b1530] outline-none placeholder:text-[#7a88a3]"
+          />
+        </label>
+        {onSlim && (
+          <button type="button" onClick={onSlim} title="Hide the topics" aria-label="Hide the topics" className="hidden size-8 shrink-0 place-items-center rounded-lg text-[#5d6b85] hover:bg-[#f0f4fa] lg:grid">
+            <PanelLeftClose aria-hidden className="size-4" />
+          </button>
+        )}
+      </div>
+      {shown.length === 0 && <p className="px-1 text-sm text-[#5d6b85]">No topic matches “{q}”.</p>}
       {branches.map((b) => (
         <div key={b}>
           <Eyebrow>{b}</Eyebrow>
           <ul className="mt-2 flex flex-col gap-1">
-            {topics
+            {shown
               .filter((t) => t.branch === b)
               .map((t) => (
                 <li key={t.path}>
@@ -247,9 +465,9 @@ function TopicList({ topics, current, onPick, meta }: { topics: TopicView[]; cur
                     type="button"
                     onClick={() => onPick(t.path)}
                     aria-current={current === t.path ? "true" : undefined}
-                    className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors ${current === t.path ? "bg-[#edf2fb] font-bold text-[#0f2350]" : "text-[#0b1530] hover:bg-[#f4f8fe]"}`}
+                    className={`flex w-full items-start gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm leading-snug transition-colors ${current === t.path ? "bg-[#edf2fb] font-bold text-[#0f2350]" : "text-[#0b1530] hover:bg-[#f4f8fe]"}`}
                   >
-                    <span className="min-w-0 flex-1 truncate">{t.title}</span>
+                    <span className="min-w-0 flex-1">{t.title}</span>
                     {t.extended && <span className="rounded bg-[#fff3e6] px-1.5 font-mono text-[10px] font-bold text-[#b25a05]">EXT</span>}
                     <span className="font-mono text-[11px] text-[#5d6b85]">{meta(t)}</span>
                   </button>
@@ -273,6 +491,7 @@ function BankTab({ slug, dash, initialTopic }: { slug: string; dash: Dashboard; 
   const [results, setResults] = useState<Record<string, ViewResult>>({});
   const [checking, setChecking] = useState<string | null>(null);
   const [criterion, setCriterion] = useState<string>("all");
+  const [level, setLevel] = useState<LevelKey | "all">("all");
   const [error, setError] = useState<string | null>(null);
   const [loading, start] = useTransition();
 
@@ -289,7 +508,9 @@ function BankTab({ slug, dash, initialTopic }: { slug: string; dash: Dashboard; 
 
   if (withBank.length === 0) return <Empty title="The question bank is being filled">New topics are added every week.</Empty>;
   const current = dash.topics.find((t) => t.path === topic);
-  const shown = (questions ?? []).filter((q) => criterion === "all" || q.criteria.includes(criterion));
+  const byCriterion = (questions ?? []).filter((q) => criterion === "all" || q.criteria.includes(criterion));
+  const shown = byCriterion.filter((q) => level === "all" || levelOf(q.difficulty) === level);
+  const perLevel = (key: LevelKey) => byCriterion.filter((q) => levelOf(q.difficulty) === key).length;
 
   const check = async (q: ViewQuestion) => {
     setChecking(q.id);
@@ -299,12 +520,25 @@ function BankTab({ slug, dash, initialTopic }: { slug: string; dash: Dashboard; 
     setResults((r) => ({ ...r, [q.id]: res.result }));
   };
 
+  const jump = (id: string) => document.getElementById(`q-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const stateOf = (q: ViewQuestion) => {
+    const r = results[q.id];
+    if (r) return r.got >= r.max ? "full" : r.got > 0 ? "part" : "none";
+    return Object.values(answers[q.id] ?? {}).some((v) => v.trim()) ? "answered" : "new";
+  };
+  const DOT: Record<string, string> = {
+    full: "bg-[#0f7a6e] text-white",
+    part: "bg-[#f6b26b] text-[#0b1530]",
+    none: "bg-[#d64545] text-white",
+    answered: "bg-white text-[#1c47a8] ring-2 ring-[#1c47a8]",
+    new: "bg-[#eef2f8] text-[#5d6b85]",
+  };
+  const marked = shown.filter((q) => results[q.id]);
+  const got = marked.reduce((a, q) => a + results[q.id].got, 0);
+  const max = marked.reduce((a, q) => a + results[q.id].max, 0);
+
   return (
-    <div className="grid items-start gap-6 xl:grid-cols-[16rem_minmax(0,1fr)]">
-      <Panel className="p-4 xl:sticky xl:top-4">
-        <TopicList topics={withBank} current={topic} onPick={setTopic} meta={(t) => `${t.bank.done}/${t.bank.total}`} />
-      </Panel>
-      <div className="flex min-w-0 flex-col gap-4">
+    <TopicLayout topics={withBank} current={topic} onPick={setTopic} meta={(t) => `${t.bank.done}/${t.bank.total}`}>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <Eyebrow>Question bank{current?.year ? ` · MYP ${current.year}` : ""}</Eyebrow>
@@ -317,6 +551,7 @@ function BankTab({ slug, dash, initialTopic }: { slug: string; dash: Dashboard; 
                 key={k}
                 type="button"
                 aria-pressed={criterion === k}
+                title={k === "all" ? "All criteria" : `Criterion ${k}: ${profileFor(dash.subject).criteria[k]}`}
                 onClick={() => setCriterion(k)}
                 className={`rounded-full px-3 py-1 text-sm font-semibold ${criterion === k ? "bg-[#0f2350] text-white" : "bg-white text-[#41506b] ring-1 ring-[#e3eaf3]"}`}
               >
@@ -325,6 +560,45 @@ function BankTab({ slug, dash, initialTopic }: { slug: string; dash: Dashboard; 
             ))}
           </div>
         </div>
+        {questions && questions.length > 0 && (
+          <div role="group" aria-label="Filter by level" className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            {(["all", ...LEVELS.map((l) => l.key)] as const).map((k) => {
+              const on = level === k;
+              const info = k === "all" ? null : levelInfo(k);
+              const count = k === "all" ? byCriterion.length : perLevel(k);
+              const extra = k === "extra";
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={on}
+                  title={info ? `${info.name} · ${info.band}: ${info.about}` : "Every level"}
+                  onClick={() => setLevel(k)}
+                  disabled={count === 0 && k !== "all"}
+                  className={`flex flex-col items-start rounded-xl px-3 py-2 text-left transition-colors disabled:opacity-40 ${
+                    on
+                      ? extra
+                        ? "bg-gradient-to-br from-[#0b1530] to-[#3a2a07] text-white ring-2 ring-[#d4a537]"
+                        : "bg-[#0f2350] text-white"
+                      : extra
+                        ? "bg-[#fff8e6] text-[#5c4300] ring-1 ring-[#e9cf86] hover:ring-[#d4a537]"
+                        : "bg-white text-[#0b1530] ring-1 ring-[#e3eaf3] hover:ring-[#9fb3d9]"
+                  }`}
+                >
+                  <span className="flex w-full items-center justify-between gap-2 text-sm font-bold">
+                    <span className="flex items-center gap-1">
+                      {extra && <Sparkles aria-hidden className="size-3.5" />}
+                      {info ? info.name : "All levels"}
+                    </span>
+                    <span className={`font-mono text-xs ${on ? "text-white/80" : "text-[#5d6b85]"}`}>{count}</span>
+                  </span>
+                  <span className={`text-xs ${on ? "text-white/80" : extra ? "text-[#7a5a00]" : "text-[#5d6b85]"}`}>{info ? info.band : "Easy to extra hard"}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {level !== "all" && <p className="-mt-2 text-sm text-[#41506b]">{levelInfo(level).about}</p>}
         {error && (
           <p role="alert" className="rounded-xl bg-[#fdecea] px-4 py-3 font-semibold text-[#b42318]">
             {error}
@@ -334,6 +608,30 @@ function BankTab({ slug, dash, initialTopic }: { slug: string; dash: Dashboard; 
           <p className="flex items-center gap-2 text-[#41506b]">
             <Loader2 aria-hidden className="size-4 animate-spin" /> Loading questions
           </p>
+        )}
+        {questions && questions.length > 0 && shown.length === 0 && (
+          <p className="rounded-xl bg-[#f4f7fb] px-4 py-3 text-[#41506b]">No questions match these filters in this topic yet. Try another level or criterion.</p>
+        )}
+        {shown.length > 0 && (
+          <nav aria-label="Jump to a question" className="sticky top-[4.25rem] z-10 flex flex-wrap items-center gap-1.5 rounded-xl border border-[#e3eaf3] bg-white/95 px-3 py-2 backdrop-blur">
+            {shown.map((q, i) => {
+              const st = stateOf(q);
+              return (
+                <button
+                  key={q.id}
+                  type="button"
+                  onClick={() => jump(q.id)}
+                  title={`Question ${i + 1} · ${{ full: "full marks", part: "some marks", none: "no marks yet", answered: "answered, not checked", new: "not tried" }[st]}`}
+                  className={`grid size-7 place-items-center rounded-full font-mono text-[11px] font-bold transition-transform hover:scale-110 ${DOT[st]}`}
+                >
+                  {i + 1}
+                </button>
+              );
+            })}
+            <span className="ml-auto font-mono text-xs text-[#5d6b85]">
+              {marked.length}/{shown.length} checked{max ? ` · ${got}/${max} marks` : ""}
+            </span>
+          </nav>
         )}
         <ol className="flex flex-col gap-4">
           {shown.map((q, i) => (
@@ -358,11 +656,11 @@ function BankTab({ slug, dash, initialTopic }: { slug: string; dash: Dashboard; 
                 checking={checking === q.id}
                 hints
                 aside={
-                  <span className="flex flex-wrap items-center gap-1.5">
+                  <span className="mb-2 flex flex-wrap items-center gap-1.5">
+                    <LevelChip k={levelOf(q.difficulty)} />
                     {q.criteria.map((k) => (
                       <CriterionChip key={k} k={k} />
                     ))}
-                    <span className="font-mono text-[11px] text-[#5d6b85]">{q.code}</span>
                   </span>
                 }
                 reportSlug={slug}
@@ -370,8 +668,25 @@ function BankTab({ slug, dash, initialTopic }: { slug: string; dash: Dashboard; 
             </li>
           ))}
         </ol>
-      </div>
-    </div>
+    </TopicLayout>
+  );
+}
+
+function LevelChip({ k }: { k: LevelKey }) {
+  const info = levelInfo(k);
+  const tone =
+    k === "extra"
+      ? "bg-gradient-to-r from-[#0b1530] to-[#3a2a07] text-[#f3d27a]"
+      : k === "hard"
+        ? "bg-[#fde8e8] text-[#9b1c1c]"
+        : k === "medium"
+          ? "bg-[#fff1dc] text-[#8a4b00]"
+          : "bg-[#e3f4ef] text-[#0b5e54]";
+  return (
+    <span title={`${info.band}: ${info.about}`} className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${tone}`}>
+      {k === "extra" && <Sparkles aria-hidden className="size-3" />}
+      {info.name}
+    </span>
   );
 }
 
@@ -415,11 +730,7 @@ function PracticeTab({ slug, dash, initialTopic }: { slug: string; dash: Dashboa
   }
 
   return (
-    <div className="grid items-start gap-6 xl:grid-cols-[16rem_minmax(0,1fr)]">
-      <Panel className="p-4 xl:sticky xl:top-4">
-        <TopicList topics={withLadder} current={topic} onPick={setTopic} meta={(t) => `${(rungs[t.path] ?? []).filter((r) => r.passed).length}/5`} />
-      </Panel>
-      <div className="flex min-w-0 flex-col gap-4">
+    <TopicLayout topics={withLadder} current={topic} onPick={setTopic} meta={(t) => `${(rungs[t.path] ?? []).filter((r) => r.passed).length}/5`}>
         <div>
           <Eyebrow>Practice bank · the ladder</Eyebrow>
           <h2 className="font-['Plus_Jakarta_Sans',sans-serif] text-2xl font-extrabold tracking-tight text-[#0b1530]">{current?.title}</h2>
@@ -458,8 +769,7 @@ function PracticeTab({ slug, dash, initialTopic }: { slug: string; dash: Dashboa
             </li>
           ))}
         </ol>
-      </div>
-    </div>
+    </TopicLayout>
   );
 }
 
@@ -549,7 +859,7 @@ function MasteryTab({ slug, dash }: { slug: string; dash: Dashboard }) {
                           <input type="checkbox" disabled={!s.total} checked={!!picks[key]} onChange={() => togglePick(key, { topic: t.path, section: s.key })} className="size-4 accent-[#0f2350]" />
                           <span className="min-w-0 flex-1 text-sm font-semibold text-[#0b1530]">{s.title}</span>
                           <Dots angles={s.angles} />
-                          <State {...s} />
+                          <State total={s.total} tried={s.tried} share={s.share} mastered={s.mastered} />
                         </label>
                         {s.ultras.some((u) => u.total) && (
                           <ul className="ml-9 flex flex-col">
@@ -563,7 +873,7 @@ function MasteryTab({ slug, dash }: { slug: string; dash: Dashboard }) {
                                       <input type="checkbox" checked={!!picks[uk]} onChange={() => togglePick(uk, { topic: t.path, section: u.key })} className="size-3.5 accent-[#0f2350]" />
                                       <span className="min-w-0 flex-1 text-sm text-[#41506b]">{u.title}</span>
                                       <Dots angles={u.angles} />
-                                      <State {...u} />
+                                      <State total={u.total} tried={u.tried} share={u.share} mastered={u.mastered} />
                                     </label>
                                   </li>
                                 );
@@ -590,7 +900,7 @@ function MasteryTab({ slug, dash }: { slug: string; dash: Dashboard }) {
                       <input type="checkbox" disabled={!l.total} checked={skills.has(l.path)} onChange={() => toggleSkill(l.path)} className="size-3.5 accent-[#0f2350]" />
                       <span className="min-w-0 flex-1 text-sm text-[#0b1530]">{l.title}</span>
                       <span className="font-mono text-[11px] text-[#5d6b85]">{l.total || ""}</span>
-                      <State {...l} />
+                      <State total={l.total} tried={l.tried} share={l.share} mastered={l.mastered} />
                     </label>
                   ))}
                 </div>
@@ -636,12 +946,34 @@ function MocksTab({ dash, examPath }: { dash: Dashboard; examPath: string }) {
           A full-screen exam room built like the on-screen eAssessment: one clock, a question navigator, flags, the on-screen calculator and a review screen before you hand in. The clock runs on our server, so a refresh never resets it.
         </p>
       </div>
+      <MockGrid mocks={dash.mocks.filter((m) => !m.elite)} examPath={examPath} />
+      {dash.mocks.some((m) => m.elite) && (
+        <section className="mt-4 flex flex-col gap-4 rounded-2xl border border-[#f0c674] bg-gradient-to-br from-[#fff8e6] to-[#fff] p-5 sm:p-6">
+          <div>
+            <p className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#b8860b] to-[#e0a82e] px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-white">
+              <Sparkles aria-hidden className="size-3.5" /> Level up · Elite
+            </p>
+            <h2 className="mt-2 font-['Plus_Jakarta_Sans',sans-serif] text-2xl font-extrabold tracking-tight text-[#0b1530]">Papers beyond a 7</h2>
+            <p className="max-w-2xl text-[#41506b]">
+              Five hard papers, each built around a different skill a top student still lacks: linking ideas, deep investigation, real-world modelling, rigorous reasoning and unfamiliar problems. Sit them once the regular mocks feel comfortable.
+            </p>
+          </div>
+          <MockGrid mocks={dash.mocks.filter((m) => m.elite)} examPath={examPath} elite />
+        </section>
+      )}
+    </div>
+  );
+}
+
+function MockGrid({ mocks, examPath, elite = false }: { mocks: Dashboard["mocks"]; examPath: string; elite?: boolean }) {
+  return (
       <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
-        {dash.mocks.map((m) => {
+        {mocks.map((m) => {
           const best = m.attempts.reduce<number | null>((b, a) => (a.max ? Math.max(b ?? 0, a.score / a.max) : b), null);
           return (
             <Panel key={m.key} className="flex flex-col p-5">
               <Eyebrow>
+                {elite ? "Elite · " : ""}
                 {m.year ? `MYP ${m.year}` : "MYP 4–5"} · {m.minutes} min
               </Eyebrow>
               <h3 className="mt-1 text-lg font-bold leading-snug text-[#0b1530]">{m.title}</h3>
@@ -666,24 +998,5 @@ function MocksTab({ dash, examPath }: { dash: Dashboard; examPath: string }) {
           );
         })}
       </div>
-    </div>
-  );
-}
-
-function ToolsTab() {
-  return (
-    <div className="grid items-start gap-6 xl:grid-cols-[24rem_minmax(0,1fr)]">
-      <ScientificCalculator />
-      <Panel className="p-5">
-        <Eyebrow>Solving tools</Eyebrow>
-        <h2 className="mt-1 text-xl font-bold text-[#0b1530]">The same calculator as the exam room</h2>
-        <ul className="mt-3 flex list-disc flex-col gap-1.5 pl-5 text-[#41506b]">
-          <li>Click the calculator, then type: digits, + − × ÷ ^ ( ) and Enter all work from the keyboard.</li>
-          <li>DEG and RAD switch the angle unit. Check it before any trigonometry.</li>
-          <li>Ans reuses your last answer; S⇔D turns a decimal into a fraction when it is one.</li>
-          <li>EXP enters ×10^ for standard form: 3 EXP 4 is 30 000.</li>
-        </ul>
-      </Panel>
-    </div>
   );
 }

@@ -5,8 +5,9 @@ import { prisma } from "@/lib/db";
 import { addTally, ladderState, levelFor, masteryOf, type RungState } from "./marking";
 import { outlineOf } from "./questions";
 import type { OpenSuite } from "./suite";
-import { inYears, topicsOf, type MypYear } from "./suite-tree";
-import { ANGLES, MYP_CRITERIA, type Tally } from "./types";
+import { inTier, inYears, mockInTier, topicsOf, type MypYear } from "./suite-tree";
+import { profileFor } from "./subjects";
+import { ANGLES, type Tally } from "./types";
 
 /**
  * Everything the suite hub shows, in one pass, as plain JSON for the client:
@@ -51,6 +52,8 @@ export type MockView = {
   minutes: number;
   summary: string;
   year: MypYear | null;
+  /** The Level up (Elite) section. */
+  elite: boolean;
   questions: number;
   marks: number;
   inProgress: { id: string; endsAt: string } | null;
@@ -60,7 +63,11 @@ export type MockView = {
 export type CriterionView = { key: string; name: string; got: number; max: number; level: number | null; band: string | null };
 
 export type Dashboard = {
+  /** The pool's subject ("Mathematics", "Biology"…): criterion names, tasks and keys follow it. */
+  subject: string;
   years: number[];
+  /** false: Standard holder (Extended-only topics, questions and mocks are hidden). */
+  extended: boolean;
   family: OpenSuite["family"];
   until: string | null;
   topics: TopicView[];
@@ -79,7 +86,7 @@ const MAY_EXAMS = Date.UTC(2027, 4, 10);
 export async function suiteDashboard(userId: string, open: OpenSuite): Promise<Dashboard> {
   const poolId = open.pool.id;
   const [outline, marks, attempts, sittings] = await Promise.all([
-    outlineOf(poolId, open.years),
+    outlineOf(poolId, open.years, open.extended),
     prisma.resMark.findMany({
       where: { userId, question: { productId: poolId } },
       select: { questionId: true, best: true, max: true },
@@ -99,7 +106,7 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
 
   const topics: TopicView[] = [];
   for (const ref of topicsOf(open.suite)) {
-    if (!inYears(ref.topic.year, open.years)) continue;
+    if (!inYears(ref.topic.year, open.years) || !inTier(ref.topic.extended, open.extended)) continue;
     const here = outline.filter((q) => q.topic === ref.path);
     const bank = here.filter((q) => q.mode === "bank");
     const ladderQs = here.filter((q) => q.mode === "ladder");
@@ -158,7 +165,7 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
   }));
 
   const mocks: MockView[] = open.suite.mocks
-    .filter((mock) => inYears(mock.year, open.years))
+    .filter((mock) => inYears(mock.year, open.years) && mockInTier(mock.tier, open.extended))
     .map((mock) => {
       const qs = outline.filter((q) => q.mode === "paper" && q.mock === mock.key);
       const sitting = sittings.find((s) => s.mock === mock.key);
@@ -168,6 +175,7 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
         minutes: mock.minutes,
         summary: mock.summary,
         year: mock.year,
+        elite: mock.elite,
         questions: qs.length,
         marks: 0,
         inProgress: sitting ? { id: sitting.id, endsAt: sitting.endsAt.toISOString() } : null,
@@ -181,7 +189,7 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
   // Criterion levels from the last 40 sittings of any kind, so they follow current form.
   const tally: Tally = {};
   for (const a of attempts.slice(0, 40)) addTally(tally, a.byCriterion);
-  const criteria: CriterionView[] = Object.entries(MYP_CRITERIA)
+  const criteria: CriterionView[] = Object.entries(profileFor(open.pool.subject).criteria)
     .filter(([key]) => /^[A-D]$/.test(key))
     .map(([key, name]) => {
       const row = tally[key] ?? { got: 0, max: 0 };
@@ -197,7 +205,9 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
   };
 
   return {
+    subject: profileFor(open.pool.subject).subject,
     years: open.years,
+    extended: open.extended,
     family: open.family,
     until: open.until?.toISOString() ?? null,
     topics,

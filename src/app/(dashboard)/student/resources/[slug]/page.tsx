@@ -29,6 +29,7 @@ import { questionsOf, toView } from "@/lib/resources/questions";
 import { renderRich } from "@/lib/resources/rich";
 import { openSuite } from "@/lib/resources/suite";
 import { suiteDashboard } from "@/lib/resources/suite-dashboard";
+import { upgradedPrice, upgradeFor } from "@/lib/resources/upgrade";
 import { yearsLabel } from "@/lib/resources/suite-tree";
 import { KIND_LABEL, type CatalogueItem } from "@/lib/resources/types";
 import { loginPath } from "@/lib/return-to";
@@ -84,18 +85,21 @@ export default async function ResourceWorkspace({ params, searchParams }: Props)
     if (open.years.length > 0) {
       const dash = await suiteDashboard(user.id, open);
       return (
-        <div className="@container flex flex-col gap-6">
-          <PageTitle
-            eyebrow={`${yearsLabel(open.years)} · Extended Mathematics`}
-            title={item.title.split(":")[0]}
-            lede={open.until ? `Yours until ${until(open.until)}.` : "Yours, with no end date."}
-            actions={
-              <Link href="/student/resources/" {...studentButton("ghost")}>
-                <ArrowLeft aria-hidden className="size-4" />
+        <div className="@container flex flex-col gap-4">
+          <header className="flex flex-wrap items-center gap-x-4 gap-y-2 [html[data-ibg-focus]_&]:hidden">
+            <div className="min-w-0 flex-1">
+              <Link href="/student/resources/" className="inline-flex items-center gap-1 text-[13px] font-semibold hover:underline" style={{ color: "var(--ac-ink-3)" }}>
+                <ArrowLeft aria-hidden className="size-3.5" />
                 My resources
               </Link>
-            }
-          />
+              <h1 className="font-['Plus_Jakarta_Sans',sans-serif] text-2xl font-extrabold tracking-tight sm:text-[1.75rem]" style={{ color: "var(--ac-ink)" }}>
+                {item.title.split(":")[0]}
+              </h1>
+            </div>
+            <span className="rounded-full px-3 py-1 text-[13px] font-semibold" style={{ background: "var(--ac-surface-2)", color: "var(--ac-ink-2)" }}>
+              {yearsLabel(open.years)} · {open.until ? `Yours until ${until(open.until)}` : "Yours, no end date"}
+            </span>
+          </header>
           {query.welcome === "1" && (
             <div role="status" className="flex items-start gap-3 rounded-[var(--ac-radius)] px-4 py-3.5" style={{ background: "var(--ac-ok-50)", color: "var(--ac-ok)" }}>
               <CircleCheck aria-hidden className="mt-0.5 size-5 shrink-0" />
@@ -261,8 +265,9 @@ async function Workspace({
     );
   }
 
-  // The pass opens everything: list it all, each one a click away.
-  const everything = (await listCatalogue()).filter((other) => other.kind !== "pass");
+  // The pass opens everything, a bundle what it includes: list them, each one a click away.
+  const includes = item.kind === "bundle" ? (details.includes ?? []) : null;
+  const everything = (await listCatalogue()).filter((other) => (includes ? includes.includes(other.slug) : other.kind !== "pass" && other.kind !== "bundle"));
   return (
     <ul className="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3">
       {everything.map((other) => (
@@ -302,8 +307,10 @@ async function Locked({
 }) {
   // Tutors buy for themselves or a class; pay links are a student's way to have a parent pay.
   const askParent = user.accountType !== "tutor";
+  // Holding Standard maths? Extended is priced as the difference, ending when Standard does.
+  const upgrade = await upgradeFor(user.id, item).catch(() => null);
   const [prices, options, payLinks] = await Promise.all([
-    offeredPricesFor([item]),
+    offeredPricesFor([upgradedPrice(item, upgrade)]),
     currencyOptions(),
     askParent ? payLinksFor(user, item.slug).catch(() => []) : Promise.resolve([]),
   ]);
@@ -366,6 +373,16 @@ async function Locked({
           </p>
         </Paper>
         <div className="@4xl:sticky @4xl:top-4">
+          {upgrade && (
+            <p
+              role="note"
+              className="mb-3 rounded-[var(--ac-radius)] px-4 py-3 text-[14px] font-semibold"
+              style={{ background: "var(--ac-ok-50)", color: "var(--ac-ok)" }}
+            >
+              Upgrade price: you hold {upgrade.fromTitle}, so you pay only the difference. Extended then runs
+              {upgrade.until ? ` until ${until(upgrade.until)}` : " with no end date"}, the same as your Standard access.
+            </p>
+          )}
           <BuyCard
             slug={item.slug}
             askParent={askParent ? "#ask-parent" : undefined}

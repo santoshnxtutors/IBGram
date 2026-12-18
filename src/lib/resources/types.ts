@@ -18,7 +18,7 @@ export function accessLabel(days: number): string {
   return plural(days, "day");
 }
 
-export const RESOURCE_KINDS = ["mock", "practice", "bank", "toolkit", "planner", "pass", "suite"] as const;
+export const RESOURCE_KINDS = ["mock", "practice", "bank", "toolkit", "planner", "pass", "suite", "bundle"] as const;
 export type ResourceKind = (typeof RESOURCE_KINDS)[number];
 
 /** "bank": a suite's browsable question bank, checked one question at a time. */
@@ -54,7 +54,7 @@ export const RUNGS = [
 export const UNLOCK_AT = 0.8;
 export const RUNG5_MINUTES = 25;
 
-export type PartKind = "num" | "mcq" | "expr" | "self";
+export type PartKind = "num" | "mcq" | "expr" | "self" | "chem";
 
 /** How the importer recomputes a numeric answer instead of trusting it. */
 export type Check = { eval: string; x: number } | { zeros: string } | { values: string[] };
@@ -79,6 +79,10 @@ export type Part = {
   /** expr: the expected expression in x. */
   expr?: string;
   form?: "factorised" | "expanded" | null;
+  /** chem: the expected formula or equation, or several accepted ones ("2H2 + O2 -> 2H2O"). Charges with ^ or superscripts. */
+  chem?: string | string[];
+  /** chem: state symbols must be right too. */
+  states?: boolean;
   /** "M1 Substitutes x = 3", "A1 −2". Codes carry the marks. */
   scheme?: string[];
   solution?: string;
@@ -107,6 +111,8 @@ export type Question = {
   skillPath?: string | null;
   mock?: string | null;
   year?: number | null;
+  /** Past-paper pattern id (patterns.ts). */
+  pattern?: string | null;
 };
 
 /** What a browser may hold before marking. */
@@ -215,6 +221,10 @@ export type ProductDetails = {
   years?: number[];
   /** Suites: the slug of the product that holds the questions, when this one only sells a year of it. */
   pool?: string;
+  /** Suites selling a pool (MYP maths): "standard" opens everything but Extended-only topics, questions and mocks. */
+  tier?: "standard";
+  /** Bundles: the slugs of the products this one opens (one purchase, one grant, many products). */
+  includes?: string[];
 };
 
 export type CatalogueItem = {
@@ -248,6 +258,7 @@ export const KIND_LABEL: Record<ResourceKind, string> = {
   planner: "Planner",
   pass: "All-access pass",
   suite: "Complete course",
+  bundle: "Bundle",
 };
 
 export function scopeFor(product: { kind: string; slug: string }): string {

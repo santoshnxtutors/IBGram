@@ -50,12 +50,15 @@ export function TeamBuyCard({
   const [apply, setApply] = useState<string | null>(null);
 
   const usd = plan ? quote(singleUsd, plan.key, seats, overrides) : null;
+  // Plain values, not the quote object: a new object every render would re-run the effect, whose answer re-renders: a request loop.
+  const usdPlan = usd?.plan;
+  const usdSeats = usd?.seats;
 
   useEffect(() => {
-    if (!usd) return;
+    if (!usdPlan || !usdSeats) return;
     let live = true;
     const timer = setTimeout(() => {
-      licenseQuoteAction(slug, usd.plan, usd.seats, currency)
+      licenseQuoteAction(slug, usdPlan, usdSeats, currency)
         .then((q) => {
           if (!live) return;
           // A local currency with no rate today: back to dollars, as the tutor payment form does.
@@ -68,7 +71,7 @@ export function TeamBuyCard({
       live = false;
       clearTimeout(timer);
     };
-  }, [slug, currency, usd?.plan, usd?.seats, usd, unpriceable]);
+  }, [slug, currency, usdPlan, usdSeats, unpriceable]);
 
   if (!plan) return null;
 
@@ -97,7 +100,7 @@ export function TeamBuyCard({
       return setBusy(false);
     }
     if (!result.ok) {
-      if ("signIn" in result && result.signIn) return void (window.location.href = result.signIn);
+      if ("signIn" in result && result.signIn) return window.location.assign(result.signIn);
       if ("repriced" in result && result.repriced) setPrice(result.repriced);
       if ("apply" in result && result.apply) setApply(result.apply);
       setError(result.error);

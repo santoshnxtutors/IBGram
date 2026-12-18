@@ -1,5 +1,7 @@
 import { evaluate, parse, type Node } from "@/lib/studio/maths";
 
+import { compareChem, prettyChem, type ChemMark } from "./chem";
+
 import {
   RUNGS,
   UNLOCK_AT,
@@ -75,7 +77,7 @@ export function valueOf(text: string): number | null {
 
 /** "4 s", "12 cm^2", "5 m/s" -> the number. Never strips pi or e. */
 function withoutUnit(text: string): string {
-  return text.replace(/\s*[a-z]+\^?\d?(?:\s*\/\s*[a-z]+\^?\d?)?\s*$/i, (unit) =>
+  return text.replace(/\s*[a-zµμω°]+\^?\d?(?:\s*\/\s*[a-zµμω°]+\^?\d?)?\s*$/i, (unit) =>
     /^(?:pi|e)$/i.test(unit.trim()) ? unit : "",
   );
 }
@@ -99,9 +101,20 @@ function mixedNumber(piece: string): number | null {
  * "(2, 3)", "4 s", "2 ± √3". Null when any piece is not a number: a
  * half-read answer must not score.
  */
+const SUPER = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+
 export function parseNumbers(raw: string): number[] | null {
-  let text = normaliseMaths(raw).toLowerCase();
+  // "3.2 × 10⁻³": a superscript power of ten, as the science keys or a phone keyboard type it.
+  const spaced = raw
+    // "250 000", "1 250 000": spaces (or thin spaces) between groups of three are thousands, not two numbers.
+    .replace(/(\d)[ \u00a0\u2009\u202f](?=\d{3}(?!\d))/g, "$1")
+    .replace(/(\d)[ \u00a0\u2009\u202f](?=\d{3}(?!\d))/g, "$1")
+    // "×1500", "x 400": a magnification written with its times sign.
+    .replace(/^\s*[×x]\s*(?=\d)/i, "");
+  const powers = spaced.replace(/10\s*([⁻⁺]?)([⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, (_m, sign: string, digits: string) => `10^(${sign === "⁻" ? "-" : ""}${[...digits].map((c) => SUPER.indexOf(c)).join("")})`);
+  let text = normaliseMaths(powers).toLowerCase();
   text = text
+    .replace(/(\d),(\d{3})(?!\d)/g, "$1$2")
     .replace(/(\d),(\d{3})(?!\d)/g, "$1$2")
     // Standard form as typed: "7.5e7", "7.5 x 10^7" (the parser would read e and x as letters).
     .replace(/(\d)e([+-]?\d+)/g, "$1*10^($2)")
@@ -138,9 +151,74 @@ export function toleranceFor(expected: number): number {
   return 0.5 * 10 ** (Math.floor(Math.log10(Math.abs(expected))) - 2) * (1 + 1e-9);
 }
 
+/** A unit as compared: no spaces, powers as plain digits ("m/s²", "m/s^2" -> "m/s2"), common words to symbols. */
+function unitKey(unit: string): string {
+  const words: Record<string, string> = { degrees: "°", degree: "°", deg: "°", seconds: "s", second: "s", sec: "s", secs: "s", metres: "m", meters: "m", metre: "m", meter: "m", "m/s/s": "m/s2",
+    years: "year", yrs: "year", yr: "year", y: "year", hours: "h", hour: "h", hrs: "h", hr: "h", minutes: "min", mins: "min", minute: "min",
+    days: "day", weeks: "week", months: "month", people: "person", cents: "cent",
+    l: "L", litre: "L", litres: "L", liter: "L", liters: "L", ml: "mL", millilitre: "mL", millilitres: "mL", milliliter: "mL", milliliters: "mL",
+    grams: "g", gram: "g", kilograms: "kg", kilogram: "kg", kilometres: "km", kilometers: "km", centimetres: "cm", centimeters: "cm",
+    millimetres: "mm", millimeters: "mm", micrometres: "µm", micrometers: "µm", microns: "µm", micron: "µm", micrograms: "µg", microgram: "µg",
+    nanometres: "nm", nanometers: "nm" };
+  const plain = unit
+    .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]/g, (c) => "0123456789-"["⁰¹²³⁴⁵⁶⁷⁸⁹⁻".indexOf(c)])
+    // "cells per cm²" is "cells/cm²"; "um" and "ug" are µm and µg typed without the µ key.
+    .replace(/\s*\bper\b\s*/gi, "/")
+    .replace(/(^|\/)u(?=(?:m|g|l|L|mol|s)(?:$|[\/\d^]))/g, "$1µ")
+    .replace(/\^\(?(-?\d)\)?/g, "$1")
+    // "m s-2" is "m/s2" and "mol dm-3" is "mol/dm3": a negative power after a space divides.
+    .replace(/[\s·]+([a-zA-Zµμ]+)-(\d)/g, (_, u: string, n: string) => "/" + u + (n === "1" ? "" : n))
+    .replace(/^([a-zA-Zµμ]+)-(\d)$/, (_, u: string, n: string) => "/" + u + (n === "1" ? "" : n))
+    .replace(/[\s·]/g, "")
+    .replace(/μ/g, "µ");
+  const low = plain.toLowerCase();
+  return words[low] ?? (low.length > 3 && words[low.replace(/s$/, "")] ? words[low.replace(/s$/, "")] : plain);
+}
+
+/** "cells/cm2" and "/cm2" are the same rate: the counted thing (cells, bacteria) may be left out. */
+function countless(key: string): string {
+  const noun = /^([a-z]{3,})\//i.exec(key)?.[1];
+  return noun && !/^(?:mol|min|day|year|week|month|cent|person)$/i.test(noun) ? key.slice(noun.length) : key;
+}
+
+/** The unit typed after the last figure of an answer, if any: "5 m/s" -> "m/s", and the answer before it. */
+function typedUnit(given: string): { unit: string; body: string } {
+  // "3 cm^2", "3 cm2", "9.8 m s^-2": a power written straight after a unit belongs to the unit, so it
+  // is kept out of the number. "6e2", "3E-5", "sqrt3" and "3x2" stay as they are.
+  const raised = given.replace(/(^|[\s\d)/·])([a-zA-Zµμ]+)(?:\^\(?(-?\d)\)?|(-?\d))(?![\d.])/g,
+    (whole, before: string, word: string, power?: string, bare?: string) =>
+      /^(?:e|x|sqrt|cbrt|root|log|ln|sin|cos|tan|pi)$/i.test(word) || !before ? whole : before + word + superscript(power ?? bare ?? ""));
+  // "2.25 × 10⁶ cells per cm²": the number ends at the power of ten, not at the ² of the unit.
+  const probe = raised.replace(/10\s*[⁻⁺]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, "10^(0)");
+  const tail = probe.replace(/^[\s\S]*[0-9)]/, "").trim();
+  if (!tail || !/^[a-zA-Zµμ°Ω%/][\w/^()⁰¹²³⁴⁵⁶⁷⁸⁹⁻·\s°Ωµμ%-]*$/.test(tail)) return { unit: "", body: given };
+  const trimmed = raised.trimEnd();
+  return { unit: tail, body: trimmed.slice(0, trimmed.length - tail.length) };
+}
+
+const SUPERSCRIPT: Record<string, string> = { "-": "⁻", "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹" };
+function superscript(power: string): string {
+  return [...power].map((c) => SUPERSCRIPT[c] ?? c).join("");
+}
+
 export function markNum(part: Part, given: string): { got: number; correct: boolean; note: string | null } {
   const expected = part.answer ?? [];
-  const values = parseNumbers(given);
+  // A unit typed with the answer must be the one asked for: 5 km/h is not 5 m/s.
+  const { unit: typed, body } = part.unit ? typedUnit(given) : { unit: "", body: given };
+  let unitNote: string | null = null;
+  if (typed && part.unit && unitKey(typed) !== unitKey(part.unit) && countless(unitKey(typed)) !== countless(unitKey(part.unit))) {
+    if (unitKey(typed).toLowerCase() !== unitKey(part.unit).toLowerCase()) {
+      return { got: 0, correct: false, note: `The answer is asked for in ${part.unit}, and you wrote ${typed}.` };
+    }
+    unitNote = `Write the unit as ${part.unit}: capitals matter in units.`;
+  }
+  // The right unit, typed: the number is read without it ("3600 cells per mm³").
+  let values = parseNumbers(body);
+  // "93,144" for two answers is two numbers, not ninety-three thousand: a comma before three
+  // digits reads as a thousands separator only when one number is asked for.
+  if (values && values.length < expected.length && /\d,\d{3}(?!\d)/.test(body)) {
+    values = parseNumbers(body.replace(/(\d),(?=\d{3}(?!\d))/g, "$1, ")) ?? values;
+  }
   if (!values || expected.length === 0) {
     return { got: 0, correct: false, note: given.trim() ? "We could not read that as a number." : null };
   }
@@ -171,7 +249,9 @@ export function markNum(part: Part, given: string): { got: number; correct: bool
   const correct = matched === expected.length && extras === 0;
   const note =
     correct || matched === 0
-      ? null
+      ? correct
+        ? unitNote
+        : null
       : extras > 0
         ? "That answer has a value that does not fit. Each extra value costs a mark."
         : `${matched} of ${expected.length} values found.`;
@@ -236,6 +316,26 @@ function hasBracketedSum(node: Node): boolean {
 
 const SAMPLES = [-2.7, -1.3, -0.4, 0.6, 1.7, 2.9, 4.1];
 
+/**
+ * A formula or equation. Full marks when right. A part worth 2 or more loses
+ * one mark for wrong state symbols (when asked for), a whole multiple of the
+ * coefficients, or the right formulae unbalanced.
+ */
+export function markChem(part: Part, given: string): { got: number; correct: boolean; note: string | null } {
+  if (!given.trim()) return { got: 0, correct: false, note: null };
+  const keys = Array.isArray(part.chem) ? part.chem : part.chem ? [part.chem] : [];
+  const rank: Record<ChemMark["level"], number> = { full: 4, states: 3, multiple: 2, species: 1, none: 0 };
+  let best: ChemMark = { level: "none", note: null };
+  for (const key of keys) {
+    const mark = compareChem(given, key, { states: part.states });
+    if (rank[mark.level] > rank[best.level] || (rank[mark.level] === rank[best.level] && !best.note)) best = mark;
+    if (mark.level === "full") break;
+  }
+  if (best.level === "full") return { got: part.marks, correct: true, note: null };
+  if (best.level !== "none" && part.marks >= 2) return { got: part.marks - 1, correct: false, note: best.note };
+  return { got: 0, correct: false, note: best.note };
+}
+
 export function markExpr(part: Part, given: string): { got: number; correct: boolean; note: string | null } {
   if (!given.trim() || !part.expr) return { got: 0, correct: false, note: null };
   let student: Node;
@@ -292,7 +392,9 @@ export function markPart(part: Part, given: string, ticked: number[] = []): Part
         ? markMcq(part, given)
         : part.kind === "expr"
           ? markExpr(part, given)
-          : { got: 0, correct: false, note: null };
+          : part.kind === "chem"
+            ? markChem(part, given)
+            : { got: 0, correct: false, note: null };
 
   const scheme = schemeItems(part.scheme);
   // Method marks need an attempt: a blank box cannot claim working it does not show.
@@ -335,6 +437,7 @@ function expectedText(part: Part): string | null {
   }
   if (part.kind === "mcq") return part.options?.[part.correct ?? -1] ?? null;
   if (part.kind === "expr") return part.expr ?? null;
+  if (part.kind === "chem") return prettyChem((Array.isArray(part.chem) ? part.chem[0] : part.chem) ?? "") || null;
   return null;
 }
 
