@@ -1,4 +1,6 @@
 ﻿import React from "react";
+import { searchH1, seeAlsoLinks } from "@/lib/seo/search-targets";
+import { SeeAlsoLinks } from "@/components/seo/SeeAlsoLinks";
 import type { Metadata } from "next";
 import { GeneratedPageRenderer } from "@/components/generated-pages/GeneratedPageRenderer";
 import { getDbGeneratedSeoPageByPath } from "@/lib/cms/generated-pages-db";
@@ -48,10 +50,10 @@ export default async function CPPage() {
       <section className="relative w-full pt-12 pb-12 flex flex-col items-center justify-center text-center px-4">
         <div className="max-w-4xl mx-auto flex flex-col items-center space-y-4 md:space-y-6">
           <span className="inline-flex items-center px-4 py-1.5 text-xs font-bold text-primary bg-primary/10 rounded-full">
-            Ages 16â€“19
+            Ages 16–19
           </span>
           <h1 className="text-4xl md:text-[3.5rem] leading-[1.1] font-extrabold tracking-tight text-foreground">
-            Career-related Programme (CP)
+            {searchH1("/programmes/cp/", "Career-related Programme (CP)")}
           </h1>
           <h2 className="text-xl md:text-2xl font-medium text-muted-foreground max-w-2xl">
             Professional CP Tutoring for Career Excellence
@@ -59,6 +61,7 @@ export default async function CPPage() {
           <p className="text-lg text-muted-foreground/80 max-w-3xl leading-relaxed">
             The CP blends DP academic courses with career-related study. Our expert tutors help you balance these paths and excel in the Reflective Project and core components.
           </p>
+          <SeeAlsoLinks links={seeAlsoLinks("/programmes/cp/")} />
           
           <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
             <Link href="/tutors">
@@ -86,10 +89,10 @@ export default async function CPPage() {
               <CheckCircle className="w-5 h-5 text-primary" /> CP Core
             </h4>
             <ul className="space-y-2 text-sm text-muted-foreground">
-              <li>â€¢ Personal and professional skills</li>
-              <li>â€¢ Service learning</li>
-              <li>â€¢ Language development</li>
-              <li>â€¢ Reflective project</li>
+              <li>• Personal and professional skills</li>
+              <li>• Service learning</li>
+              <li>• Language development</li>
+              <li>• Reflective project</li>
             </ul>
           </div>
           

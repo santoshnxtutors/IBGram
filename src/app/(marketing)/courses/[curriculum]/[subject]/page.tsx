@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { GeneratedPageRenderer } from "@/components/generated-pages/GeneratedPageRenderer";
 import { getDbGeneratedSeoPageByPath } from "@/lib/cms/generated-pages-db";
 import { getGeneratedPageForRoute } from "@/lib/generated-pages/routes";
@@ -120,5 +121,8 @@ export default async function CoursePage({ params }: CourseProps) {
     );
   }
 
+  // Nothing anywhere for this subject: a 404, not a generic page that Search Console files as a
+  // soft 404. Every sitemap course URL has a store page or static content (checked 18 Dec 2026).
+  if (!dbPage) notFound();
   return <CoursePageClient visibleTutors={visibleTutors ?? undefined} />;
 }

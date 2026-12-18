@@ -1,4 +1,6 @@
 ﻿import React from "react";
+import { searchH1, seeAlsoLinks } from "@/lib/seo/search-targets";
+import { SeeAlsoLinks } from "@/components/seo/SeeAlsoLinks";
 import type { Metadata } from "next";
 import { ProgrammeSection } from "@/components/programmes/ProgrammeSection";
 import { GraduationCap, BookOpen, ScrollText, Target, ArrowRight } from "lucide-react";
@@ -48,10 +50,10 @@ export default async function PYPPage() {
       <section className="relative w-full pt-12 pb-12 flex flex-col items-center justify-center text-center px-4">
         <div className="max-w-4xl mx-auto flex flex-col items-center space-y-4 md:space-y-6">
           <span className="inline-flex items-center px-4 py-1.5 text-xs font-bold text-primary bg-primary/10 rounded-full">
-            Ages 3â€“12
+            Ages 3–12
           </span>
           <h1 className="text-4xl md:text-[3.5rem] leading-[1.1] font-extrabold tracking-tight text-foreground">
-            Primary Years Programme (PYP)
+            {searchH1("/programmes/pyp/", "Primary Years Programme (PYP)")}
           </h1>
           <h2 className="text-xl md:text-2xl font-medium text-muted-foreground max-w-2xl">
             Expert PYP Tutoring for Early Inquirers
@@ -59,6 +61,7 @@ export default async function PYPPage() {
           <p className="text-lg text-muted-foreground/80 max-w-3xl leading-relaxed">
             The PYP builds conceptual understanding in young learners. Our specialist tutors provide personalized support to foster your child&apos;s curiosity and academic growth.
           </p>
+          <SeeAlsoLinks links={seeAlsoLinks("/programmes/pyp/")} />
           
           <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
             <Link href="/tutors">

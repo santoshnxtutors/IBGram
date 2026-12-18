@@ -1,4 +1,6 @@
 import { ResourcesGrid } from "@/components/home/ResourcesGrid";
+import { searchH1, seeAlsoLinks } from "@/lib/seo/search-targets";
+import { SeeAlsoLinks } from "@/components/seo/SeeAlsoLinks";
 import Link from "next/link";
 import { HeroHighlights } from "@/components/shared/HeroHighlights";
 import { BookDemoButton } from "@/components/booking/BookDemoButton";
@@ -82,11 +84,12 @@ export function MumbaiSeoLanding({
                   {placeLine}
                 </p>
                 <h1 className="max-w-5xl text-4xl font-extrabold leading-[1.05] tracking-tight text-foreground md:text-6xl">
-                  {page.h1}
+                  {searchH1(page.path, page.h1)}
                 </h1>
                 <p className="max-w-2xl text-base font-medium leading-relaxed text-muted-foreground md:text-xl">
                   {content.heroIntro}
                 </p>
+                <SeeAlsoLinks links={seeAlsoLinks(page.path)} />
               </div>
               <div className="grid w-fit gap-3 pt-2 sm:grid-cols-2 sm:items-center">
                 <BookDemoButton

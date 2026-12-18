@@ -29,6 +29,7 @@ import { getIncludedSitemapEntries } from "@/lib/seo/seo-db";
 import { absoluteUrl } from "@/lib/seo/slug-utils";
 import { dedupeSitemapUrls, normalizeCanonicalUrl, shouldIncludeInSitemap } from "@/lib/seo/sitemap-policy";
 import { getSectionedSitemapEntries } from "./sitemap";
+import { searchTarget } from "./search-targets";
 
 export type SitemapEntry = MetadataRoute.Sitemap[number];
 
@@ -107,10 +108,17 @@ export const SITEMAP_FILE_LABELS: Record<SitemapFile, string> = {
  */
 const SITEWIDE_LASTMOD = "2026-12-10";
 
-/** The entry's own lastmod when it is newer than the last sitewide change, else that change. */
-function effectiveLastmod(own: SitemapEntry["lastModified"]): NonNullable<SitemapEntry["lastModified"]> {
+/**
+ * Pages in search-targets.json got new titles, H1s or owner links on this date: about 4,400 of
+ * 10,400, so the sitewide floor stays put and only they move.
+ */
+const SEARCH_TARGETS_LASTMOD = "2026-12-18";
+
+/** The entry's own lastmod when it is newer than the last change that touched it, else that change. */
+function effectiveLastmod(own: SitemapEntry["lastModified"], url: string): NonNullable<SitemapEntry["lastModified"]> {
+  const floor = searchTarget(url) ? SEARCH_TARGETS_LASTMOD : SITEWIDE_LASTMOD;
   const date = isoDate(own);
-  return own && date && date > SITEWIDE_LASTMOD ? own : SITEWIDE_LASTMOD;
+  return own && date && date > floor ? own : floor;
 }
 
 export const sitemapFilePath = (file: SitemapFile): string => `/sitemap-${file}.xml`;
@@ -227,7 +235,7 @@ export async function getSitemapSections(): Promise<Record<SitemapFile, Metadata
       rows.push({
         ...entry,
         url,
-        lastModified: effectiveLastmod(override?.lastmod ?? entry.lastModified),
+        lastModified: effectiveLastmod(override?.lastmod ?? entry.lastModified, url),
         ...(override?.changefreq
           ? { changeFrequency: override.changefreq as SitemapEntry["changeFrequency"] }
           : {}),

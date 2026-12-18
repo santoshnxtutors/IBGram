@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { IgcseTutorAvailabilityPage } from "@/components/tutors/IgcseTutorAvailabilityPage";
-import { buildIgcseTutorMetadataTitle, getIgcsePlaceName, getIgcseTutorCityPage } from "@/lib/tutors/igcse-route-helpers";
+import { buildIgcseTutorMetadataTitle, getIgcsePlaceName, getIgcseSubjectSlugs, getIgcseTutorCityPage } from "@/lib/tutors/igcse-route-helpers";
 import { GeneratedPageRenderer } from "@/components/generated-pages/GeneratedPageRenderer";
 import { getDbGeneratedSeoPageByPath } from "@/lib/cms/generated-pages-db";
 import { getGeneratedPageForRoute, withSiblingLinks } from "@/lib/generated-pages/routes";
@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: IgcseTutorSubjectProps): Prom
   if (localPage) return buildGeneratedMetadata(localPage);
 
   const page = getIgcseTutorCityPage(citySlug);
-  if (!page) notFound();
+  if (!page || !getIgcseSubjectSlugs().includes(subjectSlug)) notFound();
   const subjectName = getIgcsePlaceName(page.citySlug, subjectSlug, "subject");
 
   return withGscKeywords<Metadata>({
@@ -44,7 +44,8 @@ export default async function IgcseTutorSubjectPage({ params }: IgcseTutorSubjec
   if (localPage) return <GeneratedPageRenderer page={withSiblingLinks(localPage)} />;
 
   const page = getIgcseTutorCityPage(citySlug);
-  if (!page) notFound();
+  // Only the subjects the sitemap lists: any other slug was a 200 soft 404.
+  if (!page || !getIgcseSubjectSlugs().includes(subjectSlug)) notFound();
 
   const subjectName = getIgcsePlaceName(page.citySlug, subjectSlug, "subject");
   return <IgcseTutorAvailabilityPage page={page} pageType="subject" placeName={`${subjectName} in ${page.cityName}`} subjectSlug={subjectSlug} />;

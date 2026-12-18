@@ -98,6 +98,7 @@ export default async function SaudiHubChildPage({ params }: PageProps) {
   return (
     <CountryLanding
       page={toCountrySeoPage(page)}
+      path={page.path}
       tutors={tutors}
       reviews={reviews ?? undefined}
       schema={buildSaudiSeoSchema(page)}

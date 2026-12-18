@@ -29,7 +29,7 @@ export type ResponseBand = {
   label: string;
   count: number;
   tone: "ok" | "warn" | "danger" | "idle";
-  /** Share of the measured total, 0â€“1. Null when nothing is measured. */
+  /** Share of the measured total, 0–1. Null when nothing is measured. */
   share: number | null;
   href: string;
 };

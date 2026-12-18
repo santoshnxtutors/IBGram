@@ -1,4 +1,6 @@
 import { Metadata } from "next";
+import { searchH1, seeAlsoLinks } from "@/lib/seo/search-targets";
+import { SeeAlsoLinks } from "@/components/seo/SeeAlsoLinks";
 import Link from "next/link";
 import { ArrowRight, BookOpen, CalendarClock, CheckCircle2, Laptop, Target, Users } from "lucide-react";
 import { Hero } from "@/components/home/Hero";
@@ -177,13 +179,16 @@ export default async function IGCSEPage() {
 
       <Hero
         badge="Cambridge IGCSE · Pearson Edexcel International GCSE"
-        title="Verified IGCSE tutors matched by subject, board and lesson mode"
+        title={searchH1("/igcse/", "Verified IGCSE tutors matched by subject, board and lesson mode")}
         intro="Find IGCSE tutoring that fits your child's exam route: Cambridge or Pearson Edexcel, Core or Extended, Grade 9 foundations or Grade 10 finals. IB Gram is an independent platform helping families across 15+ countries compare verified subject specialists by paper style, syllabus code and examiner familiarity. Online lessons run in your time zone, with home and hybrid options where tutors are local."
         trustFocus="Cambridge and Edexcel IGCSE exams"
         panelHeading="Support built around how IGCSE students are actually examined"
         items={HERO_ITEMS}
         defaultCurriculum="IGCSE"
       />
+      <div className="container mx-auto px-4 md:px-6">
+        <SeeAlsoLinks links={seeAlsoLinks("/igcse/")} />
+      </div>
 
       <ResourcesGrid topic="IGCSE" />
 

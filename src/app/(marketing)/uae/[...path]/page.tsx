@@ -101,6 +101,7 @@ export default async function UaeHubChildPage({ params }: PageProps) {
   return (
     <CountryLanding
       page={toCountrySeoPage(page)}
+      path={page.path}
       tutors={tutors}
       reviews={reviews ?? undefined}
       schema={buildUaeSeoSchema(page)}

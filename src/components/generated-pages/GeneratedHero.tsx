@@ -3,6 +3,8 @@ import { HeroHighlights } from "@/components/shared/HeroHighlights";
 import { BookDemoButton } from "@/components/booking/BookDemoButton";
 import { BookDemoCta } from "@/components/booking/BookDemoCta";
 import type { GeneratedSeoPage } from "@/lib/page-generator/types";
+import { searchH1, seeAlsoLinks } from "@/lib/seo/search-targets";
+import { SeeAlsoLinks } from "@/components/seo/SeeAlsoLinks";
 
 /**
  * National pages (/courses/*, /programmes/*) carry a country as their cityName, so the
@@ -34,13 +36,14 @@ export function GeneratedHero({ page }: { page: GeneratedSeoPage }) {
                 </p>
               )}
               <h1 className="mt-3 text-3xl font-extrabold leading-[1.08] tracking-tight text-foreground md:text-4xl lg:text-5xl">
-                {page.h1}
+                {searchH1(page.canonicalUrl, page.h1)}
               </h1>
               {page.heroSubtitle && (
                 <p className="mt-4 text-base font-medium leading-relaxed text-muted-foreground md:text-lg">
                   {page.heroSubtitle}
                 </p>
               )}
+              <SeeAlsoLinks links={seeAlsoLinks(page.canonicalUrl)} className="mt-4" />
             </div>
 
             <div className="grid w-fit gap-3 pt-1 sm:grid-cols-2 sm:items-center">

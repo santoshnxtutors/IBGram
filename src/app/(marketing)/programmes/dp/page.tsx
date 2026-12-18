@@ -1,4 +1,6 @@
 import React from "react";
+import { searchH1, seeAlsoLinks } from "@/lib/seo/search-targets";
+import { SeeAlsoLinks } from "@/components/seo/SeeAlsoLinks";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
@@ -137,7 +139,7 @@ export default async function DPPage() {
             Ages 16–19 · DP1 and DP2
           </span>
           <h1 className="text-3xl sm:text-4xl md:text-[3.5rem] leading-[1.1] font-extrabold tracking-tight text-foreground">
-            IB Diploma Programme (DP) Tutoring
+            {searchH1("/programmes/dp/", "IB Diploma Programme (DP) Tutoring")}
           </h1>
           <h2 className="text-lg sm:text-xl md:text-2xl font-medium text-muted-foreground max-w-2xl">
             Honest, programme-aware DP support for subjects, IA, EE and TOK
@@ -148,6 +150,7 @@ export default async function DPPage() {
             Knowledge, the Extended Essay and CAS guidance — across Gurugram, Delhi, Noida, Mumbai, Bangalore and
             online.
           </p>
+          <SeeAlsoLinks links={seeAlsoLinks("/programmes/dp/")} />
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-4 w-full sm:w-auto">
             <Link href="/contact-us/" className="w-full sm:w-auto">

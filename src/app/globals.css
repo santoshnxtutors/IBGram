@@ -42,6 +42,7 @@
 @source not "../lib/india-keywords";
 @source not "../lib/saudi-seo";
 @source not "../lib/seo/gsc-queries.json";
+@source not "../lib/seo/search-targets.json";
 @source not "../../scripts";
 
 @import "tw-animate-css";

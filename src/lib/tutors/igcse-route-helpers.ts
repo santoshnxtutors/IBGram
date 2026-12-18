@@ -1,6 +1,24 @@
 import { getCitySeoPageBySlug, getLiveCitySeoPages } from "@/lib/seo/city-pages";
 import { getIgcseCityPageBySlug, getLiveIgcseCityPages } from "@/lib/seo/igcse-city-pages";
 import { getGurgaonLocalPagesByType, getGurgaonLocalPlace } from "@/lib/local-seo/gurgaon";
+import { cambridgeSubjects, edexcelSubjects } from "@/app/(marketing)/igcse/data";
+
+/** The subject slugs /igcse-tutors/<city>/<subject>/ is listed for in the sitemap. */
+export function getIgcseSubjectSlugs(): string[] {
+  return [...new Set([...cambridgeSubjects, ...edexcelSubjects].map((subject) => slugifySubject(subject.subject_title)))];
+}
+
+function slugifySubject(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .replace(/-{2,}/g, "-");
+}
 
 export function getIgcseTutorCityPage(citySlug: string) {
   return getIgcseCityPageBySlug(citySlug);

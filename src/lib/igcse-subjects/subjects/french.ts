@@ -16,7 +16,7 @@ export const french: IgcseSubjectContent = {
     "Edexcel International GCSE French 4FR1 tutor",
     "IGCSE French speaking test preparation",
     "IGCSE French listening paper practice",
-    "passÃ© composÃ© and imparfait tutor for IGCSE",
+    "passé composé and imparfait tutor for IGCSE",
     "French home tutor in Gurugram for IGCSE",
     "IGCSE French tutor in Dubai online",
     "IGCSE French tutor Abu Dhabi and Doha",
@@ -50,10 +50,10 @@ export const french: IgcseSubjectContent = {
       type: "programmes",
       heading: "Grade 9, Grade 10 and Grade 11 Need Different French Work",
       body:
-        "In Grade 9 the useful work is almost entirely habit-building, and it looks dull from the outside. The student needs to stop guessing the gender of a noun and start storing it with the article attached, because every adjective, every past participle with Ãªtre and half the pronoun decisions downstream depend on knowing whether the word is masculine or feminine. Present-tense conjugation of the irregular high-frequency verbs, negation with ne ... pas wrapped correctly around the verb, and adjective position and agreement are worth more in this year than any amount of topic vocabulary.\n\nGrade 10 is where the tense system opens up and most students lose their footing. PassÃ© composÃ© arrives, then imparfait, and the two have to coexist in the same paragraph. Auxiliary choice between avoir and Ãªtre turns into a running problem. Pronouns move in front of the verb and refuse to sit where English puts them. This is the year to build the decision, not just the forms.\n\nGrade 11 is rehearsal and repair. By then the grammar is broadly known and the marks are going somewhere else: mishearing liaison and elision in the listening, running out of ideas in the unprepared half of the speaking, writing three strong sentences and one that falls apart, misjudging tu and vous with an examiner. A tutor at this stage spends more time on recorded conversation and marked past papers than on new content, and should be blunt about which weaknesses are worth fixing in the time left.",
+        "In Grade 9 the useful work is almost entirely habit-building, and it looks dull from the outside. The student needs to stop guessing the gender of a noun and start storing it with the article attached, because every adjective, every past participle with être and half the pronoun decisions downstream depend on knowing whether the word is masculine or feminine. Present-tense conjugation of the irregular high-frequency verbs, negation with ne ... pas wrapped correctly around the verb, and adjective position and agreement are worth more in this year than any amount of topic vocabulary.\n\nGrade 10 is where the tense system opens up and most students lose their footing. Passé composé arrives, then imparfait, and the two have to coexist in the same paragraph. Auxiliary choice between avoir and être turns into a running problem. Pronouns move in front of the verb and refuse to sit where English puts them. This is the year to build the decision, not just the forms.\n\nGrade 11 is rehearsal and repair. By then the grammar is broadly known and the marks are going somewhere else: mishearing liaison and elision in the listening, running out of ideas in the unprepared half of the speaking, writing three strong sentences and one that falls apart, misjudging tu and vous with an examiner. A tutor at this stage spends more time on recorded conversation and marked past papers than on new content, and should be blunt about which weaknesses are worth fixing in the time left.",
       items: [
         "Grade 9: noun gender stored with the article, present tense, negation, adjective agreement",
-        "Grade 10: passÃ© composÃ© against imparfait, avoir and Ãªtre, pronoun position",
+        "Grade 10: passé composé against imparfait, avoir and être, pronoun position",
         "Grade 11: recorded conversation practice, listening with connected speech, timed writing",
         "Students arriving from CBSE, ICSE or a French-medium school get a bridging plan first",
         "Tier and route decisions raised with the school early, not in the final term",
@@ -102,7 +102,7 @@ export const french: IgcseSubjectContent = {
       type: "verification",
       heading: "What Gets Checked Before a French Tutor Is Matched",
       body:
-        "Fluency in French is claimed constantly and is easy to test, so we test it. Every tutor is asked which routes they have taught, and the answer has to be specific: a candidate who says 'IGCSE French' without being able to say whether that was 0520 or 0501 has told us they have not been close to an entry list. We check identity, qualifications and teaching history against the level claimed.\n\nThen comes the practical task. The tutor is given a real student paragraph containing planted errors - a feminine noun given a masculine adjective, a verb of motion pushed through avoir, a participle left unagreed after Ãªtre, an object pronoun parked after the verb - and asked not only to correct them but to explain each one in a way a fifteen-year-old would accept. Correcting is common. Explaining why, without reciting a rule the student has already heard four times, is not.\n\nA second task is conversational. The tutor runs an unscripted five minutes with a nervous speaker, and we listen for whether they can keep it going without switching into English at the first pause, and whether they can grade their own speed. We also ask what they would do with a student whose French comes from Quebec, Abidjan or Casablanca, because dismissing that French as wrong is a fast way to lose a student who already speaks the language.",
+        "Fluency in French is claimed constantly and is easy to test, so we test it. Every tutor is asked which routes they have taught, and the answer has to be specific: a candidate who says 'IGCSE French' without being able to say whether that was 0520 or 0501 has told us they have not been close to an entry list. We check identity, qualifications and teaching history against the level claimed.\n\nThen comes the practical task. The tutor is given a real student paragraph containing planted errors - a feminine noun given a masculine adjective, a verb of motion pushed through avoir, a participle left unagreed after être, an object pronoun parked after the verb - and asked not only to correct them but to explain each one in a way a fifteen-year-old would accept. Correcting is common. Explaining why, without reciting a rule the student has already heard four times, is not.\n\nA second task is conversational. The tutor runs an unscripted five minutes with a nervous speaker, and we listen for whether they can keep it going without switching into English at the first pause, and whether they can grade their own speed. We also ask what they would do with a student whose French comes from Quebec, Abidjan or Casablanca, because dismissing that French as wrong is a fast way to lose a student who already speaks the language.",
       items: [
         "Routes and codes actually taught, named precisely, not 'IGCSE French' in general",
         "Identity, qualifications and teaching history verified against the level claimed",
@@ -138,13 +138,13 @@ export const french: IgcseSubjectContent = {
     },
     {
       type: "intro",
-      heading: "PassÃ© ComposÃ© or Imparfait: the Choice That Decides the Writing Mark",
+      heading: "Passé Composé or Imparfait: the Choice That Decides the Writing Mark",
       body:
-        "Ask a student why they used imparfait and the honest answer is usually that the sentence felt longer. The two past tenses are not interchangeable stylistic options, and examiners notice immediately when a candidate has picked one and stayed there. PassÃ© composÃ© reports a completed event that moves the story on. Imparfait describes the setting, the habit, the ongoing state, the thing that was already happening when the event interrupted it. 'Je regardais la tÃ©lÃ© quand il est arrivÃ©' is not decoration; the choice of each verb carries the meaning.\n\nUnderneath that sits auxiliary choice, which trips up students who thought they had finished learning the tense. Most verbs take avoir. A closed set of movement and change-of-state verbs take Ãªtre, and their past participles then agree with the subject in gender and number, which is why 'elle est allÃ©e' carries an extra e that 'elle a mangÃ©' does not. Reflexive verbs take Ãªtre too. And with avoir, the participle agrees with a direct object only when that object has already appeared before the verb, a rule students meet once in Grade 10 and never revisit.\n\nA good tutor does not re-teach the conjugations. They build the decision: read the sentence, ask what the verb is doing in the narrative, then ask which auxiliary and whether anything has to agree. Fifteen seconds of habit, rehearsed until it is automatic.",
+        "Ask a student why they used imparfait and the honest answer is usually that the sentence felt longer. The two past tenses are not interchangeable stylistic options, and examiners notice immediately when a candidate has picked one and stayed there. Passé composé reports a completed event that moves the story on. Imparfait describes the setting, the habit, the ongoing state, the thing that was already happening when the event interrupted it. 'Je regardais la télé quand il est arrivé' is not decoration; the choice of each verb carries the meaning.\n\nUnderneath that sits auxiliary choice, which trips up students who thought they had finished learning the tense. Most verbs take avoir. A closed set of movement and change-of-state verbs take être, and their past participles then agree with the subject in gender and number, which is why 'elle est allée' carries an extra e that 'elle a mangé' does not. Reflexive verbs take être too. And with avoir, the participle agrees with a direct object only when that object has already appeared before the verb, a rule students meet once in Grade 10 and never revisit.\n\nA good tutor does not re-teach the conjugations. They build the decision: read the sentence, ask what the verb is doing in the narrative, then ask which auxiliary and whether anything has to agree. Fifteen seconds of habit, rehearsed until it is automatic.",
       items: [
-        "Imparfait for background, habit and interrupted action; passÃ© composÃ© for completed events",
-        "The Ãªtre verbs of movement and change of state, plus all reflexives",
-        "Participle agreement with the subject after Ãªtre: 'elle est partie', not 'parti'",
+        "Imparfait for background, habit and interrupted action; passé composé for completed events",
+        "The être verbs of movement and change of state, plus all reflexives",
+        "Participle agreement with the subject after être: 'elle est partie', not 'parti'",
         "Agreement after avoir only when the direct object comes first - the rule students forget",
         "Narration drills where both tenses appear in the same paragraph, as the exam expects",
       ],
@@ -153,10 +153,10 @@ export const french: IgcseSubjectContent = {
       type: "intro",
       heading: "Pronouns, the Subjunctive and the Grammar That Separates Grades",
       body:
-        "Pronoun placement is where French stops behaving like English and students quietly give up. Object pronouns go before the verb, not after it, so 'I see her' becomes 'je la vois'. Then there are two of them and the order is fixed rather than negotiable: me, te, se, nous, vous come first, then le, la, les, then lui and leur, then y, then en. A student who has memorised that list as a chant but cannot produce 'il y en a trois' or 'je le lui ai donnÃ©' under time pressure has not learned it yet.\n\nY and en deserve separate attention because they replace whole phrases rather than single nouns. Y stands in for a place or for a phrase introduced by Ã , en for a quantity or a phrase with de. Students avoid them, and avoidance is visible: writing that never uses en reads as a translation of English and is marked as such.\n\nThe subjunctive is the last piece and the most over-feared. Candidates do not need it everywhere. They need to recognise the triggers - il faut que, bien que, pour que, vouloir que, expressions of doubt and emotion - and to deploy two or three confidently rather than sprinkling half-formed attempts across a page. Two correct subjunctives beat six guesses.",
+        "Pronoun placement is where French stops behaving like English and students quietly give up. Object pronouns go before the verb, not after it, so 'I see her' becomes 'je la vois'. Then there are two of them and the order is fixed rather than negotiable: me, te, se, nous, vous come first, then le, la, les, then lui and leur, then y, then en. A student who has memorised that list as a chant but cannot produce 'il y en a trois' or 'je le lui ai donné' under time pressure has not learned it yet.\n\nY and en deserve separate attention because they replace whole phrases rather than single nouns. Y stands in for a place or for a phrase introduced by à, en for a quantity or a phrase with de. Students avoid them, and avoidance is visible: writing that never uses en reads as a translation of English and is marked as such.\n\nThe subjunctive is the last piece and the most over-feared. Candidates do not need it everywhere. They need to recognise the triggers - il faut que, bien que, pour que, vouloir que, expressions of doubt and emotion - and to deploy two or three confidently rather than sprinkling half-formed attempts across a page. Two correct subjunctives beat six guesses.",
       items: [
         "Object pronouns sit before the verb, in a fixed order when there are two",
-        "Y replaces a place or an 'Ã ' phrase; en replaces a quantity or a 'de' phrase",
+        "Y replaces a place or an 'à' phrase; en replaces a quantity or a 'de' phrase",
         "Avoiding y and en makes writing read like translated English to an examiner",
         "Subjunctive taught by trigger phrase, not by memorising the whole system",
         "Two accurate subjunctives used deliberately are worth more than six attempts",
@@ -219,7 +219,7 @@ export const french: IgcseSubjectContent = {
         ],
       },
       {
-        label: "PassÃ© composÃ© against imparfait diagnosis",
+        label: "Passé composé against imparfait diagnosis",
         cells: [
           "Traced to whether the student can make the choice, not recite the forms",
           "Taught as a unit and moved on from on the batch's schedule",
@@ -285,7 +285,7 @@ export const french: IgcseSubjectContent = {
     {
       question: "Why does my child lose marks in French writing when the content is fine?",
       answer:
-        "Almost always because accuracy criteria are being drained by agreement errors that start with noun gender. If the gender of a noun is wrong, the adjective agreeing with it is wrong, the past participle after Ãªtre may be wrong, and the pronoun referring back to it is wrong as well, so one lapse produces a cluster of marked errors. Verb-tense choice between passÃ© composÃ© and imparfait is the second common leak. Both are trainable, but they are trained through the student's own marked work, not through a fresh list of rules.",
+        "Almost always because accuracy criteria are being drained by agreement errors that start with noun gender. If the gender of a noun is wrong, the adjective agreeing with it is wrong, the past participle after être may be wrong, and the pronoun referring back to it is wrong as well, so one lapse produces a cluster of marked errors. Verb-tense choice between passé composé and imparfait is the second common leak. Both are trainable, but they are trained through the student's own marked work, not through a fresh list of rules.",
     },
     {
       question: "How much French listening practice does a student actually need?",

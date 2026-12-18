@@ -1,4 +1,6 @@
 import { ResourcesGrid } from "@/components/home/ResourcesGrid";
+import { searchH1, seeAlsoLinks } from "@/lib/seo/search-targets";
+import { SeeAlsoLinks } from "@/components/seo/SeeAlsoLinks";
 import type { Metadata } from "next";
 import { resolvePageTitle } from "@/lib/seo/page-title";
 import { resolveMetaDescription } from "@/lib/seo/meta-description";
@@ -244,12 +246,13 @@ export default async function BlogPostPage({ params }: Props) {
         )}
 
         <h1 className="text-3xl font-black leading-[1.1] tracking-tight text-foreground sm:text-4xl md:text-5xl">
-          {post.title}
+          {searchH1(blogPath(post), post.title)}
         </h1>
 
         {post.excerpt && (
           <p className="mt-5 text-lg font-medium leading-relaxed text-muted-foreground md:text-xl">{post.excerpt}</p>
         )}
+        <SeeAlsoLinks links={seeAlsoLinks(blogPath(post))} className="mt-5" />
 
         <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-y border-border/50 py-4 text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">
           <span className="flex items-center gap-1.5">

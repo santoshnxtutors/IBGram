@@ -14,8 +14,8 @@ import {
   getIgcseTutorSchoolStaticParams,
   getIgcseTutorSectorStaticParams,
   getIgcseTutorSocietyStaticParams,
+  getIgcseSubjectSlugs,
 } from "@/lib/tutors/igcse-route-helpers";
-import { cambridgeSubjects, edexcelSubjects } from "@/app/(marketing)/igcse/data";
 import { getGurgaonSeoSitemapEntries } from "@/lib/gurgaon-seo";
 import { getGurgaonKeywordSitemapEntries } from "@/lib/gurgaon-keywords";
 import { getCountrySeoSitemapEntries } from "@/lib/country-seo";
@@ -269,22 +269,7 @@ function sitemapEntry(path: string, priority: number, changeFrequency: MetadataR
   };
 }
 
-function getIgcseSubjectSlugs(): string[] {
-  return [...new Set([...cambridgeSubjects, ...edexcelSubjects].map((subject) => slugifySitemap(subject.subject_title)))];
-}
-
 function dedupeSitemapEntries(entries: MetadataRoute.Sitemap): MetadataRoute.Sitemap {
   return dedupeSitemapUrls(entries);
 }
 
-function slugifySitemap(value: string): string {
-  return value
-    .trim()
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/&/g, " and ")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .replace(/-{2,}/g, "-");
-}

@@ -9,6 +9,7 @@ import { buildCityMetadata, buildIgcseCityMetadata } from "../metadata";
 import { buildCitySchema, buildIgcseCityPageSchema, buildIgcsePagesHubSchema } from "../schema";
 import { getFullPublicSitemapEntries, getIndexableCitySitemapEntries, getIndexableIgcseCitySitemapEntries, getSeoSitemapEntries } from "../sitemap";
 import { absoluteUrl, normalizeSlug } from "../slug-utils";
+import { searchTarget } from "../search-targets";
 
 const EXISTING_CITY_SLUGS = ["gurugram", "delhi", "noida", "mumbai", "bangalore"] as const;
 const NEW_CITY_SLUGS = [
@@ -129,15 +130,17 @@ describe("city SEO metadata", () => {
       expect(page).toBeDefined();
 
       const metadata = buildCityMetadata(page!, getIndexingDecision(page!));
-      expect(metadata.title).toBe(page!.metaTitle);
-      expect(metadata.description).toBe(page!.metaDescription);
+      // A Search Console rewrite (search-targets.json) wins over the stored snippet.
+      const target = searchTarget(page!.canonicalUrl);
+      expect(metadata.title).toEqual(target?.t ? { absolute: target.t } : page!.metaTitle);
+      expect(metadata.description).toBe(target?.d ?? page!.metaDescription);
       expect(metadata.openGraph).toMatchObject({
-        title: page!.ogTitle,
-        description: page!.ogDescription,
+        title: target?.t ?? page!.ogTitle,
+        description: target?.d ?? page!.ogDescription,
       });
       expect(metadata.twitter).toMatchObject({
-        title: page!.ogTitle,
-        description: page!.ogDescription,
+        title: target?.t ?? page!.ogTitle,
+        description: target?.d ?? page!.ogDescription,
       });
       expect(page!.breadcrumbTitle).toContain(page!.cityName);
       expect(page!.h1).toContain(page!.cityName);
@@ -266,7 +269,7 @@ describe("IGCSE city pages SEO", () => {
       const graph = schema["@graph"] as Array<Record<string, unknown>>;
 
       expect(metadata.alternates?.canonical).toBe(page!.canonicalUrl);
-      expect(metadata.openGraph).toMatchObject({ title: page!.ogTitle });
+      expect(metadata.openGraph).toMatchObject({ title: searchTarget(page!.canonicalUrl)?.t ?? page!.ogTitle });
       expect(graph.map((item) => item["@type"])).toEqual(
         expect.arrayContaining(["WebPage", "BreadcrumbList", "EducationalOrganization", "Service", "FAQPage"]),
       );

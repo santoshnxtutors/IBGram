@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { searchH1, seeAlsoLinks } from "@/lib/seo/search-targets";
+import { SeeAlsoLinks } from "@/components/seo/SeeAlsoLinks";
 import {
   ArrowRight,
   BookOpenCheck,
@@ -113,11 +115,12 @@ export function SubjectPageView({ curriculum, subject, content, visibleTutors }:
               {content.heroEyebrow}
             </div>
             <h1 className="text-3xl font-extrabold leading-[1.1] tracking-tight text-foreground sm:text-4xl md:text-6xl">
-              {content.pageTitle}
+              {searchH1(pageUrl, content.pageTitle)}
             </h1>
             <p className="mx-auto max-w-3xl text-base font-medium leading-relaxed text-muted-foreground md:text-lg">
               {content.heroSummary}
             </p>
+            <SeeAlsoLinks links={seeAlsoLinks(pageUrl)} className="justify-center" />
             <div className="flex flex-col items-center justify-center gap-3 pt-2 sm:flex-row">
               <Link
                 href="/contact-us/"

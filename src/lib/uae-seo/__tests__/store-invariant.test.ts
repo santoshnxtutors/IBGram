@@ -56,7 +56,9 @@ describe("UAE SEO store", () => {
         ]),
       );
     }
-    expect(pages.digest("hex")).toBe("b9bbd44ebc5844e17b3b3f39304facbb7ab3a4fe9084bc684b64a4cf4bc2daea");
+    // Re-pinned 2026-12-18: only metadata moved (search-targets.json titles + refreshed gsc-queries.json);
+    // with both files reverted the previous pin still matched.
+    expect(pages.digest("hex")).toBe("e1415205d9c7a774049776d06e0cbb8bff891524600a42b7a6857b7a77e60f6f");
     expect(await getUaeSeoPage("not-a-real-uae-page")).toBeUndefined();
   }, 300_000);
 });

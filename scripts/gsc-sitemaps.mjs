@@ -22,7 +22,7 @@ const PRUNE = process.argv.includes("--prune");
 // indexed-vs-discovered PER SECTION - the reason the set is split at all.
 const SITEMAP_FILES = [
   "pages", "services", "gurgaon", "indian-cities", "mumbai",
-  "country", "uae", "blogs", "teacher",
+  "country", "uae", "saudi", "blogs", "teacher", "resources",
 ];
 const SITEMAPS = [
   "https://www.ibgram.com/sitemap.xml",

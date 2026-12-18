@@ -48,7 +48,9 @@ describe("India city store", () => {
       if (!page) throw new Error(`${slug} no longer resolves`);
       pages.update(JSON.stringify([page, buildCitySeoMetadata(page), buildCitySeoSchema(page), getCitySeoRelated(slug, 12)]));
     }
-    expect(pages.digest("hex")).toBe("296051725ccc47f3b486bbc38ba8ff0a8dd80846f3cd884fe02fb61944217fe4");
+    // Re-pinned 2026-12-18: only metadata moved (search-targets.json titles + refreshed gsc-queries.json);
+    // with both files reverted the previous pin still matched.
+    expect(pages.digest("hex")).toBe("9532938c8df803629eb5d39eb0372561942ee85d6d13d13a2cb3ec7f81d6574d");
     expect(await getCitySeoPage("not-a-real-city")).toBeUndefined();
   }, 300_000);
 });

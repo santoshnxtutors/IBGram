@@ -1,4 +1,6 @@
 ﻿import React from "react";
+import { searchH1, seeAlsoLinks } from "@/lib/seo/search-targets";
+import { SeeAlsoLinks } from "@/components/seo/SeeAlsoLinks";
 import type { Metadata } from "next";
 import { ProgrammeSection } from "@/components/programmes/ProgrammeSection";
 import { GraduationCap, BookOpen, ScrollText, Award, Layers, ArrowRight } from "lucide-react";
@@ -51,10 +53,10 @@ export default async function MYPPage() {
       <section className="relative w-full pt-12 pb-12 flex flex-col items-center justify-center text-center px-4">
         <div className="max-w-4xl mx-auto flex flex-col items-center space-y-4 md:space-y-6">
           <span className="inline-flex items-center px-4 py-1.5 text-xs font-bold text-primary bg-primary/10 rounded-full">
-            Ages 11â€“16
+            Ages 11–16
           </span>
           <h1 className="text-4xl md:text-[3.5rem] leading-[1.1] font-extrabold tracking-tight text-foreground">
-            Middle Years Programme (MYP)
+            {searchH1("/programmes/myp/", "Middle Years Programme (MYP)")}
           </h1>
           <h2 className="text-xl md:text-2xl font-medium text-muted-foreground max-w-2xl">
             Specialized MYP Tutoring for Academic Growth
@@ -62,6 +64,7 @@ export default async function MYPPage() {
           <p className="text-lg text-muted-foreground/80 max-w-3xl leading-relaxed">
             The MYP connects classroom learning to the real world. Our expert tutors guide students through all eight subject groups and the Personal Project to build a solid foundation.
           </p>
+          <SeeAlsoLinks links={seeAlsoLinks("/programmes/myp/")} />
           
           <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
             <Link href="/tutors">
@@ -117,9 +120,9 @@ export default async function MYPPage() {
             In the final year of the programme, each MYP student completes an independent &ldquo;Personal Project&rdquo;. This project allows students to:
           </p>
           <ul className="space-y-3 text-[15px] font-medium text-foreground">
-            <li className="flex items-start"><span className="text-primary mr-2 mt-0.5">â€¢</span> Demonstrate the skills they have learned</li>
-            <li className="flex items-start"><span className="text-primary mr-2 mt-0.5">â€¢</span> Engage in practical explorations through a cycle of inquiry, action, and reflection</li>
-            <li className="flex items-start"><span className="text-primary mr-2 mt-0.5">â€¢</span> Express individual passions and interests</li>
+            <li className="flex items-start"><span className="text-primary mr-2 mt-0.5">•</span> Demonstrate the skills they have learned</li>
+            <li className="flex items-start"><span className="text-primary mr-2 mt-0.5">•</span> Engage in practical explorations through a cycle of inquiry, action, and reflection</li>
+            <li className="flex items-start"><span className="text-primary mr-2 mt-0.5">•</span> Express individual passions and interests</li>
           </ul>
         </div>
       </ProgrammeSection>

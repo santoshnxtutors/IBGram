@@ -60,7 +60,9 @@ describe("Mumbai SEO store", () => {
         ]),
       );
     }
-    expect(pages.digest("hex")).toBe("fdbf9aa050a01b3aa8b375647d0aaaadc463df3820bcd11c391ff204a08eaae2");
+    // Re-pinned 2026-12-18: only metadata moved (search-targets.json titles + refreshed gsc-queries.json);
+    // with both files reverted the previous pin still matched.
+    expect(pages.digest("hex")).toBe("f944dd3a022ec3bbeed93bd508d5107e9173140f8b3b74cb786564c2b443ca8f");
     expect(await getMumbaiSeoPage("not-a-real-mumbai-page")).toBeUndefined();
   }, 300_000);
 });

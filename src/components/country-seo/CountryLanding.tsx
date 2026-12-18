@@ -9,7 +9,9 @@ import { fallbackReviews } from "@/components/home/review-data";
 import { buttonVariants } from "@/components/ui/button";
 import { Icon, IconSprite, type IconName } from "@/components/ui/Icon";
 import { JsonLd } from "@/components/seo-city/JsonLd";
-import { buildCountrySeoSchema } from "@/lib/country-seo";
+import { buildCountrySeoSchema, countrySeoCanonical } from "@/lib/country-seo";
+import { searchH1, seeAlsoLinks } from "@/lib/seo/search-targets";
+import { SeeAlsoLinks } from "@/components/seo/SeeAlsoLinks";
 import type { CountrySeoPage, CountrySection } from "@/lib/country-seo/types";
 import type { Tutor } from "@/lib/tutor-data";
 import type { PublicReview } from "@/lib/cms/public-reviews";
@@ -248,6 +250,7 @@ export function CountryLanding({
   schoolStrip,
   breadcrumbs,
   heroLinks,
+  path: pagePath,
 }: {
   page: CountrySeoPage;
   tutors?: Tutor[];
@@ -263,6 +266,8 @@ export function CountryLanding({
   breadcrumbs?: Array<{ name: string; href: string }>;
   /** The broader pages this one feeds, linked under the hero with their exact search phrase. */
   heroLinks?: Array<{ label: string; href: string }>;
+  /** The page's real path when its slug alone does not give it (/uae/..., /saudi-arabia/...). */
+  path?: string;
 }) {
   const flagSrc = `/images/Countryflag/${page.flagCode}.svg`;
   // CMS reviews when available, otherwise the same seed the homepage falls back to.
@@ -273,6 +278,8 @@ export function CountryLanding({
   // Console's "Crawled - currently not indexed". Fold them into the directory block that already
   // exists, deduped against whatever the route passed, so no page shows the same href twice.
   const resolvedDirectory = mergeAuthoredLinks(directory, page);
+  const path = pagePath ?? countrySeoCanonical(page);
+  const seeAlso = seeAlsoLinks(path, heroLinks);
 
   return (
     <div className="relative isolate overflow-hidden bg-background">
@@ -343,28 +350,14 @@ export function CountryLanding({
               </div>
 
               <h1 className="text-4xl font-black leading-[1.06] tracking-tight text-foreground md:text-6xl lg:text-[4rem]">
-                {page.h1}
+                {searchH1(path, page.h1)}
               </h1>
 
               <p className="max-w-2xl text-base font-medium leading-relaxed text-muted-foreground md:text-xl">
                 {page.heroSubtitle}
               </p>
 
-              {heroLinks && heroLinks.length > 0 ? (
-                <nav aria-label="Main pages for this search" className="flex flex-wrap items-center gap-2 text-sm">
-                  <span className="font-semibold text-muted-foreground">See also:</span>
-                  {heroLinks.map((link) => (
-                    <Link
-                      key={link.href}
-                      href={link.href}
-                      prefetch={false}
-                      className="rounded-full border border-border bg-card px-3 py-1 font-semibold text-foreground/85 transition-colors hover:border-primary/50 hover:text-primary"
-                    >
-                      {link.label}
-                    </Link>
-                  ))}
-                </nav>
-              ) : null}
+              <SeeAlsoLinks links={seeAlso} />
 
               <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-4">
                 <BookDemoCta className={buttonVariants({
