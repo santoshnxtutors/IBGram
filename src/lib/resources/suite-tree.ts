@@ -13,6 +13,8 @@
  */
 
 export type MypYear = 4 | 5;
+/** A suite year: MYP 4 or 5, or DP 1 or 2 (first and second year of the Diploma). */
+export type SuiteYear = MypYear | 1 | 2;
 
 export type SuiteUltra = { slug: string; title: string };
 export type SuiteSubtopic = { slug: string; title: string; ultras: SuiteUltra[] };
@@ -20,7 +22,7 @@ export type SuiteTopic = {
   slug: string;
   title: string;
   /** 4 or 5; null when the topic belongs to both years. */
-  year: MypYear | null;
+  year: SuiteYear | null;
   /** MYP maths: Extended-only topics. */
   extended?: boolean;
   /** One or two lines shown above the topic, public. */
@@ -36,7 +38,7 @@ export type Skill = { slug: string; title: string; subs: SkillSub[] };
 export type SuiteMock = {
   key: string;
   title: string;
-  year: MypYear | null;
+  year: SuiteYear | null;
   minutes: number;
   /** What the paper is for, in a line. */
   summary: string;
@@ -54,7 +56,7 @@ export type SuiteContent = {
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const str = (v: unknown, max = 160) => (typeof v === "string" && v.trim() && v.length <= max ? v.trim() : null);
-const year = (v: unknown): MypYear | null => (v === 4 || v === 5 ? v : null);
+const year = (v: unknown): SuiteYear | null => (v === 1 || v === 2 || v === 4 || v === 5 ? v : null);
 
 /** Read a product's `content` as a suite, dropping anything malformed. Never throws. */
 export function readSuite(content: unknown): SuiteContent {
@@ -138,6 +140,12 @@ export function inYears(tagged: number | null | undefined, years: readonly numbe
 /** "MYP 4", "MYP 5", "MYP 4–5". */
 export function yearsLabel(years: readonly number[]): string {
   const sorted = [...new Set(years)].sort();
-  if (sorted.length === 0) return "MYP";
-  return sorted.length === 1 ? `MYP ${sorted[0]}` : `MYP ${sorted[0]}–${sorted[sorted.length - 1]}`;
+  const programme = sorted.length > 0 && sorted.every((y) => y <= 2) ? "DP" : "MYP";
+  if (sorted.length === 0) return programme;
+  return sorted.length === 1 ? `${programme} ${sorted[0]}` : `${programme} ${sorted[0]}–${sorted[sorted.length - 1]}`;
+}
+
+/** "MYP 4", "DP 1": years 1–2 are Diploma years, 4–5 MYP years. */
+export function yearLabel(year: number): string {
+  return year <= 2 ? `DP ${year}` : `MYP ${year}`;
 }

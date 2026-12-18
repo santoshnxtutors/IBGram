@@ -10,7 +10,7 @@ import { mockOf, mockQuestions, saveSitting, sittingOf, startSitting, submitSitt
 import { cleanAnswers, cleanTicks, keepBest, keepFirst } from "@/lib/resources/store";
 import { openSuite, type OpenSuite } from "@/lib/resources/suite";
 import { findTopic, inTier, inYears } from "@/lib/resources/suite-tree";
-import { ANGLES, type Answers, type Question, type Ticks } from "@/lib/resources/types";
+import { ANGLES, isDp, PAPERS, type Answers, type Question, type Ticks } from "@/lib/resources/types";
 import { questionLimit, TOO_FAST } from "@/lib/resources/abuse";
 
 /**
@@ -323,14 +323,24 @@ export async function submitMockAction(slug: string, sittingId: string, answers?
   }
 }
 
-/** Question bank: one topic's questions, without answers, with the student's first-check marks. */
-export async function bankQuestionsAction(slug: string, topic: string) {
+/**
+ * Question bank: one topic's questions, without answers, with the student's
+ * first-check marks. `paper` (DP only): one exam paper's questions, as the
+ * Paper 3 studio asks for "P3"; Paper 3 is for HL (extended) holders only.
+ */
+export async function bankQuestionsAction(slug: string, topic: string, paper?: string) {
   try {
     const g = await gate(slug, true);
     if (!g.ok) return g;
     const path = cleanTopic(g.open, topic);
     if (!path) return { ok: false as const, error: "That topic is not in your course." };
-    const questions = await questionsOf(g.open.pool.id, { mode: "bank", topic: path, years: g.open.years, extended: g.open.extended });
+    let onePaper: string | undefined;
+    if (paper !== undefined && paper !== null) {
+      if (typeof paper !== "string" || !isDp(g.open.pool.programme) || !(PAPERS as readonly string[]).includes(paper)) return { ok: false as const, error: "That paper is not in your course." };
+      if (paper === "P3" && !g.open.extended) return { ok: false as const, error: "Paper 3 is for HL only." };
+      onePaper = paper;
+    }
+    const questions = await questionsOf(g.open.pool.id, { mode: "bank", topic: path, years: g.open.years, extended: g.open.extended, paper: onePaper });
     const marks = await prisma.resMark.findMany({
       where: { userId: g.userId, questionId: { in: questions.map((q) => q.id) } },
       select: { questionId: true, best: true, max: true },

@@ -42,6 +42,8 @@ const select = {
   mock: true,
   year: true,
   pattern: true,
+  paper: true,
+  intents: true,
 } as const;
 
 type Row = Prisma.ResQuestionGetPayload<{ select: typeof select }>;
@@ -68,6 +70,8 @@ export async function questionsOf(
     years?: readonly number[];
     /** false: a Standard holder, so no Extended-only questions. */
     extended?: boolean;
+    /** DP: one exam paper ("P3" for the Paper 3 studio). */
+    paper?: string;
   } = {},
 ): Promise<Question[]> {
   const rows = await prisma.resQuestion.findMany({
@@ -82,6 +86,7 @@ export async function questionsOf(
       ...(where.mock && { mock: where.mock }),
       ...(where.years && { OR: [{ year: null }, { year: { in: [...where.years] } }] }),
       ...(where.extended === false && { extended: false }),
+      ...(where.paper && { paper: where.paper }),
     },
     orderBy: [{ position: "asc" }, { code: "asc" }],
     select,
@@ -108,6 +113,7 @@ export async function outlineOf(productId: string, years?: readonly number[], ex
       year: true,
       criteria: true,
       difficulty: true,
+      paper: true,
     },
   });
 }

@@ -8,9 +8,12 @@ import "@/components/resources/resources.css";
 import { ExamRoom } from "@/components/resources/suite/ExamRoom";
 import { Watermark } from "@/components/resources/Watermark";
 import { getServerUser } from "@/lib/auth/server";
+import { watermarkOrg } from "@/lib/resources/licenses";
+import { dpCourseOf } from "@/lib/resources/programme";
 import { toView } from "@/lib/resources/questions";
 import { isLive, mockOf, mockQuestions, openSitting, serverNow } from "@/lib/resources/sitting";
 import { openSuite } from "@/lib/resources/suite";
+import { isDp } from "@/lib/resources/types";
 import { studentCode } from "@/lib/resources/watermark";
 import { loginPath } from "@/lib/return-to";
 
@@ -62,8 +65,10 @@ export default async function ExamPage({ params }: Props) {
         backHref={`/student/resources/${slug}/?tab=mocks`}
         resume={resume}
         subject={open.pool.subject}
+        programme={open.pool.programme}
+        course={isDp(open.pool.programme) ? (dpCourseOf(open.pool) ?? dpCourseOf(open.product)) : null}
       />
-      <Watermark userId={user.id} name={name} />
+      <Watermark userId={user.id} name={name} org={await watermarkOrg(user.id, slug)} />
     </div>
   );
 }

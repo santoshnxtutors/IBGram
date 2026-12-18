@@ -34,10 +34,11 @@ export async function importResources(
   const raw = input as Partial<ImportFile> | null;
   const partial = !!raw && typeof raw === "object" && raw.only !== undefined;
   const stored = partial && typeof raw?.product?.slug === "string"
-    ? await db.resProduct.findUnique({ where: { slug: raw.product.slug }, select: { id: true, kind: true, content: true } })
+    ? await db.resProduct.findUnique({ where: { slug: raw.product.slug }, select: { id: true, kind: true, content: true, programme: true } })
     : null;
   const validation = validateImport(input, {
     suite: stored?.kind === "suite" && stored.content ? readSuite(stored.content) : undefined,
+    programme: stored?.programme,
   });
   const empty = { ...validation, written: false, created: 0, updated: 0, retired: 0, deleted: 0 };
   if (validation.errors.length > 0) return empty;
@@ -90,7 +91,7 @@ export async function importResources(
   // mock's), so a year product never shows another year's questions.
   const tree = p.kind === "suite" ? readSuite(partial ? stored?.content : p.content) : null;
   const yearOf = (q: (typeof questions)[number]): number | null => {
-    if (q.year === 4 || q.year === 5) return q.year;
+    if (q.year === 1 || q.year === 2 || q.year === 4 || q.year === 5) return q.year;
     if (!tree) return null;
     if (q.mode === "paper") return tree.mocks.find((m) => m.key === q.mock)?.year ?? null;
     return q.topic ? (findTopic(tree, q.topic)?.topic.year ?? null) : null;
@@ -150,6 +151,8 @@ export async function importResources(
           year: yearOf(q),
           extended: extendedOf(q),
           pattern: q.pattern ?? null,
+          intents: q.intents ?? [],
+          paper: q.paper ?? null,
         };
         // New questions enter the review pipeline as drafts (RESOURCESADMINPLAN.md
         // §4.4: an import cannot publish). An existing question keeps its status,

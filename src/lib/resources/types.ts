@@ -44,6 +44,55 @@ export const ANGLES = [
 ] as const;
 export type AngleKey = (typeof ANGLES)[number]["key"];
 
+/** DP: the assessment objective each angle trains, where MYP uses the criterion on ANGLES. */
+export const DP_ANGLE_OBJECTIVE: Record<AngleKey, string> = {
+  know: "AO1",
+  do: "AO1",
+  reverse: "AO2",
+  error: "AO3",
+  explain: "AO3",
+  use: "AO2",
+};
+
+/** DP assessment objectives (the DP maths guide's AO1–AO6), used where MYP uses criteria A–D. */
+export const DP_OBJECTIVES: Record<string, string> = {
+  AO1: "Knowledge and understanding",
+  AO2: "Problem solving",
+  AO3: "Communication and interpretation",
+  AO4: "Technology",
+  AO5: "Reasoning",
+  AO6: "Inquiry approaches",
+};
+
+/**
+ * What a DP question asks the student to do, so a student can filter by it and
+ * a gap report can show what is thin. A question carries one to three.
+ */
+export const INTENTS = [
+  { key: "recall", name: "Recall" },
+  { key: "fluency", name: "Fluency" },
+  { key: "connect", name: "Connect" },
+  { key: "hence", name: "Hence chain" },
+  { key: "show-that", name: "Show that" },
+  { key: "model", name: "Model" },
+  { key: "interpret", name: "Interpret" },
+  { key: "technology", name: "Technology" },
+  { key: "prove", name: "Prove" },
+  { key: "trap", name: "Trap" },
+  { key: "reverse", name: "Reverse" },
+  { key: "explore", name: "Explore" },
+] as const;
+export type IntentKey = (typeof INTENTS)[number]["key"];
+
+/** DP exam papers a question is written for. Paper 3 is HL only. */
+export const PAPERS = ["P1", "P2", "P3"] as const;
+export type PaperKey = (typeof PAPERS)[number];
+
+/** DP products use difficulty 1–7 and AO1–AO6; every other programme keeps 1–5 and criteria A–E. */
+export function isDp(programme: string | null | undefined): boolean {
+  return /^\s*(?:IB\s*)?DP\b/i.test(programme ?? "");
+}
+
 export const MYP_CRITERIA: Record<string, string> = {
   A: "Knowing and understanding",
   B: "Investigating patterns",
@@ -58,6 +107,14 @@ export const RUNGS = [
   { rung: 3, name: "Two criteria together" },
   { rung: 4, name: "Three criteria together" },
   { rung: 5, name: "Timed exam-style task" },
+] as const;
+/** DP: the same five rungs, named by assessment objective. */
+export const DP_RUNGS = [
+  { rung: 1, name: "One assessment objective, easier" },
+  { rung: 2, name: "One assessment objective, harder" },
+  { rung: 3, name: "Two assessment objectives together" },
+  { rung: 4, name: "Three assessment objectives together" },
+  { rung: 5, name: "Timed exam-style question" },
 ] as const;
 export const UNLOCK_AT = 0.8;
 export const RUNG5_MINUTES = 25;
@@ -121,6 +178,9 @@ export type Question = {
   year?: number | null;
   /** Past-paper pattern id (patterns.ts). */
   pattern?: string | null;
+  /** DP only: the exam paper ("P1" | "P2" | "P3") and what the question asks (INTENTS keys). */
+  paper?: string | null;
+  intents?: string[];
 };
 
 /** What a browser may hold before marking. */

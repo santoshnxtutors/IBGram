@@ -20,6 +20,7 @@ import { Watermark } from "@/components/resources/Watermark";
 import { getServerUser } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
 import { accessTo } from "@/lib/resources/access";
+import { watermarkOrg } from "@/lib/resources/licenses";
 import { catalogueItem, listCatalogue, productsBySlug } from "@/lib/resources/catalogue";
 import { ladderState } from "@/lib/resources/marking";
 import { payLinksFor } from "@/lib/resources/pay-links";
@@ -27,6 +28,7 @@ import type { PlannerContent } from "@/lib/resources/planner";
 import { currencyOptions, offeredPricesFor } from "@/lib/resources/pricing";
 import { questionsOf, toView } from "@/lib/resources/questions";
 import { renderRich } from "@/lib/resources/rich";
+import { labelsFor } from "@/lib/resources/programme";
 import { openSuite } from "@/lib/resources/suite";
 import { suiteDashboard } from "@/lib/resources/suite-dashboard";
 import { upgradedPrice, upgradeFor } from "@/lib/resources/upgrade";
@@ -110,7 +112,7 @@ export default async function ResourceWorkspace({ params, searchParams }: Props)
           <p className="text-xs" style={{ color: "var(--ac-ink-3)" }}>
             Original questions written for IBGram. IB Gram is not affiliated with or endorsed by the International Baccalaureate Organization.
           </p>
-          <Watermark userId={user.id} name={nameOf(user)} />
+          <Watermark userId={user.id} name={nameOf(user)} org={await watermarkOrg(user.id, slug)} />
         </div>
       );
     }
@@ -244,6 +246,7 @@ async function Workspace({
         puzzles={puzzles.map(toView)}
         rungs={ladderState(rungAttempts)}
         marks={Object.fromEntries(rows.map((r) => [r.questionId, { best: r.best, max: r.max }]))}
+        programme={item.programme}
       />
     );
   }
@@ -315,6 +318,8 @@ async function Locked({
     askParent ? payLinksFor(user, item.slug).catch(() => []) : Promise.resolve([]),
   ]);
   const details = item.details;
+  // "Extended" and "Standard" for MYP maths; "HL" and "SL" for DP.
+  const tiers = labelsFor(item.programme).tiers;
   const facts = [
     details.minutes ? { k: "Time", v: `${details.minutes} min` } : null,
     details.marks ? { k: "Marks", v: String(details.marks) } : null,
@@ -379,8 +384,8 @@ async function Locked({
               className="mb-3 rounded-[var(--ac-radius)] px-4 py-3 text-[14px] font-semibold"
               style={{ background: "var(--ac-ok-50)", color: "var(--ac-ok)" }}
             >
-              Upgrade price: you hold {upgrade.fromTitle}, so you pay only the difference. Extended then runs
-              {upgrade.until ? ` until ${until(upgrade.until)}` : " with no end date"}, the same as your Standard access.
+              Upgrade price: you hold {upgrade.fromTitle}, so you pay only the difference. {tiers.extended} then runs
+              {upgrade.until ? ` until ${until(upgrade.until)}` : " with no end date"}, the same as your {tiers.standard} access.
             </p>
           )}
           <BuyCard

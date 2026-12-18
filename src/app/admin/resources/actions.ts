@@ -2,7 +2,6 @@
 
 import { prisma } from "@/lib/db";
 import { importResources } from "@/lib/resources/importer";
-import { validateImport } from "@/lib/resources/validate";
 
 import { mutateAs } from "../_lib/audit";
 import { MIN_REASON_LENGTH } from "../_lib/capabilities";
@@ -73,14 +72,16 @@ export async function checkImportAction(json: string): Promise<Result<{ errors: 
   } catch (error) {
     return { ok: false, error: `Not valid JSON: ${error instanceof Error ? error.message : ""}` };
   }
-  let v: ReturnType<typeof validateImport>;
+  let v: Awaited<ReturnType<typeof importResources>>;
   try {
-    v = validateImport(input);
+    // The importer's own check, without writing: a partial file is checked
+    // against its stored suite, with the suite's programme (MYP or DP rules).
+    v = await importResources(prisma, input, { write: false });
   } catch (error) {
     return { ok: false, error: `The file's shape is wrong: ${error instanceof Error ? error.message : "unreadable"}` };
   }
   const slug = (input as { product?: { slug?: unknown } })?.product?.slug;
-  return { ok: true, ...v, slug: typeof slug === "string" ? slug : null };
+  return { ok: true, errors: v.errors, warnings: v.warnings, questions: v.questions, marks: v.marks, slug: typeof slug === "string" ? slug : null };
 }
 
 export async function commitImportAction(json: string): Promise<Result<{ summary: string }>> {

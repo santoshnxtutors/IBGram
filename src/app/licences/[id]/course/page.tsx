@@ -31,7 +31,7 @@ export default async function LicenceCourse({ params }: { params: Promise<{ id: 
   if (!user) redirect(loginPath(`/licences/${id}/course/`));
   if (!/^[a-z0-9]{20,40}$/.test(id)) notFound();
 
-  const licence = await prisma.resLicense.findFirst({ where: { id, ownerId: user.id }, select: { id: true, product: { select: { slug: true, kind: true, title: true } } } });
+  const licence = await prisma.resLicense.findFirst({ where: { id, ownerId: user.id }, select: { id: true, name: true, product: { select: { slug: true, kind: true, title: true } } } });
   if (!licence) notFound();
   const { slug, kind, title } = licence.product;
   // Single resources (papers, banks) open in the student workspace, which their buyers already use.
@@ -51,7 +51,7 @@ export default async function LicenceCourse({ params }: { params: Promise<{ id: 
         <SuiteHub slug={slug} title={title} dash={dash} examPath={`/exam/${slug}`} />
       </div>
       <p className="text-xs text-[#5b6b86]">Original questions written for IBGram. IB Gram is not affiliated with or endorsed by the International Baccalaureate Organization.</p>
-      <Watermark userId={user.id} name={name} />
+      <Watermark userId={user.id} name={name} org={licence.name} />
     </LicenceShell>
   );
 }

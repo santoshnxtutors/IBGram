@@ -3,11 +3,12 @@ import "server-only";
 import { prisma } from "@/lib/db";
 
 import { addTally, ladderState, levelFor, masteryOf, type RungState } from "./marking";
+import { dpCourseOf, labelsFor, paperOfMock, type CourseLabels, type DpCourse } from "./programme";
 import { outlineOf } from "./questions";
 import type { OpenSuite } from "./suite";
-import { inTier, inYears, mockInTier, topicsOf, type MypYear } from "./suite-tree";
+import { inTier, inYears, mockInTier, topicsOf, type SuiteYear } from "./suite-tree";
 import { profileFor } from "./subjects";
-import { ANGLES, type Tally } from "./types";
+import { ANGLES, isDp, type PaperKey, type Tally } from "./types";
 
 /**
  * Everything the suite hub shows, in one pass, as plain JSON for the client:
@@ -32,12 +33,14 @@ export type TopicView = {
   path: string;
   branch: string;
   title: string;
-  year: MypYear | null;
+  year: SuiteYear | null;
   extended: boolean;
   keyIdeas: string | null;
   bank: { total: number; done: number };
   ladder: { total: number; rungs: RungState[]; passed: number };
   mastery: { total: number; subtopics: (AreaView & { ultras: AreaView[] })[] };
+  /** DP only: Paper 3 questions in this topic's bank (the Paper 3 studio). */
+  p3?: number;
 };
 
 export type SkillView = {
@@ -51,9 +54,11 @@ export type MockView = {
   title: string;
   minutes: number;
   summary: string;
-  year: MypYear | null;
+  year: SuiteYear | null;
   /** The Level up (Elite) section. */
   elite: boolean;
+  /** DP only: which paper the mock is ("P1", "P2", "P3"). */
+  paper?: PaperKey | null;
   questions: number;
   marks: number;
   inProgress: { id: string; endsAt: string } | null;
@@ -65,6 +70,10 @@ export type CriterionView = { key: string; name: string; got: number; max: numbe
 export type Dashboard = {
   /** The pool's subject ("Mathematics", "Biology"…): criterion names, tasks and keys follow it. */
   subject: string;
+  /** The pool's programme ("MYP", "IB DP"): labelsFor(programme) gives the course's words. */
+  programme: string | null;
+  /** DP maths: AA or AI (the calculator rule on Paper 1 follows it); null otherwise. */
+  course: DpCourse | null;
   years: number[];
   /** false: Standard holder (Extended-only topics, questions and mocks are hidden). */
   extended: boolean;
@@ -103,6 +112,9 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
     }),
   ]);
   const mark = new Map(marks.map((m) => [m.questionId, m]));
+  const programme = open.pool.programme ?? null;
+  const dp = isDp(programme);
+  const labels = labelsFor(programme, { subject: open.pool.subject, hl: open.extended });
 
   const topics: TopicView[] = [];
   for (const ref of topicsOf(open.suite)) {
@@ -145,6 +157,7 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
       bank: { total: bank.length, done: bank.filter((q) => mark.has(q.id)).length },
       ladder: { total: ladderQs.length, rungs, passed: rungs.filter((r) => r.passed).length },
       mastery: { total: masteryQs.length, subtopics },
+      ...(dp && { p3: bank.filter((q) => q.paper === "P3").length }),
     });
   }
 
@@ -176,6 +189,7 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
         summary: mock.summary,
         year: mock.year,
         elite: mock.elite,
+        ...(dp && { paper: paperOfMock(mock.key) }),
         questions: qs.length,
         marks: 0,
         inProgress: sitting ? { id: sitting.id, endsAt: sitting.endsAt.toISOString() } : null,
@@ -186,16 +200,15 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
       };
     });
 
-  // Criterion levels from the last 40 sittings of any kind, so they follow current form.
+  // Criterion levels (DP: assessment objectives) from the last 40 sittings of any kind, so they follow current form.
   const tally: Tally = {};
   for (const a of attempts.slice(0, 40)) addTally(tally, a.byCriterion);
-  const criteria: CriterionView[] = Object.entries(profileFor(open.pool.subject).criteria)
-    .filter(([key]) => /^[A-D]$/.test(key))
-    .map(([key, name]) => {
-      const row = tally[key] ?? { got: 0, max: 0 };
-      const level = levelFor(row.got, row.max);
-      return { key, name, got: row.got, max: row.max, level: level?.level ?? null, band: level?.band ?? null };
-    });
+  const criteria: CriterionView[] = labels.objectives.map(({ key, name }) => {
+    const row = tally[key] ?? { got: 0, max: 0 };
+    // The MYP bands (1–2 … 7–8) belong to MYP criteria; a DP objective shows its share of marks instead.
+    const level = dp ? null : levelFor(row.got, row.max);
+    return { key, name, got: row.got, max: row.max, level: level?.level ?? null, band: level?.band ?? null };
+  });
 
   const totals = {
     bank: topics.reduce((n, t) => n + t.bank.total, 0),
@@ -206,6 +219,8 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
 
   return {
     subject: profileFor(open.pool.subject).subject,
+    programme,
+    course: dp ? (dpCourseOf(open.pool) ?? dpCourseOf(open.product)) : null,
     years: open.years,
     extended: open.extended,
     family: open.family,
@@ -215,13 +230,18 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
     mocks,
     criteria,
     totals,
-    next: nextStep(topics, criteria, mocks),
+    next: nextStep(topics, criteria, mocks, labels),
     weeksToExam: Math.max(0, Math.round((MAY_EXAMS - Date.now()) / (7 * 864e5))),
   };
 }
 
 /** One honest suggestion: carry on a rung in progress, else the weakest criterion's topic, else a mock. */
-function nextStep(topics: TopicView[], criteria: CriterionView[], mocks: MockView[]): Dashboard["next"] {
+export function nextStep(
+  topics: TopicView[],
+  criteria: CriterionView[],
+  mocks: MockView[],
+  labels: Pick<CourseLabels, "weakestWhy" | "startWhy"> = labelsFor("MYP"),
+): Dashboard["next"] {
   const live = mocks.find((m) => m.inProgress);
   if (live) return { kind: "mock", title: live.title, why: "Your mock is still running. The clock has not stopped." };
   const started = topics.find((t) => t.ladder.total > 0 && t.ladder.passed > 0 && t.ladder.passed < 5);
@@ -238,8 +258,8 @@ function nextStep(topics: TopicView[], criteria: CriterionView[], mocks: MockVie
       topic: first.path,
       rung: 1,
       title: `${first.title} · Rung 1`,
-      why: `Criterion ${measured.key} (${measured.name}) is your weakest so far. Ladder questions train all four criteria step by step.`,
+      why: labels.weakestWhy(measured.key, measured.name),
     };
   }
-  return { kind: "rung", topic: first.path, rung: 1, title: `${first.title} · Rung 1`, why: "Start the ladder: five rungs from one criterion to a full exam-style task." };
+  return { kind: "rung", topic: first.path, rung: 1, title: `${first.title} · Rung 1`, why: labels.startWhy };
 }

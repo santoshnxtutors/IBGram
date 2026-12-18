@@ -235,6 +235,22 @@ export async function removeLearner(ownerId: string, seatId: string) {
 const TOKEN = /^[A-Za-z0-9_-]{20,40}$/;
 
 /** "a•••@school.org": enough for the learner to know which account to use, not enough to harvest. */
+/**
+ * The watermark's school line: the licence that seats this learner on this
+ * product (the latest, if more than one), or that this teacher owns. Null for
+ * a student's own purchase. One small indexed read per paid page.
+ */
+export async function watermarkOrg(userId: string, slug: string): Promise<string | null> {
+  const seat = await prisma.resSeat.findFirst({
+    where: { userId, status: "active", license: { product: { slug } } },
+    orderBy: { joinedAt: "desc" },
+    select: { license: { select: { name: true } } },
+  });
+  if (seat) return seat.license.name.trim() || null;
+  const owned = await prisma.resLicense.findFirst({ where: { ownerId: userId, product: { slug } }, orderBy: { createdAt: "desc" }, select: { name: true } });
+  return owned?.name.trim() || null;
+}
+
 export function maskEmail(email: string) {
   const [name, domain] = email.split("@");
   return `${name.slice(0, 1)}${"•".repeat(Math.min(6, Math.max(2, name.length - 1)))}@${domain}`;

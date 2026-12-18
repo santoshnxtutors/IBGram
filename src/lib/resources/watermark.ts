@@ -47,7 +47,12 @@ export function watermarkDate(at: Date = new Date()): string {
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c] ?? c);
 
-export type TileInput = { name: string; code: string; date: string; dark?: boolean };
+/**
+ * `org`: the tutor or school whose licence gave this login its seat (the
+ * licence name, "Greenfield School, Grade 10"), so a photo names the school
+ * as well as the learner. Left out for a student's own purchase.
+ */
+export type TileInput = { name: string; code: string; date: string; org?: string | null; dark?: boolean };
 
 export const TILE = { width: 640, height: 400 } as const;
 
@@ -56,16 +61,20 @@ export const TILE = { width: 640, height: 400 } as const;
  * one identity line, so a 1440-wide screen shows about six, and any crop the
  * size of a question still holds one.
  */
-export function watermarkTile({ name, code, date, dark = false }: TileInput): string {
+export function watermarkTile({ name, code, date, org, dark = false }: TileInput): string {
   const fill = dark ? "#ffffff" : "#0f172a";
   const halo = dark ? "#000000" : "#ffffff";
   const line = esc(`${name.trim().slice(0, 40) || "IBGram student"} · ${code} · ${date}`);
   const micro = esc(`IBGRAM ${code} `.repeat(6).trim());
+  const school = org?.trim() ? esc(`via ${org.trim().slice(0, 50)}`) : "";
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="${TILE.width}" height="${TILE.height}">` +
     `<g transform="rotate(-24 320 200)" font-family="Inter,Arial,sans-serif" text-anchor="middle">` +
     `<text x="320" y="200" font-size="15" font-weight="600" letter-spacing=".4" fill="${fill}" stroke="${halo}" stroke-width=".6" paint-order="stroke">${line}</text>` +
     `<text x="320" y="212" font-size="4.6" letter-spacing="1.1" font-family="ui-monospace,Menlo,monospace" fill="${fill}">${micro}</text>` +
+    (school
+      ? `<text x="320" y="229" font-size="12" font-weight="600" letter-spacing=".3" fill="${fill}" stroke="${halo}" stroke-width=".5" paint-order="stroke">${school}</text>`
+      : "") +
     `</g></svg>`;
   return `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`;
 }

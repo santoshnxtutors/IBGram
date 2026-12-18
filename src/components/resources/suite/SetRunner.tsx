@@ -6,11 +6,14 @@ import { ArrowLeft, Loader2 } from "lucide-react";
 import { submitSuiteSetAction } from "@/app/(dashboard)/student/resources/suite-actions";
 import { saveTicksAction } from "@/app/(dashboard)/student/resources/actions";
 import type { RungState } from "@/lib/resources/marking";
+import { labelsFor, type CourseLabels } from "@/lib/resources/programme";
 import type { ViewQuestion, ViewResult } from "@/lib/resources/questions";
 import type { Tally } from "@/lib/resources/types";
 
 import { QuestionCard, type PartAnswers, type PartTicks } from "../QuestionCard";
 import { ANGLE_NAME, Bar, button, CRITERION_COLOUR, CriterionChip, Panel } from "./parts";
+
+const MYP = labelsFor("MYP");
 
 /**
  * One sitting of a practice rung or a mastery set: answer every question,
@@ -27,6 +30,7 @@ export function SetRunner({
   questions,
   onExit,
   onDone,
+  labels = MYP,
 }: {
   slug: string;
   title: string;
@@ -37,6 +41,8 @@ export function SetRunner({
   questions: ViewQuestion[];
   onExit: () => void;
   onDone?: (ladder: RungState[] | null) => void;
+  /** The course's words: which tally keys are its criteria (DP: assessment objectives). */
+  labels?: Pick<CourseLabels, "isObjective" | "objectiveTitle">;
 }) {
   const [answers, setAnswers] = useState<Record<string, PartAnswers>>({});
   const [ticks, setTicks] = useState<Record<string, PartTicks>>({});
@@ -121,7 +127,7 @@ export function SetRunner({
           </div>
           <div className="grid gap-4 px-6 py-5 sm:grid-cols-4">
             {Object.entries(score.byCriterion)
-              .filter(([k]) => /^[A-D]$/.test(k))
+              .filter(([k]) => labels.isObjective(k))
               .map(([k, v]) => (
                 <div key={k} className="min-w-0">
                   <div className="mb-1.5 flex items-center justify-between">
@@ -130,7 +136,7 @@ export function SetRunner({
                       {v.got}/{v.max}
                     </span>
                   </div>
-                  <Bar value={v.max ? v.got / v.max : 0} colour={CRITERION_COLOUR[k]} label={`Criterion ${k}`} />
+                  <Bar value={v.max ? v.got / v.max : 0} colour={CRITERION_COLOUR[k]} label={labels.objectiveTitle(k)} />
                 </div>
               ))}
           </div>
