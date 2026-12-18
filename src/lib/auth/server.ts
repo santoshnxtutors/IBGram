@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createHash } from "node:crypto";
+import { hashToken } from "@ibgram/authentication";
 import { headers } from "next/headers";
 import { cache } from "react";
 import { IMPERSONATION_COOKIE } from "@/app/admin/_lib/impersonation-ticket";
@@ -321,5 +322,34 @@ export async function alertOnNewDevice(input: {
     });
   } catch (caught) {
     console.error("[auth] could not check for a new-device sign-in:", caught);
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* One device for students                                                    */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Did this browser's session end because the same student account signed in
+ * on another device? The backend ends a student's other sessions at sign-in
+ * and stamps them with the new session's creation time, so this is exact:
+ * expiry and an ordinary sign-out never match.
+ */
+export async function endedBySignInElsewhere(): Promise<boolean> {
+  const token = sessionCookie((await headers()).get("cookie"));
+  if (!token) return false;
+  try {
+    const ended = await prisma.session.findUnique({
+      where: { tokenHash: hashToken(token) },
+      select: { id: true, userId: true, revokedAt: true, user: { select: { accountType: true } } },
+    });
+    if (!ended?.revokedAt || ended.user.accountType !== "student") return false;
+    const newer = await prisma.session.findFirst({
+      where: { userId: ended.userId, id: { not: ended.id }, createdAt: ended.revokedAt },
+      select: { id: true },
+    });
+    return newer !== null;
+  } catch {
+    return false;
   }
 }

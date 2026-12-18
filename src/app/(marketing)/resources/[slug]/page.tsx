@@ -15,10 +15,11 @@ import { PriceTag } from "@/components/resources/Catalogue";
 import { ResourceFaq } from "@/components/resources/Faq";
 import { Rich } from "@/components/resources/Rich";
 import { catalogueItem, listCatalogue } from "@/lib/resources/catalogue";
+import { plansFor, type PlanKey } from "@/lib/resources/license-plans";
 import { currencyOptions, offeredPricesFor } from "@/lib/resources/pricing";
 import { dpCourseOf } from "@/lib/resources/programme";
 import { plainText, renderRich } from "@/lib/resources/rich";
-import { KIND_LABEL, accessLabel, isDp, type CatalogueItem } from "@/lib/resources/types";
+import { KIND_LABEL, accessLabel, isDp, standsAlone, type CatalogueItem } from "@/lib/resources/types";
 import { resolveMetaDescription } from "@/lib/seo/meta-description";
 import { resolvePageTitle } from "@/lib/seo/page-title";
 import { absoluteUrl } from "@/lib/seo/slug-utils";
@@ -67,6 +68,13 @@ function facts(item: CatalogueItem): { label: string; value: string }[] {
   out.push({ label: "Access", value: accessLabel(item.accessDays) });
   return out;
 }
+
+// Who each plan is for, with the condition checkout enforces (planGate in org-rules).
+const PLAN_FOR: Record<PlanKey, string> = {
+  group: "a study group",
+  tutor: "a tutor and their students (IBGram tutor accounts)",
+  school: "a school or institute (after a one-time school check)",
+};
 
 const MARKING_STEPS = [
   { t: "Type your answers", d: "Numbers, fractions, surds, π, “x = 2 or x = 3”. Working goes in a box for you to compare later." },
@@ -117,24 +125,57 @@ export default async function ResourcePage({ params }: Props) {
             (!isDp(item.programme) || (dpCourseOf(item) !== null && dpCourseOf(other) === dpCourseOf(item))),
         )
       : undefined;
+  const levelUp = (d.years ?? []).includes(5) ? " and Level up papers" : "";
   // The pass priced against its contents, per currency, from the same converted figures the singles show.
+  const counted = item.kind === "pass" ? included.filter(standsAlone) : included;
   const worth: Record<string, number> = {};
   for (const code of item.kind === "pass" || item.kind === "bundle" ? Object.keys(prices) : []) {
-    const amounts = included.map((other) => pricesBySlug[other.slug]?.[code]?.amount).filter((n): n is number => typeof n === "number");
-    if (included.length > 0 && amounts.length === included.length) worth[code] = Math.round(amounts.reduce((sum, n) => sum + n, 0) * 100) / 100;
+    const amounts = counted.map((other) => pricesBySlug[other.slug]?.[code]?.amount).filter((n): n is number => typeof n === "number");
+    if (counted.length > 0 && amounts.length === counted.length) worth[code] = Math.round(amounts.reduce((sum, n) => sum + n, 0) * 100) / 100;
   }
 
-  const faqs = [
-    ...(d.faqs ?? []),
+  // At least six answers on every page: the product's own first, then general ones it does not already cover.
+  type Faq = { q: string; a: string };
+  const own: Faq[] = d.faqs ?? [];
+  const covered = (re: RegExp) => own.some((faq) => re.test(faq.q));
+  const plans = item.kind === "pass" || item.kind === "bundle" ? [] : plansFor(d.licence ?? null);
+  const seats = plans.map((p, i) => `${p.minSeats}–${p.maxSeats}${i === 0 ? " logins" : ""} for ${PLAN_FOR[p.key]}`);
+  const base = [
+    ...own,
     {
       q: "Is this an official IB or Cambridge paper?",
       a: "No. It is original, written by IBGram tutors in the style of the real exam. IB Gram is not affiliated with or endorsed by the IB, Cambridge International or Pearson Edexcel.",
     },
-    {
+    !covered(/currenc/i) && {
       q: "Can I pay in my own currency?",
       a: "Yes. Choose your currency above the Buy button. The price is set in US dollars; every other currency, rupees included, is converted from it at the day’s stored rate and rounded, and the price shown is exactly what you are charged.",
     },
-  ];
+  ].filter((faq): faq is Faq => Boolean(faq));
+  const general = [
+    !covered(/how long|access|months/i) && {
+      q: "How long can I use it?",
+      a: `For ${accessLabel(item.accessDays)} from the day you pay. It is a single payment, and nothing renews automatically.${
+        counterpart && tierOf(item) === "extended" ? " Moving up from Standard costs only the difference, and Extended then runs to the end of your Standard access." : ""
+      }`,
+    },
+    !covered(/marked|marking/i) && {
+      q: "How is my work marked?",
+      a: "Final answers are marked by our server the moment you submit, against the answer key. For working and “show that” parts you tick the mark-scheme lines you earned, and every part has a worked solution.",
+    },
+    {
+      q: "Do I need to download anything?",
+      a: "No. It works in the browser on a phone, tablet or laptop, and it opens in your IB Gram account the moment you pay.",
+    },
+    seats.length > 0 && {
+      q: "Can I buy it for a group, my students or a class?",
+      a: `Yes. Under “Several logins, one payment” on this page you can buy ${seats.length > 1 ? `${seats.slice(0, -1).join(", ")}, or ${seats.at(-1)}` : seats[0]}. One person pays, and every learner gets their own login and progress.`,
+    },
+    item.kind === "bundle" && included.length > 0 && {
+      q: "Can I buy just one of these courses?",
+      a: `Yes. Each of the ${included.length} courses in this bundle is also sold on its own. They are listed above, each linking to its own page.`,
+    },
+  ].filter((faq): faq is Faq => Boolean(faq));
+  const faqs = [...base, ...general].slice(0, Math.max(6, base.length));
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -178,8 +219,10 @@ export default async function ResourcePage({ params }: Props) {
       <JsonLd data={jsonLd} />
 
       <section className="border-b border-border bg-card">
-        <div className="no-accent-cycle mk-container grid gap-10 py-10 md:py-14 lg:grid-cols-[minmax(0,1.25fr)_minmax(20rem,0.75fr)] lg:gap-14">
-          <div className="min-w-0">
+        {/* Laptop: the summary, then what is inside, on the left, beside a buy box that stays in view.
+            Phones: summary, buy box, then the detail, so Buy is never pushed down the page. */}
+        <div className="no-accent-cycle mk-container grid gap-10 py-10 md:py-14 lg:grid-cols-[minmax(0,1.25fr)_minmax(20rem,0.75fr)] lg:grid-rows-[auto_1fr] lg:gap-x-14">
+          <div className="min-w-0 lg:col-start-1 lg:row-start-1">
             <nav aria-label="Breadcrumb" className="font-mono text-[11px] font-semibold text-muted-foreground">
               <Link href="/" className="hover:text-primary">
                 Home
@@ -227,16 +270,24 @@ export default async function ResourcePage({ params }: Props) {
             )}
           </div>
 
-          <aside className="min-w-0 lg:sticky lg:top-24 lg:self-start" aria-label="Buy">
+          <aside className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1" aria-label="Buy">
             <Booklet
               kind={item.kind}
               code={item.kind === "pass" ? "All-access" : (item.code ?? item.programme)}
               kindLabel={item.kind === "pass" ? `${included.length} resources` : item.kind === "bundle" ? `${included.length} courses` : (KIND_LABEL[item.kind] ?? item.kind)}
               className="mb-3 h-44 rounded-[1.25rem]"
             />
-            <BuyCard slug={item.slug} askParent={`/student/resources/${item.slug}/#ask-parent`} accessDays={item.accessDays} prices={prices} options={options} worth={worth} />
+            {/* Only the buy card stays in view: with the cover it is taller than many laptop screens. */}
+            <div className="lg:sticky lg:top-24">
+              <BuyCard slug={item.slug} askParent={`/student/resources/${item.slug}/#ask-parent`} accessDays={item.accessDays} prices={prices} options={options} worth={worth} />
+            </div>
+          </aside>
+
+          <div className="min-w-0 border-t border-border pt-8 lg:col-start-1 lg:row-start-2 lg:pt-10">
+            <h2 className="text-[clamp(1.6rem,1.1rem+1.4vw,2.2rem)] font-extrabold tracking-[-0.03em] text-foreground">What is inside</h2>
+            <Rich html={renderRich(item.description)} className="mt-4 text-[16px] text-foreground/85" />
             {counterpart && (
-              <div className="mt-4 rounded-2xl border border-border bg-card p-4 text-[14px]">
+              <div className="mt-6 rounded-2xl border border-border bg-background p-4 text-[14px] sm:p-5">
                 <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{isDp(item.programme) ? "SL or HL?" : "Standard or Extended?"}</p>
                 <p className="mt-1.5 text-foreground/85">
                   {isDp(item.programme)
@@ -244,29 +295,14 @@ export default async function ResourcePage({ params }: Props) {
                       ? "This is SL: every SL topic, with SL mocks and Level Up papers. Taking HL? HL has everything here plus the AHL topics, Paper 3 and the Paper 3 studio, the Final Boss level and the HL mocks."
                       : "This is HL: every topic, AHL included, with Paper 3, the Paper 3 studio and the HL mocks. Already bought SL? Sign in and you pay only the difference to move up. Taking SL? SL costs less and shows only what you study."
                     : tierOf(item) === "standard"
-                    ? "This is Standard: every Standard topic, with Standard mocks and Level up papers. Taking Extended, or aiming for DP Maths AA? Extended has everything here plus the Extended-only topics and mocks."
-                    : "This is Extended: every topic, Extended-only ones included, with Extended mocks and Level up papers. Already bought Standard? Sign in and you pay only the difference to move up. Your school puts you in Standard? Standard costs less and shows only what you study."}
+                    ? `This is Standard: every Standard topic, with Standard mocks${levelUp}. Taking Extended, or aiming for DP Maths AA? Extended has everything here plus the Extended-only topics and mocks.`
+                    : `This is Extended: every topic, Extended-only ones included, with Extended mocks${levelUp}. Already bought Standard? Sign in and you pay only the difference to move up. Your school puts you in Standard? Standard costs less and shows only what you study.`}
                 </p>
                 <a href={`/resources/${counterpart.slug}/`} className="mt-2 inline-block font-semibold text-primary underline-offset-4 hover:underline">
                   See {counterpart.title.split(":")[0]}
                 </a>
               </div>
             )}
-            {/* Licences are per course (the teacher view follows one course), so not for the pass or a bundle. */}
-            {item.kind !== "pass" && item.kind !== "bundle" && (
-              <div className="mt-4">
-                <TeamBuyCard slug={item.slug} singleUsd={item.priceUsd} overrides={item.details.licence ?? null} options={options} />
-              </div>
-            )}
-          </aside>
-        </div>
-      </section>
-
-      <section className="py-12 md:py-16">
-        <div className="no-accent-cycle mk-container grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
-          <div className="min-w-0">
-            <h2 className="text-[clamp(1.6rem,1.1rem+1.4vw,2.2rem)] font-extrabold tracking-[-0.03em] text-foreground">What is inside</h2>
-            <Rich html={renderRich(item.description)} className="mt-4 text-[16px] text-foreground/85" />
 
             {d.sections && d.sections.length > 0 && (
               <div className="mt-7 overflow-hidden rounded-2xl border border-border bg-card">
@@ -292,6 +328,21 @@ export default async function ResourcePage({ params }: Props) {
                   </tbody>
                 </table>
               </div>
+            )}
+            {d.teaser && (
+              <figure className="mt-7 max-w-2xl">
+                <Paper title={item.title.split(":")[0]} subtitle={`${KIND_LABEL[item.kind]}${item.code ? ` · ${item.code}` : ""} · Preview`}>
+                  <figcaption className="mb-3 flex items-center justify-between gap-3 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5d6b85]">
+                    <span>Question 1</span>
+                    <span>The rest unlocks when you buy</span>
+                  </figcaption>
+                  <div className="flex gap-3">
+                    <span className="font-mono text-sm font-bold text-[#1c47a8]">1.</span>
+                    <Rich html={renderRich(d.teaser)} className="min-w-0 text-[15px] text-[#0b1530]" />
+                  </div>
+                  <div aria-hidden className="rs-ruled mt-5 h-28" />
+                </Paper>
+              </figure>
             )}
 
             {d.outline && d.outline.length > 0 && (
@@ -326,29 +377,13 @@ export default async function ResourcePage({ params }: Props) {
                 ))}
               </ul>
             )}
-          </div>
 
-          <div className="min-w-0">
-            {d.teaser && (
-              <figure>
-                <Paper title={item.title.split(":")[0]} subtitle={`${KIND_LABEL[item.kind]}${item.code ? ` · ${item.code}` : ""} · Preview`}>
-                  <figcaption className="mb-3 flex items-center justify-between gap-3 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5d6b85]">
-                    <span>Question 1</span>
-                    <span>The rest unlocks when you buy</span>
-                  </figcaption>
-                  <div className="flex gap-3">
-                    <span className="font-mono text-sm font-bold text-[#1c47a8]">1.</span>
-                    <Rich html={renderRich(d.teaser)} className="min-w-0 text-[15px] text-[#0b1530]" />
-                  </div>
-                  <div aria-hidden className="rs-ruled mt-5 h-28" />
-                </Paper>
-              </figure>
-            )}
-            <div className={`${d.teaser ? "mt-6" : ""} rounded-[1.25rem] border border-border bg-card p-5`}>
+            {/* A real sequence (type, server marks, tick the scheme), so the steps are numbered. */}
+            <div className="mt-9 rounded-[1.25rem] border border-border bg-background p-5 sm:p-6">
               <h2 className="text-lg font-extrabold tracking-[-0.015em] text-foreground">How it is marked</h2>
-              <ol className="mt-4 space-y-4">
+              <ol className="no-accent-cycle mt-4 grid gap-5 sm:grid-cols-3 sm:gap-6">
                 {MARKING_STEPS.map((step, i) => (
-                  <li key={step.t} className="flex gap-3">
+                  <li key={step.t} className="flex gap-3 sm:flex-col sm:gap-1.5">
                     <span className="font-mono text-sm font-bold text-primary">{String(i + 1).padStart(2, "0")}</span>
                     <span>
                       <span className="block text-[14px] font-bold text-foreground">{step.t}</span>
@@ -364,6 +399,12 @@ export default async function ResourcePage({ params }: Props) {
                 <br />
                 {d.audience}
               </p>
+            )}
+            {/* Licences are per course (the teacher view follows one course), so not for the pass or a bundle. */}
+            {item.kind !== "pass" && item.kind !== "bundle" && (
+              <div className="mt-9">
+                <TeamBuyCard slug={item.slug} singleUsd={item.priceUsd} overrides={item.details.licence ?? null} options={options} />
+              </div>
             )}
           </div>
         </div>

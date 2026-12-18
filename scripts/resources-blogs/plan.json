@@ -1,0 +1,512 @@
+[
+ {
+  "slug": "myp-maths-practice-questions",
+  "kw": "MYP maths practice questions",
+  "cluster": "myp-maths",
+  "lane": "Map of the MYP 4-5 maths suites: 26 topics in four branches, the four practice modes (topic bank, 5-rung ladder, 360° mastery, timed papers), which product fits which student (Extended or Standard, Year 4, Year 5 or both), and how to start in week one.",
+  "products": [
+   "myp-extended-maths-4-5",
+   "myp-standard-maths-4-5",
+   "myp-extended-maths-4",
+   "myp-extended-maths-5"
+  ],
+  "pillar": true
+ },
+ {
+  "slug": "myp-standard-maths-practice",
+  "kw": "MYP standard maths",
+  "lane": "For students in the Standard tier: what Standard maths covers across both years, the Standard mocks, MYP 4 Standard tests and Standard Level up papers, and moving up to Extended or on to DP Maths AI. The tier decision itself belongs to the older Standard vs Extended guide: summarise in two sentences and link it.",
+  "products": [
+   "myp-standard-maths-4-5",
+   "myp-standard-maths-4",
+   "myp-standard-maths-5"
+  ],
+  "cluster": "myp-maths"
+ },
+ {
+  "slug": "myp-maths-mock-exam",
+  "kw": "MYP maths mock exam",
+  "lane": "The 120-minute eAssessment-style maths mocks (seven Extended, seven Standard), the MYP 4 end-of-year tests and the 45-minute Criterion B and D task set: when to sit each, exam-room conditions, the on-screen calculator and a review routine after every mock.",
+  "products": [
+   "myp-extended-maths-5",
+   "myp-standard-maths-5",
+   "myp-extended-maths-4"
+  ],
+  "cluster": "myp-maths"
+ },
+ {
+  "slug": "myp-trigonometry-questions",
+  "kw": "MYP trigonometry questions",
+  "lane": "Geometry and trigonometry practice: Pythagoras and trig ratios, sine and cosine rules (Extended), circle theorems, coordinate geometry, transformations, vectors (Extended), area, surface area and volume; fresh worked examples and the errors that cost marks.",
+  "products": [
+   "myp-extended-maths-4-5",
+   "myp-standard-maths-4-5"
+  ],
+  "cluster": "myp-maths"
+ },
+ {
+  "slug": "myp-probability-questions",
+  "kw": "MYP probability questions",
+  "lane": "Statistics and probability practice: data and averages, box plots and cumulative frequency, scatter graphs and correlation, probability, Venn and tree diagrams, conditional probability (Extended); fresh worked examples and common slips.",
+  "products": [
+   "myp-extended-maths-4-5",
+   "myp-standard-maths-4-5"
+  ],
+  "cluster": "myp-maths"
+ },
+ {
+  "slug": "myp-algebra-questions",
+  "kw": "MYP algebra questions",
+  "lane": "Algebra practice: expressions, linear equations and inequalities, simultaneous equations, sequences, functions and graphs, exponents and logarithms, rational functions (Extended ones marked); quadratics only in passing with a link.",
+  "products": [
+   "myp-extended-maths-4-5",
+   "myp-standard-maths-4-5"
+  ],
+  "cluster": "myp-maths"
+ },
+ {
+  "slug": "myp-4-maths-topics-and-tests",
+  "kw": "MYP 4 maths",
+  "cluster": "myp-maths",
+  "lane": "MYP 4 (Grade 9) maths: the Year 4 topics branch by branch, the three 90-minute end-of-year tests, the foundations Year 5 depends on, and a Year 4 practice rhythm.",
+  "products": [
+   "myp-extended-maths-4",
+   "myp-standard-maths-4"
+  ]
+ },
+ {
+  "slug": "myp-5-maths-revision-plan",
+  "kw": "MYP 5 maths revision",
+  "cluster": "myp-maths",
+  "lane": "A Year 5 term-by-term maths revision plan before the eAssessment: the Year 5 topics, recalling Year 4, when to start full mocks, where Level up papers fit, and a weekly hour budget.",
+  "products": [
+   "myp-extended-maths-5",
+   "myp-standard-maths-5",
+   "ib-igcse-revision-planner"
+  ]
+ },
+ {
+  "slug": "myp-quadratics-questions",
+  "kw": "MYP quadratics questions",
+  "cluster": "myp-maths",
+  "lane": "Quadratics in MYP Extended maths: factorising, the formula, the discriminant, completing the square, vertex form and real-life models; the standalone quadratics question bank versus the full suite's quadratics topic.",
+  "products": [
+   "myp-maths-quadratics-question-bank",
+   "myp-extended-maths-4-5"
+  ]
+ },
+ {
+  "slug": "myp-maths-level-up-papers",
+  "kw": "MYP maths challenging questions",
+  "cluster": "myp-maths",
+  "lane": "Going from a 6 to a 7: the five Level up papers (multi-concept synthesis, deep investigation, modelling the real world, reasoning and proof, unfamiliar problems), how to attempt them and how to review a hard paper.",
+  "products": [
+   "myp-extended-maths-5",
+   "myp-standard-maths-5"
+  ]
+ },
+ {
+  "slug": "myp-sciences-revision",
+  "kw": "MYP sciences revision",
+  "cluster": "myp-sciences",
+  "lane": "Biology, Chemistry and Physics together: the three suites side by side, the Sciences bundles for Year 4, Year 5 and both years, splitting weekly time across three sciences, and when a bundle beats single subjects (one login, one renewal date).",
+  "products": [
+   "myp-sciences-4-5",
+   "myp-sciences-4",
+   "myp-sciences-5"
+  ],
+  "pillar": true
+ },
+ {
+  "slug": "myp-science-eassessment",
+  "kw": "MYP science eAssessment",
+  "cluster": "myp-sciences",
+  "lane": "What the on-screen MYP science exams ask: tasks across the criteria, 120 minutes, on-screen tools, how the 120-minute science mocks mirror the format, and the themes of the mocks in each subject.",
+  "products": [
+   "myp-sciences-5",
+   "myp-biology-5",
+   "myp-chemistry-5",
+   "myp-physics-5"
+  ]
+ },
+ {
+  "slug": "myp-science-criterion-a",
+  "kw": "MYP science criterion A",
+  "cluster": "myp-sciences",
+  "lane": "Criterion A, knowing and understanding: explaining scientific knowledge, applying it to unfamiliar situations and analysing information to make judgements; command terms and how bank questions practise each strand.",
+  "products": [
+   "myp-sciences-4-5"
+  ]
+ },
+ {
+  "slug": "myp-science-criterion-b",
+  "kw": "MYP science criterion B",
+  "cluster": "myp-sciences",
+  "lane": "Criterion B, inquiring and designing: a focused research question, a hypothesis with scientific reasoning, independent, dependent and control variables, and a safe method that collects enough data; the investigation tasks.",
+  "products": [
+   "myp-sciences-4-5",
+   "myp-chemistry-4-5"
+  ]
+ },
+ {
+  "slug": "myp-science-criterion-c",
+  "kw": "MYP science criterion C",
+  "cluster": "myp-sciences",
+  "lane": "Criterion C, processing and evaluating: data tables, graphs, trends, interpreting results against the hypothesis, validity, and realistic improvements and extensions.",
+  "products": [
+   "myp-sciences-4-5",
+   "myp-physics-4-5"
+  ]
+ },
+ {
+  "slug": "myp-science-criterion-d",
+  "kw": "MYP science criterion D",
+  "cluster": "myp-sciences",
+  "lane": "Criterion D, reflecting on the impacts of science: the real-world issue tasks (gene drives, sugar taxes, golden rice, palm oil, farm antibiotics and more), building a balanced, sourced argument and concluding.",
+  "products": [
+   "myp-sciences-5",
+   "myp-biology-5"
+  ]
+ },
+ {
+  "slug": "myp-biology-practice-questions",
+  "kw": "MYP biology practice questions",
+  "cluster": "myp-biology",
+  "lane": "The MYP 4-5 biology suite: 16 topics in six branches, banks, ladders and mastery sets, investigation and real-world tasks, the mocks, and which product to choose (Year 4, Year 5 or both).",
+  "products": [
+   "myp-biology-4-5",
+   "myp-biology-4",
+   "myp-biology-5"
+  ],
+  "pillar": true
+ },
+ {
+  "slug": "myp-biology-mock-exam",
+  "kw": "MYP biology mock exam",
+  "cluster": "myp-biology",
+  "lane": "The seven 120-minute biology mocks and their themes, the three MYP 4 tests, the floating leaf discs investigation, a mock rotation plan and a post-mock review routine.",
+  "products": [
+   "myp-biology-5",
+   "myp-biology-4"
+  ]
+ },
+ {
+  "slug": "myp-4-biology-topics",
+  "kw": "MYP 4 biology topics",
+  "cluster": "myp-biology",
+  "lane": "Year 4 biology topic by topic: cells and microscopy, membranes, molecules and enzymes, nutrition, photosynthesis, respiration, circulation and gas exchange; misconceptions and how to practise each.",
+  "products": [
+   "myp-biology-4"
+  ]
+ },
+ {
+  "slug": "myp-biology-genetics-and-ecology",
+  "kw": "MYP biology genetics",
+  "cluster": "myp-biology",
+  "lane": "Year 5 genetics, evolution and ecology: DNA and cell division, inheritance (Punnett squares, pedigrees), natural selection, classification, energy flow, nutrient cycles and conservation.",
+  "products": [
+   "myp-biology-5"
+  ]
+ },
+ {
+  "slug": "myp-chemistry-practice-questions",
+  "kw": "MYP chemistry practice questions",
+  "cluster": "myp-chemistry",
+  "lane": "The MYP 4-5 chemistry suite: 16 topics in four branches, banks, ladders and mastery, the investigation, the mocks, and which product fits (Year 4, Year 5 or both).",
+  "products": [
+   "myp-chemistry-4-5",
+   "myp-chemistry-4",
+   "myp-chemistry-5"
+  ],
+  "pillar": true
+ },
+ {
+  "slug": "myp-chemistry-mock-exam",
+  "kw": "MYP chemistry mock exam",
+  "cluster": "myp-chemistry",
+  "lane": "The seven chemistry mocks and their contexts, the three MYP 4 tests, the molar gas volume investigation, timing and a review routine after each mock.",
+  "products": [
+   "myp-chemistry-5",
+   "myp-chemistry-4"
+  ]
+ },
+ {
+  "slug": "myp-chemistry-equations-and-moles",
+  "kw": "MYP chemistry equations",
+  "cluster": "myp-chemistry",
+  "lane": "Formulae, naming, balancing equations, ionic and half equations where taught, and moles calculations; how symbol-equation answers are marked on screen; common slips.",
+  "products": [
+   "myp-chemistry-4-5"
+  ]
+ },
+ {
+  "slug": "myp-4-chemistry-topics",
+  "kw": "MYP 4 chemistry",
+  "cluster": "myp-chemistry",
+  "lane": "Year 4 chemistry: states of matter, separation, atomic structure, the periodic table, bonding, formulae and equations, acids, bases and salts, and types of reaction; a Year 4 practice plan.",
+  "products": [
+   "myp-chemistry-4"
+  ]
+ },
+ {
+  "slug": "myp-physics-practice-questions",
+  "kw": "MYP physics practice questions",
+  "cluster": "myp-physics",
+  "lane": "The MYP 4-5 physics suite: 16 topics in six branches, banks, ladders and mastery, the investigation, the mocks, the calculator-heavy nature of physics, and which product fits.",
+  "products": [
+   "myp-physics-4-5",
+   "myp-physics-4",
+   "myp-physics-5"
+  ],
+  "pillar": true
+ },
+ {
+  "slug": "myp-physics-mock-exam",
+  "kw": "MYP physics mock exam",
+  "cluster": "myp-physics",
+  "lane": "The seven physics mocks, the three MYP 4 tests and the investigation task: pacing calculations under time, showing working on screen, and reviewing a physics mock.",
+  "products": [
+   "myp-physics-5",
+   "myp-physics-4"
+  ]
+ },
+ {
+  "slug": "myp-physics-equations-and-calculations",
+  "kw": "MYP physics equations",
+  "cluster": "myp-physics",
+  "lane": "The physics equations topic by topic, rearranging, units and prefixes, significant figures and on-screen calculator habits; worked fresh examples.",
+  "products": [
+   "myp-physics-4-5"
+  ]
+ },
+ {
+  "slug": "myp-5-physics-topics",
+  "kw": "MYP 5 physics",
+  "cluster": "myp-physics",
+  "lane": "Year 5 physics: momentum, energy resources and nuclear power, the electromagnetic spectrum, circuits, magnetism and electromagnetism, radioactivity, gravity and orbits, astrophysics.",
+  "products": [
+   "myp-physics-5"
+  ]
+ },
+ {
+  "slug": "myp-revision-resources",
+  "kw": "MYP revision resources",
+  "cluster": "myp-planning",
+  "lane": "The whole MYP shelf compared: single suites, Sciences and Complete bundles, year-only versus two-year access, and the all-access pass; a decision matrix by student profile.",
+  "products": [
+   "myp-complete-4-5",
+   "myp-complete-4",
+   "myp-complete-5",
+   "all-access-pass"
+  ],
+  "pillar": true
+ },
+ {
+  "slug": "myp-summer-revision",
+  "kw": "MYP summer revision",
+  "lane": "The summer before MYP 5 (or before the DP): closing Year 4 gaps with the Year 4 tests, previewing Year 5 topics, a six-week summer plan across maths and the sciences, and protecting rest.",
+  "products": [
+   "myp-complete-4",
+   "myp-complete-4-5"
+  ],
+  "cluster": "myp-planning"
+ },
+ {
+  "slug": "myp-4-vs-myp-5",
+  "kw": "MYP 4 vs MYP 5",
+  "cluster": "myp-planning",
+  "lane": "What changes between MYP 4 and MYP 5: content load, eAssessment, the Personal Project, DP choices, and which year product to buy when.",
+  "products": [
+   "myp-complete-4",
+   "myp-complete-5"
+  ]
+ },
+ {
+  "slug": "myp-eassessment-mock-exams",
+  "kw": "MYP eAssessment mock exams",
+  "lane": "Every eAssessment-style mock across maths and the three sciences, and one Year 5 calendar that fits them around school mocks: which subject when, spacing, exam-room conditions and review. Preparation in general belongs to the older eAssessment guides: link them.",
+  "products": [
+   "myp-complete-5",
+   "ib-igcse-revision-planner"
+  ],
+  "cluster": "myp-planning"
+ },
+ {
+  "slug": "help-your-child-with-myp",
+  "kw": "help your child with MYP",
+  "lane": "A parent's guide to supporting MYP maths and science practice at home: routines, weekly check-ins built on the scores the student sees, what not to do, when practice is enough and when to add a tutor.",
+  "products": [
+   "all-access-pass",
+   "myp-complete-4-5"
+  ],
+  "cluster": "myp-planning"
+ },
+ {
+  "slug": "myp-online-practice",
+  "kw": "MYP online practice",
+  "cluster": "myp-planning",
+  "lane": "What a good online MYP practice platform should do (instant marking, criterion tags, worked solutions, exam-room mocks, mistake reporting), worksheets and PDFs versus a platform, and how IB Gram Resources work day to day for a student.",
+  "products": [
+   "all-access-pass",
+   "myp-complete-4-5"
+  ]
+ },
+ {
+  "slug": "ib-maths-aa-sl-paper-1-practice",
+  "kw": "IB Maths AA SL Paper 1 practice",
+  "cluster": "ib-aa-sl",
+  "lane": "The AA SL Paper 1 format (90 minutes, 80 marks, no calculator, Section A short and Section B long), the topics it draws on, and how to sit and review the mock paper.",
+  "products": [
+   "ib-maths-aa-sl-mock-paper-1"
+  ],
+  "pillar": true
+ },
+ {
+  "slug": "ib-maths-non-calculator-skills",
+  "kw": "IB maths non calculator",
+  "cluster": "ib-aa-sl",
+  "lane": "Exact-value technique for the non-calculator paper: surds, fractions, logarithms, multiples of pi, trig exact values, by-hand calculus checks and common traps.",
+  "products": [
+   "ib-maths-aa-sl-mock-paper-1",
+   "ib-igcse-algebra-practice-test"
+  ]
+ },
+ {
+  "slug": "ib-maths-ia-criteria",
+  "kw": "IB maths IA criteria",
+  "cluster": "ib-ia",
+  "lane": "The five IA criteria mark by mark (presentation 4, communication 4, personal engagement 3, reflection 3, use of mathematics 6), SL versus HL for criterion E, and moderation.",
+  "products": [
+   "ib-maths-ia-toolkit"
+  ],
+  "pillar": true
+ },
+ {
+  "slug": "ib-maths-ia-research-question",
+  "kw": "IB maths IA research question",
+  "cluster": "ib-ia",
+  "lane": "Writing a research question that works: strong versus weak aims, narrowing a broad topic, testing the maths depth before committing.",
+  "products": [
+   "ib-maths-ia-toolkit"
+  ]
+ },
+ {
+  "slug": "ib-maths-ia-topic",
+  "kw": "IB maths IA topic",
+  "lane": "Choosing and testing an exploration topic across the five areas of the course: depth of mathematics, personal engagement, data access and scope; topics to avoid. Lists of ideas belong to the older IA ideas post: link it. No topic is written up for the student.",
+  "products": [
+   "ib-maths-ia-toolkit"
+  ],
+  "cluster": "ib-ia"
+ },
+ {
+  "slug": "ib-maths-ia-checklist",
+  "kw": "IB maths IA checklist",
+  "cluster": "ib-ia",
+  "lane": "A 12-week IA timeline from topic choice to submission and the pre-submission checklist; what teacher feedback can and cannot be; academic honesty.",
+  "products": [
+   "ib-maths-ia-toolkit"
+  ]
+ },
+ {
+  "slug": "igcse-0580-paper-2-practice",
+  "kw": "IGCSE 0580 Paper 2 practice",
+  "cluster": "igcse",
+  "lane": "0580 Paper 2 Extended from 2025 (non-calculator, 2 hours, 100 marks, formula sheet), the half-length one-hour mock at 1.2 minutes per mark, the nine topic areas and a mock review routine.",
+  "products": [
+   "igcse-maths-0580-paper-2-mock"
+  ],
+  "pillar": true
+ },
+ {
+  "slug": "igcse-maths-non-calculator",
+  "kw": "IGCSE maths non calculator",
+  "cluster": "igcse",
+  "lane": "Non-calculator methods for 0580: fractions, bounds, standard form, surds, estimation, exact trigonometry where allowed, and checking without a calculator.",
+  "products": [
+   "igcse-maths-0580-paper-2-mock",
+   "ib-igcse-algebra-practice-test"
+  ]
+ },
+ {
+  "slug": "igcse-algebra-practice-questions",
+  "kw": "IGCSE algebra practice questions",
+  "cluster": "igcse",
+  "lane": "The algebra an IGCSE Extended student must own: brackets, factorising, indices, simultaneous equations with a quadratic, rearranging when the subject appears twice, inequalities and algebraic fractions; the 45-minute test.",
+  "products": [
+   "ib-igcse-algebra-practice-test"
+  ]
+ },
+ {
+  "slug": "igcse-revision-planner",
+  "kw": "IGCSE revision planner",
+  "lane": "Using a revision planner for the May/June or October/November series: what to enter, the four phases, adjusting when a week goes wrong, and how it differs from a fixed six-week plan (the older six-week guide owns that: link it).",
+  "products": [
+   "ib-igcse-revision-planner",
+   "igcse-maths-0580-paper-2-mock"
+  ],
+  "cluster": "igcse"
+ },
+ {
+  "slug": "last-minute-igcse-maths-revision",
+  "kw": "last minute IGCSE maths revision",
+  "cluster": "igcse",
+  "lane": "The final 14 days before 0580: triage by topic, two half-length mocks, the formula sheet, sleep and paper-day routine.",
+  "products": [
+   "igcse-maths-0580-paper-2-mock",
+   "ib-igcse-algebra-practice-test"
+  ]
+ },
+ {
+  "slug": "ib-revision-timetable",
+  "kw": "IB revision timetable",
+  "cluster": "study-system",
+  "lane": "A DP revision timetable built from the exam date, subjects and weekly hours: the four phases, balancing six subjects plus the core, and exam week.",
+  "products": [
+   "ib-igcse-revision-planner",
+   "all-access-pass"
+  ],
+  "pillar": true
+ },
+ {
+  "slug": "auto-marked-maths-practice",
+  "kw": "auto marked maths practice",
+  "cluster": "study-system",
+  "lane": "How instant marking works (final answers marked on submit, method marks claimed from scheme lines, accepted exact forms), why fast feedback helps and its limits.",
+  "products": [
+   "ib-igcse-algebra-practice-test",
+   "ib-maths-aa-sl-mock-paper-1",
+   "myp-extended-maths-4-5"
+  ]
+ },
+ {
+  "slug": "how-to-use-mark-schemes",
+  "kw": "how to use mark schemes",
+  "cluster": "study-system",
+  "lane": "Reading mark schemes: method, accuracy, reasoning and independent marks, follow-through, building an error log and re-sitting; IB-style and Cambridge-style scheme lines in general terms.",
+  "products": [
+   "ib-maths-aa-sl-mock-paper-1",
+   "igcse-maths-0580-paper-2-mock"
+  ]
+ },
+ {
+  "slug": "revision-week-plan",
+  "kw": "revision week",
+  "cluster": "study-system",
+  "lane": "One revision week done well: a day-by-day plan, timed practice, rest, and what to do the night before; for IB, MYP and IGCSE students.",
+  "products": [
+   "ib-igcse-revision-planner"
+  ]
+ },
+ {
+  "slug": "ib-practice-exams",
+  "kw": "IB practice exams",
+  "cluster": "study-system",
+  "lane": "Original practice exams versus past papers, where each fits, sitting them under real timing, reviewing them, and the all-access pass for students who need all of them.",
+  "products": [
+   "all-access-pass",
+   "ib-maths-aa-sl-mock-paper-1",
+   "igcse-maths-0580-paper-2-mock"
+  ]
+ }
+]

@@ -1,0 +1,5914 @@
+[
+ {
+  "slug": "ib-maths-aa-sl-mock-paper-1",
+  "url": "/resources/ib-maths-aa-sl-mock-paper-1/",
+  "kind": "mock",
+  "programme": "IB DP",
+  "subject": "Mathematics: analysis and approaches",
+  "level": "SL",
+  "code": "AA SL · P1",
+  "title": "IB Maths AA SL Mock Paper 1 (No Calculator)",
+  "summary": "A full, original IB Maths AA SL Paper 1 mock: 80 marks, 90 minutes, no calculator. Final answers marked instantly, with IB-style mark schemes and worked solutions.",
+  "description": "A full-length, original mock of IB Mathematics: analysis and approaches SL Paper 1, with nine questions, 80 marks, 1 hour 30 minutes and no calculator. Section A has six short-response questions worth 40 marks, rising in difficulty. Section B has three extended-response questions worth 40 marks, each building from routine steps to demanding \"hence\" parts.\n\nAll five syllabus topics are covered, with calculus and functions carrying the most marks: sequences and the binomial theorem, composite and inverse functions, quadratics and transformations, trigonometric equations, conditional probability and expected value, tangents and normals, and kinematics. Every answer works out by hand to an exact value: a fraction, a surd, a multiple of π or a logarithm.\n\nFinal answers are marked the moment you submit, and you can claim the method marks your working earned from IB-style mark-scheme lines. You then see a worked solution for every part and your score by topic, so you know what to revise next.",
+  "access": "12 months",
+  "years": null,
+  "tier": null,
+  "pool": null,
+  "includes": null,
+  "outline": [
+   "Arithmetic sequences and series",
+   "Binomial expansion",
+   "Composite and inverse functions",
+   "Logarithms and exponentials",
+   "Quadratics, transformations and the discriminant",
+   "Cosine rule and area of a triangle",
+   "Double-angle identity and trig equations",
+   "Conditional probability and expected value",
+   "Sum to infinity of a geometric series",
+   "Product, chain and quotient rules",
+   "Tangents and normals",
+   "Kinematics and definite integrals"
+  ],
+  "questions": "9",
+  "modes": [
+   "paper 9"
+  ],
+  "criteria": [],
+  "answerTypes": [
+   "num",
+   "expr",
+   "self"
+  ],
+  "calculator": "0% of questions allow a calculator",
+  "topics": [],
+  "skills": [],
+  "mocks": [],
+  "otherContent": []
+ },
+ {
+  "slug": "myp-extended-maths-4-5",
+  "url": "/resources/myp-extended-maths-4-5/",
+  "kind": "suite",
+  "programme": "MYP",
+  "subject": "Mathematics",
+  "level": "Extended",
+  "code": null,
+  "title": "MYP 4–5 Extended Mathematics: complete course",
+  "summary": "Both years: every topic, every bank and every mock, one price.",
+  "description": "MYP 4 and MYP 5 Extended Mathematics, in one place: a question bank, a practice ladder per topic, 360° mastery by content or by skill, and timed mock papers in an exam room like the on-screen eAssessment. Every question is original, worked and marked by criterion.",
+  "access": "two school years (24 months)",
+  "years": [
+   4,
+   5
+  ],
+  "tier": "extended",
+  "pool": null,
+  "includes": null,
+  "outline": [
+   "Question bank with worked solutions",
+   "Practice ladder: 5 rungs per topic",
+   "360° mastery: six angles per skill",
+   "Timed mocks in a real exam room",
+   "On-screen scientific calculator"
+  ],
+  "questions": "3,100+",
+  "modes": [
+   "bank 1,400+",
+   "ladder 780+",
+   "mastery 770+",
+   "paper 150+"
+  ],
+  "criteria": [
+   "A 1,900+",
+   "C 1,800+",
+   "D 1,000+",
+   "B 1,000+"
+  ],
+  "answerTypes": [
+   "num",
+   "self",
+   "mcq",
+   "expr"
+  ],
+  "calculator": "36% of questions allow a calculator",
+  "topics": [
+   {
+    "branch": "Number",
+    "title": "Number systems",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Sets of numbers, rational and irrational, and how they nest.",
+    "subtopics": [
+     "Sets of numbers",
+     "Rational and irrational",
+     "Factors, multiples and primes"
+    ]
+   },
+   {
+    "branch": "Number",
+    "title": "Standard form",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Very large and very small numbers, and calculating with them.",
+    "subtopics": [
+     "Writing in standard form",
+     "Calculating in standard form",
+     "Standard form in context"
+    ]
+   },
+   {
+    "branch": "Number",
+    "title": "Surds",
+    "year": 5,
+    "extendedOnly": true,
+    "keyIdeas": "Exact values with roots: simplify, combine, rationalise.",
+    "subtopics": [
+     "Simplifying surds",
+     "Combining surds",
+     "Rationalising denominators"
+    ]
+   },
+   {
+    "branch": "Number",
+    "title": "Ratio and proportion",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Sharing, scaling and how one quantity varies with another.",
+    "subtopics": [
+     "Ratio",
+     "Direct and inverse proportion",
+     "Rates and units"
+    ]
+   },
+   {
+    "branch": "Number",
+    "title": "Percentages and money",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Change, reverse percentages, interest and exchange.",
+    "subtopics": [
+     "Percentage change",
+     "Reverse percentages",
+     "Interest and depreciation",
+     "Money in context"
+    ]
+   },
+   {
+    "branch": "Algebra",
+    "title": "Expressions",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Simplify, expand and factorise; the language of algebra.",
+    "subtopics": [
+     "Simplifying",
+     "Expanding",
+     "Factorising",
+     "Algebraic fractions"
+    ]
+   },
+   {
+    "branch": "Algebra",
+    "title": "Linear equations and inequalities",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Solve, rearrange and represent on a number line.",
+    "subtopics": [
+     "Linear equations",
+     "Rearranging formulae",
+     "Linear inequalities"
+    ]
+   },
+   {
+    "branch": "Algebra",
+    "title": "Simultaneous equations",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Two unknowns, two conditions: eliminate, substitute, interpret.",
+    "subtopics": [
+     "Linear pairs",
+     "Graphical solutions",
+     "Modelling with simultaneous equations"
+    ]
+   },
+   {
+    "branch": "Algebra",
+    "title": "Quadratics",
+    "year": 5,
+    "extendedOnly": true,
+    "keyIdeas": "Factorise, complete the square, use the formula and read the graph.",
+    "subtopics": [
+     "Quadratic expressions",
+     "Quadratic equations",
+     "The discriminant",
+     "Quadratic graphs",
+     "Quadratic modelling"
+    ]
+   },
+   {
+    "branch": "Algebra",
+    "title": "Functions and graphs",
+    "year": 5,
+    "extendedOnly": true,
+    "keyIdeas": "Notation, domain and range, transformations and inverses.",
+    "subtopics": [
+     "Function notation",
+     "Composite and inverse functions",
+     "Graph transformations",
+     "Linear functions"
+    ]
+   },
+   {
+    "branch": "Algebra",
+    "title": "Sequences",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Find the rule, the nth term and the sum.",
+    "subtopics": [
+     "Arithmetic sequences",
+     "Geometric sequences",
+     "Quadratic sequences"
+    ]
+   },
+   {
+    "branch": "Algebra",
+    "title": "Exponents and logarithms",
+    "year": 5,
+    "extendedOnly": true,
+    "keyIdeas": "Laws of exponents, logs as inverses, exponential models.",
+    "subtopics": [
+     "Laws of exponents",
+     "Logarithms",
+     "Exponential equations",
+     "Exponential models"
+    ]
+   },
+   {
+    "branch": "Algebra",
+    "title": "Rational functions",
+    "year": 5,
+    "extendedOnly": true,
+    "keyIdeas": "Reciprocal graphs, asymptotes and their transformations.",
+    "subtopics": [
+     "Reciprocal function",
+     "Transformed rational functions"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "Coordinate geometry",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Distance, midpoint, gradient and the equation of a line.",
+    "subtopics": [
+     "Distance and midpoint",
+     "Equations of lines",
+     "Geometric properties"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "Pythagoras and trig ratios",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Right-angled triangles in 2D and 3D, bearings and elevation.",
+    "subtopics": [
+     "Pythagoras' theorem",
+     "Trigonometric ratios",
+     "Applications"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "Sine and cosine rules",
+    "year": 5,
+    "extendedOnly": true,
+    "keyIdeas": "Any triangle: sides, angles and area.",
+    "subtopics": [
+     "Sine rule",
+     "Cosine rule",
+     "Area of a triangle",
+     "Problems with non-right triangles"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "Circle theorems",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Angle facts in circles, and proving them.",
+    "subtopics": [
+     "Angle theorems",
+     "Tangent theorems",
+     "Chords"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "Transformations",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Translate, reflect, rotate and enlarge, and describe them fully.",
+    "subtopics": [
+     "Single transformations",
+     "Describing transformations",
+     "Similarity and congruence"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "Vectors",
+    "year": 5,
+    "extendedOnly": true,
+    "keyIdeas": "Magnitude, direction and vector geometry.",
+    "subtopics": [
+     "Vector basics",
+     "Vector arithmetic",
+     "Vector geometry"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "Area, surface area and volume",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Measure 2D and 3D shapes, and scale them.",
+    "subtopics": [
+     "Area",
+     "Surface area",
+     "Volume",
+     "Similar solids"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "Data and averages",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Collect, summarise and compare data sets.",
+    "subtopics": [
+     "Measures of centre and spread",
+     "Grouped data",
+     "Comparing data sets"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "Box plots and cumulative frequency",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Quartiles, IQR, outliers and the shape of a distribution.",
+    "subtopics": [
+     "Quartiles and IQR",
+     "Box plots",
+     "Cumulative frequency"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "Scatter graphs and correlation",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Relationships between two variables, and the line of best fit.",
+    "subtopics": [
+     "Correlation",
+     "Line of best fit"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "Probability",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Theoretical and experimental probability.",
+    "subtopics": [
+     "Basic probability",
+     "Experimental probability",
+     "Combined events"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "Venn and tree diagrams",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Organise events and multiply along branches.",
+    "subtopics": [
+     "Venn diagrams",
+     "Tree diagrams"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "Conditional probability",
+    "year": 5,
+    "extendedOnly": true,
+    "keyIdeas": "Given that: probability when you already know something.",
+    "subtopics": [
+     "Conditional probability",
+     "Independence"
+    ]
+   }
+  ],
+  "skills": [
+   {
+    "title": "Number sense",
+    "subs": [
+     "Exact and approximate values",
+     "Scale and magnitude",
+     "Proportional reasoning"
+    ]
+   },
+   {
+    "title": "Algebraic manipulation",
+    "subs": [
+     "Expanding",
+     "Factorising",
+     "Rearranging"
+    ]
+   },
+   {
+    "title": "Equation solving",
+    "subs": [
+     "Linear",
+     "Quadratic",
+     "Systems and inequalities",
+     "Exponential and logarithmic"
+    ]
+   },
+   {
+    "title": "Functions and graphs",
+    "subs": [
+     "Reading graphs",
+     "Transforming graphs",
+     "Function machinery"
+    ]
+   },
+   {
+    "title": "Patterns and generalising",
+    "subs": [
+     "Spotting patterns",
+     "General rules",
+     "Testing conjectures"
+    ]
+   },
+   {
+    "title": "Spatial reasoning",
+    "subs": [
+     "Angles and shapes",
+     "Measurement",
+     "Trigonometry",
+     "Vectors and coordinates"
+    ]
+   },
+   {
+    "title": "Statistical reasoning",
+    "subs": [
+     "Summarising data",
+     "Representing data",
+     "Probability"
+    ]
+   },
+   {
+    "title": "Communicating mathematics",
+    "subs": [
+     "Notation and layout",
+     "Justifying",
+     "Interpreting"
+    ]
+   },
+   {
+    "title": "Modelling real life",
+    "subs": [
+     "Building a model",
+     "Using a model",
+     "Judging a model"
+    ]
+   }
+  ],
+  "mocks": [
+   {
+    "title": "Mock 1: full eAssessment-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "The three tasks of the on-screen exam, about 100 marks in 2 hours: knowing and understanding, a pattern investigation and a real-life task. Scientific calculator and formula booklet."
+   },
+   {
+    "title": "Mock 2: full eAssessment-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "A second full paper in the three-task layout, with a painted-cube investigation and a real-life cost model."
+   },
+   {
+    "title": "Mock 3: full eAssessment-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "A third full three-task paper for the final weeks before the exam."
+   },
+   {
+    "title": "Mock 4: full eAssessment-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "A full Extended paper: functions, transformations and number in Task 1, a counter-swapping puzzle to generalise in two variables, and a school trip to Japan costed with a rational-function model."
+   },
+   {
+    "title": "Mock 5: full eAssessment-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "A full Extended paper: surds, quadratics, circle theorems and conditional probability in Task 1, a paper-folding investigation solved with logarithms, and spacing the rows of a solar farm with the sine rule."
+   },
+   {
+    "title": "Mock 6: full eAssessment-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "A full Extended paper: rational functions, vector proof, logarithms and box plots in Task 1, a dot-grid area investigation (Pick's rule) solved with simultaneous equations, and how far you can see from a lighthouse."
+   },
+   {
+    "title": "Mock 7: full eAssessment-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "The final full Extended paper: graph transformations, vector motion, trees and Venn diagrams in Task 1, an iteration that leads to the golden ratio, and the maths of a basketball free throw and choosing the team's shooter."
+   },
+   {
+    "title": "MYP 4 end-of-year test",
+    "year": 4,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "The MYP 4 topics, all four criteria, timed."
+   },
+   {
+    "title": "MYP 4 end-of-year test 2",
+    "year": 4,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "The MYP 4 Extended topics in 90 minutes: algebra, transformations, probability and coordinate geometry, a number-grid investigation proved with algebra, and planning a charity bake sale."
+   },
+   {
+    "title": "MYP 4 end-of-year test 3",
+    "year": 4,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "The MYP 4 Extended topics in 90 minutes: number systems, rates, bearings, scatter graphs and sequences, a midpoint-shapes investigation in coordinates, and packing tins for export."
+   },
+   {
+    "title": "Criterion B and D tasks",
+    "year": null,
+    "minutes": 45,
+    "levelUp": false,
+    "summary": "A pattern investigation and a real-life task, timed on their own."
+   },
+   {
+    "title": "Level up 1: Multi-concept synthesis",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Six long problems, each chaining three or more topics, with no step-by-step guidance: a parabola, a tangent and a circle; crossing lines inside a triangle with vectors; a pyramid tent; archery probabilities with logarithms; a function meeting its inverse; and data with an unknown."
+   },
+   {
+    "title": "Level up 2: Deep investigation",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Three deep investigations at the top of criterion B: a counting pattern that breaks at the sixth case, polygons squeezing in on pi, and which whole numbers are a difference of two squares. Find, generalise, prove and test each rule."
+   },
+   {
+    "title": "Level up 3: Modelling the real world",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Six modelling problems at the top of criterion D: carbon dating with measurement bounds, stopping distances, medicine doses that build to a steady level, the shortest pipeline by reflection, counting fish by capture-recapture, and choosing a model for bike-share growth."
+   },
+   {
+    "title": "Level up 4: Reasoning and proof",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Rigorous reasoning at the top of criterion C: prove irrationality by contradiction, prove circle theorems from first facts, prove inequalities, find the flaw in five convincing pieces of working, write vector proofs, and explain why a paradox in medical data is not a contradiction."
+   },
+   {
+    "title": "Level up 5: Unfamiliar problems",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Six non-routine problems from first principles: a beam that must clear a boiler in a corner, clock hands, the shape of A4 paper, an ant's shortest path on a can, best-of-five table-tennis series, and numbers too big for any calculator."
+   }
+  ],
+  "otherContent": []
+ },
+ {
+  "slug": "ib-igcse-algebra-practice-test",
+  "url": "/resources/ib-igcse-algebra-practice-test/",
+  "kind": "practice",
+  "programme": "IB · IGCSE",
+  "subject": "Mathematics",
+  "level": "MYP 4–5 · IGCSE · DP SL",
+  "code": "ALG · 40",
+  "title": "Algebra Practice Test: Auto-Marked with Step-by-Step Solutions",
+  "summary": "A 40-mark, 45-minute non-calculator algebra test for IGCSE, MYP 4–5 and IB DP SL starters. Every final answer is marked instantly, with a worked solution and mark scheme.",
+  "description": "Ten original questions cover the algebra that IGCSE Extended and Higher, MYP 4–5 and early IB DP maths lean on most: expanding and factorising, linear and simultaneous equations, indices, rearranging formulae, quadratic equations, inequalities and algebraic fractions. Difficulty rises steadily from a warm-up to a six-mark problem set in context, and every number is chosen to work by hand, so you sit it the way you would sit a non-calculator paper.\n\nType each final answer and it is marked on the spot. The marker reads answers the way students write them: x = 6 or x = −7, fractions such as 7/3, surds such as 2√3, and a ± b for a pair of roots. Expressions score in any equivalent form, as long as a factorised answer is written as a product and an expanded one has no brackets left.\n\nEvery part has a step-by-step worked solution and IB-style mark-scheme lines. When a final answer is wrong, you can still claim the method marks your working earned. You finish with a score for each of the eight topics, which shows exactly what to revise before your next attempt.",
+  "access": "12 months",
+  "years": null,
+  "tier": null,
+  "pool": null,
+  "includes": null,
+  "outline": [
+   "Expanding brackets and factorising quadratics",
+   "Linear equations with brackets and fractions",
+   "Laws of indices, including negative and fractional indices",
+   "Simultaneous equations: two linear, or one linear and one quadratic",
+   "Rearranging formulae when the subject appears twice",
+   "Quadratic equations: factorising, forming one from a context, completing the square",
+   "Exact answers in surd form",
+   "Linear and quadratic inequalities, with integer solutions",
+   "Algebraic fractions: forming and solving an equation in context"
+  ],
+  "questions": "10",
+  "modes": [
+   "paper 10"
+  ],
+  "criteria": [],
+  "answerTypes": [
+   "num",
+   "expr",
+   "mcq"
+  ],
+  "calculator": "0% of questions allow a calculator",
+  "topics": [],
+  "skills": [],
+  "mocks": [],
+  "otherContent": []
+ },
+ {
+  "slug": "myp-extended-maths-4",
+  "url": "/resources/myp-extended-maths-4/",
+  "kind": "suite",
+  "programme": "MYP",
+  "subject": "Mathematics",
+  "level": "Extended",
+  "code": null,
+  "title": "MYP 4 Extended Mathematics",
+  "summary": "Year 4 (Grade 9): its topics, banks and end-of-year test.",
+  "description": "MYP 4 and MYP 5 Extended Mathematics, in one place: a question bank, a practice ladder per topic, 360° mastery by content or by skill, and timed mock papers in an exam room like the on-screen eAssessment. Every question is original, worked and marked by criterion.",
+  "access": "12 months",
+  "years": [
+   4
+  ],
+  "tier": "extended",
+  "pool": "myp-extended-maths-4-5",
+  "includes": null,
+  "outline": [
+   "Question bank with worked solutions",
+   "Practice ladder: 5 rungs per topic",
+   "360° mastery: six angles per skill",
+   "Timed mocks in a real exam room",
+   "On-screen scientific calculator"
+  ],
+  "questions": "1,700+",
+  "modes": [
+   "bank 840+",
+   "ladder 450+",
+   "mastery 450+",
+   "paper 40"
+  ],
+  "criteria": [
+   "A 1,100+",
+   "C 1,000+",
+   "D 620+",
+   "B 600+"
+  ],
+  "answerTypes": [
+   "num",
+   "self",
+   "mcq",
+   "expr"
+  ],
+  "calculator": "36% of questions allow a calculator",
+  "topics": [
+   {
+    "branch": "Number",
+    "title": "Number systems",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Sets of numbers, rational and irrational, and how they nest.",
+    "subtopics": [
+     "Sets of numbers",
+     "Rational and irrational",
+     "Factors, multiples and primes"
+    ]
+   },
+   {
+    "branch": "Number",
+    "title": "Standard form",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Very large and very small numbers, and calculating with them.",
+    "subtopics": [
+     "Writing in standard form",
+     "Calculating in standard form",
+     "Standard form in context"
+    ]
+   },
+   {
+    "branch": "Number",
+    "title": "Ratio and proportion",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Sharing, scaling and how one quantity varies with another.",
+    "subtopics": [
+     "Ratio",
+     "Direct and inverse proportion",
+     "Rates and units"
+    ]
+   },
+   {
+    "branch": "Number",
+    "title": "Percentages and money",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Change, reverse percentages, interest and exchange.",
+    "subtopics": [
+     "Percentage change",
+     "Reverse percentages",
+     "Interest and depreciation",
+     "Money in context"
+    ]
+   },
+   {
+    "branch": "Algebra",
+    "title": "Expressions",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Simplify, expand and factorise; the language of algebra.",
+    "subtopics": [
+     "Simplifying",
+     "Expanding",
+     "Factorising",
+     "Algebraic fractions"
+    ]
+   },
+   {
+    "branch": "Algebra",
+    "title": "Linear equations and inequalities",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Solve, rearrange and represent on a number line.",
+    "subtopics": [
+     "Linear equations",
+     "Rearranging formulae",
+     "Linear inequalities"
+    ]
+   },
+   {
+    "branch": "Algebra",
+    "title": "Simultaneous equations",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Two unknowns, two conditions: eliminate, substitute, interpret.",
+    "subtopics": [
+     "Linear pairs",
+     "Graphical solutions",
+     "Modelling with simultaneous equations"
+    ]
+   },
+   {
+    "branch": "Algebra",
+    "title": "Sequences",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Find the rule, the nth term and the sum.",
+    "subtopics": [
+     "Arithmetic sequences",
+     "Geometric sequences",
+     "Quadratic sequences"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "Coordinate geometry",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Distance, midpoint, gradient and the equation of a line.",
+    "subtopics": [
+     "Distance and midpoint",
+     "Equations of lines",
+     "Geometric properties"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "Pythagoras and trig ratios",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Right-angled triangles in 2D and 3D, bearings and elevation.",
+    "subtopics": [
+     "Pythagoras' theorem",
+     "Trigonometric ratios",
+     "Applications"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "Transformations",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Translate, reflect, rotate and enlarge, and describe them fully.",
+    "subtopics": [
+     "Single transformations",
+     "Describing transformations",
+     "Similarity and congruence"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "Area, surface area and volume",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Measure 2D and 3D shapes, and scale them.",
+    "subtopics": [
+     "Area",
+     "Surface area",
+     "Volume",
+     "Similar solids"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "Data and averages",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Collect, summarise and compare data sets.",
+    "subtopics": [
+     "Measures of centre and spread",
+     "Grouped data",
+     "Comparing data sets"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "Scatter graphs and correlation",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Relationships between two variables, and the line of best fit.",
+    "subtopics": [
+     "Correlation",
+     "Line of best fit"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "Probability",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Theoretical and experimental probability.",
+    "subtopics": [
+     "Basic probability",
+     "Experimental probability",
+     "Combined events"
+    ]
+   }
+  ],
+  "skills": [
+   {
+    "title": "Number sense",
+    "subs": [
+     "Exact and approximate values",
+     "Scale and magnitude",
+     "Proportional reasoning"
+    ]
+   },
+   {
+    "title": "Algebraic manipulation",
+    "subs": [
+     "Expanding",
+     "Factorising",
+     "Rearranging"
+    ]
+   },
+   {
+    "title": "Equation solving",
+    "subs": [
+     "Linear",
+     "Quadratic",
+     "Systems and inequalities",
+     "Exponential and logarithmic"
+    ]
+   },
+   {
+    "title": "Functions and graphs",
+    "subs": [
+     "Reading graphs",
+     "Transforming graphs",
+     "Function machinery"
+    ]
+   },
+   {
+    "title": "Patterns and generalising",
+    "subs": [
+     "Spotting patterns",
+     "General rules",
+     "Testing conjectures"
+    ]
+   },
+   {
+    "title": "Spatial reasoning",
+    "subs": [
+     "Angles and shapes",
+     "Measurement",
+     "Trigonometry",
+     "Vectors and coordinates"
+    ]
+   },
+   {
+    "title": "Statistical reasoning",
+    "subs": [
+     "Summarising data",
+     "Representing data",
+     "Probability"
+    ]
+   },
+   {
+    "title": "Communicating mathematics",
+    "subs": [
+     "Notation and layout",
+     "Justifying",
+     "Interpreting"
+    ]
+   },
+   {
+    "title": "Modelling real life",
+    "subs": [
+     "Building a model",
+     "Using a model",
+     "Judging a model"
+    ]
+   }
+  ],
+  "mocks": [
+   {
+    "title": "MYP 4 end-of-year test",
+    "year": 4,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "The MYP 4 topics, all four criteria, timed."
+   },
+   {
+    "title": "MYP 4 end-of-year test 2",
+    "year": 4,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "The MYP 4 Extended topics in 90 minutes: algebra, transformations, probability and coordinate geometry, a number-grid investigation proved with algebra, and planning a charity bake sale."
+   },
+   {
+    "title": "MYP 4 end-of-year test 3",
+    "year": 4,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "The MYP 4 Extended topics in 90 minutes: number systems, rates, bearings, scatter graphs and sequences, a midpoint-shapes investigation in coordinates, and packing tins for export."
+   },
+   {
+    "title": "Criterion B and D tasks",
+    "year": null,
+    "minutes": 45,
+    "levelUp": false,
+    "summary": "A pattern investigation and a real-life task, timed on their own."
+   }
+  ],
+  "otherContent": []
+ },
+ {
+  "slug": "igcse-maths-0580-paper-2-mock",
+  "url": "/resources/igcse-maths-0580-paper-2-mock/",
+  "kind": "mock",
+  "programme": "IGCSE",
+  "subject": "Mathematics (0580)",
+  "level": "Extended",
+  "code": "0580 · P2",
+  "title": "IGCSE Maths 0580 Paper 2 Mock: Extended, Non-Calculator (Half-Length)",
+  "summary": "A one-hour, 50-mark non-calculator mock in the style of IGCSE Maths 0580 Paper 2 (Extended). Half-length, auto-marked, with mark schemes and worked solutions.",
+  "description": "A one-hour, 50-mark mock in the style of Cambridge IGCSE Mathematics 0580 Paper 2 (Extended). From 2025, Paper 2 is a non-calculator paper: 2 hours, 100 marks, with a formula sheet. This mock is deliberately half-length, so you can sit it in one focused hour at the real paper's pace of 1.2 minutes per mark. Two one-hour sittings match the timing of one full paper.\n\nIts 14 original questions run like the real thing: short questions first, longer multi-part questions later. Between them they cover all nine syllabus topic areas, from bounds, standard form and surds to functions, circle theorems, the cosine rule, vectors, probability and statistics. Every number is chosen to work by hand.\n\nType your final answers and they are marked as soon as you submit; fractions, surds and answers in terms of π are all accepted. Every part comes with Cambridge-style M1, A1 and B1 mark scheme lines and a step-by-step worked solution, and your score is broken down by topic so you know exactly what to revise next.",
+  "access": "12 months",
+  "years": null,
+  "tier": null,
+  "pool": null,
+  "includes": null,
+  "outline": [
+   "Number: mixed numbers, upper and lower bounds, standard form, fractional and negative indices, rationalising surds",
+   "Algebra: double inequalities, simultaneous equations and solving a quadratic by factorising",
+   "Functions: composite and inverse functions",
+   "Coordinate geometry: midpoint, gradient and perpendicular bisectors",
+   "Geometry: circle theorems and cyclic quadrilaterals",
+   "Mensuration: arc length and the volume of a cone in terms of π",
+   "Trigonometry: the cosine rule and triangle area with exact values",
+   "Transformations and vectors: column vectors, magnitude and describing a transformation",
+   "Probability: combined events without replacement",
+   "Statistics: median and mean from a frequency table"
+  ],
+  "questions": "14",
+  "modes": [
+   "paper 14"
+  ],
+  "criteria": [],
+  "answerTypes": [
+   "num",
+   "expr",
+   "self"
+  ],
+  "calculator": "0% of questions allow a calculator",
+  "topics": [],
+  "skills": [],
+  "mocks": [],
+  "otherContent": []
+ },
+ {
+  "slug": "myp-extended-maths-5",
+  "url": "/resources/myp-extended-maths-5/",
+  "kind": "suite",
+  "programme": "MYP",
+  "subject": "Mathematics",
+  "level": "Extended",
+  "code": null,
+  "title": "MYP 5 Extended Mathematics",
+  "summary": "Year 5 (Grade 10): Extended topics, banks and the eAssessment mocks.",
+  "description": "MYP 4 and MYP 5 Extended Mathematics, in one place: a question bank, a practice ladder per topic, 360° mastery by content or by skill, and timed mock papers in an exam room like the on-screen eAssessment. Every question is original, worked and marked by criterion.",
+  "access": "12 months",
+  "years": [
+   5
+  ],
+  "tier": "extended",
+  "pool": "myp-extended-maths-4-5",
+  "includes": null,
+  "outline": [
+   "Question bank with worked solutions",
+   "Practice ladder: 5 rungs per topic",
+   "360° mastery: six angles per skill",
+   "Timed mocks in a real exam room",
+   "On-screen scientific calculator"
+  ],
+  "questions": "1,400+",
+  "modes": [
+   "bank 620+",
+   "ladder 330+",
+   "mastery 320+",
+   "paper 120+"
+  ],
+  "criteria": [
+   "A 850+",
+   "C 850+",
+   "B 450+",
+   "D 420+"
+  ],
+  "answerTypes": [
+   "num",
+   "self",
+   "mcq",
+   "expr"
+  ],
+  "calculator": "36% of questions allow a calculator",
+  "topics": [
+   {
+    "branch": "Number",
+    "title": "Surds",
+    "year": 5,
+    "extendedOnly": true,
+    "keyIdeas": "Exact values with roots: simplify, combine, rationalise.",
+    "subtopics": [
+     "Simplifying surds",
+     "Combining surds",
+     "Rationalising denominators"
+    ]
+   },
+   {
+    "branch": "Algebra",
+    "title": "Quadratics",
+    "year": 5,
+    "extendedOnly": true,
+    "keyIdeas": "Factorise, complete the square, use the formula and read the graph.",
+    "subtopics": [
+     "Quadratic expressions",
+     "Quadratic equations",
+     "The discriminant",
+     "Quadratic graphs",
+     "Quadratic modelling"
+    ]
+   },
+   {
+    "branch": "Algebra",
+    "title": "Functions and graphs",
+    "year": 5,
+    "extendedOnly": true,
+    "keyIdeas": "Notation, domain and range, transformations and inverses.",
+    "subtopics": [
+     "Function notation",
+     "Composite and inverse functions",
+     "Graph transformations",
+     "Linear functions"
+    ]
+   },
+   {
+    "branch": "Algebra",
+    "title": "Exponents and logarithms",
+    "year": 5,
+    "extendedOnly": true,
+    "keyIdeas": "Laws of exponents, logs as inverses, exponential models.",
+    "subtopics": [
+     "Laws of exponents",
+     "Logarithms",
+     "Exponential equations",
+     "Exponential models"
+    ]
+   },
+   {
+    "branch": "Algebra",
+    "title": "Rational functions",
+    "year": 5,
+    "extendedOnly": true,
+    "keyIdeas": "Reciprocal graphs, asymptotes and their transformations.",
+    "subtopics": [
+     "Reciprocal function",
+     "Transformed rational functions"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "Sine and cosine rules",
+    "year": 5,
+    "extendedOnly": true,
+    "keyIdeas": "Any triangle: sides, angles and area.",
+    "subtopics": [
+     "Sine rule",
+     "Cosine rule",
+     "Area of a triangle",
+     "Problems with non-right triangles"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "Circle theorems",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Angle facts in circles, and proving them.",
+    "subtopics": [
+     "Angle theorems",
+     "Tangent theorems",
+     "Chords"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "Vectors",
+    "year": 5,
+    "extendedOnly": true,
+    "keyIdeas": "Magnitude, direction and vector geometry.",
+    "subtopics": [
+     "Vector basics",
+     "Vector arithmetic",
+     "Vector geometry"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "Box plots and cumulative frequency",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Quartiles, IQR, outliers and the shape of a distribution.",
+    "subtopics": [
+     "Quartiles and IQR",
+     "Box plots",
+     "Cumulative frequency"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "Venn and tree diagrams",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Organise events and multiply along branches.",
+    "subtopics": [
+     "Venn diagrams",
+     "Tree diagrams"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "Conditional probability",
+    "year": 5,
+    "extendedOnly": true,
+    "keyIdeas": "Given that: probability when you already know something.",
+    "subtopics": [
+     "Conditional probability",
+     "Independence"
+    ]
+   }
+  ],
+  "skills": [
+   {
+    "title": "Number sense",
+    "subs": [
+     "Exact and approximate values",
+     "Scale and magnitude",
+     "Proportional reasoning"
+    ]
+   },
+   {
+    "title": "Algebraic manipulation",
+    "subs": [
+     "Expanding",
+     "Factorising",
+     "Rearranging"
+    ]
+   },
+   {
+    "title": "Equation solving",
+    "subs": [
+     "Linear",
+     "Quadratic",
+     "Systems and inequalities",
+     "Exponential and logarithmic"
+    ]
+   },
+   {
+    "title": "Functions and graphs",
+    "subs": [
+     "Reading graphs",
+     "Transforming graphs",
+     "Function machinery"
+    ]
+   },
+   {
+    "title": "Patterns and generalising",
+    "subs": [
+     "Spotting patterns",
+     "General rules",
+     "Testing conjectures"
+    ]
+   },
+   {
+    "title": "Spatial reasoning",
+    "subs": [
+     "Angles and shapes",
+     "Measurement",
+     "Trigonometry",
+     "Vectors and coordinates"
+    ]
+   },
+   {
+    "title": "Statistical reasoning",
+    "subs": [
+     "Summarising data",
+     "Representing data",
+     "Probability"
+    ]
+   },
+   {
+    "title": "Communicating mathematics",
+    "subs": [
+     "Notation and layout",
+     "Justifying",
+     "Interpreting"
+    ]
+   },
+   {
+    "title": "Modelling real life",
+    "subs": [
+     "Building a model",
+     "Using a model",
+     "Judging a model"
+    ]
+   }
+  ],
+  "mocks": [
+   {
+    "title": "Mock 1: full eAssessment-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "The three tasks of the on-screen exam, about 100 marks in 2 hours: knowing and understanding, a pattern investigation and a real-life task. Scientific calculator and formula booklet."
+   },
+   {
+    "title": "Mock 2: full eAssessment-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "A second full paper in the three-task layout, with a painted-cube investigation and a real-life cost model."
+   },
+   {
+    "title": "Mock 3: full eAssessment-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "A third full three-task paper for the final weeks before the exam."
+   },
+   {
+    "title": "Mock 4: full eAssessment-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "A full Extended paper: functions, transformations and number in Task 1, a counter-swapping puzzle to generalise in two variables, and a school trip to Japan costed with a rational-function model."
+   },
+   {
+    "title": "Mock 5: full eAssessment-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "A full Extended paper: surds, quadratics, circle theorems and conditional probability in Task 1, a paper-folding investigation solved with logarithms, and spacing the rows of a solar farm with the sine rule."
+   },
+   {
+    "title": "Mock 6: full eAssessment-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "A full Extended paper: rational functions, vector proof, logarithms and box plots in Task 1, a dot-grid area investigation (Pick's rule) solved with simultaneous equations, and how far you can see from a lighthouse."
+   },
+   {
+    "title": "Mock 7: full eAssessment-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "The final full Extended paper: graph transformations, vector motion, trees and Venn diagrams in Task 1, an iteration that leads to the golden ratio, and the maths of a basketball free throw and choosing the team's shooter."
+   },
+   {
+    "title": "Criterion B and D tasks",
+    "year": null,
+    "minutes": 45,
+    "levelUp": false,
+    "summary": "A pattern investigation and a real-life task, timed on their own."
+   },
+   {
+    "title": "Level up 1: Multi-concept synthesis",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Six long problems, each chaining three or more topics, with no step-by-step guidance: a parabola, a tangent and a circle; crossing lines inside a triangle with vectors; a pyramid tent; archery probabilities with logarithms; a function meeting its inverse; and data with an unknown."
+   },
+   {
+    "title": "Level up 2: Deep investigation",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Three deep investigations at the top of criterion B: a counting pattern that breaks at the sixth case, polygons squeezing in on pi, and which whole numbers are a difference of two squares. Find, generalise, prove and test each rule."
+   },
+   {
+    "title": "Level up 3: Modelling the real world",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Six modelling problems at the top of criterion D: carbon dating with measurement bounds, stopping distances, medicine doses that build to a steady level, the shortest pipeline by reflection, counting fish by capture-recapture, and choosing a model for bike-share growth."
+   },
+   {
+    "title": "Level up 4: Reasoning and proof",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Rigorous reasoning at the top of criterion C: prove irrationality by contradiction, prove circle theorems from first facts, prove inequalities, find the flaw in five convincing pieces of working, write vector proofs, and explain why a paradox in medical data is not a contradiction."
+   },
+   {
+    "title": "Level up 5: Unfamiliar problems",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Six non-routine problems from first principles: a beam that must clear a boiler in a corner, clock hands, the shape of A4 paper, an ant's shortest path on a can, best-of-five table-tennis series, and numbers too big for any calculator."
+   }
+  ],
+  "otherContent": []
+ },
+ {
+  "slug": "myp-biology-4-5",
+  "url": "/resources/myp-biology-4-5/",
+  "kind": "suite",
+  "programme": "MYP",
+  "subject": "Biology",
+  "level": null,
+  "code": null,
+  "title": "MYP 4–5 Biology: complete course",
+  "summary": "Both years: every topic, every bank, every investigation and every mock, one price.",
+  "description": "MYP 4 and MYP 5 Biology, in one place: a question bank, a practice ladder per topic, 360° mastery by content or by skill, and timed mock papers in an exam room like the on-screen eAssessment. Investigation tasks take you from research question and hypothesis to variables, method, data and evaluation; real-world issue tasks build the extended writing that Task 3 asks for. Every question is original, worked and marked by criterion.",
+  "access": "two school years (24 months)",
+  "years": [
+   4,
+   5
+  ],
+  "tier": null,
+  "pool": null,
+  "includes": null,
+  "outline": [
+   "Question bank with worked solutions",
+   "Practice ladder: 5 rungs per topic",
+   "360° mastery: six angles per skill",
+   "Investigation tasks: hypothesis to evaluation",
+   "Real-world issues with level-style schemes",
+   "Timed mocks in a real exam room",
+   "On-screen scientific calculator"
+  ],
+  "questions": "2,000+",
+  "modes": [
+   "bank 940+",
+   "ladder 480+",
+   "mastery 450+",
+   "paper 200+"
+  ],
+  "criteria": [
+   "A 1,100+",
+   "C 860+",
+   "B 590+",
+   "D 510+"
+  ],
+  "answerTypes": [
+   "self",
+   "num",
+   "mcq",
+   "chem"
+  ],
+  "calculator": "46% of questions allow a calculator",
+  "topics": [
+   {
+    "branch": "Cells and life processes",
+    "title": "Cells and microscopy",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Cells are the units of life: organelles and their jobs, prokaryotes and eukaryotes, specialised cells, and the microscopes and calculations that let us see them.",
+    "subtopics": [
+     "Cell structure",
+     "Prokaryotic and eukaryotic cells",
+     "Specialisation and organisation",
+     "Microscopes",
+     "Magnification and size"
+    ]
+   },
+   {
+    "branch": "Cells and life processes",
+    "title": "Movement across membranes",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Diffusion, osmosis and active transport move substances into and out of cells; surface area to volume ratio limits how big a cell can be.",
+    "subtopics": [
+     "Cell membranes",
+     "Diffusion",
+     "Osmosis",
+     "Active transport",
+     "Surface area to volume ratio"
+    ]
+   },
+   {
+    "branch": "Cells and life processes",
+    "title": "Biological molecules and enzymes",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Carbohydrates, lipids and proteins are built from smaller units; enzymes are proteins whose shape makes them specific and sensitive to temperature and pH.",
+    "subtopics": [
+     "Carbohydrates, lipids and proteins",
+     "Food tests",
+     "Enzymes",
+     "Factors affecting enzymes"
+    ]
+   },
+   {
+    "branch": "Nutrition and energy",
+    "title": "Nutrition and digestion",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "A balanced diet supplies nutrients; the digestive system breaks large molecules into small ones that are absorbed and used.",
+    "subtopics": [
+     "Balanced diet",
+     "The digestive system",
+     "Digestive enzymes",
+     "Absorption"
+    ]
+   },
+   {
+    "branch": "Nutrition and energy",
+    "title": "Photosynthesis",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Plants use light energy to make glucose from carbon dioxide and water; leaf structure and limiting factors control the rate.",
+    "subtopics": [
+     "The reaction",
+     "Leaf structure",
+     "Limiting factors",
+     "Investigating photosynthesis",
+     "Plant mineral needs"
+    ]
+   },
+   {
+    "branch": "Nutrition and energy",
+    "title": "Respiration",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Every living cell releases energy from glucose: aerobically in mitochondria, or anaerobically when oxygen runs short.",
+    "subtopics": [
+     "Aerobic respiration",
+     "Anaerobic respiration",
+     "Exercise",
+     "Investigating respiration"
+    ]
+   },
+   {
+    "branch": "The human body",
+    "title": "Circulation and blood",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "The heart pumps blood through a double circulation of arteries, capillaries and veins; blood carries materials and defends the body.",
+    "subtopics": [
+     "The heart",
+     "Blood vessels",
+     "Blood",
+     "Heart disease"
+    ]
+   },
+   {
+    "branch": "The human body",
+    "title": "Gas exchange",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Lungs ventilate the alveoli, where thin, moist, well-supplied surfaces exchange oxygen and carbon dioxide; other organisms solve the same problem differently.",
+    "subtopics": [
+     "The breathing system",
+     "Alveoli",
+     "Gas exchange in other organisms",
+     "Lung health"
+    ]
+   },
+   {
+    "branch": "Genetics and evolution",
+    "title": "Cell division and DNA",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "DNA in chromosomes carries genes; mitosis copies cells for growth and repair, meiosis makes varied gametes, and mutations change the code.",
+    "subtopics": [
+     "DNA and genes",
+     "Mitosis",
+     "Meiosis",
+     "Mutations"
+    ]
+   },
+   {
+    "branch": "Genetics and evolution",
+    "title": "Inheritance",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Alleles of genes pass from parents to offspring; crosses, ratios and pedigrees predict and explain the patterns.",
+    "subtopics": [
+     "Genetic terms",
+     "Monohybrid crosses",
+     "Patterns of inheritance",
+     "Pedigrees and genetic disorders"
+    ]
+   },
+   {
+    "branch": "Genetics and evolution",
+    "title": "Evolution and natural selection",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Variation plus selection changes populations over generations; fossils and DNA give the evidence, and people now select and engineer organisms too.",
+    "subtopics": [
+     "Variation",
+     "Natural selection",
+     "Evidence for evolution",
+     "Speciation and extinction",
+     "Selective breeding and genetic engineering"
+    ]
+   },
+   {
+    "branch": "Genetics and evolution",
+    "title": "Classification and biodiversity",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Living things are grouped by shared features and DNA, named in two parts, identified with keys, and counted to measure biodiversity.",
+    "subtopics": [
+     "Classification systems",
+     "Kingdoms and domains",
+     "Identification",
+     "Biodiversity"
+    ]
+   },
+   {
+    "branch": "Ecology",
+    "title": "Ecosystems and energy flow",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Organisms depend on each other and on their surroundings; energy flows along food chains and much of it is lost at each step.",
+    "subtopics": [
+     "Ecosystem components",
+     "Food chains and webs",
+     "Energy transfer",
+     "Sampling ecosystems",
+     "Populations"
+    ]
+   },
+   {
+    "branch": "Ecology",
+    "title": "Nutrient cycles",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Carbon, nitrogen and water cycle between living things and their surroundings; decomposers return nutrients for reuse.",
+    "subtopics": [
+     "The carbon cycle",
+     "The nitrogen cycle",
+     "The water cycle",
+     "Decomposition"
+    ]
+   },
+   {
+    "branch": "Ecology",
+    "title": "Human impact and conservation",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Pollution, climate change and habitat loss threaten ecosystems; conservation and sustainable use protect them.",
+    "subtopics": [
+     "Pollution",
+     "Climate change",
+     "Habitat loss",
+     "Conservation"
+    ]
+   },
+   {
+    "branch": "Coordination and response",
+    "title": "Coordination: nerves and hormones",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Nerves give fast, targeted responses and hormones slower, longer ones; together they keep conditions inside the body steady, and plants respond with hormones too.",
+    "subtopics": [
+     "The nervous system",
+     "Sense organs",
+     "Hormones",
+     "Homeostasis",
+     "Plant responses"
+    ]
+   }
+  ],
+  "skills": [
+   {
+    "title": "Knowing and understanding (A)",
+    "subs": [
+     "Explaining scientific knowledge",
+     "Applying knowledge to unfamiliar situations",
+     "Analysing and evaluating information"
+    ]
+   },
+   {
+    "title": "Inquiring and designing (B)",
+    "subs": [
+     "Research questions",
+     "Hypotheses",
+     "Variables",
+     "Designing a method"
+    ]
+   },
+   {
+    "title": "Processing and evaluating (C)",
+    "subs": [
+     "Presenting data",
+     "Interpreting data",
+     "Evaluating the hypothesis",
+     "Evaluating the method"
+    ]
+   },
+   {
+    "title": "Reflecting on the impacts of science (D)",
+    "subs": [
+     "Applications of science",
+     "Implications",
+     "Communication"
+    ]
+   },
+   {
+    "title": "Microscopy and magnification",
+    "subs": [
+     "Using microscopes",
+     "Magnification and size",
+     "Resolution"
+    ]
+   },
+   {
+    "title": "Genetic crosses",
+    "subs": [
+     "Monohybrid crosses",
+     "Pedigrees and sex linkage"
+    ]
+   },
+   {
+    "title": "Biological data handling",
+    "subs": [
+     "Calculations",
+     "Sampling and estimating",
+     "Scale and ratio"
+    ]
+   }
+  ],
+  "mocks": [
+   {
+    "title": "Mock 1: woodland light and gene-drive mosquitoes",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Full 120-mark on-screen-style paper: DNA, pedigrees, the heart and the carbon cycle, a woodland-edge transect investigation, and whether gene-drive mosquitoes should be released."
+   },
+   {
+    "title": "Mock 2: reaction times and a sugar tax",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Full 120-mark paper: keys and naming, energy in a lake, enzymes and pH, evidence for evolution, alveoli and meiosis; a ruler-drop reaction-time investigation; and whether a sugary-drinks tax protects health."
+   },
+   {
+    "title": "Mock 3: duckweed, nitrates and golden rice",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Full 120-mark paper: blood groups and sex linkage, limiting factors, the nitrogen cycle, active transport and blood cells; a nitrate-duckweed eutrophication investigation; and whether golden rice should fight vitamin A deficiency."
+   },
+   {
+    "title": "Mock 4: root-tip mitosis and coral reefs",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Full 120-mark paper: speciation, the greenhouse effect, respiration, three domains, bacterial cells and temperature control; a mitotic-index investigation in garlic root tips; and how to save coral reefs from bleaching."
+   },
+   {
+    "title": "Mock 5: transpiration and palm oil",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Full 120-mark paper: mutations, test crosses, predators and capture-recapture, food tests, villi and synapses; a potometer investigation of air movement; and whether boycotting or certifying palm oil better protects rainforests."
+   },
+   {
+    "title": "Mock 6: camouflage and returning beavers",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Full 120-mark paper: sex linkage, carbon stores, fish gills, leaves, measuring biodiversity and plant-cell osmosis; a camouflage 'predator hunt' model of natural selection; and whether to bring beavers back to a river."
+   },
+   {
+    "title": "Mock 7: leaf-litter decay and farm antibiotics",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Full 120-mark paper: mitosis, variation, Huntington's testing, water balance, competition and oxygen debt; a litter-bag decomposition investigation; and whether routine antibiotic use in farm animals should end."
+   },
+   {
+    "title": "MYP 4 end-of-year test 1: osmosis and teen vaping",
+    "year": 4,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "90-mark MYP 4 test: cells and magnification, enzymes, photosynthesis, digestion and the heart; a potato-osmosis investigation to find the isotonic point; and whether disposable vapes should be banned."
+   },
+   {
+    "title": "MYP 4 end-of-year test 2: yeast and iron-fortified flour",
+    "year": 4,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "90-mark MYP 4 test: diffusion and surface area, breathing, limiting factors, food molecules and blood; a yeast-fermentation temperature investigation; and whether flour should be fortified with iron."
+   },
+   {
+    "title": "MYP 4 end-of-year test 3: protease and vertical farms",
+    "year": 4,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "90-mark MYP 4 test covering all eight MYP 4 topics: respiration, blood vessels and heart disease, cell types and microscopes, alveoli and active transport; a pH-protease investigation; and whether vertical farms should feed a desert city."
+   },
+   {
+    "title": "Investigation task: carbon dioxide and floating leaf discs",
+    "year": null,
+    "minutes": 60,
+    "levelUp": false,
+    "summary": "A 60-minute stand-alone Task 2: plan and process a leaf-disc investigation into carbon dioxide and photosynthesis, from research question to uncertainty and evaluation."
+   },
+   {
+    "title": "Level up 1: Linking big ideas",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Six deep problems that each join three or more units (genes, enzymes, digestion, respiration, transport, homeostasis, evolution) into one chain of explanation and calculation."
+   },
+   {
+    "title": "Level up 2: Designing investigations",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Plan six full investigations under real limits of time, kit, ethics and living things: field, human, plant, enzyme, critique-and-redesign and breeding trials (criterion B at its highest)."
+   },
+   {
+    "title": "Level up 3: Data and evaluation",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Six hard data sets: tangents and initial rates, capture-recapture under broken assumptions, a drug trial, respirometer corrections, a long CO2 record and log-scale growth (criterion C at its highest)."
+   },
+   {
+    "title": "Level up 4: Science in society",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Five real dilemmas weighed with conflicting evidence and calculations to a justified view: pesticides and bees, embryo screening, tree-planting offsets, lab-grown meat and wolf control (criterion D at its highest)."
+   },
+   {
+    "title": "Level up 5: Unfamiliar contexts",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Six organisms and places you have not met (diving seals, hummingbirds, deep-sea vents, bird sex chromosomes, pitcher plants, fjord diatoms) solved with core biology and multi-step numbers."
+   }
+  ],
+  "otherContent": []
+ },
+ {
+  "slug": "myp-chemistry-4-5",
+  "url": "/resources/myp-chemistry-4-5/",
+  "kind": "suite",
+  "programme": "MYP",
+  "subject": "Chemistry",
+  "level": null,
+  "code": null,
+  "title": "MYP 4–5 Chemistry: complete course",
+  "summary": "Both years: every topic, every bank and every mock, one price.",
+  "description": "MYP 4 and MYP 5 Chemistry, in one place: a question bank, a practice ladder per topic, 360° mastery by content or by skill, and timed mock papers in an on-screen-exam-style room with the three tasks: knowing and understanding, an investigation, and applying science to a real-world issue. Every question is original, worked and marked by the four sciences criteria.",
+  "access": "two school years (24 months)",
+  "years": [
+   4,
+   5
+  ],
+  "tier": null,
+  "pool": null,
+  "includes": null,
+  "outline": [
+   "Question bank with worked solutions",
+   "Practice ladder: 5 rungs per topic",
+   "360° mastery: six angles per skill",
+   "Investigation practice: hypotheses, variables, methods and simulated data",
+   "Real-world issue tasks with level-style mark schemes",
+   "Timed mocks in an on-screen exam room"
+  ],
+  "questions": "2,000+",
+  "modes": [
+   "bank 930+",
+   "ladder 480+",
+   "mastery 460+",
+   "paper 180+"
+  ],
+  "criteria": [
+   "A 1,200+",
+   "C 990+",
+   "B 670+",
+   "D 670+"
+  ],
+  "answerTypes": [
+   "self",
+   "num",
+   "mcq",
+   "chem",
+   "expr"
+  ],
+  "calculator": "49% of questions allow a calculator",
+  "topics": [
+   {
+    "branch": "Particles and structure",
+    "title": "States of matter",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "The particle model of solids, liquids and gases: changes of state, heating curves, diffusion and gas pressure.",
+    "subtopics": [
+     "The particle model",
+     "Changes of state",
+     "Diffusion and gas pressure",
+     "Using melting and boiling point data"
+    ]
+   },
+   {
+    "branch": "Particles and structure",
+    "title": "Mixtures and separation",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Pure substances and mixtures, solubility, and choosing a technique to separate and identify substances.",
+    "subtopics": [
+     "Pure substances and mixtures",
+     "Solutions and solubility",
+     "Separation techniques",
+     "Chromatography"
+    ]
+   },
+   {
+    "branch": "Particles and structure",
+    "title": "Atomic structure",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Protons, neutrons and electrons; isotopes and relative atomic mass; electron arrangements, ions, and how the model of the atom was built from evidence.",
+    "subtopics": [
+     "Subatomic particles",
+     "Isotopes and relative atomic mass",
+     "Electron arrangement",
+     "Ions",
+     "Models of the atom"
+    ]
+   },
+   {
+    "branch": "Particles and structure",
+    "title": "The periodic table",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Groups and periods, trends in groups 1, 17 and 18, transition metals, and how the table was built and used to predict.",
+    "subtopics": [
+     "Structure of the table",
+     "Group 1: the alkali metals",
+     "Group 17: the halogens",
+     "Noble gases and transition metals",
+     "History of the table"
+    ]
+   },
+   {
+    "branch": "Particles and structure",
+    "title": "Bonding and properties",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Ionic, covalent and metallic bonding, and how structure explains melting point, conductivity and use.",
+    "subtopics": [
+     "Ionic bonding",
+     "Covalent bonding",
+     "Metallic bonding",
+     "Structure and properties"
+    ]
+   },
+   {
+    "branch": "Reactions",
+    "title": "Formulae, equations and naming",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Writing formulae from ions, naming compounds, and balanced symbol equations with state symbols.",
+    "subtopics": [
+     "Chemical formulae",
+     "Naming compounds",
+     "Balancing equations",
+     "Conservation of mass",
+     "Ionic equations"
+    ]
+   },
+   {
+    "branch": "Reactions",
+    "title": "Acids, bases and salts",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "The pH scale and indicators, neutralisation, the reactions of acids, and making soluble and insoluble salts.",
+    "subtopics": [
+     "pH and indicators",
+     "Reactions of acids",
+     "Making salts",
+     "Acids and bases in daily life"
+    ]
+   },
+   {
+    "branch": "Reactions",
+    "title": "Types of reaction",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Combustion, oxidation, thermal decomposition, displacement and precipitation, and the tests that identify gases and ions.",
+    "subtopics": [
+     "Combustion and oxidation",
+     "Thermal decomposition",
+     "Displacement and precipitation",
+     "Classifying reactions",
+     "Chemical tests"
+    ]
+   },
+   {
+    "branch": "Reactions",
+    "title": "Electrolysis and redox",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Oxidation and reduction as electron transfer, electrolysis of melts and solutions, half-equations and industrial uses.",
+    "subtopics": [
+     "Oxidation and reduction",
+     "Electrolysis of molten compounds",
+     "Electrolysis of solutions",
+     "Electrolysis in industry",
+     "Cells and fuel cells"
+    ]
+   },
+   {
+    "branch": "Reactions",
+    "title": "Metals and reactivity",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "The reactivity series, extracting metals by reduction or electrolysis, corrosion and its prevention, and recycling.",
+    "subtopics": [
+     "The reactivity series",
+     "Extracting metals",
+     "Corrosion",
+     "Metals in use"
+    ]
+   },
+   {
+    "branch": "Quantitative chemistry",
+    "title": "Moles and calculations",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Relative formula mass, the mole, reacting masses, limiting reactants, concentration, gas volumes and yield.",
+    "subtopics": [
+     "Relative formula mass",
+     "The mole",
+     "Reacting masses",
+     "Solutions and gases",
+     "Formulae and yield"
+    ]
+   },
+   {
+    "branch": "Quantitative chemistry",
+    "title": "Rates of reaction",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Measuring rate, collision theory, and how concentration, temperature, surface area and catalysts change it.",
+    "subtopics": [
+     "Measuring rate",
+     "Collision theory",
+     "Factors affecting rate",
+     "Catalysts"
+    ]
+   },
+   {
+    "branch": "Quantitative chemistry",
+    "title": "Energy changes",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Exothermic and endothermic reactions, energy profiles, bond energies and measuring energy released by fuels and foods.",
+    "subtopics": [
+     "Exothermic and endothermic reactions",
+     "Energy profiles",
+     "Bond energies",
+     "Measuring energy"
+    ]
+   },
+   {
+    "branch": "Quantitative chemistry",
+    "title": "Reversible reactions and equilibrium",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Reversible reactions, dynamic equilibrium in closed systems, how conditions shift it, and compromise conditions in industry.",
+    "subtopics": [
+     "Reversible reactions",
+     "Dynamic equilibrium",
+     "Changing conditions",
+     "Equilibrium in industry"
+    ]
+   },
+   {
+    "branch": "Chemistry and the world",
+    "title": "Organic chemistry and polymers",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Alkanes and alkenes, crude oil and cracking, alcohols and carboxylic acids, and addition and condensation polymers.",
+    "subtopics": [
+     "Hydrocarbons",
+     "Crude oil",
+     "Functional groups",
+     "Polymers"
+    ]
+   },
+   {
+    "branch": "Chemistry and the world",
+    "title": "The atmosphere, fuels and the environment",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "The air and how it changed, greenhouse gases and climate, pollutants from fuels, cleaner fuels and safe water.",
+    "subtopics": [
+     "The atmosphere",
+     "The greenhouse effect",
+     "Air pollution",
+     "Fuels and energy choices",
+     "Water"
+    ]
+   }
+  ],
+  "skills": [
+   {
+    "title": "A: Knowing and understanding",
+    "subs": [
+     "Explaining scientific knowledge",
+     "Solving problems with science",
+     "Making scientifically supported judgements"
+    ]
+   },
+   {
+    "title": "B: Inquiring and designing",
+    "subs": [
+     "Research question",
+     "Hypothesis",
+     "Variables",
+     "Designing a method"
+    ]
+   },
+   {
+    "title": "C: Processing and evaluating",
+    "subs": [
+     "Presenting data",
+     "Processing data",
+     "Interpreting data",
+     "Evaluating"
+    ]
+   },
+   {
+    "title": "D: Reflecting on the impacts of science",
+    "subs": [
+     "How science is used",
+     "Implications",
+     "Communicating science"
+    ]
+   },
+   {
+    "title": "Formulae and equations",
+    "subs": [
+     "Symbols and formulae",
+     "Equations"
+    ]
+   },
+   {
+    "title": "Chemical calculations",
+    "subs": [
+     "Relative masses",
+     "Mole calculations",
+     "Yield and energy"
+    ]
+   },
+   {
+    "title": "Particles and models",
+    "subs": [
+     "Particle diagrams",
+     "Atomic structure",
+     "Bonding models"
+    ]
+   },
+   {
+    "title": "Using the periodic table",
+    "subs": [
+     "Reading the table",
+     "Predicting from the table"
+    ]
+   },
+   {
+    "title": "Practical chemistry",
+    "subs": [
+     "Identification tests",
+     "Laboratory techniques"
+    ]
+   }
+  ],
+  "mocks": [
+   {
+    "title": "Mock 1: full on-screen-exam-style paper (temperature and rate; coral reefs)",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Full 120-mark paper: atoms to moles in Task 1, a temperature-and-rate investigation, and the acidifying ocean."
+   },
+   {
+    "title": "Mock 2: full on-screen-exam-style paper (electroplating; batteries or hydrogen for buses)",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Full 120-mark paper: states, the periodic table, electrolysis and bond energies; an electroplating investigation; battery vs fuel-cell buses."
+   },
+   {
+    "title": "Mock 3: full on-screen-exam-style paper (alcohols as fuels; compostable cups)",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Full 120-mark paper: salts, chemical tests, reactivity, equilibrium and atomic models; burning alcohols; PLA vs plastic cups."
+   },
+   {
+    "title": "Mock 4: full on-screen-exam-style paper (zinc and copper sulfate; a coastal bridge)",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Full 120-mark paper: bonding, formulae, rates, alcohols and acids, separation; a displacement energy investigation; protecting a bridge from rust."
+   },
+   {
+    "title": "Mock 5: full on-screen-exam-style paper (equilibrium and colour; fertilisers)",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Full 120-mark paper: moles, the periodic table, decomposition, aluminium and gases; a colour-change equilibrium investigation; feeding the world without poisoning rivers."
+   },
+   {
+    "title": "Mock 6: full on-screen-exam-style paper (catalyst mass and rate; low-carbon cement)",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Full 120-mark paper: energy, metals, the air, indicators and ionic equations; a catalyst investigation; can cities be built with less CO2?"
+   },
+   {
+    "title": "Mock 7: full on-screen-exam-style paper (antacid tablets; safe water after a flood)",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Full 120-mark paper: crude oil and polymers, rates, equilibrium, solubility and flame colours; comparing antacids by titration; clean water after a disaster."
+   },
+   {
+    "title": "MYP 4 end-of-year test 1 (potassium nitrate solubility; bicycle frames)",
+    "year": 4,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "90-mark MYP 4 test: particles, atoms, bonding and formulae; a solubility-curve investigation; choosing a bicycle frame material."
+   },
+   {
+    "title": "MYP 4 end-of-year test 2 (diffusion and temperature; liming acid soil)",
+    "year": 4,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "90-mark MYP 4 test: the periodic table, acids, separation and gas tests; a diffusion investigation; helping farmers fix acid soil."
+   },
+   {
+    "title": "MYP 4 end-of-year test 3 (decomposing carbonates; the helium shortage)",
+    "year": 4,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "90-mark MYP 4 test: equations, insoluble salts, atoms and giant structures; a carbonate decomposition investigation; who should get the world's helium?"
+   },
+   {
+    "title": "Task 2 investigation: magnesium, hydrogen and the molar gas volume",
+    "year": null,
+    "minutes": 60,
+    "levelUp": false,
+    "summary": "A 50-mark Task 2 on its own: find the volume of one mole of gas from magnesium and acid, with real uncertainty."
+   },
+   {
+    "title": "Level up 1: Linking big ideas",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Seven problems that join isotopes, bonding, energy, equilibrium, electrolysis and organic chemistry into single chains of reasoning."
+   },
+   {
+    "title": "Level up 2: Designing investigations",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Plan six full investigations under real limits: time, cost, few samples and messy materials, with criterion B at its highest."
+   },
+   {
+    "title": "Level up 3: Data and evaluation",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Six hard data sets: reaction times, cell voltages, class results, chromatograms, climate records and water of crystallisation, with criterion C at its highest."
+   },
+   {
+    "title": "Level up 4: Science in society",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Six real issues weighed with numbers and evidence: green steel, carbon removal, acid gas, biodiesel, battery recycling and a health claim."
+   },
+   {
+    "title": "Level up 5: Unfamiliar contexts",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Six situations you have not met, from airbags to space stations, solved with core chemistry and multi-step calculations."
+   }
+  ],
+  "otherContent": []
+ },
+ {
+  "slug": "myp-maths-quadratics-question-bank",
+  "url": "/resources/myp-maths-quadratics-question-bank/",
+  "kind": "bank",
+  "programme": "MYP",
+  "subject": "Extended Mathematics",
+  "level": "MYP 4–5",
+  "code": "MYP · QUA",
+  "title": "MYP Extended Maths Quadratics Question Bank: Ladder, 360° Mastery and Puzzles",
+  "summary": "34 original MYP Extended Maths quadratics questions across criteria A–D: a five-rung ladder, 360° mastery of two core skills and solution puzzles, all with worked solutions.",
+  "description": "Quadratics run through MYP 4 and 5 Extended Mathematics, and the on-screen eAssessment tests them through all four criteria, not only through solving. This bank gives you 34 original questions that practise each one: factorising, the quadratic formula, completing the square, the discriminant and the vertex (criterion A); patterns, general rules and proofs (B); clear, well-set-out reasoning (C); and real contexts such as fountains, fencing, frames, profit and projectiles (D).\n\nThe ladder has five rungs of four questions. Rung 1 practises criterion A, rung 2 takes one criterion at a time, rungs 3 and 4 combine two and then three criteria in a question, and rung 5 is a timed 25-minute task built around one context, in the style of the eAssessment. Each rung opens when you score 80% on the rung before.\n\n360° mastery takes two core skills, solving by factorising and completing the square, and tests each from six angles: know it, do it, reverse it, spot the error, explain it and use it. Two puzzles ask you to put the lines of a solution in order.\n\nNumbers, expressions and multiple-choice answers are marked as soon as you check them. Explanations come with mark-scheme lines so you can tick the marks you earned, every part has a worked solution, and your results are shown by criterion as levels aligned to the MYP bands.",
+  "access": "12 months",
+  "years": null,
+  "tier": null,
+  "pool": null,
+  "includes": null,
+  "outline": [
+   "Solving quadratic equations by factorising, including the difference of two squares",
+   "The quadratic formula, with exact surd answers",
+   "The discriminant and the number of real solutions",
+   "Completing the square and vertex form",
+   "Intercepts, axis of symmetry and the vertex of a parabola",
+   "Working backwards from roots or a vertex to the equation",
+   "Quadratic patterns: second differences and general rules",
+   "Proving that a pattern holds for every case",
+   "Communicating clear, well-organised solutions with correct notation",
+   "Spotting and correcting errors in worked solutions",
+   "Real-life models: projectiles, fountains, fencing, frames, seating and profit",
+   "Interpreting solutions in context and rejecting impossible roots"
+  ],
+  "questions": "34",
+  "modes": [
+   "ladder 20",
+   "mastery 12",
+   "puzzle 2"
+  ],
+  "criteria": [
+   "A 15",
+   "C 14",
+   "D 9",
+   "B 8"
+  ],
+  "answerTypes": [
+   "num",
+   "self",
+   "mcq",
+   "expr"
+  ],
+  "calculator": "6% of questions allow a calculator",
+  "topics": [],
+  "skills": [],
+  "mocks": [],
+  "otherContent": []
+ },
+ {
+  "slug": "myp-physics-4-5",
+  "url": "/resources/myp-physics-4-5/",
+  "kind": "suite",
+  "programme": "MYP",
+  "subject": "Physics",
+  "level": null,
+  "code": null,
+  "title": "MYP 4–5 Physics: complete course",
+  "summary": "Both years: every topic, every bank and every mock, one price.",
+  "description": "MYP 4 and MYP 5 Physics, in one place: a question bank, a practice ladder per topic, 360° mastery by content or by skill, and timed mock papers in an exam room like the on-screen eAssessment, with investigations built on simulated experiments. Every question is original, worked and marked by criterion.",
+  "access": "two school years (24 months)",
+  "years": [
+   4,
+   5
+  ],
+  "tier": null,
+  "pool": null,
+  "includes": null,
+  "outline": [
+   "Question bank with worked solutions",
+   "Practice ladder: 5 rungs per topic",
+   "360° mastery: six angles per skill",
+   "Investigations with simulated experiments",
+   "Timed mocks in a real exam room",
+   "On-screen scientific calculator"
+  ],
+  "questions": "2,100+",
+  "modes": [
+   "bank 930+",
+   "ladder 480+",
+   "mastery 480+",
+   "paper 210+"
+  ],
+  "criteria": [
+   "A 1,200+",
+   "C 940+",
+   "B 650+",
+   "D 650+"
+  ],
+  "answerTypes": [
+   "self",
+   "num",
+   "mcq"
+  ],
+  "calculator": "72% of questions allow a calculator",
+  "topics": [
+   {
+    "branch": "Measurement and data",
+    "title": "Measurement and graphs",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "SI units and prefixes, precision and uncertainty, and turning results into straight-line graphs whose gradient means something.",
+    "subtopics": [
+     "SI units and prefixes",
+     "Measurement and uncertainty",
+     "Tables and graphs",
+     "Gradients and relationships"
+    ]
+   },
+   {
+    "branch": "Motion and forces",
+    "title": "Motion",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Speed, velocity and acceleration from equations and from distance–time and velocity–time graphs, used to understand stopping distances.",
+    "subtopics": [
+     "Speed and velocity",
+     "Acceleration",
+     "Motion graphs",
+     "Equations of motion",
+     "Stopping distances"
+    ]
+   },
+   {
+    "branch": "Motion and forces",
+    "title": "Forces and Newton's laws",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Forces as vectors, resultant force, Newton's three laws, weight and mass, friction and terminal velocity, and Hooke's law.",
+    "subtopics": [
+     "Types of force",
+     "Resultant forces",
+     "Newton's laws",
+     "Friction and terminal velocity",
+     "Elasticity"
+    ]
+   },
+   {
+    "branch": "Motion and forces",
+    "title": "Pressure and density",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Density of solids, liquids and gases, pressure on surfaces and in fluids, hydraulics, and why things float.",
+    "subtopics": [
+     "Density",
+     "Pressure on surfaces",
+     "Pressure in fluids",
+     "Floating and sinking"
+    ]
+   },
+   {
+    "branch": "Motion and forces",
+    "title": "Momentum",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Momentum and its conservation in collisions and explosions, force as rate of change of momentum, and safety design.",
+    "subtopics": [
+     "Momentum basics",
+     "Conservation of momentum",
+     "Impulse and force",
+     "Safety and momentum"
+    ]
+   },
+   {
+    "branch": "Energy",
+    "title": "Energy, work and power",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Energy stores and transfers, work done, kinetic and gravitational potential energy, power and efficiency.",
+    "subtopics": [
+     "Energy stores and transfers",
+     "Work done",
+     "Kinetic and potential energy",
+     "Power and efficiency"
+    ]
+   },
+   {
+    "branch": "Energy",
+    "title": "Thermal physics",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "The particle model, temperature and internal energy, specific heat capacity, latent heat, and conduction, convection and radiation.",
+    "subtopics": [
+     "Particle model",
+     "Specific heat capacity",
+     "Changes of state",
+     "Heat transfer"
+    ]
+   },
+   {
+    "branch": "Energy",
+    "title": "Energy resources and nuclear power",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Renewable and non-renewable resources, generating electricity, fission and fusion, and choosing an energy mix.",
+    "subtopics": [
+     "Non-renewable resources",
+     "Renewable resources",
+     "Generating electricity",
+     "Nuclear power",
+     "Choosing an energy mix"
+    ]
+   },
+   {
+    "branch": "Waves",
+    "title": "Waves and sound",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Transverse and longitudinal waves, the wave equation, reflection, refraction and diffraction, and sound, echoes and ultrasound.",
+    "subtopics": [
+     "Wave properties",
+     "The wave equation",
+     "Wave behaviour",
+     "Sound"
+    ]
+   },
+   {
+    "branch": "Waves",
+    "title": "Light",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Reflection, refraction and Snell's law, total internal reflection, lenses and images, and colour.",
+    "subtopics": [
+     "Reflection",
+     "Refraction",
+     "Lenses",
+     "Colour"
+    ]
+   },
+   {
+    "branch": "Waves",
+    "title": "The electromagnetic spectrum",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "The family of electromagnetic waves, their speed, their uses in communication and medicine, and their dangers.",
+    "subtopics": [
+     "Properties of electromagnetic waves",
+     "Uses of electromagnetic waves",
+     "Dangers and safety"
+    ]
+   },
+   {
+    "branch": "Electricity and magnetism",
+    "title": "Electricity and circuits",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Charge, current, potential difference and resistance; series and parallel circuits; I–V graphs; electrical power, energy cost and safety.",
+    "subtopics": [
+     "Charge and current",
+     "Resistance",
+     "Series and parallel circuits",
+     "Electrical power and energy",
+     "Mains electricity and safety"
+    ]
+   },
+   {
+    "branch": "Electricity and magnetism",
+    "title": "Magnetism and electromagnetism",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Magnetic fields, electromagnets, the motor effect, electromagnetic induction, generators and transformers.",
+    "subtopics": [
+     "Magnets and fields",
+     "Electromagnets",
+     "Motor effect",
+     "Electromagnetic induction"
+    ]
+   },
+   {
+    "branch": "Atoms and space",
+    "title": "Radioactivity",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Atomic structure and isotopes, alpha, beta and gamma radiation, nuclear equations, half-life, and uses and risks.",
+    "subtopics": [
+     "Atomic structure",
+     "Types of radiation",
+     "Half-life",
+     "Uses and risks"
+    ]
+   },
+   {
+    "branch": "Atoms and space",
+    "title": "Gravity and orbits",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Gravitational field strength, weight on other worlds, circular orbits, satellites and the Solar System.",
+    "subtopics": [
+     "Gravitational fields",
+     "Orbits",
+     "Satellites",
+     "The Solar System"
+    ]
+   },
+   {
+    "branch": "Atoms and space",
+    "title": "Astrophysics",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "The life cycle of stars, distances in light-years, red-shift and the expanding Universe, and the evidence for the Big Bang.",
+    "subtopics": [
+     "Stars",
+     "Distances in space",
+     "The expanding Universe",
+     "Observing the Universe"
+    ]
+   }
+  ],
+  "skills": [
+   {
+    "title": "Knowing and understanding (A)",
+    "subs": [
+     "Scientific knowledge",
+     "Solving problems",
+     "Making judgements"
+    ]
+   },
+   {
+    "title": "Inquiring and designing (B)",
+    "subs": [
+     "Research question and hypothesis",
+     "Variables",
+     "Method design"
+    ]
+   },
+   {
+    "title": "Processing and evaluating (C)",
+    "subs": [
+     "Presenting data",
+     "Interpreting data",
+     "Uncertainty and error",
+     "Evaluating"
+    ]
+   },
+   {
+    "title": "Reflecting on the impacts of science (D)",
+    "subs": [
+     "Science solving problems",
+     "Implications",
+     "Judging solutions",
+     "Communicating science"
+    ]
+   },
+   {
+    "title": "Physics skills",
+    "subs": [
+     "Equations and units",
+     "Graphs in physics",
+     "Circuit reasoning",
+     "Physical reasoning"
+    ]
+   }
+  ],
+  "mocks": [
+   {
+    "title": "Mock 1: full on-screen-exam-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Your first full sit: 120 marks in 2 hours on everyday transport and technology, with a collision-lab investigation and a real decision about electric city buses."
+   },
+   {
+    "title": "Mock 2: full on-screen-exam-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Waves, light and space: find the pattern behind Jupiter's moons in an orbit simulation, then decide how a remote island group should get fast internet."
+   },
+   {
+    "title": "Mock 3: full on-screen-exam-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "The hardest regular mock, for the final weeks: radiation, impulse and red-shift, a specific heat capacity experiment with real heat loss, and replacing a coal power station."
+   },
+   {
+    "title": "Mock 4: full on-screen-exam-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Forces, fluids and safety: hydraulics, X-ray safety and satellite orbits, a springs-in-series investigation, and whether a city should cap e-scooter speeds and require helmets."
+   },
+   {
+    "title": "Mock 5: full on-screen-exam-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Electromagnetism and the grid: a falling-magnet induction investigation, then whether a city should import desert solar power over 1000 km of high-voltage lines or build rooftop solar."
+   },
+   {
+    "title": "Mock 6: full on-screen-exam-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Motion, rockets and space travel: identify a mystery moon by its gravity using a pendulum simulation, then judge whether a crewed Mars mission is worth the radiation risk."
+   },
+   {
+    "title": "Mock 7: full on-screen-exam-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Energy at home and climate: units, ships and springs, an inverse-square solar-cell investigation, and whether a cold-climate family should choose a heat pump, a gas boiler or insulation first."
+   },
+   {
+    "title": "MYP 4 end-of-year test 1",
+    "year": 4,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Year 4 physics in 90 minutes: measuring, motion, forces, mirrors and waves, a parachute investigation, and keeping a classroom cool without air conditioning."
+   },
+   {
+    "title": "MYP 4 end-of-year test 2",
+    "year": 4,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Year 4 physics, second test: pressure, roller-coaster energy, kettles and canyon echoes, a refraction investigation with sines, and noise from a new highway next to a school."
+   },
+   {
+    "title": "MYP 4 end-of-year test 3",
+    "year": 4,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "The hardest Year 4 test: sprint graphs, drag, latent heat and beach waves, a ramp-and-light-gate energy investigation, and designing the window of a deep-sea submersible."
+   },
+   {
+    "title": "Investigation task",
+    "year": null,
+    "minutes": 60,
+    "levelUp": false,
+    "summary": "A stand-alone Task 2: use a ripple-tank simulation to find how water depth controls the speed of water waves, then straighten the curve to uncover g."
+   },
+   {
+    "title": "Level up 1: Linking big ideas",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Seven deep problems that each join three or more units: pumped storage, a radioisotope power source in deep space, regenerative braking, sonar, X-ray tubes, carrier launch catapults and lightning."
+   },
+   {
+    "title": "Level up 2: Designing investigations",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Six investigation-design problems under real constraints: field studies, hidden variables, control experiments, safe radiation rules and ethics. Criterion B at its highest."
+   },
+   {
+    "title": "Level up 3: Data and evaluation",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Six hard data sets: half-life from noisy counts, the age of the Universe with error lines, a doubtful 'ohmic' claim, straightening stopping-distance data, a cooling curve and a fake gold bar. Criterion C at its highest."
+   },
+   {
+    "title": "Level up 4: Science in society",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Five evidence-heavy issues to reach a justified view: radon testing for homes, phone masts near schools, LED street lights and dark skies, dimming sunlight to cool the planet, and cutting motorway speed limits. Criterion D at its highest."
+   },
+   {
+    "title": "Level up 5: Unfamiliar contexts",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Seven problems you will not have met before, solved with core physics and multi-step reasoning: exoplanets, deflecting an asteroid, hot-air balloons, melting glaciers, wireless charging, locating earthquakes and timing a hospital scan."
+   }
+  ],
+  "otherContent": []
+ },
+ {
+  "slug": "myp-standard-maths-4-5",
+  "url": "/resources/myp-standard-maths-4-5/",
+  "kind": "suite",
+  "programme": "MYP",
+  "subject": "Mathematics",
+  "level": "Standard",
+  "code": null,
+  "title": "MYP 4–5 Standard Mathematics: complete course",
+  "summary": "Both years of Standard Mathematics: every Standard topic, bank and mock, one price.",
+  "description": "MYP 4 and MYP 5 Standard Mathematics, in one place: a question bank, a practice ladder per topic, 360° mastery by content or by skill, and timed Standard mock papers in an exam room like the on-screen eAssessment. Only Standard content: no Extended-only topics. Every question is original, worked and marked by criterion. Moving to Extended later? Your progress carries over.",
+  "access": "two school years (24 months)",
+  "years": [
+   4,
+   5
+  ],
+  "tier": "standard",
+  "pool": "myp-extended-maths-4-5",
+  "includes": null,
+  "outline": [
+   "Question bank with worked solutions, Standard topics only",
+   "Practice ladder: 5 rungs per topic",
+   "360° mastery: six angles per skill",
+   "Timed Standard mocks and Level up papers",
+   "On-screen scientific calculator"
+  ],
+  "questions": "2,100+",
+  "modes": [
+   "bank 920+",
+   "ladder 540+",
+   "mastery 540+",
+   "paper 160+"
+  ],
+  "criteria": [
+   "A 1,300+",
+   "C 1,200+",
+   "D 750+",
+   "B 690+"
+  ],
+  "answerTypes": [
+   "num",
+   "self",
+   "mcq",
+   "expr"
+  ],
+  "calculator": "36% of questions allow a calculator",
+  "topics": [
+   {
+    "branch": "Number",
+    "title": "Number systems",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Sets of numbers, rational and irrational, and how they nest.",
+    "subtopics": [
+     "Sets of numbers",
+     "Rational and irrational",
+     "Factors, multiples and primes"
+    ]
+   },
+   {
+    "branch": "Number",
+    "title": "Standard form",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Very large and very small numbers, and calculating with them.",
+    "subtopics": [
+     "Writing in standard form",
+     "Calculating in standard form",
+     "Standard form in context"
+    ]
+   },
+   {
+    "branch": "Number",
+    "title": "Ratio and proportion",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Sharing, scaling and how one quantity varies with another.",
+    "subtopics": [
+     "Ratio",
+     "Direct and inverse proportion",
+     "Rates and units"
+    ]
+   },
+   {
+    "branch": "Number",
+    "title": "Percentages and money",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Change, reverse percentages, interest and exchange.",
+    "subtopics": [
+     "Percentage change",
+     "Reverse percentages",
+     "Interest and depreciation",
+     "Money in context"
+    ]
+   },
+   {
+    "branch": "Algebra",
+    "title": "Expressions",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Simplify, expand and factorise; the language of algebra.",
+    "subtopics": [
+     "Simplifying",
+     "Expanding",
+     "Factorising",
+     "Algebraic fractions"
+    ]
+   },
+   {
+    "branch": "Algebra",
+    "title": "Linear equations and inequalities",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Solve, rearrange and represent on a number line.",
+    "subtopics": [
+     "Linear equations",
+     "Rearranging formulae",
+     "Linear inequalities"
+    ]
+   },
+   {
+    "branch": "Algebra",
+    "title": "Simultaneous equations",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Two unknowns, two conditions: eliminate, substitute, interpret.",
+    "subtopics": [
+     "Linear pairs",
+     "Graphical solutions",
+     "Modelling with simultaneous equations"
+    ]
+   },
+   {
+    "branch": "Algebra",
+    "title": "Sequences",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Find the rule, the nth term and the sum.",
+    "subtopics": [
+     "Arithmetic sequences",
+     "Geometric sequences",
+     "Quadratic sequences"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "Coordinate geometry",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Distance, midpoint, gradient and the equation of a line.",
+    "subtopics": [
+     "Distance and midpoint",
+     "Equations of lines",
+     "Geometric properties"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "Pythagoras and trig ratios",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Right-angled triangles in 2D and 3D, bearings and elevation.",
+    "subtopics": [
+     "Pythagoras' theorem",
+     "Trigonometric ratios",
+     "Applications"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "Circle theorems",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Angle facts in circles, and proving them.",
+    "subtopics": [
+     "Angle theorems",
+     "Tangent theorems",
+     "Chords"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "Transformations",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Translate, reflect, rotate and enlarge, and describe them fully.",
+    "subtopics": [
+     "Single transformations",
+     "Describing transformations",
+     "Similarity and congruence"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "Area, surface area and volume",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Measure 2D and 3D shapes, and scale them.",
+    "subtopics": [
+     "Area",
+     "Surface area",
+     "Volume",
+     "Similar solids"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "Data and averages",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Collect, summarise and compare data sets.",
+    "subtopics": [
+     "Measures of centre and spread",
+     "Grouped data",
+     "Comparing data sets"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "Box plots and cumulative frequency",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Quartiles, IQR, outliers and the shape of a distribution.",
+    "subtopics": [
+     "Quartiles and IQR",
+     "Box plots",
+     "Cumulative frequency"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "Scatter graphs and correlation",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Relationships between two variables, and the line of best fit.",
+    "subtopics": [
+     "Correlation",
+     "Line of best fit"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "Probability",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Theoretical and experimental probability.",
+    "subtopics": [
+     "Basic probability",
+     "Experimental probability",
+     "Combined events"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "Venn and tree diagrams",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Organise events and multiply along branches.",
+    "subtopics": [
+     "Venn diagrams",
+     "Tree diagrams"
+    ]
+   }
+  ],
+  "skills": [
+   {
+    "title": "Number sense",
+    "subs": [
+     "Exact and approximate values",
+     "Scale and magnitude",
+     "Proportional reasoning"
+    ]
+   },
+   {
+    "title": "Algebraic manipulation",
+    "subs": [
+     "Expanding",
+     "Factorising",
+     "Rearranging"
+    ]
+   },
+   {
+    "title": "Equation solving",
+    "subs": [
+     "Linear",
+     "Quadratic",
+     "Systems and inequalities",
+     "Exponential and logarithmic"
+    ]
+   },
+   {
+    "title": "Functions and graphs",
+    "subs": [
+     "Reading graphs",
+     "Transforming graphs",
+     "Function machinery"
+    ]
+   },
+   {
+    "title": "Patterns and generalising",
+    "subs": [
+     "Spotting patterns",
+     "General rules",
+     "Testing conjectures"
+    ]
+   },
+   {
+    "title": "Spatial reasoning",
+    "subs": [
+     "Angles and shapes",
+     "Measurement",
+     "Trigonometry",
+     "Vectors and coordinates"
+    ]
+   },
+   {
+    "title": "Statistical reasoning",
+    "subs": [
+     "Summarising data",
+     "Representing data",
+     "Probability"
+    ]
+   },
+   {
+    "title": "Communicating mathematics",
+    "subs": [
+     "Notation and layout",
+     "Justifying",
+     "Interpreting"
+    ]
+   },
+   {
+    "title": "Modelling real life",
+    "subs": [
+     "Building a model",
+     "Using a model",
+     "Judging a model"
+    ]
+   }
+  ],
+  "mocks": [
+   {
+    "title": "Standard Mock 1: full eAssessment-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "For MYP Standard Mathematics: the three tasks of the on-screen exam, about 100 marks in 2 hours, Standard topics only."
+   },
+   {
+    "title": "Standard Mock 2: full eAssessment-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "A second Standard paper in the three-task layout, with a new investigation and real-life task."
+   },
+   {
+    "title": "Standard Mock 3: full eAssessment-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "A third Standard paper for the final weeks before the exam."
+   },
+   {
+    "title": "Standard Mock 4: full eAssessment-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "A full Standard paper in the three-task layout (100 marks, 2 hours) with a paper-folding investigation and a solar-panel roof task."
+   },
+   {
+    "title": "Standard Mock 5: full eAssessment-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "A full Standard paper in the three-task layout (100 marks, 2 hours) with a consecutive-sums investigation and a task on estimating the number of fish in a lake."
+   },
+   {
+    "title": "Standard Mock 6: full eAssessment-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "A full Standard paper in the three-task layout (100 marks, 2 hours) with a lattice-points investigation and a wheelchair-ramp design task."
+   },
+   {
+    "title": "Standard Mock 7: full eAssessment-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "A full Standard paper in the three-task layout (100 marks, 2 hours) with a dice-totals investigation and a task on scaling up a wall mural."
+   },
+   {
+    "title": "MYP 4 end-of-year test",
+    "year": 4,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "The MYP 4 topics, all four criteria, timed."
+   },
+   {
+    "title": "MYP 4 Standard end-of-year test 2",
+    "year": 4,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "The MYP 4 Standard topics, all four criteria, timed (80 marks, 90 minutes), with a last-digits-of-powers investigation and a community farm planning task."
+   },
+   {
+    "title": "MYP 4 Standard end-of-year test 3",
+    "year": 4,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "The MYP 4 Standard topics, all four criteria, timed (80 marks, 90 minutes), with the frogs puzzle investigation and a task on a city's temperature records."
+   },
+   {
+    "title": "Criterion B and D tasks",
+    "year": null,
+    "minutes": 45,
+    "levelUp": false,
+    "summary": "A pattern investigation and a real-life task, timed on their own."
+   },
+   {
+    "title": "Level up 1: Multi-concept synthesis",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Six long problems that each chain three or more Standard topics, with little guidance: windows, reflections, hidden frequencies, club memberships, sand timers and gear trains."
+   },
+   {
+    "title": "Level up 2: Deep investigation",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Three long investigations (rectangles whose area equals their perimeter, star polygons drawn on a circle, and figurate numbers): find, generalise, prove and test each rule at the highest level of criterion B."
+   },
+   {
+    "title": "Level up 3: Modelling the real world",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Six modelling problems (a filling vase, a running record trend, airport queues, a festival crowd, savings against inflation and the distance to the horizon) where you build, use and criticise models: assumptions, accuracy and limits."
+   },
+   {
+    "title": "Level up 4: Reasoning and proof",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Prove, disprove and find the flaw: circle-theorem proofs, number and parity proofs, rational and irrational numbers, coordinate and congruence proofs, statistical paradoxes and algebraic inequalities (criterion C at its highest)."
+   },
+   {
+    "title": "Level up 5: Unfamiliar problems",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Non-routine problems in settings you have not met (clock hands, swapping spoonfuls, the shortest crawl over a box, two buses on a route, a grazing goat and estimating from serial numbers), solved from first principles."
+   }
+  ],
+  "otherContent": []
+ },
+ {
+  "slug": "ib-maths-ia-toolkit",
+  "url": "/resources/ib-maths-ia-toolkit/",
+  "kind": "toolkit",
+  "programme": "IB DP",
+  "subject": "Mathematics (AA and AI)",
+  "level": "SL · HL",
+  "code": "IA · A–E",
+  "title": "IB Maths IA Toolkit: Criteria Guide, Research Question Checker and Checklist",
+  "summary": "Learn how your IB Maths exploration is marked, test your research question and check your draft against every criterion before you submit. For AA and AI, SL and HL.",
+  "description": "Your IB Maths exploration is worth 20% of your final grade in both Analysis and Approaches and Applications and Interpretation, at SL and HL. Your teacher marks it out of 20 against five criteria: Presentation (4), Mathematical communication (4), Personal engagement (3), Reflection (3) and Use of mathematics (6). The marks are then moderated.\n\nThis toolkit explains every criterion in plain English, mark by mark, with concrete ways to move up a level and the pitfalls that cost marks. Criterion E is set out separately for SL and HL, because the two are marked on different ladders.\n\nThe research question checker sets five strong aims beside five weak ones, says why each works or fails, and rewrites every weak one. A 29-point checklist, a 12-week timeline from topic choice to final submission and 20 exploration ideas across five areas of the course complete the kit.\n\nIt does not write your exploration for you. It shows you what each mark asks for, so you can plan, draft and check your own work.",
+  "access": "12 months",
+  "years": null,
+  "tier": null,
+  "pool": null,
+  "includes": null,
+  "outline": [
+   "How the exploration is marked: five criteria, 20 marks, 20% of the final grade",
+   "Criterion A, Presentation: what each mark from 0 to 4 looks like",
+   "Criterion B, Mathematical communication: notation, graphs and tables",
+   "Criterion C, Personal engagement: making your own thinking visible",
+   "Criterion D, Reflection: meaning, limitations and extensions",
+   "Criterion E, Use of mathematics: separate SL and HL ladders",
+   "Research question checker: five strong aims, and five weak aims rewritten",
+   "A 29-point checklist grouped by criterion",
+   "A 12-week timeline from topic choice to final submission",
+   "20 exploration ideas across calculus, statistics and probability, geometry and trigonometry, functions and modelling, and number and algebra"
+  ],
+  "questions": null,
+  "modes": [],
+  "criteria": [],
+  "answerTypes": [],
+  "calculator": null,
+  "topics": [],
+  "skills": [],
+  "mocks": [],
+  "otherContent": [
+   "intro",
+   "criteria",
+   "rq",
+   "checklist",
+   "timeline",
+   "ideas"
+  ]
+ },
+ {
+  "slug": "myp-biology-4",
+  "url": "/resources/myp-biology-4/",
+  "kind": "suite",
+  "programme": "MYP",
+  "subject": "Biology",
+  "level": null,
+  "code": null,
+  "title": "MYP 4 Biology",
+  "summary": "Year 4 (Grade 9): its topics, banks and end-of-year test.",
+  "description": "MYP 4 and MYP 5 Biology, in one place: a question bank, a practice ladder per topic, 360° mastery by content or by skill, and timed mock papers in an exam room like the on-screen eAssessment. Investigation tasks take you from research question and hypothesis to variables, method, data and evaluation; real-world issue tasks build the extended writing that Task 3 asks for. Every question is original, worked and marked by criterion.",
+  "access": "12 months",
+  "years": [
+   4
+  ],
+  "tier": null,
+  "pool": "myp-biology-4-5",
+  "includes": null,
+  "outline": [
+   "Question bank with worked solutions",
+   "Practice ladder: 5 rungs per topic",
+   "360° mastery: six angles per skill",
+   "Investigation tasks: hypothesis to evaluation",
+   "Real-world issues with level-style schemes",
+   "Timed mocks in a real exam room",
+   "On-screen scientific calculator"
+  ],
+  "questions": "990+",
+  "modes": [
+   "bank 470+",
+   "ladder 240+",
+   "mastery 220+",
+   "paper 56"
+  ],
+  "criteria": [
+   "A 550+",
+   "C 410+",
+   "B 280+",
+   "D 240+"
+  ],
+  "answerTypes": [
+   "self",
+   "num",
+   "mcq",
+   "chem"
+  ],
+  "calculator": "44% of questions allow a calculator",
+  "topics": [
+   {
+    "branch": "Cells and life processes",
+    "title": "Cells and microscopy",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Cells are the units of life: organelles and their jobs, prokaryotes and eukaryotes, specialised cells, and the microscopes and calculations that let us see them.",
+    "subtopics": [
+     "Cell structure",
+     "Prokaryotic and eukaryotic cells",
+     "Specialisation and organisation",
+     "Microscopes",
+     "Magnification and size"
+    ]
+   },
+   {
+    "branch": "Cells and life processes",
+    "title": "Movement across membranes",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Diffusion, osmosis and active transport move substances into and out of cells; surface area to volume ratio limits how big a cell can be.",
+    "subtopics": [
+     "Cell membranes",
+     "Diffusion",
+     "Osmosis",
+     "Active transport",
+     "Surface area to volume ratio"
+    ]
+   },
+   {
+    "branch": "Cells and life processes",
+    "title": "Biological molecules and enzymes",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Carbohydrates, lipids and proteins are built from smaller units; enzymes are proteins whose shape makes them specific and sensitive to temperature and pH.",
+    "subtopics": [
+     "Carbohydrates, lipids and proteins",
+     "Food tests",
+     "Enzymes",
+     "Factors affecting enzymes"
+    ]
+   },
+   {
+    "branch": "Nutrition and energy",
+    "title": "Nutrition and digestion",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "A balanced diet supplies nutrients; the digestive system breaks large molecules into small ones that are absorbed and used.",
+    "subtopics": [
+     "Balanced diet",
+     "The digestive system",
+     "Digestive enzymes",
+     "Absorption"
+    ]
+   },
+   {
+    "branch": "Nutrition and energy",
+    "title": "Photosynthesis",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Plants use light energy to make glucose from carbon dioxide and water; leaf structure and limiting factors control the rate.",
+    "subtopics": [
+     "The reaction",
+     "Leaf structure",
+     "Limiting factors",
+     "Investigating photosynthesis",
+     "Plant mineral needs"
+    ]
+   },
+   {
+    "branch": "Nutrition and energy",
+    "title": "Respiration",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Every living cell releases energy from glucose: aerobically in mitochondria, or anaerobically when oxygen runs short.",
+    "subtopics": [
+     "Aerobic respiration",
+     "Anaerobic respiration",
+     "Exercise",
+     "Investigating respiration"
+    ]
+   },
+   {
+    "branch": "The human body",
+    "title": "Circulation and blood",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "The heart pumps blood through a double circulation of arteries, capillaries and veins; blood carries materials and defends the body.",
+    "subtopics": [
+     "The heart",
+     "Blood vessels",
+     "Blood",
+     "Heart disease"
+    ]
+   },
+   {
+    "branch": "The human body",
+    "title": "Gas exchange",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Lungs ventilate the alveoli, where thin, moist, well-supplied surfaces exchange oxygen and carbon dioxide; other organisms solve the same problem differently.",
+    "subtopics": [
+     "The breathing system",
+     "Alveoli",
+     "Gas exchange in other organisms",
+     "Lung health"
+    ]
+   }
+  ],
+  "skills": [
+   {
+    "title": "Knowing and understanding (A)",
+    "subs": [
+     "Explaining scientific knowledge",
+     "Applying knowledge to unfamiliar situations",
+     "Analysing and evaluating information"
+    ]
+   },
+   {
+    "title": "Inquiring and designing (B)",
+    "subs": [
+     "Research questions",
+     "Hypotheses",
+     "Variables",
+     "Designing a method"
+    ]
+   },
+   {
+    "title": "Processing and evaluating (C)",
+    "subs": [
+     "Presenting data",
+     "Interpreting data",
+     "Evaluating the hypothesis",
+     "Evaluating the method"
+    ]
+   },
+   {
+    "title": "Reflecting on the impacts of science (D)",
+    "subs": [
+     "Applications of science",
+     "Implications",
+     "Communication"
+    ]
+   },
+   {
+    "title": "Microscopy and magnification",
+    "subs": [
+     "Using microscopes",
+     "Magnification and size",
+     "Resolution"
+    ]
+   },
+   {
+    "title": "Genetic crosses",
+    "subs": [
+     "Monohybrid crosses",
+     "Pedigrees and sex linkage"
+    ]
+   },
+   {
+    "title": "Biological data handling",
+    "subs": [
+     "Calculations",
+     "Sampling and estimating",
+     "Scale and ratio"
+    ]
+   }
+  ],
+  "mocks": [
+   {
+    "title": "MYP 4 end-of-year test 1: osmosis and teen vaping",
+    "year": 4,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "90-mark MYP 4 test: cells and magnification, enzymes, photosynthesis, digestion and the heart; a potato-osmosis investigation to find the isotonic point; and whether disposable vapes should be banned."
+   },
+   {
+    "title": "MYP 4 end-of-year test 2: yeast and iron-fortified flour",
+    "year": 4,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "90-mark MYP 4 test: diffusion and surface area, breathing, limiting factors, food molecules and blood; a yeast-fermentation temperature investigation; and whether flour should be fortified with iron."
+   },
+   {
+    "title": "MYP 4 end-of-year test 3: protease and vertical farms",
+    "year": 4,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "90-mark MYP 4 test covering all eight MYP 4 topics: respiration, blood vessels and heart disease, cell types and microscopes, alveoli and active transport; a pH-protease investigation; and whether vertical farms should feed a desert city."
+   },
+   {
+    "title": "Investigation task: carbon dioxide and floating leaf discs",
+    "year": null,
+    "minutes": 60,
+    "levelUp": false,
+    "summary": "A 60-minute stand-alone Task 2: plan and process a leaf-disc investigation into carbon dioxide and photosynthesis, from research question to uncertainty and evaluation."
+   }
+  ],
+  "otherContent": []
+ },
+ {
+  "slug": "myp-chemistry-4",
+  "url": "/resources/myp-chemistry-4/",
+  "kind": "suite",
+  "programme": "MYP",
+  "subject": "Chemistry",
+  "level": null,
+  "code": null,
+  "title": "MYP 4 Chemistry",
+  "summary": "Year 4 (Grade 9): its topics, banks and end-of-year test.",
+  "description": "MYP 4 and MYP 5 Chemistry, in one place: a question bank, a practice ladder per topic, 360° mastery by content or by skill, and timed mock papers in an on-screen-exam-style room with the three tasks: knowing and understanding, an investigation, and applying science to a real-world issue. Every question is original, worked and marked by the four sciences criteria.",
+  "access": "12 months",
+  "years": [
+   4
+  ],
+  "tier": null,
+  "pool": "myp-chemistry-4-5",
+  "includes": null,
+  "outline": [
+   "Question bank with worked solutions",
+   "Practice ladder: 5 rungs per topic",
+   "360° mastery: six angles per skill",
+   "Investigation practice: hypotheses, variables, methods and simulated data",
+   "Real-world issue tasks with level-style mark schemes",
+   "Timed mocks in an on-screen exam room"
+  ],
+  "questions": "990+",
+  "modes": [
+   "bank 460+",
+   "ladder 240+",
+   "mastery 230+",
+   "paper 51"
+  ],
+  "criteria": [
+   "A 620+",
+   "C 480+",
+   "B 330+",
+   "D 300+"
+  ],
+  "answerTypes": [
+   "self",
+   "num",
+   "mcq",
+   "chem",
+   "expr"
+  ],
+  "calculator": "39% of questions allow a calculator",
+  "topics": [
+   {
+    "branch": "Particles and structure",
+    "title": "States of matter",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "The particle model of solids, liquids and gases: changes of state, heating curves, diffusion and gas pressure.",
+    "subtopics": [
+     "The particle model",
+     "Changes of state",
+     "Diffusion and gas pressure",
+     "Using melting and boiling point data"
+    ]
+   },
+   {
+    "branch": "Particles and structure",
+    "title": "Mixtures and separation",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Pure substances and mixtures, solubility, and choosing a technique to separate and identify substances.",
+    "subtopics": [
+     "Pure substances and mixtures",
+     "Solutions and solubility",
+     "Separation techniques",
+     "Chromatography"
+    ]
+   },
+   {
+    "branch": "Particles and structure",
+    "title": "Atomic structure",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Protons, neutrons and electrons; isotopes and relative atomic mass; electron arrangements, ions, and how the model of the atom was built from evidence.",
+    "subtopics": [
+     "Subatomic particles",
+     "Isotopes and relative atomic mass",
+     "Electron arrangement",
+     "Ions",
+     "Models of the atom"
+    ]
+   },
+   {
+    "branch": "Particles and structure",
+    "title": "The periodic table",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Groups and periods, trends in groups 1, 17 and 18, transition metals, and how the table was built and used to predict.",
+    "subtopics": [
+     "Structure of the table",
+     "Group 1: the alkali metals",
+     "Group 17: the halogens",
+     "Noble gases and transition metals",
+     "History of the table"
+    ]
+   },
+   {
+    "branch": "Particles and structure",
+    "title": "Bonding and properties",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Ionic, covalent and metallic bonding, and how structure explains melting point, conductivity and use.",
+    "subtopics": [
+     "Ionic bonding",
+     "Covalent bonding",
+     "Metallic bonding",
+     "Structure and properties"
+    ]
+   },
+   {
+    "branch": "Reactions",
+    "title": "Formulae, equations and naming",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Writing formulae from ions, naming compounds, and balanced symbol equations with state symbols.",
+    "subtopics": [
+     "Chemical formulae",
+     "Naming compounds",
+     "Balancing equations",
+     "Conservation of mass",
+     "Ionic equations"
+    ]
+   },
+   {
+    "branch": "Reactions",
+    "title": "Acids, bases and salts",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "The pH scale and indicators, neutralisation, the reactions of acids, and making soluble and insoluble salts.",
+    "subtopics": [
+     "pH and indicators",
+     "Reactions of acids",
+     "Making salts",
+     "Acids and bases in daily life"
+    ]
+   },
+   {
+    "branch": "Reactions",
+    "title": "Types of reaction",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Combustion, oxidation, thermal decomposition, displacement and precipitation, and the tests that identify gases and ions.",
+    "subtopics": [
+     "Combustion and oxidation",
+     "Thermal decomposition",
+     "Displacement and precipitation",
+     "Classifying reactions",
+     "Chemical tests"
+    ]
+   }
+  ],
+  "skills": [
+   {
+    "title": "A: Knowing and understanding",
+    "subs": [
+     "Explaining scientific knowledge",
+     "Solving problems with science",
+     "Making scientifically supported judgements"
+    ]
+   },
+   {
+    "title": "B: Inquiring and designing",
+    "subs": [
+     "Research question",
+     "Hypothesis",
+     "Variables",
+     "Designing a method"
+    ]
+   },
+   {
+    "title": "C: Processing and evaluating",
+    "subs": [
+     "Presenting data",
+     "Processing data",
+     "Interpreting data",
+     "Evaluating"
+    ]
+   },
+   {
+    "title": "D: Reflecting on the impacts of science",
+    "subs": [
+     "How science is used",
+     "Implications",
+     "Communicating science"
+    ]
+   },
+   {
+    "title": "Formulae and equations",
+    "subs": [
+     "Symbols and formulae",
+     "Equations"
+    ]
+   },
+   {
+    "title": "Chemical calculations",
+    "subs": [
+     "Relative masses",
+     "Mole calculations",
+     "Yield and energy"
+    ]
+   },
+   {
+    "title": "Particles and models",
+    "subs": [
+     "Particle diagrams",
+     "Atomic structure",
+     "Bonding models"
+    ]
+   },
+   {
+    "title": "Using the periodic table",
+    "subs": [
+     "Reading the table",
+     "Predicting from the table"
+    ]
+   },
+   {
+    "title": "Practical chemistry",
+    "subs": [
+     "Identification tests",
+     "Laboratory techniques"
+    ]
+   }
+  ],
+  "mocks": [
+   {
+    "title": "MYP 4 end-of-year test 1 (potassium nitrate solubility; bicycle frames)",
+    "year": 4,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "90-mark MYP 4 test: particles, atoms, bonding and formulae; a solubility-curve investigation; choosing a bicycle frame material."
+   },
+   {
+    "title": "MYP 4 end-of-year test 2 (diffusion and temperature; liming acid soil)",
+    "year": 4,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "90-mark MYP 4 test: the periodic table, acids, separation and gas tests; a diffusion investigation; helping farmers fix acid soil."
+   },
+   {
+    "title": "MYP 4 end-of-year test 3 (decomposing carbonates; the helium shortage)",
+    "year": 4,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "90-mark MYP 4 test: equations, insoluble salts, atoms and giant structures; a carbonate decomposition investigation; who should get the world's helium?"
+   },
+   {
+    "title": "Task 2 investigation: magnesium, hydrogen and the molar gas volume",
+    "year": null,
+    "minutes": 60,
+    "levelUp": false,
+    "summary": "A 50-mark Task 2 on its own: find the volume of one mole of gas from magnesium and acid, with real uncertainty."
+   }
+  ],
+  "otherContent": []
+ },
+ {
+  "slug": "myp-physics-4",
+  "url": "/resources/myp-physics-4/",
+  "kind": "suite",
+  "programme": "MYP",
+  "subject": "Physics",
+  "level": null,
+  "code": null,
+  "title": "MYP 4 Physics",
+  "summary": "Year 4 (Grade 9): its topics, banks and end-of-year test.",
+  "description": "MYP 4 and MYP 5 Physics, in one place: a question bank, a practice ladder per topic, 360° mastery by content or by skill, and timed mock papers in an exam room like the on-screen eAssessment, with investigations built on simulated experiments. Every question is original, worked and marked by criterion.",
+  "access": "12 months",
+  "years": [
+   4
+  ],
+  "tier": null,
+  "pool": "myp-physics-4-5",
+  "includes": null,
+  "outline": [
+   "Question bank with worked solutions",
+   "Practice ladder: 5 rungs per topic",
+   "360° mastery: six angles per skill",
+   "Investigations with simulated experiments",
+   "Timed mocks in a real exam room",
+   "On-screen scientific calculator"
+  ],
+  "questions": "1,000+",
+  "modes": [
+   "bank 470+",
+   "ladder 240+",
+   "mastery 240+",
+   "paper 58"
+  ],
+  "criteria": [
+   "A 570+",
+   "C 460+",
+   "B 310+",
+   "D 300+"
+  ],
+  "answerTypes": [
+   "self",
+   "num",
+   "mcq"
+  ],
+  "calculator": "72% of questions allow a calculator",
+  "topics": [
+   {
+    "branch": "Measurement and data",
+    "title": "Measurement and graphs",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "SI units and prefixes, precision and uncertainty, and turning results into straight-line graphs whose gradient means something.",
+    "subtopics": [
+     "SI units and prefixes",
+     "Measurement and uncertainty",
+     "Tables and graphs",
+     "Gradients and relationships"
+    ]
+   },
+   {
+    "branch": "Motion and forces",
+    "title": "Motion",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Speed, velocity and acceleration from equations and from distance–time and velocity–time graphs, used to understand stopping distances.",
+    "subtopics": [
+     "Speed and velocity",
+     "Acceleration",
+     "Motion graphs",
+     "Equations of motion",
+     "Stopping distances"
+    ]
+   },
+   {
+    "branch": "Motion and forces",
+    "title": "Forces and Newton's laws",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Forces as vectors, resultant force, Newton's three laws, weight and mass, friction and terminal velocity, and Hooke's law.",
+    "subtopics": [
+     "Types of force",
+     "Resultant forces",
+     "Newton's laws",
+     "Friction and terminal velocity",
+     "Elasticity"
+    ]
+   },
+   {
+    "branch": "Motion and forces",
+    "title": "Pressure and density",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Density of solids, liquids and gases, pressure on surfaces and in fluids, hydraulics, and why things float.",
+    "subtopics": [
+     "Density",
+     "Pressure on surfaces",
+     "Pressure in fluids",
+     "Floating and sinking"
+    ]
+   },
+   {
+    "branch": "Energy",
+    "title": "Energy, work and power",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Energy stores and transfers, work done, kinetic and gravitational potential energy, power and efficiency.",
+    "subtopics": [
+     "Energy stores and transfers",
+     "Work done",
+     "Kinetic and potential energy",
+     "Power and efficiency"
+    ]
+   },
+   {
+    "branch": "Energy",
+    "title": "Thermal physics",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "The particle model, temperature and internal energy, specific heat capacity, latent heat, and conduction, convection and radiation.",
+    "subtopics": [
+     "Particle model",
+     "Specific heat capacity",
+     "Changes of state",
+     "Heat transfer"
+    ]
+   },
+   {
+    "branch": "Waves",
+    "title": "Waves and sound",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Transverse and longitudinal waves, the wave equation, reflection, refraction and diffraction, and sound, echoes and ultrasound.",
+    "subtopics": [
+     "Wave properties",
+     "The wave equation",
+     "Wave behaviour",
+     "Sound"
+    ]
+   },
+   {
+    "branch": "Waves",
+    "title": "Light",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Reflection, refraction and Snell's law, total internal reflection, lenses and images, and colour.",
+    "subtopics": [
+     "Reflection",
+     "Refraction",
+     "Lenses",
+     "Colour"
+    ]
+   }
+  ],
+  "skills": [
+   {
+    "title": "Knowing and understanding (A)",
+    "subs": [
+     "Scientific knowledge",
+     "Solving problems",
+     "Making judgements"
+    ]
+   },
+   {
+    "title": "Inquiring and designing (B)",
+    "subs": [
+     "Research question and hypothesis",
+     "Variables",
+     "Method design"
+    ]
+   },
+   {
+    "title": "Processing and evaluating (C)",
+    "subs": [
+     "Presenting data",
+     "Interpreting data",
+     "Uncertainty and error",
+     "Evaluating"
+    ]
+   },
+   {
+    "title": "Reflecting on the impacts of science (D)",
+    "subs": [
+     "Science solving problems",
+     "Implications",
+     "Judging solutions",
+     "Communicating science"
+    ]
+   },
+   {
+    "title": "Physics skills",
+    "subs": [
+     "Equations and units",
+     "Graphs in physics",
+     "Circuit reasoning",
+     "Physical reasoning"
+    ]
+   }
+  ],
+  "mocks": [
+   {
+    "title": "MYP 4 end-of-year test 1",
+    "year": 4,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Year 4 physics in 90 minutes: measuring, motion, forces, mirrors and waves, a parachute investigation, and keeping a classroom cool without air conditioning."
+   },
+   {
+    "title": "MYP 4 end-of-year test 2",
+    "year": 4,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Year 4 physics, second test: pressure, roller-coaster energy, kettles and canyon echoes, a refraction investigation with sines, and noise from a new highway next to a school."
+   },
+   {
+    "title": "MYP 4 end-of-year test 3",
+    "year": 4,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "The hardest Year 4 test: sprint graphs, drag, latent heat and beach waves, a ramp-and-light-gate energy investigation, and designing the window of a deep-sea submersible."
+   },
+   {
+    "title": "Investigation task",
+    "year": null,
+    "minutes": 60,
+    "levelUp": false,
+    "summary": "A stand-alone Task 2: use a ripple-tank simulation to find how water depth controls the speed of water waves, then straighten the curve to uncover g."
+   }
+  ],
+  "otherContent": []
+ },
+ {
+  "slug": "myp-standard-maths-4",
+  "url": "/resources/myp-standard-maths-4/",
+  "kind": "suite",
+  "programme": "MYP",
+  "subject": "Mathematics",
+  "level": "Standard",
+  "code": null,
+  "title": "MYP 4 Standard Mathematics",
+  "summary": "Year 4 (Grade 9) Standard: its topics, banks and end-of-year tests.",
+  "description": "MYP 4 and MYP 5 Standard Mathematics, in one place: a question bank, a practice ladder per topic, 360° mastery by content or by skill, and timed Standard mock papers in an exam room like the on-screen eAssessment. Only Standard content: no Extended-only topics. Every question is original, worked and marked by criterion. Moving to Extended later? Your progress carries over.",
+  "access": "12 months",
+  "years": [
+   4
+  ],
+  "tier": "standard",
+  "pool": "myp-extended-maths-4-5",
+  "includes": null,
+  "outline": [
+   "Question bank with worked solutions, Standard topics only",
+   "Practice ladder: 5 rungs per topic",
+   "360° mastery: six angles per skill",
+   "Timed Standard mocks and Level up papers",
+   "On-screen scientific calculator"
+  ],
+  "questions": "1,700+",
+  "modes": [
+   "bank 760+",
+   "ladder 450+",
+   "mastery 450+",
+   "paper 40"
+  ],
+  "criteria": [
+   "A 1,000+",
+   "C 980+",
+   "D 600+",
+   "B 560+"
+  ],
+  "answerTypes": [
+   "num",
+   "self",
+   "mcq",
+   "expr"
+  ],
+  "calculator": "35% of questions allow a calculator",
+  "topics": [
+   {
+    "branch": "Number",
+    "title": "Number systems",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Sets of numbers, rational and irrational, and how they nest.",
+    "subtopics": [
+     "Sets of numbers",
+     "Rational and irrational",
+     "Factors, multiples and primes"
+    ]
+   },
+   {
+    "branch": "Number",
+    "title": "Standard form",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Very large and very small numbers, and calculating with them.",
+    "subtopics": [
+     "Writing in standard form",
+     "Calculating in standard form",
+     "Standard form in context"
+    ]
+   },
+   {
+    "branch": "Number",
+    "title": "Ratio and proportion",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Sharing, scaling and how one quantity varies with another.",
+    "subtopics": [
+     "Ratio",
+     "Direct and inverse proportion",
+     "Rates and units"
+    ]
+   },
+   {
+    "branch": "Number",
+    "title": "Percentages and money",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Change, reverse percentages, interest and exchange.",
+    "subtopics": [
+     "Percentage change",
+     "Reverse percentages",
+     "Interest and depreciation",
+     "Money in context"
+    ]
+   },
+   {
+    "branch": "Algebra",
+    "title": "Expressions",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Simplify, expand and factorise; the language of algebra.",
+    "subtopics": [
+     "Simplifying",
+     "Expanding",
+     "Factorising",
+     "Algebraic fractions"
+    ]
+   },
+   {
+    "branch": "Algebra",
+    "title": "Linear equations and inequalities",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Solve, rearrange and represent on a number line.",
+    "subtopics": [
+     "Linear equations",
+     "Rearranging formulae",
+     "Linear inequalities"
+    ]
+   },
+   {
+    "branch": "Algebra",
+    "title": "Simultaneous equations",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Two unknowns, two conditions: eliminate, substitute, interpret.",
+    "subtopics": [
+     "Linear pairs",
+     "Graphical solutions",
+     "Modelling with simultaneous equations"
+    ]
+   },
+   {
+    "branch": "Algebra",
+    "title": "Sequences",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Find the rule, the nth term and the sum.",
+    "subtopics": [
+     "Arithmetic sequences",
+     "Geometric sequences",
+     "Quadratic sequences"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "Coordinate geometry",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Distance, midpoint, gradient and the equation of a line.",
+    "subtopics": [
+     "Distance and midpoint",
+     "Equations of lines",
+     "Geometric properties"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "Pythagoras and trig ratios",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Right-angled triangles in 2D and 3D, bearings and elevation.",
+    "subtopics": [
+     "Pythagoras' theorem",
+     "Trigonometric ratios",
+     "Applications"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "Transformations",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Translate, reflect, rotate and enlarge, and describe them fully.",
+    "subtopics": [
+     "Single transformations",
+     "Describing transformations",
+     "Similarity and congruence"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "Area, surface area and volume",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Measure 2D and 3D shapes, and scale them.",
+    "subtopics": [
+     "Area",
+     "Surface area",
+     "Volume",
+     "Similar solids"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "Data and averages",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Collect, summarise and compare data sets.",
+    "subtopics": [
+     "Measures of centre and spread",
+     "Grouped data",
+     "Comparing data sets"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "Scatter graphs and correlation",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Relationships between two variables, and the line of best fit.",
+    "subtopics": [
+     "Correlation",
+     "Line of best fit"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "Probability",
+    "year": 4,
+    "extendedOnly": false,
+    "keyIdeas": "Theoretical and experimental probability.",
+    "subtopics": [
+     "Basic probability",
+     "Experimental probability",
+     "Combined events"
+    ]
+   }
+  ],
+  "skills": [
+   {
+    "title": "Number sense",
+    "subs": [
+     "Exact and approximate values",
+     "Scale and magnitude",
+     "Proportional reasoning"
+    ]
+   },
+   {
+    "title": "Algebraic manipulation",
+    "subs": [
+     "Expanding",
+     "Factorising",
+     "Rearranging"
+    ]
+   },
+   {
+    "title": "Equation solving",
+    "subs": [
+     "Linear",
+     "Quadratic",
+     "Systems and inequalities",
+     "Exponential and logarithmic"
+    ]
+   },
+   {
+    "title": "Functions and graphs",
+    "subs": [
+     "Reading graphs",
+     "Transforming graphs",
+     "Function machinery"
+    ]
+   },
+   {
+    "title": "Patterns and generalising",
+    "subs": [
+     "Spotting patterns",
+     "General rules",
+     "Testing conjectures"
+    ]
+   },
+   {
+    "title": "Spatial reasoning",
+    "subs": [
+     "Angles and shapes",
+     "Measurement",
+     "Trigonometry",
+     "Vectors and coordinates"
+    ]
+   },
+   {
+    "title": "Statistical reasoning",
+    "subs": [
+     "Summarising data",
+     "Representing data",
+     "Probability"
+    ]
+   },
+   {
+    "title": "Communicating mathematics",
+    "subs": [
+     "Notation and layout",
+     "Justifying",
+     "Interpreting"
+    ]
+   },
+   {
+    "title": "Modelling real life",
+    "subs": [
+     "Building a model",
+     "Using a model",
+     "Judging a model"
+    ]
+   }
+  ],
+  "mocks": [
+   {
+    "title": "MYP 4 end-of-year test",
+    "year": 4,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "The MYP 4 topics, all four criteria, timed."
+   },
+   {
+    "title": "MYP 4 Standard end-of-year test 2",
+    "year": 4,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "The MYP 4 Standard topics, all four criteria, timed (80 marks, 90 minutes), with a last-digits-of-powers investigation and a community farm planning task."
+   },
+   {
+    "title": "MYP 4 Standard end-of-year test 3",
+    "year": 4,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "The MYP 4 Standard topics, all four criteria, timed (80 marks, 90 minutes), with the frogs puzzle investigation and a task on a city's temperature records."
+   },
+   {
+    "title": "Criterion B and D tasks",
+    "year": null,
+    "minutes": 45,
+    "levelUp": false,
+    "summary": "A pattern investigation and a real-life task, timed on their own."
+   }
+  ],
+  "otherContent": []
+ },
+ {
+  "slug": "ib-igcse-revision-planner",
+  "url": "/resources/ib-igcse-revision-planner/",
+  "kind": "planner",
+  "programme": "IB · IGCSE",
+  "subject": "All subjects",
+  "level": "DP · MYP · IGCSE",
+  "code": "PLAN",
+  "title": "IB and IGCSE Revision Planner: Week by Week to Exam Day",
+  "summary": "Enter your first exam date, pick your subjects and weekly hours, and get a week-by-week revision plan to tick off, from closing gaps to timed mocks. IB DP, MYP and IGCSE.",
+  "description": "A revision timetable only helps if it fits your dates and your week. This planner builds yours from three things you tell it: the date of your first exam, the subjects you are taking and the hours you can study each week.\n\nThe weeks you have are split into four phases: closing gaps topic by topic, exam-style practice, timed mocks and a short final review. Each week lists specific tasks by subject and topic, drawn from the syllabus topics of 24 IB DP, MYP and Cambridge IGCSE subjects, and you tick them off as you go.\n\nBecause you enter your own exam date, it works for the IB May and November sessions, MYP eAssessment and every Cambridge IGCSE series. Weekly study habits and an exam-week checklist come with it.",
+  "access": "12 months",
+  "years": null,
+  "tier": null,
+  "pool": null,
+  "includes": null,
+  "outline": [
+   "Your exam date, subjects and weekly hours turned into a week-by-week plan",
+   "Phase 1, Close the gaps: find and fix weak topics, one at a time",
+   "Phase 2, Exam-style practice: questions checked against mark schemes",
+   "Phase 3, Timed mocks: full papers under exam conditions",
+   "Phase 4, Final review: summaries, paper formats and exam-day planning",
+   "Syllabus topic lists for 12 IB DP, 4 MYP 4–5 and 8 Cambridge IGCSE subjects",
+   "Eight weekly study habits that make revision stick",
+   "An eight-point exam-week checklist"
+  ],
+  "questions": null,
+  "modes": [],
+  "criteria": [],
+  "answerTypes": [],
+  "calculator": null,
+  "topics": [],
+  "skills": [],
+  "mocks": [],
+  "otherContent": [
+   "intro",
+   "phases",
+   "subjects",
+   "habits",
+   "examWeek"
+  ]
+ },
+ {
+  "slug": "myp-biology-5",
+  "url": "/resources/myp-biology-5/",
+  "kind": "suite",
+  "programme": "MYP",
+  "subject": "Biology",
+  "level": null,
+  "code": null,
+  "title": "MYP 5 Biology",
+  "summary": "Year 5 (Grade 10): its topics, banks and the eAssessment-style mocks.",
+  "description": "MYP 4 and MYP 5 Biology, in one place: a question bank, a practice ladder per topic, 360° mastery by content or by skill, and timed mock papers in an exam room like the on-screen eAssessment. Investigation tasks take you from research question and hypothesis to variables, method, data and evaluation; real-world issue tasks build the extended writing that Task 3 asks for. Every question is original, worked and marked by criterion.",
+  "access": "12 months",
+  "years": [
+   5
+  ],
+  "tier": null,
+  "pool": "myp-biology-4-5",
+  "includes": null,
+  "outline": [
+   "Question bank with worked solutions",
+   "Practice ladder: 5 rungs per topic",
+   "360° mastery: six angles per skill",
+   "Investigation tasks: hypothesis to evaluation",
+   "Real-world issues with level-style schemes",
+   "Timed mocks in a real exam room",
+   "On-screen scientific calculator"
+  ],
+  "questions": "1,000+",
+  "modes": [
+   "bank 460+",
+   "ladder 240+",
+   "mastery 220+",
+   "paper 150+"
+  ],
+  "criteria": [
+   "A 590+",
+   "C 460+",
+   "B 310+",
+   "D 260+"
+  ],
+  "answerTypes": [
+   "self",
+   "num",
+   "mcq",
+   "chem"
+  ],
+  "calculator": "49% of questions allow a calculator",
+  "topics": [
+   {
+    "branch": "Genetics and evolution",
+    "title": "Cell division and DNA",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "DNA in chromosomes carries genes; mitosis copies cells for growth and repair, meiosis makes varied gametes, and mutations change the code.",
+    "subtopics": [
+     "DNA and genes",
+     "Mitosis",
+     "Meiosis",
+     "Mutations"
+    ]
+   },
+   {
+    "branch": "Genetics and evolution",
+    "title": "Inheritance",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Alleles of genes pass from parents to offspring; crosses, ratios and pedigrees predict and explain the patterns.",
+    "subtopics": [
+     "Genetic terms",
+     "Monohybrid crosses",
+     "Patterns of inheritance",
+     "Pedigrees and genetic disorders"
+    ]
+   },
+   {
+    "branch": "Genetics and evolution",
+    "title": "Evolution and natural selection",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Variation plus selection changes populations over generations; fossils and DNA give the evidence, and people now select and engineer organisms too.",
+    "subtopics": [
+     "Variation",
+     "Natural selection",
+     "Evidence for evolution",
+     "Speciation and extinction",
+     "Selective breeding and genetic engineering"
+    ]
+   },
+   {
+    "branch": "Genetics and evolution",
+    "title": "Classification and biodiversity",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Living things are grouped by shared features and DNA, named in two parts, identified with keys, and counted to measure biodiversity.",
+    "subtopics": [
+     "Classification systems",
+     "Kingdoms and domains",
+     "Identification",
+     "Biodiversity"
+    ]
+   },
+   {
+    "branch": "Ecology",
+    "title": "Ecosystems and energy flow",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Organisms depend on each other and on their surroundings; energy flows along food chains and much of it is lost at each step.",
+    "subtopics": [
+     "Ecosystem components",
+     "Food chains and webs",
+     "Energy transfer",
+     "Sampling ecosystems",
+     "Populations"
+    ]
+   },
+   {
+    "branch": "Ecology",
+    "title": "Nutrient cycles",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Carbon, nitrogen and water cycle between living things and their surroundings; decomposers return nutrients for reuse.",
+    "subtopics": [
+     "The carbon cycle",
+     "The nitrogen cycle",
+     "The water cycle",
+     "Decomposition"
+    ]
+   },
+   {
+    "branch": "Ecology",
+    "title": "Human impact and conservation",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Pollution, climate change and habitat loss threaten ecosystems; conservation and sustainable use protect them.",
+    "subtopics": [
+     "Pollution",
+     "Climate change",
+     "Habitat loss",
+     "Conservation"
+    ]
+   },
+   {
+    "branch": "Coordination and response",
+    "title": "Coordination: nerves and hormones",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Nerves give fast, targeted responses and hormones slower, longer ones; together they keep conditions inside the body steady, and plants respond with hormones too.",
+    "subtopics": [
+     "The nervous system",
+     "Sense organs",
+     "Hormones",
+     "Homeostasis",
+     "Plant responses"
+    ]
+   }
+  ],
+  "skills": [
+   {
+    "title": "Knowing and understanding (A)",
+    "subs": [
+     "Explaining scientific knowledge",
+     "Applying knowledge to unfamiliar situations",
+     "Analysing and evaluating information"
+    ]
+   },
+   {
+    "title": "Inquiring and designing (B)",
+    "subs": [
+     "Research questions",
+     "Hypotheses",
+     "Variables",
+     "Designing a method"
+    ]
+   },
+   {
+    "title": "Processing and evaluating (C)",
+    "subs": [
+     "Presenting data",
+     "Interpreting data",
+     "Evaluating the hypothesis",
+     "Evaluating the method"
+    ]
+   },
+   {
+    "title": "Reflecting on the impacts of science (D)",
+    "subs": [
+     "Applications of science",
+     "Implications",
+     "Communication"
+    ]
+   },
+   {
+    "title": "Microscopy and magnification",
+    "subs": [
+     "Using microscopes",
+     "Magnification and size",
+     "Resolution"
+    ]
+   },
+   {
+    "title": "Genetic crosses",
+    "subs": [
+     "Monohybrid crosses",
+     "Pedigrees and sex linkage"
+    ]
+   },
+   {
+    "title": "Biological data handling",
+    "subs": [
+     "Calculations",
+     "Sampling and estimating",
+     "Scale and ratio"
+    ]
+   }
+  ],
+  "mocks": [
+   {
+    "title": "Mock 1: woodland light and gene-drive mosquitoes",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Full 120-mark on-screen-style paper: DNA, pedigrees, the heart and the carbon cycle, a woodland-edge transect investigation, and whether gene-drive mosquitoes should be released."
+   },
+   {
+    "title": "Mock 2: reaction times and a sugar tax",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Full 120-mark paper: keys and naming, energy in a lake, enzymes and pH, evidence for evolution, alveoli and meiosis; a ruler-drop reaction-time investigation; and whether a sugary-drinks tax protects health."
+   },
+   {
+    "title": "Mock 3: duckweed, nitrates and golden rice",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Full 120-mark paper: blood groups and sex linkage, limiting factors, the nitrogen cycle, active transport and blood cells; a nitrate-duckweed eutrophication investigation; and whether golden rice should fight vitamin A deficiency."
+   },
+   {
+    "title": "Mock 4: root-tip mitosis and coral reefs",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Full 120-mark paper: speciation, the greenhouse effect, respiration, three domains, bacterial cells and temperature control; a mitotic-index investigation in garlic root tips; and how to save coral reefs from bleaching."
+   },
+   {
+    "title": "Mock 5: transpiration and palm oil",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Full 120-mark paper: mutations, test crosses, predators and capture-recapture, food tests, villi and synapses; a potometer investigation of air movement; and whether boycotting or certifying palm oil better protects rainforests."
+   },
+   {
+    "title": "Mock 6: camouflage and returning beavers",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Full 120-mark paper: sex linkage, carbon stores, fish gills, leaves, measuring biodiversity and plant-cell osmosis; a camouflage 'predator hunt' model of natural selection; and whether to bring beavers back to a river."
+   },
+   {
+    "title": "Mock 7: leaf-litter decay and farm antibiotics",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Full 120-mark paper: mitosis, variation, Huntington's testing, water balance, competition and oxygen debt; a litter-bag decomposition investigation; and whether routine antibiotic use in farm animals should end."
+   },
+   {
+    "title": "Investigation task: carbon dioxide and floating leaf discs",
+    "year": null,
+    "minutes": 60,
+    "levelUp": false,
+    "summary": "A 60-minute stand-alone Task 2: plan and process a leaf-disc investigation into carbon dioxide and photosynthesis, from research question to uncertainty and evaluation."
+   },
+   {
+    "title": "Level up 1: Linking big ideas",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Six deep problems that each join three or more units (genes, enzymes, digestion, respiration, transport, homeostasis, evolution) into one chain of explanation and calculation."
+   },
+   {
+    "title": "Level up 2: Designing investigations",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Plan six full investigations under real limits of time, kit, ethics and living things: field, human, plant, enzyme, critique-and-redesign and breeding trials (criterion B at its highest)."
+   },
+   {
+    "title": "Level up 3: Data and evaluation",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Six hard data sets: tangents and initial rates, capture-recapture under broken assumptions, a drug trial, respirometer corrections, a long CO2 record and log-scale growth (criterion C at its highest)."
+   },
+   {
+    "title": "Level up 4: Science in society",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Five real dilemmas weighed with conflicting evidence and calculations to a justified view: pesticides and bees, embryo screening, tree-planting offsets, lab-grown meat and wolf control (criterion D at its highest)."
+   },
+   {
+    "title": "Level up 5: Unfamiliar contexts",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Six organisms and places you have not met (diving seals, hummingbirds, deep-sea vents, bird sex chromosomes, pitcher plants, fjord diatoms) solved with core biology and multi-step numbers."
+   }
+  ],
+  "otherContent": []
+ },
+ {
+  "slug": "myp-chemistry-5",
+  "url": "/resources/myp-chemistry-5/",
+  "kind": "suite",
+  "programme": "MYP",
+  "subject": "Chemistry",
+  "level": null,
+  "code": null,
+  "title": "MYP 5 Chemistry",
+  "summary": "Year 5 (Grade 10): its topics, banks and the on-screen-exam-style mocks.",
+  "description": "MYP 4 and MYP 5 Chemistry, in one place: a question bank, a practice ladder per topic, 360° mastery by content or by skill, and timed mock papers in an on-screen-exam-style room with the three tasks: knowing and understanding, an investigation, and applying science to a real-world issue. Every question is original, worked and marked by the four sciences criteria.",
+  "access": "12 months",
+  "years": [
+   5
+  ],
+  "tier": null,
+  "pool": "myp-chemistry-4-5",
+  "includes": null,
+  "outline": [
+   "Question bank with worked solutions",
+   "Practice ladder: 5 rungs per topic",
+   "360° mastery: six angles per skill",
+   "Investigation practice: hypotheses, variables, methods and simulated data",
+   "Real-world issue tasks with level-style mark schemes",
+   "Timed mocks in an on-screen exam room"
+  ],
+  "questions": "1,000+",
+  "modes": [
+   "bank 460+",
+   "ladder 240+",
+   "mastery 220+",
+   "paper 140+"
+  ],
+  "criteria": [
+   "A 630+",
+   "C 510+",
+   "D 360+",
+   "B 340+"
+  ],
+  "answerTypes": [
+   "self",
+   "num",
+   "mcq",
+   "chem"
+  ],
+  "calculator": "59% of questions allow a calculator",
+  "topics": [
+   {
+    "branch": "Reactions",
+    "title": "Electrolysis and redox",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Oxidation and reduction as electron transfer, electrolysis of melts and solutions, half-equations and industrial uses.",
+    "subtopics": [
+     "Oxidation and reduction",
+     "Electrolysis of molten compounds",
+     "Electrolysis of solutions",
+     "Electrolysis in industry",
+     "Cells and fuel cells"
+    ]
+   },
+   {
+    "branch": "Reactions",
+    "title": "Metals and reactivity",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "The reactivity series, extracting metals by reduction or electrolysis, corrosion and its prevention, and recycling.",
+    "subtopics": [
+     "The reactivity series",
+     "Extracting metals",
+     "Corrosion",
+     "Metals in use"
+    ]
+   },
+   {
+    "branch": "Quantitative chemistry",
+    "title": "Moles and calculations",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Relative formula mass, the mole, reacting masses, limiting reactants, concentration, gas volumes and yield.",
+    "subtopics": [
+     "Relative formula mass",
+     "The mole",
+     "Reacting masses",
+     "Solutions and gases",
+     "Formulae and yield"
+    ]
+   },
+   {
+    "branch": "Quantitative chemistry",
+    "title": "Rates of reaction",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Measuring rate, collision theory, and how concentration, temperature, surface area and catalysts change it.",
+    "subtopics": [
+     "Measuring rate",
+     "Collision theory",
+     "Factors affecting rate",
+     "Catalysts"
+    ]
+   },
+   {
+    "branch": "Quantitative chemistry",
+    "title": "Energy changes",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Exothermic and endothermic reactions, energy profiles, bond energies and measuring energy released by fuels and foods.",
+    "subtopics": [
+     "Exothermic and endothermic reactions",
+     "Energy profiles",
+     "Bond energies",
+     "Measuring energy"
+    ]
+   },
+   {
+    "branch": "Quantitative chemistry",
+    "title": "Reversible reactions and equilibrium",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Reversible reactions, dynamic equilibrium in closed systems, how conditions shift it, and compromise conditions in industry.",
+    "subtopics": [
+     "Reversible reactions",
+     "Dynamic equilibrium",
+     "Changing conditions",
+     "Equilibrium in industry"
+    ]
+   },
+   {
+    "branch": "Chemistry and the world",
+    "title": "Organic chemistry and polymers",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Alkanes and alkenes, crude oil and cracking, alcohols and carboxylic acids, and addition and condensation polymers.",
+    "subtopics": [
+     "Hydrocarbons",
+     "Crude oil",
+     "Functional groups",
+     "Polymers"
+    ]
+   },
+   {
+    "branch": "Chemistry and the world",
+    "title": "The atmosphere, fuels and the environment",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "The air and how it changed, greenhouse gases and climate, pollutants from fuels, cleaner fuels and safe water.",
+    "subtopics": [
+     "The atmosphere",
+     "The greenhouse effect",
+     "Air pollution",
+     "Fuels and energy choices",
+     "Water"
+    ]
+   }
+  ],
+  "skills": [
+   {
+    "title": "A: Knowing and understanding",
+    "subs": [
+     "Explaining scientific knowledge",
+     "Solving problems with science",
+     "Making scientifically supported judgements"
+    ]
+   },
+   {
+    "title": "B: Inquiring and designing",
+    "subs": [
+     "Research question",
+     "Hypothesis",
+     "Variables",
+     "Designing a method"
+    ]
+   },
+   {
+    "title": "C: Processing and evaluating",
+    "subs": [
+     "Presenting data",
+     "Processing data",
+     "Interpreting data",
+     "Evaluating"
+    ]
+   },
+   {
+    "title": "D: Reflecting on the impacts of science",
+    "subs": [
+     "How science is used",
+     "Implications",
+     "Communicating science"
+    ]
+   },
+   {
+    "title": "Formulae and equations",
+    "subs": [
+     "Symbols and formulae",
+     "Equations"
+    ]
+   },
+   {
+    "title": "Chemical calculations",
+    "subs": [
+     "Relative masses",
+     "Mole calculations",
+     "Yield and energy"
+    ]
+   },
+   {
+    "title": "Particles and models",
+    "subs": [
+     "Particle diagrams",
+     "Atomic structure",
+     "Bonding models"
+    ]
+   },
+   {
+    "title": "Using the periodic table",
+    "subs": [
+     "Reading the table",
+     "Predicting from the table"
+    ]
+   },
+   {
+    "title": "Practical chemistry",
+    "subs": [
+     "Identification tests",
+     "Laboratory techniques"
+    ]
+   }
+  ],
+  "mocks": [
+   {
+    "title": "Mock 1: full on-screen-exam-style paper (temperature and rate; coral reefs)",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Full 120-mark paper: atoms to moles in Task 1, a temperature-and-rate investigation, and the acidifying ocean."
+   },
+   {
+    "title": "Mock 2: full on-screen-exam-style paper (electroplating; batteries or hydrogen for buses)",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Full 120-mark paper: states, the periodic table, electrolysis and bond energies; an electroplating investigation; battery vs fuel-cell buses."
+   },
+   {
+    "title": "Mock 3: full on-screen-exam-style paper (alcohols as fuels; compostable cups)",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Full 120-mark paper: salts, chemical tests, reactivity, equilibrium and atomic models; burning alcohols; PLA vs plastic cups."
+   },
+   {
+    "title": "Mock 4: full on-screen-exam-style paper (zinc and copper sulfate; a coastal bridge)",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Full 120-mark paper: bonding, formulae, rates, alcohols and acids, separation; a displacement energy investigation; protecting a bridge from rust."
+   },
+   {
+    "title": "Mock 5: full on-screen-exam-style paper (equilibrium and colour; fertilisers)",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Full 120-mark paper: moles, the periodic table, decomposition, aluminium and gases; a colour-change equilibrium investigation; feeding the world without poisoning rivers."
+   },
+   {
+    "title": "Mock 6: full on-screen-exam-style paper (catalyst mass and rate; low-carbon cement)",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Full 120-mark paper: energy, metals, the air, indicators and ionic equations; a catalyst investigation; can cities be built with less CO2?"
+   },
+   {
+    "title": "Mock 7: full on-screen-exam-style paper (antacid tablets; safe water after a flood)",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Full 120-mark paper: crude oil and polymers, rates, equilibrium, solubility and flame colours; comparing antacids by titration; clean water after a disaster."
+   },
+   {
+    "title": "Task 2 investigation: magnesium, hydrogen and the molar gas volume",
+    "year": null,
+    "minutes": 60,
+    "levelUp": false,
+    "summary": "A 50-mark Task 2 on its own: find the volume of one mole of gas from magnesium and acid, with real uncertainty."
+   },
+   {
+    "title": "Level up 1: Linking big ideas",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Seven problems that join isotopes, bonding, energy, equilibrium, electrolysis and organic chemistry into single chains of reasoning."
+   },
+   {
+    "title": "Level up 2: Designing investigations",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Plan six full investigations under real limits: time, cost, few samples and messy materials, with criterion B at its highest."
+   },
+   {
+    "title": "Level up 3: Data and evaluation",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Six hard data sets: reaction times, cell voltages, class results, chromatograms, climate records and water of crystallisation, with criterion C at its highest."
+   },
+   {
+    "title": "Level up 4: Science in society",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Six real issues weighed with numbers and evidence: green steel, carbon removal, acid gas, biodiesel, battery recycling and a health claim."
+   },
+   {
+    "title": "Level up 5: Unfamiliar contexts",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Six situations you have not met, from airbags to space stations, solved with core chemistry and multi-step calculations."
+   }
+  ],
+  "otherContent": []
+ },
+ {
+  "slug": "myp-physics-5",
+  "url": "/resources/myp-physics-5/",
+  "kind": "suite",
+  "programme": "MYP",
+  "subject": "Physics",
+  "level": null,
+  "code": null,
+  "title": "MYP 5 Physics",
+  "summary": "Year 5 (Grade 10): its topics, banks and the on-screen-exam-style mocks.",
+  "description": "MYP 4 and MYP 5 Physics, in one place: a question bank, a practice ladder per topic, 360° mastery by content or by skill, and timed mock papers in an exam room like the on-screen eAssessment, with investigations built on simulated experiments. Every question is original, worked and marked by criterion.",
+  "access": "12 months",
+  "years": [
+   5
+  ],
+  "tier": null,
+  "pool": "myp-physics-4-5",
+  "includes": null,
+  "outline": [
+   "Question bank with worked solutions",
+   "Practice ladder: 5 rungs per topic",
+   "360° mastery: six angles per skill",
+   "Investigations with simulated experiments",
+   "Timed mocks in a real exam room",
+   "On-screen scientific calculator"
+  ],
+  "questions": "1,100+",
+  "modes": [
+   "bank 460+",
+   "ladder 240+",
+   "mastery 240+",
+   "paper 160+"
+  ],
+  "criteria": [
+   "A 650+",
+   "C 480+",
+   "D 340+",
+   "B 340+"
+  ],
+  "answerTypes": [
+   "self",
+   "num",
+   "mcq"
+  ],
+  "calculator": "72% of questions allow a calculator",
+  "topics": [
+   {
+    "branch": "Motion and forces",
+    "title": "Momentum",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Momentum and its conservation in collisions and explosions, force as rate of change of momentum, and safety design.",
+    "subtopics": [
+     "Momentum basics",
+     "Conservation of momentum",
+     "Impulse and force",
+     "Safety and momentum"
+    ]
+   },
+   {
+    "branch": "Energy",
+    "title": "Energy resources and nuclear power",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Renewable and non-renewable resources, generating electricity, fission and fusion, and choosing an energy mix.",
+    "subtopics": [
+     "Non-renewable resources",
+     "Renewable resources",
+     "Generating electricity",
+     "Nuclear power",
+     "Choosing an energy mix"
+    ]
+   },
+   {
+    "branch": "Waves",
+    "title": "The electromagnetic spectrum",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "The family of electromagnetic waves, their speed, their uses in communication and medicine, and their dangers.",
+    "subtopics": [
+     "Properties of electromagnetic waves",
+     "Uses of electromagnetic waves",
+     "Dangers and safety"
+    ]
+   },
+   {
+    "branch": "Electricity and magnetism",
+    "title": "Electricity and circuits",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Charge, current, potential difference and resistance; series and parallel circuits; I–V graphs; electrical power, energy cost and safety.",
+    "subtopics": [
+     "Charge and current",
+     "Resistance",
+     "Series and parallel circuits",
+     "Electrical power and energy",
+     "Mains electricity and safety"
+    ]
+   },
+   {
+    "branch": "Electricity and magnetism",
+    "title": "Magnetism and electromagnetism",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Magnetic fields, electromagnets, the motor effect, electromagnetic induction, generators and transformers.",
+    "subtopics": [
+     "Magnets and fields",
+     "Electromagnets",
+     "Motor effect",
+     "Electromagnetic induction"
+    ]
+   },
+   {
+    "branch": "Atoms and space",
+    "title": "Radioactivity",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Atomic structure and isotopes, alpha, beta and gamma radiation, nuclear equations, half-life, and uses and risks.",
+    "subtopics": [
+     "Atomic structure",
+     "Types of radiation",
+     "Half-life",
+     "Uses and risks"
+    ]
+   },
+   {
+    "branch": "Atoms and space",
+    "title": "Gravity and orbits",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Gravitational field strength, weight on other worlds, circular orbits, satellites and the Solar System.",
+    "subtopics": [
+     "Gravitational fields",
+     "Orbits",
+     "Satellites",
+     "The Solar System"
+    ]
+   },
+   {
+    "branch": "Atoms and space",
+    "title": "Astrophysics",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "The life cycle of stars, distances in light-years, red-shift and the expanding Universe, and the evidence for the Big Bang.",
+    "subtopics": [
+     "Stars",
+     "Distances in space",
+     "The expanding Universe",
+     "Observing the Universe"
+    ]
+   }
+  ],
+  "skills": [
+   {
+    "title": "Knowing and understanding (A)",
+    "subs": [
+     "Scientific knowledge",
+     "Solving problems",
+     "Making judgements"
+    ]
+   },
+   {
+    "title": "Inquiring and designing (B)",
+    "subs": [
+     "Research question and hypothesis",
+     "Variables",
+     "Method design"
+    ]
+   },
+   {
+    "title": "Processing and evaluating (C)",
+    "subs": [
+     "Presenting data",
+     "Interpreting data",
+     "Uncertainty and error",
+     "Evaluating"
+    ]
+   },
+   {
+    "title": "Reflecting on the impacts of science (D)",
+    "subs": [
+     "Science solving problems",
+     "Implications",
+     "Judging solutions",
+     "Communicating science"
+    ]
+   },
+   {
+    "title": "Physics skills",
+    "subs": [
+     "Equations and units",
+     "Graphs in physics",
+     "Circuit reasoning",
+     "Physical reasoning"
+    ]
+   }
+  ],
+  "mocks": [
+   {
+    "title": "Mock 1: full on-screen-exam-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Your first full sit: 120 marks in 2 hours on everyday transport and technology, with a collision-lab investigation and a real decision about electric city buses."
+   },
+   {
+    "title": "Mock 2: full on-screen-exam-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Waves, light and space: find the pattern behind Jupiter's moons in an orbit simulation, then decide how a remote island group should get fast internet."
+   },
+   {
+    "title": "Mock 3: full on-screen-exam-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "The hardest regular mock, for the final weeks: radiation, impulse and red-shift, a specific heat capacity experiment with real heat loss, and replacing a coal power station."
+   },
+   {
+    "title": "Mock 4: full on-screen-exam-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Forces, fluids and safety: hydraulics, X-ray safety and satellite orbits, a springs-in-series investigation, and whether a city should cap e-scooter speeds and require helmets."
+   },
+   {
+    "title": "Mock 5: full on-screen-exam-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Electromagnetism and the grid: a falling-magnet induction investigation, then whether a city should import desert solar power over 1000 km of high-voltage lines or build rooftop solar."
+   },
+   {
+    "title": "Mock 6: full on-screen-exam-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Motion, rockets and space travel: identify a mystery moon by its gravity using a pendulum simulation, then judge whether a crewed Mars mission is worth the radiation risk."
+   },
+   {
+    "title": "Mock 7: full on-screen-exam-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Energy at home and climate: units, ships and springs, an inverse-square solar-cell investigation, and whether a cold-climate family should choose a heat pump, a gas boiler or insulation first."
+   },
+   {
+    "title": "Investigation task",
+    "year": null,
+    "minutes": 60,
+    "levelUp": false,
+    "summary": "A stand-alone Task 2: use a ripple-tank simulation to find how water depth controls the speed of water waves, then straighten the curve to uncover g."
+   },
+   {
+    "title": "Level up 1: Linking big ideas",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Seven deep problems that each join three or more units: pumped storage, a radioisotope power source in deep space, regenerative braking, sonar, X-ray tubes, carrier launch catapults and lightning."
+   },
+   {
+    "title": "Level up 2: Designing investigations",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Six investigation-design problems under real constraints: field studies, hidden variables, control experiments, safe radiation rules and ethics. Criterion B at its highest."
+   },
+   {
+    "title": "Level up 3: Data and evaluation",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Six hard data sets: half-life from noisy counts, the age of the Universe with error lines, a doubtful 'ohmic' claim, straightening stopping-distance data, a cooling curve and a fake gold bar. Criterion C at its highest."
+   },
+   {
+    "title": "Level up 4: Science in society",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Five evidence-heavy issues to reach a justified view: radon testing for homes, phone masts near schools, LED street lights and dark skies, dimming sunlight to cool the planet, and cutting motorway speed limits. Criterion D at its highest."
+   },
+   {
+    "title": "Level up 5: Unfamiliar contexts",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Seven problems you will not have met before, solved with core physics and multi-step reasoning: exoplanets, deflecting an asteroid, hot-air balloons, melting glaciers, wireless charging, locating earthquakes and timing a hospital scan."
+   }
+  ],
+  "otherContent": []
+ },
+ {
+  "slug": "myp-standard-maths-5",
+  "url": "/resources/myp-standard-maths-5/",
+  "kind": "suite",
+  "programme": "MYP",
+  "subject": "Mathematics",
+  "level": "Standard",
+  "code": null,
+  "title": "MYP 5 Standard Mathematics",
+  "summary": "Year 5 (Grade 10) Standard: its topics, banks and eAssessment-style mocks.",
+  "description": "MYP 4 and MYP 5 Standard Mathematics, in one place: a question bank, a practice ladder per topic, 360° mastery by content or by skill, and timed Standard mock papers in an exam room like the on-screen eAssessment. Only Standard content: no Extended-only topics. Every question is original, worked and marked by criterion. Moving to Extended later? Your progress carries over.",
+  "access": "12 months",
+  "years": [
+   5
+  ],
+  "tier": "standard",
+  "pool": "myp-extended-maths-4-5",
+  "includes": null,
+  "outline": [
+   "Question bank with worked solutions, Standard topics only",
+   "Practice ladder: 5 rungs per topic",
+   "360° mastery: six angles per skill",
+   "Timed Standard mocks and Level up papers",
+   "On-screen scientific calculator"
+  ],
+  "questions": "460+",
+  "modes": [
+   "bank 150+",
+   "paper 120+",
+   "ladder 90",
+   "mastery 90"
+  ],
+  "criteria": [
+   "C 310+",
+   "A 270+",
+   "D 140+",
+   "B 130+"
+  ],
+  "answerTypes": [
+   "num",
+   "self",
+   "mcq",
+   "expr"
+  ],
+  "calculator": "40% of questions allow a calculator",
+  "topics": [
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "Circle theorems",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Angle facts in circles, and proving them.",
+    "subtopics": [
+     "Angle theorems",
+     "Tangent theorems",
+     "Chords"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "Box plots and cumulative frequency",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Quartiles, IQR, outliers and the shape of a distribution.",
+    "subtopics": [
+     "Quartiles and IQR",
+     "Box plots",
+     "Cumulative frequency"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "Venn and tree diagrams",
+    "year": 5,
+    "extendedOnly": false,
+    "keyIdeas": "Organise events and multiply along branches.",
+    "subtopics": [
+     "Venn diagrams",
+     "Tree diagrams"
+    ]
+   }
+  ],
+  "skills": [
+   {
+    "title": "Number sense",
+    "subs": [
+     "Exact and approximate values",
+     "Scale and magnitude",
+     "Proportional reasoning"
+    ]
+   },
+   {
+    "title": "Algebraic manipulation",
+    "subs": [
+     "Expanding",
+     "Factorising",
+     "Rearranging"
+    ]
+   },
+   {
+    "title": "Equation solving",
+    "subs": [
+     "Linear",
+     "Quadratic",
+     "Systems and inequalities",
+     "Exponential and logarithmic"
+    ]
+   },
+   {
+    "title": "Functions and graphs",
+    "subs": [
+     "Reading graphs",
+     "Transforming graphs",
+     "Function machinery"
+    ]
+   },
+   {
+    "title": "Patterns and generalising",
+    "subs": [
+     "Spotting patterns",
+     "General rules",
+     "Testing conjectures"
+    ]
+   },
+   {
+    "title": "Spatial reasoning",
+    "subs": [
+     "Angles and shapes",
+     "Measurement",
+     "Trigonometry",
+     "Vectors and coordinates"
+    ]
+   },
+   {
+    "title": "Statistical reasoning",
+    "subs": [
+     "Summarising data",
+     "Representing data",
+     "Probability"
+    ]
+   },
+   {
+    "title": "Communicating mathematics",
+    "subs": [
+     "Notation and layout",
+     "Justifying",
+     "Interpreting"
+    ]
+   },
+   {
+    "title": "Modelling real life",
+    "subs": [
+     "Building a model",
+     "Using a model",
+     "Judging a model"
+    ]
+   }
+  ],
+  "mocks": [
+   {
+    "title": "Standard Mock 1: full eAssessment-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "For MYP Standard Mathematics: the three tasks of the on-screen exam, about 100 marks in 2 hours, Standard topics only."
+   },
+   {
+    "title": "Standard Mock 2: full eAssessment-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "A second Standard paper in the three-task layout, with a new investigation and real-life task."
+   },
+   {
+    "title": "Standard Mock 3: full eAssessment-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "A third Standard paper for the final weeks before the exam."
+   },
+   {
+    "title": "Standard Mock 4: full eAssessment-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "A full Standard paper in the three-task layout (100 marks, 2 hours) with a paper-folding investigation and a solar-panel roof task."
+   },
+   {
+    "title": "Standard Mock 5: full eAssessment-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "A full Standard paper in the three-task layout (100 marks, 2 hours) with a consecutive-sums investigation and a task on estimating the number of fish in a lake."
+   },
+   {
+    "title": "Standard Mock 6: full eAssessment-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "A full Standard paper in the three-task layout (100 marks, 2 hours) with a lattice-points investigation and a wheelchair-ramp design task."
+   },
+   {
+    "title": "Standard Mock 7: full eAssessment-style paper",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "A full Standard paper in the three-task layout (100 marks, 2 hours) with a dice-totals investigation and a task on scaling up a wall mural."
+   },
+   {
+    "title": "Criterion B and D tasks",
+    "year": null,
+    "minutes": 45,
+    "levelUp": false,
+    "summary": "A pattern investigation and a real-life task, timed on their own."
+   },
+   {
+    "title": "Level up 1: Multi-concept synthesis",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Six long problems that each chain three or more Standard topics, with little guidance: windows, reflections, hidden frequencies, club memberships, sand timers and gear trains."
+   },
+   {
+    "title": "Level up 2: Deep investigation",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Three long investigations (rectangles whose area equals their perimeter, star polygons drawn on a circle, and figurate numbers): find, generalise, prove and test each rule at the highest level of criterion B."
+   },
+   {
+    "title": "Level up 3: Modelling the real world",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Six modelling problems (a filling vase, a running record trend, airport queues, a festival crowd, savings against inflation and the distance to the horizon) where you build, use and criticise models: assumptions, accuracy and limits."
+   },
+   {
+    "title": "Level up 4: Reasoning and proof",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Prove, disprove and find the flaw: circle-theorem proofs, number and parity proofs, rational and irrational numbers, coordinate and congruence proofs, statistical paradoxes and algebraic inequalities (criterion C at its highest)."
+   },
+   {
+    "title": "Level up 5: Unfamiliar problems",
+    "year": 5,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Non-routine problems in settings you have not met (clock hands, swapping spoonfuls, the shortest crawl over a box, two buses on a route, a grazing goat and estimating from serial numbers), solved from first principles."
+   }
+  ],
+  "otherContent": []
+ },
+ {
+  "slug": "myp-sciences-4-5",
+  "url": "/resources/myp-sciences-4-5/",
+  "kind": "bundle",
+  "programme": "MYP",
+  "subject": "Sciences",
+  "level": null,
+  "code": null,
+  "title": "MYP 4 and 5 Sciences: Biology, Chemistry and Physics",
+  "summary": "Years 4 and 5 (Grades 9 and 10): Biology, Chemistry and Physics in one purchase, two years of access.",
+  "description": "One purchase opens 3 complete courses for MYP 4 and 5: Biology, Chemistry and Physics. Each course has its question bank, a practice ladder per topic, 360° mastery, timed mocks in an exam room like the on-screen eAssessment, and the Level up papers. Every question is original, worked and marked by criterion.",
+  "access": "two school years (24 months)",
+  "years": [
+   4,
+   5
+  ],
+  "tier": null,
+  "pool": null,
+  "includes": [
+   "myp-biology-4-5",
+   "myp-chemistry-4-5",
+   "myp-physics-4-5"
+  ],
+  "outline": [
+   "3 complete courses: Biology, Chemistry and Physics",
+   "Question banks with worked solutions",
+   "Practice ladders and 360° mastery",
+   "Timed mocks and Level up papers",
+   "One login, one renewal date"
+  ],
+  "questions": "6,200+",
+  "modes": [
+   "bank 2,800+",
+   "ladder 1,400+",
+   "mastery 1,300+",
+   "paper 600+"
+  ],
+  "criteria": [
+   "A 3,600+",
+   "C 2,800+",
+   "B 1,900+",
+   "D 1,800+"
+  ],
+  "answerTypes": [
+   "self",
+   "num",
+   "mcq",
+   "chem",
+   "expr"
+  ],
+  "calculator": "56% of questions allow a calculator",
+  "topics": [],
+  "skills": [],
+  "mocks": [],
+  "otherContent": []
+ },
+ {
+  "slug": "myp-sciences-4",
+  "url": "/resources/myp-sciences-4/",
+  "kind": "bundle",
+  "programme": "MYP",
+  "subject": "Sciences",
+  "level": null,
+  "code": null,
+  "title": "MYP 4 Sciences: Biology, Chemistry and Physics",
+  "summary": "Year 4 (Grade 9): Biology, Chemistry and Physics in one purchase, one year of access.",
+  "description": "One purchase opens 3 complete courses for MYP 4: Biology, Chemistry and Physics. Each course has its question bank, a practice ladder per topic, 360° mastery, timed mocks in an exam room like the on-screen eAssessment, and the Level up papers. Every question is original, worked and marked by criterion.",
+  "access": "12 months",
+  "years": [
+   4
+  ],
+  "tier": null,
+  "pool": null,
+  "includes": [
+   "myp-biology-4",
+   "myp-chemistry-4",
+   "myp-physics-4"
+  ],
+  "outline": [
+   "3 complete courses: Biology, Chemistry and Physics",
+   "Question banks with worked solutions",
+   "Practice ladders and 360° mastery",
+   "Timed mocks and Level up papers",
+   "One login, one renewal date"
+  ],
+  "questions": "2,900+",
+  "modes": [
+   "bank 1,400+",
+   "ladder 720+",
+   "mastery 700+",
+   "paper 160+"
+  ],
+  "criteria": [
+   "A 1,700+",
+   "C 1,300+",
+   "B 940+",
+   "D 860+"
+  ],
+  "answerTypes": [
+   "self",
+   "num",
+   "mcq",
+   "chem",
+   "expr"
+  ],
+  "calculator": "52% of questions allow a calculator",
+  "topics": [],
+  "skills": [],
+  "mocks": [],
+  "otherContent": []
+ },
+ {
+  "slug": "myp-sciences-5",
+  "url": "/resources/myp-sciences-5/",
+  "kind": "bundle",
+  "programme": "MYP",
+  "subject": "Sciences",
+  "level": null,
+  "code": null,
+  "title": "MYP 5 Sciences: Biology, Chemistry and Physics",
+  "summary": "Year 5 (Grade 10): Biology, Chemistry and Physics in one purchase, one year of access.",
+  "description": "One purchase opens 3 complete courses for MYP 5: Biology, Chemistry and Physics. Each course has its question bank, a practice ladder per topic, 360° mastery, timed mocks in an exam room like the on-screen eAssessment, and the Level up papers. Every question is original, worked and marked by criterion.",
+  "access": "12 months",
+  "years": [
+   5
+  ],
+  "tier": null,
+  "pool": null,
+  "includes": [
+   "myp-biology-5",
+   "myp-chemistry-5",
+   "myp-physics-5"
+  ],
+  "outline": [
+   "3 complete courses: Biology, Chemistry and Physics",
+   "Question banks with worked solutions",
+   "Practice ladders and 360° mastery",
+   "Timed mocks and Level up papers",
+   "One login, one renewal date"
+  ],
+  "questions": "3,200+",
+  "modes": [
+   "bank 1,400+",
+   "ladder 720+",
+   "mastery 690+",
+   "paper 470+"
+  ],
+  "criteria": [
+   "A 1,800+",
+   "C 1,400+",
+   "B 1,000+",
+   "D 970+"
+  ],
+  "answerTypes": [
+   "self",
+   "num",
+   "mcq",
+   "chem"
+  ],
+  "calculator": "60% of questions allow a calculator",
+  "topics": [],
+  "skills": [],
+  "mocks": [],
+  "otherContent": []
+ },
+ {
+  "slug": "myp-complete-4-5",
+  "url": "/resources/myp-complete-4-5/",
+  "kind": "bundle",
+  "programme": "MYP",
+  "subject": null,
+  "level": null,
+  "code": null,
+  "title": "Complete MYP 4 and 5: Extended Maths and the three Sciences",
+  "summary": "Years 4 and 5 (Grades 9 and 10): Extended Maths, Biology, Chemistry and Physics in one purchase, two years of access.",
+  "description": "One purchase opens 4 complete courses for MYP 4 and 5: Extended Maths, Biology, Chemistry and Physics. Each course has its question bank, a practice ladder per topic, 360° mastery, timed mocks in an exam room like the on-screen eAssessment, and the Level up papers. Every question is original, worked and marked by criterion.",
+  "access": "two school years (24 months)",
+  "years": [
+   4,
+   5
+  ],
+  "tier": null,
+  "pool": null,
+  "includes": [
+   "myp-extended-maths-4-5",
+   "myp-biology-4-5",
+   "myp-chemistry-4-5",
+   "myp-physics-4-5"
+  ],
+  "outline": [
+   "4 complete courses: Extended Maths, Biology, Chemistry and Physics",
+   "Question banks with worked solutions",
+   "Practice ladders and 360° mastery",
+   "Timed mocks and Level up papers",
+   "One login, one renewal date"
+  ],
+  "questions": "9,400+",
+  "modes": [
+   "bank 4,200+",
+   "ladder 2,200+",
+   "mastery 2,100+",
+   "paper 750+"
+  ],
+  "criteria": [
+   "A 5,600+",
+   "C 4,700+",
+   "B 2,900+",
+   "D 2,800+"
+  ],
+  "answerTypes": [
+   "self",
+   "num",
+   "mcq",
+   "expr",
+   "chem"
+  ],
+  "calculator": "49% of questions allow a calculator",
+  "topics": [],
+  "skills": [],
+  "mocks": [],
+  "otherContent": []
+ },
+ {
+  "slug": "myp-complete-4",
+  "url": "/resources/myp-complete-4/",
+  "kind": "bundle",
+  "programme": "MYP",
+  "subject": null,
+  "level": null,
+  "code": null,
+  "title": "Complete MYP 4: Extended Maths and the three Sciences",
+  "summary": "Year 4 (Grade 9): Extended Maths, Biology, Chemistry and Physics in one purchase, one year of access.",
+  "description": "One purchase opens 4 complete courses for MYP 4: Extended Maths, Biology, Chemistry and Physics. Each course has its question bank, a practice ladder per topic, 360° mastery, timed mocks in an exam room like the on-screen eAssessment, and the Level up papers. Every question is original, worked and marked by criterion.",
+  "access": "12 months",
+  "years": [
+   4
+  ],
+  "tier": null,
+  "pool": null,
+  "includes": [
+   "myp-extended-maths-4",
+   "myp-biology-4",
+   "myp-chemistry-4",
+   "myp-physics-4"
+  ],
+  "outline": [
+   "4 complete courses: Extended Maths, Biology, Chemistry and Physics",
+   "Question banks with worked solutions",
+   "Practice ladders and 360° mastery",
+   "Timed mocks and Level up papers",
+   "One login, one renewal date"
+  ],
+  "questions": "4,700+",
+  "modes": [
+   "bank 2,200+",
+   "ladder 1,100+",
+   "mastery 1,100+",
+   "paper 200+"
+  ],
+  "criteria": [
+   "A 2,800+",
+   "C 2,400+",
+   "B 1,500+",
+   "D 1,400+"
+  ],
+  "answerTypes": [
+   "self",
+   "num",
+   "mcq",
+   "expr",
+   "chem"
+  ],
+  "calculator": "46% of questions allow a calculator",
+  "topics": [],
+  "skills": [],
+  "mocks": [],
+  "otherContent": []
+ },
+ {
+  "slug": "myp-complete-5",
+  "url": "/resources/myp-complete-5/",
+  "kind": "bundle",
+  "programme": "MYP",
+  "subject": null,
+  "level": null,
+  "code": null,
+  "title": "Complete MYP 5: Extended Maths and the three Sciences",
+  "summary": "Year 5 (Grade 10): Extended Maths, Biology, Chemistry and Physics in one purchase, one year of access.",
+  "description": "One purchase opens 4 complete courses for MYP 5: Extended Maths, Biology, Chemistry and Physics. Each course has its question bank, a practice ladder per topic, 360° mastery, timed mocks in an exam room like the on-screen eAssessment, and the Level up papers. Every question is original, worked and marked by criterion.",
+  "access": "12 months",
+  "years": [
+   5
+  ],
+  "tier": null,
+  "pool": null,
+  "includes": [
+   "myp-extended-maths-5",
+   "myp-biology-5",
+   "myp-chemistry-5",
+   "myp-physics-5"
+  ],
+  "outline": [
+   "4 complete courses: Extended Maths, Biology, Chemistry and Physics",
+   "Question banks with worked solutions",
+   "Practice ladders and 360° mastery",
+   "Timed mocks and Level up papers",
+   "One login, one renewal date"
+  ],
+  "questions": "4,600+",
+  "modes": [
+   "bank 2,000+",
+   "ladder 1,000+",
+   "mastery 1,000+",
+   "paper 590+"
+  ],
+  "criteria": [
+   "A 2,700+",
+   "C 2,300+",
+   "B 1,400+",
+   "D 1,400+"
+  ],
+  "answerTypes": [
+   "self",
+   "num",
+   "mcq",
+   "expr",
+   "chem"
+  ],
+  "calculator": "53% of questions allow a calculator",
+  "topics": [],
+  "skills": [],
+  "mocks": [],
+  "otherContent": []
+ },
+ {
+  "slug": "all-access-pass",
+  "url": "/resources/all-access-pass/",
+  "kind": "pass",
+  "programme": "All",
+  "subject": null,
+  "level": "MYP · DP · IGCSE",
+  "code": "ALL",
+  "title": "IBGram Resources All-Access Pass: Every Resource for 12 Months",
+  "summary": "Every IBGram resource for 12 months: IB and IGCSE mock papers, practice tests, question banks, the Maths IA toolkit and the revision planner. One payment, no auto-renewal.",
+  "description": "The All-Access Pass opens every IBGram resource for 12 months with one payment: every mock paper, practice test and topic question bank across IB DP, MYP and Cambridge IGCSE, plus the IB Maths IA Toolkit and the IB and IGCSE Revision Planner.\n\nAnything we publish while your pass is active is included too, so the library grows with you through the year. Papers, tests and banks mark your final answers automatically, show worked solutions and mark-scheme lines, and report your results by topic.\n\nIt is a one-time payment, not a subscription. Access ends 365 days after you buy, nothing renews automatically, and you can buy again whenever you want another year. If you only need some of the resources, buying them singly may cost less, so compare the prices before you buy.",
+  "access": "12 months",
+  "years": null,
+  "tier": null,
+  "pool": null,
+  "includes": null,
+  "outline": [
+   "Every mock paper on IBGram",
+   "Every practice test, with final answers marked automatically and worked solutions",
+   "Every topic question bank, including its five-rung ladder and mastery sets",
+   "The IB Maths IA Toolkit: criteria A–E, research question checker, checklist, timeline and exploration ideas",
+   "The IB and IGCSE Revision Planner: a week-by-week plan to your first exam",
+   "Every new resource published during your 12 months",
+   "One payment and 365 days of access, with no automatic renewal"
+  ],
+  "questions": null,
+  "modes": [],
+  "criteria": [],
+  "answerTypes": [],
+  "calculator": null,
+  "topics": [],
+  "skills": [],
+  "mocks": [],
+  "otherContent": []
+ }
+]

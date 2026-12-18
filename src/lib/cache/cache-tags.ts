@@ -16,6 +16,7 @@ export const CACHE_TAGS = {
   seoRedirects: "seo:redirects",
   seoCanonicals: "seo:canonicals",
   seoRobots: "seo:robots",
+  resources: "resources", // RESOURCES_TAG in @/lib/resources/catalogue
 } as const;
 
 export const ALLOWED_REVALIDATION_TAGS = new Set<string>(Object.values(CACHE_TAGS));

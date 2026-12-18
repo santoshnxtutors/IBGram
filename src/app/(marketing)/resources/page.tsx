@@ -14,6 +14,7 @@ import { listCatalogue } from "@/lib/resources/catalogue";
 import type { PriceView } from "@/lib/resources/money";
 import { offeredPricesFor, payableCurrencies } from "@/lib/resources/pricing";
 import { renderRich } from "@/lib/resources/rich";
+import { standsAlone } from "@/lib/resources/types";
 import { resolveMetaDescription } from "@/lib/seo/meta-description";
 import { resolvePageTitle } from "@/lib/seo/page-title";
 import { absoluteUrl } from "@/lib/seo/slug-utils";
@@ -93,7 +94,7 @@ const FAQS: { q: string; a: string }[] = [
   },
   {
     q: "Is it a subscription?",
-    a: "No. Each resource is a one-time payment that gives you 12 months of access, and nothing renews automatically. The all-access pass is also a single payment: every resource on the shelf, including new ones added during your 12 months.",
+    a: "No. Each resource is a one-time payment for a fixed access period, 12 months or 2 years as shown on the resource, and nothing renews automatically. The all-access pass is also a single payment: every resource on the shelf for 12 months, including new ones added during that time.",
   },
   {
     q: "How quickly do I get access after paying?",
@@ -117,7 +118,7 @@ const FAQS: { q: string; a: string }[] = [
   },
   {
     q: "Which subjects are covered?",
-    a: "Mathematics first: IB Maths AA SL, IGCSE Maths 0580 Extended, MYP Extended Maths and algebra that spans all three, plus the IB Maths IA toolkit and a revision planner for every subject. The all-access pass includes everything added during your 12 months.",
+    a: "IB Maths AA SL, IGCSE Maths 0580 Extended and algebra that spans the programmes; full MYP 4 and 5 courses in Extended and Standard Maths, Biology, Chemistry and Physics; plus the IB Maths IA toolkit and a revision planner for every subject. The all-access pass includes everything added during your 12 months.",
   },
 ];
 
@@ -133,6 +134,8 @@ export default async function ResourcesHubPage() {
   const passPrices = pass ? Object.values(prices[pass.slug] ?? {}) : [];
 
   const shelfItems = shelf.map(toCard);
+  // The pass lists what its own page lists (a bundle is courses already listed).
+  const passCovers = shelf.filter((item) => item.kind !== "bundle");
 
   const byProgramme = (test: (p: string) => boolean) => shelf.filter((item) => test(item.programme));
   const programmes = [
@@ -146,7 +149,7 @@ export default async function ResourcesHubPage() {
     {
       name: "IB MYP",
       blurb:
-        "Practice built on the four MYP mathematics criteria. Every question part is tagged A, B, C or D, so after each sitting you see a level per criterion, aligned to the MYP bands, and the rung or angle to practise next. Ideal before the on-screen eAssessment in MYP 5.",
+        "Practice built on the four MYP criteria, in maths and the sciences. Every question part is tagged A, B, C or D, so after each sitting you see a level per criterion, aligned to the MYP bands, and the rung or angle to practise next. Ideal before the on-screen eAssessment in MYP 5.",
       items: byProgramme((p) => p.includes("MYP")),
       more: { href: "/programmes/myp/", label: "About the MYP" },
     },
@@ -275,13 +278,19 @@ export default async function ResourcesHubPage() {
               </h2>
             </div>
             <p className="max-w-xl text-[15px] leading-relaxed text-muted-foreground">
-              A mock paper, a practice test, a question bank, a toolkit and a planner. Each opens the moment you pay
-              and is yours for 12 months, or take the lot with the all-access pass.
+              Mock papers, practice tests, question banks, full MYP courses, a toolkit and a planner. Each opens the
+              moment you pay and is yours for the period shown on it, or take the lot with the all-access pass.
             </p>
           </div>
           <div className="mt-8">
             {shelfItems.length > 0 ? (
-              <Catalogue items={shelfItems} pass={pass ? toCard(pass) : null} prices={prices} />
+              <Catalogue
+                items={shelfItems}
+                pass={pass ? toCard(pass) : null}
+                passItems={passCovers.map(toCard)}
+                passWorth={passCovers.filter(standsAlone).map((item) => item.slug)}
+                prices={prices}
+              />
             ) : (
               <p className="rounded-2xl border border-dashed border-border bg-card px-6 py-10 text-center text-[15px] font-semibold text-muted-foreground">
                 The shelf is being restocked. Check back in a few minutes.
@@ -602,7 +611,7 @@ export default async function ResourcesHubPage() {
           <ResourceFaq
             id="faq-heading"
             title="Questions students and parents ask"
-            lead="How the marking works, what you pay and what happens after 12 months. Anything else, ask us: a person answers."
+            lead="How the marking works, what you pay and how long access lasts. Anything else, ask us: a person answers."
             faqs={FAQS}
             tryHref="#try"
           />

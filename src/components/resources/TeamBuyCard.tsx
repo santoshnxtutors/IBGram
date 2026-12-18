@@ -23,7 +23,7 @@ import { openCheckout, useBuyerCurrency } from "./BuyCard";
 const ICON: Record<PlanKey, typeof Users> = { group: Users, tutor: GraduationCap, school: Building2 };
 /** What each plan asks of the buyer, said before they press Buy. */
 const NEEDS: Record<PlanKey, string> = {
-  group: "No checks · your own login is one of them",
+  group: "No checks · one login is yours",
   tutor: "For IBGram tutor accounts",
   school: "Needs a one-time school check",
 };
@@ -115,15 +115,17 @@ export function TeamBuyCard({
   const showUsd = (n: number) => priceLabel(n, "USD");
 
   return (
-    <div className="rounded-[1.25rem] border border-border bg-card p-5 sm:p-6">
+    <div className="@container rounded-[1.25rem] border border-border bg-card p-5 sm:p-6">
       <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="lazyOnload" />
       <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">For groups, tutors and schools</p>
-      <h3 className="mt-1.5 text-[1.15rem] font-extrabold tracking-[-0.02em] text-foreground">Several logins, one payment</h3>
+      <h2 className="mt-1.5 text-[1.15rem] font-extrabold tracking-[-0.02em] text-foreground">Several logins, one payment</h2>
       <p className="mt-1 text-[13px] font-medium leading-snug text-muted-foreground">
         Every learner gets their own login, progress and mocks. You add or change learners by email.
       </p>
 
-      <div role="radiogroup" aria-label="Plan" className="mt-4 grid gap-2">
+      {/* Plans and the fields under them share one three-column grid, so their edges line up. Every
+          plan stacks the same four lines, and its badge sits on the bottom edge whatever the text above. */}
+      <div role="radiogroup" aria-label="Plan" className="mt-4 grid gap-3 @2xl:grid-cols-3">
         {plans.map((p) => {
           const Icon = ICON[p.key];
           const on = p.key === plan.key;
@@ -134,20 +136,20 @@ export function TeamBuyCard({
               role="radio"
               aria-checked={on}
               onClick={() => pick(p.key)}
-              className={`flex cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-3 text-left transition-colors ${
+              className={`flex cursor-pointer flex-col items-start rounded-xl border px-4 py-3.5 text-left transition-colors ${
                 on ? "border-primary bg-primary/5" : "border-border hover:border-foreground/30"
               }`}
             >
-              <Icon aria-hidden className={`mt-0.5 size-5 shrink-0 ${on ? "text-primary" : "text-muted-foreground"}`} />
-              <span className="min-w-0">
-                <span className="flex flex-wrap items-baseline gap-x-2">
-                  <span className="text-[14px] font-extrabold text-foreground">{p.name}</span>
-                  <span className="text-[12px] font-semibold text-muted-foreground">
-                    {p.minSeats}–{p.maxSeats} logins · {showUsd(Math.round(singleUsd * p.share * 100) / 100)} each
-                  </span>
-                </span>
-                <span className="mt-0.5 block text-[12.5px] font-medium leading-snug text-muted-foreground">{p.audience}</span>
-                <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-bold ${p.key === "group" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>
+              <span className="flex items-center gap-2">
+                <Icon aria-hidden className={`size-[18px] shrink-0 ${on ? "text-primary" : "text-muted-foreground"}`} />
+                <span className="text-[14px] font-extrabold text-foreground">{p.name}</span>
+              </span>
+              <span className="mt-1 text-[12px] font-semibold tabular-nums text-muted-foreground">
+                {p.minSeats}–{p.maxSeats} logins · {showUsd(Math.round(singleUsd * p.share * 100) / 100)} each
+              </span>
+              <span className="mt-1.5 text-[12.5px] font-medium leading-snug text-muted-foreground">{p.audience}</span>
+              <span className="mt-auto pt-3">
+                <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-bold ${p.key === "group" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>
                   {NEEDS[p.key]}
                 </span>
               </span>
@@ -156,72 +158,76 @@ export function TeamBuyCard({
         })}
       </div>
 
-      <div className="mt-4 flex items-center justify-between gap-3">
-        <span className="text-[13px] font-bold text-foreground">Logins</span>
-        <div className="flex items-center gap-1.5">
-          <button type="button" aria-label="Fewer logins" onClick={() => step(-1)} disabled={seats <= plan.minSeats} className="grid size-9 cursor-pointer place-items-center rounded-lg border border-border disabled:opacity-40">
-            <Minus aria-hidden className="size-4" />
-          </button>
-          <input
-            aria-label="Number of logins"
-            inputMode="numeric"
-            value={seats}
-            onChange={(e) => {
-              const n = Number(e.target.value.replace(/\D/g, ""));
-              if (Number.isFinite(n)) setSeats(n);
+      <div className="mt-4 grid gap-3 @md:grid-cols-2 @2xl:grid-cols-3">
+        <div>
+          <span className="mb-1.5 block text-[12px] font-bold text-foreground">Logins</span>
+          <div className="flex items-center gap-1.5">
+            <button type="button" aria-label="Fewer logins" onClick={() => step(-1)} disabled={seats <= plan.minSeats} className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl border border-border bg-background disabled:cursor-not-allowed disabled:opacity-40">
+              <Minus aria-hidden className="size-4" />
+            </button>
+            <input
+              aria-label="Number of logins"
+              inputMode="numeric"
+              value={seats}
+              onChange={(e) => {
+                const n = Number(e.target.value.replace(/\D/g, ""));
+                if (Number.isFinite(n)) setSeats(n);
+                setPrice(null);
+              }}
+              onBlur={() => step(0)}
+              className="h-11 w-full min-w-0 flex-1 rounded-xl border border-border bg-background text-center text-[15px] font-extrabold tabular-nums"
+            />
+            <button type="button" aria-label="More logins" onClick={() => step(1)} disabled={seats >= plan.maxSeats} className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl border border-border bg-background disabled:cursor-not-allowed disabled:opacity-40">
+              <Plus aria-hidden className="size-4" />
+            </button>
+          </div>
+        </div>
+        <div className="@2xl:col-span-2">
+          <span className="mb-1.5 block text-[12px] font-bold text-foreground">Pay in</span>
+          <SearchSelect
+            label="Currency to pay in"
+            value={currency}
+            onChange={(next) => {
+              setError(null);
               setPrice(null);
+              choose(next);
             }}
-            onBlur={() => step(0)}
-            className="h-9 w-16 rounded-lg border border-border bg-background text-center text-[15px] font-extrabold tabular-nums"
+            options={options}
+            searchPlaceholder="Search currencies"
+            className="flex h-11 w-full items-center justify-between gap-2 rounded-xl border border-border bg-background px-3.5 text-left text-sm font-semibold text-foreground transition-colors hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           />
-          <button type="button" aria-label="More logins" onClick={() => step(1)} disabled={seats >= plan.maxSeats} className="grid size-9 cursor-pointer place-items-center rounded-lg border border-border disabled:opacity-40">
-            <Plus aria-hidden className="size-4" />
-          </button>
         </div>
       </div>
 
-      <div className="mt-4 rounded-xl bg-muted/60 px-4 py-3" aria-live="polite">
-        {usd ? (
-          <>
-            <p className="text-[1.9rem] font-extrabold leading-none tracking-[-0.03em] tabular-nums text-foreground">
-              {price ? price.label : <Loader2 aria-label="Pricing" className="size-6 animate-spin text-muted-foreground" />}
+      {/* The total with its button on the right once there is room; on a phone the button goes full width under it. */}
+      <div className="mt-4 rounded-xl bg-muted/60 p-4 @2xl:flex @2xl:items-center @2xl:justify-between @2xl:gap-6">
+        <div className="min-w-0" aria-live="polite">
+          {usd ? (
+            <>
+              <p className="text-[1.9rem] font-extrabold leading-none tracking-[-0.03em] tabular-nums text-foreground">
+                {price ? price.label : <Loader2 aria-label="Pricing" className="size-[1.9rem] animate-spin p-1 text-muted-foreground" />}
+              </p>
+              <p className="mt-1.5 text-[12.5px] font-semibold text-muted-foreground">
+                {seats} logins · {showUsd(usd.seatUsd)} each · saves {showUsd(usd.savingUsd)} on buying {seats} singles
+                {plan.teacherView ? " · teacher view included" : ""}
+              </p>
+            </>
+          ) : (
+            <p className="text-[13px] font-semibold text-muted-foreground">
+              Choose {plan.minSeats}–{plan.maxSeats} logins. For more, contact us for a school quote.
             </p>
-            <p className="mt-1.5 text-[12.5px] font-semibold text-muted-foreground">
-              {seats} logins · {showUsd(usd.seatUsd)} each · saves {showUsd(usd.savingUsd)} on buying {seats} singles
-              {plan.teacherView ? " · teacher view included" : ""}
-            </p>
-          </>
-        ) : (
-          <p className="text-[13px] font-semibold text-muted-foreground">
-            Choose {plan.minSeats}–{plan.maxSeats} logins. For more, contact us for a school quote.
-          </p>
-        )}
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={buy}
+          disabled={busy || !price || !usd}
+          className="mt-3.5 inline-flex h-12 w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-primary px-6 text-[15px] font-extrabold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60 @2xl:mt-0 @2xl:w-auto @2xl:min-w-64"
+        >
+          {busy ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <LockKeyhole aria-hidden className="size-4" />}
+          {busy ? "Opening secure checkout…" : price ? `Buy ${seats} logins for ${price.label}` : "Buy logins"}
+        </button>
       </div>
-
-      <div className="mt-3">
-        <SearchSelect
-          label="Currency to pay in"
-          value={currency}
-          onChange={(next) => {
-            setError(null);
-            setPrice(null);
-            choose(next);
-          }}
-          options={options}
-          searchPlaceholder="Search currencies"
-          className="flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-border bg-background px-3.5 text-left text-sm font-semibold text-foreground"
-        />
-      </div>
-
-      <button
-        type="button"
-        onClick={buy}
-        disabled={busy || !price || !usd}
-        className="mt-3 inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-primary text-[15px] font-extrabold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        {busy ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <LockKeyhole aria-hidden className="size-4" />}
-        {busy ? "Opening secure checkout…" : price ? `Buy ${seats} logins for ${price.label}` : "Buy logins"}
-      </button>
       {error && (
         <div role="alert" className="mt-3 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-[13px] font-semibold text-destructive">
           <p>{error}</p>
