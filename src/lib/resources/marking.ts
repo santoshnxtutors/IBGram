@@ -190,6 +190,8 @@ function countless(key: string): string {
 
 /** The unit typed after the last figure of an answer, if any: "5 m/s" -> "m/s", and the answer before it. */
 function typedUnit(given: string): { unit: string; body: string } {
+  // "24/pi", "2e", "3pi": a value in exact form has no unit, even though it ends in letters.
+  if (valueOf(normaliseMaths(given)) !== null) return { unit: "", body: given };
   // "3 cm^2", "3 cm2", "9.8 m s^-2": a power written straight after a unit belongs to the unit, so it
   // is kept out of the number. "6e2", "3E-5", "sqrt3" and "3x2" stay as they are.
   const raised = given.replace(/(^|[\s\d)/·])([a-zA-Zµμ]+)(?:\^\(?(-?\d)\)?|(-?\d))(?![\d.])/g,

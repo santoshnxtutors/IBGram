@@ -23,3 +23,18 @@ describe("functions typed without brackets", () => {
     expect(markPart(part, "ln2").correct).toBe(false);
   });
 });
+
+describe("exact answers in a part with a unit", () => {
+  const volts = { label: "a", text: "", marks: 1, kind: "num", criterion: "AO1", answer: [24 / Math.PI], unit: "V", solution: "", scheme: [] } as unknown as Part;
+
+  it("reads 24/pi as a value, not as 24 with the unit /pi", () => {
+    expect(markPart(volts, "24/pi").correct).toBe(true);
+    expect(markPart(volts, "24/π").correct).toBe(true);
+    expect(markPart(volts, "7.64").correct).toBe(true);
+  });
+
+  it("still reads a typed unit", () => {
+    expect(markPart(volts, "7.64 V").correct).toBe(true);
+    expect(markPart(volts, "7.64 A").correct).toBe(false);
+  });
+});
