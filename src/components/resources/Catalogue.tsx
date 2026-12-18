@@ -31,12 +31,22 @@ export function PriceTag({ prices, className }: { prices: Record<string, PriceVi
   return <span className={className}>{price ? price.label : ""}</span>;
 }
 
-function PassCard({ pass, items, prices }: { pass: ShelfItem; items: ShelfItem[]; prices: Record<string, Record<string, PriceView>> }) {
+function PassCard({
+  pass,
+  items,
+  worthSlugs,
+  prices,
+}: {
+  pass: ShelfItem;
+  items: ShelfItem[];
+  worthSlugs: string[];
+  prices: Record<string, Record<string, PriceView>>;
+}) {
   const own = prices[pass.slug] ?? {};
   const [currency] = useBuyerCurrency(Object.keys(own));
   const price = own[currency] ?? own.USD;
-  const singles = items.map((item) => prices[item.slug]?.[price?.currency ?? ""]?.amount).filter((n): n is number => typeof n === "number");
-  const worth = price && singles.length === items.length ? Math.round(singles.reduce((sum, n) => sum + n, 0) * 100) / 100 : null;
+  const singles = worthSlugs.map((slug) => prices[slug]?.[price?.currency ?? ""]?.amount).filter((n): n is number => typeof n === "number");
+  const worth = price && worthSlugs.length > 0 && singles.length === worthSlugs.length ? Math.round(singles.reduce((sum, n) => sum + n, 0) * 100) / 100 : null;
   const save = price && worth && worth > price.amount ? Math.round((worth - price.amount) * 100) / 100 : null;
 
   return (
@@ -88,10 +98,15 @@ function PassCard({ pass, items, prices }: { pass: ShelfItem; items: ShelfItem[]
 export function Catalogue({
   items,
   pass,
+  passItems = [],
+  passWorth = [],
   prices,
 }: {
   items: ShelfItem[];
   pass?: ShelfItem | null;
+  /** What the pass lists (no bundles), and the slugs it is priced against (standsAlone). */
+  passItems?: ShelfItem[];
+  passWorth?: string[];
   prices: Record<string, Record<string, PriceView>>;
 }) {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["key"]>("all");
@@ -134,7 +149,7 @@ export function Catalogue({
 
       {pass && (
         <div className="mt-4">
-          <PassCard pass={pass} items={items} prices={prices} />
+          <PassCard pass={pass} items={passItems} worthSlugs={passWorth} prices={prices} />
         </div>
       )}
     </div>

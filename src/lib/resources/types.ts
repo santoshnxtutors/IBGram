@@ -18,6 +18,14 @@ export function accessLabel(days: number): string {
   return plural(days, "day");
 }
 
+/**
+ * Whether a product counts once in what the pass is worth bought one by one. Not the pass, not a
+ * bundle (its courses are counted already) and not a year or Standard slice of a course
+ * (details.pool), which the course opens anyway: counting those showed a false "you save" line.
+ */
+export const standsAlone = (item: { kind: string; details: { pool?: string } }) =>
+  item.kind !== "pass" && item.kind !== "bundle" && !item.details.pool;
+
 export const RESOURCE_KINDS = ["mock", "practice", "bank", "toolkit", "planner", "pass", "suite", "bundle"] as const;
 export type ResourceKind = (typeof RESOURCE_KINDS)[number];
 

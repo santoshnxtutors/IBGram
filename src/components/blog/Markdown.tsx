@@ -164,9 +164,10 @@ function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
         </a>,
       );
     } else if ((m = part.match(/^\*\*([^*]+)\*\*$/))) {
-      nodes.push(<strong key={key} className="font-bold text-foreground">{m[1]}</strong>);
+      // The inner text holds no "*", so this recursion only finds links and code: **[a](/x/)** stays a link.
+      nodes.push(<strong key={key} className="font-bold text-foreground">{renderInline(m[1], key)}</strong>);
     } else if ((m = part.match(/^\*([^*]+)\*$/))) {
-      nodes.push(<em key={key}>{m[1]}</em>);
+      nodes.push(<em key={key}>{renderInline(m[1], key)}</em>);
     } else if ((m = part.match(/^`([^`]+)`$/))) {
       nodes.push(
         <code key={key} className="rounded bg-muted/40 px-1.5 py-0.5 text-sm font-medium text-foreground">

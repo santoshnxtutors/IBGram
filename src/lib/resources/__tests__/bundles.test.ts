@@ -5,6 +5,7 @@ vi.mock("@/lib/db", () => ({ prisma: {} }));
 
 import { scopesOpening } from "../access";
 import { upgradedPrice } from "../upgrade";
+import { standsAlone } from "../types";
 import { validateImport } from "../validate";
 
 const bundle = (includes: unknown) => ({
@@ -50,5 +51,30 @@ describe("Standard to Extended upgrade", () => {
     const extended = { slug: "myp-extended-maths-4-5", priceUsd: 139 };
     expect(upgradedPrice(extended, { fromSlug: "myp-standard-maths-4-5", fromTitle: "Standard", creditUsd: 109, until: null }).priceUsd).toBe(30);
     expect(upgradedPrice(extended, null).priceUsd).toBe(139);
+  });
+});
+
+describe("pass worth", () => {
+  it("counts each stand-alone product once: no pass, no bundles, no year or Standard slices of a course", () => {
+    const shelf = [
+      { slug: "all-access-pass", kind: "pass", details: {} },
+      { slug: "myp-sciences-4-5", kind: "bundle", details: { includes: ["myp-biology-4-5"] } },
+      { slug: "myp-biology-4", kind: "suite", details: { pool: "myp-biology-4-5", years: [4] } },
+      { slug: "myp-standard-maths-4-5", kind: "suite", details: { pool: "myp-extended-maths-4-5", tier: "standard" } },
+      { slug: "myp-biology-4-5", kind: "suite", details: { years: [4, 5] } },
+      { slug: "ib-maths-ia-toolkit", kind: "toolkit", details: {} },
+    ];
+    expect(shelf.filter(standsAlone).map((p) => p.slug)).toEqual(["myp-biology-4-5", "ib-maths-ia-toolkit"]);
+  });
+
+  it("takes cent prices that floating point cannot hold exactly, and still refuses fractions of a cent", () => {
+    const priced = (priceUsd: number) => {
+      const file = bundle(["myp-biology-4-5", "myp-physics-4-5"]);
+      return validateImport({ ...file, product: { ...file.product, priceUsd } }).errors;
+    };
+    for (const ok of [19.99, 9.95, 4.35, 2.12, 139]) expect(priced(ok)).toEqual([]);
+    expect(priced(19.999).join(" ")).toMatch(/priceUsd/);
+    // Positive but under a cent rounds to $0.00: refused, like zero, negatives and NaN.
+    for (const bad of [1e-9, 0.004, 0, -1, Number.NaN]) expect(priced(bad).join(" ")).toMatch(/priceUsd/);
   });
 });

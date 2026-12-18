@@ -331,7 +331,8 @@ export function validateImport(input: unknown, context: { suite?: SuiteContent }
   if (!p.summary?.trim() || p.summary.length > 200) errors.push("product.summary: 1–200 characters");
   if (!p.description?.trim()) errors.push("product.description is empty");
   if (!Number.isInteger(p.priceInr) || p.priceInr < 1) errors.push("product.priceInr: whole rupees, above 0");
-  if (typeof p.priceUsd !== "number" || p.priceUsd <= 0 || Math.round(p.priceUsd * 100) !== p.priceUsd * 100) {
+  // Within 1e-6 of whole cents: 19.99 * 100 is 1998.9999999999998 in floating point.
+  if (typeof p.priceUsd !== "number" || !(Math.round(p.priceUsd * 100) >= 1) || Math.abs(p.priceUsd * 100 - Math.round(p.priceUsd * 100)) > 1e-6) {
     errors.push("product.priceUsd: above 0, at most 2 decimals");
   }
   if (p.accessDays !== undefined && (!Number.isInteger(p.accessDays) || p.accessDays < 1 || p.accessDays > 3650)) {
