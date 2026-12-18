@@ -25,19 +25,162 @@ import {
  */
 
 /** What students actually type, made readable by the parser. */
-const FN_NO_BRACKETS =
-  /(?<![a-zA-Z])(asin|acos|atan|sinh|cosh|tanh|sin|cos|tan|ln|log|exp|abs)\s*((?:\d+(?:\.\d*)?|\.\d+)(?:\^\d+)?(?:pi(?![a-zA-Z])|[a-zA-Z](?![a-zA-Z(]))?|(?:pi|[a-zA-Z])(?![a-zA-Z(])(?:\^\d+)?)/gi;
+const FN_ARG = String.raw`(?:\d+(?:\.\d*)?|\.\d+)(?:\^\d+)?(?:pi(?![a-zA-Z])|[a-zA-Z](?![a-zA-Z(]))?|(?:pi|[a-zA-Z])(?![a-zA-Z(])(?:\^\d+)?`;
+const FN_NAMES = "asin|acos|atan|sinh|cosh|tanh|sqrt|sin|cos|tan|ln|log|exp|abs";
+/** sec, cosec and cot are read in expressions only: in a numeric answer "5 secs" is a time. */
+const RECIPROCAL_NAMES = "cosec|sec|csc|cot";
+const FN_NO_BRACKETS = new RegExp(String.raw`(?<![a-zA-Z])(${FN_NAMES})\s*(${FN_ARG})`, "gi");
+const FN_NO_BRACKETS_EXPR = new RegExp(String.raw`(?<![a-zA-Z])(${RECIPROCAL_NAMES}|${FN_NAMES})\s*(${FN_ARG})`, "gi");
+const FN_ARG_AT_START = new RegExp(`^(?:${FN_ARG})`, "i");
+/** "sin^2 x", "cos^4(2x)", "ln^2 x": a power written on the function name. */
+const FN_POWER = /(?<![a-zA-Z])(sinh|cosh|tanh|sin|cos|tan|ln|log)\s*\^\s*(\(\s*\d+\s*\)|\d+)\s*/gi;
+const FN_POWER_EXPR = new RegExp(`(?<![a-zA-Z])(${RECIPROCAL_NAMES}|sinh|cosh|tanh|sin|cos|tan|ln|log)\\s*\\^\\s*(\\(\\s*\\d+\\s*\\)|\\d+)\\s*`, "gi");
+/** "sin^-1 x", "tan^(-1)(x)", "sin⁻¹x": the inverse function, as IB writes it, never 1/sin x. */
+const FN_INVERSE = /(?<![a-zA-Z])(sin|cos|tan)\s*\^\s*(?:\(\s*-\s*1\s*\)|-\s*1)(?![\d.])/gi;
+const SUPER_DIGITS = "⁰¹²³⁴⁵⁶⁷⁸⁹";
 
-export function normaliseMaths(input: string): string {
-  return input
+/** The index of the bracket that closes the one at `open`, or -1. */
+function closing(text: string, open: number): number {
+  let depth = 0;
+  for (let i = open; i < text.length; i += 1) {
+    if (text[i] === "(") depth += 1;
+    else if (text[i] === ")" && --depth === 0) return i;
+  }
+  return -1;
+}
+
+/** "\frac{1}{4}", "e^{2x}", "\sqrt{x}", "\pi r": LaTeX as some students type it, braces as brackets. */
+function fromLatex(text: string): string {
+  if (!/[\\{}]/.test(text)) return text;
+  let out = text;
+  for (let pass = 0; pass < 6; pass += 1) {
+    const next = out.replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, "(($1)/($2))");
+    if (next === out) break;
+    out = next;
+  }
+  return out
+    .replace(/\\(?:left|right)\b/g, "")
+    .replace(/\\(?:cdot|times)\b/g, "*")
+    .replace(/\\[,;:! ]/g, " ")
+    .replace(/\\([a-zA-Z]+)/g, "$1")
+    .replace(/\{/g, "(")
+    .replace(/\}/g, ")");
+}
+
+/** "|x|", "|2x - 1|", "ln|x|", "|x||y|": bars that open after an operator and close after a value. */
+function modulus(text: string): string {
+  if (!text.includes("|")) return text;
+  let out = "";
+  let depth = 0;
+  for (const char of text) {
+    if (char !== "|") {
+      out += char;
+      continue;
+    }
+    if (depth > 0 && /[0-9a-zA-Zπ).!]$/.test(out.trimEnd())) {
+      out += "))";
+      depth -= 1;
+    } else {
+      // Bracketed twice so "ln|x|" reads ln(abs(x)) and "2|x|" a product.
+      out += "(abs(";
+      depth += 1;
+    }
+  }
+  return depth === 0 ? out : text;
+}
+
+/** "cos^4 x" -> "(cos(x))^4", "sin^2(2x)" -> "(sin(2x))^2". Left alone when no argument follows. */
+function functionPowers(text: string, pattern: RegExp): string {
+  let out = "";
+  let at = 0;
+  for (const match of text.matchAll(pattern)) {
+    if (match.index < at) continue;
+    const start = match.index + match[0].length;
+    let arg: string | null = null;
+    let end = start;
+    if (text[start] === "(") {
+      const close = closing(text, start);
+      if (close > start) {
+        arg = functionPowers(text.slice(start + 1, close), pattern);
+        end = close + 1;
+      }
+    } else {
+      const bare = FN_ARG_AT_START.exec(text.slice(start));
+      if (bare) {
+        arg = bare[0];
+        end = start + bare[0].length;
+      }
+    }
+    if (arg === null) continue;
+    out += `${text.slice(at, match.index)}(${match[1].toLowerCase()}(${arg}))^${match[2].replace(/[\s()]/g, "")}`;
+    at = end;
+  }
+  return out + text.slice(at);
+}
+
+/** "sec(2x)" -> "(1/cos(2x))": the parser knows cos, sin and tan only. */
+const RECIPROCAL: Record<string, string> = { sec: "cos", cosec: "sin", csc: "sin", cot: "tan" };
+function reciprocals(input: string): string {
+  let text = input;
+  for (let guard = 0; guard < 20; guard += 1) {
+    const match = /(?<![a-zA-Z])(cosec|sec|csc|cot)\s*\(/i.exec(text);
+    if (!match) break;
+    const open = match.index + match[0].length - 1;
+    const close = closing(text, open);
+    if (close < 0) break;
+    text = `${text.slice(0, match.index)}(1/${RECIPROCAL[match[1].toLowerCase()]}(${text.slice(open + 1, close)}))${text.slice(close + 1)}`;
+  }
+  return text;
+}
+
+/**
+ * Names an expression may use, longest first, for splitting a run of letters.
+ * The inverse hyperbolics are not known: a run holding one is left whole, so
+ * it fails to read rather than being read as letters.
+ */
+const WORDS = ["cosec", "asin", "acos", "atan", "sinh", "cosh", "tanh", "sqrt", "sin", "cos", "tan", "sec", "csc", "cot", "exp", "abs", "log", "ln", "pi", "e"];
+const UNREAD = /asinh|acosh|atanh/;
+
+/**
+ * "xsinx" -> "x sin x", "3xcos(2x)" -> "3x cos(2x)", "xln x" -> "x ln x",
+ * "2xe^(2x)" -> "2x e^(2x)", "2pir" -> "2pi r". Only a run that holds a
+ * function name, or one letter beside e, is split; any other word is left to
+ * fail. For expressions only: in a numeric answer "kilogram" is a unit, not
+ * k·i·log(r)…
+ */
+function splitWords(text: string): string {
+  return text.replace(/[a-zA-Z]{2,}/g, (run) => {
+    const low = run.toLowerCase();
+    if (WORDS.includes(low) || UNREAD.test(low)) return run;
+    const tokens: string[] = [];
+    for (let i = 0; i < low.length; ) {
+      const token = WORDS.find((name) => low.startsWith(name, i)) ?? low[i];
+      tokens.push(token);
+      i += token.length;
+    }
+    if (!tokens.some((t) => t.length > 1) && !/^[a-df-z]?e[a-df-z]?$/.test(low)) return run;
+    return tokens.join(" ");
+  });
+}
+
+export function normaliseMaths(input: string, options: { words?: boolean } = {}): string {
+  let text = fromLatex(input)
     .replace(/[−‒–—]/g, "-")
     .replace(/[×·⋅]/g, "*")
     .replace(/÷/g, "/")
-    .replace(/²/g, "^2")
-    .replace(/³/g, "^3")
+    .replace(/\*\*/g, "^")
+    // "x²", "cos²x", "x⁻¹": superscripts as powers.
+    .replace(/([⁻⁺]?)([⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, (_m, sign: string, digits: string) => {
+      const n = [...digits].map((c) => SUPER_DIGITS.indexOf(c)).join("");
+      return sign === "⁻" ? `^(-${n})` : `^${n}`;
+    })
+    // "arctan x" is atan(x).
+    .replace(/arc(sin|cos|tan)(?!h)/gi, "a$1");
+  if (options.words) text = splitWords(text);
+  text = functionPowers(modulus(text.replace(FN_INVERSE, "a$1")), options.words ? FN_POWER_EXPR : FN_POWER);
+  const out = text
     // Bracketed so a letter after it stays a product: "πr²" is pi times r², not "pir".
     .replace(/π/g, "(pi)")
-    .replace(/\*\*/g, "^")
     // A space before every root keeps "n√13" a product, not the word "nsqrt".
     .replace(/√\s*\(/g, " sqrt(")
     .replace(/√\s*([0-9.]+)/g, " sqrt($1)")
@@ -50,9 +193,10 @@ export function normaliseMaths(input: string): string {
     // A function written without brackets, as IB prints it: "ln2", "1 + ln 2",
     // "sin x", "2sinx", "ln x^2", "sin 2x". The argument is one number or one
     // letter (with its power or a following letter), so "ln2 + 1" is ln(2) + 1.
-    .replace(FN_NO_BRACKETS, (_m, name: string, arg: string) => `${name.toLowerCase()}(${arg})`)
+    .replace(options.words ? FN_NO_BRACKETS_EXPR : FN_NO_BRACKETS, (_m, name: string, arg: string) => `${name.toLowerCase()}(${arg})`)
     .replace(/\s+/g, " ")
     .trim();
+  return options.words ? reciprocals(out) : out;
 }
 
 function hasVar(node: Node): boolean {
@@ -113,6 +257,8 @@ const SUPER = "⁰¹²³⁴⁵⁶⁷⁸⁹";
 export function parseNumbers(raw: string): number[] | null {
   // "3.2 × 10⁻³": a superscript power of ten, as the science keys or a phone keyboard type it.
   const spaced = raw
+    // "22\,200": a LaTeX thin space between groups of three.
+    .replace(/(\d)\\,(?=\d{3}(?!\d))/g, "$1")
     // "250 000", "1 250 000": spaces (or thin spaces) between groups of three are thousands, not two numbers.
     .replace(/(\d)[ \u00a0\u2009\u202f](?=\d{3}(?!\d))/g, "$1")
     .replace(/(\d)[ \u00a0\u2009\u202f](?=\d{3}(?!\d))/g, "$1")
@@ -126,8 +272,9 @@ export function parseNumbers(raw: string): number[] | null {
     // Standard form as typed: "7.5e7", "7.5 x 10^7" (the parser would read e and x as letters).
     .replace(/(\d)e([+-]?\d+)/g, "$1*10^($2)")
     .replace(/(\d)\s*x\s*10\s*\^/g, "$1*10^");
-  const paren = /^\s*\((.*)\)\s*$/.exec(text);
-  if (paren && paren[1].includes(",")) text = paren[1];
+  // "(2, 3)" is a pair; "(pi), -(pi)" (from "π, -π") is two values whose first bracket closes early.
+  const whole = text.trim();
+  if (whole.startsWith("(") && closing(whole, 0) === whole.length - 1 && whole.includes(",")) text = whole.slice(1, -1);
 
   const pieces = text
     .split(/\s*(?:,|;|\bor\b|\band\b|&|\n)\s*/)
@@ -189,7 +336,9 @@ function countless(key: string): string {
 }
 
 /** The unit typed after the last figure of an answer, if any: "5 m/s" -> "m/s", and the answer before it. */
-function typedUnit(given: string): { unit: string; body: string } {
+function typedUnit(typed: string): { unit: string; body: string } {
+  // "4pi m": pi typed in letters is part of the value, as π is.
+  const given = typed.replace(/(?<![a-zA-Z])pi(?![a-zA-Z])/gi, "π");
   // "24/pi", "2e", "3pi": a value in exact form has no unit, even though it ends in letters.
   if (valueOf(normaliseMaths(given)) !== null) return { unit: "", body: given };
   // "3 cm^2", "3 cm2", "9.8 m s^-2": a power written straight after a unit belongs to the unit, so it
@@ -199,7 +348,7 @@ function typedUnit(given: string): { unit: string; body: string } {
       /^(?:e|x|sqrt|cbrt|root|log|ln|sin|cos|tan|pi)$/i.test(word) || !before ? whole : before + word + superscript(power ?? bare ?? ""));
   // "2.25 × 10⁶ cells per cm²": the number ends at the power of ten, not at the ² of the unit.
   const probe = raised.replace(/10\s*[⁻⁺]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, "10^(0)");
-  const tail = probe.replace(/^[\s\S]*[0-9)]/, "").trim();
+  const tail = probe.replace(/^[\s\S]*[0-9)π]/, "").trim();
   if (!tail || !/^[a-zA-Zµμ°Ω%/][\w/^()⁰¹²³⁴⁵⁶⁷⁸⁹⁻·\s°Ωµμ%-]*$/.test(tail)) return { unit: "", body: given };
   const trimmed = raised.trimEnd();
   return { unit: tail, body: trimmed.slice(0, trimmed.length - tail.length) };
@@ -274,9 +423,10 @@ export function markMcq(part: Part, given: string): { got: number; correct: bool
 
 /** Any lone letter but e is the variable: a student solving for t types t. */
 export function asExpression(input: string): string {
-  return normaliseMaths(input)
+  return normaliseMaths(input, { words: true })
     .toLowerCase()
-    .replace(/^\s*(?:[a-z]\s*\(\s*[a-z]\s*\)|[a-z])\s*=\s*/, "")
+    // "y =", "f(x) =", "f'(x) =", "dy/dx =": the left-hand side is not the answer.
+    .replace(/^\s*(?:[a-z]'*\s*\(\s*[a-z]\s*\)|d[a-z]\s*\/\s*d[a-z]|[a-z])\s*=\s*/, "")
     // A lone letter, even before a bracket ("n(n+3)"); function names are longer than one letter.
     .replace(/(?<![a-z])[a-df-z](?![a-z])/g, "x");
 }
@@ -323,7 +473,66 @@ function hasBracketedSum(node: Node): boolean {
   return false;
 }
 
-const SAMPLES = [-2.7, -1.3, -0.4, 0.6, 1.7, 2.9, 4.1];
+/** Sample points: both signs, with enough for x > 0 only (ln x) and for |x| ≤ 1/2 only (arcsin 2x). */
+const SAMPLES = [-3.6, -2.7, -1.3, -0.9, -0.7, -0.4, -0.15, 0.15, 0.3, 0.45, 0.6, 0.8, 1.2, 1.7, 2.3, 2.9, 3.5, 4.1, 5.3];
+
+/** "+ C", "+ c", "+ k", "+ const": a constant of integration typed at the end of an answer. */
+const CONSTANT_TERM = /\s*\+\s*(?:c|k|const(?:ant)?)\s*$/i;
+
+/** An answer without its trailing constant of integration, and whether it had one. */
+export function withoutConstant(text: string): { body: string; constant: boolean } {
+  const body = text.replace(CONSTANT_TERM, "");
+  return body !== text && body.trim() ? { body, constant: true } : { body: text, constant: false };
+}
+
+function hasCall(node: Node, name: string): boolean {
+  switch (node.type) {
+    case "call":
+      return node.name === name || hasCall(node.arg, name);
+    case "neg":
+      return hasCall(node.arg, name);
+    case "op":
+      return hasCall(node.left, name) || hasCall(node.right, name);
+    default:
+      return false;
+  }
+}
+
+/**
+ * Do two expressions agree at the sample points? Compared only where both are
+ * defined ("2 ln x" and "ln(x^2)" agree for x > 0), at four points or more and
+ * at half the points where the key is defined. A key with a modulus is not met
+ * by an answer that drops it and so loses half its domain ("ln x" for "ln|x|").
+ * `upToConstant`: an antiderivative, right when the difference is the same everywhere.
+ */
+function agree(student: Node, expected: Node, upToConstant: boolean): { ok: boolean; note: string | null } {
+  const no = { ok: false, note: null };
+  let compared = 0;
+  let keyDefined = 0;
+  let studentShort = false;
+  let offset: number | null = null;
+  for (const x of SAMPLES) {
+    const a = evaluate(student, x);
+    const b = evaluate(expected, x);
+    if (Number.isFinite(b)) keyDefined += 1;
+    if (!Number.isFinite(a) || !Number.isFinite(b)) {
+      if (Number.isFinite(b)) studentShort = true;
+      continue;
+    }
+    if (upToConstant) {
+      offset ??= a - b;
+      if (Math.abs(a - b - offset) > 1e-6 * Math.max(1, Math.abs(a), Math.abs(b))) return no;
+    } else if (Math.abs(a - b) > 1e-6 * Math.max(1, Math.abs(b))) {
+      return no;
+    }
+    compared += 1;
+  }
+  if (compared < 4 || compared * 2 < keyDefined) return no;
+  if (studentShort && hasCall(expected, "abs") && !hasCall(student, "abs")) {
+    return { ok: false, note: "Check the modulus: the answer needs |…| to hold for every x it is defined for." };
+  }
+  return { ok: true, note: null };
+}
 
 /**
  * A formula or equation. Full marks when right. A part worth 2 or more loses
@@ -345,33 +554,49 @@ export function markChem(part: Part, given: string): { got: number; correct: boo
   return { got: 0, correct: false, note: best.note };
 }
 
+/**
+ * An expression in x. With `constant` (an antiderivative), any answer that
+ * differs from the key by a constant is right, and "+ C" is expected: left out,
+ * a part worth 2 or more loses one mark, a 1-mark part keeps it with a note.
+ * Without `constant`, a "+ C" on an otherwise right answer scores nothing and
+ * says why: the question did not ask for an indefinite integral.
+ */
 export function markExpr(part: Part, given: string): { got: number; correct: boolean; note: string | null } {
   if (!given.trim() || !part.expr) return { got: 0, correct: false, note: null };
-  let student: Node;
-  let expected: Node;
-  try {
-    student = parse(asExpression(given));
-    expected = parse(asExpression(part.expr));
-  } catch {
+  const typed = withoutConstant(given);
+  const read = (text: string): Node | null => {
+    try {
+      return parse(asExpression(text));
+    } catch {
+      return null;
+    }
+  };
+  const expected = read(part.constant ? withoutConstant(part.expr).body : part.expr);
+  const student = read(part.constant && typed.constant ? typed.body : given);
+  if (!student || !expected) {
     return { got: 0, correct: false, note: "We could not read that expression. Check the brackets." };
   }
 
-  let compared = 0;
-  for (const x of SAMPLES) {
-    const a = evaluate(student, x);
-    const b = evaluate(expected, x);
-    if (!Number.isFinite(a) && !Number.isFinite(b)) continue;
-    if (!Number.isFinite(a) || !Number.isFinite(b)) return { got: 0, correct: false, note: null };
-    if (Math.abs(a - b) > 1e-6 * Math.max(1, Math.abs(b))) return { got: 0, correct: false, note: null };
-    compared += 1;
+  const match = agree(student, expected, part.constant === true);
+  if (!match.ok) {
+    if (!part.constant && typed.constant) {
+      const bare = read(typed.body);
+      if (bare && agree(bare, expected, false).ok) {
+        return { got: 0, correct: false, note: "No constant of integration here: this answer has no + C." };
+      }
+    }
+    return { got: 0, correct: false, note: match.note };
   }
-  if (compared < 4) return { got: 0, correct: false, note: null };
 
   if (part.form === "factorised" && !isProduct(student)) {
     return { got: 0, correct: false, note: "Equivalent, but not written as a product of factors." };
   }
   if (part.form === "expanded" && hasBracketedSum(student)) {
     return { got: 0, correct: false, note: "Equivalent, but the brackets are not multiplied out." };
+  }
+  if (part.constant && !typed.constant) {
+    const note = "Add the constant of integration: + C.";
+    return part.marks >= 2 ? { got: part.marks - 1, correct: false, note } : { got: part.marks, correct: true, note };
   }
   return { got: part.marks, correct: true, note: null };
 }
@@ -445,7 +670,10 @@ function expectedText(part: Part): string | null {
     return (part.answer ?? []).map((v) => (short(v) ? String(Number(v.toFixed(4))) : `≈ ${Number(v.toPrecision(3))}`)).join(", ");
   }
   if (part.kind === "mcq") return part.options?.[part.correct ?? -1] ?? null;
-  if (part.kind === "expr") return part.expr ?? null;
+  if (part.kind === "expr") {
+    if (!part.expr) return null;
+    return part.constant && !withoutConstant(part.expr).constant ? `${part.expr} + C` : part.expr;
+  }
   if (part.kind === "chem") return prettyChem((Array.isArray(part.chem) ? part.chem[0] : part.chem) ?? "") || null;
   return null;
 }
