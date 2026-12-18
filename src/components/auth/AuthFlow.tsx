@@ -15,6 +15,8 @@ import Link from "next/link";
 interface AuthFlowProps {
   initialAuthType: "login" | "signup";
   initialRole?: "student" | "tutor";
+  /** Why the person is back at sign-in, shown above the form (for example, signed in elsewhere). */
+  notice?: string;
 }
 
 const OAUTH_FAILURE: Record<string, string> = {
@@ -51,7 +53,7 @@ export function oauthFailureMessage(params: { get(name: string): string | null }
   return OAUTH_FAILURE[params.get("reason") ?? ""] ?? "Google sign-in did not complete. Please try again.";
 }
 
-export function AuthFlow({ initialAuthType, initialRole }: AuthFlowProps) {
+export function AuthFlow({ initialAuthType, initialRole, notice }: AuthFlowProps) {
   const searchParams = useSearchParams();
   // Login directly goes to form. Signup goes to role selection first, unless a role was preselected.
   const [authType, setAuthType] = useState<"login" | "signup">(initialAuthType);
@@ -288,6 +290,12 @@ export function AuthFlow({ initialAuthType, initialRole }: AuthFlowProps) {
                   <span className="shrink-0 px-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">or email</span>
                   <div className="flex-grow border-t border-border/40"></div>
                 </div>
+
+                {notice && !error && authType === "login" && (
+                  <div role="status" className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm font-medium text-amber-800 dark:text-amber-200">
+                    {notice}
+                  </div>
+                )}
 
                 {error && (
                   <div className="mb-4 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm font-medium text-destructive">
