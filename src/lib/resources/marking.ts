@@ -25,6 +25,9 @@ import {
  */
 
 /** What students actually type, made readable by the parser. */
+const FN_NO_BRACKETS =
+  /(?<![a-zA-Z])(asin|acos|atan|sinh|cosh|tanh|sin|cos|tan|ln|log|exp|abs)\s*((?:\d+(?:\.\d*)?|\.\d+)(?:\^\d+)?(?:pi(?![a-zA-Z])|[a-zA-Z](?![a-zA-Z(]))?|(?:pi|[a-zA-Z])(?![a-zA-Z(])(?:\^\d+)?)/gi;
+
 export function normaliseMaths(input: string): string {
   return input
     .replace(/[−‒–—]/g, "-")
@@ -44,6 +47,10 @@ export function normaliseMaths(input: string): string {
     .replace(/sqrt\s*([0-9.]+)/gi, "sqrt($1)")
     // Typed in letters: "nsqrt(13)", "2sqrt(x)".
     .replace(/([a-zA-Z0-9)])sqrt\(/g, "$1 sqrt(")
+    // A function written without brackets, as IB prints it: "ln2", "1 + ln 2",
+    // "sin x", "2sinx", "ln x^2", "sin 2x". The argument is one number or one
+    // letter (with its power or a following letter), so "ln2 + 1" is ln(2) + 1.
+    .replace(FN_NO_BRACKETS, (_m, name: string, arg: string) => `${name.toLowerCase()}(${arg})`)
     .replace(/\s+/g, " ")
     .trim();
 }
