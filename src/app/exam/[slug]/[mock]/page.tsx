@@ -61,6 +61,7 @@ export default async function ExamPage({ params }: Props) {
         code={studentCode(user.id)}
         backHref={`/student/resources/${slug}/?tab=mocks`}
         resume={resume}
+        subject={open.pool.subject}
       />
       <Watermark userId={user.id} name={name} />
     </div>

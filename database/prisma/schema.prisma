@@ -5333,6 +5333,10 @@ model ResQuestion {
   mock       String?
   /// Suites only: the MYP year the question belongs to (4 or 5); null for both years.
   year       Int?
+  /// Suites only (MYP maths): Extended-only. Hidden from holders of a Standard product of the pool.
+  extended   Boolean  @default(false)
+  /// Past-paper pattern id (src/lib/resources/patterns.ts), "m-pattern-table": the exam structure the question follows.
+  pattern    String?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
@@ -5391,6 +5395,9 @@ model ResOrder {
   payLinkId        String?
   payerEmail       String?
   payerName        String?
+  /// Standard to Extended maths for the difference: the Standard product upgraded from, and when that access ends (the Extended access ends then too).
+  upgradeFrom      String?
+  upgradeUntil     DateTime?
   paidAt           DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt

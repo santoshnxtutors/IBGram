@@ -93,10 +93,23 @@ export default async function ResourcePage({ params }: Props) {
     .filter((other) => other.slug !== item.slug)
     .sort((a, b) => Number(b.programme === item.programme) - Number(a.programme === item.programme))
     .slice(0, 3);
-  const included = item.kind === "pass" ? all.filter((other) => other.kind !== "pass") : [];
+  // The pass includes everything, a bundle the courses it lists.
+  const included =
+    item.kind === "pass"
+      ? all.filter((other) => other.kind !== "pass" && other.kind !== "bundle")
+      : item.kind === "bundle"
+        ? all.filter((other) => (d.includes ?? []).includes(other.slug))
+        : [];
+  // MYP maths is sold as Standard and Extended for the same years: point each to the other.
+  const yearsKey = (y: number[] | undefined) => [...(y ?? [])].sort().join("+");
+  const tierOf = (other: typeof item) => (other.details.tier === "standard" ? "standard" : "extended");
+  const counterpart =
+    item.kind === "suite" && item.subject === "Mathematics"
+      ? all.find((other) => other.kind === "suite" && other.subject === "Mathematics" && other.programme === item.programme && tierOf(other) !== tierOf(item) && yearsKey(other.details.years) === yearsKey(d.years))
+      : undefined;
   // The pass priced against its contents, per currency, from the same converted figures the singles show.
   const worth: Record<string, number> = {};
-  for (const code of item.kind === "pass" ? Object.keys(prices) : []) {
+  for (const code of item.kind === "pass" || item.kind === "bundle" ? Object.keys(prices) : []) {
     const amounts = included.map((other) => pricesBySlug[other.slug]?.[code]?.amount).filter((n): n is number => typeof n === "number");
     if (included.length > 0 && amounts.length === included.length) worth[code] = Math.round(amounts.reduce((sum, n) => sum + n, 0) * 100) / 100;
   }
@@ -208,11 +221,25 @@ export default async function ResourcePage({ params }: Props) {
             <Booklet
               kind={item.kind}
               code={item.kind === "pass" ? "All-access" : (item.code ?? item.programme)}
-              kindLabel={item.kind === "pass" ? `${included.length} resources` : (KIND_LABEL[item.kind] ?? item.kind)}
+              kindLabel={item.kind === "pass" ? `${included.length} resources` : item.kind === "bundle" ? `${included.length} courses` : (KIND_LABEL[item.kind] ?? item.kind)}
               className="mb-3 h-44 rounded-[1.25rem]"
             />
             <BuyCard slug={item.slug} askParent={`/student/resources/${item.slug}/#ask-parent`} accessDays={item.accessDays} prices={prices} options={options} worth={worth} />
-            {item.kind !== "pass" && (
+            {counterpart && (
+              <div className="mt-4 rounded-2xl border border-border bg-card p-4 text-[14px]">
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Standard or Extended?</p>
+                <p className="mt-1.5 text-foreground/85">
+                  {tierOf(item) === "standard"
+                    ? "This is Standard: every Standard topic, with Standard mocks and Level up papers. Taking Extended, or aiming for DP Maths AA? Extended has everything here plus the Extended-only topics and mocks."
+                    : "This is Extended: every topic, Extended-only ones included, with Extended mocks and Level up papers. Already bought Standard? Sign in and you pay only the difference to move up. Your school puts you in Standard? Standard costs less and shows only what you study."}
+                </p>
+                <a href={`/resources/${counterpart.slug}/`} className="mt-2 inline-block font-semibold text-primary underline-offset-4 hover:underline">
+                  See {counterpart.title.split(":")[0]}
+                </a>
+              </div>
+            )}
+            {/* Licences are per course (the teacher view follows one course), so not for the pass or a bundle. */}
+            {item.kind !== "pass" && item.kind !== "bundle" && (
               <div className="mt-4">
                 <TeamBuyCard slug={item.slug} singleUsd={item.priceUsd} overrides={item.details.licence ?? null} options={options} />
               </div>
@@ -256,7 +283,7 @@ export default async function ResourcePage({ params }: Props) {
             {d.outline && d.outline.length > 0 && (
               <>
                 <h3 className="mt-9 text-lg font-extrabold tracking-[-0.015em] text-foreground">
-                  {item.kind === "pass" ? "What it includes" : "Covered"}
+                  {item.kind === "pass" || item.kind === "bundle" ? "What it includes" : "Covered"}
                 </h3>
                 <ul className="mt-3 flex flex-wrap gap-2">
                   {d.outline.map((line) => (

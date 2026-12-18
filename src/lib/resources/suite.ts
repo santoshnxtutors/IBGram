@@ -15,27 +15,38 @@ import type { ProductDetails } from "./types";
  * so MYP 4 bought in Grade 9 and MYP 5 bought in Grade 10 add up to the
  * combo. Asked on every page and every action: years gate the server query,
  * never only the screen.
+ *
+ * Maths is also sold in two tiers from the same pool. A product with
+ * `details.tier: "standard"` opens everything but Extended-only topics,
+ * questions and mocks; any other product of the pool opens Extended. Tiers
+ * add up like years: Standard plus an Extended product is Extended.
  */
 
 export type OpenSuite = {
   /** The product in the URL. */
   product: { id: string; slug: string; kind: string; title: string; status: string; details: ProductDetails };
   /** The product that holds the questions and the tree (itself, for a combo). */
-  pool: { id: string; slug: string; title: string };
+  pool: { id: string; slug: string; title: string; subject: string | null };
   suite: SuiteContent;
   /** MYP years this student may open, sorted; empty means locked. */
   years: number[];
+  /** Whether Extended-only content is open: false for a holder of Standard products only. */
+  extended: boolean;
   /** The longest grant among the products that gave those years. */
   until: Date | null;
-  /** Every sibling product of this pool, for "Add MYP 5" upsells. */
-  family: { slug: string; title: string; years: number[]; held: boolean; status: string }[];
+  /** Every sibling product of this pool, for "Add MYP 5" and "Move to Extended" upsells. */
+  family: { slug: string; title: string; years: number[]; tier: "standard" | "extended"; held: boolean; status: string }[];
 };
 
-const pick = { id: true, slug: true, kind: true, title: true, status: true, details: true, content: true } as const;
+const pick = { id: true, slug: true, kind: true, title: true, status: true, details: true, content: true, subject: true } as const;
 
 function yearsOf(details: unknown): number[] {
   const years = (details as ProductDetails | null)?.years;
   return Array.isArray(years) ? years.filter((y) => y === 4 || y === 5) : [];
+}
+
+function tierOf(details: unknown): "standard" | "extended" {
+  return (details as ProductDetails | null)?.tier === "standard" ? "standard" : "extended";
 }
 
 function poolSlugOf(product: { slug: string; details: unknown }): string {
@@ -59,23 +70,27 @@ export async function openSuite(userId: string | null, slug: string): Promise<Op
   });
 
   const years = new Set<number>();
+  let extended = false;
   let until: Date | null | undefined;
   const family: OpenSuite["family"] = [];
   for (const sibling of siblings) {
     const grant: Grant | null = userId ? await accessTo(userId, sibling) : null;
     const own = yearsOf(sibling.details);
+    const tier = tierOf(sibling.details);
     if (grant) {
       own.forEach((y) => years.add(y));
+      if (tier === "extended") extended = true;
       if (until !== null) until = grant.until === null ? null : !until || grant.until > until ? grant.until : until;
     }
-    family.push({ slug: sibling.slug, title: sibling.title, years: own, held: !!grant, status: sibling.status });
+    family.push({ slug: sibling.slug, title: sibling.title, years: own, tier, held: !!grant, status: sibling.status });
   }
 
   return {
     product: { ...product, details: (product.details ?? {}) as ProductDetails },
-    pool: { id: pool.id, slug: pool.slug, title: pool.title },
+    pool: { id: pool.id, slug: pool.slug, title: pool.title, subject: pool.subject },
     suite: readSuite(pool.content),
     years: [...years].sort(),
+    extended,
     until: until ?? null,
     family,
   };

@@ -1,9 +1,13 @@
 "use client";
 
+import { useRef, useState } from "react";
 import { Check, Flag, Lightbulb, Loader2, Minus, X } from "lucide-react";
 
 import type { ViewPartResult, ViewQuestion, ViewResult } from "@/lib/resources/questions";
 
+import { formatChemInput } from "@/lib/resources/chem";
+
+import { MathKeys } from "./MathKeys";
 import { ReportMistake } from "./ReportMistake";
 import { Rich } from "./Rich";
 
@@ -20,6 +24,16 @@ export type PartAnswers = Record<string, string>;
 export type PartTicks = Record<string, number[]>;
 
 const LETTERS = "ABCDEF";
+
+/** Characters a reader sees in an option: tags and KaTeX's hidden MathML annotation left out. */
+function visibleLength(html: string): number {
+  return html
+    .replace(/<annotation[\s\S]*?<\/annotation>/g, "")
+    .replace(/<span class="katex-mathml">[\s\S]*?<\/math><\/span>/g, "")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&[a-z#0-9]+;/gi, "x")
+    .trim().length;
+}
 
 const field =
   "w-full rounded-[var(--ac-radius-sm)] border bg-[var(--ac-surface)] px-3.5 text-[15px] text-[var(--ac-ink)] outline-none transition-colors placeholder:text-[var(--ac-ink-3)] focus-visible:border-[var(--ac-navy-500)] focus-visible:ring-2 focus-visible:ring-[var(--ac-navy-500)]/25 disabled:opacity-80";
@@ -40,8 +54,11 @@ function PartInput({
   locked: boolean;
 }) {
   if (part.kind === "mcq" && part.optionsHtml) {
+    // Short options sit side by side; long ones keep a row each.
+    const longest = Math.max(...part.optionsHtml.map((h) => visibleLength(h)));
+    const cols = longest <= 12 ? "grid-cols-2 md:grid-cols-4" : longest <= 48 ? "sm:grid-cols-2" : "";
     return (
-      <fieldset className="grid gap-2">
+      <fieldset className={`grid gap-2 ${cols}`}>
         <legend className="sr-only">Options for {label}</legend>
         {part.optionsHtml.map((html, i) => (
           <label
@@ -67,44 +84,96 @@ function PartInput({
       </fieldset>
     );
   }
-  if (part.kind === "self") {
-    return (
-      <textarea
-        id={inputId}
-        aria-label={`Working for ${label}`}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        disabled={locked}
-        rows={4}
-        maxLength={400}
-        placeholder="Work it out here or on paper. After you check, tick the mark-scheme lines you earned."
-        className={`${field} rs-ruled min-h-28 py-2 leading-7`}
-        style={{ borderColor: "var(--ac-line-strong)" }}
-      />
-    );
-  }
+  return <TextPart inputId={inputId} label={label} part={part} value={value} onChange={onChange} locked={locked} />;
+}
+
+/**
+ * A typed answer (a number, an expression, or working to self-mark), with the
+ * maths keys under it while it is in use and a "Reads as" preview of what was
+ * typed. Working (self-marked) gets the keys, including Chemistry, but no
+ * preview: it is prose, not one expression.
+ */
+function TextPart({
+  inputId,
+  label,
+  part,
+  value,
+  onChange,
+  locked,
+}: {
+  inputId: string;
+  label: string;
+  part: ViewQuestion["parts"][number];
+  value: string;
+  onChange: (value: string) => void;
+  locked: boolean;
+}) {
+  const ref = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
+  const [inUse, setInUse] = useState(false);
+  const self = part.kind === "self";
   return (
-    <div className="flex min-w-0 items-center gap-2">
-      <input
-        id={inputId}
-        type="text"
-        aria-label={`Answer to ${label}`}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        disabled={locked}
-        autoComplete="off"
-        autoCapitalize="off"
-        spellCheck={false}
-        maxLength={400}
-        placeholder={part.kind === "expr" ? "e.g. (x - 2)(x + 3)" : "Your answer"}
-        className={`${field} h-11 min-w-0 flex-1 ${part.kind === "expr" ? "font-mono" : "tabular-nums"}`}
-        style={{ borderColor: "var(--ac-line-strong)" }}
-      />
-      {part.unit && (
-        <span className="shrink-0 text-sm font-semibold" style={{ color: "var(--ac-ink-2)" }}>
-          {part.unit}
-        </span>
+    <div
+      onFocus={() => setInUse(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setInUse(false);
+      }}
+    >
+      {self ? (
+        <textarea
+          ref={(el) => {
+            ref.current = el;
+          }}
+          id={inputId}
+          aria-label={`Working for ${label}`}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          disabled={locked}
+          rows={4}
+          maxLength={400}
+          placeholder="Work it out here or on paper. After you check, tick the mark-scheme lines you earned."
+          className={`${field} rs-ruled min-h-28 py-2 leading-7`}
+          style={{ borderColor: "var(--ac-line-strong)" }}
+        />
+      ) : (
+        <div className="flex min-w-0 items-center gap-2">
+          <input
+            ref={(el) => {
+              ref.current = el;
+            }}
+            id={inputId}
+            type="text"
+            aria-label={`Answer to ${label}`}
+            value={value}
+            onChange={(event) => {
+              if (part.kind !== "chem") return onChange(event.target.value);
+              // Chemistry formats as it is typed (H2O -> H₂O, -> -> →); keep the cursor where it was.
+              const el = event.target;
+              const raw = el.value;
+              const caret = el.selectionStart ?? raw.length;
+              const next = formatChemInput(raw);
+              onChange(next);
+              if (next !== raw) {
+                const at = caret >= raw.length ? next.length : Math.max(0, Math.min(next.length, caret + next.length - raw.length));
+                requestAnimationFrame(() => el.setSelectionRange(at, at));
+              }
+            }}
+            disabled={locked}
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            maxLength={400}
+            placeholder={part.kind === "expr" ? "e.g. (x - 2)(x + 3)" : part.kind === "chem" ? "e.g. 2H2 + O2 -> 2H2O, charges as Fe^3+" : "Your answer"}
+            className={`${field} h-11 min-w-0 flex-1 ${part.kind === "expr" || part.kind === "chem" ? "font-mono" : "tabular-nums"}`}
+            style={{ borderColor: "var(--ac-line-strong)" }}
+          />
+          {part.unit && (
+            <span className="shrink-0 text-sm font-semibold" style={{ color: "var(--ac-ink-2)" }}>
+              {part.unit}
+            </span>
+          )}
+        </div>
       )}
+      {!locked && <MathKeys field={ref} value={value} onChange={onChange} open={inUse} preview={!self} chem={part.kind === "chem"} />}
     </div>
   );
 }
@@ -113,11 +182,15 @@ function PartOutcome({
   r,
   ticked,
   onTick,
+  options,
 }: {
   r: ViewPartResult;
   ticked: number[];
   onTick?: (index: number, on: boolean) => void;
+  /** A multiple-choice part's options: the answer is stored as the option's index, shown as its letter. */
+  options?: string[];
 }) {
+  const choice = options && /^\d+$/.test(r.given.trim()) ? Number(r.given.trim()) : null;
   const full = r.got >= r.max;
   const tone = r.kind === "self" && r.got === 0 ? "plain" : full ? "ok" : r.got > 0 ? "warn" : "danger";
   const colours = {
@@ -146,7 +219,16 @@ function PartOutcome({
             <span className="font-semibold" style={{ color: "var(--ac-ink)" }}>
               You wrote:{" "}
             </span>
-            {r.given.trim() ? <span className="font-mono">{r.given}</span> : <em>nothing</em>}
+            {choice !== null && options?.[choice] !== undefined ? (
+              <span className="inline-flex items-baseline gap-1.5">
+                <span className="font-mono font-bold">{LETTERS[choice]}</span>
+                <Rich as="span" html={options[choice]} />
+              </span>
+            ) : r.given.trim() ? (
+              <span className="font-mono">{r.given}</span>
+            ) : (
+              <em>nothing</em>
+            )}
           </p>
         )}
         {r.note && <p style={{ color: "var(--ac-warn)" }}>{r.note}</p>}
@@ -335,6 +417,7 @@ export function QuestionCard({
                         r={outcome}
                         ticked={ticks?.[part.label] ?? []}
                         onTick={onTick ? (index, on) => onTick(part.label, index, on) : undefined}
+                        options={part.kind === "mcq" ? (part.optionsHtml ?? undefined) : undefined}
                       />
                     )}
                   </div>

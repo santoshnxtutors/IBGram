@@ -26,7 +26,7 @@
  * every page in the (dashboard) route group with a 500.
  */
 
-import type { ComponentType, KeyboardEvent, ReactNode } from "react";
+import { useEffect, useState, type ComponentType, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "@/components/dashboard/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
@@ -39,6 +39,8 @@ import {
   LogOut,
   MessageSquare,
   MoreHorizontal,
+  PanelLeftClose,
+  PanelLeftOpen,
   Receipt,
   UserPlus,
   UserRound,
@@ -184,7 +186,7 @@ function SignOut({ className }: { className?: string }) {
       )}
       style={{ color: "var(--ac-ink-2)" }}
     >
-      <LogOut className="size-5 shrink-0" /> Log out
+      <LogOut className="size-5 shrink-0" /> <span className="[html[data-ibg-rail=small]_&]:sr-only">Log out</span>
     </button>
   );
 }
@@ -246,6 +248,53 @@ function Initials({ name }: { name: string }) {
 }
 
 /** The 248px rail. Hidden under 768px, where the bottom tabs take over. */
+const RAIL_KEY = "ibg_rail_small";
+
+/**
+ * The side rail's slim mode: icons only, so pages get the width. It is a flag
+ * on <html> (data-ibg-rail="small"), so the rail and the page's left padding
+ * change together from plain CSS, and it is remembered on this device.
+ */
+function RailToggle() {
+  const [small, setSmall] = useState(false);
+  useEffect(() => {
+    let on = false;
+    try {
+      on = window.localStorage.getItem(RAIL_KEY) === "1";
+    } catch {
+      on = false;
+    }
+    document.documentElement.toggleAttribute("data-ibg-rail", on);
+    if (on) document.documentElement.setAttribute("data-ibg-rail", "small");
+    void Promise.resolve().then(() => setSmall(on));
+  }, []);
+  const flip = () => {
+    const on = !small;
+    setSmall(on);
+    if (on) document.documentElement.setAttribute("data-ibg-rail", "small");
+    else document.documentElement.removeAttribute("data-ibg-rail");
+    try {
+      window.localStorage.setItem(RAIL_KEY, on ? "1" : "0");
+    } catch {
+      /* private mode: lasts for this page */
+    }
+  };
+  const Icon = small ? PanelLeftOpen : PanelLeftClose;
+  return (
+    <button
+      type="button"
+      onClick={flip}
+      aria-pressed={small}
+      aria-label={small ? "Show the menu names" : "Make the menu slim"}
+      title={small ? "Expand menu" : "Collapse menu"}
+      className="grid size-9 shrink-0 place-items-center rounded-[var(--ac-radius-sm)] transition-colors hover:bg-[var(--ac-surface-2)]"
+      style={{ color: "var(--ac-ink-3)" }}
+    >
+      <Icon className="size-5" />
+    </button>
+  );
+}
+
 export function StudentSideRail({
   name,
   unread,
@@ -261,11 +310,14 @@ export function StudentSideRail({
   return (
     <nav
       aria-label="Student"
-      className="fixed inset-y-0 left-0 z-30 hidden w-62 flex-col border-r md:flex"
+      className="fixed inset-y-0 left-0 z-30 hidden w-62 flex-col border-r transition-[width] duration-200 md:flex [html[data-ibg-rail=small]_&]:w-[4.5rem] [html[data-ibg-focus]_&]:!hidden"
       style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface)" }}
     >
-      <div className="flex h-16 shrink-0 items-center px-5">
-        <Wordmark />
+      <div className="flex h-16 shrink-0 items-center gap-2 px-5 [html[data-ibg-rail=small]_&]:justify-center [html[data-ibg-rail=small]_&]:px-0">
+        <Wordmark className="[html[data-ibg-rail=small]_&]:hidden" />
+        <span className="ml-auto [html[data-ibg-rail=small]_&]:ml-0">
+          <RailToggle />
+        </span>
       </div>
 
       <div className="ac-scroll min-h-0 flex-1 overflow-y-auto px-3 pb-3 pt-2">
@@ -281,8 +333,9 @@ export function StudentSideRail({
                   aria-current={active ? "page" : undefined}
                   // Hovering fetches the page's data, so the click lands on a filled page, not a skeleton.
                   unstable_dynamicOnHover
+                  title={item.name}
                   className={cn(
-                    "group flex min-h-11 items-center gap-3 rounded-[var(--ac-radius-sm)] px-3 transition-colors",
+                    "group relative flex min-h-11 items-center gap-3 rounded-[var(--ac-radius-sm)] px-3 transition-colors [html[data-ibg-rail=small]_&]:justify-center [html[data-ibg-rail=small]_&]:px-0",
                     !active && "hover:bg-[var(--ac-surface-2)]",
                   )}
                   style={
@@ -294,9 +347,13 @@ export function StudentSideRail({
                   <item.icon
                     className={cn("size-5 shrink-0", active ? "text-[var(--ac-navy-500)]" : "text-[var(--ac-ink-3)]")}
                   />
-                  <span className={cn("min-w-0 flex-1 truncate", active ? "font-bold" : "font-semibold")}>{item.name}</span>
-                  {item.soon && <SoonTag />}
-                  {item.badge && <Badge count={unread} />}
+                  <span className={cn("min-w-0 flex-1 truncate [html[data-ibg-rail=small]_&]:sr-only", active ? "font-bold" : "font-semibold")}>{item.name}</span>
+                  {item.soon && (
+                    <span className="[html[data-ibg-rail=small]_&]:hidden">
+                      <SoonTag />
+                    </span>
+                  )}
+                  {item.badge && <Badge count={unread} className="[html[data-ibg-rail=small]_&]:absolute [html[data-ibg-rail=small]_&]:right-1 [html[data-ibg-rail=small]_&]:top-1" />}
                 </Link>
               </li>
             );
@@ -304,15 +361,16 @@ export function StudentSideRail({
         </ul>
       </div>
 
-      <div className="shrink-0 border-t p-3" style={{ borderColor: "var(--ac-line)" }}>
+      <div className="shrink-0 border-t p-3 [html[data-ibg-rail=small]_&]:p-2" style={{ borderColor: "var(--ac-line)" }}>
         {secondaryLinks(parentView).map((item) => (
           <Link
             key={item.href}
             href={hrefFor(item.href)}
-            className="flex min-h-11 items-center gap-3 rounded-[var(--ac-radius-sm)] px-3 font-semibold transition-colors hover:bg-[var(--ac-surface-2)]"
+            title={item.name}
+            className="flex min-h-11 items-center gap-3 rounded-[var(--ac-radius-sm)] px-3 font-semibold transition-colors hover:bg-[var(--ac-surface-2)] [html[data-ibg-rail=small]_&]:justify-center [html[data-ibg-rail=small]_&]:px-0"
             style={{ color: "var(--ac-ink-2)" }}
           >
-            <item.icon className="size-5 shrink-0" /> {item.name}
+            <item.icon className="size-5 shrink-0" /> <span className="[html[data-ibg-rail=small]_&]:sr-only">{item.name}</span>
           </Link>
         ))}
 
@@ -323,10 +381,11 @@ export function StudentSideRail({
         >
           <Link
             href={hrefFor("/student/account")}
-            className="flex min-h-12 items-center gap-3 rounded-[var(--ac-radius-sm)] px-2 transition-colors hover:bg-[var(--ac-surface-2)]"
+            title="Your account"
+            className="flex min-h-12 items-center gap-3 rounded-[var(--ac-radius-sm)] px-2 transition-colors hover:bg-[var(--ac-surface-2)] [html[data-ibg-rail=small]_&]:justify-center [html[data-ibg-rail=small]_&]:px-0"
           >
             <Initials name={name} />
-            <span className="min-w-0 flex-1">
+            <span className="min-w-0 flex-1 [html[data-ibg-rail=small]_&]:sr-only">
               <span className="block truncate font-bold" style={{ color: "var(--ac-ink)" }}>
                 {name}
               </span>
@@ -335,7 +394,7 @@ export function StudentSideRail({
               </span>
             </span>
           </Link>
-          <SignOut />
+          <SignOut className="[html[data-ibg-rail=small]_&]:justify-center [html[data-ibg-rail=small]_&]:px-0" />
         </div>
       </div>
     </nav>
@@ -350,13 +409,15 @@ export function StudentSideRail({
 function StudentPageHeader({
   name,
   bell,
+  column = COLUMN,
 }: {
   name: string;
   bell: { data: ShellNotifications | null; zone: string | null };
+  column?: string;
 }) {
   const hrefFor = useNavHref();
   return (
-    <div className={cn(COLUMN, "hidden h-14 items-center justify-end gap-2 md:flex")}>
+    <div className={cn(column, "hidden h-14 items-center justify-end gap-2 md:flex [html[data-ibg-focus]_&]:!hidden")}>
       <ShellBell data={bell.data} zone={bell.zone} panelId="student-notifications-header" />
       <Link
         href={hrefFor("/student/account")}
@@ -404,7 +465,7 @@ export function StudentBottomTabs({
   return (
     <nav
       aria-label="Student"
-      className="fixed inset-x-0 bottom-0 z-40 border-t md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t md:hidden [html[data-ibg-focus]_&]:hidden"
       style={{
         borderColor: "var(--ac-line)",
         background: "var(--ac-surface)",
@@ -552,7 +613,7 @@ function StudentMobileBar({ bell }: { bell: { data: ShellNotifications | null; z
     // block for the bell's full-screen click-catcher, and tapping outside the
     // open panel would stop closing it.
     <div
-      className="sticky top-0 z-30 flex h-[var(--ac-bar-h)] items-center gap-3 border-b px-4 md:hidden"
+      className="sticky top-0 z-30 flex h-[var(--ac-bar-h)] items-center gap-3 border-b px-4 md:hidden [html[data-ibg-focus]_&]:hidden"
       style={{ borderColor: "var(--ac-line)", background: "var(--ac-surface)" }}
     >
       <Wordmark />
@@ -573,6 +634,14 @@ const COLUMN =
   "w-full max-w-[920px] px-4 md:px-8 min-[1280px]:mx-auto min-[1280px]:max-w-[1100px] min-[1600px]:max-w-[1280px]";
 
 /**
+ * A course you own is a workspace, not a page to read: it takes the width the
+ * screen has (the questions, the topic list and the calculator all need it),
+ * up to a limit where lines would get too long to scan.
+ */
+const WIDE_COLUMN = "w-full px-4 md:px-6 min-[1280px]:mx-auto min-[1280px]:max-w-[1560px] min-[1280px]:px-8";
+const WIDE_PAGE = /^\/student\/resources\/[^/]+/;
+
+/**
  * The frame. `name` comes from the server layout, so the rail has a name on
  * the first paint instead of flashing a placeholder; so does `parentView`
  * (W2), which only the server can read.
@@ -589,6 +658,7 @@ export function StudentShell({
   const unread = useUnreadCount();
   // One read for both bells: only one of the two is visible at any width.
   const bell = useShellNotifications();
+  const column = WIDE_PAGE.test(usePathname() ?? "") ? WIDE_COLUMN : COLUMN;
 
   return (
     <div className={cn("student-ui min-h-screen", studentDisplay.variable)} style={{ background: "var(--ac-canvas)" }}>
@@ -596,9 +666,9 @@ export function StudentShell({
         Skip to content
       </a>
       <StudentSideRail name={name} unread={unread} parentView={parentView} />
-      <div className="md:pl-62">
+      <div className="transition-[padding] duration-200 md:pl-62 md:[html[data-ibg-rail=small]_&]:pl-[4.5rem] md:[html[data-ibg-focus]_&]:pl-0">
         <StudentMobileBar bell={bell} />
-        <StudentPageHeader name={name} bell={bell} />
+        <StudentPageHeader name={name} bell={bell} column={column} />
         {/**
          * `overflow-x-clip` contains the absolutely-positioned sr-only file
          * inputs the profile form uses, which otherwise stretch the page at
@@ -613,7 +683,7 @@ export function StudentShell({
         <main
           id="main"
           tabIndex={-1}
-          className={cn(COLUMN, "overflow-x-clip pt-5 outline-none md:pt-2")}
+          className={cn(column, "overflow-x-clip pt-5 outline-none md:pt-2")}
           style={{ paddingBottom: "calc(var(--student-tabs-h) + env(safe-area-inset-bottom) + 2.5rem)" }}
         >
           {children}

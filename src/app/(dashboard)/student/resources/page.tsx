@@ -30,6 +30,7 @@ const FIRST_STEP: Record<ResourceKind, string> = {
   toolkit: "Work through the criteria one by one, then estimate your mark.",
   planner: "Enter your exam dates and weekly hours, and the plan builds itself week by week.",
   pass: "Everything on the shelf is open to you.",
+  bundle: "Open any of its courses: each one is yours for as long as the bundle is.",
   suite: "Start on Home: it shows where you stand on each criterion and the one thing to practise next.",
 };
 

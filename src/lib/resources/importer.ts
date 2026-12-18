@@ -95,6 +95,13 @@ export async function importResources(
     if (q.mode === "paper") return tree.mocks.find((m) => m.key === q.mock)?.year ?? null;
     return q.topic ? (findTopic(tree, q.topic)?.topic.year ?? null) : null;
   };
+  // MYP maths: Extended-only when the question says so, or its topic or mock is Extended.
+  const extendedOf = (q: (typeof questions)[number]): boolean => {
+    if (q.extended === true) return true;
+    if (!tree) return false;
+    if (q.mode === "paper") return tree.mocks.find((m) => m.key === q.mock)?.tier === "extended";
+    return q.topic ? findTopic(tree, q.topic)?.topic.extended === true : false;
+  };
 
   // What this file replaces: the whole product, or one topic's / one mock's slice of a suite.
   const slice: Prisma.ResQuestionWhereInput = file.only?.topic
@@ -141,6 +148,8 @@ export async function importResources(
           skillPath: q.skillPath ?? null,
           mock: q.mock ?? null,
           year: yearOf(q),
+          extended: extendedOf(q),
+          pattern: q.pattern ?? null,
         };
         // New questions enter the review pipeline as drafts (RESOURCESADMINPLAN.md
         // §4.4: an import cannot publish). An existing question keeps its status,
@@ -155,7 +164,10 @@ export async function importResources(
       }
 
       const inFile = new Set(questions.map((q) => q.code));
-      const dropped = existing.filter((q) => !inFile.has(q.code));
+      // A suite's full file with no questions is its tree and price only: its questions live in
+      // the per-topic and per-mock files, so it must not retire them (that unpublished the bank).
+      const treeOnly = !partial && p.kind === "suite" && questions.length === 0;
+      const dropped = treeOnly ? [] : existing.filter((q) => !inFile.has(q.code));
       const retire = dropped.filter((q) => q._count.marks > 0).map((q) => q.id);
       const remove = dropped.filter((q) => q._count.marks === 0).map((q) => q.id);
       if (retire.length) await tx.resQuestion.updateMany({ where: { id: { in: retire } }, data: { status: "draft" } });

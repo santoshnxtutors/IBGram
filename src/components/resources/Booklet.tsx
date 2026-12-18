@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
  * card on the shelf shares one look. No hooks: server and client alike.
  */
 
-type Kind = "mock" | "practice" | "bank" | "toolkit" | "planner" | "pass" | string;
+type Kind = "mock" | "practice" | "bank" | "toolkit" | "planner" | "pass" | "bundle" | string;
 
 const bar = "h-1.5 rounded-full bg-[#dfe5f0]";
 
@@ -143,7 +143,7 @@ export function Booklet({
         <span className="truncate text-white">{code}</span>
         <span className="shrink-0 text-white/55">{kindLabel}</span>
       </div>
-      {kind === "pass" ? (
+      {kind === "pass" || kind === "bundle" ? (
         // Everything in one: a small sheet for each kind of resource, laid out like a desk.
         <div className="absolute inset-x-5 top-11 bottom-5 grid grid-cols-3 grid-rows-2 gap-2.5">
           {(["mock", "practice", "bank", "toolkit", "planner", "mock"] as const).map((art, i) => (
