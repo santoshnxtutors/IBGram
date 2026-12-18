@@ -144,6 +144,11 @@ export type Part = {
   /** expr: the expected expression in x. */
   expr?: string;
   form?: "factorised" | "expanded" | null;
+  /**
+   * expr: the key is an antiderivative. Any answer differing from it by a constant is right;
+   * "+ C" is expected, and leaving it out costs one mark on a part worth 2 or more.
+   */
+  constant?: boolean;
   /** chem: the expected formula or equation, or several accepted ones ("2H2 + O2 -> 2H2O"). Charges with ^ or superscripts. */
   chem?: string | string[];
   /** chem: state symbols must be right too. */

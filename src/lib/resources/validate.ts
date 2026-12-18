@@ -2,7 +2,7 @@ import { evaluate, parse } from "@/lib/studio/maths";
 
 import { balanceProblem, ChemError, parseChem } from "./chem";
 import { diagramErrors, hasDiagram } from "./diagram";
-import { asExpression, normaliseMaths, schemeItems, valueOf } from "./marking";
+import { asExpression, normaliseMaths, schemeItems, valueOf, withoutConstant } from "./marking";
 import { texErrors } from "./rich";
 import { findTopic, readSuite, skillLeavesOf, topicsOf, type SuiteContent } from "./suite-tree";
 import { isPattern } from "./patterns";
@@ -199,6 +199,20 @@ function partErrors(part: Part, where: string, dp = false): string[] {
         say(`expr does not parse: ${error instanceof Error ? error.message : ""}`);
       }
       if (part.form && part.form !== "factorised" && part.form !== "expanded") say("form is factorised or expanded");
+      if (part.constant !== undefined && typeof part.constant !== "boolean") say("constant is true or false");
+      if (part.constant) {
+        try {
+          // An antiderivative varies with x: a constant key would make every constant answer right.
+          const key = parse(asExpression(withoutConstant(part.expr ?? "").body));
+          const values = [-2.7, -1.3, 0.6, 1.7, 2.9].map((x) => evaluate(key, x)).filter(Number.isFinite);
+          if (values.every((v) => Math.abs(v - values[0]) < 1e-9)) say("constant: the key must vary with x");
+        } catch {
+          // Reported above.
+        }
+      } else if (/\+\s*C\s*$/.test(part.expr ?? "")) {
+        // Capital C only: "6 + k" is a key in the variable k.
+        say("expr ends in + C: set constant: true for an antiderivative, or drop the + C");
+      }
       if (part.scheme && schemeMarks !== part.marks) say(`scheme totals ${schemeMarks}, part is worth ${part.marks}`);
       break;
     }
@@ -230,6 +244,7 @@ function partErrors(part: Part, where: string, dp = false): string[] {
       say("kind is num, mcq, expr, chem or self");
   }
 
+  if (part.constant !== undefined && part.kind !== "expr") say("constant is for expr parts (an antiderivative)");
   if (part.display !== undefined && (typeof part.display !== "string" || part.display.length > 200)) {
     say("display is the answer as shown after Check: a string up to 200 characters");
   }
