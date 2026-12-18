@@ -292,8 +292,8 @@ export default async function ResourcePage({ params }: Props) {
                 <p className="mt-1.5 text-foreground/85">
                   {isDp(item.programme)
                     ? tierOf(item) === "standard"
-                      ? "This is SL: every SL topic, with SL mocks and Level Up papers. Taking HL? HL has everything here plus the AHL topics, Paper 3 and the Paper 3 studio, the Final Boss level and the HL mocks."
-                      : "This is HL: every topic, AHL included, with Paper 3, the Paper 3 studio and the HL mocks. Already bought SL? Sign in and you pay only the difference to move up. Taking SL? SL costs less and shows only what you study."
+                      ? "This is SL: every SL topic, from Tutorial up to Main Character. Taking HL? HL has everything here plus the AHL topics, Paper 3, the Paper 3 studio and the Final Boss level."
+                      : "This is HL: every topic, AHL included, with Paper 3, the Paper 3 studio and the Final Boss level. Already bought SL? Sign in and you pay only the difference to move up. Taking SL? SL costs less and shows only what you study."
                     : tierOf(item) === "standard"
                     ? `This is Standard: every Standard topic, with Standard mocks${levelUp}. Taking Extended, or aiming for DP Maths AA? Extended has everything here plus the Extended-only topics and mocks.`
                     : `This is Extended: every topic, Extended-only ones included, with Extended mocks${levelUp}. Already bought Standard? Sign in and you pay only the difference to move up. Your school puts you in Standard? Standard costs less and shows only what you study.`}
