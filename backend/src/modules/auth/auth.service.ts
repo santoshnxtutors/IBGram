@@ -137,7 +137,37 @@ export async function createSession(userId: string, req: Request) {
     },
   });
 
+  await endOtherStudentSessions(userId, session, req);
+
   return { token, session, ttlMs };
+}
+
+/**
+ * One device at a time for student (and parent) accounts, so a paid login
+ * cannot be shared round a class: the newest sign-in wins and every other
+ * live session of the account ends now. Tutors and staff keep several
+ * devices. The ended sessions are stamped with the new session's own
+ * creation time, which is how the login page can tell the person on the old
+ * device that their account was signed in elsewhere.
+ */
+export async function endOtherStudentSessions(userId: string, session: { id: string; createdAt: Date }, req: Request): Promise<number> {
+  const owner = await prisma.user.findUnique({ where: { id: userId }, select: { accountType: true } });
+  if (owner?.accountType !== "student") return 0;
+  const ended = await prisma.session.updateMany({
+    where: { userId, revokedAt: null, id: { not: session.id } },
+    data: { revokedAt: session.createdAt },
+  });
+  if (ended.count > 0) {
+    await writeAuditLog({
+      actorId: userId,
+      action: "session.superseded",
+      entityType: "Session",
+      entityId: session.id,
+      metadata: { ended: ended.count, reason: "one_device_for_students" },
+      req,
+    });
+  }
+  return ended.count;
 }
 
 export function setSessionCookie(res: Response, token: string, maxAgeMs: number): void {
