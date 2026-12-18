@@ -24,11 +24,11 @@ import type { ProductDetails } from "./types";
 
 export type OpenSuite = {
   /** The product in the URL. */
-  product: { id: string; slug: string; kind: string; title: string; status: string; details: ProductDetails };
+  product: { id: string; slug: string; kind: string; title: string; status: string; details: ProductDetails; programme: string; code: string | null };
   /** The product that holds the questions and the tree (itself, for a combo). */
-  pool: { id: string; slug: string; title: string; subject: string | null };
+  pool: { id: string; slug: string; title: string; subject: string | null; programme: string; code: string | null };
   suite: SuiteContent;
-  /** MYP years this student may open, sorted; empty means locked. */
+  /** Years this student may open (MYP 4–5, DP 1–2), sorted; empty means locked. */
   years: number[];
   /** Whether Extended-only content is open: false for a holder of Standard products only. */
   extended: boolean;
@@ -38,11 +38,12 @@ export type OpenSuite = {
   family: { slug: string; title: string; years: number[]; tier: "standard" | "extended"; held: boolean; status: string }[];
 };
 
-const pick = { id: true, slug: true, kind: true, title: true, status: true, details: true, content: true, subject: true } as const;
+const pick = { id: true, slug: true, kind: true, title: true, status: true, details: true, content: true, subject: true, programme: true, code: true } as const;
 
 function yearsOf(details: unknown): number[] {
   const years = (details as ProductDetails | null)?.years;
-  return Array.isArray(years) ? years.filter((y) => y === 4 || y === 5) : [];
+  // MYP years 4 and 5; DP years 1 and 2.
+  return Array.isArray(years) ? years.filter((y) => y === 4 || y === 5 || y === 1 || y === 2) : [];
 }
 
 function tierOf(details: unknown): "standard" | "extended" {
@@ -87,7 +88,7 @@ export async function openSuite(userId: string | null, slug: string): Promise<Op
 
   return {
     product: { ...product, details: (product.details ?? {}) as ProductDetails },
-    pool: { id: pool.id, slug: pool.slug, title: pool.title, subject: pool.subject },
+    pool: { id: pool.id, slug: pool.slug, title: pool.title, subject: pool.subject, programme: pool.programme, code: pool.code },
     suite: readSuite(pool.content),
     years: [...years].sort(),
     extended,

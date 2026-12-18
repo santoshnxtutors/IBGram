@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Check, Clock3, GripVertical, Loader2, LockKeyhole, RotateCcw } from "lucide-react";
 
 import {
@@ -12,7 +12,8 @@ import {
 import { studentButton } from "@/components/student";
 import type { RungState } from "@/lib/resources/marking";
 import type { ViewQuestion, ViewResult } from "@/lib/resources/questions";
-import { ANGLES, MYP_CRITERIA, RUNG5_MINUTES, UNLOCK_AT, type Answers, type Tally, type Ticks } from "@/lib/resources/types";
+import { labelsFor, type CourseLabels } from "@/lib/resources/programme";
+import { ANGLES, RUNG5_MINUTES, UNLOCK_AT, type Answers, type Tally, type Ticks } from "@/lib/resources/types";
 
 import { Paper } from "./Paper";
 import { QuestionCard } from "./QuestionCard";
@@ -38,7 +39,10 @@ type SetResult = { attemptId: string; score: number; max: number; byCriterion: T
 
 const LEVEL_BANDS = ["1–2", "3–4", "5–6", "7–8"];
 
-function levelsFrom(questions: ViewQuestion[], marks: Marks) {
+/** The course's words (MYP criteria A–D, or DP assessment objectives), for every tab of the bank. */
+const Labels = createContext<CourseLabels>(labelsFor("MYP"));
+
+function levelsFrom(questions: ViewQuestion[], marks: Marks, puzzleKey = "C") {
   const tally: Record<string, { got: number; max: number; tried: number }> = {};
   const add = (key: string, got: number, max: number) => {
     const row = (tally[key] ??= { got: 0, max: 0, tried: 0 });
@@ -50,7 +54,7 @@ function levelsFrom(questions: ViewQuestion[], marks: Marks) {
     const mark = marks[q.id];
     if (!mark || mark.max <= 0) continue;
     const share = mark.best / mark.max;
-    if (q.mode === "puzzle") add("C", share * 2, 2);
+    if (q.mode === "puzzle") add(puzzleKey, share * 2, 2);
     else for (const part of q.parts) add(part.criterion ?? q.criteria[0] ?? "A", share * part.marks, part.marks);
   }
   return tally;
@@ -108,6 +112,7 @@ export function Bank({
   puzzles,
   rungs: initialRungs,
   marks: initialMarks,
+  programme = null,
 }: {
   slug: string;
   title: string;
@@ -118,12 +123,15 @@ export function Bank({
   puzzles: ViewQuestion[];
   rungs: RungState[];
   marks: Marks;
+  /** The product's programme: "IB DP" names assessment objectives where MYP names criteria. */
+  programme?: string | null;
 }) {
+  const labels = useMemo(() => labelsFor(programme), [programme]);
   const [tab, setTab] = useState<Tab>("ladder");
   const [rungs, setRungs] = useState(initialRungs);
   const [marks, setMarks] = useState(initialMarks);
   const all = useMemo(() => [...ladder, ...mastery, ...puzzles], [ladder, mastery, puzzles]);
-  const levels = useMemo(() => levelsFrom(all, marks), [all, marks]);
+  const levels = useMemo(() => levelsFrom(all, marks, puzzleObjective(labels)), [all, marks, labels]);
 
   const keepBest = (results: ViewResult[]) =>
     setMarks((m) => {
@@ -139,18 +147,19 @@ export function Bank({
   ];
 
   return (
+    <Labels.Provider value={labels}>
     <div className="flex flex-col gap-5">
       <section className="st-card px-5 py-5 sm:px-6" aria-labelledby="levels-title">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="levels-title" className="st-h2">
-            Your level by criterion
+            Your level by {labels.objectiveWord}
           </h2>
           <p className="text-sm" style={{ color: "var(--ac-ink-3)" }}>
             From your best mark on each question you have tried.
           </p>
         </div>
         <ul className="mt-4 grid gap-3 @2xl:grid-cols-2 @5xl:grid-cols-4">
-          {Object.keys(MYP_CRITERIA).map((key) => {
+          {labels.objectives.map(({ key, name }) => {
             const row = levels[key];
             const share = row && row.max > 0 ? row.got / row.max : null;
             const level = share === null ? null : share < 0.25 ? 1 : share < 0.5 ? 2 : share < 0.75 ? 3 : 4;
@@ -161,14 +170,14 @@ export function Bank({
                     {key}
                   </span>
                   <span className="min-w-0 truncate text-sm font-semibold" style={{ color: "var(--ac-ink)" }}>
-                    {MYP_CRITERIA[key]}
+                    {name}
                   </span>
                 </p>
                 <p className="mt-1 text-sm" style={{ color: "var(--ac-ink-2)" }}>
                   {level ? (
                     <>
                       <span className="font-bold" style={{ color: "var(--ac-ink)" }}>
-                        Band {LEVEL_BANDS[level - 1]}
+                        {labels.dp ? `${Math.round((share ?? 0) * 100)}% of marks` : `Band ${LEVEL_BANDS[level - 1]}`}
                       </span>{" "}
                       · {row!.tried} {row!.tried === 1 ? "part" : "parts"}
                     </>
@@ -223,7 +232,13 @@ export function Bank({
         {tab === "puzzles" && <Puzzles slug={slug} questions={puzzles} marks={marks} setMarks={setMarks} />}
       </div>
     </div>
+    </Labels.Provider>
   );
+}
+
+/** Puzzles train communication: criterion C in MYP, AO3 in DP. */
+function puzzleObjective(labels: CourseLabels): string {
+  return labels.dp ? "AO3" : "C";
 }
 
 /* ── Ladder ──────────────────────────────────────────────────────── */
@@ -245,6 +260,7 @@ function Ladder({
   setRungs: (update: (r: RungState[]) => RungState[]) => void;
   keepBest: (results: ViewResult[]) => void;
 }) {
+  const labels = useContext(Labels);
   const firstOpen = [...rungs].reverse().find((r) => r.open && !r.passed) ?? rungs.find((r) => r.open) ?? rungs[0];
   const [rung, setRung] = useState(firstOpen?.rung ?? 1);
   const set = useSet(slug);
@@ -349,7 +365,7 @@ function Ladder({
                     <span className="sr-only">{r.passed ? ", passed" : r.open ? ", open" : ", locked"}</span>
                   </span>
                   <span className="block text-[13px] leading-snug" style={{ color: "var(--ac-ink-2)" }}>
-                    {r.name}
+                    {labels.dp ? labels.rungName(r.rung) : r.name}
                   </span>
                   <span className="mt-1 block font-mono text-xs" style={{ color: "var(--ac-ink-3)" }}>
                     {r.best !== null ? `Best ${Math.round(r.best * 100)}%` : r.open ? "Not tried" : `80% on rung ${r.rung - 1}`}
@@ -414,7 +430,7 @@ function Ladder({
               No questions on this rung yet.
             </p>
           ) : (
-            <Paper title={title} subtitle={`Rung ${rung} · ${state?.name ?? ""}`} licensee={licensee}>
+            <Paper title={title} subtitle={`Rung ${rung} · ${(labels.dp ? labels.rungName(rung) : state?.name) ?? ""}`} licensee={licensee}>
               {mine.map((q, i) => (
                 <QuestionCard
                   key={q.id}
@@ -434,7 +450,7 @@ function Ladder({
                   locked={set.busy || (left !== null && left <= 0)}
                   aside={
                     <p className="mb-2 font-mono text-[11px] font-semibold uppercase tracking-[0.1em]" style={{ color: "var(--ac-ink-3)" }}>
-                      Criteria {q.criteria.join(" + ")}
+                      {labels.dp ? q.criteria.join(" + ") : <>Criteria {q.criteria.join(" + ")}</>}
                     </p>
                   }
                 />
@@ -479,6 +495,7 @@ function Mastery({
   marks: Marks;
   keepBest: (results: ViewResult[]) => void;
 }) {
+  const labels = useContext(Labels);
   const areas = useMemo(() => {
     const keys = [...new Set(questions.map((q) => q.section ?? ""))].filter(Boolean);
     return keys.map((key) => ({ key, name: declared.find((a) => a.key === key)?.name ?? key }));
@@ -605,7 +622,7 @@ function Mastery({
                       {angle.name}
                     </span>
                     <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.1em]" style={{ color: "var(--ac-ink-3)" }}>
-                      Criterion {angle.criterion}
+                      {labels.dp ? labels.angleObjective[angle.key] : <>Criterion {angle.criterion}</>}
                     </span>
                   </p>
                 )
@@ -681,6 +698,7 @@ function Puzzle({
   solvedBefore: boolean;
   onSolved: () => void;
 }) {
+  const labels = useContext(Labels);
   const [tiles, setTiles] = useState(q.tiles ?? []);
   const [state, setState] = useState<{ solved: boolean; inPlace: number; total: number } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -719,7 +737,7 @@ function Puzzle({
             {number}
           </span>
           <span className="truncate font-mono text-[11px] font-semibold uppercase tracking-[0.1em]" style={{ color: "var(--ac-ink-3)" }}>
-            Put the steps in order · Criterion C
+            {labels.dp ? "Put the steps in order · AO3" : "Put the steps in order · Criterion C"}
           </span>
         </h3>
         {(solved || solvedBefore) && (
@@ -794,7 +812,7 @@ function Puzzle({
           )}
           {solved && (
             <span className="text-sm font-semibold" style={{ color: "var(--ac-ok)" }}>
-              That is the order. {already ? "" : "2 marks towards Criterion C."}
+              That is the order. {already ? "" : labels.dp ? "2 marks towards AO3." : "2 marks towards Criterion C."}
             </span>
           )}
           {error && (

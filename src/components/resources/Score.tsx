@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 
-import { MYP_CRITERIA, type Tally } from "@/lib/resources/types";
+import { DP_OBJECTIVES, MYP_CRITERIA, type Tally } from "@/lib/resources/types";
+
+/** MYP criteria A–D and DP assessment objectives AO1–AO6 never share a key, so one lookup names both. */
+const NAMED: Record<string, string> = { ...MYP_CRITERIA, ...DP_OBJECTIVES };
 
 /**
  * The result of a sitting: the score, large, and where the marks went. The
@@ -58,9 +61,9 @@ export function ScoreHead({
 export function Breakdown({ tally, title = "Where the marks went" }: { tally: Tally; title?: string }) {
   const rows = Object.entries(tally)
     .filter(([, v]) => v.max > 0)
-    .map(([key, v]) => ({ key, name: MYP_CRITERIA[key] ? `${key} · ${MYP_CRITERIA[key]}` : key, ...v, share: v.got / v.max }));
+    .map(([key, v]) => ({ key, name: NAMED[key] ? `${key} · ${NAMED[key]}` : key, ...v, share: v.got / v.max }));
   if (rows.length < 2) return null;
-  const criteria = rows.every((r) => MYP_CRITERIA[r.key]);
+  const criteria = rows.every((r) => NAMED[r.key]);
   if (criteria) rows.sort((a, b) => a.key.localeCompare(b.key));
   else rows.sort((a, b) => b.max - a.max);
   const weakest = rows.filter((r) => r.max >= 3).sort((a, b) => a.share - b.share)[0];

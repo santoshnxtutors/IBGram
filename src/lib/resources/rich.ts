@@ -1,9 +1,12 @@
 import katex from "katex";
 
+import { DIAGRAM_LIMITS, readDiagram, renderDiagram, replaceDiagrams, type DiagramBlock } from "./diagram";
+
 /**
  * Question text to HTML, on the server: `$…$` inline maths, `$$…$$` display
  * maths, `**bold**`, "- " lists, "1. " lists, pipe tables, blank-line
- * paragraphs. `\$` is a literal dollar sign (money questions).
+ * paragraphs, and ```diagram blocks (JSON drawn as SVG by `./diagram`).
+ * `\$` is a literal dollar sign (money questions).
  *
  * KaTeX runs here, never in the browser, so the maths costs the reader no
  * JavaScript; its MathML output is what a screen reader announces. Everything
@@ -57,13 +60,63 @@ function table(lines: string[]): string {
     .join("")}</tbody></table></div>`;
 }
 
-/** Paragraphs, lists and tables. */
+const FIGURE = "\u0001";
+const SLOT = /^\u0001(\d+)\u0001$/;
+
+/**
+ * Drawn diagrams by block text. Questions are drawn on every bank, rung and mock
+ * load, and the same few hundred diagrams come back again and again.
+ */
+const drawn = new Map<string, string>();
+const DRAWN_MAX = 500;
+
+/** A diagram block as HTML; a broken one is a short note, never a thrown error. */
+function figure(block: DiagramBlock): string {
+  const key = `${block.closed ? "1" : "0"}${block.body}`;
+  const hit = drawn.get(key);
+  if (hit !== undefined) return hit;
+  const html = drawFigure(block);
+  if (drawn.size >= DRAWN_MAX) drawn.delete(drawn.keys().next().value as string);
+  drawn.set(key, html);
+  return html;
+}
+
+function drawFigure(block: DiagramBlock): string {
+  const read = block.closed ? readDiagram(block.body) : { errors: ["no closing ``` line"] };
+  let svg = "";
+  let problem = "errors" in read ? read.errors[0] : "";
+  if ("spec" in read) {
+    try {
+      svg = renderDiagram(read.spec);
+    } catch (error) {
+      problem = error instanceof Error ? error.message : "it will not draw";
+    }
+  }
+  if (!svg || !("spec" in read)) {
+    return `<div class="rs-diagram rs-diagram-error"><p>Diagram could not be drawn: ${escapeHtml(problem.slice(0, 160))}</p></div>`;
+  }
+  const caption = read.spec.caption?.trim() ? `<p class="rs-diagram-caption">${escapeHtml(read.spec.caption.trim())}</p>` : "";
+  return `<div class="rs-diagram rs-diagram-${read.spec.width ?? "medium"}">${svg}${caption}</div>`;
+}
+
+/** Paragraphs, lists, tables and diagrams. */
 export function renderRich(text: string): string {
-  return text
-    .replace(/\r\n/g, "\n")
+  // Diagrams first: their JSON may hold blank lines, and none of it is prose.
+  const figures: string[] = [];
+  const source = replaceDiagrams(text.replace(/\r\n/g, "\n").replaceAll(FIGURE, ""), (block, i) => {
+    figures.push(
+      i < DIAGRAM_LIMITS.perText
+        ? figure(block)
+        : `<div class="rs-diagram rs-diagram-error"><p>Diagram could not be drawn: more than ${DIAGRAM_LIMITS.perText} diagrams in one text</p></div>`,
+    );
+    return `\n\n${FIGURE}${figures.length - 1}${FIGURE}\n\n`;
+  });
+  return source
     .trim()
     .split(/\n{2,}/)
     .map((block) => {
+      const slot = SLOT.exec(block.trim());
+      if (slot) return figures[Number(slot[1])];
       const lines = block.split("\n").filter((line) => line.trim());
       if (lines.length === 0) return "";
       if (lines.every((line) => /^\s*\|.*\|\s*$/.test(line))) return table(lines);
@@ -80,7 +133,10 @@ export function renderRich(text: string): string {
 
 /** Plain text for meta tags and JSON-LD: maths kept as written, markup dropped. */
 export function plainText(text: string): string {
-  return text
+  return replaceDiagrams(text, (block) => {
+    const read = block.closed ? readDiagram(block.body) : null;
+    return read && "spec" in read ? ` Diagram: ${read.spec.alt} ` : " ";
+  })
     .replace(/\\\$/g, DOLLAR)
     .replace(/\$\$?([^$]+?)\$\$?/g, "$1")
     .replace(/\\(?:frac)\{([^}]*)\}\{([^}]*)\}/g, "$1/$2")
@@ -95,10 +151,10 @@ export function plainText(text: string): string {
     .trim();
 }
 
-/** LaTeX that will not render, and unbalanced dollars, for the importer. */
+/** LaTeX that will not render, and unbalanced dollars, for the importer. Diagram blocks are checked by `diagramErrors`. */
 export function texErrors(text: string): string[] {
   const errors: string[] = [];
-  const source = text.replace(/\\\$/g, DOLLAR);
+  const source = replaceDiagrams(text, () => "").replace(/\\\$/g, DOLLAR);
   const stripped = source.replace(MATH, "");
   if (stripped.includes("$")) errors.push(`Unbalanced $ in: ${text.slice(0, 80)}`);
   for (const match of source.matchAll(MATH)) {

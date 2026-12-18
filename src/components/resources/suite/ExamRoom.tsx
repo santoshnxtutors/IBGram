@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { Atom, Calculator, ChevronLeft, ChevronRight, Flag, Loader2, NotebookPen, Send, Sigma, X } from "lucide-react";
+import { Atom, Calculator, ChevronLeft, ChevronRight, Flag, LineChart, Loader2, NotebookPen, Send, Sigma, X } from "lucide-react";
 
 import { saveTicksAction } from "@/app/(dashboard)/student/resources/actions";
 import { saveMockAction, startMockAction, submitMockAction } from "@/app/(dashboard)/student/resources/suite-actions";
 import { groupByTask, isTaskPaper, taskOf, type ExamTask } from "@/lib/resources/exam-tasks";
+import { dpExamIntro, labelsFor, paperOfMock, paperRules, sectionOf, type CourseLabels, type DpCourse, type PaperRules } from "@/lib/resources/programme";
 import { profileFor } from "@/lib/resources/subjects";
 import type { ViewQuestion, ViewResult } from "@/lib/resources/questions";
 import type { Answers, Tally } from "@/lib/resources/types";
@@ -14,6 +15,7 @@ import type { Answers, Tally } from "@/lib/resources/types";
 import { QuestionCard, type PartTicks } from "../QuestionCard";
 import { FloatingCalculator } from "../FloatingCalculator";
 import { FormulaBooklet } from "../FormulaBooklet";
+import { GraphTool } from "../GraphTool";
 import { PeriodicTable } from "../PeriodicTable";
 import { SubjectProvider } from "../SubjectContext";
 import { Bar, button, CRITERION_COLOUR, CriterionChip } from "./parts";
@@ -24,9 +26,34 @@ import { Bar, button, CRITERION_COLOUR, CriterionChip } from "./parts";
  * real exam gives (a scientific calculator, the formula booklet, rough
  * notes; no graphing calculator), a review screen, then results by task and
  * criterion. Answers autosave; a refresh resumes where the student was.
+ *
+ * A DP paper (programme "IB DP") follows the DP rules instead: Section A then
+ * Section B (Papers 1 and 2), no calculator on AA Paper 1 and the graph tool
+ * with the calculator on every other paper, results by assessment objective.
  */
 
 type Live = { id: string; endsAt: number; questions: ViewQuestion[]; answers: Answers; flags: string[] };
+/** One block of the question navigator: an MYP task or a DP section. */
+type NavGroup = { key: string; title: string; about: string; tip: string; marks: number; items: { question: ViewQuestion; index: number }[] };
+
+/** A DP paper's Section A (short questions) then Section B (long), when every question names its section in order; else null. */
+function sectionGroups(questions: ViewQuestion[]): NavGroup[] | null {
+  const tags = questions.map((q) => sectionOf(q.section));
+  if (tags.length === 0 || tags.some((t) => !t) || tags.some((t, i) => i > 0 && t! < tags[i - 1]!)) return null;
+  const groups: NavGroup[] = [];
+  questions.forEach((question, index) => {
+    const tag = tags[index]!;
+    let group = groups.find((g) => g.key === tag);
+    if (!group) {
+      const about = tag === "A" ? "Short questions" : "Long questions";
+      group = { key: tag, title: `Section ${tag}`, about, tip: `Section ${tag} · ${about.toLowerCase()}`, marks: 0, items: [] };
+      groups.push(group);
+    }
+    group.marks += question.marks;
+    group.items.push({ question, index });
+  });
+  return groups;
+}
 type Marked = { attemptId: string; score: number; max: number; byCriterion: Tally; results: ViewResult[] };
 
 export function ExamRoom({
@@ -39,8 +66,14 @@ export function ExamRoom({
   backHref,
   resume,
   subject = null,
+  programme = null,
+  course = null,
 }: {
   subject?: string | null;
+  /** The pool's programme: "IB DP" sits the paper by DP rules. */
+  programme?: string | null;
+  /** DP maths: AA or AI, for the Paper 1 calculator rule. */
+  course?: DpCourse | null;
   slug: string;
   mockKey: string;
   title: string;
@@ -63,6 +96,9 @@ export function ExamRoom({
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const profile = profileFor(subject);
+  const labels = labelsFor(programme, { subject });
+  // DP: the paper's rules (calculator, sections) from its key; an unmarked key is sat as Paper 1.
+  const rules = labels.dp ? paperRules(course, paperOfMock(mockKey) ?? "P1") : null;
 
   const begin = (data: NonNullable<typeof resume>) => {
     setOffset(new Date(data.now).getTime() - Date.now());
@@ -78,6 +114,13 @@ export function ExamRoom({
           <p className="mt-1 text-[#41506b]">
             Candidate {candidate} · {code}
           </p>
+          {rules ? (
+            <ul className="mt-6 flex list-disc flex-col gap-2 pl-5 text-[#0b1530]">
+              {dpExamIntro(rules, minutes).map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          ) : (
           <ul className="mt-6 flex list-disc flex-col gap-2 pl-5 text-[#0b1530]">
             <li>You have {minutes} minutes. The clock starts when you press Begin and does not stop, even if you close the page.</li>
             {minutes >= 100 && (
@@ -99,6 +142,7 @@ export function ExamRoom({
             <li>Give exact answers or answers correct to three significant figures unless a question says otherwise. Flag any question to come back to it.</li>
             <li>Your work saves itself every few seconds. When time runs out, what you have saved is marked.</li>
           </ul>
+          )}
           {error && (
             <p role="alert" className="mt-5 rounded-xl bg-[#fdecea] px-4 py-3 font-semibold text-[#b42318]">
               {error}
@@ -129,14 +173,41 @@ export function ExamRoom({
   }
   return (
     <SubjectProvider value={profile.subject}>
-      <Room slug={slug} title={title} candidate={candidate} code={code} backHref={backHref} live={live} offset={offset} subject={profile.subject} />
+      <Room slug={slug} title={title} candidate={candidate} code={code} backHref={backHref} live={live} offset={offset} subject={profile.subject} labels={labels} rules={rules} />
     </SubjectProvider>
   );
 }
 
-function Room({ slug, title, candidate, code, backHref, live, offset, subject }: { slug: string; title: string; candidate: string; code: string; backHref: string; live: Live; offset: number; subject: string }) {
+function Room({
+  slug,
+  title,
+  candidate,
+  code,
+  backHref,
+  live,
+  offset,
+  subject,
+  labels,
+  rules,
+}: {
+  slug: string;
+  title: string;
+  candidate: string;
+  code: string;
+  backHref: string;
+  live: Live;
+  offset: number;
+  subject: string;
+  labels: CourseLabels;
+  /** DP: the paper's rules; null for MYP. */
+  rules: PaperRules | null;
+}) {
   const { questions } = live;
   const profile = profileFor(subject);
+  // MYP gives a scientific calculator; DP gives the graph tool and calculator, or nothing on AA Paper 1.
+  const calculator = !rules || rules.calculator;
+  const [graph, setGraph] = useState(false);
+  const toggleGraph = useCallback(() => setGraph((g) => !g), []);
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Answers>(live.answers);
   const [flags, setFlags] = useState<Set<string>>(new Set(live.flags));
@@ -211,13 +282,25 @@ function Room({ slug, title, candidate, code, backHref, live, offset, subject }:
   }, [left, marked, submit]);
 
   const groups = useMemo(() => groupByTask(questions, profile), [questions, profile]);
-  const byTask = isTaskPaper(groups);
+  // DP papers have sections, not MYP tasks.
+  const byTask = !rules && isTaskPaper(groups);
+  const sections = useMemo(() => (rules?.sections ? sectionGroups(questions) : null), [rules, questions]);
+  const nav: NavGroup[] | null = byTask
+    ? groups.map((g) => ({
+        key: String(g.task),
+        title: `Task ${g.task}`,
+        about: profile.tasks[g.task as ExamTask].name,
+        tip: `${profile.tasks[g.task as ExamTask].name} · ${profile.tasks[g.task as ExamTask].criteria}`,
+        marks: g.marks,
+        items: g.items,
+      }))
+    : sections;
   const answeredIds = useMemo(
     () => new Set(questions.filter((q) => q.parts.some((p) => (answers[q.id]?.[p.label] ?? "").trim())).map((q) => q.id)),
     [questions, answers],
   );
 
-  if (marked) return <Results profile={profile} slug={slug} title={title} backHref={backHref} questions={questions} answers={answers} marked={marked} setMarked={setMarked} ticks={ticks} setTicks={setTicks} />;
+  if (marked) return <Results labels={labels} dp={!!rules} profile={profile} slug={slug} title={title} backHref={backHref} questions={questions} answers={answers} marked={marked} setMarked={setMarked} ticks={ticks} setTicks={setTicks} />;
 
   const q = questions[index];
   const h = Math.floor(left / 3600);
@@ -254,10 +337,17 @@ function Room({ slug, title, candidate, code, backHref, live, offset, subject }:
         <span className="hidden text-xs text-[#c7dcf5] sm:inline" aria-live="polite">
           {saved ? `Saved ${saved}` : "Autosave on"}
         </span>
+        {calculator && (
         <button type="button" aria-pressed={calc} className={topBtn(calc)} onClick={() => setCalc((c) => !c)}>
           <Calculator aria-hidden className="size-4" /> Calculator
         </button>
-        {!profile.science && (
+        )}
+        {rules?.calculator && (
+          <button type="button" aria-pressed={graph} className={topBtn(graph)} onClick={toggleGraph}>
+            <LineChart aria-hidden className="size-4" /> Graph
+          </button>
+        )}
+        {!profile.science && !rules && (
           <button type="button" aria-pressed={formulae} className={topBtn(formulae)} onClick={toggleFormulae}>
             <Sigma aria-hidden className="size-4" /> Formulae
           </button>
@@ -283,15 +373,15 @@ function Room({ slug, title, candidate, code, backHref, live, offset, subject }:
         <nav aria-label="Questions" className="lg:sticky lg:top-20 lg:self-start">
           <div className="rounded-2xl border border-[#e3eaf3] bg-white p-3">
             <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#5d6b85]">Questions</p>
-            {(byTask ? groups : [{ task: 0, marks: 0, items: questions.map((question, index) => ({ question, index })) }]).map((g) => (
-            <div key={g.task} className={byTask ? "mb-2.5" : ""}>
-            {byTask && (
-              <div className="mb-1.5" title={`${profile.tasks[g.task as ExamTask].name} · ${profile.tasks[g.task as ExamTask].criteria}`}>
+            {(nav ?? [{ key: "0", title: "", about: "", tip: "", marks: 0, items: questions.map((question, index) => ({ question, index })) }]).map((g) => (
+            <div key={g.key} className={nav ? "mb-2.5" : ""}>
+            {nav && (
+              <div className="mb-1.5" title={g.tip}>
                 <p className="flex items-baseline justify-between gap-2 text-xs font-bold text-[#0b1530]">
-                  <span className="whitespace-nowrap">Task {g.task}</span>
+                  <span className="whitespace-nowrap">{g.title}</span>
                   <span className="whitespace-nowrap font-mono text-[11px] font-medium text-[#5d6b85]">{g.marks} marks</span>
                 </p>
-                <p className="truncate text-[11px] leading-tight text-[#5d6b85]">{profile.tasks[g.task as ExamTask].name}</p>
+                <p className="truncate text-[11px] leading-tight text-[#5d6b85]">{g.about}</p>
               </div>
             )}
             <div className="grid grid-cols-6 gap-1.5 lg:grid-cols-4">
@@ -384,6 +474,7 @@ function Room({ slug, title, candidate, code, backHref, live, offset, subject }:
                     <button type="button" onClick={() => go(i)} className="flex w-full items-center gap-3 rounded-xl border border-[#e3eaf3] px-4 py-2.5 text-left hover:bg-[#f4f8fe]">
                       <span className="font-mono font-bold text-[#0b1530]">Q{i + 1}</span>
                       {byTask && <span className="font-mono text-xs text-[#5d6b85]">Task {taskOf(x, profile)}</span>}
+                      {sections && <span className="font-mono text-xs text-[#5d6b85]">{`Section ${sectionOf(x.section)}`}</span>}
                       <span className={`text-sm ${answeredIds.has(x.id) ? "text-[#0f7a6e]" : "text-[#b42318]"}`}>{answeredIds.has(x.id) ? "Answered" : "Not answered"}</span>
                       {flags.has(x.id) && <span className="ml-auto text-sm font-semibold text-[#b25a05]">Flagged</span>}
                     </button>
@@ -402,8 +493,9 @@ function Room({ slug, title, candidate, code, backHref, live, offset, subject }:
           )}
         </main>
 
-        <FloatingCalculator open={calc} onClose={() => setCalc(false)} onToggle={toggleCalc} exam />
-        {!profile.science && <FormulaBooklet open={formulae} onClose={() => setFormulae(false)} onToggle={toggleFormulae} />}
+        {calculator && <FloatingCalculator open={calc} onClose={() => setCalc(false)} onToggle={toggleCalc} exam />}
+        {rules?.calculator && <GraphTool open={graph} onClose={() => setGraph(false)} onToggle={toggleGraph} />}
+        {!profile.science && !rules && <FormulaBooklet open={formulae} onClose={() => setFormulae(false)} onToggle={toggleFormulae} />}
         {profile.science && <PeriodicTable open={table} onClose={() => setTable(false)} onToggle={toggleTable} />}
         {notesOpen && (
           <aside className="flex flex-col gap-4 xl:sticky xl:top-20 xl:w-[22rem] xl:self-start">
@@ -428,6 +520,8 @@ function Room({ slug, title, candidate, code, backHref, live, offset, subject }:
 }
 
 function Results({
+  labels,
+  dp,
   profile,
   slug,
   title,
@@ -439,6 +533,9 @@ function Results({
   ticks,
   setTicks,
 }: {
+  labels: CourseLabels;
+  /** DP: results by assessment objective only (no MYP tasks). */
+  dp: boolean;
   profile: ReturnType<typeof profileFor>;
   slug: string;
   title: string;
@@ -455,7 +552,7 @@ function Results({
   const hasSelf = questions.some((q) => q.parts.some((p) => p.kind === "self"));
   const pct = marked.max ? Math.round((marked.score / marked.max) * 100) : 0;
   const groups = groupByTask(questions, profile);
-  const tasks = isTaskPaper(groups)
+  const tasks = !dp && isTaskPaper(groups)
     ? groups.map((g) => {
         const got = g.items.reduce((sum, { question }) => sum + (byId.get(question.id)?.got ?? 0), 0);
         return { task: g.task, got, max: g.marks };
@@ -474,9 +571,9 @@ function Results({
               <span className="ml-3 text-xl text-[#c7dcf5]">{pct}%</span>
             </p>
           </div>
-          <div className="grid gap-4 px-6 py-5 sm:grid-cols-4">
+          <div className={`grid gap-4 px-6 py-5 ${dp ? "sm:grid-cols-3" : "sm:grid-cols-4"}`}>
             {Object.entries(marked.byCriterion)
-              .filter(([k]) => /^[A-D]$/.test(k))
+              .filter(([k]) => labels.isObjective(k))
               .map(([k, v]) => (
                 <div key={k}>
                   <div className="mb-1.5 flex items-center justify-between">
@@ -485,7 +582,7 @@ function Results({
                       {v.got}/{v.max}
                     </span>
                   </div>
-                  <Bar value={v.max ? v.got / v.max : 0} colour={CRITERION_COLOUR[k]} label={`Criterion ${k}`} />
+                  <Bar value={v.max ? v.got / v.max : 0} colour={CRITERION_COLOUR[k]} label={labels.objectiveTitle(k)} />
                 </div>
               ))}
           </div>

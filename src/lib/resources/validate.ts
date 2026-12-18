@@ -1,11 +1,12 @@
 import { evaluate, parse } from "@/lib/studio/maths";
 
 import { balanceProblem, ChemError, parseChem } from "./chem";
+import { diagramErrors, hasDiagram } from "./diagram";
 import { asExpression, normaliseMaths, schemeItems, valueOf } from "./marking";
 import { texErrors } from "./rich";
 import { findTopic, readSuite, skillLeavesOf, topicsOf, type SuiteContent } from "./suite-tree";
 import { isPattern } from "./patterns";
-import { ANGLES, QUESTION_MODES, RESOURCE_KINDS, type Check, type Part, type ProductDetails } from "./types";
+import { ANGLES, INTENTS, PAPERS, QUESTION_MODES, RESOURCE_KINDS, isDp, type Check, type Part, type ProductDetails } from "./types";
 
 /**
  * The import validator: one file in, every problem out, before anything is
@@ -41,7 +42,21 @@ export type ImportQuestion = {
   extended?: boolean;
   /** Past-paper pattern id from patterns.ts. */
   pattern?: string | null;
+  /** DP: what the question asks the student to do (INTENTS keys), one to three. */
+  intents?: string[];
+  /** DP: the exam paper it is written for, "P1", "P2" or "P3". */
+  paper?: string | null;
 };
+
+/** Rules that depend on the product's programme: DP has seven levels and AO1–AO6. */
+/**
+ * `programme` picks MYP or DP rules. `extended` is the stored row's HL flag, when
+ * known (the admin editor): a DP question not on HL may not be level 7 or Paper 3.
+ */
+export type QuestionRules = { programme?: string | null; extended?: boolean | null };
+
+const CRITERION_MYP = /^[A-E]$/;
+const CRITERION_DP = /^AO[1-6]$/;
 
 /**
  * A suite is too big for one file. A partial file names what it replaces:
@@ -86,6 +101,32 @@ const BANNED: [RegExp, string][] = [
   [/\bguarantee/i, "promises a result"],
 ];
 
+/**
+ * IB content is international: an Indian currency, name or city as the default
+ * setting reads as a local product. Real data (a named species, a real event)
+ * can stay, so this only warns and a person decides.
+ */
+const LOCAL_CONTEXT = new RegExp(
+  "₹|\\b(?:rupees?|paise|lakhs?|crores?)\\b|\\b(?:" +
+    [
+      "Aarav", "Aditi", "Arjun", "Arun", "Asha", "Ishaan", "Meera", "Nikhil", "Nisha", "Priya", "Rahul",
+      "Raj", "Ravi", "Riya", "Rohan", "Sanjay", "Delhi", "Mumbai", "Bengaluru", "Bangalore", "Chennai",
+      "Kolkata", "Hyderabad", "Pune", "Jaipur", "Gurgaon", "Gurugram", "Noida",
+    ].join("|") +
+    ")\\b",
+);
+
+/** Questions that set themselves in India by default; one warning line each, at most 20. */
+export function localContextWarnings(questions: ImportQuestion[]): string[] {
+  const found: string[] = [];
+  for (const q of questions) {
+    const hit = LOCAL_CONTEXT.exec(JSON.stringify(q));
+    if (hit) found.push(`${q.code}: "${hit[0]}" sets the question in India; IB content should use an international setting unless the fact is real data`);
+  }
+  if (found.length > 20) return [...found.slice(0, 20), `and ${found.length - 20} more questions with an Indian setting`];
+  return found;
+}
+
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const CODE = /^[A-Z0-9]+(?:-[A-Z0-9]+)+$/;
 
@@ -116,7 +157,7 @@ function checkValues(check: Check, answer: number[]): string | null {
   return "check must have eval, zeros or values";
 }
 
-function partErrors(part: Part, where: string): string[] {
+function partErrors(part: Part, where: string, dp = false): string[] {
   const out: string[] = [];
   const say = (message: string) => out.push(`${where}(${part.label}): ${message}`);
 
@@ -124,7 +165,7 @@ function partErrors(part: Part, where: string): string[] {
   if (!Number.isInteger(part.marks) || part.marks < 1 || part.marks > 20) say("marks must be a whole number 1–20");
   if (!part.text?.trim()) say("text is empty");
   if (!part.solution?.trim()) say("every part needs a worked solution");
-  if (part.criterion && !/^[A-E]$/.test(part.criterion)) say("criterion must be A–E");
+  if (part.criterion && !(dp ? CRITERION_DP : CRITERION_MYP).test(part.criterion)) say(dp ? "criterion must be AO1–AO6" : "criterion must be A–E");
 
   const scheme = schemeItems(part.scheme);
   const schemeMarks = scheme.reduce((sum, item) => sum + item.marks, 0);
@@ -194,6 +235,11 @@ function partErrors(part: Part, where: string): string[] {
   }
   const text = [part.text, part.solution ?? "", ...(part.scheme ?? []), ...(part.options ?? []), part.hint ?? "", part.display ?? ""].join("\n");
   for (const problem of texErrors(text)) say(problem);
+  // Diagrams draw in the part text and the solution; anywhere else they would show as raw JSON.
+  for (const problem of diagramErrors(`${part.text ?? ""}\n${part.solution ?? ""}`)) say(problem);
+  if ([...(part.scheme ?? []), ...(part.options ?? []), part.hint ?? "", part.display ?? ""].some((t) => typeof t === "string" && hasDiagram(t))) {
+    say("diagrams go in the stem, part text or solution");
+  }
   return out;
 }
 
@@ -203,29 +249,51 @@ function partErrors(part: Part, where: string): string[] {
  * The admin editor runs this exact function, so "computer check passed" there
  * means what it means for an import.
  */
-export function questionErrors(q: ImportQuestion, where = q.code || "question"): { errors: string[]; marks: number } {
+export function questionErrors(
+  q: ImportQuestion,
+  where = q.code || "question",
+  rules: QuestionRules = {},
+): { errors: string[]; marks: number } {
   const errors: string[] = [];
+  const dp = isDp(rules.programme);
+  const top = dp ? 7 : 5;
   let marks = 0;
   if (!CODE.test(q?.code ?? "")) errors.push(`${where}: code like MYP-EM-QUA-L1-01`);
   if (!(QUESTION_MODES as readonly string[]).includes(q.mode)) errors.push(`${where}: mode is ${QUESTION_MODES.join(", ")}`);
   if (!q.stem?.trim()) errors.push(`${where}: stem is empty`);
   for (const problem of texErrors(q.stem ?? "")) errors.push(`${where}: ${problem}`);
-  if (q.difficulty !== undefined && (!Number.isInteger(q.difficulty) || q.difficulty < 1 || q.difficulty > 5)) {
-    errors.push(`${where}: difficulty 1–5`);
+  for (const problem of diagramErrors(q.stem ?? "")) errors.push(`${where}: ${problem}`);
+  if (q.difficulty !== undefined && (!Number.isInteger(q.difficulty) || q.difficulty < 1 || q.difficulty > top)) {
+    errors.push(`${where}: difficulty 1–${top}`);
   }
-  for (const c of q.criteria ?? []) if (!/^[A-E]$/.test(c)) errors.push(`${where}: criteria are A–E`);
+  for (const c of q.criteria ?? []) {
+    if (!(dp ? CRITERION_DP : CRITERION_MYP).test(c)) errors.push(`${where}: ${dp ? "criteria are AO1–AO6" : "criteria are A–E"}`);
+  }
+  if (q.intents !== undefined) {
+    if (!dp) errors.push(`${where}: intents are for DP questions`);
+    else if (!Array.isArray(q.intents) || q.intents.length < 1 || q.intents.length > 3) errors.push(`${where}: one to three intents`);
+    else {
+      for (const i of q.intents) if (!INTENTS.some((x) => x.key === i)) errors.push(`${where}: intent "${i}" is not one of ${INTENTS.map((x) => x.key).join(", ")}`);
+      if (new Set(q.intents).size !== q.intents.length) errors.push(`${where}: intents repeat`);
+    }
+  }
+  if (q.paper != null) {
+    if (!dp) errors.push(`${where}: paper is for DP questions`);
+    else if (!(PAPERS as readonly string[]).includes(q.paper)) errors.push(`${where}: paper is ${PAPERS.join(", ")}`);
+  }
 
   if (q.mode === "puzzle") {
     if (!Array.isArray(q.steps) || q.steps.length < 3 || q.steps.length > 9) errors.push(`${where}: a puzzle has 3–9 steps`);
     if (new Set(q.steps ?? []).size !== (q.steps ?? []).length) errors.push(`${where}: puzzle steps must differ`);
     for (const step of q.steps ?? []) for (const problem of texErrors(step)) errors.push(`${where}: ${problem}`);
+    if ((q.steps ?? []).some((step) => typeof step === "string" && hasDiagram(step))) errors.push(`${where}: diagrams go in the stem, not in puzzle steps`);
   } else {
     if (!Array.isArray(q.parts) || q.parts.length < 1 || q.parts.length > 6) errors.push(`${where}: 1–6 parts`);
     const labels = new Set<string>();
     for (const part of q.parts ?? []) {
       if (labels.has(part.label)) errors.push(`${where}: part label ${part.label} repeats`);
       labels.add(part.label);
-      errors.push(...partErrors(part, where));
+      errors.push(...partErrors(part, where, dp));
       marks += Number.isInteger(part.marks) ? part.marks : 0;
     }
     if (q.mode === "ladder" && q.parts?.some((part) => !part.criterion)) errors.push(`${where}: every ladder part names its criterion`);
@@ -237,6 +305,9 @@ export function questionErrors(q: ImportQuestion, where = q.code || "question"):
   if (q.mode === "mastery") {
     if (!ANGLES.some((a) => a.key === q.angle)) errors.push(`${where}: angle is ${ANGLES.map((a) => a.key).join(", ")}`);
     if (!q.section?.trim()) errors.push(`${where}: a mastery question names its area in section`);
+  }
+  if (dp && rules.extended === false && (q.difficulty === 7 || q.paper === "P3")) {
+    errors.push(`${where}: ${q.difficulty === 7 ? "level 7 (Final Boss)" : "Paper 3"} is HL only, and this question is not on HL`);
   }
   const text = JSON.stringify(q);
   for (const [pattern, why] of BANNED) {
@@ -252,9 +323,22 @@ export type Validation = { errors: string[]; warnings: string[]; questions: numb
  * Suite rules for one question: where it sits in the two trees, which year,
  * which mock. `suite` is the tree to check paths against.
  */
-export function suiteQuestionErrors(q: ImportQuestion, suite: SuiteContent, where = q.code || "question"): string[] {
+export function suiteQuestionErrors(
+  q: ImportQuestion,
+  suite: SuiteContent,
+  where = q.code || "question",
+  programme?: string | null,
+): string[] {
   const errors: string[] = [];
-  if (q.year !== undefined && q.year !== null && q.year !== 4 && q.year !== 5) errors.push(`${where}: year is 4, 5 or null (both)`);
+  const years = programme === undefined ? [1, 2, 4, 5] : isDp(programme) ? [1, 2] : [4, 5];
+  if (q.year !== undefined && q.year !== null && !years.includes(q.year)) {
+    errors.push(`${where}: year is ${programme === undefined ? "4 or 5 (MYP), 1 or 2 (DP)" : years.join(" or ")}, or null (both)`);
+  }
+  // DP: a mock is one paper, named by its key's ending, so its questions carry that paper.
+  if (isDp(programme) && q.mode === "paper" && q.paper && q.mock) {
+    const ofMock = PAPER_KEY.exec(q.mock);
+    if (ofMock && q.paper !== `P${ofMock[1]}`) errors.push(`${where}: paper is ${q.paper} but mock ${q.mock} is Paper ${ofMock[1]}`);
+  }
   if (q.extended !== undefined && typeof q.extended !== "boolean") errors.push(`${where}: extended is true or false`);
   if (q.mode === "paper") {
     if (!q.mock || !suite.mocks.some((m) => m.key === q.mock)) {
@@ -279,6 +363,39 @@ export function suiteQuestionErrors(q: ImportQuestion, suite: SuiteContent, wher
   }
   if (!q.skillPath && q.mode !== "paper") errors.push(`${where}: every suite question names its super-sub-skill in skillPath`);
   if (q.pattern != null && !isPattern(q.pattern)) errors.push(`${where}: pattern "${q.pattern}" is not in patterns.ts`);
+  // DP: the top level and Paper 3 belong to HL (the extended tier) only.
+  if (q.difficulty === 7 || q.paper === "P3") {
+    const hl =
+      q.extended === true ||
+      (q.mode === "paper" ? suite.mocks.find((m) => m.key === q.mock)?.tier === "extended" : q.topic ? findTopic(suite, q.topic)?.topic.extended === true : false);
+    if (!hl) errors.push(`${where}: ${q.difficulty === 7 ? "level 7 (Final Boss)" : "Paper 3"} is HL only: mark the question, its topic or its mock extended`);
+  }
+  return errors;
+}
+
+/** A DP mock key ends in its paper: "hl-mock-3-p2". */
+const PAPER_KEY = /-p([123])$/i;
+
+/**
+ * Programme rules for a suite's tree: topic and mock years belong to the
+ * programme (MYP 4–5, DP 1–2), and a DP mock names its paper in its key, with
+ * Paper 3 mocks on HL (extended) only. The exam room reads the paper from the key.
+ */
+export function suiteTreeErrors(suite: SuiteContent, programme: string | null | undefined): string[] {
+  const errors: string[] = [];
+  const dp = isDp(programme);
+  const allowed = dp ? [1, 2] : [4, 5];
+  const name = dp ? "DP years are 1 or 2" : "MYP years are 4 or 5";
+  for (const { path, topic } of topicsOf(suite)) {
+    if (topic.year !== null && !allowed.includes(topic.year)) errors.push(`topic ${path}: year ${topic.year} (${name}, or leave it out for both)`);
+  }
+  for (const mock of suite.mocks) {
+    if (mock.year !== null && !allowed.includes(mock.year)) errors.push(`mock ${mock.key}: year ${mock.year} (${name}, or leave it out for both)`);
+    if (!dp) continue;
+    const paper = PAPER_KEY.exec(mock.key);
+    if (!paper) errors.push(`mock ${mock.key}: a DP mock key ends in its paper, -p1, -p2 or -p3`);
+    else if (paper[1] === "3" && mock.tier !== "extended") errors.push(`mock ${mock.key}: Paper 3 is HL only, so its tier is "extended"`);
+  }
   return errors;
 }
 
@@ -314,7 +431,7 @@ function suiteCoverage(questions: ImportQuestion[], suite: SuiteContent): string
  * `context.suite`: for a partial suite file, the tree already stored on the
  * product (the file itself carries no tree).
  */
-export function validateImport(input: unknown, context: { suite?: SuiteContent } = {}): Validation {
+export function validateImport(input: unknown, context: { suite?: SuiteContent; programme?: string | null } = {}): Validation {
   const errors: string[] = [];
   const warnings: string[] = [];
   const file = input as ImportFile;
@@ -324,7 +441,7 @@ export function validateImport(input: unknown, context: { suite?: SuiteContent }
   const p = file.product;
   if (!p || typeof p !== "object") return { errors: [...errors, "product is missing"], warnings, questions: 0, marks: 0 };
   if (!SLUG.test(p.slug ?? "")) errors.push("product.slug: lowercase words joined by hyphens");
-  if (file.only !== undefined) return validatePartial(file, context.suite, errors, warnings);
+  if (file.only !== undefined) return validatePartial(file, context.suite, errors, warnings, context.programme ?? p.programme);
   if (!(RESOURCE_KINDS as readonly string[]).includes(p.kind)) errors.push(`product.kind: one of ${RESOURCE_KINDS.join(", ")}`);
   if (!p.programme?.trim()) errors.push("product.programme is empty");
   if (!p.title?.trim() || p.title.length > 90) errors.push("product.title: 1–90 characters");
@@ -366,8 +483,9 @@ export function validateImport(input: unknown, context: { suite?: SuiteContent }
   let suite: SuiteContent | null = null;
   if (p.kind === "suite") {
     const years = p.details?.years;
-    if (!Array.isArray(years) || years.length === 0 || years.some((y) => y !== 4 && y !== 5) || new Set(years).size !== years.length) {
-      errors.push("a suite lists details.years: [4], [5] or [4, 5]");
+    const allowed = isDp(p.programme) ? [1, 2] : [4, 5];
+    if (!Array.isArray(years) || years.length === 0 || years.some((y) => !allowed.includes(y)) || new Set(years).size !== years.length) {
+      errors.push(isDp(p.programme) ? "a DP suite lists details.years: [1], [2] or [1, 2]" : "a suite lists details.years: [4], [5] or [4, 5]");
     }
     if (p.details?.pool !== undefined) {
       if (!SLUG.test(p.details.pool) || p.details.pool === p.slug) errors.push("details.pool is the slug of another suite");
@@ -379,6 +497,7 @@ export function validateImport(input: unknown, context: { suite?: SuiteContent }
       if (suite.skills.length === 0) errors.push("a suite needs content.skills (its skill tree)");
       const paths = topicsOf(suite).map((t) => t.path);
       if (new Set(paths).size !== paths.length) errors.push("two topics share a path in the content tree");
+      errors.push(...suiteTreeErrors(suite, p.programme));
     }
   }
   for (const q of questions) {
@@ -386,7 +505,7 @@ export function validateImport(input: unknown, context: { suite?: SuiteContent }
       errors.push(`${q.code}: topic, skillPath, mock, year and extended are for suites`);
       continue;
     }
-    if (suite) errors.push(...suiteQuestionErrors(q, suite));
+    if (suite) errors.push(...suiteQuestionErrors(q, suite, q.code || "question", p.programme));
     if (p.kind !== "suite" && q.mode === "bank") errors.push(`${q.code}: mode bank is for suites`);
   }
   if (suite) warnings.push(...suiteCoverage(questions, suite));
@@ -397,7 +516,7 @@ export function validateImport(input: unknown, context: { suite?: SuiteContent }
     const where = q.code || `questions[${i}]`;
     if (codes.has(q.code)) errors.push(`${where}: duplicate code`);
     codes.add(q.code);
-    const checked = questionErrors(q, where);
+    const checked = questionErrors(q, where, { programme: p.programme });
     errors.push(...checked.errors);
     marks += checked.marks;
   }
@@ -414,6 +533,7 @@ export function validateImport(input: unknown, context: { suite?: SuiteContent }
     }
   }
 
+  warnings.push(...localContextWarnings(questions));
   const everything = JSON.stringify({ product: p, questions });
   for (const [pattern, why] of BANNED) {
     const hit = pattern.exec(everything);
@@ -423,7 +543,13 @@ export function validateImport(input: unknown, context: { suite?: SuiteContent }
   return { errors, warnings, questions: questions.length, marks };
 }
 
-function validatePartial(file: ImportFile, suite: SuiteContent | undefined, errors: string[], warnings: string[]): Validation {
+function validatePartial(
+  file: ImportFile,
+  suite: SuiteContent | undefined,
+  errors: string[],
+  warnings: string[],
+  programme?: string | null,
+): Validation {
   const scope = file.only ?? {};
   const scopes = [scope.topic, scope.mock].filter(Boolean).length;
   if (scopes !== 1) errors.push("only names exactly one of topic or mock");
@@ -442,14 +568,15 @@ function validatePartial(file: ImportFile, suite: SuiteContent | undefined, erro
     const where = q.code || `questions[${i}]`;
     if (codes.has(q.code)) errors.push(`${where}: duplicate code`);
     codes.add(q.code);
-    const checked = questionErrors(q, where);
+    const checked = questionErrors(q, where, { programme });
     errors.push(...checked.errors);
     marks += checked.marks;
-    if (suite) errors.push(...suiteQuestionErrors(q, tree, where));
+    if (suite) errors.push(...suiteQuestionErrors(q, tree, where, programme));
     if (scope.topic && (q.topic !== scope.topic || q.mode === "paper")) errors.push(`${where}: this file holds only ${scope.topic}'s bank, ladder and mastery questions`);
     if (scope.mock && q.mock !== scope.mock) errors.push(`${where}: this file holds only ${scope.mock}`);
   }
   if (suite) warnings.push(...suiteCoverage(questions, tree));
+  warnings.push(...localContextWarnings(questions));
   const everything = JSON.stringify(questions);
   for (const [pattern, why] of BANNED) {
     const hit = pattern.exec(everything);

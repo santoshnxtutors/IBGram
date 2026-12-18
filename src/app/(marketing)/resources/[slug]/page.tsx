@@ -16,8 +16,9 @@ import { ResourceFaq } from "@/components/resources/Faq";
 import { Rich } from "@/components/resources/Rich";
 import { catalogueItem, listCatalogue } from "@/lib/resources/catalogue";
 import { currencyOptions, offeredPricesFor } from "@/lib/resources/pricing";
+import { dpCourseOf } from "@/lib/resources/programme";
 import { plainText, renderRich } from "@/lib/resources/rich";
-import { KIND_LABEL, accessLabel, type CatalogueItem } from "@/lib/resources/types";
+import { KIND_LABEL, accessLabel, isDp, type CatalogueItem } from "@/lib/resources/types";
 import { resolveMetaDescription } from "@/lib/seo/meta-description";
 import { resolvePageTitle } from "@/lib/seo/page-title";
 import { absoluteUrl } from "@/lib/seo/slug-utils";
@@ -105,7 +106,16 @@ export default async function ResourcePage({ params }: Props) {
   const tierOf = (other: typeof item) => (other.details.tier === "standard" ? "standard" : "extended");
   const counterpart =
     item.kind === "suite" && item.subject === "Mathematics"
-      ? all.find((other) => other.kind === "suite" && other.subject === "Mathematics" && other.programme === item.programme && tierOf(other) !== tierOf(item) && yearsKey(other.details.years) === yearsKey(d.years))
+      ? all.find(
+          (other) =>
+            other.kind === "suite" &&
+            other.subject === "Mathematics" &&
+            other.programme === item.programme &&
+            tierOf(other) !== tierOf(item) &&
+            yearsKey(other.details.years) === yearsKey(d.years) &&
+            // DP: AA SL pairs with AA HL, never with AI.
+            (!isDp(item.programme) || (dpCourseOf(item) !== null && dpCourseOf(other) === dpCourseOf(item))),
+        )
       : undefined;
   // The pass priced against its contents, per currency, from the same converted figures the singles show.
   const worth: Record<string, number> = {};
@@ -227,9 +237,13 @@ export default async function ResourcePage({ params }: Props) {
             <BuyCard slug={item.slug} askParent={`/student/resources/${item.slug}/#ask-parent`} accessDays={item.accessDays} prices={prices} options={options} worth={worth} />
             {counterpart && (
               <div className="mt-4 rounded-2xl border border-border bg-card p-4 text-[14px]">
-                <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Standard or Extended?</p>
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{isDp(item.programme) ? "SL or HL?" : "Standard or Extended?"}</p>
                 <p className="mt-1.5 text-foreground/85">
-                  {tierOf(item) === "standard"
+                  {isDp(item.programme)
+                    ? tierOf(item) === "standard"
+                      ? "This is SL: every SL topic, with SL mocks and Level Up papers. Taking HL? HL has everything here plus the AHL topics, Paper 3 and the Paper 3 studio, the Final Boss level and the HL mocks."
+                      : "This is HL: every topic, AHL included, with Paper 3, the Paper 3 studio and the HL mocks. Already bought SL? Sign in and you pay only the difference to move up. Taking SL? SL costs less and shows only what you study."
+                    : tierOf(item) === "standard"
                     ? "This is Standard: every Standard topic, with Standard mocks and Level up papers. Taking Extended, or aiming for DP Maths AA? Extended has everything here plus the Extended-only topics and mocks."
                     : "This is Extended: every topic, Extended-only ones included, with Extended mocks and Level up papers. Already bought Standard? Sign in and you pay only the difference to move up. Your school puts you in Standard? Standard costs less and shows only what you study."}
                 </p>

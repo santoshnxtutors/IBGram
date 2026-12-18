@@ -5337,6 +5337,10 @@ model ResQuestion {
   extended   Boolean  @default(false)
   /// Past-paper pattern id (src/lib/resources/patterns.ts), "m-pattern-table": the exam structure the question follows.
   pattern    String?
+  /// DP only: what the question asks the student to do, INTENTS keys in types.ts ("model", "hence").
+  intents    String[] @default([])
+  /// DP only: the exam paper it is written for, "P1" | "P2" | "P3" (P3 is HL only).
+  paper      String?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 

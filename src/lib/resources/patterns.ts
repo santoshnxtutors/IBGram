@@ -9,6 +9,23 @@
 export type Pattern = { id: string; name: string; task: 1 | 2 | 3; criteria: string; marks: string; shape: string };
 
 export const PATTERNS: Record<string, Pattern[]> = {
+  // DP maths (AA and AI): `task` is the paper the shape is most typical of (1, 2 or 3); criteria are AO1–AO6.
+  "DP Mathematics": [
+    { id: "d-short-direct", name: "Short direct question", task: 1, criteria: "AO1+AO2", marks: "4–7", shape: "Section A: one or two linked steps, exact or 3 s.f. answer" },
+    { id: "d-show-that", name: "\"Show that\" then use it", task: 1, criteria: "AO3+AO5", marks: "3–6", shape: "given result shown line by line, then used in the next part" },
+    { id: "d-hence-chain", name: "Hence chain", task: 1, criteria: "AO2+AO3", marks: "12–18", shape: "Section B: each part feeds the next; \"hence\" or \"hence or otherwise\"" },
+    { id: "d-reverse-find", name: "Find the unknown", task: 1, criteria: "AO2", marks: "4–7", shape: "work backwards to a parameter from given conditions" },
+    { id: "d-unfamiliar-link", name: "Two topics, unfamiliar set-up", task: 2, criteria: "AO2+AO5", marks: "6–9", shape: "joins two syllabus areas in a setting the student has not met" },
+    { id: "d-gdc-solve", name: "Technology solve", task: 2, criteria: "AO4+AO1", marks: "4–7", shape: "GDC graph, solve, regression or distribution, with method shown" },
+    { id: "d-model-context", name: "Model a real situation", task: 2, criteria: "AO2+AO3+AO4", marks: "6–14", shape: "build or fit a model, use it, state its limits" },
+    { id: "d-interpret-result", name: "Interpret the answer", task: 2, criteria: "AO3", marks: "2–4", shape: "say what a value means in context, or whether it is valid" },
+    { id: "d-stats-test", name: "Test and conclude", task: 2, criteria: "AO1+AO3+AO4", marks: "5–9", shape: "hypotheses, p-value or critical value, conclusion in context" },
+    { id: "d-network-algo", name: "Run a graph algorithm", task: 2, criteria: "AO1+AO2", marks: "4–8", shape: "Kruskal, Prim, Chinese postman, nearest neighbour or deleted vertex, with order of work" },
+    { id: "d-proof", name: "Prove it", task: 1, criteria: "AO5+AO3", marks: "5–8", shape: "induction, contradiction or counterexample, every step justified" },
+    { id: "d-error-spot", name: "Find the mistake", task: 1, criteria: "AO3+AO5", marks: "2–4", shape: "a named student's working with one realistic error; find and fix it" },
+    { id: "d-p3-investigation", name: "Paper 3 investigation", task: 3, criteria: "AO5+AO6", marks: "25–30", shape: "guided cases, conjecture, generalise, prove, extend" },
+    { id: "d-p3-modelling", name: "Paper 3 extended model", task: 3, criteria: "AO2+AO4+AO6", marks: "25–30", shape: "long modelling problem: build, refine, compare, evaluate" },
+  ],
   Mathematics: [
     { id: "m-quickfire", name: "Quick-fire skill check", task: 1, criteria: "A", marks: "1–2", shape: "one skill, exact or 3 s.f. answer, often mcq or drag-match" },
     { id: "m-show-that", name: "\"Show that\" exact result", task: 1, criteria: "A+C", marks: "2–4", shape: "given result; marks for every line; surds, logs, fractions" },

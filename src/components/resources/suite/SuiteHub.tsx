@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import {
   BookOpenCheck,
@@ -22,6 +22,7 @@ import {
   PanelLeftOpen,
   Search,
   Sparkles,
+  Target,
   Timer,
 } from "lucide-react";
 
@@ -35,9 +36,10 @@ import {
 import type { RungState } from "@/lib/resources/marking";
 import type { ViewQuestion, ViewResult } from "@/lib/resources/questions";
 import type { Dashboard, TopicView } from "@/lib/resources/suite-dashboard";
-import { LEVELS, levelInfo, levelOf, type LevelKey } from "@/lib/resources/levels";
+import type { BankLevel } from "@/lib/resources/levels";
+import { labelsFor, PAPER3_LINE, type CourseLabels } from "@/lib/resources/programme";
 import { profileFor } from "@/lib/resources/subjects";
-import { yearsLabel } from "@/lib/resources/suite-tree";
+import { yearLabel, yearsLabel } from "@/lib/resources/suite-tree";
 
 import { QuestionCard, type PartAnswers, type PartTicks } from "../QuestionCard";
 import { FloatingCalculator } from "../FloatingCalculator";
@@ -56,7 +58,7 @@ import { SetRunner } from "./SetRunner";
  * the full-screen exam room. The calculator floats over every tab (Alt+C).
  */
 
-type Tab = "home" | "bank" | "practice" | "mastery" | "mocks";
+type Tab = "home" | "bank" | "practice" | "mastery" | "p3" | "mocks";
 
 const TABS: { key: Tab; label: string; icon: typeof Home }[] = [
   { key: "home", label: "Home", icon: Home },
@@ -65,6 +67,9 @@ const TABS: { key: Tab; label: string; icon: typeof Home }[] = [
   { key: "mastery", label: "Mastery bank", icon: Orbit },
   { key: "mocks", label: "Mock exams", icon: Timer },
 ];
+
+/** DP HL holders: the Paper 3 studio sits before Mock exams. */
+const TABS_HL: typeof TABS = [...TABS.slice(0, 4), { key: "p3", label: "Paper 3 studio", icon: Target }, TABS[4]];
 
 export function SuiteHub({ slug, title, dash, examPath }: { slug: string; title: string; dash: Dashboard; examPath: string }) {
   const [tab, setTabState] = useState<Tab>("home");
@@ -78,6 +83,10 @@ export function SuiteHub({ slug, title, dash, examPath }: { slug: string; title:
   const [table, setTable] = useState(false);
   const toggleTable = useCallback(() => setTable((t) => !t), []);
   const science = profileFor(dash.subject).science;
+  const labels = useMemo(() => labelsFor(dash.programme, { subject: dash.subject, hl: dash.extended }), [dash.programme, dash.subject, dash.extended]);
+  // Paper 3 is HL only: the studio shows for a DP holder of the HL (extended) tier.
+  const studio = labels.dp && dash.extended;
+  const tabs = studio ? TABS_HL : TABS;
   // Focus: only the course is left on screen (no site menu, no page header). Esc leaves it.
   const [focus, setFocus] = useState(false);
   useEffect(() => {
@@ -99,7 +108,7 @@ export function SuiteHub({ slug, title, dash, examPath }: { slug: string; title:
     const read = () => {
       const p = new URLSearchParams(window.location.search);
       const t = p.get("tab") as Tab | null;
-      if (t && TABS.some((x) => x.key === t)) setTabState(t);
+      if (t && tabs.some((x) => x.key === t)) setTabState(t);
       // The old Solving tools tab: its calculator now floats over every tab.
       if ((t as string) === "tools") setCalc(true);
       setFocusTopic(p.get("topic"));
@@ -107,7 +116,7 @@ export function SuiteHub({ slug, title, dash, examPath }: { slug: string; title:
     read();
     window.addEventListener("popstate", read);
     return () => window.removeEventListener("popstate", read);
-  }, []);
+  }, [tabs]);
 
   const setTab = useCallback((next: Tab, topic?: string | null) => {
     setTabState(next);
@@ -125,6 +134,7 @@ export function SuiteHub({ slug, title, dash, examPath }: { slug: string; title:
     practice: `${dash.topics.length} topics`,
     mastery: "360°",
     mocks: String(dash.mocks.length),
+    ...(studio && { p3: String(dash.topics.reduce((n, t) => n + (t.p3 ?? 0), 0)) }),
   };
 
   return (
@@ -132,7 +142,7 @@ export function SuiteHub({ slug, title, dash, examPath }: { slug: string; title:
     <div className="flex flex-col gap-5">
       <div className="sticky top-0 z-20 -mx-1 flex items-center gap-2 rounded-2xl border border-[#e3eaf3] bg-white/95 p-1.5 shadow-[0_6px_20px_-16px_rgba(11,21,48,.45)] backdrop-blur">
         <nav aria-label={`${title} sections`} className="flex min-w-0 flex-1 gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {TABS.map(({ key, label, icon: Icon }) => {
+          {tabs.map(({ key, label, icon: Icon }) => {
             const on = tab === key;
             return (
               <button
@@ -202,17 +212,18 @@ export function SuiteHub({ slug, title, dash, examPath }: { slug: string; title:
             <span className="whitespace-nowrap">Periodic table</span>
           </button>
         )}
-        <Link href={`/tutors/?subject=${profileFor(dash.subject).tutorSubject}&programme=myp`} className="hidden shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold text-[#1c47a8] hover:bg-[#f0f4fa] xl:inline-flex">
+        <Link href={`/tutors/?subject=${profileFor(dash.subject).tutorSubject}&programme=${labels.tutorProgramme}`} className="hidden shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold text-[#1c47a8] hover:bg-[#f0f4fa] xl:inline-flex">
           <GraduationCap aria-hidden className="size-4" /> <span className="hidden 2xl:inline">Stuck?</span> Ask a tutor
         </Link>
       </div>
 
       <div className="min-w-0">
-        {tab === "home" && <HomeTab dash={dash} setTab={setTab} />}
-        {tab === "bank" && <BankTab slug={slug} dash={dash} initialTopic={focusTopic} />}
-        {tab === "practice" && <PracticeTab slug={slug} dash={dash} initialTopic={focusTopic} />}
-        {tab === "mastery" && <MasteryTab slug={slug} dash={dash} />}
-        {tab === "mocks" && <MocksTab dash={dash} examPath={examPath} />}
+        {tab === "home" && <HomeTab dash={dash} setTab={setTab} labels={labels} />}
+        {tab === "bank" && <BankTab slug={slug} dash={dash} initialTopic={focusTopic} labels={labels} />}
+        {tab === "practice" && <PracticeTab slug={slug} dash={dash} initialTopic={focusTopic} labels={labels} />}
+        {tab === "mastery" && <MasteryTab slug={slug} dash={dash} labels={labels} />}
+        {tab === "p3" && studio && <Paper3Tab slug={slug} dash={dash} examPath={examPath} labels={labels} initialTopic={focusTopic} />}
+        {tab === "mocks" && <MocksTab dash={dash} examPath={examPath} labels={labels} />}
       </div>
       <FloatingCalculator open={calc} onClose={() => setCalc(false)} onToggle={toggleCalc} />
       <GraphTool open={graph} onClose={() => setGraph(false)} onToggle={toggleGraph} />
@@ -225,7 +236,7 @@ export function SuiteHub({ slug, title, dash, examPath }: { slug: string; title:
 
 /* ── Home ─────────────────────────────────────────────────────────── */
 
-function HomeTab({ dash, setTab }: { dash: Dashboard; setTab: (t: Tab, topic?: string | null) => void }) {
+function HomeTab({ dash, setTab, labels }: { dash: Dashboard; setTab: (t: Tab, topic?: string | null) => void; labels: CourseLabels }) {
   const weeks = dash.weeksToExam;
   const measured = dash.criteria.filter((c) => c.max > 0);
   const weakest = [...measured].sort((a, b) => a.got / a.max - b.got / b.max)[0];
@@ -257,7 +268,7 @@ function HomeTab({ dash, setTab }: { dash: Dashboard; setTab: (t: Tab, topic?: s
           <div className="flex gap-6 self-end md:flex-col md:gap-3 md:text-right">
             <div>
               <p className="text-3xl font-extrabold">{weeks}</p>
-              <p className="text-sm text-[#c7dcf5]">weeks to the May eAssessment</p>
+              <p className="text-sm text-[#c7dcf5]">{`weeks to ${labels.examWindow}`}</p>
             </div>
             <div>
               <p className="text-3xl font-extrabold">{dash.totals.done}</p>
@@ -270,11 +281,11 @@ function HomeTab({ dash, setTab }: { dash: Dashboard; setTab: (t: Tab, topic?: s
       <section aria-labelledby="crit-h">
         <div className="mb-3 flex items-end justify-between gap-3">
           <h3 id="crit-h" className="text-lg font-bold text-[#0b1530]">
-            Where you stand, by criterion
+            {`Where you stand, by ${labels.objectiveWord}`}
           </h3>
-          {weakest && <p className="text-sm text-[#41506b]">Weakest: Criterion {weakest.key}</p>}
+          {weakest && <p className="text-sm text-[#41506b]">{`Weakest: ${labels.objectiveTitle(weakest.key)}`}</p>}
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className={`grid gap-3 sm:grid-cols-2 ${dash.criteria.length > 4 ? "xl:grid-cols-3" : "xl:grid-cols-4"}`}>
           {dash.criteria.map((c) => (
             <Panel key={c.key} className="p-4">
               <div className="flex items-center justify-between">
@@ -283,10 +294,14 @@ function HomeTab({ dash, setTab }: { dash: Dashboard; setTab: (t: Tab, topic?: s
               </div>
               <p className="mt-2 font-semibold leading-snug text-[#0b1530]">{c.name}</p>
               <p className="mt-1 text-sm" style={{ color: CRITERION_COLOUR[c.key] }}>
-                {c.level ? `Level ${c.level} · about band ${c.band}` : "Answer a few questions to see your level"}
+                {c.level
+                  ? `Level ${c.level} · about band ${c.band}`
+                  : labels.dp && c.max
+                    ? `${Math.round((c.got / c.max) * 100)}% of the marks so far`
+                    : "Answer a few questions to see your level"}
               </p>
               <div className="mt-3">
-                <Bar value={c.max ? c.got / c.max : 0} colour={CRITERION_COLOUR[c.key]} label={`Criterion ${c.key} progress`} />
+                <Bar value={c.max ? c.got / c.max : 0} colour={CRITERION_COLOUR[c.key]} label={`${labels.objectiveTitle(c.key)} progress`} />
               </div>
             </Panel>
           ))}
@@ -296,9 +311,9 @@ function HomeTab({ dash, setTab }: { dash: Dashboard; setTab: (t: Tab, topic?: s
       <section aria-label="Banks" className="grid gap-3 sm:grid-cols-2">
         {[
           { t: "bank" as Tab, icon: BookOpenCheck, name: "Question bank", line: `${dash.totals.bank} questions, checked one at a time with worked solutions.` },
-          { t: "practice" as Tab, icon: Layers3, name: "Practice bank", line: "Five rungs per topic, from one criterion to a timed exam-style task." },
+          { t: "practice" as Tab, icon: Layers3, name: "Practice bank", line: labels.ladderLine },
           { t: "mastery" as Tab, icon: Orbit, name: "Mastery bank", line: "360°: six angles on every skill. Pick by content or by skill." },
-          { t: "mocks" as Tab, icon: Timer, name: "Mock exams", line: "Full papers in an exam room like the on-screen eAssessment." },
+          { t: "mocks" as Tab, icon: Timer, name: "Mock exams", line: labels.mocksLine },
         ].map(({ t, icon: Icon, name, line }) => (
           <button key={t} type="button" onClick={() => setTab(t)} className="text-left">
             <Panel as="div" className="flex h-full items-start gap-4 p-5 transition-shadow hover:shadow-[0_10px_30px_-18px_rgba(11,21,48,.45)]">
@@ -326,7 +341,19 @@ function HomeTab({ dash, setTab }: { dash: Dashboard; setTab: (t: Tab, topic?: s
         </Panel>
       )}
 
-      {upgrade && (
+      {upgrade && labels.dp && (
+        <Panel className="flex flex-wrap items-center gap-4 p-5">
+          <GraduationCap aria-hidden className="size-5 text-[#1c47a8]" />
+          <p className="min-w-0 flex-1 text-[#0b1530]">
+            You study <b>SL</b>. Taking HL? <b>{upgrade.title.split(":")[0]}</b> adds the AHL topics, Paper 3 and the Paper 3 studio, the Final Boss level and the HL mocks. Your progress carries over.
+          </p>
+          <Link href={`/student/resources/${upgrade.slug}/`} className={button.quiet}>
+            See HL
+          </Link>
+        </Panel>
+      )}
+
+      {upgrade && !labels.dp && (
         <Panel className="flex flex-wrap items-center gap-4 p-5">
           <GraduationCap aria-hidden className="size-5 text-[#1c47a8]" />
           <p className="min-w-0 flex-1 text-[#0b1530]">
@@ -378,12 +405,15 @@ function TopicLayout({
   onPick,
   meta,
   children,
+  badge = "EXT",
 }: {
   topics: TopicView[];
   current: string | null;
   onPick: (path: string) => void;
   meta: (t: TopicView) => string;
   children: React.ReactNode;
+  /** The tag on extended-only topics: "EXT" (MYP Extended), "HL" (DP). */
+  badge?: string;
 }) {
   const [slim, setSlim] = useStoredFlag("ibg_topics_small");
   const now = topics.find((t) => t.path === current);
@@ -402,13 +432,13 @@ function TopicLayout({
         </button>
       ) : (
         <Panel className="p-3 lg:sticky lg:top-[4.5rem] lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
-          <TopicList topics={topics} current={current} onPick={onPick} meta={meta} onSlim={() => setSlim(true)} />
+          <TopicList topics={topics} current={current} onPick={onPick} meta={meta} onSlim={() => setSlim(true)} badge={badge} />
         </Panel>
       )}
       {/* On small screens the rail is always the full list, above the work. */}
       {slim && (
         <Panel className="p-3 lg:hidden">
-          <TopicList topics={topics} current={current} onPick={onPick} meta={meta} />
+          <TopicList topics={topics} current={current} onPick={onPick} meta={meta} badge={badge} />
         </Panel>
       )}
       <div className="flex min-w-0 flex-col gap-4">{children}</div>
@@ -422,12 +452,14 @@ function TopicList({
   onPick,
   meta,
   onSlim,
+  badge,
 }: {
   topics: TopicView[];
   current: string | null;
   onPick: (path: string) => void;
   meta: (t: TopicView) => string;
   onSlim?: () => void;
+  badge: string;
 }) {
   const [q, setQ] = useState("");
   const words = q.trim().toLowerCase();
@@ -468,7 +500,7 @@ function TopicList({
                     className={`flex w-full items-start gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm leading-snug transition-colors ${current === t.path ? "bg-[#edf2fb] font-bold text-[#0f2350]" : "text-[#0b1530] hover:bg-[#f4f8fe]"}`}
                   >
                     <span className="min-w-0 flex-1">{t.title}</span>
-                    {t.extended && <span className="rounded bg-[#fff3e6] px-1.5 font-mono text-[10px] font-bold text-[#b25a05]">EXT</span>}
+                    {t.extended && <span className="rounded bg-[#fff3e6] px-1.5 font-mono text-[10px] font-bold text-[#b25a05]">{badge}</span>}
                     <span className="font-mono text-[11px] text-[#5d6b85]">{meta(t)}</span>
                   </button>
                 </li>
@@ -482,8 +514,21 @@ function TopicList({
 
 /* ── Question bank ─────────────────────────────────────────────────── */
 
-function BankTab({ slug, dash, initialTopic }: { slug: string; dash: Dashboard; initialTopic: string | null }) {
-  const withBank = dash.topics.filter((t) => t.bank.total > 0);
+function BankTab({
+  slug,
+  dash,
+  initialTopic,
+  labels,
+  paper,
+}: {
+  slug: string;
+  dash: Dashboard;
+  initialTopic: string | null;
+  labels: CourseLabels;
+  /** The Paper 3 studio: one paper's questions only, topics that have them. */
+  paper?: "P3";
+}) {
+  const withBank = paper ? dash.topics.filter((t) => (t.p3 ?? 0) > 0) : dash.topics.filter((t) => t.bank.total > 0);
   const [topic, setTopic] = useState<string | null>(initialTopic && withBank.some((t) => t.path === initialTopic) ? initialTopic : (withBank[0]?.path ?? null));
   const [questions, setQuestions] = useState<ViewQuestion[] | null>(null);
   const [answers, setAnswers] = useState<Record<string, PartAnswers>>({});
@@ -491,7 +536,10 @@ function BankTab({ slug, dash, initialTopic }: { slug: string; dash: Dashboard; 
   const [results, setResults] = useState<Record<string, ViewResult>>({});
   const [checking, setChecking] = useState<string | null>(null);
   const [criterion, setCriterion] = useState<string>("all");
-  const [level, setLevel] = useState<LevelKey | "all">("all");
+  const [level, setLevel] = useState<string>("all");
+  // DP only: by exam paper and by what the question asks.
+  const [onPaper, setOnPaper] = useState<string>("all");
+  const [intent, setIntent] = useState<string>("all");
   const [error, setError] = useState<string | null>(null);
   const [loading, start] = useTransition();
 
@@ -500,17 +548,31 @@ function BankTab({ slug, dash, initialTopic }: { slug: string; dash: Dashboard; 
     start(async () => {
       setError(null);
       setQuestions(null);
-      const res = await bankQuestionsAction(slug, topic);
+      const res = paper ? await bankQuestionsAction(slug, topic, paper) : await bankQuestionsAction(slug, topic);
       if (!res.ok) return setError(res.error);
       setQuestions(res.questions);
     });
-  }, [slug, topic]);
+  }, [slug, topic, paper]);
 
-  if (withBank.length === 0) return <Empty title="The question bank is being filled">New topics are added every week.</Empty>;
+  if (withBank.length === 0) {
+    return paper ? (
+      <Empty title="Paper 3 questions are being written">They appear here topic by topic as they are added.</Empty>
+    ) : (
+      <Empty title="The question bank is being filled">New topics are added every week.</Empty>
+    );
+  }
   const current = dash.topics.find((t) => t.path === topic);
-  const byCriterion = (questions ?? []).filter((q) => criterion === "all" || q.criteria.includes(criterion));
+  const levelsShown = labels.levels;
+  const levelOf = labels.levelOf;
+  const levelInfo = (key: string) => levelsShown.find((l) => l.key === key) ?? null;
+  const byPaper = (questions ?? []).filter((q) => onPaper === "all" || q.paper === onPaper);
+  const byIntent = byPaper.filter((q) => intent === "all" || (q.intents ?? []).includes(intent));
+  const byCriterion = byIntent.filter((q) => criterion === "all" || q.criteria.includes(criterion));
   const shown = byCriterion.filter((q) => level === "all" || levelOf(q.difficulty) === level);
-  const perLevel = (key: LevelKey) => byCriterion.filter((q) => levelOf(q.difficulty) === key).length;
+  const perLevel = (key: string) => byCriterion.filter((q) => levelOf(q.difficulty) === key).length;
+  const filterPapers = labels.dp && !paper ? labels.papers : [];
+  const filterIntents = labels.dp ? labels.intents.filter((i) => byPaper.some((q) => (q.intents ?? []).includes(i.key))) : [];
+  const chosenLevel = level === "all" ? null : levelInfo(level);
 
   const check = async (q: ViewQuestion) => {
     setChecking(q.id);
@@ -536,37 +598,74 @@ function BankTab({ slug, dash, initialTopic }: { slug: string; dash: Dashboard; 
   const marked = shown.filter((q) => results[q.id]);
   const got = marked.reduce((a, q) => a + results[q.id].got, 0);
   const max = marked.reduce((a, q) => a + results[q.id].max, 0);
+  const chip = (on: boolean) => `rounded-full px-3 py-1 text-sm font-semibold ${on ? "bg-[#0f2350] text-white" : "bg-white text-[#41506b] ring-1 ring-[#e3eaf3]"}`;
 
   return (
-    <TopicLayout topics={withBank} current={topic} onPick={setTopic} meta={(t) => `${t.bank.done}/${t.bank.total}`}>
+    <TopicLayout
+      topics={withBank}
+      current={topic}
+      onPick={setTopic}
+      meta={(t) => (paper ? `${t.p3 ?? 0}` : `${t.bank.done}/${t.bank.total}`)}
+      badge={labels.tiers.badge}
+    >
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <Eyebrow>Question bank{current?.year ? ` · MYP ${current.year}` : ""}</Eyebrow>
+            <Eyebrow>{paper ? "Paper 3 studio" : "Question bank"}{current?.year ? ` · ${yearLabel(current.year)}` : ""}</Eyebrow>
             <h2 className="font-['Plus_Jakarta_Sans',sans-serif] text-2xl font-extrabold tracking-tight text-[#0b1530]">{current?.title}</h2>
             {current?.keyIdeas && <p className="text-[#41506b]">{current.keyIdeas}</p>}
           </div>
-          <div role="group" aria-label="Filter by criterion" className="flex gap-1.5">
-            {["all", "A", "B", "C", "D"].map((k) => (
+          <div role="group" aria-label={`Filter by ${labels.objectiveWord}`} className={labels.objectives.length > 4 ? "flex flex-wrap gap-1.5" : "flex gap-1.5"}>
+            {["all", ...labels.objectives.map((o) => o.key)].map((k) => (
               <button
                 key={k}
                 type="button"
                 aria-pressed={criterion === k}
-                title={k === "all" ? "All criteria" : `Criterion ${k}: ${profileFor(dash.subject).criteria[k]}`}
+                title={k === "all" ? `All ${labels.objectiveWords}` : `${labels.objectiveTitle(k)}: ${labels.objectives.find((o) => o.key === k)?.name}`}
                 onClick={() => setCriterion(k)}
-                className={`rounded-full px-3 py-1 text-sm font-semibold ${criterion === k ? "bg-[#0f2350] text-white" : "bg-white text-[#41506b] ring-1 ring-[#e3eaf3]"}`}
+                className={chip(criterion === k)}
               >
                 {k === "all" ? "All" : k}
               </button>
             ))}
           </div>
         </div>
+        {questions && questions.length > 0 && (filterPapers.length > 0 || filterIntents.length > 0) && (
+          <div className="flex flex-wrap items-center gap-3">
+            {filterPapers.length > 0 && (
+              <div role="group" aria-label="Filter by paper" className="flex flex-wrap gap-1.5">
+                {["all", ...filterPapers].map((k) => (
+                  <button key={k} type="button" aria-pressed={onPaper === k} title={k === "all" ? "Every paper" : `Paper ${k.slice(1)}`} onClick={() => setOnPaper(k)} className={chip(onPaper === k)}>
+                    {k === "all" ? "All papers" : `Paper ${k.slice(1)}`}
+                  </button>
+                ))}
+              </div>
+            )}
+            {filterIntents.length > 0 && (
+              <label className="flex items-center gap-2 text-sm font-semibold text-[#41506b]">
+                Question type
+                <select value={intent} onChange={(e) => setIntent(e.target.value)} className="rounded-lg border border-[#cbd5e3] bg-white px-2 py-1 font-normal text-[#0b1530]">
+                  <option value="all">Every type</option>
+                  {filterIntents.map((i) => (
+                    <option key={i.key} value={i.key}>
+                      {i.name} ({byPaper.filter((q) => (q.intents ?? []).includes(i.key)).length})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+        )}
         {questions && questions.length > 0 && (
-          <div role="group" aria-label="Filter by level" className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-            {(["all", ...LEVELS.map((l) => l.key)] as const).map((k) => {
+          <div
+            role="group"
+            aria-label="Filter by level"
+            className={`grid grid-cols-2 gap-2 ${labels.dp ? (levelsShown.length > 6 ? "sm:grid-cols-4 xl:grid-cols-8" : "sm:grid-cols-4 xl:grid-cols-7") : "sm:grid-cols-5"}`}
+          >
+            {["all", ...levelsShown.map((l) => l.key)].map((k) => {
               const on = level === k;
               const info = k === "all" ? null : levelInfo(k);
               const count = k === "all" ? byCriterion.length : perLevel(k);
-              const extra = k === "extra";
+              const extra = !!info?.top;
               return (
                 <button
                   key={k}
@@ -592,13 +691,13 @@ function BankTab({ slug, dash, initialTopic }: { slug: string; dash: Dashboard; 
                     </span>
                     <span className={`font-mono text-xs ${on ? "text-white/80" : "text-[#5d6b85]"}`}>{count}</span>
                   </span>
-                  <span className={`text-xs ${on ? "text-white/80" : extra ? "text-[#7a5a00]" : "text-[#5d6b85]"}`}>{info ? info.band : "Easy to extra hard"}</span>
+                  <span className={`text-xs ${on ? "text-white/80" : extra ? "text-[#7a5a00]" : "text-[#5d6b85]"}`}>{info ? info.band : labels.levelRange}</span>
                 </button>
               );
             })}
           </div>
         )}
-        {level !== "all" && <p className="-mt-2 text-sm text-[#41506b]">{levelInfo(level).about}</p>}
+        {chosenLevel && <p className="-mt-2 text-sm text-[#41506b]">{chosenLevel.about}</p>}
         {error && (
           <p role="alert" className="rounded-xl bg-[#fdecea] px-4 py-3 font-semibold text-[#b42318]">
             {error}
@@ -610,7 +709,7 @@ function BankTab({ slug, dash, initialTopic }: { slug: string; dash: Dashboard; 
           </p>
         )}
         {questions && questions.length > 0 && shown.length === 0 && (
-          <p className="rounded-xl bg-[#f4f7fb] px-4 py-3 text-[#41506b]">No questions match these filters in this topic yet. Try another level or criterion.</p>
+          <p className="rounded-xl bg-[#f4f7fb] px-4 py-3 text-[#41506b]">{`No questions match these filters in this topic yet. Try another level or ${labels.objectiveWord}.`}</p>
         )}
         {shown.length > 0 && (
           <nav aria-label="Jump to a question" className="sticky top-[4.25rem] z-10 flex flex-wrap items-center gap-1.5 rounded-xl border border-[#e3eaf3] bg-white/95 px-3 py-2 backdrop-blur">
@@ -657,7 +756,10 @@ function BankTab({ slug, dash, initialTopic }: { slug: string; dash: Dashboard; 
                 hints
                 aside={
                   <span className="mb-2 flex flex-wrap items-center gap-1.5">
-                    <LevelChip k={levelOf(q.difficulty)} />
+                    {levelInfo(levelOf(q.difficulty)) && <LevelChip level={levelInfo(levelOf(q.difficulty)) as BankLevel} />}
+                    {labels.dp && q.paper && (
+                      <span className="inline-flex items-center rounded-full bg-[#eef2f8] px-2 py-0.5 font-mono text-[11px] font-bold text-[#41506b]">{`Paper ${q.paper.slice(1)}`}</span>
+                    )}
                     {q.criteria.map((k) => (
                       <CriterionChip key={k} k={k} />
                     ))}
@@ -672,27 +774,25 @@ function BankTab({ slug, dash, initialTopic }: { slug: string; dash: Dashboard; 
   );
 }
 
-function LevelChip({ k }: { k: LevelKey }) {
-  const info = levelInfo(k);
-  const tone =
-    k === "extra"
-      ? "bg-gradient-to-r from-[#0b1530] to-[#3a2a07] text-[#f3d27a]"
-      : k === "hard"
-        ? "bg-[#fde8e8] text-[#9b1c1c]"
-        : k === "medium"
-          ? "bg-[#fff1dc] text-[#8a4b00]"
-          : "bg-[#e3f4ef] text-[#0b5e54]";
+const LEVEL_TONE: Record<BankLevel["tone"], string> = {
+  extra: "bg-gradient-to-r from-[#0b1530] to-[#3a2a07] text-[#f3d27a]",
+  hard: "bg-[#fde8e8] text-[#9b1c1c]",
+  medium: "bg-[#fff1dc] text-[#8a4b00]",
+  easy: "bg-[#e3f4ef] text-[#0b5e54]",
+};
+
+function LevelChip({ level }: { level: BankLevel }) {
   return (
-    <span title={`${info.band}: ${info.about}`} className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${tone}`}>
-      {k === "extra" && <Sparkles aria-hidden className="size-3" />}
-      {info.name}
+    <span title={`${level.band}: ${level.about}`} className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${LEVEL_TONE[level.tone]}`}>
+      {level.top && <Sparkles aria-hidden className="size-3" />}
+      {level.name}
     </span>
   );
 }
 
 /* ── Practice bank (the ladder) ────────────────────────────────────── */
 
-function PracticeTab({ slug, dash, initialTopic }: { slug: string; dash: Dashboard; initialTopic: string | null }) {
+function PracticeTab({ slug, dash, initialTopic, labels }: { slug: string; dash: Dashboard; initialTopic: string | null; labels: CourseLabels }) {
   const withLadder = dash.topics.filter((t) => t.ladder.total > 0);
   const [topic, setTopic] = useState<string | null>(initialTopic && withLadder.some((t) => t.path === initialTopic) ? initialTopic : (withLadder[0]?.path ?? null));
   const [rungs, setRungs] = useState<Record<string, RungState[]>>(() => Object.fromEntries(dash.topics.map((t) => [t.path, t.ladder.rungs])));
@@ -721,16 +821,17 @@ function PracticeTab({ slug, dash, initialTopic }: { slug: string; dash: Dashboa
         topic={current.path}
         rung={sitting.rung}
         title={`${current.title} · Rung ${sitting.rung}`}
-        subtitle={ladder.find((r) => r.rung === sitting.rung)?.name ?? ""}
+        subtitle={ladder.some((r) => r.rung === sitting.rung) ? labels.rungName(sitting.rung) : ""}
         questions={sitting.questions}
         onExit={() => setSitting(null)}
         onDone={(next) => next && setRungs((r) => ({ ...r, [current.path]: next }))}
+        labels={labels}
       />
     );
   }
 
   return (
-    <TopicLayout topics={withLadder} current={topic} onPick={setTopic} meta={(t) => `${(rungs[t.path] ?? []).filter((r) => r.passed).length}/5`}>
+    <TopicLayout topics={withLadder} current={topic} onPick={setTopic} meta={(t) => `${(rungs[t.path] ?? []).filter((r) => r.passed).length}/5`} badge={labels.tiers.badge}>
         <div>
           <Eyebrow>Practice bank · the ladder</Eyebrow>
           <h2 className="font-['Plus_Jakarta_Sans',sans-serif] text-2xl font-extrabold tracking-tight text-[#0b1530]">{current?.title}</h2>
@@ -750,7 +851,7 @@ function PracticeTab({ slug, dash, initialTopic }: { slug: string; dash: Dashboa
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="font-bold text-[#0b1530]">
-                    Rung {r.rung}: {r.name}
+                    Rung {r.rung}: {labels.rungName(r.rung)}
                   </p>
                   <p className="text-sm text-[#41506b]">
                     {r.passed ? `Passed · best ${Math.round((r.best ?? 0) * 100)}%` : r.best !== null ? `Best so far ${Math.round(r.best * 100)}%` : r.open ? "Ready when you are" : `Opens at 80% on rung ${r.rung - 1}`}
@@ -775,7 +876,7 @@ function PracticeTab({ slug, dash, initialTopic }: { slug: string; dash: Dashboa
 
 /* ── Mastery bank (360°, two trees) ────────────────────────────────── */
 
-function MasteryTab({ slug, dash }: { slug: string; dash: Dashboard }) {
+function MasteryTab({ slug, dash, labels }: { slug: string; dash: Dashboard; labels: CourseLabels }) {
   const [tree, setTree] = useState<"content" | "skill">("content");
   const [picks, setPicks] = useState<Record<string, MasteryPick>>({});
   const [skills, setSkills] = useState<Set<string>>(new Set());
@@ -809,13 +910,13 @@ function MasteryTab({ slug, dash }: { slug: string; dash: Dashboard }) {
     });
 
   if (set) {
-    return <SetRunner slug={slug} kind="mastery" title="Mastery set" subtitle={`${set.length} questions, every angle in turn`} questions={set} onExit={() => setSet(null)} />;
+    return <SetRunner slug={slug} kind="mastery" title="Mastery set" subtitle={`${set.length} questions, every angle in turn`} questions={set} onExit={() => setSet(null)} labels={labels} />;
   }
 
   const Dots = ({ angles }: { angles: string[] }) => (
     <span className="flex gap-0.5" aria-label={`${angles.length} of 6 angles`}>
       {Object.keys(ANGLE_NAME).map((a) => (
-        <span key={a} title={ANGLE_NAME[a]} className={`size-1.5 rounded-full ${angles.includes(a) ? "bg-[#0f7a6e]" : "bg-[#d6deea]"}`} />
+        <span key={a} title={labels.dp ? `${ANGLE_NAME[a]} · ${labels.angleObjective[a]}` : ANGLE_NAME[a]} className={`size-1.5 rounded-full ${angles.includes(a) ? "bg-[#0f7a6e]" : "bg-[#d6deea]"}`} />
       ))}
     </span>
   );
@@ -934,38 +1035,89 @@ function MasteryTab({ slug, dash }: { slug: string; dash: Dashboard }) {
   );
 }
 
-/* ── Mocks and tools ───────────────────────────────────────────────── */
+/* ── Paper 3 studio (DP HL) ────────────────────────────────────────── */
 
-function MocksTab({ dash, examPath }: { dash: Dashboard; examPath: string }) {
+function Paper3Tab({
+  slug,
+  dash,
+  examPath,
+  labels,
+  initialTopic,
+}: {
+  slug: string;
+  dash: Dashboard;
+  examPath: string;
+  labels: CourseLabels;
+  initialTopic: string | null;
+}) {
+  const mocks = dash.mocks.filter((m) => m.paper === "P3");
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       <div>
-        <Eyebrow>Mock exams</Eyebrow>
-        <h2 className="font-['Plus_Jakarta_Sans',sans-serif] text-2xl font-extrabold tracking-tight text-[#0b1530]">Sit it like the real thing</h2>
-        <p className="max-w-2xl text-[#41506b]">
-          A full-screen exam room built like the on-screen eAssessment: one clock, a question navigator, flags, the on-screen calculator and a review screen before you hand in. The clock runs on our server, so a refresh never resets it.
-        </p>
+        <Eyebrow>Paper 3 studio · HL</Eyebrow>
+        <h2 className="font-['Plus_Jakarta_Sans',sans-serif] text-2xl font-extrabold tracking-tight text-[#0b1530]">Extended problem solving</h2>
+        <p className="max-w-2xl text-[#41506b]">{PAPER3_LINE}</p>
       </div>
-      <MockGrid mocks={dash.mocks.filter((m) => !m.elite)} examPath={examPath} />
-      {dash.mocks.some((m) => m.elite) && (
-        <section className="mt-4 flex flex-col gap-4 rounded-2xl border border-[#f0c674] bg-gradient-to-br from-[#fff8e6] to-[#fff] p-5 sm:p-6">
-          <div>
-            <p className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#b8860b] to-[#e0a82e] px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-white">
-              <Sparkles aria-hidden className="size-3.5" /> Level up · Elite
-            </p>
-            <h2 className="mt-2 font-['Plus_Jakarta_Sans',sans-serif] text-2xl font-extrabold tracking-tight text-[#0b1530]">Papers beyond a 7</h2>
-            <p className="max-w-2xl text-[#41506b]">
-              Five hard papers, each built around a different skill a top student still lacks: linking ideas, deep investigation, real-world modelling, rigorous reasoning and unfamiliar problems. Sit them once the regular mocks feel comfortable.
-            </p>
-          </div>
-          <MockGrid mocks={dash.mocks.filter((m) => m.elite)} examPath={examPath} elite />
+      <BankTab slug={slug} dash={dash} initialTopic={initialTopic} labels={labels} paper="P3" />
+      {mocks.length > 0 && (
+        <section aria-labelledby="p3-mocks" className="flex flex-col gap-3">
+          <h3 id="p3-mocks" className="text-lg font-bold text-[#0b1530]">
+            Paper 3 mocks
+          </h3>
+          <MockGrid mocks={mocks.filter((m) => !m.elite)} examPath={examPath} allYears={labels.allYears} />
+          {mocks.some((m) => m.elite) && <MockGrid mocks={mocks.filter((m) => m.elite)} examPath={examPath} allYears={labels.allYears} elite />}
         </section>
       )}
     </div>
   );
 }
 
-function MockGrid({ mocks, examPath, elite = false }: { mocks: Dashboard["mocks"]; examPath: string; elite?: boolean }) {
+/* ── Mocks and tools ───────────────────────────────────────────────── */
+
+function MocksTab({ dash, examPath, labels }: { dash: Dashboard; examPath: string; labels: CourseLabels }) {
+  // DP: 25 sets of two or three papers each, so the tab filters by paper.
+  const [onPaper, setOnPaper] = useState<string>("all");
+  const mocks = dash.mocks.filter((m) => onPaper === "all" || m.paper === onPaper);
+  return (
+    <div className="flex flex-col gap-4">
+      <div>
+        <Eyebrow>Mock exams</Eyebrow>
+        <h2 className="font-['Plus_Jakarta_Sans',sans-serif] text-2xl font-extrabold tracking-tight text-[#0b1530]">Sit it like the real thing</h2>
+        <p className="max-w-2xl text-[#41506b]">{labels.mocksIntro}</p>
+      </div>
+      {labels.dp && (
+        <div role="group" aria-label="Filter by paper" className="flex flex-wrap gap-1.5">
+          {["all", ...labels.papers].map((k) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={onPaper === k}
+              onClick={() => setOnPaper(k)}
+              className={`rounded-full px-3 py-1 text-sm font-semibold ${onPaper === k ? "bg-[#0f2350] text-white" : "bg-white text-[#41506b] ring-1 ring-[#e3eaf3]"}`}
+            >
+              {k === "all" ? "All papers" : `Paper ${k.slice(1)}`}
+            </button>
+          ))}
+        </div>
+      )}
+      <MockGrid mocks={mocks.filter((m) => !m.elite)} examPath={examPath} allYears={labels.allYears} />
+      {mocks.some((m) => m.elite) && (
+        <section className="mt-4 flex flex-col gap-4 rounded-2xl border border-[#f0c674] bg-gradient-to-br from-[#fff8e6] to-[#fff] p-5 sm:p-6">
+          <div>
+            <p className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#b8860b] to-[#e0a82e] px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-white">
+              <Sparkles aria-hidden className="size-3.5" /> Level up · Elite
+            </p>
+            <h2 className="mt-2 font-['Plus_Jakarta_Sans',sans-serif] text-2xl font-extrabold tracking-tight text-[#0b1530]">Papers beyond a 7</h2>
+            <p className="max-w-2xl text-[#41506b]">{labels.eliteIntro}</p>
+          </div>
+          <MockGrid mocks={mocks.filter((m) => m.elite)} examPath={examPath} allYears={labels.allYears} elite />
+        </section>
+      )}
+    </div>
+  );
+}
+
+function MockGrid({ mocks, examPath, elite = false, allYears = "MYP 4–5" }: { mocks: Dashboard["mocks"]; examPath: string; elite?: boolean; allYears?: string }) {
   return (
       <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
         {mocks.map((m) => {
@@ -974,7 +1126,7 @@ function MockGrid({ mocks, examPath, elite = false }: { mocks: Dashboard["mocks"
             <Panel key={m.key} className="flex flex-col p-5">
               <Eyebrow>
                 {elite ? "Elite · " : ""}
-                {m.year ? `MYP ${m.year}` : "MYP 4–5"} · {m.minutes} min
+                {m.year ? yearLabel(m.year) : allYears} · {m.minutes} min
               </Eyebrow>
               <h3 className="mt-1 text-lg font-bold leading-snug text-[#0b1530]">{m.title}</h3>
               <p className="mt-1 text-sm text-[#41506b]">{m.summary}</p>

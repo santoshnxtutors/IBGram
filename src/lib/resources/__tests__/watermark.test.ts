@@ -18,4 +18,12 @@ describe("watermark", () => {
     expect(tile).not.toContain("<Mehta>");
     expect(watermarkDate(new Date("2026-12-17T10:00:00Z"))).toBe("17 Dec 2026");
   });
+
+  it("adds the school or tutor line for a seat, escaped", () => {
+    const tile = decodeURIComponent(watermarkTile({ name: "Sam Lee", code: "IBG-7K2QF9", date: "17 Dec 2026", org: "Greenfield <School>, Grade 10" }));
+    expect(tile).toContain("via Greenfield &lt;School&gt;, Grade 10");
+    expect(tile.match(/<text /g)?.length).toBe(3);
+    const own = decodeURIComponent(watermarkTile({ name: "Sam Lee", code: "IBG-7K2QF9", date: "17 Dec 2026", org: "  " }));
+    expect(own).not.toContain("via");
+  });
 });

@@ -64,7 +64,8 @@ export default async function AdminQuestionPage({ params }: { params: Promise<{ 
       steps: true,
       position: true,
       status: true,
-      product: { select: { id: true, slug: true, title: true } },
+      extended: true,
+      product: { select: { id: true, slug: true, title: true, programme: true } },
       reports: {
         where: { status: "open" },
         orderBy: { createdAt: "asc" },
@@ -135,7 +136,7 @@ export default async function AdminQuestionPage({ params }: { params: Promise<{ 
         base={{ id: row.id, code: row.code, mode: row.mode }}
         initial={draftOf(question)}
         initialView={view}
-        initialErrors={questionErrors({ ...question }).errors}
+        initialErrors={questionErrors({ ...question }, undefined, { programme: row.product.programme, extended: row.extended }).errors}
         status={status}
         moves={movesFor(status, ctx.capabilities)}
         canEdit={!editRule(status, ctx.capabilities).error}

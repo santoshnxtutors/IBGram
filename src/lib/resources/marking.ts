@@ -25,6 +25,9 @@ import {
  */
 
 /** What students actually type, made readable by the parser. */
+const FN_NO_BRACKETS =
+  /(?<![a-zA-Z])(asin|acos|atan|sinh|cosh|tanh|sin|cos|tan|ln|log|exp|abs)\s*((?:\d+(?:\.\d*)?|\.\d+)(?:\^\d+)?(?:pi(?![a-zA-Z])|[a-zA-Z](?![a-zA-Z(]))?|(?:pi|[a-zA-Z])(?![a-zA-Z(])(?:\^\d+)?)/gi;
+
 export function normaliseMaths(input: string): string {
   return input
     .replace(/[−‒–—]/g, "-")
@@ -44,6 +47,10 @@ export function normaliseMaths(input: string): string {
     .replace(/sqrt\s*([0-9.]+)/gi, "sqrt($1)")
     // Typed in letters: "nsqrt(13)", "2sqrt(x)".
     .replace(/([a-zA-Z0-9)])sqrt\(/g, "$1 sqrt(")
+    // A function written without brackets, as IB prints it: "ln2", "1 + ln 2",
+    // "sin x", "2sinx", "ln x^2", "sin 2x". The argument is one number or one
+    // letter (with its power or a following letter), so "ln2 + 1" is ln(2) + 1.
+    .replace(FN_NO_BRACKETS, (_m, name: string, arg: string) => `${name.toLowerCase()}(${arg})`)
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -183,6 +190,8 @@ function countless(key: string): string {
 
 /** The unit typed after the last figure of an answer, if any: "5 m/s" -> "m/s", and the answer before it. */
 function typedUnit(given: string): { unit: string; body: string } {
+  // "24/pi", "2e", "3pi": a value in exact form has no unit, even though it ends in letters.
+  if (valueOf(normaliseMaths(given)) !== null) return { unit: "", body: given };
   // "3 cm^2", "3 cm2", "9.8 m s^-2": a power written straight after a unit belongs to the unit, so it
   // is kept out of the number. "6e2", "3E-5", "sqrt3" and "3x2" stay as they are.
   const raised = given.replace(/(^|[\s\d)/·])([a-zA-Zµμ]+)(?:\^\(?(-?\d)\)?|(-?\d))(?![\d.])/g,

@@ -42,7 +42,8 @@ const select = {
   position: true,
   status: true,
   productId: true,
-  product: { select: { slug: true } },
+  extended: true,
+  product: { select: { slug: true, programme: true } },
 } as const;
 
 type Row = Prisma.ResQuestionGetPayload<{ select: typeof select }>;
@@ -74,7 +75,18 @@ function asQuestion(row: Row): Question {
   };
 }
 
-const computerCheck = (q: Question) => questionErrors({ ...q }).errors;
+/**
+ * The computer check, with the product's programme so DP questions get DP rules
+ * (levels 1–7, AO1–AO6), and the row's HL flag so level 7 stays on HL.
+ */
+type CheckRules = { programme: string | null | undefined; extended: boolean | null | undefined };
+const computerCheck = (q: Question, rules: CheckRules) => questionErrors({ ...q }, undefined, rules).errors;
+const rulesOf = (row: { extended: boolean; product: { programme: string | null } }): CheckRules => ({ programme: row.product.programme, extended: row.extended });
+
+async function rulesOfQuestion(id: string): Promise<CheckRules> {
+  const row = await prisma.resQuestion.findUnique({ where: { id }, select: { extended: true, product: { select: { programme: true } } } });
+  return row ? rulesOf(row) : { programme: null, extended: null };
+}
 
 /** Who last marked this question checked, from its audit trail. */
 async function checkedBy(questionId: string): Promise<string | null> {
@@ -96,7 +108,7 @@ export async function previewQuestionAction(
   const parsed = parseDraft(base, draft);
   if ("error" in parsed) return { ok: false, error: parsed.error };
   try {
-    return { ok: true, view: toView(parsed.question), errors: computerCheck(parsed.question) };
+    return { ok: true, view: toView(parsed.question), errors: computerCheck(parsed.question, await rulesOfQuestion(String(base.id))) };
   } catch (error) {
     return failed(error);
   }
@@ -131,7 +143,7 @@ export async function saveQuestionAction(id: string, draft: QuestionDraft): Prom
     if (rule.error) return { ok: false, error: rule.error };
     const parsed = parseDraft(row, draft);
     if ("error" in parsed) return { ok: false, error: parsed.error };
-    const errors = computerCheck(parsed.question);
+    const errors = computerCheck(parsed.question, rulesOf(row));
     // A live question is never saved broken; a draft may be, so work is not lost.
     if (row.status === "published" && errors.length > 0) {
       return { ok: false, error: `This question is live, so it must pass the computer check before it is saved:\n${errors.slice(0, 6).join("\n")}` };
@@ -219,7 +231,7 @@ async function moveOne(
     capabilities: ctx.capabilities,
     actorId: ctx.userId,
     checkedBy: move === "approve" ? await checkedBy(row.id) : null,
-    computerErrors: move === "check" ? computerCheck(asQuestion(row)) : [],
+    computerErrors: move === "check" ? computerCheck(asQuestion(row), rulesOf(row)) : [],
     note,
   });
   if (error) return { ok: false, error: `${row.code}: ${error}` };

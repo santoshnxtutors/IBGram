@@ -6,8 +6,8 @@ import { studentCode, TILE, watermarkDate, watermarkTile } from "@/lib/resources
  * (no pointer events, not selectable, not read by screen readers). Printed
  * pages keep it. See `src/lib/resources/watermark.ts`.
  */
-export function Watermark({ userId, name, at }: { userId: string; name: string | null; at?: Date }) {
-  const tile = watermarkTile({ name: name ?? "IBGram student", code: studentCode(userId), date: watermarkDate(at) });
+export function Watermark({ userId, name, org, at }: { userId: string; name: string | null; org?: string | null; at?: Date }) {
+  const tile = watermarkTile({ name: name ?? "IBGram student", code: studentCode(userId), date: watermarkDate(at), org });
   return (
     <div
       aria-hidden

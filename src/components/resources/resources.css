@@ -60,6 +60,34 @@
 .rs-rich .katex {
   font-size: 1.06em;
 }
+/* Diagrams: SVG from `@/lib/resources/diagram`, drawn in currentColor. */
+.rs-rich .rs-diagram {
+  margin: 0.75em auto 1em;
+  max-width: 100%;
+  text-align: center;
+}
+.rs-rich .rs-diagram svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0 auto;
+  overflow: visible;
+}
+.rs-rich .rs-diagram-caption {
+  margin: 0.4em 0 0;
+  font-size: 0.9em;
+  opacity: 0.8;
+}
+.rs-rich .rs-diagram-error {
+  padding: 0.5em 0.75em;
+  border: 1px dashed var(--ac-line-strong);
+  border-radius: 8px;
+  font-size: 0.9em;
+  text-align: left;
+}
+.rs-rich .rs-diagram-error p {
+  margin: 0;
+}
 .rs-rich .katex-display {
   margin: 0.55em 0;
   overflow-x: auto;

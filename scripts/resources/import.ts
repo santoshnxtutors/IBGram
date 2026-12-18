@@ -39,6 +39,7 @@ async function main() {
   let failed = 0;
   // Validate-only: trees from the full suite files in this run, for their partial files.
   const trees = new Map<string, SuiteContent>();
+  const programmes = new Map<string, string>();
   try {
     for (const path of files) {
       let json: unknown;
@@ -49,13 +50,20 @@ async function main() {
         console.log(`✗ ${path}: not valid JSON (${error instanceof Error ? error.message : error})`);
         continue;
       }
-      const file = json as { only?: unknown; product?: { slug?: string; kind?: string; content?: unknown } };
+      const file = json as { only?: unknown; product?: { slug?: string; kind?: string; content?: unknown; programme?: string } };
       if (!db && file?.product?.kind === "suite" && file.only === undefined && file.product.content && file.product.slug) {
         trees.set(file.product.slug, readSuite(file.product.content));
+        if (file.product.programme) programmes.set(file.product.slug, file.product.programme);
       }
       const result = db
         ? await importResources(db, json, { write: true })
-        : { ...validateImport(json, { suite: trees.get(file?.product?.slug ?? "") }), written: false };
+        : {
+            ...validateImport(json, {
+              suite: trees.get(file?.product?.slug ?? ""),
+              programme: programmes.get(file?.product?.slug ?? ""),
+            }),
+            written: false,
+          };
       const status = result.errors.length ? "✗" : "✓";
       console.log(`${status} ${path}: ${result.questions} questions, ${result.marks} marks${"written" in result && result.written ? " — written" : ""}`);
       if ("created" in result && result.written) {

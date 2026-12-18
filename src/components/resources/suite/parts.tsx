@@ -2,8 +2,31 @@ import type { ReactNode } from "react";
 
 /** Shared look for the suite hub: criterion colours, chips, progress, panels. */
 
-export const CRITERION_COLOUR: Record<string, string> = { A: "#1c47a8", B: "#7a3fb8", C: "#0f7a6e", D: "#b5520a" };
-export const CRITERION_TINT: Record<string, string> = { A: "#edf2fb", B: "#f4edfb", C: "#e8f5f3", D: "#fbf0e6" };
+/** MYP criteria A–D, and DP assessment objectives AO1–AO6. */
+export const CRITERION_COLOUR: Record<string, string> = {
+  A: "#1c47a8",
+  B: "#7a3fb8",
+  C: "#0f7a6e",
+  D: "#b5520a",
+  AO1: "#1c47a8",
+  AO2: "#7a3fb8",
+  AO3: "#0f7a6e",
+  AO4: "#b5520a",
+  AO5: "#9b1c4f",
+  AO6: "#4d5b12",
+};
+export const CRITERION_TINT: Record<string, string> = {
+  A: "#edf2fb",
+  B: "#f4edfb",
+  C: "#e8f5f3",
+  D: "#fbf0e6",
+  AO1: "#edf2fb",
+  AO2: "#f4edfb",
+  AO3: "#e8f5f3",
+  AO4: "#fbf0e6",
+  AO5: "#fbeaf1",
+  AO6: "#f1f4e3",
+};
 export const ANGLE_NAME: Record<string, string> = {
   know: "Know it",
   do: "Do it",
