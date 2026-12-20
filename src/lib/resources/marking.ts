@@ -299,7 +299,8 @@ export function parseNumbers(raw: string): number[] | null {
 /** Exact for whole numbers, half a unit in the third significant figure otherwise. */
 export function toleranceFor(expected: number): number {
   // Whole numbers are exact, give or take floating point: 4.6 × 10^8 evaluates to 459999999.99999994.
-  if (Number.isInteger(expected) || expected === 0) return Math.max(1e-9, Math.abs(expected) * 1e-12);
+  // Past 10^10 a whole number is a size, not a count anyone types in full: 3 s.f. as for any other value.
+  if (expected === 0 || (Number.isInteger(expected) && Math.abs(expected) < 1e10)) return Math.max(1e-9, Math.abs(expected) * 1e-12);
   // A hair over half a unit: 17.25 to 3 s.f. is 17.3, exactly 0.05 away, and
   // floating point must not turn that into a wrong answer.
   return 0.5 * 10 ** (Math.floor(Math.log10(Math.abs(expected))) - 2) * (1 + 1e-9);
@@ -425,8 +426,8 @@ export function markMcq(part: Part, given: string): { got: number; correct: bool
 export function asExpression(input: string): string {
   return normaliseMaths(input, { words: true })
     .toLowerCase()
-    // "y =", "f(x) =", "f'(x) =", "dy/dx =", "u_n =", "S_{n} =": the left-hand side is not the answer.
-    .replace(/^\s*(?:[a-z]'*\s*\(\s*[a-z]\s*\)|d[a-z]\s*\/\s*d[a-z]|[a-z]_\(?[a-z0-9]+\)?|[a-z])\s*=\s*/, "")
+    // "y =", "f(x) =", "f'(x) =", "dy/dx =", "u_n =", "S_{n} =", "f^-1(x) =": the left-hand side is not the answer.
+    .replace(/^\s*(?:[a-z]\s*(?:\^\s*\(?\s*-\s*1\s*\)?|-\s*1|\s+inverse)\s*(?:\(\s*[a-z]\s*\))?|[a-z]'*\s*\(\s*[a-z]\s*\)|d[a-z]\s*\/\s*d[a-z]|[a-z]_\(?[a-z0-9]+\)?|[a-z])\s*=\s*/, "")
     // A lone letter, even before a bracket ("n(n+3)"); function names are longer than one letter.
     .replace(/(?<![a-z])[a-df-z](?![a-z])/g, "x");
 }
