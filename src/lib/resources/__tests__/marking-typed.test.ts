@@ -298,3 +298,14 @@ describe("very large and very small numbers", () => {
     expect(errs({ answer: [0], check: { values: ["2-2"] } })).toBe("");
   });
 });
+
+describe("the answer's own variable on the left", () => {
+  it("refuses x = -2y + 12 for y = -2x + 12, and still accepts y = and f(x) =", () => {
+    expect(right(expr("-2x + 12"), "x = -2y + 12")).toBe(false);
+    expect(right(expr("-2x + 12"), "y = -2x + 12")).toBe(true);
+    expect(right(expr("-2x + 12"), "f(x) = -2x + 12")).toBe(true);
+    expect(right(expr("11 - 3n"), "n = 11 - 3u")).toBe(false);
+    expect(right(expr("11 - 3n"), "u_n = 11 - 3n")).toBe(true);
+    expect(right(expr("3h + 2"), "t = 3h + 2")).toBe(true);
+  });
+});
