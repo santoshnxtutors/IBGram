@@ -564,6 +564,12 @@ export function markChem(part: Part, given: string): { got: number; correct: boo
  */
 export function markExpr(part: Part, given: string): { got: number; correct: boolean; note: string | null } {
   if (!given.trim() || !part.expr) return { got: 0, correct: false, note: null };
+  // "x = -2y + 12" for y = -2x + 12: the answer's own variable on the left is a different relation, not a label.
+  const letters = (text: string) => new Set(normaliseMaths(text, { words: true }).toLowerCase().match(/(?<![a-z])[a-df-z](?![a-z])/g) ?? []);
+  const lhs = /^\s*([a-df-z])\s*=/.exec(normaliseMaths(given, { words: true }).toLowerCase())?.[1];
+  if (lhs && letters(part.expr).has(lhs)) {
+    return { got: 0, correct: false, note: `${lhs} is the variable in the answer, so it cannot be the left-hand side.` };
+  }
   const typed = withoutConstant(given);
   const read = (text: string): Node | null => {
     try {
