@@ -177,8 +177,10 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
     })),
   }));
 
+  // A mock with no questions yet (DP mocks are still being written) is not shown.
   const mocks: MockView[] = open.suite.mocks
     .filter((mock) => inYears(mock.year, open.years) && mockInTier(mock.tier, open.extended))
+    .filter((mock) => outline.some((q) => q.mode === "paper" && q.mock === mock.key))
     .map((mock) => {
       const qs = outline.filter((q) => q.mode === "paper" && q.mock === mock.key);
       const sitting = sittings.find((s) => s.mock === mock.key);

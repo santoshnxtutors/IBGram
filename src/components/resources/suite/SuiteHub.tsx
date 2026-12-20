@@ -1085,7 +1085,12 @@ function MocksTab({ dash, examPath, labels }: { dash: Dashboard; examPath: strin
         <h2 className="font-['Plus_Jakarta_Sans',sans-serif] text-2xl font-extrabold tracking-tight text-[#0b1530]">Sit it like the real thing</h2>
         <p className="max-w-2xl text-[#41506b]">{labels.mocksIntro}</p>
       </div>
-      {labels.dp && (
+      {dash.mocks.length === 0 && (
+        <p role="status" className="max-w-2xl rounded-2xl bg-white p-5 text-[#41506b] ring-1 ring-[#e3eaf3]">
+          Mock exams are coming soon. They are included in your course at no extra cost and will appear here as soon as they are ready.
+        </p>
+      )}
+      {labels.dp && dash.mocks.length > 0 && (
         <div role="group" aria-label="Filter by paper" className="flex flex-wrap gap-1.5">
           {["all", ...labels.papers].map((k) => (
             <button
