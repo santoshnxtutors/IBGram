@@ -133,6 +133,13 @@ describe("DP course hub", () => {
     expect(screen.getByText("hl-mock-1-p1")).toBeInTheDocument();
     expect(screen.queryByText("hl-mock-1-p2")).toBeNull();
   });
+
+  it("says mock exams are coming soon when a course has none yet", async () => {
+    render(<SuiteHub slug="s" title="T" dash={{ ...dpDashboard(), mocks: [] }} examPath="/exam/x" />);
+    await openTab(/Mock exams/);
+    expect(screen.getByRole("status")).toHaveTextContent(/coming soon.*no extra cost/i);
+    expect(screen.queryByRole("group", { name: "Filter by paper" })).toBeNull();
+  });
 });
 
 describe("MYP course hub is unchanged", () => {
