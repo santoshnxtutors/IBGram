@@ -131,7 +131,15 @@ const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const CODE = /^[A-Z0-9]+(?:-[A-Z0-9]+)+$/;
 
 function checkValues(check: Check, answer: number[]): string | null {
-  const close = (a: number, b: number) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b));
+  // Relative, so a tiny answer (1.67 × 10^-27) with a wrong power is caught. Against an exact 0 the other side
+  // may only be rounding noise (10^-20 to 10^-12, as sin(π) gives): anything smaller is a real tiny value.
+  const close = (a: number, b: number) => {
+    if (a === 0 || b === 0) {
+      const other = Math.abs(a + b);
+      return other === 0 || (other >= 1e-20 && other <= 1e-12);
+    }
+    return Math.abs(a - b) <= 1e-6 * Math.max(Math.abs(a), Math.abs(b));
+  };
   try {
     if ("eval" in check) {
       const value = evaluate(parse(normaliseMaths(check.eval)), check.x);

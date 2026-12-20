@@ -263,3 +263,38 @@ describe("a sequence name before the answer", () => {
     expect(right(expr("11 - 3n"), "u_n = 11 + 3n")).toBe(false);
   });
 });
+
+describe("an inverse function name before the answer", () => {
+  it("reads f^-1(x) =, f⁻¹(x) = and the other ways students type it as the left-hand side", () => {
+    for (const given of ["f^-1(x) = 2x+3", "f^(-1)(x) = 2x+3", "f^{-1}(x) = 2x+3", "f⁻¹(x) = 2x+3", "H^-1(x) = 2x+3", "f^−1(x) = 2x+3", "f^-1 (x) = 2x+3", "f^-1 = 2x+3", "f-1(x) = 2x+3", "f inverse(x) = 2x+3"]) {
+      expect(right(expr("2x+3"), given), given).toBe(true);
+    }
+    expect(right(expr("2x+3"), "f^-1(x) = 2x-3")).toBe(false);
+    expect(right(expr("asin(x)"), "sin^-1(x)")).toBe(true);
+  });
+});
+
+describe("very large and very small numbers", () => {
+  it("marks a whole number past 10^10 to 3 s.f., and smaller whole numbers exactly", () => {
+    expect(markNum(num([7943282347242815]), "7.94 × 10^15").correct).toBe(true);
+    expect(markNum(num([7943282347242815]), "7.95 × 10^15").correct).toBe(false);
+    expect(markNum(num([41924]), "41900").correct).toBe(false);
+    expect(markNum(num([41924]), "41924").correct).toBe(true);
+  });
+
+  const q = (part: Record<string, unknown>): ImportQuestion =>
+    ({
+      code: "DP-AI-T-02",
+      mode: "bank",
+      stem: "Find the mass.",
+      parts: [{ label: "a", text: "Find the mass in kg.", marks: 2, kind: "num", criterion: "AO1", solution: "$1.67\\times10^{-27}$", scheme: ["M1 method", "A1 answer"], ...part }],
+    }) as ImportQuestion;
+  const errs = (part: Record<string, unknown>) => questionErrors(q(part), undefined, { programme: "DP" }).errors.join("\n");
+
+  it("the validator catches a tiny answer stored as 0 or with the wrong power", () => {
+    expect(errs({ answer: [1.67e-27], check: { values: ["1.67*10^(-27)"] } })).toBe("");
+    expect(errs({ answer: [0], check: { values: ["1.67*10^(-27)"] } })).toContain("check.values");
+    expect(errs({ answer: [1.67e-26], check: { values: ["1.67*10^(-27)"] } })).toContain("check.values");
+    expect(errs({ answer: [0], check: { values: ["2-2"] } })).toBe("");
+  });
+});
