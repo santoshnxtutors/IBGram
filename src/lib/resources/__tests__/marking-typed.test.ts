@@ -253,3 +253,13 @@ describe("π in numeric answers", () => {
     expect(markNum(num([5550, 22200]), "5550, 22\\,200").correct).toBe(true);
   });
 });
+
+describe("a sequence name before the answer", () => {
+  it("reads u_n =, S_n = and u_{n} = as the left-hand side, not the answer", () => {
+    for (const given of ["u_n = 11 - 3n", "u_{n} = 11 - 3n", "U_n=11-3n", "11 - 3n"]) {
+      expect(right(expr("11 - 3n"), given), given).toBe(true);
+    }
+    expect(right(expr("n(n+3)"), "S_n = n^2 + 3n")).toBe(true);
+    expect(right(expr("11 - 3n"), "u_n = 11 + 3n")).toBe(false);
+  });
+});

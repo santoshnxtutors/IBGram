@@ -425,8 +425,8 @@ export function markMcq(part: Part, given: string): { got: number; correct: bool
 export function asExpression(input: string): string {
   return normaliseMaths(input, { words: true })
     .toLowerCase()
-    // "y =", "f(x) =", "f'(x) =", "dy/dx =": the left-hand side is not the answer.
-    .replace(/^\s*(?:[a-z]'*\s*\(\s*[a-z]\s*\)|d[a-z]\s*\/\s*d[a-z]|[a-z])\s*=\s*/, "")
+    // "y =", "f(x) =", "f'(x) =", "dy/dx =", "u_n =", "S_{n} =": the left-hand side is not the answer.
+    .replace(/^\s*(?:[a-z]'*\s*\(\s*[a-z]\s*\)|d[a-z]\s*\/\s*d[a-z]|[a-z]_\(?[a-z0-9]+\)?|[a-z])\s*=\s*/, "")
     // A lone letter, even before a bracket ("n(n+3)"); function names are longer than one letter.
     .replace(/(?<![a-z])[a-df-z](?![a-z])/g, "x");
 }
