@@ -320,7 +320,7 @@ const UNIT_WORDS: Record<string, string> = { degrees: "°", degree: "°", deg: "
   nanometres: "nm", nanometers: "nm", hectares: "ha", hectare: "ha",
   percent: "%", pct: "%", ohms: "Ω", ohm: "Ω", hertz: "Hz", newtons: "N", newton: "N", joules: "J", joule: "J", kilojoules: "kJ", kilojoule: "kJ",
   watts: "W", watt: "W", kilowatts: "kW", kilowatt: "kW", megawatts: "MW", megawatt: "MW", volts: "V", volt: "V", amps: "A", amp: "A", amperes: "A", ampere: "A",
-  celsius: "C", centigrade: "C", euros: "€", euro: "€", eur: "€", dollars: "$", dollar: "$", usd: "$", gbp: "£",
+  celsius: "C", centigrade: "C", fahrenheit: "F", coulomb: "C", coulombs: "C", euros: "€", euro: "€", eur: "€", dollars: "$", dollar: "$", usd: "$", gbp: "£",
   knots: "kn", knot: "kn", kph: "km/h", kmh: "km/h", bps: "bits/s" };
 /** Units that are the same quantity under another name: 1 mL is 1 cm³, 1 W is 1 J/s, a temperature change in ° is in °C. */
 const SAME_UNIT: Record<string, string> = { cm3: "mL", dm3: "L", "J/s": "W", "°C": "°" };
@@ -387,12 +387,21 @@ function superscript(power: string): string {
   return [...power].map((c) => SUPERSCRIPT[c] ?? c).join("");
 }
 
+// One way only: a temperature typed "37.5 C" is °C when °C is asked for, but a charge asked for in C
+// (coulombs) is never satisfied by °C. Likewise "pounds" is lb for a mass, and £ for money in pounds.
+const ALSO_TYPED: Record<string, string[]> = { "°": ["C"], "°F": ["F"], lb: ["pounds", "pound", "lbs"], pounds: ["£"] };
+function unitAsked(typed: string, unit: string): boolean {
+  const t = unitKey(typed);
+  const u = unitKey(unit);
+  return t === u || countless(t) === countless(u) || (ALSO_TYPED[u] ?? []).includes(t);
+}
+
 export function markNum(part: Part, given: string): { got: number; correct: boolean; note: string | null } {
   const expected = part.answer ?? [];
   // A unit typed with the answer must be the one asked for: 5 km/h is not 5 m/s.
   const { unit: typed, body } = part.unit ? typedUnit(given) : { unit: "", body: given };
   let unitNote: string | null = null;
-  if (typed && part.unit && unitKey(typed) !== unitKey(part.unit) && countless(unitKey(typed)) !== countless(unitKey(part.unit))) {
+  if (typed && part.unit && !unitAsked(typed, part.unit)) {
     if (unitKey(typed).toLowerCase() !== unitKey(part.unit).toLowerCase()) {
       return { got: 0, correct: false, note: `The answer is asked for in ${part.unit}, and you wrote ${typed}.` };
     }
@@ -405,7 +414,7 @@ export function markNum(part: Part, given: string): { got: number; correct: bool
   if (!values && part.unit && expected.length > 1) {
     const pieces = given.split(/\s*(?:,|;|\band\b|&)\s*/).filter((p) => p.trim());
     const read = pieces.map((p) => typedUnit(p));
-    const same = (u: string) => !u || unitKey(u) === unitKey(part.unit!) || countless(unitKey(u)) === countless(unitKey(part.unit!));
+    const same = (u: string) => !u || unitAsked(u, part.unit!);
     if (pieces.length > 1 && read.every((r) => same(r.unit))) values = parseNumbers(read.map((r) => r.body).join(", "));
   }
   // "93,144" for two answers is two numbers, not ninety-three thousand: a comma before three

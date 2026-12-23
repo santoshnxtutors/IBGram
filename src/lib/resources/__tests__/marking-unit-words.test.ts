@@ -53,4 +53,22 @@ describe("unit words", () => {
     expect(right(num([21]), "Day 21")).toBe(true);
     expect(right(num([21]), "day 22")).toBe(false);
   });
+
+  it("reads C and F as degrees only where a temperature is asked for", () => {
+    expect(right(num([37.5], "°C"), "37.5 C")).toBe(true);
+    expect(right(num([37.5], "°C"), "37.5 celsius")).toBe(true);
+    expect(right(num([100.94], "°F"), "100.94 F")).toBe(true);
+    expect(right(num([100.94], "°F"), "100.94 fahrenheit")).toBe(true);
+    expect(right(num([37.5], "°C"), "37.5 F")).toBe(false);
+    // C asked for is coulombs: a temperature unit is not it.
+    expect(right(num([7.5], "C"), "7.5 °C")).toBe(false);
+    expect(right(num([7.5], "C"), "7.5 coulombs")).toBe(true);
+  });
+
+  it("reads pounds as lb for a mass and as £ for money", () => {
+    expect(right(num([6.6], "lb"), "6.6 pounds")).toBe(true);
+    expect(right(num([6.6], "lb"), "6.6 lbs")).toBe(true);
+    expect(right(num([12], "pounds"), "£12")).toBe(true);
+    expect(right(num([12], "pounds"), "12 lb")).toBe(false);
+  });
 });
