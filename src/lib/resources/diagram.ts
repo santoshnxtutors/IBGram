@@ -551,9 +551,14 @@ function labelRuns(text: string): Seg[] {
   const runs: Seg[] = [];
   const plain = (s: string, script: Seg["script"]) => {
     // π stays upright (a constant); other single letters, Latin or Greek, are italic variables.
+    // A single letter that is a unit stays upright: "°C", "1.8 m", "time / s", "V / V", "time (s)".
     for (const m of s.matchAll(/[A-Za-zα-ορ-ωϑϕ]+|[^A-Za-zα-ορ-ωϑϕ]+/g)) {
       const t = m[0];
-      runs.push({ text: t, italic: /^[A-Za-zα-ορ-ωϑϕ]$/.test(t), script });
+      const at = m.index ?? 0;
+      const before = s.slice(0, at);
+      const after = s.slice(at + t.length);
+      const unit = /°\s*$|\d\s+$|\/\s*$/.test(before) || (/(^|\s)\($/.test(before) && /^\)/.test(after));
+      runs.push({ text: t, italic: /^[A-Za-zα-ορ-ωϑϕ]$/.test(t) && !unit, script });
     }
   };
   let i = 0;
