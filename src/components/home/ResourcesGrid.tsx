@@ -34,30 +34,12 @@ type Library = {
   passSpan: string;
 };
 
-const PRACTICE_TEST: Card = {
-  programme: "MYP · IGCSE · DP",
-  title: "Auto-marked practice tests",
-  desc: "A 45-minute algebra test: every final answer marked the moment you finish, with a worked solution beside it.",
-  href: "/resources/ib-igcse-algebra-practice-test/",
-  cover: { kind: "practice", code: "ALG · 40", label: "Practice test" },
-  meta: ["45 min", "40 marks", "No calculator"],
-};
-
-const PLANNER: Card = {
-  programme: "DP · MYP · IGCSE",
-  title: "Revision planner",
-  desc: "Enter your first exam date, your subjects and your weekly hours, and get a week-by-week plan to tick off.",
-  href: "/resources/ib-igcse-revision-planner/",
-  cover: { kind: "planner", code: "PLAN", label: "Planner" },
-  meta: ["Every subject", "Week by week"],
-};
-
 const IB_LIBRARY: Library = {
-  badge: "New: complete MYP 4 and 5 courses",
-  heading: "Mock exams, MYP courses and practice tests for IB and IGCSE",
+  badge: "New: DP Maths courses with timed mock exams",
+  heading: "IB DP Maths and MYP courses, with timed mock exams",
   intro:
-    "Original questions written by the tutors who teach these courses, with mark schemes and worked solutions, and final answers marked the moment you finish. Pick one resource or a whole course.",
-  covers: ["MYP 4–5", "IB Diploma", "Cambridge IGCSE"],
+    "Original questions written by the tutors who teach these courses, with mark schemes and worked solutions, and final answers marked the moment you finish. Pick one subject or a whole programme.",
+  covers: ["MYP 4–5", "IB Diploma"],
   feature: {
     eyebrow: "MYP 4 and 5 · Grades 9 and 10",
     title: "Complete MYP courses",
@@ -82,66 +64,57 @@ const IB_LIBRARY: Library = {
   cards: [
     {
       programme: "IB Diploma",
-      title: "IB DP mock exams",
-      desc: "A full, timed Maths AA SL Paper 1 set to the current guide, with IB-style mark schemes.",
-      href: "/resources/ib-maths-aa-sl-mock-paper-1/",
-      cover: { kind: "mock", code: "AA SL · P1", label: "Mock paper" },
-      meta: ["1 h 30", "80 marks", "No calculator"],
+      title: "DP Maths AA HL",
+      desc: "Every topic of Analysis and Approaches HL, a Paper 3 studio and timed mocks of Papers 1, 2 and 3.",
+      href: "/resources/dp-maths-aa-hl/",
+      cover: { kind: "mock", code: "AA · HL", label: "Course" },
+      meta: ["Both years", "Paper 3 studio", "Mock exams"],
     },
-    {
-      programme: "Cambridge IGCSE",
-      title: "IGCSE mock papers",
-      desc: "A half-length 0580 Paper 2, Extended and non-calculator, with a worked solution for every part.",
-      href: "/resources/igcse-maths-0580-paper-2-mock/",
-      cover: { kind: "mock", code: "0580 · P2", label: "Mock paper" },
-      meta: ["1 h", "50 marks", "No calculator"],
-    },
-    PRACTICE_TEST,
     {
       programme: "IB Diploma",
-      title: "Maths IA toolkit",
-      desc: "Criteria A to E in plain words, a research-question checker and a checklist for your draft.",
-      href: "/resources/ib-maths-ia-toolkit/",
-      cover: { kind: "toolkit", code: "IA · A–E", label: "Toolkit" },
-      meta: ["AA · AI", "SL · HL"],
+      title: "DP Maths AA SL",
+      desc: "Analysis and Approaches SL topic by topic, with timed Paper 1 and Paper 2 mocks marked as you finish.",
+      href: "/resources/dp-maths-aa-sl/",
+      cover: { kind: "bank", code: "AA · SL", label: "Course" },
+      meta: ["Both years", "Mock exams"],
     },
     {
-      programme: "MYP",
-      title: "Topic question banks",
-      desc: "MYP quadratics: a five-rung ladder, 360° mastery and solution puzzles across Criteria A to D.",
-      href: "/resources/myp-maths-quadratics-question-bank/",
-      cover: { kind: "bank", code: "MYP · QUA", label: "Question bank" },
-      meta: ["34 questions", "Criteria A–D"],
+      programme: "IB Diploma",
+      title: "DP Maths AI HL",
+      desc: "Applications and Interpretation HL: modelling, statistics and technology, with Paper 3 investigations.",
+      href: "/resources/dp-maths-ai-hl/",
+      cover: { kind: "practice", code: "AI · HL", label: "Course" },
+      meta: ["Both years", "Paper 3 studio", "Mock exams"],
     },
-    PLANNER,
+    {
+      programme: "IB Diploma",
+      title: "DP Maths AI SL",
+      desc: "Applications and Interpretation SL topic by topic, with short-answer Paper 1 and long-answer Paper 2 mocks.",
+      href: "/resources/dp-maths-ai-sl/",
+      cover: { kind: "toolkit", code: "AI · SL", label: "Course" },
+      meta: ["Both years", "Mock exams"],
+    },
+    {
+      programme: "MYP 4 and 5",
+      title: "MYP Sciences",
+      desc: "Biology, Chemistry and Physics for both years, assessed against Criteria A to D like the eAssessment.",
+      href: "/resources/myp-sciences-4-5/",
+      cover: { kind: "bundle", code: "Sciences", label: "Bundle" },
+      meta: ["3 subjects", "Criteria A–D"],
+    },
+    {
+      programme: "MYP 4",
+      title: "Complete MYP 4",
+      desc: "Extended Maths and the three sciences for the first MYP year, with timed tests in an exam room.",
+      href: "/resources/myp-complete-4/",
+      cover: { kind: "planner", code: "MYP 4", label: "Bundle" },
+      meta: ["4 subjects", "1 year"],
+    },
   ],
   passSpan: "md:col-span-2 lg:col-span-1",
 };
 
-const IGCSE_LIBRARY: Library = {
-  badge: "New: Resources are live",
-  heading: "IGCSE mock papers and practice tests",
-  intro:
-    "Mock papers by syllabus code, an auto-marked practice test and a revision planner, written by the tutors who teach these papers, with mark schemes and a worked solution for every part.",
-  covers: ["Cambridge IGCSE", "0580", "Extended"],
-  feature: {
-    eyebrow: "Cambridge IGCSE · 0580 Extended",
-    title: "IGCSE Maths mock papers",
-    desc: "A half-length Paper 2 in the current non-calculator style: final answers marked the moment you finish, then the mark scheme and a worked solution for every part.",
-    href: "/resources/igcse-maths-0580-paper-2-mock/",
-    stats: ["1 h", "50 marks", "No calculator"],
-    stack: [
-      { kind: "mock", code: "0580 · P2" },
-      { kind: "practice", code: "ALG · 40" },
-      { kind: "planner", code: "PLAN" },
-    ],
-  },
-  // Laptop: the mock fills two rows on the left, the test and the planner beside it, the pass below them.
-  cards: [PRACTICE_TEST, { ...PLANNER, desc: "A week-by-week plan to your first exam, for the May/June or October/November series." }],
-  passSpan: "md:col-span-2",
-};
-
-/** IGCSE-only pages get the IGCSE library; pages naming IB (or both) get the mixed one. "IB Gram" is the brand, not the programme. */
+/** IGCSE-only pages get no shelf (no IGCSE course is on sale yet); pages naming IB (or both) get the IB one. "IB Gram" is the brand, not the programme. */
 export function isIgcseOnly(topic: string): boolean {
   return /igcse/i.test(topic) && !/\bIB\b(?! ?Gram)/i.test(topic);
 }
@@ -271,7 +244,8 @@ function ShelfCard({ card }: { card: Card }) {
 
 /** The Resources shelf, shown directly under the hero. Pass the page's H1 as `topic`. */
 export function ResourcesGrid({ topic = "" }: { topic?: string }) {
-  const { badge, heading, intro, covers, feature, cards, passSpan } = isIgcseOnly(topic) ? IGCSE_LIBRARY : IB_LIBRARY;
+  if (isIgcseOnly(topic)) return null;
+  const { badge, heading, intro, covers, feature, cards, passSpan } = IB_LIBRARY;
 
   return (
     // data-nosnippet: the same copy sits on thousands of pages, so keep it out of their search snippets.

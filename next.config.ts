@@ -204,6 +204,15 @@ const nextConfig: NextConfig = {
       { source: "/blog/how-to-score-a-7-in-ib-maths-aa-hl-step-by-step-strategy/", destination: "/blog/how-to-score-7-ib-math-aa-hl/", permanent: true },
       { source: "/tutor-profile/8403/", destination: "/tutors/", permanent: true },
       { source: "/tutor-profile/ck-gaurav-ib-igcse-maths-tutor/", destination: "/tutors/", permanent: true },
+      // The six low-price starter products are retired (owner, 23 Dec 2026): each one goes to the full
+      // course that now covers it, or to the shop where there is no course yet.
+      { source: "/resources/ib-maths-aa-sl-mock-paper-1/:rest*", destination: "/resources/dp-maths-aa-sl/", permanent: true },
+      { source: "/resources/myp-maths-quadratics-question-bank/:rest*", destination: "/resources/myp-extended-maths-4-5/", permanent: true },
+      {
+        source: "/resources/:slug(ib-igcse-algebra-practice-test|igcse-maths-0580-paper-2-mock|ib-maths-ia-toolkit|ib-igcse-revision-planner)/:rest*",
+        destination: "/resources/",
+        permanent: true,
+      },
     ];
   },
   async headers() {
