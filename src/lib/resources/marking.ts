@@ -287,6 +287,9 @@ export function parseNumbers(raw: string): number[] | null {
   for (const raw of pieces) {
     const piece = raw
       .replace(/^(?:[a-z]\s*=\s*)+/, "")
+      // "day 21", "year 2008": a time word before the number names it, it is not part of it.
+      .replace(/^(?:day|week|month|year|hour|minute|generation)s?\s+(?=[-+]?\.?\d)/i, "")
+      .replace(/\s*\bper\s?cent\b/gi, "")
       .replace(/[%°$£€₹]|\b(?:aed|usd|inr|sar|gbp|eur|rs)\b/g, "")
       .trim();
     const value = mixedNumber(piece) ?? valueOf(piece) ?? valueOf(withoutUnit(piece));
@@ -306,19 +309,42 @@ export function toleranceFor(expected: number): number {
   return 0.5 * 10 ** (Math.floor(Math.log10(Math.abs(expected))) - 2) * (1 + 1e-9);
 }
 
+/** Unit words as students type them, to symbols. Read word by word, so "metres per second" is m/s. */
+const UNIT_WORDS: Record<string, string> = { degrees: "°", degree: "°", deg: "°", seconds: "s", second: "s", sec: "s", secs: "s", metres: "m", meters: "m", metre: "m", meter: "m", "m/s/s": "m/s2",
+  years: "year", yrs: "year", yr: "year", y: "year", hours: "h", hour: "h", hrs: "h", hr: "h", minutes: "min", mins: "min", minute: "min",
+  days: "day", d: "day", weeks: "week", wk: "week", wks: "week", months: "month", mo: "month", people: "person", cents: "cent",
+  l: "L", litre: "L", litres: "L", liter: "L", liters: "L", ml: "mL", millilitre: "mL", millilitres: "mL", milliliter: "mL", milliliters: "mL",
+  grams: "g", gram: "g", kilograms: "kg", kilogram: "kg", milligrams: "mg", milligram: "mg", tonnes: "t", tonne: "t",
+  kilometres: "km", kilometers: "km", centimetres: "cm", centimeters: "cm",
+  millimetres: "mm", millimeters: "mm", micrometres: "µm", micrometers: "µm", microns: "µm", micron: "µm", micrograms: "µg", microgram: "µg",
+  nanometres: "nm", nanometers: "nm", hectares: "ha", hectare: "ha",
+  percent: "%", pct: "%", ohms: "Ω", ohm: "Ω", hertz: "Hz", newtons: "N", newton: "N", joules: "J", joule: "J", kilojoules: "kJ", kilojoule: "kJ",
+  watts: "W", watt: "W", kilowatts: "kW", kilowatt: "kW", megawatts: "MW", megawatt: "MW", volts: "V", volt: "V", amps: "A", amp: "A", amperes: "A", ampere: "A",
+  celsius: "C", centigrade: "C", euros: "€", euro: "€", eur: "€", dollars: "$", dollar: "$", usd: "$", gbp: "£",
+  knots: "kn", knot: "kn", kph: "km/h", kmh: "km/h", bps: "bits/s" };
+/** Units that are the same quantity under another name: 1 mL is 1 cm³, 1 W is 1 J/s, a temperature change in ° is in °C. */
+const SAME_UNIT: Record<string, string> = { cm3: "mL", dm3: "L", "J/s": "W", "°C": "°" };
+
+function unitWord(word: string): string {
+  const low = word.toLowerCase();
+  return UNIT_WORDS[low] ?? (low.length > 3 && UNIT_WORDS[low.replace(/s$/, "")] ? UNIT_WORDS[low.replace(/s$/, "")] : word);
+}
+
 /** A unit as compared: no spaces, powers as plain digits ("m/s²", "m/s^2" -> "m/s2"), common words to symbols. */
 function unitKey(unit: string): string {
-  const words: Record<string, string> = { degrees: "°", degree: "°", deg: "°", seconds: "s", second: "s", sec: "s", secs: "s", metres: "m", meters: "m", metre: "m", meter: "m", "m/s/s": "m/s2",
-    years: "year", yrs: "year", yr: "year", y: "year", hours: "h", hour: "h", hrs: "h", hr: "h", minutes: "min", mins: "min", minute: "min",
-    days: "day", weeks: "week", months: "month", people: "person", cents: "cent",
-    l: "L", litre: "L", litres: "L", liter: "L", liters: "L", ml: "mL", millilitre: "mL", millilitres: "mL", milliliter: "mL", milliliters: "mL",
-    grams: "g", gram: "g", kilograms: "kg", kilogram: "kg", kilometres: "km", kilometers: "km", centimetres: "cm", centimeters: "cm",
-    millimetres: "mm", millimeters: "mm", micrometres: "µm", micrometers: "µm", microns: "µm", micron: "µm", micrograms: "µg", microgram: "µg",
-    nanometres: "nm", nanometers: "nm" };
+  const words = UNIT_WORDS;
   const plain = unit
     .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]/g, (c) => "0123456789-"["⁰¹²³⁴⁵⁶⁷⁸⁹⁻".indexOf(c)])
+    // Phrases first: "per cent" is %, not "/cent"; "square metres" is m²; "ms^-1" alone is m/s.
+    .replace(/\bper\s?cent\b/gi, "%")
+    .replace(/\b(?:square|sq\.?)\s+([a-z]+)/gi, "$1^2")
+    .replace(/\bcubic\s+([a-z]+)/gi, "$1^3")
+    .replace(/\bbase\s?pairs?\b/gi, "bp")
+    .replace(/^\s*ms\s*\^?\(?-1\)?\s*$/, "m/s")
     // "cells per cm²" is "cells/cm²"; "um" and "ug" are µm and µg typed without the µ key.
     .replace(/\s*\bper\b\s*/gi, "/")
+    // Each word of a compound unit: "litres/minute" is L/min, "degrees C" is °C.
+    .replace(/[A-Za-z]+/g, (w) => (/^(?:pi|e)$/.test(w) ? w : unitWord(w)))
     .replace(/(^|\/)u(?=(?:m|g|l|L|mol|s)(?:$|[\/\d^]))/g, "$1µ")
     .replace(/\^\(?(-?\d)\)?/g, "$1")
     // "m s-2" is "m/s2" and "mol dm-3" is "mol/dm3": a negative power after a space divides.
@@ -327,7 +353,8 @@ function unitKey(unit: string): string {
     .replace(/[\s·]/g, "")
     .replace(/μ/g, "µ");
   const low = plain.toLowerCase();
-  return words[low] ?? (low.length > 3 && words[low.replace(/s$/, "")] ? words[low.replace(/s$/, "")] : plain);
+  const key = words[low] ?? (low.length > 3 && words[low.replace(/s$/, "")] ? words[low.replace(/s$/, "")] : plain);
+  return SAME_UNIT[key] ?? key.split("/").map((piece) => SAME_UNIT[piece] ?? piece).join("/");
 }
 
 /** "cells/cm2" and "/cm2" are the same rate: the counted thing (cells, bacteria) may be left out. */
