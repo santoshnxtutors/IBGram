@@ -20,7 +20,7 @@ Anyone who has marked a pile of homework knows the problem instant marking solve
 
 It checks the final answer you type, and nothing else. A number, an expression or a multiple-choice option is compared with the accepted answer, equivalent forms allowed, and marked the moment you submit. Your working stays on paper, so the method marks are yours to claim afterwards, line by line, against the scheme.
 
-IB Gram's maths resources use four answer types, and which ones appear depends on the product. In the algebra practice test you meet numbers, expressions and multiple choice. The AA SL Paper 1 mock uses numbers and expressions, with some parts self-marked, and the MYP 4–5 Extended course uses all four.
+IB Gram's maths resources use four answer types, and which ones appear depends on the question. The DP Maths AA SL course and the MYP 4–5 Extended course both use all four, so a single sitting can mix typed numbers and expressions with multiple choice and self-marked parts.
 
 | Answer type | What you enter | How it is judged | The kind of thing you type |
 |---|---|---|---|
@@ -44,7 +44,7 @@ Claim before you read the full solution; once you have seen it, recognition star
 
 IB-style schemes award M marks for a valid method and A marks for accurate values that usually depend on the method mark before them, while Cambridge-style schemes add B1 marks that stand alone. How to read every code, follow-through included, is covered in [how to use mark schemes](/blog/how-to-use-mark-schemes/); the question here is narrower.
 
-An instant marker sees only the end of a part. Everything before the final answer lives on your paper, which is why IB Gram's algebra practice test and AA SL Paper 1 mock show IB-style scheme lines and let you claim the method marks your working earned when the final answer is wrong. Your score then becomes the auto-marked answers plus the method marks you can stand behind. That is much nearer to what an examiner would give than a row of ticks and crosses.
+An instant marker sees only the end of a part. Everything before the final answer lives on your paper, which is why IB Gram's DP Maths AA SL course shows IB-style scheme lines and let you claim the method marks your working earned when the final answer is wrong. Your score then becomes the auto-marked answers plus the method marks you can stand behind. That is much nearer to what an examiner would give than a row of ticks and crosses.
 
 ### One question, three imagined scripts
 
@@ -90,9 +90,9 @@ Exams are marked from what is on the page. IB maths papers carry the instruction
 
 ## Which answer forms does the marker accept?
 
-The forms a careful student writes on paper. IB Gram's algebra practice test reads answers the way students write them: x = 6 or x = −7 for two roots, fractions such as 7/3, surds such as 2√3, and a ± b for a pair of roots. Expressions score in any equivalent form, as long as a factorised answer is written as a product and an expanded one has no brackets left.
+The forms a careful student writes on paper. IB Gram's marker reads answers the way students write them: x = 6 or x = −7 for two roots, fractions such as 7/3, surds such as 2√3, and a ± b for a pair of roots. Expressions score in any equivalent form, as long as a factorised answer is written as a product and an expanded one has no brackets left.
 
-The AA SL Paper 1 mock follows the same principle for the Diploma: every answer works out by hand to an exact value, which means a fraction, a surd, a multiple of π or a logarithm. IB Gram's [IGCSE 0580 Paper 2 mock](/resources/igcse-maths-0580-paper-2-mock/) accepts fractions, surds and answers in terms of π. The working rule across all of them is to type the exact value the question asks for, in the form a mark scheme would print.
+The no-calculator Paper 1 mocks in the [DP Maths AA SL course](/resources/dp-maths-aa-sl/) follow the same principle for the Diploma: answers worked by hand usually come out as exact values, which means a fraction, a surd, a multiple of π or a logarithm. The working rule across every paper is to type the exact value the question asks for, in the form a mark scheme would print.
 
 | What the question wants | Type it like this | Habit to drop |
 |---|---|---|
@@ -324,36 +324,32 @@ If the same first wrong line keeps appearing after three or four redo cycles, th
 
 ## IB Gram's auto-marked maths resources: what is inside and who each suits
 
-:::stats Three auto-marked maths resources in numbers
-40 | Marks in the algebra practice test, 45 minutes, no calculator
-80 | Marks in the AA SL Paper 1 mock, 90 minutes, no calculator
+:::stats Two auto-marked maths courses in numbers
+80 | Marks in each DP Maths AA SL timed mock paper, 90 minutes
+5 | Rungs in the practice ladder for every topic, in both courses
 3,100+ | Questions in the MYP 4–5 Extended Mathematics course
 :::
 
-All three are built for auto marked maths practice as this guide describes it: final answers marked automatically, worked solutions, mark-scheme lines to judge your own working against, and results reported by topic. Every question is original, written by IB Gram tutors in the style of the current guides. None is an IB or Cambridge past paper, and the mark schemes are IB Gram's own rather than official ones, so keep working through the official past papers your school provides as well. The two do different jobs: past papers show the real exam's voice, while original questions give you fresh material, never seen answered in class, with instant marking attached.
+Both are built for auto marked maths practice as this guide describes it: final answers marked automatically, worked solutions, mark-scheme lines to judge your own working against, and results reported by topic. Every question is original, written by IB Gram tutors in the style of the current guides. None is an IB or Cambridge past paper, and the mark schemes are IB Gram's own rather than official ones, so keep working through the official past papers your school provides as well. The two do different jobs: past papers show the real exam's voice, while original questions give you fresh material, never seen answered in class, with instant marking attached.
 
-| | Algebra Practice Test | IB Maths AA SL Mock Paper 1 | MYP 4–5 Extended Mathematics |
-|---|---|---|---|
-| Who it is for | IGCSE Extended and Higher, MYP 4–5, students starting IB DP SL | IB DP AA SL students | MYP 4 and 5 students taking Extended maths |
-| Format | Ten original questions, 40 marks, 45 minutes | Nine questions, 80 marks, 90 minutes: six short in Section A, three extended in Section B | Question bank, five-rung ladder per topic, 360° mastery, timed mocks in an on-screen exam room |
-| Calculator | None | None | On-screen scientific calculator; 36% of questions allow one |
-| Typed answers | Numbers, expressions, multiple choice | Numbers and expressions, with some self-marked parts | Numbers, expressions, multiple choice, with self-marked questions |
-| Feedback | Worked solution and IB-style scheme lines for every part; a score for each of eight topics | Worked solution for every part; score by topic | Every question worked and marked by criterion |
-| Access | 12 months | 12 months | Two school years (24 months): MYP 4 and 5 |
+| | DP Maths AA SL | MYP 4–5 Extended Mathematics |
+|---|---|---|
+| Who it is for | IB DP Analysis and Approaches SL students, in either year | MYP 4 and 5 students taking Extended maths |
+| Format | Question bank on every syllabus statement, five-rung ladder per topic, 360° mastery, timed Paper 1 and Paper 2 mocks of 90 minutes and 80 marks each | Question bank, five-rung ladder per topic, 360° mastery, timed mocks in an on-screen exam room |
+| Calculator | None on Paper 1 mocks; an on-screen graphing calculator where the question allows one | On-screen scientific calculator; 36% of questions allow one |
+| Typed answers | Numbers, expressions, multiple choice, with self-marked parts | Numbers, expressions, multiple choice, with self-marked questions |
+| Feedback | Every question worked and marked to an IB-style scheme | Every question worked and marked by criterion |
+| Access | Two school years (24 months): DP year 1 and year 2 | Two school years (24 months): MYP 4 and 5 |
 
-### Algebra Practice Test
+### DP Maths AA SL: complete course
 
-The [Algebra Practice Test](/resources/ib-igcse-algebra-practice-test/) is the clearest way to see instant marking at work. It is a 45-minute, non-calculator paper of ten original questions on expanding and factorising, linear and simultaneous equations, indices, rearranging formulae, quadratic equations, inequalities and algebraic fractions, rising from a warm-up to a six-mark problem set in context. Every number is chosen to work by hand. The marker reads answers the way students write them, and when a final answer is wrong you can still claim the method marks your working earned. You finish with a score for each of eight topics. It suits IGCSE Extended or Higher students, MYP 4–5 students and anyone starting DP SL maths who wants an honest read on their algebra. If your algebra is already reliable under time, skip it and sit a full mock.
-
-### IB Maths AA SL Mock Paper 1
-
-The [IB Maths AA SL Mock Paper 1](/resources/ib-maths-aa-sl-mock-paper-1/) is a full-length original paper: nine questions, 80 marks, 90 minutes, no calculator, with six short-response questions in Section A and three extended questions in Section B that build to demanding "hence" parts. All five syllabus topics appear, with calculus and functions carrying the most marks, and every answer works out by hand to an exact value. Final answers are marked when you submit, method marks are claimed from IB-style scheme lines, and you see a worked solution for every part and a score by topic. It suits AA SL students once most of the course has been taught. It is not built for AA HL or Applications and Interpretation students, whose papers differ.
+The [DP Maths AA SL course](/resources/dp-maths-aa-sl/) covers Analysis and Approaches SL across both years. It has a question bank on every syllabus statement, a five-rung practice ladder for every topic, 360° mastery that tests each skill from six angles, and an on-screen graphing calculator for the parts where one is allowed. Timed mocks of Paper 1 (no calculator) and Paper 2 (calculator) are included, each 90 minutes and 80 marks, and more sets are being added. Final answers are marked when you submit, self-marked parts and lost marks are judged against IB-style scheme lines, and every question has a worked solution. It suits AA SL students from the first topic onwards. AA HL students should look at the [DP Maths AA HL course](/resources/dp-maths-aa-hl/), and Applications and Interpretation students at [AI SL](/resources/dp-maths-ai-sl/) or [AI HL](/resources/dp-maths-ai-hl/), because their papers differ.
 
 ### MYP 4–5 Extended Mathematics: complete course
 
 The [MYP 4–5 Extended Mathematics course](/resources/myp-extended-maths-4-5/) is the large one: more than 3,100 original questions across both years, including a question bank of more than 1,400, a five-rung practice ladder for every topic, 360° mastery that tests each skill from six angles, and timed mocks in an exam room like the on-screen eAssessment. The timed papers include full eAssessment-style mocks for MYP 5, end-of-year tests for MYP 4, a timed criterion B and D paper, and Level up papers for students aiming at the highest levels. Every question is worked and marked by criterion. Access covers two school years. If your school teaches Standard rather than Extended maths, the [MYP 4–5 Standard Mathematics course](/resources/myp-standard-maths-4-5/) leaves out the Extended-only topics.
 
-Prices change and each buyer sees their own currency, so each product page shows the current price. If you want every resource for a year, the [All-Access Pass](/resources/all-access-pass/) opens all of them for 12 months; if you need only one or two, buying them singly may cost less, so compare before you buy. IB Gram is an independent platform and is not affiliated with the International Baccalaureate, Cambridge International Education or Pearson. For where these products sit beside full past-paper practice, see [IB practice exams](/blog/ib-practice-exams/), and for IGCSE, [how to use IGCSE maths past papers](/blog/why-past-papers-are-key-to-igcse-maths-success/).
+Prices change and each buyer sees their own currency, so each product page shows the current price. If you want every resource on the shelf for a year, the [All-Access Pass](/resources/all-access-pass/) opens all of them for 12 months, including anything added while it is active; if you need only one or two, buying them singly may cost less, so compare before you buy. IB Gram is an independent platform and is not affiliated with the International Baccalaureate, Cambridge International Education or Pearson. For where these products sit beside full past-paper practice, see [IB practice exams](/blog/ib-practice-exams/), and for IGCSE, [how to use IGCSE maths past papers](/blog/why-past-papers-are-key-to-igcse-maths-success/).
 
 ## Quick quiz on marks and forms
 
@@ -373,7 +369,7 @@ Every wrong option above is a common slip; if you picked one, it is worth a redo
 
 :::checklist Before you press start
 Paper and pen ready | Every step on paper before anything is typed
-Timer set | About 1.1 minutes a mark for the algebra test or AA SL mock, 1.2 for IGCSE Paper 2
+Timer set | About 1.1 minutes a mark for an AA SL paper, 1.2 for IGCSE Paper 2
 Notes and solutions closed | Nothing open until you have submitted
 Calculator out of reach | In another room for non-calculator work
 One submission per part | No retyping until it turns green
@@ -388,7 +384,7 @@ Weakest topic recorded | It opens your next session
 
 ### Can an auto-marker give method marks?
 
-Not on its own, because it never sees your working. What it can do is show the scheme lines after you submit, so that you award the method marks your working earned. IB Gram's algebra practice test and AA SL Paper 1 mock work this way: final answers are marked on submit, and when an answer is wrong you claim method marks from IB-style lines. The total is only as trustworthy as your claiming, so apply the rule strictly: every mark needs a written line you can point to.
+Not on its own, because it never sees your working. What it can do is show the scheme lines after you submit, so that you award the method marks your working earned. IB Gram's DP Maths AA SL course works this way: final answers are marked on submit, and when an answer is wrong you claim method marks from IB-style lines. The total is only as trustworthy as your claiming, so apply the rule strictly: every mark needs a written line you can point to.
 
 ### Is auto marked maths practice worth it without a tutor?
 
@@ -404,15 +400,15 @@ Check the form first, because that is the usual cause. Did the question ask for 
 
 ### Will instant results make me rush?
 
-They can, if speed becomes the goal. A quick verdict tempts students to type a hunch and see what happens. Two rules stop it: one submission per part, and nothing typed until the method is written out on paper. Work at the paper's own pace, about 1.1 minutes a mark for the algebra test and the AA SL mock and 1.2 for IGCSE Paper 2, rather than as fast as you can click.
+They can, if speed becomes the goal. A quick verdict tempts students to type a hunch and see what happens. Two rules stop it: one submission per part, and nothing typed until the method is written out on paper. Work at the paper's own pace, about 1.1 minutes a mark for an AA SL paper and 1.2 for IGCSE Paper 2, rather than as fast as you can click.
 
 ### My school teaches Standard maths, not Extended. What should I use?
 
-Use Standard material. IB Gram's MYP 4–5 Standard Mathematics course has the same structure as the Extended course, with a bank, a ladder, mastery and timed mocks, but only Standard content, and your progress carries over if you move to Extended later. The algebra practice test includes quadratic work such as completing the square, which the MYP Extended course lists as an Extended-only topic, so a Standard student may find some parts outside their course. Ask your teacher which tier you will be entered for if you are unsure.
+Use Standard material. IB Gram's MYP 4–5 Standard Mathematics course has the same structure as the Extended course, with a bank, a ladder, mastery and timed mocks, but only Standard content, and your progress carries over if you move to Extended later. Quadratic work such as completing the square is listed by the MYP Extended course as an Extended-only topic, so a Standard student using Extended material may find some parts outside their course. Ask your teacher which tier you will be entered for if you are unsure.
 
 ### What happens to my access after the exam?
 
-It carries on until the access period ends. The algebra test and the AA SL Paper 1 mock come with 12 months of access, and the MYP 4–5 Extended course with two school years covering MYP 4 and MYP 5. An exam inside that window does not cut access short, so you can keep using a product afterwards, for example to keep algebra sharp before starting DP maths. The product page sets out the access terms before you buy.
+It carries on until the access period ends. The DP Maths AA SL course comes with two school years covering DP year 1 and year 2, and the MYP 4–5 Extended course with two school years covering MYP 4 and MYP 5. An exam inside that window does not cut access short, so you can keep using a product afterwards, for example to keep algebra sharp before starting DP maths. The product page sets out the access terms before you buy.
 
 ### Do auto-marked scores predict my MYP grade?
 
@@ -436,8 +432,8 @@ Ask about first wrong lines rather than the score. A parent does not need to fol
 
 ## Next steps
 
-1. Sit the [Algebra Practice Test](/resources/ib-igcse-algebra-practice-test/), or any timed set of questions, with every step on paper, and use the seven-step claim routine on every part you lose.
+1. Sit a timed set of questions, such as one topic's ladder in the [MYP 4–5 Extended course](/resources/myp-extended-maths-4-5/) or a short paper from school, with every step on paper, and use the seven-step claim routine on every part you lose.
 2. Circle the first wrong line in each lost part and book the redos into the next two days.
-3. After two weeks, sit a longer timed paper, the AA SL Paper 1 mock for Diploma students or a full mock for MYP 5, and check whether your first wrong lines now fall later in the working.
+3. After two weeks, sit a longer timed paper, a Paper 1 mock from the DP Maths AA SL course for Diploma students or a full mock for MYP 5, and check whether your first wrong lines now fall later in the working.
 
-The point of auto marked maths practice is not the green ticks. It is finding the faulty line while it is still fresh and repairing it before an exam finds it for you. Start with the [Algebra Practice Test](/resources/ib-igcse-algebra-practice-test/) for a 45-minute honest read on your algebra, or browse every practice test, mock and question bank on [IB Gram Resources](/resources/).
+The point of auto marked maths practice is not the green ticks. It is finding the faulty line while it is still fresh and repairing it before an exam finds it for you. Start with the [DP Maths AA SL course](/resources/dp-maths-aa-sl/) if you are in the Diploma, or browse every course, mock and question bank on [IB Gram Resources](/resources/).

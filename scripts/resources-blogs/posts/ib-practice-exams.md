@@ -137,7 +137,7 @@ The simplest pacing tool is minutes per mark: the time allowed divided by the ma
 | IGCSE 0580 Extended Paper 2 (no calculator) | 2 hours | 100 | 1.2 | About 7 minutes |
 | IGCSE 0580 Extended Paper 4 (calculator) | 2 hours | 100 | 1.2 | About 7 minutes |
 | IGCSE 0580 Core Paper 1 (no calculator) or Paper 3 | 1 hour 30 minutes | 80 | 1.125 | About 7 minutes |
-| IB Gram IGCSE Paper 2 mock (half-length) | 1 hour | 50 | 1.2 | About 7 minutes |
+| Half an IGCSE 0580 Extended Paper 2, sat as a one-hour block | 1 hour | 50 | 1.2 | About 7 minutes |
 | IB Gram MYP 5 maths Mock 1 (eAssessment style) | 2 hours | About 100 | About 1.2 | About 7 minutes |
 | IB Gram MYP 5 physics Mock 1 (on-screen style) | 2 hours | 120 | 1.0 | 6 minutes |
 
@@ -153,7 +153,7 @@ Bar length is minutes per mark multiplied by 50. The pace sits close to a minute
 
 ### Worked example: checkpoints for AA SL Paper 1
 
-AA SL Paper 1 gives you 90 minutes for 80 marks, split into Section A (short questions) and Section B (extended questions). Add up the Section A marks printed on your paper before you set checkpoints, rather than assuming an even split. Where each section carries 40 marks, as in IB Gram's mock, each is worth 45 minutes at 1.125 minutes a mark.
+AA SL Paper 1 gives you 90 minutes for 80 marks, split into Section A (short questions) and Section B (extended questions). Add up the Section A marks printed on your paper before you set checkpoints, rather than assuming an even split. Where each section carries 40 marks, each is worth 45 minutes at 1.125 minutes a mark.
 
 On that split, a better plan finishes Section A by minute 40, not 45. The opening parts of Section B questions are usually routine steps, some of the cheapest marks on the paper, and a student who overruns Section A loses them to the clock. Forty minutes for Section A leaves 45 for Section B and five to check. If you start at 09:00, write 09:40, 10:25 and 10:30 on the cover.
 
@@ -303,7 +303,7 @@ The non-calculator Paper 2 is the trap for past-paper practice. Paper 2s from th
 
 Half-length papers deserve a word. A one-hour, 50-mark paper at the real pace of 1.2 minutes a mark fits a school evening and keeps concentration high, so the review is honest. It does not train the stamina of a two-hour sitting, so before the exam, sit two halves back to back with a short break, or a full current-format paper.
 
-The [IGCSE 0580 Paper 2 practice](/blog/igcse-0580-paper-2-practice/) guide covers the current paper, its nine topic areas and a review routine for the half-length mock, and the [IGCSE maths non-calculator](/blog/igcse-maths-non-calculator/) guide covers the arithmetic methods. For how many past papers to do and how to mark them, the guide to [IGCSE maths past papers](/blog/why-past-papers-are-key-to-igcse-maths-success/) still applies, and the [IGCSE mathematics](/igcse/subject/mathematics/) page sets out the course.
+The [IGCSE 0580 Paper 2 practice](/blog/igcse-0580-paper-2-practice/) guide covers the current paper, its nine topic areas and a review routine for a timed sitting, and the [IGCSE maths non-calculator](/blog/igcse-maths-non-calculator/) guide covers the arithmetic methods. For how many past papers to do and how to mark them, the guide to [IGCSE maths past papers](/blog/why-past-papers-are-key-to-igcse-maths-success/) still applies, and the [IGCSE mathematics](/igcse/subject/mathematics/) page sets out the course.
 
 ## DP Maths AA SL Paper 1: where an original mock fits
 
@@ -333,7 +333,7 @@ A strong answer shows every step a scheme can reward:
 
 Check: log₂ 4 + log₂ 2 = 2 + 1 = 3. The mark most often thrown away here is the last one, by keeping x = −2. The algebra is right and the answer looks finished, which is exactly why a review that only checks working never catches it. The habit to build is a one-line domain check whenever logs, square roots or denominators appear.
 
-For the topics Paper 1 draws on and how to sit and review its mock, the [AA SL Paper 1 practice](/blog/ib-maths-aa-sl-paper-1-practice/) guide is the companion to this one, and [non-calculator skills for IB maths](/blog/ib-maths-non-calculator-skills/) covers the arithmetic Paper 1 assumes you have. The [Diploma Programme overview](/programmes/dp/) shows how maths sits alongside your other subjects, and the IB's own [Diploma Programme pages](https://www.ibo.org/programmes/diploma-programme/) describe the assessment model.
+For the topics Paper 1 draws on and how to sit and review a Paper 1 mock, the [AA SL Paper 1 practice](/blog/ib-maths-aa-sl-paper-1-practice/) guide is the companion to this one, and [non-calculator skills for IB maths](/blog/ib-maths-non-calculator-skills/) covers the arithmetic Paper 1 assumes you have. The [Diploma Programme overview](/programmes/dp/) shows how maths sits alongside your other subjects, and the IB's own [Diploma Programme pages](https://www.ibo.org/programmes/diploma-programme/) describe the assessment model.
 
 ## Practice-exam mistakes that waste a sitting
 
@@ -354,33 +354,33 @@ The final week before an exam has rules of its own: shorter sittings, earlier ni
 
 ## The IB Gram practice exams and the All-Access Pass
 
-IB Gram's practice exams are original papers: every question is written by IB Gram tutors in the style of the current guides. None of them is an IB or Cambridge past paper, and the mark schemes follow the IB or Cambridge style without being official schemes. They are built for the job original papers do best, unseen practice in the current format, and they sit alongside the official past papers your school provides, which do a different job. IB Gram is an independent platform and is not affiliated with the International Baccalaureate, Cambridge International Education or Pearson.
+IB Gram's practice exams are original papers: every question is written by IB Gram tutors in the style of the current guides. None of them is an IB past paper, and the mark schemes follow the IB style without being official schemes. They are built for the job original papers do best, unseen practice in the current format, and they sit alongside the official past papers your school provides, which do a different job. IB Gram is an independent platform and is not affiliated with the International Baccalaureate, Cambridge International Education or Pearson.
 
-| Feature | IB Maths AA SL Mock Paper 1 | IGCSE Maths 0580 Paper 2 Mock | All-Access Pass |
-|---|---|---|---|
-| What you sit | Nine questions: six short ones in Section A (40 marks) and three extended ones in Section B (40 marks) | 14 questions, short ones first and longer multi-part ones later | Every mock paper, practice test and topic question bank on IB Gram |
-| Time and marks | 90 minutes, 80 marks | 1 hour, 50 marks (half-length) | Set by each resource |
-| Calculator | None | None | As each paper requires |
-| What it covers | All five syllabus topics, with calculus and functions carrying the most marks | All nine syllabus topic areas, from bounds and surds to vectors and statistics | IB DP, MYP and IGCSE resources, plus the IB Maths IA Toolkit and the IB and IGCSE Revision Planner |
-| Marking | Final answers marked on submit, method marks claimed from IB-style scheme lines, a worked solution for every part, a score by topic | Final answers marked on submit, Cambridge-style M1, A1 and B1 lines, step-by-step solutions, a score by topic | Final answers marked automatically across papers, tests and banks, with results by topic |
-| Access | 12 months | 12 months | 365 days from purchase, no automatic renewal, new resources included |
+| Feature | DP Maths AA SL course | All-Access Pass |
+|---|---|---|
+| What you sit | Timed Paper 1 and Paper 2 mocks, short questions first and longer extended ones after, plus a question bank on every syllabus statement | Every course, mock and question bank on the IB Gram shelf |
+| Time and marks | 90 minutes and 80 marks per paper | Set by each resource |
+| Calculator | None on Paper 1; an on-screen graphing calculator on Paper 2 | As each paper requires |
+| What it covers | Analysis and Approaches SL across both years, with a five-rung practice ladder for every topic and 360° mastery sets | Every course on the shelf, as listed on the pass page |
+| Marking | Final answers marked on submit, method marks claimed from IB-style scheme lines, a worked solution for every question | Final answers marked automatically across papers and banks, with worked solutions |
+| Access | Two school years (24 months) | 365 days from purchase, no automatic renewal, new resources included |
 
-The [IB Maths AA SL Mock Paper 1](/resources/ib-maths-aa-sl-mock-paper-1/) is a full-length non-calculator paper. Section A rises in difficulty, and each Section B question builds from routine steps to demanding "hence" parts, which makes it a good test of the checkpoint plan above. Every answer comes out by hand to an exact value, whether a fraction, a surd, a multiple of π or a logarithm. It suits an SL student who has finished the course content and needs an unseen Paper 1 in the right format. A student who has not yet met calculus should wait, and HL students should check their own Paper 1 format in the current subject guide before using it as a timing rehearsal.
+The [DP Maths AA SL course](/resources/dp-maths-aa-sl/) includes full-length timed mocks of both papers, with more sets being added. Each paper puts short questions first and builds to longer extended ones, which makes it a good test of the checkpoint plan above, and the no-calculator Paper 1 mocks ask for answers carried by hand to exact values. Because the mocks sit inside a full course, a student can use the bank and ladder while topics are still being taught and save the timed papers for when the content is finished. A student who has not yet met calculus should wait before sitting a full paper. HL students have their own [DP Maths AA HL course](/resources/dp-maths-aa-hl/), with HL-length papers and a Paper 3 studio, and Applications and Interpretation students have [AI SL](/resources/dp-maths-ai-sl/) and [AI HL](/resources/dp-maths-ai-hl/).
 
-The [IGCSE Maths 0580 Paper 2 Mock](/resources/igcse-maths-0580-paper-2-mock/) is a one-hour, 50-mark paper in the style of the current non-calculator Paper 2 (Extended), run at the real paper's pace of 1.2 minutes a mark; two one-hour sittings match the timing of one full paper. The marker accepts fractions, surds and answers in terms of π. It suits Extended students who are short of current-format non-calculator rehearsal. Core students, whose papers are shorter and graded C to G, need a different paper.
+IB Gram does not currently sell IGCSE papers. Extended 0580 students short of current-format non-calculator rehearsal should ask their teacher for the Cambridge specimen papers for the current syllabus and keep recent Paper 2s unseen for timed sittings.
 
-The [All-Access Pass](/resources/all-access-pass/) opens every IB Gram resource for 12 months with one payment: every mock paper, practice test and topic question bank across IB DP, MYP and Cambridge IGCSE, including the MYP 5 eAssessment-style mocks, plus the IB Maths IA Toolkit and the IB and IGCSE Revision Planner. Anything published while your pass is active is included too. The IA toolkit explains the criteria and checks a plan; it does not write an exploration, and nobody at IB Gram writes one for a student.
+The [All-Access Pass](/resources/all-access-pass/) opens every resource on the IB Gram shelf for 12 months with one payment, including the MYP 5 eAssessment-style mocks; the pass page lists exactly what it opens. Anything published while your pass is active is included too.
 
-## Is the All-Access Pass worth it, or should you buy single papers?
+## Is the All-Access Pass worth it, or should you buy single courses?
 
-The pass makes sense when you want every resource open at once for 12 months, including anything published during that year, and would rather make one payment than several. It is a convenience, not a discount: if you need a few papers, a course or two, the planner or the IA toolkit, buying those singly may cost less, so add up what you would actually use. Each product page shows the current price in your currency, so compare before you buy.
+The pass makes sense when you want every resource open at once for 12 months, including anything published during that year, and would rather make one payment than several. It is a convenience, not a discount: if you need one course or two, buying those singly may cost less, so add up what you would actually use. Each product page shows the current price in your currency, so compare before you buy.
 
 | Your situation | Likely better choice | Why |
 |---|---|---|
-| DP student who wants one unseen AA SL Paper 1 | The single mock | One paper does the job |
-| IGCSE Extended student short of current-format non-calculator papers | The single Paper 2 mock | It targets the exact gap |
+| DP AA SL student who wants unseen Paper 1 and Paper 2 mocks | The DP Maths AA SL course | Its mocks and bank cover the one subject you need |
+| IGCSE Extended student short of current-format non-calculator papers | Cambridge specimen and recent papers from school | IB Gram does not sell IGCSE papers |
 | MYP 5 student using Extended maths and all three sciences | Compare the Complete MYP 5 bundle with the pass | The bundle covers those four courses; the pass adds everything else on IB Gram |
-| Student finishing IGCSE now and starting the DP within the year | Compare single products with the pass | The pass covers both programmes while it lasts |
+| MYP 5 student starting DP maths within the year | Compare single courses with the pass | Check the pass page for what it opens before you buy |
 | Student with plenty of unseen school past papers and three weeks left | Possibly nothing new | Sit and review what you already have first |
 
 Time the purchase. Access ends 365 days after you buy and nothing renews automatically, so buy when you are ready to sit papers regularly, not months before you will use them; you can buy again whenever you want another year. If all your exams are MYP 5 maths and sciences, the [Complete MYP 5 bundle](/resources/myp-complete-5/) is the comparison to make.
@@ -421,15 +421,15 @@ Then practise on Standard papers. IB Gram's Standard courses leave out the Exten
 
 ### Does access end when my exams finish?
 
-No, access runs for its full term whatever your exam dates. The single mocks give 12 months, and the All-Access Pass ends 365 days after purchase with no automatic renewal. If your last exam falls eight months into that year, you keep access for the remaining four, which helps a student moving from IGCSE into the DP or from MYP 5 into the first year of the Diploma. When the term ends, access stops until you buy again.
+No, access runs for its full term whatever your exam dates. Each course page states its access period, with the MYP 4–5 and DP Maths courses running for two school years, and the All-Access Pass ends 365 days after purchase with no automatic renewal. If your last exam falls eight months into a pass year, you keep access for the remaining four, which helps a student moving from MYP 5 into the first year of the Diploma. When the term ends, access stops until you buy again.
 
 ### Can I re-sit the same practice exam?
 
 Yes, but do not treat the second score as progress. You will remember questions, so a full re-sit measures memory as much as skill. The useful re-sit is narrower: redo only the questions where you lost marks, cold and without notes, three to seven days after the review. If you get them right, the fix has held. If not, the cause you wrote down was probably the wrong one, which is worth knowing before the next paper.
 
-### Does the AA SL Paper 1 mock work for HL students?
+### Do SL practice papers work for HL students?
 
-Partly. The SL content sits inside the HL course, so the questions are fair practice on shared material and on non-calculator technique. The mock will not rehearse your timing or the HL-only content, though, because HL Paper 1 has a different length and mark total; check the current subject guide for your paper's format. Use the SL mock as a mid-course check rather than a final dress rehearsal.
+Partly. The SL content sits inside the HL course, so SL questions are fair practice on shared material and on non-calculator technique. An SL paper will not rehearse your timing or the HL-only content, though, because HL Paper 1 has a different length and mark total; check the current subject guide for your paper's format. Use an SL paper as a mid-course check rather than a final dress rehearsal, and sit HL-format papers, such as those in the [DP Maths AA HL course](/resources/dp-maths-aa-hl/), as your rehearsals.
 
 ### My child panics in timed papers. Should we avoid them?
 
@@ -441,4 +441,4 @@ No, but build up to them. Unfamiliar conditions feed panic, and practice is how 
 2. Book your first fully timed paper for this week, with checkpoint times on the cover and the clock time in the margin at every new question.
 3. Within 24 hours of sitting it, give every lost mark a cause, read your time log and write down three fixes for the next paper.
 
-When you need more IB practice exams than your school can supply, the [All-Access Pass](/resources/all-access-pass/) opens every IB Gram mock paper, practice test and question bank for 12 months, and the single papers and course suites are all on the [Resources shelf](/resources/) if you only need one.
+When you need more IB practice exams than your school can supply, the [All-Access Pass](/resources/all-access-pass/) opens every IB Gram mock paper and question bank for 12 months, and the single courses, from MYP to [DP Maths AA SL](/resources/dp-maths-aa-sl/), are all on the [Resources shelf](/resources/) if you only need one.

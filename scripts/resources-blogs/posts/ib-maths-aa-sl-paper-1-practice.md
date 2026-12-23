@@ -12,7 +12,7 @@
 
 Effective IB Maths AA SL Paper 1 practice means sitting a full, unseen paper in 90 minutes without a calculator, then reviewing it until every lost mark is traced to a topic, a method or a habit. Questions done one at a time build skill, but only a whole paper against the clock shows where your marks actually leak, and only an honest review stops them leaking twice.
 
-This guide is for Diploma students taking Mathematics: analysis and approaches at standard level, usually from the last term of DP1 to the exams, and for parents who want to know what useful IB Maths AA SL Paper 1 practice looks like at home. It explains how the paper is built, which topics it draws on and how method, accuracy and reasoning marks are awarded. Worked questions of our own show the kind of mark split an IB-style scheme uses. Then come a pacing plan, a checklist for sitting a mock, a seven-step review, the mistakes that cost the most, an eight-week plan, and a plain description of IB Gram's original AA SL mock paper, including who does not need it.
+This guide is for Diploma students taking Mathematics: analysis and approaches at standard level, usually from the last term of DP1 to the exams, and for parents who want to know what useful IB Maths AA SL Paper 1 practice looks like at home. It explains how the paper is built, which topics it draws on and how method, accuracy and reasoning marks are awarded. Worked questions of our own show the kind of mark split an IB-style scheme uses. Then come a pacing plan, a checklist for sitting a mock, a seven-step review, the mistakes that cost the most, an eight-week plan, and a plain description of IB Gram's DP Maths AA SL course and its timed mocks, including who does not need it.
 
 If you take AA HL, your Paper 1 is longer and covers extra content. If you take Applications and Interpretation, every one of your papers allows a calculator. The pacing and review methods below still work for you; the format details do not.
 
@@ -277,9 +277,9 @@ The weak answer skips (a), then in (b) forgets that cos x = 1 has a solution at 
 
 ## Past papers or an original mock: which should you use?
 
-Use both, because they do different jobs. The official past papers your school provides show the real exam's wording and standard, and your teachers mark against them. An original mock gives you a full paper you cannot have seen before, with final answers marked as soon as you submit and a breakdown by topic.
+Use both, because they do different jobs. The official past papers your school provides show the real exam's wording and standard, and your teachers mark against them. An original mock gives you a full paper you cannot have seen before, and one sat online can mark your final answers as soon as you submit.
 
-A past paper you have already met in class makes a weak mock, because memory does part of the work and the score flatters you. Most IB Maths AA SL Paper 1 practice in schools runs on past papers, and rightly so. The practical plan is to protect a few recent official papers as unseen rehearsals, work older ones topic by topic rather than as whole papers, and add an original paper where you need one more unseen sitting. If your recent official papers have all been used in class, save the original mock for the last weeks as your final rehearsal. If plenty remain unseen, sit it early as a diagnostic instead, because its topic scores tell you where to spend the next month. The guide to [IB practice exams](/blog/ib-practice-exams/) compares original practice exams with past papers across all your IB subjects.
+A past paper you have already met in class makes a weak mock, because memory does part of the work and the score flatters you. Most IB Maths AA SL Paper 1 practice in schools runs on past papers, and rightly so. The practical plan is to protect a few recent official papers as unseen rehearsals, work older ones topic by topic rather than as whole papers, and add an original paper where you need one more unseen sitting. If your recent official papers have all been used in class, save an original mock for the last weeks as your final rehearsal. If plenty remain unseen, sit one early as a diagnostic instead, because its lost marks, sorted by topic, tell you where to spend the next month. The guide to [IB practice exams](/blog/ib-practice-exams/) compares original practice exams with past papers across all your IB subjects.
 
 ## How to plan IB Maths AA SL Paper 1 practice over eight weeks
 
@@ -298,28 +298,29 @@ Week 8 | Formula booklet tour, redo every logged mistake, one light Section A se
 
 A typical week holds three short sessions rather than one long one: a timed set of Section A questions, one Section B question with its review, and a session for redoing logged mistakes. About ninety minutes a week of focused Paper 1 work, plus whatever full paper falls due, is a realistic load alongside five other subjects and the core. For the wider calendar, the [IB revision timetable](/blog/ib-revision-timetable/) guide fits maths around everything else, the [revision week plan](/blog/revision-week-plan/) shapes the final days, and the older [IB exam preparation guide](/blog/ib-exam-preparation-guide/) lays out a two-year system for the whole Diploma.
 
-## IB Gram's AA SL Mock Paper 1: what is inside, and who needs it
+## IB Gram's DP Maths AA SL course: what is inside, and who needs it
 
-The [IB Maths AA SL Mock Paper 1 (No Calculator)](/resources/ib-maths-aa-sl-mock-paper-1/) is a full-length, original paper built to the Paper 1 format. Every question was written by IB Gram tutors in the style of the current guide; it is not an IB past paper, and its mark-scheme lines are IB-style rather than official IB mark schemes.
+The [DP Maths AA SL course](/resources/dp-maths-aa-sl/) covers Analysis and Approaches SL across both years of the Diploma, and its timed mocks include full Paper 1 sittings built to the real format. Every question was written by IB Gram tutors in the style of the current guide; none is an IB past paper, and the mark-scheme lines are IB-style rather than official IB mark schemes.
 
 | Feature | What you get |
 |---|---|
-| Format | Nine questions, 80 marks, 1 hour 30 minutes, no calculator |
-| Section A | Six short-response questions worth 40 marks, rising in difficulty |
-| Section B | Three extended-response questions worth 40 marks, each building from routine steps to demanding "hence" parts |
-| Topics | All five syllabus topics, with calculus and functions carrying the most marks |
-| Answers | Every answer works out by hand to an exact value: a fraction, a surd, a multiple of π or a logarithm |
-| Marking | Final answers marked the moment you submit; method marks claimed from IB-style mark-scheme lines |
-| After the paper | A worked solution for every part, and your score by topic |
-| Answer formats | Numbers and algebraic expressions, with some parts self-marked against the scheme |
-| Access | 12 months |
+| Paper 1 mocks | 90 minutes, 80 marks, no calculator: short questions first, then longer ones |
+| Paper 2 mocks | 90 minutes, 80 marks, with a calculator |
+| More mock sets | Included at no extra cost, with new sets being added |
+| Question bank | Questions on every syllabus statement, by topic |
+| Practice ladder | Five rungs per topic |
+| 360° mastery | Each skill approached from six angles |
+| Calculator | An on-screen graphing calculator for the calculator parts |
+| Marking | Final answers marked automatically; some parts self-marked against IB-style scheme lines |
+| After each question | A worked solution |
+| Access | Two school years (24 months) |
 | Price | Shown on the product page, in your currency |
 
-The questions range across arithmetic sequences and series, binomial expansion, composite and inverse functions, logarithms and exponentials, quadratics with transformations and the discriminant, the cosine rule and the area of a triangle, the double-angle identity and trigonometric equations, conditional probability and expected value, the sum to infinity of a geometric series, the product, chain and quotient rules, tangents and normals, and kinematics with definite integrals. That is the spread this guide argues for: every topic, by hand, at full length.
+The course follows the SL syllabus topic by topic: number and algebra (sequences and series, logarithms, the binomial theorem, simple proof), functions, geometry and trigonometry, statistics and probability, and calculus from first derivatives to areas between curves. That lets you do what this guide argues for in two stages: topic sets by hand while the course is being taught, then full Paper 1 mocks against the clock once most of it is covered.
 
-It suits an AA SL student who has been taught most of the course, has used up the recent official papers in class, and wants one more genuinely unseen paper with fast feedback. It also suits a student who wants a topic breakdown to direct revision, since the score by topic arrives with the results instead of taking an evening to build by hand. The exact-value answers help in a quieter way: if your answer is a messy decimal, you know at once that something has gone wrong.
+It suits an AA SL student who has used up the recent official papers in class and wants more genuinely unseen Paper 1s with fast feedback on the final answers, and a student who wants topic practice and mocks for both papers in one place. Because access runs for two school years, a DP1 student can work the topic ladders now and keep the mocks for DP2.
 
-Some students do not need it. If you take Applications and Interpretation, every one of your papers allows a calculator, so a no-calculator mock trains the wrong conditions; if you are still deciding between courses, read [IB Maths AA vs AI](/blog/ib-maths-aa-vs-ai-which-one-should-you-choose/) first. AA HL students sit a longer Paper 1 with extra content, so an SL paper rehearses only the shared core. A student early in DP1 who has not met calculus will find much of the paper untaught and should do topic work first. Anyone whose school already supplies plenty of unseen papers with marked feedback may simply not need another. IB Gram is an independent platform and is not affiliated with the International Baccalaureate, Cambridge International Education or Pearson, and no resource, ours included, can guarantee a grade.
+Some students do not need it. If you take Applications and Interpretation, every one of your papers allows a calculator, so look at the [AI SL](/resources/dp-maths-ai-sl/) or [AI HL](/resources/dp-maths-ai-hl/) course instead; if you are still deciding between courses, read [IB Maths AA vs AI](/blog/ib-maths-aa-vs-ai-which-one-should-you-choose/) first. AA HL students sit a longer Paper 1 with extra content, and the [AA HL course](/resources/dp-maths-aa-hl/), with its HL topics and mocks of Papers 1, 2 and 3, is the one built for them. Anyone whose school already supplies plenty of unseen papers with marked feedback may simply not need more. IB Gram is an independent platform and is not affiliated with the International Baccalaureate, Cambridge International Education or Pearson, and no resource, ours included, can guarantee a grade.
 
 ## Check yourself before your next paper
 
@@ -364,17 +365,17 @@ Three or four full papers in the final eight weeks is a sensible target, provide
 
 For most students, no. Section A's opening questions are usually the quickest marks on the paper, and banking them early settles nerves. Starting with Section B makes sense only if your own mocks show Section A regularly running past its deadline, so that Section B's accessible opening parts are the marks most at risk. Decide from the timing notes in your error log, and practise whichever order you choose at least twice before the exam.
 
-### Is IB Gram's mock a real IB past paper?
+### Are IB Gram's AA SL mocks real IB past papers?
 
-No, it is an original paper. Every question was written by IB Gram tutors in the style of the current guide, and the mark-scheme lines are IB-style, not official IB mark schemes. That suits one job and limits another. You cannot have seen it before, so it tests what you can do rather than what you remember, but it does not carry the IB's own wording. Use it alongside the official past papers your school provides.
+No, they are original papers. Every question was written by IB Gram tutors in the style of the current guide, and the mark-scheme lines are IB-style, not official IB mark schemes. That suits one job and limits another. You cannot have seen them before, so they test what you can do rather than what you remember, but they do not carry the IB's own wording. Use them alongside the official past papers your school provides.
 
-### Does the mock replace the past papers my school gives me?
+### Do the course mocks replace the past papers my school gives me?
 
-No, it adds to them. Official past papers show you the exam's real wording and standard, and your teachers use them for good reason. The mock adds what past papers often cannot: a full paper you have definitely not seen, final answers marked on submission, method marks claimed against scheme lines, and a score by topic. If time only allows one kind of paper, make it the official ones your school gives you.
+No, they add to them. Official past papers show you the exam's real wording and standard, and your teachers use them for good reason. The mocks add what past papers often cannot: full papers you have definitely not seen, final answers marked on submission, and method marks checked against scheme lines. If time only allows one kind of paper, make it the official ones your school gives you.
 
-### Is the mock worth it without a tutor?
+### Is the course worth it without a tutor?
 
-Yes, if you carry out the review properly, because the worked solutions and topic scores cover much of what a teacher would point out. The paper marks your final answers, the scheme lines show where method marks sit, and every part has a full solution to compare with yours. A tutor earns their place when the same topic stays at the bottom of your log after two papers, or when you cannot see why a solution works. At that point, focused sessions through [IB Mathematics tutoring](/courses/ib/mathematics/) or with one of the [IB maths tutors in India](/india/ib-maths-tutors/) can fix what self-study keeps missing.
+Yes, if you carry out the review properly, because the worked solutions cover much of what a teacher would point out. Final answers are marked for you, the scheme lines show where method marks sit, and every question has a full solution to compare with yours. A tutor earns their place when the same topic stays at the bottom of your log after two papers, or when you cannot see why a solution works. At that point, focused sessions through [IB Mathematics tutoring](/courses/ib/mathematics/) or with one of the [IB maths tutors in India](/india/ib-maths-tutors/) can fix what self-study keeps missing.
 
 ### What mock score means I am on track for a 6 or 7?
 
@@ -382,15 +383,15 @@ No single mock can tell you, because grade boundaries are set separately for eac
 
 ### I take AA HL or AI. Is this Paper 1 practice useful for me?
 
-Partly for HL, and very little for AI. AA HL students sit a longer Paper 1 with extra content, so an SL paper rehearses the shared core and the habits, not the full HL paper. AI students use a calculator on every paper, so no-calculator conditions do not match their exams. The pacing rules, command terms and review method apply to everyone. For the HL papers, the older guide to [IB Math AA HL paper preparation](/blog/ib-math-aa-hl-paper-preparation-gurgaon/) covers Paper 1, Paper 2 and Paper 3.
+Partly for HL, and very little for AI. AA HL students sit a longer Paper 1 with extra content, so an SL paper rehearses the shared core and the habits, not the full HL paper; IB Gram's AA HL course has its own HL mocks. AI students use a calculator on every paper, so no-calculator conditions do not match their exams. The pacing rules, command terms and review method apply to everyone. For the HL papers, the older guide to [IB Math AA HL paper preparation](/blog/ib-math-aa-hl-paper-preparation-gurgaon/) covers Paper 1, Paper 2 and Paper 3.
 
 ### When should I sit my first full Paper 1?
 
 Once about four of the five topics have been taught, which in many schools means late DP1 or early DP2. Before that, a full paper mostly measures what you have not been taught, which is discouraging and tells you nothing new. Until then, practise Paper 1 conditions on topic sets: Section A-style questions on finished topics, a mark a minute, no calculator. If calculus comes late in your school's teaching order, wait for it, because it carries too many marks to leave as a hole.
 
-### How long do I keep access, and what about after the exam?
+### How long does access to the course last?
 
-Access lasts 12 months from when you buy. Bought in DP2, that covers your exams with time to spare, and the worked solutions stay open afterwards until the 12 months run out. Bought early in DP1, access may end before your exams arrive, so time the purchase for when you have covered most of the course. If you are resitting in a later session, check that the 12 months reach your new exam date before you buy.
+Access lasts two school years (24 months) from when you buy. Bought at the start of DP1, that covers the topic work in both years and the mocks before your exams; bought in DP2, it runs well past your exam date. If you are resitting in a later session, check that the 24 months reach your new exam date before you buy.
 
 ### How can a parent help with Paper 1 practice without knowing the maths?
 
@@ -406,4 +407,4 @@ Yes, at a modest level: the SL syllabus includes short deductive proofs, and "sh
 2. Within 24 hours, review it with the seven steps, give every lost mark one cause, and copy your score by topic into an error log.
 3. Spend the next fortnight on your two weakest topics and your most common cause, then sit a second unseen paper and compare the logs, not just the totals.
 
-When you want an unseen paper built to the real format, the [IB Maths AA SL Mock Paper 1](/resources/ib-maths-aa-sl-mock-paper-1/) gives you nine original questions, 80 marks and 90 minutes without a calculator, with final answers marked on submission, worked solutions for every part and a score by topic. The product page shows the current price in your currency, and the [IB Gram Resources shelf](/resources/) lists every mock, question bank and planner if your IB Maths AA SL Paper 1 practice needs more than one paper.
+When you want unseen papers built to the real format, the [DP Maths AA SL course](/resources/dp-maths-aa-sl/) gives you original Paper 1 mocks of 80 marks in 90 minutes without a calculator, Paper 2 mocks with one, and topic practice for both years, with final answers marked on submission and a worked solution for every question. The product page shows the current price in your currency, and the [IB Gram Resources shelf](/resources/) lists every course if your IB Maths AA SL Paper 1 practice needs more than one subject.

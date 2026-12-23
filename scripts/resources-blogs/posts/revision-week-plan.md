@@ -210,7 +210,7 @@ One-hour half-length mock | 53 | 90 min
 Marking times assume a careful same-day mark with every lost mark labelled; yours will vary.
 :::
 
-Your timed slots need unseen papers, and the official past papers your school provides come first: they show the real style and the real marking, so keep a few unseen for this week. If you run short, IB Gram's timed resources fit the same slots. The [IB Maths AA SL Mock Paper 1](/resources/ib-maths-aa-sl-mock-paper-1/) is a full non-calculator paper: nine questions, 80 marks, 90 minutes. The [IGCSE 0580 Paper 2 mock](/resources/igcse-maths-0580-paper-2-mock/) is deliberately half-length, one hour and 50 marks at the real paper's pace, so it fits an afternoon without eating the day. The [algebra practice test](/resources/ib-igcse-algebra-practice-test/) is 40 marks in 45 minutes without a calculator, for IGCSE, MYP 4–5 and early DP SL students. All three mark final answers as soon as you submit and give worked solutions. Every question in them is original, written by IB Gram tutors in the style of the current guides; none is an IB or Cambridge past paper, so use them alongside your school's papers rather than instead of them. How the two kinds of paper divide the work is explained in [IB practice exams: original papers or past papers](/blog/ib-practice-exams/).
+Your timed slots need unseen papers, and the official past papers your school provides come first: they show the real style and the real marking, so keep a few unseen for this week. If you run short, IB Gram's timed mocks fit the same slots for MYP and Diploma maths. The [DP Maths AA SL course](/resources/dp-maths-aa-sl/) includes timed Paper 1 (no calculator) and Paper 2 (calculator) mocks, each 80 marks in 90 minutes, and the [DP Maths AA HL](/resources/dp-maths-aa-hl/) and AI courses have their own. The MYP 4–5 courses include timed mocks in an exam room like the on-screen eAssessment. All of them mark final answers as soon as you submit and give worked solutions. Every question in them is original, written by IB Gram tutors in the style of the current guides; none is an IB past paper, so use them alongside your school's papers rather than instead of them. IB Gram does not currently sell IGCSE papers, so IGCSE candidates should keep a few of their school's Cambridge papers unseen for this week. How the two kinds of paper divide the work is explained in [IB practice exams: original papers or past papers](/blog/ib-practice-exams/).
 
 ## Mark it the same day, then turn lost marks into tomorrow's plan
 
@@ -377,31 +377,29 @@ Get up at your usual time, eat the breakfast you planned and read the summary sh
 | Practising only on paper for an on-screen exam | The screen changes your pace | At least one timed MYP practice on screen |
 | A new topic the night before | Raises anxiety, too late to secure | Only the summary sheet |
 
-## The IB and IGCSE Revision Planner: when one week is not enough
+## When one week is not enough: planning the weeks before
 
-Everything above assumes one week. With six or twelve weeks, the problem changes: deciding which topics go into which week across several subjects, and placing timed papers late enough to test what you have revised but early enough to act on the results. That is the job of the [IB and IGCSE Revision Planner](/resources/ib-igcse-revision-planner/).
+Everything above assumes one week. With six or twelve weeks, the problem changes: deciding which topics go into which week across several subjects, and placing timed papers late enough to test what you have revised but early enough to act on the results. The [IB revision timetable](/blog/ib-revision-timetable/) guide builds that longer plan by hand.
 
-You give it three things: the date of your first exam, your subjects and the hours you can study each week. It splits the weeks you have into four phases, running from closing gaps topic by topic, through exam-style practice and timed mocks, to a short final review. Each week lists specific tasks by subject and topic, taken from the syllabus topics of 24 IB DP, MYP and Cambridge IGCSE subjects, and you tick them off as you go. Since the date is yours to enter, it suits the IB May and November sessions, MYP eAssessment and every Cambridge IGCSE series.
+Start from three things: the date of your first exam, your subjects and the hours you can study each week. Split the weeks you have into four phases, running from closing gaps topic by topic, through exam-style practice and timed mocks, to a short final review. Give each week specific tasks by subject and topic, taken from your syllabus topic lists, and tick them off as you go. Because the date is yours to set, the same method works for the IB May and November sessions, MYP eAssessment and every Cambridge IGCSE series.
 
-| What is inside | What it gives you |
+| Phase | What the weeks are for |
 |---|---|
-| Your own plan | Exam date, subjects and weekly hours turned into a week-by-week plan |
+| Your own plan | Exam date, subjects and weekly hours turned into a week-by-week list |
 | Phase 1: close the gaps | Weak topics found and fixed, one at a time |
 | Phase 2: exam-style practice | Questions checked against mark schemes |
 | Phase 3: timed mocks | Full papers under exam conditions |
 | Phase 4: final review | Summaries, paper formats and exam-day planning |
-| Syllabus topic lists | 12 IB DP, 4 MYP 4–5 and 8 Cambridge IGCSE subjects |
-| Study habits | Eight weekly habits that make revision stick |
-| Exam-week checklist | Eight points for the last week |
-| Access | 12 months |
+| Topic lists | One per subject, from the current syllabus or subject guide |
+| Exam-week checklist | A short list for the last week, written in advance |
 
-The seven days on this page look most like the planner's last two phases, timed mocks and final review, pressed into one week. Its value lies in the weeks before that, while gaps can still be closed properly.
+The seven days on this page look most like the last two phases, timed mocks and final review, pressed into one week. The value of a longer plan lies in the weeks before that, while gaps can still be closed properly.
 
-**It suits** students with several weeks and several subjects to organise, students who write timetables and abandon them by the second week, and parents who want to see what each week is for without supervising every hour.
+**A longer plan suits** students with several weeks and several subjects to organise, students who write timetables and abandon them by the second week, and parents who want to see what each week is for without supervising every hour.
 
-**You do not need it** if your exams are a week away and you have one or two subjects: the plan on this page covers that. Nor do you need it if your school issues a detailed revision programme and you are following it, or if you already plan your weeks and stick to them.
+**You do not need one** if your exams are a week away and you have one or two subjects: the plan on this page covers that. Nor do you need one if your school issues a detailed revision programme and you are following it.
 
-The product page shows the current price in your currency. The planner is also part of the [All-Access Pass](/resources/all-access-pass/), which opens every IB Gram resource for 12 months, so if you hold the pass you already have it. IB Gram is an independent platform and is not affiliated with the International Baccalaureate, Cambridge International Education or Pearson; for official exam information, use the [IB website](https://www.ibo.org/) and your school's exams officer.
+For the timed-mock phase, the MYP and DP Maths courses on the shelf include timed mocks, and the [All-Access Pass](/resources/all-access-pass/) opens every resource on the shelf for 12 months with one payment; if you need only one course, buying it singly may cost less. Each product page shows the current price in your currency. IB Gram is an independent platform and is not affiliated with the International Baccalaureate, Cambridge International Education or Pearson; for official exam information, use the [IB website](https://www.ibo.org/) and your school's exams officer.
 
 ## Check yourself: five quick decisions
 
@@ -448,21 +446,21 @@ Treat the score as a map, not a verdict. A low score on Day 3 tells you exactly 
 
 Handle the environment and leave the content alone. Agree quiet hours, keep meals regular, protect the light day, and save the "how is it going" conversation for the evening rather than the middle of a block. Look at the plan once, at the start of the week, instead of checking every hour, and avoid comparisons with siblings or classmates. For MYP families, there is more on supporting a student at home in [helping your child with the MYP](/blog/help-your-child-with-myp/).
 
-### Is the revision planner worth it without a tutor?
+### Can I plan several revision weeks without a tutor?
 
-It is most useful exactly when no tutor is deciding what each week holds. The planner turns your exam date, subjects and weekly hours into a week-by-week plan of specific tasks to tick off, the organising job a tutor often does in the first session. It plans the work; the practice itself comes from your school's papers, your notes and any question banks you use.
+Yes, and it is most worth doing exactly when no tutor is deciding what each week holds. Turn your exam date, subjects and weekly hours into a week-by-week list of specific tasks to tick off, the organising job a tutor often does in the first session. The plan organises the work; the practice itself comes from your school's papers, your notes and any question banks you use.
 
-### Does the planner replace my school's past papers or revision programme?
+### Does a longer plan replace my school's past papers or revision programme?
 
-No: it organises your weeks, and your school's papers and programme still matter. If your school issues a detailed week-by-week revision programme, follow that. The planner is for students who have to organise their own weeks, and its timed-mock phase needs papers to sit, which can come from your school, from IB Gram's original mocks or both.
+No: it organises your weeks, and your school's papers and programme still matter. If your school issues a detailed week-by-week revision programme, follow that. A plan of your own is for students who have to organise their own weeks, and its timed-mock phase needs papers to sit, which can come from your school, from IB Gram's original mocks for MYP and DP maths, or both.
 
-### Is the planner useful if my exams are only a week away?
+### Is a multi-week plan useful if my exams are only a week away?
 
-With a week to go, this page will serve you better. The planner is built for the weeks between now and your first exam, so it earns its place when there are several weeks and several subjects to organise; seven days is mostly timed practice and review, which the day-by-day plan above already covers. If a later session or series follows, such as the real exams after school mocks, that is when the planner's four phases have room to work.
+With a week to go, this page will serve you better. A four-phase plan is built for the weeks between now and your first exam, so it earns its place when there are several weeks and several subjects to organise; seven days is mostly timed practice and review, which the day-by-day plan above already covers. If a later session or series follows, such as the real exams after school mocks, that is when the four phases have room to work.
 
-### What happens to planner access after my exams?
+### What should I do with my plan after school mocks?
 
-Access runs for 12 months rather than ending on your exam date. That matters if you are revising for school mocks now and the real exams later in the year, or if you have papers in more than one exam series within those 12 months. The product page lists what is included and shows the current price in your currency.
+Keep it and redraw it rather than starting again. If you are revising for school mocks now and the real exams later in the year, the mock results tell you which topics go back into Phase 1, and the weeks that remain set how long each later phase can be. If you have papers in more than one exam series, plan each series from its own first exam date.
 
 ### What if I cannot sleep the night before an exam?
 
@@ -474,4 +472,4 @@ Lie quietly in the dark rather than getting up to revise; resting still helps, a
 2. Book the two full timed papers into Day 3 and Day 5 now, choose which unseen papers they will be, and put their marking into the same afternoons.
 3. Start Day 1 tomorrow with a thirty-minute recall warm-up, then give the red topic in your weakest subject one bounded hour.
 
-If you have more than one week before your first exam, let the [IB and IGCSE Revision Planner](/resources/ib-igcse-revision-planner/) lay out the weeks before this one, from closing gaps to timed mocks. For the timed slots in any plan, browse the original mocks, tests and question banks on the [IB Gram Resources shelf](/resources/).
+If you have more than one week before your first exam, lay out the weeks before this one in four phases, from closing gaps to timed mocks, as the [IB revision timetable](/blog/ib-revision-timetable/) guide shows. For the timed slots in any plan, browse the original mocks and question banks for MYP and the IB Diploma on the [IB Gram Resources shelf](/resources/).

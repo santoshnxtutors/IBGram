@@ -71,7 +71,7 @@ Parking is not the same as ignoring. For each park-list topic, learn only the mo
 - **Histograms with unequal widths.** Frequency density is frequency ÷ class width. A class 10 < t ≤ 30 holding 18 values has a density of 18 ÷ 20 = 0.9.
 - **Quadratic sequences.** Halve the second difference to get the coefficient of n². For 3, 9, 17, 27, 39 the differences are 6, 8, 10, 12 and the second difference is 2, so the sequence starts with n². Subtracting n² leaves 2, 5, 8, 11, 14, which is 3n − 1, so the nth term is n² + 3n − 1.
 
-If algebra keeps scoring 1 across several lines, test it rather than guess. The [45-minute algebra practice test](/resources/ib-igcse-algebra-practice-test/) returns a score for each of its eight topics, and the guide to [IGCSE algebra practice questions](/blog/igcse-algebra-practice-questions/) works through the algebra itself.
+If algebra keeps scoring 1 across several lines, test it rather than guess. A timed algebra set of about 40 marks, scored skill by skill, shows which part is leaking; the guide to [IGCSE algebra practice questions](/blog/igcse-algebra-practice-questions/) explains how to build one and works through the algebra itself.
 
 :::donut Where the fortnight's maths hours go (a plan, not a rule)
 Fix-list sessions | 45 | 45%
@@ -139,7 +139,7 @@ The harder topics that separate an A from the top grade need more than a fortnig
 This plan is the backbone of last minute IGCSE maths revision done properly. Count down from your first maths paper: day 14 is a fortnight before it and day 1 is the day before. An ordinary day holds about 75 minutes of maths alongside your other subjects, and each mock day holds two hours. If your calculator paper comes first in your timetable, swap the mocks so the calculator sitting comes first too.
 
 :::timeline Your final 14 days before the first 0580 paper
-Day 14 | Triage sheet, plus the algebra test if algebra is leaking
+Day 14 | Triage sheet, plus a timed algebra set if algebra is leaking
 Day 13 | Mock A: 60 minutes, no calculator, then the review
 Days 12-8 | Fix list, one 35-minute block per topic
 Day 7 | Mock B: 60 minutes, calculator, then the review
@@ -150,7 +150,7 @@ Day 1 | Twenty minutes, kit packed, usual bedtime
 
 | Day | Main task | What you finish with |
 |---|---|---|
-| 14 | Triage sheet from your last two marked papers; the algebra test if algebra scored 1s | A fix list in priority order |
+| 14 | Triage sheet from your last two marked papers; a timed algebra set if algebra scored 1s | A fix list in priority order |
 | 13 | Mock A, then mark it and code every lost mark | An error log with a cause beside each mark |
 | 12 | Fix blocks 1 and 2 | Wrong answers redone, three fresh questions per topic |
 | 11 | Fix blocks 3 and 4, plus ten minutes of keep-warm questions | Two more topics repaired |
@@ -165,7 +165,7 @@ Day 1 | Twenty minutes, kit packed, usual bedtime
 | 2 | Read the error log; write the formula card from memory and correct it | The last gaps on the card closed |
 | 1 | Card read once, kit packed, bed at the usual time | Nothing new |
 
-Mock A should be the non-calculator sitting. IB Gram's [half-length 0580 Paper 2 mock](/resources/igcse-maths-0580-paper-2-mock/) is built for exactly this hour, or you can take 50 marks from a past Paper 2 your school has given you and you have not yet opened. Mock B is the calculator sitting, and it is easy to build badly. From an unseen past Paper 4, take short questions from the front until you reach about 25 marks, then add long questions from the back that bring the total close to 50. Half a paper made only of short questions trains the wrong pace, because the back of the paper is where the multi-step questions live. The older guide to [using and marking IGCSE maths past papers](/blog/why-past-papers-are-key-to-igcse-maths-success/) covers how many to do and how to mark them.
+Mock A should be the non-calculator sitting: take 50 marks from a current-format past Paper 2 your school has given you and you have not yet opened, built the same way as Mock B below. Mock B is the calculator sitting, and it is easy to build badly. From an unseen past Paper 4, take short questions from the front until you reach about 25 marks, then add long questions from the back that bring the total close to 50. Half a paper made only of short questions trains the wrong pace, because the back of the paper is where the multi-step questions live. The older guide to [using and marking IGCSE maths past papers](/blog/why-past-papers-are-key-to-igcse-maths-success/) covers how many to do and how to mark them.
 
 :::line Planned maths minutes per day in the final fortnight (a plan, not a rule)
 Day 14 | 90 | 90 min
@@ -300,7 +300,7 @@ On a seven-day plan the triage sheet still comes first, built in 20 minutes from
 
 Core candidates sit Paper 1 without a calculator and Paper 3 with one, each 1 hour 30 minutes for 80 marks, graded C to G. That works out at about 1.1 minutes per mark, a little brisker than Extended, so pace practice matters at least as much.
 
-The method holds with three adjustments. Triage against the Core content list, not the Extended one. Build each half-length sitting as 40 marks in 45 minutes from school Core past papers. And leave IB Gram's Paper 2 mock and algebra test aside: both are written at Extended level and include topics outside Core, such as composite and inverse functions, the cosine rule, completing the square and fractional indices.
+The method holds with three adjustments. Triage against the Core content list, not the Extended one. Build each half-length sitting as 40 marks in 45 minutes from school Core past papers. And skip Extended-only practice material: it includes topics outside Core, such as composite and inverse functions, the cosine rule, completing the square and fractional indices.
 
 Your tier was fixed when your school made its entries, so revise for the papers you are entered for. What each tier means for grades and for courses after IGCSE is set out in [IGCSE maths Core vs Extended](/blog/uae/igcse-maths-core-vs-extended-uae/).
 
@@ -357,28 +357,22 @@ Protect two things: the two 60-minute mock slots and your child's sleep. Agree t
 
 Some help is less useful than it looks. A stack of new revision books, a new weekly tutor or a long talk about grades over dinner tends to add pressure without adding marks. If one topic keeps failing after two fix sessions, one or two targeted lessons on that topic can make sense; in the last fortnight a tutor is for a named topic, not a re-teach of the course. If you decide on lessons, see [IGCSE maths tutors in India](/india/igcse-maths-tutors/) or, for families nearby, [IGCSE maths home tutors in Gurgaon](/igcse-maths-home-tutor-in-gurgaon/); the [IGCSE Mathematics subject page](/igcse/subject/mathematics/) and the [IGCSE mathematics course overview](/courses/igcse/mathematics/) describe the wider support.
 
-## Two IB Gram resources built for this fortnight
+## Finding unseen papers and a marker for the fortnight
 
-Both resources below fit the stage this guide covers, and both mark your final answers the moment you submit. Neither is essential, since the plan works with school past papers alone. What they add to last minute IGCSE maths revision is an unseen, timed sitting with instant marking and a breakdown by topic, which matters most when no teacher is free to mark your work within a day.
+The plan needs two unseen half-papers and someone, or something, to mark them within a day. Both are easier to arrange now than on day 13, so sort them out before you start.
 
-The [IGCSE Maths 0580 Paper 2 Mock: Extended, Non-Calculator (Half-Length)](/resources/igcse-maths-0580-paper-2-mock/) is one hour and 50 marks of Extended non-calculator questions, so it runs at the same 1.2 minutes per mark as the full paper. Its 14 original questions open with short items and build to longer multi-part ones, with numbers chosen to be workable by hand, and between them they reach all nine topic areas: bounds, standard form, indices and surds; inequalities, simultaneous equations and quadratics; composite and inverse functions; gradients, midpoints and perpendicular bisectors; circle theorems; arcs and cone volumes in terms of π; the cosine rule with exact values; vectors and transformations; probability without replacement; and averages from a frequency table. Final answers are typed and marked on submission, including fractions, surds and multiples of π, while some parts are self-marked against the scheme. Every part has a worked solution and M1, A1 and B1 lines in the Cambridge style, and the results come back split by topic, ready to become your fix list.
+Ask your teacher which past papers are still free to use, since some are often kept back for school mocks, and set aside one current-format Paper 2 and one Paper 4 you have not opened. If every recent paper has been used, an older paper struck through for calculator-only parts still gives honest non-calculator questions, though not the real length or pace. Keep the official mark scheme for each paper sealed until the timer stops.
 
-The [Algebra Practice Test](/resources/ib-igcse-algebra-practice-test/) is shorter and narrower: ten original questions, 40 marks, 45 minutes, no calculator. It climbs from a warm-up to a six-mark problem in context through brackets and factorising, linear and simultaneous equations (two linear, or one linear and one quadratic), indices, changing the subject when it appears twice, quadratics, surds, inequalities and algebraic fractions. You can type answers as you would write them on paper, such as x = 6 or x = −7, 7/3 or 2√3, and equivalent forms score provided a factorised answer is left as a product and an expanded one has no brackets. A wrong final answer does not end the matter: you can still claim the method marks your working earned against IB-style scheme lines, and the results show a score for each of eight topics.
+| Need | Best source | Who marks it | If it is missing |
+|---|---|---|---|
+| Mock A, non-calculator | Half of an unseen current-format Paper 2 from school | You, the same evening, against the official scheme | An older paper with calculator-only parts struck out |
+| Mock B, calculator | Half of an unseen Paper 4, short questions plus long ones from the back | You, then your teacher if they offer | Any unseen Paper 4 from the current syllabus |
+| Algebra triage | A timed algebra set of about 40 marks | You, skill by skill | The algebra questions from your last two marked papers |
+| A second opinion on working | Your maths teacher | Them, usually within a few days | An [IGCSE maths tutor](/courses/igcse/mathematics/) for one marked session |
 
-| Feature | Paper 2 half-length mock | Algebra practice test |
-|---|---|---|
-| Sitting | 60 minutes, 50 marks | 45 minutes, 40 marks |
-| Questions | 14, all original | 10, all original |
-| Calculator | Not allowed | Not allowed |
-| Coverage | All nine 0580 topic areas | Eight algebra topics |
-| Marking | Final answers marked on submit; some parts self-marked | Final answers marked instantly; method marks can be claimed |
-| Feedback | Scheme lines, worked solutions, score by topic | Scheme lines, worked solutions, score by topic |
-| Access | 12 months | 12 months |
-| Where it fits in this plan | Mock A on day 13 | Triage on day 14 |
+Marking yourself is fine for final answers. The method marks are harder to judge from the inside, so when a lost mark could be either a slip or a wrong method, ask your teacher rather than guess. The guide to [how auto-marked maths practice works](/blog/auto-marked-maths-practice/) explains what quick marking can and cannot tell you.
 
-The mock suits an Extended candidate who wants one unseen non-calculator sitting, marked in minutes. The algebra test suits anyone whose triage sheet shows algebra leaking across several lines. You do not need the mock if you are entered for Core, or if you already have an unseen past Paper 2 and a teacher who will mark it within a day; you do not need the algebra test if algebra scored 2s right across your sheet.
-
-Every question in both is original, written by IB Gram tutors in the style of the current syllabus. They are not Cambridge past papers and the scheme lines are not official mark schemes, so use them alongside the past papers your school provides; the two do different jobs. IB Gram is an independent platform and is not affiliated with Cambridge International Education, the International Baccalaureate or Pearson. The product pages show the current price in your currency, and access lasts 12 months. The rest of the catalogue sits on the [Resources shelf](/resources/), and the guide to [how auto-marked maths practice works](/blog/auto-marked-maths-practice/) explains what instant marking can and cannot tell you.
+The worked examples in this guide are original, written by IB Gram tutors in the style of the current syllabus; none is a Cambridge past paper question, and the marking shown is ours, not an official mark scheme. IB Gram is an independent platform and is not affiliated with Cambridge International Education, the International Baccalaureate or Pearson. IB Gram's paid [Resources shelf](/resources/) currently holds MYP and IB Diploma courses, not IGCSE papers, so this plan runs on the past papers your school provides.
 
 ## Frequently Asked Questions
 
@@ -394,17 +388,17 @@ It is possible, but no plan and no resource can promise it. Grade thresholds are
 
 Mostly half-length mocks, because they leave time to act on what they show. A full paper with a proper review costs about four hours, and in the final fortnight those hours are better spent fixing the causes the review uncovers. If you have never sat a complete two-hour paper in one go, sit one full past paper early in the fortnight for stamina, then return to the half-length plan for the rest.
 
-### Is it worth buying a mock this late if I do not have a tutor?
+### Can I follow this plan without a tutor?
 
-It can be, because instant marking stands in for the teacher who would otherwise mark your paper. Without a tutor, the slowest part of mock practice is waiting for marking, and an auto-marked sitting gives a score, scheme lines and a topic breakdown straight away. It is not worth it if you already have unseen school past papers and someone to mark them within a day. The plan works without any purchase.
+Yes. The plan is built for working alone: you mark each half-paper the same evening against the official scheme, code every lost mark and fix the causes. The slowest part without a tutor is judging method marks, so save those questions for your teacher. If the same cause keeps returning after both mocks, one session with a tutor who marks your working line by line can be worth more than another paper.
 
-### Does the IB Gram mock replace my school's past papers?
+### What if I have already used every past paper my school gave me?
 
-No, the two do different jobs. Past papers from your school show the real exam's style and are the right material for Mock B. IB Gram's questions are original, written by its tutors in the style of the current syllabus, so they give you an unseen sitting even if you have worked through every past paper you own, along with instant marking that a printed past paper cannot give you on its own.
+Ask your teacher first: there are often papers from other variants or series you have not seen. Failing that, take an older paper, strike out the parts that need a calculator, and use what remains for Mock A, accepting that its length will not match. A paper you half remember still helps with accuracy, but it says little about pace, so do not read much into its score.
 
 ### My school entered me for Core. Does this plan still work?
 
-Yes; the method stays the same and only the materials change. A Core half-length sitting is 40 marks in 45 minutes, cut from the Core past papers your school gives you, because the IB Gram mock and algebra test are Extended-level and would spend your hour on topics you will not meet. At about 1.1 minutes per mark, you also need to be slightly further through the paper at each clock checkpoint than an Extended candidate would be.
+Yes; the method stays the same and only the materials change. A Core half-length sitting is 40 marks in 45 minutes, cut from the Core past papers your school gives you, because Extended papers would spend your hour on topics you will not meet. At about 1.1 minutes per mark, you also need to be slightly further through the paper at each clock checkpoint than an Extended candidate would be.
 
 ### How many hours of maths a day should I do in the last week?
 
@@ -426,13 +420,9 @@ Move to a question you know you can do, then come back. Blanking is usually pani
 
 Prepare for the next paper, not the last one. Check your timetable for the gap, then spend a short session on calculator-paper questions, confirm your calculator's battery and degree mode, and get to bed on time. Do not compare answers with friends: nothing you hear can change a mark, and it can shake your confidence before the paper you still have to sit.
 
-### Can I still use the resources after my exam?
+### Will my answer score if I write it in a different form?
 
-Yes, access runs for 12 months. That comfortably covers a resit in a later series if you need one. The algebra test is also useful at the start of IB Diploma maths, which leans on the same algebra, so a student moving on to the Diploma can use it to check that their algebra survived the summer before the first unit test arrives.
-
-### Will the marker accept my answer if I write it differently?
-
-Usually, yes. The Paper 2 mock accepts fractions, surds and answers in terms of π, and the algebra test accepts any equivalent form of an expression as long as a factorised answer is written as a product and an expanded one has no brackets left. Some parts of the mock are self-marked against the scheme, so compare your working with the scheme lines honestly; a generous self-mark only hides a leak.
+Usually, if it is equivalent and in the form the question asks for. Fractions, surds and answers in terms of π are fine where the question wants an exact value; a rounded decimal there can lose the accuracy mark. When you mark your own mocks, compare your working with the scheme lines honestly; a generous self-mark only hides a leak.
 
 ### What if my last school mock went badly?
 
@@ -446,4 +436,4 @@ Last minute IGCSE maths revision starts with evidence, not a timetable, so take 
 2. Book your two mock hours, Mock A on day 13 and Mock B on day 7, with the review time blocked beside each.
 3. Print your tier's formula list, compare it with the card table above and start your one-page card.
 
-If your Mock A is going to be a non-calculator Extended sitting, the [half-length 0580 Paper 2 mock](/resources/igcse-maths-0580-paper-2-mock/) gives you an unseen hour, marked the moment you submit, with a score by topic that feeds straight into your fix list. Everything else IB Gram publishes for MYP, IB Diploma and IGCSE students is on the [Resources shelf](/resources/).
+Before day 14, ask your teacher which unseen past papers you can use for Mock A and Mock B, so the fortnight never stalls for want of a paper. If your gaps need a second pair of eyes, [IGCSE maths tutors](/igcse/subject/mathematics/) can mark a sitting with you. IB Gram's [Resources shelf](/resources/) lists the MYP and IB Diploma courses currently on sale.

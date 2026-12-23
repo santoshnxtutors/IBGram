@@ -64,7 +64,7 @@ From the weightings: 20 IA marks carry 20%, and each 80-mark paper carries 40%.
 | 16 out of 20 | 16 | 32 |
 | 18 out of 20 | 18 | 36 |
 
-The three marks between 13 and 16 are often the gap between a draft with untidy notation and reflection bolted on at the end, and the same mathematics cleaned up. They weigh as much as six marks on a 90-minute AA SL paper, roughly a whole Section A question. The difference is that the IA marks can be won at a desk, with the criteria in front of you, weeks before any exam room. The [AA SL Paper 1 practice guide](/blog/ib-maths-aa-sl-paper-1-practice/) covers the exam side of that trade, and the [original AA SL Paper 1 mock](/resources/ib-maths-aa-sl-mock-paper-1/) (80 marks, 90 minutes, no calculator) is there when you want timed practice.
+The three marks between 13 and 16 are often the gap between a draft with untidy notation and reflection bolted on at the end, and the same mathematics cleaned up. They weigh as much as six marks on a 90-minute AA SL paper, roughly a whole Section A question. The difference is that the IA marks can be won at a desk, with the criteria in front of you, weeks before any exam room. The [AA SL Paper 1 practice guide](/blog/ib-maths-aa-sl-paper-1-practice/) covers the exam side of that trade, and the [DP Maths AA SL course](/resources/dp-maths-aa-sl/) has timed Paper 1 mocks (80 marks, 90 minutes, no calculator) for when you want practice against the clock.
 
 Two caveats. At HL the papers carry different weights, so check the current subject guide for them; the IA is still 20%, so one IA mark is still one percentage point. And grade boundaries are set after each session, so no IA total converts to a fixed grade. The arithmetic above is about weight, not boundaries.
 
@@ -356,24 +356,21 @@ Yes. Analysis and Approaches and Applications and Interpretation use the same fi
 
 In practice, AA explorations lean towards analytic argument, proof and calculus, and AI explorations towards modelling and statistics, with technology doing much of the computation. The criteria favour neither. An AI student whose regression is computed by software still has to show the understanding E asks for; an AA student who proves a result by hand still has to make it readable for B. If you are still choosing between the courses, the comparison of [IB maths AA and AI](/blog/ib-maths-aa-vs-ai-which-one-should-you-choose/) weighs them more widely, and the course pages for [AA HL](/courses/ib/math-aa-hl/) and [AI HL](/courses/ib/math-ai-hl/) show what each covers. The [IB mathematics course overview](/courses/ib/mathematics/) puts both side by side.
 
-## The IB Maths IA Toolkit: what is inside and who needs it
+## Who helps with the criteria, and where IB Gram fits
 
-The [IB Maths IA Toolkit](/resources/ib-maths-ia-toolkit/) turns the IB maths IA criteria into something you can work through beside your own draft. It covers AA and AI at SL and HL, explains every criterion in plain English mark by mark, with concrete ways to move up a level and the pitfalls that cost marks, and sets out criterion E separately for SL and HL because the two are marked on different ladders.
+IB Gram does not sell an IA product. The exploration is your own work from the first idea to the final draft, and the sources that decide how the criteria are applied reach you through school: your teacher, the current subject guide and the IB's marked example explorations. Each does a different job, so it helps to know which one to open for which question.
 
-| Part | What you get | Use it when |
+| Source | What it gives you | Use it when |
 |---|---|---|
-| Criteria guide | A to E explained mark by mark, with ways to move up a level and the common pitfalls | You want to know what your next mark asks for |
-| Criterion E, SL and HL | The two ladders set out separately | You need to see which level your mathematics reaches |
-| Research question checker | Five strong aims beside five weak ones, why each works or fails, every weak one rewritten | You are choosing or narrowing your aim |
-| Checklist | 29 points, grouped by criterion | You are checking a draft |
-| Timeline | 12 weeks, from topic choice to final submission | You are planning the term |
-| Exploration ideas | 20 ideas across calculus, statistics and probability, geometry and trigonometry, functions and modelling, and number and algebra | You are still looking for a starting point |
+| Your teacher | Written feedback on one draft, your school's internal deadlines, and confirmation that the work is yours | Your draft is complete, or you doubt your aim is at the level of your course |
+| The current subject guide | The official wording of criteria A to E, including the separate SL and HL descriptors for E | You want to know exactly what a mark band says |
+| The IB's marked example explorations | The standard as the IB applies it, with comments on each criterion | You want to calibrate your own self-marking |
+| This guide and the other IA guides | Plain-English readings of each criterion, the 90-minute self-marking routine and the evidence check | You are planning, drafting or checking on your own |
+| A tutor | Teaching of the mathematics and of the criteria, never writing or correcting the exploration | A concept your exploration needs is beyond what you can learn alone |
 
-Access lasts 12 months, and the product page shows the current price in your currency. The toolkit is also part of the [all-access pass](/resources/all-access-pass/), which opens every IB Gram resource for 12 months, if you want the AA SL Paper 1 mock as well.
+The exploration is 20% of the final grade; the other 80% comes from the exam papers, and that is where IB Gram's paid courses sit. [DP Maths AA SL](/resources/dp-maths-aa-sl/), [AA HL](/resources/dp-maths-aa-hl/), [AI SL](/resources/dp-maths-ai-sl/) and [AI HL](/resources/dp-maths-ai-hl/) each cover both years with a question bank, practice by topic and timed mock exams; each product page shows the current price in your currency. They teach and test the syllabus and play no part in your exploration, and no IB Gram tutor will write, rewrite or correct one for you.
 
-It suits a student who wants the mark-by-mark reading in one place to check a draft against, a student whose draft feedback was brief, and a parent or tutor who wants to understand what the teacher is marking. A student whose school already provides a detailed criteria booklet and the IB's marked example explorations, and who is confident using both, may not need it. Nobody should buy it expecting an exploration: it does not write one, and no IB Gram tutor will write one either. It shows what each mark asks for, so you can plan, draft and check your own work.
-
-The toolkit's example aims and ideas are original, written by IB Gram tutors rather than taken from past student explorations, and its criteria explanations are plain-English readings to use beside the official guide, not a replacement for it. Ask your teacher whether your school can show you the IB's own marked example explorations; the two do different jobs. IB Gram is an independent platform and is not affiliated with the International Baccalaureate, Cambridge International Education or Pearson.
+Every question in those courses is original, written by IB Gram tutors in the style of the current guides rather than taken from past papers, and their schemes are IB-style readings, not official mark schemes. Ask your teacher whether your school can show you the IB's own marked example explorations; for the IA they matter more than anything a third party writes. IB Gram is an independent platform and is not affiliated with the International Baccalaureate, Cambridge International Education or Pearson.
 
 ## Check your reading of the criteria
 
@@ -441,13 +438,13 @@ No: level 6 needs relevant mathematics at the level of your course, correct and 
 
 Yes, within limits: a tutor can teach you the mathematics, explain the criteria and question your reasoning, but must not write, rewrite or correct your exploration. The work, the decisions and the words have to be yours, and your teacher has to be able to confirm that. If you want help understanding the criteria or the mathematics, [IB IA support with a tutor](/india/ib-ia-help/) works on that basis, and the [IB internal assessment guide](/blog/ib-internal-assessment-guide/) sets out what is and is not allowed across subjects.
 
-### Is the toolkit worth it if my teacher already explains the criteria?
+### Do I need anything beyond my teacher's criteria booklet?
 
-Possibly not, and it is better to say so plainly. If your school gives you a detailed criteria booklet and shows you the IB's marked example explorations, you already have what the toolkit's criteria guide covers. Its extra value is in the parts a busy class may never reach: the research question checker with weak aims rewritten, the 29-point checklist grouped by criterion, the 12-week timeline and 20 starting ideas. Read the [toolkit's product page](/resources/ib-maths-ia-toolkit/) and decide on what you actually lack.
+Often not. If your school gives you a detailed criteria booklet and shows you the IB's marked example explorations, you already hold the two most useful sources. What a busy class rarely has time for is the slow work: self-marking a whole draft criterion by criterion, testing whether your aim is narrow enough, and checking that every claim in your reflection is backed by something on the page. The routines in this guide and in the [research question guide](/blog/ib-maths-ia-research-question/) are written for exactly that work.
 
-### How long does toolkit access last, and what happens after I submit?
+### Can I change my exploration after the final submission?
 
-Access lasts 12 months from purchase, whatever your submission date. Nothing about your exploration depends on keeping access once it is handed in, because the toolkit only helps you plan and check your own work. If your school's IA calendar runs longer than a year, buy closer to the point where you start drafting, so the checklist and the criteria guide are open when you need them most.
+No. Once the final version is handed in it cannot be changed, and before that your teacher gives written feedback on a single draft, so the draft you show them is your main chance to hear where marks are going. Plan the term so that draft is a complete exploration rather than a set of notes, and leave yourself time after the feedback to act on it.
 
 ### What is a good IA score?
 
@@ -467,4 +464,4 @@ There is no fixed answer, because grade boundaries are set after each session. W
 2. Fix the lowest-scoring criterion first, unless E is capped at 2 by below-level mathematics; then the question itself needs a conversation with your teacher before anything else.
 3. Before the final submission, run the evidence check above and the pre-submission list in the [IB maths IA checklist guide](/blog/ib-maths-ia-checklist/), then stop editing.
 
-The [IB Maths IA Toolkit](/resources/ib-maths-ia-toolkit/) puts the IB maths IA criteria mark by mark, the research question checker, the 29-point checklist and the 12-week timeline in one place, for AA and AI at SL and HL. Everything else, from MYP practice to the AA SL mock paper, is on the [IB Gram Resources page](/resources/).
+Keep the IB maths IA criteria open beside your draft, the official wording from the subject guide and the plain-English reading above, and let them decide what you fix next. For the exam side of the course, the DP Maths courses and everything else IB Gram sells are on the [IB Gram Resources page](/resources/).

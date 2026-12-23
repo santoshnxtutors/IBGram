@@ -45,7 +45,7 @@ The exam period itself runs over several weeks, so some of your subjects will fi
 - Timed mocks finish before it too, except a second sitting of a late subject's weakest paper, which can slide into the exam period.
 - A subject whose papers come two or more weeks after your first exam can split its final review: half before the exams start, half in the days before that subject's papers.
 
-IB Gram's [revision planner](/resources/ib-igcse-revision-planner/) anchors on the same date: you enter the date of your first exam, and the weeks between now and then are split into the four phases. If you are planning by hand, write that date at the top of the page and count the Mondays.
+Every step of the method in this guide anchors on that date: the weeks between now and your first exam are what get split into the four phases. Write the date at the top of the page and count the Mondays.
 
 ## How many hours do you really have?
 
@@ -98,7 +98,7 @@ Full papers at their real length, under exam conditions, each followed by a revi
 
 Consolidate; do not learn. One-page summaries per topic, the structure and timing of every paper, familiarity with the formula or data booklet, and the logistics of exam days. Exit test: you could describe every paper you will sit, and you know where you need to be and when.
 
-The planner does the splitting for you. By hand, this is the split I would use for a typical DP load:
+Done by hand, this is the split I would use for a typical DP load:
 
 | Weeks to your first paper | Phase 1: close the gaps | Phase 2: exam-style practice | Phase 3: timed mocks | Phase 4: final review |
 |---|---|---|---|---|
@@ -286,7 +286,7 @@ Fix | One block per cause within a week
 Re-sit | Weakest papers only, two weeks on
 :::
 
-The papers themselves come from three places. Most important are the official past papers your school provides: they show the real style and come with the IB's own mark schemes, so ring-fence a set for Phase 3 and leave it untouched until then. School mocks that fall inside your plan are Phase 3 sittings too, and deserve the same review. For maths, IB Gram's [AA SL Paper 1 mock](/resources/ib-maths-aa-sl-mock-paper-1/) adds a fresh paper once those are used up: a full-length non-calculator paper, original and written by IB Gram tutors in the style of the current guide rather than a past paper, which marks final answers as soon as you submit. It is the only DP mock IB Gram publishes at the time of writing, so Phase 3 papers for your other five subjects come from school.
+The papers themselves come from three places. Most important are the official past papers your school provides: they show the real style and come with the IB's own mark schemes, so ring-fence a set for Phase 3 and leave it untouched until then. School mocks that fall inside your plan are Phase 3 sittings too, and deserve the same review. For maths, IB Gram's DP Maths courses, such as [DP Maths AA SL](/resources/dp-maths-aa-sl/), add fresh timed mocks once those are used up: original papers written by IB Gram tutors in the style of the current guide rather than past papers, which mark final answers as soon as you submit. At the time of writing maths is the only DP subject IB Gram publishes mocks for, so Phase 3 papers for your other five subjects come from school.
 
 Two companion guides take this further: [IB practice exams](/blog/ib-practice-exams/) on where original papers and past papers each belong, and [how to use mark schemes](/blog/how-to-use-mark-schemes/) on turning lost marks into an error log you act on. For maths Paper 1 itself, see the [AA SL Paper 1 practice guide](/blog/ib-maths-aa-sl-paper-1-practice/) and the [non-calculator skills guide](/blog/ib-maths-non-calculator-skills/).
 
@@ -359,24 +359,22 @@ The method holds; the numbers shrink. MYP students whose schools register them f
 
 IGCSE candidates often carry more subjects than DP students, so the points rule matters even more, and Cambridge publishes the timetable for each exam series. The [IGCSE revision planner guide](/blog/igcse-revision-planner/) adapts the four phases to Cambridge papers, and the [IGCSE hub](/igcse/) lists subject support.
 
-## The IB Gram revision planner and the All-Access Pass
+## IB Gram's DP Maths courses and the All-Access Pass
 
-The [IB and IGCSE Revision Planner](/resources/ib-igcse-revision-planner/) does the calendar arithmetic in this guide for you. You give it three things: the date of your first exam, your subjects and the hours you can study each week. It splits the weeks you have into the same four phases (gap-closing topic by topic, exam-style questions checked against mark schemes, timed mocks under exam conditions, and a short final review of summaries, paper formats and exam-day planning) and lists specific tasks for each week by subject and topic, which you tick off as you go. Those tasks are drawn from syllabus topic lists for 24 subjects: 12 IB DP, 4 MYP 4-5 and 8 Cambridge IGCSE. Because it starts from your own date, it works for the IB May and November sessions, MYP eAssessment and every Cambridge IGCSE series. Eight weekly study habits and an eight-point exam-week checklist come with it, and access lasts 12 months. It works from those three inputs alone, so weighting subjects by your latest results and clearing core deadlines stay with you, using the points rule and the core section above.
+The planning in this guide is yours to do by hand; IB Gram's paid resources fill the practice inside it. For a DP student that means maths. There are four full courses, one for each of [AA SL](/resources/dp-maths-aa-sl/), [AA HL](/resources/dp-maths-aa-hl/), [AI SL](/resources/dp-maths-ai-sl/) and [AI HL](/resources/dp-maths-ai-hl/), each covering both years with a question bank on every syllabus statement, a five-rung practice ladder for every topic, 360° mastery sets and timed mock exams, with more mock sets being added. The HL courses add a Paper 3 studio. In your plan, the bank and ladder serve Phase 1 and Phase 2 maths blocks, and the timed mocks serve Phase 3 once your school's papers are used up. Access lasts two school years.
 
-Check the planner page for the DP subjects it covers. If one of yours is not among them, plan that subject by hand with the method above, using the topic list in its subject guide.
+The [All-Access Pass](/resources/all-access-pass/) opens every resource on the IB Gram shelf for 12 months with a single payment, plus anything published while your pass is active. Papers and banks mark final answers automatically and show worked solutions and mark-scheme lines. It is a one-time payment rather than a subscription: access ends 365 days after you buy, and nothing renews automatically.
 
-The [All-Access Pass](/resources/all-access-pass/) opens every IB Gram resource for 12 months with a single payment: every mock paper, practice test and topic question bank across the DP, MYP and IGCSE, the IB Maths IA Toolkit and the revision planner, plus anything published while your pass is active. Papers, tests and banks mark final answers automatically and show worked solutions, mark-scheme lines and your results by topic. It is a one-time payment rather than a subscription: access ends 365 days after you buy, and nothing renews automatically.
+Be clear about what the pass adds for a DP student. At the time of writing most of the shelf is MYP material, and the DP resources are the maths courses above. If maths is your only need, one course on its own is usually the sensible buy, and if you are not taking a maths course IB Gram covers, neither is worth buying for your DP plan. Buying singly may cost less, so compare; each product page shows the current price in your currency.
 
-Be clear about what the pass adds for a DP student. At the time of writing most of the catalogue is MYP material, and apart from the planner the DP resources are for maths: the AA SL Paper 1 mock, an algebra practice test that also serves DP SL starters, and the [IB Maths IA Toolkit](/resources/ib-maths-ia-toolkit/), which explains the five exploration criteria and checks your plan but never writes an exploration. If you are not taking maths, the planner on its own is the sensible buy. If you only need a few resources, buying them singly may cost less, so compare; each product page shows the current price in your currency.
-
-| Feature | IB and IGCSE Revision Planner | All-Access Pass |
+| Feature | One DP Maths course | All-Access Pass |
 |---|---|---|
-| What it is | A week-by-week plan built from your exam date, subjects and weekly hours | Every IB Gram resource for 12 months, including new ones |
-| What is inside | Four phases with weekly tasks by subject and topic; topic lists for 12 DP, 4 MYP 4-5 and 8 IGCSE subjects; eight study habits; an eight-point exam-week checklist | Every mock paper, practice test and question bank; the IB Maths IA Toolkit; the revision planner |
-| Exam sessions | IB May and November, MYP eAssessment, every Cambridge IGCSE series | The same, through the planner it includes |
-| Access | 12 months | 365 days from purchase, no automatic renewal |
-| Suits | A DP, MYP 5 or IGCSE student who wants the plan built, with weekly tasks to tick off | A student who will also sit the mocks and work through the banks |
-| Skip it if | Your school or tutor already sets you a weekly plan that you follow | You only want the planner, or your subjects have no resources yet |
+| What it is | One full maths course (AA or AI, SL or HL) for both DP years | Every resource on the IB Gram shelf for 12 months, including new ones |
+| What is inside | A question bank on every syllabus statement, a practice ladder per topic, 360° mastery and timed mocks; a Paper 3 studio at HL | Every course on the shelf, as listed on the pass page |
+| Where it fits in the plan | Maths blocks in Phases 1 and 2; timed maths papers in Phase 3 | The same, for every subject on the shelf |
+| Access | Two school years (24 months) | 365 days from purchase, no automatic renewal |
+| Suits | A DP student who wants more maths practice and fresh timed papers | A student who wants more than one course open at once |
+| Skip it if | Your school already supplies more maths papers than you can mark properly | You need only one course
 
 Every question in IB Gram's mocks, tests and banks is original, written by IB Gram tutors in the style of the current guides. None is an IB or Cambridge past paper, and the mark-scheme lines are IB Gram's own rather than official mark schemes. Keep using the official past papers your school provides: they show you the real thing, and IB Gram's material gives you fresh questions once they run out. IB Gram is an independent tutoring platform and is not affiliated with the International Baccalaureate, Cambridge International Education or Pearson. No timetable or resource can promise a particular grade; a good plan makes sure the hours you have go where they count.
 
@@ -428,23 +426,23 @@ Treat them as timed sittings wherever they fall, and put the review time after t
 
 ### Does a revision planner replace the past papers my school gives me?
 
-No: a planner organises your time, and past papers are one of the things you do inside it. Official past papers show the real style and come with the IB's mark schemes, so keep a set aside for Phase 3. The planner tells you when papers belong in your weeks. Where IB Gram has an original mock for one of your papers, such as AA SL Paper 1, it can add a fresh paper once your school's set is used up, but it is written by IB Gram tutors and is not a past paper, so use both.
+No: a planner organises your time, and past papers are one of the things you do inside it. Official past papers show the real style and come with the IB's mark schemes, so keep a set aside for Phase 3. The plan tells you when papers belong in your weeks. Where IB Gram has original mocks for one of your papers, such as the maths papers in its DP Maths courses, they can add fresh papers once your school's set is used up, but it is written by IB Gram tutors and is not a past paper, so use both.
 
-### Is the revision planner worth it without a tutor?
+### Can I build a revision timetable without a tutor?
 
-It is worth it if you will follow a plan once it exists, because it removes the calendar arithmetic, not the work. Without a tutor, the hardest parts of planning are usually sizing the phases and turning your weekly hours into specific tasks for each subject, and those are what the planner does from your date, subjects and hours. Weighting the subjects by your latest results is still your call, with the points rule above. If a teacher or tutor already sets you weekly tasks and checks them, you may not need it. Be honest about which of those two students you are before you buy.
+Yes, if you will follow a plan once it exists, because the method removes guesswork, not the work. Without a tutor, the hardest parts of planning are usually sizing the phases and turning your weekly hours into specific tasks for each subject; the phase table and the points rule above do both from your date, subjects and hours. Weighting the subjects by your latest results is still your call. If a teacher or tutor already sets you weekly tasks and checks them, follow theirs instead of building a second plan.
 
-### Does the planner work for the November session?
+### Does this method work for the November session?
 
-Yes: you enter your own first exam date, so it builds a plan for a November session exactly as it does for May. The four phases stay the same. What changes is where your long holiday falls in the run-up, and that decides where the heavy timed-mock days can go. If your longest break comes early in the plan, use it for Phase 1 repair on your weakest HL subject instead, and fit the timed papers into weekends later on.
+Yes: everything counts back from your own first exam date, so a November plan is built exactly as a May one is. The four phases stay the same. What changes is where your long holiday falls in the run-up, and that decides where the heavy timed-mock days can go. If your longest break comes early in the plan, use it for Phase 1 repair on your weakest HL subject instead, and fit the timed papers into weekends later on.
 
 ### What happens to my access after the exams?
 
-Both products last a year, so if your exams fall inside that year you keep access after them until it runs out. The planner comes with 12 months of access, which means a plan started four months before your first paper stays open long after your last. The All-Access Pass ends 365 days after you buy, nothing renews automatically, and you can buy another year if you want one.
+Access runs for a fixed period, so if your exams fall inside it you keep access after them until it runs out. A DP Maths course lasts two school years, which covers DP1 and DP2. The All-Access Pass ends 365 days after you buy, nothing renews automatically, and you can buy another year if you want one.
 
 ### I am in MYP 5 or taking IGCSEs. Does this method still apply?
 
-Yes, with smaller numbers and fewer papers. The planner includes topic lists for four MYP 4-5 subjects and eight Cambridge IGCSE subjects, and it builds from your eAssessment or IGCSE exam date in the same way it builds from a DP date. MYP 5 students sitting eAssessment usually have fewer exams than a DP candidate, so Phase 3 is shorter. IGCSE candidates often carry more subjects, so the points rule earns its keep there.
+Yes, with smaller numbers and fewer papers. Take the topic lists from your MYP subject guides or Cambridge syllabuses, and count back from your eAssessment or IGCSE exam date in the same way as from a DP date. MYP 5 students sitting eAssessment usually have fewer exams than a DP candidate, so Phase 3 is shorter. IGCSE candidates often carry more subjects, so the points rule earns its keep there.
 
 ### What should I do if I fall a week behind?
 
@@ -458,9 +456,9 @@ You can, but it should not be your normal pattern. Two subjects on a school even
 
 Help with the first build, then step back to the Sunday review. Estimating honest hours and rating subjects is where an outside view helps most, so sit in on that. After it, ask one question a week: which blocks got done, and what moves? Avoid checking individual evenings, because a student who feels watched block by block starts planning for show. Protect the long Saturday mornings and holiday days for timed papers; that is where family plans most often collide with revision.
 
-### Is the All-Access Pass better value than the planner on its own?
+### Is the All-Access Pass better value than one DP Maths course?
 
-For most DP students, no. For a DP student the pass adds mainly maths material, namely the AA SL Paper 1 mock, an algebra practice test and the IA toolkit, and each of those is also sold on its own, so buy the planner alone and add only the singles you will use. The pass is built for students who want the whole MYP, DP and IGCSE shelf open at once. Each product page shows the current price in your currency, and the cheaper route depends on what you will actually open.
+For most DP students, no. The DP material on the shelf is maths, and each DP Maths course is sold on its own, so buy the one course you take and check the pass page for exactly what it opens. The pass is built for students who want the whole MYP and DP shelf open at once. Each product page shows the current price in your currency, and the cheaper route depends on what you will actually open.
 
 ## Next steps
 
@@ -468,4 +466,4 @@ For most DP students, no. For a DP student the pass adds mainly maths material, 
 2. Score your subjects with the points rule and split your weeks into the four phases.
 3. Book next Sunday's twenty-minute review and write week one's blocks, each with an output.
 
-If you would rather not do the calendar arithmetic by hand, the [IB and IGCSE Revision Planner](/resources/ib-igcse-revision-planner/) builds the week-by-week plan from your date, subjects and hours and keeps the tasks in one place. Everything else IB Gram publishes for practice, from mocks to question banks, is on the [Resources page](/resources/).
+When your plan reaches its maths blocks, a single DP Maths course gives you the banks and timed mocks to fill them, and the [All-Access Pass](/resources/all-access-pass/) opens every resource on the shelf for 12 months. Everything IB Gram publishes for practice, from mocks to question banks, is on the [Resources page](/resources/).

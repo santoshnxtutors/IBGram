@@ -66,7 +66,7 @@ Fifth | 35 | 35 min
 A typical pattern rather than a measurement: the speed comes from knowing the codes.
 :::
 
-Where this routine sits in a longer plan is a separate question. The [IB revision timetable](/blog/ib-revision-timetable/) guide puts marked practice into its later phases, and the [revision week plan](/blog/revision-week-plan/) shows where one marked paper fits inside a single week. The [IB and IGCSE revision planner](/resources/ib-igcse-revision-planner/) builds the same idea into its second phase, exam-style practice checked against mark schemes.
+Where this routine sits in a longer plan is a separate question. The [IB revision timetable](/blog/ib-revision-timetable/) guide puts marked practice into its later phases, and the [revision week plan](/blog/revision-week-plan/) shows where one marked paper fits inside a single week. In both, exam-style practice checked against mark schemes comes after the gaps are closed and before full timed mocks.
 
 ## How do IB-style markscheme lines work?
 
@@ -343,27 +343,27 @@ Re-sits booked | Day 3 cold, then variants about a week later
 Score recorded by topic | So the next session starts with the weakest topic
 :::
 
-## Two original non-calculator mocks to mark yourself
+## Original DP mock papers to mark yourself
 
-If you have run out of unseen papers, or want one with the scheme lines built into the marking, IB Gram's resources include two non-calculator maths mocks suited to practising how to use mark schemes on a paper you have never seen. Both are original. Their questions are written by IB Gram tutors in the style of the current guides; they are not IB or Cambridge past papers, and their scheme lines are written in IB or Cambridge style rather than being official mark schemes. Keep using the official past papers your school provides as well. The two do different jobs: past papers show the boards' own wording and standard, while an unseen original paper tests whether your skills transfer to questions nobody has discussed in class. Where each fits across a year is covered in [IB practice exams](/blog/ib-practice-exams/).
+If you have run out of unseen papers, or want one with the scheme lines built into the marking, IB Gram's [DP Maths AA SL course](/resources/dp-maths-aa-sl/) includes timed Paper 1 and Paper 2 mocks suited to practising how to use mark schemes on a paper you have never seen. They are original. Their questions are written by IB Gram tutors in the style of the current guide; they are not IB past papers, and their scheme lines are written in IB style rather than being official mark schemes. Keep using the official past papers your school provides as well. The two do different jobs: past papers show the boards' own wording and standard, while an unseen original paper tests whether your skills transfer to questions nobody has discussed in class. Where each fits across a year is covered in [IB practice exams](/blog/ib-practice-exams/).
 
-| | IB Maths AA SL Mock Paper 1 (No Calculator) | IGCSE Maths 0580 Paper 2 Mock (Extended, half-length) |
+| | Paper 1 mock (DP Maths AA SL) | Paper 2 mock (DP Maths AA SL) |
 |---|---|---|
-| Length | A full paper: 80 marks in 90 minutes | Half a paper: 50 marks in one hour, at the real paper's 1.2 minutes per mark |
-| Structure | Section A: six short questions worth 40 marks, rising in difficulty. Section B: three extended questions worth 40 marks, building to demanding "hence" parts | 14 questions, short ones first and longer multi-part ones later |
-| Coverage | All five syllabus topics, with calculus and functions carrying the most marks | All nine syllabus topic areas, from bounds, standard form and surds to vectors, probability and statistics |
-| Answers | Each works out by hand to an exact value: a fraction, a surd, a multiple of π or a logarithm | Fractions, surds and answers in terms of π are accepted |
-| Scheme lines | IB-style lines from which you claim the method marks your working earned | Cambridge-style M1, A1 and B1 lines on every part |
-| Feedback | Final answers marked on submit, a worked solution for every part, a score by topic | Final answers marked on submit, a step-by-step worked solution for every part, a score by topic |
-| Access | 12 months | 12 months |
+| Length | A full paper: 80 marks in 90 minutes | A full paper: 80 marks in 90 minutes |
+| Calculator | None | Allowed, with an on-screen graphing calculator |
+| Structure | Short questions first, then longer extended ones | Short questions first, then longer extended ones |
+| Answers | Worked by hand, so usually an exact value: a fraction, a surd, a multiple of π or a logarithm | Typed values and expressions, with the accuracy the question asks for |
+| Scheme lines | IB-style lines from which you claim the method marks your working earned | IB-style lines from which you claim the method marks your working earned |
+| Feedback | Final answers marked on submit, a worked solution for every question | Final answers marked on submit, a worked solution for every question |
+| Access | Part of the course: two school years (24 months) | Part of the course: two school years (24 months) |
 
-On both mocks, final answers are marked the moment you submit, and some parts are self-marked against the scheme rather than typed in, so the self-marking habits in this guide apply directly. On the AA SL mock, when a final answer is wrong, you can also claim the method marks your working earned from its IB-style lines. How the instant marker reads typed answers, and where fast feedback stops helping, is the subject of [auto-marked maths practice](/blog/auto-marked-maths-practice/).
+On both papers, final answers are marked the moment you submit, and some parts are self-marked against the scheme rather than typed in, so the self-marking habits in this guide apply directly. When a final answer is wrong, you can also claim the method marks your working earned from the IB-style lines. How the instant marker reads typed answers, and where fast feedback stops helping, is the subject of [auto-marked maths practice](/blog/auto-marked-maths-practice/).
 
-The [IB Maths AA SL Mock Paper 1](/resources/ib-maths-aa-sl-mock-paper-1/) suits an AA SL student who has covered most of the syllabus and wants an unseen full Paper 1 to sit in 90 minutes and mark line by line. It is a warm-up at most for AA HL students, whose Paper 1 is longer and includes HL content, and it is not for Applications and Interpretation students, who sit different papers. It also gives no calculator practice.
+The mocks sit inside the full [DP Maths AA SL course](/resources/dp-maths-aa-sl/), which also holds a question bank on every syllabus statement, a five-rung practice ladder for every topic and 360° mastery sets, with more mock sets being added. It suits an AA SL student who wants unseen full papers to sit in 90 minutes and mark line by line. AA HL students, whose papers are longer and include HL content, have their own [DP Maths AA HL course](/resources/dp-maths-aa-hl/), and Applications and Interpretation students sit different papers, covered by [AI SL](/resources/dp-maths-ai-sl/) and [AI HL](/resources/dp-maths-ai-hl/).
 
-The [IGCSE Maths 0580 Paper 2 mock](/resources/igcse-maths-0580-paper-2-mock/) suits Extended candidates who want a focused one-hour non-calculator sitting; two sittings match the time of one full paper. Core candidates, who take Papers 1 and 3, do not need it, and neither does anyone whose school has already supplied more Paper 2 practice than they can mark properly.
+IB Gram does not currently sell IGCSE papers, so Extended 0580 candidates should run this routine on the Cambridge past and specimen papers their school provides, which come with Cambridge's own M1, A1 and B1 schemes.
 
-If you would rather have everything for a year, the [all-access pass](/resources/all-access-pass/) opens every resource for 12 months, including ones published during that time, with one payment and no automatic renewal. If you only need these two mocks, buying them singly may cost less. Each product page shows the current price in your currency. IB Gram is an independent platform and is not affiliated with the International Baccalaureate, Cambridge International Education or Pearson.
+If you would rather have every course on the shelf for a year, the [all-access pass](/resources/all-access-pass/) opens every resource for 12 months, including ones published during that time, with one payment and no automatic renewal. If you only need one course, buying it singly may cost less. Each product page shows the current price in your currency. IB Gram is an independent platform and is not affiliated with the International Baccalaureate, Cambridge International Education or Pearson.
 
 ## Frequently Asked Questions
 
@@ -393,7 +393,7 @@ Yes, if you mark every line honestly and keep the error log. Self-marking catche
 
 ### Are IB Gram's mark schemes the official IB or Cambridge ones?
 
-No. The questions are original, written by IB Gram tutors in the style of the current guides, and the scheme lines are written in IB or Cambridge style; they are not official mark schemes, and the papers are not past papers. Official papers and their schemes come through your school. Use both: the originals give you unseen questions to mark with the same codes, and the official papers show you the boards' exact wording and standards.
+No. The questions are original, written by IB Gram tutors in the style of the current guides, and the scheme lines are written in IB style; they are not official mark schemes, and the papers are not past papers. Official papers and their schemes come through your school. Use both: the originals give you unseen questions to mark with the same codes, and the official papers show you the boards' exact wording and standards.
 
 ### Does an original mock replace the past papers my school gives me?
 
@@ -421,4 +421,4 @@ Yes, while your access lasts: each mock gives 12 months of access, and nothing t
 2. Start your error log from that paper, one row per lost mark with a cause and a rule, and put the day-3 re-sit in your calendar.
 3. Sit an unseen paper at real pace and run the whole routine on it, from the timed sitting to the day-10 variants.
 
-For an unseen Diploma paper with scheme lines built into the marking, start with the [IB Maths AA SL Mock Paper 1](/resources/ib-maths-aa-sl-mock-paper-1/); for Extended IGCSE, the [0580 Paper 2 mock](/resources/igcse-maths-0580-paper-2-mock/) gives you a focused one-hour sitting. The full [Resources shelf](/resources/) holds the MYP banks, practice tests and revision planner as well. Knowing how to use mark schemes will not raise a grade by itself, and no resource can guarantee one; marking every paper this way is what shows you where the next marks are.
+For an unseen Diploma paper with scheme lines built into the marking, start with a Paper 1 mock in the [DP Maths AA SL course](/resources/dp-maths-aa-sl/); for Extended IGCSE, an unseen Cambridge paper from school does the same job. The full [Resources shelf](/resources/) holds the MYP courses and the other DP Maths courses as well. Knowing how to use mark schemes will not raise a grade by itself, and no resource can guarantee one; marking every paper this way is what shows you where the next marks are.

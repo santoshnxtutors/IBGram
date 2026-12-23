@@ -74,7 +74,7 @@ From the course topic list. The Standard course has 18 topics, four of them alge
 
 In the Standard course, the first four rows are your algebra, and straight-line graphs reach you through coordinate geometry: gradient, midpoint and the equation of a line, which the [MYP trigonometry and geometry questions guide](/blog/myp-trigonometry-questions/) works through. The [Standard maths practice guide](/blog/myp-standard-maths-practice/) covers that tier as a whole, and the older guide to [Standard and Extended maths in MYP 4 and 5](/blog/ib-myp-4-myp-5-mathematics-tutoring-gurgaon-pathways-heritage/) deals with choosing between them.
 
-Quadratics thread through almost every Extended topic: a line meeting a curve, the vertex of a shifted graph, a model that rises and then falls. This page leaves them out on purpose. Factorising, the formula, the discriminant and completing the square are in the quadratics guide linked above, which also compares the full course's quadratics topic with the standalone [quadratics question bank](/resources/myp-maths-quadratics-question-bank/).
+Quadratics thread through almost every Extended topic: a line meeting a curve, the vertex of a shifted graph, a model that rises and then falls. This page leaves them out on purpose. Factorising, the formula, the discriminant and completing the square are in the quadratics guide linked above, which also shows where quadratics sits in the full [MYP Extended Mathematics course](/resources/myp-extended-maths-4-5/).
 
 ## Expressions: the skills every later question leans on
 
@@ -455,7 +455,7 @@ The Standard course covers the four core algebra topics in full, with investigat
 
 Some students do not need either course:
 
-- If quadratics are your only weak spot, the standalone quadratics question bank is narrower and may be all you need.
+- If quadratics are your only weak spot, start with the quadratics guide and your class notes; in these courses quadratics is an Extended-only Year 5 topic, so the one-year Year 5 course below already includes it.
 - If you are already in MYP 5 and your Year 4 algebra is secure, the one-year [MYP 5 Extended Mathematics course](/resources/myp-extended-maths-5/) opens the Year 5 topics and the eAssessment-style mocks, and Standard students have a [Year 5 Standard course](/resources/myp-standard-maths-5/) too. Because the four core algebra topics sit in Year 4 in these courses, a Year 5 student who still needs to repair linear equations or sequences is better served by the two-year course.
 - If your algebra is already secure and you only want exam rehearsal, your school's official past papers come first, and any provider's mocks are extra rehearsal rather than a substitute.
 

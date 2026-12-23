@@ -449,31 +449,26 @@ Checking | One inverse or estimate check beside each long answer
 Pace | The 21-minute checkpoints known before you walk in
 :::
 
-## Practising with IB Gram's Paper 2 mock and algebra test
+## Where to find non-calculator practice, and who should mark it
 
-IB Gram publishes two resources for IGCSE maths non calculator practice. Here is what each contains, who it suits and who can skip it.
+Good IGCSE maths non calculator practice comes from three places, and each does a different job. Here is what each gives you, and where its limits are.
 
-The [IGCSE Maths 0580 Paper 2 Mock: Extended, Non-Calculator (Half-Length)](/resources/igcse-maths-0580-paper-2-mock/) is a one-hour, 50-mark paper in the style of 0580 Paper 2. Being half the length of the real paper, it keeps the real pace of 1.2 minutes per mark, and two sittings on different days add up to the time of one full Paper 2. No question allows a calculator, and the numbers are picked to be worked by hand. Short questions come first and multi-part questions later, and together they reach all nine syllabus topic areas: number work such as bounds, standard form and surds, then functions, circle theorems, the cosine rule with exact values, vectors, probability and statistics. You type your final answers and the paper is marked when you submit. The marker accepts fractions, surds and multiples of π, and any part that cannot be typed as a number or expression is self-marked against the scheme. Each part has Cambridge-style M1, A1 and B1 scheme lines and a worked solution, and your score is split by topic so you know what to revise next.
+**Current-format papers from school.** Specimen papers and recent past papers for the present syllabus are the only practice written to the exact non-calculator format, and your teacher may hold some back for school mocks, so ask before you use them at home. Spend them on timed sittings. A full paper split into two halves of about 50 marks keeps the real pace of 1.2 minutes per mark, and two halves on different days add up to the time of one Paper 2.
 
-The [Algebra Practice Test](/resources/ib-igcse-algebra-practice-test/) is a 40-mark, 45-minute algebra paper, also without a calculator, written for IGCSE Extended students, MYP 4–5 students and those starting IB DP maths at SL. The questions start gently and finish with a six-mark problem in a real context, passing through brackets and factorising, linear and simultaneous equations, indices, rearranging formulae (including when the subject appears twice), quadratics, surd answers, inequalities and algebraic fractions. The marker reads answers the way students write them, such as x = 6 or x = −7, 7/3, 2√3 or a ± b for a pair of roots, and accepts any equivalent algebraic form, provided factorised answers are left as products and expanded ones have no brackets. When a final answer is wrong you can still claim method marks for correct working, and you finish with a score for each topic.
+**Older papers, struck through.** Papers set before the change allowed a calculator throughout. Go through one with a pencil, cross out every part a calculator would finish for you, and what remains is honest by-hand material for untimed topic work. Do not time these against the printed duration, because the length no longer matches.
 
-| Feature | Paper 2 Mock (half-length) | Algebra Practice Test |
-|---|---|---|
-| Length and marks | 1 hour, 50 marks | 45 minutes, 40 marks |
-| Calculator | Not allowed on any question | Not allowed on any question |
-| Coverage | All nine 0580 topic areas | Algebra, from brackets to algebraic fractions |
-| Marking | On submission; fractions, surds and π accepted; some parts self-marked | On the spot; equivalent forms accepted; method marks can be claimed |
-| Scheme and solutions | Cambridge-style M1, A1 and B1 lines, worked solutions | IB-style scheme lines, worked solutions |
-| Results | Score by topic | Score by topic |
-| Access | 12 months | 12 months |
+**Your own drills.** The daily ten-minute drills in the four-week block above, built from the methods in this guide, are where A and F codes get fixed. They need no special source: a page of fraction divisions or bounds questions you write yourself, checked with the routines above, does the job.
 
-Who they suit: the mock is for Extended candidates who have covered most of the syllabus and want a timed, strictly marked non-calculator sitting, especially if their calculator-paper marks run ahead of their Paper 2 marks. The algebra test suits anyone whose tally from the diagnosis above shows A codes in algebra, and students heading from IGCSE towards IB DP maths who want their algebra secure by hand.
+| Source | Best for | Who marks it | Limit |
+|---|---|---|---|
+| Current-format school papers | Timed sittings at the real pace | You, against the official mark scheme, then your teacher | Limited supply; some kept back for mocks |
+| Older calculator-era papers | Untimed by-hand topic work | You, to today's stricter exact-answer standard | Length and timing no longer match |
+| Daily drills you set yourself | Accuracy on one operation at a time | You, with the checking routines above | Do not test pace across a whole paper |
+| A teacher or tutor | Spotting a recurring misunderstanding | Them, line by line | Time, and usually cost |
 
-Who can skip them: Core candidates sit Paper 1, and an Extended mock includes content beyond their syllabus. A student early in the course, before most topics are taught, will learn more from topic practice than from a mixed mock. Anyone already scoring consistently well on full, teacher-marked past papers has less to gain from either.
+Who should mark it: mark final answers yourself the same day, while your thinking is fresh, and hand full papers to your teacher for the method marks, which are hard to judge from the inside. If the same topic fails twice with the worked solution studied in between, the problem is usually a misunderstanding rather than a slip, and an [IGCSE maths tutor](/courses/igcse/mathematics/) can find it faster than another paper will. The guide to [using IGCSE maths past papers](/blog/why-past-papers-are-key-to-igcse-maths-success/) covers the past-paper routine in more depth, and the guide to [auto-marked maths practice](/blog/auto-marked-maths-practice/) looks at where instant marking helps and where it does not.
 
-Both resources are original: every question was written by IB Gram tutors in the style of the current syllabus, none is a Cambridge past paper, and the mark schemes are IB Gram's own rather than official ones. Use the official past papers your school provides as well, because the two do different jobs. Past papers show you the examiners' own wording and standard; the mock gives instant marking, worked solutions and a topic breakdown on questions you have never seen. The guide to [using IGCSE maths past papers](/blog/why-past-papers-are-key-to-igcse-maths-success/) covers the past-paper half of that routine, and the guide to [auto-marked maths practice](/blog/auto-marked-maths-practice/) looks at practising with instant marking.
-
-Each product page shows the current price in your currency. IB Gram is an independent platform and is not affiliated with Cambridge International Education, the International Baccalaureate or Pearson. The rest of the shelf, from MYP suites to IB mocks and the revision planner, is on the [IB Gram Resources page](/resources/).
+The worked examples in this guide are original, written by IB Gram tutors in the style of the current syllabus; none is taken from a Cambridge past paper, and the marking shown is ours rather than an official mark scheme. IB Gram is an independent platform and is not affiliated with Cambridge International Education, the International Baccalaureate or Pearson. IB Gram's paid [Resources page](/resources/) currently holds MYP and IB Diploma courses rather than IGCSE papers, so for 0580 the papers your school provides stay at the centre of your practice.
 
 ## Frequently Asked Questions
 
@@ -495,27 +490,27 @@ Yes, an exact answer is the natural form on a non-calculator paper unless the qu
 
 ### What if my school has entered me for Core?
 
-Then your non-calculator paper is Paper 1: 1 hour 30 minutes and 80 marks on the Core content, with grades C to G available on that tier. Fraction and decimal arithmetic, everyday percentages, estimation and the bounds of a single rounded value all apply to you. Recurring decimals, reverse percentages, surds, fractional indices, bounds of calculations and exact trigonometry are Extended content, and the current syllabus expects Core candidates to calculate with standard form only on Paper 3, the calculator paper. Check the current syllabus before spending time on any of them. The half-length Paper 2 mock is written for Extended candidates, so it is not the right practice for a Core entry.
+Then your non-calculator paper is Paper 1: 1 hour 30 minutes and 80 marks on the Core content, with grades C to G available on that tier. Fraction and decimal arithmetic, everyday percentages, estimation and the bounds of a single rounded value all apply to you. Recurring decimals, reverse percentages, surds, fractional indices, bounds of calculations and exact trigonometry are Extended content, and the current syllabus expects Core candidates to calculate with standard form only on Paper 3, the calculator paper. Check the current syllabus before spending time on any of them. Extended Paper 2 papers, whole or split into half-length sittings, are not the right practice for a Core entry; use Core Paper 1 papers from school instead.
 
 ### How do I get faster at arithmetic without a calculator?
 
 Short daily drills beat long occasional sessions. Ten minutes a day on one operation at a time (fraction division one day, decimal multiplication the next, surds after that) builds speed faster than an hour of mixed questions at the weekend, because you start to notice your own recurring slip. Time each drill, record the score, and repeat the set until it is both quick and error-free. Learn the facts in the table above so that recall replaces calculation wherever it can.
 
-### Are IB Gram's mock questions taken from Cambridge past papers?
+### Are the worked examples in this guide taken from Cambridge past papers?
 
-No: every question is original, written by IB Gram tutors in the style of the current 0580 syllabus. The mark schemes are IB Gram's own Cambridge-style schemes, not official ones. Original questions have a real advantage, because you have never seen them, so a correct answer tells you the method is secure rather than remembered. Official past papers remain essential for the examiners' own wording and standard, so use both rather than choosing one.
+No: every example here is original, written by IB Gram tutors in the style of the current 0580 syllabus, and the marking shown is ours rather than an official scheme. Original questions have a real advantage, because you have never seen them, so a correct answer tells you the method is secure rather than remembered. Official past papers remain essential for the examiners' own wording and standard, so use both rather than choosing one.
 
-### Does the half-length mock replace the past papers my school gives me?
+### Is half a paper as useful as a full non-calculator paper?
 
-No, and it is not meant to. School past papers carry the examiners' own wording, layout and standard, and your teacher's marking of them tells you things no automatic marker can. The half-length mock does a different job: it is fresh, it is marked the moment you submit, every part has a worked solution, and your score is broken down by topic, so one focused hour shows you where the marks went. A sensible rhythm is a past paper one week and a half-length sitting the next.
+For pace and accuracy, nearly. Half of a current-format paper, about 50 marks in an hour, keeps the real rate of 1.2 minutes per mark and fits into a school night with time left to review. What it cannot test is whether your concentration lasts two hours, so add full papers in the final six to eight weeks. A sensible rhythm is a full past paper one week and a half-length sitting the next.
 
-### Is the mock worth it without a tutor?
+### Can I improve my non-calculator marks without a tutor?
 
-It can be, because the marking, worked solutions and topic breakdown do much of what a tutor does after a mock: show what went wrong and where to look next. What it cannot do is watch you work. If the same topic fails twice, with the worked solution studied in between, the problem is usually a misunderstanding rather than a slip, and that is when a teacher or tutor earns their time. IB Gram lists [IGCSE maths tutors](/india/igcse-maths-tutors/) if you reach that point.
+Usually, yes. The error codes, daily drills and checking routines in this guide do most of what a tutor does after a paper: show what went wrong and what to practise next. What they cannot do is watch you work. If the same topic fails twice, with the worked solution studied in between, the problem is usually a misunderstanding rather than a slip, and that is when a teacher or tutor earns their time. IB Gram lists [IGCSE maths tutors](/india/igcse-maths-tutors/) if you reach that point.
 
-### How long does access last, and does it continue after my exam?
+### How early should I start non-calculator practice?
 
-Access lasts 12 months from purchase for both resources in this guide, so it normally runs on after the exam you bought it for. That helps if you are resitting in a later series, or if you want to use the algebra test to prepare for IB DP maths afterwards. The product page shows the access length before you buy, along with the current price in your currency.
+As soon as each method is taught, in short untimed drills. Timed half-length sittings work best once most of the syllabus is covered, usually in the last three or four months, and full papers in the final six to eight weeks. Starting the drills early matters because by-hand accuracy builds slowly; a student who meets fraction division only in the final month rarely makes it automatic in time.
 
 ### Should I use the grid method or long multiplication?
 
@@ -535,4 +530,4 @@ Yes: IB DP Mathematics: Analysis and Approaches SL has its own non-calculator pa
 2. This week, code every lost mark on your last non-calculator paper as M, A, F, T or R, and start the daily drill that matches your most common code.
 3. Within a month, do one timed half-length Paper 2 sitting in a single hour, review it topic by topic, and sit a school past paper the following week to compare.
 
-When you want a timed, marked sitting at the real pace, the [IGCSE Maths 0580 Paper 2 non-calculator mock](/resources/igcse-maths-0580-paper-2-mock/) gives you one honest hour, with worked solutions and a topic breakdown waiting at the end. Everything else IB Gram publishes for IGCSE, MYP and the IB Diploma is on the [Resources shelf](/resources/).
+IGCSE maths non calculator marks come back through small, daily repairs rather than through more papers. Keep the error log going, sit one honest timed hour at a time from the papers your school provides, and ask your teacher or a tutor to look at your working when the same code keeps returning. IB Gram's [Resources shelf](/resources/) lists the MYP and IB Diploma courses currently on sale.

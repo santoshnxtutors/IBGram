@@ -314,7 +314,7 @@ Most MYP 4 vs MYP 5 buying mistakes are timing mistakes, and they follow a patte
 4. Buy Year 5 practice at the start of Year 5, so that twelve months cover the whole year and the exam season.
 5. Match the product to the tier and sciences you will actually be assessed in, then check the current price on the product page.
 
-If the same household also needs DP or IGCSE material this year, for an older sibling or an early start on DP maths, the [all-access pass](/resources/all-access-pass/) opens every resource for 12 months, including anything published during that time. Otherwise a year product is the simpler choice. The [MYP revision resources guide](/blog/myp-revision-resources/) compares the whole MYP shelf by student profile.
+If the same household also needs DP material this year, for an older sibling or an early start on DP maths, the [all-access pass](/resources/all-access-pass/) opens every resource for 12 months, including anything published during that time. Otherwise a year product is the simpler choice. The [MYP revision resources guide](/blog/myp-revision-resources/) compares the whole MYP shelf by student profile.
 
 ## A Year 4 week and a Year 5 week, side by side
 
