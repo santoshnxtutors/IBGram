@@ -345,23 +345,21 @@ Separate the rationale | Keep the personal reason out of the question itself
 Agree it with your teacher | Bring the question, the pilot working and the technique list
 :::
 
-## How the IB Maths IA Toolkit helps with your question
+## Who tests your question, and where IB Gram fits
 
-The [IB Maths IA Toolkit](/resources/ib-maths-ia-toolkit/) is a 12-month resource for students taking AA or AI, at SL or HL. It sets out how the exploration is marked and gives you ways to test first your question and later your draft against every criterion. The part that matches this guide is its research question checker, which puts five strong aims beside five weak ones, explains why each works or fails, and rewrites every weak aim. Use it to see the moves from this post applied to topics other than the ones here.
+IB Gram does not sell an IA product, and nothing on its shelf will choose, word or check a research question for you. The question has to be yours, and the people and documents that judge it are the ones your school already gives you access to. What follows is a short map of who to ask about what, so a proposal reaches your teacher already tested.
 
-| Part of the toolkit | What it gives you | When it helps |
+| Check | Who or what does it | What to bring |
 |---|---|---|
-| Criteria guide, A to E | Each criterion in plain English, mark by mark, with ways to move up a level and the pitfalls that cost marks; criterion E set out separately for SL and HL | Before you commit, so you know what the question must make possible |
-| Research question checker | Five strong aims beside five weak ones, the reason each works or fails, and a rewrite of every weak aim | While you draft and pilot, to compare your wording with worked cases |
-| Checklist of 29 points, grouped by criterion | A criterion-by-criterion check of your draft | Before your draft goes to your teacher, and again before final submission |
-| 12-week timeline | Topic choice to final submission, week by week | At the start, to place your two-week question phase |
-| 20 exploration ideas | Spread across calculus, statistics and probability, geometry and trigonometry, functions and modelling, and number and algebra | If you are still between topics; every idea still needs narrowing |
+| Is the mathematics at the level of my course? | Your teacher, using the criterion E descriptors in the current subject guide | Your pilot working and the list of techniques the question needs |
+| Is the question narrow enough to finish in 12 to 20 pages? | You first, with the seven tests above, then your teacher | One sentence, the quantity it computes and a rough page plan |
+| What does a strong exploration look like at my level? | The IB's marked example explorations, if your school shares them | Your criteria notes, to compare against the examiner comments |
+| Can I learn the technique my question needs? | A tutor or your teacher, teaching the mathematics only | The exact concept you are stuck on, not your draft to edit |
+| Is my outside help within the rules? | Your teacher and your school's academic integrity policy | A plain account of who helped and with what |
 
-It suits a DP student who is about to choose or test a question and wants the marking laid out plainly, and especially a student without a tutor who needs a second opinion on a proposal. Parents who want to understand what the teacher will be looking for find the criteria guide useful too. You probably do not need it if your school already gives you detailed criterion guidance and marked examples and your question is piloted and agreed, or if your exploration has already gone in. It is no use to anyone hoping for a finished exploration: it does not write one, and no IB Gram tutor will write any part of one either.
+None of those checks needs a paid resource. Where IB Gram does charge is the exam side of the course, which carries 80% of the grade: the [DP Maths AA SL](/resources/dp-maths-aa-sl/), [AA HL](/resources/dp-maths-aa-hl/), [AI SL](/resources/dp-maths-ai-sl/) and [AI HL](/resources/dp-maths-ai-hl/) courses give two years of topic practice and timed mock exams, with the current price on each product page in your currency. They have nothing to do with your exploration, and no IB Gram tutor will write any part of one.
 
-The product page shows the current price in your currency. Like everything on the resources shelf, the toolkit's material is original, and it is not official IB material, so keep the subject guide your school holds as the reference for the exact criteria. IB Gram is an independent platform and is not affiliated with the International Baccalaureate, Cambridge International Education or Pearson.
-
-If you also want the AA SL Paper 1 mock and the rest of the shelf, the [All-Access Pass](/resources/all-access-pass/) opens every IB Gram resource for 12 months with one payment, the toolkit included, and nothing renews automatically. If the toolkit is all you need, buy it on its own; each product page shows the current price in your currency.
+The practice in those courses is original, written by IB Gram tutors in the style of the current guides, and it is not official IB material, so keep the subject guide your school holds as the reference for the exact criteria. IB Gram is an independent platform and is not affiliated with the International Baccalaureate, Cambridge International Education or Pearson.
 
 ## Frequently Asked Questions
 
@@ -401,9 +399,9 @@ A failed model is a result, and often a good one. The reflection criterion rewar
 
 Yes, within the rules: a tutor can teach the mathematics, question your plan and point out weaknesses, but cannot write your question or any part of your exploration. The work must be your own, and your teacher has to be able to confirm that it is, so tell your teacher about any outside help. For the boundaries in detail, see this [guide to IA integrity and what a tutor may do](/blog/ib-internal-assessment-guide/). If you want subject teaching, IB Gram lists [IB maths tutors across India](/india/ib-maths-tutors/) and [IB internal assessment support](/india/ib-ia-help/).
 
-### Is the IB Maths IA Toolkit worth it without a tutor or teacher support?
+### How do I test my question if I have no tutor?
 
-It is most useful when you have no tutor, because it lays out the marking and a way to test your question that you would otherwise get from conversations with a teacher. It does not replace your teacher's feedback, which follows the IB's rules on drafts, and it does not write anything for you. If your school already gives detailed criterion guidance and your question is piloted and agreed, you may not need it; the product page sets out what it includes.
+Use the method in this guide as your second opinion: write the question in one sentence, pilot it for two or three hours on real numbers, run the seven tests and the checklist, and note every place the mathematics stalled. Then take that evidence to your teacher, whose feedback follows the IB's rules on drafts and is the judgement that counts. A teacher can say far more about a piloted question with working attached than about a topic described in a paragraph.
 
 ### Do I need to collect my own data?
 
@@ -413,9 +411,9 @@ No: published data is fine if you can cite its source and it is good enough to a
 
 No: the same piece of work cannot be submitted for two different assessment components, so your exploration and your extended essay must be distinct. Overlapping interests are fine if the question, the mathematics and the writing are genuinely separate pieces of work. If your extended essay is in mathematics too, take particular care and talk to your coordinator early. Check the current rules in your school's academic integrity policy and the subject guide before you settle either question.
 
-### How long can I use the toolkit, and does access end when I submit?
+### How early should I settle my research question?
 
-Access runs for 12 months and does not depend on your submission date. That covers a typical exploration from topic choice to final submission with room to spare, and you can return to the criteria guide while you revise a draft. Buy it when you start choosing a question rather than months ahead, so the 12 months line up with the work. If you also want mock papers for the exams afterwards, compare it with the All-Access Pass.
+Early enough that the pilot, the teacher conversation and a possible change of direction all fit before data collection begins. In most school calendars that means agreeing the wording within the first two weeks of IA time, as in the two-week plan above. A question settled late leaves no room to abandon it if the pilot fails, and a failed pilot is far cheaper in week two than in week eight.
 
 ## Next steps
 
@@ -423,4 +421,4 @@ Access runs for 12 months and does not depend on your submission date. That cove
 2. Within ten days, pilot the strongest two for two to three hours each, then run the seven tests and the checklist on what you find.
 3. Take the surviving question, your pilot working and your technique list to your teacher, and agree the wording before you collect any data.
 
-When you are ready to test your IB maths IA research question against worked strong and weak aims, and to carry the criteria guide and the 29-point checklist through to submission, see the [IB Maths IA Toolkit](/resources/ib-maths-ia-toolkit/). For mock papers, question banks and the revision planner, browse the full [IB Gram Resources shelf](/resources/).
+Your IB maths IA research question is ready when it survives the pilot, the seven tests and a conversation with your teacher, in that order. For the exam papers that make up the rest of your grade, the DP Maths courses and everything else IB Gram sells are on the [IB Gram Resources shelf](/resources/).

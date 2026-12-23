@@ -6,22 +6,6 @@ Rules for using these facts in a post:
 - Every question is ORIGINAL, written by IB Gram tutors in the style of the current guides. These are NOT IB, Cambridge or Pearson past papers and NOT official mark schemes; never imply otherwise.
 - Never copy or paraphrase a question from the bank. Write your own fresh examples.
 - Mock titles and summaries below are product facts; you may name them.
-## IB Maths AA SL Mock Paper 1 (No Calculator)
-
-- URL (buy/see): /resources/ib-maths-aa-sl-mock-paper-1/
-- Kind: mock · IB DP · Mathematics: analysis and approaches · SL · AA SL · P1
-- Access: 12 months
-- Summary: A full, original IB Maths AA SL Paper 1 mock: 80 marks, 90 minutes, no calculator. Final answers marked instantly, with IB-style mark schemes and worked solutions.
-- Description: A full-length, original mock of IB Mathematics: analysis and approaches SL Paper 1, with nine questions, 80 marks, 1 hour 30 minutes and no calculator. Section A has six short-response questions worth 40 marks, rising in difficulty. Section B has three extended-response questions worth 40 marks, each building from routine steps to demanding "hence" parts.
-
-All five syllabus topics are covered, with calculus and functions carrying the most marks: sequences and the binomial theorem, composite and inverse functions, quadratics and transformations, trigonometric equations, conditional probability and expected value, tangents and normals, and kinematics. Every answer works out by hand to an exact value: a fraction, a surd, a multiple of π or a logarithm.
-
-Final answers are marked the moment you submit, and you can claim the method marks your working earned from IB-style mark-scheme lines. You then see a worked solution for every part and your score by topic, so you know what to revise next.
-- Outline: Arithmetic sequences and series; Binomial expansion; Composite and inverse functions; Logarithms and exponentials; Quadratics, transformations and the discriminant; Cosine rule and area of a triangle; Double-angle identity and trig equations; Conditional probability and expected value; Sum to infinity of a geometric series; Product, chain and quotient rules; Tangents and normals; Kinematics and definite integrals
-- Questions: 9 (paper 9). Modes: bank = topic question bank; ladder = 5-rung practice ladder; mastery = 360° mastery, six angles per skill; paper = questions inside timed mocks/tests
-- 0% of questions allow a calculator
-- Answer types the marker accepts: num, expr, self (num = number, expr = algebraic expression, mcq = multiple choice, chem = chemical/symbol equation, self = self-marked against the scheme)
-
 ## MYP 4–5 Extended Mathematics: complete course
 
 - URL (buy/see): /resources/myp-extended-maths-4-5/
@@ -97,22 +81,6 @@ Final answers are marked the moment you submit, and you can claim the method mar
 - Level up 4: Reasoning and proof (MYP 5), 120 minutes, Level up paper: Rigorous reasoning at the top of criterion C: prove irrationality by contradiction, prove circle theorems from first facts, prove inequalities, find the flaw in five convincing pieces of working, write vector proofs, and explain why a paradox in medical data is not a contradiction.
 - Level up 5: Unfamiliar problems (MYP 5), 120 minutes, Level up paper: Six non-routine problems from first principles: a beam that must clear a boiler in a corner, clock hands, the shape of A4 paper, an ant's shortest path on a can, best-of-five table-tennis series, and numbers too big for any calculator.
 
-## Algebra Practice Test: Auto-Marked with Step-by-Step Solutions
-
-- URL (buy/see): /resources/ib-igcse-algebra-practice-test/
-- Kind: practice · IB · IGCSE · Mathematics · MYP 4–5 · IGCSE · DP SL · ALG · 40
-- Access: 12 months
-- Summary: A 40-mark, 45-minute non-calculator algebra test for IGCSE, MYP 4–5 and IB DP SL starters. Every final answer is marked instantly, with a worked solution and mark scheme.
-- Description: Ten original questions cover the algebra that IGCSE Extended and Higher, MYP 4–5 and early IB DP maths lean on most: expanding and factorising, linear and simultaneous equations, indices, rearranging formulae, quadratic equations, inequalities and algebraic fractions. Difficulty rises steadily from a warm-up to a six-mark problem set in context, and every number is chosen to work by hand, so you sit it the way you would sit a non-calculator paper.
-
-Type each final answer and it is marked on the spot. The marker reads answers the way students write them: x = 6 or x = −7, fractions such as 7/3, surds such as 2√3, and a ± b for a pair of roots. Expressions score in any equivalent form, as long as a factorised answer is written as a product and an expanded one has no brackets left.
-
-Every part has a step-by-step worked solution and IB-style mark-scheme lines. When a final answer is wrong, you can still claim the method marks your working earned. You finish with a score for each of the eight topics, which shows exactly what to revise before your next attempt.
-- Outline: Expanding brackets and factorising quadratics; Linear equations with brackets and fractions; Laws of indices, including negative and fractional indices; Simultaneous equations: two linear, or one linear and one quadratic; Rearranging formulae when the subject appears twice; Quadratic equations: factorising, forming one from a context, completing the square; Exact answers in surd form; Linear and quadratic inequalities, with integer solutions; Algebraic fractions: forming and solving an equation in context
-- Questions: 10 (paper 10). Modes: bank = topic question bank; ladder = 5-rung practice ladder; mastery = 360° mastery, six angles per skill; paper = questions inside timed mocks/tests
-- 0% of questions allow a calculator
-- Answer types the marker accepts: num, expr, mcq (num = number, expr = algebraic expression, mcq = multiple choice, chem = chemical/symbol equation, self = self-marked against the scheme)
-
 ## MYP 4 Extended Mathematics
 
 - URL (buy/see): /resources/myp-extended-maths-4/
@@ -164,22 +132,6 @@ Every part has a step-by-step worked solution and IB-style mark-scheme lines. Wh
 - MYP 4 end-of-year test 2 (MYP 4), 90 minutes: The MYP 4 Extended topics in 90 minutes: algebra, transformations, probability and coordinate geometry, a number-grid investigation proved with algebra, and planning a charity bake sale.
 - MYP 4 end-of-year test 3 (MYP 4), 90 minutes: The MYP 4 Extended topics in 90 minutes: number systems, rates, bearings, scatter graphs and sequences, a midpoint-shapes investigation in coordinates, and packing tins for export.
 - Criterion B and D tasks, 45 minutes: A pattern investigation and a real-life task, timed on their own.
-
-## IGCSE Maths 0580 Paper 2 Mock: Extended, Non-Calculator (Half-Length)
-
-- URL (buy/see): /resources/igcse-maths-0580-paper-2-mock/
-- Kind: mock · IGCSE · Mathematics (0580) · Extended · 0580 · P2
-- Access: 12 months
-- Summary: A one-hour, 50-mark non-calculator mock in the style of IGCSE Maths 0580 Paper 2 (Extended). Half-length, auto-marked, with mark schemes and worked solutions.
-- Description: A one-hour, 50-mark mock in the style of Cambridge IGCSE Mathematics 0580 Paper 2 (Extended). From 2025, Paper 2 is a non-calculator paper: 2 hours, 100 marks, with a formula sheet. This mock is deliberately half-length, so you can sit it in one focused hour at the real paper's pace of 1.2 minutes per mark. Two one-hour sittings match the timing of one full paper.
-
-Its 14 original questions run like the real thing: short questions first, longer multi-part questions later. Between them they cover all nine syllabus topic areas, from bounds, standard form and surds to functions, circle theorems, the cosine rule, vectors, probability and statistics. Every number is chosen to work by hand.
-
-Type your final answers and they are marked as soon as you submit; fractions, surds and answers in terms of π are all accepted. Every part comes with Cambridge-style M1, A1 and B1 mark scheme lines and a step-by-step worked solution, and your score is broken down by topic so you know exactly what to revise next.
-- Outline: Number: mixed numbers, upper and lower bounds, standard form, fractional and negative indices, rationalising surds; Algebra: double inequalities, simultaneous equations and solving a quadratic by factorising; Functions: composite and inverse functions; Coordinate geometry: midpoint, gradient and perpendicular bisectors; Geometry: circle theorems and cyclic quadrilaterals; Mensuration: arc length and the volume of a cone in terms of π; Trigonometry: the cosine rule and triangle area with exact values; Transformations and vectors: column vectors, magnitude and describing a transformation; Probability: combined events without replacement; Statistics: median and mean from a frequency table
-- Questions: 14 (paper 14). Modes: bank = topic question bank; ladder = 5-rung practice ladder; mastery = 360° mastery, six angles per skill; paper = questions inside timed mocks/tests
-- 0% of questions allow a calculator
-- Answer types the marker accepts: num, expr, self (num = number, expr = algebraic expression, mcq = multiple choice, chem = chemical/symbol equation, self = self-marked against the scheme)
 
 ## MYP 5 Extended Mathematics
 
@@ -366,25 +318,6 @@ Type your final answers and they are marked as soon as you submit; fractions, su
 - Level up 4: Science in society (MYP 5), 120 minutes, Level up paper: Six real issues weighed with numbers and evidence: green steel, carbon removal, acid gas, biodiesel, battery recycling and a health claim.
 - Level up 5: Unfamiliar contexts (MYP 5), 120 minutes, Level up paper: Six situations you have not met, from airbags to space stations, solved with core chemistry and multi-step calculations.
 
-## MYP Extended Maths Quadratics Question Bank: Ladder, 360° Mastery and Puzzles
-
-- URL (buy/see): /resources/myp-maths-quadratics-question-bank/
-- Kind: bank · MYP · Extended Mathematics · MYP 4–5 · MYP · QUA
-- Access: 12 months
-- Summary: 34 original MYP Extended Maths quadratics questions across criteria A–D: a five-rung ladder, 360° mastery of two core skills and solution puzzles, all with worked solutions.
-- Description: Quadratics run through MYP 4 and 5 Extended Mathematics, and the on-screen eAssessment tests them through all four criteria, not only through solving. This bank gives you 34 original questions that practise each one: factorising, the quadratic formula, completing the square, the discriminant and the vertex (criterion A); patterns, general rules and proofs (B); clear, well-set-out reasoning (C); and real contexts such as fountains, fencing, frames, profit and projectiles (D).
-
-The ladder has five rungs of four questions. Rung 1 practises criterion A, rung 2 takes one criterion at a time, rungs 3 and 4 combine two and then three criteria in a question, and rung 5 is a timed 25-minute task built around one context, in the style of the eAssessment. Each rung opens when you score 80% on the rung before.
-
-360° mastery takes two core skills, solving by factorising and completing the square, and tests each from six angles: know it, do it, reverse it, spot the error, explain it and use it. Two puzzles ask you to put the lines of a solution in order.
-
-Numbers, expressions and multiple-choice answers are marked as soon as you check them. Explanations come with mark-scheme lines so you can tick the marks you earned, every part has a worked solution, and your results are shown by criterion as levels aligned to the MYP bands.
-- Outline: Solving quadratic equations by factorising, including the difference of two squares; The quadratic formula, with exact surd answers; The discriminant and the number of real solutions; Completing the square and vertex form; Intercepts, axis of symmetry and the vertex of a parabola; Working backwards from roots or a vertex to the equation; Quadratic patterns: second differences and general rules; Proving that a pattern holds for every case; Communicating clear, well-organised solutions with correct notation; Spotting and correcting errors in worked solutions; Real-life models: projectiles, fountains, fencing, frames, seating and profit; Interpreting solutions in context and rejecting impossible roots
-- Questions: 34 (ladder 20, mastery 12, puzzle 2). Modes: bank = topic question bank; ladder = 5-rung practice ladder; mastery = 360° mastery, six angles per skill; paper = questions inside timed mocks/tests
-- Criteria tagged: A 15, C 14, D 9, B 8
-- 6% of questions allow a calculator
-- Answer types the marker accepts: num, self, mcq, expr (num = number, expr = algebraic expression, mcq = multiple choice, chem = chemical/symbol equation, self = self-marked against the scheme)
-
 ## MYP 4–5 Physics: complete course
 
 - URL (buy/see): /resources/myp-physics-4-5/
@@ -512,22 +445,6 @@ Numbers, expressions and multiple-choice answers are marked as soon as you check
 - Level up 3: Modelling the real world (MYP 5), 120 minutes, Level up paper: Six modelling problems (a filling vase, a running record trend, airport queues, a festival crowd, savings against inflation and the distance to the horizon) where you build, use and criticise models: assumptions, accuracy and limits.
 - Level up 4: Reasoning and proof (MYP 5), 120 minutes, Level up paper: Prove, disprove and find the flaw: circle-theorem proofs, number and parity proofs, rational and irrational numbers, coordinate and congruence proofs, statistical paradoxes and algebraic inequalities (criterion C at its highest).
 - Level up 5: Unfamiliar problems (MYP 5), 120 minutes, Level up paper: Non-routine problems in settings you have not met (clock hands, swapping spoonfuls, the shortest crawl over a box, two buses on a route, a grazing goat and estimating from serial numbers), solved from first principles.
-
-## IB Maths IA Toolkit: Criteria Guide, Research Question Checker and Checklist
-
-- URL (buy/see): /resources/ib-maths-ia-toolkit/
-- Kind: toolkit · IB DP · Mathematics (AA and AI) · SL · HL · IA · A–E
-- Access: 12 months
-- Summary: Learn how your IB Maths exploration is marked, test your research question and check your draft against every criterion before you submit. For AA and AI, SL and HL.
-- Description: Your IB Maths exploration is worth 20% of your final grade in both Analysis and Approaches and Applications and Interpretation, at SL and HL. Your teacher marks it out of 20 against five criteria: Presentation (4), Mathematical communication (4), Personal engagement (3), Reflection (3) and Use of mathematics (6). The marks are then moderated.
-
-This toolkit explains every criterion in plain English, mark by mark, with concrete ways to move up a level and the pitfalls that cost marks. Criterion E is set out separately for SL and HL, because the two are marked on different ladders.
-
-The research question checker sets five strong aims beside five weak ones, says why each works or fails, and rewrites every weak one. A 29-point checklist, a 12-week timeline from topic choice to final submission and 20 exploration ideas across five areas of the course complete the kit.
-
-It does not write your exploration for you. It shows you what each mark asks for, so you can plan, draft and check your own work.
-- Outline: How the exploration is marked: five criteria, 20 marks, 20% of the final grade; Criterion A, Presentation: what each mark from 0 to 4 looks like; Criterion B, Mathematical communication: notation, graphs and tables; Criterion C, Personal engagement: making your own thinking visible; Criterion D, Reflection: meaning, limitations and extensions; Criterion E, Use of mathematics: separate SL and HL ladders; Research question checker: five strong aims, and five weak aims rewritten; A 29-point checklist grouped by criterion; A 12-week timeline from topic choice to final submission; 20 exploration ideas across calculus, statistics and probability, geometry and trigonometry, functions and modelling, and number and algebra
-- Other content blocks: intro, criteria, rq, checklist, timeline, ideas
 
 ## MYP 4 Biology
 
@@ -709,20 +626,6 @@ It does not write your exploration for you. It shows you what each mark asks for
 - MYP 4 Standard end-of-year test 2 (MYP 4), 90 minutes: The MYP 4 Standard topics, all four criteria, timed (80 marks, 90 minutes), with a last-digits-of-powers investigation and a community farm planning task.
 - MYP 4 Standard end-of-year test 3 (MYP 4), 90 minutes: The MYP 4 Standard topics, all four criteria, timed (80 marks, 90 minutes), with the frogs puzzle investigation and a task on a city's temperature records.
 - Criterion B and D tasks, 45 minutes: A pattern investigation and a real-life task, timed on their own.
-
-## IB and IGCSE Revision Planner: Week by Week to Exam Day
-
-- URL (buy/see): /resources/ib-igcse-revision-planner/
-- Kind: planner · IB · IGCSE · All subjects · DP · MYP · IGCSE · PLAN
-- Access: 12 months
-- Summary: Enter your first exam date, pick your subjects and weekly hours, and get a week-by-week revision plan to tick off, from closing gaps to timed mocks. IB DP, MYP and IGCSE.
-- Description: A revision timetable only helps if it fits your dates and your week. This planner builds yours from three things you tell it: the date of your first exam, the subjects you are taking and the hours you can study each week.
-
-The weeks you have are split into four phases: closing gaps topic by topic, exam-style practice, timed mocks and a short final review. Each week lists specific tasks by subject and topic, drawn from the syllabus topics of 24 IB DP, MYP and Cambridge IGCSE subjects, and you tick them off as you go.
-
-Because you enter your own exam date, it works for the IB May and November sessions, MYP eAssessment and every Cambridge IGCSE series. Weekly study habits and an exam-week checklist come with it.
-- Outline: Your exam date, subjects and weekly hours turned into a week-by-week plan; Phase 1, Close the gaps: find and fix weak topics, one at a time; Phase 2, Exam-style practice: questions checked against mark schemes; Phase 3, Timed mocks: full papers under exam conditions; Phase 4, Final review: summaries, paper formats and exam-day planning; Syllabus topic lists for 12 IB DP, 4 MYP 4–5 and 8 Cambridge IGCSE subjects; Eight weekly study habits that make revision stick; An eight-point exam-week checklist
-- Other content blocks: intro, phases, subjects, habits, examWeek
 
 ## MYP 5 Biology
 
@@ -1018,11 +921,691 @@ Because you enter your own exam date, it works for the IB May and November sessi
 - URL (buy/see): /resources/all-access-pass/
 - Kind: pass · All · MYP · DP · IGCSE · ALL
 - Access: 12 months
-- Summary: Every IBGram resource for 12 months: IB and IGCSE mock papers, practice tests, question banks, the Maths IA toolkit and the revision planner. One payment, no auto-renewal.
-- Description: The All-Access Pass opens every IBGram resource for 12 months with one payment: every mock paper, practice test and topic question bank across IB DP, MYP and Cambridge IGCSE, plus the IB Maths IA Toolkit and the IB and IGCSE Revision Planner.
+- Summary: Every IBGram resource for 12 months: the MYP and IB Diploma courses on the shelf, with their question banks, practice and mock exams. One payment, no auto-renewal.
+- Description: The All-Access Pass opens every IBGram resource for 12 months with one payment: every course on the shelf, with its question bank, practice and mock exams.
 
 Anything we publish while your pass is active is included too, so the library grows with you through the year. Papers, tests and banks mark your final answers automatically, show worked solutions and mark-scheme lines, and report your results by topic.
 
 It is a one-time payment, not a subscription. Access ends 365 days after you buy, nothing renews automatically, and you can buy again whenever you want another year. If you only need some of the resources, buying them singly may cost less, so compare the prices before you buy.
-- Outline: Every mock paper on IBGram; Every practice test, with final answers marked automatically and worked solutions; Every topic question bank, including its five-rung ladder and mastery sets; The IB Maths IA Toolkit: criteria A–E, research question checker, checklist, timeline and exploration ideas; The IB and IGCSE Revision Planner: a week-by-week plan to your first exam; Every new resource published during your 12 months; One payment and 365 days of access, with no automatic renewal
+- Outline: Every mock paper on IBGram; Every practice test, with final answers marked automatically and worked solutions; Every topic question bank, including its five-rung ladder and mastery sets; Every new resource published during your 12 months; One payment and 365 days of access, with no automatic renewal
 
+## DP Maths AA HL: complete course
+
+- URL (buy/see): /resources/dp-maths-aa-hl/
+- Kind: suite · IB DP · Mathematics · HL · AA
+- Access: two school years (24 months) · MYP 1 and 2
+- Summary: Analysis and Approaches HL, both years: every topic, every bank, the Paper 3 studio and full mock exams.
+- Description: IB DP Mathematics: Analysis and Approaches, both years in one place. A question bank across every syllabus statement, a practice ladder per topic, 360° mastery by content or by skill, and a Paper 3 studio for HL. Timed mock exams are included at no extra cost: the first sets are ready now, with more added until there are 10 sets plus 5 Level Up sets of Paper 1, Paper 2 and Paper 3. Seven levels from Tutorial to Final Boss. Every question is original, worked and marked to an IB-style scheme. Not affiliated with the International Baccalaureate Organization.
+- Outline: Question bank on every syllabus statement; Practice ladder: 5 rungs per topic; 360° mastery: six angles per skill; Seven levels, Tutorial to Final Boss; Paper 3 studio (HL); Timed mock exams included at no extra cost, with new sets added; On-screen graphing calculator
+- Questions: 5,300+ (bank 2,400+, mastery 1,400+, ladder 1,200+, paper 120+). Modes: bank = topic question bank; ladder = 5-rung practice ladder; mastery = 360° mastery, six angles per skill; paper = questions inside timed mocks/tests
+- Criteria tagged: AO1 3,800+, AO2 3,300+, AO3 2,200+, AO5 1,700+, AO4 810+, AO6 470+
+- 27% of questions allow a calculator
+- Answer types the marker accepts: num, self, mcq, expr (num = number, expr = algebraic expression, mcq = multiple choice, chem = chemical/symbol equation, self = self-marked against the scheme)
+
+### Topics (83)
+
+| Branch | Topic | MYP year | Key ideas |
+|---|---|---|---|
+| Number and algebra | 1.1 Operations with numbers in scientific notation | both | Write very large and very small numbers as a × 10^k with 1 ≤ a < 10 and calculate with them accurately. |
+| Number and algebra | 1.2 Arithmetic sequences and series | both | An arithmetic sequence adds the same difference each step, so its terms and sums follow simple formulas you can solve for any unknown. |
+| Number and algebra | 1.3 Geometric sequences and series | both | A geometric sequence multiplies by the same ratio each step, so powers and logarithms control its terms and sums. |
+| Number and algebra | 1.4 Financial applications of geometric sequences | both | Compound interest and depreciation are geometric sequences in money form, usually solved with the GDC finance solver. |
+| Number and algebra | 1.5 Laws of exponents with integer exponents and introduction to logarithms | both | Integer index laws simplify powers, and a logarithm is simply the exponent that turns a base into a number. |
+| Number and algebra | 1.6 Simple deductive proof | both | A deductive proof moves step by step from one side to the other using only valid algebra, and ends with a clear conclusion. |
+| Number and algebra | 1.7 Rational exponents, laws of logarithms and exponential equations | both | Fractional indices are roots and powers, logarithm laws turn products into sums, and together they solve exponential equations exactly. |
+| Number and algebra | 1.8 Infinite convergent geometric series | both | A geometric series adds up to a finite total only when the ratio lies strictly between −1 and 1. |
+| Number and algebra | 1.9 The binomial theorem | both | Pascal's triangle and nCr give the coefficients of (a + b)^n, so any single term can be found without full expansion. |
+| Number and algebra | 1.10 Counting principles and the extended binomial theorem (Extended only) | both | Count arrangements and selections systematically, and extend the binomial expansion to negative and fractional powers with a validity range. |
+| Number and algebra | 1.11 Partial fractions (Extended only) | both | A fraction with two distinct linear factors below splits into two simpler fractions, ready for integration. |
+| Number and algebra | 1.12 Complex numbers in Cartesian form (Extended only) | both | Complex numbers a + bi extend the reals so every quadratic has roots, and they can be plotted as points in a plane. |
+| Number and algebra | 1.13 Modulus-argument and Euler form (Extended only) | both | Polar and Euler forms make multiplication a matter of multiplying lengths and adding angles, which shows complex numbers as rotations. |
+| Number and algebra | 1.14 Conjugate roots, De Moivre's theorem and roots of complex numbers (Extended only) | both | Real polynomials have complex roots in conjugate pairs, and De Moivre's theorem gives powers and nth roots of complex numbers. |
+| Number and algebra | 1.15 Proof by induction, contradiction and counterexample (Extended only) | both | Induction proves a statement for every positive integer, contradiction shows a denial is impossible, and one counterexample disproves a claim. |
+| Number and algebra | 1.16 Systems of linear equations (Extended only) | both | Up to three linear equations in three unknowns can have one solution, none or infinitely many, and each case has a geometric meaning. |
+| Functions | 2.1 Equations of straight lines | both | A straight line is fixed by its gradient and one point, and gradients show when lines are parallel or perpendicular. |
+| Functions | 2.2 Functions, domain, range and inverse as reflection | both | A function sends each input to exactly one output, its domain and range describe what goes in and out, and its inverse is a reflection in y = x. |
+| Functions | 2.3 Graphs of functions and sketching | both | Graphs show a function's behaviour at a glance, and a good sketch transfers every key feature from screen or information to paper. |
+| Functions | 2.4 Key features of graphs and intersections | both | Turning points, intercepts, symmetry, zeros and asymptotes describe a graph, and the GDC finds where graphs meet. |
+| Functions | 2.5 Composite functions and inverse functions | both | Composite functions apply one function after another, and an inverse function undoes a function when it is one-to-one. |
+| Functions | 2.6 The quadratic function | both | A parabola can be written in standard, vertex or intercept form, and each form shows different features straight away. |
+| Functions | 2.7 Solving quadratic equations and inequalities; the discriminant | both | Quadratics are solved by factorising, the formula or completing the square, and the discriminant tells you how many real roots there are. |
+| Functions | 2.8 The reciprocal function and simple rational functions | both | y = 1/x is its own inverse, and (ax + b)/(cx + d) has one vertical and one horizontal asymptote that shape its graph. |
+| Functions | 2.9 Exponential and logarithmic functions | both | Exponential and log functions are inverses, with asymptotes and shapes that model growth, decay and scales. |
+| Functions | 2.10 Solving equations graphically and analytically | both | Some equations yield to algebra, others need a graph, and in context only sensible solutions count. |
+| Functions | 2.11 Transformations of graphs | both | Translations, reflections and stretches change an equation in predictable ways, and the order of combined transformations matters. |
+| Functions | 2.12 Polynomial functions; factor and remainder theorems; sums and products of roots (Extended only) | both | Polynomials are shaped by degree and roots, the factor and remainder theorems find factors fast, and coefficients reveal sums and products of roots. |
+| Functions | 2.13 Rational functions with quadratic numerator or denominator (Extended only) | both | Rational functions with a quadratic part can have two vertical asymptotes or an oblique asymptote, and sketching them uses every key feature. |
+| Functions | 2.14 Odd and even functions; inverses with restricted domains; self-inverse functions (Extended only) | both | Odd and even functions have symmetry you can test algebraically, and many inverses need a restricted domain to exist. |
+| Functions | 2.15 Solving inequalities g(x) ≥ f(x) (Extended only) | both | Inequalities between functions are solved by finding where the graphs cross and checking which side is above. |
+| Functions | 2.16 Graphs of |f(x)|, f(|x|), 1/f(x), f(ax + b) and [f(x)]²; modulus equations and inequalities (Extended only) | both | Modulus, reciprocal and squared graphs follow from the original by simple rules, and modulus equations need care with each case. |
+| Geometry and trigonometry | 3.1 3D distance, midpoint, volume, surface area and angles | both | Measure solids in three dimensions: distances, volumes and surface areas, and angles between lines and planes. |
+| Geometry and trigonometry | 3.2 Trigonometry in right-angled and non-right-angled triangles | both | Right-angled ratios, the sine rule, the cosine rule and ½ab sin C cover every triangle once you choose the right tool. |
+| Geometry and trigonometry | 3.3 Applications of trigonometry | both | Real problems with heights, distances and directions become triangle problems once a clear labelled diagram is drawn. |
+| Geometry and trigonometry | 3.4 Radian measure, arc length and sector area | both | Radians measure angles by arc length, which makes the formulas for arcs and sectors simple. |
+| Geometry and trigonometry | 3.5 The unit circle, exact values and the ambiguous case | both | The unit circle defines sine and cosine for every angle, gives exact values, and explains why the sine rule can give two triangles. |
+| Geometry and trigonometry | 3.6 Pythagorean identity and double angle identities | both | cos²θ + sin²θ = 1 and the double angle formulas link trig ratios, simplify expressions and prove identities. |
+| Geometry and trigonometry | 3.7 Circular functions and their graphs | both | Sine, cosine and tangent are periodic functions, and a sin(b(x + c)) + d models anything that repeats. |
+| Geometry and trigonometry | 3.8 Solving trigonometric equations | both | Trig equations have several solutions in an interval, found with exact values, identities and graphs. |
+| Geometry and trigonometry | 3.9 Reciprocal trig ratios and inverse trig functions (Extended only) | both | sec, cosec and cot are reciprocals with their own identities, and arcsin, arccos and arctan undo the trig functions on restricted domains. |
+| Geometry and trigonometry | 3.10 Compound angle identities (Extended only) | both | Compound angle identities expand sin, cos and tan of sums and differences, and lead to the double angle identity for tangent. |
+| Geometry and trigonometry | 3.11 Symmetry properties of trig graphs (Extended only) | both | The symmetry of trig graphs gives relationships such as sin(π − θ) = sin θ and cos(−θ) = cos θ. |
+| Geometry and trigonometry | 3.12 Vectors: representation, components and magnitude (Extended only) | both | Vectors carry size and direction, and in component form they add, scale and measure easily in 2D and 3D. |
+| Geometry and trigonometry | 3.13 The scalar product (Extended only) | both | The scalar product turns two vectors into a number that measures the angle between them and detects perpendicularity. |
+| Geometry and trigonometry | 3.14 Vector equation of a line and simple kinematics (Extended only) | both | A line is a point plus any multiple of a direction, written in vector, parametric or Cartesian form, and it models straight-line motion. |
+| Geometry and trigonometry | 3.15 Parallel, intersecting and skew lines (Extended only) | both | Two lines in space are coincident, parallel, intersecting or skew, and solving their equations together decides which. |
+| Geometry and trigonometry | 3.16 The vector product (Extended only) | both | The vector product gives a vector perpendicular to two others, and its size is the area of their parallelogram. |
+| Geometry and trigonometry | 3.17 Vector equations of a plane (Extended only) | both | A plane is a point plus two directions, or a point and a normal vector, giving vector and Cartesian forms. |
+| Geometry and trigonometry | 3.18 Intersections and angles of lines and planes (Extended only) | both | Lines and planes meet in points or lines, and angles between them come from direction and normal vectors. |
+| Statistics and probability | 4.1 Populations, samples, data types and sampling | both | Good conclusions need a fair sample, the right type of data and a careful look at bias and outliers. |
+| Statistics and probability | 4.2 Presenting data: tables, histograms, cumulative frequency and box plots | both | Tables and diagrams turn raw data into pictures that show centre, spread and outliers. |
+| Statistics and probability | 4.3 Measures of central tendency and dispersion | both | Mean, median and mode measure the centre, IQR and standard deviation measure spread, and each reacts differently to changes in the data. |
+| Statistics and probability | 4.4 Linear correlation and regression of y on x | both | Scatter diagrams and Pearson's r measure linear association, and the y on x regression line predicts y from x within the data. |
+| Statistics and probability | 4.5 Basic probability, sample space and expected occurrences | both | Probability measures how likely events are, from equally likely outcomes, relative frequency or the complement. |
+| Statistics and probability | 4.6 Venn diagrams, tree diagrams and combined events | both | Diagrams organise combined events, showing when to add, when to multiply and how conditions change probabilities. |
+| Statistics and probability | 4.7 Discrete random variables and expected value | both | A discrete random variable lists outcomes with probabilities that sum to 1, and its expected value is the long-run average. |
+| Statistics and probability | 4.8 The binomial distribution | both | A fixed number of independent trials with the same success chance gives a binomial distribution, with mean np and variance np(1 − p). |
+| Statistics and probability | 4.9 The normal distribution | both | The normal curve is symmetric about its mean, and the GDC gives probabilities and the values that cut off given areas. |
+| Statistics and probability | 4.10 Regression of x on y | both | To predict x from y you need the x on y regression line, which differs from the y on x line unless correlation is perfect. |
+| Statistics and probability | 4.11 Formal conditional probability and testing independence | both | P(A / B) = P(A ∩ B)/P(B), and independence means the condition does not change the probability. |
+| Statistics and probability | 4.12 Standardisation and inverse normal with unknown parameters | both | z-values measure how many standard deviations a value is from the mean, which lets you find an unknown mean or standard deviation. |
+| Statistics and probability | 4.13 Bayes' theorem (Extended only) | both | Bayes' theorem reverses a conditional probability, which matters most for tests and diagnoses. |
+| Statistics and probability | 4.14 Variance of discrete random variables; continuous random variables (Extended only) | both | Continuous random variables use probability density functions, and both kinds have a mean, variance, median and mode that change predictably under linear rules. |
+| Calculus | 5.1 Limits and the derivative as a rate of change | both | The derivative is the limit of the gradient of chords, giving the gradient of a curve and the rate at which a quantity changes. |
+| Calculus | 5.2 Increasing and decreasing functions | both | The sign of the derivative shows where a function rises, falls or is momentarily flat. |
+| Calculus | 5.3 Differentiating polynomials and integer powers | both | The power rule differentiates ax^n term by term for any integer power. |
+| Calculus | 5.4 Tangents and normals | both | The derivative gives the gradient of the tangent at a point, and the normal is perpendicular to it. |
+| Calculus | 5.5 Introduction to integration | both | Integration reverses differentiation, a boundary condition fixes the constant, and definite integrals give areas. |
+| Calculus | 5.6 Derivatives of standard functions; chain, product and quotient rules | both | Rational powers, trig, exponential and log functions have standard derivatives, combined with the chain, product and quotient rules. |
+| Calculus | 5.7 The second derivative and graph behaviour | both | The second derivative measures how the gradient changes, describing concavity and linking the graphs of f, f' and f''. |
+| Calculus | 5.8 Stationary points, optimisation and points of inflexion | both | Stationary points come from f'(x) = 0, the derivative tests classify them, and the same ideas solve real optimisation problems. |
+| Calculus | 5.9 Kinematics: displacement, velocity, acceleration and distance | both | Velocity is the rate of change of displacement and acceleration the rate of change of velocity, and total distance counts every change of direction. |
+| Calculus | 5.10 Indefinite integration and integration by inspection | both | Standard integrals and reversing the chain rule handle most integrands of the form k g'(x) f(g(x)). |
+| Calculus | 5.11 Definite integrals and areas between curves | both | Definite integrals can be found exactly by hand, and area problems need care when a curve crosses the axis or another curve. |
+| Calculus | 5.12 Continuity, differentiability and differentiation from first principles (Extended only) | both | A function is differentiable where its gradient limit exists, which needs continuity, and first principles builds the derivative from this limit. |
+| Calculus | 5.13 Limits using l'Hôpital's rule or series (Extended only) | both | Indeterminate limits such as 0/0 and ∞/∞ yield to l'Hôpital's rule or to Maclaurin series. |
+| Calculus | 5.14 Implicit differentiation, related rates and optimisation (Extended only) | both | Implicit differentiation finds gradients without isolating y, and related rates connect how linked quantities change in time. |
+| Calculus | 5.15 Derivatives and integrals of further functions; partial fractions in integration (Extended only) | both | tan, sec, cosec, cot, a^x, log_a x and the inverse trig functions have standard derivatives, which give a matching set of integrals. |
+| Calculus | 5.16 Integration by substitution and by parts (Extended only) | both | Substitution changes the variable to simplify an integral, and integration by parts handles products, sometimes twice. |
+| Calculus | 5.17 Areas with the y-axis and volumes of revolution (Extended only) | both | Areas can be found against the y-axis, and rotating a region about an axis gives a solid whose volume is an integral of πy² or πx². |
+| Calculus | 5.18 First-order differential equations (Extended only) | both | First-order differential equations are solved by separating variables, by y = vx substitution or by an integrating factor, or approximately by Euler's method. |
+| Calculus | 5.19 Maclaurin series (Extended only) | both | Maclaurin series write functions as power series, built from derivatives at zero or from known series by substitution, multiplication, differentiation and integration. |
+
+### Skills map
+
+- Algebraic fluency: Manipulating expressions; Solving equations and inequalities; Exact values; Working with parameters
+- Thinking with functions: Reading graphs; Building and transforming functions; Families of functions; Sketching
+- Calculus technique: Differentiation; Integration; Limits and series; Applying calculus
+- Geometric and spatial reasoning: Triangles and circles; Three-dimensional thinking; Vectors
+- Probability and statistical thinking: Organising uncertainty; Distributions; Describing data
+- Modelling and interpreting: Building a model; Using a model; Interpreting results
+- Reasoning and proof: Deductive proof; Induction; Contradiction and counterexample; Justifying answers
+- Technology and the GDC: Graphing and solving; Statistics on the GDC; Judging technology output
+- Communication and problem solving: Notation and layout; Unfamiliar problems; Extended investigation
+
+### Timed mocks, tests and papers (90)
+
+- HL Mock 1 · Paper 1, 120 minutes: Standard set. Paper 1, no calculator, 110 marks: short questions then long ones.
+- HL Mock 1 · Paper 2, 120 minutes: Standard set. Paper 2, calculator, 110 marks: short questions then long ones.
+- HL Mock 1 · Paper 3, 75 minutes: Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 2 · Paper 1, 120 minutes: Standard set. Paper 1, no calculator, 110 marks: short questions then long ones.
+- HL Mock 2 · Paper 2, 120 minutes: Standard set. Paper 2, calculator, 110 marks: short questions then long ones.
+- HL Mock 2 · Paper 3, 75 minutes: Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 3 · Paper 1, 120 minutes: Standard set. Paper 1, no calculator, 110 marks: short questions then long ones.
+- HL Mock 3 · Paper 2, 120 minutes: Standard set. Paper 2, calculator, 110 marks: short questions then long ones.
+- HL Mock 3 · Paper 3, 75 minutes: Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 4 · Paper 1, 120 minutes: Standard set. Paper 1, no calculator, 110 marks: short questions then long ones.
+- HL Mock 4 · Paper 2, 120 minutes: Standard set. Paper 2, calculator, 110 marks: short questions then long ones.
+- HL Mock 4 · Paper 3, 75 minutes: Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 5 · Paper 1, 120 minutes: Standard set. Paper 1, no calculator, 110 marks: short questions then long ones.
+- HL Mock 5 · Paper 2, 120 minutes: Standard set. Paper 2, calculator, 110 marks: short questions then long ones.
+- HL Mock 5 · Paper 3, 75 minutes: Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 6 · Paper 1, 120 minutes: Standard set. Paper 1, no calculator, 110 marks: short questions then long ones.
+- HL Mock 6 · Paper 2, 120 minutes: Standard set. Paper 2, calculator, 110 marks: short questions then long ones.
+- HL Mock 6 · Paper 3, 75 minutes: Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 7 · Paper 1, 120 minutes: Standard set. Paper 1, no calculator, 110 marks: short questions then long ones.
+- HL Mock 7 · Paper 2, 120 minutes: Standard set. Paper 2, calculator, 110 marks: short questions then long ones.
+- HL Mock 7 · Paper 3, 75 minutes: Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 8 · Paper 1, 120 minutes: Standard set. Paper 1, no calculator, 110 marks: short questions then long ones.
+- HL Mock 8 · Paper 2, 120 minutes: Standard set. Paper 2, calculator, 110 marks: short questions then long ones.
+- HL Mock 8 · Paper 3, 75 minutes: Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 9 · Paper 1, 120 minutes: Standard set. Paper 1, no calculator, 110 marks: short questions then long ones.
+- HL Mock 9 · Paper 2, 120 minutes: Standard set. Paper 2, calculator, 110 marks: short questions then long ones.
+- HL Mock 9 · Paper 3, 75 minutes: Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 10 · Paper 1, 120 minutes: Standard set. Paper 1, no calculator, 110 marks: short questions then long ones.
+- HL Mock 10 · Paper 2, 120 minutes: Standard set. Paper 2, calculator, 110 marks: short questions then long ones.
+- HL Mock 10 · Paper 3, 75 minutes: Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 11 · Paper 1, 120 minutes: Hard set. Paper 1, no calculator, 110 marks: short questions then long ones.
+- HL Mock 11 · Paper 2, 120 minutes: Hard set. Paper 2, calculator, 110 marks: short questions then long ones.
+- HL Mock 11 · Paper 3, 75 minutes: Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 12 · Paper 1, 120 minutes: Hard set. Paper 1, no calculator, 110 marks: short questions then long ones.
+- HL Mock 12 · Paper 2, 120 minutes: Hard set. Paper 2, calculator, 110 marks: short questions then long ones.
+- HL Mock 12 · Paper 3, 75 minutes: Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 13 · Paper 1, 120 minutes: Hard set. Paper 1, no calculator, 110 marks: short questions then long ones.
+- HL Mock 13 · Paper 2, 120 minutes: Hard set. Paper 2, calculator, 110 marks: short questions then long ones.
+- HL Mock 13 · Paper 3, 75 minutes: Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 14 · Paper 1, 120 minutes: Hard set. Paper 1, no calculator, 110 marks: short questions then long ones.
+- HL Mock 14 · Paper 2, 120 minutes: Hard set. Paper 2, calculator, 110 marks: short questions then long ones.
+- HL Mock 14 · Paper 3, 75 minutes: Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 15 · Paper 1, 120 minutes: Hard set. Paper 1, no calculator, 110 marks: short questions then long ones.
+- HL Mock 15 · Paper 2, 120 minutes: Hard set. Paper 2, calculator, 110 marks: short questions then long ones.
+- HL Mock 15 · Paper 3, 75 minutes: Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 16 · Paper 1, 120 minutes: Hard set. Paper 1, no calculator, 110 marks: short questions then long ones.
+- HL Mock 16 · Paper 2, 120 minutes: Hard set. Paper 2, calculator, 110 marks: short questions then long ones.
+- HL Mock 16 · Paper 3, 75 minutes: Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 17 · Paper 1, 120 minutes: Hard set. Paper 1, no calculator, 110 marks: short questions then long ones.
+- HL Mock 17 · Paper 2, 120 minutes: Hard set. Paper 2, calculator, 110 marks: short questions then long ones.
+- HL Mock 17 · Paper 3, 75 minutes: Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 18 · Paper 1, 120 minutes: Hard set. Paper 1, no calculator, 110 marks: short questions then long ones.
+- HL Mock 18 · Paper 2, 120 minutes: Hard set. Paper 2, calculator, 110 marks: short questions then long ones.
+- HL Mock 18 · Paper 3, 75 minutes: Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 19 · Paper 1, 120 minutes: Hard set. Paper 1, no calculator, 110 marks: short questions then long ones.
+- HL Mock 19 · Paper 2, 120 minutes: Hard set. Paper 2, calculator, 110 marks: short questions then long ones.
+- HL Mock 19 · Paper 3, 75 minutes: Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 20 · Paper 1, 120 minutes: Hard set. Paper 1, no calculator, 110 marks: short questions then long ones.
+- HL Mock 20 · Paper 2, 120 minutes: Hard set. Paper 2, calculator, 110 marks: short questions then long ones.
+- HL Mock 20 · Paper 3, 75 minutes: Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 21 · Paper 1, 120 minutes: Final run set. Paper 1, no calculator, 110 marks: short questions then long ones.
+- HL Mock 21 · Paper 2, 120 minutes: Final run set. Paper 2, calculator, 110 marks: short questions then long ones.
+- HL Mock 21 · Paper 3, 75 minutes: Final run set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 22 · Paper 1, 120 minutes: Final run set. Paper 1, no calculator, 110 marks: short questions then long ones.
+- HL Mock 22 · Paper 2, 120 minutes: Final run set. Paper 2, calculator, 110 marks: short questions then long ones.
+- HL Mock 22 · Paper 3, 75 minutes: Final run set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 23 · Paper 1, 120 minutes: Final run set. Paper 1, no calculator, 110 marks: short questions then long ones.
+- HL Mock 23 · Paper 2, 120 minutes: Final run set. Paper 2, calculator, 110 marks: short questions then long ones.
+- HL Mock 23 · Paper 3, 75 minutes: Final run set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 24 · Paper 1, 120 minutes: Final run set. Paper 1, no calculator, 110 marks: short questions then long ones.
+- HL Mock 24 · Paper 2, 120 minutes: Final run set. Paper 2, calculator, 110 marks: short questions then long ones.
+- HL Mock 24 · Paper 3, 75 minutes: Final run set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 25 · Paper 1, 120 minutes: Final run set. Paper 1, no calculator, 110 marks: short questions then long ones.
+- HL Mock 25 · Paper 2, 120 minutes: Final run set. Paper 2, calculator, 110 marks: short questions then long ones.
+- HL Mock 25 · Paper 3, 75 minutes: Final run set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Level Up 1 · Paper 1, 120 minutes, Level up paper: Harder than the real exam. Paper 1, no calculator, 110 marks: short questions then long ones.
+- HL Level Up 1 · Paper 2, 120 minutes, Level up paper: Harder than the real exam. Paper 2, calculator, 110 marks: short questions then long ones.
+- HL Level Up 1 · Paper 3, 75 minutes, Level up paper: Harder than the real exam. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Level Up 2 · Paper 1, 120 minutes, Level up paper: Harder than the real exam. Paper 1, no calculator, 110 marks: short questions then long ones.
+- HL Level Up 2 · Paper 2, 120 minutes, Level up paper: Harder than the real exam. Paper 2, calculator, 110 marks: short questions then long ones.
+- HL Level Up 2 · Paper 3, 75 minutes, Level up paper: Harder than the real exam. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Level Up 3 · Paper 1, 120 minutes, Level up paper: Harder than the real exam. Paper 1, no calculator, 110 marks: short questions then long ones.
+- HL Level Up 3 · Paper 2, 120 minutes, Level up paper: Harder than the real exam. Paper 2, calculator, 110 marks: short questions then long ones.
+- HL Level Up 3 · Paper 3, 75 minutes, Level up paper: Harder than the real exam. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Level Up 4 · Paper 1, 120 minutes, Level up paper: Harder than the real exam. Paper 1, no calculator, 110 marks: short questions then long ones.
+- HL Level Up 4 · Paper 2, 120 minutes, Level up paper: Harder than the real exam. Paper 2, calculator, 110 marks: short questions then long ones.
+- HL Level Up 4 · Paper 3, 75 minutes, Level up paper: Harder than the real exam. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Level Up 5 · Paper 1, 120 minutes, Level up paper: Harder than the real exam. Paper 1, no calculator, 110 marks: short questions then long ones.
+- HL Level Up 5 · Paper 2, 120 minutes, Level up paper: Harder than the real exam. Paper 2, calculator, 110 marks: short questions then long ones.
+- HL Level Up 5 · Paper 3, 75 minutes, Level up paper: Harder than the real exam. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+
+## DP Maths AA SL: complete course
+
+- URL (buy/see): /resources/dp-maths-aa-sl/
+- Kind: suite · IB DP · Mathematics · SL · AA · standard tier
+- Access: two school years (24 months) · MYP 1 and 2 · draws on /resources/dp-maths-aa-hl/
+- Summary: Analysis and Approaches SL, both years: SL topics, banks and full mock exams.
+- Description: IB DP Mathematics: Analysis and Approaches, both years in one place. A question bank across every syllabus statement, a practice ladder per topic, 360° mastery by content or by skill. Timed mock exams are included at no extra cost: the first sets are ready now, with more added until there are 10 sets plus 5 Level Up sets of Paper 1 and Paper 2. Six levels from Tutorial to Main Character. Every question is original, worked and marked to an IB-style scheme. Not affiliated with the International Baccalaureate Organization.
+- Outline: Question bank on every syllabus statement; Practice ladder: 5 rungs per topic; 360° mastery: six angles per skill; Timed mock exams included at no extra cost, with new sets added; On-screen graphing calculator; Six levels, Tutorial to Main Character
+- Questions: 3,100+ (bank 1,400+, mastery 890+, ladder 750+, paper 56). Modes: bank = topic question bank; ladder = 5-rung practice ladder; mastery = 360° mastery, six angles per skill; paper = questions inside timed mocks/tests
+- Criteria tagged: AO1 2,300+, AO2 1,900+, AO3 1,400+, AO5 1,000+, AO4 570+, AO6 300+
+- 33% of questions allow a calculator
+- Answer types the marker accepts: num, self, mcq, expr (num = number, expr = algebraic expression, mcq = multiple choice, chem = chemical/symbol equation, self = self-marked against the scheme)
+
+### Topics (51)
+
+| Branch | Topic | MYP year | Key ideas |
+|---|---|---|---|
+| Number and algebra | 1.1 Operations with numbers in scientific notation | both | Write very large and very small numbers as a × 10^k with 1 ≤ a < 10 and calculate with them accurately. |
+| Number and algebra | 1.2 Arithmetic sequences and series | both | An arithmetic sequence adds the same difference each step, so its terms and sums follow simple formulas you can solve for any unknown. |
+| Number and algebra | 1.3 Geometric sequences and series | both | A geometric sequence multiplies by the same ratio each step, so powers and logarithms control its terms and sums. |
+| Number and algebra | 1.4 Financial applications of geometric sequences | both | Compound interest and depreciation are geometric sequences in money form, usually solved with the GDC finance solver. |
+| Number and algebra | 1.5 Laws of exponents with integer exponents and introduction to logarithms | both | Integer index laws simplify powers, and a logarithm is simply the exponent that turns a base into a number. |
+| Number and algebra | 1.6 Simple deductive proof | both | A deductive proof moves step by step from one side to the other using only valid algebra, and ends with a clear conclusion. |
+| Number and algebra | 1.7 Rational exponents, laws of logarithms and exponential equations | both | Fractional indices are roots and powers, logarithm laws turn products into sums, and together they solve exponential equations exactly. |
+| Number and algebra | 1.8 Infinite convergent geometric series | both | A geometric series adds up to a finite total only when the ratio lies strictly between −1 and 1. |
+| Number and algebra | 1.9 The binomial theorem | both | Pascal's triangle and nCr give the coefficients of (a + b)^n, so any single term can be found without full expansion. |
+| Functions | 2.1 Equations of straight lines | both | A straight line is fixed by its gradient and one point, and gradients show when lines are parallel or perpendicular. |
+| Functions | 2.2 Functions, domain, range and inverse as reflection | both | A function sends each input to exactly one output, its domain and range describe what goes in and out, and its inverse is a reflection in y = x. |
+| Functions | 2.3 Graphs of functions and sketching | both | Graphs show a function's behaviour at a glance, and a good sketch transfers every key feature from screen or information to paper. |
+| Functions | 2.4 Key features of graphs and intersections | both | Turning points, intercepts, symmetry, zeros and asymptotes describe a graph, and the GDC finds where graphs meet. |
+| Functions | 2.5 Composite functions and inverse functions | both | Composite functions apply one function after another, and an inverse function undoes a function when it is one-to-one. |
+| Functions | 2.6 The quadratic function | both | A parabola can be written in standard, vertex or intercept form, and each form shows different features straight away. |
+| Functions | 2.7 Solving quadratic equations and inequalities; the discriminant | both | Quadratics are solved by factorising, the formula or completing the square, and the discriminant tells you how many real roots there are. |
+| Functions | 2.8 The reciprocal function and simple rational functions | both | y = 1/x is its own inverse, and (ax + b)/(cx + d) has one vertical and one horizontal asymptote that shape its graph. |
+| Functions | 2.9 Exponential and logarithmic functions | both | Exponential and log functions are inverses, with asymptotes and shapes that model growth, decay and scales. |
+| Functions | 2.10 Solving equations graphically and analytically | both | Some equations yield to algebra, others need a graph, and in context only sensible solutions count. |
+| Functions | 2.11 Transformations of graphs | both | Translations, reflections and stretches change an equation in predictable ways, and the order of combined transformations matters. |
+| Geometry and trigonometry | 3.1 3D distance, midpoint, volume, surface area and angles | both | Measure solids in three dimensions: distances, volumes and surface areas, and angles between lines and planes. |
+| Geometry and trigonometry | 3.2 Trigonometry in right-angled and non-right-angled triangles | both | Right-angled ratios, the sine rule, the cosine rule and ½ab sin C cover every triangle once you choose the right tool. |
+| Geometry and trigonometry | 3.3 Applications of trigonometry | both | Real problems with heights, distances and directions become triangle problems once a clear labelled diagram is drawn. |
+| Geometry and trigonometry | 3.4 Radian measure, arc length and sector area | both | Radians measure angles by arc length, which makes the formulas for arcs and sectors simple. |
+| Geometry and trigonometry | 3.5 The unit circle, exact values and the ambiguous case | both | The unit circle defines sine and cosine for every angle, gives exact values, and explains why the sine rule can give two triangles. |
+| Geometry and trigonometry | 3.6 Pythagorean identity and double angle identities | both | cos²θ + sin²θ = 1 and the double angle formulas link trig ratios, simplify expressions and prove identities. |
+| Geometry and trigonometry | 3.7 Circular functions and their graphs | both | Sine, cosine and tangent are periodic functions, and a sin(b(x + c)) + d models anything that repeats. |
+| Geometry and trigonometry | 3.8 Solving trigonometric equations | both | Trig equations have several solutions in an interval, found with exact values, identities and graphs. |
+| Statistics and probability | 4.1 Populations, samples, data types and sampling | both | Good conclusions need a fair sample, the right type of data and a careful look at bias and outliers. |
+| Statistics and probability | 4.2 Presenting data: tables, histograms, cumulative frequency and box plots | both | Tables and diagrams turn raw data into pictures that show centre, spread and outliers. |
+| Statistics and probability | 4.3 Measures of central tendency and dispersion | both | Mean, median and mode measure the centre, IQR and standard deviation measure spread, and each reacts differently to changes in the data. |
+| Statistics and probability | 4.4 Linear correlation and regression of y on x | both | Scatter diagrams and Pearson's r measure linear association, and the y on x regression line predicts y from x within the data. |
+| Statistics and probability | 4.5 Basic probability, sample space and expected occurrences | both | Probability measures how likely events are, from equally likely outcomes, relative frequency or the complement. |
+| Statistics and probability | 4.6 Venn diagrams, tree diagrams and combined events | both | Diagrams organise combined events, showing when to add, when to multiply and how conditions change probabilities. |
+| Statistics and probability | 4.7 Discrete random variables and expected value | both | A discrete random variable lists outcomes with probabilities that sum to 1, and its expected value is the long-run average. |
+| Statistics and probability | 4.8 The binomial distribution | both | A fixed number of independent trials with the same success chance gives a binomial distribution, with mean np and variance np(1 − p). |
+| Statistics and probability | 4.9 The normal distribution | both | The normal curve is symmetric about its mean, and the GDC gives probabilities and the values that cut off given areas. |
+| Statistics and probability | 4.10 Regression of x on y | both | To predict x from y you need the x on y regression line, which differs from the y on x line unless correlation is perfect. |
+| Statistics and probability | 4.11 Formal conditional probability and testing independence | both | P(A / B) = P(A ∩ B)/P(B), and independence means the condition does not change the probability. |
+| Statistics and probability | 4.12 Standardisation and inverse normal with unknown parameters | both | z-values measure how many standard deviations a value is from the mean, which lets you find an unknown mean or standard deviation. |
+| Calculus | 5.1 Limits and the derivative as a rate of change | both | The derivative is the limit of the gradient of chords, giving the gradient of a curve and the rate at which a quantity changes. |
+| Calculus | 5.2 Increasing and decreasing functions | both | The sign of the derivative shows where a function rises, falls or is momentarily flat. |
+| Calculus | 5.3 Differentiating polynomials and integer powers | both | The power rule differentiates ax^n term by term for any integer power. |
+| Calculus | 5.4 Tangents and normals | both | The derivative gives the gradient of the tangent at a point, and the normal is perpendicular to it. |
+| Calculus | 5.5 Introduction to integration | both | Integration reverses differentiation, a boundary condition fixes the constant, and definite integrals give areas. |
+| Calculus | 5.6 Derivatives of standard functions; chain, product and quotient rules | both | Rational powers, trig, exponential and log functions have standard derivatives, combined with the chain, product and quotient rules. |
+| Calculus | 5.7 The second derivative and graph behaviour | both | The second derivative measures how the gradient changes, describing concavity and linking the graphs of f, f' and f''. |
+| Calculus | 5.8 Stationary points, optimisation and points of inflexion | both | Stationary points come from f'(x) = 0, the derivative tests classify them, and the same ideas solve real optimisation problems. |
+| Calculus | 5.9 Kinematics: displacement, velocity, acceleration and distance | both | Velocity is the rate of change of displacement and acceleration the rate of change of velocity, and total distance counts every change of direction. |
+| Calculus | 5.10 Indefinite integration and integration by inspection | both | Standard integrals and reversing the chain rule handle most integrands of the form k g'(x) f(g(x)). |
+| Calculus | 5.11 Definite integrals and areas between curves | both | Definite integrals can be found exactly by hand, and area problems need care when a curve crosses the axis or another curve. |
+
+### Skills map
+
+- Algebraic fluency: Manipulating expressions; Solving equations and inequalities; Exact values; Working with parameters
+- Thinking with functions: Reading graphs; Building and transforming functions; Families of functions; Sketching
+- Calculus technique: Differentiation; Integration; Limits and series; Applying calculus
+- Geometric and spatial reasoning: Triangles and circles; Three-dimensional thinking; Vectors
+- Probability and statistical thinking: Organising uncertainty; Distributions; Describing data
+- Modelling and interpreting: Building a model; Using a model; Interpreting results
+- Reasoning and proof: Deductive proof; Induction; Contradiction and counterexample; Justifying answers
+- Technology and the GDC: Graphing and solving; Statistics on the GDC; Judging technology output
+- Communication and problem solving: Notation and layout; Unfamiliar problems; Extended investigation
+
+### Timed mocks, tests and papers (60)
+
+- SL Mock 1 · Paper 1, 90 minutes: Standard set. Paper 1, no calculator, 80 marks: short questions then long ones.
+- SL Mock 1 · Paper 2, 90 minutes: Standard set. Paper 2, calculator, 80 marks: short questions then long ones.
+- SL Mock 2 · Paper 1, 90 minutes: Standard set. Paper 1, no calculator, 80 marks: short questions then long ones.
+- SL Mock 2 · Paper 2, 90 minutes: Standard set. Paper 2, calculator, 80 marks: short questions then long ones.
+- SL Mock 3 · Paper 1, 90 minutes: Standard set. Paper 1, no calculator, 80 marks: short questions then long ones.
+- SL Mock 3 · Paper 2, 90 minutes: Standard set. Paper 2, calculator, 80 marks: short questions then long ones.
+- SL Mock 4 · Paper 1, 90 minutes: Standard set. Paper 1, no calculator, 80 marks: short questions then long ones.
+- SL Mock 4 · Paper 2, 90 minutes: Standard set. Paper 2, calculator, 80 marks: short questions then long ones.
+- SL Mock 5 · Paper 1, 90 minutes: Standard set. Paper 1, no calculator, 80 marks: short questions then long ones.
+- SL Mock 5 · Paper 2, 90 minutes: Standard set. Paper 2, calculator, 80 marks: short questions then long ones.
+- SL Mock 6 · Paper 1, 90 minutes: Standard set. Paper 1, no calculator, 80 marks: short questions then long ones.
+- SL Mock 6 · Paper 2, 90 minutes: Standard set. Paper 2, calculator, 80 marks: short questions then long ones.
+- SL Mock 7 · Paper 1, 90 minutes: Standard set. Paper 1, no calculator, 80 marks: short questions then long ones.
+- SL Mock 7 · Paper 2, 90 minutes: Standard set. Paper 2, calculator, 80 marks: short questions then long ones.
+- SL Mock 8 · Paper 1, 90 minutes: Standard set. Paper 1, no calculator, 80 marks: short questions then long ones.
+- SL Mock 8 · Paper 2, 90 minutes: Standard set. Paper 2, calculator, 80 marks: short questions then long ones.
+- SL Mock 9 · Paper 1, 90 minutes: Standard set. Paper 1, no calculator, 80 marks: short questions then long ones.
+- SL Mock 9 · Paper 2, 90 minutes: Standard set. Paper 2, calculator, 80 marks: short questions then long ones.
+- SL Mock 10 · Paper 1, 90 minutes: Standard set. Paper 1, no calculator, 80 marks: short questions then long ones.
+- SL Mock 10 · Paper 2, 90 minutes: Standard set. Paper 2, calculator, 80 marks: short questions then long ones.
+- SL Mock 11 · Paper 1, 90 minutes: Hard set. Paper 1, no calculator, 80 marks: short questions then long ones.
+- SL Mock 11 · Paper 2, 90 minutes: Hard set. Paper 2, calculator, 80 marks: short questions then long ones.
+- SL Mock 12 · Paper 1, 90 minutes: Hard set. Paper 1, no calculator, 80 marks: short questions then long ones.
+- SL Mock 12 · Paper 2, 90 minutes: Hard set. Paper 2, calculator, 80 marks: short questions then long ones.
+- SL Mock 13 · Paper 1, 90 minutes: Hard set. Paper 1, no calculator, 80 marks: short questions then long ones.
+- SL Mock 13 · Paper 2, 90 minutes: Hard set. Paper 2, calculator, 80 marks: short questions then long ones.
+- SL Mock 14 · Paper 1, 90 minutes: Hard set. Paper 1, no calculator, 80 marks: short questions then long ones.
+- SL Mock 14 · Paper 2, 90 minutes: Hard set. Paper 2, calculator, 80 marks: short questions then long ones.
+- SL Mock 15 · Paper 1, 90 minutes: Hard set. Paper 1, no calculator, 80 marks: short questions then long ones.
+- SL Mock 15 · Paper 2, 90 minutes: Hard set. Paper 2, calculator, 80 marks: short questions then long ones.
+- SL Mock 16 · Paper 1, 90 minutes: Hard set. Paper 1, no calculator, 80 marks: short questions then long ones.
+- SL Mock 16 · Paper 2, 90 minutes: Hard set. Paper 2, calculator, 80 marks: short questions then long ones.
+- SL Mock 17 · Paper 1, 90 minutes: Hard set. Paper 1, no calculator, 80 marks: short questions then long ones.
+- SL Mock 17 · Paper 2, 90 minutes: Hard set. Paper 2, calculator, 80 marks: short questions then long ones.
+- SL Mock 18 · Paper 1, 90 minutes: Hard set. Paper 1, no calculator, 80 marks: short questions then long ones.
+- SL Mock 18 · Paper 2, 90 minutes: Hard set. Paper 2, calculator, 80 marks: short questions then long ones.
+- SL Mock 19 · Paper 1, 90 minutes: Hard set. Paper 1, no calculator, 80 marks: short questions then long ones.
+- SL Mock 19 · Paper 2, 90 minutes: Hard set. Paper 2, calculator, 80 marks: short questions then long ones.
+- SL Mock 20 · Paper 1, 90 minutes: Hard set. Paper 1, no calculator, 80 marks: short questions then long ones.
+- SL Mock 20 · Paper 2, 90 minutes: Hard set. Paper 2, calculator, 80 marks: short questions then long ones.
+- SL Mock 21 · Paper 1, 90 minutes: Final run set. Paper 1, no calculator, 80 marks: short questions then long ones.
+- SL Mock 21 · Paper 2, 90 minutes: Final run set. Paper 2, calculator, 80 marks: short questions then long ones.
+- SL Mock 22 · Paper 1, 90 minutes: Final run set. Paper 1, no calculator, 80 marks: short questions then long ones.
+- SL Mock 22 · Paper 2, 90 minutes: Final run set. Paper 2, calculator, 80 marks: short questions then long ones.
+- SL Mock 23 · Paper 1, 90 minutes: Final run set. Paper 1, no calculator, 80 marks: short questions then long ones.
+- SL Mock 23 · Paper 2, 90 minutes: Final run set. Paper 2, calculator, 80 marks: short questions then long ones.
+- SL Mock 24 · Paper 1, 90 minutes: Final run set. Paper 1, no calculator, 80 marks: short questions then long ones.
+- SL Mock 24 · Paper 2, 90 minutes: Final run set. Paper 2, calculator, 80 marks: short questions then long ones.
+- SL Mock 25 · Paper 1, 90 minutes: Final run set. Paper 1, no calculator, 80 marks: short questions then long ones.
+- SL Mock 25 · Paper 2, 90 minutes: Final run set. Paper 2, calculator, 80 marks: short questions then long ones.
+- SL Level Up 1 · Paper 1, 90 minutes, Level up paper: Harder than the real exam. Paper 1, no calculator, 80 marks: short questions then long ones.
+- SL Level Up 1 · Paper 2, 90 minutes, Level up paper: Harder than the real exam. Paper 2, calculator, 80 marks: short questions then long ones.
+- SL Level Up 2 · Paper 1, 90 minutes, Level up paper: Harder than the real exam. Paper 1, no calculator, 80 marks: short questions then long ones.
+- SL Level Up 2 · Paper 2, 90 minutes, Level up paper: Harder than the real exam. Paper 2, calculator, 80 marks: short questions then long ones.
+- SL Level Up 3 · Paper 1, 90 minutes, Level up paper: Harder than the real exam. Paper 1, no calculator, 80 marks: short questions then long ones.
+- SL Level Up 3 · Paper 2, 90 minutes, Level up paper: Harder than the real exam. Paper 2, calculator, 80 marks: short questions then long ones.
+- SL Level Up 4 · Paper 1, 90 minutes, Level up paper: Harder than the real exam. Paper 1, no calculator, 80 marks: short questions then long ones.
+- SL Level Up 4 · Paper 2, 90 minutes, Level up paper: Harder than the real exam. Paper 2, calculator, 80 marks: short questions then long ones.
+- SL Level Up 5 · Paper 1, 90 minutes, Level up paper: Harder than the real exam. Paper 1, no calculator, 80 marks: short questions then long ones.
+- SL Level Up 5 · Paper 2, 90 minutes, Level up paper: Harder than the real exam. Paper 2, calculator, 80 marks: short questions then long ones.
+
+## DP Maths AI HL: complete course
+
+- URL (buy/see): /resources/dp-maths-ai-hl/
+- Kind: suite · IB DP · Mathematics · HL · AI
+- Access: two school years (24 months) · MYP 1 and 2
+- Summary: Applications and Interpretation HL, both years: every topic, every bank, the Paper 3 studio and full mock exams.
+- Description: IB DP Mathematics: Applications and Interpretation, both years in one place. A question bank across every syllabus statement, a practice ladder per topic, 360° mastery by content or by skill, and a Paper 3 studio for HL. Timed mock exams are included at no extra cost: the first sets are ready now, with more added until there are 10 sets plus 5 Level Up sets of Paper 1, Paper 2 and Paper 3. Seven levels from Tutorial to Final Boss. Every question is original, worked and marked to an IB-style scheme. Not affiliated with the International Baccalaureate Organization.
+- Outline: Question bank on every syllabus statement; Practice ladder: 5 rungs per topic; 360° mastery: six angles per skill; Seven levels, Tutorial to Final Boss; Paper 3 studio (HL); Timed mock exams included at no extra cost, with new sets added; On-screen graphing calculator
+- Questions: 6,000+ (bank 3,500+, mastery 1,300+, ladder 1,100+, paper 99). Modes: bank = topic question bank; ladder = 5-rung practice ladder; mastery = 360° mastery, six angles per skill; paper = questions inside timed mocks/tests
+- Criteria tagged: AO1 4,400+, AO2 3,900+, AO3 3,300+, AO5 2,200+, AO4 2,000+, AO6 590+
+- 100% of questions allow a calculator
+- Answer types the marker accepts: num, self, mcq, expr (num = number, expr = algebraic expression, mcq = multiple choice, chem = chemical/symbol equation, self = self-marked against the scheme)
+
+### Topics (78)
+
+| Branch | Topic | MYP year | Key ideas |
+|---|---|---|---|
+| Number and algebra | 1.1 Standard form | both | Write, compare and calculate with numbers as a x 10^k, including reading the GDC's E-notation. |
+| Number and algebra | 1.2 Arithmetic sequences and series | both | Constant-difference patterns, their nth term and sums, used to model linear growth in context. |
+| Number and algebra | 1.3 Geometric sequences and series | both | Constant-ratio patterns, their nth term and finite sums, used to model percentage growth and decay. |
+| Number and algebra | 1.4 Financial applications of geometric sequences | both | Compound interest, depreciation and inflation solved with the GDC's finance solver. |
+| Number and algebra | 1.5 Laws of exponents and introduction to logarithms | both | Integer exponent laws, then logs base 10 and e as the inverse of exponentials, evaluated with technology. |
+| Number and algebra | 1.6 Approximation, bounds and errors | both | Rounding, upper and lower bounds, percentage error and estimation as checks on technology answers. |
+| Number and algebra | 1.7 Amortization and annuities | both | Loans and regular-payment savings solved with the finance solver and an amortization view. |
+| Number and algebra | 1.8 Systems of equations and polynomials with technology | both | Set up linear systems in up to three unknowns and polynomial equations from context, then solve with the GDC. |
+| Number and algebra | 1.9 Laws of logarithms (Extended only) | both | Use the product, quotient, power and change-of-base laws to simplify and to solve exponential and log equations. |
+| Number and algebra | 1.10 Simplifying with rational exponents (Extended only) | both | Rational exponents written, simplified and evaluated, both numerically and algebraically. |
+| Number and algebra | 1.11 Infinite geometric series (Extended only) | both | When /r/ < 1 a geometric series has a finite sum, used for long-run totals. |
+| Number and algebra | 1.12 Complex numbers in Cartesian form (Extended only) | both | The number i, arithmetic in a + bi form, conjugates and the complex plane. |
+| Number and algebra | 1.13 Polar and Euler form of complex numbers (Extended only) | both | Modulus-argument and exponential form, products and powers as rotation and scaling, with sinusoidal applications. |
+| Number and algebra | 1.14 Matrices (Extended only) | both | Matrix algebra, determinants and inverses (2 x 2 by hand, larger by GDC) and solving systems with matrices. |
+| Number and algebra | 1.15 Eigenvalues and eigenvectors (Extended only) | both | Characteristic polynomial, eigenvalues and eigenvectors of 2 x 2 matrices, diagonalisation and powers. |
+| Functions | 2.1 Equations of straight lines | both | Gradient, the three forms of a line's equation, and parallel and perpendicular lines, read as rates in context. |
+| Functions | 2.2 Functions: domain, range and inverse | both | A function as a model with a domain and range, function notation, and the inverse as a reflection in y = x. |
+| Functions | 2.3 Graphs of functions | both | Sketch graphs from context or information and use technology to draw functions, including sums and differences. |
+| Functions | 2.4 Key features of graphs | both | Find intercepts, turning points, symmetry, asymptotes and intersections, mostly with technology. |
+| Functions | 2.5 Modelling with functions | both | Linear, quadratic, exponential, direct and inverse variation, cubic and sinusoidal models and what their parameters mean. |
+| Functions | 2.6 The modelling process | both | Choose, fit, test and use a model: sensible domain, parameters from data, regression, and reflection on limits. |
+| Functions | 2.7 Composite and inverse functions (Extended only) | both | Composites in context, finding inverse functions and restricting domains so that inverses exist. |
+| Functions | 2.8 Transformations of graphs (Extended only) | both | Translations, reflections, vertical and horizontal stretches and their composites. |
+| Functions | 2.9 Further modelling: logistic, piecewise and log models (Extended only) | both | Half-life, natural log, general sinusoidal, logistic and piecewise models built and used in context. |
+| Functions | 2.10 Logarithmic scales and linearising data (Extended only) | both | Log scales for very large or small numbers, and semi-log and log-log graphs to fit exponential and power models. |
+| Geometry and trigonometry | 3.1 3D geometry: distance, volume, surface area and angles | both | Distance and midpoint in 3D, volume and surface area of solids and their combinations, and angles inside solids. |
+| Geometry and trigonometry | 3.2 Right-angled and non-right-angled trigonometry | both | Trig ratios, the sine and cosine rules and the area of a triangle using one-half ab sin C. |
+| Geometry and trigonometry | 3.3 Applications of trigonometry: elevation, depression and bearings | both | Pythagoras and trigonometry in context, with diagrams built from written descriptions and three-figure bearings. |
+| Geometry and trigonometry | 3.4 Arc length and sector area | both | Arc length and sector area for angles in degrees, used for shapes and real contexts. |
+| Geometry and trigonometry | 3.5 Perpendicular bisectors | both | The perpendicular bisector of a segment as the set of points equidistant from its ends. |
+| Geometry and trigonometry | 3.6 Voronoi diagrams | both | Sites, cells, edges and vertices, adding a site, nearest-neighbour interpolation and the largest-empty-circle problem. |
+| Geometry and trigonometry | 3.7 Radian measure (Extended only) | both | Radians as a unit of angle, conversion, and arc length and sector area in radians. |
+| Geometry and trigonometry | 3.8 Unit circle, identities, ambiguous case and trig equations (Extended only) | both | Sine and cosine on the unit circle, the Pythagorean identity, the ambiguous sine-rule case and graphical solution of trig equations. |
+| Geometry and trigonometry | 3.9 Matrix transformations in 2D (Extended only) | both | Reflections, stretches, enlargements and rotations as matrices, translations as vectors, composites and the determinant as area scale factor. |
+| Geometry and trigonometry | 3.10 Vector concepts (Extended only) | both | Vectors and scalars, components, sums, scalar multiples, magnitude, unit, position and displacement vectors. |
+| Geometry and trigonometry | 3.11 Vector equation of a line (Extended only) | both | Lines in 2D and 3D as r = a + lambda b, points on lines, and how two lines meet or miss. |
+| Geometry and trigonometry | 3.12 Vector applications to kinematics (Extended only) | both | Constant-velocity motion in 2D and 3D, relative position and closest approach, and variable velocity in 2D. |
+| Geometry and trigonometry | 3.13 Scalar and vector products (Extended only) | both | Scalar product and angles, perpendicular vectors, vector product and its area meaning, and components of vectors. |
+| Geometry and trigonometry | 3.14 Graph theory: vocabulary and types of graph (Extended only) | both | Vertices, edges, degree, simple, complete, weighted and directed graphs, subgraphs and trees as models of networks. |
+| Geometry and trigonometry | 3.15 Adjacency and transition matrices for graphs (Extended only) | both | Adjacency matrices and counting walks, weighted tables, and transition matrices for random walks on graphs. |
+| Geometry and trigonometry | 3.16 Graph algorithms: Euler, Hamilton, spanning trees, postman and salesman (Extended only) | both | Walks, trails, paths and cycles; Eulerian and Hamiltonian routes; Kruskal and Prim; Chinese postman; travelling salesman bounds. |
+| Statistics and probability | 4.1 Collecting data: populations, samples and sampling | both | Populations and samples, types of data, bias and reliability, sampling methods and outliers. |
+| Statistics and probability | 4.2 Presenting data: histograms, cumulative frequency and box plots | both | Frequency tables, histograms, cumulative frequency graphs and box plots, and reading median, quartiles and percentiles. |
+| Statistics and probability | 4.3 Measures of central tendency and dispersion | both | Mean, median, mode, grouped estimates, quartiles, IQR, standard deviation and the effect of changing the data. |
+| Statistics and probability | 4.4 Correlation and the regression line | both | Scatter diagrams, Pearson's r, lines of best fit and the y on x regression line used for prediction. |
+| Statistics and probability | 4.5 Probability: language and expected occurrences | both | Trials, outcomes, sample spaces and events, theoretical and experimental probability, complements and expected counts. |
+| Statistics and probability | 4.6 Combined events and conditional probability | both | Venn, tree and sample-space diagrams, the addition rule, mutually exclusive and independent events, and conditional probability. |
+| Statistics and probability | 4.7 Discrete random variables | both | Probability distributions of discrete variables, the expected value and fair games. |
+| Statistics and probability | 4.8 The binomial distribution | both | When a binomial model fits, its probabilities with technology, and its mean and variance. |
+| Statistics and probability | 4.9 The normal distribution | both | Properties of the normal curve, probabilities and inverse calculations with technology, in context. |
+| Statistics and probability | 4.10 Spearman's rank correlation | both | Ranking data, Spearman's coefficient with technology, and when Spearman's or Pearson's is the better measure. |
+| Statistics and probability | 4.11 Hypothesis testing: chi-squared and t-tests | both | Null and alternative hypotheses, significance and p-values, chi-squared tests for independence and goodness of fit, and the two-sample t-test. |
+| Statistics and probability | 4.12 Designing data collection, reliability and validity (Extended only) | both | Survey design, choosing variables and groupings, degrees of freedom when parameters are estimated, and reliability and validity tests. |
+| Statistics and probability | 4.13 Non-linear regression and the coefficient of determination (Extended only) | both | Least-squares curves with technology, the sum of square residuals and R^2 as measures of fit. |
+| Statistics and probability | 4.14 Linear combinations of random variables and unbiased estimates (Extended only) | both | Mean and variance of aX + b and of combinations of independent variables, and unbiased estimates of mu and sigma^2. |
+| Statistics and probability | 4.15 Combinations of normal variables and the central limit theorem (Extended only) | both | Linear combinations of independent normals are normal, and sample means are approximately normal for large samples. |
+| Statistics and probability | 4.16 Confidence intervals for a mean (Extended only) | both | Confidence intervals for the mean of a normal population with technology, and what they do and do not say. |
+| Statistics and probability | 4.17 The Poisson distribution (Extended only) | both | Poisson models for counts in an interval, their mean and variance, and sums of independent Poisson variables. |
+| Statistics and probability | 4.18 Critical regions, further hypothesis tests and errors (Extended only) | both | Critical values and regions, tests for a mean, a proportion and a Poisson rate, testing correlation, and type I and II errors. |
+| Statistics and probability | 4.19 Markov chains (Extended only) | both | Transition matrices and diagrams, state after n steps, regular chains and steady-state probabilities. |
+| Calculus | 5.1 Limits and the derivative as a rate of change | both | The derivative as the limit of secant gradients, read as a gradient function and as a rate of change. |
+| Calculus | 5.2 Increasing and decreasing functions | both | The sign of f'(x) tells where a function increases or decreases, read from graphs and in context. |
+| Calculus | 5.3 Differentiating polynomials and integer powers | both | Differentiate ax^n for integer n, term by term, and find gradients at points. |
+| Calculus | 5.4 Tangents and normals | both | Equations of tangents and normals at a point, by hand and with technology. |
+| Calculus | 5.5 Introduction to integration | both | Anti-differentiation of ax^n, boundary conditions, and definite integrals with technology for areas. |
+| Calculus | 5.6 Stationary points and local extrema | both | Solve f'(x) = 0 to find local maxima and minima and classify them. |
+| Calculus | 5.7 Optimisation in context | both | Write a quantity as a function of one variable, then find and justify its maximum or minimum in context. |
+| Calculus | 5.8 The trapezoidal rule | both | Approximate areas with trapezia from a function or a table of values, and judge over- or under-estimates. |
+| Calculus | 5.9 Derivative rules and related rates (Extended only) | both | Derivatives of standard functions, chain, product and quotient rules, and related rates of change. |
+| Calculus | 5.10 The second derivative (Extended only) | both | The second derivative, the second derivative test for maxima and minima, and what f'' says in context. |
+| Calculus | 5.11 Further integration (Extended only) | both | Integrals of rational powers, 1/x, trig and exponential functions, by inspection or simple substitution. |
+| Calculus | 5.12 Areas and volumes of revolution (Extended only) | both | Areas bounded by curves and either axis, and volumes of revolution about the x- or y-axis. |
+| Calculus | 5.13 Kinematics with calculus (Extended only) | both | Displacement, velocity and acceleration linked by derivatives and integrals, and total distance travelled. |
+| Calculus | 5.14 Differential equations by separation of variables (Extended only) | both | Set up differential equations from context and solve them by separating variables. |
+| Calculus | 5.15 Slope fields (Extended only) | both | Slope fields for first-order differential equations, sketching solution curves and reading behaviour. |
+| Calculus | 5.16 Euler's method (Extended only) | both | Numerical solutions of first-order equations and coupled systems by Euler's method, and their accuracy. |
+| Calculus | 5.17 Phase portraits of coupled linear systems (Extended only) | both | Use eigenvalues and eigenvectors to solve and sketch coupled linear systems and judge equilibrium stability. |
+| Calculus | 5.18 Second-order differential equations (Extended only) | both | Turn a second-order equation into a coupled first-order system and solve it numerically with Euler's method. |
+
+### Skills map
+
+- Modelling the real world: Choosing a model; Fitting with technology; Testing and refining; Limits of a model
+- Statistical thinking: Designing data collection; Describing data; Inference and tests; Association, not causation
+- Technology and the GDC: Graphing and solving; Statistics and probability tools; Finance and matrices; Numerical calculus; Accuracy and reading the screen
+- Interpreting results in context: Answers with units and accuracy; Conclusions in context; Checking reasonableness
+- Networks and discrete thinking: Modelling with graphs; Algorithms step by step; Matrices for discrete systems; Spatial division
+- Calculus in context: Rates of change; Accumulation; Optimisation; Differential equations
+- Mathematical communication: Notation and language; Showing method; Diagrams and graphs; Justification
+- Problem solving in unfamiliar situations: Breaking a problem down; Linking topics; Extended investigations; Checking and alternatives
+
+### Timed mocks, tests and papers (90)
+
+- HL Mock 1 · Paper 1, 120 minutes: Standard set. Paper 1, calculator, 110 marks: short questions only.
+- HL Mock 1 · Paper 2, 120 minutes: Standard set. Paper 2, calculator, 110 marks: long questions only.
+- HL Mock 1 · Paper 3, 75 minutes: Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 2 · Paper 1, 120 minutes: Standard set. Paper 1, calculator, 110 marks: short questions only.
+- HL Mock 2 · Paper 2, 120 minutes: Standard set. Paper 2, calculator, 110 marks: long questions only.
+- HL Mock 2 · Paper 3, 75 minutes: Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 3 · Paper 1, 120 minutes: Standard set. Paper 1, calculator, 110 marks: short questions only.
+- HL Mock 3 · Paper 2, 120 minutes: Standard set. Paper 2, calculator, 110 marks: long questions only.
+- HL Mock 3 · Paper 3, 75 minutes: Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 4 · Paper 1, 120 minutes: Standard set. Paper 1, calculator, 110 marks: short questions only.
+- HL Mock 4 · Paper 2, 120 minutes: Standard set. Paper 2, calculator, 110 marks: long questions only.
+- HL Mock 4 · Paper 3, 75 minutes: Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 5 · Paper 1, 120 minutes: Standard set. Paper 1, calculator, 110 marks: short questions only.
+- HL Mock 5 · Paper 2, 120 minutes: Standard set. Paper 2, calculator, 110 marks: long questions only.
+- HL Mock 5 · Paper 3, 75 minutes: Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 6 · Paper 1, 120 minutes: Standard set. Paper 1, calculator, 110 marks: short questions only.
+- HL Mock 6 · Paper 2, 120 minutes: Standard set. Paper 2, calculator, 110 marks: long questions only.
+- HL Mock 6 · Paper 3, 75 minutes: Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 7 · Paper 1, 120 minutes: Standard set. Paper 1, calculator, 110 marks: short questions only.
+- HL Mock 7 · Paper 2, 120 minutes: Standard set. Paper 2, calculator, 110 marks: long questions only.
+- HL Mock 7 · Paper 3, 75 minutes: Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 8 · Paper 1, 120 minutes: Standard set. Paper 1, calculator, 110 marks: short questions only.
+- HL Mock 8 · Paper 2, 120 minutes: Standard set. Paper 2, calculator, 110 marks: long questions only.
+- HL Mock 8 · Paper 3, 75 minutes: Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 9 · Paper 1, 120 minutes: Standard set. Paper 1, calculator, 110 marks: short questions only.
+- HL Mock 9 · Paper 2, 120 minutes: Standard set. Paper 2, calculator, 110 marks: long questions only.
+- HL Mock 9 · Paper 3, 75 minutes: Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 10 · Paper 1, 120 minutes: Standard set. Paper 1, calculator, 110 marks: short questions only.
+- HL Mock 10 · Paper 2, 120 minutes: Standard set. Paper 2, calculator, 110 marks: long questions only.
+- HL Mock 10 · Paper 3, 75 minutes: Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 11 · Paper 1, 120 minutes: Hard set. Paper 1, calculator, 110 marks: short questions only.
+- HL Mock 11 · Paper 2, 120 minutes: Hard set. Paper 2, calculator, 110 marks: long questions only.
+- HL Mock 11 · Paper 3, 75 minutes: Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 12 · Paper 1, 120 minutes: Hard set. Paper 1, calculator, 110 marks: short questions only.
+- HL Mock 12 · Paper 2, 120 minutes: Hard set. Paper 2, calculator, 110 marks: long questions only.
+- HL Mock 12 · Paper 3, 75 minutes: Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 13 · Paper 1, 120 minutes: Hard set. Paper 1, calculator, 110 marks: short questions only.
+- HL Mock 13 · Paper 2, 120 minutes: Hard set. Paper 2, calculator, 110 marks: long questions only.
+- HL Mock 13 · Paper 3, 75 minutes: Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 14 · Paper 1, 120 minutes: Hard set. Paper 1, calculator, 110 marks: short questions only.
+- HL Mock 14 · Paper 2, 120 minutes: Hard set. Paper 2, calculator, 110 marks: long questions only.
+- HL Mock 14 · Paper 3, 75 minutes: Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 15 · Paper 1, 120 minutes: Hard set. Paper 1, calculator, 110 marks: short questions only.
+- HL Mock 15 · Paper 2, 120 minutes: Hard set. Paper 2, calculator, 110 marks: long questions only.
+- HL Mock 15 · Paper 3, 75 minutes: Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 16 · Paper 1, 120 minutes: Hard set. Paper 1, calculator, 110 marks: short questions only.
+- HL Mock 16 · Paper 2, 120 minutes: Hard set. Paper 2, calculator, 110 marks: long questions only.
+- HL Mock 16 · Paper 3, 75 minutes: Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 17 · Paper 1, 120 minutes: Hard set. Paper 1, calculator, 110 marks: short questions only.
+- HL Mock 17 · Paper 2, 120 minutes: Hard set. Paper 2, calculator, 110 marks: long questions only.
+- HL Mock 17 · Paper 3, 75 minutes: Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 18 · Paper 1, 120 minutes: Hard set. Paper 1, calculator, 110 marks: short questions only.
+- HL Mock 18 · Paper 2, 120 minutes: Hard set. Paper 2, calculator, 110 marks: long questions only.
+- HL Mock 18 · Paper 3, 75 minutes: Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 19 · Paper 1, 120 minutes: Hard set. Paper 1, calculator, 110 marks: short questions only.
+- HL Mock 19 · Paper 2, 120 minutes: Hard set. Paper 2, calculator, 110 marks: long questions only.
+- HL Mock 19 · Paper 3, 75 minutes: Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 20 · Paper 1, 120 minutes: Hard set. Paper 1, calculator, 110 marks: short questions only.
+- HL Mock 20 · Paper 2, 120 minutes: Hard set. Paper 2, calculator, 110 marks: long questions only.
+- HL Mock 20 · Paper 3, 75 minutes: Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 21 · Paper 1, 120 minutes: Final run set. Paper 1, calculator, 110 marks: short questions only.
+- HL Mock 21 · Paper 2, 120 minutes: Final run set. Paper 2, calculator, 110 marks: long questions only.
+- HL Mock 21 · Paper 3, 75 minutes: Final run set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 22 · Paper 1, 120 minutes: Final run set. Paper 1, calculator, 110 marks: short questions only.
+- HL Mock 22 · Paper 2, 120 minutes: Final run set. Paper 2, calculator, 110 marks: long questions only.
+- HL Mock 22 · Paper 3, 75 minutes: Final run set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 23 · Paper 1, 120 minutes: Final run set. Paper 1, calculator, 110 marks: short questions only.
+- HL Mock 23 · Paper 2, 120 minutes: Final run set. Paper 2, calculator, 110 marks: long questions only.
+- HL Mock 23 · Paper 3, 75 minutes: Final run set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 24 · Paper 1, 120 minutes: Final run set. Paper 1, calculator, 110 marks: short questions only.
+- HL Mock 24 · Paper 2, 120 minutes: Final run set. Paper 2, calculator, 110 marks: long questions only.
+- HL Mock 24 · Paper 3, 75 minutes: Final run set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Mock 25 · Paper 1, 120 minutes: Final run set. Paper 1, calculator, 110 marks: short questions only.
+- HL Mock 25 · Paper 2, 120 minutes: Final run set. Paper 2, calculator, 110 marks: long questions only.
+- HL Mock 25 · Paper 3, 75 minutes: Final run set. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Level Up 1 · Paper 1, 120 minutes, Level up paper: Harder than the real exam. Paper 1, calculator, 110 marks: short questions only.
+- HL Level Up 1 · Paper 2, 120 minutes, Level up paper: Harder than the real exam. Paper 2, calculator, 110 marks: long questions only.
+- HL Level Up 1 · Paper 3, 75 minutes, Level up paper: Harder than the real exam. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Level Up 2 · Paper 1, 120 minutes, Level up paper: Harder than the real exam. Paper 1, calculator, 110 marks: short questions only.
+- HL Level Up 2 · Paper 2, 120 minutes, Level up paper: Harder than the real exam. Paper 2, calculator, 110 marks: long questions only.
+- HL Level Up 2 · Paper 3, 75 minutes, Level up paper: Harder than the real exam. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Level Up 3 · Paper 1, 120 minutes, Level up paper: Harder than the real exam. Paper 1, calculator, 110 marks: short questions only.
+- HL Level Up 3 · Paper 2, 120 minutes, Level up paper: Harder than the real exam. Paper 2, calculator, 110 marks: long questions only.
+- HL Level Up 3 · Paper 3, 75 minutes, Level up paper: Harder than the real exam. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Level Up 4 · Paper 1, 120 minutes, Level up paper: Harder than the real exam. Paper 1, calculator, 110 marks: short questions only.
+- HL Level Up 4 · Paper 2, 120 minutes, Level up paper: Harder than the real exam. Paper 2, calculator, 110 marks: long questions only.
+- HL Level Up 4 · Paper 3, 75 minutes, Level up paper: Harder than the real exam. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+- HL Level Up 5 · Paper 1, 120 minutes, Level up paper: Harder than the real exam. Paper 1, calculator, 110 marks: short questions only.
+- HL Level Up 5 · Paper 2, 120 minutes, Level up paper: Harder than the real exam. Paper 2, calculator, 110 marks: long questions only.
+- HL Level Up 5 · Paper 3, 75 minutes, Level up paper: Harder than the real exam. Paper 3, calculator, 55 marks: two extended problem-solving questions.
+
+## DP Maths AI SL: complete course
+
+- URL (buy/see): /resources/dp-maths-ai-sl/
+- Kind: suite · IB DP · Mathematics · SL · AI · standard tier
+- Access: two school years (24 months) · MYP 1 and 2 · draws on /resources/dp-maths-ai-hl/
+- Summary: Applications and Interpretation SL, both years: SL topics, banks and full mock exams.
+- Description: IB DP Mathematics: Applications and Interpretation, both years in one place. A question bank across every syllabus statement, a practice ladder per topic, 360° mastery by content or by skill. Timed mock exams are included at no extra cost: the first sets are ready now, with more added until there are 10 sets plus 5 Level Up sets of Paper 1 and Paper 2. Six levels from Tutorial to Main Character. Every question is original, worked and marked to an IB-style scheme. Not affiliated with the International Baccalaureate Organization.
+- Outline: Question bank on every syllabus statement; Practice ladder: 5 rungs per topic; 360° mastery: six angles per skill; Timed mock exams included at no extra cost, with new sets added; On-screen graphing calculator; Six levels, Tutorial to Main Character
+- Questions: 2,400+ (bank 1,000+, mastery 700+, ladder 580+, paper 34). Modes: bank = topic question bank; ladder = 5-rung practice ladder; mastery = 360° mastery, six angles per skill; paper = questions inside timed mocks/tests
+- Criteria tagged: AO1 1,700+, AO2 1,400+, AO3 1,200+, AO5 860+, AO4 810+, AO6 300+
+- 100% of questions allow a calculator
+- Answer types the marker accepts: num, self, mcq, expr (num = number, expr = algebraic expression, mcq = multiple choice, chem = chemical/symbol equation, self = self-marked against the scheme)
+
+### Topics (39)
+
+| Branch | Topic | MYP year | Key ideas |
+|---|---|---|---|
+| Number and algebra | 1.1 Standard form | both | Write, compare and calculate with numbers as a x 10^k, including reading the GDC's E-notation. |
+| Number and algebra | 1.2 Arithmetic sequences and series | both | Constant-difference patterns, their nth term and sums, used to model linear growth in context. |
+| Number and algebra | 1.3 Geometric sequences and series | both | Constant-ratio patterns, their nth term and finite sums, used to model percentage growth and decay. |
+| Number and algebra | 1.4 Financial applications of geometric sequences | both | Compound interest, depreciation and inflation solved with the GDC's finance solver. |
+| Number and algebra | 1.5 Laws of exponents and introduction to logarithms | both | Integer exponent laws, then logs base 10 and e as the inverse of exponentials, evaluated with technology. |
+| Number and algebra | 1.6 Approximation, bounds and errors | both | Rounding, upper and lower bounds, percentage error and estimation as checks on technology answers. |
+| Number and algebra | 1.7 Amortization and annuities | both | Loans and regular-payment savings solved with the finance solver and an amortization view. |
+| Number and algebra | 1.8 Systems of equations and polynomials with technology | both | Set up linear systems in up to three unknowns and polynomial equations from context, then solve with the GDC. |
+| Functions | 2.1 Equations of straight lines | both | Gradient, the three forms of a line's equation, and parallel and perpendicular lines, read as rates in context. |
+| Functions | 2.2 Functions: domain, range and inverse | both | A function as a model with a domain and range, function notation, and the inverse as a reflection in y = x. |
+| Functions | 2.3 Graphs of functions | both | Sketch graphs from context or information and use technology to draw functions, including sums and differences. |
+| Functions | 2.4 Key features of graphs | both | Find intercepts, turning points, symmetry, asymptotes and intersections, mostly with technology. |
+| Functions | 2.5 Modelling with functions | both | Linear, quadratic, exponential, direct and inverse variation, cubic and sinusoidal models and what their parameters mean. |
+| Functions | 2.6 The modelling process | both | Choose, fit, test and use a model: sensible domain, parameters from data, regression, and reflection on limits. |
+| Geometry and trigonometry | 3.1 3D geometry: distance, volume, surface area and angles | both | Distance and midpoint in 3D, volume and surface area of solids and their combinations, and angles inside solids. |
+| Geometry and trigonometry | 3.2 Right-angled and non-right-angled trigonometry | both | Trig ratios, the sine and cosine rules and the area of a triangle using one-half ab sin C. |
+| Geometry and trigonometry | 3.3 Applications of trigonometry: elevation, depression and bearings | both | Pythagoras and trigonometry in context, with diagrams built from written descriptions and three-figure bearings. |
+| Geometry and trigonometry | 3.4 Arc length and sector area | both | Arc length and sector area for angles in degrees, used for shapes and real contexts. |
+| Geometry and trigonometry | 3.5 Perpendicular bisectors | both | The perpendicular bisector of a segment as the set of points equidistant from its ends. |
+| Geometry and trigonometry | 3.6 Voronoi diagrams | both | Sites, cells, edges and vertices, adding a site, nearest-neighbour interpolation and the largest-empty-circle problem. |
+| Statistics and probability | 4.1 Collecting data: populations, samples and sampling | both | Populations and samples, types of data, bias and reliability, sampling methods and outliers. |
+| Statistics and probability | 4.2 Presenting data: histograms, cumulative frequency and box plots | both | Frequency tables, histograms, cumulative frequency graphs and box plots, and reading median, quartiles and percentiles. |
+| Statistics and probability | 4.3 Measures of central tendency and dispersion | both | Mean, median, mode, grouped estimates, quartiles, IQR, standard deviation and the effect of changing the data. |
+| Statistics and probability | 4.4 Correlation and the regression line | both | Scatter diagrams, Pearson's r, lines of best fit and the y on x regression line used for prediction. |
+| Statistics and probability | 4.5 Probability: language and expected occurrences | both | Trials, outcomes, sample spaces and events, theoretical and experimental probability, complements and expected counts. |
+| Statistics and probability | 4.6 Combined events and conditional probability | both | Venn, tree and sample-space diagrams, the addition rule, mutually exclusive and independent events, and conditional probability. |
+| Statistics and probability | 4.7 Discrete random variables | both | Probability distributions of discrete variables, the expected value and fair games. |
+| Statistics and probability | 4.8 The binomial distribution | both | When a binomial model fits, its probabilities with technology, and its mean and variance. |
+| Statistics and probability | 4.9 The normal distribution | both | Properties of the normal curve, probabilities and inverse calculations with technology, in context. |
+| Statistics and probability | 4.10 Spearman's rank correlation | both | Ranking data, Spearman's coefficient with technology, and when Spearman's or Pearson's is the better measure. |
+| Statistics and probability | 4.11 Hypothesis testing: chi-squared and t-tests | both | Null and alternative hypotheses, significance and p-values, chi-squared tests for independence and goodness of fit, and the two-sample t-test. |
+| Calculus | 5.1 Limits and the derivative as a rate of change | both | The derivative as the limit of secant gradients, read as a gradient function and as a rate of change. |
+| Calculus | 5.2 Increasing and decreasing functions | both | The sign of f'(x) tells where a function increases or decreases, read from graphs and in context. |
+| Calculus | 5.3 Differentiating polynomials and integer powers | both | Differentiate ax^n for integer n, term by term, and find gradients at points. |
+| Calculus | 5.4 Tangents and normals | both | Equations of tangents and normals at a point, by hand and with technology. |
+| Calculus | 5.5 Introduction to integration | both | Anti-differentiation of ax^n, boundary conditions, and definite integrals with technology for areas. |
+| Calculus | 5.6 Stationary points and local extrema | both | Solve f'(x) = 0 to find local maxima and minima and classify them. |
+| Calculus | 5.7 Optimisation in context | both | Write a quantity as a function of one variable, then find and justify its maximum or minimum in context. |
+| Calculus | 5.8 The trapezoidal rule | both | Approximate areas with trapezia from a function or a table of values, and judge over- or under-estimates. |
+
+### Skills map
+
+- Modelling the real world: Choosing a model; Fitting with technology; Testing and refining; Limits of a model
+- Statistical thinking: Designing data collection; Describing data; Inference and tests; Association, not causation
+- Technology and the GDC: Graphing and solving; Statistics and probability tools; Finance and matrices; Numerical calculus; Accuracy and reading the screen
+- Interpreting results in context: Answers with units and accuracy; Conclusions in context; Checking reasonableness
+- Networks and discrete thinking: Modelling with graphs; Algorithms step by step; Matrices for discrete systems; Spatial division
+- Calculus in context: Rates of change; Accumulation; Optimisation; Differential equations
+- Mathematical communication: Notation and language; Showing method; Diagrams and graphs; Justification
+- Problem solving in unfamiliar situations: Breaking a problem down; Linking topics; Extended investigations; Checking and alternatives
+
+### Timed mocks, tests and papers (60)
+
+- SL Mock 1 · Paper 1, 90 minutes: Standard set. Paper 1, calculator, 80 marks: short questions only.
+- SL Mock 1 · Paper 2, 90 minutes: Standard set. Paper 2, calculator, 80 marks: long questions only.
+- SL Mock 2 · Paper 1, 90 minutes: Standard set. Paper 1, calculator, 80 marks: short questions only.
+- SL Mock 2 · Paper 2, 90 minutes: Standard set. Paper 2, calculator, 80 marks: long questions only.
+- SL Mock 3 · Paper 1, 90 minutes: Standard set. Paper 1, calculator, 80 marks: short questions only.
+- SL Mock 3 · Paper 2, 90 minutes: Standard set. Paper 2, calculator, 80 marks: long questions only.
+- SL Mock 4 · Paper 1, 90 minutes: Standard set. Paper 1, calculator, 80 marks: short questions only.
+- SL Mock 4 · Paper 2, 90 minutes: Standard set. Paper 2, calculator, 80 marks: long questions only.
+- SL Mock 5 · Paper 1, 90 minutes: Standard set. Paper 1, calculator, 80 marks: short questions only.
+- SL Mock 5 · Paper 2, 90 minutes: Standard set. Paper 2, calculator, 80 marks: long questions only.
+- SL Mock 6 · Paper 1, 90 minutes: Standard set. Paper 1, calculator, 80 marks: short questions only.
+- SL Mock 6 · Paper 2, 90 minutes: Standard set. Paper 2, calculator, 80 marks: long questions only.
+- SL Mock 7 · Paper 1, 90 minutes: Standard set. Paper 1, calculator, 80 marks: short questions only.
+- SL Mock 7 · Paper 2, 90 minutes: Standard set. Paper 2, calculator, 80 marks: long questions only.
+- SL Mock 8 · Paper 1, 90 minutes: Standard set. Paper 1, calculator, 80 marks: short questions only.
+- SL Mock 8 · Paper 2, 90 minutes: Standard set. Paper 2, calculator, 80 marks: long questions only.
+- SL Mock 9 · Paper 1, 90 minutes: Standard set. Paper 1, calculator, 80 marks: short questions only.
+- SL Mock 9 · Paper 2, 90 minutes: Standard set. Paper 2, calculator, 80 marks: long questions only.
+- SL Mock 10 · Paper 1, 90 minutes: Standard set. Paper 1, calculator, 80 marks: short questions only.
+- SL Mock 10 · Paper 2, 90 minutes: Standard set. Paper 2, calculator, 80 marks: long questions only.
+- SL Mock 11 · Paper 1, 90 minutes: Hard set. Paper 1, calculator, 80 marks: short questions only.
+- SL Mock 11 · Paper 2, 90 minutes: Hard set. Paper 2, calculator, 80 marks: long questions only.
+- SL Mock 12 · Paper 1, 90 minutes: Hard set. Paper 1, calculator, 80 marks: short questions only.
+- SL Mock 12 · Paper 2, 90 minutes: Hard set. Paper 2, calculator, 80 marks: long questions only.
+- SL Mock 13 · Paper 1, 90 minutes: Hard set. Paper 1, calculator, 80 marks: short questions only.
+- SL Mock 13 · Paper 2, 90 minutes: Hard set. Paper 2, calculator, 80 marks: long questions only.
+- SL Mock 14 · Paper 1, 90 minutes: Hard set. Paper 1, calculator, 80 marks: short questions only.
+- SL Mock 14 · Paper 2, 90 minutes: Hard set. Paper 2, calculator, 80 marks: long questions only.
+- SL Mock 15 · Paper 1, 90 minutes: Hard set. Paper 1, calculator, 80 marks: short questions only.
+- SL Mock 15 · Paper 2, 90 minutes: Hard set. Paper 2, calculator, 80 marks: long questions only.
+- SL Mock 16 · Paper 1, 90 minutes: Hard set. Paper 1, calculator, 80 marks: short questions only.
+- SL Mock 16 · Paper 2, 90 minutes: Hard set. Paper 2, calculator, 80 marks: long questions only.
+- SL Mock 17 · Paper 1, 90 minutes: Hard set. Paper 1, calculator, 80 marks: short questions only.
+- SL Mock 17 · Paper 2, 90 minutes: Hard set. Paper 2, calculator, 80 marks: long questions only.
+- SL Mock 18 · Paper 1, 90 minutes: Hard set. Paper 1, calculator, 80 marks: short questions only.
+- SL Mock 18 · Paper 2, 90 minutes: Hard set. Paper 2, calculator, 80 marks: long questions only.
+- SL Mock 19 · Paper 1, 90 minutes: Hard set. Paper 1, calculator, 80 marks: short questions only.
+- SL Mock 19 · Paper 2, 90 minutes: Hard set. Paper 2, calculator, 80 marks: long questions only.
+- SL Mock 20 · Paper 1, 90 minutes: Hard set. Paper 1, calculator, 80 marks: short questions only.
+- SL Mock 20 · Paper 2, 90 minutes: Hard set. Paper 2, calculator, 80 marks: long questions only.
+- SL Mock 21 · Paper 1, 90 minutes: Final run set. Paper 1, calculator, 80 marks: short questions only.
+- SL Mock 21 · Paper 2, 90 minutes: Final run set. Paper 2, calculator, 80 marks: long questions only.
+- SL Mock 22 · Paper 1, 90 minutes: Final run set. Paper 1, calculator, 80 marks: short questions only.
+- SL Mock 22 · Paper 2, 90 minutes: Final run set. Paper 2, calculator, 80 marks: long questions only.
+- SL Mock 23 · Paper 1, 90 minutes: Final run set. Paper 1, calculator, 80 marks: short questions only.
+- SL Mock 23 · Paper 2, 90 minutes: Final run set. Paper 2, calculator, 80 marks: long questions only.
+- SL Mock 24 · Paper 1, 90 minutes: Final run set. Paper 1, calculator, 80 marks: short questions only.
+- SL Mock 24 · Paper 2, 90 minutes: Final run set. Paper 2, calculator, 80 marks: long questions only.
+- SL Mock 25 · Paper 1, 90 minutes: Final run set. Paper 1, calculator, 80 marks: short questions only.
+- SL Mock 25 · Paper 2, 90 minutes: Final run set. Paper 2, calculator, 80 marks: long questions only.
+- SL Level Up 1 · Paper 1, 90 minutes, Level up paper: Harder than the real exam. Paper 1, calculator, 80 marks: short questions only.
+- SL Level Up 1 · Paper 2, 90 minutes, Level up paper: Harder than the real exam. Paper 2, calculator, 80 marks: long questions only.
+- SL Level Up 2 · Paper 1, 90 minutes, Level up paper: Harder than the real exam. Paper 1, calculator, 80 marks: short questions only.
+- SL Level Up 2 · Paper 2, 90 minutes, Level up paper: Harder than the real exam. Paper 2, calculator, 80 marks: long questions only.
+- SL Level Up 3 · Paper 1, 90 minutes, Level up paper: Harder than the real exam. Paper 1, calculator, 80 marks: short questions only.
+- SL Level Up 3 · Paper 2, 90 minutes, Level up paper: Harder than the real exam. Paper 2, calculator, 80 marks: long questions only.
+- SL Level Up 4 · Paper 1, 90 minutes, Level up paper: Harder than the real exam. Paper 1, calculator, 80 marks: short questions only.
+- SL Level Up 4 · Paper 2, 90 minutes, Level up paper: Harder than the real exam. Paper 2, calculator, 80 marks: long questions only.
+- SL Level Up 5 · Paper 1, 90 minutes, Level up paper: Harder than the real exam. Paper 1, calculator, 80 marks: short questions only.
+- SL Level Up 5 · Paper 2, 90 minutes, Level up paper: Harder than the real exam. Paper 2, calculator, 80 marks: long questions only.

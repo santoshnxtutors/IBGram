@@ -169,7 +169,7 @@ Two rules keep a ladder honest. Move up only when you can do a rung's questions 
 
 Mastery takes one skill and tests it from six angles. You can choose by content, meaning a topic, or by skill, using a map of nine skill families: number sense, algebraic manipulation, equation solving, functions and graphs, patterns and generalising, spatial reasoning, statistical reasoning, communicating mathematics and modelling real life. Choosing by skill is the sharper tool when one slip follows you from topic to topic. A student who drops a negative sign while rearranging loses marks in linear equations, sequences and coordinate geometry alike; a rearranging set attacks the cause once instead of the symptoms three times.
 
-IB Gram names the six angles in its standalone quadratics bank: know it, do it, reverse it, spot the error, explain it and use it. Here they are applied to reverse percentages.
+IB Gram names the six angles of its 360° mastery sets: know it, do it, reverse it, spot the error, explain it and use it. Here they are applied to reverse percentages.
 
 | Angle | Question | Answer |
 |---|---|---|
@@ -314,8 +314,8 @@ Some students do not need any of this, and it is better to say so plainly:
 - Standard-tier students do not need the Extended products, because eight of the 26 topics sit outside their course.
 - A Year 5 student whose Year 4 maths is secure does not need the two-year course.
 - Students in MYP 1 to 3 should wait, since the suites begin at Year 4.
-- Anyone following Cambridge IGCSE rather than the MYP needs different material; IB Gram's [IGCSE pages](/igcse/) and the IGCSE resources on the Resources shelf are built for that course.
-- A student whose only trouble is quadratics can start with the 34-question quadratics bank, covered in [MYP quadratics questions](/blog/myp-quadratics-questions/).
+- Anyone following Cambridge IGCSE rather than the MYP needs different material; IB Gram's [IGCSE pages](/igcse/) cover that course, and the Resources shelf does not currently hold IGCSE practice.
+- A student whose only trouble is quadratics can start with the worked examples and four-week routine in [MYP quadratics questions](/blog/myp-quadratics-questions/) before buying anything.
 - A family that wants every IB Gram resource could compare the [All-Access Pass](/resources/all-access-pass/), which opens everything for 12 months, including resources published during that time.
 
 IB Gram is an independent platform and is not affiliated with the International Baccalaureate, Cambridge International Education or Pearson. The suites are written to the published MYP criteria; the IB does not supply or review them.
@@ -389,7 +389,7 @@ This page is the map. Each guide below takes one part of it further, with its ow
 - [MYP Standard maths practice](/blog/myp-standard-maths-practice/): the Standard tier across both years, its tests, mocks and Level up papers, and moving up to Extended.
 - [MYP maths mock exams](/blog/myp-maths-mock-exam/): when to sit each 120-minute mock, the Year 4 tests and the B and D set, with a review routine.
 - [MYP algebra questions](/blog/myp-algebra-questions/): worked practice from expressions to rational functions.
-- [MYP quadratics questions](/blog/myp-quadratics-questions/): factorising, the formula, completing the square and the standalone quadratics bank.
+- [MYP quadratics questions](/blog/myp-quadratics-questions/): factorising, the formula, completing the square and where quadratics sits in the Extended courses.
 - [MYP trigonometry questions](/blog/myp-trigonometry-questions/): Pythagoras to vectors, with the geometry slips that cost marks.
 - [MYP probability questions](/blog/myp-probability-questions/): averages, box plots, tree diagrams and conditional probability, worked.
 - [MYP 4 maths topics and tests](/blog/myp-4-maths-topics-and-tests/): the Year 4 topics branch by branch and the three end-of-year tests.
@@ -456,4 +456,4 @@ By guarding the routine rather than teaching the content. Check that sessions ha
 2. Confirm your tier and year with your maths teacher, then choose a product from the decision table above.
 3. Put three practice slots in next week's calendar and follow the week-one plan.
 
-If you are starting MYP 4 on the Extended path, the [MYP 4–5 Extended Mathematics complete course](/resources/myp-extended-maths-4-5/) opens all 26 topics, the four practice modes and every timed paper for 24 months, and its page shows the current price in your currency. The Standard and single-year suites, the science courses and the DP and IGCSE resources are all on the [IB Gram Resources shelf](/resources/).
+If you are starting MYP 4 on the Extended path, the [MYP 4–5 Extended Mathematics complete course](/resources/myp-extended-maths-4-5/) opens all 26 topics, the four practice modes and every timed paper for 24 months, and its page shows the current price in your currency. The Standard and single-year suites, the science courses and the DP Maths courses are all on the [IB Gram Resources shelf](/resources/).

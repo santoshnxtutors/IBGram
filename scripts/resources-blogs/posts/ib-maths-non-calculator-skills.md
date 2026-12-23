@@ -383,30 +383,28 @@ Closed intervals | Both end points tested in every trig equation
 Error log | Your two most frequent traps named, with their fixes
 :::
 
-## IB Gram's calculator-free practice: the AA SL mock and the algebra test
+## IB Gram's calculator-free practice: the DP Maths AA SL course
 
-Two IB Gram products fit this skill at different stages. Both are sat without a calculator from the first question to the last.
+IB Gram's [DP Maths AA SL course](/resources/dp-maths-aa-sl/) fits this skill at two stages. It covers Analysis and Approaches SL across both years of the Diploma, so the same course serves the daily drills while topics are being taught and the full rehearsal once the syllabus is done.
 
-The [IB Maths AA SL Mock Paper 1 (No Calculator)](/resources/ib-maths-aa-sl-mock-paper-1/) is a complete, original Paper 1: nine questions, 80 marks, 1 hour 30 minutes. Section A holds six short-response questions worth 40 marks that climb in difficulty, and Section B holds three extended-response questions worth 40 marks that open with routine steps and finish on demanding "hence" parts. All five syllabus topics appear, with calculus and functions carrying the most marks, and every answer is designed to come out by hand as a fraction, a surd, a multiple of π or a logarithm. Its outline takes in arithmetic series and the geometric sum to infinity, the binomial expansion, composite and inverse functions, logarithms and exponentials, quadratics and the discriminant, the cosine rule and triangle area, double-angle trig equations, conditional probability and expected value, the product, chain and quotient rules, tangents and normals, and kinematics with definite integrals.
+Early on, the topic practice is the part to use. There is a question bank on every syllabus statement, a practice ladder of five rungs for each topic and 360° mastery sets that come at each skill from six angles. Work the number and algebra topics by hand, with the calculator out of the room, and use the ladders to find where surds, logarithms or exact trig values start to slip. Final answers are marked automatically as numbers or algebraic expressions, some parts are self-marked against the scheme, and every question has a worked solution.
 
-When you submit, final answers are marked at once. You can then claim the method marks your working earned against IB-style mark-scheme lines, read a worked solution for every part and see your score by topic, which tells you where the next fortnight should go. Some answers are typed in as numbers or algebraic expressions, and others you mark yourself against the scheme. Access lasts 12 months.
+Later, the timed mocks take over. Each set includes a Paper 1 of 90 minutes and 80 marks with no calculator, short questions first and longer ones after, which is the rehearsal this guide builds towards, and a Paper 2 of the same length with a calculator, for which the course has an on-screen graphing calculator. More mock sets are being added, at no extra cost. After a mock you can claim the method marks your working earned against IB-style scheme lines and read the worked solution beside your own.
 
-The [Algebra Practice Test](/resources/ib-igcse-algebra-practice-test/) is smaller and earlier: ten original questions, 40 marks, 45 minutes, written for IGCSE Extended and Higher students, MYP 4–5 students and those starting DP SL. It climbs from a warm-up to a six-mark problem set in context, through expanding and factorising, linear and simultaneous equations, indices, rearranging formulae, quadratic equations, inequalities and algebraic fractions, with numbers chosen to work by hand. The marker reads answers as you would write them (x = 6 or x = −7, 7/3, 2√3, a ± b) and takes any equivalent form of an expression, provided a factorised answer is written as a product and an expanded one has no brackets left. Answers are typed as numbers or expressions, with some multiple choice. Each part has a step-by-step solution and IB-style scheme lines, wrong final answers can still collect the method marks you claim, and you finish with a score for each of its eight topics. Access lasts 12 months.
-
-| Feature | AA SL Mock Paper 1 | Algebra Practice Test |
+| Stage | Part of the course | What it trains |
 | --- | --- | --- |
-| Best moment to use it | After the whole course, under timed conditions | Before or early in DP SL, or during IGCSE and MYP 4–5 |
-| Size | 9 questions, 80 marks, 90 minutes | 10 questions, 40 marks, 45 minutes |
-| Calculator | None for any question | None for any question |
-| Coverage | All five AA topics, weighted to calculus and functions | Eight algebra topics, warm-up to a problem in context |
-| Exact forms in the answers | Fractions, surds, multiples of π, logarithms | Fractions, surds, ± pairs of roots |
-| Feedback | Instant final-answer marks, claimable method marks, worked solutions, topic scores | Instant marks, claimable method marks, step-by-step solutions, topic scores |
-| Access | 12 months | 12 months |
-| Skip it if | You have not finished the syllabus yet | Your algebra is already fast and accurate by hand |
+| While the course is taught | Question bank on every syllabus statement | Each exact form in isolation, topic by topic |
+| While the course is taught | Five-rung practice ladder per topic | Fluency that holds as the questions get harder |
+| Any time | 360° mastery, six angles per skill | The same idea asked in unfamiliar ways |
+| After most of the course | Paper 1 mocks: 90 minutes, 80 marks, no calculator | Exact values and checking under full time pressure |
+| After most of the course | Paper 2 mocks: 90 minutes, 80 marks, calculator | The other paper, not this skill |
+| Throughout | Automatic final-answer marking, IB-style scheme lines, worked solutions | Finding the faulty line the same day |
+| Access | Two school years (24 months) | Both DP years on one purchase |
+| Skip it if | You take AI | Your school already sets more unseen Paper 1s than you can review |
 
-Not everyone needs either. An Applications and interpretation student never sits a calculator-free paper. An AA student who already scores consistently on calculator-free school papers may get more from the official past papers their teacher sets. A student who has not covered the course will waste the mock by sitting it early, because its value is as an unseen rehearsal.
+Not everyone needs it. An Applications and interpretation student never sits a calculator-free paper and should look at the [AI SL](/resources/dp-maths-ai-sl/) or [AI HL](/resources/dp-maths-ai-hl/) course instead. AA HL students sit a longer Paper 1 with extra content, and the [AA HL course](/resources/dp-maths-aa-hl/) is the one with HL mocks. An AA SL student who already scores consistently on calculator-free school papers may get more from the official past papers their teacher sets.
 
-Every question in both products is original, written by IB Gram tutors in the style of the current guide. None is an IB past paper, and the scheme lines are IB-style rather than official IB mark schemes. Keep sitting the official past papers your school provides as well, because the two do different jobs: past papers show you real exam wording, and an unseen original paper with instant marking shows you what still breaks under time. No mock can guarantee a 7. The product page shows the current price in your currency. IB Gram is an independent platform and is not affiliated with the International Baccalaureate, Cambridge International Education or Pearson.
+Every question in the course is original, written by IB Gram tutors in the style of the current guide. None is an IB past paper, and the scheme lines are IB-style rather than official IB mark schemes. Keep sitting the official past papers your school provides as well, because the two do different jobs: past papers show you real exam wording, and an unseen original paper with instant marking shows you what still breaks under time. No mock can guarantee a 7. The product page shows the current price in your currency. IB Gram is an independent platform and is not affiliated with the International Baccalaureate, Cambridge International Education or Pearson.
 
 ## Where this guide fits with the rest of your revision
 
@@ -453,21 +451,21 @@ Yes, because the exact-value technique is identical at HL. HL Paper 1 is also ca
 
 Not for your exam papers, because AI allows the GDC in every paper under the current guides. Number sense still pays: it is how you spot a calculator answer that cannot be right, such as a negative variance or a probability of 1.4. If you are still choosing between AA and AI, the calculator-free paper is one real difference to weigh, and [the IGCSE to IB DP transition guide](/blog/from-igcse-mathematics-to-ib-dp-building-a-strong-foundation/) sets out that choice in more detail.
 
-### Is the mock worth buying if I do not have a tutor?
+### Is the course worth buying if I do not have a tutor?
 
-It can be, if you act on the feedback. The mock marks final answers instantly, lets you claim the method marks your working earned and shows a worked solution for every part, which covers the review most students skip when they mark themselves. What it cannot do is watch you work and spot a habit, such as dropping signs under time pressure. If your scores stay flat across two or three timed papers, that is the point where a person helps.
+It can be, if you act on the feedback. Final answers are marked instantly, you can claim the method marks your working earned, and every question has a worked solution, which covers the review most students skip when they mark themselves. What it cannot do is watch you work and spot a habit, such as dropping signs under time pressure. If your scores stay flat across two or three timed papers, that is the point where a person helps.
 
-### Does the mock replace the past papers my school gives me?
+### Do the course mocks replace the past papers my school gives me?
 
-No, it does a different job. Its questions are original, so it gives you an unseen paper with instant marking and topic scores. The official past papers your school provides show you real exam wording and the range of question styles across sessions. Use both: past papers for familiarity with the exam, and the mock as an unseen rehearsal you can review the same day.
+No, they do a different job. Their questions are original, so they give you unseen papers with instant marking. The official past papers your school provides show you real exam wording and the range of question styles across sessions. Use both: past papers for familiarity with the exam, and an original mock as an unseen rehearsal you can review the same day.
 
 ### I did Standard maths in MYP. Can I cope with the non-calculator paper?
 
-Yes, with some bridging work. Calculator-free skill depends on algebra and arithmetic habits more than on which MYP course you took, though some AA topics may be new if your school's Standard course left them out. Ask your DP teacher which ones, start with the algebra practice test to find gaps, then follow the four-week plan above. [MYP standard maths practice](/blog/myp-standard-maths-practice/) is a good place to check your foundations first.
+Yes, with some bridging work. Calculator-free skill depends on algebra and arithmetic habits more than on which MYP course you took, though some AA topics may be new if your school's Standard course left them out. Ask your DP teacher which ones, start with a timed set of algebra questions done by hand to find gaps, then follow the four-week plan above. [MYP standard maths practice](/blog/myp-standard-maths-practice/) is a good place to check your foundations first.
 
-### Can I keep using the products after my exam?
+### How long does access to the course last?
 
-Access to each product lasts 12 months, so it does not stop on exam day. That is useful if you resit, or if you sat the mock early and want to return to its worked solutions before the real paper. The product page shows the current price in your currency.
+Two school years (24 months) from purchase, so it does not stop on exam day. Bought early in DP1, it covers the topic drills in both years and the mocks before the exams; bought in DP2, it leaves time to return to worked solutions if you resit. The product page shows the current price in your currency.
 
 ### How much time should checking take?
 
@@ -476,7 +474,7 @@ About a minute for a multi-mark part, and a few seconds for a one-mark part. Spe
 ## Next steps
 
 1. Tonight, draw the two special triangles from memory, fill in the exact-value table and compare it with the one above.
-2. This week, sit the [algebra practice test](/resources/ib-igcse-algebra-practice-test/) without a calculator and tally every slip against the traps table.
-3. Once the course is covered, sit the [AA SL Mock Paper 1](/resources/ib-maths-aa-sl-mock-paper-1/) in 90 minutes, claim the method marks your working earned, and give the next fortnight to your two weakest topics.
+2. This week, do a timed 45-minute set of algebra questions without a calculator and tally every slip against the traps table.
+3. Once the course is covered, sit a full unseen Paper 1 in 90 minutes, claim the method marks your working earned, and give the next fortnight to your two weakest topics.
 
-Calculator-free marks come from habits that a few weeks of daily drills can build. When you want to know whether your IB maths non calculator habits hold for a full 90 minutes, the [IB Maths AA SL Mock Paper 1](/resources/ib-maths-aa-sl-mock-paper-1/) is a complete rehearsal with exact answers throughout, and the [Resources shelf](/resources/) has the rest of IB Gram's original practice for MYP, IGCSE and the Diploma.
+Calculator-free marks come from habits that a few weeks of daily drills can build. When you want to know whether your IB maths non calculator habits hold for a full 90 minutes, the Paper 1 mocks in the [DP Maths AA SL course](/resources/dp-maths-aa-sl/) are complete rehearsals, and the [Resources shelf](/resources/) has the rest of IB Gram's original practice for MYP and the Diploma.

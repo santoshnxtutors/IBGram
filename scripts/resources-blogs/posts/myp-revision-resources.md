@@ -146,7 +146,7 @@ The final value, 9.8, is the least important part of that answer. A resource tha
 
 ## The IB Gram MYP shelf, side by side
 
-IB Gram is an independent tutoring platform and is not affiliated with the International Baccalaureate, Cambridge International Education or Pearson. Its MYP shelf covers four subjects across MYP 4 and MYP 5, namely mathematics at Standard or Extended level, biology, chemistry and physics, and sells them in four shapes: single-subject suites, Sciences bundles, Complete bundles and an all-access pass. Two smaller maths products sit beside them: a [quadratics question bank](/resources/myp-maths-quadratics-question-bank/) for Extended students and a 45-minute [algebra practice test](/resources/ib-igcse-algebra-practice-test/) that MYP 4-5, IGCSE and early DP students share.
+IB Gram is an independent tutoring platform and is not affiliated with the International Baccalaureate, Cambridge International Education or Pearson. Its MYP shelf covers four subjects across MYP 4 and MYP 5, namely mathematics at Standard or Extended level, biology, chemistry and physics, and sells them in four shapes: single-subject suites, Sciences bundles, Complete bundles and an all-access pass. For students moving on, the same shelf also holds two-year DP Maths courses, such as [DP Maths AA SL](/resources/dp-maths-aa-sl/), in Analysis and Approaches and in Applications and Interpretation at SL and HL.
 
 Whichever shape you buy, the course inside is the same. Each one has a topic question bank with worked solutions, a five-rung practice ladder for every topic, 360° mastery sets that test each skill from six angles, and timed papers in an exam room modelled on the on-screen eAssessment. Answers given as numbers, algebraic expressions, multiple-choice options or chemical equations are marked automatically; longer answers are self-marked against scheme lines. Physics builds its investigations on simulated experiments, chemistry gives investigation practice with simulated data, and biology and chemistry add real-world issue tasks with level-style schemes. Every question is original, written by IB Gram tutors in the style of the current guides, worked in full and tagged by criterion. None of it is an IB past paper, and the schemes are IB Gram's own, not official mark schemes.
 
@@ -161,7 +161,7 @@ Whichever shape you buy, the course inside is the same. Each one has a topic que
 | [MYP 4 and 5 Sciences](/resources/myp-sciences-4-5/) | The three science courses for both years | 24 months | 6,200+ |
 | [Complete MYP 4](/resources/myp-complete-4/) and [Complete MYP 5](/resources/myp-complete-5/) | Extended maths plus the three sciences for one year | 12 months | 4,700+ and 4,600+ |
 | [Complete MYP 4 and 5](/resources/myp-complete-4-5/) | Extended maths plus the three sciences for both years | 24 months | 9,400+ |
-| [All-access pass](/resources/all-access-pass/) | Every IB Gram resource across MYP, DP and IGCSE, plus anything published during the pass | 365 days, no automatic renewal | The whole library |
+| [All-access pass](/resources/all-access-pass/) | Every resource on the IB Gram shelf, plus anything published during the pass | 365 days, no automatic renewal | The whole library |
 
 Every bundle is assembled from the same courses you can buy one at a time. The Complete MYP 4 and 5 bundle, for instance, opens the two-year Extended maths, biology, chemistry and physics courses under one login with one renewal date. A bigger number on a bundle means more subjects or more years, not a different kind of question.
 
@@ -247,11 +247,11 @@ There is no separate integrated sciences product. A student entered for integrat
 
 ## When does the all-access pass make sense?
 
-When you want every resource open at once for 12 months, including anything published during that year, and would rather make one payment than several. It is a convenience, not a discount. For MYP maths and sciences a bundle fits better, and a bundle plus the few singles you need, such as a DP mock, the Maths IA toolkit or the revision planner, can cost much less than the pass, so compare the prices on the product pages first.
+When you want every resource open at once for 12 months, including anything published during that year, and would rather make one payment than several. It is a convenience, not a discount. For MYP maths and sciences a bundle fits better, and a bundle plus the one extra course you need, such as a DP Maths course, can cost much less than the pass, so compare the prices on the product pages first.
 
-The [all-access pass](/resources/all-access-pass/) opens every IB Gram resource for 365 days from purchase: every mock paper, practice test and question bank across the DP, MYP and Cambridge IGCSE, the [IB Maths IA toolkit](/resources/ib-maths-ia-toolkit/), the [IB and IGCSE revision planner](/resources/ib-igcse-revision-planner/), and anything published while the pass is active. It is a single payment, and nothing renews automatically.
+The [all-access pass](/resources/all-access-pass/) opens every resource on the IB Gram shelf for 365 days from purchase, with each course's question bank, practice and mock papers, and anything published while the pass is active; its page lists exactly what that covers today. It is a single payment, and nothing renews automatically.
 
-A Year 5 student who starts the Diploma within the year might want DP maths practice and the IA toolkit open during DP1 as well as the MYP shelf; price the Year 5 bundle plus those singles against the pass before choosing. The toolkit explains how the exploration is marked and checks a plan; it never writes the exploration, and no IB Gram tutor will. The planner builds a week-by-week plan from the first exam date, the subjects and the weekly hours, and works for MYP eAssessment as well as DP and IGCSE dates; it is sold on its own too.
+A Year 5 student who starts the Diploma within the year might want DP maths practice open during DP1 as well as the MYP shelf; price the Year 5 bundle plus the DP Maths course for their subject and level against the pass before choosing. The DP Maths courses run for two school years on their own, which matches the length of the Diploma. They teach and test the exam content; nothing on IB Gram writes the maths exploration, and no IB Gram tutor will.
 
 The pass is the wrong buy for a Year 4 student planning two years ahead: it lasts 12 months and would have to be bought twice, where a two-year bundle runs for 24. A single-subject need is also better met by a single suite. For the next stage, IB Gram's [Diploma Programme page](/programmes/dp/) covers DP tutoring.
 
@@ -268,7 +268,7 @@ Find the row closest to your situation. If two rows fit, take the narrower kit a
 | Standard maths, all three sciences | A Sciences bundle plus the matching Standard suite | Complete bundles carry Extended maths | Complete bundles |
 | One weak subject, everything else fine | That subject's suite for the year | A narrow need deserves a narrow purchase | Bundles and the pass |
 | Entered for integrated sciences | The Sciences bundle for the year | All three disciplines in one place | A single science suite |
-| Year 5, starting the Diploma within the year | [Complete MYP 5](/resources/myp-complete-5/) plus the DP singles you need, or the [all-access pass](/resources/all-access-pass/) for everything at once | The bundle covers Year 5; the DP mock, the IA toolkit and the planner are sold singly | Paying for resources you will not open |
+| Year 5, starting the Diploma within the year | [Complete MYP 5](/resources/myp-complete-5/) plus the DP Maths course you will need, or the [all-access pass](/resources/all-access-pass/) for everything at once | The bundle covers Year 5; each DP Maths course is sold on its own, with two school years of access | Paying for resources you will not open |
 | School does not register students for eAssessment | The weakest subject's suite for the year | School-based grading uses the same four criteria | Assuming practice papers are pointless |
 
 Some students need none of this. A student scoring 7s across all four criteria, with a steady supply of school papers and teacher feedback, should spend the money elsewhere. So should one whose real problem is organisation, sleep or attendance rather than practice; more questions will not fix that. If you are unsure which camp you are in, the free steps below settle it in an evening.
@@ -385,7 +385,7 @@ No. It is one payment for 365 days of access, and nothing renews when it ends. I
 
 ### Should we buy the Complete bundle or the all-access pass?
 
-Choose by scope and by length, then compare the prices on the two product pages. The Complete MYP 4 and 5 bundle opens Extended maths and the three sciences for 24 months; the pass opens everything, including DP and IGCSE resources, for 12. A family planning two MYP years gets more months from the bundle. A family that wants MYP and DP material open in the same year gets more scope from the pass, though the bundle plus the DP singles it needs may cost less.
+Choose by scope and by length, then compare the prices on the two product pages. The Complete MYP 4 and 5 bundle opens Extended maths and the three sciences for 24 months; the pass opens every resource on the shelf for 12. A family planning two MYP years gets more months from the bundle. A family that wants MYP and DP material open in the same year may get more scope from the pass, though the bundle plus the one DP Maths course it needs may cost less.
 
 ### Are there IB Gram resources for English, individuals and societies or languages?
 

@@ -22,13 +22,13 @@ A revision timetable tells you when you will study. An IGCSE revision planner al
 
 The difference shows up in the middle weeks. A timetable entry that says "Tuesday, 5 to 7 pm: chemistry" leaves the hardest decision of the evening to someone who has just finished a school day. A planner entry that says "Chemistry: moles and concentration, eight mixed questions, mark against the scheme, log each error" has already made that decision. You sit down and start.
 
-There is a second difference. Timetables are usually drawn once, on a blank grid, and never redrawn. A planner is built from inputs, so the same method works whether you have twenty weeks or seven, six subjects or eleven. IB Gram's [IB and IGCSE Revision Planner](/resources/ib-igcse-revision-planner/) works this way: you give it your first exam date, your subjects and your weekly hours, and it splits the weeks into four phases, with tasks listed by subject and topic that you tick off as you go.
+There is a second difference. Timetables are usually drawn once, on a blank grid, and never redrawn. A planner is built from inputs, so the same method works whether you have twenty weeks or seven, six subjects or eleven. The method in this guide works this way: you start from your first exam date, your subjects and your weekly hours, split the weeks into four phases, and list tasks by subject and topic that you tick off as you go. A paper grid or a simple spreadsheet is enough to hold it.
 
-:::stats The IB Gram planner in four numbers
+:::stats An IGCSE revision planner in four numbers
 3 | Inputs: first exam date, subjects, weekly hours
 4 | Phases, from closing gaps to final review
-8 | Cambridge IGCSE subjects with syllabus topic lists
-12 | Months of access
+7 | Steps to set the plan up
+5 | Boxes for sorting every lost mark
 :::
 
 ## Which IGCSE series are you planning for?
@@ -65,7 +65,7 @@ The plan should end at the first paper rather than the last, because every phase
 
 Know your tier in every subject that has one, because Core and Extended are different papers. In Cambridge IGCSE Mathematics (0580), Extended candidates sit Paper 2 (non-calculator) and Paper 4 (calculator), each 2 hours and 100 marks, and are graded A* to E. Core candidates sit Papers 1 and 3, each 1 hour 30 minutes and 80 marks, with Paper 1 non-calculator, and are graded C to G. A plan built around the wrong tier rehearses the wrong papers.
 
-Students often leave out the subject they feel safe in, to give its hours to the frightening ones. Resist that. A safe subject that sees no timed paper for twelve weeks does not forget its content; it loses speed and technique, which is enough to cost a grade. It needs fewer hours, not zero. If a subject you sit is not on a planner's list (the IB Gram planner has topic lists for eight Cambridge IGCSE subjects; check the product page for which), take that subject's hours out of the weekly figure and plan it by hand.
+Students often leave out the subject they feel safe in, to give its hours to the frightening ones. Resist that. A safe subject that sees no timed paper for twelve weeks does not forget its content; it loses speed and technique, which is enough to cost a grade. It needs fewer hours, not zero. If a subject runs on a fixed school programme you must follow anyway, take its hours out of the weekly figure and keep a fixed slot for it beside the plan.
 
 ### The hours: the honest number
 
@@ -108,7 +108,7 @@ Step 7 is the one people drop first, and it is the one that keeps the other six 
 
 ## The four phases, and what each looks like for IGCSE
 
-The planner splits your weeks into four phases. The names are simple. Doing each one properly is not, so here is what good work looks like in each phase, with IGCSE examples.
+A planner splits your weeks into four phases. The names are simple. Doing each one properly is not, so here is what good work looks like in each phase, with IGCSE examples.
 
 :::steps The four phases between now and your first paper
 Close gaps | Find weak topics and fix them one at a time
@@ -176,7 +176,7 @@ Review every mock the same way. Sort each lost mark into one of five boxes: did 
 
 Phase 4 is short by design. It holds one-page summaries of each topic, the format of every paper you sit (length, marks, sections, calculator rule, equipment) and the plan for exam days: route, kit, sleep, food. It does not hold new topics. A topic that is still red in the final week gets one honest attempt and is then left alone, because worrying at it costs more marks elsewhere than it can win back.
 
-The IB Gram planner includes an eight-point exam-week checklist for this stretch. Whatever list you use, read it a week before your first paper, not the night before.
+Write a short exam-week checklist for this stretch: equipment for each paper, the timetable with rooms and start times, the route, sleep and food. Whatever list you use, read it a week before your first paper, not the night before.
 
 ## Check your planning instincts
 
@@ -242,7 +242,7 @@ How long it runs | Always six weeks | However many weeks your first paper allows
 What it starts from | The same week one for everyone | Your first exam date, subjects and weekly hours
 How phases are sized | Fixed in advance | Split across the weeks you actually have
 How progress is tracked | However you choose | Tasks ticked off week by week
-Cost | Free to read on the blog | A paid resource; the product page shows the price
+Set-up effort | None: read it and follow it | An hour or so with a calendar and your syllabus lists
 Best when | About six weeks remain and your load is typical | You have more or fewer weeks, or an unusual mix
 :::
 
@@ -342,38 +342,36 @@ Economics needs exact definitions and analysis that runs as a chain: point, beca
 | No weekly review | A bad week is discovered a month late | Fifteen minutes at a fixed time, ticking and repairing |
 | New topics in the final week | Panic crowds out what you already know | One honest attempt, then leave it |
 
-## Fitting 0580 maths into the plan, and where the Paper 2 mock helps
+## Fitting 0580 maths into the plan
 
 Maths usually produces the longest Phase 1 list, and 0580 Extended has a particular trap: Paper 2 is a non-calculator paper, so arithmetic a calculator would hide (fractions, surds, standard form, estimation) is tested directly. That changes the phases. Each red topic in Phase 1 is fixed by hand first, even if Paper 4 will let you use a calculator for it later. Exam-style weeks in Phase 2 mix non-calculator and calculator questions, so the habit of written arithmetic never lapses. By Phase 3 you need full papers at 1.2 minutes per mark.
 
-That last need is where the [IGCSE Maths 0580 Paper 2 mock](/resources/igcse-maths-0580-paper-2-mock/) fits. It is a half-length paper in the style of 0580 Paper 2 (Extended): 50 marks in one hour, with no calculator, at the full paper's pace. An hour can be found on a school night, so a timed sitting stops being a weekend-only event. Its original questions run from short items to longer multi-part ones and between them touch all nine syllabus topic areas, taking in bounds, surds and indices, functions, circle theorems, the cosine rule, vectors, probability and statistics, with every number chosen to work by hand. Typed final answers are marked when you submit, with fractions, surds and answers in terms of π accepted, and some parts are self-marked against the scheme. Each part comes with M1, A1 and B1 scheme lines and a worked solution, and your score is broken down by topic.
+Full papers are hard to fit into school weeks, so split them. Half of a current-format Paper 2 from school, about 50 marks, takes one hour at the full paper's pace of 1.2 minutes per mark, and an hour can be found on a school night, so a timed sitting stops being a weekend-only event. Keep the calculator out of the room, mark the half against the official mark scheme the same day, and write a score for each topic area beside your error log.
 
-That topic breakdown is the feature a planner needs most. Whichever topic scores worst goes back into your Phase 1 routine the following week, and the loop between mocks and gap-fixing closes.
+That topic score is what a planner needs most. Whichever topic scores worst goes back into your Phase 1 routine the following week, and the loop between mocks and gap-fixing closes.
 
 For the methods themselves, other guides go deeper: [IGCSE 0580 Paper 2 practice](/blog/igcse-0580-paper-2-practice/) covers the paper and how to review a mock, [IGCSE maths non-calculator methods](/blog/igcse-maths-non-calculator/) covers working by hand, and [IGCSE algebra practice questions](/blog/igcse-algebra-practice-questions/) covers the algebra an Extended candidate must own. For a longer maths-only programme, the [12-week IGCSE Maths 0580 study plan](/blog/3-month-study-plan-for-igcse-maths-0580/) lays one out, and IB Gram's [IGCSE maths tutors](/igcse/subject/mathematics/) are there if a gap will not close on your own.
 
-## The IB Gram planner and 0580 mock: what you get, and who can skip them
+## Paper, spreadsheet or calendar: which planner format suits you?
 
-The [IB and IGCSE Revision Planner](/resources/ib-igcse-revision-planner/) builds a week-by-week plan from your first exam date, your subjects and the hours you can study each week. It splits the weeks into the four phases above and lists specific tasks for each week by subject and topic, which you tick off as you go. Its task lists draw on the syllabus topics of 24 subjects: 12 IB DP, 4 MYP 4-5 and 8 Cambridge IGCSE (check the product page for the IGCSE list). Eight weekly study habits and an eight-point exam-week checklist come with it. Because you enter your own date, it works for any Cambridge IGCSE series, and for IB sessions and MYP eAssessment too.
+The method matters more than the format, but the format decides whether you keep using it. Whatever you choose, it must show the whole runway at once, hold a task list for each week, and be quick to redraw when a week goes wrong.
 
-| At a glance | IB and IGCSE Revision Planner | IGCSE Maths 0580 Paper 2 Mock |
-|---|---|---|
-| What it is | A week-by-week plan to your first exam, built from your own inputs | A half-length, non-calculator mock in the style of 0580 Paper 2 (Extended) |
-| What is inside | Four phases; weekly tasks by subject and topic to tick off; topic lists for 8 IGCSE subjects among 24; eight study habits; an exam-week checklist | 50 marks in one hour; original questions across the nine topic areas; final answers marked on submission; M1, A1 and B1 scheme lines; worked solutions; score by topic |
-| Where it fits in your plan | From week one to your first paper | Phase 3, or as a checkpoint at the end of Phase 2 |
-| Access | 12 months | 12 months |
-| Suits | Students with more or fewer than six weeks, a heavy load, or a history of abandoned timetables | Extended candidates who need timed non-calculator practice in one-hour blocks |
-| Skip it if | Your school already gives you a dated plan you follow, or the fixed six-week plan fits your situation | You sit Core (Papers 1 and 3), or you have enough unused school past papers and the time to sit them |
+| Format | Strength | Weakness | Suits |
+|---|---|---|---|
+| Paper wall grid | Every week visible at a glance; ticking a box feels like progress | Redrawing after a lost week is slow and messy | Students who work at one desk and like a physical record |
+| Spreadsheet | Weeks, subjects and hours in columns; easy to move tasks and recount hours | Easy to over-engineer, and out of sight when the file is closed | Students with many subjects or an uneven runway |
+| Calendar app | Reminders arrive at the right time; school events sit beside revision slots | A slot says when, not what, unless you write the task into it | Students who already live by their phone calendar |
+| School-issued plan | Already dated around school mocks and deadlines | Same for every student, so weak topics need adding by hand | Students whose school sets a revision programme |
 
-Prices change and each buyer sees their own currency, so none is quoted here; each product page shows the current price in yours. Both resources are also included in the [All-Access Pass](/resources/all-access-pass/), which opens every IB Gram resource for 12 months. No planner can guarantee a grade. What a good one does is stop your best hours going to the wrong tasks.
+Build the subject topic lists from the current Cambridge syllabus for each of your subjects, which your teachers can give you, rather than from a generic list. No planner can guarantee a grade. What a good one does is stop your best hours going to the wrong tasks.
 
-Every question in IB Gram resources is original, written by IB Gram tutors in the style of the current syllabuses. None of it is taken from Cambridge past papers, and the scheme lines are not official mark schemes. Use both kinds of material: the official past papers your school provides show you the real thing, and original questions give you papers you have not seen before, which is what a timed mock needs. IB Gram is an independent platform and is not affiliated with Cambridge International Education, the International Baccalaureate or Pearson.
+The examples in this guide, including the twelve-week student and the sample tasks, are original, written by IB Gram tutors for illustration; none is taken from Cambridge material. Use the official past papers your school provides for the timed phases, because they show you the real thing. IB Gram is an independent platform and is not affiliated with Cambridge International Education, the International Baccalaureate or Pearson. IB Gram's paid [Resources shelf](/resources/) currently holds MYP and IB Diploma courses rather than IGCSE material, so an IGCSE plan draws its practice from school papers and your own topic sets.
 
 ## Related guides
 
-- [IGCSE 0580 Paper 2 practice](/blog/igcse-0580-paper-2-practice/): the non-calculator Extended paper, sitting the half-length mock and reviewing it afterwards.
+- [IGCSE 0580 Paper 2 practice](/blog/igcse-0580-paper-2-practice/): the non-calculator Extended paper, sitting it in half-length blocks and reviewing it afterwards.
 - [IGCSE maths non-calculator methods](/blog/igcse-maths-non-calculator/): fractions, bounds, standard form and surds by hand, and how to check without a calculator.
-- [IGCSE algebra practice questions](/blog/igcse-algebra-practice-questions/): the algebra every Extended candidate needs, with a 45-minute test to find your gaps.
+- [IGCSE algebra practice questions](/blog/igcse-algebra-practice-questions/): the algebra every Extended candidate needs, and how to build a 45-minute test to find your gaps.
 - [Last-minute IGCSE maths revision](/blog/last-minute-igcse-maths-revision/): what to do with the final fortnight before 0580, from topic triage to the morning of the paper.
 - [IB revision timetable](/blog/ib-revision-timetable/): the same date-driven approach for a DP student balancing six subjects and the core.
 - [One revision week done well](/blog/revision-week-plan/): a day-by-day shape for a single week, including the night before a paper.
@@ -399,15 +397,15 @@ Yes. You enter your own first exam date, so a February/March candidate uses the 
 
 ### I take Core maths, not Extended. Does any of this change?
 
-The planning method is identical; the papers are different. Core candidates sit Papers 1 and 3, each 80 marks in 1 hour 30 minutes, with Paper 1 non-calculator, and are graded C to G. Timed work in Phase 3 should run at about 1.1 minutes per mark. The 0580 Paper 2 mock described in this guide is an Extended paper, so a Core candidate does not need it; spend that time on Core-style papers from school instead.
+The planning method is identical; the papers are different. Core candidates sit Papers 1 and 3, each 80 marks in 1 hour 30 minutes, with Paper 1 non-calculator, and are graded C to G. Timed work in Phase 3 should run at about 1.1 minutes per mark. The half-length Paper 2 sittings described in this guide are for Extended candidates; a Core candidate should split Core papers from school in the same way instead.
 
-### What if one of my subjects is not on the planner's list?
+### Where do the topic lists for each subject come from?
 
-Plan that subject by hand and take its hours out before you enter your weekly figure. If you revise ten hours a week and want two of them for a subject outside the list, enter eight and keep a fixed two-hour slot for the other subject, run through the same four phases on paper. Check the subject list on the product page before you buy, so you know how much hand-planning you are signing up for.
+From the current syllabus for each subject, which lists every topic you can be examined on. Your teachers can give you a copy, and many schools add their own checklist. Turn each syllabus section into a line on your list, rate it red, amber or green from your latest test, and let the red lines feed Phase 1. A list built from the syllabus cannot quietly leave out a topic you dislike.
 
 ### I sit Pearson Edexcel International GCSE, not Cambridge. Can I still use it?
 
-Yes for the planning, with one check. The IGCSE topic lists in the IB Gram planner follow Cambridge syllabuses, and Edexcel specifications differ in places, so compare the topics with your own specification and add or skip tasks to match. Your Phase 3 papers should be Edexcel-style, because paper lengths, mark totals and question styles are not the same.
+Yes for the planning, with one check. The method is the same for any board, but build your topic lists from your own Edexcel specification rather than a Cambridge syllabus, because the two differ in places. Your Phase 3 papers should be Edexcel-style, because paper lengths, mark totals and question styles are not the same.
 
 ### How many weeks before the first paper should I start?
 
@@ -421,17 +419,17 @@ On school days, one and a half to two and a half hours is sustainable for most s
 
 Not until the end. In Phases 1 to 3, order work by need: red topics and weak subjects first, wherever they sit in the timetable. In Phase 4, and inside the series, follow the timetable, because the next paper is the one you can still change. A student whose weakest subject is examined last should still fix it early; the late date gives a second chance to polish, not a reason to wait.
 
-### What happens to my access after the exams?
+### Is the plan worth keeping after the exams?
 
-Access to the planner and to the 0580 mock lasts 12 months, so a resit series that falls inside that time is still covered. Students moving on to the [IB Diploma Programme](/programmes/dp/) may find the planner's topic lists for 12 IB DP subjects useful in their first year. Check the product page for the current terms before you buy, and plan to use the mock while it is still unseen, because its value as a timed paper is highest the first time you sit it.
+Keep the error log and the weekly review habit, even if the grid itself goes in the recycling. A resit series uses the same method from a new first-paper date, and the log tells you where to start. Students moving on to the [IB Diploma Programme](/programmes/dp/) will find the four phases and the weekly review carry straight across to DP revision, with more subjects and the core to fit in.
 
 ### Can a parent use the plan to check progress?
 
 Yes, and a light touch works best. Sit with your child for ten minutes at the weekly review and look at what was ticked and what was dropped, not at hours logged. Ask which red topics turned green this week. If the same subject is dropped three weeks running, that is worth a conversation, ideally one that includes the subject teacher.
 
-### Is the planner only for maths?
+### Should every subject get the same number of hours?
 
-No. Its task lists come from the syllabus topics of 24 subjects across IB DP, MYP 4-5 and Cambridge IGCSE, eight of them IGCSE subjects, and each week's tasks are listed by subject and topic. The 0580 Paper 2 mock is maths-only. If a weak subject of yours is not among the planner's IGCSE subjects, plan it by hand as described above and take your practice material for it from school.
+No. Hours follow the need rating, not fairness. A subject rated 3 (shaky) can take two or three times the hours of one rated 1 (secure), but every subject, however safe, still gets at least one timed paper before the series. Re-rate each subject at the weekly review, because a shaky subject that improves should hand hours back to the next weakest.
 
 ## Next steps
 
@@ -439,4 +437,4 @@ No. Its task lists come from the syllabus topics of 24 subjects across IB DP, MY
 2. Run a twenty-minute diagnostic in your two weakest subjects and turn every miss into a line on a red list.
 3. Diary one ordinary week, then build your plan on that number, with a fifteen-minute review fixed at the same time every week.
 
-If you would rather not build the weeks by hand, the [IB and IGCSE Revision Planner](/resources/ib-igcse-revision-planner/) turns those three inputs into a plan you can tick off week by week, and the rest of IB Gram's mocks, practice tests and question banks are on the [Resources page](/resources/).
+An IGCSE revision planner needs no special software: those three inputs, a paper grid or a spreadsheet and fifteen minutes of review each week will carry you to your first paper. If one subject's gaps will not close on your own, [IGCSE tutoring](/igcse/) can help with the diagnosis without replacing the plan. IB Gram's [Resources page](/resources/) lists the MYP and IB Diploma courses currently on sale.

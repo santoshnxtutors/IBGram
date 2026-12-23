@@ -1,51 +1,5 @@
 [
  {
-  "slug": "ib-maths-aa-sl-mock-paper-1",
-  "url": "/resources/ib-maths-aa-sl-mock-paper-1/",
-  "kind": "mock",
-  "programme": "IB DP",
-  "subject": "Mathematics: analysis and approaches",
-  "level": "SL",
-  "code": "AA SL · P1",
-  "title": "IB Maths AA SL Mock Paper 1 (No Calculator)",
-  "summary": "A full, original IB Maths AA SL Paper 1 mock: 80 marks, 90 minutes, no calculator. Final answers marked instantly, with IB-style mark schemes and worked solutions.",
-  "description": "A full-length, original mock of IB Mathematics: analysis and approaches SL Paper 1, with nine questions, 80 marks, 1 hour 30 minutes and no calculator. Section A has six short-response questions worth 40 marks, rising in difficulty. Section B has three extended-response questions worth 40 marks, each building from routine steps to demanding \"hence\" parts.\n\nAll five syllabus topics are covered, with calculus and functions carrying the most marks: sequences and the binomial theorem, composite and inverse functions, quadratics and transformations, trigonometric equations, conditional probability and expected value, tangents and normals, and kinematics. Every answer works out by hand to an exact value: a fraction, a surd, a multiple of π or a logarithm.\n\nFinal answers are marked the moment you submit, and you can claim the method marks your working earned from IB-style mark-scheme lines. You then see a worked solution for every part and your score by topic, so you know what to revise next.",
-  "access": "12 months",
-  "years": null,
-  "tier": null,
-  "pool": null,
-  "includes": null,
-  "outline": [
-   "Arithmetic sequences and series",
-   "Binomial expansion",
-   "Composite and inverse functions",
-   "Logarithms and exponentials",
-   "Quadratics, transformations and the discriminant",
-   "Cosine rule and area of a triangle",
-   "Double-angle identity and trig equations",
-   "Conditional probability and expected value",
-   "Sum to infinity of a geometric series",
-   "Product, chain and quotient rules",
-   "Tangents and normals",
-   "Kinematics and definite integrals"
-  ],
-  "questions": "9",
-  "modes": [
-   "paper 9"
-  ],
-  "criteria": [],
-  "answerTypes": [
-   "num",
-   "expr",
-   "self"
-  ],
-  "calculator": "0% of questions allow a calculator",
-  "topics": [],
-  "skills": [],
-  "mocks": [],
-  "otherContent": []
- },
- {
   "slug": "myp-extended-maths-4-5",
   "url": "/resources/myp-extended-maths-4-5/",
   "kind": "suite",
@@ -602,49 +556,6 @@
   "otherContent": []
  },
  {
-  "slug": "ib-igcse-algebra-practice-test",
-  "url": "/resources/ib-igcse-algebra-practice-test/",
-  "kind": "practice",
-  "programme": "IB · IGCSE",
-  "subject": "Mathematics",
-  "level": "MYP 4–5 · IGCSE · DP SL",
-  "code": "ALG · 40",
-  "title": "Algebra Practice Test: Auto-Marked with Step-by-Step Solutions",
-  "summary": "A 40-mark, 45-minute non-calculator algebra test for IGCSE, MYP 4–5 and IB DP SL starters. Every final answer is marked instantly, with a worked solution and mark scheme.",
-  "description": "Ten original questions cover the algebra that IGCSE Extended and Higher, MYP 4–5 and early IB DP maths lean on most: expanding and factorising, linear and simultaneous equations, indices, rearranging formulae, quadratic equations, inequalities and algebraic fractions. Difficulty rises steadily from a warm-up to a six-mark problem set in context, and every number is chosen to work by hand, so you sit it the way you would sit a non-calculator paper.\n\nType each final answer and it is marked on the spot. The marker reads answers the way students write them: x = 6 or x = −7, fractions such as 7/3, surds such as 2√3, and a ± b for a pair of roots. Expressions score in any equivalent form, as long as a factorised answer is written as a product and an expanded one has no brackets left.\n\nEvery part has a step-by-step worked solution and IB-style mark-scheme lines. When a final answer is wrong, you can still claim the method marks your working earned. You finish with a score for each of the eight topics, which shows exactly what to revise before your next attempt.",
-  "access": "12 months",
-  "years": null,
-  "tier": null,
-  "pool": null,
-  "includes": null,
-  "outline": [
-   "Expanding brackets and factorising quadratics",
-   "Linear equations with brackets and fractions",
-   "Laws of indices, including negative and fractional indices",
-   "Simultaneous equations: two linear, or one linear and one quadratic",
-   "Rearranging formulae when the subject appears twice",
-   "Quadratic equations: factorising, forming one from a context, completing the square",
-   "Exact answers in surd form",
-   "Linear and quadratic inequalities, with integer solutions",
-   "Algebraic fractions: forming and solving an equation in context"
-  ],
-  "questions": "10",
-  "modes": [
-   "paper 10"
-  ],
-  "criteria": [],
-  "answerTypes": [
-   "num",
-   "expr",
-   "mcq"
-  ],
-  "calculator": "0% of questions allow a calculator",
-  "topics": [],
-  "skills": [],
-  "mocks": [],
-  "otherContent": []
- },
- {
   "slug": "myp-extended-maths-4",
   "url": "/resources/myp-extended-maths-4/",
   "kind": "suite",
@@ -979,50 +890,6 @@
     "summary": "A pattern investigation and a real-life task, timed on their own."
    }
   ],
-  "otherContent": []
- },
- {
-  "slug": "igcse-maths-0580-paper-2-mock",
-  "url": "/resources/igcse-maths-0580-paper-2-mock/",
-  "kind": "mock",
-  "programme": "IGCSE",
-  "subject": "Mathematics (0580)",
-  "level": "Extended",
-  "code": "0580 · P2",
-  "title": "IGCSE Maths 0580 Paper 2 Mock: Extended, Non-Calculator (Half-Length)",
-  "summary": "A one-hour, 50-mark non-calculator mock in the style of IGCSE Maths 0580 Paper 2 (Extended). Half-length, auto-marked, with mark schemes and worked solutions.",
-  "description": "A one-hour, 50-mark mock in the style of Cambridge IGCSE Mathematics 0580 Paper 2 (Extended). From 2025, Paper 2 is a non-calculator paper: 2 hours, 100 marks, with a formula sheet. This mock is deliberately half-length, so you can sit it in one focused hour at the real paper's pace of 1.2 minutes per mark. Two one-hour sittings match the timing of one full paper.\n\nIts 14 original questions run like the real thing: short questions first, longer multi-part questions later. Between them they cover all nine syllabus topic areas, from bounds, standard form and surds to functions, circle theorems, the cosine rule, vectors, probability and statistics. Every number is chosen to work by hand.\n\nType your final answers and they are marked as soon as you submit; fractions, surds and answers in terms of π are all accepted. Every part comes with Cambridge-style M1, A1 and B1 mark scheme lines and a step-by-step worked solution, and your score is broken down by topic so you know exactly what to revise next.",
-  "access": "12 months",
-  "years": null,
-  "tier": null,
-  "pool": null,
-  "includes": null,
-  "outline": [
-   "Number: mixed numbers, upper and lower bounds, standard form, fractional and negative indices, rationalising surds",
-   "Algebra: double inequalities, simultaneous equations and solving a quadratic by factorising",
-   "Functions: composite and inverse functions",
-   "Coordinate geometry: midpoint, gradient and perpendicular bisectors",
-   "Geometry: circle theorems and cyclic quadrilaterals",
-   "Mensuration: arc length and the volume of a cone in terms of π",
-   "Trigonometry: the cosine rule and triangle area with exact values",
-   "Transformations and vectors: column vectors, magnitude and describing a transformation",
-   "Probability: combined events without replacement",
-   "Statistics: median and mean from a frequency table"
-  ],
-  "questions": "14",
-  "modes": [
-   "paper 14"
-  ],
-  "criteria": [],
-  "answerTypes": [
-   "num",
-   "expr",
-   "self"
-  ],
-  "calculator": "0% of questions allow a calculator",
-  "topics": [],
-  "skills": [],
-  "mocks": [],
   "otherContent": []
  },
  {
@@ -2271,60 +2138,6 @@
   "otherContent": []
  },
  {
-  "slug": "myp-maths-quadratics-question-bank",
-  "url": "/resources/myp-maths-quadratics-question-bank/",
-  "kind": "bank",
-  "programme": "MYP",
-  "subject": "Extended Mathematics",
-  "level": "MYP 4–5",
-  "code": "MYP · QUA",
-  "title": "MYP Extended Maths Quadratics Question Bank: Ladder, 360° Mastery and Puzzles",
-  "summary": "34 original MYP Extended Maths quadratics questions across criteria A–D: a five-rung ladder, 360° mastery of two core skills and solution puzzles, all with worked solutions.",
-  "description": "Quadratics run through MYP 4 and 5 Extended Mathematics, and the on-screen eAssessment tests them through all four criteria, not only through solving. This bank gives you 34 original questions that practise each one: factorising, the quadratic formula, completing the square, the discriminant and the vertex (criterion A); patterns, general rules and proofs (B); clear, well-set-out reasoning (C); and real contexts such as fountains, fencing, frames, profit and projectiles (D).\n\nThe ladder has five rungs of four questions. Rung 1 practises criterion A, rung 2 takes one criterion at a time, rungs 3 and 4 combine two and then three criteria in a question, and rung 5 is a timed 25-minute task built around one context, in the style of the eAssessment. Each rung opens when you score 80% on the rung before.\n\n360° mastery takes two core skills, solving by factorising and completing the square, and tests each from six angles: know it, do it, reverse it, spot the error, explain it and use it. Two puzzles ask you to put the lines of a solution in order.\n\nNumbers, expressions and multiple-choice answers are marked as soon as you check them. Explanations come with mark-scheme lines so you can tick the marks you earned, every part has a worked solution, and your results are shown by criterion as levels aligned to the MYP bands.",
-  "access": "12 months",
-  "years": null,
-  "tier": null,
-  "pool": null,
-  "includes": null,
-  "outline": [
-   "Solving quadratic equations by factorising, including the difference of two squares",
-   "The quadratic formula, with exact surd answers",
-   "The discriminant and the number of real solutions",
-   "Completing the square and vertex form",
-   "Intercepts, axis of symmetry and the vertex of a parabola",
-   "Working backwards from roots or a vertex to the equation",
-   "Quadratic patterns: second differences and general rules",
-   "Proving that a pattern holds for every case",
-   "Communicating clear, well-organised solutions with correct notation",
-   "Spotting and correcting errors in worked solutions",
-   "Real-life models: projectiles, fountains, fencing, frames, seating and profit",
-   "Interpreting solutions in context and rejecting impossible roots"
-  ],
-  "questions": "34",
-  "modes": [
-   "ladder 20",
-   "mastery 12",
-   "puzzle 2"
-  ],
-  "criteria": [
-   "A 15",
-   "C 14",
-   "D 9",
-   "B 8"
-  ],
-  "answerTypes": [
-   "num",
-   "self",
-   "mcq",
-   "expr"
-  ],
-  "calculator": "6% of questions allow a calculator",
-  "topics": [],
-  "skills": [],
-  "mocks": [],
-  "otherContent": []
- },
- {
   "slug": "myp-physics-4-5",
   "url": "/resources/myp-physics-4-5/",
   "kind": "suite",
@@ -3200,51 +3013,6 @@
    }
   ],
   "otherContent": []
- },
- {
-  "slug": "ib-maths-ia-toolkit",
-  "url": "/resources/ib-maths-ia-toolkit/",
-  "kind": "toolkit",
-  "programme": "IB DP",
-  "subject": "Mathematics (AA and AI)",
-  "level": "SL · HL",
-  "code": "IA · A–E",
-  "title": "IB Maths IA Toolkit: Criteria Guide, Research Question Checker and Checklist",
-  "summary": "Learn how your IB Maths exploration is marked, test your research question and check your draft against every criterion before you submit. For AA and AI, SL and HL.",
-  "description": "Your IB Maths exploration is worth 20% of your final grade in both Analysis and Approaches and Applications and Interpretation, at SL and HL. Your teacher marks it out of 20 against five criteria: Presentation (4), Mathematical communication (4), Personal engagement (3), Reflection (3) and Use of mathematics (6). The marks are then moderated.\n\nThis toolkit explains every criterion in plain English, mark by mark, with concrete ways to move up a level and the pitfalls that cost marks. Criterion E is set out separately for SL and HL, because the two are marked on different ladders.\n\nThe research question checker sets five strong aims beside five weak ones, says why each works or fails, and rewrites every weak one. A 29-point checklist, a 12-week timeline from topic choice to final submission and 20 exploration ideas across five areas of the course complete the kit.\n\nIt does not write your exploration for you. It shows you what each mark asks for, so you can plan, draft and check your own work.",
-  "access": "12 months",
-  "years": null,
-  "tier": null,
-  "pool": null,
-  "includes": null,
-  "outline": [
-   "How the exploration is marked: five criteria, 20 marks, 20% of the final grade",
-   "Criterion A, Presentation: what each mark from 0 to 4 looks like",
-   "Criterion B, Mathematical communication: notation, graphs and tables",
-   "Criterion C, Personal engagement: making your own thinking visible",
-   "Criterion D, Reflection: meaning, limitations and extensions",
-   "Criterion E, Use of mathematics: separate SL and HL ladders",
-   "Research question checker: five strong aims, and five weak aims rewritten",
-   "A 29-point checklist grouped by criterion",
-   "A 12-week timeline from topic choice to final submission",
-   "20 exploration ideas across calculus, statistics and probability, geometry and trigonometry, functions and modelling, and number and algebra"
-  ],
-  "questions": null,
-  "modes": [],
-  "criteria": [],
-  "answerTypes": [],
-  "calculator": null,
-  "topics": [],
-  "skills": [],
-  "mocks": [],
-  "otherContent": [
-   "intro",
-   "criteria",
-   "rq",
-   "checklist",
-   "timeline",
-   "ideas"
-  ]
  },
  {
   "slug": "myp-biology-4",
@@ -4321,48 +4089,6 @@
    }
   ],
   "otherContent": []
- },
- {
-  "slug": "ib-igcse-revision-planner",
-  "url": "/resources/ib-igcse-revision-planner/",
-  "kind": "planner",
-  "programme": "IB · IGCSE",
-  "subject": "All subjects",
-  "level": "DP · MYP · IGCSE",
-  "code": "PLAN",
-  "title": "IB and IGCSE Revision Planner: Week by Week to Exam Day",
-  "summary": "Enter your first exam date, pick your subjects and weekly hours, and get a week-by-week revision plan to tick off, from closing gaps to timed mocks. IB DP, MYP and IGCSE.",
-  "description": "A revision timetable only helps if it fits your dates and your week. This planner builds yours from three things you tell it: the date of your first exam, the subjects you are taking and the hours you can study each week.\n\nThe weeks you have are split into four phases: closing gaps topic by topic, exam-style practice, timed mocks and a short final review. Each week lists specific tasks by subject and topic, drawn from the syllabus topics of 24 IB DP, MYP and Cambridge IGCSE subjects, and you tick them off as you go.\n\nBecause you enter your own exam date, it works for the IB May and November sessions, MYP eAssessment and every Cambridge IGCSE series. Weekly study habits and an exam-week checklist come with it.",
-  "access": "12 months",
-  "years": null,
-  "tier": null,
-  "pool": null,
-  "includes": null,
-  "outline": [
-   "Your exam date, subjects and weekly hours turned into a week-by-week plan",
-   "Phase 1, Close the gaps: find and fix weak topics, one at a time",
-   "Phase 2, Exam-style practice: questions checked against mark schemes",
-   "Phase 3, Timed mocks: full papers under exam conditions",
-   "Phase 4, Final review: summaries, paper formats and exam-day planning",
-   "Syllabus topic lists for 12 IB DP, 4 MYP 4–5 and 8 Cambridge IGCSE subjects",
-   "Eight weekly study habits that make revision stick",
-   "An eight-point exam-week checklist"
-  ],
-  "questions": null,
-  "modes": [],
-  "criteria": [],
-  "answerTypes": [],
-  "calculator": null,
-  "topics": [],
-  "skills": [],
-  "mocks": [],
-  "otherContent": [
-   "intro",
-   "phases",
-   "subjects",
-   "habits",
-   "examWeek"
-  ]
  },
  {
   "slug": "myp-biology-5",
@@ -5885,8 +5611,8 @@
   "level": "MYP · DP · IGCSE",
   "code": "ALL",
   "title": "IBGram Resources All-Access Pass: Every Resource for 12 Months",
-  "summary": "Every IBGram resource for 12 months: IB and IGCSE mock papers, practice tests, question banks, the Maths IA toolkit and the revision planner. One payment, no auto-renewal.",
-  "description": "The All-Access Pass opens every IBGram resource for 12 months with one payment: every mock paper, practice test and topic question bank across IB DP, MYP and Cambridge IGCSE, plus the IB Maths IA Toolkit and the IB and IGCSE Revision Planner.\n\nAnything we publish while your pass is active is included too, so the library grows with you through the year. Papers, tests and banks mark your final answers automatically, show worked solutions and mark-scheme lines, and report your results by topic.\n\nIt is a one-time payment, not a subscription. Access ends 365 days after you buy, nothing renews automatically, and you can buy again whenever you want another year. If you only need some of the resources, buying them singly may cost less, so compare the prices before you buy.",
+  "summary": "Every IBGram resource for 12 months: the MYP and IB Diploma courses on the shelf, with their question banks, practice and mock exams. One payment, no auto-renewal.",
+  "description": "The All-Access Pass opens every IBGram resource for 12 months with one payment: every course on the shelf, with its question bank, practice and mock exams.\n\nAnything we publish while your pass is active is included too, so the library grows with you through the year. Papers, tests and banks mark your final answers automatically, show worked solutions and mark-scheme lines, and report your results by topic.\n\nIt is a one-time payment, not a subscription. Access ends 365 days after you buy, nothing renews automatically, and you can buy again whenever you want another year. If you only need some of the resources, buying them singly may cost less, so compare the prices before you buy.",
   "access": "12 months",
   "years": null,
   "tier": null,
@@ -5896,8 +5622,6 @@
    "Every mock paper on IBGram",
    "Every practice test, with final answers marked automatically and worked solutions",
    "Every topic question bank, including its five-rung ladder and mastery sets",
-   "The IB Maths IA Toolkit: criteria A–E, research question checker, checklist, timeline and exploration ideas",
-   "The IB and IGCSE Revision Planner: a week-by-week plan to your first exam",
    "Every new resource published during your 12 months",
    "One payment and 365 days of access, with no automatic renewal"
   ],
@@ -5909,6 +5633,5642 @@
   "topics": [],
   "skills": [],
   "mocks": [],
+  "otherContent": []
+ },
+ {
+  "slug": "dp-maths-aa-hl",
+  "url": "/resources/dp-maths-aa-hl/",
+  "kind": "suite",
+  "programme": "IB DP",
+  "subject": "Mathematics",
+  "level": "HL",
+  "code": "AA",
+  "title": "DP Maths AA HL: complete course",
+  "summary": "Analysis and Approaches HL, both years: every topic, every bank, the Paper 3 studio and full mock exams.",
+  "description": "IB DP Mathematics: Analysis and Approaches, both years in one place. A question bank across every syllabus statement, a practice ladder per topic, 360° mastery by content or by skill, and a Paper 3 studio for HL. Timed mock exams are included at no extra cost: the first sets are ready now, with more added until there are 10 sets plus 5 Level Up sets of Paper 1, Paper 2 and Paper 3. Seven levels from Tutorial to Final Boss. Every question is original, worked and marked to an IB-style scheme. Not affiliated with the International Baccalaureate Organization.",
+  "access": "two school years (24 months)",
+  "years": [
+   1,
+   2
+  ],
+  "tier": null,
+  "pool": null,
+  "includes": null,
+  "outline": [
+   "Question bank on every syllabus statement",
+   "Practice ladder: 5 rungs per topic",
+   "360° mastery: six angles per skill",
+   "Seven levels, Tutorial to Final Boss",
+   "Paper 3 studio (HL)",
+   "Timed mock exams included at no extra cost, with new sets added",
+   "On-screen graphing calculator"
+  ],
+  "questions": "5,300+",
+  "modes": [
+   "bank 2,400+",
+   "mastery 1,400+",
+   "ladder 1,200+",
+   "paper 120+"
+  ],
+  "criteria": [
+   "AO1 3,800+",
+   "AO2 3,300+",
+   "AO3 2,200+",
+   "AO5 1,700+",
+   "AO4 810+",
+   "AO6 470+"
+  ],
+  "answerTypes": [
+   "num",
+   "self",
+   "mcq",
+   "expr"
+  ],
+  "calculator": "27% of questions allow a calculator",
+  "topics": [
+   {
+    "branch": "Number and algebra",
+    "title": "1.1 Operations with numbers in scientific notation",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Write very large and very small numbers as a × 10^k with 1 ≤ a < 10 and calculate with them accurately.",
+    "subtopics": [
+     "Writing numbers in scientific notation",
+     "Calculating in scientific notation",
+     "Scientific notation in context"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.2 Arithmetic sequences and series",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "An arithmetic sequence adds the same difference each step, so its terms and sums follow simple formulas you can solve for any unknown.",
+    "subtopics": [
+     "The general term",
+     "Sum of an arithmetic series",
+     "Arithmetic sequences in context"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.3 Geometric sequences and series",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "A geometric sequence multiplies by the same ratio each step, so powers and logarithms control its terms and sums.",
+    "subtopics": [
+     "The general term",
+     "Sum of a finite geometric series",
+     "Geometric sequences in context"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.4 Financial applications of geometric sequences",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Compound interest and depreciation are geometric sequences in money form, usually solved with the GDC finance solver.",
+    "subtopics": [
+     "Compound interest",
+     "Depreciation",
+     "Real value and comparisons"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.5 Laws of exponents with integer exponents and introduction to logarithms",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Integer index laws simplify powers, and a logarithm is simply the exponent that turns a base into a number.",
+    "subtopics": [
+     "Laws of exponents with integer indices",
+     "Introducing logarithms"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.6 Simple deductive proof",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "A deductive proof moves step by step from one side to the other using only valid algebra, and ends with a clear conclusion.",
+    "subtopics": [
+     "Structure of a deductive proof",
+     "Numerical proofs",
+     "Algebraic proofs"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.7 Rational exponents, laws of logarithms and exponential equations",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Fractional indices are roots and powers, logarithm laws turn products into sums, and together they solve exponential equations exactly.",
+    "subtopics": [
+     "Rational exponents",
+     "Laws of logarithms",
+     "Change of base",
+     "Solving exponential and logarithmic equations"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.8 Infinite convergent geometric series",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "A geometric series adds up to a finite total only when the ratio lies strictly between −1 and 1.",
+    "subtopics": [
+     "Convergence",
+     "Sum to infinity",
+     "Applications"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.9 The binomial theorem",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Pascal's triangle and nCr give the coefficients of (a + b)^n, so any single term can be found without full expansion.",
+    "subtopics": [
+     "Pascal's triangle and nCr",
+     "Expanding (a + b)^n",
+     "Applications"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.10 Counting principles and the extended binomial theorem",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Count arrangements and selections systematically, and extend the binomial expansion to negative and fractional powers with a validity range.",
+    "subtopics": [
+     "Counting principles",
+     "Combinations",
+     "Extended binomial theorem"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.11 Partial fractions",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "A fraction with two distinct linear factors below splits into two simpler fractions, ready for integration.",
+    "subtopics": [
+     "Setting up the decomposition",
+     "Finding the constants",
+     "Using and checking the result"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.12 Complex numbers in Cartesian form",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Complex numbers a + bi extend the reals so every quadratic has roots, and they can be plotted as points in a plane.",
+    "subtopics": [
+     "The number i and Cartesian form",
+     "Operations in Cartesian form",
+     "The complex plane"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.13 Modulus-argument and Euler form",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Polar and Euler forms make multiplication a matter of multiplying lengths and adding angles, which shows complex numbers as rotations.",
+    "subtopics": [
+     "Modulus and argument",
+     "Polar and Euler forms",
+     "Geometric interpretation"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.14 Conjugate roots, De Moivre's theorem and roots of complex numbers",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Real polynomials have complex roots in conjugate pairs, and De Moivre's theorem gives powers and nth roots of complex numbers.",
+    "subtopics": [
+     "Polynomials with real coefficients",
+     "De Moivre's theorem",
+     "Roots of complex numbers"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.15 Proof by induction, contradiction and counterexample",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Induction proves a statement for every positive integer, contradiction shows a denial is impossible, and one counterexample disproves a claim.",
+    "subtopics": [
+     "Proof by mathematical induction",
+     "Proof by contradiction",
+     "Proof by counterexample"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.16 Systems of linear equations",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Up to three linear equations in three unknowns can have one solution, none or infinitely many, and each case has a geometric meaning.",
+    "subtopics": [
+     "Solving three-by-three systems",
+     "Systems without a unique solution",
+     "Meaning and context"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.1 Equations of straight lines",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "A straight line is fixed by its gradient and one point, and gradients show when lines are parallel or perpendicular.",
+    "subtopics": [
+     "Gradient and forms of a line",
+     "Parallel and perpendicular lines",
+     "Lines in context"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.2 Functions, domain, range and inverse as reflection",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "A function sends each input to exactly one output, its domain and range describe what goes in and out, and its inverse is a reflection in y = x.",
+    "subtopics": [
+     "What a function is",
+     "Function notation",
+     "The inverse as a reflection"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.3 Graphs of functions and sketching",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Graphs show a function's behaviour at a glance, and a good sketch transfers every key feature from screen or information to paper.",
+    "subtopics": [
+     "Reading graphs",
+     "Sketching from information",
+     "Using technology"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.4 Key features of graphs and intersections",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Turning points, intercepts, symmetry, zeros and asymptotes describe a graph, and the GDC finds where graphs meet.",
+    "subtopics": [
+     "Intercepts, zeros and turning points",
+     "Asymptotes",
+     "Intersections of curves"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.5 Composite functions and inverse functions",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Composite functions apply one function after another, and an inverse function undoes a function when it is one-to-one.",
+    "subtopics": [
+     "Composite functions",
+     "Finding the inverse algebraically",
+     "Identity and inverse together"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.6 The quadratic function",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "A parabola can be written in standard, vertex or intercept form, and each form shows different features straight away.",
+    "subtopics": [
+     "Forms of a quadratic",
+     "Graphs of quadratics",
+     "Quadratics in context"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.7 Solving quadratic equations and inequalities; the discriminant",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Quadratics are solved by factorising, the formula or completing the square, and the discriminant tells you how many real roots there are.",
+    "subtopics": [
+     "Solving quadratic equations",
+     "The discriminant",
+     "Quadratic inequalities"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.8 The reciprocal function and simple rational functions",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "y = 1/x is its own inverse, and (ax + b)/(cx + d) has one vertical and one horizontal asymptote that shape its graph.",
+    "subtopics": [
+     "The reciprocal function",
+     "Rational functions (ax + b)/(cx + d)",
+     "Rational models"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.9 Exponential and logarithmic functions",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Exponential and log functions are inverses, with asymptotes and shapes that model growth, decay and scales.",
+    "subtopics": [
+     "Exponential functions",
+     "Logarithmic functions",
+     "Exponential models"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.10 Solving equations graphically and analytically",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Some equations yield to algebra, others need a graph, and in context only sensible solutions count.",
+    "subtopics": [
+     "Analytical methods",
+     "Graphical methods",
+     "Applications in context"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.11 Transformations of graphs",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Translations, reflections and stretches change an equation in predictable ways, and the order of combined transformations matters.",
+    "subtopics": [
+     "Translations and reflections",
+     "Stretches",
+     "Combined transformations"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.12 Polynomial functions; factor and remainder theorems; sums and products of roots",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Polynomials are shaped by degree and roots, the factor and remainder theorems find factors fast, and coefficients reveal sums and products of roots.",
+    "subtopics": [
+     "Graphs of polynomials",
+     "Factor and remainder theorems",
+     "Sum and product of roots"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.13 Rational functions with quadratic numerator or denominator",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Rational functions with a quadratic part can have two vertical asymptotes or an oblique asymptote, and sketching them uses every key feature.",
+    "subtopics": [
+     "Quadratic denominators",
+     "Oblique asymptotes",
+     "Full sketches"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.14 Odd and even functions; inverses with restricted domains; self-inverse functions",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Odd and even functions have symmetry you can test algebraically, and many inverses need a restricted domain to exist.",
+    "subtopics": [
+     "Odd and even functions",
+     "Inverses with restricted domains",
+     "Self-inverse functions"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.15 Solving inequalities g(x) ≥ f(x)",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Inequalities between functions are solved by finding where the graphs cross and checking which side is above.",
+    "subtopics": [
+     "Analytical methods",
+     "Graphical methods",
+     "Writing the answer"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.16 Graphs of |f(x)|, f(|x|), 1/f(x), f(ax + b) and [f(x)]²; modulus equations and inequalities",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Modulus, reciprocal and squared graphs follow from the original by simple rules, and modulus equations need care with each case.",
+    "subtopics": [
+     "Modulus graphs",
+     "Reciprocal, squared and linear-input graphs",
+     "Modulus equations and inequalities"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.1 3D distance, midpoint, volume, surface area and angles",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Measure solids in three dimensions: distances, volumes and surface areas, and angles between lines and planes.",
+    "subtopics": [
+     "Coordinates in three dimensions",
+     "Volume and surface area of solids",
+     "Angles in three dimensions"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.2 Trigonometry in right-angled and non-right-angled triangles",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Right-angled ratios, the sine rule, the cosine rule and ½ab sin C cover every triangle once you choose the right tool.",
+    "subtopics": [
+     "Right-angled triangles",
+     "Sine rule and cosine rule",
+     "Area and choosing a method"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.3 Applications of trigonometry",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Real problems with heights, distances and directions become triangle problems once a clear labelled diagram is drawn.",
+    "subtopics": [
+     "Elevation and depression",
+     "Labelled diagrams from words",
+     "Multi-step and 3D problems"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.4 Radian measure, arc length and sector area",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Radians measure angles by arc length, which makes the formulas for arcs and sectors simple.",
+    "subtopics": [
+     "Radian measure",
+     "Arcs and sectors",
+     "Segments and problems"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.5 The unit circle, exact values and the ambiguous case",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "The unit circle defines sine and cosine for every angle, gives exact values, and explains why the sine rule can give two triangles.",
+    "subtopics": [
+     "The unit circle",
+     "Exact values",
+     "The ambiguous case"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.6 Pythagorean identity and double angle identities",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "cos²θ + sin²θ = 1 and the double angle formulas link trig ratios, simplify expressions and prove identities.",
+    "subtopics": [
+     "The Pythagorean identity",
+     "Double angle identities",
+     "Proving and using identities"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.7 Circular functions and their graphs",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Sine, cosine and tangent are periodic functions, and a sin(b(x + c)) + d models anything that repeats.",
+    "subtopics": [
+     "Graphs of circular functions",
+     "Transformed circular functions",
+     "Modelling with circular functions"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.8 Solving trigonometric equations",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Trig equations have several solutions in an interval, found with exact values, identities and graphs.",
+    "subtopics": [
+     "Basic equations in an interval",
+     "Equations reducing to quadratics",
+     "Graphical solutions"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.9 Reciprocal trig ratios and inverse trig functions",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "sec, cosec and cot are reciprocals with their own identities, and arcsin, arccos and arctan undo the trig functions on restricted domains.",
+    "subtopics": [
+     "Reciprocal ratios",
+     "Inverse trig functions"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.10 Compound angle identities",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Compound angle identities expand sin, cos and tan of sums and differences, and lead to the double angle identity for tangent.",
+    "subtopics": [
+     "Compound angle formulas",
+     "Double angle for tangent",
+     "Using compound identities"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.11 Symmetry properties of trig graphs",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "The symmetry of trig graphs gives relationships such as sin(π − θ) = sin θ and cos(−θ) = cos θ.",
+    "subtopics": [
+     "Symmetry relationships",
+     "Using symmetry"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.12 Vectors: representation, components and magnitude",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Vectors carry size and direction, and in component form they add, scale and measure easily in 2D and 3D.",
+    "subtopics": [
+     "Vector basics",
+     "Operations",
+     "Magnitude and unit vectors"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.13 The scalar product",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "The scalar product turns two vectors into a number that measures the angle between them and detects perpendicularity.",
+    "subtopics": [
+     "Calculating the scalar product",
+     "Perpendicular and parallel vectors",
+     "Using the scalar product"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.14 Vector equation of a line and simple kinematics",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "A line is a point plus any multiple of a direction, written in vector, parametric or Cartesian form, and it models straight-line motion.",
+    "subtopics": [
+     "Forms of a line",
+     "Angles between lines",
+     "Kinematics with vectors"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.15 Parallel, intersecting and skew lines",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Two lines in space are coincident, parallel, intersecting or skew, and solving their equations together decides which.",
+    "subtopics": [
+     "Classifying two lines",
+     "Further problems"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.16 The vector product",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "The vector product gives a vector perpendicular to two others, and its size is the area of their parallelogram.",
+    "subtopics": [
+     "Calculating the vector product",
+     "Uses"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.17 Vector equations of a plane",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "A plane is a point plus two directions, or a point and a normal vector, giving vector and Cartesian forms.",
+    "subtopics": [
+     "Forms of a plane",
+     "Building a plane"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.18 Intersections and angles of lines and planes",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Lines and planes meet in points or lines, and angles between them come from direction and normal vectors.",
+    "subtopics": [
+     "Intersections",
+     "Angles",
+     "Applications"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.1 Populations, samples, data types and sampling",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Good conclusions need a fair sample, the right type of data and a careful look at bias and outliers.",
+    "subtopics": [
+     "Populations and samples",
+     "Bias and reliability",
+     "Sampling techniques"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.2 Presenting data: tables, histograms, cumulative frequency and box plots",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Tables and diagrams turn raw data into pictures that show centre, spread and outliers.",
+    "subtopics": [
+     "Frequency tables and histograms",
+     "Cumulative frequency",
+     "Box plots and outliers"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.3 Measures of central tendency and dispersion",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Mean, median and mode measure the centre, IQR and standard deviation measure spread, and each reacts differently to changes in the data.",
+    "subtopics": [
+     "Central tendency",
+     "Dispersion",
+     "Effects of changes and missing values"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.4 Linear correlation and regression of y on x",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Scatter diagrams and Pearson's r measure linear association, and the y on x regression line predicts y from x within the data.",
+    "subtopics": [
+     "Scatter diagrams and correlation",
+     "Lines of best fit",
+     "Using regression"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.5 Basic probability, sample space and expected occurrences",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Probability measures how likely events are, from equally likely outcomes, relative frequency or the complement.",
+    "subtopics": [
+     "Sample spaces and events",
+     "Complements and relative frequency",
+     "Expected occurrences"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.6 Venn diagrams, tree diagrams and combined events",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Diagrams organise combined events, showing when to add, when to multiply and how conditions change probabilities.",
+    "subtopics": [
+     "Diagrams for probability",
+     "Combined events",
+     "Conditional probability"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.7 Discrete random variables and expected value",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "A discrete random variable lists outcomes with probabilities that sum to 1, and its expected value is the long-run average.",
+    "subtopics": [
+     "Probability distributions",
+     "Expected value",
+     "Applications"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.8 The binomial distribution",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "A fixed number of independent trials with the same success chance gives a binomial distribution, with mean np and variance np(1 − p).",
+    "subtopics": [
+     "Binomial conditions",
+     "Binomial probabilities",
+     "Mean and variance"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.9 The normal distribution",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "The normal curve is symmetric about its mean, and the GDC gives probabilities and the values that cut off given areas.",
+    "subtopics": [
+     "Properties of the normal curve",
+     "Normal probabilities",
+     "Inverse normal"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.10 Regression of x on y",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "To predict x from y you need the x on y regression line, which differs from the y on x line unless correlation is perfect.",
+    "subtopics": [
+     "Choosing the right line",
+     "Predictions"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.11 Formal conditional probability and testing independence",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "P(A | B) = P(A ∩ B)/P(B), and independence means the condition does not change the probability.",
+    "subtopics": [
+     "Formal conditional probability",
+     "Testing independence",
+     "Conditional probability in context"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.12 Standardisation and inverse normal with unknown parameters",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "z-values measure how many standard deviations a value is from the mean, which lets you find an unknown mean or standard deviation.",
+    "subtopics": [
+     "Standardising",
+     "Unknown parameters"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.13 Bayes' theorem",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Bayes' theorem reverses a conditional probability, which matters most for tests and diagnoses.",
+    "subtopics": [
+     "Reversing conditions",
+     "Tree diagrams and tables",
+     "Interpreting results"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.14 Variance of discrete random variables; continuous random variables",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Continuous random variables use probability density functions, and both kinds have a mean, variance, median and mode that change predictably under linear rules.",
+    "subtopics": [
+     "Discrete variance and linear changes",
+     "Continuous random variables",
+     "Median and mode"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.1 Limits and the derivative as a rate of change",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "The derivative is the limit of the gradient of chords, giving the gradient of a curve and the rate at which a quantity changes.",
+    "subtopics": [
+     "Limits",
+     "The derivative as a gradient function",
+     "Rate of change"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.2 Increasing and decreasing functions",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "The sign of the derivative shows where a function rises, falls or is momentarily flat.",
+    "subtopics": [
+     "The sign of f'(x)",
+     "Reading graphs"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.3 Differentiating polynomials and integer powers",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "The power rule differentiates ax^n term by term for any integer power.",
+    "subtopics": [
+     "The power rule",
+     "Preparing expressions",
+     "Using the derivative"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.4 Tangents and normals",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "The derivative gives the gradient of the tangent at a point, and the normal is perpendicular to it.",
+    "subtopics": [
+     "Tangents",
+     "Normals",
+     "Further problems"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.5 Introduction to integration",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Integration reverses differentiation, a boundary condition fixes the constant, and definite integrals give areas.",
+    "subtopics": [
+     "Anti-differentiation",
+     "Definite integrals with technology",
+     "Linking derivatives and integrals"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.6 Derivatives of standard functions; chain, product and quotient rules",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Rational powers, trig, exponential and log functions have standard derivatives, combined with the chain, product and quotient rules.",
+    "subtopics": [
+     "Standard derivatives",
+     "The chain rule",
+     "Product and quotient rules",
+     "Using standard derivatives"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.7 The second derivative and graph behaviour",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "The second derivative measures how the gradient changes, describing concavity and linking the graphs of f, f' and f''.",
+    "subtopics": [
+     "The second derivative",
+     "Graphs of f, f' and f''",
+     "Interpreting concavity"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.8 Stationary points, optimisation and points of inflexion",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Stationary points come from f'(x) = 0, the derivative tests classify them, and the same ideas solve real optimisation problems.",
+    "subtopics": [
+     "Stationary points",
+     "Points of inflexion",
+     "Optimisation"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.9 Kinematics: displacement, velocity, acceleration and distance",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Velocity is the rate of change of displacement and acceleration the rate of change of velocity, and total distance counts every change of direction.",
+    "subtopics": [
+     "Derivatives in motion",
+     "Integrals in motion",
+     "Interpreting motion"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.10 Indefinite integration and integration by inspection",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Standard integrals and reversing the chain rule handle most integrands of the form k g'(x) f(g(x)).",
+    "subtopics": [
+     "Standard integrals",
+     "Reverse chain rule and substitution",
+     "Checking and using integrals"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.11 Definite integrals and areas between curves",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Definite integrals can be found exactly by hand, and area problems need care when a curve crosses the axis or another curve.",
+    "subtopics": [
+     "Definite integrals by hand",
+     "Areas",
+     "Area problems"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.12 Continuity, differentiability and differentiation from first principles",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "A function is differentiable where its gradient limit exists, which needs continuity, and first principles builds the derivative from this limit.",
+    "subtopics": [
+     "Continuity and differentiability",
+     "Convergence and divergence",
+     "First principles"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.13 Limits using l'Hôpital's rule or series",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Indeterminate limits such as 0/0 and ∞/∞ yield to l'Hôpital's rule or to Maclaurin series.",
+    "subtopics": [
+     "l'Hôpital's rule",
+     "Other approaches to limits"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.14 Implicit differentiation, related rates and optimisation",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Implicit differentiation finds gradients without isolating y, and related rates connect how linked quantities change in time.",
+    "subtopics": [
+     "Implicit differentiation",
+     "Related rates",
+     "Optimisation"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.15 Derivatives and integrals of further functions; partial fractions in integration",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "tan, sec, cosec, cot, a^x, log_a x and the inverse trig functions have standard derivatives, which give a matching set of integrals.",
+    "subtopics": [
+     "Further derivatives",
+     "Further integrals",
+     "Partial fractions and log integrals"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.16 Integration by substitution and by parts",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Substitution changes the variable to simplify an integral, and integration by parts handles products, sometimes twice.",
+    "subtopics": [
+     "Integration by substitution",
+     "Integration by parts",
+     "Choosing a method"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.17 Areas with the y-axis and volumes of revolution",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Areas can be found against the y-axis, and rotating a region about an axis gives a solid whose volume is an integral of πy² or πx².",
+    "subtopics": [
+     "Area with the y-axis",
+     "Volumes of revolution",
+     "Applications"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.18 First-order differential equations",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "First-order differential equations are solved by separating variables, by y = vx substitution or by an integrating factor, or approximately by Euler's method.",
+    "subtopics": [
+     "Separable and homogeneous equations",
+     "Integrating factor",
+     "Euler's method",
+     "Modelling with differential equations"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.19 Maclaurin series",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Maclaurin series write functions as power series, built from derivatives at zero or from known series by substitution, multiplication, differentiation and integration.",
+    "subtopics": [
+     "Standard Maclaurin series",
+     "Building new series",
+     "Series from differential equations"
+    ]
+   }
+  ],
+  "skills": [
+   {
+    "title": "Algebraic fluency",
+    "subs": [
+     "Manipulating expressions",
+     "Solving equations and inequalities",
+     "Exact values",
+     "Working with parameters"
+    ]
+   },
+   {
+    "title": "Thinking with functions",
+    "subs": [
+     "Reading graphs",
+     "Building and transforming functions",
+     "Families of functions",
+     "Sketching"
+    ]
+   },
+   {
+    "title": "Calculus technique",
+    "subs": [
+     "Differentiation",
+     "Integration",
+     "Limits and series",
+     "Applying calculus"
+    ]
+   },
+   {
+    "title": "Geometric and spatial reasoning",
+    "subs": [
+     "Triangles and circles",
+     "Three-dimensional thinking",
+     "Vectors"
+    ]
+   },
+   {
+    "title": "Probability and statistical thinking",
+    "subs": [
+     "Organising uncertainty",
+     "Distributions",
+     "Describing data"
+    ]
+   },
+   {
+    "title": "Modelling and interpreting",
+    "subs": [
+     "Building a model",
+     "Using a model",
+     "Interpreting results"
+    ]
+   },
+   {
+    "title": "Reasoning and proof",
+    "subs": [
+     "Deductive proof",
+     "Induction",
+     "Contradiction and counterexample",
+     "Justifying answers"
+    ]
+   },
+   {
+    "title": "Technology and the GDC",
+    "subs": [
+     "Graphing and solving",
+     "Statistics on the GDC",
+     "Judging technology output"
+    ]
+   },
+   {
+    "title": "Communication and problem solving",
+    "subs": [
+     "Notation and layout",
+     "Unfamiliar problems",
+     "Extended investigation"
+    ]
+   }
+  ],
+  "mocks": [
+   {
+    "title": "HL Mock 1 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, no calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 1 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 1 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 2 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, no calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 2 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 2 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 3 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, no calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 3 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 3 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 4 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, no calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 4 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 4 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 5 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, no calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 5 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 5 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 6 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, no calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 6 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 6 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 7 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, no calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 7 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 7 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 8 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, no calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 8 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 8 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 9 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, no calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 9 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 9 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 10 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, no calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 10 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 10 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 11 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, no calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 11 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 11 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 12 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, no calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 12 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 12 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 13 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, no calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 13 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 13 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 14 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, no calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 14 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 14 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 15 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, no calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 15 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 15 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 16 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, no calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 16 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 16 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 17 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, no calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 17 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 17 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 18 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, no calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 18 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 18 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 19 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, no calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 19 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 19 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 20 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, no calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 20 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 20 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 21 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Final run set. Paper 1, no calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 21 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Final run set. Paper 2, calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 21 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Final run set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 22 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Final run set. Paper 1, no calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 22 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Final run set. Paper 2, calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 22 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Final run set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 23 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Final run set. Paper 1, no calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 23 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Final run set. Paper 2, calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 23 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Final run set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 24 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Final run set. Paper 1, no calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 24 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Final run set. Paper 2, calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 24 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Final run set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 25 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Final run set. Paper 1, no calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 25 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Final run set. Paper 2, calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Mock 25 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Final run set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Level Up 1 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 1, no calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Level Up 1 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 2, calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Level Up 1 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Level Up 2 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 1, no calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Level Up 2 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 2, calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Level Up 2 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Level Up 3 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 1, no calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Level Up 3 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 2, calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Level Up 3 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Level Up 4 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 1, no calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Level Up 4 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 2, calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Level Up 4 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Level Up 5 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 1, no calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Level Up 5 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 2, calculator, 110 marks: short questions then long ones."
+   },
+   {
+    "title": "HL Level Up 5 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   }
+  ],
+  "otherContent": []
+ },
+ {
+  "slug": "dp-maths-aa-sl",
+  "url": "/resources/dp-maths-aa-sl/",
+  "kind": "suite",
+  "programme": "IB DP",
+  "subject": "Mathematics",
+  "level": "SL",
+  "code": "AA",
+  "title": "DP Maths AA SL: complete course",
+  "summary": "Analysis and Approaches SL, both years: SL topics, banks and full mock exams.",
+  "description": "IB DP Mathematics: Analysis and Approaches, both years in one place. A question bank across every syllabus statement, a practice ladder per topic, 360° mastery by content or by skill. Timed mock exams are included at no extra cost: the first sets are ready now, with more added until there are 10 sets plus 5 Level Up sets of Paper 1 and Paper 2. Six levels from Tutorial to Main Character. Every question is original, worked and marked to an IB-style scheme. Not affiliated with the International Baccalaureate Organization.",
+  "access": "two school years (24 months)",
+  "years": [
+   1,
+   2
+  ],
+  "tier": "standard",
+  "pool": "dp-maths-aa-hl",
+  "includes": null,
+  "outline": [
+   "Question bank on every syllabus statement",
+   "Practice ladder: 5 rungs per topic",
+   "360° mastery: six angles per skill",
+   "Timed mock exams included at no extra cost, with new sets added",
+   "On-screen graphing calculator",
+   "Six levels, Tutorial to Main Character"
+  ],
+  "questions": "3,100+",
+  "modes": [
+   "bank 1,400+",
+   "mastery 890+",
+   "ladder 750+",
+   "paper 56"
+  ],
+  "criteria": [
+   "AO1 2,300+",
+   "AO2 1,900+",
+   "AO3 1,400+",
+   "AO5 1,000+",
+   "AO4 570+",
+   "AO6 300+"
+  ],
+  "answerTypes": [
+   "num",
+   "self",
+   "mcq",
+   "expr"
+  ],
+  "calculator": "33% of questions allow a calculator",
+  "topics": [
+   {
+    "branch": "Number and algebra",
+    "title": "1.1 Operations with numbers in scientific notation",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Write very large and very small numbers as a × 10^k with 1 ≤ a < 10 and calculate with them accurately.",
+    "subtopics": [
+     "Writing numbers in scientific notation",
+     "Calculating in scientific notation",
+     "Scientific notation in context"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.2 Arithmetic sequences and series",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "An arithmetic sequence adds the same difference each step, so its terms and sums follow simple formulas you can solve for any unknown.",
+    "subtopics": [
+     "The general term",
+     "Sum of an arithmetic series",
+     "Arithmetic sequences in context"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.3 Geometric sequences and series",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "A geometric sequence multiplies by the same ratio each step, so powers and logarithms control its terms and sums.",
+    "subtopics": [
+     "The general term",
+     "Sum of a finite geometric series",
+     "Geometric sequences in context"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.4 Financial applications of geometric sequences",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Compound interest and depreciation are geometric sequences in money form, usually solved with the GDC finance solver.",
+    "subtopics": [
+     "Compound interest",
+     "Depreciation",
+     "Real value and comparisons"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.5 Laws of exponents with integer exponents and introduction to logarithms",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Integer index laws simplify powers, and a logarithm is simply the exponent that turns a base into a number.",
+    "subtopics": [
+     "Laws of exponents with integer indices",
+     "Introducing logarithms"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.6 Simple deductive proof",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "A deductive proof moves step by step from one side to the other using only valid algebra, and ends with a clear conclusion.",
+    "subtopics": [
+     "Structure of a deductive proof",
+     "Numerical proofs",
+     "Algebraic proofs"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.7 Rational exponents, laws of logarithms and exponential equations",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Fractional indices are roots and powers, logarithm laws turn products into sums, and together they solve exponential equations exactly.",
+    "subtopics": [
+     "Rational exponents",
+     "Laws of logarithms",
+     "Change of base",
+     "Solving exponential and logarithmic equations"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.8 Infinite convergent geometric series",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "A geometric series adds up to a finite total only when the ratio lies strictly between −1 and 1.",
+    "subtopics": [
+     "Convergence",
+     "Sum to infinity",
+     "Applications"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.9 The binomial theorem",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Pascal's triangle and nCr give the coefficients of (a + b)^n, so any single term can be found without full expansion.",
+    "subtopics": [
+     "Pascal's triangle and nCr",
+     "Expanding (a + b)^n",
+     "Applications"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.1 Equations of straight lines",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "A straight line is fixed by its gradient and one point, and gradients show when lines are parallel or perpendicular.",
+    "subtopics": [
+     "Gradient and forms of a line",
+     "Parallel and perpendicular lines",
+     "Lines in context"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.2 Functions, domain, range and inverse as reflection",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "A function sends each input to exactly one output, its domain and range describe what goes in and out, and its inverse is a reflection in y = x.",
+    "subtopics": [
+     "What a function is",
+     "Function notation",
+     "The inverse as a reflection"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.3 Graphs of functions and sketching",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Graphs show a function's behaviour at a glance, and a good sketch transfers every key feature from screen or information to paper.",
+    "subtopics": [
+     "Reading graphs",
+     "Sketching from information",
+     "Using technology"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.4 Key features of graphs and intersections",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Turning points, intercepts, symmetry, zeros and asymptotes describe a graph, and the GDC finds where graphs meet.",
+    "subtopics": [
+     "Intercepts, zeros and turning points",
+     "Asymptotes",
+     "Intersections of curves"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.5 Composite functions and inverse functions",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Composite functions apply one function after another, and an inverse function undoes a function when it is one-to-one.",
+    "subtopics": [
+     "Composite functions",
+     "Finding the inverse algebraically",
+     "Identity and inverse together"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.6 The quadratic function",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "A parabola can be written in standard, vertex or intercept form, and each form shows different features straight away.",
+    "subtopics": [
+     "Forms of a quadratic",
+     "Graphs of quadratics",
+     "Quadratics in context"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.7 Solving quadratic equations and inequalities; the discriminant",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Quadratics are solved by factorising, the formula or completing the square, and the discriminant tells you how many real roots there are.",
+    "subtopics": [
+     "Solving quadratic equations",
+     "The discriminant",
+     "Quadratic inequalities"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.8 The reciprocal function and simple rational functions",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "y = 1/x is its own inverse, and (ax + b)/(cx + d) has one vertical and one horizontal asymptote that shape its graph.",
+    "subtopics": [
+     "The reciprocal function",
+     "Rational functions (ax + b)/(cx + d)",
+     "Rational models"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.9 Exponential and logarithmic functions",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Exponential and log functions are inverses, with asymptotes and shapes that model growth, decay and scales.",
+    "subtopics": [
+     "Exponential functions",
+     "Logarithmic functions",
+     "Exponential models"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.10 Solving equations graphically and analytically",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Some equations yield to algebra, others need a graph, and in context only sensible solutions count.",
+    "subtopics": [
+     "Analytical methods",
+     "Graphical methods",
+     "Applications in context"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.11 Transformations of graphs",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Translations, reflections and stretches change an equation in predictable ways, and the order of combined transformations matters.",
+    "subtopics": [
+     "Translations and reflections",
+     "Stretches",
+     "Combined transformations"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.1 3D distance, midpoint, volume, surface area and angles",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Measure solids in three dimensions: distances, volumes and surface areas, and angles between lines and planes.",
+    "subtopics": [
+     "Coordinates in three dimensions",
+     "Volume and surface area of solids",
+     "Angles in three dimensions"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.2 Trigonometry in right-angled and non-right-angled triangles",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Right-angled ratios, the sine rule, the cosine rule and ½ab sin C cover every triangle once you choose the right tool.",
+    "subtopics": [
+     "Right-angled triangles",
+     "Sine rule and cosine rule",
+     "Area and choosing a method"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.3 Applications of trigonometry",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Real problems with heights, distances and directions become triangle problems once a clear labelled diagram is drawn.",
+    "subtopics": [
+     "Elevation and depression",
+     "Labelled diagrams from words",
+     "Multi-step and 3D problems"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.4 Radian measure, arc length and sector area",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Radians measure angles by arc length, which makes the formulas for arcs and sectors simple.",
+    "subtopics": [
+     "Radian measure",
+     "Arcs and sectors",
+     "Segments and problems"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.5 The unit circle, exact values and the ambiguous case",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "The unit circle defines sine and cosine for every angle, gives exact values, and explains why the sine rule can give two triangles.",
+    "subtopics": [
+     "The unit circle",
+     "Exact values",
+     "The ambiguous case"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.6 Pythagorean identity and double angle identities",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "cos²θ + sin²θ = 1 and the double angle formulas link trig ratios, simplify expressions and prove identities.",
+    "subtopics": [
+     "The Pythagorean identity",
+     "Double angle identities",
+     "Proving and using identities"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.7 Circular functions and their graphs",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Sine, cosine and tangent are periodic functions, and a sin(b(x + c)) + d models anything that repeats.",
+    "subtopics": [
+     "Graphs of circular functions",
+     "Transformed circular functions",
+     "Modelling with circular functions"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.8 Solving trigonometric equations",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Trig equations have several solutions in an interval, found with exact values, identities and graphs.",
+    "subtopics": [
+     "Basic equations in an interval",
+     "Equations reducing to quadratics",
+     "Graphical solutions"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.1 Populations, samples, data types and sampling",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Good conclusions need a fair sample, the right type of data and a careful look at bias and outliers.",
+    "subtopics": [
+     "Populations and samples",
+     "Bias and reliability",
+     "Sampling techniques"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.2 Presenting data: tables, histograms, cumulative frequency and box plots",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Tables and diagrams turn raw data into pictures that show centre, spread and outliers.",
+    "subtopics": [
+     "Frequency tables and histograms",
+     "Cumulative frequency",
+     "Box plots and outliers"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.3 Measures of central tendency and dispersion",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Mean, median and mode measure the centre, IQR and standard deviation measure spread, and each reacts differently to changes in the data.",
+    "subtopics": [
+     "Central tendency",
+     "Dispersion",
+     "Effects of changes and missing values"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.4 Linear correlation and regression of y on x",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Scatter diagrams and Pearson's r measure linear association, and the y on x regression line predicts y from x within the data.",
+    "subtopics": [
+     "Scatter diagrams and correlation",
+     "Lines of best fit",
+     "Using regression"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.5 Basic probability, sample space and expected occurrences",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Probability measures how likely events are, from equally likely outcomes, relative frequency or the complement.",
+    "subtopics": [
+     "Sample spaces and events",
+     "Complements and relative frequency",
+     "Expected occurrences"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.6 Venn diagrams, tree diagrams and combined events",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Diagrams organise combined events, showing when to add, when to multiply and how conditions change probabilities.",
+    "subtopics": [
+     "Diagrams for probability",
+     "Combined events",
+     "Conditional probability"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.7 Discrete random variables and expected value",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "A discrete random variable lists outcomes with probabilities that sum to 1, and its expected value is the long-run average.",
+    "subtopics": [
+     "Probability distributions",
+     "Expected value",
+     "Applications"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.8 The binomial distribution",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "A fixed number of independent trials with the same success chance gives a binomial distribution, with mean np and variance np(1 − p).",
+    "subtopics": [
+     "Binomial conditions",
+     "Binomial probabilities",
+     "Mean and variance"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.9 The normal distribution",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "The normal curve is symmetric about its mean, and the GDC gives probabilities and the values that cut off given areas.",
+    "subtopics": [
+     "Properties of the normal curve",
+     "Normal probabilities",
+     "Inverse normal"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.10 Regression of x on y",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "To predict x from y you need the x on y regression line, which differs from the y on x line unless correlation is perfect.",
+    "subtopics": [
+     "Choosing the right line",
+     "Predictions"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.11 Formal conditional probability and testing independence",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "P(A | B) = P(A ∩ B)/P(B), and independence means the condition does not change the probability.",
+    "subtopics": [
+     "Formal conditional probability",
+     "Testing independence",
+     "Conditional probability in context"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.12 Standardisation and inverse normal with unknown parameters",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "z-values measure how many standard deviations a value is from the mean, which lets you find an unknown mean or standard deviation.",
+    "subtopics": [
+     "Standardising",
+     "Unknown parameters"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.1 Limits and the derivative as a rate of change",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "The derivative is the limit of the gradient of chords, giving the gradient of a curve and the rate at which a quantity changes.",
+    "subtopics": [
+     "Limits",
+     "The derivative as a gradient function",
+     "Rate of change"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.2 Increasing and decreasing functions",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "The sign of the derivative shows where a function rises, falls or is momentarily flat.",
+    "subtopics": [
+     "The sign of f'(x)",
+     "Reading graphs"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.3 Differentiating polynomials and integer powers",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "The power rule differentiates ax^n term by term for any integer power.",
+    "subtopics": [
+     "The power rule",
+     "Preparing expressions",
+     "Using the derivative"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.4 Tangents and normals",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "The derivative gives the gradient of the tangent at a point, and the normal is perpendicular to it.",
+    "subtopics": [
+     "Tangents",
+     "Normals",
+     "Further problems"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.5 Introduction to integration",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Integration reverses differentiation, a boundary condition fixes the constant, and definite integrals give areas.",
+    "subtopics": [
+     "Anti-differentiation",
+     "Definite integrals with technology",
+     "Linking derivatives and integrals"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.6 Derivatives of standard functions; chain, product and quotient rules",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Rational powers, trig, exponential and log functions have standard derivatives, combined with the chain, product and quotient rules.",
+    "subtopics": [
+     "Standard derivatives",
+     "The chain rule",
+     "Product and quotient rules",
+     "Using standard derivatives"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.7 The second derivative and graph behaviour",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "The second derivative measures how the gradient changes, describing concavity and linking the graphs of f, f' and f''.",
+    "subtopics": [
+     "The second derivative",
+     "Graphs of f, f' and f''",
+     "Interpreting concavity"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.8 Stationary points, optimisation and points of inflexion",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Stationary points come from f'(x) = 0, the derivative tests classify them, and the same ideas solve real optimisation problems.",
+    "subtopics": [
+     "Stationary points",
+     "Points of inflexion",
+     "Optimisation"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.9 Kinematics: displacement, velocity, acceleration and distance",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Velocity is the rate of change of displacement and acceleration the rate of change of velocity, and total distance counts every change of direction.",
+    "subtopics": [
+     "Derivatives in motion",
+     "Integrals in motion",
+     "Interpreting motion"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.10 Indefinite integration and integration by inspection",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Standard integrals and reversing the chain rule handle most integrands of the form k g'(x) f(g(x)).",
+    "subtopics": [
+     "Standard integrals",
+     "Reverse chain rule and substitution",
+     "Checking and using integrals"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.11 Definite integrals and areas between curves",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Definite integrals can be found exactly by hand, and area problems need care when a curve crosses the axis or another curve.",
+    "subtopics": [
+     "Definite integrals by hand",
+     "Areas",
+     "Area problems"
+    ]
+   }
+  ],
+  "skills": [
+   {
+    "title": "Algebraic fluency",
+    "subs": [
+     "Manipulating expressions",
+     "Solving equations and inequalities",
+     "Exact values",
+     "Working with parameters"
+    ]
+   },
+   {
+    "title": "Thinking with functions",
+    "subs": [
+     "Reading graphs",
+     "Building and transforming functions",
+     "Families of functions",
+     "Sketching"
+    ]
+   },
+   {
+    "title": "Calculus technique",
+    "subs": [
+     "Differentiation",
+     "Integration",
+     "Limits and series",
+     "Applying calculus"
+    ]
+   },
+   {
+    "title": "Geometric and spatial reasoning",
+    "subs": [
+     "Triangles and circles",
+     "Three-dimensional thinking",
+     "Vectors"
+    ]
+   },
+   {
+    "title": "Probability and statistical thinking",
+    "subs": [
+     "Organising uncertainty",
+     "Distributions",
+     "Describing data"
+    ]
+   },
+   {
+    "title": "Modelling and interpreting",
+    "subs": [
+     "Building a model",
+     "Using a model",
+     "Interpreting results"
+    ]
+   },
+   {
+    "title": "Reasoning and proof",
+    "subs": [
+     "Deductive proof",
+     "Induction",
+     "Contradiction and counterexample",
+     "Justifying answers"
+    ]
+   },
+   {
+    "title": "Technology and the GDC",
+    "subs": [
+     "Graphing and solving",
+     "Statistics on the GDC",
+     "Judging technology output"
+    ]
+   },
+   {
+    "title": "Communication and problem solving",
+    "subs": [
+     "Notation and layout",
+     "Unfamiliar problems",
+     "Extended investigation"
+    ]
+   }
+  ],
+  "mocks": [
+   {
+    "title": "SL Mock 1 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, no calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 1 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 2 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, no calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 2 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 3 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, no calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 3 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 4 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, no calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 4 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 5 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, no calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 5 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 6 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, no calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 6 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 7 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, no calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 7 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 8 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, no calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 8 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 9 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, no calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 9 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 10 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, no calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 10 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 11 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, no calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 11 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 12 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, no calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 12 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 13 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, no calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 13 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 14 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, no calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 14 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 15 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, no calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 15 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 16 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, no calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 16 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 17 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, no calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 17 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 18 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, no calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 18 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 19 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, no calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 19 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 20 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, no calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 20 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 21 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Final run set. Paper 1, no calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 21 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Final run set. Paper 2, calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 22 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Final run set. Paper 1, no calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 22 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Final run set. Paper 2, calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 23 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Final run set. Paper 1, no calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 23 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Final run set. Paper 2, calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 24 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Final run set. Paper 1, no calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 24 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Final run set. Paper 2, calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 25 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Final run set. Paper 1, no calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Mock 25 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Final run set. Paper 2, calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Level Up 1 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 1, no calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Level Up 1 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 2, calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Level Up 2 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 1, no calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Level Up 2 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 2, calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Level Up 3 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 1, no calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Level Up 3 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 2, calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Level Up 4 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 1, no calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Level Up 4 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 2, calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Level Up 5 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 1, no calculator, 80 marks: short questions then long ones."
+   },
+   {
+    "title": "SL Level Up 5 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 2, calculator, 80 marks: short questions then long ones."
+   }
+  ],
+  "otherContent": []
+ },
+ {
+  "slug": "dp-maths-ai-hl",
+  "url": "/resources/dp-maths-ai-hl/",
+  "kind": "suite",
+  "programme": "IB DP",
+  "subject": "Mathematics",
+  "level": "HL",
+  "code": "AI",
+  "title": "DP Maths AI HL: complete course",
+  "summary": "Applications and Interpretation HL, both years: every topic, every bank, the Paper 3 studio and full mock exams.",
+  "description": "IB DP Mathematics: Applications and Interpretation, both years in one place. A question bank across every syllabus statement, a practice ladder per topic, 360° mastery by content or by skill, and a Paper 3 studio for HL. Timed mock exams are included at no extra cost: the first sets are ready now, with more added until there are 10 sets plus 5 Level Up sets of Paper 1, Paper 2 and Paper 3. Seven levels from Tutorial to Final Boss. Every question is original, worked and marked to an IB-style scheme. Not affiliated with the International Baccalaureate Organization.",
+  "access": "two school years (24 months)",
+  "years": [
+   1,
+   2
+  ],
+  "tier": null,
+  "pool": null,
+  "includes": null,
+  "outline": [
+   "Question bank on every syllabus statement",
+   "Practice ladder: 5 rungs per topic",
+   "360° mastery: six angles per skill",
+   "Seven levels, Tutorial to Final Boss",
+   "Paper 3 studio (HL)",
+   "Timed mock exams included at no extra cost, with new sets added",
+   "On-screen graphing calculator"
+  ],
+  "questions": "6,000+",
+  "modes": [
+   "bank 3,500+",
+   "mastery 1,300+",
+   "ladder 1,100+",
+   "paper 99"
+  ],
+  "criteria": [
+   "AO1 4,400+",
+   "AO2 3,900+",
+   "AO3 3,300+",
+   "AO5 2,200+",
+   "AO4 2,000+",
+   "AO6 590+"
+  ],
+  "answerTypes": [
+   "num",
+   "self",
+   "mcq",
+   "expr"
+  ],
+  "calculator": "100% of questions allow a calculator",
+  "topics": [
+   {
+    "branch": "Number and algebra",
+    "title": "1.1 Standard form",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Write, compare and calculate with numbers as a x 10^k, including reading the GDC's E-notation.",
+    "subtopics": [
+     "Writing numbers in standard form",
+     "Calculating in standard form",
+     "Comparing and ordering"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.2 Arithmetic sequences and series",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Constant-difference patterns, their nth term and sums, used to model linear growth in context.",
+    "subtopics": [
+     "The nth term",
+     "Sums and sigma notation",
+     "Arithmetic models in context"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.3 Geometric sequences and series",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Constant-ratio patterns, their nth term and finite sums, used to model percentage growth and decay.",
+    "subtopics": [
+     "The nth term and common ratio",
+     "Finite geometric series",
+     "Geometric models in context"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.4 Financial applications of geometric sequences",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Compound interest, depreciation and inflation solved with the GDC's finance solver.",
+    "subtopics": [
+     "Compound interest with technology",
+     "Depreciation",
+     "Inflation and comparing options"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.5 Laws of exponents and introduction to logarithms",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Integer exponent laws, then logs base 10 and e as the inverse of exponentials, evaluated with technology.",
+    "subtopics": [
+     "Laws of exponents",
+     "Logarithms base 10 and e",
+     "Exponential equations"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.6 Approximation, bounds and errors",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Rounding, upper and lower bounds, percentage error and estimation as checks on technology answers.",
+    "subtopics": [
+     "Rounding",
+     "Upper and lower bounds",
+     "Percentage error and estimation"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.7 Amortization and annuities",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Loans and regular-payment savings solved with the finance solver and an amortization view.",
+    "subtopics": [
+     "Loans",
+     "Annuities and savings",
+     "Comparing loan options"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.8 Systems of equations and polynomials with technology",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Set up linear systems in up to three unknowns and polynomial equations from context, then solve with the GDC.",
+    "subtopics": [
+     "Linear systems",
+     "Polynomial equations"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.9 Laws of logarithms",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Use the product, quotient, power and change-of-base laws to simplify and to solve exponential and log equations.",
+    "subtopics": [
+     "The log laws",
+     "Solving equations",
+     "Logs in context"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.10 Simplifying with rational exponents",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Rational exponents written, simplified and evaluated, both numerically and algebraically.",
+    "subtopics": [
+     "Meaning of rational exponents",
+     "Algebraic simplification",
+     "Equations with rational powers"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.11 Infinite geometric series",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "When |r| < 1 a geometric series has a finite sum, used for long-run totals.",
+    "subtopics": [
+     "Convergence",
+     "Applications",
+     "Partial sums and the limit"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.12 Complex numbers in Cartesian form",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "The number i, arithmetic in a + bi form, conjugates and the complex plane.",
+    "subtopics": [
+     "Cartesian form",
+     "The complex plane",
+     "Equations"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.13 Polar and Euler form of complex numbers",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Modulus-argument and exponential form, products and powers as rotation and scaling, with sinusoidal applications.",
+    "subtopics": [
+     "Modulus and argument",
+     "Products, quotients and powers",
+     "Applications"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.14 Matrices",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Matrix algebra, determinants and inverses (2 x 2 by hand, larger by GDC) and solving systems with matrices.",
+    "subtopics": [
+     "Matrix algebra",
+     "Determinants and inverses",
+     "Solving systems with matrices",
+     "Matrices in context"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.15 Eigenvalues and eigenvectors",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Characteristic polynomial, eigenvalues and eigenvectors of 2 x 2 matrices, diagonalisation and powers.",
+    "subtopics": [
+     "Eigenvalues",
+     "Eigenvectors",
+     "Diagonalisation and powers"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.1 Equations of straight lines",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Gradient, the three forms of a line's equation, and parallel and perpendicular lines, read as rates in context.",
+    "subtopics": [
+     "Gradient",
+     "Forms of the equation",
+     "Parallel and perpendicular lines"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.2 Functions: domain, range and inverse",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "A function as a model with a domain and range, function notation, and the inverse as a reflection in y = x.",
+    "subtopics": [
+     "Function, domain and range",
+     "Function notation",
+     "Inverse functions (informal)"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.3 Graphs of functions",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Sketch graphs from context or information and use technology to draw functions, including sums and differences.",
+    "subtopics": [
+     "Sketching from information",
+     "Graphing with technology",
+     "Sums and differences of functions"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.4 Key features of graphs",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Find intercepts, turning points, symmetry, asymptotes and intersections, mostly with technology.",
+    "subtopics": [
+     "Intercepts and zeros",
+     "Turning points and symmetry",
+     "Asymptotes and intersections"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.5 Modelling with functions",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Linear, quadratic, exponential, direct and inverse variation, cubic and sinusoidal models and what their parameters mean.",
+    "subtopics": [
+     "Linear and quadratic models",
+     "Exponential models",
+     "Variation and cubic models",
+     "Sinusoidal models"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.6 The modelling process",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Choose, fit, test and use a model: sensible domain, parameters from data, regression, and reflection on limits.",
+    "subtopics": [
+     "Choosing a model",
+     "Fitting a model",
+     "Testing and reflecting",
+     "Using the model"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.7 Composite and inverse functions",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Composites in context, finding inverse functions and restricting domains so that inverses exist.",
+    "subtopics": [
+     "Composite functions",
+     "Inverse functions",
+     "Checking inverses"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.8 Transformations of graphs",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Translations, reflections, vertical and horizontal stretches and their composites.",
+    "subtopics": [
+     "Translations and reflections",
+     "Stretches",
+     "Composite transformations"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.9 Further modelling: logistic, piecewise and log models",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Half-life, natural log, general sinusoidal, logistic and piecewise models built and used in context.",
+    "subtopics": [
+     "Exponential and logarithmic models",
+     "Sinusoidal and logistic models",
+     "Piecewise models"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.10 Logarithmic scales and linearising data",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Log scales for very large or small numbers, and semi-log and log-log graphs to fit exponential and power models.",
+    "subtopics": [
+     "Log scales",
+     "Exponential data",
+     "Power data"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.1 3D geometry: distance, volume, surface area and angles",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Distance and midpoint in 3D, volume and surface area of solids and their combinations, and angles inside solids.",
+    "subtopics": [
+     "Distance and midpoint in 3D",
+     "Volume and surface area",
+     "Angles in 3D"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.2 Right-angled and non-right-angled trigonometry",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Trig ratios, the sine and cosine rules and the area of a triangle using one-half ab sin C.",
+    "subtopics": [
+     "Right-angled trigonometry",
+     "Sine and cosine rules",
+     "Area of a triangle"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.3 Applications of trigonometry: elevation, depression and bearings",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Pythagoras and trigonometry in context, with diagrams built from written descriptions and three-figure bearings.",
+    "subtopics": [
+     "Elevation and depression",
+     "Bearings",
+     "Diagrams and multi-step problems"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.4 Arc length and sector area",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Arc length and sector area for angles in degrees, used for shapes and real contexts.",
+    "subtopics": [
+     "Arc length",
+     "Sector area",
+     "Applications"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.5 Perpendicular bisectors",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "The perpendicular bisector of a segment as the set of points equidistant from its ends.",
+    "subtopics": [
+     "Constructing the bisector",
+     "Special cases",
+     "Applications"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.6 Voronoi diagrams",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Sites, cells, edges and vertices, adding a site, nearest-neighbour interpolation and the largest-empty-circle problem.",
+    "subtopics": [
+     "Reading Voronoi diagrams",
+     "Building and changing diagrams",
+     "Using Voronoi diagrams"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.7 Radian measure",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Radians as a unit of angle, conversion, and arc length and sector area in radians.",
+    "subtopics": [
+     "Radian measure",
+     "Arcs and sectors in radians",
+     "Radians with technology"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.8 Unit circle, identities, ambiguous case and trig equations",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Sine and cosine on the unit circle, the Pythagorean identity, the ambiguous sine-rule case and graphical solution of trig equations.",
+    "subtopics": [
+     "The unit circle",
+     "Identities",
+     "Ambiguous case and trig equations"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.9 Matrix transformations in 2D",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Reflections, stretches, enlargements and rotations as matrices, translations as vectors, composites and the determinant as area scale factor.",
+    "subtopics": [
+     "Transformation matrices",
+     "Composite transformations",
+     "The determinant"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.10 Vector concepts",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Vectors and scalars, components, sums, scalar multiples, magnitude, unit, position and displacement vectors.",
+    "subtopics": [
+     "Representing vectors",
+     "Vector operations",
+     "Geometric uses"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.11 Vector equation of a line",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Lines in 2D and 3D as r = a + lambda b, points on lines, and how two lines meet or miss.",
+    "subtopics": [
+     "Equation of a line",
+     "Two lines",
+     "Parametric form"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.12 Vector applications to kinematics",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Constant-velocity motion in 2D and 3D, relative position and closest approach, and variable velocity in 2D.",
+    "subtopics": [
+     "Constant velocity",
+     "Relative position and closest approach",
+     "Variable velocity in 2D"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.13 Scalar and vector products",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Scalar product and angles, perpendicular vectors, vector product and its area meaning, and components of vectors.",
+    "subtopics": [
+     "Scalar product",
+     "Vector product",
+     "Components of vectors"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.14 Graph theory: vocabulary and types of graph",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Vertices, edges, degree, simple, complete, weighted and directed graphs, subgraphs and trees as models of networks.",
+    "subtopics": [
+     "Vocabulary",
+     "Structures",
+     "Modelling with graphs"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.15 Adjacency and transition matrices for graphs",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Adjacency matrices and counting walks, weighted tables, and transition matrices for random walks on graphs.",
+    "subtopics": [
+     "Adjacency matrices",
+     "Weighted tables",
+     "Transition matrices for graphs"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.16 Graph algorithms: Euler, Hamilton, spanning trees, postman and salesman",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Walks, trails, paths and cycles; Eulerian and Hamiltonian routes; Kruskal and Prim; Chinese postman; travelling salesman bounds.",
+    "subtopics": [
+     "Walks, trails, paths and circuits",
+     "Minimum spanning trees",
+     "Chinese postman problem",
+     "Travelling salesman problem"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.1 Collecting data: populations, samples and sampling",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Populations and samples, types of data, bias and reliability, sampling methods and outliers.",
+    "subtopics": [
+     "Populations and samples",
+     "Sampling techniques",
+     "Outliers"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.2 Presenting data: histograms, cumulative frequency and box plots",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Frequency tables, histograms, cumulative frequency graphs and box plots, and reading median, quartiles and percentiles.",
+    "subtopics": [
+     "Frequency tables and histograms",
+     "Cumulative frequency",
+     "Box and whisker plots"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.3 Measures of central tendency and dispersion",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Mean, median, mode, grouped estimates, quartiles, IQR, standard deviation and the effect of changing the data.",
+    "subtopics": [
+     "Central tendency",
+     "Dispersion",
+     "Changing the data"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.4 Correlation and the regression line",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Scatter diagrams, Pearson's r, lines of best fit and the y on x regression line used for prediction.",
+    "subtopics": [
+     "Scatter diagrams and Pearson's r",
+     "Lines of best fit",
+     "Using the regression line"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.5 Probability: language and expected occurrences",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Trials, outcomes, sample spaces and events, theoretical and experimental probability, complements and expected counts.",
+    "subtopics": [
+     "Language of probability",
+     "Calculating probability",
+     "Expected occurrences"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.6 Combined events and conditional probability",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Venn, tree and sample-space diagrams, the addition rule, mutually exclusive and independent events, and conditional probability.",
+    "subtopics": [
+     "Diagrams",
+     "Combined events",
+     "Conditional probability"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.7 Discrete random variables",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Probability distributions of discrete variables, the expected value and fair games.",
+    "subtopics": [
+     "Probability distributions",
+     "Expected value",
+     "Using distributions"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.8 The binomial distribution",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "When a binomial model fits, its probabilities with technology, and its mean and variance.",
+    "subtopics": [
+     "Conditions",
+     "Calculations",
+     "Mean, variance and multi-stage problems"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.9 The normal distribution",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Properties of the normal curve, probabilities and inverse calculations with technology, in context.",
+    "subtopics": [
+     "Properties",
+     "Calculations",
+     "In context"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.10 Spearman's rank correlation",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Ranking data, Spearman's coefficient with technology, and when Spearman's or Pearson's is the better measure.",
+    "subtopics": [
+     "Ranking",
+     "Computing and interpreting",
+     "Choosing a measure"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.11 Hypothesis testing: chi-squared and t-tests",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Null and alternative hypotheses, significance and p-values, chi-squared tests for independence and goodness of fit, and the two-sample t-test.",
+    "subtopics": [
+     "Hypotheses and p-values",
+     "Chi-squared test for independence",
+     "Chi-squared goodness of fit",
+     "The t-test"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.12 Designing data collection, reliability and validity",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Survey design, choosing variables and groupings, degrees of freedom when parameters are estimated, and reliability and validity tests.",
+    "subtopics": [
+     "Designing data collection",
+     "Choices for chi-squared tests",
+     "Reliability and validity"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.13 Non-linear regression and the coefficient of determination",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Least-squares curves with technology, the sum of square residuals and R^2 as measures of fit.",
+    "subtopics": [
+     "Least-squares curves",
+     "Coefficient of determination",
+     "Using non-linear models"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.14 Linear combinations of random variables and unbiased estimates",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Mean and variance of aX + b and of combinations of independent variables, and unbiased estimates of mu and sigma^2.",
+    "subtopics": [
+     "Transforming one variable",
+     "Combining variables",
+     "Unbiased estimates"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.15 Combinations of normal variables and the central limit theorem",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Linear combinations of independent normals are normal, and sample means are approximately normal for large samples.",
+    "subtopics": [
+     "Combinations of normal variables",
+     "Distribution of the sample mean",
+     "Central limit theorem"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.16 Confidence intervals for a mean",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Confidence intervals for the mean of a normal population with technology, and what they do and do not say.",
+    "subtopics": [
+     "Building intervals",
+     "Interpreting intervals",
+     "Working back from an interval"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.17 The Poisson distribution",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Poisson models for counts in an interval, their mean and variance, and sums of independent Poisson variables.",
+    "subtopics": [
+     "The model",
+     "Calculations",
+     "Sums and mixed problems"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.18 Critical regions, further hypothesis tests and errors",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Critical values and regions, tests for a mean, a proportion and a Poisson rate, testing correlation, and type I and II errors.",
+    "subtopics": [
+     "Critical values and regions",
+     "Tests for a mean",
+     "Tests for proportion, rate and correlation",
+     "Type I and type II errors"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.19 Markov chains",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Transition matrices and diagrams, state after n steps, regular chains and steady-state probabilities.",
+    "subtopics": [
+     "Transition matrices",
+     "State after n steps",
+     "Steady state",
+     "Interpreting the long run"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.1 Limits and the derivative as a rate of change",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "The derivative as the limit of secant gradients, read as a gradient function and as a rate of change.",
+    "subtopics": [
+     "Limits",
+     "The derivative as a gradient",
+     "The derivative as a rate of change"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.2 Increasing and decreasing functions",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "The sign of f'(x) tells where a function increases or decreases, read from graphs and in context.",
+    "subtopics": [
+     "Sign of the derivative",
+     "Linking graphs of f and f'",
+     "In context"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.3 Differentiating polynomials and integer powers",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Differentiate ax^n for integer n, term by term, and find gradients at points.",
+    "subtopics": [
+     "The power rule",
+     "Preparing expressions",
+     "Gradient at a point"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.4 Tangents and normals",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Equations of tangents and normals at a point, by hand and with technology.",
+    "subtopics": [
+     "Tangents",
+     "Normals",
+     "Reverse problems"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.5 Introduction to integration",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Anti-differentiation of ax^n, boundary conditions, and definite integrals with technology for areas.",
+    "subtopics": [
+     "Anti-differentiation",
+     "Definite integrals with technology",
+     "Meaning of the integral"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.6 Stationary points and local extrema",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Solve f'(x) = 0 to find local maxima and minima and classify them.",
+    "subtopics": [
+     "Finding stationary points",
+     "Classifying",
+     "Reverse problems"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.7 Optimisation in context",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Write a quantity as a function of one variable, then find and justify its maximum or minimum in context.",
+    "subtopics": [
+     "Setting up",
+     "Solving",
+     "Contexts"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.8 The trapezoidal rule",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Approximate areas with trapezia from a function or a table of values, and judge over- or under-estimates.",
+    "subtopics": [
+     "Applying the rule",
+     "From data",
+     "Accuracy"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.9 Derivative rules and related rates",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Derivatives of standard functions, chain, product and quotient rules, and related rates of change.",
+    "subtopics": [
+     "Standard derivatives",
+     "Chain, product and quotient rules",
+     "Related rates"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.10 The second derivative",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "The second derivative, the second derivative test for maxima and minima, and what f'' says in context.",
+    "subtopics": [
+     "The second derivative",
+     "Second derivative test",
+     "Shape of the curve"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.11 Further integration",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Integrals of rational powers, 1/x, trig and exponential functions, by inspection or simple substitution.",
+    "subtopics": [
+     "Standard integrals",
+     "Inspection and substitution",
+     "Definite integrals"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.12 Areas and volumes of revolution",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Areas bounded by curves and either axis, and volumes of revolution about the x- or y-axis.",
+    "subtopics": [
+     "Areas",
+     "Volumes of revolution"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.13 Kinematics with calculus",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Displacement, velocity and acceleration linked by derivatives and integrals, and total distance travelled.",
+    "subtopics": [
+     "Linking s, v and a",
+     "Displacement and distance",
+     "Speed and acceleration"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.14 Differential equations by separation of variables",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Set up differential equations from context and solve them by separating variables.",
+    "subtopics": [
+     "Setting up",
+     "Separation of variables",
+     "Particular solutions and context"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.15 Slope fields",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Slope fields for first-order differential equations, sketching solution curves and reading behaviour.",
+    "subtopics": [
+     "Drawing slope fields",
+     "Reading slope fields",
+     "Behaviour"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.16 Euler's method",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Numerical solutions of first-order equations and coupled systems by Euler's method, and their accuracy.",
+    "subtopics": [
+     "First-order equations",
+     "Accuracy",
+     "Coupled systems"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.17 Phase portraits of coupled linear systems",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Use eigenvalues and eigenvectors to solve and sketch coupled linear systems and judge equilibrium stability.",
+    "subtopics": [
+     "Eigenvalue analysis",
+     "General solution",
+     "Sketching and interpreting"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.18 Second-order differential equations",
+    "year": null,
+    "extendedOnly": true,
+    "keyIdeas": "Turn a second-order equation into a coupled first-order system and solve it numerically with Euler's method.",
+    "subtopics": [
+     "Reduction",
+     "Euler's method",
+     "Interpretation"
+    ]
+   }
+  ],
+  "skills": [
+   {
+    "title": "Modelling the real world",
+    "subs": [
+     "Choosing a model",
+     "Fitting with technology",
+     "Testing and refining",
+     "Limits of a model"
+    ]
+   },
+   {
+    "title": "Statistical thinking",
+    "subs": [
+     "Designing data collection",
+     "Describing data",
+     "Inference and tests",
+     "Association, not causation"
+    ]
+   },
+   {
+    "title": "Technology and the GDC",
+    "subs": [
+     "Graphing and solving",
+     "Statistics and probability tools",
+     "Finance and matrices",
+     "Numerical calculus",
+     "Accuracy and reading the screen"
+    ]
+   },
+   {
+    "title": "Interpreting results in context",
+    "subs": [
+     "Answers with units and accuracy",
+     "Conclusions in context",
+     "Checking reasonableness"
+    ]
+   },
+   {
+    "title": "Networks and discrete thinking",
+    "subs": [
+     "Modelling with graphs",
+     "Algorithms step by step",
+     "Matrices for discrete systems",
+     "Spatial division"
+    ]
+   },
+   {
+    "title": "Calculus in context",
+    "subs": [
+     "Rates of change",
+     "Accumulation",
+     "Optimisation",
+     "Differential equations"
+    ]
+   },
+   {
+    "title": "Mathematical communication",
+    "subs": [
+     "Notation and language",
+     "Showing method",
+     "Diagrams and graphs",
+     "Justification"
+    ]
+   },
+   {
+    "title": "Problem solving in unfamiliar situations",
+    "subs": [
+     "Breaking a problem down",
+     "Linking topics",
+     "Extended investigations",
+     "Checking and alternatives"
+    ]
+   }
+  ],
+  "mocks": [
+   {
+    "title": "HL Mock 1 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, calculator, 110 marks: short questions only."
+   },
+   {
+    "title": "HL Mock 1 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 110 marks: long questions only."
+   },
+   {
+    "title": "HL Mock 1 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 2 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, calculator, 110 marks: short questions only."
+   },
+   {
+    "title": "HL Mock 2 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 110 marks: long questions only."
+   },
+   {
+    "title": "HL Mock 2 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 3 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, calculator, 110 marks: short questions only."
+   },
+   {
+    "title": "HL Mock 3 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 110 marks: long questions only."
+   },
+   {
+    "title": "HL Mock 3 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 4 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, calculator, 110 marks: short questions only."
+   },
+   {
+    "title": "HL Mock 4 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 110 marks: long questions only."
+   },
+   {
+    "title": "HL Mock 4 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 5 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, calculator, 110 marks: short questions only."
+   },
+   {
+    "title": "HL Mock 5 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 110 marks: long questions only."
+   },
+   {
+    "title": "HL Mock 5 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 6 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, calculator, 110 marks: short questions only."
+   },
+   {
+    "title": "HL Mock 6 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 110 marks: long questions only."
+   },
+   {
+    "title": "HL Mock 6 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 7 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, calculator, 110 marks: short questions only."
+   },
+   {
+    "title": "HL Mock 7 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 110 marks: long questions only."
+   },
+   {
+    "title": "HL Mock 7 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 8 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, calculator, 110 marks: short questions only."
+   },
+   {
+    "title": "HL Mock 8 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 110 marks: long questions only."
+   },
+   {
+    "title": "HL Mock 8 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 9 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, calculator, 110 marks: short questions only."
+   },
+   {
+    "title": "HL Mock 9 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 110 marks: long questions only."
+   },
+   {
+    "title": "HL Mock 9 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 10 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, calculator, 110 marks: short questions only."
+   },
+   {
+    "title": "HL Mock 10 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 110 marks: long questions only."
+   },
+   {
+    "title": "HL Mock 10 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Standard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 11 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, calculator, 110 marks: short questions only."
+   },
+   {
+    "title": "HL Mock 11 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 110 marks: long questions only."
+   },
+   {
+    "title": "HL Mock 11 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 12 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, calculator, 110 marks: short questions only."
+   },
+   {
+    "title": "HL Mock 12 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 110 marks: long questions only."
+   },
+   {
+    "title": "HL Mock 12 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 13 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, calculator, 110 marks: short questions only."
+   },
+   {
+    "title": "HL Mock 13 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 110 marks: long questions only."
+   },
+   {
+    "title": "HL Mock 13 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 14 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, calculator, 110 marks: short questions only."
+   },
+   {
+    "title": "HL Mock 14 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 110 marks: long questions only."
+   },
+   {
+    "title": "HL Mock 14 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 15 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, calculator, 110 marks: short questions only."
+   },
+   {
+    "title": "HL Mock 15 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 110 marks: long questions only."
+   },
+   {
+    "title": "HL Mock 15 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 16 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, calculator, 110 marks: short questions only."
+   },
+   {
+    "title": "HL Mock 16 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 110 marks: long questions only."
+   },
+   {
+    "title": "HL Mock 16 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 17 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, calculator, 110 marks: short questions only."
+   },
+   {
+    "title": "HL Mock 17 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 110 marks: long questions only."
+   },
+   {
+    "title": "HL Mock 17 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 18 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, calculator, 110 marks: short questions only."
+   },
+   {
+    "title": "HL Mock 18 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 110 marks: long questions only."
+   },
+   {
+    "title": "HL Mock 18 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 19 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, calculator, 110 marks: short questions only."
+   },
+   {
+    "title": "HL Mock 19 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 110 marks: long questions only."
+   },
+   {
+    "title": "HL Mock 19 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 20 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, calculator, 110 marks: short questions only."
+   },
+   {
+    "title": "HL Mock 20 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 110 marks: long questions only."
+   },
+   {
+    "title": "HL Mock 20 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Hard set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 21 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Final run set. Paper 1, calculator, 110 marks: short questions only."
+   },
+   {
+    "title": "HL Mock 21 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Final run set. Paper 2, calculator, 110 marks: long questions only."
+   },
+   {
+    "title": "HL Mock 21 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Final run set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 22 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Final run set. Paper 1, calculator, 110 marks: short questions only."
+   },
+   {
+    "title": "HL Mock 22 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Final run set. Paper 2, calculator, 110 marks: long questions only."
+   },
+   {
+    "title": "HL Mock 22 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Final run set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 23 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Final run set. Paper 1, calculator, 110 marks: short questions only."
+   },
+   {
+    "title": "HL Mock 23 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Final run set. Paper 2, calculator, 110 marks: long questions only."
+   },
+   {
+    "title": "HL Mock 23 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Final run set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 24 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Final run set. Paper 1, calculator, 110 marks: short questions only."
+   },
+   {
+    "title": "HL Mock 24 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Final run set. Paper 2, calculator, 110 marks: long questions only."
+   },
+   {
+    "title": "HL Mock 24 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Final run set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Mock 25 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Final run set. Paper 1, calculator, 110 marks: short questions only."
+   },
+   {
+    "title": "HL Mock 25 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": false,
+    "summary": "Final run set. Paper 2, calculator, 110 marks: long questions only."
+   },
+   {
+    "title": "HL Mock 25 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": false,
+    "summary": "Final run set. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Level Up 1 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 1, calculator, 110 marks: short questions only."
+   },
+   {
+    "title": "HL Level Up 1 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 2, calculator, 110 marks: long questions only."
+   },
+   {
+    "title": "HL Level Up 1 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Level Up 2 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 1, calculator, 110 marks: short questions only."
+   },
+   {
+    "title": "HL Level Up 2 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 2, calculator, 110 marks: long questions only."
+   },
+   {
+    "title": "HL Level Up 2 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Level Up 3 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 1, calculator, 110 marks: short questions only."
+   },
+   {
+    "title": "HL Level Up 3 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 2, calculator, 110 marks: long questions only."
+   },
+   {
+    "title": "HL Level Up 3 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Level Up 4 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 1, calculator, 110 marks: short questions only."
+   },
+   {
+    "title": "HL Level Up 4 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 2, calculator, 110 marks: long questions only."
+   },
+   {
+    "title": "HL Level Up 4 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   },
+   {
+    "title": "HL Level Up 5 · Paper 1",
+    "year": null,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 1, calculator, 110 marks: short questions only."
+   },
+   {
+    "title": "HL Level Up 5 · Paper 2",
+    "year": null,
+    "minutes": 120,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 2, calculator, 110 marks: long questions only."
+   },
+   {
+    "title": "HL Level Up 5 · Paper 3",
+    "year": null,
+    "minutes": 75,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 3, calculator, 55 marks: two extended problem-solving questions."
+   }
+  ],
+  "otherContent": []
+ },
+ {
+  "slug": "dp-maths-ai-sl",
+  "url": "/resources/dp-maths-ai-sl/",
+  "kind": "suite",
+  "programme": "IB DP",
+  "subject": "Mathematics",
+  "level": "SL",
+  "code": "AI",
+  "title": "DP Maths AI SL: complete course",
+  "summary": "Applications and Interpretation SL, both years: SL topics, banks and full mock exams.",
+  "description": "IB DP Mathematics: Applications and Interpretation, both years in one place. A question bank across every syllabus statement, a practice ladder per topic, 360° mastery by content or by skill. Timed mock exams are included at no extra cost: the first sets are ready now, with more added until there are 10 sets plus 5 Level Up sets of Paper 1 and Paper 2. Six levels from Tutorial to Main Character. Every question is original, worked and marked to an IB-style scheme. Not affiliated with the International Baccalaureate Organization.",
+  "access": "two school years (24 months)",
+  "years": [
+   1,
+   2
+  ],
+  "tier": "standard",
+  "pool": "dp-maths-ai-hl",
+  "includes": null,
+  "outline": [
+   "Question bank on every syllabus statement",
+   "Practice ladder: 5 rungs per topic",
+   "360° mastery: six angles per skill",
+   "Timed mock exams included at no extra cost, with new sets added",
+   "On-screen graphing calculator",
+   "Six levels, Tutorial to Main Character"
+  ],
+  "questions": "2,400+",
+  "modes": [
+   "bank 1,000+",
+   "mastery 700+",
+   "ladder 580+",
+   "paper 34"
+  ],
+  "criteria": [
+   "AO1 1,700+",
+   "AO2 1,400+",
+   "AO3 1,200+",
+   "AO5 860+",
+   "AO4 810+",
+   "AO6 300+"
+  ],
+  "answerTypes": [
+   "num",
+   "self",
+   "mcq",
+   "expr"
+  ],
+  "calculator": "100% of questions allow a calculator",
+  "topics": [
+   {
+    "branch": "Number and algebra",
+    "title": "1.1 Standard form",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Write, compare and calculate with numbers as a x 10^k, including reading the GDC's E-notation.",
+    "subtopics": [
+     "Writing numbers in standard form",
+     "Calculating in standard form",
+     "Comparing and ordering"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.2 Arithmetic sequences and series",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Constant-difference patterns, their nth term and sums, used to model linear growth in context.",
+    "subtopics": [
+     "The nth term",
+     "Sums and sigma notation",
+     "Arithmetic models in context"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.3 Geometric sequences and series",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Constant-ratio patterns, their nth term and finite sums, used to model percentage growth and decay.",
+    "subtopics": [
+     "The nth term and common ratio",
+     "Finite geometric series",
+     "Geometric models in context"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.4 Financial applications of geometric sequences",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Compound interest, depreciation and inflation solved with the GDC's finance solver.",
+    "subtopics": [
+     "Compound interest with technology",
+     "Depreciation",
+     "Inflation and comparing options"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.5 Laws of exponents and introduction to logarithms",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Integer exponent laws, then logs base 10 and e as the inverse of exponentials, evaluated with technology.",
+    "subtopics": [
+     "Laws of exponents",
+     "Logarithms base 10 and e",
+     "Exponential equations"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.6 Approximation, bounds and errors",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Rounding, upper and lower bounds, percentage error and estimation as checks on technology answers.",
+    "subtopics": [
+     "Rounding",
+     "Upper and lower bounds",
+     "Percentage error and estimation"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.7 Amortization and annuities",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Loans and regular-payment savings solved with the finance solver and an amortization view.",
+    "subtopics": [
+     "Loans",
+     "Annuities and savings",
+     "Comparing loan options"
+    ]
+   },
+   {
+    "branch": "Number and algebra",
+    "title": "1.8 Systems of equations and polynomials with technology",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Set up linear systems in up to three unknowns and polynomial equations from context, then solve with the GDC.",
+    "subtopics": [
+     "Linear systems",
+     "Polynomial equations"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.1 Equations of straight lines",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Gradient, the three forms of a line's equation, and parallel and perpendicular lines, read as rates in context.",
+    "subtopics": [
+     "Gradient",
+     "Forms of the equation",
+     "Parallel and perpendicular lines"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.2 Functions: domain, range and inverse",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "A function as a model with a domain and range, function notation, and the inverse as a reflection in y = x.",
+    "subtopics": [
+     "Function, domain and range",
+     "Function notation",
+     "Inverse functions (informal)"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.3 Graphs of functions",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Sketch graphs from context or information and use technology to draw functions, including sums and differences.",
+    "subtopics": [
+     "Sketching from information",
+     "Graphing with technology",
+     "Sums and differences of functions"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.4 Key features of graphs",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Find intercepts, turning points, symmetry, asymptotes and intersections, mostly with technology.",
+    "subtopics": [
+     "Intercepts and zeros",
+     "Turning points and symmetry",
+     "Asymptotes and intersections"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.5 Modelling with functions",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Linear, quadratic, exponential, direct and inverse variation, cubic and sinusoidal models and what their parameters mean.",
+    "subtopics": [
+     "Linear and quadratic models",
+     "Exponential models",
+     "Variation and cubic models",
+     "Sinusoidal models"
+    ]
+   },
+   {
+    "branch": "Functions",
+    "title": "2.6 The modelling process",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Choose, fit, test and use a model: sensible domain, parameters from data, regression, and reflection on limits.",
+    "subtopics": [
+     "Choosing a model",
+     "Fitting a model",
+     "Testing and reflecting",
+     "Using the model"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.1 3D geometry: distance, volume, surface area and angles",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Distance and midpoint in 3D, volume and surface area of solids and their combinations, and angles inside solids.",
+    "subtopics": [
+     "Distance and midpoint in 3D",
+     "Volume and surface area",
+     "Angles in 3D"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.2 Right-angled and non-right-angled trigonometry",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Trig ratios, the sine and cosine rules and the area of a triangle using one-half ab sin C.",
+    "subtopics": [
+     "Right-angled trigonometry",
+     "Sine and cosine rules",
+     "Area of a triangle"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.3 Applications of trigonometry: elevation, depression and bearings",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Pythagoras and trigonometry in context, with diagrams built from written descriptions and three-figure bearings.",
+    "subtopics": [
+     "Elevation and depression",
+     "Bearings",
+     "Diagrams and multi-step problems"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.4 Arc length and sector area",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Arc length and sector area for angles in degrees, used for shapes and real contexts.",
+    "subtopics": [
+     "Arc length",
+     "Sector area",
+     "Applications"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.5 Perpendicular bisectors",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "The perpendicular bisector of a segment as the set of points equidistant from its ends.",
+    "subtopics": [
+     "Constructing the bisector",
+     "Special cases",
+     "Applications"
+    ]
+   },
+   {
+    "branch": "Geometry and trigonometry",
+    "title": "3.6 Voronoi diagrams",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Sites, cells, edges and vertices, adding a site, nearest-neighbour interpolation and the largest-empty-circle problem.",
+    "subtopics": [
+     "Reading Voronoi diagrams",
+     "Building and changing diagrams",
+     "Using Voronoi diagrams"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.1 Collecting data: populations, samples and sampling",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Populations and samples, types of data, bias and reliability, sampling methods and outliers.",
+    "subtopics": [
+     "Populations and samples",
+     "Sampling techniques",
+     "Outliers"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.2 Presenting data: histograms, cumulative frequency and box plots",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Frequency tables, histograms, cumulative frequency graphs and box plots, and reading median, quartiles and percentiles.",
+    "subtopics": [
+     "Frequency tables and histograms",
+     "Cumulative frequency",
+     "Box and whisker plots"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.3 Measures of central tendency and dispersion",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Mean, median, mode, grouped estimates, quartiles, IQR, standard deviation and the effect of changing the data.",
+    "subtopics": [
+     "Central tendency",
+     "Dispersion",
+     "Changing the data"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.4 Correlation and the regression line",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Scatter diagrams, Pearson's r, lines of best fit and the y on x regression line used for prediction.",
+    "subtopics": [
+     "Scatter diagrams and Pearson's r",
+     "Lines of best fit",
+     "Using the regression line"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.5 Probability: language and expected occurrences",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Trials, outcomes, sample spaces and events, theoretical and experimental probability, complements and expected counts.",
+    "subtopics": [
+     "Language of probability",
+     "Calculating probability",
+     "Expected occurrences"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.6 Combined events and conditional probability",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Venn, tree and sample-space diagrams, the addition rule, mutually exclusive and independent events, and conditional probability.",
+    "subtopics": [
+     "Diagrams",
+     "Combined events",
+     "Conditional probability"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.7 Discrete random variables",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Probability distributions of discrete variables, the expected value and fair games.",
+    "subtopics": [
+     "Probability distributions",
+     "Expected value",
+     "Using distributions"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.8 The binomial distribution",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "When a binomial model fits, its probabilities with technology, and its mean and variance.",
+    "subtopics": [
+     "Conditions",
+     "Calculations",
+     "Mean, variance and multi-stage problems"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.9 The normal distribution",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Properties of the normal curve, probabilities and inverse calculations with technology, in context.",
+    "subtopics": [
+     "Properties",
+     "Calculations",
+     "In context"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.10 Spearman's rank correlation",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Ranking data, Spearman's coefficient with technology, and when Spearman's or Pearson's is the better measure.",
+    "subtopics": [
+     "Ranking",
+     "Computing and interpreting",
+     "Choosing a measure"
+    ]
+   },
+   {
+    "branch": "Statistics and probability",
+    "title": "4.11 Hypothesis testing: chi-squared and t-tests",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Null and alternative hypotheses, significance and p-values, chi-squared tests for independence and goodness of fit, and the two-sample t-test.",
+    "subtopics": [
+     "Hypotheses and p-values",
+     "Chi-squared test for independence",
+     "Chi-squared goodness of fit",
+     "The t-test"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.1 Limits and the derivative as a rate of change",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "The derivative as the limit of secant gradients, read as a gradient function and as a rate of change.",
+    "subtopics": [
+     "Limits",
+     "The derivative as a gradient",
+     "The derivative as a rate of change"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.2 Increasing and decreasing functions",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "The sign of f'(x) tells where a function increases or decreases, read from graphs and in context.",
+    "subtopics": [
+     "Sign of the derivative",
+     "Linking graphs of f and f'",
+     "In context"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.3 Differentiating polynomials and integer powers",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Differentiate ax^n for integer n, term by term, and find gradients at points.",
+    "subtopics": [
+     "The power rule",
+     "Preparing expressions",
+     "Gradient at a point"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.4 Tangents and normals",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Equations of tangents and normals at a point, by hand and with technology.",
+    "subtopics": [
+     "Tangents",
+     "Normals",
+     "Reverse problems"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.5 Introduction to integration",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Anti-differentiation of ax^n, boundary conditions, and definite integrals with technology for areas.",
+    "subtopics": [
+     "Anti-differentiation",
+     "Definite integrals with technology",
+     "Meaning of the integral"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.6 Stationary points and local extrema",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Solve f'(x) = 0 to find local maxima and minima and classify them.",
+    "subtopics": [
+     "Finding stationary points",
+     "Classifying",
+     "Reverse problems"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.7 Optimisation in context",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Write a quantity as a function of one variable, then find and justify its maximum or minimum in context.",
+    "subtopics": [
+     "Setting up",
+     "Solving",
+     "Contexts"
+    ]
+   },
+   {
+    "branch": "Calculus",
+    "title": "5.8 The trapezoidal rule",
+    "year": null,
+    "extendedOnly": false,
+    "keyIdeas": "Approximate areas with trapezia from a function or a table of values, and judge over- or under-estimates.",
+    "subtopics": [
+     "Applying the rule",
+     "From data",
+     "Accuracy"
+    ]
+   }
+  ],
+  "skills": [
+   {
+    "title": "Modelling the real world",
+    "subs": [
+     "Choosing a model",
+     "Fitting with technology",
+     "Testing and refining",
+     "Limits of a model"
+    ]
+   },
+   {
+    "title": "Statistical thinking",
+    "subs": [
+     "Designing data collection",
+     "Describing data",
+     "Inference and tests",
+     "Association, not causation"
+    ]
+   },
+   {
+    "title": "Technology and the GDC",
+    "subs": [
+     "Graphing and solving",
+     "Statistics and probability tools",
+     "Finance and matrices",
+     "Numerical calculus",
+     "Accuracy and reading the screen"
+    ]
+   },
+   {
+    "title": "Interpreting results in context",
+    "subs": [
+     "Answers with units and accuracy",
+     "Conclusions in context",
+     "Checking reasonableness"
+    ]
+   },
+   {
+    "title": "Networks and discrete thinking",
+    "subs": [
+     "Modelling with graphs",
+     "Algorithms step by step",
+     "Matrices for discrete systems",
+     "Spatial division"
+    ]
+   },
+   {
+    "title": "Calculus in context",
+    "subs": [
+     "Rates of change",
+     "Accumulation",
+     "Optimisation",
+     "Differential equations"
+    ]
+   },
+   {
+    "title": "Mathematical communication",
+    "subs": [
+     "Notation and language",
+     "Showing method",
+     "Diagrams and graphs",
+     "Justification"
+    ]
+   },
+   {
+    "title": "Problem solving in unfamiliar situations",
+    "subs": [
+     "Breaking a problem down",
+     "Linking topics",
+     "Extended investigations",
+     "Checking and alternatives"
+    ]
+   }
+  ],
+  "mocks": [
+   {
+    "title": "SL Mock 1 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, calculator, 80 marks: short questions only."
+   },
+   {
+    "title": "SL Mock 1 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 80 marks: long questions only."
+   },
+   {
+    "title": "SL Mock 2 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, calculator, 80 marks: short questions only."
+   },
+   {
+    "title": "SL Mock 2 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 80 marks: long questions only."
+   },
+   {
+    "title": "SL Mock 3 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, calculator, 80 marks: short questions only."
+   },
+   {
+    "title": "SL Mock 3 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 80 marks: long questions only."
+   },
+   {
+    "title": "SL Mock 4 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, calculator, 80 marks: short questions only."
+   },
+   {
+    "title": "SL Mock 4 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 80 marks: long questions only."
+   },
+   {
+    "title": "SL Mock 5 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, calculator, 80 marks: short questions only."
+   },
+   {
+    "title": "SL Mock 5 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 80 marks: long questions only."
+   },
+   {
+    "title": "SL Mock 6 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, calculator, 80 marks: short questions only."
+   },
+   {
+    "title": "SL Mock 6 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 80 marks: long questions only."
+   },
+   {
+    "title": "SL Mock 7 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, calculator, 80 marks: short questions only."
+   },
+   {
+    "title": "SL Mock 7 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 80 marks: long questions only."
+   },
+   {
+    "title": "SL Mock 8 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, calculator, 80 marks: short questions only."
+   },
+   {
+    "title": "SL Mock 8 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 80 marks: long questions only."
+   },
+   {
+    "title": "SL Mock 9 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, calculator, 80 marks: short questions only."
+   },
+   {
+    "title": "SL Mock 9 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 80 marks: long questions only."
+   },
+   {
+    "title": "SL Mock 10 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 1, calculator, 80 marks: short questions only."
+   },
+   {
+    "title": "SL Mock 10 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Standard set. Paper 2, calculator, 80 marks: long questions only."
+   },
+   {
+    "title": "SL Mock 11 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, calculator, 80 marks: short questions only."
+   },
+   {
+    "title": "SL Mock 11 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 80 marks: long questions only."
+   },
+   {
+    "title": "SL Mock 12 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, calculator, 80 marks: short questions only."
+   },
+   {
+    "title": "SL Mock 12 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 80 marks: long questions only."
+   },
+   {
+    "title": "SL Mock 13 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, calculator, 80 marks: short questions only."
+   },
+   {
+    "title": "SL Mock 13 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 80 marks: long questions only."
+   },
+   {
+    "title": "SL Mock 14 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, calculator, 80 marks: short questions only."
+   },
+   {
+    "title": "SL Mock 14 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 80 marks: long questions only."
+   },
+   {
+    "title": "SL Mock 15 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, calculator, 80 marks: short questions only."
+   },
+   {
+    "title": "SL Mock 15 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 80 marks: long questions only."
+   },
+   {
+    "title": "SL Mock 16 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, calculator, 80 marks: short questions only."
+   },
+   {
+    "title": "SL Mock 16 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 80 marks: long questions only."
+   },
+   {
+    "title": "SL Mock 17 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, calculator, 80 marks: short questions only."
+   },
+   {
+    "title": "SL Mock 17 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 80 marks: long questions only."
+   },
+   {
+    "title": "SL Mock 18 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, calculator, 80 marks: short questions only."
+   },
+   {
+    "title": "SL Mock 18 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 80 marks: long questions only."
+   },
+   {
+    "title": "SL Mock 19 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, calculator, 80 marks: short questions only."
+   },
+   {
+    "title": "SL Mock 19 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 80 marks: long questions only."
+   },
+   {
+    "title": "SL Mock 20 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 1, calculator, 80 marks: short questions only."
+   },
+   {
+    "title": "SL Mock 20 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Hard set. Paper 2, calculator, 80 marks: long questions only."
+   },
+   {
+    "title": "SL Mock 21 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Final run set. Paper 1, calculator, 80 marks: short questions only."
+   },
+   {
+    "title": "SL Mock 21 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Final run set. Paper 2, calculator, 80 marks: long questions only."
+   },
+   {
+    "title": "SL Mock 22 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Final run set. Paper 1, calculator, 80 marks: short questions only."
+   },
+   {
+    "title": "SL Mock 22 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Final run set. Paper 2, calculator, 80 marks: long questions only."
+   },
+   {
+    "title": "SL Mock 23 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Final run set. Paper 1, calculator, 80 marks: short questions only."
+   },
+   {
+    "title": "SL Mock 23 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Final run set. Paper 2, calculator, 80 marks: long questions only."
+   },
+   {
+    "title": "SL Mock 24 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Final run set. Paper 1, calculator, 80 marks: short questions only."
+   },
+   {
+    "title": "SL Mock 24 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Final run set. Paper 2, calculator, 80 marks: long questions only."
+   },
+   {
+    "title": "SL Mock 25 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Final run set. Paper 1, calculator, 80 marks: short questions only."
+   },
+   {
+    "title": "SL Mock 25 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": false,
+    "summary": "Final run set. Paper 2, calculator, 80 marks: long questions only."
+   },
+   {
+    "title": "SL Level Up 1 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 1, calculator, 80 marks: short questions only."
+   },
+   {
+    "title": "SL Level Up 1 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 2, calculator, 80 marks: long questions only."
+   },
+   {
+    "title": "SL Level Up 2 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 1, calculator, 80 marks: short questions only."
+   },
+   {
+    "title": "SL Level Up 2 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 2, calculator, 80 marks: long questions only."
+   },
+   {
+    "title": "SL Level Up 3 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 1, calculator, 80 marks: short questions only."
+   },
+   {
+    "title": "SL Level Up 3 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 2, calculator, 80 marks: long questions only."
+   },
+   {
+    "title": "SL Level Up 4 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 1, calculator, 80 marks: short questions only."
+   },
+   {
+    "title": "SL Level Up 4 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 2, calculator, 80 marks: long questions only."
+   },
+   {
+    "title": "SL Level Up 5 · Paper 1",
+    "year": null,
+    "minutes": 90,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 1, calculator, 80 marks: short questions only."
+   },
+   {
+    "title": "SL Level Up 5 · Paper 2",
+    "year": null,
+    "minutes": 90,
+    "levelUp": true,
+    "summary": "Harder than the real exam. Paper 2, calculator, 80 marks: long questions only."
+   }
+  ],
   "otherContent": []
  }
 ]

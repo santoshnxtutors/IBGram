@@ -455,4 +455,4 @@ Access runs for a fixed period rather than ending with the exam. The MYP 5 suite
 2. Book a two-hour slot this week, sit the paper under exam conditions, and mark it the same day using the codes K, S, E, C, J and T.
 3. Re-attempt your S and K problems cold two days later, then rewrite one answer in full at top-band standard.
 
-The five Level up papers, the seven full mocks and the topic practice that feeds them are all inside [MYP 5 Extended Mathematics](/resources/myp-extended-maths-5/), with a matching Standard suite for Standard students, and the product page shows the current price in your currency. Everything else IB Gram publishes for MYP, DP and IGCSE is on the [Resources shelf](/resources/).
+The five Level up papers, the seven full mocks and the topic practice that feeds them are all inside [MYP 5 Extended Mathematics](/resources/myp-extended-maths-5/), with a matching Standard suite for Standard students, and the product page shows the current price in your currency. Everything else IB Gram publishes for the MYP and the DP is on the [Resources shelf](/resources/).

@@ -14,7 +14,7 @@ IGCSE algebra practice questions only pay off when each attempt is checked again
 
 The page is written for Extended candidates in the year or two before the exam, for MYP 4 and 5 students on Extended maths who want IGCSE-style drill, and for anyone about to start IB Diploma maths who needs quick, accurate algebra. If you sit Core, the early sections will help, but most of what follows is pitched at Extended, so check the current subject guide for exactly what your tier includes.
 
-After the eight skill sections come a mixed 20-mark set to sit against the clock, a pacing plan for a 45-minute, 40-mark non-calculator algebra test, a table of the slips that cost the most marks, and a plain account of IB Gram's auto-marked Algebra Practice Test, including who can skip it. Every question here is original and was written for this page. None is a Cambridge past paper, and none is lifted from the paid test.
+After the eight skill sections come a mixed 20-mark set to sit against the clock, a pacing plan for a 45-minute, 40-mark non-calculator algebra test, a table of the slips that cost the most marks, and a way to build your own timed algebra test from material you already have. Every question here is original and was written for this page. None is a Cambridge past paper.
 
 ## What algebra does an IGCSE Extended paper test?
 
@@ -423,30 +423,25 @@ Week 4 runs longer because it ends with a full 45-minute sitting and its review.
 
 If two weeks of the plan leave the same skill broken, that is a teaching gap rather than a practice gap, and a teacher or tutor will close it faster than more questions. Start with IB Gram's [IGCSE mathematics course page](/courses/igcse/mathematics/); students moving on to 0606 can look at [IGCSE Additional Maths tutoring in Gurgaon](/igcse-additional-maths-tutor-in-gurgaon/), and MYP students at [MYP maths tutors](/programmes/myp/maths-tutor/).
 
-## IB Gram's Algebra Practice Test: what is inside and who it suits
+## How to build your own 45-minute algebra test
 
-Once you have worked through the IGCSE algebra practice questions on this page, the [Algebra Practice Test](/resources/ib-igcse-algebra-practice-test/) gives you one timed, auto-marked measure of the same ground. It is a 40-mark, 45-minute non-calculator algebra test for IGCSE Extended and Higher candidates, MYP 4 and 5 students, and students starting IB DP maths at SL. Its ten original questions rise steadily from a warm-up to a six-mark problem set in context, and every number is chosen to work by hand, so you sit it as you would sit a non-calculator paper.
+The four-week plan ends with a timed 45-minute sitting, and you can assemble that test yourself. The aim is one honest, timed measure of the eight skills on this page, sat cold before the plan as a diagnostic and again, with fresh questions, at the end of week 4.
 
-| Part of the product | What you get |
-|---|---|
-| Format | One test of 40 marks in 45 minutes; no question allows a calculator |
-| Questions | Ten original questions, from a warm-up to a six-mark problem in context |
-| Topics | Expanding and factorising; linear equations with brackets and fractions; indices, including negative and fractional; simultaneous equations, two linear or one linear and one quadratic; rearranging when the subject appears twice; quadratics by factorising, from a context and by completing the square; exact answers in surd form; linear and quadratic inequalities with integer solutions; algebraic fractions in context |
-| Marking | Each final answer is marked as soon as you type it; answers can be numbers, algebraic expressions or multiple-choice options |
-| How answers are read | x = 6 or x = −7, fractions such as 7/3, surds such as 2√3, and a ± b for a pair of roots; expressions in any equivalent form, provided a factorised answer is a product and an expanded one has no brackets left |
-| Feedback | A step-by-step worked solution and IB-style mark-scheme lines for every part; when a final answer is wrong, you can still claim the method marks your working earned |
-| Report | A score for each of the eight topics, showing what to revise before your next attempt |
-| Access | 12 months |
+| Step | What to do | Why |
+|---|---|---|
+| Collect | Pull algebra questions from current-format past papers your school has released, plus the mixed set above | Real wording alongside questions built to isolate one skill |
+| Cover the eight skills | At least one question each on brackets, factorising, indices, quadratics, simultaneous equations, rearranging, inequalities and algebraic fractions | A gap in one skill cannot hide behind strength in another |
+| Order by difficulty | Short items first, a context question worth five or six marks last | Matches the climb of a real paper and the pacing plan above |
+| Total about 40 marks | Trim or add parts until the marks add up | Keeps the one-minute-per-mark pace honest |
+| Remove the calculator | Choose questions whose numbers work by hand | Rehearses non-calculator conditions such as 0580 Paper 2 |
+| Mark against the scheme | Use the official mark scheme for past-paper questions and the worked answers here for the rest | Shows which lost marks were method and which were accuracy |
+| Score by skill | Write a mark out of the total for each of the eight skills | Tells you which sections of this page to work next |
 
-**Who it suits.** Extended candidates who have been taught this algebra and want one honest, timed measure of it before mixed papers. MYP 4 and 5 students on Extended maths, and DP SL starters who need to know whether their algebra holds up without a calculator. Anyone who learns well from worked solutions, since every part has one.
+For the second sitting, use different past-paper questions or change the numbers in the first set, so that the result measures method rather than memory. If a parent or friend keeps the time and holds the mark scheme until you finish, the sitting is closer to the real thing.
 
-**Who can skip it.** Core candidates whose syllabus leaves out several of these topics; check the current subject guide first. Students who already score consistently well on the algebra in full past papers, for whom a mixed mock is the better use of time. And anyone who has not yet been taught most of this algebra: a test diagnoses, but a first lesson needs a teacher.
+Marking your own working has limits. You can check final answers reliably, but judging whether a crossed-out line would still earn a method mark is harder from the inside, so hand at least one timed sitting to your teacher. How instant marking compares with marking your own work is covered in [auto-marked maths practice](/blog/auto-marked-maths-practice/).
 
-A sensible way to use it: sit it once, cold and timed, as a diagnostic; use the eight topic scores to choose which sections of this page to work; follow the four-week plan; then sit it again. How instant marking compares with marking your own work is covered in [auto-marked maths practice](/blog/auto-marked-maths-practice/).
-
-The questions are IB Gram's own, written in the style of the current syllabuses and guides; they are not Cambridge, IB or Pearson past papers, and the scheme lines are not official mark schemes. Keep working through the official past papers your school provides as well. IB Gram is an independent platform and is not affiliated with the International Baccalaureate, Cambridge International Education or Pearson. The product page shows the current price in your currency.
-
-When the algebra holds up, the [IGCSE Maths 0580 Paper 2 Mock](/resources/igcse-maths-0580-paper-2-mock/) puts it back among everything else: a one-hour, 50-mark, half-length non-calculator mock in the style of Paper 2 Extended, auto-marked, with Cambridge-style M1, A1 and B1 lines and worked solutions. Its algebra covers double inequalities, simultaneous equations and solving a quadratic by factorising. If you would rather have every IB Gram mock, test and question bank for a year, the [All-Access Pass](/resources/all-access-pass/) opens all of them for 12 months with one payment and no automatic renewal; if you need only one or two resources, compare the pass with buying them singly on the product pages.
+IB Gram is an independent platform and is not affiliated with the International Baccalaureate, Cambridge International Education or Pearson; the questions on this page are its own and the worked solutions are not official mark schemes. IB Gram's paid [Resources shelf](/resources/) currently holds MYP and IB Diploma courses, not IGCSE papers, so for 0580 the past papers your school provides remain your main source of timed practice.
 
 ## Frequently Asked Questions
 
@@ -470,25 +465,25 @@ Then concentrate on the skills your tier includes and treat the rest of this pag
 
 It depends on your syllabus, so check the current subject guide before spending time on them. They are not part of every IGCSE course. If you are heading for IB Diploma maths, learn them anyway: the method is short (solve the equation, sketch the curve, read off the region) and DP Analysis and Approaches uses it. The classic error is turning x² − x − 12 < 0 into "x < 4 and x < −3" instead of the single interval −3 < x < 4.
 
-### Is the Algebra Practice Test worth it if I don't have a tutor?
+### Can I fix my algebra without a tutor?
 
-It can be, provided you act on what it shows. The test gives a score for each of its eight topics, a worked solution and mark-scheme lines for every part, and the chance to claim method marks your working earned, which covers much of what a tutor's marking would tell you. What it cannot do is reteach a topic you have never understood. If the same topic scores low on two attempts, that is the moment to ask a teacher or tutor for a lesson rather than buying more practice.
+Often, yes, provided you act on what each timed set shows. Marking against full working, labelling every lost mark by its cause and redoing the part unaided covers much of what a tutor's marking would tell you. What self-study cannot do is reteach a topic you have never understood. If the same skill scores low on two attempts, that is the moment to ask a teacher or tutor for a lesson rather than doing more questions.
 
-### Does the practice test replace the past papers my school sets?
+### Do topic sets replace the past papers my school sets?
 
-No, and it is not designed to. The test is a focused, original algebra paper: 40 marks on the algebra that Extended and Higher courses lean on most. Past papers mix every topic, use the board's own wording and run at the full length and pace of the real thing. Use the test to find and fix algebra gaps, then let past papers and mixed mocks confirm the fix under exam conditions.
+No. A topic set isolates one skill so you can repair it; past papers mix every topic, use the board's own wording and run at the full length and pace of the real thing. Use topic sets and your own timed algebra test to find and fix the gaps, then let past papers confirm the fix under exam conditions.
 
-### Can I use a calculator on the practice test?
+### Should I practise algebra with or without a calculator?
 
-No: none of its questions allows a calculator, by design. Every number is chosen to work by hand, matching the conditions of a non-calculator paper such as 0580 Paper 2. Sit it with pen and paper for your working and type in only your final answers. For calculator algebra practice ahead of Paper 4, use your school's past papers, where the methods are the same and only the arithmetic gets easier.
+Mostly without. Paper 2 on the Extended route is non-calculator, and algebra done by hand is where sign and fraction slips show up, so practise the methods with pen and paper. For calculator algebra ahead of Paper 4, use your school's past papers: the methods are the same and only the arithmetic gets easier.
 
-### How long does access last, and does it stop at my exam?
+### How often should I sit a timed algebra set?
 
-Access lasts 12 months and is not tied to your exam date. That leaves room to sit the test early as a diagnostic, work on the weak topics, and sit it again before your next attempt. If your exam is only weeks away, a year is more than you need, and that is fine: the test still works as a single timed sitting followed by a careful review of every worked solution. Students moving into DP maths can use the remaining months to keep their algebra sharp.
+Once a week through the middle months is enough for most students, with the daily practice routine in between. More often and there is no time to repair what the last set showed; less often and earlier skills go cold. In the final term, let full past papers take over the timed slot, and keep a short algebra set for any skill that is still failing.
 
-### How does the marker treat an answer written in a different form?
+### Does an answer in a different form still earn the mark?
 
-It accepts equivalent forms within two clear rules. Expressions score in any equivalent form, provided a factorised answer is written as a product and an expanded answer has no brackets left. Numerical answers can be typed the way you would write them, such as x = 6 or x = −7, fractions like 7/3, surds like 2√3, and a ± b for a pair of roots. When a final answer is wrong, the worked solution and scheme lines let you claim the method marks your working earned.
+Usually, if it is equivalent and in the form the question asks for. An expanded answer with brackets left in, or a factorised answer that is not fully factorised, can lose the final mark, and so can a decimal where an exact surd or fraction was wanted. Read the last line of each question for "simplest form", "exact" or "factorise completely" before you write the answer, and check the mark scheme to see which forms it accepts.
 
 ### I keep making sign errors. What actually fixes them?
 
@@ -510,6 +505,6 @@ Yes: a parent can run the routine without doing any of the algebra. Keep time, h
 
 1. Sit the mixed 20-mark set above in 22 minutes, mark it with the answer table, and label every lost mark by its cause.
 2. Work the skill sections behind those lost marks for four weeks, using the practice routine and the daily shape of the plan.
-3. Sit the [Algebra Practice Test](/resources/ib-igcse-algebra-practice-test/) as a timed non-calculator paper, then let its eight topic scores decide what you revise before your next attempt.
+3. Build and sit your own 45-minute algebra test as a timed non-calculator paper, then let its eight skill scores decide what you revise before your next attempt.
 
-If the IGCSE algebra practice questions on this page showed you where your marks go, the [Algebra Practice Test](/resources/ib-igcse-algebra-practice-test/) is the timed, auto-marked next step, with a worked solution for every part; its page shows the current price in your currency. For mocks, question banks and planners across IGCSE, MYP and the Diploma, browse the full [IB Gram Resources shelf](/resources/).
+If the IGCSE algebra practice questions on this page showed you where your marks go, keep the log going and let the past papers your school provides confirm each fix under timed conditions. When one skill will not move after two attempts, a teacher or an [IGCSE maths tutor](/courses/igcse/mathematics/) will close the gap faster than more questions. IB Gram's [Resources shelf](/resources/) lists the MYP and IB Diploma courses currently on sale.
