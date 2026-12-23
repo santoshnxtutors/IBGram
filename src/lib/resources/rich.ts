@@ -4,7 +4,7 @@ import { DIAGRAM_LIMITS, readDiagram, renderDiagram, replaceDiagrams, type Diagr
 
 /**
  * Question text to HTML, on the server: `$…$` inline maths, `$$…$$` display
- * maths, `**bold**`, "- " lists, "1. " lists, pipe tables, blank-line
+ * maths, `**bold**`, `*italic*`, "- " lists, "1. " lists, pipe tables, blank-line
  * paragraphs, and ```diagram blocks (JSON drawn as SVG by `./diagram`).
  * `\$` is a literal dollar sign (money questions).
  *
@@ -30,15 +30,54 @@ function tex(source: string, displayMode: boolean): string {
   });
 }
 
+const ITALIC = /(^|[^\w*\\)\]])\*(?![\s*(])([^*\n]+?)(?<![\s\\(+\-/^])\*(?![\w*(])/g;
+
 function prose(text: string): string {
   return escapeHtml(text)
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replaceAll(EMPHASIS_GAP, "")
+    .replaceAll(STRONG_OPEN, "<strong>")
+    .replaceAll(STRONG_CLOSE, "</strong>")
+    .replaceAll(EM_OPEN, "<em>")
+    .replaceAll(EM_CLOSE, "</em>")
     .replaceAll(DOLLAR, "$");
 }
 
-/** One line: maths and bold, no block structure. */
+const EM_OPEN = "\u0001";
+const EM_CLOSE = "\u0002";
+const STRONG_OPEN = "\u0004";
+const STRONG_CLOSE = "\u0005";
+const EMPHASIS_GAP = "\u0006";
+const BOLD = /\*\*(?=\S)(.+?)(?<=\S)\*\*/g;
+
+/**
+ * `**bold**` and `*italic*` (a species name, a quoted claim, "**Case $a = 0$.**") become marker characters,
+ * found with the maths masked out so the emphasis may hold maths. "2 * 3" (spaced) and "a*b" stay as typed.
+ */
+function markEmphasis(source: string): string {
+  const masked = source.replace(MATH, (m) => "\u0003".repeat(m.length)).split("");
+  // UTF-16 units, so the indices match the regex's.
+  const chars = source.split("");
+  for (const m of masked.join("").matchAll(BOLD)) {
+    const open = m.index ?? 0;
+    const close = open + 2 + m[1].length;
+    chars[open] = STRONG_OPEN;
+    chars[close] = STRONG_CLOSE;
+    chars[open + 1] = chars[close + 1] = EMPHASIS_GAP;
+    masked[open] = masked[open + 1] = masked[close] = masked[close + 1] = "\u0003";
+  }
+  for (const m of masked.join("").matchAll(ITALIC)) {
+    const open = (m.index ?? 0) + m[1].length;
+    const close = open + 1 + m[2].length;
+    chars[open] = EM_OPEN;
+    chars[close] = EM_CLOSE;
+  }
+  return chars.join("");
+}
+
+/** One line: maths, bold and italics, no block structure. */
 export function renderInline(text: string): string {
-  const source = text.replace(/\\\$/g, DOLLAR);
+  const source = markEmphasis(text.replace(/\\\$/g, DOLLAR));
   let out = "";
   let at = 0;
   for (const match of source.matchAll(MATH)) {
@@ -146,6 +185,7 @@ export function plainText(text: string): string {
     .replace(/\\ge(?:q)?\b/g, "≥")
     .replace(/[{}]/g, "")
     .replace(/\*\*/g, "")
+    .replace(ITALIC, "$1$2")
     .replaceAll(DOLLAR, "$")
     .replace(/\s+/g, " ")
     .trim();
