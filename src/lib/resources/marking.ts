@@ -373,6 +373,14 @@ export function markNum(part: Part, given: string): { got: number; correct: bool
   }
   // The right unit, typed: the number is read without it ("3600 cells per mm³").
   let values = parseNumbers(body);
+  // "3.2 kg m/s, 4.1 kg m/s": with several values the unit may follow each one, and a compound unit
+  // between two numbers is not one the plain reader can strip. Read each value with its own unit.
+  if (!values && part.unit && expected.length > 1) {
+    const pieces = given.split(/\s*(?:,|;|\band\b|&)\s*/).filter((p) => p.trim());
+    const read = pieces.map((p) => typedUnit(p));
+    const same = (u: string) => !u || unitKey(u) === unitKey(part.unit!) || countless(unitKey(u)) === countless(unitKey(part.unit!));
+    if (pieces.length > 1 && read.every((r) => same(r.unit))) values = parseNumbers(read.map((r) => r.body).join(", "));
+  }
   // "93,144" for two answers is two numbers, not ninety-three thousand: a comma before three
   // digits reads as a thousands separator only when one number is asked for.
   if (values && values.length < expected.length && /\d,\d{3}(?!\d)/.test(body)) {

@@ -309,3 +309,22 @@ describe("the answer's own variable on the left", () => {
     expect(right(expr("3h + 2"), "t = 3h + 2")).toBe(true);
   });
 });
+
+describe("several values, each with a compound unit", () => {
+  const part = (unit: string, answer: number[]) => ({ label: "a", text: "", marks: 2, kind: "num", answer, unit }) as unknown as Part;
+
+  it("reads a unit typed after every value", () => {
+    expect(markNum(part("kg m/s", [3.2, 4.1]), "3.2 kg m/s, 4.1 kg m/s").correct).toBe(true);
+    expect(markNum(part("N s", [12, 18]), "12 N s and 18 N s").correct).toBe(true);
+    expect(markNum(part("kPa cm3", [1500, 3000]), "1500 kPa cm3; 3000 kPa cm3").correct).toBe(true);
+  });
+
+  it("still reads the plain forms", () => {
+    expect(markNum(part("kg m/s", [3.2, 4.1]), "3.2, 4.1").correct).toBe(true);
+    expect(markNum(part("kg m/s", [3.2, 4.1]), "3.2, 4.1 kg m/s").correct).toBe(true);
+  });
+
+  it("does not accept a wrong unit on one of the values", () => {
+    expect(markNum(part("kg m/s", [3.2, 4.1]), "3.2 kg m/s, 4.1 N").correct).toBe(false);
+  });
+});

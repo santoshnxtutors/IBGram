@@ -15,6 +15,12 @@ describe("localContextWarnings", () => {
     expect(warnings[0]).toContain("A-1");
   });
 
+  it("finds a name that starts a new paragraph", () => {
+    const warnings = localContextWarnings([q("D-1", "The table shows the data.\n\nPriya measures each plant."), q("D-2", "First line.\nAnil repeats the test.")]);
+    expect(warnings).toHaveLength(2);
+    expect(warnings[0]).toContain("Priya");
+  });
+
   it("leaves international settings alone", () => {
     expect(localContextWarnings([q("B-1", "Sofia books a hotel in Kyoto for 14 000 yen a night."), q("B-2", "Rajasthan-free: Rajiv and Ravioli are not names on the list.")])).toEqual([]);
   });

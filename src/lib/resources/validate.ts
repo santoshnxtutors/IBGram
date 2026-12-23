@@ -110,7 +110,7 @@ const LOCAL_CONTEXT = new RegExp(
   "₹|\\b(?:rupees?|paise|lakhs?|crores?)\\b|\\b(?:" +
     [
       "Aarav", "Aditi", "Arjun", "Arun", "Asha", "Ishaan", "Meera", "Nikhil", "Nisha", "Priya", "Rahul",
-      "Raj", "Ravi", "Riya", "Rohan", "Sanjay", "Delhi", "Mumbai", "Bengaluru", "Bangalore", "Chennai",
+      "Raj", "Ravi", "Riya", "Rohan", "Sanjay", "Anil", "Amit", "Ananya", "Deepak", "Neha", "Pooja", "Vikram", "Delhi", "Mumbai", "Bengaluru", "Bangalore", "Chennai",
       "Kolkata", "Hyderabad", "Pune", "Jaipur", "Gurgaon", "Gurugram", "Noida",
     ].join("|") +
     ")\\b",
@@ -120,7 +120,8 @@ const LOCAL_CONTEXT = new RegExp(
 export function localContextWarnings(questions: ImportQuestion[]): string[] {
   const found: string[] = [];
   for (const q of questions) {
-    const hit = LOCAL_CONTEXT.exec(JSON.stringify(q));
+    // JSON writes a newline as "\n": a name that starts a paragraph would read "nPriya" and slip past \b.
+    const hit = LOCAL_CONTEXT.exec(JSON.stringify(q).replace(/\\[nrt]/g, " "));
     if (hit) found.push(`${q.code}: "${hit[0]}" sets the question in India; IB content should use an international setting unless the fact is real data`);
   }
   if (found.length > 20) return [...found.slice(0, 20), `and ${found.length - 20} more questions with an Indian setting`];
