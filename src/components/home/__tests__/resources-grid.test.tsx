@@ -16,7 +16,7 @@ describe("isIgcseOnly", () => {
 
 describe("ResourcesGrid", () => {
   // The owner's rule: Resources are live, so no tile promises something that is not for sale.
-  it.each(["IB Physics HL Tutor in Gurgaon", "IGCSE Maths Tutors in Mumbai"])("%s: every tile opens a live resource", (topic) => {
+  it.each(["IB Physics HL Tutor in Gurgaon", "IB and IGCSE Tutors in Dubai"])("%s: every tile opens a live resource", (topic) => {
     render(<ResourcesGrid topic={topic} />);
     const tiles = screen.getAllByRole("heading", { level: 3 });
     for (const tile of tiles) {
@@ -24,5 +24,17 @@ describe("ResourcesGrid", () => {
     }
     expect(screen.queryByText(/^next$/i)).toBeNull();
     expect(screen.queryByText(/coming soon|written next|are next/i)).toBeNull();
+  });
+
+  // No IGCSE course is on sale yet, so an IGCSE-only page shows no shelf rather than IB courses.
+  it("shows nothing on an IGCSE-only page", () => {
+    const { container } = render(<ResourcesGrid topic="IGCSE Maths Tutors in Mumbai" />);
+    expect(container.innerHTML).toBe("");
+  });
+
+  // The retired $2 starter products must not come back as tiles.
+  it("links no retired starter product", () => {
+    const { container } = render(<ResourcesGrid topic="IB Maths Tutor" />);
+    expect(container.innerHTML).not.toMatch(/mock-paper-1|algebra-practice-test|0580-paper-2-mock|quadratics-question-bank|ia-toolkit|revision-planner/);
   });
 });

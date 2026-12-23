@@ -532,9 +532,9 @@ export default async function ResourcesHubPage() {
                 <p className="mt-2">
                   Paper 1 is the non-calculator paper: 90 minutes, 80 marks, a Section A of short questions and a Section B
                   of longer ones that build through a chain of parts. The marks you lose are usually algebra slips under
-                  time pressure and “hence” parts you never reach. Sit a{" "}
-                  <Link href="/resources/ib-maths-aa-sl-mock-paper-1/" className="font-bold text-primary underline-offset-4 hover:underline">
-                    full Paper 1 mock
+                  time pressure and “hence” parts you never reach. Sit a full Paper 1 from the{" "}
+                  <Link href="/resources/dp-maths-aa-sl/" className="font-bold text-primary underline-offset-4 hover:underline">
+                    DP Maths AA SL course mocks
                   </Link>{" "}
                   against the clock, then redo only the parts you dropped, without looking at the solution first.
                 </p>
@@ -544,11 +544,8 @@ export default async function ResourcesHubPage() {
                 <p className="mt-2">
                   For the 2025–2027 syllabus, Cambridge made Paper 2 (Extended) a non-calculator paper of 2 hours and 100
                   marks. Fractions, surds, standard form and exact trigonometry by hand are now worth practising
-                  separately. The{" "}
-                  <Link href="/resources/igcse-maths-0580-paper-2-mock/" className="font-bold text-primary underline-offset-4 hover:underline">
-                    half-length Paper 2 mock
-                  </Link>{" "}
-                  is an hour of exactly that, marked with Cambridge-style M, A and B marks.
+                  separately: an hour of exactly that, marked the way Cambridge marks it with M, A and B marks, does more than
+                  another calculator paper.
                 </p>
               </div>
               <div>
@@ -557,8 +554,8 @@ export default async function ResourcesHubPage() {
                   MYP maths is assessed against four criteria: knowing and understanding (A), investigating patterns (B),
                   communicating (C) and applying mathematics in real-life contexts (D), each out of 8. Most students
                   practise only A. The{" "}
-                  <Link href="/resources/myp-maths-quadratics-question-bank/" className="font-bold text-primary underline-offset-4 hover:underline">
-                    quadratics question bank
+                  <Link href="/resources/myp-extended-maths-4-5/" className="font-bold text-primary underline-offset-4 hover:underline">
+                    MYP Extended Maths course
                   </Link>{" "}
                   tags every part with its criterion, climbs a five-rung ladder from one criterion to all four, and
                   approaches each idea from six angles, so a weak criterion shows up before the eAssessment does.
@@ -569,23 +566,17 @@ export default async function ResourcesHubPage() {
                 <p className="mt-2">
                   The mathematical exploration is worth 20% of the final grade in both AA and AI, marked out of 20 against
                   five criteria: presentation, mathematical communication, personal engagement, reflection and use of
-                  mathematics. Most lost marks trace back to a research question that is too broad or too thin. The{" "}
-                  <Link href="/resources/ib-maths-ia-toolkit/" className="font-bold text-primary underline-offset-4 hover:underline">
-                    IA toolkit
-                  </Link>{" "}
-                  explains each criterion in plain English, checks your research question and gives you a checklist to
-                  submit against. It does not write the IA for you, and nothing should.
+                  mathematics. Most lost marks trace back to a research question that is too broad or too thin. Narrow the
+                  question until the mathematics in it is mathematics you understand, then check the draft against each
+                  criterion in turn before you submit. Nobody should write the IA for you.
                 </p>
               </div>
               <div>
                 <h3 className="text-xl font-extrabold tracking-[-0.015em] text-foreground">A revision timetable that survives contact</h3>
                 <p className="mt-2">
                   Plans fail when they are too detailed to keep. Work backwards from your first exam: close the gaps first,
-                  then exam-style practice, then timed mocks, then a light final review. The{" "}
-                  <Link href="/resources/ib-igcse-revision-planner/" className="font-bold text-primary underline-offset-4 hover:underline">
-                    revision planner
-                  </Link>{" "}
-                  builds exactly that week by week from your exam date, subjects and hours, and lets you tick it off.
+                  then exam-style practice, then timed mocks, then a light final review. Plan it week by week from your exam
+                  date, your subjects and the hours you really have, and tick each week off as you go.
                 </p>
               </div>
               <div>
