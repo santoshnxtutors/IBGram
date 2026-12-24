@@ -7,7 +7,7 @@ import { Atom, Calculator, ChevronLeft, ChevronRight, Flag, LineChart, Loader2, 
 import { saveTicksAction } from "@/app/(dashboard)/student/resources/actions";
 import { saveMockAction, startMockAction, submitMockAction } from "@/app/(dashboard)/student/resources/suite-actions";
 import { groupByTask, isTaskPaper, taskOf, type ExamTask } from "@/lib/resources/exam-tasks";
-import { dpExamIntro, labelsFor, paperOfMock, paperRules, sectionOf, type CourseLabels, type DpCourse, type PaperRules } from "@/lib/resources/programme";
+import { dpExamIntro, labelsFor, paperOfMock, paperRules, paperSections, type CourseLabels, type DpCourse, type PaperRules } from "@/lib/resources/programme";
 import { profileFor } from "@/lib/resources/subjects";
 import type { ViewQuestion, ViewResult } from "@/lib/resources/questions";
 import type { Answers, Tally } from "@/lib/resources/types";
@@ -36,16 +36,18 @@ type Live = { id: string; endsAt: number; questions: ViewQuestion[]; answers: An
 /** One block of the question navigator: an MYP task or a DP section. */
 type NavGroup = { key: string; title: string; about: string; tip: string; marks: number; items: { question: ViewQuestion; index: number }[] };
 
-/** A DP paper's Section A (short questions) then Section B (long), when every question names its section in order; else null. */
-function sectionGroups(questions: ViewQuestion[]): NavGroup[] | null {
-  const tags = questions.map((q) => sectionOf(q.section));
-  if (tags.length === 0 || tags.some((t) => !t) || tags.some((t, i) => i > 0 && t! < tags[i - 1]!)) return null;
+/** What each AA section holds, for the navigator and the question header. */
+const SECTION_ABOUT = { A: "Short questions", B: "Long questions" } as const;
+
+/** An AA paper's Section A (short questions) then Section B (long), from paperSections(); null for AI papers, Paper 3 and MYP. */
+function sectionGroups(questions: ViewQuestion[], tags: ("A" | "B")[] | null): NavGroup[] | null {
+  if (!tags) return null;
   const groups: NavGroup[] = [];
   questions.forEach((question, index) => {
-    const tag = tags[index]!;
+    const tag = tags[index];
     let group = groups.find((g) => g.key === tag);
     if (!group) {
-      const about = tag === "A" ? "Short questions" : "Long questions";
+      const about = SECTION_ABOUT[tag];
       group = { key: tag, title: `Section ${tag}`, about, tip: `Section ${tag} · ${about.toLowerCase()}`, marks: 0, items: [] };
       groups.push(group);
     }
@@ -287,7 +289,9 @@ function Room({
   const groups = useMemo(() => groupByTask(questions, profile), [questions, profile]);
   // DP papers have sections, not MYP tasks.
   const byTask = !rules && isTaskPaper(groups);
-  const sections = useMemo(() => (rules?.sections ? sectionGroups(questions) : null), [rules, questions]);
+  // AA Papers 1 and 2: Section A then Section B, from each question's marks. AI papers and Paper 3 have no sections.
+  const sectionTags = useMemo(() => paperSections(rules, questions), [rules, questions]);
+  const sections = useMemo(() => sectionGroups(questions, sectionTags), [questions, sectionTags]);
   const nav: NavGroup[] | null = byTask
     ? groups.map((g) => ({
         key: String(g.task),
@@ -433,6 +437,9 @@ function Room({
           )}
           {view === "question" ? (
             <div className="flex flex-col gap-4">
+              {sectionTags && (
+                <p className="font-mono text-xs font-bold uppercase tracking-[0.14em] text-[#5d6b85]">{`Section ${sectionTags[index]} · ${SECTION_ABOUT[sectionTags[index]].toLowerCase()}`}</p>
+              )}
               <QuestionCard
                 q={q}
                 number={index + 1}
@@ -477,7 +484,7 @@ function Room({
                     <button type="button" onClick={() => go(i)} className="flex w-full items-center gap-3 rounded-xl border border-[#e3eaf3] px-4 py-2.5 text-left hover:bg-[#f4f8fe]">
                       <span className="font-mono font-bold text-[#0b1530]">Q{i + 1}</span>
                       {byTask && <span className="font-mono text-xs text-[#5d6b85]">Task {taskOf(x, profile)}</span>}
-                      {sections && <span className="font-mono text-xs text-[#5d6b85]">{`Section ${sectionOf(x.section)}`}</span>}
+                      {sectionTags && <span className="font-mono text-xs text-[#5d6b85]">{`Section ${sectionTags[i]}`}</span>}
                       <span className={`text-sm ${answeredIds.has(x.id) ? "text-[#0f7a6e]" : "text-[#b42318]"}`}>{answeredIds.has(x.id) ? "Answered" : "Not answered"}</span>
                       {flags.has(x.id) && <span className="ml-auto text-sm font-semibold text-[#b25a05]">Flagged</span>}
                     </button>

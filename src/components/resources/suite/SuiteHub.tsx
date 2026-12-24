@@ -37,7 +37,19 @@ import type { RungState } from "@/lib/resources/marking";
 import type { ViewQuestion, ViewResult } from "@/lib/resources/questions";
 import type { Dashboard, TopicView } from "@/lib/resources/suite-dashboard";
 import type { BankLevel } from "@/lib/resources/levels";
-import { labelsFor, PAPER3_LINE, type CourseLabels } from "@/lib/resources/programme";
+import {
+  BANK_SHORT_MAX_MARKS,
+  bankSectionOf,
+  labelsFor,
+  mockSets,
+  PAPER3_LINE,
+  paperChipLabel,
+  paperRules,
+  type CourseLabels,
+  type DpCourse,
+  type MockSet,
+} from "@/lib/resources/programme";
+import type { PaperKey } from "@/lib/resources/types";
 import { profileFor } from "@/lib/resources/subjects";
 import { yearLabel, yearsLabel } from "@/lib/resources/suite-tree";
 
@@ -514,6 +526,11 @@ function TopicList({
 
 /* ── Question bank ─────────────────────────────────────────────────── */
 
+/** A topic's bank on one exam paper; the whole bank for "all", or when the dashboard has no per-paper counts. */
+function onPaperOf(t: TopicView, k: "all" | PaperKey): { total: number; done: number } {
+  return k === "all" ? t.bank : (t.papers?.[k] ?? t.bank);
+}
+
 function BankTab({
   slug,
   dash,
@@ -528,7 +545,14 @@ function BankTab({
   /** The Paper 3 studio: one paper's questions only, topics that have them. */
   paper?: "P3";
 }) {
-  const withBank = paper ? dash.topics.filter((t) => (t.p3 ?? 0) > 0) : dash.topics.filter((t) => t.bank.total > 0);
+  // DP only: the exam paper is the bank's first choice (above the topics) and stays while the topic changes.
+  const [onPaper, setOnPaper] = useState<"all" | PaperKey>("all");
+  // AA Papers 1 and 2 only: Section A (short) or Section B (long) questions.
+  const [onSection, setOnSection] = useState<"all" | "A" | "B">("all");
+  const filterPapers = labels.dp && !paper ? labels.papers : [];
+  const course: DpCourse | null = labels.dp ? dash.course : null;
+  const allBank = paper ? dash.topics.filter((t) => (t.p3 ?? 0) > 0) : dash.topics.filter((t) => t.bank.total > 0);
+  const withBank = paper || onPaper === "all" ? allBank : allBank.filter((t) => onPaperOf(t, onPaper).total > 0);
   const [topic, setTopic] = useState<string | null>(initialTopic && withBank.some((t) => t.path === initialTopic) ? initialTopic : (withBank[0]?.path ?? null));
   const [questions, setQuestions] = useState<ViewQuestion[] | null>(null);
   const [answers, setAnswers] = useState<Record<string, PartAnswers>>({});
@@ -537,8 +561,7 @@ function BankTab({
   const [checking, setChecking] = useState<string | null>(null);
   const [criterion, setCriterion] = useState<string>("all");
   const [level, setLevel] = useState<string>("all");
-  // DP only: by exam paper and by what the question asks.
-  const [onPaper, setOnPaper] = useState<string>("all");
+  // DP only: by what the question asks.
   const [intent, setIntent] = useState<string>("all");
   const [error, setError] = useState<string | null>(null);
   const [loading, start] = useTransition();
@@ -554,7 +577,7 @@ function BankTab({
     });
   }, [slug, topic, paper]);
 
-  if (withBank.length === 0) {
+  if (allBank.length === 0) {
     return paper ? (
       <Empty title="Paper 3 questions are being written">They appear here topic by topic as they are added.</Empty>
     ) : (
@@ -565,12 +588,14 @@ function BankTab({
   const levelsShown = labels.levels;
   const levelOf = labels.levelOf;
   const levelInfo = (key: string) => levelsShown.find((l) => l.key === key) ?? null;
-  const byPaper = (questions ?? []).filter((q) => onPaper === "all" || q.paper === onPaper);
+  const sectioned = course === "AA" && (onPaper === "P1" || onPaper === "P2");
+  const onThisPaper = (questions ?? []).filter((q) => onPaper === "all" || q.paper === onPaper);
+  const bySection = (k: "A" | "B") => onThisPaper.filter((q) => bankSectionOf(q.marks) === k);
+  const byPaper = sectioned && onSection !== "all" ? bySection(onSection) : onThisPaper;
   const byIntent = byPaper.filter((q) => intent === "all" || (q.intents ?? []).includes(intent));
   const byCriterion = byIntent.filter((q) => criterion === "all" || q.criteria.includes(criterion));
   const shown = byCriterion.filter((q) => level === "all" || levelOf(q.difficulty) === level);
   const perLevel = (key: string) => byCriterion.filter((q) => levelOf(q.difficulty) === key).length;
-  const filterPapers = labels.dp && !paper ? labels.papers : [];
   const filterIntents = labels.dp ? labels.intents.filter((i) => byPaper.some((q) => (q.intents ?? []).includes(i.key))) : [];
   const chosenLevel = level === "all" ? null : levelInfo(level);
 
@@ -599,13 +624,58 @@ function BankTab({
   const got = marked.reduce((a, q) => a + results[q.id].got, 0);
   const max = marked.reduce((a, q) => a + results[q.id].max, 0);
   const chip = (on: boolean) => `rounded-full px-3 py-1 text-sm font-semibold ${on ? "bg-[#0f2350] text-white" : "bg-white text-[#41506b] ring-1 ring-[#e3eaf3]"}`;
+  const pickPaper = (k: "all" | PaperKey) => {
+    setOnPaper(k);
+    if (!(course === "AA" && (k === "P1" || k === "P2"))) setOnSection("all");
+    // Keep the topic when it has questions on that paper, else open the first topic that does.
+    const then = k === "all" ? allBank : allBank.filter((t) => onPaperOf(t, k).total > 0);
+    if (!then.some((t) => t.path === topic)) setTopic(then[0]?.path ?? null);
+  };
+  const paperTotal = (k: "all" | PaperKey) => allBank.reduce((n, t) => n + onPaperOf(t, k).total, 0);
+  const paperBar = filterPapers.length > 0 && (
+    <Panel className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+      <Eyebrow>Paper</Eyebrow>
+      <div role="group" aria-label="Filter by paper" className="flex flex-wrap gap-1.5">
+        {(["all", ...filterPapers] as const).map((k) => (
+          <button
+            key={k}
+            type="button"
+            aria-pressed={onPaper === k}
+            title={k === "all" ? "Every paper" : `${paperRules(course, k).name}: ${paperRules(course, k).style}`}
+            onClick={() => pickPaper(k)}
+            className={chip(onPaper === k)}
+          >
+            {k === "all" ? "All papers" : paperChipLabel(course, k)}
+            <span className={`ml-1.5 font-mono text-[11px] ${onPaper === k ? "text-white/75" : "text-[#7a88a3]"}`}>{paperTotal(k).toLocaleString("en")}</span>
+          </button>
+        ))}
+      </div>
+      <p className="min-w-0 flex-1 basis-64 text-sm text-[#5d6b85]">
+        {onPaper === "all" ? "Pick a paper to practise only its questions, topic by topic." : paperRules(course, onPaper).about}
+      </p>
+    </Panel>
+  );
+  if (withBank.length === 0) {
+    return (
+      <div className="flex flex-col gap-4">
+        {paperBar}
+        <Empty title={onPaper === "all" ? "The question bank is being filled" : `Paper ${onPaper.slice(1)} questions are being written`}>They appear here topic by topic as they are added.</Empty>
+      </div>
+    );
+  }
 
   return (
+    <div className="flex flex-col gap-4">
+    {paperBar}
     <TopicLayout
       topics={withBank}
       current={topic}
       onPick={setTopic}
-      meta={(t) => (paper ? `${t.p3 ?? 0}` : `${t.bank.done}/${t.bank.total}`)}
+      meta={(t) => {
+        if (paper) return `${t.p3 ?? 0}`;
+        const b = onPaperOf(t, onPaper);
+        return `${b.done}/${b.total}`;
+      }}
       badge={labels.tiers.badge}
     >
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -629,13 +699,27 @@ function BankTab({
             ))}
           </div>
         </div>
-        {questions && questions.length > 0 && (filterPapers.length > 0 || filterIntents.length > 0) && (
+        {questions && questions.length > 0 && (sectioned || filterIntents.length > 0) && (
           <div className="flex flex-wrap items-center gap-3">
-            {filterPapers.length > 0 && (
-              <div role="group" aria-label="Filter by paper" className="flex flex-wrap gap-1.5">
-                {["all", ...filterPapers].map((k) => (
-                  <button key={k} type="button" aria-pressed={onPaper === k} title={k === "all" ? "Every paper" : `Paper ${k.slice(1)}`} onClick={() => setOnPaper(k)} className={chip(onPaper === k)}>
-                    {k === "all" ? "All papers" : `Paper ${k.slice(1)}`}
+            {sectioned && (
+              <div role="group" aria-label="Filter by section" className="flex flex-wrap gap-1.5">
+                {(["all", "A", "B"] as const).map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    aria-pressed={onSection === k}
+                    title={
+                      k === "all"
+                        ? "Both sections"
+                        : k === "A"
+                          ? `Section A: short questions, up to ${BANK_SHORT_MAX_MARKS} marks`
+                          : `Section B: long questions, more than ${BANK_SHORT_MAX_MARKS} marks`
+                    }
+                    onClick={() => setOnSection(k)}
+                    className={chip(onSection === k)}
+                  >
+                    {k === "all" ? "Both sections" : k === "A" ? "Section A (short)" : "Section B (long)"}
+                    <span className={`ml-1.5 font-mono text-[11px] ${onSection === k ? "text-white/75" : "text-[#7a88a3]"}`}>{k === "all" ? onThisPaper.length : bySection(k).length}</span>
                   </button>
                 ))}
               </div>
@@ -758,7 +842,10 @@ function BankTab({
                   <span className="mb-2 flex flex-wrap items-center gap-1.5">
                     {levelInfo(levelOf(q.difficulty)) && <LevelChip level={levelInfo(levelOf(q.difficulty)) as BankLevel} />}
                     {labels.dp && q.paper && (
-                      <span className="inline-flex items-center rounded-full bg-[#eef2f8] px-2 py-0.5 font-mono text-[11px] font-bold text-[#41506b]">{`Paper ${q.paper.slice(1)}`}</span>
+                      <span className="inline-flex items-center rounded-full bg-[#eef2f8] px-2 py-0.5 font-mono text-[11px] font-bold text-[#41506b]">
+                        {paperChipLabel(course, q.paper as PaperKey)}
+                        {course === "AA" && q.paper !== "P3" ? ` · Section ${bankSectionOf(q.marks)}` : ""}
+                      </span>
                     )}
                     {q.criteria.map((k) => (
                       <CriterionChip key={k} k={k} />
@@ -771,6 +858,7 @@ function BankTab({
           ))}
         </ol>
     </TopicLayout>
+    </div>
   );
 }
 
@@ -1075,9 +1163,10 @@ function Paper3Tab({
 /* ── Mocks and tools ───────────────────────────────────────────────── */
 
 function MocksTab({ dash, examPath, labels }: { dash: Dashboard; examPath: string; labels: CourseLabels }) {
-  // DP: 25 sets of two or three papers each, so the tab filters by paper.
-  const [onPaper, setOnPaper] = useState<string>("all");
+  // DP: 25 sets of two or three papers each. One card per set, a row per paper; the filter keeps the sets that have that paper.
+  const [onPaper, setOnPaper] = useState<"all" | PaperKey>("all");
   const mocks = dash.mocks.filter((m) => onPaper === "all" || m.paper === onPaper);
+  const sets = labels.dp ? mockSets(mocks) : [];
   return (
     <div className="flex flex-col gap-4">
       <div>
@@ -1092,7 +1181,7 @@ function MocksTab({ dash, examPath, labels }: { dash: Dashboard; examPath: strin
       )}
       {labels.dp && dash.mocks.length > 0 && (
         <div role="group" aria-label="Filter by paper" className="flex flex-wrap gap-1.5">
-          {["all", ...labels.papers].map((k) => (
+          {(["all", ...labels.papers] as const).map((k) => (
             <button
               key={k}
               type="button"
@@ -1105,7 +1194,11 @@ function MocksTab({ dash, examPath, labels }: { dash: Dashboard; examPath: strin
           ))}
         </div>
       )}
-      <MockGrid mocks={mocks.filter((m) => !m.elite)} examPath={examPath} allYears={labels.allYears} />
+      {labels.dp ? (
+        <MockSetGrid sets={sets.filter((s) => !s.elite)} examPath={examPath} course={dash.course} allYears={labels.allYears} />
+      ) : (
+        <MockGrid mocks={mocks.filter((m) => !m.elite)} examPath={examPath} allYears={labels.allYears} />
+      )}
       {mocks.some((m) => m.elite) && (
         <section className="mt-4 flex flex-col gap-4 rounded-2xl border border-[#f0c674] bg-gradient-to-br from-[#fff8e6] to-[#fff] p-5 sm:p-6">
           <div>
@@ -1115,9 +1208,94 @@ function MocksTab({ dash, examPath, labels }: { dash: Dashboard; examPath: strin
             <h2 className="mt-2 font-['Plus_Jakarta_Sans',sans-serif] text-2xl font-extrabold tracking-tight text-[#0b1530]">Papers beyond a 7</h2>
             <p className="max-w-2xl text-[#41506b]">{labels.eliteIntro}</p>
           </div>
-          <MockGrid mocks={mocks.filter((m) => m.elite)} examPath={examPath} allYears={labels.allYears} elite />
+          {labels.dp ? (
+            <MockSetGrid sets={sets.filter((s) => s.elite)} examPath={examPath} course={dash.course} allYears={labels.allYears} elite />
+          ) : (
+            <MockGrid mocks={mocks.filter((m) => m.elite)} examPath={examPath} allYears={labels.allYears} elite />
+          )}
         </section>
       )}
+    </div>
+  );
+}
+
+/** A mock's best score so far, as a share of its marks; null before the first sitting. */
+function bestOf(m: Dashboard["mocks"][number]): number | null {
+  return m.attempts.reduce<number | null>((b, a) => (a.max ? Math.max(b ?? 0, a.score / a.max) : b), null);
+}
+
+/** DP: one card per mock set, a row per paper (Paper 1, Paper 2, Paper 3 for HL), each with its own way into the exam room. */
+function MockSetGrid({
+  sets,
+  examPath,
+  course,
+  elite = false,
+  allYears,
+}: {
+  sets: MockSet<Dashboard["mocks"][number]>[];
+  examPath: string;
+  course: DpCourse | null;
+  elite?: boolean;
+  allYears: string;
+}) {
+  return (
+    <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+      {sets.map((set) => {
+        const year = set.papers.find((m) => m.year)?.year ?? null;
+        const sat = set.papers.filter((m) => m.attempts.length > 0).length;
+        return (
+          <Panel key={set.key} as="article" className="flex flex-col p-5">
+            <Eyebrow>
+              {elite ? "Elite · " : ""}
+              {year ? yearLabel(year) : allYears} · {set.papers.length === 1 ? "1 paper" : `${set.papers.length} papers`}
+            </Eyebrow>
+            <h3 className="mt-1 text-lg font-bold leading-snug text-[#0b1530]">{set.title}</h3>
+            {sat > 0 && <p className="mt-0.5 text-sm text-[#41506b]">{`${sat} of ${set.papers.length} sat`}</p>}
+            <ul aria-label={`${set.title} papers`} className="mt-3 flex flex-col divide-y divide-[#eef2f8] rounded-xl border border-[#e3eaf3]">
+              {set.papers.map((m) => {
+                const rules = m.paper ? paperRules(course, m.paper) : null;
+                const name = rules?.name ?? m.title;
+                const best = bestOf(m);
+                const action = m.inProgress ? "Continue" : m.attempts.length ? "Sit again" : "Enter";
+                return (
+                  <li key={m.key} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-bold text-[#0b1530]" title={rules ? `${rules.name}: ${rules.style}` : undefined}>
+                        {name}
+                      </p>
+                      <p className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 font-mono text-xs text-[#5d6b85]">
+                        <span className="inline-flex items-center gap-1">
+                          <Clock3 aria-hidden className="size-3.5" /> {m.minutes} min
+                        </span>
+                        <span>{m.questions} questions</span>
+                        {rules && <span>{rules.calculator ? "calculator" : "no calculator"}</span>}
+                        {best !== null && <span className="font-bold text-[#0f7a6e]">best {Math.round(best * 100)}%</span>}
+                      </p>
+                    </div>
+                    {m.questions === 0 ? (
+                      <span className="inline-flex rounded-lg bg-[#edf2fb] px-3 py-1.5 text-sm font-semibold text-[#1c47a8]">Being prepared</span>
+                    ) : (
+                      <Link
+                        href={`${examPath}/${m.key}/`}
+                        aria-label={`${action}: ${set.title}, ${name}`}
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${
+                          m.inProgress
+                            ? "bg-[#0f2350] text-white hover:bg-[#17356e] focus-visible:outline-[#f6871f]"
+                            : m.attempts.length
+                              ? "border border-[#cbd5e3] bg-white text-[#0b1530] hover:bg-[#f4f8fe] focus-visible:outline-[#1c47a8]"
+                              : "bg-[#f6871f] text-[#0b1530] hover:bg-[#ff9638] focus-visible:outline-[#0f2350]"
+                        }`}
+                      >
+                        <GraduationCap aria-hidden className="size-4" /> {action}
+                      </Link>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </Panel>
+        );
+      })}
     </div>
   );
 }
