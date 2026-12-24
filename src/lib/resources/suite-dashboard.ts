@@ -8,7 +8,7 @@ import { outlineOf } from "./questions";
 import type { OpenSuite } from "./suite";
 import { inTier, inYears, mockInTier, topicsOf, type SuiteYear } from "./suite-tree";
 import { profileFor } from "./subjects";
-import { ANGLES, isDp, type PaperKey, type Tally } from "./types";
+import { ANGLES, PAPERS, isDp, type PaperKey, type Tally } from "./types";
 
 /**
  * Everything the suite hub shows, in one pass, as plain JSON for the client:
@@ -41,6 +41,8 @@ export type TopicView = {
   mastery: { total: number; subtopics: (AreaView & { ultras: AreaView[] })[] };
   /** DP only: Paper 3 questions in this topic's bank (the Paper 3 studio). */
   p3?: number;
+  /** DP only: the bank by exam paper, so the paper filter can count each topic. */
+  papers?: Partial<Record<PaperKey, { total: number; done: number }>>;
 };
 
 export type SkillView = {
@@ -157,7 +159,15 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
       bank: { total: bank.length, done: bank.filter((q) => mark.has(q.id)).length },
       ladder: { total: ladderQs.length, rungs, passed: rungs.filter((r) => r.passed).length },
       mastery: { total: masteryQs.length, subtopics },
-      ...(dp && { p3: bank.filter((q) => q.paper === "P3").length }),
+      ...(dp && {
+        p3: bank.filter((q) => q.paper === "P3").length,
+        papers: Object.fromEntries(
+          PAPERS.map((p) => {
+            const onPaper = bank.filter((q) => q.paper === p);
+            return [p, { total: onPaper.length, done: onPaper.filter((q) => mark.has(q.id)).length }];
+          }),
+        ),
+      }),
     });
   }
 

@@ -150,8 +150,10 @@ export type PaperRules = {
   name: string;
   /** Graphing calculator allowed (every DP maths paper but AA Paper 1). */
   calculator: boolean;
-  /** Section A short questions, then Section B long ones (Papers 1 and 2). */
+  /** Section A short questions, then Section B long ones (AA Papers 1 and 2 only; AI papers have no sections). */
   sections: boolean;
+  /** What the paper's questions are: "short-response questions", "extended-response questions"... */
+  style: string;
   /** One line on how the paper is built. */
   about: string;
 };
@@ -166,16 +168,102 @@ export function paperRules(course: DpCourse | null, paper: PaperKey): PaperRules
       name,
       calculator,
       sections: false,
+      style: "two extended problem-solving questions",
       about: "Paper 3 is HL only: two extended problem-solving questions, 55 marks in 1 hour. Each one builds from familiar steps to an unfamiliar result.",
     };
+  }
+  // AI: Paper 1 is all short-response questions and Paper 2 all extended-response ones; neither has sections.
+  if (course === "AI") {
+    return paper === "P1"
+      ? { paper, name, calculator, sections: false, style: "short-response questions", about: "Paper 1 is short-response questions only, with no sections. Answer every question." }
+      : { paper, name, calculator, sections: false, style: "extended-response questions", about: "Paper 2 is extended-response questions only, with no sections. Answer every question." };
   }
   return {
     paper,
     name,
     calculator,
     sections: true,
+    style: "Section A short questions, Section B long questions",
     about: `${name} has two sections: Section A is short questions, Section B is long questions. Answer every question in both sections.`,
   };
+}
+
+/** The words for a paper chip in the question bank: AI names what the paper asks for, since its papers have no sections. */
+export function paperChipLabel(course: DpCourse | null, paper: PaperKey): string {
+  const name = `Paper ${paper.slice(1)}`;
+  if (course !== "AI" || paper === "P3") return name;
+  return paper === "P1" ? `${name} · short` : `${name} · long`;
+}
+
+/** An AA Section B question is worth at least this many marks; a mock's Section A questions are all worth less. */
+export const SECTION_B_MIN_MARKS = 12;
+
+/**
+ * Section A or B for each question of a DP paper, in position order; null when
+ * the paper has no sections (AI papers, Paper 3) or the split is not clean.
+ * An explicit section tag on every question ("section-a") wins. Otherwise the
+ * sections come from the marks: Section A is the leading run of short
+ * questions, Section B the trailing run worth SECTION_B_MIN_MARKS or more,
+ * and both must be non-empty, all A before all B.
+ */
+export function paperSections(rules: PaperRules | null, questions: readonly { marks: number; section?: string | null }[]): ("A" | "B")[] | null {
+  if (!rules?.sections || questions.length === 0) return null;
+  const tags = questions.map((q) => sectionOf(q.section));
+  if (tags.every((t) => t) && tags.every((t, i) => i === 0 || t! >= tags[i - 1]!)) return tags as ("A" | "B")[];
+  const first = questions.findIndex((q) => q.marks >= SECTION_B_MIN_MARKS);
+  if (first <= 0) return null;
+  if (questions.slice(first).some((q) => q.marks < SECTION_B_MIN_MARKS)) return null;
+  return questions.map((_, i) => (i < first ? "A" : "B"));
+}
+
+/**
+ * A bank question's AA section, from its total marks: up to BANK_SHORT_MAX_MARKS
+ * is a Section A (short) question, anything more a Section B (long) one. The
+ * bank's `section` field is the sub-topic, not the exam section, so it is not read.
+ * In every AA mock Section A questions are worth 9 marks or less and Section B
+ * questions 13 or more; a 10–11 mark bank question has four or five linked
+ * parts, which is how a Section B question is built.
+ */
+export const BANK_SHORT_MAX_MARKS = 9;
+export function bankSectionOf(marks: number): "A" | "B" {
+  return marks <= BANK_SHORT_MAX_MARKS ? "A" : "B";
+}
+
+/** The set a DP mock paper belongs to: "hl-mock-3-p1" is in "hl-mock-3". A key with no paper is its own set. */
+export function mockSetOf(key: string): string {
+  return key.replace(/-p[123]$/i, "");
+}
+
+/** "HL Mock 3 · Paper 1" → "HL Mock 3". */
+export function mockSetTitle(title: string): string {
+  return title.replace(/\s*[·:\-–]\s*Paper\s*[123]\s*$/i, "").trim() || title;
+}
+
+const naturally = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
+
+export type MockSet<T> = { key: string; title: string; elite: boolean; papers: T[] };
+
+/**
+ * DP mock papers grouped into their sets, in natural order (mock 1, 2 … 10,
+ * not 1, 10, 2), each set's papers in paper order. A set is Level Up (elite)
+ * when any of its papers is.
+ */
+export function mockSets<T extends { key: string; title: string; elite: boolean; paper?: PaperKey | null }>(mocks: readonly T[]): MockSet<T>[] {
+  const sets = new Map<string, MockSet<T>>();
+  for (const m of mocks) {
+    const key = mockSetOf(m.key);
+    let set = sets.get(key);
+    if (!set) {
+      set = { key, title: mockSetTitle(m.title), elite: false, papers: [] };
+      sets.set(key, set);
+    }
+    set.elite ||= m.elite;
+    set.papers.push(m);
+  }
+  const paperRank = (m: T) => (m.paper ? Number(m.paper.slice(1)) : 0);
+  return [...sets.values()]
+    .map((s) => ({ ...s, papers: [...s.papers].sort((a, b) => paperRank(a) - paperRank(b)) }))
+    .sort((a, b) => naturally.compare(a.key, b.key));
 }
 
 /** One line for the Paper 3 studio. */

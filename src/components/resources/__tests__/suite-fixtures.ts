@@ -47,18 +47,18 @@ export function mypDashboard(): Dashboard {
   };
 }
 
-export function dpDashboard(hl = true): Dashboard {
-  const objectives = [
-    ["AO1", "Knowledge and understanding"],
-    ["AO2", "Problem solving"],
-    ["AO3", "Communication and interpretation"],
-    ["AO4", "Technology"],
-    ["AO5", "Reasoning"],
-    ["AO6", "Inquiry approaches"],
-  ] as const;
-  const mock = (key: string, paper: "P1" | "P2" | "P3", elite = false) => ({
+/** "hl-mock-10-p2" → "HL Mock 10 · Paper 2", as the suite names its mock papers. */
+function mockTitle(key: string): string {
+  const m = /^(hl|sl)-(mock|level-up)-(\d+)-p([123])$/.exec(key);
+  if (!m) return key;
+  return `${m[1].toUpperCase()} ${m[2] === "mock" ? "Mock" : "Level Up"} ${m[3]} · Paper ${m[4]}`;
+}
+
+/** One DP mock paper for the dashboard: ten questions, never sat. */
+export function dpMock(key: string, paper: "P1" | "P2" | "P3", elite = false, extra: Partial<Dashboard["mocks"][number]> = {}): Dashboard["mocks"][number] {
+  return {
     key,
-    title: key,
+    title: mockTitle(key),
     minutes: paper === "P3" ? 60 : 120,
     summary: "A paper.",
     year: null,
@@ -68,21 +68,44 @@ export function dpDashboard(hl = true): Dashboard {
     marks: 0,
     inProgress: null,
     attempts: [],
-  });
+    ...extra,
+  };
+}
+
+export function dpDashboard(hl = true, course: "AA" | "AI" = "AA"): Dashboard {
+  const objectives = [
+    ["AO1", "Knowledge and understanding"],
+    ["AO2", "Problem solving"],
+    ["AO3", "Communication and interpretation"],
+    ["AO4", "Technology"],
+    ["AO5", "Reasoning"],
+    ["AO6", "Inquiry approaches"],
+  ] as const;
   return {
     subject: "Mathematics",
     programme: "IB DP",
-    course: "AA",
+    course,
     years: [1, 2],
     extended: hl,
     family: [],
     until: null,
     topics: [
-      topic("number-and-algebra/sl-1-2-arithmetic", "1.2 Arithmetic sequences", { p3: 0 }),
-      ...(hl ? [topic("number-and-algebra/ahl-1-15-proof", "1.15 Proof", { extended: true, p3: 2 })] : []),
+      topic("number-and-algebra/sl-1-2-arithmetic", "1.2 Arithmetic sequences", {
+        p3: 0,
+        papers: { P1: { total: 3, done: 1 }, P2: { total: 1, done: 0 }, P3: { total: 0, done: 0 } },
+      }),
+      ...(hl
+        ? [
+            topic("number-and-algebra/ahl-1-15-proof", "1.15 Proof", {
+              extended: true,
+              p3: 2,
+              papers: { P1: { total: 2, done: 0 }, P2: { total: 0, done: 0 }, P3: { total: 2, done: 1 } },
+            }),
+          ]
+        : []),
     ],
     skills: [],
-    mocks: hl ? [mock("hl-mock-1-p1", "P1"), mock("hl-mock-1-p2", "P2"), mock("hl-mock-1-p3", "P3"), mock("hl-level-up-1-p3", "P3", true)] : [mock("sl-mock-1-p1", "P1"), mock("sl-mock-1-p2", "P2")],
+    mocks: hl ? [dpMock("hl-mock-1-p1", "P1"), dpMock("hl-mock-1-p2", "P2"), dpMock("hl-mock-1-p3", "P3"), dpMock("hl-level-up-1-p3", "P3", true)] : [dpMock("sl-mock-1-p1", "P1"), dpMock("sl-mock-1-p2", "P2")],
     criteria: objectives.map(([key, name], i) => ({ key, name, got: i === 1 ? 3 : 0, max: i === 1 ? 4 : 0, level: null, band: null })),
     totals: { bank: 8, ladder: 20, mastery: 0, done: 3 },
     next: { kind: "rung", topic: "number-and-algebra/sl-1-2-arithmetic", rung: 1, title: "1.2 Arithmetic sequences · Rung 1", why: "Start the ladder." },

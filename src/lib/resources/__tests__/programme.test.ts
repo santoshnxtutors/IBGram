@@ -3,7 +3,20 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/db", () => ({ prisma: {} }));
 
 import { bankLevelOf, bankLevels } from "../levels";
-import { dpCourseOf, dpExamIntro, labelsFor, paperOfMock, paperRules, sectionOf } from "../programme";
+import {
+  bankSectionOf,
+  dpCourseOf,
+  dpExamIntro,
+  labelsFor,
+  mockSetOf,
+  mockSets,
+  mockSetTitle,
+  paperChipLabel,
+  paperOfMock,
+  paperRules,
+  paperSections,
+  sectionOf,
+} from "../programme";
 import { toView } from "../questions";
 import { nextStep, type TopicView } from "../suite-dashboard";
 import type { Question } from "../types";
@@ -94,7 +107,21 @@ describe("DP papers", () => {
     expect(paperRules("AI", "P1").calculator).toBe(true);
     expect(paperRules("AA", "P2").calculator).toBe(true);
     expect(paperRules("AA", "P3")).toMatchObject({ calculator: true, sections: false, name: "Paper 3" });
-    expect(paperRules("AI", "P2").sections).toBe(true);
+    expect(paperRules("AA", "P1").sections).toBe(true);
+    expect(paperRules("AA", "P2").sections).toBe(true);
+    expect(paperRules(null, "P2").sections).toBe(true);
+  });
+
+  it("gives AI papers no sections: Paper 1 short-response, Paper 2 extended-response", () => {
+    expect(paperRules("AI", "P1")).toMatchObject({ sections: false, style: "short-response questions" });
+    expect(paperRules("AI", "P2")).toMatchObject({ sections: false, style: "extended-response questions" });
+    expect(paperRules("AI", "P1").about).toMatch(/short-response questions only, with no sections/);
+    expect(paperRules("AI", "P2").about).toMatch(/extended-response questions only, with no sections/);
+    expect(dpExamIntro(paperRules("AI", "P1"), 90).join(" ")).not.toContain("Section");
+    expect(paperChipLabel("AI", "P1")).toBe("Paper 1 · short");
+    expect(paperChipLabel("AI", "P2")).toBe("Paper 2 · long");
+    expect(paperChipLabel("AI", "P3")).toBe("Paper 3");
+    expect(paperChipLabel("AA", "P1")).toBe("Paper 1");
   });
 
   it("writes the exam room intro from the rules", () => {
@@ -109,6 +136,57 @@ describe("DP papers", () => {
     expect(p3).toContain("55 marks");
     expect(p3).toContain("graph tool and calculator");
     expect(p3).not.toContain("Section A");
+  });
+
+  it("derives an AA paper's sections from its marks: leading short questions, trailing long ones", () => {
+    const aa1 = paperRules("AA", "P1");
+    const qs = (marks: number[]) => marks.map((m) => ({ marks: m }));
+    expect(paperSections(aa1, qs([6, 6, 5, 6, 6, 7, 7, 7, 7, 17, 18, 18]))).toEqual([...Array(9).fill("A"), "B", "B", "B"]);
+    // SL Section B questions are worth 13–15.
+    expect(paperSections(paperRules("AA", "P2"), qs([6, 6, 7, 6, 6, 9, 14, 13, 13]))).toEqual(["A", "A", "A", "A", "A", "A", "B", "B", "B"]);
+    expect(paperSections(aa1, qs([6, 12]))).toEqual(["A", "B"]);
+    // Not clean: a short question after a long one, no long questions, or no short ones.
+    expect(paperSections(aa1, qs([6, 17, 6, 18]))).toBeNull();
+    expect(paperSections(aa1, qs([6, 7, 8]))).toBeNull();
+    expect(paperSections(aa1, qs([17, 18]))).toBeNull();
+    expect(paperSections(aa1, [])).toBeNull();
+    // AI papers, Paper 3 and MYP have none.
+    expect(paperSections(paperRules("AI", "P1"), qs([6, 6, 8]))).toBeNull();
+    expect(paperSections(paperRules("AI", "P2"), qs([6, 15, 16]))).toBeNull();
+    expect(paperSections(paperRules("AA", "P3"), qs([6, 28]))).toBeNull();
+    expect(paperSections(null, qs([6, 17]))).toBeNull();
+  });
+
+  it("lets an explicit section tag win over the marks", () => {
+    const aa1 = paperRules("AA", "P1");
+    expect(paperSections(aa1, [{ marks: 2, section: "Section A" }, { marks: 2, section: "section-b" }])).toEqual(["A", "B"]);
+    expect(paperSections(aa1, [{ marks: 15, section: "section-a" }, { marks: 15, section: "section-b" }])).toEqual(["A", "B"]);
+    // Tags out of order fall back to the marks.
+    expect(paperSections(aa1, [{ marks: 6, section: "section-b" }, { marks: 15, section: "section-a" }])).toEqual(["A", "B"]);
+    // A bank sub-topic slug is not a section tag.
+    expect(paperSections(aa1, [{ marks: 6, section: "sequences/arithmetic" }, { marks: 15, section: "sequences/arithmetic" }])).toEqual(["A", "B"]);
+  });
+
+  it("classifies a bank question's AA section by its total marks", () => {
+    expect(bankSectionOf(3)).toBe("A");
+    expect(bankSectionOf(9)).toBe("A");
+    expect(bankSectionOf(10)).toBe("B");
+    expect(bankSectionOf(16)).toBe("B");
+  });
+
+  it("groups mock papers into sets in natural order", () => {
+    expect(mockSetOf("hl-mock-3-p1")).toBe("hl-mock-3");
+    expect(mockSetOf("sl-level-up-2-p2")).toBe("sl-level-up-2");
+    expect(mockSetOf("mock-1")).toBe("mock-1");
+    expect(mockSetTitle("HL Mock 3 · Paper 1")).toBe("HL Mock 3");
+    expect(mockSetTitle("SL Level Up 2 · Paper 2")).toBe("SL Level Up 2");
+    expect(mockSetTitle("Mock 1")).toBe("Mock 1");
+    const m = (key: string, elite = false) => ({ key, title: key, elite, paper: paperOfMock(key) });
+    const sets = mockSets([m("hl-mock-10-p2"), m("hl-mock-2-p1"), m("hl-mock-10-p1"), m("hl-mock-1-p3"), m("hl-mock-1-p1"), m("hl-level-up-1-p1", true)]);
+    expect(sets.map((s) => s.key)).toEqual(["hl-level-up-1", "hl-mock-1", "hl-mock-2", "hl-mock-10"]);
+    expect(sets.find((s) => s.key === "hl-mock-10")?.papers.map((p) => p.key)).toEqual(["hl-mock-10-p1", "hl-mock-10-p2"]);
+    expect(sets.find((s) => s.key === "hl-mock-1")?.papers.map((p) => p.paper)).toEqual(["P1", "P3"]);
+    expect(sets.map((s) => s.elite)).toEqual([true, false, false, false]);
   });
 
   it("reads a section A or B", () => {

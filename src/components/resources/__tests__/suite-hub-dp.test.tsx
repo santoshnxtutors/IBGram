@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { bankQuestion, dpDashboard, mypDashboard } from "./suite-fixtures";
+import { bankQuestion, dpDashboard, dpMock, mypDashboard } from "./suite-fixtures";
 
 /**
  * The course page for DP Maths: AO1–AO6 where MYP has criteria, seven levels,
@@ -81,15 +81,16 @@ describe("DP course hub", () => {
     const objectives = screen.getByRole("group", { name: "Filter by assessment objective" });
     expect(within(objectives).getAllByRole("button").map((b) => b.textContent)).toEqual(["All", "AO1", "AO2", "AO3", "AO4", "AO5", "AO6"]);
     const papers = screen.getByRole("group", { name: "Filter by paper" });
-    expect(within(papers).getAllByRole("button").map((b) => b.textContent)).toEqual(["All papers", "Paper 1", "Paper 2", "Paper 3"]);
+    // Each paper chip counts its questions across the topics.
+    expect(within(papers).getAllByRole("button").map((b) => b.textContent)).toEqual(["All papers8", "Paper 15", "Paper 21", "Paper 32"]);
     const levels = screen.getByRole("group", { name: "Filter by level" });
     expect(within(levels).getByText("Tutorial")).toBeInTheDocument();
     expect(within(levels).getByText("Final Boss")).toBeInTheDocument();
     expect(screen.getAllByText("Find x.")).toHaveLength(3);
 
-    await act(async () => fireEvent.click(within(papers).getByRole("button", { name: "Paper 2" })));
+    await act(async () => fireEvent.click(within(papers).getByRole("button", { name: /^Paper 2/ })));
     expect(screen.getAllByText("Find x.")).toHaveLength(1);
-    await act(async () => fireEvent.click(within(papers).getByRole("button", { name: "All papers" })));
+    await act(async () => fireEvent.click(within(papers).getByRole("button", { name: /^All papers/ })));
 
     const intent = screen.getByRole("combobox");
     expect(within(intent).getAllByRole("option").map((o) => o.textContent)).toEqual(["Every type", "Recall (1)", "Model (1)", "Interpret (1)", "Prove (1)"]);
@@ -104,7 +105,7 @@ describe("DP course hub", () => {
     expect(screen.queryByRole("button", { name: /Paper 3 studio/ })).toBeNull();
     await openTab(/Question bank/);
     const papers = screen.getByRole("group", { name: "Filter by paper" });
-    expect(within(papers).queryByText("Paper 3")).toBeNull();
+    expect(within(papers).getAllByRole("button").map((b) => b.firstChild?.textContent)).toEqual(["All papers", "Paper 1", "Paper 2"]);
     expect(within(screen.getByRole("group", { name: "Filter by level" })).queryByText("Final Boss")).toBeNull();
     expect(screen.getByText("Tutorial to Main Character")).toBeInTheDocument();
   });
@@ -117,9 +118,11 @@ describe("DP course hub", () => {
     // Only topics with Paper 3 questions are listed.
     expect(screen.getAllByText("1.15 Proof").length).toBeGreaterThan(0);
     expect(screen.queryByText("1.2 Arithmetic sequences")).toBeNull();
-    expect(screen.getByText("hl-mock-1-p3")).toBeInTheDocument();
-    expect(screen.getByText("hl-level-up-1-p3")).toBeInTheDocument();
-    expect(screen.queryByText("hl-mock-1-p1")).toBeNull();
+    expect(screen.getByText("HL Mock 1 · Paper 3")).toBeInTheDocument();
+    expect(screen.getByText("HL Level Up 1 · Paper 3")).toBeInTheDocument();
+    expect(screen.queryByText("HL Mock 1 · Paper 1")).toBeNull();
+    // The studio lists Paper 3 questions only: no paper bar above its topics.
+    expect(screen.queryByRole("group", { name: "Filter by paper" })).toBeNull();
   });
 
   it("names DP rungs by assessment objective and filters mocks by paper", async () => {
@@ -130,8 +133,109 @@ describe("DP course hub", () => {
     await openTab(/Mock exams/);
     expect(screen.queryByText(/eAssessment/)).toBeNull();
     await act(async () => fireEvent.click(within(screen.getByRole("group", { name: "Filter by paper" })).getByRole("button", { name: "Paper 1" })));
-    expect(screen.getByText("hl-mock-1-p1")).toBeInTheDocument();
-    expect(screen.queryByText("hl-mock-1-p2")).toBeNull();
+    const set = within(screen.getByRole("list", { name: "HL Mock 1 papers" }));
+    expect(set.getByText("Paper 1")).toBeInTheDocument();
+    expect(set.queryByText("Paper 2")).toBeNull();
+    // The Level Up set has no Paper 1, so it is not listed.
+    expect(screen.queryByText("HL Level Up 1")).toBeNull();
+  });
+
+  it("puts the paper above the topics, keeps it across topics and counts each topic on that paper", async () => {
+    const { container } = render(<SuiteHub slug="dp-maths-aa-hl" title="T" dash={dpDashboard()} examPath="/exam/x" />);
+    await openTab(/Question bank/);
+    const papers = screen.getByRole("group", { name: "Filter by paper" });
+    const finder = screen.getAllByRole("textbox", { name: "Find a topic" })[0];
+    expect(papers.compareDocumentPosition(finder) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const topicButton = (title: string) => within(container).getAllByRole("button").find((b) => b.textContent?.startsWith(title)) as HTMLElement;
+    expect(topicButton("1.2 Arithmetic sequences").textContent).toContain("1/4");
+
+    await act(async () => fireEvent.click(within(papers).getByRole("button", { name: /^Paper 1/ })));
+    expect(topicButton("1.2 Arithmetic sequences").textContent).toContain("1/3");
+    expect(topicButton("1.15 Proof").textContent).toContain("0/2");
+    await act(async () => {
+      fireEvent.click(topicButton("1.15 Proof"));
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 10));
+    });
+    expect(within(papers).getByRole("button", { name: /^Paper 1/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("heading", { name: "1.15 Proof" })).toBeInTheDocument();
+
+    // Paper 3: only topics with Paper 3 questions, and the open topic moves to one that has them.
+    await act(async () => fireEvent.click(within(papers).getByRole("button", { name: /^Paper 3/ })));
+    expect(topicButton("1.2 Arithmetic sequences")).toBeUndefined();
+    expect(topicButton("1.15 Proof").textContent).toContain("1/2");
+  });
+
+  it("splits AA Papers 1 and 2 into Section A (short) and Section B (long) by marks", async () => {
+    const qs = [
+      bankQuestion("s1", { criteria: ["AO1"], paper: "P1", marks: 5 }),
+      bankQuestion("s2", { criteria: ["AO1"], paper: "P1", marks: 9 }),
+      bankQuestion("l1", { criteria: ["AO2"], paper: "P1", marks: 14 }),
+      bankQuestion("p2", { criteria: ["AO2"], paper: "P2", marks: 16 }),
+    ];
+    actions.bankQuestionsAction.mockImplementation(async () => ({ ok: true, questions: qs, marks: {} }));
+    render(<SuiteHub slug="dp-maths-aa-hl" title="T" dash={dpDashboard()} examPath="/exam/x" />);
+    await openTab(/Question bank/);
+    expect(screen.queryByRole("group", { name: "Filter by section" })).toBeNull();
+    const papers = screen.getByRole("group", { name: "Filter by paper" });
+    await act(async () => fireEvent.click(within(papers).getByRole("button", { name: /^Paper 1/ })));
+    const sections = screen.getByRole("group", { name: "Filter by section" });
+    expect(within(sections).getAllByRole("button").map((b) => b.textContent)).toEqual(["Both sections3", "Section A (short)2", "Section B (long)1"]);
+    expect(screen.getAllByText("Find x.")).toHaveLength(3);
+    await act(async () => fireEvent.click(within(sections).getByRole("button", { name: /^Section B/ })));
+    expect(screen.getAllByText("Find x.")).toHaveLength(1);
+    expect(screen.getByText("Paper 1 · Section B")).toBeInTheDocument();
+    // Paper 3 has no sections: the chips go and the section choice resets.
+    await act(async () => fireEvent.click(within(papers).getByRole("button", { name: /^Paper 3/ })));
+    expect(screen.queryByRole("group", { name: "Filter by section" })).toBeNull();
+  });
+
+  it("names AI papers by what they ask for and gives them no sections", async () => {
+    actions.bankQuestionsAction.mockImplementation(async () => ({ ok: true, questions: [bankQuestion("a1", { paper: "P1", marks: 6 }), bankQuestion("a2", { paper: "P2", marks: 15 })], marks: {} }));
+    render(<SuiteHub slug="dp-maths-ai-hl" title="T" dash={dpDashboard(true, "AI")} examPath="/exam/x" />);
+    await openTab(/Question bank/);
+    const papers = screen.getByRole("group", { name: "Filter by paper" });
+    expect(within(papers).getAllByRole("button").map((b) => b.firstChild?.textContent)).toEqual(["All papers", "Paper 1 · short", "Paper 2 · long", "Paper 3"]);
+    await act(async () => fireEvent.click(within(papers).getByRole("button", { name: /^Paper 1/ })));
+    expect(screen.queryByRole("group", { name: "Filter by section" })).toBeNull();
+    expect(screen.getByText(/short-response questions only, with no sections/)).toBeInTheDocument();
+    expect(screen.queryByText(/Section A/)).toBeNull();
+  });
+
+  it("shows one card per mock set with a row per paper, in natural order, Level Up apart", async () => {
+    const dash = dpDashboard();
+    dash.mocks = [
+      dpMock("hl-mock-10-p1", "P1"),
+      dpMock("hl-mock-10-p2", "P2"),
+      dpMock("hl-mock-1-p3", "P3"),
+      dpMock("hl-mock-1-p1", "P1", false, { attempts: [{ id: "a", at: "2026-12-01", score: 66, max: 110 }] }),
+      dpMock("hl-mock-1-p2", "P2", false, { inProgress: { id: "sit", endsAt: "2026-12-24T12:00:00Z" } }),
+      dpMock("hl-mock-2-p1", "P1"),
+      dpMock("hl-level-up-1-p1", "P1", true),
+      dpMock("hl-level-up-1-p2", "P2", true),
+    ];
+    render(<SuiteHub slug="s" title="T" dash={dash} examPath="/exam/x" />);
+    await openTab(/Mock exams/);
+    const titles = screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+    expect(titles).toEqual(["HL Mock 1", "HL Mock 2", "HL Mock 10", "HL Level Up 1"]);
+    const one = within(screen.getByRole("list", { name: "HL Mock 1 papers" }));
+    const rows = one.getAllByRole("listitem");
+    expect(rows.map((r) => r.querySelector("p")?.textContent)).toEqual(["Paper 1", "Paper 2", "Paper 3"]);
+    expect(rows[0].textContent).toContain("no calculator");
+    expect(rows[0].textContent).toContain("best 60%");
+    expect(rows[1].textContent).toContain("calculator");
+    expect(rows[1].textContent).not.toContain("no calculator");
+    expect(within(rows[0]).getByRole("link", { name: "Sit again: HL Mock 1, Paper 1" })).toHaveAttribute("href", "/exam/x/hl-mock-1-p1/");
+    expect(within(rows[1]).getByRole("link", { name: "Continue: HL Mock 1, Paper 2" })).toBeInTheDocument();
+    expect(within(rows[2]).getByRole("link", { name: "Enter: HL Mock 1, Paper 3" })).toHaveAttribute("href", "/exam/x/hl-mock-1-p3/");
+    expect(screen.getByText("1 of 3 sat")).toBeInTheDocument();
+    // Level Up sets sit in the Elite section.
+    expect(screen.getByText("Papers beyond a 7").closest("section")?.textContent).toContain("HL Level Up 1");
+
+    await act(async () => fireEvent.click(within(screen.getByRole("group", { name: "Filter by paper" })).getByRole("button", { name: "Paper 3" })));
+    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["HL Mock 1"]);
+    expect(within(screen.getByRole("list", { name: "HL Mock 1 papers" })).getAllByRole("listitem")).toHaveLength(1);
   });
 
   it("says mock exams are coming soon when a course has none yet", async () => {
@@ -212,6 +316,59 @@ describe("DP exam room", () => {
     const ai = screen.getAllByRole("banner")[0];
     expect(within(ai).getByRole("button", { name: /Calculator/ })).toBeInTheDocument();
     expect(within(ai).getByRole("button", { name: /Graph/ })).toBeInTheDocument();
+    // AI papers have no sections, even when a question carries a section tag.
+    expect(screen.queryByText("Section A")).toBeNull();
+  });
+
+  const marked = (mockKey: string, course: "AA" | "AI", marks: number[]) => (
+    <ExamRoom
+      {...base}
+      mockKey={mockKey}
+      course={course}
+      resume={{
+        id: "sit",
+        endsAt: new Date(Date.now() + 3_600_000).toISOString(),
+        now: new Date().toISOString(),
+        answers: {},
+        flags: [],
+        questions: marks.map((m, i) => bankQuestion(`q${i}`, { mode: "paper", marks: m })),
+      }}
+    />
+  );
+
+  it("splits an AA paper into Section A and Section B from its marks", () => {
+    render(marked("hl-mock-1-p1", "AA", [6, 6, 5, 7, 17, 18]));
+    const nav = within(screen.getByRole("navigation", { name: "Questions" }));
+    expect(nav.getByText("Section A")).toBeInTheDocument();
+    expect(nav.getByText("Short questions")).toBeInTheDocument();
+    expect(nav.getByText("24 marks")).toBeInTheDocument();
+    expect(nav.getByText("Section B")).toBeInTheDocument();
+    expect(nav.getByText("Long questions")).toBeInTheDocument();
+    expect(nav.getByText("35 marks")).toBeInTheDocument();
+    expect(screen.getByText("Section A · short questions")).toBeInTheDocument();
+    fireEvent.click(nav.getByRole("button", { name: /^Question 5/ }));
+    expect(screen.getByText("Section B · long questions")).toBeInTheDocument();
+  });
+
+  it("gives AI papers and Paper 3 no sections, and an AA paper none when the split is not clean", () => {
+    render(marked("hl-mock-1-p2", "AI", [15, 16, 16, 15]));
+    expect(screen.queryByText(/Section [AB]/)).toBeNull();
+    cleanup();
+    render(marked("hl-mock-1-p1", "AI", [6, 6, 7, 8]));
+    expect(screen.queryByText(/Section [AB]/)).toBeNull();
+    cleanup();
+    render(marked("hl-mock-1-p3", "AA", [28, 27]));
+    expect(screen.queryByText(/Section [AB]/)).toBeNull();
+    cleanup();
+    render(marked("hl-mock-1-p1", "AA", [6, 17, 6, 18]));
+    expect(screen.queryByText(/Section [AB]/)).toBeNull();
+  });
+
+  it("writes the AI start page without sections", () => {
+    render(<ExamRoom {...base} mockKey="hl-mock-1-p2" course="AI" resume={null} />);
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("extended-response questions only, with no sections");
+    expect(text).not.toContain("Section A");
   });
 
   it("keeps the MYP start page", () => {
