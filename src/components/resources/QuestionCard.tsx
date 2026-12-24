@@ -299,6 +299,7 @@ export function QuestionCard({
   hints = false,
   aside,
   reportSlug,
+  showCode = false,
 }: {
   q: ViewQuestion;
   number: number | string;
@@ -317,6 +318,8 @@ export function QuestionCard({
   aside?: React.ReactNode;
   /** The resource's slug: once marked, the student may report a mistake in the question. */
   reportSlug?: string;
+  /** Show the question's internal code ("DAA-W15-M-05"): admin views only, never to students. */
+  showCode?: boolean;
 }) {
   const solo = q.parts.length === 1;
   const answered = q.parts.filter((p) => (answers[p.label] ?? "").trim()).length;
@@ -334,8 +337,7 @@ export function QuestionCard({
           </span>
           <span className="sr-only">Question {number}</span>
           <span className="truncate font-mono text-[11px] font-semibold uppercase tracking-[0.1em]" style={{ color: "var(--ac-ink-3)" }}>
-            {q.code}
-            {q.skill ? ` · ${q.skill}` : ""}
+            {[showCode ? q.code : null, q.skill].filter(Boolean).join(" · ")}
           </span>
         </h3>
         <span className="ml-auto flex shrink-0 items-center gap-2">
