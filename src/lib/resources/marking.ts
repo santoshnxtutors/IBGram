@@ -286,7 +286,8 @@ export function parseNumbers(raw: string): number[] | null {
   const out: number[] = [];
   for (const raw of pieces) {
     const piece = raw
-      .replace(/^(?:[a-z]\s*=\s*)+/, "")
+      // "x = 5", "μ = 30.7", "sigma = 2", "x_1 = 3", "t ≈ 30.7": the name in front only labels the value.
+      .replace(/^(?:(?:[a-z\u03b1-\u03c9\u00b5]|alpha|beta|gamma|delta|epsilon|theta|lambda|mu|sigma|rho|tau|phi|omega)(?:_[({]?[a-z0-9]+[)}]?)?\s*(?:=|≈|~=)\s*)+/, "")
       // "day 21", "year 2008": a time word before the number names it, it is not part of it.
       .replace(/^(?:day|week|month|year|hour|minute|generation)s?\s+(?=[-+]?\.?\d)/i, "")
       .replace(/\s*\bper\s?cent\b/gi, "")
