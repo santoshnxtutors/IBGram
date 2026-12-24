@@ -291,7 +291,10 @@ export function parseNumbers(raw: string): number[] | null {
       // "day 21", "year 2008": a time word before the number names it, it is not part of it.
       .replace(/^(?:day|week|month|year|hour|minute|generation)s?\s+(?=[-+]?\.?\d)/i, "")
       .replace(/\s*\bper\s?cent\b/gi, "")
-      .replace(/[%°$£€₹]|\b(?:aed|usd|inr|sar|gbp|eur|rs)\b/g, "")
+      // "A$ 1200", "NZ$1200": the country letters go with the dollar sign.
+      .replace(/\b(?:a|c|nz|s|hk|us)\$/g, "")
+      // A currency code before or after the amount only names the money: "CHF 1200", "1200 SGD".
+      .replace(/[%°$£€₹¥]|(?<![a-z])(?:aed|usd|inr|sar|gbp|eur|rs|aud|cad|chf|nzd|sgd|jpy|nok|sek|dkk|zar|cop|czk|myr|mxn|kes|pln|krw|thb|hkd)(?![a-z])/g, "")
       .trim();
     const value = mixedNumber(piece) ?? valueOf(piece) ?? valueOf(withoutUnit(piece));
     if (value === null) return null;
