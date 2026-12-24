@@ -14,7 +14,7 @@ MYP quadratics questions in Extended maths come in five families: solving by fac
 
 This guide is for MYP 4 and MYP 5 students in Extended maths, and for the parents and tutors working alongside them. Each family gets fresh worked examples, all written for this page with every line of arithmetic checked, plus a quick rule for choosing the method, the slips that cost marks and what a top-band answer looks like on the page. Criterion B patterns and criterion D models get sections of their own, because that is where students who are strong at algebra most often drop marks.
 
-The final part compares the two IB Gram products that cover quadratics, the standalone quadratics question bank and the complete MYP 4–5 Extended Mathematics course, and says plainly who needs which, and who needs neither.
+The final part shows where quadratics sits in IB Gram's two Extended maths courses that include it, the complete MYP 4–5 course and the one-year MYP 5 course, and says plainly who needs which, and who needs neither.
 
 ## What do MYP quadratics questions actually test?
 
@@ -40,7 +40,7 @@ The older guide to [MYP mathematics criteria A, B, C and D](/blog/ib-criterion-a
 
 ## Where quadratics sit in MYP 4 and MYP 5 Extended maths
 
-Most of the quadratics on this page is Extended maths; how much quadratic work reaches Standard classes varies from school to school. Many schools start in MYP 4 with expanding brackets and factorising expressions, then reach the formula, the discriminant, completing the square and graphs in MYP 5, though each school sets its own order. IB Gram's complete Extended course lists Quadratics as an Extended-only Year 5 topic, while the standalone question bank is labelled for MYP 4 and 5, so a Year 4 student who has met factorising can begin on its first rung.
+Most of the quadratics on this page is Extended maths; how much quadratic work reaches Standard classes varies from school to school. Many schools start in MYP 4 with expanding brackets and factorising expressions, then reach the formula, the discriminant, completing the square and graphs in MYP 5, though each school sets its own order. IB Gram's Extended courses list Quadratics as an Extended-only Year 5 topic, so the one-year Year 5 course includes it, and a Year 4 student on the two-year course who has met factorising can open it early and begin on its first rung.
 
 If your school sets Standard maths, some of this page may go beyond your course, so check with your teacher. The tier choice itself is discussed in the older guide to [MYP 4 and 5 maths, Standard or Extended, and the route into the DP](/blog/ib-myp-4-myp-5-mathematics-tutoring-gurgaon-pathways-heritage/), and Standard-tier practice is mapped in [MYP standard maths practice](/blog/myp-standard-maths-practice/).
 
@@ -156,7 +156,7 @@ There is a check that needs no calculator. The roots of ax² + bx + c = 0 always
 
 When a is negative, multiply through by −1 before you start. −x² + 4x + 2 = 0 becomes x² − 4x − 2 = 0, and then x = (4 ± √24)/2 = (4 ± 2√6)/2 = 2 ± √6. Fewer negative signs means fewer chances to drop one.
 
-Two habits mark out careful students. They bracket negative values when substituting, so b² with b = −6 becomes (−6)² = 36, never −36. And they keep the whole numerator over 2a: writing −b ± √(b² − 4ac)/2a, with only the square root over 2a, is a notation error a criterion C marker will notice even when the numbers come out right. Most of the quadratics bank is non-calculator work, and the guide to [non-calculator skills in IB maths](/blog/ib-maths-non-calculator-skills/) shows how the same exact-value habits carry into the DP.
+Two habits mark out careful students. They bracket negative values when substituting, so b² with b = −6 becomes (−6)² = 36, never −36. And they keep the whole numerator over 2a: writing −b ± √(b² − 4ac)/2a, with only the square root over 2a, is a notation error a criterion C marker will notice even when the numbers come out right. Most quadratics practice is best done without a calculator, and the guide to [non-calculator skills in IB maths](/blog/ib-maths-non-calculator-skills/) shows how the same exact-value habits carry into the DP.
 
 ## What is the discriminant telling you?
 
@@ -238,7 +238,7 @@ You have learned a skill when you can handle it from any direction, not just whe
 | Explain it | Why does a perfect-square discriminant (with whole-number a, b and c) mean the quadratic factorises? | The square root is then rational, so both roots are rational, and rational roots give whole-number brackets |
 | Use it | A ball's height is h = 1.5 + 12t − 5t² metres. Does it ever reach 10 m? | 5t² − 12t + 8.5 = 0 has Δ = 144 − 170 = −26 < 0, so it never does |
 
-IB Gram calls this structure 360° mastery: know it, do it, reverse it, spot the error, explain it and use it. The quadratics bank applies it to two core skills, solving by factorising and completing the square, and the complete Extended course offers it by content or by skill. The discriminant table above is a fresh example of the same idea, not taken from either product.
+IB Gram calls this structure 360° mastery: know it, do it, reverse it, spot the error, explain it and use it. IB Gram's Extended maths courses offer it by content or by skill, and the method works just as well on paper for the two quadratics skills that matter most, solving by factorising and completing the square. The discriminant table above is a fresh example of the same idea, not taken from any product.
 
 ## Sketching a parabola and working backwards to its equation
 
@@ -417,7 +417,7 @@ Four weeks is enough to take quadratics from shaky to secure for a student who c
 | 3 | Graphs, working backwards and patterns | Two sketches, two reverse questions, one second-difference pattern with a proof | Your pattern write-up has a rule, a test and a reason |
 | 4 | Real-life models under time | One 25-minute task on a single context, then marking and a rewrite | You reject roots with reasons and justify every rounding |
 
-The 25 minutes in week 4 matches the final rung of the quadratics bank, a timed task built around one context. Once the topic is secure, fold it into mixed practice: the [MYP 5 maths revision plan](/blog/myp-5-maths-revision-plan/) shows where quadratics sits in a full Year 5 plan, and the guide to the [MYP maths mock exam](/blog/myp-maths-mock-exam/) covers sitting full 120-minute papers.
+The 25 minutes in week 4 is about the time a single real-life task deserves when one context carries several linked parts. Once the topic is secure, fold it into mixed practice: the [MYP 5 maths revision plan](/blog/myp-5-maths-revision-plan/) shows where quadratics sits in a full Year 5 plan, and the guide to the [MYP maths mock exam](/blog/myp-maths-mock-exam/) covers sitting full 120-minute papers.
 
 :::donut Where a 40-minute quadratics session goes (a typical split)
 Recall warm-up | 5 | 5 min
@@ -446,48 +446,46 @@ Vertex signs read | a(x − h)² + k has its vertex at (h, k)
 Final sentence | Units included, and it answers the question asked
 :::
 
-## Quadratics question bank or the complete Extended course?
+## Which IB Gram course covers quadratics, and who needs it?
 
-Choose the quadratics question bank if quadratics is the one topic holding you back and you want focused, criterion-marked practice on it for 12 months. Choose the complete MYP 4–5 Extended Mathematics course if you need every topic, the timed mocks and two school years of access; it already includes quadratics as one of its 26 topics.
+IB Gram does not sell quadratics as a separate product; the topic sits inside its Extended Mathematics courses. Choose the complete MYP 4–5 Extended Mathematics course if you need every topic, the timed mocks and two school years of access; quadratics is one of its 26 topics. Choose the one-year MYP 5 Extended Mathematics course if you are already in Year 5 and your Year 4 work is secure, because Quadratics is a Year 5 topic and comes with it.
 
-### Inside the quadratics question bank
+### How the Quadratics topic is practised in the courses
 
-The [MYP Extended Maths Quadratics Question Bank](/resources/myp-maths-quadratics-question-bank/) is a focused set of MYP quadratics questions: more than 30 of them, all original and spread across criteria A to D. Its outline runs from factorising (including the difference of two squares), the formula with exact surds, the discriminant and completing the square, through intercepts, the axis of symmetry and the vertex, working backwards from roots or a vertex, and second-difference patterns with proof, to real-life models such as projectiles, fountains, fencing, frames, seating and profit, where impossible roots have to be rejected.
+In both courses Quadratics is practised the same way as every other topic, with the summary "factorise, complete the square, use the formula and read the graph". There are three ways in:
 
-The questions are organised in three ways:
+- The topic's questions in the question bank, each with a worked solution, to attempt before you open the working.
+- A five-rung ladder that rises from routine questions to exam demand, so you can see which rung, and which demand, breaks.
+- 360° mastery, which comes at a skill such as solving equations from six angles, by content or by skill.
 
-- A five-rung ladder with four questions on each rung. Rung 1 practises criterion A, rung 2 takes one criterion at a time, rungs 3 and 4 combine two and then three criteria in a question, and rung 5 is a timed 25-minute task built around one context, in the style of the eAssessment. Each rung opens once you score 80% on the rung below.
-- 360° mastery of two core skills, solving by factorising and completing the square, each tested from six angles.
-- Two puzzles in which you put the lines of a solution in order.
+Numbers, algebraic expressions and multiple-choice answers are marked as soon as you check them. Written explanations come with mark-scheme lines so you can tick the marks you earned, and every question is tagged by criterion. Quadratics then returns under time in the full papers: Mock 5 puts it in its first task, alongside surds, circle theorems and conditional probability, and Level up 1 includes a problem that links a parabola, a tangent and a circle.
 
-Numbers, algebraic expressions and multiple-choice answers are marked as soon as you check them. Written explanations come with mark-scheme lines so you can tick the marks you earned, every part has a worked solution, and your results are reported by criterion, as levels aligned to the MYP bands. Only 6% of the questions allow a calculator.
-
-:::bars Where the quadratics bank's questions point, by criterion (relative share of tags)
+:::bars Where the Extended course's questions point, by criterion (relative share of tags)
 Criterion A | 100 | Largest share
-Criterion C | 93 | Close behind
-Criterion D | 60 | Real-life contexts
+Criterion C | 95 | Close behind
+Criterion D | 53 | Real-life contexts
 Criterion B | 53 | Patterns and proof
-Bar lengths are scaled from the product's criterion tags; one question can carry more than one criterion.
+Bar lengths are scaled from the course's criterion tags across all 26 topics; one question can carry more than one criterion.
 :::
 
 ### Inside the complete MYP 4–5 Extended course
 
 The [MYP 4–5 Extended Mathematics complete course](/resources/myp-extended-maths-4-5/) covers both years: 26 topics across number, algebra, geometry and trigonometry, and statistics and probability, with more than 3,100 original questions. Quadratics is one of its Extended-only topics, listed for Year 5 with the summary "factorise, complete the square, use the formula and read the graph". It has a question bank with worked solutions, a five-rung ladder for every topic and 360° mastery by content or by skill. The bigger difference is timed work: seven full 120-minute eAssessment-style mocks (Mock 5 puts quadratics in its first task, alongside surds, circle theorems and conditional probability), three 90-minute MYP 4 end-of-year tests, a 45-minute set of criterion B and D tasks, and five 120-minute Level up papers. The mocks run in an exam room like the on-screen eAssessment, with an on-screen scientific calculator, and access lasts two school years.
 
-| What you get | Quadratics question bank | MYP 4–5 Extended Mathematics: complete course |
+| What you get | [MYP 5 Extended Mathematics](/resources/myp-extended-maths-5/) | MYP 4–5 Extended Mathematics: complete course |
 |---|---|---|
-| Content | Quadratics only, MYP 4–5 Extended | All 26 topics of MYP 4 and 5 Extended, quadratics included |
-| Questions | More than 30, all original | More than 3,100, all original |
-| Ways to practise | Five-rung ladder, 360° mastery of two skills, two solution puzzles | Question bank, a five-rung ladder per topic, 360° mastery, timed papers |
-| Timed work | Rung 5: one 25-minute task on a single context | Seven 120-minute mocks, three MYP 4 tests, a criterion B and D set, five Level up papers |
-| Calculator | 6% of questions allow one | 36% of questions allow one; on-screen scientific calculator in the mocks |
+| Content | The eleven Year 5 Extended topics, quadratics included | All 26 topics of MYP 4 and 5 Extended, quadratics included |
+| Questions | More than 1,400, all original | More than 3,100, all original |
+| Ways to practise | Question bank, a five-rung ladder per topic, 360° mastery, timed papers | The same, across both years |
+| Timed work | Seven 120-minute mocks, a criterion B and D set, five Level up papers | The same, plus three MYP 4 end-of-year tests |
+| Calculator | 36% of questions allow one; on-screen scientific calculator in the mocks | 36% of questions allow one; on-screen scientific calculator in the mocks |
 | Access | 12 months | Two school years (24 months) |
-| Suits | A student whose quadratics lag behind the rest of their maths | A student preparing for the whole of MYP 4 and 5 |
-| Not needed if | You already work through the course's Quadratics topic, or your school sets Standard maths and you are staying there | You need help with one topic only |
+| Suits | A Year 5 student whose Year 4 maths is secure | A student preparing for the whole of MYP 4 and 5 |
+| Not needed if | Your school sets Standard maths and you are staying there, or quadratics is your only gap and one error explains it | You only need Year 5, or one topic only |
 
 Some students need neither. If quadratics is already your strongest topic, more quadratics practice is not your next step; mixed timed papers are, and the guide to [MYP eAssessment mock exams](/blog/myp-eassessment-mock-exams/) explains how to use them. If your problem is understanding rather than practice (you can follow a worked solution but cannot start one), an hour with your teacher or an [MYP maths tutor](/programmes/myp/maths-tutor/) will move you further than more questions.
 
-Every question in both products is original, written by IB Gram tutors in the style of the current guide. None of them are IB past papers, and the worked schemes are IB Gram's own rather than official mark schemes. Use the official past papers your school provides as well: they show you exactly how the examination presents a question, while original questions give you volume and feedback one skill at a time. IB Gram is an independent platform and is not affiliated with the International Baccalaureate, Cambridge International Education or Pearson. Each product page shows the current price in your currency, and the guide to [auto-marked maths practice](/blog/auto-marked-maths-practice/) explains what instant marking can and cannot judge.
+Every question in both courses is original, written by IB Gram tutors in the style of the current guide. None of them are IB past papers, and the worked schemes are IB Gram's own rather than official mark schemes. Use the official past papers your school provides as well: they show you exactly how the examination presents a question, while original questions give you volume and feedback one skill at a time. IB Gram is an independent platform and is not affiliated with the International Baccalaureate, Cambridge International Education or Pearson. Each course page shows the current price in your currency, and the guide to [auto-marked maths practice](/blog/auto-marked-maths-practice/) explains what instant marking can and cannot judge.
 
 ## Related MYP maths guides
 
@@ -519,31 +517,31 @@ Because roots are only part of what gets marked. Criterion C rewards a logical, 
 
 ### Is a calculator allowed for quadratics questions?
 
-That depends on the paper and the question. Most of the quadratics bank is built for working by hand, with only 6% of its questions allowing a calculator, which suits a topic where factorising, completing the square and exact surds are the point. Across the complete Extended course, 36% of questions allow one, and its mocks include an on-screen scientific calculator. For your own examination, check the current subject guide; for school tests, your teacher sets the rules.
+That depends on the paper and the question. Quadratics is a topic where factorising, completing the square and exact surds are the point, so most of your practice should be done by hand whatever the paper allows. Across the complete Extended course, 36% of questions allow a calculator, and its mocks include an on-screen scientific calculator. For your own examination, check the current subject guide; for school tests, your teacher sets the rules.
 
-### Is the quadratics question bank worth it without a tutor?
+### Is an Extended course worth it for quadratics without a tutor?
 
-It can be, provided you mark yourself honestly and act on what the results show. Numbers, expressions and multiple-choice answers are marked when you check them, explanations come with mark-scheme lines for you to tick, and every part has a worked solution, while the ladder decides the order for you. What a bank cannot do is notice that you misunderstand the same idea every time. If one error keeps returning after two weeks, a few sessions with your teacher or an [online MYP tutor](/programmes/myp/online-tutor/) will fix it faster.
+It can be, provided you mark yourself honestly and act on what the results show. Numbers, expressions and multiple-choice answers are marked when you check them, explanations come with mark-scheme lines for you to tick, and every question has a worked solution, while the Quadratics ladder decides the order for you. What a course cannot do is notice that you misunderstand the same idea every time. If one error keeps returning after two weeks, a few sessions with your teacher or an [online MYP tutor](/programmes/myp/online-tutor/) will fix it faster.
 
-### Does the bank replace the past papers my school gives me?
+### Does the course replace the past papers my school gives me?
 
-No, and it is not meant to. The bank's questions are original, written by IB Gram tutors in the style of the current guide; they are not IB past papers, and the schemes are not official mark schemes. Past papers from your school show you exactly how the examination presents a question. Original questions give you volume on one topic, with worked solutions and feedback by criterion. Use original practice while you learn, and past papers once the topic is secure.
+No, and it is not meant to. The course's questions are original, written by IB Gram tutors in the style of the current guide; they are not IB past papers, and the schemes are not official mark schemes. Past papers from your school show you exactly how the examination presents a question. Original questions give you volume on one topic, with worked solutions and feedback by criterion. Use original practice while you learn, and past papers once the topic is secure.
 
-### Should I buy the quadratics bank if I already have the complete course?
+### Should I buy the two-year course just for quadratics?
 
-Usually not, at least not straight away. The complete Extended course already includes Quadratics as a topic, with a five-rung ladder like every topic in the course, questions in its bank, and timed papers such as Mock 5 that put quadratics under exam conditions. Work through that first. If quadratics is still the weak spot afterwards, compare the two product pages and decide whether the bank's puzzles and mastery sets are worth adding.
+Usually not. If you are in Year 5 and quadratics is the gap, the one-year MYP 5 Extended course already includes the Quadratics topic, with its ladder, its bank questions and timed papers such as Mock 5 that put quadratics under exam conditions. If the gap is one stubborn error rather than a lack of practice, work through the examples and the four-week routine on this page, with your teacher's help, before buying anything. The two-year course earns its place when Year 4 topics need work as well.
 
 ### What if my school sets Standard maths?
 
-Then you probably do not need the quadratics bank yet. IB Gram's Standard maths course leaves out the Extended-only topics, quadratics among them, and schools vary in how much quadratic work they include in Standard classes, so check your own course with your teacher. The exception is a student planning to move up to Extended, or towards DP Analysis and Approaches, for whom the bank is a focused way to close the gap. The guide to [MYP standard maths practice](/blog/myp-standard-maths-practice/) covers what the Standard tier includes.
+Then you probably do not need extra quadratics practice yet. IB Gram's Standard maths course leaves out the Extended-only topics, quadratics among them, and schools vary in how much quadratic work they include in Standard classes, so check your own course with your teacher. The exception is a student planning to move up to Extended, or towards DP Analysis and Approaches, for whom the Extended course's Quadratics topic is a focused way to close the gap. The guide to [MYP standard maths practice](/blog/myp-standard-maths-practice/) covers what the Standard tier includes.
 
 ### My child is in MYP 4. Is that too early for quadratics?
 
-Usually not: many schools begin factorising quadratic expressions in MYP 4, and the quadratics bank is labelled for MYP 4 and 5. A Year 4 student should start on the first rung, which practises criterion A, and climb only after scoring 80%, the mark at which each rung opens. The formula, the discriminant and modelling can wait until the class reaches them. The guide to [MYP 4 maths topics and tests](/blog/myp-4-maths-topics-and-tests/) shows what Year 4 usually covers.
+Usually not: many schools begin factorising quadratic expressions in MYP 4, even though IB Gram's Extended courses list Quadratics as a Year 5 topic. A Year 4 student on the two-year course can open it early; start on the first rung and climb only when you can do a rung's questions without opening the solution. The formula, the discriminant and modelling can wait until the class reaches them. The guide to [MYP 4 maths topics and tests](/blog/myp-4-maths-topics-and-tests/) shows what Year 4 usually covers.
 
-### Can I keep using the bank after the exam?
+### Can I keep using the course after the exam?
 
-Access to the quadratics bank lasts 12 months, and the complete Extended course lasts two school years (24 months), so how far either runs past your examination depends on when you start. Using it after the exam is not wasted effort if you are heading into the DP, because quadratic functions, the discriminant and completing the square all come back in DP Analysis and Approaches. Each product page sets out its access terms.
+Access to the one-year MYP 5 Extended course lasts 12 months, and the complete Extended course lasts two school years (24 months), so how far either runs past your examination depends on when you start. Using it after the exam is not wasted effort if you are heading into the DP, because quadratic functions, the discriminant and completing the square all come back in DP Analysis and Approaches. Each product page sets out its access terms.
 
 ### How do quadratics carry into DP maths?
 
@@ -557,6 +555,6 @@ You do not need to solve the equations yourself to help. Ask your child to talk 
 
 1. Take the five-question quiz above, then try one example from each family on this page without looking at the working; the first family that breaks is where you start.
 2. Run the four-week routine on that family, marking every answer and logging each slip against the mistakes table.
-3. Choose your practice: the quadratics question bank if this one topic is the gap, the complete Extended course if you need every topic and the timed mocks, or your teacher or a tutor if the same error survives two weeks of practice.
+3. Choose your practice: the one-year MYP 5 Extended course if Year 5 is what matters now, the complete Extended course if you need every topic and the timed mocks, or your teacher or a tutor if the same error survives two weeks of practice.
 
-If MYP quadratics questions are the gap in your maths, open the [MYP Extended Maths Quadratics Question Bank](/resources/myp-maths-quadratics-question-bank/) to see the ladder, the mastery sets and the puzzles, with the current price shown in your currency. For every other subject and year, from MYP sciences to DP and IGCSE mock papers, browse the [IB Gram resources shelf](/resources/).
+If MYP quadratics questions are the gap in your maths, the [MYP 4–5 Extended Mathematics course](/resources/myp-extended-maths-4-5/) practises them in its Quadratics topic, with a ladder, mastery sets and full mocks that test them under time, and its page shows the current price in your currency. For every other subject and year, from MYP sciences to the DP Maths courses, browse the [IB Gram resources shelf](/resources/).

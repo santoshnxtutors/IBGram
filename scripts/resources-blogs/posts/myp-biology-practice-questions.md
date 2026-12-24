@@ -475,4 +475,4 @@ Yes, as a foundation. Cells, membranes, enzymes, genetics and ecology all return
 2. Copy the salt and germination plan, change the independent variable (temperature or seed size both work), then write a full criterion B plan and a criterion C evaluation of data you invent.
 3. Choose your course from the decision table, then put your first timed paper in your calendar four weeks from today.
 
-When you want more MYP biology practice questions than one page can hold, the [MYP 4–5 Biology complete course](/resources/myp-biology-4-5/) has both years, every bank, ladder and mastery set, and all 16 timed papers and tasks. Every other IB Gram course, from chemistry and physics to IB and IGCSE maths mocks, is on the [resources page](/resources/).
+When you want more MYP biology practice questions than one page can hold, the [MYP 4–5 Biology complete course](/resources/myp-biology-4-5/) has both years, every bank, ladder and mastery set, and all 16 timed papers and tasks. Every other IB Gram course, from chemistry and physics to the MYP and DP maths courses, is on the [resources page](/resources/).

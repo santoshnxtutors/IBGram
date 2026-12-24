@@ -81,8 +81,7 @@
   "lane": "A Year 5 term-by-term maths revision plan before the eAssessment: the Year 5 topics, recalling Year 4, when to start full mocks, where Level up papers fit, and a weekly hour budget.",
   "products": [
    "myp-extended-maths-5",
-   "myp-standard-maths-5",
-   "ib-igcse-revision-planner"
+   "myp-standard-maths-5"
   ]
  },
  {
@@ -91,7 +90,6 @@
   "cluster": "myp-maths",
   "lane": "Quadratics in MYP Extended maths: factorising, the formula, the discriminant, completing the square, vertex form and real-life models; the standalone quadratics question bank versus the full suite's quadratics topic.",
   "products": [
-   "myp-maths-quadratics-question-bank",
    "myp-extended-maths-4-5"
   ]
  },
@@ -326,8 +324,7 @@
   "kw": "MYP eAssessment mock exams",
   "lane": "Every eAssessment-style mock across maths and the three sciences, and one Year 5 calendar that fits them around school mocks: which subject when, spacing, exam-room conditions and review. Preparation in general belongs to the older eAssessment guides: link them.",
   "products": [
-   "myp-complete-5",
-   "ib-igcse-revision-planner"
+   "myp-complete-5"
   ],
   "cluster": "myp-planning"
  },
@@ -357,7 +354,7 @@
   "cluster": "ib-aa-sl",
   "lane": "The AA SL Paper 1 format (90 minutes, 80 marks, no calculator, Section A short and Section B long), the topics it draws on, and how to sit and review the mock paper.",
   "products": [
-   "ib-maths-aa-sl-mock-paper-1"
+   "dp-maths-aa-sl"
   ],
   "pillar": true
  },
@@ -367,8 +364,7 @@
   "cluster": "ib-aa-sl",
   "lane": "Exact-value technique for the non-calculator paper: surds, fractions, logarithms, multiples of pi, trig exact values, by-hand calculus checks and common traps.",
   "products": [
-   "ib-maths-aa-sl-mock-paper-1",
-   "ib-igcse-algebra-practice-test"
+   "dp-maths-aa-sl"
   ]
  },
  {
@@ -376,9 +372,7 @@
   "kw": "IB maths IA criteria",
   "cluster": "ib-ia",
   "lane": "The five IA criteria mark by mark (presentation 4, communication 4, personal engagement 3, reflection 3, use of mathematics 6), SL versus HL for criterion E, and moderation.",
-  "products": [
-   "ib-maths-ia-toolkit"
-  ],
+  "products": [],
   "pillar": true
  },
  {
@@ -386,17 +380,13 @@
   "kw": "IB maths IA research question",
   "cluster": "ib-ia",
   "lane": "Writing a research question that works: strong versus weak aims, narrowing a broad topic, testing the maths depth before committing.",
-  "products": [
-   "ib-maths-ia-toolkit"
-  ]
+  "products": []
  },
  {
   "slug": "ib-maths-ia-topic",
   "kw": "IB maths IA topic",
   "lane": "Choosing and testing an exploration topic across the five areas of the course: depth of mathematics, personal engagement, data access and scope; topics to avoid. Lists of ideas belong to the older IA ideas post: link it. No topic is written up for the student.",
-  "products": [
-   "ib-maths-ia-toolkit"
-  ],
+  "products": [],
   "cluster": "ib-ia"
  },
  {
@@ -404,18 +394,14 @@
   "kw": "IB maths IA checklist",
   "cluster": "ib-ia",
   "lane": "A 12-week IA timeline from topic choice to submission and the pre-submission checklist; what teacher feedback can and cannot be; academic honesty.",
-  "products": [
-   "ib-maths-ia-toolkit"
-  ]
+  "products": []
  },
  {
   "slug": "igcse-0580-paper-2-practice",
   "kw": "IGCSE 0580 Paper 2 practice",
   "cluster": "igcse",
   "lane": "0580 Paper 2 Extended from 2025 (non-calculator, 2 hours, 100 marks, formula sheet), the half-length one-hour mock at 1.2 minutes per mark, the nine topic areas and a mock review routine.",
-  "products": [
-   "igcse-maths-0580-paper-2-mock"
-  ],
+  "products": [],
   "pillar": true
  },
  {
@@ -423,28 +409,20 @@
   "kw": "IGCSE maths non calculator",
   "cluster": "igcse",
   "lane": "Non-calculator methods for 0580: fractions, bounds, standard form, surds, estimation, exact trigonometry where allowed, and checking without a calculator.",
-  "products": [
-   "igcse-maths-0580-paper-2-mock",
-   "ib-igcse-algebra-practice-test"
-  ]
+  "products": []
  },
  {
   "slug": "igcse-algebra-practice-questions",
   "kw": "IGCSE algebra practice questions",
   "cluster": "igcse",
   "lane": "The algebra an IGCSE Extended student must own: brackets, factorising, indices, simultaneous equations with a quadratic, rearranging when the subject appears twice, inequalities and algebraic fractions; the 45-minute test.",
-  "products": [
-   "ib-igcse-algebra-practice-test"
-  ]
+  "products": []
  },
  {
   "slug": "igcse-revision-planner",
   "kw": "IGCSE revision planner",
   "lane": "Using a revision planner for the May/June or October/November series: what to enter, the four phases, adjusting when a week goes wrong, and how it differs from a fixed six-week plan (the older six-week guide owns that: link it).",
-  "products": [
-   "ib-igcse-revision-planner",
-   "igcse-maths-0580-paper-2-mock"
-  ],
+  "products": [],
   "cluster": "igcse"
  },
  {
@@ -452,10 +430,7 @@
   "kw": "last minute IGCSE maths revision",
   "cluster": "igcse",
   "lane": "The final 14 days before 0580: triage by topic, two half-length mocks, the formula sheet, sleep and paper-day routine.",
-  "products": [
-   "igcse-maths-0580-paper-2-mock",
-   "ib-igcse-algebra-practice-test"
-  ]
+  "products": []
  },
  {
   "slug": "ib-revision-timetable",
@@ -463,7 +438,6 @@
   "cluster": "study-system",
   "lane": "A DP revision timetable built from the exam date, subjects and weekly hours: the four phases, balancing six subjects plus the core, and exam week.",
   "products": [
-   "ib-igcse-revision-planner",
    "all-access-pass"
   ],
   "pillar": true
@@ -474,8 +448,7 @@
   "cluster": "study-system",
   "lane": "How instant marking works (final answers marked on submit, method marks claimed from scheme lines, accepted exact forms), why fast feedback helps and its limits.",
   "products": [
-   "ib-igcse-algebra-practice-test",
-   "ib-maths-aa-sl-mock-paper-1",
+   "dp-maths-aa-sl",
    "myp-extended-maths-4-5"
   ]
  },
@@ -485,8 +458,7 @@
   "cluster": "study-system",
   "lane": "Reading mark schemes: method, accuracy, reasoning and independent marks, follow-through, building an error log and re-sitting; IB-style and Cambridge-style scheme lines in general terms.",
   "products": [
-   "ib-maths-aa-sl-mock-paper-1",
-   "igcse-maths-0580-paper-2-mock"
+   "dp-maths-aa-sl"
   ]
  },
  {
@@ -494,9 +466,7 @@
   "kw": "revision week",
   "cluster": "study-system",
   "lane": "One revision week done well: a day-by-day plan, timed practice, rest, and what to do the night before; for IB, MYP and IGCSE students.",
-  "products": [
-   "ib-igcse-revision-planner"
-  ]
+  "products": []
  },
  {
   "slug": "ib-practice-exams",
@@ -505,8 +475,7 @@
   "lane": "Original practice exams versus past papers, where each fits, sitting them under real timing, reviewing them, and the all-access pass for students who need all of them.",
   "products": [
    "all-access-pass",
-   "ib-maths-aa-sl-mock-paper-1",
-   "igcse-maths-0580-paper-2-mock"
+   "dp-maths-aa-sl"
   ]
  }
 ]

@@ -14,7 +14,7 @@ The most useful IGCSE 0580 Paper 2 practice copies the real paper's conditions: 
 
 This guide is for Cambridge IGCSE Mathematics candidates on the Extended route, and for the parents and teachers behind them. Paper 2 is now the non-calculator paper of the Extended pair, and revision material written for the older calculator format is still in circulation, so it pays to be precise about what you are preparing for.
 
-Here is what follows: the paper's structure and how it pairs with Paper 4, a pace you can hold for two hours, seven decision rules for the exam room, the nine syllabus topic areas as they look without a calculator, nine worked questions marked line by line, the mistakes that leak the most marks, and a review routine for every mock you sit. The closing sections describe IB Gram's half-length Paper 2 mock, who it suits and who can safely skip it.
+Here is what follows: the paper's structure and how it pairs with Paper 4, a pace you can hold for two hours, seven decision rules for the exam room, the nine syllabus topic areas as they look without a calculator, nine worked questions marked line by line, the mistakes that leak the most marks, and a review routine for every mock you sit. The closing sections show how to build a half-length Paper 2 sitting from the papers you already have, and where to find someone to check your working.
 
 ## What is on IGCSE 0580 Paper 2 now?
 
@@ -245,7 +245,7 @@ A self-check that costs 30 seconds: any point on a perpendicular bisector is the
 
 ## How the marks are awarded: M, A and B
 
-Cambridge-style mark schemes, including the scheme lines written for IB Gram's mock, sort marks into three kinds, and knowing them changes how you write an answer.
+Cambridge mark schemes sort marks into three kinds, and knowing them changes how you write an answer.
 
 - **M marks** are for method: a correct approach applied to the right numbers, even if the arithmetic then slips.
 - **A marks** are for accuracy, and they depend on the method mark before them, so an accurate-looking answer built on a wrong method earns nothing.
@@ -306,7 +306,7 @@ What it tests | Pace, mixing and accuracy | All of that, plus stamina
 
 Two half-length sittings take exactly as long as one full paper, which makes the hour a handy unit of practice. A rhythm worth trying in the final term is one timed hour a week, a full paper every two or three weeks in the last two months, and a review after every sitting. More papers without review only means losing marks the same way more often.
 
-If topic practice keeps exposing algebra, the [IGCSE algebra practice questions guide](/blog/igcse-algebra-practice-questions/) covers the Extended algebra in depth, and IB Gram's [Algebra Practice Test](/resources/ib-igcse-algebra-practice-test/) is a 40-mark, 45-minute non-calculator test of ten original questions, scored by topic. If you are heading for the IB Diploma afterwards, the same by-hand fluency carries straight into [Analysis and Approaches SL Paper 1](/blog/ib-maths-aa-sl-paper-1-practice/), which is also sat without a calculator.
+If topic practice keeps exposing algebra, the [IGCSE algebra practice questions guide](/blog/igcse-algebra-practice-questions/) covers the Extended algebra in depth, with a short timed set you can mark yourself to find the gaps. If you are heading for the IB Diploma afterwards, the same by-hand fluency carries straight into [Analysis and Approaches SL Paper 1](/blog/ib-maths-aa-sl-paper-1-practice/), which is also sat without a calculator.
 
 ## Can older Paper 2 past papers still help?
 
@@ -316,7 +316,7 @@ Before using an old paper, go through it with a pencil and strike out every ques
 
 Your school's papers come first. Teachers often hold back recent papers for school mocks, so ask before you sit them at home, and do not be surprised if some are kept back until the mock itself. For how many past papers to do and how to mark them, the older guide to [using IGCSE maths past papers](/blog/why-past-papers-are-key-to-igcse-maths-success/) covers the ground.
 
-## Sitting the half-length mock like the real thing
+## Sitting a half-length mock like the real thing
 
 A mock is only as useful as its conditions. Sit it in one go, at a desk, with the phone in another room and the clock visible. Anything you would not have in the exam hall stays out of reach, including the worked solutions.
 
@@ -332,7 +332,7 @@ Exact answers kept exact | Fractions, surds and π stay as they are
 Solutions closed | No peeking until every answer is in
 :::
 
-Two of those items catch students out. The first is the calculator: switched off in a bag becomes "just checking one thing" by minute 40. The second is working on paper. An online mock marks the final answers you type, but in the real exam your working is where method marks live, so write it out exactly as you would in the booklet and keep the sheet for the review.
+Two of those items catch students out. The first is the calculator: switched off in a bag becomes "just checking one thing" by minute 40. The second is working on paper. It is tempting to jot only the answers when nobody is marking, but in the real exam your working is where method marks live, so write it out exactly as you would in the booklet and keep the sheet for the review.
 
 ## The review routine that turns a mock into marks
 
@@ -415,35 +415,31 @@ Two counters are taken without replacement from a bag of 4 red and 2 blue. What 
 Every answer here can be checked by hand, which is the whole point of Paper 2.
 :::
 
-## The IB Gram 0580 Paper 2 mock: what is inside and who needs it
+## How to build a half-length Paper 2 sitting from the papers you have
 
-IB Gram's [IGCSE Maths 0580 Paper 2 Mock](/resources/igcse-maths-0580-paper-2-mock/) is a one-hour, 50-mark mock in the style of the Extended non-calculator paper. It is half-length on purpose: it runs at the real paper's pace of 1.2 minutes per mark, so two one-hour sittings take the same time as one full Paper 2. It was built for IGCSE 0580 Paper 2 practice on a school night, when a full two-hour paper will not fit.
+You do not need a special product to practise in one-hour blocks. Take a current-format Paper 2 (a specimen paper or a recent past paper your school has released) and split it into two sittings of roughly 50 marks each. Each half then runs at the real paper's pace of 1.2 minutes per mark, so the two sittings together take the same time as the full paper, and a weeknight hour is enough for one of them.
 
-| What you get | Detail |
-|---|---|
-| Length and pace | One hour, 50 marks: half of Paper 2 at 1.2 minutes per mark |
-| Questions | 14 original questions, short ones first and longer multi-part ones later |
-| Calculator | None: every number is chosen to work by hand |
-| Coverage | All nine syllabus topic areas |
-| Topics in the outline | Mixed numbers, bounds, standard form, fractional and negative indices, rationalising surds; double inequalities, simultaneous equations, quadratics solved by factorising; composite and inverse functions; midpoints, gradients and perpendicular bisectors; circle theorems and cyclic quadrilaterals; arc length and the volume of a cone in terms of π; the cosine rule and triangle area with exact values; column vectors, magnitude and describing a transformation; combined events without replacement; median and mean from a frequency table |
-| Marking | Final answers marked as soon as you submit; fractions, surds and answers in terms of π accepted; some parts self-marked against the scheme |
-| Feedback | Cambridge-style M1, A1 and B1 scheme lines, a step-by-step worked solution for every part, and your score broken down by topic |
-| Access | 12 months |
+| Step | What to do | Why it matters |
+|---|---|---|
+| Choose the paper | A current-format Paper 2 from school, or a specimen paper for the present syllabus | Older papers allowed a calculator and set a different length |
+| Split it | Questions 1 to roughly the 50-mark point in one half, the rest in the other | Keeps the short-then-long order of the real paper |
+| Balance it | Swap one or two questions so each half mixes number, algebra, geometry and statistics | One half heavy on a single area tells you little about pace |
+| Time it | 60 minutes for 50 marks, or 1.2 minutes per mark for the marks you kept | Rehearses the real pace, not a relaxed one |
+| Mark it | Against the official mark scheme, the same day | M, A and B marks show where the method held and where it broke |
+| Log it | Sort each lost mark by cause and set a retest date | Turns one hour into a plan for the next week |
 
-Every question in it is original, written by IB Gram tutors in the style of the current syllabus. None is a Cambridge past paper, and the scheme lines are IB Gram's own, written in the Cambridge style rather than copied from official mark schemes. IB Gram is an independent platform and is not affiliated with Cambridge International Education, the International Baccalaureate or Pearson. The product page shows the current price in your currency.
+The weakness of the method is supply. Every half you sit is a half you can no longer sit unseen, and schools often keep recent papers back for their own mocks, so ask your teacher which papers are free to use before you plan your weeks around them. Spend the unseen ones on timed hours, and use older calculator-era papers, struck through as described above, for untimed topic work.
 
-**Who it suits.** Extended candidates who have been taught most of the syllabus and want a timed, marked hour without waiting for someone to mark it. Students who have used up the papers their school provides. Anyone who needs a topic-by-topic diagnosis before planning the next few weeks.
+Marking is the other gap. You can mark final answers against the official scheme yourself, but judging whether your working would earn the method marks is harder from the inside. Your teacher is the first person to ask; if the same causes keep returning after two or three cycles, an [IGCSE maths tutor](/courses/igcse/mathematics/) can sit with a marked hour and point to the line where the method slips.
 
-**Who does not need it.** Core candidates, whose non-calculator paper is Paper 1 (1 hour 30 minutes, 80 marks) and who would meet Extended-only content here. Students early in the course, who will lose marks on untaught topics and learn little from the score. And students who already have a steady supply of current-format papers that a teacher marks and returns quickly; for them it is a useful extra, not a need.
-
-It is one half-length mock, not a course: once you have sat it, its value lies in the review and the retests. No mock can guarantee a grade; what this one can do is show you, by topic and by cause, where your marks are leaking. For the rest of IB Gram's practice material across IGCSE, MYP and the Diploma, browse the [Resources shelf](/resources/).
+The nine worked questions in this guide are original, written by IB Gram tutors in the style of the current syllabus; none is a Cambridge past paper, and the marking shown is ours rather than an official mark scheme. IB Gram is an independent platform and is not affiliated with Cambridge International Education, the International Baccalaureate or Pearson. IB Gram's paid [Resources shelf](/resources/) currently holds MYP and IB Diploma courses, not IGCSE papers, so for Paper 2 the official papers from your school remain the core of your practice.
 
 ## Related guides
 
 This page covers Paper 2 as a whole. Each guide below goes deeper into one part of it.
 
 - [IGCSE maths non-calculator methods](/blog/igcse-maths-non-calculator/): by-hand technique for 0580, from fractions, bounds and standard form to surds, estimation and checking.
-- [IGCSE algebra practice questions](/blog/igcse-algebra-practice-questions/): the Extended algebra you must own, with a 45-minute test to find the gaps.
+- [IGCSE algebra practice questions](/blog/igcse-algebra-practice-questions/): the Extended algebra you must own, with a timed set to find the gaps.
 - [IGCSE revision planner](/blog/igcse-revision-planner/): turning the weeks before your series into a phased plan, and adjusting it when a week goes wrong.
 - [Last-minute IGCSE maths revision](/blog/last-minute-igcse-maths-revision/): the final 14 days before 0580, including two half-length mocks and a paper-day routine.
 - [How to score an A* in IGCSE Maths 0580](/blog/how-to-score-a-star-in-igcse-maths-0580/): the high-mark topics and a final-term plan for the top grade.
@@ -467,17 +463,17 @@ Yes, because the list covers only some formulas and never tells you which one a 
 
 Not on its own, but it does a job a full paper cannot: it fits into a school-night hour, so you can sit one regularly and still review it properly. Pair it with full two-hour papers in the final six to eight weeks for stamina, the official papers your school provides for the real style, and topic practice for weak areas. The hour tests pace and accuracy; only a full paper tests whether your concentration lasts.
 
-### Is the mock worth it without a tutor?
+### Can I prepare for Paper 2 without a tutor?
 
-Yes, for most Extended students, because it is built for working alone: final answers are marked when you submit, every part has a worked solution with scheme lines, and the score is broken down by topic. What it cannot do is notice that you make the same kind of error every time; the review routine above does that job. If one cause keeps returning after two or three cycles, a [specialist IGCSE maths tutor](/igcse/subject/mathematics/) will usually spot the pattern faster than you can.
+Yes, for most Extended students, provided you mark honestly against the official scheme and run the review routine after every sitting. The hardest part to do alone is noticing that you make the same kind of error every time; the cause log above does that job. If one cause keeps returning after two or three cycles, a [specialist IGCSE maths tutor](/igcse/subject/mathematics/) will usually spot the pattern faster than you can.
 
-### Does the mock replace the past papers my school gives me?
+### Should I mark my own papers or wait for my teacher?
 
-No, and it is not meant to. Official past and specimen papers show you Cambridge's own wording and style, and your teacher may hold some back for school mocks. The IB Gram mock is a set of original questions, auto-marked with worked solutions and a topic breakdown, so it adds a timed hour and a fast diagnosis between school papers. Use both, because they do different jobs.
+Do both. Mark final answers yourself the same day, while you remember your thinking, and hand the working to your teacher when they offer to look at it. Your teacher knows how Cambridge applies method marks and may hold some papers back for school mocks, so their marking is worth waiting for on full papers; your own same-day marking keeps the weekly timed hour moving between those papers.
 
 ### What if my school has entered me for Core, not Extended?
 
-Then your non-calculator paper is Paper 1 (1 hour 30 minutes, 80 marks) and your calculator paper is Paper 3, with grades from C to G. This mock is written for the Extended Paper 2, so parts of it will go beyond the Core content. Work from the Core papers your school provides, and talk to your teacher before asking to switch routes, because the entry decision sets the grades available to you.
+Then your non-calculator paper is Paper 1 (1 hour 30 minutes, 80 marks) and your calculator paper is Paper 3, with grades from C to G. This guide is written for the Extended Paper 2, so parts of it go beyond the Core content. Work from the Core papers your school provides, and talk to your teacher before asking to switch routes, because the entry decision sets the grades available to you.
 
 ### How many marks do I need for an A* on Paper 2?
 
@@ -487,9 +483,9 @@ There is no fixed number, because Cambridge sets grade thresholds for each serie
 
 Start timing short sets as soon as a topic has been taught, and move to timed half-length mocks once most of the syllabus is covered, usually in the last three or four months. Full two-hour papers belong in the final six to eight weeks. Timing early does not mean sitting whole papers early: a 12-minute mixed set worth 10 marks builds pace long before you are ready for a full mock.
 
-### What happens to my access after the exam?
+### How many timed Paper 2 sittings should I do before the exam?
 
-The mock comes with 12 months of access, so it does not switch off on exam day. If you buy it early in your exam year, you can keep using it for reviews and retests right up to the exam, and afterwards for as long as the 12 months run. The product page sets out the current terms. Its value after the exam is small, of course, unless you are resitting in a later series.
+Fewer than most students expect, as long as each one is reviewed. The rhythm suggested above (a timed hour most weeks in the final term and a full paper every two or three weeks in the last two months) comes to roughly a dozen hours of timed Paper 2 work. Ten reviewed sittings will move your mark further than twenty that were only scored, because the review is where the lost marks get repaired.
 
 ### Is Paper 2 harder than Paper 4?
 
@@ -501,8 +497,8 @@ Yes. Analysis and Approaches SL Paper 1 is also sat without a calculator, for 80
 
 ## Next steps
 
-1. Sit one timed hour this week, either half an official paper from school or the half-length mock, with the calculator out of the room and your 30-minute checkpoint written down.
+1. Sit one timed hour this week, using half of a current-format paper from school split as described above, with the calculator out of the room and your 30-minute checkpoint written down.
 2. Run the review routine within a day: sort every lost mark by cause, redo each lost part unaided and log a retest date a week away.
 3. Book a full two-hour paper into the final six to eight weeks, and use the [IGCSE revision planner guide](/blog/igcse-revision-planner/) to fit your other subjects around it.
 
-When you want a timed, marked hour without waiting for someone else to mark it, the [IGCSE Maths 0580 Paper 2 Mock](/resources/igcse-maths-0580-paper-2-mock/) gives you 50 marks of original non-calculator questions with worked solutions and a topic breakdown, set for IGCSE 0580 Paper 2 practice at the real pace. Everything else IB Gram publishes for IGCSE, MYP and the Diploma is on the [Resources page](/resources/).
+IGCSE 0580 Paper 2 practice works best as a steady habit: one honest hour, marked the same day and reviewed by cause. When you want a second pair of eyes on your working, start with your teacher, and if the same slips keep returning, an [IGCSE maths tutor](/courses/igcse/mathematics/) can work through a marked hour with you. IB Gram's [Resources page](/resources/) lists the MYP and IB Diploma courses currently on sale.

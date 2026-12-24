@@ -476,4 +476,4 @@ Yes, in content and in habits. Moles, energy changes, rates, equilibrium and org
 2. Run the eight-step review on it and write the first line of your error log.
 3. Book Mock 1, or Test 1 if you are in Year 4, for two to three weeks later, and aim the practice in between at the two causes your review found.
 
-When you are ready to sit a full MYP chemistry mock exam, [MYP 5 Chemistry](/resources/myp-chemistry-5/) has the seven mocks, the five Level up papers and the investigation described in this guide, and [MYP 4 Chemistry](/resources/myp-chemistry-4/) has the three Year 4 tests. Everything else, from maths mocks to the revision planner, is on the [Resources shelf](/resources/).
+When you are ready to sit a full MYP chemistry mock exam, [MYP 5 Chemistry](/resources/myp-chemistry-5/) has the seven mocks, the five Level up papers and the investigation described in this guide, and [MYP 4 Chemistry](/resources/myp-chemistry-4/) has the three Year 4 tests. Everything else, from maths mocks to the DP Maths courses, is on the [Resources shelf](/resources/).

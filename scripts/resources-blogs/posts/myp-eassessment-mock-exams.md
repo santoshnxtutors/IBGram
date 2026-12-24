@@ -144,7 +144,7 @@ Schools rarely match the example exactly. These are the common variations:
 | Enters you for a November sitting | Count every round back from your first exam date; the order and the gaps do not change |
 | Enters you for maths and one science | Keep the rounds, halve the load and widen the gaps to three or four weeks |
 
-To avoid counting weeks by hand, the [IB and IGCSE Revision Planner](/resources/ib-igcse-revision-planner/) builds a week-by-week plan from your first exam date, subjects and weekly hours, and the rounds above slot into its timed-mock phase.
+Counting the weeks takes ten minutes on paper: write your first exam date at the top of a page, number the Mondays back to today, and drop the rounds above into the weeks that remain. The [MYP 5 maths revision plan](/blog/myp-5-maths-revision-plan/) shows the same counting worked through for one subject.
 
 ## Should you sit an IB Gram mock in the same week as a school mock?
 
@@ -347,9 +347,9 @@ Your school's mocks are the benchmark. They are marked by people who know your w
 
 For a wider view of how online practice should work from week to week, the guide to [MYP online practice](/blog/myp-online-practice/) compares a platform with worksheets and PDFs, and [MYP revision resources](/blog/myp-revision-resources/) lays out the whole shelf of suites, bundles and passes by student profile.
 
-## Complete MYP 5 and the Revision Planner: what a mock year needs
+## Complete MYP 5: what a mock year needs
 
-Everything in the calendar above comes from two products. [Complete MYP 5](/resources/myp-complete-5/) opens four Year 5 courses in one purchase: Extended Maths, Biology, Chemistry and Physics, with one login, one renewal date and 12 months of access. Each course has a topic question bank with worked solutions, a five-rung practice ladder per topic, 360° mastery that looks at each skill from six angles, the timed mocks in an on-screen exam room, and the Level up papers. Across the four there are more than 4,600 questions. The marker checks numbers, multiple-choice answers, algebraic expressions and chemical equations; longer answers are self-marked against the scheme.
+Every IB Gram paper in the calendar above comes from one bundle. [Complete MYP 5](/resources/myp-complete-5/) opens four Year 5 courses in one purchase: Extended Maths, Biology, Chemistry and Physics, with one login, one renewal date and 12 months of access. Each course has a topic question bank with worked solutions, a five-rung practice ladder per topic, 360° mastery that looks at each skill from six angles, the timed mocks in an on-screen exam room, and the Level up papers. Across the four there are more than 4,600 questions. The marker checks numbers, multiple-choice answers, algebraic expressions and chemical equations; longer answers are self-marked against the scheme.
 
 | Course | Full mocks | Shorter timed task | Level up papers | Questions | Allow a calculator |
 |---|---|---|---|---|---|
@@ -368,7 +368,7 @@ From the product's criterion tags; many questions carry more than one, and B, C 
 
 It suits a student sitting Extended maths and at least two of the three sciences on screen who wants every mock in this calendar behind one login. Several students do not need it. If your school sets Standard maths, the bundle's maths course is the wrong tier; [MYP 5 Standard Mathematics](/resources/myp-standard-maths-5/) has its own seven Standard mocks. If you sit only one science, a single suite is enough, and if you sit only the sciences, [MYP 5 Sciences](/resources/myp-sciences-5/) covers all three. A student whose school already supplies plenty of exam-style papers may only need a timetable. An MYP 4 student does not need it yet at all, because there is no IB on-screen exam in MYP 4.
 
-The [IB and IGCSE Revision Planner](/resources/ib-igcse-revision-planner/) is the other half. You enter the date of your first exam, your subjects and the hours you can study each week, and it builds a week-by-week plan in four phases: closing gaps topic by topic, exam-style practice, timed mocks and a short final review, with tasks to tick off. Its syllabus topic lists cover 24 subjects, four of them MYP 4-5 subjects, and it comes with eight weekly study habits, an eight-point exam-week checklist and 12 months of access. Because you enter your own date, it works for an eAssessment sitting. It does not pick IB Gram papers for you: use it for the shape of the weeks and this guide for which mock goes where.
+The weekly plan around those papers is yours to build, and it needs no product. Split the weeks before your first exam into four phases: closing gaps topic by topic, exam-style practice, timed mocks and a short final review. Fill the timed-mock weeks from the calendar above, keep the subject order fixed within each round, and let each review decide what the next gap-closing week holds. The bundle supplies the papers; this guide decides which mock goes where, and your own calendar decides when.
 
 Prices are not quoted here because they change and each buyer sees their own currency; the product pages show the current price in yours.
 
@@ -432,4 +432,4 @@ Yes, especially if it came before the topics were taught. The first full sit in 
 2. Book the shorter timed task in your strongest subject for this week, under full exam-room conditions, with the review slot booked for the following day.
 3. Copy the round-by-round table into your planner, keep the subject order fixed within each round, and mark the papers you are holding back for the final round.
 
-[Complete MYP 5](/resources/myp-complete-5/) opens every paper in this calendar for maths and the three sciences, so your MYP eAssessment mock exams, banks and Level up papers sit behind one login. The rest of the shelf, including the single suites, the Sciences bundle and the Revision Planner, is on the [Resources page](/resources/).
+[Complete MYP 5](/resources/myp-complete-5/) opens every paper in this calendar for maths and the three sciences, so your MYP eAssessment mock exams, banks and Level up papers sit behind one login. The rest of the shelf, including the single suites, the Standard maths course and the Sciences bundle, is on the [Resources page](/resources/).

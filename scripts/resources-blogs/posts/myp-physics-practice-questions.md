@@ -439,7 +439,7 @@ All three share the build described above, from the bank to the timed papers, an
 
 - **Students who need teaching, not practice.** If whole topics are missing, start with your teacher or a tutor; practice works once the ideas are in place.
 - **Anyone already in the top band on all four criteria, with plenty of marked past papers from school.** The Level up papers in MYP 5 Physics are the part most likely to stretch you, and even those are optional.
-- **Families covering all three sciences.** The [MYP 4 and 5 Sciences bundle](/resources/myp-sciences-4-5/) opens Biology, Chemistry and Physics in one purchase, which is simpler than buying three courses. For maths as well, or IB and IGCSE papers in other subjects, the [All-Access Pass](/resources/all-access-pass/) opens every IB Gram resource for 12 months with one payment and no automatic renewal.
+- **Families covering all three sciences.** The [MYP 4 and 5 Sciences bundle](/resources/myp-sciences-4-5/) opens Biology, Chemistry and Physics in one purchase, which is simpler than buying three courses. For maths as well, or DP courses, the [All-Access Pass](/resources/all-access-pass/) opens every IB Gram resource for 12 months with one payment and no automatic renewal.
 
 Every question in these products is original, written by IB Gram tutors in the style of the current guides. None is an IB past paper, and the schemes are not official IB mark schemes, so keep using the official past papers your school provides. IB Gram is an independent platform and is not affiliated with the International Baccalaureate, Cambridge International Education or Pearson.
 
@@ -508,4 +508,4 @@ Fix them together, because physics questions show you exactly which maths is mis
 2. Lay your school's unit plan beside the 16-topic table, decide whether you need one year or both, and open [MYP 4 Physics](/resources/myp-physics-4/), [MYP 5 Physics](/resources/myp-physics-5/) or the two-year course to see the topics, the papers and the current price in your currency.
 3. Put your first timed paper in the calendar: an end-of-year test in MYP 4 or Mock 1 in MYP 5, with a review session booked for the following day.
 
-When fourteen questions are not enough, [MYP 4–5 Physics](/resources/myp-physics-4-5/) holds more than 2,100 original MYP physics practice questions across both years, with worked solutions, ladders, mastery sets and 16 timed papers. The other MYP subjects, the bundles and the IB and IGCSE papers are on the [Resources shelf](/resources/).
+When fourteen questions are not enough, [MYP 4–5 Physics](/resources/myp-physics-4-5/) holds more than 2,100 original MYP physics practice questions across both years, with worked solutions, ladders, mastery sets and 16 timed papers. The other MYP subjects, the bundles and the DP Maths courses are on the [Resources shelf](/resources/).

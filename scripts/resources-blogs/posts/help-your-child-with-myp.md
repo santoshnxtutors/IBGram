@@ -388,16 +388,16 @@ Everything above works with school worksheets and a pencil. A practice platform 
 
 Every question is original, written by IB Gram tutors in the style of the current guides, worked in full and marked by criterion. They are not IB past papers, and the schemes are not official IB mark schemes, so your child should still use the past papers their school provides. The two do different jobs: a school past paper shows what one real exam looked like, while a large original bank gives enough fresh questions to practise a topic until it holds.
 
-[The All-Access Pass](/resources/all-access-pass/) opens every IB Gram resource for 12 months with one payment: every mock paper, practice test and topic question bank across MYP, the IB Diploma and Cambridge IGCSE, plus the IB Maths IA Toolkit and the IB and IGCSE Revision Planner. Anything published while the pass is active is included. It is not a subscription: access ends 365 days after purchase and nothing renews automatically. If you need only some of the resources, buying them singly may cost less, so compare before you buy.
+[The All-Access Pass](/resources/all-access-pass/) opens every resource on the IB Gram shelf for 12 months with one payment: each course's question bank, practice and mock papers, whether MYP or IB Diploma, and the pass page lists exactly what that covers. Anything published while the pass is active is included. It is not a subscription: access ends 365 days after purchase and nothing renews automatically. If you need only some of the resources, buying them singly may cost less, so compare before you buy.
 
 | | Complete MYP 4 and 5 | All-Access Pass |
 |---|---|---|
-| What it opens | Extended Maths, Biology, Chemistry and Physics for MYP 4 and 5 | Every IB Gram resource across MYP, DP and IGCSE |
+| What it opens | Extended Maths, Biology, Chemistry and Physics for MYP 4 and 5 | Every resource on the IB Gram shelf, MYP and IB Diploma |
 | Access | Two school years (24 months) | 12 months, with no automatic renewal |
-| Practice modes | Question banks, five-rung ladders, 360° mastery, timed mocks and Level up papers | All of those, plus DP and IGCSE mocks, practice tests, the Maths IA Toolkit and the Revision Planner |
-| Marking and results | Final answers marked automatically, worked solutions, mark-scheme lines, results by topic | The same on every paper, test and bank; the IA Toolkit and the Planner are guides, not marked tests |
+| Practice modes | Question banks, five-rung ladders, 360° mastery, timed mocks and Level up papers | All of those, wherever a course has them, across every course the pass opens |
+| Marking and results | Final answers marked automatically, worked solutions, mark-scheme lines, results by topic | The same on every paper and bank the pass opens |
 | Suits | An MYP 4 student on Extended maths and all three sciences who wants both years in one place | A student who wants every resource open at once for 12 months, including anything new |
-| Skip it if | Your child takes Standard maths or needs only one subject | A bundle and a few singles would cover what you need |
+| Skip it if | Your child takes Standard maths or needs only one subject | A bundle or one or two courses would cover what you need |
 
 A student whose school sets Standard maths should look at [MYP 4–5 Standard Mathematics](/resources/myp-standard-maths-4-5/) instead, which leaves out the Extended-only topics. A family that needs only the sciences, or only one year, has narrower options on [the IB Gram Resources shelf](/resources/), and [the MYP revision resources comparison](/blog/myp-revision-resources/) sets every option side by side. Prices change and each buyer sees their own currency, so the product page shows the current price. IB Gram is an independent platform and is not affiliated with the International Baccalaureate, Cambridge International Education or Pearson.
 

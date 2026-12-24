@@ -39,7 +39,7 @@ const URL = absoluteUrl(PATH);
 const OG = absoluteUrl("/images/ib-gram-city-og.png");
 const TITLE = "IB & IGCSE Resources: Mock Exams, Practice Papers";
 const DESCRIPTION =
-  "Auto-marked IB and IGCSE mock papers, practice tests, MYP question banks, an IB Maths IA toolkit and a revision planner. Priced in your currency.";
+  "Auto-marked IB DP Maths and MYP courses: question banks, practice ladders, 360° mastery and full timed mock exams. Priced in your currency.";
 
 export const metadata: Metadata = {
   title: resolvePageTitle(TITLE),
@@ -53,7 +53,6 @@ export const metadata: Metadata = {
     "IB maths AA SL paper 1 practice",
     "IGCSE practice papers",
     "IGCSE maths 0580 paper 2 practice",
-    "IGCSE mock exams",
     "MYP maths practice questions",
     "MYP eAssessment practice",
     "IB maths IA guide",
@@ -118,7 +117,7 @@ const FAQS: { q: string; a: string }[] = [
   },
   {
     q: "Which subjects are covered?",
-    a: "IB Maths AA SL, IGCSE Maths 0580 Extended and algebra that spans the programmes; full MYP 4 and 5 courses in Extended and Standard Maths, Biology, Chemistry and Physics; plus the IB Maths IA toolkit and a revision planner for every subject. The all-access pass includes everything added during your 12 months.",
+    a: "IB DP Mathematics: Analysis and Approaches and Applications and Interpretation, each at SL and HL, as full two-year courses with mock exams; and full MYP 4 and 5 courses in Extended and Standard Maths, Biology, Chemistry and Physics. There is no IGCSE course on the shelf at the moment. The all-access pass includes everything added during your 12 months.",
   },
 ];
 
@@ -142,7 +141,7 @@ export default async function ResourcesHubPage() {
     {
       name: "IB Diploma",
       blurb:
-        "Mock papers in the exact shape of the real thing: IB Maths AA SL Paper 1 with its 90 minutes, 80 marks and no calculator, Section A short questions and Section B extended ones. Results by topic show whether calculus or trigonometry is costing you the 7.",
+        "Full two-year courses in Maths AA and AI, at SL and HL: a question bank on every syllabus statement, practice ladders, and timed mock papers in the exact shape of the real ones, with Paper 3 for HL. Results by topic show whether calculus or trigonometry is costing you the 7.",
       items: byProgramme((p) => p.includes("IB") && !p.includes("MYP")),
       more: { href: "/courses/ib/mathematics/", label: "IB Mathematics tutoring" },
     },
@@ -156,7 +155,7 @@ export default async function ResourcesHubPage() {
     {
       name: "Cambridge IGCSE",
       blurb:
-        "Papers by syllabus code. From 2025, IGCSE Mathematics 0580 Paper 2 (Extended) is non-calculator, 2 hours and 100 marks; our half-length mock trains exactly that skill in a focused hour, with Cambridge-style M, A and B marks in the scheme.",
+        "There is no IGCSE course on the shelf at the moment. From 2025, IGCSE Mathematics 0580 Paper 2 (Extended) is non-calculator, 2 hours and 100 marks, so non-calculator fluency is worth practising on its own; an IGCSE tutor can set and mark that work with you.",
       items: byProgramme((p) => p.includes("IGCSE")),
       more: { href: "/courses/igcse/mathematics/", label: "IGCSE Maths tutoring" },
     },
@@ -223,11 +222,11 @@ export default async function ResourcesHubPage() {
               IBGram Resources · MYP · IB Diploma · IGCSE
             </p>
             <h1 className="mt-3 text-[clamp(2.4rem,1.3rem+4.2vw,4.4rem)] font-extrabold leading-[0.98] tracking-[-0.045em] text-foreground text-balance">
-              IB and IGCSE practice papers that mark themselves
+              IB DP and MYP practice that marks itself
             </h1>
             <p className="mt-5 max-w-2xl text-[1.08rem] leading-relaxed text-muted-foreground text-pretty">
-              Original mock exams, auto-marked practice tests, MYP question banks, an IB Maths IA toolkit and a revision
-              planner, written by the tutors who teach these courses. Type your answers, get marked the moment you
+              Full IB DP Maths and MYP courses with original question banks, practice ladders and timed mock exams,
+              written by the tutors who teach these courses. Type your answers, get marked the moment you
               finish, and see exactly which mark-scheme lines you earned.
             </p>
             <div className="mt-7 flex flex-col gap-3 sm:flex-row">
@@ -278,7 +277,7 @@ export default async function ResourcesHubPage() {
               </h2>
             </div>
             <p className="max-w-xl text-[15px] leading-relaxed text-muted-foreground">
-              Mock papers, practice tests, question banks, full MYP courses, a toolkit and a planner. Each opens the
+              Full DP Maths and MYP courses, each with its question bank, practice and mock exams. Each opens the
               moment you pay and is yours for the period shown on it, or take the lot with the all-access pass.
             </p>
           </div>
@@ -398,10 +397,14 @@ export default async function ResourcesHubPage() {
                 <h3 className="text-xl font-extrabold tracking-[-0.02em] text-foreground">{group.name}</h3>
                 <p className="mb-6 mt-3 text-[15px] leading-relaxed text-muted-foreground">{group.blurb}</p>
                 <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border pt-4">
-                  <a href="#shelf" className="inline-flex items-center gap-1.5 text-[14px] font-bold text-foreground hover:underline">
-                    {group.items.length} {group.items.length === 1 ? "resource" : "resources"} on the shelf
-                    <ArrowRight aria-hidden className="size-4" />
-                  </a>
+                  {group.items.length > 0 ? (
+                    <a href="#shelf" className="inline-flex items-center gap-1.5 text-[14px] font-bold text-foreground hover:underline">
+                      {group.items.length} {group.items.length === 1 ? "course" : "courses"} on the shelf
+                      <ArrowRight aria-hidden className="size-4" />
+                    </a>
+                  ) : (
+                    <span className="text-[14px] font-bold text-muted-foreground">No course on the shelf</span>
+                  )}
                   <Link href={group.more.href} className="text-[13px] font-semibold text-muted-foreground underline underline-offset-4 hover:text-foreground">
                     {group.more.label}
                   </Link>

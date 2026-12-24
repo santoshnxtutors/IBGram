@@ -335,20 +335,20 @@ Two IB Gram products are built for MYP online practice of the kind described abo
 
 | | Complete MYP 4 and 5 | All-Access Pass |
 |---|---|---|
-| What it opens | Four complete MYP 4 and 5 courses: Extended Maths, Biology, Chemistry and Physics | Every IB Gram resource: MYP, DP and IGCSE mocks, practice tests and question banks, the Maths IA toolkit and the revision planner |
+| What it opens | Four complete MYP 4 and 5 courses: Extended Maths, Biology, Chemistry and Physics | Every resource on the IB Gram shelf, with each course's question bank, practice and mocks |
 | Access | Two school years (24 months) | 12 months, ending 365 days after purchase |
-| Questions | More than 9,400 across the four courses | Everything in the MYP courses, plus the DP and IGCSE resources |
+| Questions | More than 9,400 across the four courses | Everything in the MYP courses, plus whatever else the shelf holds while the pass is active |
 | Practice modes | Question banks, five-rung ladders, 360° mastery, timed mocks and Level up papers | The same, wherever a resource has them |
 | New resources | The four courses as listed | Anything published while the pass is active |
 | Payment | One purchase for both years | One payment, no automatic renewal |
 | Suits | A student starting MYP 4 who takes all four subjects | A student who wants every resource open at once for 12 months, including anything new |
-| May not need it | A student who needs only one or two of the subjects | A student who needs a course or two and a few singles, since buying those may cost less |
+| May not need it | A student who needs only one or two of the subjects | A student who needs only a course or two, since buying those may cost less |
 
 The [Complete MYP 4 and 5 bundle](/resources/myp-complete-4-5/) is the natural choice for a student at the start of MYP 4 who studies maths and all three sciences: it covers both years at once and keeps the four courses under one login. Each course has its topic bank with worked solutions, a ladder for every topic, 360° mastery and the timed papers described earlier. Each science adds investigation practice: biology's runs from research question and hypothesis to evaluation, chemistry's works with simulated data, and physics builds its investigations on simulated experiments, while biology and chemistry also set real-world issue tasks with level-style schemes. Across the four courses there are more than 4,200 bank questions, more than 2,200 ladder questions, more than 2,100 mastery questions and more than 750 questions inside timed papers. The courses are also sold singly: [Extended Maths](/resources/myp-extended-maths-4-5/), [Biology](/resources/myp-biology-4-5/), [Chemistry](/resources/myp-chemistry-4-5/) and [Physics](/resources/myp-physics-4-5/).
 
 Not everyone needs the bundle. If your school sets Standard maths, the [Standard Mathematics course](/resources/myp-standard-maths-4-5/) may suit you better, since it leaves out the Extended-only topics. A student who takes one science should buy that course alone. Anyone already well into MYP 5 should compare the year-only options; the whole shelf, including year-only courses and the Sciences bundles, is compared in [the guide to MYP revision resources](/blog/myp-revision-resources/).
 
-The [All-Access Pass](/resources/all-access-pass/) is broader and shorter. For 12 months it opens everything IB Gram publishes, including resources released during those months, and it is a one-time payment that does not renew by itself. It suits a student who wants the whole shelf open at once, for example the MYP 5 courses now and DP material such as the [IB Maths IA toolkit](/resources/ib-maths-ia-toolkit/) or the AA SL Paper 1 mock before starting the [IB Diploma Programme](/programmes/dp/). It is a convenience rather than a saving: those DP resources are also sold singly, and a bundle plus the singles you need may cost less, so compare before you buy; each product page shows the current price in your currency.
+The [All-Access Pass](/resources/all-access-pass/) is broader and shorter. For 12 months it opens everything IB Gram publishes, including resources released during those months, and it is a one-time payment that does not renew by itself. It suits a student who wants the whole shelf open at once, for example the MYP 5 courses now and DP maths practice before starting the [IB Diploma Programme](/programmes/dp/). It is a convenience rather than a saving: the DP Maths courses, such as [DP Maths AA SL](/resources/dp-maths-aa-sl/), are also sold on their own with two school years of access, and a bundle plus the one course you need may cost less, so compare before you buy; each product page shows the current price in your currency.
 
 ## Quick check on MYP marking
 
@@ -400,7 +400,7 @@ Then make the Standard topics your core and treat the Extended-only ones as opti
 
 ### Can I still use the resources after my exams?
 
-Yes, until your access period ends; the exam date itself changes nothing. The Complete MYP 4 and 5 bundle runs for two school years (24 months), and the All-Access Pass for 365 days from purchase. A student who finishes MYP 5 with time left on the pass can keep going, and because the pass includes DP resources, can move straight on to material such as the IA toolkit. Check the access length on the product page before buying late in a school year.
+Yes, until your access period ends; the exam date itself changes nothing. The Complete MYP 4 and 5 bundle runs for two school years (24 months), and the All-Access Pass for 365 days from purchase. A student who finishes MYP 5 with time left on the pass can keep going with whatever the pass opens; its page lists what that covers. Check the access length on the product page before buying late in a school year.
 
 ### Should an MYP 4 student sit full mock papers?
 
@@ -416,7 +416,7 @@ Between 25 and 45 minutes for topic practice, and the full length of the paper f
 
 ### Will the resources help with the Personal Project or other coursework?
 
-Not directly, and nothing on IB Gram will produce coursework for you. The resources teach and test subject knowledge and skills; they can sharpen the investigation skills your science work relies on, but the Personal Project is your own work from start to finish. The same holds in the DP: the IA toolkit explains the criteria and checks a plan, but it does not write an exploration, and no IB Gram tutor will write one either.
+Not directly, and nothing on IB Gram will produce coursework for you. The resources teach and test subject knowledge and skills; they can sharpen the investigation skills your science work relies on, but the Personal Project is your own work from start to finish. The same holds in the DP: IB Gram's DP Maths courses teach and test the exam content, but nothing on the platform writes the maths exploration, and no IB Gram tutor will write one either.
 
 ### Does the All-Access Pass renew automatically?
 
@@ -436,4 +436,4 @@ Choose by school year and by how far beyond the MYP the student needs to go. A s
 2. Start the error log today, and after two weeks count the error types to choose the next fortnight's focus.
 3. Read what each product contains and how long its access lasts, then choose the one that matches your year and subjects rather than the biggest.
 
-If you are starting MYP 4 with maths and all three sciences, [the Complete MYP 4 and 5 bundle](/resources/myp-complete-4-5/) covers both years under one login. For year-only courses, Standard maths, DP and IGCSE mocks and the All-Access Pass, browse [the full IB Gram Resources shelf](/resources/). No resource can guarantee a 7; a good one makes sure every hour of MYP online practice is aimed at the marks you are actually losing.
+If you are starting MYP 4 with maths and all three sciences, [the Complete MYP 4 and 5 bundle](/resources/myp-complete-4-5/) covers both years under one login. For year-only courses, Standard maths, the DP Maths courses and the All-Access Pass, browse [the full IB Gram Resources shelf](/resources/). No resource can guarantee a 7; a good one makes sure every hour of MYP online practice is aimed at the marks you are actually losing.

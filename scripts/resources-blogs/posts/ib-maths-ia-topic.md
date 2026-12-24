@@ -318,22 +318,20 @@ What length does the guide recommend for the exploration? | 12 to 20 pages | 6 t
 Each answer points back to one of the four tests: depth, engagement, data or scope.
 :::
 
-## How the IB Maths IA Toolkit fits the topic stage
+## What to lean on at the topic stage
 
-The [IB Maths IA Toolkit](/resources/ib-maths-ia-toolkit/) is a guide to how the exploration is marked, written for AA and AI at SL and HL. It takes the five criteria one at a time, mark by mark and in plain English, with concrete ways to move up a level and the pitfalls that cost marks. Criterion E gets two treatments, one for SL and one for HL, because the levels are marked on different ladders. Its research question checker sets five strong aims beside five weak ones, explains what makes each work or fail, and rewrites every weak one. Alongside those sit a 29-point checklist grouped by criterion, a 12-week timeline running from topic choice to final submission, and 20 exploration ideas spread across calculus, statistics and probability, geometry and trigonometry, functions and modelling, and number and algebra. Access lasts 12 months; the product page shows the current price in your currency.
+IB Gram does not sell an IA product. Choosing a topic is your decision, tested by you and agreed with your teacher, and the material that settles what counts as a good topic comes from the IB and your school rather than from any third party. The sources worth opening at this stage, and what each is for, are below.
 
-| Part of the toolkit | At the topic stage | Later in the project |
+| Source | At the topic stage | Later in the project |
 |---|---|---|
-| Criteria explained mark by mark | See which marks a topic choice fixes before drafting | Check each section of a draft against its criterion |
-| Criterion E on separate SL and HL ladders | Judge whether the planned mathematics suits your level | Decide how far to push the main section |
-| Research question checker | Compare your aim with strong and weak examples | Tighten the aim after a first draft |
-| 20 exploration ideas | Seeds for a shortlist, each to be tested and rebuilt | Not needed once the topic is fixed |
-| 12-week timeline | Place the topic stage inside the whole project | Keep drafting on schedule |
-| 29-point checklist | Sign off the plan | Final pass before submission |
+| The current subject guide | Read the five criteria and the separate SL and HL descriptors for E before shortlisting | Check each section of a draft against the official wording |
+| Marked example explorations, if your school shares them | See what level of mathematics earned what mark | Compare your reflection and communication with the examiner comments |
+| Your teacher | Agree the topic and the aim at a proposal meeting | Written feedback on one draft, then authentication of the final work |
+| The eight-step test on this page | Score each candidate as pass, fix or fail | Rerun it if the topic stalls halfway |
+| The [IA criteria guide](/blog/ib-maths-ia-criteria/) and [research question guide](/blog/ib-maths-ia-research-question/) | Turn a surviving topic into a narrow, testable aim | Self-mark a draft criterion by criterion |
+| A tutor | Teach a technique the topic needs, never choose or shape the topic | Explain mathematics you are stuck on, never edit the draft |
 
-It suits students whose school gives little written guidance on the criteria, students working without a tutor who want a structure to hold their own plan against, and HL students unsure whether their mathematics clears the HL ladder. A student whose teacher already supplies a detailed criteria booklet, topic conferences and marked exemplars, and whose IB maths IA topic has passed the tests above, may not need it at all.
-
-Be clear about its limits. It does not choose your topic, and it never writes any part of an exploration; no IB Gram tutor writes one either. The explanations, example aims and ideas are original material written by IB Gram tutors to match the current guide, not IB documents, so your teacher's copy of the subject guide and any marked exemplars your school shares remain the authority. IB Gram is an independent platform and is not affiliated with the International Baccalaureate, Cambridge International Education or Pearson; for official information, start with the IB's own [Diploma Programme overview](https://www.ibo.org/programmes/diploma-programme/). The other practice products, from MYP suites to the AA SL mock paper, sit on the [Resources shelf](/resources/).
+Be clear about the limits of outside help. Nobody else should choose your topic, and no IB Gram tutor writes, rewrites or corrects any part of an exploration. Where IB Gram does sell something, it is for the exam papers that carry the other 80% of the grade: the [DP Maths AA SL](/resources/dp-maths-aa-sl/), [AA HL](/resources/dp-maths-aa-hl/), [AI SL](/resources/dp-maths-ai-sl/) and [AI HL](/resources/dp-maths-ai-hl/) courses, each with original questions written by IB Gram tutors in the style of the current guides, practice by topic and timed mocks. They are not IB documents, and your teacher's copy of the subject guide remains the authority. IB Gram is an independent platform and is not affiliated with the International Baccalaureate, Cambridge International Education or Pearson; for official information, start with the IB's own [Diploma Programme overview](https://www.ibo.org/programmes/diploma-programme/). The rest of the paid shelf, from MYP courses to the DP Maths courses, sits on the [Resources shelf](/resources/).
 
 ## Frequently Asked Questions
 
@@ -345,13 +343,13 @@ Yes, provided you understand and explain every step. Mathematics beyond the cour
 
 No, it does not need to be new to mathematics, but your treatment of it has to be yours. A familiar topic handled the familiar way gives criterion C little to reward, because the decisions were made by whoever wrote the version you are following. Familiar is fine when the question, the data or the extension is your own: a new constraint, a measured case, a comparison nobody handed you. Treat originality as a property of your decisions, not of the title.
 
-### Is the IA toolkit worth it without a tutor?
+### Can I choose a good topic without a tutor?
 
-It can be, if your school gives you little written guidance on the criteria. The toolkit supplies the structure a tutor or a detailed school booklet would otherwise provide: what each mark asks for, strong and weak aims side by side, a checklist and a timeline. It will not test your particular topic for you; you still run the tests on this page and talk to your teacher. If your school already provides detailed criteria guidance and exemplars, spend your time on the topic instead.
+Yes. Most students do, and the tests on this page were written so you can run them alone: one evening per candidate, scored for depth, engagement, data and scope. What a tutor or a detailed school booklet adds is a second reader, and your teacher fills that role at the proposal meeting. Bring your scores and a page of pilot working, and the conversation will be about your topic rather than about the criteria in general.
 
-### Does the toolkit replace the subject guide or my teacher's advice?
+### Should I follow the subject guide or my teacher when they seem to differ?
 
-No; your teacher marks the exploration, your school sets the deadlines, and the current subject guide is the authority on the criteria. The toolkit explains those criteria in plain English and gives you a structure for checking your own plan, so you arrive at teacher meetings better prepared. Where the toolkit and your teacher seem to differ, follow your teacher, who will mark the work and knows how your school applies the guide.
+Your teacher. The current subject guide is the authority on the criteria, but your teacher marks the exploration, your school sets the deadlines, and they know how your school applies the guide through internal standardisation. An apparent difference is usually a gap in your reading of the guide, so ask your teacher to show you the descriptor they are applying, and note the answer for when you draft.
 
 ### Can my teacher choose the topic for me?
 
@@ -385,9 +383,9 @@ Follow your school's academic integrity policy, which decides what is allowed an
 
 About three weeks for most students: one to shortlist, one to test each candidate in an evening, one to write the proposal and meet your teacher. Longer eats drafting time; shorter risks committing to an idea nobody tested. Your school's internal deadlines set the real dates. Because the exploration competes with exam preparation, it helps to fit both into one [IB revision timetable](/blog/ib-revision-timetable/) rather than letting the IA take whatever time is left over.
 
-### How long do I keep access to the toolkit?
+### What should I bring to my topic proposal meeting?
 
-Access lasts 12 months, which is far longer than the toolkit's own 12-week timeline from topic choice to submission. Check your school's IA dates against that window before you buy, especially if your topic stage starts well before drafting. The product page shows the current price in your currency and lists exactly what is inside, so you can judge whether your school's materials already cover the same ground.
+One sentence stating the aim, the main mathematical technique it needs, a page of pilot working on real numbers, and a note of where the data comes from. Add your pass, fix or fail scores from the tests above and one honest worry about the topic. A teacher can judge a tested proposal in a few minutes, and can say far less about a title with nothing behind it.
 
 ## Next steps
 
@@ -395,4 +393,4 @@ Access lasts 12 months, which is far longer than the toolkit's own 12-week timel
 2. This week, give each one evening with the eight-step test above, and score depth, engagement, data and scope as pass, fix or fail.
 3. Before your proposal meeting, sharpen the surviving aim with the [research question guide](/blog/ib-maths-ia-research-question/) and check the plan against the [IA criteria, mark by mark](/blog/ib-maths-ia-criteria/).
 
-The IB maths IA topic you keep should be the one with no fails, not the one with the grandest title. If you want the criteria explained mark by mark, a research question checker and a checklist to hold your plan against, the [IB Maths IA Toolkit](/resources/ib-maths-ia-toolkit/) is built for exactly this stage, and the full range of practice products is on the [IB Gram Resources page](/resources/).
+The IB maths IA topic you keep should be the one with no fails, not the one with the grandest title. Test it, agree it with your teacher and then start writing. For the exam side of the course, IB Gram's DP Maths courses and the rest of its paid practice are on the [IB Gram Resources page](/resources/).

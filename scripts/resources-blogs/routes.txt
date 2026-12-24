@@ -6148,11 +6148,10 @@
 /repalle/
 /resources/
 /resources/all-access-pass/
-/resources/ib-igcse-algebra-practice-test/
-/resources/ib-igcse-revision-planner/
-/resources/ib-maths-aa-sl-mock-paper-1/
-/resources/ib-maths-ia-toolkit/
-/resources/igcse-maths-0580-paper-2-mock/
+/resources/dp-maths-aa-hl/
+/resources/dp-maths-aa-sl/
+/resources/dp-maths-ai-hl/
+/resources/dp-maths-ai-sl/
 /resources/myp-biology-4-5/
 /resources/myp-biology-4/
 /resources/myp-biology-5/
@@ -6165,7 +6164,6 @@
 /resources/myp-extended-maths-4-5/
 /resources/myp-extended-maths-4/
 /resources/myp-extended-maths-5/
-/resources/myp-maths-quadratics-question-bank/
 /resources/myp-physics-4-5/
 /resources/myp-physics-4/
 /resources/myp-physics-5/

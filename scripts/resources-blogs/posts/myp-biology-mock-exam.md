@@ -482,4 +482,4 @@ Yes: the parent's job is the conditions and the follow-up, not the marking. Book
 2. Book your first mock and its review together, no more than 48 hours apart, and set up the error-code table before you start.
 3. Sit the floating leaf discs task within a fortnight of your first mock, then check your processing against the worked example above.
 
-Your next MYP biology mock exam is in [MYP 5 Biology](/resources/myp-biology-5/), alongside the leaf-disc task and the Level up papers; the three Year 4 tests are in [MYP 4 Biology](/resources/myp-biology-4/). Each product page lists exactly what is inside, and the [IB Gram Resources shelf](/resources/) lists every other MYP, DP and IGCSE resource.
+Your next MYP biology mock exam is in [MYP 5 Biology](/resources/myp-biology-5/), alongside the leaf-disc task and the Level up papers; the three Year 4 tests are in [MYP 4 Biology](/resources/myp-biology-4/). Each product page lists exactly what is inside, and the [IB Gram Resources shelf](/resources/) lists every other MYP and DP resource.
