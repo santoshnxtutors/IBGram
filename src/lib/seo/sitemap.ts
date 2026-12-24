@@ -27,6 +27,7 @@ import { getCitySeoSitemapEntries } from "@/lib/india-cities";
 import { getMumbaiSeoSitemapEntries } from "@/lib/mumbai-seo";
 import { getUaeSeoSitemapEntries } from "@/lib/uae-seo";
 import { getSaudiSeoSitemapEntries } from "@/lib/saudi-seo";
+import { getHiringSitemapEntries } from "@/lib/hiring-seo";
 
 const LAST_MODIFIED = "2026-09-04";
 const COURSE_SUBJECT_SLUGS = ["pyp", "myp", "dp", "cp", "mathematics", "sciences", "individuals", "individuals-and-societies", "english", "language", "arts"];
@@ -84,6 +85,7 @@ export const SITEMAP_SECTIONS = [
   "igcse",
   "tutor-profiles",
   "generated",
+  "hiring",
 ] as const;
 
 export type SitemapSection = (typeof SITEMAP_SECTIONS)[number];
@@ -112,6 +114,7 @@ export function getSectionedSitemapEntries(): Record<SitemapSection, MetadataRou
     igcse: [...getIndexableIgcseCitySitemapEntries(), ...getIndexableIgcseTutorSitemapEntries(), ...getIgcseSubjectSitemapEntries()],
     "tutor-profiles": [...getIndexableTutorProfileSitemapEntries()],
     generated: [...getIndexableGeneratedSitemapEntries()],
+    hiring: [...getHiringSitemapEntries()],
   };
 }
 

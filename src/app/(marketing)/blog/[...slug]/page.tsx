@@ -285,7 +285,7 @@ export default async function BlogPostPage({ params }: Props) {
 
         {/* Full-bleed: the article column is too narrow for the grid. */}
         <div className="mx-[calc(50%-50vw)] mt-8">
-          <ResourcesGrid topic={post.title} />
+          <ResourcesGrid topic={post.title} uniform />
         </div>
 
         {toc.length >= 4 && (

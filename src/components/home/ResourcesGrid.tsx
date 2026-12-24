@@ -123,6 +123,8 @@ export function isIgcseOnly(topic: string): boolean {
 
 const DECK =
   "no-accent-cycle -mx-4 mt-6 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto overscroll-x-contain px-4 pb-3 [scrollbar-width:none] sm:-mx-6 sm:scroll-px-6 sm:px-6 [&::-webkit-scrollbar]:hidden md:mx-0 md:mt-8 md:grid md:snap-none md:grid-cols-2 md:gap-4 md:overflow-visible md:px-0 md:pb-0 lg:grid-cols-3";
+const DECK_UNIFORM =
+  "no-accent-cycle -mx-4 mt-6 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto overscroll-x-contain px-4 pb-3 [scrollbar-width:none] sm:-mx-6 sm:scroll-px-6 sm:px-6 [&::-webkit-scrollbar]:hidden md:mx-0 md:mt-8 md:grid md:snap-none md:grid-cols-2 md:gap-4 md:overflow-visible md:px-0 md:pb-0 lg:grid-cols-3 [&>li]:!row-span-1 [&>li]:!col-span-1 [&>li]:!flex [&>li]:!flex-col";
 /** Each card: most of a phone's width, so the next one peeks in and says "swipe". */
 const ITEM = "group relative isolate flex w-[82%] max-w-[22rem] shrink-0 snap-start flex-col overflow-hidden md:w-auto md:max-w-none";
 const LIFT =
@@ -132,6 +134,17 @@ const OVERLAY =
   "after:absolute after:inset-0 after:z-[1] after:rounded-[1.25rem] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-4 focus-visible:after:outline-current";
 /** The booklet's first sheet slides up when its card is hovered. */
 const SHEET_LIFT = "motion-safe:[&_.rs-sheet]:transition-[translate] motion-safe:[&_.rs-sheet]:duration-300 group-hover:[&_.rs-sheet]:-translate-y-1.5";
+
+function featureAsCard(f: Feature): Card {
+  return {
+    programme: f.eyebrow,
+    title: f.title,
+    desc: f.desc,
+    href: f.href,
+    cover: { kind: f.stack[0].kind, code: f.stack[0].code, label: f.title },
+    meta: f.stats,
+  };
+}
 
 function Stack({ covers }: { covers: Feature["stack"] }) {
   const n = covers.length;
@@ -242,8 +255,9 @@ function ShelfCard({ card }: { card: Card }) {
   );
 }
 
-/** The Resources shelf, shown directly under the hero. Pass the page's H1 as `topic`. */
-export function ResourcesGrid({ topic = "" }: { topic?: string }) {
+/** The Resources shelf, shown directly under the hero. Pass the page's H1 as `topic`.
+ *  `uniform`: all cards the same height — no oversized feature card. Use on blog pages. */
+export function ResourcesGrid({ topic = "", uniform = false }: { topic?: string; uniform?: boolean }) {
   if (isIgcseOnly(topic)) return null;
   const { badge, heading, intro, covers, feature, cards, passSpan } = IB_LIBRARY;
 
@@ -269,12 +283,23 @@ export function ResourcesGrid({ topic = "" }: { topic?: string }) {
           </ul>
         </div>
 
-        <ul className={DECK}>
-          <FeatureCard feature={feature} />
-          {cards.map((card) => (
-            <ShelfCard key={card.href} card={card} />
-          ))}
-          <li className={`${ITEM} ${LIFT} rounded-[1.25rem] bg-secondary text-secondary-foreground ${passSpan}`}>
+        <ul className={uniform ? DECK_UNIFORM : DECK}>
+          {uniform ? (
+            <>
+              <ShelfCard card={featureAsCard(feature)} />
+              {cards.map((card) => (
+                <ShelfCard key={card.href} card={card} />
+              ))}
+            </>
+          ) : (
+            <>
+              <FeatureCard feature={feature} />
+              {cards.map((card) => (
+                <ShelfCard key={card.href} card={card} />
+              ))}
+            </>
+          )}
+          <li className={`${ITEM} ${LIFT} rounded-[1.25rem] bg-secondary text-secondary-foreground ${uniform ? "" : passSpan}`}>
             <Booklet kind="pass" code="All access" kindLabel="12 months" className={`h-36 ${SHEET_LIFT}`} />
             <div className="flex flex-1 flex-col p-5">
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em]">Every programme</p>

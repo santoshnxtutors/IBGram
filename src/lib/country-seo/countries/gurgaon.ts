@@ -544,16 +544,13 @@ export const gurgaon: CountrySeoPage = {
   ],
 
   internalLinks: [
-    { label: "IB tutors in Gurugram", href: "/ib-tutors/gurugram/", description: "Programme and subject pages for IB tutoring across Gurugram." },
-    { label: "IGCSE tutors in Gurugram", href: "/igcse-tutors/gurugram/", description: "Cambridge and Edexcel IGCSE tutor matching across Gurugram sectors and societies." },
-    { label: "IGCSE in Gurugram", href: "/igcse-pages/gurugram/", description: "How IGCSE tutoring works for Gurugram families." },
-    { label: "Browse tutors", href: "/tutors/", description: "Tutor profiles by subject, programme and experience." },
-    { label: "IB Diploma Programme", href: "/programmes/dp/", description: "How the DP works: HL and SL, IAs, TOK and the Extended Essay." },
-    { label: "IB Middle Years Programme", href: "/programmes/myp/", description: "MYP criteria, the Personal Project and eAssessment explained." },
-    { label: "IB Primary Years Programme", href: "/programmes/pyp/", description: "PYP units of inquiry and the Exhibition." },
-    { label: "IGCSE guide", href: "/igcse/", description: "IGCSE boards, tiers, subjects and exam series." },
-    { label: "IB and IGCSE blog", href: "/blog/", description: "Study guides and advice for IB and IGCSE families." },
-    { label: "Contact IB Gram", href: "/contact-us/", description: "Share your brief and book a free trial class." },
+    { label: "IB Diploma Programme", href: "/programmes/dp/", description: "How the IB DP is structured: six subjects, TOK, Extended Essay, CAS and the 45-point scale." },
+    { label: "IB MYP", href: "/programmes/myp/", description: "Middle Years Programme: eight subject groups, criterion-based grading and the Personal Project." },
+    { label: "IB Maths AA & AI", href: "/courses/ib/mathematics/", description: "Analysis and Approaches vs Applications and Interpretation: which course fits, HL or SL, and the mathematical exploration." },
+    { label: "IGCSE subjects", href: "/igcse/", description: "Cambridge and Edexcel IGCSE subject guides, past-paper practice and grade boundaries." },
+    { label: "Verified tutor profiles", href: "/tutors/", description: "Browse tutor qualifications, subjects, availability and teaching mode before you book." },
+    { label: "IB and IGCSE guides", href: "/blog/gurgaon/", description: "Study guides, syllabus explainers and revision tips for Gurgaon students." },
+    { label: "Talk to the team", href: "/contact-us/", description: "Ask about scheduling, subjects or tutor fit before booking a trial." },
   ],
 
   closingHeading: "Book a free trial with an IB or IGCSE tutor in Gurgaon",
