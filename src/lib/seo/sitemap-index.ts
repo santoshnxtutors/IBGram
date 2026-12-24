@@ -49,6 +49,7 @@ export const SITEMAP_FILES = [
   "blogs",
   "teacher",
   "resources",
+  "hiring",
 ] as const;
 
 export type SitemapFile = (typeof SITEMAP_FILES)[number];
@@ -77,6 +78,7 @@ const DEDUPE_ORDER: SitemapFile[] = [
   "indian-cities",
   "country",
   "services",
+  "hiring",
 ];
 
 /** One human-readable line per child, shown in the admin sitemap screen. */
@@ -92,6 +94,7 @@ export const SITEMAP_FILE_LABELS: Record<SitemapFile, string> = {
   blogs: "Blog posts",
   teacher: "Tutor profiles and tutor reach pages",
   resources: "Resources hub and each published resource",
+  hiring: "Tutor hiring pages (/tutor-jobs/…)",
 };
 
 /**
@@ -210,6 +213,7 @@ export async function getSitemapSections(): Promise<Record<SitemapFile, Metadata
     blogs,
     teacher: [...code["tutor-profiles"], ...teacher],
     resources: resourceRows,
+    hiring: code.hiring,
   };
 
   // Admin overrides from the SEO database: lastmod / changefreq / priority for URLs already

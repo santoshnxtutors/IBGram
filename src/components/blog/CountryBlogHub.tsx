@@ -58,7 +58,7 @@ export function GuideHub({ title, intro, back, groups }: { title: string; intro:
         ))}
       </nav>
       <div className="mx-[calc(50%-50vw)] mt-8">
-        <ResourcesGrid />
+        <ResourcesGrid uniform />
       </div>
       {groups.map(({ label, posts, more }) => (
         <section key={label} id={anchor(label)} className="mt-14 scroll-mt-24">
