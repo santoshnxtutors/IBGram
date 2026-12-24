@@ -255,17 +255,11 @@ function ShelfCard({ card }: { card: Card }) {
   );
 }
 
-<<<<<<< Updated upstream
-/** The Resources shelf, shown directly under the hero. Pass the page's H1 as `topic`. */
-export function ResourcesGrid({ topic = "" }: { topic?: string }) {
-  if (isIgcseOnly(topic)) return null;
-  const { badge, heading, intro, covers, feature, cards, passSpan } = IB_LIBRARY;
-=======
 /** The Resources shelf, shown directly under the hero. Pass the page's H1 as `topic`.
  *  `uniform`: all cards the same height — no oversized feature card. Use on blog pages. */
 export function ResourcesGrid({ topic = "", uniform = false }: { topic?: string; uniform?: boolean }) {
-  const { badge, heading, intro, covers, feature, cards, passSpan } = isIgcseOnly(topic) ? IGCSE_LIBRARY : IB_LIBRARY;
->>>>>>> Stashed changes
+  if (isIgcseOnly(topic)) return null;
+  const { badge, heading, intro, covers, feature, cards, passSpan } = IB_LIBRARY;
 
   return (
     // data-nosnippet: the same copy sits on thousands of pages, so keep it out of their search snippets.
