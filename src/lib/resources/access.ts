@@ -18,13 +18,25 @@ const live = () => ({ revokedAt: null, OR: [{ validUntil: null }, { validUntil: 
  * products. Read on every check, so a bundle bought, seated on a licence,
  * renewed or revoked behaves exactly like any product. Drafts count too: a
  * bundle taken off sale still opens what its buyers paid for.
+ *
+ * Not only bundles: any product whose `details.includes` lists slugs opens
+ * them the same way (DP HL lists its SL, so HL includes SL).
  */
 let bundleCache: { at: number; map: Map<string, string[]> } | null = null;
 export async function bundles(): Promise<Map<string, string[]>> {
   if (bundleCache && Date.now() - bundleCache.at < 60_000) return bundleCache.map;
-  const rows = await prisma.resProduct.findMany({ where: { kind: "bundle" }, select: { slug: true, details: true } });
-  const map = new Map(rows.map((r) => [r.slug, ((r.details as ProductDetails | null)?.includes ?? []).filter((s): s is string => typeof s === "string")]));
-  bundleCache = { at: Date.now(), map };
+  const rows = await prisma.resProduct.findMany({ select: { slug: true, details: true } });
+  bundleCache = { at: Date.now(), map: includesMap(rows) };
+  return bundleCache.map;
+}
+
+/** slug -> the slugs it includes, for every product that includes any. Pure, for tests. */
+export function includesMap(rows: { slug: string; details: unknown }[]): Map<string, string[]> {
+  const map = new Map<string, string[]>();
+  for (const row of rows) {
+    const includes = ((row.details as ProductDetails | null)?.includes ?? []).filter((s): s is string => typeof s === "string" && s !== row.slug);
+    if (includes.length) map.set(row.slug, includes);
+  }
   return map;
 }
 
@@ -48,6 +60,18 @@ export async function accessTo(userId: string, product: { slug: string; kind: st
   if (forever) return { until: null, source: forever.source };
   const best = rows.reduce((a, b) => ((a.validUntil?.getTime() ?? 0) >= (b.validUntil?.getTime() ?? 0) ? a : b));
   return { until: best.validUntil, source: best.source };
+}
+
+export type HeldGrant = { scope: string; until: Date | null; source: string; orderId: string | null };
+
+/** Every live grant that opens this product, one row each: who gave it and the order that paid, for credits and "already yours". */
+export async function grantsOpening(userId: string, product: { slug: string; kind: string }): Promise<HeldGrant[]> {
+  const scopes = scopesOpening(product, await bundles());
+  const rows = await prisma.resAccess.findMany({
+    where: { userId, scope: { in: scopes }, ...live() },
+    select: { scope: true, validUntil: true, source: true, orderId: true },
+  });
+  return rows.map((row) => ({ scope: row.scope, until: row.validUntil, source: row.source, orderId: row.orderId }));
 }
 
 /** Every live grant a user holds, by scope, for My Resources. */

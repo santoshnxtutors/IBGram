@@ -5,7 +5,8 @@ import { toMoney } from "@/lib/money/decimal";
 import { ACCOUNTS, buildTransaction, toStoredEntries } from "@/lib/money/ledger";
 import { invoiceNumberPrefix, invoiceYear, withNumber } from "@/lib/packages/numbering";
 
-import { accessLabel } from "./types";
+import { accessLine } from "./offer";
+import type { ProductDetails } from "./types";
 
 /**
  * The books for one paid Resources order: an invoice in the same numbered
@@ -35,7 +36,9 @@ export async function recordSale(orderId: string): Promise<Sale | null> {
       currency: true,
       paidAt: true,
       createdAt: true,
-      product: { select: { title: true, accessDays: true } },
+      upgradeFrom: true,
+      plan: true,
+      product: { select: { title: true, accessDays: true, details: true } },
     },
   });
   if (!order || order.status !== "paid") return null;
@@ -44,7 +47,13 @@ export async function recordSale(orderId: string): Promise<Sale | null> {
   const year = invoiceYear(at);
   const issued = await prisma.invoice.count({ where: { number: { startsWith: invoiceNumberPrefix(year) } } }).catch(() => 0);
   const title = order.product.title.split(":")[0];
-  const what = `IBGram Resources: ${title} · ${accessLabel(order.product.accessDays)} access`;
+  const details = (order.product.details ?? {}) as ProductDetails;
+  // "2 years access", or "Access until 31 May 2027" for an exam pass; a Family Pass says it is for two children.
+  const span = accessLine({ accessDays: order.product.accessDays, details });
+  const from = order.upgradeFrom ? order.upgradeFrom.split(",").filter(Boolean) : [];
+  const named = from.length ? await prisma.resProduct.findMany({ where: { slug: { in: from } }, select: { title: true } }).catch(() => []) : [];
+  const credited = named.length ? ` · less credit for ${named.map((p) => p.title.split(":")[0]).join(" and ")}` : "";
+  const what = `IBGram Resources: ${title}${order.plan === "family" ? " · Family, 2 children" : ""} · ${span}${credited}`;
 
   return withNumber({ year, startSequence: issued + 1 }, (number) =>
     prisma.$transaction(async (tx): Promise<Sale> => {

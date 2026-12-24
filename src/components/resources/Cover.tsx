@@ -5,7 +5,8 @@ import { ArrowRight } from "lucide-react";
 import { Timestamp, TrackMeter, studentButton } from "@/components/student";
 import { cn } from "@/lib/utils";
 import type { LibraryEntry } from "@/lib/resources/library";
-import { KIND_LABEL, type CatalogueItem } from "@/lib/resources/types";
+import { shelfTitle } from "@/lib/resources/offer";
+import { kindLabelOf, type CatalogueItem } from "@/lib/resources/types";
 
 /**
  * A resource as the front of an exam paper: a navy band with the paper's
@@ -15,7 +16,8 @@ import { KIND_LABEL, type CatalogueItem } from "@/lib/resources/types";
  * No hooks: renders on the server and inside client trees alike.
  */
 
-export const shortTitle = (item: CatalogueItem) => item.title.split(":")[0];
+/** The course's shelf name ("IB Maths AA (SL + HL)") on its full choice, else the title before any colon. */
+export const shortTitle = (item: CatalogueItem) => shelfTitle(item).split(":")[0];
 
 export function paperFacts(item: CatalogueItem): string {
   const d = item.details;
@@ -101,7 +103,7 @@ export function OwnedCover({ entry, className }: { entry: LibraryEntry; classNam
       <Band item={item} owned mark={entry.lastScore ? <MarkCircle {...entry.lastScore} /> : undefined} />
       <span className="flex flex-1 min-w-0 flex-col gap-1.5 p-5">
         <span className="text-xs font-semibold" style={{ color: "var(--ac-ink-3)" }}>
-          {KIND_LABEL[item.kind]}
+          {kindLabelOf(item)}
           {facts ? ` · ${facts}` : ""}
         </span>
         <span className="text-[18px] font-bold leading-snug" style={{ color: "var(--ac-navy-900)", fontFamily: "var(--st-font-display)" }}>
@@ -133,7 +135,7 @@ export function OwnedCover({ entry, className }: { entry: LibraryEntry; classNam
             <EndsSoon days={entry.endsInDays} />
           ) : (
             <span className="text-xs" style={{ color: "var(--ac-ink-3)" }}>
-              {entry.until ? `Until ${until(entry.until)}` : "No end date"}
+              {entry.until ? `Access until ${until(entry.until)}` : "No end date"}
             </span>
           )}
           <span className="inline-flex items-center gap-1.5 text-sm font-bold" style={{ color: "var(--ac-navy-500)" }}>
@@ -153,7 +155,7 @@ export function ShelfCover({ item, price, className }: { item: CatalogueItem; pr
       <Band item={item} owned={false} />
       <span className="flex flex-1 min-w-0 flex-col gap-1.5 p-5">
         <span className="text-xs font-semibold" style={{ color: "var(--ac-ink-3)" }}>
-          {KIND_LABEL[item.kind]}
+          {kindLabelOf(item)}
           {facts ? ` · ${facts}` : ""}
         </span>
         <span className="text-[18px] font-bold leading-snug" style={{ color: "var(--ac-ink)", fontFamily: "var(--st-font-display)" }}>

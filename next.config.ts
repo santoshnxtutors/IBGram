@@ -213,6 +213,9 @@ const nextConfig: NextConfig = {
         destination: "/resources/",
         permanent: true,
       },
+      // The All-Access Pass is no longer sold (owner, 24 Dec 2026): the Family Pass replaced it. Holders
+      // keep their access ("all"); only the sales page moves. /student/resources/all-access-pass/ is untouched.
+      { source: "/resources/all-access-pass/:rest*", destination: "/resources/family-pass/", permanent: true },
     ];
   },
   async headers() {

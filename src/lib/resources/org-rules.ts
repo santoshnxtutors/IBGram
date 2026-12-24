@@ -7,6 +7,8 @@
  *    friends would pick "Tutor" for the bigger discount.
  *  - School or institute: only after staff approve the organisation's proof:
  *    a code sent to an official (not free-mail) address AND a document.
+ *  - Family: anyone signed in (a parent). It is sold only on the Family Pass,
+ *    for exactly two children; the parent holds no seat of their own.
  *
  * Pure: the buy card, checkout, the apply page and admin all read it.
  */
@@ -98,7 +100,7 @@ export type PlanGate = { ok: true } | { ok: false; error: string; apply?: true }
 
 export function planGate(buyer: Buyer, plan: PlanKey): PlanGate {
   const org = buyer.org?.status ?? null;
-  if (plan === "group") return { ok: true };
+  if (plan === "group" || plan === "family") return { ok: true };
   if (org === "suspended") return { ok: false, error: "Team plans are paused on this account. Contact us." };
   if (plan === "tutor") {
     if (buyer.accountType === "tutor" || org === "approved") return { ok: true };

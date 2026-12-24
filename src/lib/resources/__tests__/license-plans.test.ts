@@ -3,9 +3,9 @@ import { plansFor, quote } from "../license-plans";
 
 describe("multi-login plans", () => {
   it("prices seats as a share of the single price", () => {
-    expect(quote(119, "group", 4)).toEqual({ plan: "group", seats: 4, seatUsd: 101.15, totalUsd: 404.6, savingUsd: 71.4 });
-    expect(quote(119, "tutor", 10)?.totalUsd).toBe(833);
-    expect(quote(119, "school", 100)?.seatUsd).toBe(65.45);
+    expect(quote(119, "group", 4)).toEqual({ plan: "group", seats: 4, seatUsd: 77.35, totalUsd: 309.4, savingUsd: 166.6 });
+    expect(quote(119, "tutor", 10)?.totalUsd).toBe(595);
+    expect(quote(119, "school", 100)?.seatUsd).toBe(41.65);
   });
 
   it("costs more in total than one learner, less per learner", () => {

@@ -8,6 +8,8 @@ import { rateFor } from "@/lib/money/fx";
 import { CURRENCIES, minorUnitFactor } from "@/lib/payment-options";
 
 import { niceRound, priceLabel, type PriceView } from "./money";
+import { effectivePrice } from "./offer";
+import type { ProductDetails } from "./types";
 
 /**
  * The server half of pricing. Every figure a buyer is shown, and every
@@ -18,6 +20,10 @@ import { niceRound, priceLabel, type PriceView } from "./money";
  * currency, rupees included, pays it converted at the day's stored rate,
  * rounded up by `niceRound`. Both legs of a conversion come from the same day.
  * `priceInr` on the row is no longer read.
+ *
+ * A product's dollar price is today's price (`effectivePrice`: a launch price
+ * while it runs); `todaysPriceFor` and `offeredPricesFor` apply it, with the
+ * set price alongside as `was` so a page can strike it through.
  */
 
 type Priced = { priceUsd: number };
@@ -63,6 +69,38 @@ export async function priceFor(product: Priced, currency: string, on = new Date(
   return priced(product, code, rates);
 }
 
+type Product = { priceUsd: number | string | { toString(): string }; details?: ProductDetails | null };
+
+/** Today's price, with the set price as `was` while a launch price runs. `payUsd` overrides what is charged (after credits). */
+function launchView(product: Product, code: string, rates: Map<string, number>, now: Date, payUsd?: number): PriceView | null {
+  const p = effectivePrice(product, now);
+  const view = priced({ priceUsd: payUsd ?? p.priceUsd }, code, rates);
+  if (!view || !p.launch) return view;
+  const list = priced({ priceUsd: p.listUsd }, code, rates);
+  return list && list.amount > view.amount ? { ...view, was: { amount: list.amount, label: list.label }, note: p.launch.label } : view;
+}
+
+/** A product's price today in one currency: what every single-login price box shows and checkout charges. */
+export async function todaysPriceFor(product: Product, currency: string, options: { payUsd?: number; now?: Date } = {}): Promise<PriceView | null> {
+  const code = currency.toUpperCase();
+  const now = options.now ?? new Date();
+  const rates = code === "USD" ? new Map<string, number>() : await perUsd([code], now);
+  return launchView(product, code, rates, now, options.payUsd);
+}
+
+/**
+ * What a paid order was worth in dollars: the amount itself when paid in USD,
+ * else converted back at the rate of the day it was paid, rounded down to the
+ * cent. Null when there is no rate for that day.
+ */
+export async function usdFrom(amount: number, currency: string, on: Date): Promise<number | null> {
+  const code = currency.toUpperCase();
+  if (!(amount > 0)) return null;
+  if (code === "USD") return Math.floor(amount * 100 + 1e-6) / 100;
+  const rate = (await perUsd([code], on)).get(code);
+  return rate ? Math.floor((amount / rate) * 100 + 1e-6) / 100 : null;
+}
+
 /**
  * Currencies a buyer may pay in: a stored rate exists for it AND Razorpay
  * takes it. Offering one without a rate is a dead end wearing a flag.
@@ -78,10 +116,11 @@ export const payableCurrencies = unstable_cache(
   { revalidate: 3600, tags: ["fx:rates"] },
 );
 
-/** The short list, priced up front for many products with one set of rate reads. */
-export async function offeredPricesFor<T extends Priced & { slug: string }>(
+/** The short list, priced up front for many products with one set of rate reads, at today's price. */
+export async function offeredPricesFor<T extends Product & { slug: string }>(
   products: T[],
 ): Promise<Record<string, Record<string, PriceView>>> {
+  const now = new Date();
   const payable = new Set(await payableCurrencies().catch(() => ["INR", "USD"]));
   const codes = OFFERED_CURRENCIES.map((c) => c.code as string).filter((code) => payable.has(code));
   const rates = await perUsd(
@@ -93,7 +132,7 @@ export async function offeredPricesFor<T extends Priced & { slug: string }>(
       product.slug,
       Object.fromEntries(
         codes
-          .map((code) => priced(product, code, rates))
+          .map((code) => launchView(product, code, rates, now))
           .filter((row): row is PriceView => row !== null)
           .map((row) => [row.currency, row]),
       ),

@@ -296,9 +296,41 @@ export type ProductDetails = {
   pool?: string;
   /** Suites selling a pool (MYP maths): "standard" opens everything but Extended-only topics, questions and mocks. */
   tier?: "standard";
-  /** Bundles: the slugs of the products this one opens (one purchase, one grant, many products). */
+  /**
+   * The slugs of the products this one also opens (one purchase, one grant, many products). Bundles
+   * list two or more; any other product may list some too: DP HL lists its SL, so HL includes SL.
+   */
   includes?: string[];
+  /**
+   * Upgrade for the difference: a buyer holding a live grant on one of these slugs (bought directly,
+   * not through a bundle or a seat) pays this price less what they paid for it, and the new access
+   * ends when the held one would have. DP HL lists its SL. MYP Extended needs none (found by pool and tier).
+   */
+  upgradeFrom?: string[];
+  /**
+   * A fixed end date, "YYYY-MM-DD": a paid order opens it until the end of that day (India time),
+   * whatever accessDays says, and it is off sale once the day has passed. The exam passes use it.
+   */
+  accessUntil?: string;
+  /** A paid trial of a course (`course` matches `choice.course`): one per buyer per course, refused server-side. */
+  trial?: { course: string };
+  /** Credit at checkout: a PAID order of `slug` within `withinDays` of its payment takes what was paid off this price. Never on licences. */
+  creditFrom?: { slug: string; withinDays: number }[];
+  /** A launch price: until the end of `until` ("YYYY-MM-DD", India time) every price, credit and seat quote uses `priceUsd`. */
+  launch?: { priceUsd: number; until: string; label?: string };
+  /** The Family Pass: sold only as the Family plan (one parent, exactly two children's logins), never to one login. */
+  family?: boolean;
+  /**
+   * One way to take a course (DP Maths AA, AI): every product with the same `course` is listed on
+   * each one's page as a choice, in `option` order, and only the "full" one stands on the shelf,
+   * under `name` ("IB Maths AA (SL + HL)") when given.
+   */
+  choice?: { course: string; option: ChoiceOption; name?: string };
 };
+
+/** The ways to take one DP course, in the order a course page lists them. */
+export const CHOICE_OPTIONS = ["full", "sl", "exam", "exam-sl", "trial"] as const;
+export type ChoiceOption = (typeof CHOICE_OPTIONS)[number];
 
 export type CatalogueItem = {
   id: string;
@@ -333,6 +365,14 @@ export const KIND_LABEL: Record<ResourceKind, string> = {
   suite: "Complete course",
   bundle: "Bundle",
 };
+
+/** The kind as a buyer should read it: the Family Pass, an exam pass and a trial are bundles underneath. */
+export function kindLabelOf(item: { kind: string; details: ProductDetails }): string {
+  if (item.details.family) return "Family pass";
+  if (item.details.trial) return "7-day trial";
+  if (item.details.accessUntil) return "Exam pass";
+  return KIND_LABEL[item.kind as ResourceKind] ?? item.kind;
+}
 
 export function scopeFor(product: { kind: string; slug: string }): string {
   return product.kind === "pass" ? "all" : `product:${product.slug}`;

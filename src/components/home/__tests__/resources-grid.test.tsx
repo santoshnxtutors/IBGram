@@ -37,4 +37,13 @@ describe("ResourcesGrid", () => {
     const { container } = render(<ResourcesGrid topic="IB Maths Tutor" />);
     expect(container.innerHTML).not.toMatch(/mock-paper-1|algebra-practice-test|0580-paper-2-mock|quadratics-question-bank|ia-toolkit|revision-planner/);
   });
+
+  // Pricing v2 (24 Dec 2026): DP Maths is two courses, each SL + HL, and the Family Pass replaced the All-Access Pass.
+  it("shows DP Maths as two SL + HL courses and the Family Pass, never the All-Access Pass", () => {
+    const { container } = render(<ResourcesGrid topic="IB Maths Tutor" />);
+    expect(screen.getByText("IB Maths AA (SL + HL)")).toBeTruthy();
+    expect(screen.getByText("IB Maths AI (SL + HL)")).toBeTruthy();
+    expect(container.innerHTML).toMatch(/\/resources\/family-pass/);
+    expect(container.innerHTML).not.toMatch(/all-access-pass|dp-maths-a[ai]-sl\//);
+  });
 });

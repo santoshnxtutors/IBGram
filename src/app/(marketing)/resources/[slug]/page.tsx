@@ -8,6 +8,7 @@ import "@/components/resources/resources.css";
 
 import { JsonLd } from "@/components/seo-city/JsonLd";
 import { BuyCard } from "@/components/resources/BuyCard";
+import { Choices, dpChoiceRows, mypYearRows } from "@/components/resources/Choices";
 import { TeamBuyCard } from "@/components/resources/TeamBuyCard";
 import { Paper } from "@/components/resources/Paper";
 import { Booklet, ResourceCard, toCard } from "@/components/resources/Booklet";
@@ -15,11 +16,12 @@ import { PriceTag } from "@/components/resources/Catalogue";
 import { ResourceFaq } from "@/components/resources/Faq";
 import { Rich } from "@/components/resources/Rich";
 import { catalogueItem, listCatalogue } from "@/lib/resources/catalogue";
-import { plansFor, type PlanKey } from "@/lib/resources/license-plans";
+import { offPerLearner, plansFor, type PlanKey } from "@/lib/resources/license-plans";
+import { accessLine, accessSpan, choicesOf, effectivePrice, endOfDay, shelfOf, shelfTitle, yearOptionsOf } from "@/lib/resources/offer";
 import { currencyOptions, offeredPricesFor } from "@/lib/resources/pricing";
 import { dpCourseOf } from "@/lib/resources/programme";
 import { plainText, renderRich } from "@/lib/resources/rich";
-import { KIND_LABEL, accessLabel, isDp, standsAlone, type CatalogueItem } from "@/lib/resources/types";
+import { KIND_LABEL, isDp, kindLabelOf, standsAlone, type CatalogueItem } from "@/lib/resources/types";
 import { resolveMetaDescription } from "@/lib/seo/meta-description";
 import { resolvePageTitle } from "@/lib/seo/page-title";
 import { absoluteUrl } from "@/lib/seo/slug-utils";
@@ -65,7 +67,7 @@ function facts(item: CatalogueItem): { label: string; value: string }[] {
   if (d.marks) out.push({ label: "Marks", value: String(d.marks) });
   if (item.questionCount) out.push({ label: "Questions", value: String(item.questionCount) });
   if (d.calculator !== undefined) out.push({ label: "Calculator", value: d.calculator ? "Allowed" : "Not allowed" });
-  out.push({ label: "Access", value: accessLabel(item.accessDays) });
+  out.push({ label: "Access", value: accessSpan(item).replace(/^until /, "Until ") });
   return out;
 }
 
@@ -74,6 +76,7 @@ const PLAN_FOR: Record<PlanKey, string> = {
   group: "a study group",
   tutor: "a tutor and their students (IBGram tutor accounts)",
   school: "a school or institute (after a one-time school check)",
+  family: "a parent buying for two children",
 };
 
 const MARKING_STEPS = [
@@ -98,10 +101,18 @@ export default async function ResourcePage({ params }: Props) {
   const prices = pricesBySlug[item.slug] ?? {};
   const d = item.details;
   const url = absoluteUrl(`/resources/${item.slug}/`);
-  const related = all
-    .filter((other) => other.slug !== item.slug)
+  // Other courses as the shop shows them: no option of this course, no retired pass, nothing off sale.
+  const related = shelfOf(all)
+    .main.filter((other) => other.slug !== item.slug && (!item.details.choice || other.details.choice?.course !== item.details.choice.course))
     .sort((a, b) => Number(b.programme === item.programme) - Number(a.programme === item.programme))
     .slice(0, 3);
+  const family = !!d.family;
+  const today = effectivePrice(item);
+  // DP: the ways to take this course (full, SL, exam pass, trial). MYP: both years first, single years behind "Other options".
+  const choices = choicesOf(item, all);
+  const trialDays = all.flatMap((x) => x.details.creditFrom ?? []).find((c) => choices.some((ch) => ch.slug === c.slug && ch.details.trial))?.withinDays ?? null;
+  const years = choices.length ? { both: null, others: [] } : yearOptionsOf(item, all);
+  const yearRows = mypYearRows(years.both, years.others);
   // The pass includes everything, a bundle the courses it lists.
   const included =
     item.kind === "pass"
@@ -129,7 +140,9 @@ export default async function ResourcePage({ params }: Props) {
   // The pass priced against its contents, per currency, from the same converted figures the singles show.
   const counted = item.kind === "pass" ? included.filter(standsAlone) : included;
   const worth: Record<string, number> = {};
-  for (const code of item.kind === "pass" || item.kind === "bundle" ? Object.keys(prices) : []) {
+  // An exam pass, a trial or the Family Pass is not "the courses bought one by one" for longer: no saving line.
+  const priced = (item.kind === "pass" || item.kind === "bundle") && !d.accessUntil && !d.trial && !family;
+  for (const code of priced ? Object.keys(prices) : []) {
     const amounts = counted.map((other) => pricesBySlug[other.slug]?.[code]?.amount).filter((n): n is number => typeof n === "number");
     if (counted.length > 0 && amounts.length === counted.length) worth[code] = Math.round(amounts.reduce((sum, n) => sum + n, 0) * 100) / 100;
   }
@@ -139,7 +152,8 @@ export default async function ResourcePage({ params }: Props) {
   const own: Faq[] = d.faqs ?? [];
   const covered = (re: RegExp) => own.some((faq) => re.test(faq.q));
   const plans = item.kind === "pass" || item.kind === "bundle" ? [] : plansFor(d.licence ?? null);
-  const seats = plans.map((p, i) => `${p.minSeats}–${p.maxSeats}${i === 0 ? " logins" : ""} for ${PLAN_FOR[p.key]}`);
+  const seats = plans.map((p, i) => `${p.minSeats}–${p.maxSeats}${i === 0 ? " logins" : ""} for ${PLAN_FOR[p.key]} (${offPerLearner(p)})`);
+  const fixedEnd = d.accessUntil && endOfDay(d.accessUntil) ? accessSpan(item) : null;
   const base = [
     ...own,
     {
@@ -154,9 +168,17 @@ export default async function ResourcePage({ params }: Props) {
   const general = [
     !covered(/how long|access|months/i) && {
       q: "How long can I use it?",
-      a: `For ${accessLabel(item.accessDays)} from the day you pay. It is a single payment, and nothing renews automatically.${
-        counterpart && tierOf(item) === "extended" ? " Moving up from Standard costs only the difference, and Extended then runs to the end of your Standard access." : ""
-      }`,
+      a: d.trial
+        ? `For 7 days from the day you pay. It is a single payment, and nothing renews automatically.${trialDays ? ` Buy the full course within ${trialDays} days and what you paid for the trial comes off its price.` : ""}`
+        : fixedEnd
+          ? `Access ${fixedEnd}, whenever you buy: it is made for the May exams. It is a single payment, and nothing renews automatically.`
+          : `For ${accessSpan(item)} from the day you pay. It is a single payment, and nothing renews automatically.${
+              counterpart && tierOf(item) === "extended"
+                ? isDp(item.programme)
+                  ? " Already on SL? Moving up to HL costs only the difference, and HL then runs to the end of your SL access."
+                  : " Moving up from Standard costs only the difference, and Extended then runs to the end of your Standard access."
+                : ""
+            }`,
     },
     !covered(/marked|marking/i) && {
       q: "How is my work marked?",
@@ -170,7 +192,11 @@ export default async function ResourcePage({ params }: Props) {
       q: "Can I buy it for a group, my students or a class?",
       a: `Yes. Under “Several logins, one payment” on this page you can buy ${seats.length > 1 ? `${seats.slice(0, -1).join(", ")}, or ${seats.at(-1)}` : seats[0]}. One person pays, and every learner gets their own login and progress.`,
     },
-    item.kind === "bundle" && included.length > 0 && {
+    family && {
+      q: "How does the Family Pass work?",
+      a: `One payment opens every DP and MYP course for ${accessSpan(item)}, for two children. Each child gets their own login and progress; you add them by email and see how both are doing. You can move a login to another child if plans change.`,
+    },
+    item.kind === "bundle" && !family && !d.trial && !d.accessUntil && included.length > 0 && {
       q: "Can I buy just one of these courses?",
       a: `Yes. Each of the ${included.length} courses in this bundle is also sold on its own. They are listed above, each linking to its own page.`,
     },
@@ -200,8 +226,9 @@ export default async function ResourcePage({ params }: Props) {
         audience: { "@type": "EducationalAudience", educationalRole: "student" },
         offers: {
           "@type": "Offer",
-          price: item.priceUsd.toFixed(2),
+          price: today.priceUsd.toFixed(2),
           priceCurrency: "USD",
+          ...(today.launch && { priceValidUntil: today.launch.until }),
           availability: "https://schema.org/InStock",
           url,
           seller: { "@type": "Organization", name: "IB Gram" },
@@ -233,18 +260,18 @@ export default async function ResourcePage({ params }: Props) {
               </Link>
               <span aria-hidden className="mx-1.5">/</span>
               <span aria-current="page" className="text-foreground">
-                {KIND_LABEL[item.kind]}
+                {kindLabelOf(item)}
               </span>
             </nav>
             <div className="mt-5 flex flex-wrap items-center gap-2 font-mono text-[11px] font-bold">
               {item.code && item.code !== item.programme && <span className="rounded-md bg-foreground px-2 py-1 text-background">{item.code}</span>}
               <span className="rounded-md border border-primary/25 px-2 py-1 text-primary">{item.programme}</span>
               <span className="rounded-md border border-border px-2 py-1 uppercase tracking-[0.1em] text-muted-foreground">
-                {KIND_LABEL[item.kind]}
+                {kindLabelOf(item)}
               </span>
             </div>
             <h1 className="mt-4 text-[clamp(2rem,1.2rem+2.8vw,3.4rem)] font-extrabold leading-[1.03] tracking-[-0.04em] text-foreground text-balance">
-              {item.title}
+              {shelfTitle(item)}
             </h1>
             <p className="mt-4 max-w-2xl text-[1.06rem] leading-relaxed text-muted-foreground text-pretty">{item.summary}</p>
 
@@ -274,12 +301,22 @@ export default async function ResourcePage({ params }: Props) {
             <Booklet
               kind={item.kind}
               code={item.kind === "pass" ? "All-access" : (item.code ?? item.programme)}
-              kindLabel={item.kind === "pass" ? `${included.length} resources` : item.kind === "bundle" ? `${included.length} courses` : (KIND_LABEL[item.kind] ?? item.kind)}
+              kindLabel={item.kind === "pass" ? `${included.length} resources` : item.kind === "bundle" ? `${included.length} courses` : kindLabelOf(item)}
               className="mb-3 h-44 rounded-[1.25rem]"
             />
             {/* Only the buy card stays in view: with the cover it is taller than many laptop screens. */}
+            {choices.length > 1 && (
+              <Choices title="Choose how to take it" rows={dpChoiceRows(choices, trialDays)} current={item.slug} prices={pricesBySlug} />
+            )}
+            {yearRows.lead && (
+              <Choices title="Choose your years" rows={[yearRows.lead]} more={yearRows.rest} current={item.slug} prices={pricesBySlug} />
+            )}
             <div className="lg:sticky lg:top-24">
-              <BuyCard slug={item.slug} askParent={`/student/resources/${item.slug}/#ask-parent`} accessDays={item.accessDays} prices={prices} options={options} worth={worth} />
+              {family ? (
+                <TeamBuyCard slug={item.slug} singleUsd={today.priceUsd} options={options} family />
+              ) : (
+                <BuyCard slug={item.slug} askParent={`/student/resources/${item.slug}/#ask-parent`} access={accessLine(item)} prices={prices} options={options} worth={worth} />
+              )}
             </div>
           </aside>
 
@@ -403,7 +440,7 @@ export default async function ResourcePage({ params }: Props) {
             {/* Licences are per course (the teacher view follows one course), so not for the pass or a bundle. */}
             {item.kind !== "pass" && item.kind !== "bundle" && (
               <div className="mt-9">
-                <TeamBuyCard slug={item.slug} singleUsd={item.priceUsd} overrides={item.details.licence ?? null} options={options} />
+                <TeamBuyCard slug={item.slug} singleUsd={today.priceUsd} overrides={item.details.licence ?? null} options={options} />
               </div>
             )}
           </div>

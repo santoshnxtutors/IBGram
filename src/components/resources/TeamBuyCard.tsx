@@ -3,11 +3,11 @@
 import Link from "next/link";
 import Script from "next/script";
 import { useEffect, useMemo, useState } from "react";
-import { Building2, GraduationCap, Loader2, LockKeyhole, Minus, Plus, Users } from "lucide-react";
+import { Building2, GraduationCap, House, Loader2, LockKeyhole, Minus, Plus, Users } from "lucide-react";
 
 import { SearchSelect } from "@/components/ui/search-select";
 import { licenseQuoteAction, startCheckoutAction } from "@/lib/resources/checkout-actions";
-import { plansFor, quote, type PlanKey, type PlanOverrides } from "@/lib/resources/license-plans";
+import { offPerLearner, plansFor, quote, type PlanKey, type PlanOverrides } from "@/lib/resources/license-plans";
 import { priceLabel, type PriceView } from "@/lib/resources/money";
 
 import { openCheckout, useBuyerCurrency } from "./BuyCard";
@@ -18,14 +18,18 @@ import { openCheckout, useBuyerCurrency } from "./BuyCard";
  * login, progress and watermark. The figure shown is always the server's: the
  * dollar quote is computed here for instant feedback, the charged amount by
  * `licenseQuoteAction` / `startCheckoutAction` from the same rules.
+ *
+ * `family`: the Family Pass, sold only this way: two children's logins for
+ * the pass's own price, with a parent view. No plan choice, no seat count.
  */
 
-const ICON: Record<PlanKey, typeof Users> = { group: Users, tutor: GraduationCap, school: Building2 };
+const ICON: Record<PlanKey, typeof Users> = { group: Users, tutor: GraduationCap, school: Building2, family: House };
 /** What each plan asks of the buyer, said before they press Buy. */
 const NEEDS: Record<PlanKey, string> = {
   group: "No checks · one login is yours",
   tutor: "For IBGram tutor accounts",
   school: "Needs a one-time school check",
+  family: "Two children · parent view",
 };
 
 export function TeamBuyCard({
@@ -33,13 +37,16 @@ export function TeamBuyCard({
   singleUsd,
   overrides,
   options,
+  family = false,
 }: {
   slug: string;
+  /** Today's single price (`effectivePrice`): a launch price while it runs. */
   singleUsd: number;
   overrides?: PlanOverrides | null;
   options: { value: string; label: string; pinned?: boolean }[];
+  family?: boolean;
 }) {
-  const plans = useMemo(() => plansFor(overrides), [overrides]);
+  const plans = useMemo(() => plansFor(overrides, { family }), [overrides, family]);
   const [currency, choose, unpriceable] = useBuyerCurrency(options.map((o) => o.value));
   const [planKey, setPlanKey] = useState<PlanKey>(plans.find((p) => p.key === "tutor")?.key ?? plans[0]?.key ?? "group");
   const plan = plans.find((p) => p.key === planKey) ?? plans[0];
@@ -49,7 +56,7 @@ export function TeamBuyCard({
   const [error, setError] = useState<string | null>(null);
   const [apply, setApply] = useState<string | null>(null);
 
-  const usd = plan ? quote(singleUsd, plan.key, seats, overrides) : null;
+  const usd = plan ? quote(singleUsd, plan.key, seats, overrides, { family }) : null;
   // Plain values, not the quote object: a new object every render would re-run the effect, whose answer re-renders: a request loop.
   const usdPlan = usd?.plan;
   const usdSeats = usd?.seats;
@@ -117,15 +124,21 @@ export function TeamBuyCard({
   return (
     <div className="@container rounded-[1.25rem] border border-border bg-card p-5 sm:p-6">
       <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="lazyOnload" />
-      <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">For groups, tutors and schools</p>
-      <h2 className="mt-1.5 text-[1.15rem] font-extrabold tracking-[-0.02em] text-foreground">Several logins, one payment</h2>
+      <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+        {family ? "For a parent · one payment" : "For groups, tutors and schools"}
+      </p>
+      <h2 className="mt-1.5 text-[1.15rem] font-extrabold tracking-[-0.02em] text-foreground">
+        {family ? "Two children, every course" : "Several logins, one payment"}
+      </h2>
       <p className="mt-1 text-[13px] font-medium leading-snug text-muted-foreground">
-        Every learner gets their own login, progress and mocks. You add or change learners by email.
+        {family
+          ? "Each child gets their own login, progress and mocks. You add them by email and see how both are doing."
+          : "Every learner gets their own login, progress and mocks. You add or change learners by email."}
       </p>
 
       {/* Plans and the fields under them share one three-column grid, so their edges line up. Every
           plan stacks the same four lines, and its badge sits on the bottom edge whatever the text above. */}
-      <div role="radiogroup" aria-label="Plan" className="mt-4 grid gap-3 @2xl:grid-cols-3">
+      <div role="radiogroup" aria-label="Plan" className={`mt-4 grid gap-3 ${family ? "" : "@2xl:grid-cols-3"}`} hidden={family}>
         {plans.map((p) => {
           const Icon = ICON[p.key];
           const on = p.key === plan.key;
@@ -147,6 +160,7 @@ export function TeamBuyCard({
               <span className="mt-1 text-[12px] font-semibold tabular-nums text-muted-foreground">
                 {p.minSeats}–{p.maxSeats} logins · {showUsd(Math.round(singleUsd * p.share * 100) / 100)} each
               </span>
+              <span className="mt-1 text-[13px] font-extrabold text-emerald-700">{offPerLearner(p)}</span>
               <span className="mt-1.5 text-[12.5px] font-medium leading-snug text-muted-foreground">{p.audience}</span>
               <span className="mt-auto pt-3">
                 <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-bold ${p.key === "group" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>
@@ -159,7 +173,7 @@ export function TeamBuyCard({
       </div>
 
       <div className="mt-4 grid gap-3 @md:grid-cols-2 @2xl:grid-cols-3">
-        <div>
+        <div hidden={family}>
           <span className="mb-1.5 block text-[12px] font-bold text-foreground">Logins</span>
           <div className="flex items-center gap-1.5">
             <button type="button" aria-label="Fewer logins" onClick={() => step(-1)} disabled={seats <= plan.minSeats} className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl border border-border bg-background disabled:cursor-not-allowed disabled:opacity-40">
@@ -182,7 +196,7 @@ export function TeamBuyCard({
             </button>
           </div>
         </div>
-        <div className="@2xl:col-span-2">
+        <div className={family ? "@md:col-span-2 @2xl:col-span-3" : "@2xl:col-span-2"}>
           <span className="mb-1.5 block text-[12px] font-bold text-foreground">Pay in</span>
           <SearchSelect
             label="Currency to pay in"
@@ -208,8 +222,9 @@ export function TeamBuyCard({
                 {price ? price.label : <Loader2 aria-label="Pricing" className="size-[1.9rem] animate-spin p-1 text-muted-foreground" />}
               </p>
               <p className="mt-1.5 text-[12.5px] font-semibold text-muted-foreground">
-                {seats} logins · {showUsd(usd.seatUsd)} each · saves {showUsd(usd.savingUsd)} on buying {seats} singles
-                {plan.teacherView ? " · teacher view included" : ""}
+                {family
+                  ? "2 children's logins · every DP and MYP course · parent view of both"
+                  : `${seats} logins · ${showUsd(usd.seatUsd)} each (${offPerLearner(plan)}) · saves ${showUsd(usd.savingUsd)} on buying ${seats} singles${plan.teacherView ? " · teacher view included" : ""}`}
               </p>
             </>
           ) : (
@@ -225,7 +240,7 @@ export function TeamBuyCard({
           className="mt-3.5 inline-flex h-12 w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-primary px-6 text-[15px] font-extrabold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60 @2xl:mt-0 @2xl:w-auto @2xl:min-w-64"
         >
           {busy ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <LockKeyhole aria-hidden className="size-4" />}
-          {busy ? "Opening secure checkout…" : price ? `Buy ${seats} logins for ${price.label}` : "Buy logins"}
+          {busy ? "Opening secure checkout…" : price ? (family ? `Buy the Family Pass for ${price.label}` : `Buy ${seats} logins for ${price.label}`) : family ? "Buy the Family Pass" : "Buy logins"}
         </button>
       </div>
       {error && (
@@ -244,7 +259,7 @@ export function TeamBuyCard({
         </p>
       )}
       <p className="mt-3 text-[11px] font-medium leading-snug text-muted-foreground">
-        One login is one learner. Logins cannot be shared; each learner&rsquo;s name and code are watermarked on every page. You may move a login to a new learner twice a year.
+        {family ? "Secure payment by Razorpay. Nothing renews automatically. " : ""}One login is one learner. Logins cannot be shared; each learner&rsquo;s name and code are watermarked on every page. You may move a login to a new learner twice a year.
       </p>
     </div>
   );

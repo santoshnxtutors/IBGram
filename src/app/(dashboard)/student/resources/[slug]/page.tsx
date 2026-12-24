@@ -31,7 +31,8 @@ import { renderRich } from "@/lib/resources/rich";
 import { labelsFor } from "@/lib/resources/programme";
 import { openSuite } from "@/lib/resources/suite";
 import { suiteDashboard } from "@/lib/resources/suite-dashboard";
-import { upgradedPrice, upgradeFor } from "@/lib/resources/upgrade";
+import { accessLine, accessSpan } from "@/lib/resources/offer";
+import { offerFor } from "@/lib/resources/upgrade";
 import { yearsLabel } from "@/lib/resources/suite-tree";
 import { KIND_LABEL, type CatalogueItem } from "@/lib/resources/types";
 import { loginPath } from "@/lib/return-to";
@@ -310,10 +311,11 @@ async function Locked({
 }) {
   // Tutors buy for themselves or a class; pay links are a student's way to have a parent pay.
   const askParent = user.accountType !== "tutor";
-  // Holding Standard maths? Extended is priced as the difference, ending when Standard does.
-  const upgrade = await upgradeFor(user.id, item).catch(() => null);
+  // Holding Standard maths or DP SL? The upgrade is priced as the difference, ending when what they hold does.
+  // The Buy card itself shows every credit line (an upgrade, a paid trial) from the server.
+  const upgrade = (await offerFor(user.id, item).catch(() => null))?.upgrade ?? null;
   const [prices, options, payLinks] = await Promise.all([
-    offeredPricesFor([upgradedPrice(item, upgrade)]),
+    offeredPricesFor([item]),
     currencyOptions(),
     askParent ? payLinksFor(user, item.slug).catch(() => []) : Promise.resolve([]),
   ]);
@@ -325,7 +327,7 @@ async function Locked({
     details.marks ? { k: "Marks", v: String(details.marks) } : null,
     item.questionCount ? { k: "Questions", v: String(item.questionCount) } : null,
     details.calculator !== undefined ? { k: "Calculator", v: details.calculator ? "Allowed" : "Not allowed" } : null,
-    { k: "Access", v: `${Math.round(item.accessDays / 30.4)} months` },
+    { k: "Access", v: accessSpan(item).replace(/^until /, "Until ") },
   ].filter((f): f is { k: string; v: string } => Boolean(f));
 
   return (
@@ -388,19 +390,26 @@ async function Locked({
               {upgrade.until ? ` until ${until(upgrade.until)}` : " with no end date"}, the same as your {tiers.standard} access.
             </p>
           )}
-          <BuyCard
-            slug={item.slug}
-            askParent={askParent ? "#ask-parent" : undefined}
-            accessDays={item.accessDays}
-            prices={prices[item.slug] ?? {}}
-            options={options}
-          />
+          {item.details.family ? (
+            // The Family Pass is bought by a parent for two children, on its own page.
+            <Link href={`/resources/${item.slug}/`} {...studentButton("primary")}>
+              See the Family Pass
+            </Link>
+          ) : (
+            <BuyCard
+              slug={item.slug}
+              askParent={askParent ? "#ask-parent" : undefined}
+              access={accessLine(item)}
+              prices={prices[item.slug] ?? {}}
+              options={options}
+            />
+          )}
           <Link href={`/resources/${item.slug}/`} {...studentButton("quiet", "mt-3")}>
             Full details and FAQs
           </Link>
         </div>
       </div>
-      {askParent && <AskParentPay slug={item.slug} course={short} initial={payLinks} />}
+      {askParent && !item.details.family && <AskParentPay slug={item.slug} course={short} initial={payLinks} />}
     </div>
   );
 }

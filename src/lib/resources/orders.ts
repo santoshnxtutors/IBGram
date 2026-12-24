@@ -6,8 +6,9 @@ import { formatDateTime } from "@/lib/payment-options";
 import { paymentStatus, razorpay } from "@/lib/razorpay";
 
 import { priceLabel } from "./money";
+import { accessEnd } from "./offer";
 import { recordSale, type Sale } from "./sale";
-import { scopeFor } from "./types";
+import { scopeFor, type ProductDetails } from "./types";
 import { licenseFromOrder, renewLicense } from "./licenses";
 import { closePaidLink, sendPaidNotice } from "./pay-links";
 
@@ -59,10 +60,11 @@ export async function fulfilOrder(gatewayOrderId: string): Promise<Fulfilment> {
       upgradeUntil: true,
       payLinkId: true,
       productId: true,
-      product: { select: { slug: true, kind: true, title: true, accessDays: true } },
+      product: { select: { slug: true, kind: true, title: true, accessDays: true, details: true } },
     },
   });
   if (!row) return "not ours";
+  const details = (row.product.details ?? {}) as ProductDetails;
   if (row.status === "paid") {
     await books(row.id);
     return "already";
@@ -98,30 +100,35 @@ export async function fulfilOrder(gatewayOrderId: string): Promise<Fulfilment> {
 
     const scope = scopeFor(row.product);
     const now = new Date();
-    const current = await tx.resAccess.findFirst({
-      where: { userId: row.userId, scope, revokedAt: null, validUntil: { gt: now } },
-      orderBy: { validUntil: "desc" },
-      select: { validUntil: true },
-    });
-    // Buying again before the year is up adds a year; it does not restart one.
-    const from = current?.validUntil && current.validUntil > now ? current.validUntil : now;
-    // A Standard-to-Extended upgrade runs to the end of the Standard access it was priced against.
-    const upgradedTo = row.upgradeUntil && row.upgradeUntil > now ? row.upgradeUntil : null;
-    await tx.resAccess.create({
-      data: {
-        userId: row.userId,
-        scope,
-        validUntil: upgradedTo ?? new Date(from.getTime() + row.product.accessDays * 86_400_000),
-        source: "payment",
-        orderId: row.id,
-      },
-    });
+    // The Family plan seats two children; the parent who paid holds no login of their own.
+    const familyPlan = row.plan === "family" && !!row.seats;
+    if (!familyPlan) {
+      const current = await tx.resAccess.findFirst({
+        where: { userId: row.userId, scope, revokedAt: null, validUntil: { gt: now } },
+        orderBy: { validUntil: "desc" },
+        select: { validUntil: true },
+      });
+      // Buying again before the year is up adds a year; it does not restart one.
+      const from = current?.validUntil && current.validUntil > now ? current.validUntil : now;
+      // An upgrade (Standard to Extended, SL to HL) runs to the end of the access it was priced against;
+      // an exam pass to its fixed date; anything else its own length.
+      const upgradedTo = row.upgradeUntil && row.upgradeUntil > now ? row.upgradeUntil : null;
+      await tx.resAccess.create({
+        data: {
+          userId: row.userId,
+          scope,
+          validUntil: upgradedTo ?? accessEnd({ accessDays: row.product.accessDays, details }, from),
+          source: "payment",
+          orderId: row.id,
+        },
+      });
+    }
     // Paid by a parent through the student's pay link: that link closes.
     if (row.payLinkId) await closePaidLink(tx, row.payLinkId, paidAt);
     // Several logins: the buyer (tutor, school, group lead) also gets a licence to seat learners on.
     if (row.renewsLicenseId && row.seats) {
       // A renewal extends the licence it names and every seat on it; no new licence.
-      await renewLicense(tx, { licenseId: row.renewsLicenseId, ownerId: row.userId, seats: row.seats, accessDays: row.product.accessDays });
+      await renewLicense(tx, { licenseId: row.renewsLicenseId, ownerId: row.userId, seats: row.seats, accessDays: row.product.accessDays, accessUntil: details.accessUntil });
     } else if (row.seats && row.seats > 1 && row.plan) {
       await licenseFromOrder(tx, {
         id: row.id,
@@ -129,7 +136,7 @@ export async function fulfilOrder(gatewayOrderId: string): Promise<Fulfilment> {
         seats: row.seats,
         plan: row.plan,
         productId: row.productId,
-        accessDays: row.product.accessDays,
+        validUntil: accessEnd({ accessDays: row.product.accessDays, details }, now),
         title: row.product.title.split(":")[0],
       });
     }

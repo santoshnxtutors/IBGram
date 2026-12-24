@@ -1,6 +1,7 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 
 import { findTopic, readSuite } from "./suite-tree";
+import type { ProductDetails } from "./types";
 import { validateImport, type ImportFile, type Validation } from "./validate";
 
 /**
@@ -23,6 +24,21 @@ export type ImportOutcome = Validation & {
   retired: number;
   deleted: number;
 };
+
+/**
+ * The selling fields of `details` (upgrades, exam pass date, trial, credits, launch price, Family
+ * Pass, course choices, and what a non-bundle includes) belong to /admin/resources like the price:
+ * a re-import whose file leaves one out keeps the one already set.
+ */
+const SELLING = ["upgradeFrom", "accessUntil", "trial", "creditFrom", "launch", "family", "choice", "includes"] as const;
+export function keepSelling(stored: unknown, incoming: ProductDetails | undefined): ProductDetails {
+  const next: ProductDetails = { ...(incoming ?? {}) };
+  const had = (stored && typeof stored === "object" ? stored : {}) as ProductDetails;
+  for (const key of SELLING) {
+    if (next[key] === undefined && had[key] !== undefined) (next as Record<string, unknown>)[key] = had[key];
+  }
+  return next;
+}
 
 export async function importResources(
   db: PrismaClient,
@@ -113,13 +129,13 @@ export async function importResources(
 
   return db.$transaction(
     async (tx) => {
-      const before = await tx.resProduct.findUnique({ where: { slug: p.slug }, select: { id: true } });
+      const before = await tx.resProduct.findUnique({ where: { slug: p.slug }, select: { id: true, details: true } });
       const product = partial
         ? { id: stored!.id, slug: p.slug }
         : await tx.resProduct.upsert({
             where: { slug: p.slug },
             create: { slug: p.slug, ...data, ...commercial! },
-            update: data,
+            update: { ...data, details: keepSelling(before?.details, p.details) as Prisma.InputJsonValue },
             select: { id: true, slug: true },
           });
 
