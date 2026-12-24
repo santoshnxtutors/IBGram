@@ -8,7 +8,7 @@
  * Run: npx tsx scripts/hiring-seo/build-matrix.ts
  */
 
-import { writeFileSync } from "fs";
+import { readFileSync, writeFileSync } from "fs";
 import { resolve } from "path";
 
 const ROOT = resolve(__dirname, "../..");
@@ -17,8 +17,8 @@ const LIB = resolve(ROOT, "src/lib/hiring-seo");
 interface Country { slug: string; name: string; code: string; tier: string; hreflang: string; ogLocale: string; leaves: number; utcOffset: number; currency: string; currencySymbol: string; taxStatus: string; safeguardingCheck: string; nationalCurriculum: string; googleJobs: boolean; ibSchools: number; region: string; }
 interface Role { slug: string; name: string; programme: string; }
 
-const countries: Country[] = require("./data/countries.json");
-const roles: Role[] = require("./data/roles.json");
+const countries: Country[] = JSON.parse(readFileSync(resolve(__dirname, "data/countries.json"), "utf8"));
+const roles: Role[] = JSON.parse(readFileSync(resolve(__dirname, "data/roles.json"), "utf8"));
 
 // Language placement: which countries get which language roles
 const LANGUAGE_PLACEMENT: Record<string, string[]> = {
