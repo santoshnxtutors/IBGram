@@ -13,7 +13,9 @@ import { accessTo } from "./access";
 import { catalogueItem } from "./catalogue";
 import { longDate } from "./licence-mail";
 import { PAY_LINK_DAYS, payRequestMessage, type PayRequestInput } from "./pay-link-mail";
-import { accessLabel } from "./types";
+import { accessDaysFrom } from "./offer";
+import { accessLabel, type ProductDetails } from "./types";
+import { saleRefusal } from "./upgrade";
 
 /**
  * "Ask a parent to pay": a student makes a private link for one resource and
@@ -110,6 +112,8 @@ export async function createPayLink(student: Student, slug: string, input: PayLi
   }
   const product = await catalogueItem(slug);
   if (!product) return { ok: false as const, error: "This resource is not on sale right now." };
+  const refusal = await saleRefusal(student.id, product).catch(() => "This resource is not on sale right now.");
+  if (refusal) return { ok: false as const, error: refusal };
   if (await accessTo(student.id, product).catch(() => null)) {
     return { ok: false as const, error: "You already have this resource, so there is nothing to pay." };
   }
@@ -142,14 +146,14 @@ export async function createPayLink(student: Student, slug: string, input: PayLi
     : await prisma.resPayLink.create({
         data: { token: randomBytes(18).toString("base64url"), studentId: student.id, productId: product.id, parentEmail, parentName, message, expiresAt },
       });
-  return { ok: true as const, link: viewOf(link, { student: firstName(student), course: product.title.split(":")[0], accessDays: product.accessDays }, now) };
+  return { ok: true as const, link: viewOf(link, { student: firstName(student), course: product.title.split(":")[0], accessDays: accessDaysFrom(product) }, now) };
 }
 
 /** Send the link to the parent's email, for the student. */
 export async function emailPayLink(student: Student, id: string) {
   const link = await prisma.resPayLink.findFirst({
     where: { id: String(id), studentId: student.id },
-    include: { product: { select: { title: true, accessDays: true } } },
+    include: { product: { select: { title: true, accessDays: true, details: true } } },
   });
   if (!link) return { ok: false as const, error: "That pay link was not found." };
   if (link.status !== "open" || link.expiresAt <= new Date()) return { ok: false as const, error: "This link is closed. Make a new one." };
@@ -159,7 +163,12 @@ export async function emailPayLink(student: Student, id: string) {
   }
   if (await emailLimit(student.id)) return { ok: false as const, error: "You have sent a lot of emails today. Send it on WhatsApp, or try tomorrow." };
 
-  const ctx = { student: firstName(student), course: link.product.title.split(":")[0], accessDays: link.product.accessDays };
+  const ctx = {
+    student: firstName(student),
+    course: link.product.title.split(":")[0],
+    // An exam pass: the days left to its fixed date, so the message says "5 months", not the row's accessDays.
+    accessDays: accessDaysFrom({ accessDays: link.product.accessDays, details: link.product.details as ProductDetails }),
+  };
   const url = absoluteUrl(`/pay/${link.token}/`);
   const v = requestInput(link, ctx, url);
   try {
@@ -193,7 +202,7 @@ export async function payLinksFor(student: Student, slug: string): Promise<PayLi
     orderBy: { createdAt: "desc" },
     take: 5,
   });
-  const ctx = { student: firstName(student), course: product.title.split(":")[0], accessDays: product.accessDays };
+  const ctx = { student: firstName(student), course: product.title.split(":")[0], accessDays: accessDaysFrom(product) };
   return rows.map((row) => viewOf(row, ctx));
 }
 

@@ -9,15 +9,16 @@ import { checkoutDisplayConfig } from "@/lib/payment-options";
 import { ORDER_ID_RE, razorpay } from "@/lib/razorpay";
 import { loginPath } from "@/lib/return-to";
 
-import { accessTo } from "./access";
 import { catalogueItem, productsBySlug } from "./catalogue";
 import { quote as licenseQuote, type PlanKey } from "./license-plans";
 import { renewalOf } from "./licenses";
+import { priceLabel } from "./money";
+import { effectivePrice, splitLocal, type Credit } from "./offer";
 import { fulfilOrder } from "./orders";
 import { planGate } from "./org-rules";
 import { buyerOf } from "./orgs";
-import { payableCurrencies, priceFor } from "./pricing";
-import { upgradedPrice, upgradeFor } from "./upgrade";
+import { payableCurrencies, priceFor, todaysPriceFor } from "./pricing";
+import { alreadyHas, offerFor, saleRefusal } from "./upgrade";
 
 /**
  * Buying a resource, from the product page or the locked workspace.
@@ -29,6 +30,10 @@ import { upgradedPrice, upgradeFor } from "./upgrade";
  * `confirmPaymentAction` verifies Checkout's signature and grants through
  * `fulfilOrder`, the same path the webhook takes.
  *
+ * Every price is today's (`effectivePrice`: a launch price while it runs),
+ * less this buyer's credits (`offerFor`: an upgrade, a paid trial), computed
+ * here with the server's clock. Licences take no credits.
+ *
  * Every answer is `{ ok: true, … }` or `{ ok: false, error }`, never a throw.
  */
 
@@ -38,18 +43,68 @@ export async function quoteAction(slug: string, currency: string) {
   if (!SLUG.test(slug) || !/^[A-Z]{3}$/.test(currency)) return null;
   const [product, payable] = await Promise.all([catalogueItem(slug), payableCurrencies().catch(() => ["INR", "USD"])]);
   if (!product || !payable.includes(currency)) return null;
-  // A Standard holder sees the Extended upgrade price; everyone else the shelf price.
+  // A buyer with credits (an SL or Standard held, a paid trial) sees their own price; everyone else today's price.
   const user = await getServerUser().catch(() => null);
-  const upgrade = user ? await upgradeFor(user.id, product).catch(() => null) : null;
-  return priceFor(upgradedPrice(product, upgrade), currency).catch(() => null);
+  const offer = await offerFor(user?.id ?? null, product).catch(() => null);
+  if (offer && offer.credits.length) return priceFor({ priceUsd: offer.payUsd }, currency).catch(() => null);
+  return todaysPriceFor(product, currency).catch(() => null);
 }
 
-/** A multi-login licence's price in one currency: the plan's seat price times the seats, converted like any price. */
+export type OfferView = {
+  /** Today's price before credits, with the set price struck through while a launch price runs. */
+  base: Awaited<ReturnType<typeof todaysPriceFor>>;
+  /** What this buyer pays: the figure on the Buy button. */
+  price: Awaited<ReturnType<typeof priceFor>>;
+  /** One line per credit, in the same currency; the lines add up to base − price. */
+  credits: { label: string; amount: number; text: string }[];
+  /** Why this login cannot buy it (a trial already had, an exam pass past its date), or null. */
+  refusal: string | null;
+  owned: boolean;
+  /** An upgrade's end date: the new access ends when the held one would have. */
+  upgradeUntil: string | null;
+};
+
+/** Credit lines in the buyer's currency: in dollars exactly, else the local difference split over the lines. */
+function creditLines(credits: Credit[], base: { amount: number; currency: string }, pay: { amount: number }) {
+  const local = base.currency === "USD" ? credits.map((c) => c.usd) : splitLocal(Math.max(0, base.amount - pay.amount), credits);
+  return credits.map((c, i) => ({ label: c.label, amount: local[i], text: `−${priceLabel(local[i], base.currency)}` }));
+}
+
+/**
+ * The signed-in buyer's own offer for one product, for the price box: today's
+ * price, each credit as its own line, what they pay, and whether they may buy.
+ * Null for a visitor who is not signed in (they see the shelf price).
+ */
+export async function offerAction(slug: string, currency: string): Promise<OfferView | null> {
+  if (!SLUG.test(slug) || !/^[A-Z]{3}$/.test(currency)) return null;
+  const user = await getServerUser().catch(() => null);
+  if (!user) return null;
+  const [product, payable] = await Promise.all([catalogueItem(slug), payableCurrencies().catch(() => ["INR", "USD"])]);
+  if (!product || !payable.includes(currency)) return null;
+  const [refusal, owned, offer] = await Promise.all([
+    saleRefusal(user.id, product).catch(() => null),
+    alreadyHas(user.id, product).catch(() => false),
+    offerFor(user.id, product).catch(() => null),
+  ]);
+  if (!offer) return null;
+  const [base, price] = await Promise.all([todaysPriceFor(product, currency).catch(() => null), priceFor({ priceUsd: offer.payUsd }, currency).catch(() => null)]);
+  if (!base || !price) return null;
+  return {
+    base,
+    price: offer.credits.length ? price : base,
+    credits: offer.credits.length ? creditLines(offer.credits, base, price) : [],
+    refusal,
+    owned,
+    upgradeUntil: offer.upgrade?.until?.toISOString() ?? null,
+  };
+}
+
+/** A multi-login licence's price in one currency: the plan's seat price (a share of today's price) times the seats, converted like any price. */
 export async function licenseQuoteAction(slug: string, plan: string, seats: number, currency: string) {
   if (!SLUG.test(slug) || !/^[A-Z]{3}$/.test(currency)) return null;
   const product = await catalogueItem(slug);
   if (!product) return null;
-  const q = licenseQuote(Number(product.priceUsd), plan as PlanKey, Number(seats), product.details.licence);
+  const q = licenseQuote(effectivePrice(product).priceUsd, plan as PlanKey, Number(seats), product.details.licence, { family: !!product.details.family });
   if (!q) return null;
   const price = await priceFor({ priceUsd: q.totalUsd }, currency).catch(() => null);
   return price ? { ...q, price } : null;
@@ -96,19 +151,28 @@ export async function startCheckoutAction(input: {
   // A renewal still goes through when the resource has since left the shelf.
   const product = (await catalogueItem(slug)) ?? (renewal ? (await productsBySlug([slug]).catch(() => []))[0] : null);
   if (!product) return { ok: false as const, error: "This resource is not on sale right now." };
-  if (licensed && (product.kind === "bundle" || product.kind === "pass")) {
+  const family = !!product.details.family;
+  if (licensed && !family && (product.kind === "bundle" || product.kind === "pass")) {
     return { ok: false as const, error: "Licences are sold per course. Choose a course to buy logins for a class." };
+  }
+  if (licensed && family && (renewal?.plan ?? input.plan) !== "family") {
+    return { ok: false as const, error: "The Family Pass is sold as the Family plan only: two children, one payment." };
+  }
+  if (!renewal) {
+    // Off sale (an exam pass past its date, the retired pass), a trial already had, the Family Pass bought as one login.
+    const refusal = await saleRefusal(licensed ? null : user.id, product, { asLicence: licensed }).catch(() => "This resource is not on sale right now.");
+    if (refusal) return { ok: false as const, error: refusal };
   }
 
   // A teacher may own a copy and still buy seats for a class.
-  const owned = licensed ? null : await accessTo(user.id, product).catch(() => null);
+  const owned = licensed ? false : await alreadyHas(user.id, product).catch(() => false);
   if (owned) return { ok: false as const, owned: `/student/resources/${slug}/`, error: "You already have this resource." };
 
   const payable = await payableCurrencies().catch(() => ["INR", "USD"]);
   if (!payable.includes(currency)) return { ok: false as const, error: `We cannot take payment in ${currency} yet. Choose another currency.` };
 
   const seatQuote = licensed
-    ? licenseQuote(Number(product.priceUsd), (renewal?.plan ?? input.plan) as PlanKey, Number(input.seats), product.details.licence)
+    ? licenseQuote(effectivePrice(product).priceUsd, (renewal?.plan ?? input.plan) as PlanKey, Number(input.seats), product.details.licence, { family })
     : null;
   if (licensed && !seatQuote) return { ok: false as const, error: "That number of logins is not available on this plan." };
   if (seatQuote) {
@@ -116,19 +180,22 @@ export async function startCheckoutAction(input: {
     const gate = planGate(await buyerOf(user), seatQuote.plan);
     if (!gate.ok) return { ok: false as const, error: gate.error, ...(gate.apply && { apply: "/licences/apply/" }) };
   }
-  // One learner buying Extended while holding Standard pays the difference.
-  const upgrade = licensed ? null : await upgradeFor(user.id, product).catch(() => null);
-  const price = await priceFor(seatQuote ? { priceUsd: seatQuote.totalUsd } : upgradedPrice(product, upgrade), currency).catch(() => null);
+  // One learner: today's price less their credits (SL or Standard held, a paid trial). Licences take none.
+  const offer = licensed ? null : await offerFor(user.id, product).catch(() => null);
+  if (!licensed && !offer) return { ok: false as const, error: "We could not price this right now. Try again in a moment." };
+  const price = await priceFor({ priceUsd: seatQuote ? seatQuote.totalUsd : offer!.payUsd }, currency).catch(() => null);
   if (!price) return { ok: false as const, error: `There is no exchange rate for ${currency} today. Choose another currency.` };
+  const credited = offer?.credits ?? [];
   if (Number(input.expectedMinor) !== price.minor) {
     return {
       ok: false as const,
       repriced: price,
-      error: upgrade
-        ? `You hold ${upgrade.fromTitle}, so your upgrade price in ${currency} is ${price.label}. Check it and press Buy again.`
+      error: credited.length
+        ? `With ${credited.map((c) => `${c.label.replace(/^Your /, "your ")} (−${priceLabel(c.usd, "USD")})`).join(" and ")} taken off, your price in ${currency} is ${price.label}. Check it and press Buy again.`
         : `Today's price in ${currency} is ${price.label}. Check it and press Buy again.`,
     };
   }
+  const upgrade = offer?.upgrade ?? null;
 
   let orderId: string;
   try {
@@ -144,6 +211,7 @@ export async function startCheckoutAction(input: {
         ...(seatQuote && { plan: seatQuote.plan, seats: String(seatQuote.seats) }),
         ...(renewal && { renews: renewal.id }),
         ...(upgrade && { upgrade_from: upgrade.fromSlug }),
+        ...(credited.length > 0 && { credits: credited.map((c) => `${c.slug} ${c.usd.toFixed(2)} USD`).join("; ") }),
       },
     });
     orderId = order.id;
@@ -158,7 +226,8 @@ export async function startCheckoutAction(input: {
         seats: seatQuote?.seats ?? null,
         plan: seatQuote?.plan ?? null,
         renewsLicenseId: renewal?.id ?? null,
-        upgradeFrom: upgrade?.fromSlug ?? null,
+        // Every credit this order uses (comma-separated slugs), so none is used twice.
+        upgradeFrom: offer?.spent ?? null,
         upgradeUntil: upgrade?.until ?? null,
       },
     });
@@ -174,7 +243,9 @@ export async function startCheckoutAction(input: {
     keyId: (await razorpayKeys())?.keyId ?? "",
     amount: price.minor,
     currency,
-    title: seatQuote ? `${product.title} · ${seatQuote.seats} logins${renewal ? " · renewal" : ""}` : product.title,
+    title: seatQuote
+      ? `${product.title} · ${family ? "Family, 2 children" : `${seatQuote.seats} logins`}${renewal ? " · renewal" : ""}`
+      : [product.title, ...credited.map((c) => `${c.label} −${priceLabel(c.usd, "USD")}`)].join(" · "),
     prefill: { name: name || undefined, email: user.email || undefined },
     config: checkoutDisplayConfig(currency) ?? null,
   };

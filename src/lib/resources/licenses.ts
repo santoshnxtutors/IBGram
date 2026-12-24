@@ -13,6 +13,7 @@ import { addTally, levelFor } from "./marking";
 import { devicesOf, DEVICE_FLAG, inviteLimit, joinLimit } from "./abuse";
 import { INVITE_DAYS, inviteWhatsApp, longDate, renewedUntil, type InviteInput } from "./licence-mail";
 import { PLANS, SWAPS_PER_SEAT, type PlanKey } from "./license-plans";
+import { endOfDay } from "./offer";
 import { invitable } from "./org-rules";
 import { scopeFor, type Tally } from "./types";
 
@@ -38,9 +39,9 @@ async function grant(tx: Tx, seat: { id: string }, userId: string, license: { id
 /** Called inside order fulfilment: a paid multi-seat order becomes a licence, and its buyer gets the teacher's own access. */
 export async function licenseFromOrder(
   tx: Tx,
-  order: { id: string; userId: string; seats: number; plan: string; productId: string; accessDays: number; title: string },
+  order: { id: string; userId: string; seats: number; plan: string; productId: string; validUntil: Date; title: string },
 ) {
-  const validUntil = new Date(Date.now() + order.accessDays * 86_400_000);
+  const validUntil = order.validUntil;
   return tx.resLicense.create({
     data: {
       productId: order.productId,
@@ -352,17 +353,22 @@ export async function licenseLearners(ownerId: string, licenseId: string) {
     },
   });
   if (!license) return null;
-  // A year product's questions and attempts live on its pool.
-  const pool = (license.product.details as { pool?: string } | null)?.pool;
-  const poolId = pool ? ((await prisma.resProduct.findUnique({ where: { slug: pool }, select: { id: true } }))?.id ?? license.product.id) : license.product.id;
+  // A year product's questions and attempts live on its pool; a bundle's (the Family Pass) on each course it
+  // includes and their pools, so a parent sees what each child did in every course.
+  const pd = (license.product.details ?? {}) as { pool?: string; includes?: string[] };
+  const opened = [...(pd.includes ?? []), ...(pd.pool ? [pd.pool] : [])];
+  const courses = opened.length ? await prisma.resProduct.findMany({ where: { slug: { in: opened } }, select: { id: true, details: true } }) : [];
+  const pools = courses.map((c) => (c.details as { pool?: string } | null)?.pool).filter((s): s is string => !!s && !opened.includes(s));
+  const poolRows = pools.length ? await prisma.resProduct.findMany({ where: { slug: { in: pools } }, select: { id: true } }) : [];
+  const productIds = [...new Set([...(pd.pool ? [] : [license.product.id]), ...courses.map((c) => c.id), ...poolRows.map((r) => r.id)])];
   const ids = license.members.map((m) => m.userId).filter((id): id is string => !!id);
   const [attempts, marks, devices] = await Promise.all([
     prisma.resAttempt.findMany({
-      where: { userId: { in: ids }, productId: poolId },
+      where: { userId: { in: ids }, productId: { in: productIds } },
       orderBy: { createdAt: "desc" },
       select: { userId: true, byCriterion: true, createdAt: true },
     }),
-    prisma.resMark.groupBy({ by: ["userId"], where: { userId: { in: ids }, question: { productId: poolId } }, _count: true }),
+    prisma.resMark.groupBy({ by: ["userId"], where: { userId: { in: ids }, question: { productId: { in: productIds } } }, _count: true }),
     devicesOf(ids),
   ]);
   const learners: LearnerRow[] = license.members.map((m) => {
@@ -429,10 +435,12 @@ export async function restoreLicense(tx: Tx, licenseId: string) {
  * nothing; every seated learner's access moves to the new end, and the seat
  * count changes to what was bought. Reminders start again for the new period.
  */
-export async function renewLicense(tx: Tx, input: { licenseId: string; ownerId: string; seats: number; accessDays: number }) {
+export async function renewLicense(tx: Tx, input: { licenseId: string; ownerId: string; seats: number; accessDays: number; accessUntil?: string }) {
   const license = await tx.resLicense.findFirst({ where: { id: input.licenseId, ownerId: input.ownerId }, select: { id: true, validUntil: true } });
   if (!license) throw new Error(`renewal for unknown licence ${input.licenseId}`);
-  const validUntil = renewedUntil(license.validUntil, input.accessDays);
+  // A product with a fixed end date renews to that date, never past it.
+  const fixed = endOfDay(input.accessUntil);
+  const validUntil = fixed && fixed > license.validUntil ? fixed : renewedUntil(license.validUntil, input.accessDays);
   const seats = await tx.resSeat.findMany({ where: { licenseId: license.id, status: "active", accessId: { not: null } }, select: { accessId: true } });
   await tx.resAccess.updateMany({ where: { id: { in: seats.map((x) => x.accessId!) }, revokedAt: null }, data: { validUntil } });
   await tx.resLicense.update({ where: { id: license.id }, data: { validUntil, seats: input.seats, warnedAt: null, endedNoticeAt: null } });

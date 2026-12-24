@@ -56,7 +56,9 @@ vi.mock("@/lib/resources/catalogue", () => ({
   listCatalogue: async () => [
     item("mock-a", "mock", "Mock A: Paper 1", 1),
     item("practice-b", "practice", "Practice B: Algebra", 2),
+    // Retired (24 Dec 2026): still listed here to prove it is never offered again.
     item("all-access-pass", "pass", "All-Access Pass: Everything", 0),
+    { ...item("family-pass", "bundle", "Family Pass: every course, two children", 3), details: { family: true, includes: ["mock-a", "practice-b"] } },
   ],
   // Only slugs off the shelf reach this; "retired-c" stands for a product moved to draft after purchase.
   productsBySlug: async (slugs: string[]) =>
@@ -118,15 +120,13 @@ describe("My Resources", () => {
     expect(within(shelf).getByText("See inside")).toBeInTheDocument();
   });
 
-  it("suggests a first mock and offers the pass when the student owns nothing", async () => {
+  it("suggests a first mock and offers the Family Pass, never the retired All-Access Pass, when the student owns nothing", async () => {
     state.attempts = [];
     render(await StudentResourcesPage());
     expect(screen.getByRole("heading", { name: "Not sure where to start?" })).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: /See inside/ })[0]).toHaveAttribute("href", "/student/resources/mock-a/");
-    expect(screen.getByRole("link", { name: /Everything on the shelf, one payment/ })).toHaveAttribute(
-      "href",
-      "/student/resources/all-access-pass/",
-    );
+    expect(screen.getByRole("link", { name: /Every course for two children, one payment/ })).toHaveAttribute("href", "/resources/family-pass/");
+    expect(screen.queryByText(/All-Access Pass/)).toBeNull();
   });
 
   it("treats the pass as owning everything", async () => {

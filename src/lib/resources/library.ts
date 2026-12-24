@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 
 import { grantsOf, opens } from "./access";
 import { listCatalogue, productsBySlug } from "./catalogue";
+import { shelfOf } from "./offer";
 import type { CatalogueItem } from "./types";
 
 /**
@@ -28,9 +29,11 @@ export type LibraryEntry = {
 
 export type Library = {
   owned: LibraryEntry[];
-  /** Not owned, pass excluded. */
+  /** Not owned and on sale, as the shop shows them: each DP course once, MYP both-year courses. */
   more: CatalogueItem[];
-  /** The all-access pass, when it is for sale and not yet owned. */
+  /** Not owned: the single-year MYP options, behind "Other options". */
+  moreOther: CatalogueItem[];
+  /** The Family Pass, when it is for sale and not yet owned. The retired All-Access Pass is never offered. */
   pass: CatalogueItem | null;
   hasPass: boolean;
   /** Where to pick up: the owned item touched most recently. */
@@ -58,8 +61,10 @@ export async function libraryOf(userId: string): Promise<Library> {
   ]);
 
   const saved = new Map(saves.map((row) => [row.productId, row.updatedAt]));
-  const passItem = items.find((item) => item.kind === "pass") ?? null;
-  const hasPass = passItem ? opens(grants, passItem) !== undefined : false;
+  // Holding the retired pass ("all") still opens everything.
+  const hasPass = grants.has("all");
+  const familyItem = items.find((item) => item.details.family) ?? null;
+  const hasFamily = familyItem ? opens(grants, familyItem) !== undefined : false;
 
   // Bought, then taken off the shelf: still theirs until access ends.
   const listed = new Set(items.map((item) => item.slug));
@@ -69,14 +74,19 @@ export async function libraryOf(userId: string): Promise<Library> {
   const extra = offShelf.length ? await productsBySlug(offShelf) : [];
 
   const owned: LibraryEntry[] = [];
-  const more: CatalogueItem[] = [];
-  for (const item of [...items, ...extra]) {
-    if (item.kind === "pass") continue;
+  const unowned: CatalogueItem[] = [];
+  const all = [...items, ...extra];
+  const isOwned = (item: CatalogueItem) => opens(grants, item) !== undefined;
+  // A course opened by another owned course that includes it (SL inside HL) is not listed twice.
+  const inside = new Set(all.filter((x) => x.kind !== "bundle" && x.kind !== "pass" && isOwned(x)).flatMap((x) => x.details.includes ?? []));
+  for (const item of all) {
+    if (item.kind === "pass" || item.details.family) continue;
     const until = opens(grants, item);
     if (until === undefined) {
-      more.push(item);
+      unowned.push(item);
       continue;
     }
+    if (inside.has(item.slug)) continue;
     const mine = attempts.filter((a) => a.productId === item.id);
     const latest = mine[0] ?? null;
     const scored = mine.filter((a) => a.max > 0);
@@ -100,10 +110,14 @@ export async function libraryOf(userId: string): Promise<Library> {
   // Most recently used first; untouched ones keep shelf order behind them.
   owned.sort((a, b) => (b.last?.getTime() ?? 0) - (a.last?.getTime() ?? 0) || a.item.position - b.item.position);
 
+  // Not owned: what the shop shows (a trial already had stays listed; its page says so).
+  const shelf = shelfOf(unowned.filter((item) => listed.has(item.slug)));
+  const more = shelf.main;
   return {
     owned,
     more,
-    pass: passItem && !hasPass ? passItem : null,
+    moreOther: shelf.other,
+    pass: familyItem && !hasFamily && !hasPass ? familyItem : null,
     hasPass,
     resume: owned[0] ?? null,
     starter: more.find((item) => item.kind === "mock") ?? more[0] ?? null,

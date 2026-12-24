@@ -30,7 +30,7 @@ type Library = {
   covers: string[];
   feature: Feature;
   cards: Card[];
-  /** Grid span of the closing pass card, so the last row is full at every width. */
+  /** Grid span of the closing Family Pass card, so the last row is full at every width. */
   passSpan: string;
 };
 
@@ -60,39 +60,24 @@ const IB_LIBRARY: Library = {
       { label: "Physics", href: "/resources/myp-physics-4-5/" },
     ],
   },
-  // Laptop: the course fills two rows on the left, four cards beside it, then two cards and the pass.
+  // Laptop: the course fills two rows on the left, four cards beside it, then the Family Pass across the row.
+  // DP Maths is two courses, each SL + HL (HL includes SL; SL alone is offered on the course page).
   cards: [
     {
       programme: "IB Diploma",
-      title: "DP Maths AA HL",
-      desc: "Every topic of Analysis and Approaches HL, a Paper 3 studio and timed mocks of Papers 1, 2 and 3.",
+      title: "IB Maths AA (SL + HL)",
+      desc: "Analysis and Approaches at SL and HL in one course: every topic, a Paper 3 studio and timed mocks of Papers 1, 2 and 3.",
       href: "/resources/dp-maths-aa-hl/",
-      cover: { kind: "mock", code: "AA · HL", label: "Course" },
+      cover: { kind: "mock", code: "AA · SL + HL", label: "Course" },
       meta: ["Both years", "Paper 3 studio", "Mock exams"],
     },
     {
       programme: "IB Diploma",
-      title: "DP Maths AA SL",
-      desc: "Analysis and Approaches SL topic by topic, with timed Paper 1 and Paper 2 mocks marked as you finish.",
-      href: "/resources/dp-maths-aa-sl/",
-      cover: { kind: "bank", code: "AA · SL", label: "Course" },
-      meta: ["Both years", "Mock exams"],
-    },
-    {
-      programme: "IB Diploma",
-      title: "DP Maths AI HL",
-      desc: "Applications and Interpretation HL: modelling, statistics and technology, with Paper 3 investigations.",
+      title: "IB Maths AI (SL + HL)",
+      desc: "Applications and Interpretation at SL and HL: modelling, statistics and technology, with Paper 3 investigations and timed mocks.",
       href: "/resources/dp-maths-ai-hl/",
-      cover: { kind: "practice", code: "AI · HL", label: "Course" },
+      cover: { kind: "practice", code: "AI · SL + HL", label: "Course" },
       meta: ["Both years", "Paper 3 studio", "Mock exams"],
-    },
-    {
-      programme: "IB Diploma",
-      title: "DP Maths AI SL",
-      desc: "Applications and Interpretation SL topic by topic, with short-answer Paper 1 and long-answer Paper 2 mocks.",
-      href: "/resources/dp-maths-ai-sl/",
-      cover: { kind: "toolkit", code: "AI · SL", label: "Course" },
-      meta: ["Both years", "Mock exams"],
     },
     {
       programme: "MYP 4 and 5",
@@ -111,7 +96,7 @@ const IB_LIBRARY: Library = {
       meta: ["4 subjects", "1 year"],
     },
   ],
-  passSpan: "md:col-span-2 lg:col-span-1",
+  passSpan: "md:col-span-2 lg:col-span-3",
 };
 
 /** IGCSE-only pages get no shelf (no IGCSE course is on sale yet); pages naming IB (or both) get the IB one. "IB Gram" is the brand, not the programme. */
@@ -300,19 +285,19 @@ export function ResourcesGrid({ topic = "", uniform = false }: { topic?: string;
             </>
           )}
           <li className={`${ITEM} ${LIFT} rounded-[1.25rem] bg-secondary text-secondary-foreground ${uniform ? "" : passSpan}`}>
-            <Booklet kind="pass" code="All access" kindLabel="12 months" className={`h-36 ${SHEET_LIFT}`} />
+            <Booklet kind="pass" code="Family" kindLabel="2 children" className={`h-36 ${SHEET_LIFT}`} />
             <div className="flex flex-1 flex-col p-5">
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em]">Every programme</p>
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em]">For parents · DP and MYP</p>
               <h3 className="mt-1.5 text-[1.15rem] font-extrabold leading-snug tracking-[-0.02em] text-balance">
-                <Link href="/resources/all-access-pass/" prefetch={false} className={OVERLAY}>
-                  All-Access Pass
+                <Link href="/resources/family-pass/" prefetch={false} className={OVERLAY}>
+                  Family Pass
                 </Link>
               </h3>
               <p className="mt-2 text-[14px] font-medium leading-relaxed">
-                Every resource for 12 months with one payment, including each new one as it lands.
+                Every DP and MYP course for two children for 12 months, with one payment and a parent view of both.
               </p>
               <span className="mt-auto inline-flex items-center gap-1.5 pt-4 text-[14px] font-bold">
-                See the pass
+                See the Family Pass
                 <ArrowRight aria-hidden className="size-4 transition-transform group-hover:translate-x-0.5" />
               </span>
             </div>

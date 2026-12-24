@@ -34,7 +34,7 @@ export default async function LicencePage({ params, searchParams }: { params: Pr
   const plan = PLANS[licence.plan];
   const renewal = await renewalOf(user.id, licence.id);
   const product = (await catalogueItem(licence.product.slug)) ?? (await productsBySlug([licence.product.slug]).catch(() => []))[0];
-  const limits = product ? plansFor(product.details.licence).find((p) => p.key === licence.plan) : null;
+  const limits = product ? plansFor(product.details.licence, { family: !!product.details.family }).find((p) => p.key === licence.plan) : null;
   const options = renewal && limits ? await currencyOptions().catch(() => []) : [];
   const now = clock();
   const daysLeft = Math.ceil((new Date(licence.validUntil).getTime() - now.getTime()) / 86_400_000);
@@ -63,9 +63,12 @@ export default async function LicencePage({ params, searchParams }: { params: Pr
             </div>
           ))}
         </dl>
-        <Link href={`/licences/${licence.id}/course/`} className={`${button.primary} mt-6`}>
-          <BookOpen aria-hidden className="size-4" /> Open the course as teacher
-        </Link>
+        {/* A Family Pass parent holds no login of their own: they follow their children here. */}
+        {licence.plan !== "family" && (
+          <Link href={`/licences/${licence.id}/course/`} className={`${button.primary} mt-6`}>
+            <BookOpen aria-hidden className="size-4" /> Open the course as teacher
+          </Link>
+        )}
       </section>
 
       {licence.status === "suspended" && (

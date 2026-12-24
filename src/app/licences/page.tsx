@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, Building2, CircleCheck, GraduationCap, Users } from "lucide-react";
+import { ArrowRight, Building2, CircleCheck, GraduationCap, House, Users } from "lucide-react";
 
 import { LicenceShell } from "@/components/resources/LicenceShell";
 import { Bar, Panel, button } from "@/components/resources/suite/parts";
@@ -13,7 +13,7 @@ import { loginPath } from "@/lib/return-to";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Team licences", robots: { index: false, follow: false } };
 
-const ICON: Record<PlanKey, typeof Users> = { group: Users, tutor: GraduationCap, school: Building2 };
+const ICON: Record<PlanKey, typeof Users> = { group: Users, tutor: GraduationCap, school: Building2, family: House };
 const clock = () => new Date();
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
@@ -26,7 +26,7 @@ export default async function LicencesPage({ searchParams }: { searchParams: Pro
   return (
     <LicenceShell>
       <div>
-        <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#5b6b86]">Groups, tutors and schools</p>
+        <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#5b6b86]">Families, groups, tutors and schools</p>
         <h1 className="mt-1 text-[2rem] font-extrabold tracking-[-0.03em]">Team licences</h1>
         <p className="mt-1 max-w-2xl text-[15px] text-[#41506b]">
           Add learners by email and send each one their private join link. You see everyone&rsquo;s progress; each learner sees only their own.

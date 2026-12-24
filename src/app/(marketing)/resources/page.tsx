@@ -12,9 +12,9 @@ import { MarkerDemo } from "@/components/resources/MarkerDemo";
 import { ResourceFaq } from "@/components/resources/Faq";
 import { listCatalogue } from "@/lib/resources/catalogue";
 import type { PriceView } from "@/lib/resources/money";
+import { accessSpan, onSale, shelfOf } from "@/lib/resources/offer";
 import { offeredPricesFor, payableCurrencies } from "@/lib/resources/pricing";
 import { renderRich } from "@/lib/resources/rich";
-import { standsAlone } from "@/lib/resources/types";
 import { resolveMetaDescription } from "@/lib/seo/meta-description";
 import { resolvePageTitle } from "@/lib/seo/page-title";
 import { absoluteUrl } from "@/lib/seo/slug-utils";
@@ -93,7 +93,7 @@ const FAQS: { q: string; a: string }[] = [
   },
   {
     q: "Is it a subscription?",
-    a: "No. Each resource is a one-time payment for a fixed access period, 12 months or 2 years as shown on the resource, and nothing renews automatically. The all-access pass is also a single payment: every resource on the shelf for 12 months, including new ones added during that time.",
+    a: "No. Each course is a one-time payment for a fixed access period, 2 years for a full course, or until 31 May for an exam pass, as shown on the course, and nothing renews automatically. The Family Pass is also a single payment: every DP and MYP course for two children for 12 months.",
   },
   {
     q: "How quickly do I get access after paying?",
@@ -117,14 +117,17 @@ const FAQS: { q: string; a: string }[] = [
   },
   {
     q: "Which subjects are covered?",
-    a: "IB DP Mathematics: Analysis and Approaches and Applications and Interpretation, each at SL and HL, as full two-year courses with mock exams; and full MYP 4 and 5 courses in Extended and Standard Maths, Biology, Chemistry and Physics. There is no IGCSE course on the shelf at the moment. The all-access pass includes everything added during your 12 months.",
+    a: "IB DP Mathematics: Analysis and Approaches and Applications and Interpretation, each at SL and HL, as full two-year courses with mock exams; and full MYP 4 and 5 courses in Extended and Standard Maths, Biology, Chemistry and Physics. There is no IGCSE course on the shelf at the moment. The Family Pass opens every DP and MYP course for two children.",
   },
 ];
 
 export default async function ResourcesHubPage() {
   const items = await listCatalogue();
-  const shelf = items.filter((item) => item.kind !== "pass");
-  const pass = items.find((item) => item.kind === "pass") ?? null;
+  // Each DP course once, MYP both-year courses in front, single years behind "Other options".
+  const { main, other } = shelfOf(items);
+  const shelf = [...main, ...other];
+  // The Family Pass replaced the All-Access Pass, which is no longer sold.
+  const pass = items.find((item) => item.details.family && onSale(item)) ?? null;
   const [prices, payable] = await Promise.all([
     offeredPricesFor(items).catch((): Record<string, Record<string, PriceView>> => ({})),
     payableCurrencies().catch(() => ["INR", "USD"]),
@@ -132,9 +135,9 @@ export default async function ResourcesHubPage() {
   const questions = shelf.reduce((sum, item) => sum + item.questionCount, 0);
   const passPrices = pass ? Object.values(prices[pass.slug] ?? {}) : [];
 
-  const shelfItems = shelf.map(toCard);
-  // The pass lists what its own page lists (a bundle is courses already listed).
-  const passCovers = shelf.filter((item) => item.kind !== "bundle");
+  const shelfItems = main.map(toCard);
+  // The Family Pass lists the courses it opens, as the shelf names them.
+  const passCovers = pass ? main.filter((item) => item.kind !== "bundle" && (pass.details.includes ?? []).includes(item.slug)) : [];
 
   const byProgramme = (test: (p: string) => boolean) => shelf.filter((item) => test(item.programme));
   const programmes = [
@@ -241,7 +244,7 @@ export default async function ResourcesHubPage() {
                   href={`/resources/${pass.slug}/`}
                   className="inline-flex h-12 items-center justify-center rounded-xl border border-border bg-background px-6 text-[15px] font-bold text-foreground transition-colors hover:border-primary/50"
                 >
-                  Everything, one pass
+                  Family Pass: two children
                 </Link>
               )}
             </div>
@@ -278,16 +281,17 @@ export default async function ResourcesHubPage() {
             </div>
             <p className="max-w-xl text-[15px] leading-relaxed text-muted-foreground">
               Full DP Maths and MYP courses, each with its question bank, practice and mock exams. Each opens the
-              moment you pay and is yours for the period shown on it, or take the lot with the all-access pass.
+              moment you pay and is yours for the period shown on it. For two children, the Family Pass opens every course.
             </p>
           </div>
           <div className="mt-8">
             {shelfItems.length > 0 ? (
               <Catalogue
                 items={shelfItems}
+                others={other.map(toCard)}
                 pass={pass ? toCard(pass) : null}
                 passItems={passCovers.map(toCard)}
-                passWorth={passCovers.filter(standsAlone).map((item) => item.slug)}
+                passAccess={pass ? accessSpan(pass) : undefined}
                 prices={prices}
               />
             ) : (
@@ -495,7 +499,7 @@ export default async function ResourcesHubPage() {
           {passPrices.length > 0 && pass && (
             <div className="rounded-[1.25rem] border border-border bg-card p-5 sm:p-6">
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                The all-access pass, today
+                The Family Pass, today
               </p>
               <ul className="no-accent-cycle mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {passPrices.slice(0, 9).map((price) => (
@@ -617,9 +621,9 @@ export default async function ResourcesHubPage() {
         <section aria-labelledby="pass-heading" className="bg-foreground py-14 text-background md:py-16">
           <div className="mk-container flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
             <div className="max-w-2xl">
-              <p className="font-mono text-[12px] font-semibold uppercase tracking-[0.16em] text-background/60">All-access pass</p>
+              <p className="font-mono text-[12px] font-semibold uppercase tracking-[0.16em] text-background/60">Family Pass</p>
               <h2 id="pass-heading" className="mt-2 text-[clamp(1.7rem,1.1rem+1.8vw,2.5rem)] font-extrabold leading-[1.08] tracking-[-0.03em]">
-                Every resource on the shelf, and every new one, for 12 months
+                Every DP and MYP course, for two children, for {accessSpan(pass)}
               </h2>
               <p className="mt-3 text-[15px] leading-relaxed text-background/75">{pass.summary}</p>
             </div>
@@ -627,7 +631,7 @@ export default async function ResourcesHubPage() {
               href={`/resources/${pass.slug}/`}
               className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-secondary px-6 text-[15px] font-extrabold text-secondary-foreground transition-[filter] hover:brightness-105"
             >
-              See the pass <ArrowRight aria-hidden className="size-4" />
+              See the Family Pass <ArrowRight aria-hidden className="size-4" />
             </Link>
           </div>
         </section>

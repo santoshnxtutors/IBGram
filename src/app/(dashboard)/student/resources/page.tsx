@@ -109,17 +109,18 @@ function Lead({ item, entry, price }: { item: CatalogueItem; entry?: LibraryEntr
   );
 }
 
+/** The Family Pass: one payment, every course, two children. Bought on its own page (the Family plan), not here. */
 function PassBand({ pass, price }: { pass: CatalogueItem; price: Record<string, PriceView> }) {
   return (
     <Link
-      href={`/student/resources/${pass.slug}/`}
+      href={`/resources/${pass.slug}/`}
       className="st-card st-card-link mb-4 flex min-w-0 flex-wrap items-center gap-x-6 gap-y-3 overflow-hidden p-5 sm:p-6"
       style={{ borderColor: "var(--ac-navy-500)" }}
     >
       <span aria-hidden className="hidden h-12 w-1 shrink-0 rounded-full sm:block" style={{ background: "var(--st-go)" }} />
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="text-[18px] font-bold" style={{ color: "var(--ac-navy-900)", fontFamily: "var(--st-font-display)" }}>
-          Everything on the shelf, one payment
+          Every course for two children, one payment
         </span>
         <span className="text-sm" style={{ color: "var(--ac-ink-2)" }}>
           {pass.summary}
@@ -128,7 +129,7 @@ function PassBand({ pass, price }: { pass: CatalogueItem; price: Record<string, 
       <span className="flex shrink-0 items-center gap-4">
         <PriceTag prices={price} className="text-[15px] font-extrabold tabular-nums" />
         <span className="inline-flex items-center gap-1.5 text-sm font-bold" style={{ color: "var(--ac-navy-500)" }}>
-          See the pass <ArrowRight aria-hidden className="size-4" />
+          See the Family Pass <ArrowRight aria-hidden className="size-4" />
         </span>
       </span>
     </Link>
@@ -151,11 +152,11 @@ export default async function StudentResourcesPage() {
     );
   }
 
-  const forSale = lib.pass ? [lib.pass, ...lib.more] : lib.more;
+  const forSale = [...(lib.pass ? [lib.pass] : []), ...lib.more, ...lib.moreOther];
   const prices = forSale.length ? await offeredPricesFor(forSale) : {};
   // The lead card already shows the most recent one.
   const rest = lib.owned.slice(1);
-  const shelfCount = lib.more.length + (lib.pass ? 1 : 0);
+  const shelfCount = lib.more.length + lib.moreOther.length + (lib.pass ? 1 : 0);
 
   return (
     <div className="@container flex flex-col gap-7 sm:gap-8">
@@ -208,6 +209,23 @@ export default async function StudentResourcesPage() {
                 </li>
               ))}
             </ul>
+          )}
+          {lib.moreOther.length > 0 && (
+            <details className="st-card mt-4 p-5 sm:p-6">
+              <summary className="cursor-pointer font-bold" style={{ color: "var(--ac-ink)" }}>
+                Other options: one MYP year at a time ({lib.moreOther.length})
+              </summary>
+              <ul className="mt-4 grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3">
+                {lib.moreOther.map((item) => (
+                  <li key={item.id} className="min-w-0">
+                    <ShelfCover
+                      item={item}
+                      price={<PriceTag prices={prices[item.slug] ?? {}} className="text-[15px] font-extrabold tabular-nums" />}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </details>
           )}
         </Section>
       )}

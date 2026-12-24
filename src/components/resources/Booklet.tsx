@@ -2,7 +2,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 
-import { KIND_LABEL, type CatalogueItem } from "@/lib/resources/types";
+import { shelfTitle } from "@/lib/resources/offer";
+import { kindLabelOf, type CatalogueItem } from "@/lib/resources/types";
 import { cn } from "@/lib/utils";
 
 /**
@@ -193,10 +194,10 @@ export function toCard(item: CatalogueItem): CardData {
   return {
     slug: item.slug,
     kind: item.kind,
-    kindLabel: KIND_LABEL[item.kind] ?? item.kind,
+    kindLabel: kindLabelOf(item),
     programme: item.programme,
     code: item.code,
-    title: item.title,
+    title: shelfTitle(item),
     summary: item.summary,
     meta: cardMeta(item),
   };

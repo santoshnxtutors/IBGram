@@ -7,7 +7,8 @@ import "@/components/student/theme.css";
 import { PayLinkCheckout } from "@/components/resources/PayLinkCheckout";
 import { payLinkPage } from "@/lib/resources/pay-links";
 import { currencyOptions, offeredPricesFor } from "@/lib/resources/pricing";
-import { accessLabel, KIND_LABEL } from "@/lib/resources/types";
+import { accessSpan } from "@/lib/resources/offer";
+import { kindLabelOf } from "@/lib/resources/types";
 
 /**
  * A student's pay link, opened by a parent (or anyone they sent it to). No
@@ -129,8 +130,8 @@ export default async function PayLinkPage({ params }: { params: Promise<{ token:
 
           <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
             {[
-              { k: "What it is", v: KIND_LABEL[product.kind] ?? "Course" },
-              { k: "Access", v: accessLabel(product.accessDays) },
+              { k: "What it is", v: kindLabelOf(product) },
+              { k: "Access", v: accessSpan(product).replace(/^until /, "Until ") },
               { k: "Opens", v: `Instantly, on ${page.student}'s account` },
             ].map((f) => (
               <div key={f.k} className="rounded-xl border border-[#e3eaf3] bg-white px-4 py-3">

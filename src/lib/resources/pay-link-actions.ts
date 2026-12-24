@@ -10,7 +10,8 @@ import { ORDER_ID_RE, razorpay } from "@/lib/razorpay";
 
 import { fulfilOrder } from "./orders";
 import { cancelPayLink, createPayLink, emailPayLink, PAY_TOKEN_RE, payLinkPage, payTryLimit, type PayLinkInput } from "./pay-links";
-import { payableCurrencies, priceFor } from "./pricing";
+import { payableCurrencies, todaysPriceFor } from "./pricing";
+import { saleRefusal } from "./upgrade";
 
 /**
  * Pay links, both sides.
@@ -53,7 +54,7 @@ export async function payLinkQuoteAction(token: string, currency: string) {
   if (!PAY_TOKEN_RE.test(String(token)) || !/^[A-Z]{3}$/.test(String(currency))) return null;
   const [page, payable] = await Promise.all([payLinkPage(token), payableCurrencies().catch(() => ["INR", "USD"])]);
   if (page?.status !== "open" || !page.product || !payable.includes(currency)) return null;
-  return priceFor(page.product, currency).catch(() => null);
+  return todaysPriceFor(page.product, currency).catch(() => null);
 }
 
 export async function payLinkCheckoutAction(input: { token: string; currency: string; expectedMinor: number; name?: string; email: string }) {
@@ -69,9 +70,13 @@ export async function payLinkCheckoutAction(input: { token: string; currency: st
   if (page.status !== "open" || !page.product) return { ok: false as const, error: "This pay link is closed. Ask for a new one." };
   if (await payTryLimit(page.id)) return { ok: false as const, error: "Too many tries on this link. Wait an hour and try again." };
 
+  // An exam pass past its date, a trial the student already had: refused here as at the student's own checkout.
+  const refusal = await saleRefusal(page.studentId, page.product).catch(() => "This resource is not on sale right now.");
+  if (refusal) return { ok: false as const, error: refusal };
   const payable = await payableCurrencies().catch(() => ["INR", "USD"]);
   if (!payable.includes(currency)) return { ok: false as const, error: `We cannot take payment in ${currency} yet. Choose another currency.` };
-  const price = await priceFor(page.product, currency).catch(() => null);
+  // Today's price (a launch price while it runs); a parent's payment takes no credits.
+  const price = await todaysPriceFor(page.product, currency).catch(() => null);
   if (!price) return { ok: false as const, error: `There is no exchange rate for ${currency} today. Choose US dollars.` };
   if (Number(input.expectedMinor) !== price.minor) {
     return { ok: false as const, repriced: price, error: `Today's price in ${currency} is ${price.label}. Check it and press Pay again.` };

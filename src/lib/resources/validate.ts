@@ -5,6 +5,7 @@ import { diagramErrors, hasDiagram } from "./diagram";
 import { asExpression, normaliseMaths, schemeItems, valueOf, withoutConstant } from "./marking";
 import { texErrors } from "./rich";
 import { findTopic, readSuite, skillLeavesOf, topicsOf, type SuiteContent } from "./suite-tree";
+import { offerDetailErrors } from "./offer";
 import { isPattern } from "./patterns";
 import { ANGLES, INTENTS, PAPERS, QUESTION_MODES, RESOURCE_KINDS, isDp, type Check, type Part, type ProductDetails } from "./types";
 
@@ -495,10 +496,13 @@ export function validateImport(input: unknown, context: { suite?: SuiteContent; 
   }
   if (p.kind === "bundle") {
     const includes = p.details?.includes;
-    if (!Array.isArray(includes) || includes.length < 2 || includes.some((s) => typeof s !== "string" || !SLUG.test(s) || s === p.slug) || new Set(includes).size !== includes.length) {
-      errors.push("a bundle lists details.includes: two or more slugs of other products");
+    // An exam pass or a trial may wrap a single course (SL only to May 2027); any other bundle needs two or more.
+    const least = p.details?.accessUntil || p.details?.trial ? 1 : 2;
+    if (!Array.isArray(includes) || includes.length < least || includes.some((s) => typeof s !== "string" || !SLUG.test(s) || s === p.slug) || new Set(includes).size !== includes.length) {
+      errors.push(least === 1 ? "an exam pass or trial lists details.includes: one or more slugs of other products" : "a bundle lists details.includes: two or more slugs of other products");
     }
   }
+  if (p.details && typeof p.details === "object") errors.push(...offerDetailErrors(p.slug ?? "", p.details));
   if ((p.kind === "toolkit" || p.kind === "planner" || p.kind === "pass" || p.kind === "bundle") && questions.length > 0) {
     errors.push(`a ${p.kind} has no questions`);
   }

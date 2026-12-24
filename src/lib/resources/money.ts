@@ -16,6 +16,10 @@ export type PriceView = {
   converted: boolean;
   /** "1 USD = 3.6725 AED", for the line under a converted price. */
   rateText: string | null;
+  /** While a launch price runs: the set price, struck through beside it, in the same currency. */
+  was?: { amount: number; label: string };
+  /** "Launch price until 31 Jan 2027". */
+  note?: string;
 };
 
 /**
