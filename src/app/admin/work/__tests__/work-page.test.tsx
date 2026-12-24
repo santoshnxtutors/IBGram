@@ -1,5 +1,5 @@
 import { renderToString } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
@@ -84,6 +84,18 @@ vi.mock("next/navigation", () => ({
     throw new Error("redirect");
   },
 }));
+
+// "Today" is the runner's local day, and the rows below sit hours either side of now. Pin the
+// clock to midday so a run near midnight (CI runs in UTC) cannot push a row onto another day.
+beforeEach(() => {
+  const noon = new Date();
+  noon.setHours(12, 0, 0, 0);
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(noon);
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const WorkPage = (await import("../page")).default;
 const ProblemsPage = (await import("../../problems/page")).default;
