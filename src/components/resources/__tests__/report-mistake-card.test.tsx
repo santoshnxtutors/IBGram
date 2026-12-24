@@ -35,3 +35,12 @@ describe("QuestionCard report link", () => {
     expect(card({ result })).not.toContain("Something wrong");
   });
 });
+
+describe("QuestionCard code", () => {
+  it("never shows the internal question code to students, only where asked (admin preview)", () => {
+    const card = (props: Record<string, unknown>) => renderToString(<QuestionCard q={q as never} number={1} answers={{}} onAnswer={() => {}} {...props} />);
+    expect(card({})).not.toContain("TST-01");
+    expect(card({ result })).not.toContain("TST-01");
+    expect(card({ showCode: true })).toContain("TST-01");
+  });
+});

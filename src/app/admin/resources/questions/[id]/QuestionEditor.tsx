@@ -213,6 +213,7 @@ export function QuestionEditor({
               {view ? (
                 <QuestionCard
                   q={view}
+                  showCode
                   number={1}
                   answers={answers}
                   onAnswer={(part, value) => {
