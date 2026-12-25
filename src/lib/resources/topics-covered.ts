@@ -20,10 +20,14 @@ import { isDp, type ProductDetails } from "./types";
 export type TopicSource = {
   branches: {
     title: string;
-    topics: { path: string; title: string; year: number | null; extended: boolean; subtopics: { title: string; extended: boolean }[] }[];
+    topics: { path: string; title: string; year: number | null; extended: boolean; subtopics: { slug?: string; title: string; extended: boolean }[] }[];
   }[];
-  /** Published questions in every mode but mock papers, counted per (topic, year, extended, paper). */
-  practice: { topic: string; year: number | null; extended: boolean; paper: string | null; count: number }[];
+  /**
+   * Published questions in every mode but mock papers, counted per (topic, year, extended, paper, mode, section).
+   * `mode` ("bank", "ladder", "mastery", "puzzle") and `section` (a mastery family, "sub" or "sub/ultra")
+   * feed the "at a glance" counts; a row without them counts as a bank question.
+   */
+  practice: { topic: string; year: number | null; extended: boolean; paper: string | null; mode?: string | null; section?: string | null; count: number }[];
   /** Mock papers that have at least one published question. */
   mocks: { key: string; year: number | null; tier: "standard" | "extended" | null }[];
 };
@@ -39,7 +43,7 @@ export function outlineFrom(content: unknown): Omit<TopicSource, "practice"> {
         title: topic.title,
         year: topic.year,
         extended: !!topic.extended,
-        subtopics: topic.subtopics.map((sub) => ({ title: sub.title, extended: !!sub.extended })),
+        subtopics: topic.subtopics.map((sub) => ({ slug: sub.slug, title: sub.title, extended: !!sub.extended })),
       })),
     })),
     mocks: suite.mocks.map((mock) => ({ key: mock.key, year: mock.year, tier: mock.tier })),
@@ -74,40 +78,77 @@ export function scopeOf(product: ProductLike, all: readonly ProductLike[]): Scop
 
 /** A sub-topic's tag is set only inside an untagged topic (a tagged topic already says it for all of them). */
 export type SubtopicLine = { title: string; tag: string | null };
-export type TopicLine = { title: string; year: number | null; tag: string | null; count: number; subtopics: SubtopicLine[] };
+export type TopicLine = {
+  title: string;
+  year: number | null;
+  tag: string | null;
+  count: number;
+  /** Of `count`, the questions the Standard / SL sibling does not open (all of them in a tagged topic); 0 without a tag. */
+  added: number;
+  subtopics: SubtopicLine[];
+};
 export type BranchBlock = { title: string; count: number; topics: TopicLine[] };
 export type CourseTopics = {
   slug: string;
   title: string;
   branches: BranchBlock[];
+  /** The tag on what only this tier has ("Extended", "HL only"); null without a Standard / SL sibling. */
+  tag: string | null;
   /** Topics with at least one question. */
   topics: number;
   questions: number;
   mocks: number;
+  /** Topics with a practice ladder. */
+  ladders: number;
+  /** 360° mastery sets: the sub-topic families with mastery questions. */
+  sets: number;
+  /** DP HL: Paper 3 questions in the bank; 0 everywhere else. */
+  paper3: number;
 };
 
 const yearOk = (year: number | null, scope: Scope) => scope.years === null || inYears(year, scope.years);
 
 /** The topics one product opens, grouped by branch, with real counts. Topics with no question are left out. */
 export function courseTopics(source: TopicSource, scope: Scope, product: { slug: string; title: string }): CourseTopics {
-  const counts = new Map<string, number>();
+  type Tally = { count: number; added: number; ladder: number; p3: number; families: Map<string, number> };
+  const tallies = new Map<string, Tally>();
   for (const row of source.practice) {
     if (!yearOk(row.year, scope) || !inTier(row.extended, scope.extended)) continue;
     // DP SL: Paper 3 is HL only (the Paper 3 studio refuses SL holders).
-    if (scope.dp && !scope.extended && row.paper === "P3") continue;
-    counts.set(row.topic, (counts.get(row.topic) ?? 0) + row.count);
+    const p3 = row.paper === "P3";
+    if (scope.dp && !scope.extended && p3) continue;
+    const t = tallies.get(row.topic) ?? { count: 0, added: 0, ladder: 0, p3: 0, families: new Map<string, number>() };
+    t.count += row.count;
+    // What the lower sibling would not open: an Extended-only / HL-only question, or (DP) a Paper 3 one.
+    if (scope.tag && (row.extended || (scope.dp && p3))) t.added += row.count;
+    if (row.mode === "ladder") t.ladder += row.count;
+    if (scope.dp && scope.extended && p3) t.p3 += row.count;
+    if (row.mode === "mastery") {
+      const family = (row.section ?? "").split("/")[0];
+      t.families.set(family, (t.families.get(family) ?? 0) + row.count);
+    }
+    tallies.set(row.topic, t);
   }
   const branches: BranchBlock[] = [];
+  let ladders = 0;
+  let sets = 0;
+  let paper3 = 0;
   for (const branch of source.branches) {
     const topics: TopicLine[] = [];
     for (const topic of branch.topics) {
       if (!yearOk(topic.year, scope) || !inTier(topic.extended, scope.extended)) continue;
-      const count = counts.get(topic.path) ?? 0;
-      if (count === 0) continue;
-      const subtopics = topic.subtopics
-        .filter((sub) => inTier(sub.extended, scope.extended))
-        .map((sub) => ({ title: sub.title, tag: sub.extended && !topic.extended ? scope.tag : null }));
-      topics.push({ title: topic.title, year: topic.year, tag: topic.extended ? scope.tag : null, count, subtopics });
+      const t = tallies.get(topic.path);
+      if (!t || t.count === 0) continue;
+      const open = topic.subtopics.filter((sub) => inTier(sub.extended, scope.extended));
+      const subtopics = open.map((sub) => ({ title: sub.title, tag: sub.extended && !topic.extended ? scope.tag : null }));
+      topics.push({ title: topic.title, year: topic.year, tag: topic.extended ? scope.tag : null, count: t.count, added: topic.extended && scope.tag ? t.count : t.added, subtopics });
+      if (t.ladder > 0) ladders += 1;
+      paper3 += t.p3;
+      // A mastery family is a sub-topic this tier opens (a section naming no known sub-topic is the topic's own family).
+      for (const [family, n] of t.families) {
+        const sub = topic.subtopics.find((s) => s.slug !== undefined && s.slug === family);
+        if (n > 0 && (!sub || inTier(sub.extended, scope.extended))) sets += 1;
+      }
     }
     if (topics.length) branches.push({ title: branch.title, count: topics.reduce((n, t) => n + t.count, 0), topics });
   }
@@ -118,9 +159,13 @@ export function courseTopics(source: TopicSource, scope: Scope, product: { slug:
     slug: product.slug,
     title: product.title,
     branches,
+    tag: scope.tag,
     topics: branches.reduce((n, b) => n + b.topics.length, 0),
     questions: branches.reduce((n, b) => n + b.count, 0),
     mocks,
+    ladders,
+    sets,
+    paper3,
   };
 }
 
