@@ -53,14 +53,16 @@ function view(amount: number, currency: string, converted: boolean, rateText: st
   };
 }
 
+/** Every view carries `usd`, the dollar figure it was made from, so a page can show it beside a local price. */
 function priced(product: Priced, code: string, rates: Map<string, number>): PriceView | null {
-  if (code === "USD") return view(product.priceUsd, "USD", false, null);
+  const usd = Number(product.priceUsd);
+  if (code === "USD") return { ...view(usd, "USD", false, null), usd };
   const rate = rates.get(code);
   if (!rate) return null;
-  const amount = niceRound(product.priceUsd * rate);
+  const amount = niceRound(usd * rate);
   if (amount <= 0) return null;
   const text = rate >= 1 ? `1 USD = ${rate.toFixed(4)} ${code}` : `1 ${code} = ${(1 / rate).toFixed(4)} USD`;
-  return view(amount, code, true, text);
+  return { ...view(amount, code, true, text), usd };
 }
 
 export async function priceFor(product: Priced, currency: string, on = new Date()): Promise<PriceView | null> {
@@ -77,7 +79,7 @@ function launchView(product: Product, code: string, rates: Map<string, number>, 
   const view = priced({ priceUsd: payUsd ?? p.priceUsd }, code, rates);
   if (!view || !p.launch) return view;
   const list = priced({ priceUsd: p.listUsd }, code, rates);
-  return list && list.amount > view.amount ? { ...view, was: { amount: list.amount, label: list.label }, note: p.launch.label } : view;
+  return list && list.amount > view.amount ? { ...view, was: { amount: list.amount, label: list.label, usd: p.listUsd }, note: p.launch.label } : view;
 }
 
 /** A product's price today in one currency: what every single-login price box shows and checkout charges. */

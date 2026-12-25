@@ -16,10 +16,16 @@ export type PriceView = {
   converted: boolean;
   /** "1 USD = 3.6725 AED", for the line under a converted price. */
   rateText: string | null;
-  /** While a launch price runs: the set price, struck through beside it, in the same currency. */
-  was?: { amount: number; label: string };
+  /** While a launch price runs: the set price, struck through beside it, in the same currency; `usd` is its dollar price. */
+  was?: { amount: number; label: string; usd?: number };
   /** "Launch price until 31 Jan 2027". */
   note?: string;
+  /**
+   * The dollar price this figure was made from, as the server set it: today's
+   * price (a launch price while it runs), or what is left after credits. Shown
+   * beside a local price; never used to compute one.
+   */
+  usd?: number;
 };
 
 /**
@@ -50,3 +56,20 @@ export function priceLabel(amount: number, currency: string): string {
 
 /** v2: saved picks from when rupees were the default are dropped once. */
 export const CURRENCY_STORAGE_KEY = "ibg_cur2";
+
+/** "US$119", "US$119.50": the dollar price, named as such beside a local one. */
+export function usdLabel(amount: number): string {
+  return `US${priceLabel(Math.round(amount * 100) / 100, "USD")}`;
+}
+
+/**
+ * The dollar price behind a local one, for the small "US$119" beside it:
+ * `label` is the dollars this price was made from, `was` the full dollar price
+ * while the local price shows one struck through. Null when the price is
+ * already in dollars, or carries no dollar figure.
+ */
+export function usdReference(price: PriceView | null | undefined): { label: string; was: string | null } | null {
+  if (!price || price.currency === "USD" || typeof price.usd !== "number" || !(price.usd > 0)) return null;
+  const wasUsd = price.was?.usd;
+  return { label: usdLabel(price.usd), was: typeof wasUsd === "number" && wasUsd > price.usd ? usdLabel(wasUsd) : null };
+}

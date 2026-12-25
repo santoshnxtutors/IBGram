@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Loader2, LockKeyhole } from "lucide-react";
 
 import { SearchSelect } from "@/components/ui/search-select";
-import { openCheckout, useBuyerCurrency } from "@/components/resources/BuyCard";
+import { openCheckout, useBuyerCurrency, UsdLine } from "@/components/resources/BuyCard";
 import type { PriceView } from "@/lib/resources/money";
 import { confirmPayLinkAction, payLinkCheckoutAction, payLinkQuoteAction } from "@/lib/resources/pay-link-actions";
 
@@ -97,6 +97,8 @@ export function PayLinkCheckout({
           </p>
         )}
       </div>
+      {/* No launch price is struck through here, so no dollar one either. */}
+      <UsdLine price={price} struck={false} className="mt-1.5" />
       {price?.converted && (
         <p className="mt-2 text-[12px] font-medium leading-snug text-[#5b6b86]">
           Converted from the US dollar price at today&rsquo;s rate ({price.rateText}) and rounded. This is the amount you are charged.
