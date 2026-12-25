@@ -592,6 +592,8 @@ function BankTab({
   const onThisPaper = (questions ?? []).filter((q) => onPaper === "all" || q.paper === onPaper);
   const bySection = (k: "A" | "B") => onThisPaper.filter((q) => bankSectionOf(q.marks) === k);
   const byPaper = sectioned && onSection !== "all" ? bySection(onSection) : onThisPaper;
+  // Section chips count what the question-type and AO filters let through, so a chip never promises questions the list will not show.
+  const passesFilters = (q: (typeof onThisPaper)[number]) => (intent === "all" || (q.intents ?? []).includes(intent)) && (criterion === "all" || q.criteria.includes(criterion));
   const byIntent = byPaper.filter((q) => intent === "all" || (q.intents ?? []).includes(intent));
   const byCriterion = byIntent.filter((q) => criterion === "all" || q.criteria.includes(criterion));
   const shown = byCriterion.filter((q) => level === "all" || levelOf(q.difficulty) === level);
@@ -719,7 +721,7 @@ function BankTab({
                     className={chip(onSection === k)}
                   >
                     {k === "all" ? "Both sections" : k === "A" ? "Section A (short)" : "Section B (long)"}
-                    <span className={`ml-1.5 font-mono text-[11px] ${onSection === k ? "text-white/75" : "text-[#7a88a3]"}`}>{k === "all" ? onThisPaper.length : bySection(k).length}</span>
+                    <span className={`ml-1.5 font-mono text-[11px] ${onSection === k ? "text-white/75" : "text-[#7a88a3]"}`}>{k === "all" ? onThisPaper.filter(passesFilters).length : bySection(k).filter(passesFilters).length}</span>
                   </button>
                 ))}
               </div>
