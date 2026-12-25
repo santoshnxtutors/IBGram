@@ -10,6 +10,7 @@ import { questionsOf, toViewResult } from "@/lib/resources/questions";
 import { cleanAnswers, cleanTicks, keepBest } from "@/lib/resources/store";
 import { openSuite } from "@/lib/resources/suite";
 import { solutionsAllowed, trialOf, withheld } from "@/lib/resources/trial-gate";
+import { openTicksAll, revealOf, revealStateOf, revealViews } from "@/lib/resources/reveal-gate";
 import type { Answers, Question, Ticks } from "@/lib/resources/types";
 
 /**
@@ -204,7 +205,10 @@ export async function saveTicksAction(slug: string, attemptId: string, rawTicks:
     const order = new Map((detail.questionIds ?? []).map((id, i) => [id, i]));
     questions.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
 
-    const ticks = cleanTicks(rawTicks, questions);
+    // A suite's rung or set under "try first, then see": only lines of parts already open may be ticked, and only open parts are shown.
+    const reveal = g.open && (attempt.kind === "rung" || attempt.kind === "mastery") ? await revealOf(g.user, g.open) : null;
+    const revealState = reveal ? await revealStateOf(reveal) : null;
+    const ticks = revealState ? openTicksAll(cleanTicks(rawTicks, questions), revealState) : cleanTicks(rawTicks, questions);
     const marked = markSet(questions, detail.answers ?? {}, ticks);
     await prisma.$transaction(async (tx) => {
       await tx.resAttempt.update({
@@ -226,7 +230,9 @@ export async function saveTicksAction(slug: string, attemptId: string, rawTicks:
     let results = marked.results.map((r, i) => toViewResult(r, questions[i]));
     // A trial's rung or set: solutions past its share stay closed here too (a mock's come with the mock).
     const trial = g.open && attempt.kind !== "paper" ? await trialOf(g.user, g.open) : null;
-    if (trial) {
+    if (reveal && revealState) {
+      results = await revealViews(reveal, trial, marked.results, questions, revealState.q);
+    } else if (trial) {
       const allowed = await solutionsAllowed(g.userId, trial, questions);
       results = results.map((view) => (allowed.has(view.id) ? view : withheld(view, trial)));
     }

@@ -30,9 +30,11 @@ import {
   bankQuestionsAction,
   checkSuiteQuestionAction,
   masterySetAction,
+  revealSuitePartAction,
   rungQuestionsAction,
   type MasteryPick,
 } from "@/app/(dashboard)/student/resources/suite-actions";
+import { hasReveal } from "@/lib/resources/reveal";
 import type { RungState } from "@/lib/resources/marking";
 import type { ViewQuestion, ViewResult } from "@/lib/resources/questions";
 import type { Dashboard, TopicView } from "@/lib/resources/suite-dashboard";
@@ -566,6 +568,11 @@ function BankTab({
   const [error, setError] = useState<string | null>(null);
   // A trial: part of this topic stayed closed.
   const [notice, setNotice] = useState<string | null>(null);
+  // "Try first, then see" (reveal.ts): on for this learner, parts done on paper, a reveal on its way, fair-use words per question.
+  const [revealMode, setRevealMode] = useState(false);
+  const [paperDone, setPaperDone] = useState<Record<string, Record<string, boolean>>>({});
+  const [revealing, setRevealing] = useState<{ id: string; label: string } | null>(null);
+  const [notes, setNotes] = useState<Record<string, string | null>>({});
   const [loading, start] = useTransition();
 
   useEffect(() => {
@@ -578,6 +585,7 @@ function BankTab({
       if (!res.ok) return setError(res.error);
       setQuestions(res.questions);
       setNotice(res.notice ?? null);
+      setRevealMode(!!res.reveal);
     });
   }, [slug, topic, paper]);
 
@@ -605,12 +613,22 @@ function BankTab({
   const filterIntents = labels.dp ? labels.intents.filter((i) => byPaper.some((q) => (q.intents ?? []).includes(i.key))) : [];
   const chosenLevel = level === "all" ? null : levelInfo(level);
 
+  const paperOf = (id: string) => Object.keys(paperDone[id] ?? {}).filter((label) => paperDone[id]?.[label]);
   const check = async (q: ViewQuestion) => {
     setChecking(q.id);
-    const res = await checkSuiteQuestionAction(slug, q.id, answers[q.id] ?? {}, ticks[q.id]);
+    const res = await checkSuiteQuestionAction(slug, q.id, answers[q.id] ?? {}, ticks[q.id], paperOf(q.id));
     setChecking(null);
     if (!res.ok) return setError(res.error);
     setResults((r) => ({ ...r, [q.id]: res.result }));
+    setNotes((n) => ({ ...n, [q.id]: res.notice ?? null }));
+  };
+  const open = async (q: ViewQuestion, label: string, how: "stuck" | "full") => {
+    setRevealing({ id: q.id, label });
+    const res = await revealSuitePartAction(slug, q.id, { part: label, how, answers: answers[q.id] ?? {}, ticks: ticks[q.id] });
+    setRevealing(null);
+    if (!res.ok) return setNotes((n) => ({ ...n, [q.id]: res.error }));
+    setResults((r) => ({ ...r, [q.id]: res.result }));
+    setNotes((n) => ({ ...n, [q.id]: res.notice ?? null }));
   };
 
   const jump = (id: string) => document.getElementById(`q-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -837,9 +855,16 @@ function BankTab({
                     return { ...t, [q.id]: { ...t[q.id], [label]: [...now] } };
                   })
                 }
-                locked={!!results[q.id]}
+                locked={!!results[q.id] && !hasReveal(results[q.id])}
                 onCheck={() => check(q)}
                 checking={checking === q.id}
+                reveal={revealMode}
+                paper={paperDone[q.id]}
+                onPaper={revealMode ? (label, on) => setPaperDone((d) => ({ ...d, [q.id]: { ...d[q.id], [label]: on } })) : undefined}
+                onStuck={revealMode ? (label) => open(q, label, "stuck") : undefined}
+                onShowSolution={(label) => open(q, label, "full")}
+                revealing={revealing?.id === q.id ? revealing.label : null}
+                note={notes[q.id] ?? null}
                 hints
                 aside={
                   <span className="mb-2 flex flex-wrap items-center gap-1.5">
@@ -887,7 +912,7 @@ function PracticeTab({ slug, dash, initialTopic, labels }: { slug: string; dash:
   const withLadder = dash.topics.filter((t) => t.ladder.total > 0);
   const [topic, setTopic] = useState<string | null>(initialTopic && withLadder.some((t) => t.path === initialTopic) ? initialTopic : (withLadder[0]?.path ?? null));
   const [rungs, setRungs] = useState<Record<string, RungState[]>>(() => Object.fromEntries(dash.topics.map((t) => [t.path, t.ladder.rungs])));
-  const [sitting, setSitting] = useState<{ rung: number; questions: ViewQuestion[]; notice: string | null } | null>(null);
+  const [sitting, setSitting] = useState<{ rung: number; questions: ViewQuestion[]; notice: string | null; reveal: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, start] = useTransition();
 
@@ -901,7 +926,7 @@ function PracticeTab({ slug, dash, initialTopic, labels }: { slug: string; dash:
       setError(null);
       const res = await rungQuestionsAction(slug, topic, rung);
       if (!res.ok) return setError(res.error);
-      setSitting({ rung, questions: res.questions, notice: res.notice ?? null });
+      setSitting({ rung, questions: res.questions, notice: res.notice ?? null, reveal: !!res.reveal });
     });
 
   if (sitting && current) {
@@ -918,6 +943,7 @@ function PracticeTab({ slug, dash, initialTopic, labels }: { slug: string; dash:
         onDone={(next) => next && setRungs((r) => ({ ...r, [current.path]: next }))}
         labels={labels}
         notice={sitting.notice}
+        reveal={sitting.reveal}
       />
     );
   }
@@ -971,6 +997,7 @@ function MasteryTab({ slug, dash, labels }: { slug: string; dash: Dashboard; lab
   const [size, setSize] = useState(12);
   const [set, setSet] = useState<ViewQuestion[] | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [revealMode, setRevealMode] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, start] = useTransition();
 
@@ -997,10 +1024,11 @@ function MasteryTab({ slug, dash, labels }: { slug: string; dash: Dashboard; lab
       if (!res.ok) return setError(res.error);
       setSet(res.questions);
       setNotice(res.notice ?? null);
+      setRevealMode(!!res.reveal);
     });
 
   if (set) {
-    return <SetRunner slug={slug} kind="mastery" title="Mastery set" subtitle={`${set.length} questions, every angle in turn`} questions={set} onExit={() => setSet(null)} labels={labels} notice={notice} />;
+    return <SetRunner slug={slug} kind="mastery" title="Mastery set" subtitle={`${set.length} questions, every angle in turn`} questions={set} onExit={() => setSet(null)} labels={labels} notice={notice} reveal={revealMode} />;
   }
 
   const Dots = ({ angles }: { angles: string[] }) => (

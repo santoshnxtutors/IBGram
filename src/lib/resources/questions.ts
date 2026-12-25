@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/db";
 
+import type { PartReveal } from "./reveal";
 import { renderInline, renderRich } from "./rich";
 import {
   toPublicQuestion,
@@ -160,9 +161,13 @@ export function toView(q: Question): ViewQuestion {
 export type ViewPartResult = Omit<PartResult, "solution" | "scheme" | "expected"> & {
   solutionHtml: string;
   expectedHtml: string | null;
-  scheme: (SchemeItem & { html: string })[];
+  /** `index`: the line's place in the full scheme, when only some lines are sent (reveal.ts). */
+  scheme: (SchemeItem & { html: string; index?: number })[];
+  /** Practice under "try first, then see" (reveal.ts): what this part shows now. Absent: everything, as always. */
+  reveal?: PartReveal;
 };
-export type ViewResult = Omit<QuestionResult, "parts"> & { parts: ViewPartResult[] };
+/** `giveUp`: a mastery question with a part still shut offers "I give up on this question". */
+export type ViewResult = Omit<QuestionResult, "parts"> & { parts: ViewPartResult[]; giveUp?: boolean };
 
 export function toViewResult(result: QuestionResult, question: Question): ViewResult {
   return {

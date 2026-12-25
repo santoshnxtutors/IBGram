@@ -3,11 +3,12 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ArrowLeft, Loader2 } from "lucide-react";
 
-import { submitSuiteSetAction } from "@/app/(dashboard)/student/resources/suite-actions";
+import { checkSuiteQuestionAction, revealSuitePartAction, submitSuiteSetAction } from "@/app/(dashboard)/student/resources/suite-actions";
 import { saveTicksAction } from "@/app/(dashboard)/student/resources/actions";
 import type { RungState } from "@/lib/resources/marking";
 import { labelsFor, type CourseLabels } from "@/lib/resources/programme";
 import type { ViewQuestion, ViewResult } from "@/lib/resources/questions";
+import { hasReveal } from "@/lib/resources/reveal";
 import type { Tally } from "@/lib/resources/types";
 
 import { QuestionCard, type PartAnswers, type PartTicks } from "../QuestionCard";
@@ -19,6 +20,11 @@ const MYP = labelsFor("MYP");
  * One sitting of a practice rung or a mastery set: answer every question,
  * hand it in, then see each part marked with its scheme and worked solution.
  * Self-marked parts are ticked after marking and the score updates.
+ *
+ * Under "try first, then see" (`reveal`) a part left blank is not marked and
+ * stays open after hand-in; a wrong part gets one more try (checked on its
+ * own, the hand-in score stands); "I'm stuck" and, in a mastery set, "I give
+ * up on this question" open the rest.
  */
 export function SetRunner({
   slug,
@@ -32,6 +38,7 @@ export function SetRunner({
   onDone,
   labels = MYP,
   notice = null,
+  reveal = false,
 }: {
   slug: string;
   title: string;
@@ -46,6 +53,8 @@ export function SetRunner({
   labels?: Pick<CourseLabels, "isObjective" | "objectiveTitle">;
   /** A trial held part of this set back: why, and where to unlock the rest. */
   notice?: string | null;
+  /** "Try first, then see" is on for this learner. */
+  reveal?: boolean;
 }) {
   const [answers, setAnswers] = useState<Record<string, PartAnswers>>({});
   const [ticks, setTicks] = useState<Record<string, PartTicks>>({});
@@ -54,6 +63,10 @@ export function SetRunner({
   const [attemptId, setAttemptId] = useState<string | null>(null);
   const [ladder, setLadder] = useState<RungState[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [paperDone, setPaperDone] = useState<Record<string, Record<string, boolean>>>({});
+  const [busy, setBusy] = useState<{ id: string; label: string } | null>(null);
+  const [notes, setNotes] = useState<Record<string, string | null>>({});
+  const [fairNote, setFairNote] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const startedAt = useRef<number | undefined>(undefined);
   useEffect(() => {
@@ -69,10 +82,12 @@ export function SetRunner({
   const submit = () =>
     start(async () => {
       setError(null);
-      const res = await submitSuiteSetAction({ slug, kind, topic, rung, ids: questions.map((q) => q.id), answers, startedAt: startedAt.current });
+      const paper = Object.fromEntries(Object.entries(paperDone).map(([id, parts]) => [id, Object.keys(parts).filter((label) => parts[label])]));
+      const res = await submitSuiteSetAction({ slug, kind, topic, rung, ids: questions.map((q) => q.id), answers, startedAt: startedAt.current, paper });
       if (!res.ok) return setError(res.error);
       setResults(res.results);
       setScore({ score: res.score, max: res.max, byCriterion: res.byCriterion as Tally });
+      setFairNote(res.notice ?? null);
       setAttemptId(res.attemptId);
       setLadder(res.ladder);
       onDone?.(res.ladder);
@@ -89,6 +104,25 @@ export function SetRunner({
     });
 
   const byId = new Map((results ?? []).map((r) => [r.id, r]));
+  const replace = (next: ViewResult) => setResults((list) => (list ?? []).map((r) => (r.id === next.id ? next : r)));
+  const paperOf = (id: string) => Object.keys(paperDone[id] ?? {}).filter((label) => paperDone[id]?.[label]);
+  /** After hand-in: a part tried again, or opened. The hand-in score stands; these only show more. */
+  const checkOne = async (q: ViewQuestion) => {
+    setBusy({ id: q.id, label: "check" });
+    const res = await checkSuiteQuestionAction(slug, q.id, answers[q.id] ?? {}, ticks[q.id], paperOf(q.id));
+    setBusy(null);
+    if (!res.ok) return setNotes((n) => ({ ...n, [q.id]: res.error }));
+    replace(res.result);
+    setNotes((n) => ({ ...n, [q.id]: res.notice ?? null }));
+  };
+  const openPart = async (q: ViewQuestion, label: string, how: "stuck" | "full" | "give-up") => {
+    setBusy({ id: q.id, label });
+    const res = await revealSuitePartAction(slug, q.id, { part: label, how, answers: answers[q.id] ?? {}, ticks: ticks[q.id] });
+    setBusy(null);
+    if (!res.ok) return setNotes((n) => ({ ...n, [q.id]: res.error }));
+    replace(res.result);
+    setNotes((n) => ({ ...n, [q.id]: res.notice ?? null }));
+  };
   const hasSelf = questions.some((q) => q.parts.some((p) => p.kind === "self"));
   const passedRung = kind === "rung" && score && score.max > 0 && score.score / score.max >= 0.8;
 
@@ -110,6 +144,7 @@ export function SetRunner({
       </div>
 
       {notice && !results && <ErrorNote error={notice} slug={slug} tone="note" />}
+      {fairNote && results && <ErrorNote error={fairNote} slug={slug} tone="note" />}
 
       {score && (
         <Panel className="overflow-hidden">
@@ -175,9 +210,19 @@ export function SetRunner({
                   return { ...t, [q.id]: { ...t[q.id], [label]: [...now] } };
                 })
               }
-              locked={!!results}
+              locked={!!results && !hasReveal(byId.get(q.id))}
               aside={q.angle ? <span className="text-xs font-semibold text-[#5d6b85]">{ANGLE_NAME[q.angle] ?? q.angle}</span> : undefined}
               reportSlug={slug}
+              reveal={reveal}
+              paper={paperDone[q.id]}
+              onPaper={reveal ? (label, on) => setPaperDone((d) => ({ ...d, [q.id]: { ...d[q.id], [label]: on } })) : undefined}
+              onCheck={hasReveal(byId.get(q.id)) ? () => checkOne(q) : undefined}
+              checking={busy?.id === q.id && busy.label === "check"}
+              onStuck={hasReveal(byId.get(q.id)) ? (label) => openPart(q, label, "stuck") : undefined}
+              onShowSolution={(label) => openPart(q, label, "full")}
+              onGiveUp={kind === "mastery" ? () => openPart(q, "", "give-up") : undefined}
+              revealing={busy?.id === q.id ? (busy.label === "" ? "give-up" : busy.label) : null}
+              note={notes[q.id] ?? null}
             />
           </li>
         ))}
@@ -188,7 +233,9 @@ export function SetRunner({
       <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-end gap-3 rounded-2xl border border-[#e3eaf3] bg-white/95 px-4 py-3 shadow-[0_12px_30px_-18px_rgba(11,21,48,.5)] backdrop-blur">
         {!results ? (
           <>
-            <span className="mr-auto text-sm text-[#41506b]">Answer what you can. Everything is marked when you hand in.</span>
+            <span className="mr-auto text-sm text-[#41506b]">
+              {reveal ? "Answer what you can. Parts you leave blank are not marked and stay open after you hand in." : "Answer what you can. Everything is marked when you hand in."}
+            </span>
             <button type="button" className={button.primary} onClick={submit} disabled={pending}>
               {pending && <Loader2 aria-hidden className="size-4 animate-spin" />} Hand in and mark
             </button>

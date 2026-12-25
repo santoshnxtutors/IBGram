@@ -22,6 +22,7 @@ const actions = vi.hoisted(() => ({ bankQuestionsAction: vi.fn() }));
 vi.mock("@/app/(dashboard)/student/resources/suite-actions", () => ({
   bankQuestionsAction: actions.bankQuestionsAction,
   checkSuiteQuestionAction: vi.fn(),
+  revealSuitePartAction: vi.fn(),
   masterySetAction: vi.fn(),
   rungQuestionsAction: vi.fn(),
   submitSuiteSetAction: vi.fn(),
