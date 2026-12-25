@@ -25,7 +25,8 @@ export function getHiringPageMeta(slug: string): HiringPageMeta | undefined {
 }
 
 export function resolveHiringPath(segments: string[]): HiringPageMeta | undefined {
-  const path = `/tutor-jobs/${segments.join("/")}/`;
+  const joined = segments.join("/");
+  const path = joined ? `/tutor-jobs/${joined}/` : "/tutor-jobs/";
   return metaByPath.get(path);
 }
 
@@ -137,7 +138,12 @@ export function buildHiringSchema(page: HiringPage): JsonLdObject {
       description: page.content.opening.paragraphs.map((p) => `<p>${p}</p>`).join(""),
       datePosted: reg.datePosted,
       employmentType: ["CONTRACTOR", "PART_TIME"],
-      hiringOrganization: { "@id": ORG_ID },
+      hiringOrganization: {
+        "@type": "EducationalOrganization",
+        "@id": ORG_ID,
+        name: "IB Gram",
+        url: SITE_URL,
+      },
       directApply: true,
       identifier: { "@type": "PropertyValue", name: "IB Gram", value: reg.identifier },
       industry: "Education",
@@ -152,6 +158,12 @@ export function buildHiringSchema(page: HiringPage): JsonLdObject {
       url: canonical,
     };
 
+    jobPosting.jobLocationType = "TELECOMMUTE";
+    jobPosting.applicantLocationRequirements = {
+      "@type": "Country",
+      name: page.countryCode ?? "IN",
+    };
+
     if (isHome || page.pageType === "city-leaf") {
       jobPosting.jobLocation = {
         "@type": "Place",
@@ -160,13 +172,6 @@ export function buildHiringSchema(page: HiringPage): JsonLdObject {
           addressLocality: page.city ? page.city.split("-").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ") : "",
           addressCountry: page.countryCode ?? "IN",
         },
-      };
-      jobPosting.jobLocationType = "TELECOMMUTE";
-    } else {
-      jobPosting.jobLocationType = "TELECOMMUTE";
-      jobPosting.applicantLocationRequirements = {
-        "@type": "Country",
-        name: page.countryCode ?? "IN",
       };
     }
 

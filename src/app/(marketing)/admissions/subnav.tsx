@@ -6,11 +6,10 @@ const TABS = [
   { key: "success-stories", label: "Success stories", href: "/admissions/success-stories/" },
 ] as const;
 
-/** Section switcher shared by the three admissions pages. Equal-width segments, so it never scrolls sideways on a phone. */
 export function AdmissionsSubnav({ active }: { active: (typeof TABS)[number]["key"] }) {
   return (
     <nav aria-label="Admissions sections" className="px-4 pt-4 sm:px-6">
-      <div className="no-accent-cycle mx-auto grid w-full max-w-md grid-cols-3 gap-1 rounded-2xl border border-border bg-card p-1 shadow-[0_1px_2px_rgba(11,21,48,0.05)]">
+      <div className="mx-auto grid w-full max-w-md grid-cols-3 gap-1 rounded-2xl border border-border bg-card p-1 shadow-[0_1px_2px_rgba(11,21,48,0.05)]">
         {TABS.map((tab) => {
           const isActive = tab.key === active;
           return (

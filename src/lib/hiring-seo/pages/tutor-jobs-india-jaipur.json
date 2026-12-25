@@ -52,7 +52,40 @@
    "answer": "All roles are part-time and freelance. You choose your own hours and how many students you take on."
   }
  ],
- "relatedRoles": [],
+ "relatedRoles": [
+  {
+   "label": "IB Maths AA home tutors in Jaipur",
+   "href": "/tutor-jobs/india/jaipur/ib-maths-aa/"
+  },
+  {
+   "label": "IB Physics home tutors in Jaipur",
+   "href": "/tutor-jobs/india/jaipur/ib-physics/"
+  },
+  {
+   "label": "IB Chemistry home tutors in Jaipur",
+   "href": "/tutor-jobs/india/jaipur/ib-chemistry/"
+  },
+  {
+   "label": "IB Economics home tutors in Jaipur",
+   "href": "/tutor-jobs/india/jaipur/ib-economics/"
+  },
+  {
+   "label": "IGCSE Maths home tutors in Jaipur",
+   "href": "/tutor-jobs/india/jaipur/igcse-maths/"
+  },
+  {
+   "label": "IGCSE Physics home tutors in Jaipur",
+   "href": "/tutor-jobs/india/jaipur/igcse-physics/"
+  },
+  {
+   "label": "IGCSE English First Language home tutors in Jaipur",
+   "href": "/tutor-jobs/india/jaipur/igcse-english-first-language/"
+  },
+  {
+   "label": "IGCSE Biology home tutors in Jaipur",
+   "href": "/tutor-jobs/india/jaipur/igcse-biology/"
+  }
+ ],
  "relatedCountries": [],
  "closingBody": "We're always looking for dedicated IB and IGCSE educators. If you have the qualifications and the drive, apply through any role above."
 }

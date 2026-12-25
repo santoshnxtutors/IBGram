@@ -125,6 +125,7 @@ export default function RootLayout({
       lang="en"
       className={`${plusJakartaSans.variable} ${inter.variable} ${ibmPlexMono.variable} antialiased scroll-smooth`}
       data-scroll-behavior="smooth"
+      style={{ backgroundColor: "#f7f9fc" }}
       suppressHydrationWarning
     >
       <head>

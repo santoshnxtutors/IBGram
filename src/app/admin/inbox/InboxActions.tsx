@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 
 import {
   markAllNotificationsReadAction,
@@ -65,6 +65,12 @@ export function InboxRowActions({ id, read }: { id: string; read: boolean }) {
 export function MarkAllReadBar({ unread }: { unread: number }) {
   const [result, setResult] = useState<NotificationActionResult | null>(null);
   const [pending, startTransition] = useTransition();
+
+  useEffect(() => {
+    if (!result) return;
+    const id = setTimeout(() => setResult(null), 4000);
+    return () => clearTimeout(id);
+  }, [result]);
 
   return (
     <div

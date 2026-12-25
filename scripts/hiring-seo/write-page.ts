@@ -363,7 +363,7 @@ if (args[0] === "--missing") {
   for (const p of pages) { if (writePage(p.slug)) ok++; }
   console.log(`Wrote ${ok} pages for Tier ${tier}`);
 } else if (args[0] === "--all-leaves") {
-  const leaves = pagesData.filter(p => p.pageType === "leaf" || p.pageType === "india-leaf");
+  const leaves = pagesData.filter(p => p.pageType === "leaf" || p.pageType === "india-leaf" || p.pageType === "city-leaf");
   let ok = 0;
   for (const l of leaves) { if (writePage(l.slug)) ok++; }
   console.log(`Wrote ${ok} leaf pages`);

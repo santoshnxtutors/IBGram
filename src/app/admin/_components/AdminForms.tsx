@@ -474,9 +474,8 @@ export function AdminTutorEditor({
       <Field name="languages" label="Languages (comma-separated)" defaultValue={(tutor?.languages ?? []).join(", ")} />
       <Field name="rating" label="Rating (0.0–5.0)" type="number" defaultValue={String(tutor?.rating ?? "")} />
       <Field name="experienceYears" label="Experience (years)" type="number" defaultValue={tutor?.experienceYears != null ? String(tutor.experienceYears) : ""} />
-      {/* Edit only: on create the rate is set in the editor's Fees panel, beside what the four plans would cost. */}
-      {tutor && rates && (
-        <Field name="hourlyRate" label="Hourly rate (number, e.g. 85)" type="number" defaultValue={tutor.hourlyRate != null ? String(tutor.hourlyRate) : ""} />
+      {rates && (
+        <Field name="hourlyRate" label="Hourly rate (number, e.g. 85)" type="number" defaultValue={tutor?.hourlyRate != null ? String(tutor.hourlyRate) : ""} />
       )}
       {/**
         * The currency a tutor is PRICED in — searchable, not typed.

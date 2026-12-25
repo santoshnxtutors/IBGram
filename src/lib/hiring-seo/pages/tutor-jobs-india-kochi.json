@@ -52,7 +52,40 @@
    "answer": "All roles are part-time and freelance. You choose your own hours and how many students you take on."
   }
  ],
- "relatedRoles": [],
+ "relatedRoles": [
+  {
+   "label": "IB Maths AA home tutors in Kochi",
+   "href": "/tutor-jobs/india/kochi/ib-maths-aa/"
+  },
+  {
+   "label": "IB Physics home tutors in Kochi",
+   "href": "/tutor-jobs/india/kochi/ib-physics/"
+  },
+  {
+   "label": "IB Chemistry home tutors in Kochi",
+   "href": "/tutor-jobs/india/kochi/ib-chemistry/"
+  },
+  {
+   "label": "IB Economics home tutors in Kochi",
+   "href": "/tutor-jobs/india/kochi/ib-economics/"
+  },
+  {
+   "label": "IGCSE Maths home tutors in Kochi",
+   "href": "/tutor-jobs/india/kochi/igcse-maths/"
+  },
+  {
+   "label": "IGCSE Physics home tutors in Kochi",
+   "href": "/tutor-jobs/india/kochi/igcse-physics/"
+  },
+  {
+   "label": "IGCSE English First Language home tutors in Kochi",
+   "href": "/tutor-jobs/india/kochi/igcse-english-first-language/"
+  },
+  {
+   "label": "IGCSE Biology home tutors in Kochi",
+   "href": "/tutor-jobs/india/kochi/igcse-biology/"
+  }
+ ],
  "relatedCountries": [],
  "closingBody": "We're always looking for dedicated IB and IGCSE educators. If you have the qualifications and the drive, apply through any role above."
 }
