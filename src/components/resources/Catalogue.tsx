@@ -47,9 +47,9 @@ export function PriceTag({ prices, className, usd: place = "inline" }: { prices:
       {price.label}
       {usd ? (
         place === "below" ? (
-          <span className="block text-[0.72em] font-semibold leading-tight text-muted-foreground">{usd.label}</span>
+          <span className="block text-[14px] font-semibold leading-tight text-foreground">{usd.label}</span>
         ) : (
-          <span className="ml-1 whitespace-nowrap text-[0.62em] font-semibold tracking-normal text-muted-foreground">· {usd.label}</span>
+          <span className="ml-1 whitespace-nowrap text-[14px] font-semibold tracking-normal text-foreground">· {usd.label}</span>
         )
       ) : null}
     </span>
@@ -93,7 +93,7 @@ function FamilyCard({ pass, items, access, prices }: { pass: ShelfItem; items: S
               </p>
             ) : null}
             <p className="mt-0.5 text-[2.2rem] font-extrabold leading-none tracking-[-0.03em] tabular-nums">{price?.label ?? ""}</p>
-            {usd ? <p className="mt-1.5 text-[13px] font-semibold text-white/65">{usd.label} · same price worldwide</p> : null}
+            {usd ? <p className="mt-1.5 text-[14px] font-semibold text-white/90">{usd.label} · same price worldwide</p> : null}
           </div>
           <span className="inline-flex h-11 items-center gap-2 rounded-xl bg-white px-5 text-[14px] font-extrabold text-[#0f2350] transition-colors group-hover:bg-[#eaf1ff]">
             See the Family Pass <ArrowRight aria-hidden className="size-4" />

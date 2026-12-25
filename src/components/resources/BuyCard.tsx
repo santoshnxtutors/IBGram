@@ -148,14 +148,14 @@ export function UsdLine({ price, struck = true, className = "" }: { price: Price
   if (!usd) return null;
   const was = struck ? usd.was : null;
   return (
-    <p className={`text-[12.5px] font-semibold text-muted-foreground ${className}`}>
+    <p className={`text-[14px] font-semibold text-foreground ${className}`}>
       International price{" "}
       {was ? (
         <>
           <s aria-label={`Full price ${was}`}>{was}</s>{" "}
         </>
       ) : null}
-      <span className="font-extrabold tabular-nums text-foreground/80">{usd.label}</span> · same price worldwide
+      <span className="font-extrabold tabular-nums text-foreground">{usd.label}</span> · same price worldwide
     </p>
   );
 }
