@@ -18,7 +18,7 @@ import { FormulaBooklet } from "../FormulaBooklet";
 import { GraphTool } from "../GraphTool";
 import { PeriodicTable } from "../PeriodicTable";
 import { SubjectProvider } from "../SubjectContext";
-import { Bar, button, CRITERION_COLOUR, CriterionChip } from "./parts";
+import { Bar, button, CRITERION_COLOUR, CriterionChip, ErrorNote } from "./parts";
 
 /**
  * The mock exam room, full screen and built like the MYP on-screen exam: one
@@ -145,11 +145,7 @@ export function ExamRoom({
             <li>Your work saves itself every few seconds. When time runs out, what you have saved is marked.</li>
           </ul>
           )}
-          {error && (
-            <p role="alert" className="mt-5 rounded-xl bg-[#fdecea] px-4 py-3 font-semibold text-[#b42318]">
-              {error}
-            </p>
-          )}
+          {error && <ErrorNote error={error} slug={slug} className="mt-5" />}
           <div className="mt-7 flex flex-wrap gap-3">
             <button
               type="button"
@@ -430,11 +426,7 @@ function Room({
         </nav>
 
         <main className="min-w-0">
-          {error && (
-            <p role="alert" className="mb-4 rounded-xl bg-[#fdecea] px-4 py-3 font-semibold text-[#b42318]">
-              {error}
-            </p>
-          )}
+          {error && <ErrorNote error={error} slug={slug} className="mb-4" />}
           {view === "question" ? (
             <div className="flex flex-col gap-4">
               {sectionTags && (

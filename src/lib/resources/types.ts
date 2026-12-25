@@ -312,8 +312,11 @@ export type ProductDetails = {
    * whatever accessDays says, and it is off sale once the day has passed. The exam passes use it.
    */
   accessUntil?: string;
-  /** A paid trial of a course (`course` matches `choice.course`): one per buyer per course, refused server-side. */
-  trial?: { course: string };
+  /**
+   * A paid trial of a course (`course` matches `choice.course`): one per buyer per course, refused server-side.
+   * `limits` overrides any of the trial's caps (trial.ts TRIAL_DEFAULTS): `{ "maxQuestions": 200, "mocks": 2 }`.
+   */
+  trial?: { course: string; limits?: Partial<import("./trial").TrialLimits> };
   /** Credit at checkout: a PAID order of `slug` within `withinDays` of its payment takes what was paid off this price. Never on licences. */
   creditFrom?: { slug: string; withinDays: number }[];
   /** A launch price: until the end of `until` ("YYYY-MM-DD", India time) every price, credit and seat quote uses `priceUsd`. */

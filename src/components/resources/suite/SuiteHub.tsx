@@ -59,7 +59,7 @@ import { FormulaBooklet } from "../FormulaBooklet";
 import { PeriodicTable } from "../PeriodicTable";
 import { SubjectProvider } from "../SubjectContext";
 import { GraphTool } from "../GraphTool";
-import { ANGLE_NAME, Bar, button, CRITERION_COLOUR, CriterionChip, Empty, Eyebrow, Panel } from "./parts";
+import { ANGLE_NAME, Bar, button, CRITERION_COLOUR, CriterionChip, Empty, ErrorNote, Eyebrow, Panel } from "./parts";
 import { SetRunner } from "./SetRunner";
 
 /**
@@ -564,16 +564,20 @@ function BankTab({
   // DP only: by what the question asks.
   const [intent, setIntent] = useState<string>("all");
   const [error, setError] = useState<string | null>(null);
+  // A trial: part of this topic stayed closed.
+  const [notice, setNotice] = useState<string | null>(null);
   const [loading, start] = useTransition();
 
   useEffect(() => {
     if (!topic) return;
     start(async () => {
       setError(null);
+      setNotice(null);
       setQuestions(null);
       const res = paper ? await bankQuestionsAction(slug, topic, paper) : await bankQuestionsAction(slug, topic);
       if (!res.ok) return setError(res.error);
       setQuestions(res.questions);
+      setNotice(res.notice ?? null);
     });
   }, [slug, topic, paper]);
 
@@ -784,11 +788,8 @@ function BankTab({
           </div>
         )}
         {chosenLevel && <p className="-mt-2 text-sm text-[#41506b]">{chosenLevel.about}</p>}
-        {error && (
-          <p role="alert" className="rounded-xl bg-[#fdecea] px-4 py-3 font-semibold text-[#b42318]">
-            {error}
-          </p>
-        )}
+        {error && <ErrorNote error={error} slug={slug} />}
+        {notice && !error && <ErrorNote error={notice} slug={slug} tone="note" />}
         {loading && !questions && (
           <p className="flex items-center gap-2 text-[#41506b]">
             <Loader2 aria-hidden className="size-4 animate-spin" /> Loading questions
@@ -886,7 +887,7 @@ function PracticeTab({ slug, dash, initialTopic, labels }: { slug: string; dash:
   const withLadder = dash.topics.filter((t) => t.ladder.total > 0);
   const [topic, setTopic] = useState<string | null>(initialTopic && withLadder.some((t) => t.path === initialTopic) ? initialTopic : (withLadder[0]?.path ?? null));
   const [rungs, setRungs] = useState<Record<string, RungState[]>>(() => Object.fromEntries(dash.topics.map((t) => [t.path, t.ladder.rungs])));
-  const [sitting, setSitting] = useState<{ rung: number; questions: ViewQuestion[] } | null>(null);
+  const [sitting, setSitting] = useState<{ rung: number; questions: ViewQuestion[]; notice: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, start] = useTransition();
 
@@ -900,7 +901,7 @@ function PracticeTab({ slug, dash, initialTopic, labels }: { slug: string; dash:
       setError(null);
       const res = await rungQuestionsAction(slug, topic, rung);
       if (!res.ok) return setError(res.error);
-      setSitting({ rung, questions: res.questions });
+      setSitting({ rung, questions: res.questions, notice: res.notice ?? null });
     });
 
   if (sitting && current) {
@@ -916,6 +917,7 @@ function PracticeTab({ slug, dash, initialTopic, labels }: { slug: string; dash:
         onExit={() => setSitting(null)}
         onDone={(next) => next && setRungs((r) => ({ ...r, [current.path]: next }))}
         labels={labels}
+        notice={sitting.notice}
       />
     );
   }
@@ -927,11 +929,7 @@ function PracticeTab({ slug, dash, initialTopic, labels }: { slug: string; dash:
           <h2 className="font-['Plus_Jakarta_Sans',sans-serif] text-2xl font-extrabold tracking-tight text-[#0b1530]">{current?.title}</h2>
           <p className="text-[#41506b]">Each rung opens when you score 80% on the one below. Fail a rung and you see the solutions, then try again.</p>
         </div>
-        {error && (
-          <p role="alert" className="rounded-xl bg-[#fdecea] px-4 py-3 font-semibold text-[#b42318]">
-            {error}
-          </p>
-        )}
+        {error && <ErrorNote error={error} slug={slug} />}
         <ol className="flex flex-col gap-3">
           {ladder.map((r) => (
             <li key={r.rung}>
@@ -972,6 +970,7 @@ function MasteryTab({ slug, dash, labels }: { slug: string; dash: Dashboard; lab
   const [skills, setSkills] = useState<Set<string>>(new Set());
   const [size, setSize] = useState(12);
   const [set, setSet] = useState<ViewQuestion[] | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, start] = useTransition();
 
@@ -997,10 +996,11 @@ function MasteryTab({ slug, dash, labels }: { slug: string; dash: Dashboard; lab
       const res = await masterySetAction(slug, tree === "content" ? { picks: Object.values(picks), size } : { skills: [...skills], size });
       if (!res.ok) return setError(res.error);
       setSet(res.questions);
+      setNotice(res.notice ?? null);
     });
 
   if (set) {
-    return <SetRunner slug={slug} kind="mastery" title="Mastery set" subtitle={`${set.length} questions, every angle in turn`} questions={set} onExit={() => setSet(null)} labels={labels} />;
+    return <SetRunner slug={slug} kind="mastery" title="Mastery set" subtitle={`${set.length} questions, every angle in turn`} questions={set} onExit={() => setSet(null)} labels={labels} notice={notice} />;
   }
 
   const Dots = ({ angles }: { angles: string[] }) => (
@@ -1101,11 +1101,7 @@ function MasteryTab({ slug, dash, labels }: { slug: string; dash: Dashboard; lab
         </div>
       )}
 
-      {error && (
-        <p role="alert" className="rounded-xl bg-[#fdecea] px-4 py-3 font-semibold text-[#b42318]">
-          {error}
-        </p>
-      )}
+      {error && <ErrorNote error={error} slug={slug} />}
       <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-3 rounded-2xl border border-[#e3eaf3] bg-white/95 px-4 py-3 shadow-[0_12px_30px_-18px_rgba(11,21,48,.5)] backdrop-blur">
         <CircleDot aria-hidden className="size-4 text-[#f6871f]" />
         <span className="mr-auto text-sm font-semibold text-[#0b1530]">{chosen ? `${chosen} selected` : "Choose one or more families"}</span>

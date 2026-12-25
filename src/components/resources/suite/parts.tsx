@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { isTrialFull, trialChoicesHref } from "@/lib/resources/trial";
+
 /** Shared look for the suite hub: criterion colours, chips, progress, panels. */
 
 /** MYP criteria A–D, and DP assessment objectives AO1–AO6. */
@@ -82,3 +84,24 @@ export const button = {
   quiet:
     "inline-flex items-center justify-center gap-2 rounded-xl border border-[#cbd5e3] bg-white px-4 py-2 font-semibold text-[#0b1530] transition-colors hover:bg-[#f4f8fe] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1c47a8] disabled:opacity-60",
 };
+
+/**
+ * An action's error, as an alert. A trial's "share used up" message links to the course page,
+ * where the ways to unlock the whole course are listed. `tone="note"`: told, not an error.
+ */
+export function ErrorNote({ error, slug, className = "", tone = "error" }: { error: string; slug: string; className?: string; tone?: "error" | "note" }) {
+  const look = tone === "note" ? "bg-[#fff4e5] text-[#8a4b00]" : "bg-[#fdecea] text-[#b42318]";
+  return (
+    <p role={tone === "note" ? "status" : "alert"} className={`rounded-xl px-4 py-3 font-semibold ${look} ${className}`.trim()}>
+      {error}
+      {isTrialFull(error) && (
+        <>
+          {" "}
+          <a href={trialChoicesHref(slug)} className="underline underline-offset-2">
+            See your choices
+          </a>
+        </>
+      )}
+    </p>
+  );
+}

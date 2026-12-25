@@ -11,7 +11,7 @@ import type { ViewQuestion, ViewResult } from "@/lib/resources/questions";
 import type { Tally } from "@/lib/resources/types";
 
 import { QuestionCard, type PartAnswers, type PartTicks } from "../QuestionCard";
-import { ANGLE_NAME, Bar, button, CRITERION_COLOUR, CriterionChip, Panel } from "./parts";
+import { ANGLE_NAME, Bar, button, CRITERION_COLOUR, CriterionChip, ErrorNote, Panel } from "./parts";
 
 const MYP = labelsFor("MYP");
 
@@ -31,6 +31,7 @@ export function SetRunner({
   onExit,
   onDone,
   labels = MYP,
+  notice = null,
 }: {
   slug: string;
   title: string;
@@ -43,6 +44,8 @@ export function SetRunner({
   onDone?: (ladder: RungState[] | null) => void;
   /** The course's words: which tally keys are its criteria (DP: assessment objectives). */
   labels?: Pick<CourseLabels, "isObjective" | "objectiveTitle">;
+  /** A trial held part of this set back: why, and where to unlock the rest. */
+  notice?: string | null;
 }) {
   const [answers, setAnswers] = useState<Record<string, PartAnswers>>({});
   const [ticks, setTicks] = useState<Record<string, PartTicks>>({});
@@ -105,6 +108,8 @@ export function SetRunner({
           </p>
         )}
       </div>
+
+      {notice && !results && <ErrorNote error={notice} slug={slug} tone="note" />}
 
       {score && (
         <Panel className="overflow-hidden">
@@ -178,11 +183,7 @@ export function SetRunner({
         ))}
       </ol>
 
-      {error && (
-        <p role="alert" className="rounded-xl bg-[#fdecea] px-4 py-3 font-semibold text-[#b42318]">
-          {error}
-        </p>
-      )}
+      {error && <ErrorNote error={error} slug={slug} />}
 
       <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-end gap-3 rounded-2xl border border-[#e3eaf3] bg-white/95 px-4 py-3 shadow-[0_12px_30px_-18px_rgba(11,21,48,.5)] backdrop-blur">
         {!results ? (

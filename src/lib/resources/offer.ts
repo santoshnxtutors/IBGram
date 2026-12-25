@@ -9,6 +9,7 @@
  * they show, so the two cannot disagree. Nothing here trusts the browser.
  */
 
+import { trialLimitErrors } from "./trial";
 import { CHOICE_OPTIONS, accessLabel, type ChoiceOption, type ProductDetails } from "./types";
 
 type Money = number | string | { toString(): string };
@@ -259,7 +260,8 @@ export function offerDetailErrors(slug: string, details: ProductDetails | null |
   if (d.includes !== undefined && (!slugs(d.includes) || new Set(d.includes).size !== d.includes.length)) errors.push("details.includes lists slugs of other products, each once");
   if (d.upgradeFrom !== undefined && (!slugs(d.upgradeFrom) || d.upgradeFrom.length === 0)) errors.push("details.upgradeFrom lists slugs of other products");
   if (d.accessUntil !== undefined && !endOfDay(d.accessUntil)) errors.push('details.accessUntil is a date, "YYYY-MM-DD"');
-  if (d.trial !== undefined && !(typeof d.trial?.course === "string" && d.trial.course.trim())) errors.push("details.trial names its course: { course }");
+  if (d.trial !== undefined && !(typeof d.trial?.course === "string" && d.trial.course.trim())) errors.push("details.trial names its course: { course, limits? }");
+  if (d.trial && typeof d.trial === "object") errors.push(...trialLimitErrors(d.trial.limits));
   if (d.creditFrom !== undefined) {
     const ok = Array.isArray(d.creditFrom) && d.creditFrom.every((c) => slugs([c?.slug]) && Number.isInteger(c?.withinDays) && c.withinDays > 0 && c.withinDays <= 365);
     if (!ok) errors.push("details.creditFrom lists { slug, withinDays } (1–365 days)");

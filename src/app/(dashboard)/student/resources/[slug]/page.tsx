@@ -16,6 +16,7 @@ import { Rich } from "@/components/resources/Rich";
 import { Runner, type Sitting } from "@/components/resources/Runner";
 import { Toolkit, type ToolkitContent, type ToolkitState } from "@/components/resources/Toolkit";
 import { SuiteHub } from "@/components/resources/suite/SuiteHub";
+import { TrialBar, TrialNoPrint } from "@/components/resources/TrialBar";
 import { Watermark } from "@/components/resources/Watermark";
 import { getServerUser } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
@@ -31,10 +32,11 @@ import { renderRich } from "@/lib/resources/rich";
 import { labelsFor } from "@/lib/resources/programme";
 import { openSuite } from "@/lib/resources/suite";
 import { suiteDashboard } from "@/lib/resources/suite-dashboard";
+import { trialOf, trialSummary } from "@/lib/resources/trial-gate";
 import { accessLine, accessSpan } from "@/lib/resources/offer";
 import { offerFor } from "@/lib/resources/upgrade";
 import { yearsLabel } from "@/lib/resources/suite-tree";
-import { KIND_LABEL, type CatalogueItem } from "@/lib/resources/types";
+import { isDp, KIND_LABEL, type CatalogueItem } from "@/lib/resources/types";
 import { loginPath } from "@/lib/return-to";
 
 /**
@@ -87,6 +89,9 @@ export default async function ResourceWorkspace({ params, searchParams }: Props)
     if (!listed && open.years.length === 0) notFound();
     if (open.years.length > 0) {
       const dash = await suiteDashboard(user.id, open);
+      // Only a trial: its counter, and no printing. A counter that cannot be read shows nothing; the limits still hold.
+      const trial = await trialOf(user, open).catch(() => null);
+      const usage = trial ? await trialSummary(user.id, trial).catch(() => null) : null;
       return (
         <div className="@container flex flex-col gap-4">
           <header className="flex flex-wrap items-center gap-x-4 gap-y-2 [html[data-ibg-focus]_&]:hidden">
@@ -109,6 +114,8 @@ export default async function ResourceWorkspace({ params, searchParams }: Props)
               <p className="font-semibold">Payment received, and it is yours. A receipt is on its way to your email.</p>
             </div>
           )}
+          {trial && usage && <TrialBar summary={usage} href={trial.href} paper3={open.extended && isDp(open.pool.programme)} />}
+          {trial && <TrialNoPrint />}
           <SuiteHub slug={slug} title={item.title} dash={dash} examPath={`/exam/${slug}`} />
           <p className="text-xs" style={{ color: "var(--ac-ink-3)" }}>
             Original questions written for IBGram. IB Gram is not affiliated with or endorsed by the International Baccalaureate Organization.
