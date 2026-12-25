@@ -101,9 +101,24 @@ export default async function ResourcePage({ params }: Props) {
   const prices = pricesBySlug[item.slug] ?? {};
   const d = item.details;
   const url = absoluteUrl(`/resources/${item.slug}/`);
+  // What a product covers, as programme:subject keys; a pass covers everything.
+  const coverOf = (p: typeof item): string[] | "all" =>
+    p.kind === "pass"
+      ? "all"
+      : p.kind === "bundle"
+        ? all.filter((o) => (p.details.includes ?? []).includes(o.slug)).map((o) => `${o.programme}:${o.subject}`)
+        : [`${p.programme}:${p.subject}`];
+  const overlaps = (a: typeof item, b: typeof item) => {
+    const x = coverOf(a);
+    const y = coverOf(b);
+    return x === "all" || y === "all" || x.some((k) => y.includes(k));
+  };
   // Other courses as the shop shows them: no option of this course, no retired pass, nothing off sale.
+  // A bundle or pass never suggests a product covering the same subjects (an MYP 5 exam pass must not
+  // offer MYP 4–5 Maths on its own page).
   const related = shelfOf(all)
     .main.filter((other) => other.slug !== item.slug && (!item.details.choice || other.details.choice?.course !== item.details.choice.course))
+    .filter((other) => (item.kind !== "bundle" && item.kind !== "pass") || !overlaps(item, other))
     .sort((a, b) => Number(b.programme === item.programme) - Number(a.programme === item.programme))
     .slice(0, 3);
   const family = !!d.family;
