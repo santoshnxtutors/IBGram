@@ -74,7 +74,7 @@ describe("the first time through", () => {
     expect(await screen.findByRole("button", { name: "Microphone on" }, SLOW)).toBeInTheDocument();
     // The word is the state, as on the bar's Mute and Unmute: "off, not pressed" read as a double negative.
     expect(screen.getByRole("button", { name: "Camera off" })).not.toHaveAttribute("aria-pressed");
-    expect(onDevices).toHaveBeenLastCalledWith({ cameraId: "cam-1", microphoneId: "mic-1", micOn: true, camOn: false, video: true });
+    await waitFor(() => expect(onDevices).toHaveBeenLastCalledWith({ cameraId: "cam-1", microphoneId: "mic-1", micOn: true, camOn: false, video: true }));
     expect(screen.getByRole("meter", { name: "Microphone level" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Your camera")).toBeNull();
     expect(cameras().map((one) => one.track.readyState)).toEqual(["ended"]);
@@ -98,7 +98,7 @@ describe("the first time through", () => {
 
     expect(await screen.findByRole("button", { name: "Go in" }, SLOW)).toBeEnabled();
     expect(screen.queryByText("How you go in")).toBeNull();
-    expect(onDevices).toHaveBeenLastCalledWith(expect.objectContaining({ micOn: false, camOn: false }));
+    await waitFor(() => expect(onDevices).toHaveBeenLastCalledWith(expect.objectContaining({ micOn: false, camOn: false })));
   });
 
   it("starts a parent sitting in neither heard nor seen, until they choose it", async () => {
@@ -107,7 +107,7 @@ describe("the first time through", () => {
 
     expect(await screen.findByRole("button", { name: "Microphone off" }, SLOW)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Camera off" })).toBeInTheDocument();
-    expect(onDevices).toHaveBeenLastCalledWith(expect.objectContaining({ micOn: false, camOn: false }));
+    await waitFor(() => expect(onDevices).toHaveBeenLastCalledWith(expect.objectContaining({ micOn: false, camOn: false })));
 
     // Chosen once, it is what this browser goes in with next time.
     fireEvent.click(screen.getByRole("button", { name: "Microphone off" }));
@@ -171,7 +171,7 @@ describe("the choice, remembered", () => {
     expect(await screen.findByRole("button", { name: "Microphone off" }, SLOW)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Camera on" })).toBeInTheDocument();
     expect(screen.queryByRole("meter")).toBeNull();
-    expect(onDevices).toHaveBeenLastCalledWith(expect.objectContaining({ micOn: false, camOn: true }));
+    await waitFor(() => expect(onDevices).toHaveBeenLastCalledWith(expect.objectContaining({ micOn: false, camOn: true })));
 
     fireEvent.click(screen.getByRole("button", { name: "Microphone off" }));
     expect(localStorage.getItem("ibgram.studio.micOn")).toBe("on");
