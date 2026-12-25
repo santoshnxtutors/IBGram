@@ -15,12 +15,15 @@ import { Booklet, ResourceCard, toCard } from "@/components/resources/Booklet";
 import { PriceTag } from "@/components/resources/Catalogue";
 import { ResourceFaq } from "@/components/resources/Faq";
 import { Rich } from "@/components/resources/Rich";
+import { TopicsCovered } from "@/components/resources/TopicsCovered";
 import { catalogueItem, listCatalogue } from "@/lib/resources/catalogue";
 import { offPerLearner, plansFor, type PlanKey } from "@/lib/resources/license-plans";
 import { accessLine, accessSpan, choicesOf, effectivePrice, endOfDay, shelfOf, shelfTitle, yearOptionsOf } from "@/lib/resources/offer";
 import { currencyOptions, offeredPricesFor } from "@/lib/resources/pricing";
 import { dpCourseOf } from "@/lib/resources/programme";
 import { plainText, renderRich } from "@/lib/resources/rich";
+import { topicsCoveredFor } from "@/lib/resources/topics-covered-data";
+import { trialLimitsOf } from "@/lib/resources/trial";
 import { KIND_LABEL, isDp, kindLabelOf, standsAlone, type CatalogueItem } from "@/lib/resources/types";
 import { resolveMetaDescription } from "@/lib/seo/meta-description";
 import { resolvePageTitle } from "@/lib/seo/page-title";
@@ -100,6 +103,9 @@ export default async function ResourcePage({ params }: Props) {
   ]);
   const prices = pricesBySlug[item.slug] ?? {};
   const d = item.details;
+  // The syllabus this product opens, by topic, with real question counts (names and numbers only).
+  const topics = await topicsCoveredFor(item, all);
+  const topicsNote = d.trial ? `The 7-day trial opens these topics, up to ${trialLimitsOf(d.trial).maxQuestions} questions in all; the full course opens every one.` : null;
   const url = absoluteUrl(`/resources/${item.slug}/`);
   // What a product covers, as programme:subject keys; a pass covers everything.
   const coverOf = (p: typeof item): string[] | "all" =>
@@ -429,6 +435,8 @@ export default async function ResourcePage({ params }: Props) {
                 ))}
               </ul>
             )}
+
+            <TopicsCovered data={topics} note={topicsNote} />
 
             {/* A real sequence (type, server marks, tick the scheme), so the steps are numbered. */}
             <div className="mt-9 rounded-[1.25rem] border border-border bg-background p-5 sm:p-6">
