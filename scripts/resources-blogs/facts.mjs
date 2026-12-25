@@ -76,7 +76,7 @@ function scope(p) {
   const qs = (questions.get(pool?.slug) ?? []).filter((q) =>
     q.mock ? mockKeys.has(q.mock) : (!q.topic || topicKeys.has(q.topic)) && !(standard && q.extended),
   );
-  return { pool, topics, mocks, qs, skills: c.skills ?? [] };
+  return { pool, topics, mocks, qs, skills: c.skills ?? [], standard };
 }
 
 const facts = [];
@@ -109,7 +109,7 @@ for (const p of ordered) {
     criteria: tally(qs, (q) => q.criteria).map(([k, n]) => `${k} ${floor(n)}`),
     answerTypes: tally(qs, (q) => q.kinds).map(([k]) => k),
     calculator: qs.length ? `${Math.round((qs.filter((q) => q.calculator).length / qs.length) * 100)}% of questions allow a calculator` : null,
-    topics: (own?.topics ?? []).map((t) => ({ branch: t.branch, title: t.title, year: t.year ?? null, extendedOnly: !!t.extended, keyIdeas: t.keyIdeas ?? null, subtopics: (t.subtopics ?? []).map((s) => s.title) })),
+    topics: (own?.topics ?? []).map((t) => ({ branch: t.branch, title: t.title, year: t.year ?? null, extendedOnly: !!t.extended, keyIdeas: t.keyIdeas ?? null, subtopics: (t.subtopics ?? []).filter((s) => !(own.standard && s.extended === true)).map((s) => s.title) })),
     skills: (own?.skills ?? []).map((s) => ({ title: s.title, subs: (s.subs ?? []).map((x) => x.title) })),
     mocks: (own?.mocks ?? []).map((m) => ({ title: m.title, year: m.year ?? null, minutes: m.minutes ?? null, levelUp: !!m.elite, summary: m.summary ?? null })),
     otherContent: own && p.content ? Object.keys(p.content).filter((k) => !["branches", "skills", "mocks"].includes(k)) : [],

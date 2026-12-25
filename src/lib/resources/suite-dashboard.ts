@@ -6,7 +6,7 @@ import { addTally, ladderState, levelFor, masteryOf, type RungState } from "./ma
 import { dpCourseOf, labelsFor, paperOfMock, type CourseLabels, type DpCourse } from "./programme";
 import { outlineOf } from "./questions";
 import type { OpenSuite } from "./suite";
-import { inTier, inYears, mockInTier, topicsOf, type SuiteYear } from "./suite-tree";
+import { inTier, inYears, mockInTier, subtopicsInTier, topicsOf, type SuiteYear } from "./suite-tree";
 import { profileFor } from "./subjects";
 import { ANGLES, PAPERS, isDp, type PaperKey, type Tally } from "./types";
 
@@ -77,7 +77,7 @@ export type Dashboard = {
   /** DP maths: AA or AI (the calculator rule on Paper 1 follows it); null otherwise. */
   course: DpCourse | null;
   years: number[];
-  /** false: Standard holder (Extended-only topics, questions and mocks are hidden). */
+  /** false: Standard holder (Extended-only topics, sub-topics, questions and mocks are hidden). */
   extended: boolean;
   family: OpenSuite["family"];
   until: string | null;
@@ -141,7 +141,8 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
         mastered: m.mastered,
       };
     };
-    const subtopics = ref.topic.subtopics.map((sub) => {
+    // Standard / SL holders do not see Extended-only / HL-only sub-topics (or ultras) of a shared topic.
+    const subtopics = subtopicsInTier(ref.topic.subtopics, open.extended).map((sub) => {
       const inSub = masteryQs.filter((q) => q.section === sub.slug || q.section?.startsWith(`${sub.slug}/`));
       return {
         ...area(sub.slug, sub.title, "sub", inSub),

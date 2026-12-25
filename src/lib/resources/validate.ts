@@ -4,7 +4,7 @@ import { balanceProblem, ChemError, parseChem } from "./chem";
 import { diagramErrors, hasDiagram } from "./diagram";
 import { asExpression, normaliseMaths, schemeItems, valueOf, withoutConstant } from "./marking";
 import { texErrors } from "./rich";
-import { findTopic, readSuite, skillLeavesOf, topicsOf, type SuiteContent } from "./suite-tree";
+import { findTopic, readSuite, sectionExtended, skillLeavesOf, topicsOf, type SuiteContent } from "./suite-tree";
 import { offerDetailErrors } from "./offer";
 import { isPattern } from "./patterns";
 import { ANGLES, INTENTS, PAPERS, QUESTION_MODES, RESOURCE_KINDS, isDp, type Check, type Part, type ProductDetails } from "./types";
@@ -424,6 +424,27 @@ export function suiteTreeErrors(suite: SuiteContent, programme: string | null | 
   return errors;
 }
 
+/**
+ * `extended` on a sub-topic or an ultra is true or false. Checked on the raw
+ * content: readSuite reads anything but `true` as false.
+ */
+export function subtopicFlagErrors(content: unknown): string[] {
+  const errors: string[] = [];
+  const list = (v: unknown) => (Array.isArray(v) ? v : []) as (Record<string, unknown> | null)[];
+  const c = (content && typeof content === "object" ? content : {}) as Record<string, unknown>;
+  const bad = (v: unknown) => v !== undefined && typeof v !== "boolean";
+  for (const b of list(c.branches)) {
+    for (const t of list(b?.topics)) {
+      for (const s of list(t?.subtopics)) {
+        const where = `${String(b?.slug)}/${String(t?.slug)} › ${String(s?.slug)}`;
+        if (bad(s?.extended)) errors.push(`sub-topic ${where}: extended is true or false`);
+        for (const u of list(s?.ultras)) if (bad(u?.extended)) errors.push(`ultra ${where}/${String(u?.slug)}: extended is true or false`);
+      }
+    }
+  }
+  return errors;
+}
+
 /** Coverage a suite should reach; short of it is a warning, so content can grow topic by topic. */
 function suiteCoverage(questions: ImportQuestion[], suite: SuiteContent): string[] {
   const warnings: string[] = [];
@@ -443,6 +464,12 @@ function suiteCoverage(questions: ImportQuestion[], suite: SuiteContent): string
       const angles = new Set(here.filter((q) => q.mode === "mastery" && q.section === area).map((q) => q.angle));
       const missing = ANGLES.filter((a) => !angles.has(a.key)).map((a) => a.key);
       if (missing.length) warnings.push(`${topic} › ${area}: mastery is missing ${missing.join(", ")}`);
+    }
+    // An Extended-only (HL-only) sub-topic hides from Standard (SL) holders' outline; its questions should hide too.
+    const ref = findTopic(suite, topic);
+    if (ref && !ref.topic.extended) {
+      const open = here.filter((q) => q.mode === "mastery" && q.extended !== true && sectionExtended(ref.topic, q.section));
+      if (open.length) warnings.push(`${topic}: ${open.length} mastery question${open.length === 1 ? " is" : "s are"} in an Extended-only sub-topic but not marked extended`);
     }
   }
   for (const mock of suite.mocks) {
@@ -527,6 +554,7 @@ export function validateImport(input: unknown, context: { suite?: SuiteContent; 
       const paths = topicsOf(suite).map((t) => t.path);
       if (new Set(paths).size !== paths.length) errors.push("two topics share a path in the content tree");
       errors.push(...suiteTreeErrors(suite, p.programme));
+      errors.push(...subtopicFlagErrors(p.content));
     }
   }
   for (const q of questions) {
