@@ -28,9 +28,10 @@ export type ImportOutcome = Validation & {
 /**
  * The selling fields of `details` (upgrades, exam pass date, trial, credits, launch price, Family
  * Pass, course choices, and what a non-bundle includes) belong to /admin/resources like the price:
- * a re-import whose file leaves one out keeps the one already set.
+ * a re-import whose file leaves one out keeps the one already set. So does `reveal` (the "try first,
+ * then see" settings), so a re-import never silently drops its `enabled: false` switch.
  */
-const SELLING = ["upgradeFrom", "accessUntil", "trial", "creditFrom", "launch", "family", "choice", "includes"] as const;
+const SELLING = ["upgradeFrom", "accessUntil", "trial", "creditFrom", "launch", "family", "choice", "includes", "reveal"] as const;
 export function keepSelling(stored: unknown, incoming: ProductDetails | undefined): ProductDetails {
   const next: ProductDetails = { ...(incoming ?? {}) };
   const had = (stored && typeof stored === "object" ? stored : {}) as ProductDetails;

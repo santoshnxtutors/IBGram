@@ -26,7 +26,7 @@ export type OpenSuite = {
   /** The product in the URL. */
   product: { id: string; slug: string; kind: string; title: string; status: string; details: ProductDetails; programme: string; code: string | null };
   /** The product that holds the questions and the tree (itself, for a combo). */
-  pool: { id: string; slug: string; title: string; subject: string | null; programme: string; code: string | null };
+  pool: { id: string; slug: string; title: string; subject: string | null; programme: string; code: string | null; details?: ProductDetails };
   suite: SuiteContent;
   /** Years this student may open (MYP 4–5, DP 1–2), sorted; empty means locked. */
   years: number[];
@@ -88,7 +88,7 @@ export async function openSuite(userId: string | null, slug: string): Promise<Op
 
   return {
     product: { ...product, details: (product.details ?? {}) as ProductDetails },
-    pool: { id: pool.id, slug: pool.slug, title: pool.title, subject: pool.subject, programme: pool.programme, code: pool.code },
+    pool: { id: pool.id, slug: pool.slug, title: pool.title, subject: pool.subject, programme: pool.programme, code: pool.code, details: (pool.details ?? {}) as ProductDetails },
     suite: readSuite(pool.content),
     years: [...years].sort(),
     extended,

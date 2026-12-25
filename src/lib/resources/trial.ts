@@ -24,7 +24,11 @@ export const TRIAL_DEFAULTS: TrialLimits = {
   perTopic: 5,
   /** Distinct questions opened in one India day (IST). */
   perDay: 40,
-  /** Worked solutions and mark schemes shown, always after an answer is checked or a set handed in. */
+  /**
+   * Questions whose worked solution was opened. Under "try first, then see" (reveal.ts) one counts only when a
+   * full worked solution is opened ("Show worked solution", "Show full solution", give-up), never for mark-scheme
+   * lines; with `details.reveal.enabled: false`, every checked question counts, as before.
+   */
   maxSolutions: 60,
   /** Mock papers the trial may open: the student picks which. */
   mocks: 1,

@@ -317,6 +317,12 @@ export type ProductDetails = {
    * `limits` overrides any of the trial's caps (trial.ts TRIAL_DEFAULTS): `{ "maxQuestions": 200, "mocks": 2 }`.
    */
   trial?: { course: string; limits?: Partial<import("./trial").TrialLimits> };
+  /**
+   * "Try first, then see" in practice (reveal.ts REVEAL_DEFAULTS), on a suite or its pool (the suite's own wins):
+   * `{ "retries": 1, "minSecondsPerMark": 15, "window": 30, "weakShare": 0.8, "cooldownSeconds": 20, "enabled": true }`.
+   * `enabled: false` shows everything after Check, as before.
+   */
+  reveal?: Partial<import("./reveal").RevealSettings>;
   /** Credit at checkout: a PAID order of `slug` within `withinDays` of its payment takes what was paid off this price. Never on licences. */
   creditFrom?: { slug: string; withinDays: number }[];
   /** A launch price: until the end of `until` ("YYYY-MM-DD", India time) every price, credit and seat quote uses `priceUsd`. */

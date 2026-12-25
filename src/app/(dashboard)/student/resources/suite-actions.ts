@@ -13,6 +13,24 @@ import { findTopic, inTier, inYears } from "@/lib/resources/suite-tree";
 import { ANGLES, isDp, PAPERS, type Answers, type Question, type QuestionResult, type Ticks } from "@/lib/resources/types";
 import { questionLimit, TOO_FAST } from "@/lib/resources/abuse";
 import { onlyOpened, openMock, serveQuestions, solutionsAllowed, trialOf, trialSetLimit, usageOf, withheld, type TrialScope } from "@/lib/resources/trial-gate";
+import { REVEAL_COPY } from "@/lib/resources/reveal";
+import {
+  cleanPaper,
+  keepFirstParts,
+  markServed,
+  openTicks,
+  revealCheck,
+  revealFull,
+  revealGiveUp,
+  revealLimit,
+  revealOf,
+  revealSet,
+  revealStateOf,
+  revealStuck,
+  revealViews,
+  type RevealMove,
+  type RevealScope,
+} from "@/lib/resources/reveal-gate";
 
 /**
  * Everything a student does inside a suite (one subject, four banks). Each
@@ -25,10 +43,15 @@ import { onlyOpened, openMock, serveQuestions, solutionsAllowed, trialOf, trialS
  * only what the trial may open, show or start. Full holders, tutors and staff
  * get `trial: null` and nothing changes for them.
  *
+ * A student practising (bank, Paper 3, rungs, mastery) also gets `reveal`
+ * (reveal-gate.ts, "try first, then see"): each part shows only what its stage
+ * allows, and the rest never leaves the server. `reveal: null` (tutors,
+ * teachers, staff, or `details.reveal.enabled: false`) is today's behaviour.
+ *
  * `{ ok: true, … }` or `{ ok: false, error }`, never a throw.
  */
 
-type SuiteGate = { ok: true; userId: string; open: OpenSuite; trial: TrialScope | null } | { ok: false; error: string; locked?: boolean };
+type SuiteGate = { ok: true; userId: string; open: OpenSuite; trial: TrialScope | null; reveal: RevealScope | null } | { ok: false; error: string; locked?: boolean };
 
 /**
  * `serves`: the call sends a set of questions to the browser, so it counts against the hourly ceiling that stops the bank being copied out
@@ -43,7 +66,8 @@ async function gate(slug: unknown, serves = false, withTrial = serves): Promise<
   if (open.years.length === 0) return { ok: false, error: "Your access to this course has ended.", locked: true };
   const trial = withTrial ? await trialOf(user, open) : null;
   if (serves && (await (trial ? trialSetLimit(trial.limits.setsPerHour) : questionLimit)(user.id))) return { ok: false, error: TOO_FAST };
-  return { ok: true, userId: user.id, open, trial };
+  const reveal = withTrial ? await revealOf(user, open) : null;
+  return { ok: true, userId: user.id, open, trial, reveal };
 }
 
 /** Marked results for the browser: a trial past its share of solutions gets its marks without them. */
@@ -89,31 +113,91 @@ const cleanTopic = (open: OpenSuite, topic: unknown) => {
 };
 
 /** One question, checked on its own: question bank, an open rung, a mastery question. */
+/** One practice question the student may check or open: in their course, sent to a trial, on an open rung. */
+async function practiceQuestion(g: Extract<SuiteGate, { ok: true }>, questionId: string) {
+  const [q] = await questionsOf(g.open.pool.id, { ids: [String(questionId)], years: g.open.years, extended: g.open.extended });
+  if (!q || q.mode === "puzzle" || q.mode === "paper") return { ok: false as const, error: "That question is not in your course." };
+  // A trial checks only questions it was sent.
+  if (g.trial && (await onlyOpened(g.userId, g.trial, [q])).length === 0) return { ok: false as const, error: g.trial.message, trial: true };
+  if (q.mode === "ladder") {
+    const ladder = await topicLadder(g.userId, g.open.pool.id, q.topic ?? "");
+    if (!ladder.find((r) => r.rung === q.rung)?.open) {
+      return { ok: false as const, error: `Rung ${q.rung} opens when you score 80% on rung ${(q.rung ?? 1) - 1}.` };
+    }
+  }
+  return { ok: true as const, q };
+}
+
+/** The view of one question after a reveal move, the bank's counted marks kept, and any fair-use words. */
+async function afterMove(g: Extract<SuiteGate, { ok: true }> & { reveal: RevealScope }, q: Question, out: RevealMove) {
+  if (q.mode === "bank" && out.counted) await keepFirstParts(g.userId, q.id, out.memo, out.result.max);
+  const [view] = await revealViews(g.reveal, g.trial, [out.result], [q], { [q.id]: out.memo });
+  return { ok: true as const, result: view, notice: out.refused?.message ?? null };
+}
+
+/**
+ * One question, checked on its own: question bank, an open rung, a mastery question. Under the
+ * reveal rule only attempted parts are marked, and `paper` lists self-marked parts done on paper.
+ */
 export async function checkSuiteQuestionAction(
   slug: string,
   questionId: string,
   answers: Record<string, string>,
   ticks?: Record<string, number[]>,
+  paper?: string[],
 ) {
   try {
     const g = await gate(slug, false, true);
     if (!g.ok) return g;
-    const [q] = await questionsOf(g.open.pool.id, { ids: [String(questionId)], years: g.open.years, extended: g.open.extended });
-    if (!q || q.mode === "puzzle" || q.mode === "paper") return { ok: false as const, error: "That question is not in your course." };
-    // A trial checks only questions it was sent.
-    if (g.trial && (await onlyOpened(g.userId, g.trial, [q])).length === 0) return { ok: false as const, error: g.trial.message, trial: true };
-    if (q.mode === "ladder") {
-      const ladder = await topicLadder(g.userId, g.open.pool.id, q.topic ?? "");
-      if (!ladder.find((r) => r.rung === q.rung)?.open) {
-        return { ok: false as const, error: `Rung ${q.rung} opens when you score 80% on rung ${(q.rung ?? 1) - 1}.` };
-      }
-    }
+    const found = await practiceQuestion(g, questionId);
+    if (!found.ok) return found;
+    const { q } = found;
     const clean = cleanAnswers({ [q.id]: answers }, [q])[q.id];
     const ticked = cleanTicks({ [q.id]: ticks }, [q])[q.id];
+    if (g.reveal) {
+      const reveal = g.reveal;
+      const out = await revealCheck(reveal, q, { answers: clean, ticks: ticked }, cleanPaper(paper, q));
+      return await afterMove({ ...g, reveal }, q, out);
+    }
     const result = markQuestion(q, clean, ticked);
     if (q.mode === "bank") await keepFirst(g.userId, { questionId: q.id, got: result.got, max: result.max });
     const [view] = await viewResults(g, [result], [q]);
-    return { ok: true as const, result: view };
+    return { ok: true as const, result: view, notice: null };
+  } catch (error) {
+    return failed(error);
+  }
+}
+
+/**
+ * "I'm stuck" (the method step), "Show full solution" / "Show worked solution" (the whole part), or
+ * "I give up on this question" (mastery: every shut part in full). Students under the reveal rule
+ * only; everyone else already sees everything after Check.
+ */
+export async function revealSuitePartAction(
+  slug: string,
+  questionId: string,
+  input: { part?: string; how: "stuck" | "full" | "give-up"; answers?: Record<string, string>; ticks?: Record<string, number[]> },
+) {
+  try {
+    const g = await gate(slug, false, true);
+    if (!g.ok) return g;
+    if (!g.reveal) return { ok: false as const, error: "Everything is already open to you after Check." };
+    if (await revealLimit(g.userId)) return { ok: false as const, error: TOO_FAST };
+    const found = await practiceQuestion(g, questionId);
+    if (!found.ok) return found;
+    const { q } = found;
+    const reveal = g.reveal;
+    const how = input?.how;
+    const label = typeof input?.part === "string" ? input.part : "";
+    if (how !== "give-up" && !q.parts.some((p) => p.label === label)) return { ok: false as const, error: "That part is not in this question." };
+    if (how === "give-up" && q.mode !== "mastery") return { ok: false as const, error: "Use I'm stuck on the part you want to open." };
+    if (how !== "stuck" && how !== "full" && how !== "give-up") return { ok: false as const, error: "Choose what to open." };
+    const marks = { answers: cleanAnswers({ [q.id]: input.answers }, [q])[q.id], ticks: cleanTicks({ [q.id]: input.ticks }, [q])[q.id] };
+    const out = how === "stuck" ? await revealStuck(reveal, q, marks, label) : how === "full" ? await revealFull(reveal, q, marks, label) : await revealGiveUp(reveal, q, marks);
+    if (!out.ok) {
+      return { ok: false as const, error: how === "stuck" ? `Answer this part and check it first, or use ${REVEAL_COPY.giveUp}.` : "Check this part first." };
+    }
+    return await afterMove({ ...g, reveal }, q, out);
   } catch (error) {
     return failed(error);
   }
@@ -133,7 +217,8 @@ export async function rungQuestionsAction(slug: string, topic: string, rung: num
     }
     const share = await trialShare(g, await questionsOf(g.open.pool.id, { mode: "ladder", topic: path, rung, years: g.open.years, extended: g.open.extended }));
     if (!share.ok) return share;
-    return { ok: true as const, questions: share.questions.map(toView), ladder, notice: noticeOf(g, share.blocked) };
+    if (g.reveal) await markServed(g.reveal, share.questions.map((q) => q.id));
+    return { ok: true as const, questions: share.questions.map(toView), ladder, notice: noticeOf(g, share.blocked), reveal: !!g.reveal };
   } catch (error) {
     return failed(error);
   }
@@ -204,8 +289,9 @@ export async function masterySetAction(slug: string, input: { picks?: MasteryPic
     questions.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
     const share = await trialShare(g, questions);
     if (!share.ok) return share;
+    if (g.reveal) await markServed(g.reveal, share.questions.map((q) => q.id));
     // Questions the trial could not open are dropped from the set, and the learner is told why.
-    return { ok: true as const, questions: share.questions.map(toView), notice: noticeOf(g, share.blocked) };
+    return { ok: true as const, questions: share.questions.map(toView), notice: noticeOf(g, share.blocked), reveal: !!g.reveal };
   } catch (error) {
     return failed(error);
   }
@@ -221,6 +307,8 @@ type SetInput = {
   answers: Answers;
   ticks?: Ticks;
   startedAt?: number;
+  /** Self-marked parts done on paper: question id -> part labels (reveal rule only). */
+  paper?: Record<string, string[]>;
 };
 
 /** A whole practice rung or mastery set: mark, save the attempt and the best marks. */
@@ -258,7 +346,12 @@ export async function submitSuiteSetAction(input: SetInput) {
     if (questions.length === 0) return { ok: false as const, error: "There are no questions here yet." };
 
     const answers = cleanAnswers(input.answers, questions);
-    const ticks = cleanTicks(input.ticks, questions);
+    let ticks = cleanTicks(input.ticks, questions);
+    // Under the reveal rule a line can be ticked only on a part already open: nothing is seen before hand-in.
+    if (g.reveal) {
+      const state = await revealStateOf(g.reveal);
+      ticks = Object.fromEntries(questions.map((q) => [q.id, openTicks(ticks[q.id], state.q[q.id])]));
+    }
     const marked = markSet(questions, answers, ticks);
     const now = Date.now();
     const started =
@@ -284,13 +377,24 @@ export async function submitSuiteSetAction(input: SetInput) {
       return row;
     });
 
+    let results: ViewResult[];
+    let notice: string | null = null;
+    if (g.reveal) {
+      const paper = Object.fromEntries(questions.map((q) => [q.id, cleanPaper(input.paper?.[q.id], q)]));
+      const out = await revealSet(g.reveal, questions, marked.results, paper);
+      results = await revealViews(g.reveal, g.trial, marked.results, questions, out.memos);
+      notice = out.refused?.message ?? null;
+    } else {
+      results = await viewResults(g, marked.results, questions);
+    }
     return {
       ok: true as const,
       attemptId: attempt.id,
       score: marked.score,
       max: marked.max,
       byCriterion: marked.byCriterion,
-      results: await viewResults(g, marked.results, questions),
+      results,
+      notice,
       ladder: input.kind === "rung" && topic ? await topicLadder(userId, open.pool.id, topic) : null,
     };
   } catch (error) {
@@ -392,6 +496,7 @@ export async function bankQuestionsAction(slug: string, topic: string, paper?: s
     const share = await trialShare(g, questions, true);
     if (!share.ok) return share;
     questions = share.questions;
+    if (g.reveal) await markServed(g.reveal, questions.map((q) => q.id));
     const marks = await prisma.resMark.findMany({
       where: { userId: g.userId, questionId: { in: questions.map((q) => q.id) } },
       select: { questionId: true, best: true, max: true },
@@ -402,6 +507,7 @@ export async function bankQuestionsAction(slug: string, topic: string, paper?: s
       marks: Object.fromEntries(marks.map((m) => [m.questionId, { best: m.best, max: m.max }])),
       // Some of this topic stayed closed: the trial's share of it is used up.
       notice: noticeOf(g, share.blocked),
+      reveal: !!g.reveal,
     };
   } catch (error) {
     return failed(error);

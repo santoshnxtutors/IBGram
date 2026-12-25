@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { Check, Flag, Lightbulb, Loader2, Minus, X } from "lucide-react";
 
 import type { ViewPartResult, ViewQuestion, ViewResult } from "@/lib/resources/questions";
+import { hasReveal, isRevealed, REVEAL_COPY, type RevealStage } from "@/lib/resources/reveal";
 
 import { formatChemInput } from "@/lib/resources/chem";
 
@@ -16,6 +17,11 @@ import { Rich } from "./Rich";
  * marks in square brackets on the right, an answer box under each part. After
  * marking, each part shows the mark, the answer, the mark scheme (with the
  * lines this student may tick for themselves) and the worked solution.
+ *
+ * Under "try first, then see" (reveal.ts) a result carries a stage per part:
+ * an untried part stays open, a wrong one says "Not yet" and stays open for
+ * one more try, and the scheme and solution show only as far as the server
+ * sent them. A result without stages shows everything, as always.
  *
  * Holds no state: the runner and the bank own answers, ticks and results.
  */
@@ -178,18 +184,27 @@ function TextPart({
   );
 }
 
+const linkButton =
+  "inline-flex items-center gap-1.5 rounded-[var(--ac-radius-sm)] border px-3 py-1.5 text-[13px] font-bold transition-colors hover:bg-[var(--ac-surface-2)] disabled:cursor-not-allowed disabled:opacity-55";
+
 function PartOutcome({
   r,
   ticked,
   onTick,
   options,
+  onShow,
+  busy = false,
 }: {
   r: ViewPartResult;
   ticked: number[];
   onTick?: (index: number, on: boolean) => void;
   /** A multiple-choice part's options: the answer is stored as the option's index, shown as its letter. */
   options?: string[];
+  /** Reveal rule: open the whole part ("Show worked solution" / "Show full solution"). */
+  onShow?: () => void;
+  busy?: boolean;
 }) {
+  const stage: RevealStage | null = r.reveal?.stage ?? null;
   const choice = options && /^\d+$/.test(r.given.trim()) ? Number(r.given.trim()) : null;
   const full = r.got >= r.max;
   const tone = r.kind === "self" && r.got === 0 ? "plain" : full ? "ok" : r.got > 0 ? "warn" : "danger";
@@ -232,6 +247,11 @@ function PartOutcome({
           </p>
         )}
         {r.note && <p style={{ color: "var(--ac-warn)" }}>{r.note}</p>}
+        {r.reveal?.route === "correct" && r.reveal.counted !== undefined && (
+          <p style={{ color: "var(--ac-ink-2)" }}>
+            Right on your second try · first try counted: {r.reveal.counted}/{r.max}
+          </p>
+        )}
         {r.expectedHtml && (
           <p className="flex flex-wrap items-baseline gap-x-1.5">
             <span className="font-semibold" style={{ color: "var(--ac-ink)" }}>
@@ -243,19 +263,22 @@ function PartOutcome({
         {r.scheme.length > 0 && (
           <div>
             <p className="mb-1.5 text-xs font-bold uppercase tracking-[0.08em]" style={{ color: "var(--ac-ink-3)" }}>
-              Mark scheme{canTick ? " · tick the lines you earned" : ""}
+              {stage === "method" ? "Mark scheme · the first step" : "Mark scheme"}
+              {canTick ? " · tick the lines you earned" : ""}
             </p>
             <ul className="space-y-1.5">
               {r.scheme.map((item, i) => {
-                const claim = r.claimable[i];
-                const on = ticked.includes(i);
+                // A line sent on its own keeps its place in the full scheme, so a tick names the right line.
+                const at = item.index ?? i;
+                const claim = r.claimable[at];
+                const on = ticked.includes(at);
                 return (
-                  <li key={i} className="flex items-start gap-2.5">
+                  <li key={at} className="flex items-start gap-2.5">
                     {claim && onTick ? (
                       <input
                         type="checkbox"
                         checked={on}
-                        onChange={(event) => onTick(i, event.target.checked)}
+                        onChange={(event) => onTick(at, event.target.checked)}
                         aria-label={`I earned ${item.code}: ${item.text}`}
                         className="mt-0.5 size-4 shrink-0 accent-[var(--ac-navy-500)]"
                       />
@@ -272,13 +295,43 @@ function PartOutcome({
             </ul>
           </div>
         )}
-        <details open={!full} className="group">
-          <summary className="cursor-pointer select-none text-sm font-bold" style={{ color: "var(--ac-navy-500)" }}>
-            Worked solution
-          </summary>
-          <Rich html={r.solutionHtml} className="rs-protect mt-2 border-l-2 pl-3.5" />
-        </details>
+        {stage === "method" || stage === "scheme" ? (
+          onShow && (
+            <button type="button" onClick={onShow} disabled={busy} className={linkButton} style={{ borderColor: "var(--ac-line-strong)", color: "var(--ac-navy-500)" }}>
+              {busy && <Loader2 aria-hidden className="size-3.5 animate-spin" />}
+              {stage === "method" ? REVEAL_COPY.full : REVEAL_COPY.worked}
+            </button>
+          )
+        ) : r.reveal?.withheld ? (
+          <Rich html={r.solutionHtml} className="mt-2" />
+        ) : (
+          <details open={!full || stage === "full"} className="group">
+            <summary className="cursor-pointer select-none text-sm font-bold" style={{ color: "var(--ac-navy-500)" }}>
+              Worked solution
+            </summary>
+            <Rich html={r.solutionHtml} className="rs-protect mt-2 border-l-2 pl-3.5" />
+          </details>
+        )}
       </div>
+    </div>
+  );
+}
+
+/** A part tried and not yet right, or held back in fair-use mode: what to do next, the hint, and nothing more. */
+function NotYet({ r, hint, held }: { r: ViewPartResult; hint: string | null; held: boolean }) {
+  return (
+    <div className="rs-rise mt-3 rounded-[var(--ac-radius-sm)] border px-3.5 py-2.5 text-[14px]" style={{ borderColor: "var(--ac-line)", background: "var(--ac-warn-50)" }}>
+      <p className="inline-flex items-center gap-1.5 font-bold" style={{ color: "var(--ac-warn)" }}>
+        <Minus aria-hidden className="size-4" />
+        {held ? "Not yet" : REVEAL_COPY.notYet}
+      </p>
+      {r.note && <p className="mt-1" style={{ color: "var(--ac-ink-2)" }}>{r.note}</p>}
+      {held && <p className="mt-1" style={{ color: "var(--ac-ink-2)" }}>{REVEAL_COPY.fairUse}</p>}
+      {hint && (
+        <p className="mt-1.5 flex items-start gap-1.5" style={{ color: "var(--ac-ink-2)" }}>
+          <Lightbulb aria-hidden className="mt-0.5 size-3.5 shrink-0" /> {hint}
+        </p>
+      )}
     </div>
   );
 }
@@ -300,6 +353,14 @@ export function QuestionCard({
   aside,
   reportSlug,
   showCode = false,
+  reveal = false,
+  paper,
+  onPaper,
+  onStuck,
+  onShowSolution,
+  onGiveUp,
+  revealing = null,
+  note = null,
 }: {
   q: ViewQuestion;
   number: number | string;
@@ -320,9 +381,32 @@ export function QuestionCard({
   reportSlug?: string;
   /** Show the question's internal code ("DAA-W15-M-05"): admin views only, never to students. */
   showCode?: boolean;
+  /** "Try first, then see" is on for this learner (the server said so when it sent the questions). */
+  reveal?: boolean;
+  /** Self-marked parts the student did on paper. */
+  paper?: Record<string, boolean>;
+  onPaper?: (label: string, on: boolean) => void;
+  /** "I'm stuck" on a part; leave out where it is not offered (a set before hand-in). */
+  onStuck?: (label: string) => void;
+  /** "Show worked solution" / "Show full solution" on an opened part. */
+  onShowSolution?: (label: string) => void;
+  /** Mastery: "I give up on this question". */
+  onGiveUp?: () => void;
+  /** The part label (or "give-up") whose reveal is on its way. */
+  revealing?: string | null;
+  /** Calm words from the server, such as the fair-use note. */
+  note?: string | null;
 }) {
   const solo = q.parts.length === 1;
+  const staged = hasReveal(result);
+  const stageOf = (label: string): RevealStage | null => result?.parts.find((p) => p.label === label)?.reveal?.stage ?? null;
+  const shut = (label: string) => !isRevealed(stageOf(label) ?? "open");
+  // What a Check would mark now: parts with an answer (or done on paper) that are not open yet.
+  const ready = q.parts.filter((p) => (!staged || shut(p.label)) && ((answers[p.label] ?? "").trim() || (p.kind === "self" && paper?.[p.label]))).length;
   const answered = q.parts.filter((p) => (answers[p.label] ?? "").trim()).length;
+  const canCheck = onCheck && (!result || (staged && q.parts.some((p) => shut(p.label))));
+  const allOpen = staged && q.parts.every((p) => !shut(p.label));
+  const smallButton = { borderColor: "var(--ac-line-strong)", color: "var(--ac-ink-2)" };
 
   return (
     <article
@@ -341,12 +425,12 @@ export function QuestionCard({
           </span>
         </h3>
         <span className="ml-auto flex shrink-0 items-center gap-2">
-          {result && (
+          {result && (!staged || allOpen) && (
             <span className="font-mono text-sm font-bold tabular-nums" style={{ color: "var(--ac-ink)" }}>
               {result.got}/{result.max}
             </span>
           )}
-          {!result && (
+          {(!result || (staged && !allOpen)) && (
             <span className="font-mono text-[13px] font-semibold tabular-nums" style={{ color: "var(--ac-ink-3)" }}>
               [{q.marks} {q.marks === 1 ? "mark" : "marks"}]
             </span>
@@ -374,6 +458,9 @@ export function QuestionCard({
             const label = solo ? `question ${number}` : `question ${number} part (${part.label})`;
             const inputId = `a-${q.id}-${part.label}`;
             const outcome = result?.parts.find((p) => p.label === part.label);
+            const stage = outcome?.reveal?.stage ?? null;
+            const partOpen = !outcome || (stage !== null && !isRevealed(stage));
+            const busy = revealing === part.label;
             return (
               <li key={part.label} className="min-w-0">
                 <div className="flex items-start gap-3">
@@ -398,10 +485,32 @@ export function QuestionCard({
                         part={part}
                         value={answers[part.label] ?? ""}
                         onChange={(value) => onAnswer(part.label, value)}
-                        locked={locked || Boolean(result)}
+                        locked={locked || (Boolean(result) && !(staged && partOpen))}
                       />
                     </div>
-                    {hints && part.hint && !result && (
+                    {outcome && (stage === "retry" || stage === "held") && <NotYet r={outcome} hint={part.hint} held={stage === "held"} />}
+                    {(reveal || staged) && partOpen && !locked && (onStuck || (part.kind === "self" && onPaper)) && (
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        {part.kind === "self" && onPaper && (
+                          <label className="inline-flex cursor-pointer items-center gap-2 text-[13px] font-semibold" style={{ color: "var(--ac-ink-2)" }}>
+                            <input
+                              type="checkbox"
+                              checked={!!paper?.[part.label]}
+                              onChange={(event) => onPaper(part.label, event.target.checked)}
+                              className="size-4 accent-[var(--ac-navy-500)]"
+                            />
+                            {REVEAL_COPY.paper}
+                          </label>
+                        )}
+                        {onStuck && (outcome ? outcome.reveal?.stuck : true) && (
+                          <button type="button" onClick={() => onStuck(part.label)} disabled={busy} className={linkButton} style={smallButton}>
+                            {busy && <Loader2 aria-hidden className="size-3.5 animate-spin" />}
+                            {REVEAL_COPY.stuck}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {hints && part.hint && (!result || (staged && stage === "open")) && (
                       <details className="mt-2">
                         <summary
                           className="inline-flex cursor-pointer select-none items-center gap-1.5 text-[13px] font-bold"
@@ -414,12 +523,14 @@ export function QuestionCard({
                         </p>
                       </details>
                     )}
-                    {outcome && (
+                    {outcome && !partOpen && (
                       <PartOutcome
                         r={outcome}
                         ticked={ticks?.[part.label] ?? []}
                         onTick={onTick ? (index, on) => onTick(part.label, index, on) : undefined}
                         options={part.kind === "mcq" ? (part.optionsHtml ?? undefined) : undefined}
+                        onShow={onShowSolution ? () => onShowSolution(part.label) : undefined}
+                        busy={busy}
                       />
                     )}
                   </div>
@@ -429,12 +540,17 @@ export function QuestionCard({
           })}
         </ol>
 
-        {onCheck && !result && (
+        {note && (
+          <p className="mt-4 rounded-[var(--ac-radius-sm)] px-3.5 py-2.5 text-[14px]" style={{ background: "var(--ac-surface-2)", color: "var(--ac-ink-2)" }}>
+            {note}
+          </p>
+        )}
+        {canCheck && (
           <div className="mt-5 flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={onCheck}
-              disabled={checking || answered === 0}
+              disabled={checking || (reveal || staged ? ready === 0 : answered === 0)}
               className="inline-flex h-11 items-center gap-2 rounded-[var(--ac-radius-sm)] px-5 text-sm font-bold transition-[filter] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-55"
               style={{ background: "var(--ac-navy-500)", color: "var(--ac-ink-on-fill)" }}
             >
@@ -442,8 +558,30 @@ export function QuestionCard({
               Check
             </button>
             <span className="text-[13px]" style={{ color: "var(--ac-ink-3)" }}>
-              {answered === 0 ? "Answer at least one part first." : "Checking shows the answer and the worked solution."}
+              {reveal || staged
+                ? ready === 0
+                  ? "Answer a part first."
+                  : REVEAL_COPY.checkHint
+                : answered === 0
+                  ? "Answer at least one part first."
+                  : "Checking shows the answer and the worked solution."}
             </span>
+          </div>
+        )}
+        {onGiveUp && result?.giveUp && (
+          <div className="mt-4">
+            <button
+              type="button"
+              onClick={() => {
+                if (window.confirm("Open the full solution to every part you have not opened yet? Those parts score 0.")) onGiveUp();
+              }}
+              disabled={revealing === "give-up"}
+              className={linkButton}
+              style={smallButton}
+            >
+              {revealing === "give-up" && <Loader2 aria-hidden className="size-3.5 animate-spin" />}
+              {REVEAL_COPY.giveUp}
+            </button>
           </div>
         )}
         {reportSlug && result && <ReportMistake slug={reportSlug} questionId={q.id} parts={q.parts.map((p) => p.label)} />}

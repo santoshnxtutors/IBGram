@@ -114,7 +114,7 @@ export default async function ResourcesTrialsPage() {
           empty={data.products === 0 ? "No trial products yet" : "No trials in the last 60 days"}
         />
         <p className="mt-3 text-xs" style={{ color: "var(--ac-ink-3)" }}>
-          Counts are what the trial opened, not what the learner answered. A learner who also holds the full course, an exam pass, a seat or the Family Pass is not limited.
+          Counts are what the trial opened, not what the learner answered. Solutions count when a full worked solution is opened, not for mark-scheme lines. A learner who also holds the full course, an exam pass, a seat or the Family Pass is not limited.
         </p>
       </AdminCard>
     </AdminShell>

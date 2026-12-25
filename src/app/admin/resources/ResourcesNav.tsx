@@ -16,6 +16,7 @@ const TABS = [
   { key: "reports", href: "/admin/resources/reports", label: "Reports" },
   { key: "licences", href: "/admin/resources/licences", label: "Team licences" },
   { key: "trials", href: "/admin/resources/trials", label: "Trials" },
+  { key: "fair-use", href: "/admin/resources/fair-use", label: "Fair use" },
 ] as const;
 
 export type ResourcesTab = (typeof TABS)[number]["key"];

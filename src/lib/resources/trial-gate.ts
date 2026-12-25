@@ -1,12 +1,11 @@
 import "server-only";
 
-import type { Prisma } from "@prisma/client";
-
 import { isViewingAs } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
 import { sharedLimit } from "@/lib/rate-limit-shared";
 
 import { grantsOpening } from "./access";
+import { progressState, withProgressState } from "./progress-lock";
 import { effectivePrice } from "./offer";
 import type { ViewResult } from "./questions";
 import type { OpenSuite } from "./suite";
@@ -125,27 +124,13 @@ export async function trialOf(user: { id: string; accountType: string | null }, 
   };
 }
 
-const key = (userId: string, productId: string) => ({ userId_productId: { userId, productId } });
-
 /** Read, decide and write one learner's usage under a row lock, so parallel requests cannot both take the last place. */
-async function withUsage<T>(userId: string, productId: string, decide: (usage: TrialUsage) => { next: TrialUsage | null; result: T }): Promise<T> {
-  // Two first-ever calls at once can both try to create the row; the loser finds it made and goes on.
-  await prisma.resProgress
-    .upsert({ where: key(userId, productId), create: { userId, productId, state: emptyUsage() as unknown as Prisma.InputJsonValue }, update: {} })
-    .catch((error: unknown) => {
-      if ((error as { code?: string } | null)?.code !== "P2002") throw error;
-    });
-  return prisma.$transaction(async (tx) => {
-    const rows = await tx.$queryRaw<{ state: unknown }[]>`SELECT "state" FROM "ResProgress" WHERE "userId" = ${userId} AND "productId" = ${productId} FOR UPDATE`;
-    const { next, result } = decide(readUsage(rows[0]?.state));
-    if (next) await tx.resProgress.update({ where: key(userId, productId), data: { state: next as unknown as Prisma.InputJsonValue } });
-    return result;
-  });
+function withUsage<T>(userId: string, productId: string, decide: (usage: TrialUsage) => { next: TrialUsage | null; result: T }): Promise<T> {
+  return withProgressState(userId, productId, readUsage, emptyUsage, decide);
 }
 
 export async function usageOf(userId: string, productId: string): Promise<TrialUsage> {
-  const row = await prisma.resProgress.findUnique({ where: key(userId, productId), select: { state: true } });
-  return readUsage(row?.state);
+  return progressState(userId, productId, readUsage);
 }
 
 /** For the counter on the course page. */
