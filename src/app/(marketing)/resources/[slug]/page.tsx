@@ -15,7 +15,7 @@ import { Booklet, ResourceCard, toCard } from "@/components/resources/Booklet";
 import { PriceTag } from "@/components/resources/Catalogue";
 import { ResourceFaq } from "@/components/resources/Faq";
 import { Rich } from "@/components/resources/Rich";
-import { TopicsCovered } from "@/components/resources/TopicsCovered";
+import { CourseGlance, SyllabusExplorer, coursesIn } from "@/components/resources/SyllabusTree";
 import { catalogueItem, listCatalogue } from "@/lib/resources/catalogue";
 import { offPerLearner, plansFor, type PlanKey } from "@/lib/resources/license-plans";
 import { accessLine, accessSpan, choicesOf, effectivePrice, endOfDay, shelfOf, shelfTitle, yearOptionsOf } from "@/lib/resources/offer";
@@ -105,6 +105,8 @@ export default async function ResourcePage({ params }: Props) {
   const d = item.details;
   // The syllabus this product opens, by topic, with real question counts (names and numbers only).
   const topics = await topicsCoveredFor(item, all);
+  // A course, bundle or pass with a syllabus shows count tiles; the facts strip stays for single papers (time, marks, calculator).
+  const glance = coursesIn(topics).length > 0;
   const topicsNote = d.trial ? `The 7-day trial opens these topics, up to ${trialLimitsOf(d.trial).maxQuestions} questions in all; the full course opens every one.` : null;
   const url = absoluteUrl(`/resources/${item.slug}/`);
   // What a product covers, as programme:subject keys; a pass covers everything.
@@ -296,15 +298,22 @@ export default async function ResourcePage({ params }: Props) {
             </h1>
             <p className="mt-4 max-w-2xl text-[1.06rem] leading-relaxed text-muted-foreground text-pretty">{item.summary}</p>
 
-            {/* Flex, not grid: cells grow to fill each row, so a short list leaves no empty band. */}
-            <dl className="mt-7 flex flex-wrap gap-px overflow-hidden rounded-2xl border border-border bg-border">
-              {facts(item).map((fact) => (
-                <div key={fact.label} className="min-w-32 flex-1 bg-card px-4 py-3">
-                  <dt className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">{fact.label}</dt>
-                  <dd className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-foreground">{fact.value}</dd>
-                </div>
-              ))}
-            </dl>
+            {glance ? (
+              <CourseGlance
+                data={topics}
+                access={d.trial ? `${accessLine(item)} · the trial opens up to ${trialLimitsOf(d.trial).maxQuestions} of these questions` : accessLine(item)}
+              />
+            ) : (
+              /* Flex, not grid: cells grow to fill each row, so a short list leaves no empty band. */
+              <dl className="mt-7 flex flex-wrap gap-px overflow-hidden rounded-2xl border border-border bg-border">
+                {facts(item).map((fact) => (
+                  <div key={fact.label} className="min-w-32 flex-1 bg-card px-4 py-3">
+                    <dt className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">{fact.label}</dt>
+                    <dd className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-foreground">{fact.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
 
             {d.highlights && d.highlights.length > 0 && (
               <ul className="no-accent-cycle mt-7 grid gap-x-6 gap-y-2.5 sm:grid-cols-2">
@@ -436,7 +445,7 @@ export default async function ResourcePage({ params }: Props) {
               </ul>
             )}
 
-            <TopicsCovered data={topics} note={topicsNote} />
+            <SyllabusExplorer data={topics} note={topicsNote} />
 
             {/* A real sequence (type, server marks, tick the scheme), so the steps are numbered. */}
             <div className="mt-9 rounded-[1.25rem] border border-border bg-background p-5 sm:p-6">

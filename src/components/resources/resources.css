@@ -332,3 +332,266 @@
     animation: none;
   }
 }
+
+/* Syllabus explorer (SyllabusTree.tsx): numbered, folding rows on white
+   cards. Plain rules rather than utilities because a DP course repeats a row
+   some 80 times and every page in a bundle repeats it again. */
+.rs-syl summary,
+.rs-syl-course > summary {
+  cursor: pointer;
+  list-style: none;
+}
+.rs-syl summary::-webkit-details-marker,
+.rs-syl-course > summary::-webkit-details-marker {
+  display: none;
+}
+.rs-syl summary:focus-visible,
+.rs-syl-course > summary:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.rs-syl-chev {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+  transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+details[open] > summary > .rs-syl-chev {
+  transform: rotate(180deg);
+}
+.rs-syl-meta {
+  font-family: var(--font-data), ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Courses of a bundle or pass, each folding. */
+.rs-syl-course {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  background: var(--card);
+}
+.rs-syl-course > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+}
+.rs-syl-course > summary:hover {
+  background: var(--background);
+}
+.rs-syl-course-body {
+  border-top: 1px solid var(--border);
+  background: var(--background);
+  padding: 0.75rem;
+}
+
+/* Year groups (MYP 4, MYP 5). */
+.rs-syl-group + .rs-syl-group {
+  margin-top: 1.25rem;
+}
+.rs-syl-group > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.25rem 0.25rem 0.625rem;
+}
+.rs-syl-gtitle {
+  font-family: var(--font-data), ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+.rs-syl-group > summary > .rs-syl-meta {
+  margin-left: auto;
+}
+
+/* Branches: a white card each. */
+.rs-syl-branch {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  background: var(--card);
+}
+.rs-syl-branch > summary {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr) auto 1rem;
+  align-items: center;
+  gap: 0 0.625rem;
+  padding: 0.75rem 1rem;
+}
+.rs-syl-branch > summary:hover,
+.rs-syl summary.rs-syl-row:hover {
+  background: var(--background);
+}
+.rs-syl-bnum {
+  font-family: var(--font-data), ui-monospace, monospace;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+.rs-syl-btitle {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--foreground);
+}
+.rs-syl-topics {
+  border-top: 1px solid var(--border);
+}
+.rs-syl-topics > li + li {
+  border-top: 1px solid var(--border);
+}
+
+/* Topic rows: number, title and tag, count, fold. */
+.rs-syl-row {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr) auto 1rem;
+  align-items: baseline;
+  gap: 0 0.5rem;
+  padding: 0.625rem 1rem;
+}
+.rs-syl-row > .rs-syl-chev {
+  align-self: center;
+}
+.rs-syl-num {
+  font-family: var(--font-data), ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.rs-syl-title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--foreground);
+}
+.rs-syl-count {
+  font-family: var(--font-data), ui-monospace, monospace;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.rs-syl-unit {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.rs-syl-subs {
+  list-style: disc;
+  padding: 0 1rem 0.75rem calc(1rem + 2.75rem + 0.5rem + 1em);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted-foreground);
+}
+.rs-syl-subs > li::marker {
+  color: var(--input);
+}
+.rs-syl-subs > li + li {
+  margin-top: 0.25rem;
+}
+
+/* The Extended / HL only tag, as on the study hub's topic list. */
+.rs-syl-tag {
+  display: inline-block;
+  margin-left: 0.375rem;
+  padding: 0 0.375rem;
+  border-radius: 0.25rem;
+  background: #fff3e6;
+  color: #b25a05;
+  font-family: var(--font-data), ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.6;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+.rs-syl-tag-sm {
+  font-size: 9px;
+  padding: 0 0.25rem;
+}
+
+/* "Full course | What Extended adds": two radios as one pill. */
+.rs-syl-bar {
+  margin-bottom: 1rem;
+}
+.rs-syl-toggle {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--muted);
+}
+.rs-syl-toggle > label {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 0.95rem;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.rs-syl-toggle > label:has(:checked) {
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 1px 2px rgba(11, 21, 48, 0.08);
+}
+.rs-syl-toggle > label[data-tier]:has(:checked) {
+  background: #fff3e6;
+  color: #b25a05;
+  box-shadow: inset 0 0 0 1px #f6b26b;
+}
+.rs-syl-toggle > label:has(:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.rs-syl-note {
+  margin-top: 0.625rem;
+  font-size: 13px;
+  font-weight: 600;
+  color: #b25a05;
+}
+
+/* The "adds" view: only what the higher tier has. Whole topics stay; a shared
+   topic is dimmed and keeps only its tagged sub-topics; anything with nothing
+   to add goes. Without :has support the full course simply stays. */
+.rs-syl-addsonly {
+  display: none;
+}
+.rs-syl:has(.rs-syl-adds:checked) .rs-syl-addsonly {
+  display: revert;
+}
+.rs-syl:has(.rs-syl-adds:checked) :is(.rs-syl-full, .rs-syl-group:not([data-adds-open]), .rs-syl-branch:not([data-adds-open]), [data-topic]:not([data-adds]), [data-adds="some"] [data-sub]:not([data-tag])) {
+  display: none;
+}
+.rs-syl:has(.rs-syl-adds:checked) [data-adds="some"] .rs-syl-row {
+  opacity: 0.55;
+}
+.rs-syl:has(.rs-syl-adds:checked) [data-adds="some"] [data-sub] {
+  color: var(--foreground);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rs-syl-chev {
+    transition: none;
+  }
+}
