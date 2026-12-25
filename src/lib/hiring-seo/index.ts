@@ -137,7 +137,7 @@ export function buildHiringSchema(page: HiringPage): JsonLdObject {
       title: `Online ${page.roleName ?? "IB/IGCSE"} Tutor`,
       description: page.content.opening.paragraphs.map((p) => `<p>${p}</p>`).join(""),
       datePosted: reg.datePosted,
-      validThrough: reg.validThrough ?? "2027-12-31",
+      validThrough: "2027-12-31",
       employmentType: ["CONTRACTOR", "PART_TIME"],
       hiringOrganization: {
         "@type": "EducationalOrganization",
