@@ -16,8 +16,13 @@ export type MypYear = 4 | 5;
 /** A suite year: MYP 4 or 5, or DP 1 or 2 (first and second year of the Diploma). */
 export type SuiteYear = MypYear | 1 | 2;
 
-export type SuiteUltra = { slug: string; title: string };
-export type SuiteSubtopic = { slug: string; title: string; ultras: SuiteUltra[] };
+/**
+ * `extended` on a sub-topic or ultra: Extended-only (MYP maths) or HL only (DP),
+ * inside a topic open to both tiers. An ultra inside an Extended-only sub-topic
+ * is Extended-only too, whatever its own flag says.
+ */
+export type SuiteUltra = { slug: string; title: string; extended?: boolean };
+export type SuiteSubtopic = { slug: string; title: string; extended?: boolean; ultras: SuiteUltra[] };
 export type SuiteTopic = {
   slug: string;
   title: string;
@@ -76,7 +81,8 @@ export function readSuite(content: unknown): SuiteContent {
       subtopics: list(t.subtopics).filter(ok).map((s) => ({
         slug: String(s.slug),
         title: str(s.title)!,
-        ultras: list(s.ultras).filter(ok).map((u) => ({ slug: String(u.slug), title: str(u.title)! })),
+        extended: s.extended === true,
+        ultras: list(s.ultras).filter(ok).map((u) => ({ slug: String(u.slug), title: str(u.title)!, extended: u.extended === true })),
       })),
     })),
   }));
@@ -124,6 +130,26 @@ export function skillLeavesOf(suite: SuiteContent): { path: string; skill: Skill
 /** Is something Extended-only open to this holder? Standard holders see only what is not. */
 export function inTier(extendedOnly: boolean | null | undefined, extended: boolean): boolean {
   return extended || !extendedOnly;
+}
+
+/**
+ * A topic's sub-topics open to this holder, each with the ultras open to them:
+ * Standard (MYP) / SL (DP) holders lose the Extended-only / HL-only ones.
+ */
+export function subtopicsInTier(subtopics: readonly SuiteSubtopic[], extended: boolean): SuiteSubtopic[] {
+  return subtopics
+    .filter((sub) => inTier(sub.extended, extended))
+    .map((sub) => ({ ...sub, ultras: sub.ultras.filter((u) => inTier(u.extended, extended)) }));
+}
+
+/** Is a mastery section ("sub" or "sub/ultra") of this topic Extended-only, by its sub-topic or its ultra? */
+export function sectionExtended(topic: Pick<SuiteTopic, "subtopics">, section: string | null | undefined): boolean {
+  if (!section) return false;
+  const [subSlug, ultraSlug] = section.split("/");
+  const sub = topic.subtopics.find((s) => s.slug === subSlug);
+  if (!sub) return false;
+  if (sub.extended) return true;
+  return ultraSlug !== undefined && sub.ultras.some((u) => u.slug === ultraSlug && u.extended === true);
 }
 
 /** Is a mock paper for this holder's tier? Each tier sees its own papers and the shared ones. */

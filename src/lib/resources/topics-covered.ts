@@ -8,8 +8,9 @@ import { isDp, type ProductDetails } from "./types";
  * numbers only: never a stem, an answer or a solution (resources are paid).
  *
  * Counts follow what the product opens, the way the student hub filters it
- * (suite-dashboard): its years, its tier (Standard hides Extended-only topics
- * and questions; DP SL also hides Paper 3), so a buyer gets what the page says.
+ * (suite-dashboard): its years, its tier (Standard hides Extended-only topics,
+ * sub-topics and questions; DP SL also hides Paper 3), so a buyer gets what
+ * the page says.
  *
  * Pure on purpose: the cached loader (topics-covered-data.ts) feeds it rows
  * from the database, the tests feed it fixtures.
@@ -19,7 +20,7 @@ import { isDp, type ProductDetails } from "./types";
 export type TopicSource = {
   branches: {
     title: string;
-    topics: { path: string; title: string; year: number | null; extended: boolean; subtopics: string[] }[];
+    topics: { path: string; title: string; year: number | null; extended: boolean; subtopics: { title: string; extended: boolean }[] }[];
   }[];
   /** Published questions in every mode but mock papers, counted per (topic, year, extended, paper). */
   practice: { topic: string; year: number | null; extended: boolean; paper: string | null; count: number }[];
@@ -38,7 +39,7 @@ export function outlineFrom(content: unknown): Omit<TopicSource, "practice"> {
         title: topic.title,
         year: topic.year,
         extended: !!topic.extended,
-        subtopics: topic.subtopics.map((sub) => sub.title),
+        subtopics: topic.subtopics.map((sub) => ({ title: sub.title, extended: !!sub.extended })),
       })),
     })),
     mocks: suite.mocks.map((mock) => ({ key: mock.key, year: mock.year, tier: mock.tier })),
@@ -52,7 +53,7 @@ export type Scope = {
   /** false: Standard (MYP) or SL (DP). */
   extended: boolean;
   dp: boolean;
-  /** The tag on Extended-only / AHL topics ("Extended", "HL only"), only when a Standard/SL sibling exists. */
+  /** The tag on Extended-only / AHL topics and sub-topics ("Extended", "HL only"), only when a Standard/SL sibling exists. */
   tag: string | null;
 };
 
@@ -71,7 +72,9 @@ export function scopeOf(product: ProductLike, all: readonly ProductLike[]): Scop
   return { years: yearsOf(product), extended, dp, tag: extended && hasStandard ? (dp ? "HL only" : "Extended") : null };
 }
 
-export type TopicLine = { title: string; year: number | null; tag: string | null; count: number; subtopics: string[] };
+/** A sub-topic's tag is set only inside an untagged topic (a tagged topic already says it for all of them). */
+export type SubtopicLine = { title: string; tag: string | null };
+export type TopicLine = { title: string; year: number | null; tag: string | null; count: number; subtopics: SubtopicLine[] };
 export type BranchBlock = { title: string; count: number; topics: TopicLine[] };
 export type CourseTopics = {
   slug: string;
@@ -101,7 +104,10 @@ export function courseTopics(source: TopicSource, scope: Scope, product: { slug:
       if (!yearOk(topic.year, scope) || !inTier(topic.extended, scope.extended)) continue;
       const count = counts.get(topic.path) ?? 0;
       if (count === 0) continue;
-      topics.push({ title: topic.title, year: topic.year, tag: topic.extended ? scope.tag : null, count, subtopics: topic.subtopics });
+      const subtopics = topic.subtopics
+        .filter((sub) => inTier(sub.extended, scope.extended))
+        .map((sub) => ({ title: sub.title, tag: sub.extended && !topic.extended ? scope.tag : null }));
+      topics.push({ title: topic.title, year: topic.year, tag: topic.extended ? scope.tag : null, count, subtopics });
     }
     if (topics.length) branches.push({ title: branch.title, count: topics.reduce((n, t) => n + t.count, 0), topics });
   }

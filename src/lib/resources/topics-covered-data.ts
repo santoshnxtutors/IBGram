@@ -49,7 +49,8 @@ async function read(): Promise<Record<string, TopicSource>> {
   return out;
 }
 
-const cached = unstable_cache(read, ["resources-topics-v1"], { revalidate: 300, tags: [RESOURCES_TAG] });
+// v2: sub-topics became { title, extended } (were plain titles); a new key so no old cached shape is read.
+const cached = unstable_cache(read, ["resources-topics-v2"], { revalidate: 300, tags: [RESOURCES_TAG] });
 
 /** "Topics covered" for one sales page; null when there is nothing to show or the database cannot answer. Never throws. */
 export async function topicsCoveredFor(item: CatalogueItem, all: readonly CatalogueItem[]): Promise<TopicsCovered> {

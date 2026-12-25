@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import { ArrowRight, ChevronDown } from "lucide-react";
 
@@ -12,12 +13,12 @@ import { topicsLine, type BranchBlock, type CourseTopics, type TopicsCovered as 
 
 const n = (x: number) => x.toLocaleString("en-US");
 
-function Tag({ children, strong }: { children: React.ReactNode; strong?: boolean }) {
+function Tag({ children, strong, small }: { children: React.ReactNode; strong?: boolean; small?: boolean }) {
   return (
     <span
-      className={`ml-2 inline-block rounded-md border px-1.5 py-px align-[1px] font-mono text-[10px] font-bold uppercase tracking-[0.08em] ${
-        strong ? "border-primary/30 text-primary" : "border-border text-muted-foreground"
-      }`}
+      className={`inline-block rounded-md border align-[1px] font-mono font-bold uppercase tracking-[0.08em] ${
+        small ? "ml-1 px-1 text-[9px] leading-[1.35]" : "ml-2 px-1.5 py-px text-[10px]"
+      } ${strong ? "border-primary/30 text-primary" : "border-border text-muted-foreground"}`}
     >
       {children}
     </span>
@@ -33,7 +34,21 @@ function Topics({ branch, showYear }: { branch: BranchBlock; showYear: boolean }
             <span className="text-[14px] font-semibold text-foreground">{topic.title}</span>
             {showYear && topic.year !== null && <Tag>{yearLabel(topic.year)}</Tag>}
             {topic.tag && <Tag strong>{topic.tag}</Tag>}
-            {topic.subtopics.length > 0 && <span className="mt-0.5 block text-[12.5px] leading-snug text-muted-foreground">{topic.subtopics.join(" · ")}</span>}
+            {topic.subtopics.length > 0 && (
+              <span className="mt-0.5 block text-[12.5px] leading-snug text-muted-foreground">
+                {topic.subtopics.map((sub, j) => (
+                  <Fragment key={`${j}-${sub.title}`}>
+                    {j > 0 && " · "}
+                    {sub.title}
+                    {sub.tag && (
+                      <Tag strong small>
+                        {sub.tag}
+                      </Tag>
+                    )}
+                  </Fragment>
+                ))}
+              </span>
+            )}
           </span>
           <span className="shrink-0 pt-0.5 font-mono text-[13px] font-bold tabular-nums text-foreground">
             {n(topic.count)}
@@ -79,7 +94,10 @@ function Course({ course }: { course: CourseTopics }) {
 export function TopicsCovered({ data, note }: { data: Data; note?: string | null }) {
   if (!data) return null;
   const courses = data.mode === "course" ? [data.course] : data.courses;
-  const tags = [...new Set(courses.flatMap((c) => c.branches.flatMap((b) => b.topics.map((t) => t.tag))).filter((t): t is string => !!t))];
+  const lines = courses.flatMap((c) => c.branches.flatMap((b) => b.topics));
+  const tags = [...new Set(lines.flatMap((t) => [t.tag, ...t.subtopics.map((s) => s.tag)]).filter((t): t is string => !!t))];
+  // "Topics and sub-topics tagged …" once a sub-topic carries a tag.
+  const what = lines.some((t) => t.subtopics.some((s) => s.tag)) ? "Topics and sub-topics" : "Topics";
   return (
     <section aria-labelledby="topics-heading" className="mt-9 border-t border-border pt-8">
       <h2 id="topics-heading" className="text-[clamp(1.6rem,1.1rem+1.4vw,2.2rem)] font-extrabold tracking-[-0.03em] text-foreground">
@@ -88,8 +106,8 @@ export function TopicsCovered({ data, note }: { data: Data; note?: string | null
       <p className="mt-2 font-mono text-[12px] font-semibold text-muted-foreground">{topicsLine(courses)}</p>
       <p className="mt-3 max-w-2xl text-[14px] leading-relaxed text-foreground/80">
         Every topic {data.mode === "course" ? "this course" : "it"} opens, with the number of practice questions in each. Mock papers come on top.
-        {tags.includes("Extended") && " Topics tagged Extended are in Extended only, not in Standard."}
-        {tags.includes("HL only") && " Topics tagged HL only are the AHL topics, not in SL."}
+        {tags.includes("Extended") && ` ${what} tagged Extended are in Extended only, not in Standard.`}
+        {tags.includes("HL only") && ` ${what} tagged HL only are the AHL ${what === "Topics" ? "topics" : "content"}, not in SL.`}
         {note ? ` ${note}` : ""}
       </p>
 
