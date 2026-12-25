@@ -6,6 +6,7 @@ import { isViewingAs } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
 import { sharedLimit } from "@/lib/rate-limit-shared";
 
+import { markQuestion } from "./marking";
 import { progressState, withProgressState } from "./progress-lock";
 import { toViewResult, type ViewResult } from "./questions";
 import {
@@ -107,34 +108,58 @@ export function openTicksAll(ticks: Ticks, state: RevealState): Ticks {
   return out;
 }
 
-export type RevealMove = { memo: QuestionMemo | undefined; refused: Refusal | null; counted: boolean; ok: boolean };
+export type RevealMove = { memo: QuestionMemo | undefined; refused: Refusal | null; counted: boolean; ok: boolean; result: QuestionResult };
 
-/** Run one move under the lock and hand back the question's memo after it. */
-async function move(scope: RevealScope, questionId: string, run: (state: RevealState, now: number) => MoveResult & { ok?: boolean }): Promise<RevealMove> {
+/** A bank question: is a mark already stored for it? Asked before a move, so a mark stored before this rule is never touched. */
+async function markStored(userId: string, q: Question): Promise<boolean> {
+  if (q.mode !== "bank") return false;
+  const row = await prisma.resMark.findUnique({ where: { userId_questionId: { userId, questionId: q.id } }, select: { id: true } });
+  return !!row;
+}
+
+/**
+ * Run one move under the lock, reading the state once: the answers are marked there, with ticks only
+ * on parts already open, then the move decides. The state is written only when the move changed it.
+ */
+async function move(
+  scope: RevealScope,
+  q: Question,
+  input: { answers: Record<string, string>; ticks: Record<string, number[]> },
+  run: (state: RevealState, now: number, result: QuestionResult) => MoveResult & { ok?: boolean },
+): Promise<RevealMove> {
   const now = Date.now();
+  const stored = await markStored(scope.userId, q);
   return withState(scope, (state) => {
-    const out = run(state, now);
+    const result = markQuestion(q, input.answers, openTicks(input.ticks, state.q[q.id]));
+    const out = run(state, now, result);
     const changed = out.state !== state;
-    return { next: changed ? out.state : null, result: { memo: out.state.q[questionId], refused: out.refused, counted: out.counted, ok: out.ok ?? true } };
+    const memo = out.state.q[q.id];
+    // The first counted move on a bank question decides once whose stored mark it is.
+    if (changed && out.counted && q.mode === "bank" && memo && memo.k === undefined) memo.k = stored ? 0 : 1;
+    return { next: changed ? out.state : null, result: { memo, refused: out.refused, counted: out.counted, ok: out.ok ?? true, result } };
   });
 }
 
-export function revealCheck(scope: RevealScope, q: Question, result: QuestionResult, paper: ReadonlySet<string>): Promise<RevealMove> {
-  return move(scope, q.id, (state, now) => check(state, scope.settings, { questionId: q.id, parts: markedParts(q, result, paper), now }));
+export type RevealInput = { answers: Record<string, string>; ticks: Record<string, number[]> };
+
+export function revealCheck(scope: RevealScope, q: Question, input: RevealInput, paper: ReadonlySet<string>): Promise<RevealMove> {
+  return move(scope, q, input, (state, now, result) => check(state, scope.settings, { questionId: q.id, parts: markedParts(q, result, paper), now }));
 }
 
-export function revealStuck(scope: RevealScope, q: Question, result: QuestionResult, label: string): Promise<RevealMove> {
-  const part = markedParts(q, result).find((p) => p.label === label);
-  if (!part) return Promise.resolve({ memo: undefined, refused: null, counted: false, ok: false });
-  return move(scope, q.id, (state, now) => stuck(state, scope.settings, { questionId: q.id, part, now, needsTry: q.mode === "mastery" }));
+export function revealStuck(scope: RevealScope, q: Question, input: RevealInput, label: string): Promise<RevealMove> {
+  return move(scope, q, input, (state, now, result) => {
+    const part = markedParts(q, result).find((p) => p.label === label);
+    if (!part) return { state, events: [], refused: null, counted: false, ok: false };
+    return stuck(state, scope.settings, { questionId: q.id, part, now, needsTry: q.mode === "mastery" });
+  });
 }
 
-export function revealGiveUp(scope: RevealScope, q: Question, result: QuestionResult): Promise<RevealMove> {
-  return move(scope, q.id, (state, now) => giveUp(state, scope.settings, { questionId: q.id, parts: markedParts(q, result), now }));
+export function revealGiveUp(scope: RevealScope, q: Question, input: RevealInput): Promise<RevealMove> {
+  return move(scope, q, input, (state, now, result) => giveUp(state, scope.settings, { questionId: q.id, parts: markedParts(q, result), now }));
 }
 
-export function revealFull(scope: RevealScope, q: Question, label: string): Promise<RevealMove> {
-  return move(scope, q.id, (state, now) => openFull(state, scope.settings, { questionId: q.id, label, now }));
+export function revealFull(scope: RevealScope, q: Question, input: RevealInput, label: string): Promise<RevealMove> {
+  return move(scope, q, input, (state, now) => openFull(state, scope.settings, { questionId: q.id, label, now }));
 }
 
 /**
@@ -172,14 +197,19 @@ export async function revealSet(
   });
 }
 
-/** Bank: the marks that count are each part's first try, added up as parts are tried; the stored mark only rises. */
+/**
+ * Bank: the marks that count are each part's first try, added up as parts are tried. Only a stored
+ * mark this rule wrote first (`k: 1`) is filled in; a mark stored before (a pre-rule first check,
+ * or a question whose memo was forgotten) is never raised. The sum of first tries never falls.
+ */
 export async function keepFirstParts(userId: string, questionId: string, memo: QuestionMemo | undefined, max: number): Promise<void> {
+  if (memo?.k !== 1) return;
   const got = countedMarks(memo);
   await prisma.$executeRaw`
     INSERT INTO "ResMark" ("id", "userId", "questionId", "best", "max", "tries", "updatedAt")
     VALUES (${randomUUID()}, ${userId}, ${questionId}, ${got}, ${max}, 1, now())
     ON CONFLICT ("userId", "questionId") DO UPDATE SET
-      "best" = GREATEST("ResMark"."best", EXCLUDED."best"),
+      "best" = EXCLUDED."best",
       "max" = EXCLUDED."max",
       "updatedAt" = now()`;
 }

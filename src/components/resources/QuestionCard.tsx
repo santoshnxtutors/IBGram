@@ -247,6 +247,11 @@ function PartOutcome({
           </p>
         )}
         {r.note && <p style={{ color: "var(--ac-warn)" }}>{r.note}</p>}
+        {r.reveal?.route === "correct" && r.reveal.counted !== undefined && (
+          <p style={{ color: "var(--ac-ink-2)" }}>
+            Right on your second try · first try counted: {r.reveal.counted}/{r.max}
+          </p>
+        )}
         {r.expectedHtml && (
           <p className="flex flex-wrap items-baseline gap-x-1.5">
             <span className="font-semibold" style={{ color: "var(--ac-ink)" }}>

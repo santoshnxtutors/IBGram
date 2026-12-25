@@ -129,9 +129,9 @@ async function practiceQuestion(g: Extract<SuiteGate, { ok: true }>, questionId:
 }
 
 /** The view of one question after a reveal move, the bank's counted marks kept, and any fair-use words. */
-async function afterMove(g: Extract<SuiteGate, { ok: true }> & { reveal: RevealScope }, q: Question, result: QuestionResult, out: RevealMove) {
-  if (q.mode === "bank" && out.counted) await keepFirstParts(g.userId, q.id, out.memo, result.max);
-  const [view] = await revealViews(g.reveal, g.trial, [result], [q], { [q.id]: out.memo });
+async function afterMove(g: Extract<SuiteGate, { ok: true }> & { reveal: RevealScope }, q: Question, out: RevealMove) {
+  if (q.mode === "bank" && out.counted) await keepFirstParts(g.userId, q.id, out.memo, out.result.max);
+  const [view] = await revealViews(g.reveal, g.trial, [out.result], [q], { [q.id]: out.memo });
   return { ok: true as const, result: view, notice: out.refused?.message ?? null };
 }
 
@@ -156,10 +156,8 @@ export async function checkSuiteQuestionAction(
     const ticked = cleanTicks({ [q.id]: ticks }, [q])[q.id];
     if (g.reveal) {
       const reveal = g.reveal;
-      const before = (await revealStateOf(reveal)).q[q.id];
-      const result = markQuestion(q, clean, openTicks(ticked, before));
-      const out = await revealCheck(reveal, q, result, cleanPaper(paper, q));
-      return await afterMove({ ...g, reveal }, q, result, out);
+      const out = await revealCheck(reveal, q, { answers: clean, ticks: ticked }, cleanPaper(paper, q));
+      return await afterMove({ ...g, reveal }, q, out);
     }
     const result = markQuestion(q, clean, ticked);
     if (q.mode === "bank") await keepFirst(g.userId, { questionId: q.id, got: result.got, max: result.max });
@@ -194,14 +192,12 @@ export async function revealSuitePartAction(
     if (how !== "give-up" && !q.parts.some((p) => p.label === label)) return { ok: false as const, error: "That part is not in this question." };
     if (how === "give-up" && q.mode !== "mastery") return { ok: false as const, error: "Use I'm stuck on the part you want to open." };
     if (how !== "stuck" && how !== "full" && how !== "give-up") return { ok: false as const, error: "Choose what to open." };
-    const clean = cleanAnswers({ [q.id]: input.answers }, [q])[q.id];
-    const before = (await revealStateOf(reveal)).q[q.id];
-    const result = markQuestion(q, clean, openTicks(cleanTicks({ [q.id]: input.ticks }, [q])[q.id], before));
-    const out = how === "stuck" ? await revealStuck(reveal, q, result, label) : how === "full" ? await revealFull(reveal, q, label) : await revealGiveUp(reveal, q, result);
+    const marks = { answers: cleanAnswers({ [q.id]: input.answers }, [q])[q.id], ticks: cleanTicks({ [q.id]: input.ticks }, [q])[q.id] };
+    const out = how === "stuck" ? await revealStuck(reveal, q, marks, label) : how === "full" ? await revealFull(reveal, q, marks, label) : await revealGiveUp(reveal, q, marks);
     if (!out.ok) {
       return { ok: false as const, error: how === "stuck" ? `Answer this part and check it first, or use ${REVEAL_COPY.giveUp}.` : "Check this part first." };
     }
-    return await afterMove({ ...g, reveal }, q, result, out);
+    return await afterMove({ ...g, reveal }, q, out);
   } catch (error) {
     return failed(error);
   }

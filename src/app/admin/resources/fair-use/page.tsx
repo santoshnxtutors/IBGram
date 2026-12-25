@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
-import { readRevealState, REVEAL_DEFAULTS, weakShareOf } from "@/lib/resources/reveal";
+import { readRevealState, REVEAL_DEFAULTS, revealSettingsOf, weakShareOf, type RevealSettings } from "@/lib/resources/reveal";
+import type { ProductDetails } from "@/lib/resources/types";
 import { studentCode } from "@/lib/resources/watermark";
 
 import { AdminShell } from "../../_components/AdminShell";
@@ -20,14 +21,18 @@ export const dynamic = "force-dynamic";
 const when = (ms: number) =>
   ms > 0 ? new Date(ms).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "";
 
-type Row = { id: string; learner: string; course: string; on: boolean; since: string; times: number; held: number; reveals: string; window: string; last: string };
+/** "1 retry · 15 s a mark · 80% of 30 · 20 s wait", or "Off". */
+const settingsLine = (s: RevealSettings) =>
+  s.enabled ? `${s.retries} ${s.retries === 1 ? "retry" : "retries"} · ${s.minSecondsPerMark} s a mark · ${Math.round(s.weakShare * 100)}% of ${s.window} · ${s.cooldownSeconds} s wait` : "Off";
+
+type Row = { id: string; learner: string; course: string; settings: string; on: boolean; since: string; times: number; held: number; reveals: string; window: string; last: string };
 
 async function load(seeEmail: boolean): Promise<Row[]> {
   const rows = await prisma.resProgress.findMany({
     where: { state: { path: ["flag"], equals: true } },
     orderBy: { updatedAt: "desc" },
     take: 300,
-    select: { id: true, userId: true, state: true, user: { select: { email: true } }, product: { select: { title: true } } },
+    select: { id: true, userId: true, state: true, user: { select: { email: true } }, product: { select: { title: true, details: true } } },
   });
   return rows.map((row) => {
     const s = readRevealState(row.state);
@@ -35,6 +40,8 @@ async function load(seeEmail: boolean): Promise<Row[]> {
       id: row.id,
       learner: seeEmail ? row.user.email : studentCode(row.userId),
       course: row.product.title.split("(")[0].trim(),
+      // The course's own settings (its pool's details.reveal); a suite selling this pool may set its own.
+      settings: settingsLine(revealSettingsOf((row.product.details as ProductDetails | null)?.reveal)),
       on: s.fu?.on === 1,
       since: when(s.fu?.since ?? 0),
       times: s.fu?.times ?? 0,
@@ -67,15 +74,16 @@ export default async function ResourcesFairUsePage() {
       <AdminPageHeader
         eyebrow="Resources"
         title="Fair use"
-        description={`Learners whose practice went into fair-use mode: ${Math.round(d.weakShare * 100)}% or more of their last ${d.window} opened solutions came from a blank or filler answer, the same text in every part, or a check under ${d.minSecondsPerMark} seconds a mark. In that mode a solution needs a real try and ${d.cooldownSeconds} seconds between solutions. Settings per course in details.reveal; enabled: false switches the rule off.`}
+        description={`Learners whose practice went into fair-use mode: most of their recent opened solutions came from filler answers, the same text in every part, or a check faster than a real attempt. In that mode a solution needs a real try and a short wait between solutions. Each row shows its course's own settings (details.reveal; defaults ${settingsLine(d)}); enabled: false switches the rule off.`}
       />
       <ResourcesNav active="fair-use" />
       <AdminCard>
         <AdminDataTable
-          columns={["Learner", "Course", "Now", "Since", "Times on", "Held back", "Reveals", "Recent window", "Last reveal"]}
+          columns={["Learner", "Course", "Settings", "Now", "Since", "Times on", "Held back", "Reveals", "Recent window", "Last reveal"]}
           rows={data.map((r) => [
             r.learner,
             r.course,
+            r.settings,
             r.on ? (
               <span key={`${r.id}-on`} className="rounded-full px-2 py-0.5 text-xs font-bold" style={{ background: "var(--ac-warn-50)", color: "var(--ac-warn)" }}>
                 Fair use on

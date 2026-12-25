@@ -60,6 +60,18 @@ describe("QuestionCard under the reveal rule", () => {
     expect((screen.getByLabelText("Answer to question 1 part (a)") as HTMLInputElement).disabled).toBe(true);
   });
 
+  it("right on the second try says so, with the first try that counted", () => {
+    const second = {
+      ...staged,
+      parts: [
+        { ...staged.parts[0], got: 2, correct: true, given: "6", reveal: { stage: "scheme" as const, route: "correct" as const, triesLeft: 0, stuck: false, counted: 0 } },
+        staged.parts[1],
+      ],
+    };
+    render(<QuestionCard q={q} number={1} answers={{ a: "6" }} onAnswer={() => {}} result={second} reveal />);
+    expect(screen.getByText(/Right on your second try · first try counted: 0\/2/)).toBeTruthy();
+  });
+
   it("without stages (tutors, enabled: false, mocks) the card shows and locks everything as before", () => {
     const legacy = {
       id: "q1",

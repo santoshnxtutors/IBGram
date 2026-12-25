@@ -124,8 +124,12 @@ export const ROUTE_NAME: Record<RouteCode, RevealRoute> = { c: "correct", w: "se
 
 /** One part: tries used, the last answer checked (hashed), the marks that count (the first try's), how it opened, full solution opened. */
 export type PartMemo = { t: number; h?: string; g?: number; r?: RouteCode; f?: 1 };
-/** One question: last touched (ms), its parts by label. */
-export type QuestionMemo = { a: number; p: Record<string, PartMemo> };
+/**
+ * One question: last touched (ms), its parts by label. `k` (bank only): 1 when the stored mark was
+ * first written under this rule, so it may be filled in part by part; 0 when a mark was already
+ * stored (before this rule, or after this memo was forgotten), which is then never touched.
+ */
+export type QuestionMemo = { a: number; p: Record<string, PartMemo>; k?: 0 | 1 };
 /** A reveal, logged: when, question, part, route ("f": a full solution opened), weak. */
 export type RevealLogRow = [number, string, string, RouteCode | "f", 0 | 1];
 
@@ -150,7 +154,7 @@ export type RevealState = {
 export const emptyRevealState = (): RevealState => ({ q: {}, sv: {}, w: [], lr: 0, log: [], n: 0, nw: 0, fu: null });
 
 /** Ceilings that keep the row small: questions remembered, served times kept, log rows kept. */
-export const KEEP = { questions: 1000, served: 2000, servedMs: 24 * 3_600_000, refreshServedMs: 6 * 3_600_000, log: 200 } as const;
+export const KEEP = { questions: 600, served: 1000, servedMs: 24 * 3_600_000, refreshServedMs: 6 * 3_600_000, log: 200 } as const;
 
 const num = (value: unknown, fallback = 0) => (typeof value === "number" && Number.isFinite(value) ? value : fallback);
 const ROUTES = new Set<string>(["c", "w", "s", "g", "p"]);
@@ -176,7 +180,8 @@ export function readRevealState(raw: unknown): RevealState {
           parts[label] = clean;
         }
       }
-      out.q[id] = { a: num(m.a), p: parts };
+      const k = (memo as { k?: unknown }).k;
+      out.q[id] = k === 0 || k === 1 ? { a: num(m.a), p: parts, k } : { a: num(m.a), p: parts };
     }
   }
   if (given.sv && typeof given.sv === "object") {
@@ -193,9 +198,12 @@ export function readRevealState(raw: unknown): RevealState {
   return out;
 }
 
-/** A short, stable hash of an answer: the same answer checked again is not a new try. */
+/**
+ * A short, stable hash of an answer: the same answer checked again is not a new try. Spacing is
+ * ignored, case is not: in Chemistry "Co" and "CO" are different answers.
+ */
 export function answerHash(text: string): string {
-  const s = text.trim().replace(/\s+/g, " ").toLowerCase();
+  const s = text.trim().replace(/\s+/g, " ");
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i += 1) {
     h ^= s.charCodeAt(i);
@@ -352,18 +360,25 @@ export function prune(state: RevealState, now: number): RevealState {
 
 /** Questions sent to the browser: their served time, kept from the first serve of the last few hours so a reload does not reset it. */
 export function noteServed(before: RevealState, ids: string[], now: number): RevealState {
+  const stale = ids.filter((id) => {
+    const at = before.sv[id];
+    return !at || now - at >= KEEP.refreshServedMs;
+  });
+  // Nothing new: the same object back, so nothing is written.
+  if (stale.length === 0) return before;
   const state = clone(before);
-  for (const id of ids) {
-    const at = state.sv[id];
-    if (!at || now - at >= KEEP.refreshServedMs) state.sv[id] = now;
-  }
+  for (const id of stale) state.sv[id] = now;
   return prune(state, now);
 }
 
 /**
  * A Check (a bank question) or a hand-in (a set, question by question): each attempted part not yet
  * open uses a try, unless it is the same answer as last time. Right: open to the scheme. Wrong with a
- * try left: "Not yet". Wrong on the last try: the method step, unless fair use holds it back.
+ * try left: "Not yet". Wrong on the last try: the method step, unless fair use holds it back. A part
+ * whose tries are used up (held back in fair use) is not marked again: a new real attempt opens the
+ * method step whatever it says, so guessing cannot find the answer.
+ *
+ * Nothing to do returns `before` itself (the caller then writes nothing).
  *
  * `budgetMarks`: the marks the time check weighs (default: the marks tried in this question now);
  * a set passes all the marks it tried. `weakParts`: parts found weak across a whole set.
@@ -373,9 +388,7 @@ export function check(
   settings: RevealSettings,
   input: { questionId: string; parts: MarkedPart[]; now: number; budgetMarks?: number; servedAt?: number; weakParts?: Set<string> },
 ): MoveResult {
-  const state = clone(before);
   const { questionId, now } = input;
-  const memo = memoOf(state, questionId, now);
   const events: RevealEvent[] = [];
   let refused: Refusal | null = null;
   let counted = false;
@@ -383,18 +396,26 @@ export function check(
   const attemptedOf = (p: MarkedPart) => (p.kind === "self" ? p.given.trim() !== "" || !!p.paper : p.given.trim() !== "");
   const answerOf = (p: MarkedPart) => (p.kind === "self" && !p.given.trim() ? "#on-paper" : p.given);
   // The parts this check is a new try for.
+  const prior = before.q[questionId];
   const trying = input.parts.filter((p) => {
-    const m = memo.p[p.label];
+    const m = prior?.p[p.label];
     if (m?.r || !attemptedOf(p)) return false;
     return !(m && m.t > 0 && m.h === answerHash(answerOf(p)));
   });
+  const servedKnown = input.servedAt !== undefined || before.sv[questionId] !== undefined;
+  if (trying.length === 0 && servedKnown) return { state: before, events, refused, counted };
+  const state = clone(before);
   const budget = input.budgetMarks ?? trying.reduce((sum, p) => sum + p.marks, 0);
   const slow = !tooFast(input.servedAt ?? state.sv[questionId], now, budget, settings);
   const same = sameEverywhere(trying.map((p) => ({ key: p.label, kind: p.kind, given: p.given })));
-  if (input.servedAt === undefined && !state.sv[questionId]) state.sv[questionId] = now;
+  if (!servedKnown) state.sv[questionId] = now;
+  if (trying.length === 0) return { state: prune(state, now), events, refused, counted };
+  const memo = memoOf(state, questionId, now);
 
   for (const p of trying) {
     const m = (memo.p[p.label] ??= { t: 0 });
+    // Tries already used up: this answer is not marked, only weighed.
+    const spent = m.t >= 1 + settings.retries;
     m.t += 1;
     m.h = answerHash(answerOf(p));
     if (m.g === undefined) {
@@ -415,7 +436,7 @@ export function check(
       m.r = "p";
       record(state, settings, now, questionId, p.label, "p", weak);
       events.push({ questionId, part: p.label, route: "self", weak });
-    } else if (p.got >= p.marks) {
+    } else if (!spent && p.got >= p.marks) {
       m.r = "c";
       record(state, settings, now, questionId, p.label, "c", false);
       events.push({ questionId, part: p.label, route: "correct", weak: false });
@@ -435,9 +456,11 @@ export function check(
 }
 
 /**
- * "I'm stuck" on one part: the method step, now. Nothing typed (or filler, or too soon) is a weak
- * reveal. Stuck before any try sets the part's counted marks to 0. In a mastery set an untried part
- * opens only through give-up (`needsTry`).
+ * "I'm stuck" on one part: the method step, now. Weak only when pressed sooner than
+ * `minSecondsPerMark` a mark after the question was served, or over filler typed in the box:
+ * an honest student who reads, thinks and is stuck with nothing written is not weak (owner, 25 Dec).
+ * Stuck before any try sets the part's counted marks to 0. In a mastery set an untried part opens
+ * only through give-up (`needsTry`).
  */
 export function stuck(
   before: RevealState,
@@ -450,7 +473,7 @@ export function stuck(
   const m = (memo.p[part.label] ??= { t: 0 });
   if (m.r) return { state: before, events: [], refused: null, counted: false, ok: true };
   if (input.needsTry && m.t === 0) return { state: before, events: [], refused: null, counted: false, ok: false };
-  const weak = weakContent(part.given, part.kind) || tooFast(input.servedAt ?? state.sv[questionId], now, part.marks, settings);
+  const weak = (part.given.trim() !== "" && weakContent(part.given, part.kind)) || tooFast(input.servedAt ?? state.sv[questionId], now, part.marks, settings);
   const held = gateReveal(state, settings, now, weak);
   if (held) {
     noteRefusal(state, now);
@@ -537,6 +560,8 @@ export type PartReveal = {
   stuck: boolean;
   /** A trial's share of worked solutions is used up: the solution is the trial's note. */
   withheld?: boolean;
+  /** The marks that count for this part (its first try), when that try differs from what is shown. */
+  counted?: number;
 };
 
 /** A marked part as views carry it (questions.ts ViewPartResult), kept structural so this file stays pure. */
@@ -578,18 +603,29 @@ export function revealView<P extends ViewPart, V extends View<P>>(view: V, memo:
       return { ...part, got: 0, correct: false, given: "", note: null, solutionHtml: "", expectedHtml: null, scheme: [], claimable: [], reveal };
     }
     if (stage === "retry" || stage === "held") {
-      return { ...part, got: m?.g ?? part.got, correct: false, solutionHtml: "", expectedHtml: null, scheme: [], claimable: [], reveal };
+      // Held: the answer on screen was not marked, so nothing about it is said.
+      return { ...part, got: m?.g ?? 0, correct: false, note: stage === "held" ? null : part.note, solutionHtml: "", expectedHtml: null, scheme: [], claimable: [], reveal };
     }
-    const got = m?.g !== undefined && m.r !== "c" && m.r !== "p" ? m.g : part.got;
+    // An opened part reports what was recorded, never a fresh marking of what was sent now: checking
+    // guesses against an opened part says nothing about whether they are right.
+    const earned = m?.r === "c";
+    const self = m?.r === "p";
+    const got = earned ? part.max : self ? part.got : (m?.g ?? 0);
+    if (earned && m?.g !== undefined && m.g < part.max) reveal.counted = m.g;
+    // Method lines may be claimed on a part that was tried and not right, as before; decided from the record, not from this request.
+    const claims = self ? part.claimable : part.scheme.map((item) => !earned && item.code.startsWith("M") && (m?.t ?? 0) > 0);
+    const shown = { ...part, got, correct: earned, note: self ? part.note : null, scheme: indexed, claimable: claims, reveal };
     if (stage === "method") {
       const k = methodIndex(part.scheme);
-      return { ...part, got, solutionHtml: "", expectedHtml: null, scheme: indexed.slice(k, k + 1), claimable: part.claimable.map((on, i) => on && i === k), reveal };
+      return { ...shown, solutionHtml: "", expectedHtml: null, scheme: indexed.slice(k, k + 1), claimable: claims.map((on, i) => on && i === k) };
     }
-    if (stage === "scheme") return { ...part, got, solutionHtml: "", scheme: indexed, reveal };
-    return { ...part, got, scheme: indexed, reveal };
+    if (stage === "scheme") return { ...shown, solutionHtml: "" };
+    return shown;
   });
   const shut = parts.some((p) => !isRevealed(p.reveal?.stage ?? "open"));
-  return { ...view, got: parts.reduce((sum, p) => sum + p.got, 0), parts, giveUp: !!opts.mastery && shut };
+  // The question's marks are the ones that count: each part's first try.
+  const total = parts.reduce((sum, p) => sum + (p.reveal?.counted ?? p.got), 0);
+  return { ...view, got: total, parts, giveUp: !!opts.mastery && shut };
 }
 
 /** Does this result follow the reveal rule (some part carries a stage)? Results without one are today's full results. */

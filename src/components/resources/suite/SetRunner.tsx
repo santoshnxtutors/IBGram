@@ -99,7 +99,16 @@ export function SetRunner({
       if (!attemptId) return;
       const res = await saveTicksAction(slug, attemptId, ticks);
       if (!res.ok) return setError(res.error);
-      setResults(res.results);
+      // Saving ticks re-marks the hand-in answers. Under the reveal rule a part opened since (tried
+      // again, stuck, given up) keeps what it shows now; self-marked parts take their new ticked marks.
+      setResults((now) =>
+        res.results.map((next) => {
+          const shown = now?.find((r) => r.id === next.id);
+          if (!shown || !hasReveal(next)) return next;
+          const parts = next.parts.map((part, i) => (part.kind === "self" || !shown.parts[i] ? part : shown.parts[i]));
+          return { ...next, parts, got: parts.reduce((n, p) => n + (p.reveal?.counted ?? p.got), 0) };
+        }),
+      );
       setScore({ score: res.score, max: res.max, byCriterion: res.byCriterion as Tally });
     });
 

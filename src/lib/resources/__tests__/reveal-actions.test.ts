@@ -15,6 +15,8 @@ const store = {
   progress: new Map<string, unknown>(),
   executed: [] as unknown[][],
   org: null as Row | null,
+  /** A ResMark row already stored for (u1, q1), e.g. from before this rule. */
+  mark: null as Row | null,
 };
 const pk = (u: unknown, p: unknown) => `${u}:${p}`;
 type Where = { userId_productId: { userId: string; productId: string } };
@@ -41,7 +43,7 @@ const db = {
   resProduct: { findMany: vi.fn(async () => []) },
   resAccess: { count: vi.fn(async () => 0) },
   resOrg: { findUnique: vi.fn(async () => store.org) },
-  resMark: { findMany: vi.fn(async () => []) },
+  resMark: { findMany: vi.fn(async () => []), findUnique: vi.fn(async () => store.mark) },
   resAttempt: {
     findMany: vi.fn(async () => []),
     create: vi.fn(async () => ({ id: "att1" })),
@@ -139,6 +141,7 @@ beforeEach(() => {
   store.progress = new Map();
   store.executed = [];
   store.org = null;
+  store.mark = null;
   auth.user = { id: "u1", accountType: "student" };
   auth.viewing = false;
   suite.details = {};
@@ -190,6 +193,46 @@ describe("bank and Paper 3: one question checked at a time", () => {
     const again = ok(await actions.checkSuiteQuestionAction("dp-maths-aa-hl", "q1", { a: "6", b: "12" }));
     expect(again.result.parts[1].reveal?.stage).toBe("method");
     expect(stateOf()?.q.q1.p.b.g).toBe(0);
+  });
+
+  it("a stored bank mark from before (no reveal record) is never raised by a remembered answer", async () => {
+    store.mark = { id: "old" };
+    const res = ok(await actions.checkSuiteQuestionAction("dp-maths-aa-hl", "q1", { a: "6", b: "12" }));
+    expect(res.result.parts[0].reveal?.route).toBe("correct");
+    expect(store.executed.some((values) => values.includes("q1"))).toBe(false);
+    expect((stateOf()?.q.q1 as { k?: number }).k).toBe(0);
+  });
+
+  it("a question forgotten by prune but stored in the bank keeps its stored mark", async () => {
+    await actions.checkSuiteQuestionAction("dp-maths-aa-hl", "q1", { a: "5" });
+    expect(store.executed.at(-1)).toEqual(expect.arrayContaining(["u1", "q1", 0, 6]));
+    const writes = store.executed.length;
+    // Pruned: the reveal record of q1 is gone, the ResMark row stays.
+    delete stateOf()!.q.q1;
+    store.mark = { id: "kept" };
+    await actions.checkSuiteQuestionAction("dp-maths-aa-hl", "q1", { a: "6", b: "12" });
+    expect(store.executed.length).toBe(writes);
+  });
+
+  it("the stored bank mark is the first tries and never takes the larger of old and new", async () => {
+    await actions.checkSuiteQuestionAction("dp-maths-aa-hl", "q1", { a: "5" });
+    await actions.checkSuiteQuestionAction("dp-maths-aa-hl", "q1", { a: "6", b: "12" });
+    expect(store.executed.at(-1)).toEqual(expect.arrayContaining(["u1", "q1", 2, 6]));
+    expect(stateOf()?.q.q1.p.a.g).toBe(0);
+  });
+
+  it("checking guesses again on a spent part says nothing: no correctness, no marking", async () => {
+    await actions.checkSuiteQuestionAction("dp-maths-aa-hl", "q1", { a: "5" });
+    await actions.checkSuiteQuestionAction("dp-maths-aa-hl", "q1", { a: "7" });
+    const guess = ok(await actions.checkSuiteQuestionAction("dp-maths-aa-hl", "q1", { a: "6" }));
+    expect(guess.result.parts[0]).toMatchObject({ correct: false, got: 0, note: null, reveal: { stage: "method", route: "second-try" } });
+    expect(json(guess)).not.toContain("SECRET-A-A");
+    expect(stateOf()?.q.q1.p.a).toMatchObject({ r: "w", g: 0 });
+    const wrong = ok(await actions.checkSuiteQuestionAction("dp-maths-aa-hl", "q1", { a: "9" }));
+    // A right guess and a wrong one look the same.
+    const said = (p: Ok["result"]["parts"][number]) => ({ correct: p.correct, got: p.got, note: p.note, scheme: p.scheme, claimable: p.claimable, reveal: p.reveal });
+    expect(said(wrong.result.parts[0])).toEqual(said(guess.result.parts[0]));
+    expect(wrong.result.got).toBe(guess.result.got);
   });
 
   it("a self-marked part opens once working is written or it is done on paper; blind ticks are ignored", async () => {

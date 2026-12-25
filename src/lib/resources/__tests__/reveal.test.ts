@@ -112,7 +112,23 @@ describe("the per-part state machine", () => {
     expect(stageOf(out.state.q.q1.p.a, S)).toBe("method");
     expect(out.state.q.q1.p.a.g).toBe(0);
     expect(out.counted).toBe(true);
-    expect(out.events[0]).toMatchObject({ route: "stuck", weak: true });
+    // Served ten minutes ago: an honest struggle, not a weak reveal.
+    expect(out.events[0]).toMatchObject({ route: "stuck", weak: false });
+  });
+
+  it("I'm stuck with nothing typed is weak only when pressed sooner than minSecondsPerMark x the part's marks", () => {
+    const fresh = noteServed(emptyRevealState(), ["q1"], T0);
+    // 2 marks x 15 s = 30 s.
+    const fast = stuck(fresh, S, { questionId: "q1", part: part("a", 0, ""), now: T0 + 20_000 });
+    expect(fast.events[0]).toMatchObject({ route: "stuck", weak: true });
+    const slow = stuck(fresh, S, { questionId: "q1", part: part("a", 0, ""), now: T0 + 31_000 });
+    expect(slow.events[0]).toMatchObject({ route: "stuck", weak: false });
+    // An honest student stuck on 8 of 10 parts, each after real time, is never flagged.
+    let state = served(Array.from({ length: 10 }, (_, i) => `h${i}`));
+    for (let i = 0; i < 8; i += 1) state = stuck(state, S, { questionId: `h${i}`, part: part("a", 0, ""), now: T0 + i * MIN }).state;
+    expect(state.w.every((row) => row[1] === 0)).toBe(true);
+    expect(fairUseOn(state, S)).toBe(false);
+    expect(state.flag).toBeUndefined();
   });
 
   it("I'm stuck after a first try keeps the first try's marks", () => {
@@ -142,7 +158,7 @@ describe("the per-part state machine", () => {
 
   it("self-marked parts open once something is written, or on paper; a blank self part stays shut", () => {
     const self = (given: string, paper = false) => part("c", 0, given, { kind: "self", paper });
-    expect(check(served(), S, { questionId: "q1", parts: [self("")], now: T0 }).state.q.q1.p.c).toBeUndefined();
+    expect(check(served(), S, { questionId: "q1", parts: [self("")], now: T0 }).state.q.q1?.p.c).toBeUndefined();
     expect(stageOf(check(served(), S, { questionId: "q1", parts: [self("Let n = 2k, so n^2 = 4k^2")], now: T0 }).state.q.q1.p.c, S)).toBe("scheme");
     const paper = check(served(), S, { questionId: "q1", parts: [self("", true)], now: T0 });
     expect(stageOf(paper.state.q.q1.p.c, S)).toBe("scheme");
@@ -192,10 +208,13 @@ describe("weak attempts", () => {
 });
 
 describe("fair use", () => {
-  /** n reveals through I'm stuck with nothing written: weak every time. */
-  const weakRun = (n: number, from = served(Array.from({ length: n }, (_, i) => `w${i}`)), at = T0) => {
+  /** n reveals through I'm stuck with nothing written, pressed the moment each question is served: weak every time. */
+  const weakRun = (n: number, from = emptyRevealState(), at = T0) => {
     let state = from;
-    for (let i = 0; i < n; i += 1) state = stuck(state, S, { questionId: `w${i}`, part: part("a", 0, ""), now: at + i * 30_000 }).state;
+    for (let i = 0; i < n; i += 1) {
+      const now = at + i * 30_000;
+      state = stuck(noteServed(state, [`w${i}`], now), S, { questionId: `w${i}`, part: part("a", 0, ""), now }).state;
+    }
     return state;
   };
 
@@ -210,7 +229,7 @@ describe("fair use", () => {
     expect(fairUseOn(state, S)).toBe(true);
     expect(state.flag).toBe(true);
     expect(state.fu).toMatchObject({ on: 1, times: 1 });
-    const held = stuck(state, S, { questionId: "x", part: part("a", 0, ""), now: T0 + 3_600_000 });
+    const held = stuck(noteServed(state, ["x"], T0 + 3_600_000), S, { questionId: "x", part: part("a", 0, ""), now: T0 + 3_600_000 });
     expect(held.refused).toMatchObject({ why: "weak", message: "To keep solutions useful, please try each part before opening it." });
     expect(held.state.q.x.p.a?.r).toBeUndefined();
     expect(held.state.fu?.refused).toBe(1);
@@ -268,11 +287,11 @@ describe("fair use", () => {
     const one = stuck(served(), S, { questionId: "q1", part: part("a", 0, ""), now: T0 });
     const two = openFull(one.state, S, { questionId: "q1", label: "a", now: T0 + 1000 });
     expect(two.state.log).toEqual([
-      [T0, "q1", "a", "s", 1],
+      [T0, "q1", "a", "s", 0],
       [T0 + 1000, "q1", "a", "f", 0],
     ]);
     expect(two.state.n).toBe(1);
-    expect(two.state.nw).toBe(1);
+    expect(two.state.nw).toBe(0);
   });
 });
 
@@ -284,9 +303,26 @@ describe("state on disk", () => {
     expect(readRevealState({ q: { q1: { a: 1, p: { a: { t: "x", r: "zz" } } } } }).q.q1.p.a).toEqual({ t: 0 });
   });
 
-  it("hashes answers by what they say, not their spacing or case", () => {
-    expect(answerHash(" X + 1 ")).toBe(answerHash("x + 1"));
+  it("nothing changed means the same state back, so the caller writes nothing", () => {
+    const state = served();
+    expect(noteServed(state, ["q1"], T0)).toBe(state);
+    expect(check(state, S, { questionId: "q1", parts: [part("a", 0, "")], now: T0 }).state).toBe(state);
+    const one = check(state, S, { questionId: "q1", parts: [part("a", 0, "5")], now: T0 }).state;
+    expect(check(one, S, { questionId: "q1", parts: [part("a", 0, "5")], now: T0 + MIN }).state).toBe(one);
+  });
+
+  it("hashes answers by what they say, not their spacing; case matters (Co is not CO)", () => {
+    expect(answerHash(" x  + 1 ")).toBe(answerHash("x + 1"));
     expect(answerHash("x+1")).not.toBe(answerHash("x+2"));
+    expect(answerHash("Co")).not.toBe(answerHash("CO"));
+  });
+
+  it("a wrong Co then a right CO is a new try, right on the second try", () => {
+    const one = check(served(), S, { questionId: "q1", parts: [part("a", 0, "Co", { kind: "chem" })], now: T0 });
+    const two = check(one.state, S, { questionId: "q1", parts: [part("a", 2, "CO", { kind: "chem" })], now: T0 + MIN });
+    expect(two.state.q.q1.p.a.t).toBe(2);
+    expect(stageOf(two.state.q.q1.p.a, S)).toBe("scheme");
+    expect(two.state.q.q1.p.a.g).toBe(0);
   });
 });
 
@@ -350,6 +386,38 @@ describe("what the browser is sent", () => {
     expect(view.giveUp).toBe(true);
     expect(view.parts.every((p) => p.reveal?.stuck === false)).toBe(true);
     expect(revealView(full, undefined, S).parts.every((p) => p.reveal?.stuck)).toBe(true);
+  });
+
+  it("a spent part is not marked again: guesses after the method step say nothing about right or wrong", () => {
+    let state = served();
+    state = check(state, S, { questionId: "q1", parts: [part("b", 0, "5")], now: T0 }).state;
+    state = check(state, S, { questionId: "q1", parts: [part("b", 0, "8")], now: T0 + MIN }).state;
+    expect(stageOf(state.q.q1.p.b, S)).toBe("method");
+    // A third guess that happens to be right: no event, no new route, nothing counted.
+    const guess = check(state, S, { questionId: "q1", parts: [part("b", 2, "6")], now: T0 + 2 * MIN });
+    expect(guess.events).toEqual([]);
+    expect(guess.counted).toBe(false);
+    expect(guess.state.q.q1.p.b).toMatchObject({ r: "w", g: 0 });
+    // The view is built from a marking where b is right; the record decides what it says.
+    const marked = { ...full, parts: full.parts.map((p) => (p.label === "b" ? { ...p, got: 2, correct: true, note: "Right" } : p)) };
+    const b = revealView(marked, guess.state.q.q1, S).parts[1];
+    expect(b).toMatchObject({ correct: false, got: 0, note: null });
+    // A held part (a weak last try in fair use) is not marked either.
+    const held = { ...state, q: { ...state.q, q1: { ...state.q.q1, p: { ...state.q.q1.p, b: { t: 2, g: 0, h: "x" } } } } };
+    const again = check(held, S, { questionId: "q1", parts: [part("b", 2, "6")], now: T0 + 3 * MIN });
+    expect(again.events.every((e) => e.route !== "correct")).toBe(true);
+    const shown = revealView(marked, held.q.q1, S).parts[1];
+    expect(shown).toMatchObject({ correct: false, got: 0, note: null });
+  });
+
+  it("right on the second try shows full marks and the first try that counted", () => {
+    let state = served();
+    state = check(state, S, { questionId: "q1", parts: [part("b", 0, "5")], now: T0 }).state;
+    state = check(state, S, { questionId: "q1", parts: [part("b", 2, "6")], now: T0 + MIN }).state;
+    const marked = { ...full, parts: full.parts.map((p) => (p.label === "b" ? { ...p, got: 2, correct: true } : p)) };
+    const view = revealView(marked, state.q.q1, S);
+    expect(view.parts[1]).toMatchObject({ got: 2, correct: true, reveal: { route: "correct", counted: 0 } });
+    expect(view.got).toBe(0);
   });
 
   it("the method step is the first M line", () => {

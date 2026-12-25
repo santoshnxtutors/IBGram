@@ -372,4 +372,10 @@ describe("re-import", () => {
     // The file wins where it says something.
     expect(keepSelling(stored, { launch: { priceUsd: 199, until: "2027-01-31" } }).launch?.priceUsd).toBe(199);
   });
+
+  it("keeps the reveal settings, so a re-import never drops an enabled: false switch", async () => {
+    const { keepSelling } = await import("../importer");
+    expect(keepSelling({ reveal: { enabled: false } }, { years: [1, 2] }).reveal).toEqual({ enabled: false });
+    expect(keepSelling({ reveal: { enabled: false } }, { reveal: { retries: 2 } }).reveal).toEqual({ retries: 2 });
+  });
 });
