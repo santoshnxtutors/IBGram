@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
 
-import type { PriceView } from "@/lib/resources/money";
+import { usdReference, type PriceView } from "@/lib/resources/money";
 
 import { Booklet, ResourceCard, type CardData } from "./Booklet";
 import { useBuyerCurrency } from "./BuyCard";
@@ -26,11 +26,17 @@ const FILTERS = [
   { key: "igcse", label: "IGCSE", match: (p: string) => p.includes("IGCSE") },
 ] as const;
 
-/** A price in the buyer's currency; while a launch price runs, the set price struck through before it. */
-export function PriceTag({ prices, className }: { prices: Record<string, PriceView>; className?: string }) {
+/**
+ * A price in the buyer's currency; while a launch price runs, the set price
+ * struck through before it. In any currency but dollars, the dollar price
+ * follows, small: "₹11,000 · US$119" (`usd="below"`: on its own line, for a
+ * narrow column).
+ */
+export function PriceTag({ prices, className, usd: place = "inline" }: { prices: Record<string, PriceView>; className?: string; usd?: "inline" | "below" }) {
   const [currency] = useBuyerCurrency(Object.keys(prices));
   const price = prices[currency] ?? prices.USD ?? prices.INR;
   if (!price) return <span className={className} />;
+  const usd = usdReference(price);
   return (
     <span className={className} title={price.note}>
       {price.was ? (
@@ -39,6 +45,13 @@ export function PriceTag({ prices, className }: { prices: Record<string, PriceVi
         </s>
       ) : null}
       {price.label}
+      {usd ? (
+        place === "below" ? (
+          <span className="block text-[0.72em] font-semibold leading-tight text-muted-foreground">{usd.label}</span>
+        ) : (
+          <span className="ml-1 whitespace-nowrap text-[0.62em] font-semibold tracking-normal text-muted-foreground">· {usd.label}</span>
+        )
+      ) : null}
     </span>
   );
 }
@@ -48,6 +61,7 @@ function FamilyCard({ pass, items, access, prices }: { pass: ShelfItem; items: S
   const own = prices[pass.slug] ?? {};
   const [currency] = useBuyerCurrency(Object.keys(own));
   const price = own[currency] ?? own.USD;
+  const usd = usdReference(price);
 
   return (
     <Link
@@ -79,6 +93,7 @@ function FamilyCard({ pass, items, access, prices }: { pass: ShelfItem; items: S
               </p>
             ) : null}
             <p className="mt-0.5 text-[2.2rem] font-extrabold leading-none tracking-[-0.03em] tabular-nums">{price?.label ?? ""}</p>
+            {usd ? <p className="mt-1.5 text-[13px] font-semibold text-white/65">{usd.label} · same price worldwide</p> : null}
           </div>
           <span className="inline-flex h-11 items-center gap-2 rounded-xl bg-white px-5 text-[14px] font-extrabold text-[#0f2350] transition-colors group-hover:bg-[#eaf1ff]">
             See the Family Pass <ArrowRight aria-hidden className="size-4" />

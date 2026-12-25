@@ -6,7 +6,7 @@ import { Check, Loader2, LockKeyhole, Send } from "lucide-react";
 
 import { SearchSelect } from "@/components/ui/search-select";
 import { confirmPaymentAction, offerAction, quoteAction, startCheckoutAction, type OfferView } from "@/lib/resources/checkout-actions";
-import { CURRENCY_STORAGE_KEY, priceLabel, type PriceView } from "@/lib/resources/money";
+import { CURRENCY_STORAGE_KEY, priceLabel, usdReference, type PriceView } from "@/lib/resources/money";
 import { currencyForCountry } from "@/lib/payment-options";
 import { useDetectedCountry } from "@/lib/use-detected-country";
 
@@ -133,6 +133,29 @@ export function LaunchLine({ price, className = "" }: { price: PriceView; classN
     <p className={`text-[13px] font-semibold text-muted-foreground ${className}`}>
       <s aria-label={`Full price ${price.was.label}`}>{price.was.label}</s>{" "}
       <span className="rounded-md bg-amber-50 px-1.5 py-0.5 font-extrabold text-amber-800">{price.note}</span>
+    </p>
+  );
+}
+
+/**
+ * Under a local price: the dollar price it was made from, "same price
+ * worldwide". The launch price with the full one struck through while the
+ * local price shows one (`struck`); after credits, the dollars left to pay.
+ * Nothing when the price is already in dollars.
+ */
+export function UsdLine({ price, struck = true, className = "" }: { price: PriceView | null | undefined; struck?: boolean; className?: string }) {
+  const usd = usdReference(price);
+  if (!usd) return null;
+  const was = struck ? usd.was : null;
+  return (
+    <p className={`text-[12.5px] font-semibold text-muted-foreground ${className}`}>
+      International price{" "}
+      {was ? (
+        <>
+          <s aria-label={`Full price ${was}`}>{was}</s>{" "}
+        </>
+      ) : null}
+      <span className="font-extrabold tabular-nums text-foreground/80">{usd.label}</span> · same price worldwide
     </p>
   );
 }
@@ -276,6 +299,7 @@ export function BuyCard({
         )}
       </div>
       {price && !(offer && offer.credits.length > 0) ? <LaunchLine price={price} className="mt-2" /> : null}
+      <UsdLine price={price} className="mt-1.5" />
       {offer?.upgradeUntil ? (
         <p className="mt-2 text-[12px] font-medium leading-snug text-muted-foreground">
           An upgrade: it runs until {new Date(offer.upgradeUntil).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}, the same as what you hold.

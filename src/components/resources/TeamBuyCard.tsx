@@ -8,9 +8,9 @@ import { Building2, GraduationCap, House, Loader2, LockKeyhole, Minus, Plus, Use
 import { SearchSelect } from "@/components/ui/search-select";
 import { licenseQuoteAction, startCheckoutAction } from "@/lib/resources/checkout-actions";
 import { offPerLearner, plansFor, quote, type PlanKey, type PlanOverrides } from "@/lib/resources/license-plans";
-import { priceLabel, type PriceView } from "@/lib/resources/money";
+import { priceLabel, usdLabel, type PriceView } from "@/lib/resources/money";
 
-import { openCheckout, useBuyerCurrency } from "./BuyCard";
+import { openCheckout, useBuyerCurrency, UsdLine } from "./BuyCard";
 
 /**
  * Several logins for one resource: a study group, a tutor and their students,
@@ -119,7 +119,8 @@ export function TeamBuyCard({
     });
   }
 
-  const showUsd = (n: number) => priceLabel(n, "USD");
+  // Per-login prices are set in dollars: "$119" when paying in dollars, else "US$119", so it is not read as local dollars or pesos.
+  const showUsd = (n: number) => (currency === "USD" ? priceLabel(n, "USD") : usdLabel(n));
 
   return (
     <div className="@container rounded-[1.25rem] border border-border bg-card p-5 sm:p-6">
@@ -221,6 +222,7 @@ export function TeamBuyCard({
               <p className="text-[1.9rem] font-extrabold leading-none tracking-[-0.03em] tabular-nums text-foreground">
                 {price ? price.label : <Loader2 aria-label="Pricing" className="size-[1.9rem] animate-spin p-1 text-muted-foreground" />}
               </p>
+              <UsdLine price={price} struck={false} className="mt-1.5" />
               <p className="mt-1.5 text-[12.5px] font-semibold text-muted-foreground">
                 {family
                   ? "2 children's logins · every DP and MYP course · parent view of both"

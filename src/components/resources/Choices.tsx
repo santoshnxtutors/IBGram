@@ -66,7 +66,7 @@ function Row({ row, current, prices }: { row: ChoiceRow; current: string; prices
         <span className="mt-0.5 block text-[12.5px] font-medium leading-snug text-muted-foreground">{row.sub}</span>
       </span>
       <span className="shrink-0 text-right">
-        <PriceTag prices={prices[row.item.slug] ?? {}} className="block text-[15px] font-extrabold tabular-nums text-foreground" />
+        <PriceTag prices={prices[row.item.slug] ?? {}} usd="below" className="block text-[15px] font-extrabold tabular-nums text-foreground" />
         <span className="text-[11.5px] font-bold text-primary">{here ? "This page" : "See it"}</span>
       </span>
     </>
