@@ -12,7 +12,7 @@ import { openSuite, type OpenSuite } from "@/lib/resources/suite";
 import { findTopic, inTier, inYears } from "@/lib/resources/suite-tree";
 import { ANGLES, isDp, PAPERS, type Answers, type Question, type QuestionResult, type Ticks } from "@/lib/resources/types";
 import { questionLimit, TOO_FAST } from "@/lib/resources/abuse";
-import { onlyOpened, openMock, serveQuestions, solutionsAllowed, trialOf, trialSetLimit, withheld, type TrialScope } from "@/lib/resources/trial-gate";
+import { onlyOpened, openMock, serveQuestions, solutionsAllowed, trialOf, trialSetLimit, usageOf, withheld, type TrialScope } from "@/lib/resources/trial-gate";
 
 /**
  * Everything a student does inside a suite (one subject, four banks). Each
@@ -54,6 +54,9 @@ async function viewResults(g: { userId: string; trial: TrialScope | null }, resu
   const trial = g.trial;
   return views.map((view) => (allowed.has(view.id) ? view : withheld(view, trial)));
 }
+
+/** The soft note when a trial held part of a set back. */
+const noticeOf = (g: { trial: TrialScope | null }, blocked: boolean) => (blocked && g.trial ? g.trial.message : null);
 
 /** A trial's share of a set: what it may be sent. Nothing at all, when there were questions, is the trial's message. */
 async function trialShare(g: { userId: string; trial: TrialScope | null }, questions: Question[], spread = false) {
@@ -130,7 +133,7 @@ export async function rungQuestionsAction(slug: string, topic: string, rung: num
     }
     const share = await trialShare(g, await questionsOf(g.open.pool.id, { mode: "ladder", topic: path, rung, years: g.open.years, extended: g.open.extended }));
     if (!share.ok) return share;
-    return { ok: true as const, questions: share.questions.map(toView), ladder };
+    return { ok: true as const, questions: share.questions.map(toView), ladder, notice: noticeOf(g, share.blocked) };
   } catch (error) {
     return failed(error);
   }
@@ -179,10 +182,12 @@ export async function masterySetAction(slug: string, input: { picks?: MasteryPic
       select: { questionId: true, best: true, max: true },
     });
     const score = new Map(marks.map((m) => [m.questionId, m.max > 0 ? m.best / m.max : 0]));
+    // A trial builds from what it has already opened first, so its share of a topic is reused, not used up.
+    const opened = g.trial ? new Set(Object.keys((await usageOf(g.userId, g.trial.productId)).q)) : null;
     const byAngle = new Map<string, { id: string; rank: number }[]>();
     for (const row of rows) {
       const list = byAngle.get(row.angle ?? "") ?? [];
-      list.push({ id: row.id, rank: (score.has(row.id) ? 1 + (score.get(row.id) ?? 0) : 0) + Math.random() * 0.5 });
+      list.push({ id: row.id, rank: (opened?.has(row.id) ? -10 : 0) + (score.has(row.id) ? 1 + (score.get(row.id) ?? 0) : 0) + Math.random() * 0.5 });
       byAngle.set(row.angle ?? "", list);
     }
     for (const list of byAngle.values()) list.sort((a, b) => a.rank - b.rank);
@@ -199,7 +204,8 @@ export async function masterySetAction(slug: string, input: { picks?: MasteryPic
     questions.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
     const share = await trialShare(g, questions);
     if (!share.ok) return share;
-    return { ok: true as const, questions: share.questions.map(toView) };
+    // Questions the trial could not open are dropped from the set, and the learner is told why.
+    return { ok: true as const, questions: share.questions.map(toView), notice: noticeOf(g, share.blocked) };
   } catch (error) {
     return failed(error);
   }
@@ -395,7 +401,7 @@ export async function bankQuestionsAction(slug: string, topic: string, paper?: s
       questions: questions.map(toView),
       marks: Object.fromEntries(marks.map((m) => [m.questionId, { best: m.best, max: m.max }])),
       // Some of this topic stayed closed: the trial's share of it is used up.
-      notice: share.blocked && g.trial ? g.trial.message : null,
+      notice: noticeOf(g, share.blocked),
     };
   } catch (error) {
     return failed(error);

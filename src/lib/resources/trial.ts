@@ -271,7 +271,13 @@ export function limitedAccount(user: { accountType: string | null }): boolean {
   return user.accountType !== null && user.accountType !== "tutor";
 }
 
-export type PaidCover = { years: number[]; extended: boolean };
+/**
+ * What paid access opens, as (year, tier) pairs: `standard` lists the years whose Standard (SL)
+ * content is paid for, `extended` the years whose Extended (HL) content is. Extended includes
+ * Standard, so its years are in both. Kept as pairs, not as "years" and "tier" summed separately:
+ * HL year 1 and SL year 2 paid do not make HL year 2 paid.
+ */
+export type PaidCover = { standard: number[]; extended: number[] };
 
 /**
  * Is this learner's access to a suite only a trial's? Each held sibling of the suite's pool lists
@@ -290,25 +296,29 @@ export function decideTrial(
     const slug = slugOf(scope);
     return slug !== null && trialSlugs.has(slug);
   };
-  const years = new Set<number>();
-  let extended = false;
+  const standard = new Set<number>();
+  const extended = new Set<number>();
   let trialSlug: string | null = null;
   for (const sibling of siblings) {
     if (sibling.scopes.some((scope) => !isTrial(scope))) {
-      sibling.years.forEach((y) => years.add(y));
-      if (sibling.tier === "extended") extended = true;
+      for (const y of sibling.years) {
+        standard.add(y);
+        if (sibling.tier === "extended") extended.add(y);
+      }
     }
     const trial = sibling.scopes.find(isTrial);
     if (trial && !trialSlug) trialSlug = slugOf(trial);
   }
   if (!trialSlug) return null;
-  const covers = open.years.every((y) => years.has(y)) && (extended || !open.extended);
+  const covers = open.years.every((y) => (open.extended ? extended : standard).has(y));
   if (covers) return null;
-  return { trialSlug, paid: { years: [...years].sort(), extended } };
+  const sorted = (set: Set<number>) => [...set].sort((a, b) => a - b);
+  return { trialSlug, paid: { standard: sorted(standard), extended: sorted(extended) } };
 }
 
 /** Does paid access (not the trial) already open this question or mock? Then it costs the trial nothing. */
 export function coveredByPaid(item: { year: number | null | undefined; extended: boolean }, paid: PaidCover): boolean {
-  if (paid.years.length === 0) return false;
-  return (item.year == null || paid.years.includes(item.year)) && (paid.extended || !item.extended);
+  const years = item.extended ? paid.extended : paid.standard;
+  // A question for both years opens with either.
+  return item.year == null ? years.length > 0 : years.includes(item.year);
 }

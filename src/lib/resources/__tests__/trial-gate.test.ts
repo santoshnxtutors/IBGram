@@ -7,11 +7,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 type Row = Record<string, unknown>;
-const store: { products: Row[]; access: Row[]; progress: Map<string, unknown>; questions: Row[] } = {
+const store: { products: Row[]; access: Row[]; progress: Map<string, unknown>; questions: Row[]; orders: Row[] } = {
   products: [],
   access: [],
   progress: new Map(),
   questions: [],
+  orders: [],
 };
 const pk = (userId: unknown, productId: unknown) => `${userId}:${productId}`;
 const keyOf = (where: { userId_productId: { userId: string; productId: string } }) => pk(where.userId_productId.userId, where.userId_productId.productId);
@@ -32,9 +33,15 @@ const db = {
     findMany: vi.fn(async ({ where }: { where?: { slug?: { in: string[] } } } = {}) => store.products.filter((p) => !where?.slug || where.slug.in.includes(p.slug as string))),
   },
   resAccess: {
+    count: vi.fn(async ({ where }: { where: { userId: string; scope: { in: string[] } } }) =>
+      store.access.filter((a) => a.userId === where.userId && where.scope.in.includes(a.scope as string)).length,
+    ),
     findMany: vi.fn(async ({ where }: { where: { userId: string; scope: { in: string[] } } }) =>
       store.access.filter((a) => a.userId === where.userId && where.scope.in.includes(a.scope as string)).map((a) => ({ validUntil: null, source: "payment", orderId: null, ...a })),
     ),
+  },
+  resOrder: {
+    findUnique: vi.fn(async ({ where }: { where: { id: string } }) => store.orders.find((o) => o.id === where.id) ?? null),
   },
   resQuestion: {
     findMany: vi.fn(async ({ where }: { where: { id: { in: string[] } } }) => store.questions.filter((q) => where.id.in.includes(q.id as string))),
@@ -81,6 +88,8 @@ beforeEach(() => {
   store.access = [{ userId: "u1", scope: "product:dp-maths-aa-trial" }];
   store.progress = new Map();
   store.questions = [];
+  store.orders = [];
+  vi.clearAllMocks();
 });
 
 describe("trialOf", () => {
@@ -93,6 +102,21 @@ describe("trialOf", () => {
   it("does not limit a student who also bought the full course", async () => {
     store.access.push({ userId: "u1", scope: "product:dp-maths-aa-hl" });
     expect(await trialOf(student, open)).toBeNull();
+  });
+
+  it("asks one count, and nothing more, of a learner who never had a trial", async () => {
+    store.access = [{ userId: "u1", scope: "product:dp-maths-aa-hl" }];
+    expect(await trialOf(student, open)).toBeNull();
+    expect(db.resAccess.count).toHaveBeenCalledTimes(1);
+    expect(db.resAccess.findMany).not.toHaveBeenCalled();
+  });
+
+  it("quotes what the learner paid: the dollar order, else today's price", async () => {
+    store.access = [{ userId: "u1", scope: "product:dp-maths-aa-trial", orderId: "o1" }];
+    store.orders = [{ id: "o1", currency: "USD", amount: 29, status: "paid" }];
+    expect((await trialOf(student, open))?.message).toContain("your $29 counts");
+    store.orders = [{ id: "o1", currency: "INR", amount: 2999, status: "paid" }];
+    expect((await trialOf(student, open))?.message).toContain("your $35 counts");
   });
 
   it("does not limit tutors or staff", async () => {
@@ -129,7 +153,7 @@ describe("serving under the limits", () => {
   it("does not count what a bought SL already opens", async () => {
     store.access.push({ userId: "u1", scope: "product:dp-maths-aa-sl" });
     const trial = (await trialOf(student, open))!;
-    expect(trial.paid).toEqual({ years: [1, 2], extended: false });
+    expect(trial.paid).toEqual({ standard: [1, 2], extended: [] });
     store.questions = [
       ...Array.from({ length: 8 }, (_, i) => ({ id: `sl${i}`, extended: false, year: null })),
       ...Array.from({ length: 8 }, (_, i) => ({ id: `hl${i}`, extended: true, year: null })),
@@ -141,6 +165,14 @@ describe("serving under the limits", () => {
     // SL mocks are the learner's own; an HL mock is the trial's.
     expect(await openMock("u1", trial, { key: "sl-mock-1-p1", year: null, tier: "standard" })).toBe(true);
     expect((await trialSummary("u1", trial)).mocks).toBe(0);
+  });
+
+  it("survives two first-ever calls racing to create the usage row", async () => {
+    const trial = (await trialOf(student, open))!;
+    progress.upsert.mockRejectedValueOnce(Object.assign(new Error("Unique constraint"), { code: "P2002" }));
+    store.progress.set(pk("u1", "p-trial"), { q: {}, s: [], m: [] });
+    const out = await serveQuestions("u1", trial, [question("q1", "t")]);
+    expect(out.questions).toHaveLength(1);
   });
 
   it("withholds the answer, solution and mark scheme with the message and link", () => {

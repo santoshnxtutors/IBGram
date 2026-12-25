@@ -31,6 +31,7 @@ export function SetRunner({
   onExit,
   onDone,
   labels = MYP,
+  notice = null,
 }: {
   slug: string;
   title: string;
@@ -43,6 +44,8 @@ export function SetRunner({
   onDone?: (ladder: RungState[] | null) => void;
   /** The course's words: which tally keys are its criteria (DP: assessment objectives). */
   labels?: Pick<CourseLabels, "isObjective" | "objectiveTitle">;
+  /** A trial held part of this set back: why, and where to unlock the rest. */
+  notice?: string | null;
 }) {
   const [answers, setAnswers] = useState<Record<string, PartAnswers>>({});
   const [ticks, setTicks] = useState<Record<string, PartTicks>>({});
@@ -105,6 +108,8 @@ export function SetRunner({
           </p>
         )}
       </div>
+
+      {notice && !results && <ErrorNote error={notice} slug={slug} tone="note" />}
 
       {score && (
         <Panel className="overflow-hidden">

@@ -171,7 +171,7 @@ describe("who is limited", () => {
 
   it("limits a learner whose only access is the trial", () => {
     const out = decideTrial([hl(["product:dp-maths-aa-trial"]), sl(["product:dp-maths-aa-trial"])], trials, open);
-    expect(out).toEqual({ trialSlug: "dp-maths-aa-trial", paid: { years: [], extended: false } });
+    expect(out).toEqual({ trialSlug: "dp-maths-aa-trial", paid: { standard: [], extended: [] } });
   });
 
   it("does not limit a learner who also holds the full course, an exam pass, a seat or the Family Pass", () => {
@@ -182,9 +182,25 @@ describe("who is limited", () => {
 
   it("limits only the HL part for a learner who bought SL", () => {
     const out = decideTrial([hl(["product:dp-maths-aa-trial"]), sl(["product:dp-maths-aa-trial", "product:dp-maths-aa-sl"])], trials, open);
-    expect(out?.paid).toEqual({ years: [1, 2], extended: false });
+    expect(out?.paid).toEqual({ standard: [1, 2], extended: [] });
     expect(coveredByPaid({ year: null, extended: false }, out!.paid)).toBe(true);
     expect(coveredByPaid({ year: 1, extended: true }, out!.paid)).toBe(false);
+  });
+
+  it("adds up paid access by year and tier together: HL year 1 + SL year 2 does not pay for HL year 2", () => {
+    const year = (y: number, tier: "standard" | "extended", scopes: string[]) => ({ years: [y], tier, scopes });
+    const siblings = [
+      year(1, "extended", ["product:hl-1"]),
+      year(2, "standard", ["product:sl-2"]),
+      year(2, "extended", ["product:dp-maths-aa-trial"]),
+    ];
+    const out = decideTrial(siblings, trials, open);
+    expect(out?.paid).toEqual({ standard: [1, 2], extended: [1] });
+    expect(coveredByPaid({ year: 1, extended: true }, out!.paid)).toBe(true);
+    expect(coveredByPaid({ year: 2, extended: false }, out!.paid)).toBe(true);
+    expect(coveredByPaid({ year: 2, extended: true }, out!.paid)).toBe(false);
+    // With HL year 2 paid too, nothing is left to limit.
+    expect(decideTrial([...siblings, year(2, "extended", ["product:hl-2"])], trials, open)).toBeNull();
   });
 
   it("never limits tutors or staff", () => {

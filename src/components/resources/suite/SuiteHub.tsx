@@ -885,7 +885,7 @@ function PracticeTab({ slug, dash, initialTopic, labels }: { slug: string; dash:
   const withLadder = dash.topics.filter((t) => t.ladder.total > 0);
   const [topic, setTopic] = useState<string | null>(initialTopic && withLadder.some((t) => t.path === initialTopic) ? initialTopic : (withLadder[0]?.path ?? null));
   const [rungs, setRungs] = useState<Record<string, RungState[]>>(() => Object.fromEntries(dash.topics.map((t) => [t.path, t.ladder.rungs])));
-  const [sitting, setSitting] = useState<{ rung: number; questions: ViewQuestion[] } | null>(null);
+  const [sitting, setSitting] = useState<{ rung: number; questions: ViewQuestion[]; notice: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, start] = useTransition();
 
@@ -899,7 +899,7 @@ function PracticeTab({ slug, dash, initialTopic, labels }: { slug: string; dash:
       setError(null);
       const res = await rungQuestionsAction(slug, topic, rung);
       if (!res.ok) return setError(res.error);
-      setSitting({ rung, questions: res.questions });
+      setSitting({ rung, questions: res.questions, notice: res.notice ?? null });
     });
 
   if (sitting && current) {
@@ -915,6 +915,7 @@ function PracticeTab({ slug, dash, initialTopic, labels }: { slug: string; dash:
         onExit={() => setSitting(null)}
         onDone={(next) => next && setRungs((r) => ({ ...r, [current.path]: next }))}
         labels={labels}
+        notice={sitting.notice}
       />
     );
   }
@@ -967,6 +968,7 @@ function MasteryTab({ slug, dash, labels }: { slug: string; dash: Dashboard; lab
   const [skills, setSkills] = useState<Set<string>>(new Set());
   const [size, setSize] = useState(12);
   const [set, setSet] = useState<ViewQuestion[] | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, start] = useTransition();
 
@@ -992,10 +994,11 @@ function MasteryTab({ slug, dash, labels }: { slug: string; dash: Dashboard; lab
       const res = await masterySetAction(slug, tree === "content" ? { picks: Object.values(picks), size } : { skills: [...skills], size });
       if (!res.ok) return setError(res.error);
       setSet(res.questions);
+      setNotice(res.notice ?? null);
     });
 
   if (set) {
-    return <SetRunner slug={slug} kind="mastery" title="Mastery set" subtitle={`${set.length} questions, every angle in turn`} questions={set} onExit={() => setSet(null)} labels={labels} />;
+    return <SetRunner slug={slug} kind="mastery" title="Mastery set" subtitle={`${set.length} questions, every angle in turn`} questions={set} onExit={() => setSet(null)} labels={labels} notice={notice} />;
   }
 
   const Dots = ({ angles }: { angles: string[] }) => (

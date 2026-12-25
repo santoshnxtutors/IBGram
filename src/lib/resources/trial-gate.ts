@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db";
 import { sharedLimit } from "@/lib/rate-limit-shared";
 
 import { grantsOpening } from "./access";
+import { effectivePrice } from "./offer";
 import type { ViewResult } from "./questions";
 import type { OpenSuite } from "./suite";
 import {
@@ -63,31 +64,61 @@ export function trialSetLimit(perHour: number) {
   return limiter;
 }
 
+type TrialProduct = { id: string; slug: string; details: ProductDetails; priceUsd: number };
+
+/** The trial products, read at most once a minute: most learners never had a trial, and they pay one cheap query for it. */
+let trialCache: { at: number; map: Map<string, TrialProduct> } | null = null;
+async function trialProducts(): Promise<Map<string, TrialProduct>> {
+  if (trialCache && Date.now() - trialCache.at < 60_000) return trialCache.map;
+  const rows = await prisma.resProduct.findMany({ select: { id: true, slug: true, details: true, priceUsd: true } });
+  const map = new Map<string, TrialProduct>();
+  for (const row of rows) {
+    const details = (row.details ?? {}) as ProductDetails;
+    if (details.trial) map.set(row.slug, { id: row.id, slug: row.slug, details, priceUsd: Number(row.priceUsd) });
+  }
+  trialCache = { at: Date.now(), map };
+  return map;
+}
+
+const liveGrant = () => ({ revokedAt: null, OR: [{ validUntil: null }, { validUntil: { gt: new Date() } }] });
+
+/** What the learner paid for the trial: the order's dollars when it was paid in dollars, else today's price (a launch price honoured). */
+async function paidFor(product: TrialProduct, orderId: string | null): Promise<number> {
+  const order = orderId ? await prisma.resOrder.findUnique({ where: { id: orderId }, select: { currency: true, amount: true, status: true } }).catch(() => null) : null;
+  const amount = Number(order?.amount);
+  if (order?.status === "paid" && order.currency === "USD" && Number.isFinite(amount) && amount > 0) return amount;
+  return effectivePrice(product).priceUsd;
+}
+
 /** null: no trial limits for this learner on this suite (a full holder, a tutor, staff, or staff viewing as the learner). */
 export async function trialOf(user: { id: string; accountType: string | null }, open: OpenSuite): Promise<TrialScope | null> {
   if (!limitedAccount(user)) return null;
   const held = open.family.filter((f) => f.held);
   if (held.length === 0) return null;
-  const siblings = await Promise.all(
-    held.map(async (s) => ({ years: s.years, tier: s.tier, scopes: (await grantsOpening(user.id, { slug: s.slug, kind: "suite" })).map((g) => g.scope) })),
-  );
-  const slugs = [...new Set(siblings.flatMap((s) => s.scopes).filter((scope) => scope.startsWith("product:")).map((scope) => scope.slice(8)))];
-  if (slugs.length === 0) return null;
-  const products = await prisma.resProduct.findMany({ where: { slug: { in: slugs } }, select: { id: true, slug: true, details: true, priceUsd: true } });
-  const trials = new Map(products.filter((p) => (p.details as ProductDetails | null)?.trial).map((p) => [p.slug, p]));
+  // The cheap path: no live trial grant at all, no limits. One count, on the cached trial slugs.
+  const trials = await trialProducts();
   if (trials.size === 0) return null;
-  const decision = decideTrial(siblings, new Set(trials.keys()), { years: open.years, extended: open.extended });
+  const onTrial = await prisma.resAccess.count({ where: { userId: user.id, scope: { in: [...trials.keys()].map((slug) => `product:${slug}`) }, ...liveGrant() } });
+  if (onTrial === 0) return null;
+
+  const siblings = await Promise.all(held.map(async (s) => ({ years: s.years, tier: s.tier, grants: await grantsOpening(user.id, { slug: s.slug, kind: "suite" }) })));
+  const decision = decideTrial(
+    siblings.map((s) => ({ years: s.years, tier: s.tier, scopes: s.grants.map((g) => g.scope) })),
+    new Set(trials.keys()),
+    { years: open.years, extended: open.extended },
+  );
   if (!decision) return null;
   // Staff looking through a learner's eyes see what the learner sees, and write nothing.
   if (await isViewingAs()) return null;
   const product = trials.get(decision.trialSlug);
   if (!product) return null;
-  const priceUsd = Number(product.priceUsd);
+  const grant = siblings.flatMap((s) => s.grants).find((g) => g.scope === `product:${product.slug}` && g.orderId);
+  const priceUsd = await paidFor(product, grant?.orderId ?? null);
   return {
     productId: product.id,
     slug: product.slug,
     priceUsd,
-    limits: trialLimitsOf((product.details as ProductDetails).trial),
+    limits: trialLimitsOf(product.details.trial),
     paid: decision.paid,
     href: trialChoicesHref(open.product.slug),
     message: trialFullMessage(priceUsd),
@@ -98,7 +129,12 @@ const key = (userId: string, productId: string) => ({ userId_productId: { userId
 
 /** Read, decide and write one learner's usage under a row lock, so parallel requests cannot both take the last place. */
 async function withUsage<T>(userId: string, productId: string, decide: (usage: TrialUsage) => { next: TrialUsage | null; result: T }): Promise<T> {
-  await prisma.resProgress.upsert({ where: key(userId, productId), create: { userId, productId, state: emptyUsage() as unknown as Prisma.InputJsonValue }, update: {} });
+  // Two first-ever calls at once can both try to create the row; the loser finds it made and goes on.
+  await prisma.resProgress
+    .upsert({ where: key(userId, productId), create: { userId, productId, state: emptyUsage() as unknown as Prisma.InputJsonValue }, update: {} })
+    .catch((error: unknown) => {
+      if ((error as { code?: string } | null)?.code !== "P2002") throw error;
+    });
   return prisma.$transaction(async (tx) => {
     const rows = await tx.$queryRaw<{ state: unknown }[]>`SELECT "state" FROM "ResProgress" WHERE "userId" = ${userId} AND "productId" = ${productId} FOR UPDATE`;
     const { next, result } = decide(readUsage(rows[0]?.state));
@@ -119,7 +155,7 @@ export async function trialSummary(userId: string, trial: TrialScope): Promise<T
 
 /** Extended-only flags, read only when part of the course is paid for (SL bought, HL on trial). */
 async function paidCovered(questions: Question[], paid: PaidCover): Promise<Set<string>> {
-  if (paid.years.length === 0 || questions.length === 0) return new Set();
+  if (paid.standard.length === 0 || questions.length === 0) return new Set();
   const rows = await prisma.resQuestion.findMany({ where: { id: { in: questions.map((q) => q.id) } }, select: { id: true, extended: true, year: true } });
   return new Set(rows.filter((row) => coveredByPaid(row, paid)).map((row) => row.id));
 }
