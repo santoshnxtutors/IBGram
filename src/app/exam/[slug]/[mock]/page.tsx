@@ -6,6 +6,7 @@ import "@/components/student/theme.css";
 import "@/components/resources/resources.css";
 
 import { ExamRoom } from "@/components/resources/suite/ExamRoom";
+import { TrialNoPrint } from "@/components/resources/TrialBar";
 import { Watermark } from "@/components/resources/Watermark";
 import { getServerUser } from "@/lib/auth/server";
 import { watermarkOrg } from "@/lib/resources/licenses";
@@ -13,6 +14,7 @@ import { dpCourseOf } from "@/lib/resources/programme";
 import { toView } from "@/lib/resources/questions";
 import { isLive, mockOf, mockQuestions, openSitting, serverNow } from "@/lib/resources/sitting";
 import { openSuite } from "@/lib/resources/suite";
+import { trialOf } from "@/lib/resources/trial-gate";
 import { isDp } from "@/lib/resources/types";
 import { studentCode } from "@/lib/resources/watermark";
 import { loginPath } from "@/lib/return-to";
@@ -52,6 +54,8 @@ export default async function ExamPage({ params }: Props) {
       }
     : null;
 
+  // A trial prints nothing (the counter and the limits live on the course page and in the actions).
+  const trial = await trialOf(user, open).catch(() => null);
   const name = [user.firstName, user.lastName].filter(Boolean).join(" ").trim() || "IBGram student";
   return (
     <div className="student-ui">
@@ -69,6 +73,7 @@ export default async function ExamPage({ params }: Props) {
         course={isDp(open.pool.programme) ? (dpCourseOf(open.pool) ?? dpCourseOf(open.product)) : null}
       />
       <Watermark userId={user.id} name={name} org={await watermarkOrg(user.id, slug)} />
+      {trial && <TrialNoPrint />}
     </div>
   );
 }

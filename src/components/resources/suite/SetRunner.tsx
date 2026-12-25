@@ -11,7 +11,7 @@ import type { ViewQuestion, ViewResult } from "@/lib/resources/questions";
 import type { Tally } from "@/lib/resources/types";
 
 import { QuestionCard, type PartAnswers, type PartTicks } from "../QuestionCard";
-import { ANGLE_NAME, Bar, button, CRITERION_COLOUR, CriterionChip, Panel } from "./parts";
+import { ANGLE_NAME, Bar, button, CRITERION_COLOUR, CriterionChip, ErrorNote, Panel } from "./parts";
 
 const MYP = labelsFor("MYP");
 
@@ -178,11 +178,7 @@ export function SetRunner({
         ))}
       </ol>
 
-      {error && (
-        <p role="alert" className="rounded-xl bg-[#fdecea] px-4 py-3 font-semibold text-[#b42318]">
-          {error}
-        </p>
-      )}
+      {error && <ErrorNote error={error} slug={slug} />}
 
       <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-end gap-3 rounded-2xl border border-[#e3eaf3] bg-white/95 px-4 py-3 shadow-[0_12px_30px_-18px_rgba(11,21,48,.5)] backdrop-blur">
         {!results ? (

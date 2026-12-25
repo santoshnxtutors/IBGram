@@ -9,6 +9,7 @@ import { ladderState, markQuestion, markSet } from "@/lib/resources/marking";
 import { questionsOf, toViewResult } from "@/lib/resources/questions";
 import { cleanAnswers, cleanTicks, keepBest } from "@/lib/resources/store";
 import { openSuite } from "@/lib/resources/suite";
+import { solutionsAllowed, trialOf, withheld } from "@/lib/resources/trial-gate";
 import type { Answers, Question, Ticks } from "@/lib/resources/types";
 
 /**
@@ -22,8 +23,15 @@ import type { Answers, Question, Ticks } from "@/lib/resources/types";
  */
 
 type Gate =
-  | { ok: true; userId: string; product: { id: string; slug: string; kind: string } }
+  | { ok: true; userId: string; product: { id: string; slug: string; kind: string }; open?: NonNullable<Awaited<ReturnType<typeof openSuite>>>; user: { id: string; accountType: string | null } }
   | { ok: false; error: string; locked?: boolean };
+
+/**
+ * A suite (a whole course) is served only by suite-actions.ts, which keeps to the learner's years,
+ * tier and any trial's share. These paper, bank and puzzle actions would read the whole pool, so
+ * they refuse a suite.
+ */
+const SUITE_ELSEWHERE = { ok: false as const, error: "Open this question from your course page." };
 
 async function gate(slug: unknown): Promise<Gate> {
   if (typeof slug !== "string" || !/^[a-z0-9-]{1,120}$/.test(slug)) return { ok: false, error: "That resource does not exist." };
@@ -39,11 +47,11 @@ async function gate(slug: unknown): Promise<Gate> {
     // A suite's questions live on its pool; MYP 4 or MYP 5 alone opens the pool's matching years.
     const open = await openSuite(user.id, slug);
     if (!open || open.years.length === 0) return { ok: false, error: "Your access to this resource has ended.", locked: true };
-    return { ok: true, userId: user.id, product: { id: open.pool.id, slug: open.pool.slug, kind: "suite" } };
+    return { ok: true, userId: user.id, product: { id: open.pool.id, slug: open.pool.slug, kind: "suite" }, open, user };
   }
   const grant = await accessTo(user.id, product);
   if (!grant) return { ok: false, error: "Your access to this resource has ended.", locked: true };
-  return { ok: true, userId: user.id, product };
+  return { ok: true, userId: user.id, product, user };
 }
 
 const failed = (error: unknown) => ({
@@ -63,6 +71,7 @@ export async function checkQuestionAction(
   try {
     const g = await gate(slug);
     if (!g.ok) return g;
+    if (g.product.kind === "suite") return SUITE_ELSEWHERE;
     const [q] = await questionsOf(g.product.id, { ids: [String(questionId)] });
     if (!q || q.mode === "puzzle") return { ok: false as const, error: "That question is not in this resource." };
     // A locked rung's solutions stay locked, however the action is called.
@@ -98,6 +107,7 @@ export async function submitSetAction(input: SetInput) {
   try {
     const g = await gate(input?.slug);
     if (!g.ok) return g;
+    if (g.product.kind === "suite") return SUITE_ELSEWHERE;
     const { userId, product } = g;
 
     let questions: Question[];
@@ -186,7 +196,7 @@ export async function saveTicksAction(slug: string, attemptId: string, rawTicks:
     if (!g.ok) return g;
     const attempt = await prisma.resAttempt.findFirst({
       where: { id: String(attemptId), userId: g.userId, productId: g.product.id },
-      select: { id: true, detail: true },
+      select: { id: true, kind: true, detail: true },
     });
     if (!attempt) return { ok: false as const, error: "That sitting was not found." };
     const detail = (attempt.detail ?? {}) as { questionIds?: string[]; answers?: Answers; area?: string | null };
@@ -213,12 +223,19 @@ export async function saveTicksAction(slug: string, attemptId: string, rawTicks:
         false,
       );
     });
+    let results = marked.results.map((r, i) => toViewResult(r, questions[i]));
+    // A trial's rung or set: solutions past its share stay closed here too (a mock's come with the mock).
+    const trial = g.open && attempt.kind !== "paper" ? await trialOf(g.user, g.open) : null;
+    if (trial) {
+      const allowed = await solutionsAllowed(g.userId, trial, questions);
+      results = results.map((view) => (allowed.has(view.id) ? view : withheld(view, trial)));
+    }
     return {
       ok: true as const,
       score: marked.score,
       max: marked.max,
       byCriterion: marked.byCriterion,
-      results: marked.results.map((r, i) => toViewResult(r, questions[i])),
+      results,
     };
   } catch (error) {
     return failed(error);
@@ -230,6 +247,7 @@ export async function checkPuzzleAction(slug: string, questionId: string, order:
   try {
     const g = await gate(slug);
     if (!g.ok) return g;
+    if (g.product.kind === "suite") return SUITE_ELSEWHERE;
     const [q] = await questionsOf(g.product.id, { ids: [String(questionId)], mode: "puzzle" });
     if (!q?.steps) return { ok: false as const, error: "That puzzle is not in this resource." };
     const given = Array.isArray(order) ? order.map(String).slice(0, 12) : [];
