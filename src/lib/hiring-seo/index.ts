@@ -137,6 +137,7 @@ export function buildHiringSchema(page: HiringPage): JsonLdObject {
       title: `Online ${page.roleName ?? "IB/IGCSE"} Tutor`,
       description: page.content.opening.paragraphs.map((p) => `<p>${p}</p>`).join(""),
       datePosted: reg.datePosted,
+      validThrough: reg.validThrough ?? "2027-12-31",
       employmentType: ["CONTRACTOR", "PART_TIME"],
       hiringOrganization: {
         "@type": "EducationalOrganization",
@@ -153,7 +154,7 @@ export function buildHiringSchema(page: HiringPage): JsonLdObject {
       baseSalary: {
         "@type": "MonetaryAmount",
         currency: "USD",
-        value: { "@type": "QuantitativeValue", minValue: 15, unitText: "HOUR" },
+        value: { "@type": "QuantitativeValue", minValue: 15, maxValue: 80, unitText: "HOUR" },
       },
       url: canonical,
     };

@@ -151,7 +151,7 @@ describe("the camera switch", () => {
 
     expect(await screen.findByText(/Your connection is weak, so the camera starts off/, undefined, SLOW)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Camera off" })).toBeInTheDocument();
-    expect(onDevices).toHaveBeenLastCalledWith(expect.objectContaining({ camOn: false, video: false }));
+    await waitFor(() => expect(onDevices).toHaveBeenLastCalledWith(expect.objectContaining({ camOn: false, video: false })));
     expect(cameras().every((one) => one.track.readyState === "ended")).toBe(true);
 
     fireEvent.click(screen.getByRole("button", { name: "Camera off" }));
