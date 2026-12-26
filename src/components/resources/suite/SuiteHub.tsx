@@ -1108,13 +1108,16 @@ function MasteryTab({ slug, dash, labels }: { slug: string; dash: Dashboard; lab
         </div>
       ) : (
         <div className="grid gap-3 xl:grid-cols-2">
-          {dash.skills.map((k) => (
+          {/* Skills with no questions in this course or tier are hidden, not shown as "Coming soon". */}
+          {dash.skills
+            .filter((k) => k.subs.some((s) => s.leaves.some((l) => l.total)))
+            .map((k) => (
             <Panel key={k.slug} className="p-4">
               <p className="mb-2 font-bold text-[#0b1530]">{k.title}</p>
-              {k.subs.map((s) => (
+              {k.subs.filter((s) => s.leaves.some((l) => l.total)).map((s) => (
                 <div key={s.slug} className="mb-2">
                   <p className="px-2 text-xs font-semibold uppercase tracking-wide text-[#5d6b85]">{s.title}</p>
-                  {s.leaves.map((l) => (
+                  {s.leaves.filter((l) => l.total).map((l) => (
                     <label key={l.path} className={`flex items-center gap-3 rounded-lg px-2 py-1 ${l.total ? "cursor-pointer hover:bg-[#f4f8fe]" : "opacity-60"}`}>
                       <input type="checkbox" disabled={!l.total} checked={skills.has(l.path)} onChange={() => toggleSkill(l.path)} className="size-3.5 accent-[#0f2350]" />
                       <span className="min-w-0 flex-1 text-sm text-[#0b1530]">{l.title}</span>
