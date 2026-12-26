@@ -95,7 +95,7 @@ export default async function ResourceWorkspace({ params, searchParams }: Props)
       return (
         <div className="@container flex flex-col gap-4">
           <header className="flex flex-wrap items-center gap-x-4 gap-y-2 [html[data-ibg-focus]_&]:hidden">
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 basis-full sm:basis-auto flex-1">
               <Link href="/student/resources/" className="inline-flex items-center gap-1 text-[13px] font-semibold hover:underline" style={{ color: "var(--ac-ink-3)" }}>
                 <ArrowLeft aria-hidden className="size-3.5" />
                 My resources
