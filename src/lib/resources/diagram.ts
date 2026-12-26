@@ -669,8 +669,8 @@ class Canvas {
     this.parts.push(`<ellipse cx="${n(c[0])}" cy="${n(c[1])}" rx="${n(rx)}" ry="${n(ry)}"${this.stroke(o)}/>`);
   }
 
-  /** Text centred vertically on y. */
-  text(x: number, y: number, label: string, anchor: Anchor = "middle", fs = FS): void {
+  /** Text centred vertically on y. `clear`: a paper-coloured edge, so lines behind it do not touch the letters. */
+  text(x: number, y: number, label: string, anchor: Anchor = "middle", fs = FS, clear = false): void {
     if (!label) return;
     const w = textWidth(label, fs);
     const left = anchor === "start" ? x : anchor === "middle" ? x - w / 2 : x - w;
@@ -678,7 +678,7 @@ class Canvas {
     this.include(left + w, y + fs * 0.7);
     const size = fs !== FS ? ` font-size="${n(fs)}"` : "";
     const a = anchor !== "start" ? ` text-anchor="${anchor}"` : "";
-    this.parts.push(`<text x="${n(x)}" y="${n(y + fs * 0.35)}"${a}${size} fill="currentColor" stroke="none">${spans(label, fs)}</text>`);
+    this.parts.push(`<text x="${n(x)}" y="${n(y + fs * 0.35)}"${a}${size} fill="currentColor" ${clear ? 'stroke-width="2" style="stroke:var(--ac-surface,#fff);paint-order:stroke"' : 'stroke="none"'}>${spans(label, fs)}</text>`);
   }
 
   /**
@@ -1119,13 +1119,13 @@ function drawPlane(spec: PlaneSpec, W: number, c: Canvas): void {
   const tickSpec = (axis: "x" | "y"): Ticks | undefined => (typeof spec.ticks === "object" && spec.ticks !== null ? spec.ticks[axis] : spec.ticks);
   const ticks = (axis: "x" | "y") => {
     const t = tickSpec(axis);
-    if (t === false) return { values: [] as number[], pi: false };
+    if (t === false) return { values: [] as number[], pi: false, step: 0 };
     const [lo, hi] = axis === "x" ? [f.x0, f.x1] : [f.y0, f.y1];
     const px = axis === "x" ? f.pw : f.ph;
     const step = tickStep(t) ?? niceStep(hi - lo, Math.round(px / 55));
     const values: number[] = [];
     for (let k = Math.ceil(lo / step - 1e-9); k * step <= hi + 1e-9 * step && values.length < 61; k += 1) values.push(k * step);
-    return { values, pi: typeof t === "string" && /pi|π/.test(t) };
+    return { values, pi: typeof t === "string" && /pi|π/.test(t), step };
   };
   const tx = ticks("x");
   const ty = ticks("y");
@@ -1134,8 +1134,24 @@ function drawPlane(spec: PlaneSpec, W: number, c: Canvas): void {
   const origin = showX && showY && f.x0 <= 0 && f.x1 >= 0 && f.y0 <= 0 && f.y1 >= 0;
 
   if (spec.grid) {
-    for (const v of tx.values) c.line([f.sx(v), 0], [f.sx(v), f.ph], { width: 1, opacity: 0.16 });
-    for (const v of ty.values) c.line([0, f.sy(v)], [f.pw, f.sy(v)], { width: 1, opacity: 0.16 });
+    // Graph paper: fine squares between the numbered lines, unless the squares are units ("each grid square is 1 km").
+    const fineX = fineSteps(tx, f.pw / (f.x1 - f.x0));
+    const fineY = fineSteps(ty, f.ph / (f.y1 - f.y0));
+    if (fineX && fineY) {
+      const between = (lo: number, hi: number, step: number) => {
+        const out: number[] = [];
+        for (let k = Math.ceil(lo / step - 1e-9); k * step <= hi + 1e-9 * step && out.length < 301; k += 1) out.push(k * step);
+        return out;
+      };
+      const fine = [
+        ...between(f.x0, f.x1, tx.step / fineX).map((v) => `M${n(f.sx(v))} 0V${n(f.ph)}`),
+        ...between(f.y0, f.y1, ty.step / fineY).map((v) => `M0 ${n(f.sy(v))}H${n(f.pw)}`),
+      ];
+      c.path(fine.join(""), [], { width: 0.6, opacity: 0.13 });
+    }
+    const strong = fineX && fineY ? 0.3 : 0.2;
+    for (const v of tx.values) c.line([f.sx(v), 0], [f.sx(v), f.ph], { width: 1, opacity: strong });
+    for (const v of ty.values) c.line([0, f.sy(v)], [f.pw, f.sy(v)], { width: 1, opacity: strong });
   }
   c.include(0, 0);
   c.include(f.pw, f.ph);
@@ -1177,6 +1193,8 @@ function drawPlane(spec: PlaneSpec, W: number, c: Canvas): void {
     }
   }
 
+  // The numbers on the axes are drawn last, with a clear edge, so a curve that crosses one never hides it.
+  const numbers: (() => void)[] = [];
   if (showX || showY) {
     if (showX) {
       c.line([0, xAxisY], [f.pw + 8, xAxisY], { width: 1.2 });
@@ -1186,7 +1204,7 @@ function drawPlane(spec: PlaneSpec, W: number, c: Canvas): void {
       tx.values.forEach((v, i) => {
         const x = f.sx(v);
         c.line([x, xAxisY - 3], [x, xAxisY + 3], { width: 1 });
-        if (i % every === 0 && !(Math.abs(v) < 1e-12 && origin)) c.text(x, xAxisY + 13, tickText(v, tx.pi), "middle", 11.5);
+        if (i % every === 0 && !(Math.abs(v) < 1e-12 && origin)) numbers.push(() => c.text(x, xAxisY + 13, tickText(v, tx.pi), "middle", 11.5, true));
       });
     }
     if (showY) {
@@ -1197,10 +1215,12 @@ function drawPlane(spec: PlaneSpec, W: number, c: Canvas): void {
       ty.values.forEach((v, i) => {
         const y = f.sy(v);
         c.line([yAxisX - 3, y], [yAxisX + 3, y], { width: 1 });
-        if (i % every === 0 && !(Math.abs(v) < 1e-12 && origin)) c.text(yAxisX - 6, y, tickText(v, ty.pi), "end", 11.5);
+        // The first number below the origin gives way to the letter O.
+        const underO = origin && y > xAxisY && y - xAxisY < 21;
+        if (i % every === 0 && !(Math.abs(v) < 1e-12 && origin) && !underO) numbers.push(() => c.text(yAxisX - 6, y, tickText(v, ty.pi), "end", 11.5, true));
       });
     }
-    if (origin) c.text(yAxisX - 5, xAxisY + 11, "O", "end", 11.5);
+    if (origin) numbers.push(() => c.text(yAxisX - 5, xAxisY + 11, "O", "end", 11.5, true));
   }
 
   for (const el of spec.elements) {
@@ -1338,6 +1358,19 @@ function drawPlane(spec: PlaneSpec, W: number, c: Canvas): void {
       for (const o of b.outliers ?? []) c.path(crossMark(X(o), cy), [[X(o) - 4, cy - 4], [X(o) + 4, cy + 4]], { width: 1.4 });
     }
   }
+  for (const draw of numbers) draw();
+}
+
+/**
+ * How many fine squares fit between two numbered grid lines: 5 for steps of 1, 10, 5…, 4 for steps of 2, 20…,
+ * two when those would be too small to read. 0: none (steps of exactly 1 are unit squares; π steps stay plain).
+ */
+function fineSteps(t: { values: number[]; pi: boolean; step: number }, pxPerUnit: number): number {
+  if (t.pi || t.step <= 0 || Math.abs(t.step - 1) < 1e-9) return 0;
+  // The step's first digit decides: 5 fine squares for 10 or 5, 4 for 2 or 4, 3 for 3 or 6; 2 where those are too small.
+  const tries: Record<string, number[]> = { "1": [5, 2], "5": [5, 2], "2": [4, 2], "4": [4, 2], "3": [3], "6": [3, 2] };
+  const lead = String(Number(t.step.toExponential(6).split("e")[0]));
+  return (tries[lead] ?? []).find((k) => (t.step * pxPerUnit) / k >= 6) ?? 0;
 }
 
 const crossMark = (x: number, y: number) => `M${n(x - 4)} ${n(y - 4)}L${n(x + 4)} ${n(y + 4)}M${n(x - 4)} ${n(y + 4)}L${n(x + 4)} ${n(y - 4)}`;

@@ -281,3 +281,21 @@ describe("rich.ts integration", () => {
     expect(replaceDiagrams("a\n```diagram\n{}\n```\nb", () => "X")).toBe("a\nX\nb");
   });
 });
+
+describe("exam graph paper", () => {
+  const plane = (extra: object) => renderDiagram({ kind: "plane", alt: "A graph.", grid: true, xRange: [0, 10], yRange: [-20, 100], elements: [{ fn: "9x" }], ...extra });
+  const fine = 'stroke-width="0.6"';
+
+  it("draws fine squares between numbered lines, but never when the squares are units or multiples of pi", () => {
+    expect(plane({ ticks: { x: 2, y: 20 } })).toContain(fine);
+    expect(plane({ ticks: { x: 1, y: 20 } })).not.toContain(fine);
+    expect(plane({ ticks: { x: "pi/2", y: 20 } })).not.toContain(fine);
+    expect(plane({ ticks: { x: 2, y: 20 }, grid: false })).not.toContain(fine);
+  });
+
+  it("writes the numbers on the axes after the curve, with a clear edge", () => {
+    const svg = plane({ ticks: { x: 2, y: 20 } });
+    expect(svg.indexOf(">40</text>")).toBeGreaterThan(svg.lastIndexOf('stroke-width="1.8"'));
+    expect(svg).toContain("paint-order:stroke");
+  });
+});
