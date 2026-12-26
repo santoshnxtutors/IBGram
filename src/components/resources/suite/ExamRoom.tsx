@@ -9,7 +9,7 @@ import { checkSuiteQuestionAction, revealSuitePartAction, saveMockAction, startM
 import { groupByTask, isTaskPaper, taskOf, type ExamTask } from "@/lib/resources/exam-tasks";
 import { dpExamIntro, labelsFor, paperOfMock, paperRules, paperSections, type CourseLabels, type DpCourse, type PaperRules } from "@/lib/resources/programme";
 import { hasReveal } from "@/lib/resources/reveal";
-import { estimatedMypGrade, levelFor } from "@/lib/resources/marking";
+import { GRADE_EVIDENCE_MARKS, estimatedMypGrade, levelFor } from "@/lib/resources/marking";
 import { profileFor } from "@/lib/resources/subjects";
 import type { ViewQuestion, ViewResult } from "@/lib/resources/questions";
 import type { Answers, Tally } from "@/lib/resources/types";
@@ -20,6 +20,7 @@ import { FormulaBooklet } from "../FormulaBooklet";
 import { GraphTool } from "../GraphTool";
 import { PeriodicTable } from "../PeriodicTable";
 import { SubjectProvider } from "../SubjectContext";
+import { LevelGuide } from "./LevelGuide";
 import { Bar, button, CRITERION_COLOUR, CriterionChip, ErrorNote } from "./parts";
 
 /**
@@ -563,6 +564,10 @@ function Results({
   const pct = marked.max ? Math.round((marked.score / marked.max) * 100) : 0;
   // Only a paper that tests all four criteria can give a grade.
   const grade = dp ? null : estimatedMypGrade(Object.entries(marked.byCriterion).map(([key, v]) => ({ key, ...v })));
+  // MYP: what the levels mean, opening on the weakest criterion with enough marks to judge (else the one with most marks).
+  const levelRows = dp ? [] : labels.objectives.flatMap(({ key, name }) => (marked.byCriterion[key]?.max ? [{ key, name, ...marked.byCriterion[key] }] : []));
+  const judged = levelRows.filter((r) => r.max >= GRADE_EVIDENCE_MARKS);
+  const opensOn = judged.length > 0 ? [...judged].sort((a, b) => a.got / a.max - b.got / b.max || b.max - a.max)[0] : [...levelRows].sort((a, b) => b.max - a.max)[0];
   // A practice paper is made of bank questions, so its solutions open as the bank's do: a part tried, then seen.
   const staged = marked.results.some((r) => hasReveal(r));
   const [tries, setTries] = useState<Answers>(answers);
@@ -616,6 +621,11 @@ function Results({
                 </div>
               ))}
           </div>
+          {levelRows.length > 0 && (
+            <div className="border-t border-[#e3eaf3] px-6 py-5">
+              <LevelGuide rows={levelRows} profile={profile} openOn={opensOn?.key ?? null} />
+            </div>
+          )}
           {grade && (
             <p className="border-t border-[#e3eaf3] px-6 py-4 text-[#0b1530]">
               <span className="font-semibold">Estimated MYP grade for this paper: </span>

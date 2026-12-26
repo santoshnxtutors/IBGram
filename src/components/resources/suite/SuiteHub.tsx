@@ -63,6 +63,7 @@ import { FormulaBooklet } from "../FormulaBooklet";
 import { PeriodicTable } from "../PeriodicTable";
 import { SubjectProvider } from "../SubjectContext";
 import { GraphTool } from "../GraphTool";
+import { LevelGuide } from "./LevelGuide";
 import { ANGLE_NAME, Bar, button, CRITERION_COLOUR, CriterionChip, Empty, ErrorNote, Eyebrow, Panel } from "./parts";
 import { MyListProvider, MyListTab, SaveButton, useDueCount } from "./MyList";
 import { PracticeMaker } from "./PracticeMaker";
@@ -354,6 +355,11 @@ function HomeTab({ dash, setTab, labels }: { dash: Dashboard; setTab: (t: Tab, t
             </Panel>
           ))}
         </div>
+        {!labels.dp && (
+          <div className="mt-4">
+            <LevelGuide rows={dash.criteria} profile={profileFor(dash.subject)} />
+          </div>
+        )}
       </section>
 
       {dash.split && <TierSplit split={dash.split} labels={labels} />}
@@ -762,6 +768,11 @@ function BankTab({
   const filterTerms = COMMAND_TERMS.filter((t) => t === term || withTerm(t).length > 0);
   const byCriterion = term === "all" ? beforeTerm : withTerm(term);
   const shown = byCriterion.filter((q) => level === "all" || levelOf(q.difficulty) === level);
+  // MYP: what each criterion chip would leave on the list, with the other filters as they are.
+  const onCriterion = (key: string) =>
+    byIntent.filter(
+      (q) => (key === "all" || q.criteria.includes(key)) && (term === "all" || (termsOf.get(q.id) as string[] | undefined)?.includes(term)) && (level === "all" || levelOf(q.difficulty) === level),
+    ).length;
   const perLevel = (key: string) => byCriterion.filter((q) => levelOf(q.difficulty) === key).length;
   const filterIntents = labels.dp ? labels.intents.filter((i) => byPaper.some((q) => (q.intents ?? []).includes(i.key))) : [];
   const chosenLevel = level === "all" ? null : levelInfo(level);
@@ -863,21 +874,39 @@ function BankTab({
             {current?.keyIdeas && <p className="text-[#41506b]">{current.keyIdeas}</p>}
             {current && <span className="mt-2 inline-block"><SaveButton key={current.path} place={{ kind: "topic", ref: current.path, title: current.title, detail: "Topic" }} noun="topic" /></span>}
           </div>
-          <div role="group" aria-label={`Filter by ${labels.objectiveWord}`} className={labels.objectives.length > 4 ? "flex flex-wrap gap-1.5" : "flex gap-1.5"}>
-            {["all", ...labels.objectives.map((o) => o.key)].map((k) => (
-              <button
-                key={k}
-                type="button"
-                aria-pressed={criterion === k}
-                title={k === "all" ? `All ${labels.objectiveWords}` : `${labels.objectiveTitle(k)}: ${labels.objectives.find((o) => o.key === k)?.name}`}
-                onClick={() => setCriterion(k)}
-                className={chip(criterion === k)}
-              >
-                {k === "all" ? "All" : k}
-              </button>
-            ))}
-          </div>
+          {labels.dp && (
+            <div role="group" aria-label={`Filter by ${labels.objectiveWord}`} className="flex flex-wrap gap-1.5">
+              {["all", ...labels.objectives.map((o) => o.key)].map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={criterion === k}
+                  title={k === "all" ? `All ${labels.objectiveWords}` : `${labels.objectiveTitle(k)}: ${labels.objectives.find((o) => o.key === k)?.name}`}
+                  onClick={() => setCriterion(k)}
+                  className={chip(criterion === k)}
+                >
+                  {k === "all" ? "All" : k}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
+        {!labels.dp && (
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <p className="text-sm font-semibold text-[#41506b]">Criterion</p>
+              <div role="group" aria-label="Filter by criterion" className="flex flex-wrap gap-1.5">
+                {[{ key: "all", name: "All criteria" }, ...labels.objectives].map((o) => (
+                  <button key={o.key} type="button" aria-pressed={criterion === o.key} onClick={() => setCriterion(o.key)} className={chip(criterion === o.key)}>
+                    {o.key === "all" ? o.name : `${o.key}: ${o.name}`}{" "}
+                    {questions && <span className={`ml-0.5 font-mono text-[11px] ${criterion === o.key ? "text-white/75" : "text-[#7a88a3]"}`}>{onCriterion(o.key)}</span>}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {criterion !== "all" && <LevelGuide key={criterion} rows={dash.criteria.filter((c) => c.key === criterion)} profile={profileFor(dash.subject)} />}
+          </div>
+        )}
         {questions && questions.length > 0 && (sectioned || filterIntents.length > 0 || filterTerms.length > 0) && (
           <div className="flex flex-wrap items-center gap-3">
             {sectioned && (

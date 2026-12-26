@@ -262,8 +262,13 @@ describe("MYP course hub is unchanged", () => {
     await openTab(/Question bank/);
     expect(actions.bankQuestionsAction).toHaveBeenCalledWith("myp-extended-maths-4-5", "algebra/quadratics");
     const criteria = screen.getByRole("group", { name: "Filter by criterion" });
-    expect(within(criteria).getAllByRole("button").map((b) => b.textContent)).toEqual(["All", "A", "B", "C", "D"]);
-    expect(within(criteria).getByRole("button", { name: "A" })).toHaveAttribute("title", "Criterion A: Knowing and understanding");
+    expect(within(criteria).getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "All criteria 2",
+      "A: Knowing and understanding 1",
+      "B: Investigating patterns 1",
+      "C: Communicating 0",
+      "D: Applying mathematics in real-life contexts 0",
+    ]);
     expect(screen.queryByRole("group", { name: "Filter by paper" })).toBeNull();
     expect(screen.queryByRole("combobox")).toBeNull();
     const levels = within(screen.getByRole("group", { name: "Filter by level" })).getAllByRole("button");
