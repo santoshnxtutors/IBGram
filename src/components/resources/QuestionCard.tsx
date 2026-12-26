@@ -60,9 +60,9 @@ function PartInput({
   locked: boolean;
 }) {
   if (part.kind === "mcq" && part.optionsHtml) {
-    // Short options sit side by side; long ones keep a row each.
+    // Very short options sit four in a row, a bracketed product two (four would break it over two lines); long ones keep a row each.
     const longest = Math.max(...part.optionsHtml.map((h) => visibleLength(h)));
-    const cols = longest <= 12 ? "grid-cols-2 md:grid-cols-4" : longest <= 48 ? "sm:grid-cols-2" : "";
+    const cols = longest <= 8 ? "grid-cols-2 md:grid-cols-4" : longest <= 48 ? "sm:grid-cols-2" : "";
     return (
       <fieldset className={`grid gap-2 ${cols}`}>
         <legend className="sr-only">Options for {label}</legend>
@@ -411,7 +411,7 @@ export function QuestionCard({
   return (
     <article
       id={`q-${q.id}`}
-      className="st-card scroll-mt-28 overflow-hidden"
+      className="st-card scroll-mt-32 overflow-hidden"
       aria-labelledby={`q-${q.id}-title`}
     >
       <header className="flex items-center gap-3 border-b px-4 py-2.5 sm:px-5" style={{ borderColor: "var(--ac-line)" }}>

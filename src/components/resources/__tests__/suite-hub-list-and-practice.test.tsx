@@ -168,3 +168,31 @@ describe("My list", () => {
     expect(actions.bankQuestionsAction).toHaveBeenCalledWith("m", "algebra/surds");
   });
 });
+
+describe("Question bank", () => {
+  it("keeps the question numbers folded away until asked for, and folds them again after a jump", async () => {
+    render(<SuiteHub slug="m" title="MYP" dash={mypDashboard()} examPath="/exam/m" />);
+    await tab(/Question bank/);
+    const box = screen.getByRole("navigation", { name: "Jump to a question" });
+    expect(within(box).queryByRole("button", { name: "2" })).toBeNull();
+    expect(within(box).getByText("0/2 checked")).toBeInTheDocument();
+    await click("Go to a question", box);
+    await click("2", box);
+    expect(within(box).queryByRole("button", { name: "2" })).toBeNull();
+    expect(within(box).getByRole("button", { name: "Go to a question" })).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("never shows one topic's questions under another: a late answer for the first topic is dropped", async () => {
+    const waiting: Record<string, (v: unknown) => void> = {};
+    actions.bankQuestionsAction.mockImplementation((_slug: string, topic: string) => new Promise((resolve) => (waiting[topic] = resolve)));
+    const answer = (id: string, text: string) => ({ ok: true, questions: [bankQuestion(id, { parts: [part(text)] })], marks: {}, notice: null, reveal: false });
+    render(<SuiteHub slug="m" title="MYP" dash={mypDashboard()} examPath="/exam/m" />);
+    await tab(/Question bank/);
+    await click(/^Surds/);
+    await act(async () => waiting["algebra/surds"](answer("s1", "Simplify the surd.")));
+    await act(async () => waiting["algebra/quadratics"](answer("q1", "Solve the quadratic.")));
+    expect(screen.getByRole("heading", { name: "Surds" })).toBeInTheDocument();
+    expect(screen.getByText("Simplify the surd.")).toBeInTheDocument();
+    expect(screen.queryByText("Solve the quadratic.")).toBeNull();
+  });
+});

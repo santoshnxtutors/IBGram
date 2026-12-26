@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   BookOpenCheck,
   Calculator,
+  ChevronDown,
   CircleDot,
   Clock3,
   GraduationCap,
@@ -708,7 +709,12 @@ function BankTab({
   const [picked, setTopic] = useState<string | null>(initialTopic && withBank.some((t) => t.path === initialTopic) ? initialTopic : (withBank[0]?.path ?? null));
   // When a switch hides the open topic, the first topic still shown opens instead.
   const topic = picked && withBank.some((t) => t.path === picked) ? picked : (withBank[0]?.path ?? null);
-  const [questions, setQuestions] = useState<ViewQuestion[] | null>(null);
+  // Kept with the topic they belong to: while another topic loads, the old one's questions never stand under its name.
+  const [bank, setBank] = useState<{ of: string; questions: ViewQuestion[] } | null>(null);
+  const wanted = `${paper ?? ""}|${topic}`;
+  const questions = bank?.of === wanted ? bank.questions : null;
+  // The numbered list of questions: closed until asked for, so it never covers the page.
+  const [numbers, setNumbers] = useState(false);
   const [answers, setAnswers] = useState<Record<string, PartAnswers>>({});
   const [ticks, setTicks] = useState<Record<string, PartTicks>>({});
   const [results, setResults] = useState<Record<string, ViewResult>>({});
@@ -731,16 +737,21 @@ function BankTab({
 
   useEffect(() => {
     if (!topic) return;
+    let latest = true;
     start(async () => {
       setError(null);
       setNotice(null);
-      setQuestions(null);
       const res = paper ? await bankQuestionsAction(slug, topic, paper) : await bankQuestionsAction(slug, topic);
+      // Another topic was opened meanwhile: this answer is out of date.
+      if (!latest) return;
       if (!res.ok) return setError(res.error);
-      setQuestions(res.questions);
+      setBank({ of: `${paper ?? ""}|${topic}`, questions: res.questions });
       setNotice(res.notice ?? null);
       setRevealMode(!!res.reveal);
     });
+    return () => {
+      latest = false;
+    };
   }, [slug, topic, paper]);
 
   if (allBank.length === 0) {
@@ -1014,24 +1025,43 @@ function BankTab({
           <p className="rounded-xl bg-[#f4f7fb] px-4 py-3 text-[#41506b]">{`No questions match these filters in this topic yet. Try another level or ${labels.objectiveWord}.`}</p>
         )}
         {shown.length > 0 && (
-          <nav aria-label="Jump to a question" className="sticky top-[4.25rem] z-10 flex flex-wrap items-center gap-1.5 rounded-xl border border-[#e3eaf3] bg-white/95 px-3 py-2 backdrop-blur">
-            {shown.map((q, i) => {
-              const st = stateOf(q);
-              return (
-                <button
-                  key={q.id}
-                  type="button"
-                  onClick={() => jump(q.id)}
-                  title={`Question ${i + 1} · ${{ full: "full marks", part: "some marks", none: "no marks yet", answered: "answered, not checked", new: "not tried" }[st]}`}
-                  className={`grid size-7 place-items-center rounded-full font-mono text-[11px] font-bold transition-transform hover:scale-110 ${DOT[st]}`}
-                >
-                  {i + 1}
-                </button>
-              );
-            })}
-            <span className="ml-auto font-mono text-xs text-[#5d6b85]">
-              {marked.length}/{shown.length} checked{max ? ` · ${got}/${max} marks` : ""}
-            </span>
+          <nav aria-label="Jump to a question" className="sticky top-[4.25rem] z-10 rounded-xl border border-[#e3eaf3] bg-white/95 px-3 py-2 backdrop-blur">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <button
+                type="button"
+                aria-expanded={numbers}
+                aria-controls="question-numbers"
+                onClick={() => setNumbers(!numbers)}
+                className="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-sm font-semibold text-[#1c47a8] hover:bg-[#edf2fb] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1c47a8]"
+              >
+                <ChevronDown aria-hidden className={`size-4 transition-transform ${numbers ? "rotate-180" : ""}`} />
+                {numbers ? "Hide question numbers" : "Go to a question"}
+              </button>
+              <span className="font-mono text-xs text-[#5d6b85]">
+                {marked.length}/{shown.length} checked{max ? ` · ${got}/${max} marks` : ""}
+              </span>
+            </div>
+            <div id="question-numbers" hidden={!numbers} className="mt-2 max-h-[40vh] overflow-y-auto border-t border-[#eef2f8] pt-2">
+              <div className="flex flex-wrap gap-1.5 p-0.5">
+                {(numbers ? shown : []).map((q, i) => {
+                  const st = stateOf(q);
+                  return (
+                    <button
+                      key={q.id}
+                      type="button"
+                      onClick={() => {
+                        setNumbers(false);
+                        jump(q.id);
+                      }}
+                      title={`Question ${i + 1} · ${{ full: "full marks", part: "some marks", none: "no marks yet", answered: "answered, not checked", new: "not tried" }[st]}`}
+                      className={`grid size-7 place-items-center rounded-full font-mono text-[11px] font-bold transition-transform hover:scale-110 ${DOT[st]}`}
+                    >
+                      {i + 1}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </nav>
         )}
         <ol className="flex flex-col gap-4">
