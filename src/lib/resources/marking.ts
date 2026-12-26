@@ -430,6 +430,56 @@ function orderedBlanks(body: string): number[] | null {
   return out;
 }
 
+export const ROUNDED_NOTE = "This question asks for an exact value, so a rounded decimal loses a mark. Give a root, a fraction, or a form with π, e or ln.";
+
+/** "Find the exact value", "giving exact answers": a verb that asks, then "exact" in the same sentence. */
+const EXACT_ASKED = /\b(?:find|state|calculate|write|determine|give|giving|evaluate|solve|obtain|deduce|work\s+out|express|leave|leaving|compute|hence|what\s+is)\b(?:[^.?!]|\.(?=\d))*?\bexact\b/i;
+/** "Give your answers exactly", "leave it exactly". "Find exactly two values" is a count, not this. */
+const EXACTLY_GIVEN = /\b(?:give|giving|write|leave|leaving|find|state)\b[^.?!]{0,60}\b(?:answers?|values?|coordinates?|solutions?|it|them|each)\s+exactly\b(?!\s+(?:\$?\d|one|two|three|four|once|twice|when|where|half|the|as)\b)/i;
+/** The exact value as something to compare with: "within 0.5% of the exact value", "the error from the exact area". */
+const EXACT_COMPARED = /\b(?:of|with|than|from|against|to|between)\s+(?:the|its|this|that|your|their)\s+exact\b|\b(?:error|difference)\b[^.?!]*\bexact\b/i;
+/** A rounded answer is allowed: "exactly or to 3 significant figures", "to the nearest euro". */
+const MAY_ROUND = /significant\s+fig|decimal|\bs\.?\s?f\b|\bd\.?p\b|\bto\s+the\s+nearest\b(?!\s+point)|\bround(?:ed|ing)?\b|\bcorrect\s+to\b|\bapproximat|\bestimat/i;
+
+/** "Exact" said of everything asked for: "the exact coordinates", "exact values", "in exact form". */
+const EXACT_ALL = /\bexact\s+(?:[\w$\\{}()-]+\s+){0,3}?(?:values|coordinates|solutions|roots|zeros|answers|times|lengths|heights|distances|areas|volumes|proportions|probabilities|fractions|surds|multiples|numbers|intercepts|\$?[xy]\$?-(?:coordinates|intercepts|values)|form)\b/i;
+/** One of the values asked for beside the exact one comes from a calculator or a comparison. */
+const EXACT_BESIDE = /percentage|\btechnology\b|\bGDC\b|calculator|\btrapezoid/i;
+
+/**
+ * Does this part ask for an exact value, and nothing rounded beside it? "Exactly two solutions" does not.
+ * With several answers, "exact" must be said of all of them: in "the exact volume, and the percentage
+ * error" the second may be rounded, so such a part is left alone.
+ */
+export function asksExact(text: string | undefined, answers = 1): boolean {
+  const plain = text ?? "";
+  if (MAY_ROUND.test(plain) || EXACT_COMPARED.test(plain)) return false;
+  if (EXACTLY_GIVEN.test(plain)) return true;
+  if (!EXACT_ASKED.test(plain)) return false;
+  if (answers < 2) return true;
+  return !EXACT_BESIDE.test(plain) && (EXACT_ALL.test(plain) || (plain.replace(/\b(?:Enter|Type)\b[^.]*/g, "").match(/\bexact\b/gi) ?? []).length >= answers);
+}
+
+/** Exact as written: a root, π, e, a logarithm, a trig value, a power or a fraction. "3.2 × 10^5" is a plain number. */
+const EXACT_AS_WRITTEN = /[√∛πℯ/÷^½⅓⅔¼¾⅕⅙⅛⅜⅝⅞]|\\d?frac|(?<![a-z])(?:pi|sqrt\w*|cbrt\w*|root|ln|log\w*|exp|a?(?:rc)?(?:sin|cos|tan)\w*|sec|csc|cosec|cot|e)(?![a-z])/i;
+
+/**
+ * Was a matching value typed as a rounded number ("1.41" for √2)? A decimal that is the whole value
+ * (0.0625 for 1/16) is exact. Each value is judged on what was typed for it.
+ */
+function typedRounded(body: string, values: number[], expected: number[], close: (value: number, target: number) => boolean): boolean {
+  const plain = body.replace(/[×x*]\s*10\s*(?:\^\s*\(?\s*[-+]?\d+\s*\)?|[⁻⁺]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)/gi, "").replace(/(\d)e[-+]?\d+/gi, "$1");
+  const typed = plain.split(/\s*(?:,(?!\d{3}(?!\d))|;|\band\b|\bor\b|&|\n)\s*/).filter((p) => p.trim());
+  const oneEach = typed.length === values.length;
+  const same = (value: number, target: number) => Math.abs(value - target) <= Math.max(1e-12, Math.abs(target) * 1e-12);
+  return values.some(
+    (value, i) =>
+      !EXACT_AS_WRITTEN.test(oneEach ? typed[i] : plain) &&
+      expected.some((target) => close(value, target)) &&
+      !expected.some((target) => same(value, target)),
+  );
+}
+
 export function markNum(part: Part, given: string): { got: number; correct: boolean; note: string | null } {
   const expected = part.answer ?? [];
   // A unit typed with the answer must be the one asked for: 5 km/h is not 5 m/s.
@@ -484,6 +534,10 @@ export function markNum(part: Part, given: string): { got: number; correct: bool
 
   const got = Math.max(0, Math.min(part.marks, Math.floor((part.marks * matched) / expected.length) - extras));
   const correct = matched === expected.length && extras === 0;
+  // "Find the exact value": as in the exam, the right number given rounded loses the last mark, once per part.
+  if (matched > 0 && part.tolerance === undefined && asksExact(part.text, expected.length) && typedRounded(body, values, expected, close)) {
+    return { got: Math.max(0, got - 1), correct: false, note: ROUNDED_NOTE };
+  }
   const note =
     correct || matched === 0
       ? correct
@@ -752,7 +806,10 @@ function expectedText(part: Part): string | null {
   if (part.kind === "num") {
     // 2.5 stays 2.5; 2.3094010767… reads "≈ 2.31" (the exact form is in the worked solution).
     const short = (v: number) => Math.abs(v * 1e4 - Math.round(v * 1e4)) < 1e-6;
-    return (part.answer ?? []).map((v) => (short(v) ? String(Number(v.toFixed(4))) : `≈ ${Number(v.toPrecision(3))}`)).join(", ");
+    const answers = part.answer ?? [];
+    const shown = answers.map((v) => (short(v) ? String(Number(v.toFixed(4))) : `≈ ${Number(v.toPrecision(3))}`)).join(", ");
+    // A rounded answer loses a mark here, so the answer line must not look like one that would be accepted.
+    return shown.includes("≈") && part.tolerance === undefined && asksExact(part.text, answers.length) ? `${shown} (exact value in the solution)` : shown;
   }
   if (part.kind === "mcq") return part.options?.[part.correct ?? -1] ?? null;
   if (part.kind === "expr") {
