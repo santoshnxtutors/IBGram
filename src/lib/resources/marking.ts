@@ -401,6 +401,25 @@ function unitAsked(typed: string, unit: string): boolean {
   return t === u || countless(t) === countless(u) || (ALSO_TYPED[u] ?? []).includes(t);
 }
 
+/**
+ * Several answers asked for in order, one of them left out: "?, 8, 3" or "-, 8, 3" keeps the marks for
+ * the ones given (a skipped one is NaN, which matches nothing). A pair typed as a point, "(-4, 8), 3",
+ * is read without its brackets. Null when neither applies, so the plain reader decides.
+ */
+function orderedBlanks(body: string): number[] | null {
+  const open = body.replace(/\(([^()]*[,;][^()]*)\)/g, "$1");
+  const pieces = open.split(/[,;]/).map((p) => p.trim());
+  const skipped = (p: string) => /^[?_\-–—−]+$/.test(p);
+  if (pieces.length < 2 || (open === body && !pieces.some(skipped)) || pieces.every(skipped)) return null;
+  const out: number[] = [];
+  for (const piece of pieces) {
+    const read = skipped(piece) ? [Number.NaN] : parseNumbers(piece);
+    if (read?.length !== 1) return null;
+    out.push(read[0]);
+  }
+  return out;
+}
+
 export function markNum(part: Part, given: string): { got: number; correct: boolean; note: string | null } {
   const expected = part.answer ?? [];
   // A unit typed with the answer must be the one asked for: 5 km/h is not 5 m/s.
@@ -413,7 +432,7 @@ export function markNum(part: Part, given: string): { got: number; correct: bool
     unitNote = `Write the unit as ${part.unit}: capitals matter in units.`;
   }
   // The right unit, typed: the number is read without it ("3600 cells per mm³").
-  let values = parseNumbers(body);
+  let values = (part.ordered && expected.length > 1 ? orderedBlanks(body) : null) ?? parseNumbers(body);
   // "3.2 kg m/s, 4.1 kg m/s": with several values the unit may follow each one, and a compound unit
   // between two numbers is not one the plain reader can strip. Read each value with its own unit.
   if (!values && part.unit && expected.length > 1) {
