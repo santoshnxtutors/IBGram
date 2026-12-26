@@ -402,6 +402,16 @@ function unitAsked(typed: string, unit: string): boolean {
 }
 
 /**
+ * "74.5%" for a probability of 0.745: the same number, so it is read as one. Only where every answer is
+ * between 0 and 1 and the part does not itself ask for a percentage (there 0.5 can mean 0.5%).
+ */
+function percentAsDecimal(part: Part, given: string): string {
+  const answers = part.answer ?? [];
+  if (!given.includes("%") || answers.length === 0 || !answers.every((a) => a > 0 && a < 1) || /%|per\s?cent/i.test(part.text ?? "")) return given;
+  return given.replace(/(\d+(?:\.\d+)?|\.\d+)\s*%/g, "($1/100)");
+}
+
+/**
  * Several answers asked for in order, one of them left out: "?, 8, 3" or "-, 8, 3" keeps the marks for
  * the ones given (a skipped one is NaN, which matches nothing). A pair typed as a point, "(-4, 8), 3",
  * is read without its brackets. Null when neither applies, so the plain reader decides.
@@ -423,7 +433,7 @@ function orderedBlanks(body: string): number[] | null {
 export function markNum(part: Part, given: string): { got: number; correct: boolean; note: string | null } {
   const expected = part.answer ?? [];
   // A unit typed with the answer must be the one asked for: 5 km/h is not 5 m/s.
-  const { unit: typed, body } = part.unit ? typedUnit(given) : { unit: "", body: given };
+  const { unit: typed, body } = part.unit ? typedUnit(given) : { unit: "", body: percentAsDecimal(part, given) };
   let unitNote: string | null = null;
   if (typed && part.unit && !unitAsked(typed, part.unit)) {
     if (unitKey(typed).toLowerCase() !== unitKey(part.unit).toLowerCase()) {
