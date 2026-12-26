@@ -554,14 +554,20 @@ export function markMcq(part: Part, given: string): { got: number; correct: bool
   return { got: correct ? part.marks : 0, correct, note: null };
 }
 
-/** Any lone letter but e is the variable: a student solving for t types t. */
-export function asExpression(input: string): string {
+/**
+ * Any lone letter but e is the variable: a student solving for t types t.
+ * `only`: that letter alone is the variable, and every other letter is held at
+ * a value of its own, so "2x - k/x^2" is not met by "2k - x/k^2".
+ */
+export function asExpression(input: string, only?: string): string {
   return normaliseMaths(input, { words: true })
     .toLowerCase()
     // "y =", "f(x) =", "f'(x) =", "dy/dx =", "u_n =", "S_{n} =", "f^-1(x) =": the left-hand side is not the answer.
     .replace(/^\s*(?:[a-z]\s*(?:\^\s*\(?\s*-\s*1\s*\)?|-\s*1|\s+inverse)\s*(?:\(\s*[a-z]\s*\))?|[a-z]'*\s*\(\s*[a-z]\s*\)|d[a-z]\s*\/\s*d[a-z]|[a-z]_\(?[a-z0-9]+\)?|[a-z])\s*=\s*/, "")
     // A lone letter, even before a bracket ("n(n+3)"); function names are longer than one letter.
-    .replace(/(?<![a-z])[a-df-z](?![a-z])/g, "x");
+    .replace(/(?<![a-z])[a-df-z](?![a-z])/g, (letter) =>
+      only === undefined || letter === only ? "x" : `(${(0.31 + 0.0173 * (letter.charCodeAt(0) - 96)).toFixed(4)})`,
+    );
 }
 
 const isConstant = (node: Node) => {
@@ -687,6 +693,24 @@ export function markChem(part: Part, given: string): { got: number; correct: boo
   return { got: 0, correct: false, note: best.note };
 }
 
+/** True unless the key uses two or more letters and the answer, letter by letter, is a different expression. */
+function lettersAgree(key: string, given: string, upToConstant: boolean): boolean {
+  const lone = (text: string) =>
+    new Set(normaliseMaths(text, { words: true }).toLowerCase().match(/(?<![a-z])[a-df-z](?![a-z])/g) ?? []);
+  const letters = [...lone(key)];
+  if (letters.length < 2) return true;
+  return letters.every((letter) => {
+    try {
+      const expected = parse(asExpression(key, letter));
+      // Too few defined points to judge by this letter alone: the check on all letters together stands.
+      if (SAMPLES.filter((x) => Number.isFinite(evaluate(expected, x))).length < 4) return true;
+      return agree(parse(asExpression(given, letter)), expected, upToConstant).ok;
+    } catch {
+      return false;
+    }
+  });
+}
+
 /**
  * An expression in x. With `constant` (an antiderivative), any answer that
  * differs from the key by a constant is right, and "+ C" is expected: left out,
@@ -717,6 +741,10 @@ export function markExpr(part: Part, given: string): { got: number; correct: boo
   }
 
   const match = agree(student, expected, part.constant === true);
+  // A key in two or more letters ("2k cos 2t"): the student's letters must play the same parts.
+  if (match.ok && !lettersAgree(part.constant ? withoutConstant(part.expr).body : part.expr, part.constant && typed.constant ? typed.body : given, part.constant === true)) {
+    return { got: 0, correct: false, note: "Check the letters: each one must be where the question puts it." };
+  }
   if (!match.ok) {
     if (!part.constant && typed.constant) {
       const bare = read(typed.body);
