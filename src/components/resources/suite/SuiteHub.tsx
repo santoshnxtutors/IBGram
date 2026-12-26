@@ -1041,7 +1041,8 @@ function BankTab({
                 {marked.length}/{shown.length} checked{max ? ` · ${got}/${max} marks` : ""}
               </span>
             </div>
-            <div id="question-numbers" hidden={!numbers} className="mt-2 max-h-[40vh] overflow-y-auto border-t border-[#eef2f8] pt-2">
+            {/* Floats over the page: opening or closing it never moves the questions. */}
+            <div id="question-numbers" hidden={!numbers} className="absolute inset-x-0 top-full mt-1 max-h-[45vh] overflow-y-auto rounded-xl border border-[#e3eaf3] bg-white p-3 shadow-[0_18px_40px_-20px_rgba(11,21,48,.45)]">
               <div className="flex flex-wrap gap-1.5 p-0.5">
                 {(numbers ? shown : []).map((q, i) => {
                   const st = stateOf(q);
