@@ -36,13 +36,14 @@ export function mypDashboard(): Dashboard {
       { key: "elite-1", title: "Elite 1", minutes: 120, summary: "Hard.", year: 5, elite: true, lower: false, questions: 20, marks: 0, inProgress: null, attempts: [] },
     ],
     criteria: [
-      { key: "A", name: "Knowing and understanding", got: 6, max: 10, level: 3, band: "5–6" },
-      { key: "B", name: "Investigating patterns", got: 2, max: 10, level: 1, band: "1–2" },
+      { key: "A", name: "Knowing and understanding", got: 6, max: 10, level: 5, band: "5–6" },
+      { key: "B", name: "Investigating patterns", got: 2, max: 10, level: 2, band: "1–2" },
       { key: "C", name: "Communicating", got: 0, max: 0, level: null, band: null },
       { key: "D", name: "Applying mathematics in real-life contexts", got: 0, max: 0, level: null, band: null },
     ],
     totals: { bank: 8, ladder: 20, mastery: 0, done: 3 },
     split: null,
+    grade: null,
     next: { kind: "rung", topic: "algebra/quadratics", rung: 1, title: "Quadratics · Rung 1", why: "Start the ladder." },
     weeksToExam: 20,
   };
@@ -111,6 +112,7 @@ export function dpDashboard(hl = true, course: "AA" | "AI" = "AA"): Dashboard {
     criteria: objectives.map(([key, name], i) => ({ key, name, got: i === 1 ? 3 : 0, max: i === 1 ? 4 : 0, level: null, band: null })),
     totals: { bank: 8, ladder: 20, mastery: 0, done: 3 },
     split: null,
+    grade: null,
     next: { kind: "rung", topic: "number-and-algebra/sl-1-2-arithmetic", rung: 1, title: "1.2 Arithmetic sequences · Rung 1", why: "Start the ladder." },
     weeksToExam: 20,
   };

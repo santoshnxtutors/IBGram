@@ -35,7 +35,7 @@ import {
   type MasteryPick,
 } from "@/app/(dashboard)/student/resources/suite-actions";
 import { hasReveal } from "@/lib/resources/reveal";
-import type { RungState } from "@/lib/resources/marking";
+import { GRADE_EVIDENCE_MARKS, type RungState } from "@/lib/resources/marking";
 import type { ViewQuestion, ViewResult } from "@/lib/resources/questions";
 import type { Dashboard, TopicView } from "@/lib/resources/suite-dashboard";
 import type { BankLevel } from "@/lib/resources/levels";
@@ -299,6 +299,7 @@ function HomeTab({ dash, setTab, labels }: { dash: Dashboard; setTab: (t: Tab, t
           </h3>
           {weakest && <p className="text-sm text-[#41506b]">{`Weakest: ${labels.objectiveTitle(weakest.key)}`}</p>}
         </div>
+        {!labels.dp && <GradeEstimate dash={dash} />}
         <div className={`grid gap-3 sm:grid-cols-2 ${dash.criteria.length > 4 ? "xl:grid-cols-3" : "xl:grid-cols-4"}`}>
           {dash.criteria.map((c) => (
             <Panel key={c.key} className="p-4">
@@ -308,8 +309,8 @@ function HomeTab({ dash, setTab, labels }: { dash: Dashboard; setTab: (t: Tab, t
               </div>
               <p className="mt-2 font-semibold leading-snug text-[#0b1530]">{c.name}</p>
               <p className="mt-1 text-sm" style={{ color: CRITERION_COLOUR[c.key] }}>
-                {c.level
-                  ? `Level ${c.level} · about band ${c.band}`
+                {c.level !== null
+                  ? `About ${c.level} out of 8 · band ${c.band}`
                   : labels.dp && c.max
                     ? `${Math.round((c.got / c.max) * 100)}% of the marks so far`
                     : "Answer a few questions to see your level"}
@@ -385,6 +386,38 @@ function HomeTab({ dash, setTab, labels }: { dash: Dashboard; setTab: (t: Tab, t
   );
 }
 
+
+/**
+ * MYP: the estimated grade 1–7 from the four criterion levels, as a school adds them up (out of 32),
+ * or what is still needed before there is one.
+ */
+function GradeEstimate({ dash }: { dash: Dashboard }) {
+  if (!dash.grade) {
+    return (
+      <p className="mb-3 text-sm text-[#5d6b85]">
+        {`Your estimated MYP grade (1–7) appears once each of the four criteria has at least ${GRADE_EVIDENCE_MARKS} marks of work.`}
+      </p>
+    );
+  }
+  const { grade, total, levels } = dash.grade;
+  return (
+    <Panel className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2 p-4">
+      <div className="flex items-baseline gap-2">
+        <span className="text-sm font-semibold text-[#41506b]">Estimated MYP grade</span>
+        <span className="text-3xl font-extrabold text-[#0f2350]">{grade}</span>
+        <span className="text-sm text-[#5d6b85]">of 7</span>
+      </div>
+      <p className="font-mono text-sm text-[#41506b]">
+        {`${Object.entries(levels)
+          .map(([k, v]) => `${k} ${v}`)
+          .join(" + ")} = ${total} of 32`}
+      </p>
+      <p className="min-w-0 basis-full text-xs text-[#5d6b85]">
+        An estimate from your recent work, using the IB grade boundaries. Your teacher and the IB award each level by best fit against the criterion descriptors.
+      </p>
+    </Panel>
+  );
+}
 
 /**
  * Extended / HL holders: the shared (Standard / SL) part of the course and the rest, side by side,

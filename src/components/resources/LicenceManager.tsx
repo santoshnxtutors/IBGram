@@ -146,7 +146,7 @@ export function LicenceManager({ licenseId, seats, learners, ended, ownSeat }: {
                   <th className="px-3 py-2.5">Last active</th>
                   <th className="px-3 py-2.5 text-right">Questions</th>
                   <th className="px-3 py-2.5 text-right">Sets & mocks</th>
-                  <th className="px-3 py-2.5">Criteria (level 1–8)</th>
+                  <th className="px-3 py-2.5">Criteria (about 0–8)</th>
                   <th className="px-5 py-2.5 text-right">
                     <span className="sr-only">Actions</span>
                   </th>

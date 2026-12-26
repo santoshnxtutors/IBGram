@@ -253,7 +253,7 @@ describe("MYP course hub is unchanged", () => {
     const { container } = render(<SuiteHub slug="myp-extended-maths-4-5" title="T" dash={mypDashboard()} examPath="/exam/x" />);
     expect(screen.getByText("Where you stand, by criterion")).toBeInTheDocument();
     expect(screen.getByText("Weakest: Criterion B")).toBeInTheDocument();
-    expect(screen.getByText("Level 3 · about band 5–6")).toBeInTheDocument();
+    expect(screen.getByText("About 5 out of 8 · band 5–6")).toBeInTheDocument();
     expect(screen.getByText("weeks to the May eAssessment")).toBeInTheDocument();
     expect(screen.getByText("Five rungs per topic, from one criterion to a timed exam-style task.")).toBeInTheDocument();
     expect(screen.getByText("Full papers in an exam room like the on-screen eAssessment.")).toBeInTheDocument();

@@ -769,12 +769,47 @@ export function markSet(questions: Question[], answers: Answers = {}, ticks: Tic
   };
 }
 
-/** Level 1–4 per criterion, aligned to the MYP bands 1–2, 3–4, 5–6, 7–8. */
-export function levelFor(got: number, max: number): { level: 1 | 2 | 3 | 4; band: string } | null {
+/**
+ * An MYP criterion level 0–8, estimated from the share of marks, with its IB achievement band
+ * (0, 1–2, 3–4, 5–6, 7–8). The IB awards levels by best fit against the criterion descriptors,
+ * so this is always shown as an estimate ("about 6 out of 8").
+ */
+export function levelFor(got: number, max: number): { level: number; band: "0" | "1–2" | "3–4" | "5–6" | "7–8" } | null {
   if (max <= 0) return null;
-  const share = got / max;
-  const level = share < 0.25 ? 1 : share < 0.5 ? 2 : share < 0.75 ? 3 : 4;
-  return { level, band: ["1–2", "3–4", "5–6", "7–8"][level - 1] };
+  const level = Math.max(0, Math.min(8, Math.round((got / max) * 8)));
+  const band = level === 0 ? "0" : (["1–2", "3–4", "5–6", "7–8"] as const)[Math.ceil(level / 2) - 1];
+  return { level, band };
+}
+
+/** The IB's MYP grade boundaries: the four criterion levels added up (0–32) give a grade 1–7. */
+const MYP_GRADE_FROM: readonly [number, number][] = [
+  [28, 7],
+  [24, 6],
+  [19, 5],
+  [15, 4],
+  [10, 3],
+  [6, 2],
+];
+export function mypGradeOf(total: number): number {
+  return MYP_GRADE_FROM.find(([from]) => total >= from)?.[1] ?? 1;
+}
+
+/** Marks of work a criterion needs before the estimated grade counts it: a few questions, not one lucky part. */
+export const GRADE_EVIDENCE_MARKS = 10;
+
+/**
+ * The estimated MYP grade from the four criteria A–D, or null until every one of them has
+ * GRADE_EVIDENCE_MARKS marks of work behind it.
+ */
+export function estimatedMypGrade(criteria: readonly { key: string; got: number; max: number }[]): { grade: number; total: number; levels: Record<string, number> } | null {
+  const levels: Record<string, number> = {};
+  for (const key of ["A", "B", "C", "D"]) {
+    const row = criteria.find((c) => c.key === key);
+    if (!row || row.max < GRADE_EVIDENCE_MARKS) return null;
+    levels[key] = levelFor(row.got, row.max)?.level ?? 0;
+  }
+  const total = Object.values(levels).reduce((a, b) => a + b, 0);
+  return { grade: mypGradeOf(total), total, levels };
 }
 
 export type RungState = { rung: number; name: string; best: number | null; open: boolean; passed: boolean };

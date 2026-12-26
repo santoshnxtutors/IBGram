@@ -2,7 +2,7 @@ import "server-only";
 
 import { prisma } from "@/lib/db";
 
-import { addTally, ladderState, levelFor, masteryOf, type RungState } from "./marking";
+import { addTally, estimatedMypGrade, ladderState, levelFor, masteryOf, type RungState } from "./marking";
 import { dpCourseOf, labelsFor, paperOfMock, type CourseLabels, type DpCourse } from "./programme";
 import { outlineOf } from "./questions";
 import type { OpenSuite } from "./suite";
@@ -102,6 +102,8 @@ export type Dashboard = {
    * and on the rest (Extended / AHL), side by side. Null for Standard / SL holders.
    */
   split: { lower: TierProgress; higher: TierProgress } | null;
+  /** MYP only: the estimated grade 1–7 from the four criterion levels (0–32), once each criterion has enough work. */
+  grade: { grade: number; total: number; levels: Record<string, number> } | null;
   next: { kind: "rung" | "mastery" | "mock" | "bank"; topic?: string; rung?: number; title: string; why: string } | null;
   /** Whole weeks to the May eAssessment window. */
   weeksToExam: number;
@@ -287,6 +289,8 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
     totals,
     // Both sides need questions: a course with no lower-tier part (or no higher one yet) shows no split.
     split: split && split.lower.bank.total > 0 && split.higher.bank.total > 0 ? split : null,
+    // DP grade boundaries change every exam session, so DP shows each objective's share of marks and no grade.
+    grade: dp ? null : estimatedMypGrade(criteria),
     next: nextStep(topics, criteria, mocks, labels),
     weeksToExam: Math.max(0, Math.round((MAY_EXAMS - Date.now()) / (7 * 864e5))),
   };

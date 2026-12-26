@@ -161,3 +161,23 @@ describe("Extended includes Standard on the MYP course page", () => {
     expect(within(group).getByText("Standard mock 1")).toBeInTheDocument();
   });
 });
+
+describe("estimated MYP grade on Home", () => {
+  it("shows the grade and the four levels out of 32 once every criterion has enough work", () => {
+    const dash = mypDashboard();
+    dash.grade = { grade: 5, total: 21, levels: { A: 6, B: 4, C: 5, D: 6 } };
+    render(<SuiteHub slug="myp-extended-maths-4-5" title="T" dash={dash} examPath="/exam/x" />);
+    const panel = screen.getByText("Estimated MYP grade").closest("section") as HTMLElement;
+    expect(within(panel).getByText("5")).toBeInTheDocument();
+    expect(within(panel).getByText("A 6 + B 4 + C 5 + D 6 = 21 of 32")).toBeInTheDocument();
+    expect(panel.textContent).toContain("best fit against the criterion descriptors");
+  });
+
+  it("says what is still needed before there is a grade, and shows none on DP", () => {
+    render(<SuiteHub slug="myp-extended-maths-4-5" title="T" dash={mypDashboard()} examPath="/exam/x" />);
+    expect(screen.getByText(/Your estimated MYP grade \(1–7\) appears once each of the four criteria/)).toBeInTheDocument();
+    cleanup();
+    render(<SuiteHub slug="dp-maths-aa-hl" title="T" dash={dpDashboard()} examPath="/exam/x" />);
+    expect(screen.queryByText(/estimated MYP grade/i)).toBeNull();
+  });
+});
