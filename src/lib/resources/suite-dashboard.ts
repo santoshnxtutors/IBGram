@@ -4,7 +4,10 @@ import { prisma } from "@/lib/db";
 
 import { addTally, estimatedMypGrade, ladderState, levelFor, masteryOf, type RungState } from "./marking";
 import { dpCourseOf, labelsFor, paperOfMock, type CourseLabels, type DpCourse } from "./programme";
+import { practiceOf, practiceTitle } from "./practice-paper";
 import { outlineOf } from "./questions";
+import type { SavedKind } from "./review-plan";
+import { savedOf, type SavedRow } from "./saved";
 import type { OpenSuite } from "./suite";
 import { inTier, inYears, mockLower, mockOpen, sectionExtended, subtopicsInTier, topicsOf, type SuiteYear } from "./suite-tree";
 import { profileFor } from "./subjects";
@@ -78,6 +81,33 @@ export type TierProgress = {
   mastery: { total: number; mastered: number };
 };
 
+/** Something on My list: a kept question or topic, or a question the student lost marks on. */
+export type ListItem = {
+  kind: SavedKind;
+  /** A question id, or a topic path. */
+  ref: string;
+  /** The topic's title, or the mock's. */
+  title: string;
+  /** Where it is from: "Question bank", "Mock exam"…, with its sub-topic. */
+  detail: string;
+  remindAt: string | null;
+  smart: boolean;
+  step: number;
+  /** Mistakes: the best mark so far. */
+  best?: number;
+  max?: number;
+};
+
+export type PracticeView = {
+  /** Topic areas with bank questions, for "one area only". */
+  areas: { slug: string; title: string }[];
+  running: { key: string; title: string; endsAt: string } | null;
+  recent: { key: string; title: string; at: string; score: number; max: number }[];
+};
+
+/** The most recent mistakes shown; the count says how many there are. */
+export const MISTAKES_SHOWN = 100;
+
 export type CriterionView = { key: string; name: string; got: number; max: number; level: number | null; band: string | null };
 
 export type Dashboard = {
@@ -104,6 +134,10 @@ export type Dashboard = {
   split: { lower: TierProgress; higher: TierProgress } | null;
   /** MYP only: the estimated grade 1–7 from the four criterion levels (0–32), once each criterion has enough work. */
   grade: { grade: number; total: number; levels: Record<string, number> } | null;
+  /** What the student kept, and their mistakes still to fix (newest first; `mistakes` counts them all). */
+  list: { saved: ListItem[]; mistakes: ListItem[]; mistakesTotal: number };
+  /** Practice papers the student makes. */
+  practice: PracticeView;
   next: { kind: "rung" | "mastery" | "mock" | "bank"; topic?: string; rung?: number; title: string; why: string } | null;
   /** Whole weeks to the May eAssessment window. */
   weeksToExam: number;
@@ -114,11 +148,11 @@ const MAY_EXAMS = Date.UTC(2027, 4, 10);
 
 export async function suiteDashboard(userId: string, open: OpenSuite): Promise<Dashboard> {
   const poolId = open.pool.id;
-  const [outline, marks, attempts, sittings] = await Promise.all([
+  const [outline, marks, attempts, sittings, kept] = await Promise.all([
     outlineOf(poolId, open.years, open.extended),
     prisma.resMark.findMany({
       where: { userId, question: { productId: poolId } },
-      select: { questionId: true, best: true, max: true },
+      select: { questionId: true, best: true, max: true, updatedAt: true },
     }),
     prisma.resAttempt.findMany({
       where: { userId, productId: poolId },
@@ -130,6 +164,8 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
       where: { userId, productId: poolId, submittedAt: null, endsAt: { gt: new Date(Date.now() - 60_000) } },
       select: { id: true, mock: true, endsAt: true },
     }),
+    // The list is an extra: a course still opens when it cannot be read.
+    savedOf(userId, poolId).catch((): SavedRow[] => []),
   ]);
   const mark = new Map(marks.map((m) => [m.questionId, m]));
   const programme = open.pool.programme ?? null;
@@ -257,6 +293,57 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
       };
     });
 
+  const byId = new Map(outline.map((q) => [q.id, q]));
+  const topicAt = new Map(topicsOf(open.suite).map((ref) => [ref.path, ref.topic]));
+  const describe = (id: string): Pick<ListItem, "title" | "detail"> | null => {
+    const q = byId.get(id);
+    if (!q) return null;
+    const topic = q.topic ? topicAt.get(q.topic) : undefined;
+    const from = { bank: "Question bank", ladder: `Practice, rung ${q.rung ?? 1}`, mastery: "Mastery", paper: open.suite.mocks.find((m) => m.key === q.mock)?.title ?? "Mock exam" }[q.mode as string];
+    if (!from) return null;
+    const sub = topic?.subtopics.find((s) => s.slug === q.section?.split("/")[0])?.title;
+    return { title: topic?.title ?? q.skill ?? from, detail: [from, sub].filter(Boolean).join(" · ") };
+  };
+  const when = (row: { remindAt: Date | null; smart: boolean; step: number } | undefined) => ({ remindAt: row?.remindAt?.toISOString() ?? null, smart: row?.smart ?? false, step: row?.step ?? 0 });
+  const openTopics = new Set(topics.map((t) => t.path));
+  const saved: ListItem[] = kept.flatMap((row): ListItem[] => {
+    if (row.kind === "mistake" || row.doneAt) return [];
+    if (row.kind === "topic") {
+      return openTopics.has(row.ref) ? [{ kind: row.kind, ref: row.ref, title: topicAt.get(row.ref)?.title ?? row.ref, detail: "Topic", ...when(row) }] : [];
+    }
+    const words = describe(row.ref);
+    return words ? [{ kind: row.kind, ref: row.ref, ...words, ...when(row) }] : [];
+  });
+  // Marks lost and not yet put right: a mistake leaves the list after enough "Got it" reviews.
+  const reviews = new Map(kept.filter((row) => row.kind === "mistake").map((row) => [row.ref, row]));
+  const missed = marks
+    .filter((m) => m.best < m.max && !reviews.get(m.questionId)?.doneAt && describe(m.questionId))
+    .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+  // One waiting for its next review keeps its place behind those ready now.
+  const waiting = (id: string) => ((reviews.get(id)?.remindAt?.getTime() ?? 0) > Date.now() ? 1 : 0);
+  const mistakes: ListItem[] = [...missed]
+    .sort((a, b) => waiting(a.questionId) - waiting(b.questionId))
+    .slice(0, MISTAKES_SHOWN)
+    .map((m) => ({ kind: "mistake", ref: m.questionId, ...describe(m.questionId)!, ...when(reviews.get(m.questionId)), best: m.best, max: m.max }));
+
+  const areaTitle = new Map(open.suite.branches.map((b) => [b.slug, b.title]));
+  const practiceName = (key: string) => {
+    const choice = practiceOf(key);
+    return choice && practiceTitle(choice, choice.area ? (areaTitle.get(choice.area) ?? null) : null);
+  };
+  const running = sittings.find((s) => practiceOf(s.mock));
+  const practice: PracticeView = {
+    areas: open.suite.branches.filter((b) => topics.some((t) => t.bank.total > 0 && t.path.startsWith(`${b.slug}/`))).map((b) => ({ slug: b.slug, title: b.title })),
+    running: running ? { key: running.mock, title: practiceName(running.mock) ?? "Practice paper", endsAt: running.endsAt.toISOString() } : null,
+    recent: attempts
+      .flatMap((a) => {
+        const key = a.kind === "paper" ? (a.detail as { mock?: string } | null)?.mock : null;
+        const title = key ? practiceName(key) : null;
+        return key && title ? [{ key, title, at: a.createdAt.toISOString(), score: a.score, max: a.max }] : [];
+      })
+      .slice(0, 5),
+  };
+
   // Criterion levels (DP: assessment objectives) from the last 40 sittings of any kind, so they follow current form.
   const tally: Tally = {};
   for (const a of attempts.slice(0, 40)) addTally(tally, a.byCriterion);
@@ -291,6 +378,8 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
     split: split && split.lower.bank.total > 0 && split.higher.bank.total > 0 ? split : null,
     // DP grade boundaries change every exam session, so DP shows each objective's share of marks and no grade.
     grade: dp ? null : estimatedMypGrade(criteria),
+    list: { saved, mistakes, mistakesTotal: missed.length },
+    practice,
     next: nextStep(topics, criteria, mocks, labels),
     weeksToExam: Math.max(0, Math.round((MAY_EXAMS - Date.now()) / (7 * 864e5))),
   };

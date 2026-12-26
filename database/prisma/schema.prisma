@@ -182,6 +182,7 @@ model User {
   resOrders   ResOrder[]    @relation("ResOrderUser")
   resAttempts ResAttempt[]  @relation("ResAttemptUser")
   resSittings ResSitting[]  @relation("ResSittingUser")
+  resSaved    ResSaved[]    @relation("ResSavedUser")
   resOrg      ResOrg?       @relation("ResOrgUser")
   resLicenses ResLicense[]  @relation("ResLicenseOwner")
   resPayLinks ResPayLink[]  @relation("ResPayLinkStudent")
@@ -5294,6 +5295,7 @@ model ResProduct {
   attempts  ResAttempt[]
   progress  ResProgress[]
   sittings  ResSitting[]
+  saved     ResSaved[]
   licenses  ResLicense[]
   payLinks  ResPayLink[]
 
@@ -5525,12 +5527,45 @@ model ResSitting {
   flags       Json?
   /// The ResAttempt written on submit.
   attemptId   String?
+  /// A practice paper the student made: its bank questions, in order. Null for a mock.
+  questionIds Json?
   updatedAt   DateTime  @updatedAt
 
   user    User       @relation("ResSittingUser", fields: [userId], references: [id], onDelete: Cascade)
   product ResProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@index([userId, productId, mock])
+}
+
+/// "My list": a question or topic a student kept, or a mistake being reviewed,
+/// and when it should come back (review-plan.ts).
+model ResSaved {
+  id         String    @id @default(cuid())
+  userId     String
+  /// The suite that holds the questions (the pool).
+  productId  String
+  /// "question" | "topic" | "mistake"
+  kind       String
+  /// A ResQuestion id, or a topic path for a topic.
+  ref        String
+  /// The course page the student saved it from: where the reminder leads.
+  slug       String
+  remindAt   DateTime?
+  /// When the notice for this remindAt went out.
+  remindedAt DateTime?
+  /// IBGram spaces the reviews; false: one reminder, as asked.
+  smart      Boolean   @default(false)
+  /// "Got it" in a row.
+  step       Int       @default(0)
+  doneAt     DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  user    User       @relation("ResSavedUser", fields: [userId], references: [id], onDelete: Cascade)
+  product ResProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId, kind, ref])
+  @@index([remindAt])
 }
 
 /// A student's best mark on one question. Mastery is the sum of these.

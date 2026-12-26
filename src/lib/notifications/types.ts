@@ -200,6 +200,8 @@ export const EVENTS: readonly EventDefinition[] = [
   { type: "resources.licence.ended", label: "Team licence ended", group: "Resources", audiences: ["student", "tutor", "parent"], directSend: "IB Gram already tells the licence owner when it ends, so a rule here would send a second copy." },
   { type: "resources.org.code", label: "School check code", group: "Resources", audiences: ["tutor", "parent"], transactional: true, directSend: "IB Gram sends the code itself when a school asks for it." },
   { type: "resources.org.review", label: "School check decision", group: "Resources", audiences: ["tutor", "parent"], transactional: true, directSend: "IB Gram already emails the applicant when staff approve or reject a school." },
+  // In-app notice from sweepReviewReminders (src/lib/resources/review-reminders.ts); notifyUsers, so not `wired`.
+  { type: "resources.review.due", label: "Saved questions ready to review", group: "Resources", audiences: ["student"] },
   { type: "resources.pay.request", label: "Pay link sent to a parent", group: "Resources", audiences: ["parent"], transactional: true, directSend: "IB Gram emails the pay link itself when a student asks, so a rule here would send a second copy." },
   { type: "resources.pay.paid", label: "Pay link paid", group: "Resources", audiences: ["student"], transactional: true, directSend: "IB Gram already tells the student when their pay link is paid, so a rule here would send a second copy." },
 

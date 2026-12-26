@@ -44,6 +44,8 @@ export function mypDashboard(): Dashboard {
     totals: { bank: 8, ladder: 20, mastery: 0, done: 3 },
     split: null,
     grade: null,
+    list: { saved: [], mistakes: [], mistakesTotal: 0 },
+    practice: { areas: [{ slug: "algebra", title: "Algebra" }], running: null, recent: [] },
     next: { kind: "rung", topic: "algebra/quadratics", rung: 1, title: "Quadratics · Rung 1", why: "Start the ladder." },
     weeksToExam: 20,
   };
@@ -113,6 +115,8 @@ export function dpDashboard(hl = true, course: "AA" | "AI" = "AA"): Dashboard {
     totals: { bank: 8, ladder: 20, mastery: 0, done: 3 },
     split: null,
     grade: null,
+    list: { saved: [], mistakes: [], mistakesTotal: 0 },
+    practice: { areas: [{ slug: "number-and-algebra", title: "Number and algebra" }], running: null, recent: [] },
     next: { kind: "rung", topic: "number-and-algebra/sl-1-2-arithmetic", rung: 1, title: "1.2 Arithmetic sequences · Rung 1", why: "Start the ladder." },
     weeksToExam: 20,
   };

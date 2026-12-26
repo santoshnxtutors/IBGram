@@ -5,11 +5,12 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 
 import { markSet } from "./marking";
+import { practiceOf, practiceTitle } from "./practice-paper";
 import { questionsOf } from "./questions";
 import { cleanAnswers, keepBest } from "./store";
 import type { OpenSuite } from "./suite";
-import { mockOpen } from "./suite-tree";
-import type { Answers, Question } from "./types";
+import { inTier, inYears, mockOpen, type SuiteMock } from "./suite-tree";
+import { isDp, type Answers, type Question } from "./types";
 
 /**
  * A mock exam sitting, timed by the server. Starting fixes `endsAt`; the exam
@@ -29,13 +30,41 @@ export type SittingState = {
   attemptId: string | null;
   answers: Answers;
   flags: string[];
+  /** A practice paper's bank questions, in order; null for a mock. */
+  questionIds: string[] | null;
 };
+
+/** A sitting's paper: the mock's questions, or the bank questions a practice paper was built from. */
+export async function sittingQuestions(open: OpenSuite, sitting: Pick<SittingState, "mock" | "questionIds">): Promise<Question[]> {
+  const ids = sitting.questionIds;
+  if (!ids) return mockQuestions(open, sitting.mock);
+  const place = new Map(ids.map((id, i) => [id, i]));
+  const questions = await questionsOf(open.pool.id, { ids, mode: "bank", years: open.years, extended: open.extended });
+  return questions.sort((a, b) => (place.get(a.id) ?? 0) - (place.get(b.id) ?? 0));
+}
 
 export async function mockQuestions(open: OpenSuite, mock: string): Promise<Question[]> {
   return questionsOf(open.pool.id, { mode: "paper", mock, years: open.years, extended: open.extended });
 }
 
-export function mockOf(open: OpenSuite, key: string) {
+/** A practice paper this student may make, in a mock's shape; null when the key names nothing in their course. */
+function practiceMock(open: OpenSuite, key: string): SuiteMock | null {
+  const choice = practiceOf(key);
+  if (!choice || isDp(open.pool.programme) !== !!choice.paper) return null;
+  // Paper 3 is HL only.
+  if (choice.paper === "P3" && !open.extended) return null;
+  let area: string | null = null;
+  if (choice.area) {
+    const branch = open.suite.branches.find((b) => b.slug === choice.area);
+    if (!branch?.topics.some((t) => inYears(t.year, open.years) && inTier(t.extended, open.extended))) return null;
+    area = branch.title;
+  }
+  return { key, title: practiceTitle(choice, area), minutes: choice.minutes, summary: "", year: null, elite: false, tier: null };
+}
+
+export function mockOf(open: OpenSuite, key: string): SuiteMock | null {
+  const practice = practiceMock(open, key);
+  if (practice) return practice;
   const mock = open.suite.mocks.find((m) => m.key === key);
   if (!mock) return null;
   if (mock.year !== null && !open.years.includes(mock.year)) return null;
@@ -51,6 +80,7 @@ function toState(row: {
   attemptId: string | null;
   answers: Prisma.JsonValue;
   flags: Prisma.JsonValue;
+  questionIds: Prisma.JsonValue;
 }): SittingState {
   return {
     id: row.id,
@@ -60,10 +90,11 @@ function toState(row: {
     attemptId: row.attemptId,
     answers: (row.answers && typeof row.answers === "object" ? row.answers : {}) as Answers,
     flags: Array.isArray(row.flags) ? row.flags.filter((f): f is string => typeof f === "string") : [],
+    questionIds: Array.isArray(row.questionIds) ? row.questionIds.filter((f): f is string => typeof f === "string") : null,
   };
 }
 
-const pick = { id: true, mock: true, endsAt: true, submittedAt: true, attemptId: true, answers: true, flags: true } as const;
+const pick = { id: true, mock: true, endsAt: true, submittedAt: true, attemptId: true, answers: true, flags: true, questionIds: true } as const;
 
 /** The server's clock, sent with the paper so the room can correct for a wrong device clock. */
 export function serverNow(): string {
@@ -85,11 +116,11 @@ export async function openSitting(userId: string, poolId: string, mock: string):
   return row ? toState(row) : null;
 }
 
-export async function startSitting(userId: string, poolId: string, mock: string, minutes: number): Promise<SittingState> {
+export async function startSitting(userId: string, poolId: string, mock: string, minutes: number, questionIds?: string[]): Promise<SittingState> {
   const existing = await openSitting(userId, poolId, mock);
   if (existing) return existing;
   const row = await prisma.resSitting.create({
-    data: { userId, productId: poolId, mock, endsAt: new Date(Date.now() + minutes * 60_000), answers: {}, flags: [] },
+    data: { userId, productId: poolId, mock, endsAt: new Date(Date.now() + minutes * 60_000), answers: {}, flags: [], ...(questionIds && { questionIds }) },
     select: pick,
   });
   return toState(row);

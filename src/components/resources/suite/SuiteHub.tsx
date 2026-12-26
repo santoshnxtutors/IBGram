@@ -16,6 +16,7 @@ import {
   Maximize2,
   Sigma,
   Atom,
+  Bookmark,
   Minimize2,
   Orbit,
   PanelLeftClose,
@@ -51,6 +52,7 @@ import {
   type DpCourse,
   type MockSet,
 } from "@/lib/resources/programme";
+import { COMMAND_TERMS, commandTermsIn } from "@/lib/resources/review-plan";
 import type { PaperKey } from "@/lib/resources/types";
 import { profileFor } from "@/lib/resources/subjects";
 import { yearLabel, yearsLabel } from "@/lib/resources/suite-tree";
@@ -62,6 +64,8 @@ import { PeriodicTable } from "../PeriodicTable";
 import { SubjectProvider } from "../SubjectContext";
 import { GraphTool } from "../GraphTool";
 import { ANGLE_NAME, Bar, button, CRITERION_COLOUR, CriterionChip, Empty, ErrorNote, Eyebrow, Panel } from "./parts";
+import { MyListProvider, MyListTab, SaveButton, useDueCount } from "./MyList";
+import { PracticeMaker } from "./PracticeMaker";
 import { SetRunner } from "./SetRunner";
 
 /**
@@ -72,7 +76,7 @@ import { SetRunner } from "./SetRunner";
  * the full-screen exam room. The calculator floats over every tab (Alt+C).
  */
 
-type Tab = "home" | "bank" | "practice" | "mastery" | "p3" | "mocks";
+type Tab = "home" | "bank" | "practice" | "mastery" | "p3" | "mocks" | "list";
 
 const TABS: { key: Tab; label: string; icon: typeof Home }[] = [
   { key: "home", label: "Home", icon: Home },
@@ -80,12 +84,24 @@ const TABS: { key: Tab; label: string; icon: typeof Home }[] = [
   { key: "practice", label: "Practice bank", icon: Layers3 },
   { key: "mastery", label: "Mastery bank", icon: Orbit },
   { key: "mocks", label: "Mock exams", icon: Timer },
+  { key: "list", label: "My list", icon: Bookmark },
 ];
 
 /** DP HL holders: the Paper 3 studio sits before Mock exams. */
-const TABS_HL: typeof TABS = [...TABS.slice(0, 4), { key: "p3", label: "Paper 3 studio", icon: Target }, TABS[4]];
+const TABS_HL: typeof TABS = [...TABS.slice(0, 4), { key: "p3", label: "Paper 3 studio", icon: Target }, ...TABS.slice(4)];
 
-export function SuiteHub({ slug, title, dash, examPath }: { slug: string; title: string; dash: Dashboard; examPath: string }) {
+type HubProps = { slug: string; title: string; dash: Dashboard; examPath: string };
+
+export function SuiteHub(props: HubProps) {
+  return (
+    <MyListProvider slug={props.slug} list={props.dash.list}>
+      <Hub {...props} />
+    </MyListProvider>
+  );
+}
+
+function Hub({ slug, title, dash, examPath }: HubProps) {
+  const due = useDueCount();
   const [tab, setTabState] = useState<Tab>("home");
   const [focusTopic, setFocusTopic] = useState<string | null>(null);
   const [calc, setCalc] = useState(false);
@@ -148,6 +164,7 @@ export function SuiteHub({ slug, title, dash, examPath }: { slug: string; title:
     practice: `${dash.topics.length} topics`,
     mastery: "360°",
     mocks: String(dash.mocks.length),
+    ...(due > 0 && { list: `${due} due` }),
     ...(studio && { p3: String(dash.topics.reduce((n, t) => n + (t.p3 ?? 0), 0)) }),
   };
 
@@ -168,7 +185,7 @@ export function SuiteHub({ slug, title, dash, examPath }: { slug: string; title:
               >
                 <Icon aria-hidden className={`size-4 ${on ? "text-[#f6b26b]" : "text-[#7a88a3]"}`} />
                 <span className="whitespace-nowrap">{label}</span>
-                {counts[key] && <span className={`hidden rounded-md px-1.5 font-mono 2xl:inline text-[11px] ${on ? "bg-white/15 text-white" : "bg-[#eef2f8] text-[#5d6b85]"}`}>{counts[key]}</span>}
+                {counts[key] && <span className={`hidden rounded-md px-1.5 font-mono ${key === "list" ? "inline" : "2xl:inline"} text-[11px] ${on ? "bg-white/15 text-white" : "bg-[#eef2f8] text-[#5d6b85]"}`}>{counts[key]}</span>}
               </button>
             );
           })}
@@ -232,6 +249,16 @@ export function SuiteHub({ slug, title, dash, examPath }: { slug: string; title:
       </div>
 
       <div className="min-w-0">
+        {tab === "home" && due > 0 && (
+          <Panel className="mb-6 flex flex-wrap items-center gap-4 p-5">
+            <Bookmark aria-hidden className="size-5 text-[#dd7006]" />
+            <p className="min-w-0 flex-1 font-semibold text-[#0b1530]">{due === 1 ? "1 thing on your list is ready to review." : `${due} things on your list are ready to review.`}</p>
+            <button type="button" className={button.navy} onClick={() => setTab("list")}>
+              Review now
+            </button>
+          </Panel>
+        )}
+        {tab === "list" && <MyListTab openTopic={(path) => setTab("bank", path)} />}
         {tab === "home" && <HomeTab dash={dash} setTab={setTab} labels={labels} />}
         {tab === "bank" && <BankTab slug={slug} dash={dash} initialTopic={focusTopic} labels={labels} />}
         {tab === "practice" && <PracticeTab slug={slug} dash={dash} initialTopic={focusTopic} labels={labels} />}
@@ -678,6 +705,8 @@ function BankTab({
   const [level, setLevel] = useState<string>("all");
   // DP only: by what the question asks.
   const [intent, setIntent] = useState<string>("all");
+  // By command term: "Show that", "Justify"…
+  const [term, setTerm] = useState<string>("all");
   const [error, setError] = useState<string | null>(null);
   // A trial: part of this topic stayed closed.
   const [notice, setNotice] = useState<string | null>(null);
@@ -718,9 +747,14 @@ function BankTab({
   const bySection = (k: "A" | "B") => onThisPaper.filter((q) => bankSectionOf(q.marks) === k);
   const byPaper = sectioned && onSection !== "all" ? bySection(onSection) : onThisPaper;
   // Section chips count what the question-type and AO filters let through, so a chip never promises questions the list will not show.
-  const passesFilters = (q: (typeof onThisPaper)[number]) => (intent === "all" || (q.intents ?? []).includes(intent)) && (criterion === "all" || q.criteria.includes(criterion));
+  const passesFilters = (q: (typeof onThisPaper)[number]) => (term === "all" || commandTermsIn(q.parts).some((t) => t === term)) && (intent === "all" || (q.intents ?? []).includes(intent)) && (criterion === "all" || q.criteria.includes(criterion));
   const byIntent = byPaper.filter((q) => intent === "all" || (q.intents ?? []).includes(intent));
-  const byCriterion = byIntent.filter((q) => criterion === "all" || q.criteria.includes(criterion));
+  const beforeTerm = byIntent.filter((q) => criterion === "all" || q.criteria.includes(criterion));
+  const termsOf = new Map((questions ?? []).map((q) => [q.id, commandTermsIn(q.parts)]));
+  const withTerm = (t: string) => beforeTerm.filter((q) => (termsOf.get(q.id) as string[] | undefined)?.includes(t));
+  // The chosen term stays listed when this topic has none, so the filter can always be seen and cleared.
+  const filterTerms = COMMAND_TERMS.filter((t) => t === term || withTerm(t).length > 0);
+  const byCriterion = term === "all" ? beforeTerm : withTerm(term);
   const shown = byCriterion.filter((q) => level === "all" || levelOf(q.difficulty) === level);
   const perLevel = (key: string) => byCriterion.filter((q) => levelOf(q.difficulty) === key).length;
   const filterIntents = labels.dp ? labels.intents.filter((i) => byPaper.some((q) => (q.intents ?? []).includes(i.key))) : [];
@@ -821,6 +855,7 @@ function BankTab({
             <Eyebrow>{paper ? "Paper 3 studio" : "Question bank"}{current?.year ? ` · ${yearLabel(current.year)}` : ""}</Eyebrow>
             <h2 className="font-['Plus_Jakarta_Sans',sans-serif] text-2xl font-extrabold tracking-tight text-[#0b1530]">{current?.title}</h2>
             {current?.keyIdeas && <p className="text-[#41506b]">{current.keyIdeas}</p>}
+            {current && <span className="mt-2 inline-block"><SaveButton key={current.path} place={{ kind: "topic", ref: current.path, title: current.title, detail: "Topic" }} noun="topic" /></span>}
           </div>
           <div role="group" aria-label={`Filter by ${labels.objectiveWord}`} className={labels.objectives.length > 4 ? "flex flex-wrap gap-1.5" : "flex gap-1.5"}>
             {["all", ...labels.objectives.map((o) => o.key)].map((k) => (
@@ -837,7 +872,7 @@ function BankTab({
             ))}
           </div>
         </div>
-        {questions && questions.length > 0 && (sectioned || filterIntents.length > 0) && (
+        {questions && questions.length > 0 && (sectioned || filterIntents.length > 0 || filterTerms.length > 0) && (
           <div className="flex flex-wrap items-center gap-3">
             {sectioned && (
               <div role="group" aria-label="Filter by section" className="flex flex-wrap gap-1.5">
@@ -870,6 +905,19 @@ function BankTab({
                   {filterIntents.map((i) => (
                     <option key={i.key} value={i.key}>
                       {i.name} ({byPaper.filter((q) => (q.intents ?? []).includes(i.key)).length})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {filterTerms.length > 0 && (
+              <label className="flex items-center gap-2 text-sm font-semibold text-[#41506b]">
+                Command term
+                <select value={term} onChange={(e) => setTerm(e.target.value)} className="rounded-lg border border-[#cbd5e3] bg-white px-2 py-1 font-normal text-[#0b1530]">
+                  <option value="all">Every term</option>
+                  {filterTerms.map((t) => (
+                    <option key={t} value={t}>
+                      {t} ({withTerm(t).length})
                     </option>
                   ))}
                 </select>
@@ -992,6 +1040,9 @@ function BankTab({
                     {q.criteria.map((k) => (
                       <CriterionChip key={k} k={k} />
                     ))}
+                    <span className="ml-auto">
+                      <SaveButton place={{ kind: "question", ref: q.id, title: current?.title ?? "Question", detail: "Question bank" }} noun="question" />
+                    </span>
                   </span>
                 }
                 reportSlug={slug}
@@ -1308,7 +1359,10 @@ function Paper3Tab({
 function MocksTab({ dash, examPath, labels }: { dash: Dashboard; examPath: string; labels: CourseLabels }) {
   // DP: 25 sets of two or three papers each. One card per set, a row per paper; the filter keeps the sets that have that paper.
   const [onPaper, setOnPaper] = useState<"all" | PaperKey>("all");
-  const onThisPaper = dash.mocks.filter((m) => onPaper === "all" || m.paper === onPaper);
+  // MYP: full papers, one-criterion papers, one-year papers, Level up.
+  const [mockKind, setMockKind] = useState<string>("all");
+  const kinds = labels.dp ? [] : mockKinds(dash.mocks);
+  const onThisPaper = dash.mocks.filter((m) => (onPaper === "all" || m.paper === onPaper) && (mockKind === "all" || mockKindOf(m) === mockKind));
   // Extended / HL holders also sit every Standard / SL paper: those come last, in their own group.
   const mocks = onThisPaper.filter((m) => !m.lower);
   const lower = onThisPaper.filter((m) => m.lower);
@@ -1323,6 +1377,7 @@ function MocksTab({ dash, examPath, labels }: { dash: Dashboard; examPath: strin
         <h2 className="font-['Plus_Jakarta_Sans',sans-serif] text-2xl font-extrabold tracking-tight text-[#0b1530]">Sit it like the real thing</h2>
         <p className="max-w-2xl text-[#41506b]">{labels.mocksIntro}</p>
       </div>
+      <PracticeMaker dash={dash} examPath={examPath} labels={labels} />
       {dash.mocks.length === 0 && (
         <p role="status" className="max-w-2xl rounded-2xl bg-white p-5 text-[#41506b] ring-1 ring-[#e3eaf3]">
           Mock exams are coming soon. They are included in your course at no extra cost and will appear here as soon as they are ready.
@@ -1339,6 +1394,22 @@ function MocksTab({ dash, examPath, labels }: { dash: Dashboard; examPath: strin
               className={`rounded-full px-3 py-1 text-sm font-semibold ${onPaper === k ? "bg-[#0f2350] text-white" : "bg-white text-[#41506b] ring-1 ring-[#e3eaf3]"}`}
             >
               {k === "all" ? "All papers" : `Paper ${k.slice(1)}`}
+            </button>
+          ))}
+        </div>
+      )}
+      {kinds.length > 1 && (
+        <div role="group" aria-label="Filter mock papers" className="flex flex-wrap gap-1.5">
+          {[{ key: "all", name: "All papers", count: dash.mocks.length }, ...kinds].map((k) => (
+            <button
+              key={k.key}
+              type="button"
+              aria-pressed={mockKind === k.key}
+              onClick={() => setMockKind(k.key)}
+              className={`rounded-full px-3 py-1 text-sm font-semibold ${mockKind === k.key ? "bg-[#0f2350] text-white" : "bg-white text-[#41506b] ring-1 ring-[#e3eaf3]"}`}
+            >
+              {k.name}
+              <span className={`ml-1.5 font-mono text-[11px] ${mockKind === k.key ? "text-white/75" : "text-[#7a88a3]"}`}>{k.count}</span>
             </button>
           ))}
         </div>
@@ -1390,6 +1461,27 @@ function MocksTab({ dash, examPath, labels }: { dash: Dashboard; examPath: strin
       )}
     </div>
   );
+}
+
+const MOCK_KINDS = [
+  { key: "full", name: "Full papers" },
+  { key: "criterion", name: "One or two criteria" },
+  { key: "year", name: "End-of-year tests" },
+  { key: "short", name: "Short papers" },
+  { key: "elite", name: "Level up" },
+] as const;
+
+/** What sort of MYP paper a mock is: from its flags, its title ("Criterion B and D…"), then its length. */
+function mockKindOf(m: Dashboard["mocks"][number]): string {
+  if (m.elite) return "elite";
+  if (/\bcriteri(?:on|a)\b/i.test(m.title) || /criterion/.test(m.key)) return "criterion";
+  // Full papers are tagged with a year too (MYP 5), so length decides first.
+  if (m.minutes >= 100) return "full";
+  return m.year !== null ? "year" : "short";
+}
+
+function mockKinds(mocks: Dashboard["mocks"]) {
+  return MOCK_KINDS.map((k) => ({ ...k, count: mocks.filter((m) => mockKindOf(m) === k.key).length })).filter((k) => k.count > 0);
 }
 
 /** A mock's best score so far, as a share of its marks; null before the first sitting. */

@@ -12,7 +12,7 @@ import { getServerUser } from "@/lib/auth/server";
 import { watermarkOrg } from "@/lib/resources/licenses";
 import { dpCourseOf } from "@/lib/resources/programme";
 import { toView } from "@/lib/resources/questions";
-import { isLive, mockOf, mockQuestions, openSitting, serverNow } from "@/lib/resources/sitting";
+import { isLive, mockOf, openSitting, serverNow, sittingQuestions } from "@/lib/resources/sitting";
 import { openSuite } from "@/lib/resources/suite";
 import { trialOf } from "@/lib/resources/trial-gate";
 import { isDp } from "@/lib/resources/types";
@@ -47,7 +47,7 @@ export default async function ExamPage({ params }: Props) {
     ? {
         id: live.id,
         endsAt: live.endsAt.toISOString(),
-        questions: (await mockQuestions(open, mock.key)).map(toView),
+        questions: (await sittingQuestions(open, live)).map(toView),
         answers: live.answers,
         flags: live.flags,
         now: serverNow(),

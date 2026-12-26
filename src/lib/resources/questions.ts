@@ -127,8 +127,47 @@ async function courseOutline(productId: string): Promise<OutlineRow[]> {
 
 /** Forget the stored outline of one course, or of every course. */
 export function clearOutlineCache(productId?: string) {
-  if (productId) outlines.delete(productId);
-  else outlines.clear();
+  if (productId) {
+    outlines.delete(productId);
+    bankMarks.delete(productId);
+  } else {
+    outlines.clear();
+    bankMarks.clear();
+  }
+}
+
+/**
+ * Each bank question's marks, by criterion (MYP) or objective (DP), for the practice paper maker.
+ * Added up in the database, so no question text is read, and kept like the outline.
+ */
+type BankMarks = Map<string, { marks: number; by: Record<string, number> }>;
+const bankMarks = new Map<string, { at: number; rows: Promise<BankMarks> }>();
+
+export async function bankMarksOf(productId: string): Promise<BankMarks> {
+  const hit = bankMarks.get(productId);
+  if (hit && Date.now() - hit.at < OUTLINE_TTL_MS) return hit.rows;
+  const rows = readBankMarks(productId);
+  bankMarks.set(productId, { at: Date.now(), rows });
+  rows.catch(() => {
+    if (bankMarks.get(productId)?.rows === rows) bankMarks.delete(productId);
+  });
+  return rows;
+}
+
+async function readBankMarks(productId: string): Promise<BankMarks> {
+  const rows = await prisma.$queryRaw<{ id: string; criterion: string | null; marks: number }[]>`
+    SELECT q."id", p->>'criterion' AS "criterion", SUM((p->>'marks')::int)::int AS "marks"
+    FROM "ResQuestion" q, jsonb_array_elements(q."parts") p
+    WHERE q."productId" = ${productId} AND q."status" = 'published' AND q."mode" = 'bank' AND jsonb_typeof(q."parts") = 'array'
+    GROUP BY 1, 2`;
+  const out: BankMarks = new Map();
+  for (const row of rows) {
+    const q = out.get(row.id) ?? { marks: 0, by: {} };
+    q.marks += row.marks;
+    if (row.criterion) q.by[row.criterion] = row.marks;
+    out.set(row.id, q);
+  }
+  return out;
 }
 
 function readOutline(productId: string) {

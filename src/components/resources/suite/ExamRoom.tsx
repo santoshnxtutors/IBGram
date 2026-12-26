@@ -5,9 +5,11 @@ import Link from "next/link";
 import { Atom, Calculator, ChevronLeft, ChevronRight, Flag, LineChart, Loader2, NotebookPen, Send, Sigma, X } from "lucide-react";
 
 import { saveTicksAction } from "@/app/(dashboard)/student/resources/actions";
-import { saveMockAction, startMockAction, submitMockAction } from "@/app/(dashboard)/student/resources/suite-actions";
+import { checkSuiteQuestionAction, revealSuitePartAction, saveMockAction, startMockAction, submitMockAction } from "@/app/(dashboard)/student/resources/suite-actions";
 import { groupByTask, isTaskPaper, taskOf, type ExamTask } from "@/lib/resources/exam-tasks";
 import { dpExamIntro, labelsFor, paperOfMock, paperRules, paperSections, type CourseLabels, type DpCourse, type PaperRules } from "@/lib/resources/programme";
+import { hasReveal } from "@/lib/resources/reveal";
+import { estimatedMypGrade, levelFor } from "@/lib/resources/marking";
 import { profileFor } from "@/lib/resources/subjects";
 import type { ViewQuestion, ViewResult } from "@/lib/resources/questions";
 import type { Answers, Tally } from "@/lib/resources/types";
@@ -521,6 +523,12 @@ function Room({
   );
 }
 
+/** "About 6 out of 8 · band 5–6". */
+function levelWords(got: number, max: number): string {
+  const level = levelFor(got, max);
+  return level ? `About ${level.level} out of 8 · band ${level.band}` : "";
+}
+
 function Results({
   labels,
   dp,
@@ -553,6 +561,23 @@ function Results({
   const byId = new Map(marked.results.map((r) => [r.id, r]));
   const hasSelf = questions.some((q) => q.parts.some((p) => p.kind === "self"));
   const pct = marked.max ? Math.round((marked.score / marked.max) * 100) : 0;
+  // Only a paper that tests all four criteria can give a grade.
+  const grade = dp ? null : estimatedMypGrade(Object.entries(marked.byCriterion).map(([key, v]) => ({ key, ...v })));
+  // A practice paper is made of bank questions, so its solutions open as the bank's do: a part tried, then seen.
+  const staged = marked.results.some((r) => hasReveal(r));
+  const [tries, setTries] = useState<Answers>(answers);
+  const [notes, setNotes] = useState<Record<string, string | null>>({});
+  const [busy, setBusy] = useState<{ id: string; label: string | null } | null>(null);
+  const show = async (id: string, label: string | null, run: () => Promise<{ ok: true; result: ViewResult; notice: string | null } | { ok: false; error: string }>) => {
+    setBusy({ id, label });
+    const res = await run();
+    setBusy(null);
+    setNotes((n) => ({ ...n, [id]: res.ok ? res.notice : res.error }));
+    // The paper's score stays as handed in; only what this question shows changes.
+    if (res.ok) setMarked({ ...marked, results: marked.results.map((r) => (r.id === id ? res.result : r)) });
+  };
+  const openPart = (q: ViewQuestion, label: string, how: "stuck" | "full") =>
+    void show(q.id, label, () => revealSuitePartAction(slug, q.id, { part: label, how, answers: tries[q.id] ?? {}, ticks: ticks[q.id] }));
   const groups = groupByTask(questions, profile);
   const tasks = !dp && isTaskPaper(groups)
     ? groups.map((g) => {
@@ -585,9 +610,20 @@ function Results({
                     </span>
                   </div>
                   <Bar value={v.max ? v.got / v.max : 0} colour={CRITERION_COLOUR[k]} label={labels.objectiveTitle(k)} />
+                  <p className="mt-1.5 text-sm font-semibold" style={{ color: CRITERION_COLOUR[k] }}>
+                    {dp ? (v.max ? `${Math.round((v.got / v.max) * 100)}% of the marks` : "") : levelWords(v.got, v.max)}
+                  </p>
                 </div>
               ))}
           </div>
+          {grade && (
+            <p className="border-t border-[#e3eaf3] px-6 py-4 text-[#0b1530]">
+              <span className="font-semibold">Estimated MYP grade for this paper: </span>
+              <span className="text-xl font-extrabold">{grade.grade}</span>
+              <span className="text-[#5d6b85]">{` of 7 · criterion levels add up to ${grade.total} of 32`}</span>
+              <span className="block text-xs text-[#5d6b85]">An estimate from your marks, using the IB grade boundaries. Your teacher and the IB award each level by best fit against the criterion descriptors.</span>
+            </p>
+          )}
           {tasks.length > 0 && (
             <div className="grid gap-4 border-t border-[#e3eaf3] px-6 py-5 sm:grid-cols-3">
               {tasks.map((t) => (
@@ -613,8 +649,8 @@ function Results({
               <QuestionCard
                 q={q}
                 number={i + 1}
-                answers={answers[q.id] ?? {}}
-                onAnswer={() => undefined}
+                answers={(staged ? tries : answers)[q.id] ?? {}}
+                onAnswer={(label, value) => staged && setTries((a) => ({ ...a, [q.id]: { ...a[q.id], [label]: value } }))}
                 result={byId.get(q.id) ?? null}
                 ticks={ticks[q.id]}
                 onTick={(label, index, on) =>
@@ -625,7 +661,16 @@ function Results({
                     return { ...t, [q.id]: { ...t[q.id], [label]: [...now] } };
                   })
                 }
-                locked
+                locked={!hasReveal(byId.get(q.id))}
+                {...(staged && {
+                  reveal: true,
+                  onCheck: () => void show(q.id, null, () => checkSuiteQuestionAction(slug, q.id, tries[q.id] ?? {}, ticks[q.id])),
+                  checking: busy?.id === q.id && busy.label === null,
+                  onStuck: (label: string) => openPart(q, label, "stuck"),
+                  onShowSolution: (label: string) => openPart(q, label, "full"),
+                  revealing: busy?.id === q.id ? busy.label : null,
+                  note: notes[q.id] ?? null,
+                })}
                 reportSlug={slug}
               />
             </li>

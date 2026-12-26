@@ -5,8 +5,12 @@ import type { Prisma } from "@prisma/client";
 import { getServerUser } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
 import { ladderState, markQuestion, markSet } from "@/lib/resources/marking";
-import { questionsOf, toView, toViewResult, type ViewResult } from "@/lib/resources/questions";
-import { mockOf, mockQuestions, saveSitting, sittingOf, startSitting, submitSitting } from "@/lib/resources/sitting";
+import { buildPractice, practiceOf } from "@/lib/resources/practice-paper";
+import { dpCourseOf, paperRules } from "@/lib/resources/programme";
+import { bankMarksOf, outlineOf, questionsOf, toView, toViewResult, type ViewResult } from "@/lib/resources/questions";
+import { afterReview, planFor, SAVED_KINDS, type RemindChoice, type SavedKind } from "@/lib/resources/review-plan";
+import { dropItem, keepItem, SAVED_FULL, savedItem } from "@/lib/resources/saved";
+import { mockOf, mockQuestions, openSitting, saveSitting, sittingOf, sittingQuestions, startSitting, submitSitting } from "@/lib/resources/sitting";
 import { cleanAnswers, cleanTicks, keepBest, keepFirst } from "@/lib/resources/store";
 import { openSuite, type OpenSuite } from "@/lib/resources/suite";
 import { findTopic, inTier, inYears } from "@/lib/resources/suite-tree";
@@ -112,11 +116,21 @@ const cleanTopic = (open: OpenSuite, topic: unknown) => {
   return ref && inYears(ref.topic.year, open.years) && inTier(ref.topic.extended, open.extended) ? ref.path : null;
 };
 
-/** One question, checked on its own: question bank, an open rung, a mastery question. */
+/** Of these mock questions, the ones on a paper this student has handed in (each then has a mark). */
+async function handedIn(userId: string, questions: Question[]): Promise<Question[]> {
+  const rows = await prisma.resMark.findMany({ where: { userId, questionId: { in: questions.map((q) => q.id) } }, select: { questionId: true } });
+  const marked = new Set(rows.map((r) => r.questionId));
+  return questions.filter((q) => marked.has(q.id));
+}
+
 /** One practice question the student may check or open: in their course, sent to a trial, on an open rung. */
 async function practiceQuestion(g: Extract<SuiteGate, { ok: true }>, questionId: string) {
   const [q] = await questionsOf(g.open.pool.id, { ids: [String(questionId)], years: g.open.years, extended: g.open.extended });
-  if (!q || q.mode === "puzzle" || q.mode === "paper") return { ok: false as const, error: "That question is not in your course." };
+  if (!q || q.mode === "puzzle") return { ok: false as const, error: "That question is not in your course." };
+  // A mock's question may be tried again from My list, but only once its paper was handed in: it stays unseen until then.
+  if (q.mode === "paper") {
+    return (await handedIn(g.userId, [q])).length ? { ok: true as const, q } : { ok: false as const, error: "That question is not in your course." };
+  }
   // A trial checks only questions it was sent.
   if (g.trial && (await onlyOpened(g.userId, g.trial, [q])).length === 0) return { ok: false as const, error: g.trial.message, trial: true };
   if (q.mode === "ladder") {
@@ -154,6 +168,8 @@ export async function checkSuiteQuestionAction(
     const { q } = found;
     const clean = cleanAnswers({ [q.id]: answers }, [q])[q.id];
     const ticked = cleanTicks({ [q.id]: ticks }, [q])[q.id];
+    // A mock already handed in: its results page showed every solution, so nothing is held back here.
+    if (q.mode === "paper") return { ok: true as const, result: toViewResult(markQuestion(q, clean, ticked), q), notice: null };
     if (g.reveal) {
       const reveal = g.reveal;
       const out = await revealCheck(reveal, q, { answers: clean, ticks: ticked }, cleanPaper(paper, q));
@@ -186,6 +202,7 @@ export async function revealSuitePartAction(
     const found = await practiceQuestion(g, questionId);
     if (!found.ok) return found;
     const { q } = found;
+    if (q.mode === "paper") return { ok: false as const, error: "Everything is already open to you after Check." };
     const reveal = g.reveal;
     const how = input?.how;
     const label = typeof input?.part === "string" ? input.part : "";
@@ -404,6 +421,27 @@ export async function submitSuiteSetAction(input: SetInput) {
 
 /* ── Mock exam room ─────────────────────────────────────────────────── */
 
+/**
+ * The questions of a practice paper (practice-paper.ts), chosen now: bank questions of the years and
+ * tier this student holds, new ones first.
+ */
+async function practiceQuestions(g: Extract<SuiteGate, { ok: true }>, key: string) {
+  const choice = practiceOf(key);
+  if (!choice) return null;
+  const { open } = g;
+  const [outline, marks, tried] = await Promise.all([
+    outlineOf(open.pool.id, open.years, open.extended),
+    bankMarksOf(open.pool.id),
+    prisma.resMark.findMany({ where: { userId: g.userId, question: { productId: open.pool.id, mode: "bank" } }, select: { questionId: true } }),
+  ]);
+  const done = new Set(tried.map((m) => m.questionId));
+  const candidates = outline
+    .filter((q) => q.mode === "bank")
+    .map((q) => ({ id: q.id, topic: q.topic, difficulty: q.difficulty, paper: q.paper, marks: marks.get(q.id)?.marks ?? 0, by: marks.get(q.id)?.by ?? {}, tried: done.has(q.id) }));
+  const course = dpCourseOf(open.pool) ?? dpCourseOf(open.product);
+  return buildPractice(candidates, choice, { sections: !!choice.paper && paperRules(course, choice.paper).sections });
+}
+
 /** Begin (or resume) a mock. The clock starts here, on the server, never on page load. */
 export async function startMockAction(slug: string, mockKey: string) {
   try {
@@ -411,6 +449,23 @@ export async function startMockAction(slug: string, mockKey: string) {
     if (!g.ok) return g;
     const mock = mockOf(g.open, String(mockKey));
     if (!mock) return { ok: false as const, error: "That mock is not in your course." };
+    if (practiceOf(mock.key)) {
+      if (g.trial) return { ok: false as const, error: "Practice papers you make yourself come with the full course. Your trial includes the question bank and a mock exam." };
+      let sitting = await openSitting(g.userId, g.open.pool.id, mock.key);
+      if (!sitting) {
+        const paper = await practiceQuestions(g, mock.key);
+        if (!paper) return { ok: false as const, error: "There are not enough questions for this paper yet. Choose every topic area, or a shorter paper." };
+        sitting = await startSitting(g.userId, g.open.pool.id, mock.key, paper.minutes, paper.ids);
+      }
+      const chosen = await sittingQuestions(g.open, sitting);
+      if (g.reveal) await markServed(g.reveal, chosen.map((q) => q.id));
+      return {
+        ok: true as const,
+        sitting: { id: sitting.id, endsAt: sitting.endsAt.toISOString(), answers: sitting.answers, flags: sitting.flags },
+        questions: chosen.map(toView),
+        now: new Date().toISOString(),
+      };
+    }
     const questions = await mockQuestions(g.open, mock.key);
     if (questions.length === 0) return { ok: false as const, error: "This mock is being prepared. Check back shortly." };
     // A trial opens its own number of mock papers (one, by default), whichever the learner picks first; that one stays open.
@@ -434,7 +489,7 @@ export async function saveMockAction(slug: string, sittingId: string, answers: A
     if (!g.ok) return g;
     const sitting = await sittingOf(g.userId, String(sittingId));
     if (!sitting || sitting.productId !== g.open.pool.id) return { ok: false as const, error: "That sitting was not found." };
-    const questions = await mockQuestions(g.open, sitting.mock);
+    const questions = await sittingQuestions(g.open, sitting);
     const outcome = await saveSitting(g.userId, sitting.id, questions, answers, flags);
     if (outcome === "closed") return { ok: false as const, error: "Time is up. Your saved answers will be marked.", closed: true };
     return { ok: true as const, savedAt: new Date().toISOString() };
@@ -446,11 +501,11 @@ export async function saveMockAction(slug: string, sittingId: string, answers: A
 /** Hand in: mark what was saved (or what is on screen, while the clock allows) and show results by criterion. */
 export async function submitMockAction(slug: string, sittingId: string, answers?: Answers) {
   try {
-    const g = await gate(slug);
+    const g = await gate(slug, false, true);
     if (!g.ok) return g;
     const sitting = await sittingOf(g.userId, String(sittingId));
     if (!sitting || sitting.productId !== g.open.pool.id) return { ok: false as const, error: "That sitting was not found." };
-    const questions = await mockQuestions(g.open, sitting.mock);
+    const questions = await sittingQuestions(g.open, sitting);
     const done = await submitSitting(g.userId, sitting.id, questions, answers);
     if (!done) return { ok: false as const, error: "That sitting was not found." };
     const attempt = await prisma.resAttempt.findFirst({
@@ -460,13 +515,19 @@ export async function submitMockAction(slug: string, sittingId: string, answers?
     if (!attempt) return { ok: false as const, error: "Your paper was handed in; open it from Mock exams." };
     const detail = (attempt.detail ?? {}) as { answers?: Answers };
     const marked = markSet(questions, detail.answers ?? {}, {});
+    let results: ViewResult[] = marked.results.map((r, i) => toViewResult(r, questions[i]));
+    // A practice paper is made of bank questions, so "try first, then see" holds: a blank hand-in opens nothing.
+    if (sitting.questionIds && g.reveal) {
+      const memos = done.repeated ? (await revealStateOf(g.reveal)).q : (await revealSet(g.reveal, questions, marked.results, {})).memos;
+      results = await revealViews(g.reveal, g.trial, marked.results, questions, memos);
+    }
     return {
       ok: true as const,
       attemptId: attempt.id,
       score: attempt.score,
       max: attempt.max,
       byCriterion: attempt.byCriterion,
-      results: marked.results.map((r, i) => toViewResult(r, questions[i])),
+      results,
     };
   } catch (error) {
     return failed(error);
@@ -509,6 +570,87 @@ export async function bankQuestionsAction(slug: string, topic: string, paper?: s
       notice: noticeOf(g, share.blocked),
       reveal: !!g.reveal,
     };
+  } catch (error) {
+    return failed(error);
+  }
+}
+
+/* ── My list: keep it, and be reminded ──────────────────────────────── */
+
+const cleanKind = (kind: unknown) => ((SAVED_KINDS as readonly unknown[]).includes(kind) ? (kind as SavedKind) : null);
+const NOT_YOURS = { ok: false as const, error: "That is not in your course." };
+
+/** The topic path, or the id of a question this student may open; null when it is neither. */
+async function cleanRef(g: Extract<SuiteGate, { ok: true }>, kind: SavedKind, ref: unknown): Promise<string | null> {
+  if (typeof ref !== "string" || !ref || ref.length > 200) return null;
+  if (kind === "topic") return cleanTopic(g.open, ref);
+  const found = await practiceQuestion(g, ref);
+  return found.ok ? found.q.id : null;
+}
+
+const savedView = (plan: { remindAt: Date | null; smart: boolean; step: number }) => ({ remindAt: plan.remindAt?.toISOString() ?? null, smart: plan.smart, step: plan.step });
+
+/** Keep a question or a topic, with or without a reminder. Saving it again changes the reminder. */
+export async function saveItemAction(slug: string, kind: "question" | "topic", ref: string, remind: RemindChoice) {
+  try {
+    const g = await gate(slug, false, true);
+    if (!g.ok) return g;
+    if (kind !== "question" && kind !== "topic") return NOT_YOURS;
+    const plan = planFor(remind, new Date());
+    if (!plan) return { ok: false as const, error: "Choose a day in the next year." };
+    const clean = await cleanRef(g, kind, ref);
+    if (!clean) return NOT_YOURS;
+    const kept = await keepItem({ userId: g.userId, productId: g.open.pool.id, slug, kind, ref: clean }, plan);
+    if (!kept) return { ok: false as const, error: SAVED_FULL };
+    return { ok: true as const, saved: savedView(plan) };
+  } catch (error) {
+    return failed(error);
+  }
+}
+
+export async function removeItemAction(slug: string, kind: "question" | "topic", ref: string) {
+  try {
+    const g = await gate(slug);
+    if (!g.ok) return g;
+    if ((kind !== "question" && kind !== "topic") || typeof ref !== "string") return NOT_YOURS;
+    await dropItem(g.userId, g.open.pool.id, kind, ref);
+    return { ok: true as const };
+  } catch (error) {
+    return failed(error);
+  }
+}
+
+/** "Got it" or "Still tricky", after a review: when it comes back (review-plan.ts). A mistake is always spaced by IBGram. */
+export async function reviewItemAction(slug: string, kind: SavedKind, ref: string, got: boolean) {
+  try {
+    const g = await gate(slug, false, true);
+    if (!g.ok) return g;
+    const cleaned = cleanKind(kind);
+    const clean = cleaned ? await cleanRef(g, cleaned, ref) : null;
+    if (!cleaned || !clean) return NOT_YOURS;
+    const item = await savedItem(g.userId, g.open.pool.id, cleaned, clean);
+    if (!item && cleaned !== "mistake") return { ok: false as const, error: "That is no longer on your list." };
+    const plan = afterReview({ step: item?.step ?? 0, smart: cleaned === "mistake" || !!item?.smart }, got === true, new Date());
+    await keepItem({ userId: g.userId, productId: g.open.pool.id, slug, kind: cleaned, ref: clean }, plan);
+    return { ok: true as const, saved: savedView(plan), done: plan.done };
+  } catch (error) {
+    return failed(error);
+  }
+}
+
+/** Up to ten questions from My list (saved ones or mistakes), without answers, to try again. */
+export async function listQuestionsAction(slug: string, ids: string[]) {
+  try {
+    const g = await gate(slug, true);
+    if (!g.ok) return g;
+    const wanted = (Array.isArray(ids) ? ids : []).filter((id): id is string => typeof id === "string").slice(0, 10);
+    const all = (await questionsOf(g.open.pool.id, { ids: wanted, years: g.open.years, extended: g.open.extended })).filter((q) => q.mode !== "puzzle");
+    const practice = all.filter((q) => q.mode !== "paper");
+    const allowed = new Set([...(g.trial ? await onlyOpened(g.userId, g.trial, practice) : practice), ...(await handedIn(g.userId, all.filter((q) => q.mode === "paper")))].map((q) => q.id));
+    const questions = wanted.map((id) => all.find((q) => q.id === id)).filter((q): q is Question => !!q && allowed.has(q.id));
+    if (questions.length === 0) return { ok: false as const, error: "Those questions are not in your course any more." };
+    if (g.reveal) await markServed(g.reveal, questions.filter((q) => q.mode !== "paper").map((q) => q.id));
+    return { ok: true as const, questions: questions.map(toView), reveal: !!g.reveal };
   } catch (error) {
     return failed(error);
   }
