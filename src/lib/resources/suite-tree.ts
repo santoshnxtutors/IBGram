@@ -157,6 +157,19 @@ export function mockInTier(tier: "standard" | "extended" | null, extended: boole
   return tier === null || (tier === "extended") === extended;
 }
 
+/**
+ * Can this holder sit a mock paper? A higher tier includes the lower one, as the syllabus does:
+ * Extended (MYP) / HL (DP) holders sit every paper, Standard / SL holders their own and the shared ones.
+ */
+export function mockOpen(tier: "standard" | "extended" | null, extended: boolean): boolean {
+  return extended || tier !== "extended";
+}
+
+/** Is a mock a lower-tier paper (Standard / SL) open to a higher-tier holder as extra practice? */
+export function mockLower(tier: "standard" | "extended" | null, extended: boolean): boolean {
+  return extended && tier === "standard";
+}
+
 /** Is something tagged with `tagged` (null: both years) open to a holder of `years`? */
 export function inYears(tagged: number | null | undefined, years: readonly number[]): boolean {
   if (years.length === 0) return false;

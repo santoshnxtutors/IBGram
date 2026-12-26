@@ -32,8 +32,8 @@ export function mypDashboard(): Dashboard {
     topics: [topic("algebra/quadratics", "Quadratics"), topic("algebra/surds", "Surds", { extended: true })],
     skills: [],
     mocks: [
-      { key: "mock-1", title: "Mock 1", minutes: 120, summary: "A full paper.", year: null, elite: false, questions: 20, marks: 0, inProgress: null, attempts: [] },
-      { key: "elite-1", title: "Elite 1", minutes: 120, summary: "Hard.", year: 5, elite: true, questions: 20, marks: 0, inProgress: null, attempts: [] },
+      { key: "mock-1", title: "Mock 1", minutes: 120, summary: "A full paper.", year: null, elite: false, lower: false, questions: 20, marks: 0, inProgress: null, attempts: [] },
+      { key: "elite-1", title: "Elite 1", minutes: 120, summary: "Hard.", year: 5, elite: true, lower: false, questions: 20, marks: 0, inProgress: null, attempts: [] },
     ],
     criteria: [
       { key: "A", name: "Knowing and understanding", got: 6, max: 10, level: 3, band: "5–6" },
@@ -42,6 +42,7 @@ export function mypDashboard(): Dashboard {
       { key: "D", name: "Applying mathematics in real-life contexts", got: 0, max: 0, level: null, band: null },
     ],
     totals: { bank: 8, ladder: 20, mastery: 0, done: 3 },
+    split: null,
     next: { kind: "rung", topic: "algebra/quadratics", rung: 1, title: "Quadratics · Rung 1", why: "Start the ladder." },
     weeksToExam: 20,
   };
@@ -63,6 +64,7 @@ export function dpMock(key: string, paper: "P1" | "P2" | "P3", elite = false, ex
     summary: "A paper.",
     year: null,
     elite,
+    lower: false,
     paper,
     questions: 10,
     marks: 0,
@@ -108,6 +110,7 @@ export function dpDashboard(hl = true, course: "AA" | "AI" = "AA"): Dashboard {
     mocks: hl ? [dpMock("hl-mock-1-p1", "P1"), dpMock("hl-mock-1-p2", "P2"), dpMock("hl-mock-1-p3", "P3"), dpMock("hl-level-up-1-p3", "P3", true)] : [dpMock("sl-mock-1-p1", "P1"), dpMock("sl-mock-1-p2", "P2")],
     criteria: objectives.map(([key, name], i) => ({ key, name, got: i === 1 ? 3 : 0, max: i === 1 ? 4 : 0, level: null, band: null })),
     totals: { bank: 8, ladder: 20, mastery: 0, done: 3 },
+    split: null,
     next: { kind: "rung", topic: "number-and-algebra/sl-1-2-arithmetic", rung: 1, title: "1.2 Arithmetic sequences · Rung 1", why: "Start the ladder." },
     weeksToExam: 20,
   };

@@ -186,6 +186,8 @@ export type Question = {
   /** DP only: the exam paper ("P1" | "P2" | "P3") and what the question asks (INTENTS keys). */
   paper?: string | null;
   intents?: string[];
+  /** Suites: Extended-only (MYP) / HL-only (DP), by the question, its topic or its mock. */
+  extended?: boolean;
 };
 
 /** What a browser may hold before marking. */

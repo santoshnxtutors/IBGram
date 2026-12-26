@@ -6,7 +6,7 @@ import { addTally, ladderState, levelFor, masteryOf, type RungState } from "./ma
 import { dpCourseOf, labelsFor, paperOfMock, type CourseLabels, type DpCourse } from "./programme";
 import { outlineOf } from "./questions";
 import type { OpenSuite } from "./suite";
-import { inTier, inYears, mockInTier, subtopicsInTier, topicsOf, type SuiteYear } from "./suite-tree";
+import { inTier, inYears, mockLower, mockOpen, sectionExtended, subtopicsInTier, topicsOf, type SuiteYear } from "./suite-tree";
 import { profileFor } from "./subjects";
 import { ANGLES, PAPERS, isDp, type PaperKey, type Tally } from "./types";
 
@@ -37,6 +37,8 @@ export type TopicView = {
   extended: boolean;
   keyIdeas: string | null;
   bank: { total: number; done: number };
+  /** Extended / HL holders: the bank without its Extended-only / HL-only questions (the "SL topics only" view). */
+  lowerBank?: { total: number; done: number };
   ladder: { total: number; rungs: RungState[]; passed: number };
   mastery: { total: number; subtopics: (AreaView & { ultras: AreaView[] })[] };
   /** DP only: Paper 3 questions in this topic's bank (the Paper 3 studio). */
@@ -59,12 +61,21 @@ export type MockView = {
   year: SuiteYear | null;
   /** The Level up (Elite) section. */
   elite: boolean;
+  /** A Standard / SL paper shown to an Extended / HL holder, in its own "extra practice" group. */
+  lower: boolean;
   /** DP only: which paper the mock is ("P1", "P2", "P3"). */
   paper?: PaperKey | null;
   questions: number;
   marks: number;
   inProgress: { id: string; endsAt: string } | null;
   attempts: { id: string; at: string; score: number; max: number }[];
+};
+
+/** Progress on one part of the course: bank questions tried, ladder rungs passed, mastery sets mastered. */
+export type TierProgress = {
+  bank: { total: number; done: number };
+  ladder: { total: number; passed: number };
+  mastery: { total: number; mastered: number };
 };
 
 export type CriterionView = { key: string; name: string; got: number; max: number; level: number | null; band: string | null };
@@ -86,6 +97,11 @@ export type Dashboard = {
   mocks: MockView[];
   criteria: CriterionView[];
   totals: { bank: number; ladder: number; mastery: number; done: number };
+  /**
+   * Extended / HL holders: progress on the part of the course the lower tier shares (Standard / SL)
+   * and on the rest (Extended / AHL), side by side. Null for Standard / SL holders.
+   */
+  split: { lower: TierProgress; higher: TierProgress } | null;
   next: { kind: "rung" | "mastery" | "mock" | "bank"; topic?: string; rung?: number; title: string; why: string } | null;
   /** Whole weeks to the May eAssessment window. */
   weeksToExam: number;
@@ -119,6 +135,8 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
   const labels = labelsFor(programme, { subject: open.pool.subject, hl: open.extended });
 
   const topics: TopicView[] = [];
+  const blank = (): TierProgress => ({ bank: { total: 0, done: 0 }, ladder: { total: 0, passed: 0 }, mastery: { total: 0, mastered: 0 } });
+  const split = open.extended ? { lower: blank(), higher: blank() } : null;
   for (const ref of topicsOf(open.suite)) {
     if (!inYears(ref.topic.year, open.years) || !inTier(ref.topic.extended, open.extended)) continue;
     const here = outline.filter((q) => q.topic === ref.path);
@@ -150,6 +168,27 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
       };
     });
 
+    // A question is on the higher side when it, its topic or its mock is Extended-only / HL-only (stored on import).
+    const lowerBank = bank.filter((q) => !q.extended);
+    if (split) {
+      for (const q of bank) {
+        const side = q.extended ? split.higher : split.lower;
+        side.bank.total += 1;
+        if (mark.has(q.id)) side.bank.done += 1;
+      }
+      if (ladderQs.length) {
+        const side = ref.topic.extended ? split.higher : split.lower;
+        side.ladder.total += rungs.length;
+        side.ladder.passed += rungs.filter((r) => r.passed).length;
+      }
+      for (const sub of subtopics) {
+        if (!sub.total) continue;
+        const side = ref.topic.extended || sectionExtended(ref.topic, sub.key) ? split.higher : split.lower;
+        side.mastery.total += 1;
+        if (sub.mastered) side.mastery.mastered += 1;
+      }
+    }
+
     topics.push({
       path: ref.path,
       branch: ref.branch.title,
@@ -158,6 +197,7 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
       extended: !!ref.topic.extended,
       keyIdeas: ref.topic.keyIdeas ?? null,
       bank: { total: bank.length, done: bank.filter((q) => mark.has(q.id)).length },
+      ...(open.extended && { lowerBank: { total: lowerBank.length, done: lowerBank.filter((q) => mark.has(q.id)).length } }),
       ladder: { total: ladderQs.length, rungs, passed: rungs.filter((r) => r.passed).length },
       mastery: { total: masteryQs.length, subtopics },
       ...(dp && {
@@ -189,8 +229,9 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
   }));
 
   // A mock with no questions yet (DP mocks are still being written) is not shown.
+  // A higher tier includes the lower tier's papers: they show in their own group (lower: true).
   const mocks: MockView[] = open.suite.mocks
-    .filter((mock) => inYears(mock.year, open.years) && mockInTier(mock.tier, open.extended))
+    .filter((mock) => inYears(mock.year, open.years) && mockOpen(mock.tier, open.extended))
     .filter((mock) => outline.some((q) => q.mode === "paper" && q.mock === mock.key))
     .map((mock) => {
       const qs = outline.filter((q) => q.mode === "paper" && q.mock === mock.key);
@@ -202,6 +243,7 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
         summary: mock.summary,
         year: mock.year,
         elite: mock.elite,
+        lower: mockLower(mock.tier, open.extended),
         ...(dp && { paper: paperOfMock(mock.key) }),
         questions: qs.length,
         marks: 0,
@@ -243,6 +285,8 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
     mocks,
     criteria,
     totals,
+    // Both sides need questions: a course with no lower-tier part (or no higher one yet) shows no split.
+    split: split && split.lower.bank.total > 0 && split.higher.bank.total > 0 ? split : null,
     next: nextStep(topics, criteria, mocks, labels),
     weeksToExam: Math.max(0, Math.round((MAY_EXAMS - Date.now()) / (7 * 864e5))),
   };

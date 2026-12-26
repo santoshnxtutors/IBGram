@@ -322,6 +322,8 @@ function HomeTab({ dash, setTab, labels }: { dash: Dashboard; setTab: (t: Tab, t
         </div>
       </section>
 
+      {dash.split && <TierSplit split={dash.split} labels={labels} />}
+
       <section aria-label="Banks" className="grid gap-3 sm:grid-cols-2">
         {[
           { t: "bank" as Tab, icon: BookOpenCheck, name: "Question bank", line: `${dash.totals.bank} questions, checked one at a time with worked solutions.` },
@@ -384,6 +386,58 @@ function HomeTab({ dash, setTab, labels }: { dash: Dashboard; setTab: (t: Tab, t
 }
 
 
+/**
+ * Extended / HL holders: the shared (Standard / SL) part of the course and the rest, side by side,
+ * so a student sees at a glance which part needs the work.
+ */
+function TierSplit({ split, labels }: { split: NonNullable<Dashboard["split"]>; labels: CourseLabels }) {
+  const lower = labels.tiers.standard;
+  const higher = labels.dp ? "AHL" : labels.tiers.extended;
+  const share = (n: number, of: number) => (of > 0 ? n / of : null);
+  const sides = [
+    { key: "lower", name: `${lower} part`, about: labels.dp ? "The SL topics: on every HL paper too." : "The Standard topics: on every Extended paper too.", p: split.lower, colour: "#1c47a8" },
+    { key: "higher", name: `${higher} part`, about: labels.dp ? "The AHL topics and Paper 3." : "The Extended-only topics and questions.", p: split.higher, colour: "#dd7006" },
+  ];
+  return (
+    <section aria-labelledby="split-h">
+      <h3 id="split-h" className="mb-3 text-lg font-bold text-[#0b1530]">
+        {`Where you stand: ${lower} and ${higher}`}
+      </h3>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {sides.map(({ key, name, about, p, colour }) => {
+          const rows = [
+            { label: "Question bank", n: p.bank.done, of: p.bank.total, unit: "questions tried" },
+            { label: "Practice ladder", n: p.ladder.passed, of: p.ladder.total, unit: "rungs passed" },
+            { label: "Mastery", n: p.mastery.mastered, of: p.mastery.total, unit: "sets mastered" },
+          ].filter((r) => r.of > 0);
+          const parts = rows.map((r) => share(r.n, r.of) ?? 0);
+          const overall = parts.length ? parts.reduce((a, b) => a + b, 0) / parts.length : 0;
+          return (
+            <Panel key={key} className="p-4">
+              <div className="flex items-baseline justify-between gap-3">
+                <p className="font-bold text-[#0b1530]">{name}</p>
+                <p className="font-mono text-sm font-bold" style={{ color: colour }}>{`${Math.round(overall * 100)}% done`}</p>
+              </div>
+              <p className="text-sm text-[#5d6b85]">{about}</p>
+              <ul className="mt-3 flex flex-col gap-2.5">
+                {rows.map((r) => (
+                  <li key={r.label}>
+                    <div className="mb-1 flex justify-between gap-2 text-sm">
+                      <span className="text-[#0b1530]">{r.label}</span>
+                      <span className="font-mono text-xs text-[#5d6b85]">{`${r.n.toLocaleString("en")} of ${r.of.toLocaleString("en")} ${r.unit}`}</span>
+                    </div>
+                    <Bar value={share(r.n, r.of) ?? 0} colour={colour} label={`${name}: ${r.label}`} />
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 /* ── Topic picker shared by bank and practice ──────────────────────── */
 
 /** A yes/no remembered on this device (the topic list's slim mode). */
@@ -420,6 +474,7 @@ function TopicLayout({
   meta,
   children,
   badge = "EXT",
+  lower,
 }: {
   topics: TopicView[];
   current: string | null;
@@ -428,6 +483,8 @@ function TopicLayout({
   children: React.ReactNode;
   /** The tag on extended-only topics: "EXT" (MYP Extended), "HL" (DP). */
   badge?: string;
+  /** Extended / HL holders: the "SL topics only" / "Standard topics only" switch. */
+  lower?: LowerSwitch;
 }) {
   const [slim, setSlim] = useStoredFlag("ibg_topics_small");
   const now = topics.find((t) => t.path === current);
@@ -446,19 +503,22 @@ function TopicLayout({
         </button>
       ) : (
         <Panel className="p-3 lg:sticky lg:top-[4.5rem] lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
-          <TopicList topics={topics} current={current} onPick={onPick} meta={meta} onSlim={() => setSlim(true)} badge={badge} />
+          <TopicList topics={topics} current={current} onPick={onPick} meta={meta} onSlim={() => setSlim(true)} badge={badge} lower={lower} />
         </Panel>
       )}
       {/* On small screens the rail is always the full list, above the work. */}
       {slim && (
         <Panel className="p-3 lg:hidden">
-          <TopicList topics={topics} current={current} onPick={onPick} meta={meta} badge={badge} />
+          <TopicList topics={topics} current={current} onPick={onPick} meta={meta} badge={badge} lower={lower} />
         </Panel>
       )}
       <div className="flex min-w-0 flex-col gap-4">{children}</div>
     </div>
   );
 }
+
+/** The lower-tier switch: on, the topic list and the bank keep only the Standard / SL part of the course. */
+type LowerSwitch = { label: string; on: boolean; set: (on: boolean) => void };
 
 function TopicList({
   topics,
@@ -467,6 +527,7 @@ function TopicList({
   meta,
   onSlim,
   badge,
+  lower,
 }: {
   topics: TopicView[];
   current: string | null;
@@ -474,6 +535,7 @@ function TopicList({
   meta: (t: TopicView) => string;
   onSlim?: () => void;
   badge: string;
+  lower?: LowerSwitch;
 }) {
   const [q, setQ] = useState("");
   const words = q.trim().toLowerCase();
@@ -498,6 +560,17 @@ function TopicList({
           </button>
         )}
       </div>
+      {lower && (
+        <button
+          type="button"
+          aria-pressed={lower.on}
+          onClick={() => lower.set(!lower.on)}
+          title={lower.on ? "Show the whole course again" : `Keep only the ${lower.label} part of the course`}
+          className={`self-start rounded-full px-3 py-1 text-xs font-semibold ${lower.on ? "bg-[#0f2350] text-white" : "bg-white text-[#41506b] ring-1 ring-[#e3eaf3]"}`}
+        >
+          {`${lower.label} topics only`}
+        </button>
+      )}
       {shown.length === 0 && <p className="px-1 text-sm text-[#5d6b85]">No topic matches “{q}”.</p>}
       {branches.map((b) => (
         <div key={b}>
@@ -553,9 +626,16 @@ function BankTab({
   const [onSection, setOnSection] = useState<"all" | "A" | "B">("all");
   const filterPapers = labels.dp && !paper ? labels.papers : [];
   const course: DpCourse | null = labels.dp ? dash.course : null;
-  const allBank = paper ? dash.topics.filter((t) => (t.p3 ?? 0) > 0) : dash.topics.filter((t) => t.bank.total > 0);
+  // Extended / HL holders may keep only the lower tier's part (the syllabus nests it): its topics, and its questions in shared topics.
+  const [lowerOnly, setLowerOnly] = useStoredFlag("ibg_lower_only");
+  const canLower = !paper && dash.extended && dash.topics.some((t) => t.extended) && dash.topics.some((t) => !t.extended && (t.lowerBank?.total ?? 0) > 0);
+  const lowerOn = canLower && lowerOnly;
+  const bankOf = (t: TopicView) => (lowerOn && t.lowerBank ? t.lowerBank : t.bank);
+  const allBank = paper ? dash.topics.filter((t) => (t.p3 ?? 0) > 0) : dash.topics.filter((t) => (lowerOn ? !t.extended : true) && bankOf(t).total > 0);
   const withBank = paper || onPaper === "all" ? allBank : allBank.filter((t) => onPaperOf(t, onPaper).total > 0);
-  const [topic, setTopic] = useState<string | null>(initialTopic && withBank.some((t) => t.path === initialTopic) ? initialTopic : (withBank[0]?.path ?? null));
+  const [picked, setTopic] = useState<string | null>(initialTopic && withBank.some((t) => t.path === initialTopic) ? initialTopic : (withBank[0]?.path ?? null));
+  // When a switch hides the open topic, the first topic still shown opens instead.
+  const topic = picked && withBank.some((t) => t.path === picked) ? picked : (withBank[0]?.path ?? null);
   const [questions, setQuestions] = useState<ViewQuestion[] | null>(null);
   const [answers, setAnswers] = useState<Record<string, PartAnswers>>({});
   const [ticks, setTicks] = useState<Record<string, PartTicks>>({});
@@ -601,7 +681,7 @@ function BankTab({
   const levelOf = labels.levelOf;
   const levelInfo = (key: string) => levelsShown.find((l) => l.key === key) ?? null;
   const sectioned = course === "AA" && (onPaper === "P1" || onPaper === "P2");
-  const onThisPaper = (questions ?? []).filter((q) => onPaper === "all" || q.paper === onPaper);
+  const onThisPaper = (questions ?? []).filter((q) => (onPaper === "all" || q.paper === onPaper) && !(lowerOn && q.extended));
   const bySection = (k: "A" | "B") => onThisPaper.filter((q) => bankSectionOf(q.marks) === k);
   const byPaper = sectioned && onSection !== "all" ? bySection(onSection) : onThisPaper;
   // Section chips count what the question-type and AO filters let through, so a chip never promises questions the list will not show.
@@ -697,10 +777,11 @@ function BankTab({
       onPick={setTopic}
       meta={(t) => {
         if (paper) return `${t.p3 ?? 0}`;
-        const b = onPaperOf(t, onPaper);
+        const b = lowerOn && onPaper === "all" ? bankOf(t) : onPaperOf(t, onPaper);
         return `${b.done}/${b.total}`;
       }}
       badge={labels.tiers.badge}
+      lower={canLower ? { label: labels.tiers.standard, on: lowerOnly, set: setLowerOnly } : undefined}
     >
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -1194,8 +1275,14 @@ function Paper3Tab({
 function MocksTab({ dash, examPath, labels }: { dash: Dashboard; examPath: string; labels: CourseLabels }) {
   // DP: 25 sets of two or three papers each. One card per set, a row per paper; the filter keeps the sets that have that paper.
   const [onPaper, setOnPaper] = useState<"all" | PaperKey>("all");
-  const mocks = dash.mocks.filter((m) => onPaper === "all" || m.paper === onPaper);
+  const onThisPaper = dash.mocks.filter((m) => onPaper === "all" || m.paper === onPaper);
+  // Extended / HL holders also sit every Standard / SL paper: those come last, in their own group.
+  const mocks = onThisPaper.filter((m) => !m.lower);
+  const lower = onThisPaper.filter((m) => m.lower);
   const sets = labels.dp ? mockSets(mocks) : [];
+  const lowerSets = labels.dp ? mockSets(lower) : [];
+  const std = labels.tiers.standard;
+  const ext = labels.tiers.extended;
   return (
     <div className="flex flex-col gap-4">
       <div>
@@ -1241,6 +1328,30 @@ function MocksTab({ dash, examPath, labels }: { dash: Dashboard; examPath: strin
             <MockSetGrid sets={sets.filter((s) => s.elite)} examPath={examPath} course={dash.course} allYears={labels.allYears} elite />
           ) : (
             <MockGrid mocks={mocks.filter((m) => m.elite)} examPath={examPath} allYears={labels.allYears} elite />
+          )}
+        </section>
+      )}
+      {lower.length > 0 && (
+        <section aria-labelledby="lower-mocks" className="mt-4 flex flex-col gap-4 rounded-2xl border border-[#e3eaf3] bg-[#f8fafd] p-5 sm:p-6">
+          <div>
+            <Eyebrow>{`Included with ${ext}`}</Eyebrow>
+            <h2 id="lower-mocks" className="font-['Plus_Jakarta_Sans',sans-serif] text-2xl font-extrabold tracking-tight text-[#0b1530]">
+              {`${std} papers: extra practice`}
+            </h2>
+            <p className="max-w-2xl text-[#41506b]">
+              {`Your ${ext} course includes every ${std} paper. They cover ${std} topics only${labels.dp ? " and are shorter than the HL papers" : ""}: good for warm-ups and for revising the part of the course ${std} and ${ext} share. Your ${ext} papers above stay your real exam practice.`}
+            </p>
+          </div>
+          {labels.dp ? (
+            <>
+              <MockSetGrid sets={lowerSets.filter((s) => !s.elite)} examPath={examPath} course={dash.course} allYears={labels.allYears} />
+              {lowerSets.some((s) => s.elite) && <MockSetGrid sets={lowerSets.filter((s) => s.elite)} examPath={examPath} course={dash.course} allYears={labels.allYears} elite />}
+            </>
+          ) : (
+            <>
+              <MockGrid mocks={lower.filter((m) => !m.elite)} examPath={examPath} allYears={labels.allYears} />
+              {lower.some((m) => m.elite) && <MockGrid mocks={lower.filter((m) => m.elite)} examPath={examPath} allYears={labels.allYears} elite />}
+            </>
           )}
         </section>
       )}
